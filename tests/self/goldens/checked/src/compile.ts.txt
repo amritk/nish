@@ -7926,6 +7926,7 @@ function stopAt(text: string, from: i32, e: i32): i32 -> @nish.stopAt
   local +0:9 b: i32 (const)
   callee +0:18 regexByteAt -> @nish.regexByteAt
 module std/json-format.ts [package nish]
+import isDigit from "nish/atoms/ascii" -> function @nish.isDigit
 import regexCompile from "nish/regex" -> function @nish.regexCompile
 const JSON_FORMAT_VALID: i32 = 1 [exported]
 const JSON_FORMAT_INVALID: i32 = 0 [exported]
@@ -7960,18 +7961,15 @@ function jfStep(s: string, i: i32, w: i32): i32 -> @nish.jfStep
   local +0:9 length: i32 (const)
   local +4:9 room: i32 (const)
   local +8:9 gap: i32 (const)
-function jfIsDigit(c: i32): boolean -> @nish.jfIsDigit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function jfIsAlpha(c: i32): boolean -> @nish.jfIsAlpha
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function jfIsHex(c: i32): boolean -> @nish.jfIsHex
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.jfIsDigit
+  calls: nish.isDigit
   stackSites=0 stackLocals=0
-  callee +0:38 jfIsDigit -> @nish.jfIsDigit
+  callee +0:38 isDigit -> @nish.isDigit
 function jfLower(c: i32): i32 -> @nish.jfLower
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
@@ -7988,11 +7986,11 @@ function jfDigits(s: string, at: i32, n: i32): i32 -> @nish.jfDigits
 function jfDigitRunEnd(s: string, from: i32): i32 -> @nish.jfDigitRunEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from
-  calls: nish.jfIsDigit
+  calls: nish.isDigit
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   local +1:7 i: i32 (let)
-  callee +2:34 jfIsDigit -> @nish.jfIsDigit
+  callee +2:34 isDigit -> @nish.isDigit
 function jfDaysInMonth(year: i32, month: i32): i32 -> @nish.jfDaysInMonth
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -8132,10 +8130,10 @@ function isIpv6(s: string): boolean -> @nish.isIpv6 [exported]
 function jfIsLdh(c: i32): boolean -> @nish.jfIsLdh
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.jfIsAlpha nish.jfIsDigit
+  calls: nish.isDigit nish.jfIsAlpha
   stackSites=0 stackLocals=0
   callee +0:38 jfIsAlpha -> @nish.jfIsAlpha
-  callee +0:54 jfIsDigit -> @nish.jfIsDigit
+  callee +0:54 isDigit -> @nish.isDigit
 function jfIsHostLabel(s: string, from: i32, to: i32): boolean -> @nish.jfIsHostLabel
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from s
@@ -8164,21 +8162,21 @@ function jfHostnameRange(s: string, from: i32, to: i32): boolean -> @nish.jfHost
 function isHostname(s: string): boolean -> @nish.isHostname [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
-  calls: nish.jfHostnameRange nish.jfIsDigit nish.jfUnitAt
+  calls: nish.isDigit nish.jfHostnameRange nish.jfUnitAt
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   callee +1:8 jfHostnameRange -> @nish.jfHostnameRange
   local +6:7 i: i32 (let)
-  callee +7:19 jfIsDigit -> @nish.jfIsDigit
-  callee +7:29 jfUnitAt -> @nish.jfUnitAt
+  callee +7:19 isDigit -> @nish.isDigit
+  callee +7:27 jfUnitAt -> @nish.jfUnitAt
   callee +10:19 jfUnitAt -> @nish.jfUnitAt
 function jfIsAtext(c: i32): boolean -> @nish.jfIsAtext
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.jfIsAlpha nish.jfIsDigit
+  calls: nish.isDigit nish.jfIsAlpha
   stackSites=0 stackLocals=0
   callee +0:3 jfIsAlpha -> @nish.jfIsAlpha
-  callee +1:3 jfIsDigit -> @nish.jfIsDigit
+  callee +1:3 isDigit -> @nish.isDigit
 function jfLocalPartEnd(s: string): i32 -> @nish.jfLocalPartEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
@@ -8278,10 +8276,10 @@ function jfUcsWidth(s: string, i: i32, privateOk: boolean): i32 -> @nish.jfUcsWi
 function jfIsUnreserved(c: i32): boolean -> @nish.jfIsUnreserved
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.jfIsAlpha nish.jfIsDigit
+  calls: nish.isDigit nish.jfIsAlpha
   stackSites=0 stackLocals=0
   callee +0:3 jfIsAlpha -> @nish.jfIsAlpha
-  callee +0:19 jfIsDigit -> @nish.jfIsDigit
+  callee +0:19 isDigit -> @nish.isDigit
 function jfIsSubDelim(c: i32): boolean -> @nish.jfIsSubDelim
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -8342,7 +8340,7 @@ function jfIpLiteral(s: string, from: i32, to: i32): boolean -> @nish.jfIpLitera
 function jfAuthority(s: string, from: i32, to: i32, iri: boolean): boolean -> @nish.jfAuthority
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from iri s to
-  calls: nish.jfFind nish.jfIpLiteral nish.jfIsDigit nish.jfUnitAt nish.jfUriRun
+  calls: nish.isDigit nish.jfFind nish.jfIpLiteral nish.jfUnitAt nish.jfUriRun
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (const)
   callee +0:14 jfFind -> @nish.jfFind
@@ -8357,12 +8355,12 @@ function jfAuthority(s: string, from: i32, to: i32, iri: boolean): boolean -> @n
   callee +20:10 jfUriRun -> @nish.jfUriRun
   callee +27:7 jfUnitAt -> @nish.jfUnitAt
   local +30:7 i: i32 (let)
-  callee +32:10 jfIsDigit -> @nish.jfIsDigit
-  callee +32:20 jfUnitAt -> @nish.jfUnitAt
+  callee +32:10 isDigit -> @nish.isDigit
+  callee +32:18 jfUnitAt -> @nish.jfUnitAt
 function jfUriCheck(s: string, iri: boolean, reference: boolean): boolean -> @nish.jfUriCheck
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: iri s
-  calls: nish.jfAuthority nish.jfFind nish.jfIsAlpha nish.jfIsDigit nish.jfUnitAt nish.jfUriRun
+  calls: nish.isDigit nish.jfAuthority nish.jfFind nish.jfIsAlpha nish.jfUnitAt nish.jfUriRun
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   local +1:7 i: i32 (let)
@@ -8372,7 +8370,7 @@ function jfUriCheck(s: string, iri: boolean, reference: boolean): boolean -> @ni
   local +5:13 c: i32 (const)
   callee +5:17 jfUnitAt -> @nish.jfUnitAt
   callee +6:13 jfIsAlpha -> @nish.jfIsAlpha
-  callee +6:29 jfIsDigit -> @nish.jfIsDigit
+  callee +6:29 isDigit -> @nish.isDigit
   callee +11:23 jfUnitAt -> @nish.jfUnitAt
   local +18:9 pathEnd: i32 (const)
   callee +18:19 jfFind -> @nish.jfFind
@@ -8421,13 +8419,13 @@ function isIriReference(s: string): boolean -> @nish.isIriReference [exported]
 function jfVarchar(s: string, i: i32): i32 -> @nish.jfVarchar
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i s
-  calls: nish.jfIsAlpha nish.jfIsDigit nish.jfIsHex nish.jfUnitAt
+  calls: nish.isDigit nish.jfIsAlpha nish.jfIsHex nish.jfUnitAt
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   local +4:9 c: i32 (const)
   callee +4:13 jfUnitAt -> @nish.jfUnitAt
   callee +5:7 jfIsAlpha -> @nish.jfIsAlpha
-  callee +5:23 jfIsDigit -> @nish.jfIsDigit
+  callee +5:23 isDigit -> @nish.isDigit
   local +8:9 next: i32 (const)
   callee +9:39 jfIsHex -> @nish.jfIsHex
   callee +9:47 jfUnitAt -> @nish.jfUnitAt
@@ -8436,7 +8434,7 @@ function jfVarchar(s: string, i: i32): i32 -> @nish.jfVarchar
 function jfExpressionEnd(s: string, open: i32): i32 -> @nish.jfExpressionEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
-  calls: nish.jfIsDigit nish.jfStep nish.jfUnitAt nish.jfUnitIndex nish.jfVarchar
+  calls: nish.isDigit nish.jfStep nish.jfUnitAt nish.jfUnitIndex nish.jfVarchar
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   local +5:7 i: i32 (let)
@@ -8457,8 +8455,8 @@ function jfExpressionEnd(s: string, open: i32): i32 -> @nish.jfExpressionEnd
   local +47:13 first: i32 (const)
   callee +47:21 jfUnitAt -> @nish.jfUnitAt
   local +52:11 more: i32 (let)
-  callee +53:40 jfIsDigit -> @nish.jfIsDigit
-  callee +53:50 jfUnitAt -> @nish.jfUnitAt
+  callee +53:40 isDigit -> @nish.isDigit
+  callee +53:48 jfUnitAt -> @nish.jfUnitAt
   local +63:11 next: i32 (const)
   callee +63:18 jfUnitAt -> @nish.jfUnitAt
 function jfIsTemplateLiteral(c: i32): boolean -> @nish.jfIsTemplateLiteral
@@ -8531,6 +8529,10 @@ function jsonFormatValidate(name: string, value: string): i32 -> @nish.jsonForma
   stackSites=0 stackLocals=0
   callee +0:3 jsonFormatCheck -> @nish.jsonFormatCheck
   callee +0:19 jsonFormatId -> @nish.jsonFormatId
+module std/atoms/ascii.ts [package nish]
+function isDigit(code: i32): boolean -> @nish.isDigit [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 module std/collections.ts [package nish]
 struct Map<string, string> (class) size=56 align=8 exported
   field size: i32 index=0 offset=0 initialized
@@ -12225,6 +12227,7 @@ function spanEnd(length: i32, at: i32, count: i32): i32 -> @nish.spanEnd
   local +0:9 room: i32 (const)
   local +4:9 gap: i32 (const)
 module std/json-tokenizer.ts [package nish]
+import isDigit from "nish/atoms/ascii" -> function @nish.isDigit
 import hexValue from "nish/atoms/hex" -> function @nish.hexValue
 import skipBlank from "nish/bytes" -> function @nish.skipBlank
 import skipJsonText from "nish/bytes" -> function @nish.skipJsonText
@@ -12440,9 +12443,6 @@ function jsonTokByteAt(src: u8[], i: i32, end: i32): i32 -> @nish.jsonTokByteAt
 function jsonTokIsBlank(b: i32): boolean -> @nish.jsonTokIsBlank
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function jsonTokIsDigit(b: i32): boolean -> @nish.jsonTokIsDigit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function jsonTokLoad8(src: u8[], i: i32): u64 -> @nish.jsonTokLoad8
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i
@@ -12621,7 +12621,7 @@ function JsonTokenizer.value(this: JsonTokenizer, at: i32): i32 -> @nish.JsonTok
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.fail
   escaping: at
-  calls: nish.JsonTokenizer.fail nish.JsonTokenizer.literal nish.JsonTokenizer.number nish.JsonTokenizer.open nish.JsonTokenizer.string nish.jsonTokIsDigit
+  calls: nish.JsonTokenizer.fail nish.JsonTokenizer.literal nish.JsonTokenizer.number nish.JsonTokenizer.open nish.JsonTokenizer.string nish.isDigit
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTokenizer.fail#0 nish.JsonTokenizer.string#0 nish.JsonTokenizer.number#0 nish.JsonTokenizer.open#0 nish.JsonTokenizer.open#0 nish.JsonTokenizer.literal#0 nish.JsonTokenizer.literal#0 nish.JsonTokenizer.literal#0 nish.JsonTokenizer.fail#0
   stackSites=0 stackLocals=0
   local +0:11 src: u8[] (const)
@@ -12630,7 +12630,7 @@ function JsonTokenizer.value(this: JsonTokenizer, at: i32): i32 -> @nish.JsonTok
   local +7:11 b: i32 (const)
   local +8:11 past: i32 (const)
   callee +10:14 JsonTokenizer.string -> @nish.JsonTokenizer.string
-  callee +12:33 jsonTokIsDigit -> @nish.jsonTokIsDigit
+  callee +12:33 isDigit -> @nish.isDigit
   callee +13:14 JsonTokenizer.number -> @nish.JsonTokenizer.number
   callee +17:16 JsonTokenizer.open -> @nish.JsonTokenizer.open
   callee +19:16 JsonTokenizer.open -> @nish.JsonTokenizer.open
@@ -12658,7 +12658,7 @@ function JsonTokenizer.number(this: JsonTokenizer, at: i32): i32 -> @nish.JsonTo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at
-  calls: nish.JsonTokenizer.emit nish.JsonTokenizer.fail nish.JsonTokenizer.numberRefused nish.jsonTokByteAt nish.jsonTokEightDigits nish.jsonTokIsDigit nish.jsonTokLoad8 nish.jsonTokParseEight
+  calls: nish.JsonTokenizer.emit nish.JsonTokenizer.fail nish.JsonTokenizer.numberRefused nish.isDigit nish.jsonTokByteAt nish.jsonTokEightDigits nish.jsonTokLoad8 nish.jsonTokParseEight
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTokenizer.fail#0 nish.JsonTokenizer.numberRefused#0 nish.JsonTokenizer.numberRefused#0 nish.JsonTokenizer.numberRefused#0 nish.JsonTokenizer.numberRefused#0 nish.JsonTokenizer.fail#0 nish.JsonTokenizer.emit#0
   stackSites=0 stackLocals=0
   local -124:11 src: u8[] (const)
@@ -12676,7 +12676,7 @@ function JsonTokenizer.number(this: JsonTokenizer, at: i32): i32 -> @nish.JsonTo
   local -94:9 mantissa: u64 (let)
   local -93:9 fractionAt: i32 (let)
   local -92:9 run: boolean (let)
-  callee -83:56 jsonTokIsDigit -> @nish.jsonTokIsDigit
+  callee -83:56 isDigit -> @nish.isDigit
   local -82:17 word: u64 (const)
   callee -82:29 jsonTokLoad8 -> @nish.jsonTokLoad8
   callee -81:16 jsonTokEightDigits -> @nish.jsonTokEightDigits
@@ -12684,7 +12684,7 @@ function JsonTokenizer.number(this: JsonTokenizer, at: i32): i32 -> @nish.JsonTo
   local -74:17 digit: i32 (const)
   local -62:13 digit: i32 (const)
   callee -62:26 jsonTokByteAt -> @nish.jsonTokByteAt
-  callee -61:12 jsonTokIsDigit -> @nish.jsonTokIsDigit
+  callee -61:12 isDigit -> @nish.isDigit
   callee -60:16 JsonTokenizer.numberRefused -> @nish.JsonTokenizer.numberRefused
   local -55:9 integral: boolean (let)
   local -54:9 digits: i32 (let)
@@ -12695,7 +12695,7 @@ function JsonTokenizer.number(this: JsonTokenizer, at: i32): i32 -> @nish.JsonTo
   local -39:15 sign: i32 (const)
   local -33:13 digit: i32 (const)
   callee -33:26 jsonTokByteAt -> @nish.jsonTokByteAt
-  callee -32:12 jsonTokIsDigit -> @nish.jsonTokIsDigit
+  callee -32:12 isDigit -> @nish.isDigit
   callee -31:16 JsonTokenizer.numberRefused -> @nish.JsonTokenizer.numberRefused
   local -26:15 d: i32 (const)
   local -11:9 scale: i64 (let)
@@ -12915,7 +12915,7 @@ function JsonTokenizer.unsignedScan(this: JsonTokenizer): boolean -> @nish.JsonT
   local -3:13 billion: u64 (const)
 function JsonTokenizer.isIntegral(this: JsonTokenizer): boolean -> @nish.JsonTokenizer.isIntegral [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.jsonTokByteAt nish.jsonTokDigitsExceed nish.jsonTokIsDigit
+  calls: nish.isDigit nish.jsonTokByteAt nish.jsonTokDigitsExceed
   pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 src: u8[] (const)
@@ -12928,7 +12928,7 @@ function JsonTokenizer.isIntegral(this: JsonTokenizer): boolean -> @nish.JsonTok
   local +16:9 dot: i32 (let)
   local +17:9 last: i32 (let)
   local +19:13 b: i32 (const)
-  callee +22:19 jsonTokIsDigit -> @nish.jsonTokIsDigit
+  callee +22:19 isDigit -> @nish.isDigit
   local +40:11 sign: i32 (const)
   callee +40:23 jsonTokByteAt -> @nish.jsonTokByteAt
   local +41:11 minus: boolean (const)
@@ -12948,7 +12948,7 @@ function JsonTokenizer.numberF64(this: JsonTokenizer): f64 -> @nish.JsonTokenize
   callee +23:17 jsonTokEiselLemire -> @nish.jsonTokEiselLemire
 function JsonTokenizer.numberWalk(this: JsonTokenizer): f64 -> @nish.JsonTokenizer.numberWalk [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.JsonTokenizer.numberSlow nish.jsonTokByteAt nish.jsonTokEiselLemire nish.jsonTokIsDigit nish.jsonTokPowerOfTen
+  calls: nish.JsonTokenizer.numberSlow nish.isDigit nish.jsonTokByteAt nish.jsonTokEiselLemire nish.jsonTokPowerOfTen
   pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTokenizer.numberSlow#0 nish.JsonTokenizer.numberSlow#0 nish.JsonTokenizer.numberSlow#0 nish.JsonTokenizer.numberSlow#0
   stackSites=0 stackLocals=0
   callee +0:14 JsonTokenizer.numberSlow -> @nish.JsonTokenizer.numberSlow
@@ -12965,7 +12965,7 @@ function JsonTokenizer.numberWalk(this: JsonTokenizer): f64 -> @nish.JsonTokeniz
   local +18:9 i: i32 (let)
   callee +23:14 JsonTokenizer.numberSlow -> @nish.JsonTokenizer.numberSlow
   local +28:13 b: i32 (const)
-  callee +29:11 jsonTokIsDigit -> @nish.jsonTokIsDigit
+  callee +29:11 isDigit -> @nish.isDigit
   callee +34:20 JsonTokenizer.numberSlow -> @nish.JsonTokenizer.numberSlow
   local +43:11 scale: i32 (const)
   local +44:9 value: f64 (let)
@@ -14375,6 +14375,7 @@ function jsonTokPowerOfFive(index: i32): u64 -> @nish.jsonTokPowerOfFive
   callee +2600:14 jsonTokW64 -> @nish.jsonTokW64
   callee +2602:14 jsonTokW64 -> @nish.jsonTokW64
 module std/json-number.ts [package nish]
+import isDigit from "nish/atoms/ascii" -> function @nish.isDigit
 const JSON_NUMBER_ERR_SYNTAX: i32 = -10 [exported]
 const JSON_NUMBER_ERR_EXPONENT: i32 = -11 [exported]
 const JSON_NUMBER_ERR_DIVISOR: i32 = -12 [exported]
@@ -14421,9 +14422,6 @@ struct JsonNumberParts<JsonNumberString> (class) size=56 align=8 exported
   method digit -> @nish.JsonNumberParts$$JsonNumberString.digit
   method placeByte -> @nish.JsonNumberParts$$JsonNumberString.placeByte
   method read -> @nish.JsonNumberParts$$JsonNumberString.read
-function jsonNumberIsDigit(c: i32): boolean -> @nish.jsonNumberIsDigit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function JsonNumberString.constructor(this: JsonNumberString, text: string): void -> @nish.JsonNumberString.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: text
@@ -14486,7 +14484,7 @@ function JsonNumberParts<JsonNumberString>.placeByte(this: JsonNumberParts<JsonN
 function JsonNumberParts<JsonNumberString>.read(this: JsonNumberParts<JsonNumberString>, text: JsonNumberString): i32 -> @nish.JsonNumberParts$$JsonNumberString.read [exported method instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.JsonNumberParts$$JsonNumberString.placeByte nish.JsonNumberString.byte nish.JsonNumberString.size nish.jsonNumberDifference nish.jsonNumberIsDigit
+  calls: nish.JsonNumberParts$$JsonNumberString.placeByte nish.JsonNumberString.byte nish.JsonNumberString.size nish.isDigit nish.jsonNumberDifference
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.JsonNumberParts$$JsonNumberString.placeByte#0 nish.JsonNumberParts$$JsonNumberString.placeByte#0
   pointer text: size=8 writesThrough=false captured=false passedTo=nish.JsonNumberString.size#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberString.byte#0 nish.JsonNumberParts$$JsonNumberString.placeByte#1 nish.JsonNumberParts$$JsonNumberString.placeByte#1
   stackSites=0 stackLocals=0
@@ -14498,15 +14496,15 @@ function JsonNumberParts<JsonNumberString>.read(this: JsonNumberParts<JsonNumber
   local -62:11 intStart: i32 (const)
   local -61:11 lead: i32 (const)
   callee -61:23 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  callee -60:20 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee -55:23 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee -55:41 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  callee -60:20 isDigit -> @nish.isDigit
+  callee -55:23 isDigit -> @nish.isDigit
+  callee -55:31 JsonNumberString.byte -> @nish.JsonNumberString.byte
   local -51:11 intLen: i32 (const)
   local -50:9 fracStart: i32 (let)
   local -49:9 fracLen: i32 (let)
   callee -48:18 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  callee -45:23 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee -45:41 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  callee -45:23 isDigit -> @nish.isDigit
+  callee -45:31 JsonNumberString.byte -> @nish.JsonNumberString.byte
   local -35:9 size: u64 (let)
   local -34:9 minus: boolean (let)
   local -31:9 big: boolean (let)
@@ -14514,8 +14512,8 @@ function JsonNumberParts<JsonNumberString>.read(this: JsonNumberParts<JsonNumber
   callee -30:20 JsonNumberString.byte -> @nish.JsonNumberString.byte
   local -27:13 sign: i32 (const)
   callee -27:25 JsonNumberString.byte -> @nish.JsonNumberString.byte
-  callee -22:12 jsonNumberIsDigit -> @nish.jsonNumberIsDigit
-  callee -22:30 JsonNumberString.byte -> @nish.JsonNumberString.byte
+  callee -22:12 isDigit -> @nish.isDigit
+  callee -22:20 JsonNumberString.byte -> @nish.JsonNumberString.byte
   local -18:15 c: i32 (const)
   callee -18:24 JsonNumberString.byte -> @nish.JsonNumberString.byte
   local +5:11 places: i32 (const)

@@ -1423,6 +1423,7 @@ function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32
   callee +0:7 rangesInside -> @nish.rangesInside
   callee +1:15 orderWalk -> @nish.orderWalk
 module std/ui/editor/tokens.ts [package nish]
+import isDigit from "../../atoms/ascii" -> function @nish.isDigit
 import equalBytes from "../../bytes" -> function @nish.equalBytes
 import tryCopyBytes from "../../bytes" -> function @nish.tryCopyBytes
 import bufferClamp from "./buffer" -> function @nish.bufferClamp
@@ -1602,9 +1603,6 @@ function byteIn(bytes: u8[], at: i32, end: i32): i32 -> @nish.byteIn
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at
   pointer bytes: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function isDigit(c: i32): boolean -> @nish.isDigit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function isCapital(c: i32): boolean -> @nish.isCapital [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -2657,6 +2655,10 @@ function TokenWalk.take(this: TokenWalk, at: i32): void -> @nish.TokenWalk.take 
   callee +2:35 LineTokens.startOf -> @nish.LineTokens.startOf
   callee +3:16 bufferPlus -> @nish.bufferPlus
   callee +3:33 LineTokens.endOf -> @nish.LineTokens.endOf
+module std/atoms/ascii.ts [package nish]
+function isDigit(code: i32): boolean -> @nish.isDigit [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 import Suite from "nish/testing" -> struct Suite
 import makeBuffer from "nish/ui/editor/buffer" -> function @nish.makeBuffer
 import Selection from "nish/ui/editor/buffer" -> struct Selection
