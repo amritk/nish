@@ -6,21 +6,9 @@
 // compares the files byte for byte (#3842). No `appendBytes` range here cuts a
 // character, which the two sides do not agree on.
 import { builder } from "nish:string";
+import { failed, textOf } from "./files";
 
 const PATH: string = "build/test/builder_file_text.txt";
-
-const failed = (what: string, r: Result<void, i32>): boolean => {
-  if (r.ok) {
-    return false;
-  }
-  console.error(`${what}: ${r.error}`);
-  return true;
-};
-
-const textOf = (path: string): string => {
-  const r = readFileSync(path);
-  return r.ok ? r.value : `unread: ${r.error}`;
-};
 
 export const main = (): i32 => {
   const out = builder();

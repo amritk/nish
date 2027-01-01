@@ -50,11 +50,10 @@ import {
   linkShard,
   only,
   pickedLinkTests,
-  picks,
+  reportCase,
   root,
   runFixtureUnderNode,
   sectionShard,
-  selects,
   shardJob,
   spawnNish,
   summarise,
@@ -239,6 +238,41 @@ await memAwfySections()
 portabilitySections()
 const linkDealtAway = pickedLinkTests.filter((name) => linkShard(name) !== SHARD)
 await poolLinkSelectedSections()
+
+// `tests/link/builder_file_text` again, natively and under Node, for the file
+// it leaves rather than what it prints (#3842): the link programs check its
+// output, which says nothing about the bytes. It runs where that program does,
+// and is reported as part of it.
+for (const name of pickedLinkTests.filter((n) => n === "builder_file_text" && linkShard(n) === SHARD)) {
+  const entry = path.join(linkDir, name, "main.ts")
+  const exe = path.join(buildDir, `${name}-bytes`)
+  const wrote = path.join(buildDir, `${name}.txt`)
+  const built = spawnNish([entry, "--link", exe, "-o", `${exe}-ir/`], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  const fileFrom = (run) => {
+    fs.rmSync(wrote, { force: true })
+    const ran = run()
+    const bytes = fs.existsSync(wrote) ? fs.readFileSync(wrote) : Buffer.alloc(0)
+    return { ok: ran.status === 0, bytes, said: `exit ${ran.status}, ${bytes.length} bytes\n${ran.stderr}` }
+  }
+  const native = fileFrom(() =>
+    built.status === 0 ? spawnSync(exe, { cwd: root, encoding: "utf8", timeout: 60000 }) : built
+  )
+  const hosted = fileFrom(() => runFixtureUnderNode(entry, "utf8"))
+  reportCase({
+    steps: [
+      {
+        kind: "check",
+        label: `link/${name}: the file a builder writes is the same natively and under Node`,
+        ok: native.ok && hosted.ok && native.bytes.length > 0 && native.bytes.equals(hosted.bytes),
+        detail: `native: ${native.said}\nNode: ${hosted.said}`,
+      },
+    ],
+  })
+}
 await selfHostingSections()
 
 // The end of a sharded run's split: shard 1 names the link programs it dealt
@@ -392,34 +426,5 @@ syncMainSections()
 ciCostSections()
 codeReservationsSections()
 suiteBudgetSections()
-
-// `tests/link/builder_file_text` again, natively and under Node, for the file
-// it leaves rather than what it prints (#3842): the link programs check its
-// output, which says nothing about the bytes.
-if (picks("builderRuntime") && selects("builder_file")) {
-  const entry = path.join(linkDir, "builder_file_text", "main.ts")
-  const exe = path.join(buildDir, "builder_file_text-bytes")
-  const wrote = path.join(buildDir, "builder_file_text.txt")
-  const built = spawnNish([entry, "--link", exe, "-o", `${exe}.ll`], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: 60000,
-  })
-  const fileFrom = (run) => {
-    fs.rmSync(wrote, { force: true })
-    const ran = run()
-    const bytes = fs.existsSync(wrote) ? fs.readFileSync(wrote) : Buffer.alloc(0)
-    return { ok: ran.status === 0, bytes, said: `exit ${ran.status}, ${bytes.length} bytes\n${ran.stderr}` }
-  }
-  const native = fileFrom(() =>
-    built.status === 0 ? spawnSync(exe, { cwd: root, encoding: "utf8", timeout: 60000 }) : built
-  )
-  const hosted = fileFrom(() => runFixtureUnderNode(entry, "utf8"))
-  check(
-    "builder_file_text: the file a builder writes is the same natively and under Node",
-    native.ok && hosted.ok && native.bytes.length > 0 && native.bytes.equals(hosted.bytes),
-    `native: ${native.said}\nNode: ${hosted.said}`
-  )
-}
 
 summarise()
