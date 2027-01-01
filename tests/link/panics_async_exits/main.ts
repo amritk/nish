@@ -5,9 +5,9 @@
 import { sleep } from "nish:async"
 import { bothClosed } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await sleep(1)
   const closed = await bothClosed(-1)
   console.log(`${closed}`)
   return 0
-}
+};

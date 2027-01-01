@@ -18,12 +18,12 @@ const copyLabel = (t: Tally, note: Note): void => {
   t.label = note.text
 }
 
-async function work(tally: Tally, ms: i32): Promise<void> {
+const work = async (tally: Tally, ms: i32): Promise<void> => {
   await sleep(ms)
   copyLabel(tally, new Note(`task ${ms}`))
-}
-export async function main(): Promise<i32> {
+};
+export const main = async (): Promise<i32> => {
   const tally = new Tally()
   spawn(work(tally, 1))
   return 0
-}
+};

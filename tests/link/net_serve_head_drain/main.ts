@@ -11,7 +11,7 @@ import { Router, RouterLimits } from "nish/net/router"
 import { Request, Response, ServeLimits, ServeStats, refuse, serveOn } from "nish/net/serve"
 import { Conn, dial, hangUp, headerOf, readResponse, sendText } from "../net_serve/client"
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     return new Response(200).text("hello page!")
   }
@@ -26,10 +26,10 @@ async function handle(req: Request): Promise<Response> {
     return new Response(200).text("slow")
   }
   return refuse(req)
-}
+};
 
 /** Reads one more chunk; false once the peer has closed. */
-async function more(conn: Conn): Promise<boolean> {
+const more = async (conn: Conn): Promise<boolean> => {
   while (true) {
     const n: i32 = netRead(conn.fd, conn.buf, conn.end, toI32(conn.buf.length) - conn.end)
     if (n === -11) {
@@ -43,10 +43,10 @@ async function more(conn: Conn): Promise<boolean> {
     conn.end += n
     return true
   }
-}
+};
 
 /** Reads one response head and nothing after it: its status line's code and the named fields. */
-async function readHead(conn: Conn): Promise<string> {
+const readHead = async (conn: Conn): Promise<string> => {
   while (true) {
     for (let i: i32 = conn.start; i + 3 < conn.end; i++) {
       if (conn.buf[i] === toU8(13) && conn.buf[i + 1] === toU8(10) && conn.buf[i + 2] === toU8(13) && conn.buf[i + 3] === toU8(10)) {
@@ -61,9 +61,9 @@ async function readHead(conn: Conn): Promise<string> {
       return "closed"
     }
   }
-}
+};
 
-async function client(port: i32, doneFd: i32, signal: i32, signalled: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32, signal: i32, signalled: i32): Promise<void> => {
   const a: Conn = new Conn(8192)
   await dial(a, port)
   await sendText(a, "HEAD /page HTTP/1.1\r\nhost: t\r\n\r\n")
@@ -100,9 +100,9 @@ async function client(port: i32, doneFd: i32, signal: i32, signalled: i32): Prom
   hangUp(a)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/page")
   router.add("POST", "/form")
@@ -128,4 +128,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}`)
   return 0
-}
+};

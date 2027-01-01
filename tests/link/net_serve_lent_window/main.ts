@@ -13,7 +13,7 @@ import { Conn, dial, hangUp, readResponse, sendText } from "../net_serve/client"
 
 const PAIRS: i32 = 3
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     const before: string = req.path()
     await sleep(20)
@@ -23,9 +23,9 @@ async function handle(req: Request): Promise<Response> {
     return new Response(200).text(`fast ${req.path()}`)
   }
   return refuse(req)
-}
+};
 
-async function client(port: i32, doneFd: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32): Promise<void> => {
   const c: Conn = new Conn(65536)
   await dial(c, port)
   for (let i: i32 = 0; i < PAIRS; i++) {
@@ -41,9 +41,9 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   hangUp(c)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/slow/:n")
   router.add("GET", "/fast/:n")
@@ -64,4 +64,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}, failed ${stats.failed}`)
   return 0
-}
+};

@@ -7,7 +7,7 @@ interface Pair {
   second: i32
 }
 
-function catch(p: Pair): i32 {
+const catch = (p: Pair): i32 => {
   return p.first + p.second
 }
 

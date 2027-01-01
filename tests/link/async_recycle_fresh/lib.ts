@@ -50,7 +50,7 @@ const stale = (ints: i32[], floats: f64[], maybe: (string | null)[], n: i32): i3
   return count
 }
 
-export async function task(seen: Seen, n: i32, role: i32): Promise<void> {
+export const task = async (seen: Seen, n: i32, role: i32): Promise<void> => {
   const id = taskId()
   const node = id & 0xffffffff
   const gen = id >> 32
@@ -93,4 +93,4 @@ export async function task(seen: Seen, n: i32, role: i32): Promise<void> {
     seen.dirty += 1
   }
   seen.rounds += 1
-}
+};
