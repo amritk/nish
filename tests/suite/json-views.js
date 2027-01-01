@@ -7,7 +7,7 @@
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
-import { ALLOW_PANICS } from "../allow-panics.js"
+import { withAllowPanics } from "../allow-panics.js"
 import {
   HAS_CLANG,
   NATIVE_RUN_LIMIT,
@@ -178,11 +178,11 @@ export const jsonViewsSections = () => {
     fs.writeFileSync(path.join(dir, "table", "only-random.ts"), RANDOM_PROGRAM)
     fs.writeFileSync(path.join(dir, "index.ts"), INDEX_PROGRAM)
     const link = (nish, entry, exe) =>
-      spawnSync(nish, [path.join(dir, entry), ALLOW_PANICS, "--link", exe, "--profile", "debug"], {
-        cwd: root,
-        encoding: "utf8",
-        ...NATIVE_RUN_LIMIT,
-      })
+      spawnSync(
+        nish,
+        withAllowPanics(nish, [path.join(dir, entry), "--link", exe, "--profile", "debug"]),
+        { cwd: root, encoding: "utf8", ...NATIVE_RUN_LIMIT }
+      )
     const run = (exe) => spawnSync(exe, [], { encoding: "utf8", ...NATIVE_RUN_LIMIT })
 
     for (const [n, mutant] of MUTANTS.entries()) {

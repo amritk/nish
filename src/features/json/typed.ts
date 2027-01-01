@@ -480,6 +480,10 @@ const checkJsonDefaults = (ctx: CheckContext, info: StructInfo): void => {
   }
 }
 
+/** The class `value`, a `new C(...)` the module being checked wrote, builds; null when `C` names none. */
+const jsonClassBuilt = (ctx: CheckContext, value: Node): StructInfo | null =>
+  ctx.program.struct(value.children[0].text)
+
 /**
  * Why a JSON table cannot write the `new C(...)` an optional field is
  * initialized with, or `""` when it can. `jsonDecode` calls the constructor for
@@ -491,12 +495,11 @@ const jsonNoRowDefault = (ctx: CheckContext, field: FieldInfo): string => {
   if (init === null || init.kind !== NodeKind.New || init.children[0].kind !== NodeKind.Ident) {
     return ""
   }
-  const name = init.children[0].text
   if (init.children[2].children.length > 0) {
-    return `\`new ${name}(...)\` is given arguments`
+    return `\`new ${init.children[0].text}(...)\` is given arguments`
   }
   // A name that is no class is refused where the initializer is checked.
-  const made: StructInfo | null = ctx.program.struct(name)
+  const made = jsonClassBuilt(ctx, init)
   if (made === null) {
     return ""
   }
@@ -535,7 +538,7 @@ const jsonDefaultProblem = (
   if (value.children[0].text === "Map") {
     return jsonMapOf(ctx.program, ctx.table, type) !== null ? "" : JSON_NOT_DEFAULT
   }
-  const made: StructInfo | null = ctx.program.struct(value.children[0].text)
+  const made = jsonClassBuilt(ctx, value)
   if (made === null || made.type !== type || value.children[1].children.length > 0) {
     return JSON_NOT_DEFAULT
   }
