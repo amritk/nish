@@ -1,0 +1,8 @@
+PASS  handler: the request arrived
+PASS  handler: the body is whole
+PASS  handler: the length of `body`
+PASS  handler: the bytes of `body`
+PASS  serve: the length of `body`
+PASS  serve: the bytes of `body`
+PASS  serve: the answer, most of it held back in `pending`
+wp68 grow net: 7 passed, 0 failed, 0 skipped

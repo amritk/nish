@@ -1,0 +1,7 @@
+{"functions":[
+{"name":"pick","symbol":"pick","module":"tests/cases/bounds_guard_local_exit.ts","line":6,"panics":[{"kind":"index","line":13,"column":10,"proven":false}]},
+{"name":"stop","symbol":"stop","module":"tests/cases/bounds_guard_local_exit.ts","line":16,"panics":[]},
+{"name":"test","symbol":"test","module":"tests/cases/bounds_guard_local_exit.ts","line":20,"panics":[{"kind":"call","line":20,"column":35,"callee":"pick","via":"index"}]},
+{"name":"(code) => ...","symbol":"pick$arrow0","module":"tests/cases/bounds_guard_local_exit.ts","line":7,"panics":[{"kind":"oom","line":8,"column":17,"allowed":true}]},
+{"name":"$ref.0.fr1.i32.void.0","symbol":"$ref.0.fr1.i32.void.0","module":"tests/cases/bounds_guard_local_exit.ts","line":1,"panics":[]}
+]}
