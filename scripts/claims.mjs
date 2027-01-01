@@ -345,12 +345,16 @@ const mutationAt = (node, source) => {
   return undefined
 }
 
-/** A wrong answer for each type a covered function may answer, made from the right one. */
-const wrongAnswer = (type, answer) => {
+/** The cast that gives an answer of each number type its own type, even one written as a bare literal. */
+const CASTS = { i32: "toI32", i64: "toI64", u32: "toU32", u64: "toU64" }
+
+/** The right and a wrong answer for each type a covered function may answer, as one `?:` on `isWrong`. */
+const wrongWhen = (isWrong, type, answer) => {
   if (type === "boolean") {
-    return `!(${answer})`
+    return `(${isWrong} ? !(${answer}) : ${answer})`
   }
-  return ["i32", "i64", "u32", "u64"].includes(type) ? `(${answer}) ^ 1` : undefined
+  const cast = CASTS[type]
+  return cast === undefined ? undefined : `(${isWrong} ? ${cast}(${answer}) ^ 1 : ${cast}(${answer}))`
 }
 
 /** `text` with every `{ at, end, text }` of `edits` made, none overlapping another. */
@@ -380,14 +384,13 @@ const longArrayMutant = (fn, parameter, source) => {
   const name = parameter.name.getText(source)
   const type = fn.type?.getText(source)
   const edits = answers.map((answer) => {
-    const right = answer.getText(source)
-    const wrong = wrongAnswer(type, right)
-    if (wrong === undefined) {
+    const isWrong = `toI32(${name}.length) > ${LONG_ARRAY}`
+    const text = wrongWhen(isWrong, type, answer.getText(source))
+    if (text === undefined) {
       throw new ToolError(
-        `no long-array mutant for a function that answers ${type}; add its type to wrongAnswer`
+        `no long-array mutant for a function that answers ${type}; add its type to wrongWhen`
       )
     }
-    const text = `(toI32(${name}.length) > ${LONG_ARRAY} ? ${wrong} : ${right})`
     return { at: answer.getStart(source), end: answer.end, text }
   })
   return { edits, change: `wrong once \`${name}\` is longer than ${LONG_ARRAY} bytes` }
@@ -431,17 +434,20 @@ export const mutantsOf = (file, text, name) => {
       text: applyEdits(text, edits),
     })
   }
+  const mutations = []
   const visit = (node) => {
     if (ts.isTypeNode(node)) {
       return
     }
-    const mutation = mutationAt(node, source)
-    if (mutation !== undefined) {
-      add(mutation.at, mutation.change, [mutation], false)
-    }
+    mutations.push(mutationAt(node, source))
     ts.forEachChild(node, visit)
   }
   visit(fn.body)
+  // The tree holds the last `||` of `a || b || c` first; an occurrence counts from the left.
+  const inOrder = mutations.filter((mutation) => mutation !== undefined).toSorted((a, b) => a.at - b.at)
+  for (const mutation of inOrder) {
+    add(mutation.at, mutation.change, [mutation], false)
+  }
   for (const parameter of fn.parameters) {
     if (/^(readonly )?u8\[\]$/.test(parameter.type?.getText(source) ?? "")) {
       const { edits, change } = longArrayMutant(fn, parameter, source)
@@ -615,7 +621,7 @@ const withNeighbours = (names, { files, covered }) => {
   return [...covered.keys()].filter((name) => wanted.has(name))
 }
 
-/** A tree for one worker to break `std/` in. The rest is linked: nish finds both beside its own binary. */
+/** A tree for one worker to break `std/` in. nish finds `std/` and the linked rest from its own path. */
 const copyTree = (root, dir) => {
   fs.mkdirSync(path.join(dir, "build"), { recursive: true })
   fs.copyFileSync(path.join(root, "build/nish"), path.join(dir, "build/nish"))
@@ -726,8 +732,9 @@ const weakClaims = (mutants, { files, covered }, names) => {
   const redundant = []
   for (const { file, claims, imports } of files) {
     const all = imports.map(({ name }) => name).filter((name) => covered.has(name))
-    const partial = all.some((name) => !names.includes(name))
-    if (partial || (names.length < covered.size && all.length === 0)) {
+    // A file that covers no function is judged by a run of every function.
+    const judged = (all.length > 0 ? all : [...covered.keys()]).every((name) => names.includes(name))
+    if (!judged) {
       continue
     }
     for (const name of claims) {

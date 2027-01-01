@@ -1,4 +1,5 @@
 // Copied from vector (https://github.com/amritk/vector), tests/fixtures/prove/ at v0.9.0.
+// Changed here: `answersTheNearest` also says which of two equally near numbers it answers.
 // Copyright (c) 2026 Amrit Kahlon. Used under the MIT License; see claims/LICENSE-vector.
 
 /**
@@ -32,11 +33,17 @@ export const answersACandidate = (largest: i64, truncated: i64, length: i32): bo
   !isInput(largest, truncated, length) ||
   isCandidate(quicPacketNumberDecode(largest, truncated, length), truncated, length)
 
-/** No other packet number that ends in those bytes is nearer to the one expected next. */
+/**
+ * No other packet number that ends in those bytes is nearer to the one
+ * expected next, and of two as near it answers the larger, as the RFC's code does.
+ */
 export const answersTheNearest = (largest: i64, truncated: i64, length: i32, other: i64): boolean => {
   if (!isInput(largest, truncated, length) || !isCandidate(other, truncated, length)) {
     return true
   }
   const expected = largest + 1
-  return distance(quicPacketNumberDecode(largest, truncated, length), expected) <= distance(other, expected)
+  const answer = quicPacketNumberDecode(largest, truncated, length)
+  const near = distance(answer, expected)
+  const far = distance(other, expected)
+  return near < far || (near === far && answer >= other)
 }

@@ -26,6 +26,16 @@ export const deflateBoundHoldsStored = (n: i32): boolean => {
   return bound >= size + (size / 65535 + 1) * 5 + 8
 }
 
+/**
+ * It holds five bytes of framing for every 64 KiB a stored block may carry and
+ * five more for every 16,384 tokens, where the writer ends a block.
+ */
+export const deflateBoundHoldsEveryBlock = (n: i32): boolean => {
+  const bound = toI64(deflateBound(n))
+  const size = toI64(n)
+  return bound < 1 || bound >= size + ((size >> 16) + (size >> 14) + 2) * 5 + 8
+}
+
 /** It holds a 3-bit header, nine bits a byte, the 7-bit end code and the writer's eight bytes of slack. */
 export const fixedBoundHoldsEveryCode = (n: i32): boolean => {
   const bound = toI64(fixedDeflateBound(n))
