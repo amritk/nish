@@ -1384,8 +1384,8 @@ when a **file the command line names** declares it, and the compiler assumes
 nothing about an exported function's arguments from the program's own calls
 (`tests/cases/arr_range_call_exported`, where a C host's `pick(7)` panics).
 An export of a file of the package the command line does not name is
-importable and nothing more: no sidecar lists it, no rule about what may
-cross to a host refuses it, and its symbol is `hidden` and ends in a `$`, so
+importable and nothing more: no sidecar lists it, no rule about the types that
+may cross to a host refuses it, and its symbol is `hidden` and ends in a `$`, so
 no C name spells it (`tests/link/named_files_ir`, `named_files_header`,
 `named_files_type_only`). Naming the file too, `nish api.ts util.ts …`, hands
 a host its exports under their own names, in whichever order the files are
@@ -1484,7 +1484,7 @@ does not collide there; the name is reserved there too, so that a program
 that builds for wasi also builds as a freestanding wasm module. On a wasm
 `--target`, under `--profile wasi`, and in an `--emit-dts` compile, whose
 loader is for the module `scripts/build.sh --profile wasm` or `wasm-host`
-links its IR into, it is
+links its IR into, it is, in a file the command line does not name as well,
 `` `memory` is the name a wasm module exports its linear memory under: an exported function of the program's own package keeps its name as its symbol, so the module would export two things named `memory` and no host could load it; rename it ``
 (NL3038; `tests/cases/reject_export_wasm_memory`,
 `reject_export_wasm_memory_wasi`, `reject_export_wasm_memory_dts`,

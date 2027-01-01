@@ -45,8 +45,8 @@ plain `Float64Array`.
 
 **A host gets the exports of the files you name on the command.** An export of
 a file yours only imports stays inside the program: it is in no file the flags
-below write, and a host cannot link to its name. To hand it out too, name its file as
-well, `nish api.ts util.ts …`, or export a function that calls it from a file
+below write, and a host that links to its name finds no such symbol. To hand it
+out too, name its file as well, `nish api.ts util.ts …`, or export a function that calls it from a file
 you name.
 
 A compile writes the IR and, with these flags, the file each host needs:
