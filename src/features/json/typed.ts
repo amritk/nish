@@ -3270,6 +3270,7 @@ const jsonAddTableMethods = (program: CheckedProgram, table: i32, out: FunctionS
     "openMap",
     "hasKey",
     "entry",
+    "restLost",
     "closeMap",
     "text",
     "stringSpan",

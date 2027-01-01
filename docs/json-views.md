@@ -220,7 +220,8 @@ repair gives up on.
 a constructor makes of an argument is known only by running it, so
 `jsonDecodeTable` refuses an `optional` field with such a default (NL2919). It
 refuses one of `new C()` too where a field of `C` starts as a computed value,
-such as `n: i32 = LIMIT`, or as a number its constructor assigns.
+such as `n: i32 = LIMIT`, or as a number, a string,
+a `boolean` or a `null` its constructor assigns.
 
 The numbers follow the walk the [layout hash](#the-header) takes. Each field
 with such a text takes the next number, and equal texts in two fields take two.

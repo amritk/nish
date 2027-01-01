@@ -21,6 +21,7 @@ import { docObject, softObject } from "./objects";
 import { random } from "./random";
 import { Doc, Soft } from "./shapes";
 import { MI_AT, docTable, docTexts, softTable, softTexts } from "./tables";
+import { tight } from "./tight";
 import { AT_CODE, AT_ERROR, AT_FIRST_ROW, AT_LOG, AT_REPAIRS, AT_ROOT, AT_STOPPED, View, bytes } from "./view";
 
 /** The table's words but for the map key, which differs from run to run. */
@@ -183,5 +184,5 @@ export const main = (): i32 => {
   lowered(64);
   bounds();
   named();
-  return more() ? random() : 1;
+  return more() && tight() ? random() : 1;
 };

@@ -884,6 +884,7 @@ const emitTableRestKey = (
   emitter: Emitter,
   part: JsonPart,
   map: string,
+  base: string,
   duplicate: string,
   loop: string
 ): void => {
@@ -899,7 +900,11 @@ const emitTableRestKey = (
   const text = spanWords(emitter, part, "rawSpan")
   // A value reading stopped inside has no span: the words are still the key's.
   const whole = fn.newBlock("json.rest.whole")
-  jsonBranch(emitter, jsonDecoderOk(emitter, part), whole.label, loop)
+  const lost = fn.newBlock("json.rest.lost")
+  jsonBranch(emitter, jsonDecoderOk(emitter, part), whole.label, lost.label)
+  fn.placeBlock(lost)
+  jsonTableCall(emitter, part, "restLost", [`i32 ${base}`, `i32 ${key.a}`, `i32 ${key.b}`])
+  fn.emit(`br label %${loop}`)
   fn.placeBlock(whole)
   jsonTableCall(emitter, part, "entry", [`i32 ${map}`, `i32 ${key.a}`, `i32 ${key.b}`])
   pushWords(emitter, part, text)
@@ -1012,7 +1017,7 @@ const emitTableRecordBody = (emitter: Emitter, part: JsonPart): void => {
 
   fn.placeBlock(unknown)
   if (restField !== null) {
-    emitTableRestKey(emitter, part, restMap, duplicate.label, loop.label)
+    emitTableRestKey(emitter, part, restMap, restBase, duplicate.label, loop.label)
   } else {
     const policy = jsonUnknownPolicy(info)
     if (coerce) {

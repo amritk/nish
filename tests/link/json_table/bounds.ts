@@ -114,13 +114,13 @@ const agreeSoft = (name: string, text: string, maxMapKeys: i32, maxWords: i32): 
   const c = new JsonCoerceDecoder(json, 0, n, new JsonLimits());
   c.d.maxMapKeys = maxMapKeys;
   const code = jsonDecodeCoerce(c, new SoftKeys());
-  const object = `${code}, stopped ${c.stopped} at ${c.errorAt}, keyword ${c.d.failedKeyword}`;
+  const object = `${code}, stopped ${c.stopped} at ${c.errorAt}, repairs ${c.repairCount}, keyword ${c.d.failedKeyword}`;
   const e = new JsonCoerceDecoder(json, 0, n, new JsonLimits());
   e.d.maxMapKeys = maxMapKeys;
   const out = new JsonTable<SoftKeys>();
   out.maxWords = maxWords;
   const answer = jsonDecodeTableCoerce(e, out);
-  const table = `${answer}, stopped ${out.words[AT_STOPPED]} at ${e.errorAt}, keyword ${e.d.failedKeyword}`;
+  const table = `${answer}, stopped ${out.words[AT_STOPPED]} at ${e.errorAt}, repairs ${e.repairCount}, keyword ${e.d.failedKeyword}`;
   console.log(`${name}: ${table}`);
   if (table !== object) {
     console.log(`  DIFFERS: ${object}`);
@@ -217,6 +217,12 @@ const windows = (n: i32): void => {
   console.log(`${n} windows: ${code}, in time ${Date.now() - start < 4000}`);
 };
 
+/** A rest key whose value is cut or misspelt: when the key was given before, that is the first error. */
+const restAgain = (text: string): void => {
+  agree(text, text, 99, 1000);
+  agreeSoft(`coerce, ${text}`, text, 99, 1000);
+};
+
 /** Runs every check of this file. */
 export const bounds = (): void => {
   agree("rest key repeated at the key limit", '{"m":{},"p":1,"p":2}', 1, 1000);
@@ -224,6 +230,14 @@ export const bounds = (): void => {
   agree("map key repeated past the key limit", '{"m":{"p":1,"p":2}}', 1, 1000);
   agree("repeated key in a small table", '{"m":{"p":1,"p":2}}', 9, 60);
   agree("constraint after a repeated key", '{"m":{"p":1,"p":2},"n":1}', 9, 1000);
+  restAgain('{"m":{},"p":1,"p":[1,');
+  restAgain('{"m":{},"p":1,"p":tru}');
+  restAgain('{"m":{},"p":1,"p":');
+  restAgain('{"m":{},"q":0,"p\\n":1,"\\u0070\\u000a":[1,');
+  restAgain('{"m":{},"a":0,"b":0,"c":0,"d":0,"e":0,"f":0,"g":0,"h":0,"i":0,"j":0,"j":tru}');
+  restAgain('{"m":{},"p":1,"q":[1,');
+  restAgain('{"m":{"p":1,"p":[1,');
+  restAgain('{"m":{"p":1,"p":tru}}');
   agreeSoft("coerce, rest key repeated at the key limit", '{"m":{},"p":1,"p":2}', 1, 1000);
   agreeSoft("coerce, repeated key in a small table", '{"m":{"p":1,"p":2}}', 9, 60);
   agreeSoft("coerce, constraint after a repeated key", '{"m":{"p":1,"p":2},"n":1}', 9, 1000);

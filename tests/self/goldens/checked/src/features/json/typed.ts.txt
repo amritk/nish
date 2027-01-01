@@ -6133,9 +6133,9 @@ function jsonAddTableMethods(program: CheckedProgram, table: i32, out: FunctionS
   local -2:11 method: FunctionSig | null (const)
   callee -2:20 StructInfo.method -> @StructInfo.method
   local +3:9 calls: string[] (const)
-  local +32:14 name: string (const)
-  local +33:11 method: FunctionSig | null (const)
-  callee +33:20 StructInfo.method -> @StructInfo.method
+  local +33:14 name: string (const)
+  local +34:11 method: FunctionSig | null (const)
+  callee +34:20 StructInfo.method -> @StructInfo.method
 function jsonRouteCallees(program: CheckedProgram, table: TypeTable, sig: FunctionSig): FunctionSig[] -> @jsonRouteCallees [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonRouteNames

@@ -5317,14 +5317,14 @@ function emitTableUnwrapBody(emitter: Emitter, part: JsonPart, info: StructInfo)
   callee +4:7 storeWords -> @storeWords
   callee +4:44 tableField -> @tableField
   callee +7:3 IRFunction.emit -> @IRFunction.emit
-function emitTableRestKey(emitter: Emitter, part: JsonPart, map: string, duplicate: string, loop: string): void -> @emitTableRestKey
+function emitTableRestKey(emitter: Emitter, part: JsonPart, map: string, base: string, duplicate: string, loop: string): void -> @emitTableRestKey
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via spanWords
   escaping: duplicate loop
   calls: IRFunction.emit IRFunction.newBlock IRFunction.placeBlock decoderCall jsonBranch jsonDecoderOk jsonTableCall nish_str_concat pushWords spanWords
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=spanWords#0 jsonTableCall#0 jsonBranch#0 jsonBranch#0 decoderCall#0 spanWords#0 jsonBranch#0 jsonDecoderOk#0 jsonTableCall#0 pushWords#0
-  pointer part: size=64 writesThrough=false captured=false passedTo=spanWords#1 jsonTableCall#1 decoderCall#1 spanWords#1 jsonDecoderOk#1 jsonTableCall#1 pushWords#1
-  stackSites=3 stackLocals=0
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=spanWords#0 jsonTableCall#0 jsonBranch#0 jsonBranch#0 decoderCall#0 spanWords#0 jsonBranch#0 jsonDecoderOk#0 jsonTableCall#0 jsonTableCall#0 pushWords#0
+  pointer part: size=64 writesThrough=false captured=false passedTo=spanWords#1 jsonTableCall#1 decoderCall#1 spanWords#1 jsonDecoderOk#1 jsonTableCall#1 jsonTableCall#1 pushWords#1
+  stackSites=4 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 key: JsonWords (const)
   callee +1:15 spanWords -> @spanWords
@@ -5343,12 +5343,17 @@ function emitTableRestKey(emitter: Emitter, part: JsonPart, map: string, duplica
   callee +9:16 spanWords -> @spanWords
   local +11:9 whole: IRBlock (const)
   callee +11:17 IRFunction.newBlock -> @IRFunction.newBlock
-  callee +12:3 jsonBranch -> @jsonBranch
-  callee +12:23 jsonDecoderOk -> @jsonDecoderOk
-  callee +13:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +14:3 jsonTableCall -> @jsonTableCall
-  callee +15:3 pushWords -> @pushWords
+  local +12:9 lost: IRBlock (const)
+  callee +12:16 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +13:3 jsonBranch -> @jsonBranch
+  callee +13:23 jsonDecoderOk -> @jsonDecoderOk
+  callee +14:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +15:3 jsonTableCall -> @jsonTableCall
   callee +16:3 IRFunction.emit -> @IRFunction.emit
+  callee +17:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +18:3 jsonTableCall -> @jsonTableCall
+  callee +19:3 pushWords -> @pushWords
+  callee +20:3 IRFunction.emit -> @IRFunction.emit
 function emitTableRecordBody(emitter: Emitter, part: JsonPart): void -> @emitTableRecordBody
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

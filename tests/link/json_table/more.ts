@@ -23,7 +23,7 @@ import { AT_CODE, AT_ERROR, AT_HASH, AT_ROOT, View, bytes, quoted } from "./view
 const moreTexts = (): string[] => ["more", "0", "null", "0", "in", "0", "null"];
 const moreSoftTexts = (): string[] => ["more", "0", "null", "0", "in", "0", "null", "side", "null"];
 
-const listOf = (v: View, row: i32, width: i32, item: (v: View, at: i32) => string): string => {
+export const listOf = (v: View, row: i32, width: i32, item: (v: View, at: i32) => string): string => {
   const out: string[] = [];
   for (let i: i32 = 0; i < v.word(row); i += 1) {
     out.push(item(v, row + width + i * width));
@@ -32,7 +32,7 @@ const listOf = (v: View, row: i32, width: i32, item: (v: View, at: i32) => strin
 };
 
 /** A map's entries, each `width` words with its key, and how many its index loses. */
-const mapOf = (v: View, row: i32, width: i32, value: (v: View, at: i32) => string): string => {
+export const mapOf = (v: View, row: i32, width: i32, value: (v: View, at: i32) => string): string => {
   const out: string[] = [];
   for (let i: i32 = 0; i < v.word(row); i += 1) {
     const at = row + 2 + i * width;
@@ -41,13 +41,13 @@ const mapOf = (v: View, row: i32, width: i32, value: (v: View, at: i32) => strin
   return `{${out.join(" ")}} ${v.lost(row, width)}`;
 };
 
-const word = (v: View, at: i32): string => `${v.word(at)}`;
+export const word = (v: View, at: i32): string => `${v.word(at)}`;
 const u32At = (v: View, at: i32): string => `${v.u32(at)}`;
 const i64At = (v: View, at: i32): string => `${v.i64(at)}`;
 const u64At = (v: View, at: i32): string => `${v.u64(at)}`;
-const textAt = (v: View, at: i32): string => v.quoted(at);
+export const textAt = (v: View, at: i32): string => v.quoted(at);
 const textOrNullAt = (v: View, at: i32): string => v.nullable(at);
-const innerAt = (v: View, at: i32): string => (v.word(at) === 0 ? "null" : inner(v, v.word(at)));
+export const innerAt = (v: View, at: i32): string => (v.word(at) === 0 ? "null" : inner(v, v.word(at)));
 const eventAt = (v: View, at: i32): string => event(v, v.word(at));
 const i32sAt = (v: View, at: i32): string => listOf(v, v.word(at), 1, word);
 const textsOrNullAt = (v: View, at: i32): string => (v.word(at) === 0 ? "null" : listOf(v, v.word(at), 2, textAt));
@@ -92,13 +92,13 @@ const moreSoftTable = (v: View): string => {
   return parts.join("\n  ");
 };
 
-const items = (out: string[]): string => `[${out.join(" ")}]`;
+export const items = (out: string[]): string => `[${out.join(" ")}]`;
 const hue = (h: Hue): string => (h === Hue.Red ? "0" : "1");
-const tone = (t: Tone): string => (t === Tone.Soft ? "0" : t === Tone.Loud ? "1" : "2");
-const i32s = (xs: i32[]): string => items(xs.map((x: i32): string => `${x}`));
-const texts = (xs: string[]): string => items(xs.map((x: string): string => quoted(x)));
-const innerText = (o: Inner | null): string => (o === null ? "null" : `{${o.n} ${quoted(o.s)}}`);
-const softInnerText = (o: SoftInner | null): string => (o === null ? "null" : `{${o.n} ${quoted(o.s)}}`);
+export const tone = (t: Tone): string => (t === Tone.Soft ? "0" : t === Tone.Loud ? "1" : "2");
+export const i32s = (xs: i32[]): string => items(xs.map((x: i32): string => `${x}`));
+export const texts = (xs: string[]): string => items(xs.map((x: string): string => quoted(x)));
+export const innerText = (o: Inner | null): string => (o === null ? "null" : `{${o.n} ${quoted(o.s)}}`);
+export const softInnerText = (o: SoftInner | null): string => (o === null ? "null" : `{${o.n} ${quoted(o.s)}}`);
 
 const eventText = (e: Event): string => {
   switch (e.kind) {
@@ -134,7 +134,7 @@ const softShapeText = (s: SoftShape | null): string => {
 };
 
 /** A map's entries as `mapOf` writes them, with none lost. */
-const entries = <T>(m: Map<string, T>, value: (x: T) => string): string => {
+export const entries = <T>(m: Map<string, T>, value: (x: T) => string): string => {
   const out: string[] = [];
   for (const k of m.keys()) {
     out.push(quoted(k));
@@ -154,7 +154,7 @@ const u64Text = (x: u64): string => `${x}`;
 const rawText = (x: JsonRaw): string => quoted(x.text());
 const numberText = (x: JsonNumber): string => quoted(x.text());
 const textsOrNull = (xs: string[] | null): string => (xs === null ? "null" : texts(xs));
-const i32MapText = (m: Map<string, i32>): string => entries(m, i32Text);
+export const i32MapText = (m: Map<string, i32>): string => entries(m, i32Text);
 
 const moreObject = (o: More): string => {
   const parts: string[] = [

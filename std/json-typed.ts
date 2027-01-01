@@ -4083,6 +4083,35 @@ export class JsonTableWriter {
   }
 
   /**
+   * Looks among the entries of a rest map for a key whose value failed. The
+   * map takes nothing for such a key, so `closeMap` never sees it, and a key
+   * given twice is an error that comes before its value's.
+   *
+   * @param base What `mark` answered when the map was opened.
+   * @param at Where the key starts.
+   * @param word Its length and marks.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeTable`, src/features/json/table.ts.
+   */
+  restLost(base: i32, at: i32, word: i32): void {
+    const { stack, top: end } = this
+    // Hashes first: unescaping one long key against every entry would cost their product.
+    const hash: i32 = this.hash(0, at, word)
+    for (let i: i32 = base; i >= 0 && i < end && i < JSON_TABLE_MAX_WORDS; i += 4) {
+      if (i + 1 >= toI32(stack.length)) {
+        return
+      }
+      const key: i32 = stack[i]
+      const marks: i32 = stack[i + 1]
+      if (this.hash(0, key, marks) === hash && this.same(at, word, key, marks)) {
+        this.recheck = true
+        return
+      }
+    }
+  }
+
+  /**
    * Closes a map: writes the entries pushed since `base` as one row, then an
    * index of their hashes when there are more than eight.
    *
@@ -5041,8 +5070,8 @@ export class JsonTable<T> {
    * The most words the table may take, 268435456 (1 GiB) unless set lower;
    * past it the decoding answers `JSON_DECODE_TABLE_LIMIT`. The decoder keeps
    * as many again beside it for the lists and maps that are open, and while it
-   * decodes a body that gives a map key twice, at most eight times as many for
-   * the keys.
+   * decodes a body that gives a map key twice or has more keys than
+   * `maxMapKeys`, at most eight times as many for the keys.
    */
   maxWords: i32 = JSON_TABLE_MAX_WORDS
   /** What the decoder writes the table with. */

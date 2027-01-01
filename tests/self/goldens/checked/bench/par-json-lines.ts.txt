@@ -3417,6 +3417,7 @@ struct JsonTableWriter (class) size=120 align=8 exported
   method openMap -> @nish.JsonTableWriter.openMap
   method hasKey -> @nish.JsonTableWriter.hasKey
   method entry -> @nish.JsonTableWriter.entry
+  method restLost -> @nish.JsonTableWriter.restLost
   method closeMap -> @nish.JsonTableWriter.closeMap
   method scan -> @nish.JsonTableWriter.scan
   method index -> @nish.JsonTableWriter.index
@@ -4952,6 +4953,22 @@ function JsonTableWriter.entry(this: JsonTableWriter, map: i32, at: i32, word: i
   callee +0:5 JsonTableWriter.push -> @nish.JsonTableWriter.push
   callee +1:5 JsonTableWriter.push -> @nish.JsonTableWriter.push
   callee +3:7 JsonTableWriter.remember -> @nish.JsonTableWriter.remember
+function JsonTableWriter.restLost(this: JsonTableWriter, base: i32, at: i32, word: i32): void -> @nish.JsonTableWriter.restLost [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: at base word
+  calls: nish.JsonTableWriter.hash nish.JsonTableWriter.same
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.hash#0 nish.JsonTableWriter.hash#0 nish.JsonTableWriter.same#0
+  stackSites=0 stackLocals=0
+  local -10:11 stack: i32[] (const)
+  local -10:20 end: i32 (const)
+  local -8:11 hash: i32 (const)
+  callee -8:23 JsonTableWriter.hash -> @nish.JsonTableWriter.hash
+  local -7:14 i: i32 (let)
+  local -3:13 key: i32 (const)
+  local -2:13 marks: i32 (const)
+  callee -1:11 JsonTableWriter.hash -> @nish.JsonTableWriter.hash
+  callee -1:48 JsonTableWriter.same -> @nish.JsonTableWriter.same
 function JsonTableWriter.closeMap(this: JsonTableWriter, base: i32, width: i32): i32 -> @nish.JsonTableWriter.closeMap [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

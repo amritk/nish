@@ -11817,6 +11817,7 @@ declare noundef i32 @nish.JsonTableWriter.closeList(%struct.JsonTableWriter* nou
 declare noundef i32 @nish.JsonTableWriter.openMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
 declare noundef zeroext i1 @nish.JsonTableWriter.hasKey(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare void @nish.JsonTableWriter.entry(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
+declare void @nish.JsonTableWriter.restLost(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.JsonTableWriter.closeMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
 declare noundef nonnull align 8 i8* @nish.JsonTableWriter.text(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
 declare void @nish.JsonTableWriter.stringSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0

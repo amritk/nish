@@ -19,7 +19,7 @@ import { AT_CODE, AT_ERROR, AT_LOG, AT_REPAIRS, AT_ROOT, AT_STOPPED, View, bytes
 
 const ROUNDS: i32 = 6000;
 
-/** Each key with the kind of value it takes, in the letters `Draw.value` reads. */
+/** Each key with the kind of value it takes, in the letters `Draw.value` reads, where `=` comes before the values themselves. */
 const DOC_KEYS: string =
   "A:i b:u c:l d:u e:f f:b s:s t:S tn:S inner:o link:O num:f raw:x xi:[i xu:[u xb:[b xl:[l xq:[u xf:[f xs:[s " +
   "xz:[s ins:[o tone:t tones:[t mi:{i mb:{b mf:{f ms:{s mc:{o mz:{i ev:v evs:[v names:w more:x";
@@ -33,11 +33,11 @@ const JUNK: string =
   '[1,"a"] {"a":{"b":[1]}} "\\u00e9\\n" "\\ud83d\\ude00" [ 1 tru "';
 const NAMES: string = 'a b c é \\u0061 \\u00e9 a\\/b 200 longer-key $ref ab';
 
-const split = (words: string): string[] => {
+export const split = (words: string, by: i32): string[] => {
   const out: string[] = [];
   let from: i32 = 0;
   for (let i: i32 = 0; i < toI32(words.length); i += 1) {
-    if (words.charCodeAt(i) === 32) {
+    if (words.charCodeAt(i) === by) {
       out.push(words.slice(from, i));
       from = i + 1;
     }
@@ -66,54 +66,58 @@ export class Draw {
     return n > 0 ? toI32(x % toU32(n)) : 0;
   }
 
-  pick(words: string): string {
-    const all = split(words);
+  pick(words: string, by: i32): string {
+    const all = split(words, by);
     const i = this.below(toI32(all.length));
     return i >= 0 && i < toI32(all.length) ? all[i] : "";
   }
 
   value(kind: string): string {
     if (this.below(this.wrong) === 0) {
-      return this.pick(JUNK);
+      return this.pick(JUNK, 32);
     }
     const inner = kind.slice(1);
     switch (kind.charCodeAt(0)) {
       case 105:
-        return this.pick("0 1 -1 2147483647 -2147483648 42");
+        return this.pick("0 1 -1 2147483647 -2147483648 42", 32);
       case 117:
-        return this.pick("0 1 7 4294967295");
+        return this.pick("0 1 7 4294967295", 32);
       case 108:
-        return this.pick("0 -1 9223372036854775807 -9223372036854775808");
+        return this.pick("0 -1 9223372036854775807 -9223372036854775808", 32);
       case 102:
-        return this.pick("0 -0.5 1e3 2.25 1.10 0.1");
+        return this.pick("0 -0.5 1e3 2.25 1.10 0.1", 32);
       case 98:
-        return this.pick("true false");
+        return this.pick("true false", 32);
       case 83:
         return this.below(4) === 0 ? "null" : this.value("s");
       case 115:
-        return this.pick('"" "x" "text" "é" "q\\"q" "\\u00e9\\n" "a-longer-text"');
+        return this.pick('"" "x" "text" "é" "q\\"q" "\\u00e9\\n" "a-longer-text"', 32);
       case 120:
-        return this.pick('null 1.50 "r" [1,{"a":2}] {"k":"\\u0041"} true');
+        return this.pick('null 1.50 "r" [1,{"a":2}] {"k":"\\u0041"} true', 32);
       case 116:
-        return this.pick("0 1 2");
+        return this.pick("0 1 2", 32);
       case 79:
         return this.below(4) === 0 ? "null" : this.value("o");
       case 111:
-        return this.pick('{"n":1} {"n":2,"s":"i"} {"s":"\\n","n":3} {"n":4,"s":""}');
+        return this.pick('{"n":1} {"n":2,"s":"i"} {"s":"\\n","n":3} {"n":4,"s":""}', 32);
       case 118:
-        return this.pick('{"type":"Open","path":"/a"} {"type":"Close","code":7} {"type":"Close","code":8} {"type":"Open","path":""}');
+        return this.pick('{"type":"Open","path":"/a"} {"type":"Close","code":7} {"type":"Close","code":8} {"type":"Open","path":""}', 32);
       case 119:
-        return this.pick('null "one" ["a","b"] [] "\\u00e9"');
+        return this.pick('null "one" ["a","b"] [] "\\u00e9"', 32);
       case 103:
-        return this.pick('null {"part":"r","n":4} {"part":"","s":"x"} {"n":1,"part":"r"}');
+        return this.pick('null {"part":"r","n":4} {"part":"Square","s":"x"} {"n":1,"part":"r"}', 32);
       case 104:
-        return this.pick('"red" "b\\u00fc" "bü"');
+        return this.pick('"red" "b\\u00fc" "bü"', 32);
       case 107:
-        return this.pick('{"n":4} {} {"zz":[1,{}],"n":5} {"n":6,"zz":1}');
+        return this.pick('{"n":4} {} {"zz":[1,{}],"n":5} {"n":6,"zz":1}', 32);
       case 114:
-        return this.pick('{"$ref":"#/a"} {"n":2} {"$ref":null,"n":3} {"n":4,"$ref":"\\u0023"} {}');
+        return this.pick('{"$ref":"#/a"} {"n":2} {"$ref":null,"n":3} {"n":4,"$ref":"\\u0023"} {}', 32);
       case 78:
         return this.below(4) === 0 ? "null" : this.value("[s");
+      case 63:
+        return this.below(4) === 0 ? "null" : this.value(inner);
+      case 61:
+        return this.pick(inner, 124);
       case 91:
         return this.list(inner);
       default:
@@ -136,7 +140,7 @@ export class Draw {
     const n = big ? 9 + this.below(30) : this.below(4);
     for (let i: i32 = 0; i < n; i += 1) {
       const repeat = this.below(big ? 400 : 8) === 0;
-      out.push(`"${repeat ? this.pick(NAMES) : `k${i}`}":${this.value(kind)}`);
+      out.push(`"${repeat ? this.pick(NAMES, 32) : `k${i}`}":${this.value(kind)}`);
     }
     return `{${out.join(",")}}`;
   }
@@ -144,7 +148,7 @@ export class Draw {
   /** An object of `keys`, some left out, some twice, sometimes cut short. */
   document(keys: string, required: string): string {
     const out: string[] = [];
-    for (const entry of split(keys)) {
+    for (const entry of split(keys, 32)) {
       const colon = entry.indexOf(":");
       const key = entry.slice(0, colon);
       const kept = required.includes(` ${key} `) ? this.below(150) !== 0 : this.below(3) !== 0;
@@ -152,7 +156,7 @@ export class Draw {
         out.push(`"${key}":${this.value(entry.slice(colon + 1))}`);
       }
       if (this.below(300) === 0) {
-        out.push(`"${key}":${this.pick(JUNK)}`);
+        out.push(`"${key}":${this.pick(JUNK, 32)}`);
       }
     }
     const text = `{${out.join(this.below(5) === 0 ? " , " : ",")}}`;

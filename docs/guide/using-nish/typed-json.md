@@ -897,7 +897,7 @@ decode into objects with `jsonDecode` when this program uses the values.
   before you decode a body you do not trust: past it the answer is
   `JSON_DECODE_TABLE_LIMIT`. While it runs, the decoder can use as many words
   again, and up to eight times as many more for a body that gives a map key
-  twice.
+  twice or has more keys in one map than `maxMapKeys`.
 - **A table can be decoded into again**, and reuses its words.
 
 The compiler refuses two kinds of table (NL2919):
@@ -907,7 +907,8 @@ The compiler refuses two kinds of table (NL2919):
 - **An optional field whose default needs a constructor to run**: `new C(...)`
   with arguments, or `new C()` where a field of `C` starts as anything but a
   literal, an enum member, `[]`, `new Map()` or a `new` with no arguments. A
-  constructor that assigns `7` is refused, and so is the initializer
+  constructor that gives a field its value is refused, whether that is `7`,
+  `"x"` or `null`, and so is the initializer
   `n: i32 = LIMIT` or `n: i32 = 3 + 4`. Write the value there as a literal,
   `n: i32 = 7`.
 

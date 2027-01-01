@@ -1801,7 +1801,7 @@ class JsonTable<T>
 | Member | |
 | --- | --- |
 | `new JsonTable<T>()` | An empty table. Its maps are indexed under a key derived from the program's random key, so the key the table carries does not tell what the program's own maps are keyed with. |
-| `maxWords: i32` | The most words the table may take, 268435456 (1 GiB) unless set lower; past it the decoding answers `JSON_DECODE_TABLE_LIMIT`. The decoder keeps as many again beside it for the lists and maps that are open, and while it decodes a body that gives a map key twice, at most eight times as many for the keys. |
+| `maxWords: i32` | The most words the table may take, 268435456 (1 GiB) unless set lower; past it the decoding answers `JSON_DECODE_TABLE_LIMIT`. The decoder keeps as many again beside it for the lists and maps that are open, and while it decodes a body that gives a map key twice or has more keys than `maxMapKeys`, at most eight times as many for the keys. |
 | `readonly of: T \| null` | Always null: it ties a table to its class, so a `JsonTable<A>` is not a `JsonTable<B>`. |
 | `source: u8[]` | The JSON it was decoded from, which its strings point into. |
 | `used: i32` | How many of `words` the table takes. |

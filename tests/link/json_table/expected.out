@@ -124,9 +124,25 @@ rest key past the key limit: -25 at 14, keyword 0
 map key repeated past the key limit: -25 at 12, keyword 0
 repeated key in a small table: -23 at 12, keyword 0
 constraint after a repeated key: -23 at 12, keyword 0
-coerce, rest key repeated at the key limit: 0, stopped 0 at 14, keyword 0
-coerce, repeated key in a small table: 0, stopped -23 at 12, keyword 0
-coerce, constraint after a repeated key: 0, stopped -23 at 12, keyword 0
+{"m":{},"p":1,"p":[1,: -23 at 14, keyword 0
+coerce, {"m":{},"p":1,"p":[1,: 0, stopped -2 at 14, repairs 1, keyword 0
+{"m":{},"p":1,"p":tru}: -23 at 14, keyword 0
+coerce, {"m":{},"p":1,"p":tru}: 0, stopped -1 at 14, repairs 1, keyword 0
+{"m":{},"p":1,"p":: -23 at 14, keyword 0
+coerce, {"m":{},"p":1,"p":: 0, stopped -2 at 14, repairs 1, keyword 0
+{"m":{},"q":0,"p\n":1,"\u0070\u000a":[1,: -23 at 22, keyword 0
+coerce, {"m":{},"q":0,"p\n":1,"\u0070\u000a":[1,: 0, stopped -2 at 22, repairs 1, keyword 0
+{"m":{},"a":0,"b":0,"c":0,"d":0,"e":0,"f":0,"g":0,"h":0,"i":0,"j":0,"j":tru}: -23 at 68, keyword 0
+coerce, {"m":{},"a":0,"b":0,"c":0,"d":0,"e":0,"f":0,"g":0,"h":0,"i":0,"j":0,"j":tru}: 0, stopped -1 at 68, repairs 1, keyword 0
+{"m":{},"p":1,"q":[1,: -2 at 21, keyword 0
+coerce, {"m":{},"p":1,"q":[1,: 0, stopped -2 at 21, repairs 0, keyword 0
+{"m":{"p":1,"p":[1,: -23 at 12, keyword 0
+coerce, {"m":{"p":1,"p":[1,: 0, stopped -23 at 12, repairs 0, keyword 0
+{"m":{"p":1,"p":tru}}: -23 at 12, keyword 0
+coerce, {"m":{"p":1,"p":tru}}: 0, stopped -23 at 12, repairs 0, keyword 0
+coerce, rest key repeated at the key limit: 0, stopped 0 at 14, repairs 2, keyword 0
+coerce, repeated key in a small table: 0, stopped -23 at 12, repairs 0, keyword 0
+coerce, constraint after a repeated key: 0, stopped -23 at 12, repairs 0, keyword 0
 past the limit: -28, words 0 0 0, 0 0 0
 a list past the limit: 6 of 6 limited, in time true
 a counted list past the limit: -28, failed 0
@@ -141,6 +157,23 @@ tags: 0, 0 and 0, hashes differ true
 more soft: four defaults agree true
 more: 600 prefixes agree, 1 whole
 more soft: 604 prefixes agree, 604 whole
-more: 3000 documents agree, 525 whole
+more: 3000 documents agree, 640 whole
 more soft: 3000 documents agree, 3000 whole
+tight pattern: -27 at 8, keyword 8; soft 8 -27 8 2
+tight format on a field that may be null: -27 at 8, keyword 9; soft 8 -27 9 2
+tight null past a format: 0 at -1, keyword 0; soft 12 -24 0 2
+tight enum: -27 at 8, keyword 10; soft 8 -27 10 2
+tight enum of i32: -27 at 9, keyword 10; soft 9 -27 10 2
+tight const: -27 at 8, keyword 11; soft 8 -27 11 2
+tight exclusiveMinimum: -27 at 8, keyword 3; soft 8 -27 3 2
+tight exclusiveMaximum: -27 at 8, keyword 4; soft 8 -27 4 2
+tight multipleOf: -27 at 8, keyword 5; soft 8 -27 5 2
+tight multipleOf of i32: -27 at 8, keyword 5; soft 8 -27 5 2
+tight maxItems: -27 at 8, keyword 13; soft 8 -27 13 2
+tight minItems on a list that may be null: -27 at 8, keyword 12; soft 8 -27 12 2
+tight maxItems on a list that may be null: -27 at 8, keyword 13; soft 8 -27 13 2
+tight minProperties on a map that may be null: -27 at 9, keyword 15; soft 9 -27 15 2
+tight maxProperties: -27 at 9, keyword 16; soft 9 -27 16 2
+tight: 3000 documents agree, 609 whole
+tight soft: 3000 documents agree, 3000 whole
 random: 6000 documents agree: 4258 whole, 1742 stopped, 285 of them at a repeated key
