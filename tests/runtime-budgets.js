@@ -1760,8 +1760,13 @@ export const HTTP3_SERVER_START_BYTES = 16435968
  *
  * Moved to **189,088 bytes** (+8) by the count of walks `bufferBlocked` makes
  * (#4098), which `link/net_quic_recovery` reads to pin that a packet costs none.
+ *
+ * Moved to **189,272 bytes** (+184) by `QuicStream.ackedTop`, eight bytes in
+ * each of the 23 stream records a slot is built with: the end of the bytes
+ * acknowledged past one still owed, which is where the marks of a send buffer
+ * stop, so a stream acknowledged in order marks none.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 189088
+export const HTTP3_SERVER_SLOT_BYTES = 189272
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from
