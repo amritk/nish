@@ -51,7 +51,7 @@ Until then the harness lists it under "No code to run yet".
 | Datagram in to answer out (`answer-time`) | `server` | At the server with 128 clients, from reading an input to sending its answer, less the wait until the tick is due, p50 and p99 | p50 900 µs, p99 2700 µs, S14's baseline; S16 has to lower it | S14 |
 | Datagram out to answer in (`round-trip`) | `server` | At the client, from sending an input to its answer, less the same wait. It also sees what a relay adds | recorded, no budget | S14 |
 | Clients a core holds (`clients-a-core`) | `server` | At 64 Hz before p99 lateness passes 1 ms or the p99 round trip passes a tick, traffic included | 48, S14's baseline; S16 has to raise it | S14 |
-| Big scene: loop-thread time a frame (`big-loop-thread`) | `big` | As `loop-thread`, over 2,000 frames of the big scene | p50 1.5 ms, p99 4 ms | WP114 S6 |
+| Big scene: loop-thread time a frame (`big-loop-thread`) | `big` | As `loop-thread`, over 1,000 frames of the big scene and not 2,000 | p50 1.5 ms, p99 4 ms | WP114 S6 |
 | Big scene: garbage a frame (`big-garbage`) | `big` | As `garbage`, on the big scene | 64 B, the small scene's | WP114 S6 |
 | Big scene: start to first frame (`big-start`) | `big` | The page's call of the program's `start` to the GPU finishing the first frame, sending 480 meshes (26 MB) included. The download, the compile and the request for a device are `first-frame`'s | 1.5 s | WP114 S6 |
 | Big scene: the module's memory (`big-memory`) | `big` | The size of the module's two memories once the first frame is drawn, each left free to grow | recorded, no budget: it shows the meshes are on the GPU | WP114 S6 |

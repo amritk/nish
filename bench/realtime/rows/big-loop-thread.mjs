@@ -9,7 +9,8 @@ export const rows = [
     name: "Big scene: loop-thread time a frame",
     group: "big",
     stage: "WP114 S6",
-    // 2,000 frames at 1920x1080 take minutes when the browser draws in software.
+    // Half of loop-thread's 2,000 frames: one takes a third of a second where the
+    // browser draws in software, and five rounds of 2,000 take two hours.
     deadline: 1_200_000,
     timing: "time inside the animation-frame callback, 1920x1080, 4 samples",
     metrics: {
@@ -23,7 +24,7 @@ export const rows = [
         return { notMeasured }
       }
       // Not the frames before this: the engine was still compiling.
-      const times = await nextFrames(quick ? 5 : 2000)
+      const times = await nextFrames(quick ? 5 : 1000)
       await page.evaluate(() => window.scene.stop())
       return {
         values: { p50: percentile(times, 0.5), p99: percentile(times, 0.99) },
