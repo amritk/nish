@@ -28,6 +28,7 @@ const MOVED = {
     "bench/http1-server.ts",
     "bench/serve-plain/main.ts",
     "bench/std-net-static.ts",
+    "bench/wp68-grow.ts",
     "examples/game-net-chat/main.ts",
     "examples/http-app/main.ts",
     "tests/link/net_grpc/main.ts",
@@ -142,6 +143,7 @@ const MOVED = {
     "tests/link/std_http1_end_head/main.ts",
     "tests/link/tfb_async_entry/main.ts",
     "tests/link/web_frameworks_entry/main.ts",
+    "tests/link/wp68_grow_net/main.ts",
   ],
   "bytes.ll hash.ll hex.ll postgres.ll": [
     "bench/pg-batch-clock.ts",
