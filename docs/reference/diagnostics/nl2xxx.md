@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 990 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 991 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -17010,6 +17010,14 @@ export const main = (): i32 => {
 
 ```log
 `jsonEncode` cannot handle a `Builder`, whose fields are the address and size of its bytes: read or write the `string` its `toString()` answers
+```
+
+## NL2919
+
+The message of an error contains:
+
+```log
+…which a JSON table has no row for
 ```
 
 ## NL2920
