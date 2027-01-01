@@ -3202,17 +3202,17 @@ function GfxLettering.width(this: GfxLettering, text: string, size: f64): f64 ->
   callee +0:10 isSize -> @nish.isSize
   callee +3:5 GfxLettering.set -> @nish.GfxLettering.set
 function GfxLettering.sizeToFit(this: GfxLettering, text: string, size: f64, room: f64): f64 -> @nish.GfxLettering.sizeToFit [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxLettering.width
   escaping: size text
-  calls: nish.GfxLettering.width
-  pointer this: size=48 writesThrough=false captured=false passedTo=nish.GfxLettering.width#0 nish.GfxLettering.width#0
+  calls: nish.GfxLettering.width nish.TextLines.fit
+  pointer this: size=48 writesThrough=false captured=false passedTo=nish.GfxLettering.width#0
   stackSites=0 stackLocals=0
   local +0:11 most: f64 (const)
   local +1:11 wide: f64 (const)
   callee +1:18 GfxLettering.width -> @nish.GfxLettering.width
   local +5:11 less: f64 (const)
-  callee +6:12 GfxLettering.width -> @nish.GfxLettering.width
+  callee +7:5 TextLines.fit -> @nish.TextLines.fit
 function GfxLettering.drop(this: GfxLettering, size: f64): f64 -> @nish.GfxLettering.drop [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: size
