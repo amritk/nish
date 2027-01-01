@@ -285,13 +285,11 @@ export const RESULT_PAYLOAD_SHIFT: i32 = 32
 export const RESULT_ARMS: string = "{ i1, i32, i32 }"
 
 /**
- * The arms of an all-scalar `Result` too wide for the packed word: one with an
- * `i64`, `u64` or `f64` payload (`TypeTable.resultAllScalar`). Each payload is
- * widened to an `i64` slot, an `f64` by a bitcast, so one type serves every
- * such `Result`, and it travels in registers between Nish functions rather
- * than as a pointer to an arena struct (`docs/wp17-result-abi.md` §4).
+ * The slot of an arm whose payload is a pointer, in a `Result` with exactly one
+ * such arm (`TypeTable.resultOnePointer`). The slot stays a pointer, never an
+ * integer, so what the optimiser knows about where it points survives the call.
  */
-export const RESULT_WIDE_ARMS: string = "{ i1, i64, i64 }"
+export const RESULT_POINTER_SLOT: string = "i8*"
 
 /**
  * Who may call a function, as the `Result` ABI reads it (`TypeTable.resultAbi`).
@@ -1736,7 +1734,7 @@ export class TypeTable {
    * Whether both payloads of a `Result` are scalars: a packable one
    * (`packablePayload`), or an `i64`, `u64` or `f64`. Such a `Result` holds no
    * pointer, so a copy of its three fields is the whole value, and it can
-   * travel in registers (`RESULT_WIDE_ARMS`) where the word is too narrow.
+   * travel in registers (`resultArmsType`) where the word is too narrow.
    */
   resultAllScalar(type: i32): boolean {
     if (!this.isResult(type)) {
@@ -1751,19 +1749,56 @@ export class TypeTable {
     return kind === T_I64 || kind === T_U64 || kind === T_F64 || this.packablePayload(type)
   }
 
+  /** Whether a payload is one pointer: a string, an array, a class, a nullable or a nested `Result`. */
+  pointerPayload(type: i32): boolean {
+    return !this.packablePayload(type) && this.llvmType(type).endsWith("*")
+  }
+
+  /**
+   * Whether exactly one arm of a `Result` is a pointer and the other a scalar.
+   * Such a `Result` travels in registers as the all-scalar ones do, but a copy
+   * of its fields is not the whole value: what the pointer arm points at has a
+   * lifetime of its own, which the escape analysis follows across the call
+   * (`docs/wp17-result-abi.md` §4).
+   */
+  resultOnePointer(type: i32): boolean {
+    if (!this.isResult(type)) {
+      return false
+    }
+    const ok = this.refs[type]
+    const err = this.errs[type]
+    return (
+      (this.pointerPayload(ok) && this.scalarPayload(err)) ||
+      (this.scalarPayload(ok) && this.pointerPayload(err))
+    )
+  }
+
+  /** The LLVM type of one arm's slot, where a `Result` travels as its arms. */
+  resultArmSlot(type: i32, isOk: boolean): string {
+    if (this.resultByValue(type)) {
+      return "i32"
+    }
+    return this.pointerPayload(isOk ? this.refs[type] : this.errs[type]) ? RESULT_POINTER_SLOT : "i64"
+  }
+
+  /** The LLVM type of a `Result` that travels as its arms: the tag, then one slot per arm. */
+  resultArmsType(type: i32): string {
+    return `{ i1, ${this.resultArmSlot(type, true)}, ${this.resultArmSlot(type, false)} }`
+  }
+
   /**
    * The LLVM type at a call boundary — a parameter or a return slot. It
    * differs from `llvmType` for exactly one shape, a `Result` that travels
    * by value: a packable one as its arms, or as the packed `i64` where a host
-   * may call (`ABI_HOST`), and an all-scalar one as its wide arms where no
-   * host may. Neither is a pointer to arena memory.
+   * may call (`ABI_HOST`), and an all-scalar one, or one with a single pointer
+   * arm, as its arms where no host may. None is a pointer to arena memory.
    */
   llvmAbiType(type: i32, abi: i32): string {
     if (this.resultByValue(type)) {
       return abi === ABI_HOST ? "i64" : RESULT_ARMS
     }
-    if (abi !== ABI_HOST && this.resultAllScalar(type)) {
-      return RESULT_WIDE_ARMS
+    if (this.travelsAsArms(type, abi)) {
+      return this.resultArmsType(type)
     }
     return this.llvmType(type)
   }
@@ -1789,16 +1824,28 @@ export class TypeTable {
   /**
    * Whether a `Result` crosses a call boundary of ABI `abi` in registers
    * rather than as a pointer to an arena struct: a packable one always (the
-   * word or the arms), an all-scalar one everywhere a host cannot call. The
-   * caller materialises what it receives, so the callee allocates nothing.
+   * word or the arms), an all-scalar one or one with a single pointer arm
+   * everywhere a host cannot call. The caller materialises what it receives,
+   * so the callee allocates no object for it.
    */
   passesResultByValue(type: i32, abi: i32): boolean {
-    return this.resultByValue(type) || (abi !== ABI_HOST && this.resultAllScalar(type))
+    return (
+      this.resultByValue(type) ||
+      (abi !== ABI_HOST && (this.resultAllScalar(type) || this.resultOnePointer(type)))
+    )
+  }
+
+  /**
+   * Whether a `Result` crosses an `abi` boundary in registers and carries a
+   * pointer in one of them, so what it points at must outlive the crossing.
+   */
+  passesPointerArm(type: i32, abi: i32): boolean {
+    return abi !== ABI_HOST && this.resultOnePointer(type)
   }
 
   /**
    * Whether a `Result` crossing an `abi` boundary does so as its arms
-   * (`RESULT_ARMS` or `RESULT_WIDE_ARMS`), whose dead slot is `undef`, rather
+   * (`resultArmsType`), whose dead slot is `undef`, rather
    * than as the packed word or a pointer.
    */
   travelsAsArms(type: i32, abi: i32): boolean {

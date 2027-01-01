@@ -67,7 +67,7 @@ import {
   elementStride,
 } from "../../checker/program"
 import { emitStatusResult, packResultObject, unpackReturnedResult } from "../../codegen/result"
-import { ABI_HOST, ABI_PRIVATE, RESULT_ARMS, RESULT_WIDE_ARMS, T_STRING } from "../../checker/types"
+import { ABI_HOST, ABI_PRIVATE, T_STRING } from "../../checker/types"
 
 /**
  * The grain the region in `caller` is divided at: for a map, the one its body
@@ -432,7 +432,7 @@ const entryOperands = (
               nish,
               value,
               false,
-              from === RESULT_ARMS || from === RESULT_WIDE_ARMS ? ABI_PRIVATE : ABI_HOST
+              from === table.resultArmsType(nish) ? ABI_PRIVATE : ABI_HOST
             )
       outTypes.push(emitter.llvmAbi(nish, abi))
       outValues.push(

@@ -578,6 +578,15 @@ class EscapeAnalysis {
   assumedIndex: i32
   assumedFate: i32
 
+  /**
+   * While the `Result` object itself is being decided, its type when that type
+   * crosses a call as arms with one pointer, and -1 at every other time. A
+   * `return` and an argument copy such an object and hand on what its pointer
+   * arm refers to, so only the object may answer that it stays here. Memoised
+   * apart, for the same local answers differently for the two.
+   */
+  objectRoot: i32
+
   constructor(
     unit: AnalysisUnit,
     table: TypeTable,
@@ -612,6 +621,7 @@ class EscapeAnalysis {
     this.asksFate = false
     this.assumedIndex = -1
     this.assumedFate = PAYLOAD_KEPT
+    this.objectRoot = -1
     this.captured = []
     this.captureTargets = []
   }
@@ -834,6 +844,14 @@ class EscapeAnalysis {
         // to something that keeps it, and never memory the callee owns.
         this.sites.push(new Site(call, true))
       }
+      // What the pointer arm of such a `Result` refers to is the callee's
+      // memory, and unpacking the arms moves none of it, so it is followed as
+      // the answer of a call that returns a pointer.
+      if (!callee.foreign() && this.table.passesPointerArm(callee.returnType, callee.resultAbi(this.table))) {
+        const payload = new Site(call, false)
+        payload.callee = callee.name
+        this.sites.push(payload)
+      }
       return
     }
     if (isPushCall(program, this.table, call)) {
@@ -852,9 +870,10 @@ class EscapeAnalysis {
     // the body hands out arena memory whatever else it does — which is exactly
     // what disqualifies it from an automatic arena scope. WP17: not when the
     // `Result` is packed into the return register, because then nothing is
-    // built at all.
+    // built at all. An error that is a pointer still leaves by it, and may be
+    // memory of this frame.
     if (resultMethodName(program, this.table, call) === "orReturn") {
-      if (!this.returnsByValueResult) {
+      if (!this.returnsByValueResult || this.returnsPointerError()) {
         this.result.returnsAllocation = true
       }
       return
@@ -1307,6 +1326,31 @@ class EscapeAnalysis {
     return result.escapes ? result : new Outcome(result.flow, false, false)
   }
 
+  /** `type` without its null when it crosses a call as arms with one pointer, or -1. */
+  pointerArmRoot(type: i32): i32 {
+    if (type < 0) {
+      return -1
+    }
+    const inner = this.table.stripNull(type)
+    return this.table.resultOnePointer(inner) ? inner : -1
+  }
+
+  /**
+   * Whether a by-value copy of a `Result` of `type` leaves the value being
+   * decided behind: always for scalar arms, and with a pointer arm only when
+   * that value is the `Result` object rather than what the arm refers to.
+   */
+  copiesRoot(type: i32): boolean {
+    const root = this.pointerArmRoot(type)
+    return root < 0 || this.objectRoot === root
+  }
+
+  /** Whether an error this function hands on is a pointer in the returned arms. */
+  returnsPointerError(): boolean {
+    const answered = this.table.stripNull(this.sig.returnType)
+    return this.table.resultOnePointer(answered) && isPointerPayload(this.table, this.table.errOf(answered))
+  }
+
   /**
    * Under `carriesPayload`, where memory goes that is put in an object or an
    * array this function makes for itself: a field of an object literal, an
@@ -1580,11 +1624,13 @@ class EscapeAnalysis {
    */
   argumentOutcome(callee: FunctionSig | null, index: i32): Outcome {
     // WP17: a by-value `Result` argument is packed into a register, so the
-    // callee gets a copy and never sees this object at all.
+    // callee gets a copy and never sees this object at all. It does see what
+    // the pointer arm refers to.
     if (
       callee !== null &&
       index < callee.paramTypes.length &&
-      this.table.passesResultByValue(callee.paramTypes[index], callee.resultAbi(this.table))
+      this.table.passesResultByValue(callee.paramTypes[index], callee.resultAbi(this.table)) &&
+      this.copiesRoot(callee.paramTypes[index])
     ) {
       return new Outcome(FLOW_LOCAL, true, false)
     }
@@ -2127,8 +2173,11 @@ class EscapeAnalysis {
       // the return register; the object itself does not leave the frame, so it
       // is as local as one that is never returned at all. A by-value one
       // handed through under a new error type is rebuilt (`retypeOkResult`).
+      const answered = this.unit.program.nodeTypes[expr.id]
       const copied =
-        this.returnsByValueResult || this.table.resultByValue(this.unit.program.nodeTypes[expr.id])
+        this.table.resultByValue(answered) ||
+        (this.returnsByValueResult &&
+          (this.pointerArmRoot(this.sig.returnType) < 0 || this.objectRoot === this.pointerArmRoot(answered)))
       return new Outcome(copied ? FLOW_LOCAL : FLOW_RETURNED, true, false)
     }
     const local = target.local
@@ -2408,8 +2457,15 @@ class EscapeAnalysis {
       const memoLocals = this.outcomeLocals
       const memoValues = this.outcomeValues
       this.listing = isListingCall(this.unit.program, this.facts, site.node)
-      this.carriesPayload = isPayloadCall(this.unit.program, this.table, this.facts, site.node)
-      if (this.listing || this.carriesPayload) {
+      // A call that answers a by-value `Result` is two sites: the object this
+      // function unpacks, which is stackable, and the callee's memory.
+      const unpacked = site.stackable && this.unit.program.nodeCallees[site.node.id] !== null
+      this.carriesPayload =
+        !unpacked && isPayloadCall(this.unit.program, this.table, this.facts, site.node)
+      if (site.stackable && !this.carriesPayload) {
+        this.objectRoot = this.pointerArmRoot(this.unit.program.nodeTypes[site.node.id])
+      }
+      if (this.listing || this.carriesPayload || this.objectRoot >= 0) {
         this.outcomeLocals = []
         this.outcomeValues = []
       }
@@ -2428,6 +2484,7 @@ class EscapeAnalysis {
       }
       this.listing = false
       this.carriesPayload = false
+      this.objectRoot = -1
       this.outcomeLocals = memoLocals
       this.outcomeValues = memoValues
       let flow = outcome.flow
@@ -2512,7 +2569,17 @@ class EscapeAnalysis {
         let stable = true
         if (v !== null) {
           const fresh: Local[] = []
+          const memoLocals = this.outcomeLocals
+          const memoValues = this.outcomeValues
+          this.objectRoot = this.pointerArmRoot(this.sig.paramTypes[p])
+          if (this.objectRoot >= 0) {
+            this.outcomeLocals = []
+            this.outcomeValues = []
+          }
           const outcome = this.localOutcome(v, fresh)
+          this.objectRoot = -1
+          this.outcomeLocals = memoLocals
+          this.outcomeValues = memoValues
           flow = outcome.flow
           stable = outcome.stable
           if (outcome.escapes) {
@@ -3703,6 +3770,15 @@ export const isLoopKind = (node: Node): boolean =>
   node.kind === NodeKind.Do
 
 /**
+ * Whether `sig` answers a `Result` of scalars in registers, which hands no
+ * memory to its caller. What a pointer arm refers to outlives the packing, so
+ * a function answering one is as any other that returns a pointer.
+ */
+const returnsScalarArms = (table: TypeTable, sig: FunctionSig): boolean =>
+  table.passesResultByValue(sig.returnType, sig.resultAbi(table)) &&
+  !table.passesPointerArm(sig.returnType, sig.resultAbi(table))
+
+/**
  * Decide the per-pass scope of every loop in `sig`, into `f.loopScopes`, once
  * the fixpoint and the function scopes are settled. See the header above.
  */
@@ -3722,7 +3798,7 @@ export const decideLoopScopes = (
       table,
       f,
       facts,
-      table.passesResultByValue(sig.returnType, sig.resultAbi(table)),
+      returnsScalarArms(table, sig),
       body
     )
   }
@@ -3975,7 +4051,7 @@ const decideArenaBlock = (
   const scope = new LoopScope(block, block)
   const walk = new PassWalk(unit, table, facts, scope)
   walk.block = true
-  walk.returnsByValue = table.passesResultByValue(sig.returnType, sig.resultAbi(table))
+  walk.returnsByValue = returnsScalarArms(table, sig)
   // Every declarator ahead of the statement's last `arena()` is disposed after
   // that arena releases: in `using a = arena(), s = scope(), b = arena()`, `b`
   // releases before `s` joins.

@@ -706,7 +706,7 @@ const emitFind = (emitter: Emitter, call: Node): MaybeParts => {
   const type = callee.returnType
   const abi = callee.resultAbi(table)
   if (table.travelsAsArms(type, abi)) {
-    const slot = table.resultByValue(type) ? "i32" : "i64"
+    const slot = table.resultArmSlot(type, true)
     const arms = emitter.llvmAbi(type, abi)
     const ok = fn.emitValue(`extractvalue ${arms} ${answer}, 0`)
     const bits = fn.emitValue(`extractvalue ${arms} ${answer}, 1`)

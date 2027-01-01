@@ -87,6 +87,7 @@ import {
   T_U8,
   T_VOID,
   TypeTable,
+  RESULT_POINTER_SLOT,
 } from "../checker/types"
 
 /** The directory a `DIFile` names; see the header for why it is not the working directory. */
@@ -795,10 +796,15 @@ export class DebugInfo {
     return ref
   }
 
+  /** The bits of one payload slot of `resultArmsType`: a pointer's on this target, or 64. */
+  armSlotBits(type: i32, isOk: boolean): i32 {
+    return this.table.resultArmSlot(type, isOk) === RESULT_POINTER_SLOT ? this.pointerBits : 64
+  }
+
   /**
-   * The shape of an all-scalar `Result` too wide for the word that crosses a
-   * Nish call by value (`RESULT_WIDE_ARMS`, `{ i1, i64, i64 }`): the flag,
-   * then each payload in a 64-bit slot of its own, as the aggregate holds them.
+   * The shape of a `Result` too wide for the word that crosses a Nish call by
+   * value as its arms (`TypeTable.resultArmsType`): the flag, then each payload
+   * in a 64-bit slot of its own, or a pointer's where the arm is one.
    */
   resultWideArms(type: i32): string {
     const key = `${this.table.mangle(type)}.wide`
@@ -808,6 +814,11 @@ export class DebugInfo {
     }
     const layout = resultLayout(this.table, type, this.pointerBits / 8)
     const ref = this.module.reserveMetadata()
+    // The flag is one byte, so the first slot starts at its own alignment.
+    const okAt = this.armSlotBits(type, true)
+    const errBits = this.armSlotBits(type, false)
+    const errAt = okAt * 2 > errBits ? okAt * 2 : errBits
+    const align = okAt > errBits ? okAt : errBits
     const members: string[] = []
     members.push(this.member("ok", ref, this.typeRef(T_BOOL), 8, 0, "", 0))
     if (layout.hasValue) {
@@ -817,7 +828,7 @@ export class DebugInfo {
           ref,
           this.typeRef(layout.valueType),
           bitsOfIn(this.table, layout.valueType),
-          64,
+          okAt,
           "",
           0
         )
@@ -830,7 +841,7 @@ export class DebugInfo {
           ref,
           this.typeRef(layout.errorType),
           bitsOfIn(this.table, layout.errorType),
-          128,
+          errAt,
           "",
           0
         )
@@ -839,7 +850,7 @@ export class DebugInfo {
     const elements = this.module.addMetadata(`!{${members.join(", ")}}`)
     this.module.setMetadata(
       ref,
-      `distinct !DICompositeType(tag: DW_TAG_structure_type, name: ${quote(`${layout.name}.wide`)}, file: ${this.file}, size: 192, align: 64, elements: ${elements})`
+      `distinct !DICompositeType(tag: DW_TAG_structure_type, name: ${quote(`${layout.name}.wide`)}, file: ${this.file}, size: ${errAt + align}, align: ${align}, elements: ${elements})`
     )
     this.setTypeRef(key, ref)
     return ref
@@ -847,8 +858,8 @@ export class DebugInfo {
 
   /**
    * The type a call boundary of ABI `abi` really carries: the packed word for
-   * a small `Result` (WP17), the wide arms for an all-scalar one that crosses
-   * by value there, and otherwise the type itself (a pointer, for a `Result`
+   * a small `Result` (WP17), the wide arms for a larger one that crosses by
+   * value there, and otherwise the type itself (a pointer, for a `Result`
    * a host may call with).
    */
   abiTypeRef(type: i32, abi: i32): string {

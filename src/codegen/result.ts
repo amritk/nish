@@ -53,8 +53,7 @@ import {
   K_ARRAY,
   K_NULLABLE,
   K_RESULT,
-  RESULT_ARMS,
-  RESULT_WIDE_ARMS,
+  RESULT_POINTER_SLOT,
   RESULT_PAYLOAD_SHIFT,
   T_BOOL,
   T_F32,
@@ -381,7 +380,24 @@ export const emitPackedResult = (emitter: Emitter, expr: Node, type: i32, abi: i
     }
     return packArm(emitter, type, isOk, payload, hasPayload)
   }
-  return packResultObject(emitter, type, emitter.emitExpression(expr), abi)
+  const object = emitter.emitExpression(expr)
+  const from = emitter.typeOf(expr)
+  // #2702: an Ok handed through under its new error type, read by its own layout.
+  if (
+    expr.kind === NodeKind.Ident &&
+    emitter.table.isResult(from) &&
+    emitter.table.errOf(from) !== emitter.table.errOf(type)
+  ) {
+    declareResultTypes(emitter, from)
+    const layout = resultLayoutOf(emitter, from)
+    const value = layout.hasValue
+      ? loadSlot(emitter, layout, object, layout.valueIndex, layout.valueType)
+      : ""
+    return emitter.table.travelsAsArms(type, abi)
+      ? armsForArm(emitter, type, true, value, layout.hasValue)
+      : packArm(emitter, type, true, value, layout.hasValue)
+  }
+  return packResultObject(emitter, type, object, abi)
 }
 
 /** The word, or the arms, for a by-value `Result` already in memory at `object`. */
@@ -389,13 +405,6 @@ export const packResultObject = (emitter: Emitter, type: i32, object: string, ab
   emitter.table.travelsAsArms(type, abi)
     ? armsForObject(emitter, type, object)
     : packObject(emitter, type, object)
-
-/** The arms' LLVM type: `RESULT_ARMS`, or `RESULT_WIDE_ARMS` for a `Result` the word cannot hold. */
-const armsTypeOf = (table: TypeTable, type: i32): string =>
-  table.resultByValue(type) ? RESULT_ARMS : RESULT_WIDE_ARMS
-
-/** One payload slot of `armsTypeOf`. */
-const slotTypeOf = (table: TypeTable, type: i32): string => (table.resultByValue(type) ? "i32" : "i64")
 
 /**
  * The caller's half: materialise the word as the object every other construct
@@ -448,15 +457,15 @@ const unpackResult = (emitter: Emitter, type: i32, word: string, stack: boolean)
  */
 export const privateAbi = (opts: Options, exported: boolean): boolean => opts.strictExports && !exported
 
-/** The tag with both payload slots, of type `slot`, still `undef`; the live arm fills one in. */
-const armsFor = (isOk: boolean, slot: string): string => {
+/** The tag with both payload slots still `undef`; the live arm fills one in. */
+const armsFor = (table: TypeTable, type: i32, isOk: boolean): string => {
   const flag = isOk ? "true" : "false"
-  return `{ i1 ${flag}, ${slot} undef, ${slot} undef }`
+  return `{ i1 ${flag}, ${table.resultArmSlot(type, true)} undef, ${table.resultArmSlot(type, false)} undef }`
 }
 
 /**
- * Widen one payload to its own slot of type `slot` (`i32`, or `i64` in the
- * wide arms). A float goes through a bitcast rather than a conversion, for the
+ * Widen one payload to its own slot of type `slot` (`i32`, `i64` in the wide
+ * arms, or `RESULT_POINTER_SLOT`, which a pointer reaches by a bitcast). A float goes through a bitcast rather than a conversion, for the
  * same reason `payloadToWord` does: the slot carries the bits the caller
  * stored, not a number the ABI is free to round.
  */
@@ -475,6 +484,9 @@ const payloadToSlot = (emitter: Emitter, type: i32, value: string, slot: string)
   if (from === slot) {
     return bits
   }
+  if (slot === RESULT_POINTER_SLOT) {
+    return emitter.fn.emitValue(`bitcast ${from} ${bits} to ${slot}`)
+  }
   return emitter.fn.emitValue(`zext ${from} ${bits} to ${slot}`)
 }
 
@@ -483,6 +495,9 @@ const slotToPayload = (emitter: Emitter, type: i32, value: string, slot: string)
   const kind = emitter.table.kindOf(type)
   const isFloat = kind === T_F32 || kind === T_F64
   const llvm = emitter.llvm(type)
+  if (slot === RESULT_POINTER_SLOT) {
+    return llvm === slot ? value : emitter.fn.emitValue(`bitcast ${slot} ${value} to ${llvm}`)
+  }
   let to = llvm
   if (isFloat) {
     to = kind === T_F32 ? "i32" : "i64"
@@ -511,14 +526,15 @@ const armsForArm = (
   hasPayload: boolean
 ): string => {
   const payloadType = isOk ? emitter.table.okOf(type) : emitter.table.errOf(type)
-  const slotType = slotTypeOf(emitter.table, type)
   if (!hasPayload || emitter.table.kindOf(payloadType) === T_VOID) {
-    return armsFor(isOk, slotType)
+    return armsFor(emitter.table, type, isOk)
   }
+  const slotType = emitter.table.resultArmSlot(type, isOk)
   const slot = payloadToSlot(emitter, payloadType, payload, slotType)
   const index = isOk ? 1 : 2
-  const arms = armsTypeOf(emitter.table, type)
-  return emitter.fn.emitValue(`insertvalue ${arms} ${armsFor(isOk, slotType)}, ${slotType} ${slot}, ${index}`)
+  const arms = emitter.table.resultArmsType(type)
+  const empty = armsFor(emitter.table, type, isOk)
+  return emitter.fn.emitValue(`insertvalue ${arms} ${empty}, ${slotType} ${slot}, ${index}`)
 }
 
 /**
@@ -529,26 +545,27 @@ const armsForArm = (
  */
 const armsForObject = (emitter: Emitter, type: i32, object: string): string => {
   const layout = resultLayoutOf(emitter, type)
-  const armsType = armsTypeOf(emitter.table, type)
-  const slotType = slotTypeOf(emitter.table, type)
+  const armsType = emitter.table.resultArmsType(type)
+  const okSlot = emitter.table.resultArmSlot(type, true)
+  const errSlot = emitter.table.resultArmSlot(type, false)
   const ok = loadOk(emitter, layout, object)
   let arms = emitter.fn.emitValue(`insertvalue ${armsType} undef, i1 ${ok}, 0`)
   const error = payloadToSlot(
     emitter,
     layout.errorType,
     loadSlot(emitter, layout, object, layout.errorIndex, layout.errorType),
-    slotType
+    errSlot
   )
   if (layout.hasValue) {
     const value = payloadToSlot(
       emitter,
       layout.valueType,
       loadSlot(emitter, layout, object, layout.valueIndex, layout.valueType),
-      slotType
+      okSlot
     )
-    arms = emitter.fn.emitValue(`insertvalue ${armsType} ${arms}, ${slotType} ${value}, 1`)
+    arms = emitter.fn.emitValue(`insertvalue ${armsType} ${arms}, ${okSlot} ${value}, 1`)
   }
-  return emitter.fn.emitValue(`insertvalue ${armsType} ${arms}, ${slotType} ${error}, 2`)
+  return emitter.fn.emitValue(`insertvalue ${armsType} ${arms}, ${errSlot} ${error}, 2`)
 }
 
 /**
@@ -561,17 +578,18 @@ const unpackArms = (emitter: Emitter, type: i32, arms: string, stack: boolean): 
   declareResultTypes(emitter, type)
   const layout = resultLayoutOf(emitter, type)
   const object = allocateResultIn(emitter, layout, stack)
-  const armsType = armsTypeOf(emitter.table, type)
-  const slotType = slotTypeOf(emitter.table, type)
+  const armsType = emitter.table.resultArmsType(type)
+  const okSlot = emitter.table.resultArmSlot(type, true)
+  const errSlot = emitter.table.resultArmSlot(type, false)
   const ok = emitter.fn.emitValue(`extractvalue ${armsType} ${arms}, 0`)
   storeSlot(emitter, layout, object, layout.okIndex, T_BOOL, ok)
   if (layout.hasValue) {
     const slot = emitter.fn.emitValue(`extractvalue ${armsType} ${arms}, 1`)
-    const value = slotToPayload(emitter, layout.valueType, slot, slotType)
+    const value = slotToPayload(emitter, layout.valueType, slot, okSlot)
     storeSlot(emitter, layout, object, layout.valueIndex, layout.valueType, value)
   }
-  const errSlot = emitter.fn.emitValue(`extractvalue ${armsType} ${arms}, 2`)
-  const error = slotToPayload(emitter, layout.errorType, errSlot, slotType)
+  const errBits = emitter.fn.emitValue(`extractvalue ${armsType} ${arms}, 2`)
+  const error = slotToPayload(emitter, layout.errorType, errBits, errSlot)
   storeSlot(emitter, layout, object, layout.errorIndex, layout.errorType, error)
   return object
 }
