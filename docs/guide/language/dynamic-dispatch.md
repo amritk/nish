@@ -64,13 +64,13 @@ An instance converts by itself where a `Dyn<Shape>` is expected; there is
 nothing to wrap or cast. `===` and `!==` between two of them ask whether they
 hold the same object.
 
-A class has to live in the same module as `Shape` to implement it, so all the
-classes a `Dyn<Shape>` can hold are declared beside `Shape`. The functions
-that take or return a `Dyn<Shape>` can be in other modules only when nothing
-outside the program can call them: in a native `--link` build that declares no C
-function and writes no C header, TypeScript declarations or Node-API module. In
-any other build, WebAssembly included, an exported function that takes or
-returns a `Dyn` is refused (`NL2936`).
+Declare the classes a `Dyn<Shape>` can hold in the same module as `Shape`: [a
+class elsewhere](#interfaces-in-a-library) is refused, or may not link. The
+functions that take or return a `Dyn<Shape>` can be in other modules only when
+nothing outside the program can call them: in a native `--link` build that
+declares no C function and writes no C header, TypeScript declarations or
+Node-API module. In any other build, WebAssembly included, an exported function
+that takes or returns a `Dyn` is refused (`NL2936`).
 
 ## `Dyn<Shape>` or `<T extends Shape>`
 
@@ -140,8 +140,8 @@ field, add a method that returns it.
 
 A library can export an interface, the classes that implement it and the
 functions over them. Your program can make those classes, pass them around as
-a `Dyn<Shape>` and write its own functions over them. It cannot add a class of
-its own, because a class cannot implement an interface the library declares:
+a `Dyn<Shape>` and write its own functions over them. Do not add a class of your
+own to the library's interface. One that is not generic is refused:
 
 <!-- nish:ok -->
 ```ts shapes.ts
@@ -173,7 +173,9 @@ export const main = (): i32 => areaOf(new Square()) + areaOf(new Dot());
 ```
 
 Leaving `implements` out does not help: both `<T extends Shape>` and
-`Dyn<Shape>` ask for a class that declares it.
+`Dyn<Shape>` ask for a class that declares it. Nor does a generic class, such
+as `Dot<T>`: the compiler accepts some of them, and some of those programs then
+fail to link.
 
 ### Adding a class of your own
 

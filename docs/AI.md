@@ -1753,8 +1753,8 @@ export const main = (): i32 => {
   never on a plain `I`.
 - **`class C implements I` requires `I`'s fields to be `C`'s first fields**, in
   order, with identical types; `C` may declare more after them. A `C` then
-  converts to an `I` wherever one is expected. **This is the only widening in
-  the language**, and nothing converts back — no downcast, no `instanceof`.
+  converts to an `I`, or to a `Dyn<I>` (`nish:dyn`), wherever one is expected.
+  **`implements` is the only widening in the language**, and nothing converts back — no downcast, no `instanceof`.
 
 ### An array of records is one contiguous block
 
@@ -3019,11 +3019,13 @@ export const main = (): i32 => {
   a `Result` or an argument for a generic `T` it is refused (NL2935; NL2328 for
   `<T extends I>`), and so is `Dyn<I> | null` (NL2010): store a `kind` field and
   `switch`, or a discriminated union.
-- A class cannot implement an interface that **another module of yours or a
-  library** declares (NL2079; NL2137 if generic). `Error`, and `Compact` and
-  `Wide` from `nish:compact`, are the compiler's own and are accepted. To mix
-  your class with a library's, declare your own interface and wrap the library's
-  class in one that implements it.
+- **Declare a class in the same module as the interface it implements.** Where
+  another module of yours or a library declares the interface, a class that is
+  not generic is refused (NL2079; NL2137 for a generic interface). Do not write
+  a generic class instead: some are accepted and then fail to link. To mix your
+  class with a library's, declare your own interface and wrap the library's
+  class in one that implements it. `Error`, and `Compact` and `Wide` from
+  `nish:compact`, can be implemented anywhere.
 - An exported function with a `Dyn` in its signature is refused (NL2936) except
   in a native `--link` build that declares no C function and writes no header,
   typings or Node-API module.
