@@ -242,6 +242,7 @@ import {
 import { STRING_STD_SPECIFIER } from "../features/builder/builder"
 import { BUILDER_WASM_MESSAGE, builderFindings, threadMakerMessage } from "../features/builder/check"
 import { BUILDER_TEXT } from "../features/builder/module"
+import { recheckStores, STORE_IMPORT_PREFIX, StoreRecogniser, storeModuleText } from "../interop/store-class"
 import { refuseCGlobals } from "../features/module-storage/c-global-rules"
 import { twinMismatch } from "../features/module-storage/twins"
 import {
@@ -685,6 +686,11 @@ export class Compilation {
   pageIdentity: string
   /** The identity `nish:string`'s source resolves to once a module imports it, and empty before. */
   builderIdentity: string
+  /** The identity and the text of the module `addStoreBridge` writes, or `""` in a build without a store class. */
+  bridgeIdentity: string
+  bridgeText: string
+  /** The store classes the entry exports to a page, or null when it exports none. */
+  stores: StoreRecogniser | null
   /** The library's `std/` identity with a trailing `/`, once `isLibraryFile` first asks, and empty before. */
   stdPrefix: string
   /**
@@ -819,6 +825,9 @@ export class Compilation {
     this.hostIdentities = new StringSet()
     this.pageIdentity = ""
     this.builderIdentity = ""
+    this.bridgeIdentity = ""
+    this.bridgeText = ""
+    this.stores = null
     this.stdPrefix = ""
     this.hostRefused = false
     this.tzdataWaiting = []
@@ -1188,7 +1197,80 @@ export class Compilation {
         }
       }
     }
-    return loaded
+    return loaded && this.addStoreBridge()
+  }
+
+  /**
+   * WP97 S12: the module through which a page reaches the store classes the
+   * entry exports. It is written once every signature is known, because what a
+   * class may export is read from its types, and it is compiled like a module
+   * of the program, so the checker, the root rules and the panic prover hold it
+   * to what they hold any module to. A class it cannot carry is refused here,
+   * on the class, and then no module is written. Nothing imports it: its path
+   * has no `.ts`, and it names the classes it uses by module number, so they
+   * need no `export`.
+   */
+  addStoreBridge(): boolean {
+    if (
+      !isFreestandingWasmBuild(this.opts) ||
+      !this.opts.strictExports ||
+      this.opts.emitTs.length > 0 ||
+      this.dumpOnly ||
+      this.stores !== null ||
+      this.modules.length === 0 ||
+      this.modules.some((unit) => unit.refused || unit.signaturesFailed)
+    ) {
+      return true
+    }
+    const entry = this.modules[0]
+    const program = entry.checker.program
+    const programs = this.modules.map((unit) => unit.checker.program)
+    const resolved = this.modules.map((unit) => unit.resolved)
+    const reader = new StoreRecogniser(this.table, this.sink, programs, resolved, entry.source)
+    const before = this.sink.count()
+    for (const info of program.structList) {
+      if (info.origin === entry.source && reader.isStoreClass(info)) {
+        reader.read(info)
+      }
+    }
+    if (this.sink.count() > before) {
+      return false
+    }
+    if (reader.plan.classes.length === 0) {
+      return true
+    }
+    this.stores = reader
+    const name = entry.name.endsWith(".ts") ? entry.name.slice(0, entry.name.length - 3) : entry.name
+    const path = `${name}.store`
+    this.bridgeIdentity = this.identityOf(path)
+    this.bridgeText = storeModuleText(reader)
+    const load = new RootLoad(this.modules.length)
+    load.discovered = this.discover(path, path, "")
+    load.end = this.modules.length
+    if (load.first < this.modules.length) {
+      const bridge = this.modules[load.first].checker.program
+      for (const imp of bridge.imports) {
+        const struct = reader.plan.structOf(imp.localName)
+        if (struct !== null) {
+          imp.struct = struct
+          bridge.addStruct(imp.localName, struct)
+          bridge.typeNames.add(imp.localName)
+        }
+      }
+    }
+    const collected = this.collectRoot(load)
+    for (const store of reader.plan.classes) {
+      store.info.exported = false
+      for (const sig of store.info.methodSigs) {
+        sig.exported = false
+      }
+      const ctor = store.info.ctor
+      if (ctor !== null) {
+        ctor.exported = false
+        ctor.hidden = true
+      }
+    }
+    return collected
   }
 
   /** Read one root's import graph, and take what that reported out of the sink. */
@@ -1397,8 +1479,12 @@ export class Compilation {
     }
     const own = identity === this.builderIdentity
     const page = identity === this.pageIdentity
+    const bridge = identity === this.bridgeIdentity
     let text = own ? BUILDER_TEXT : PAGE_GFX_TEXT
-    if (!own && !page) {
+    if (bridge) {
+      text = this.bridgeText
+    }
+    if (!own && !page && !bridge) {
       const loaded = readFileSync(path)
       if (loaded.isErr()) {
         // A root has no importer to point at, so this is not a diagnostic with a
@@ -1580,6 +1666,11 @@ export class Compilation {
     // of one statement are pushed together (`src/checker/declarations.ts`), so the
     // statement that last failed is the only one whose siblings can follow.
     let failedDecl: Node | null = null
+    if (bridge) {
+      for (let i = 0; i < this.modules.length; i++) {
+        unit.resolved.set(`${STORE_IMPORT_PREFIX}${i}`, i)
+      }
+    }
     for (const imp of checker.program.imports) {
       // A builtin module has no file behind it; pass 1b binds it instead.
       if (isBuiltinSpecifier(imp.specifier)) {
@@ -2473,8 +2564,14 @@ export class Compilation {
     this.markHostDescribed()
     // WP50 §5.1: every storage element again, now that every implementer is
     // known, so none that gained one after the fold is laid out as pointers.
+    const stores = this.stores
+    if (stores !== null) {
+      recheckStores(stores)
+    }
     for (const unit of this.modules) {
-      unit.checker.recheckStorage()
+      if (stores === null || unit.source.text !== this.bridgeText) {
+        unit.checker.recheckStorage()
+      }
     }
     this.rejectRootWithArenas()
     this.rejectRootInShim()

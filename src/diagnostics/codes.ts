@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1203
+export const RULE_COUNT: i32 = 1212
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -177,6 +177,8 @@ const diagnosticRules = (): string[] => [
   "NL2430",
   "` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a `_free` that closes a handle; export the class and the functions that take it from a module the entry imports",
   "NL2827",
+  "`, which does not reach the page: a public field is a `Signal` or a `Ref` of a number, a boolean or a string, or a `ListSignal` of strings or of a class without type parameters — make it `private`, or give a signal of a type that crosses",
+  "NL4027",
   "a constraint is one of `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`, `enum`, `const`, `minItems`, `maxItems`, `uniqueItems`, `minProperties` and `maxProperties`",
   "NL2894",
   "`, a tagged union: `jsonDecode` decodes into the object it is given, and which variant a document holds is known only once its tag is read, so a union is decoded with `jsonDecodeUnion(d, prev)`, which answers the object it decoded into",
@@ -185,6 +187,8 @@ const diagnosticRules = (): string[] => [
   "NL2513",
   "`, before the scope joins: natively the scope's tasks run when its block ends and under Node each runs where it is spawned, so the parent locks what they share only before the statement that holds the first `spawn` or after the join",
   "NL2472",
+  "`, which the module made for the page cannot name: the `X` of a `Store<X>` is a number, a boolean, a string, an array or a class, and a generic class is exported — put the value in a field of a class and take a `Store` of that class",
+  "NL4025",
   "`, which is no module of this program: an entry is the path of a module the program compiles, relative to the `package.json` that lists it, and one that names nothing would leave the module it meant outside the scope without a word",
   "NL3031",
   "`, and an arrow stored as a value carries each capture in one 8-byte slot, which holds a number, a `boolean`, a string, an array or an object and nothing wider; capture the object that holds it, or the field of it the arrow reads",
@@ -201,6 +205,8 @@ const diagnosticRules = (): string[] => [
   "NL2416",
   "A label is accepted only in the compatibility dialect: put the labelled statement in a function and `return` where the jump leaves it, or, for `continue outer`, put the inner loop in a function that returns whether to go on",
   "NL1069",
+  ", and the runtime moves what a store reaches, so no field of one, `private` or not, reaches a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr` or a handle — keep an array of a class instead",
+  "NL4026",
   ": under Node a task runs where it is spawned, so every task that may send on a channel is spawned, in the block's statement order, before the one task that receives on it, which is also what keeps channels from deadlocking",
   "NL2481",
   "--emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type",
@@ -281,6 +287,8 @@ const diagnosticRules = (): string[] => [
   "NL2863",
   "` is a variable of the entry module's top-level code, which runs as `main`, so a function cannot read it; pass it as a parameter, or declare it as an annotated module `const` above the code",
   "NL2656",
+  "`: the page creates a store without arguments, so its constructor takes the `Rt` and then only `Store<X>` from `nish/signals` — take the value in a method the page calls after `createStore`",
+  "NL4024",
   ">` is not key material: a `Secret` holds an array of integers (`u8[]`, `u32[]`, ...) or a record whose every field is an integer, because `wipe` has to reach every byte of it with one store",
   "NL2428",
   ": no task both sends and receives on one channel, because a channel closes only once every task that may send on it has returned, and this one would wait in its own loop for its own return",
@@ -395,6 +403,8 @@ const diagnosticRules = (): string[] => [
   "NL2698",
   "` cannot be exported: the runtime moves the objects its elements point to between calls, so a page has no layout it could read; export a function that reads it instead",
   "NL2767",
+  "`, is not `readonly`: the page keeps an item until the list replaces it, and would not see the field change — mark it `readonly` and replace the item with `set(i, new ",
+  "NL4030",
   "`nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them",
   "NL2916",
   " parameters, and Nish passes one, the element: JavaScript passes it again as the second, and the set itself as the third, which is the receiver the call already names",
@@ -421,6 +431,8 @@ const diagnosticRules = (): string[] => [
   "NL2599",
   "` takes no number of bytes: it is C's `packed` attribute, which places every field at the next byte. Give a field `#pragma pack` places elsewhere its offset with `",
   "NL2984",
+  "`, which does not reach the page: a public field of an item is a number, a boolean or a string — make it `private`, or give the item a field of a type that crosses",
+  "NL4029",
   " and cannot be the default of another `??`: the default stands in for a missing value, so it is a value; give this one a default of its own first, `a ?? (b ?? d)`",
   "NL2371",
   ": build with `--embed-tzdata` to compile the IANA time zones into the program, or `--embed-tzdata=named` for only the zones it names \u2014 the chain that reaches it: ",
@@ -431,6 +443,8 @@ const diagnosticRules = (): string[] => [
   "NL4012",
   "` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new ",
   "NL2556",
+  "` is not `readonly`: the page watches the signal the constructor made, and would not see another put in its place — mark it `readonly` and write to it with `set`",
+  "NL4028",
   "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines",
   "NL2960",
   "; a constructor or method is named after its class, so two classes that share a symbol anywhere in the program cannot both declare it; rename one of the classes",
@@ -475,6 +489,8 @@ const diagnosticRules = (): string[] => [
   "NL2503",
   "` declares a C struct, and a wasm module a page loads links no C to lend it to: keep the layout and the `declare function` that takes it in a native build",
   "NL2757",
+  "` does not reach the page: a public member is a signal or a method without type parameters — make it `private`, or write it for the one type the page uses",
+  "NL4031",
   "` hands it — returns it, stores it or passes it where it is kept — and the key would outlive the `Secret` unwiped; return a value computed from it instead",
   "NL2449",
   "` is a wait on the executor, written only where it is awaited: `await sleep(ms)`, `await readable(fd)` or `await writable(fd)`, inside an `async` function",
@@ -735,6 +751,8 @@ const diagnosticRules = (): string[] => [
   "NL2010",
   ".capabilities.dependencies` is an object that names each dependency once, with an array of the capabilities granted it",
   "NL3041",
+  "`, and a public method takes and gives numbers, booleans and strings — make it `private`, or pass the parts that cross",
+  "NL4032",
   "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`",
   "NL2961",
   ", which can only initialise a `const`, be the left operand of `??`, or be compared with `undefined` by `===` or `!==`",
