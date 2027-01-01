@@ -71123,6 +71123,7 @@ function StaticFiles.staticFields(this: StaticFiles, status: i32, names: u8[][],
   callee +63:20 httpFieldBytes -> @nish.httpFieldBytes
   callee +64:21 staticCut -> @nish.staticCut
 module std/net/postgres.ts [package nish]
+import fnv1aStep from "nish/atoms/hash" -> function @nish.fnv1aStep
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import getF64BE from "nish/bytes" -> function @nish.getF64BE
 import getI32BE from "nish/bytes" -> function @nish.getI32BE
@@ -73927,7 +73928,7 @@ function PgBatcher.addText(this: PgBatcher, bytes: u8[], start: i32, length: i32
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: length start tag
-  calls: nish.PgBatcher.added nish.PgBatcher.slotToAdd nish.copyBytes nish.pgIsText nish_panic
+  calls: nish.PgBatcher.added nish.PgBatcher.slotToAdd nish.copyBytes nish.fnv1aStep nish.pgIsText nish_panic
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.PgBatcher.slotToAdd#0 nish.PgBatcher.added#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.pgIsText#0 nish.copyBytes#2
   stackSites=0 stackLocals=0
@@ -73937,6 +73938,7 @@ function PgBatcher.addText(this: PgBatcher, bytes: u8[], start: i32, length: i32
   local -48:9 h: u32 (let)
   local -47:14 i: i32 (let)
   local -46:13 c: u8 (const)
+  callee -42:11 fnv1aStep -> @nish.fnv1aStep
   local -36:11 size: i32 (const)
   local -35:11 q: i32 (const)
   callee -35:20 PgBatcher.slotToAdd -> @nish.PgBatcher.slotToAdd
