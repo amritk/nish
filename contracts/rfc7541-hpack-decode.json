@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/hpack — HPACK Integer and Huffman Decoding",
     "main": "rfc7541-hpack-decode",
-    "sha256": "3c6b4e646a2029a0b09659042236ad428b76713c11caa9ce2071968bd810692f"
+    "sha256": "7f498b5904750c45355c0136f9526cc262e568db858c9fab797dd22e4dff49aa"
   },
   "sources": [
     {
@@ -1727,7 +1727,7 @@
     },
     {
       "name": "hpackHuffmanAppend",
-      "reason": "part of encoding a string, held by tests/link/net_hpack"
+      "reason": "part of encoding a string, held by tests/link/net_hpack through hpackHuffmanEncode"
     },
     {
       "name": "hpackEncodeInteger",
@@ -1759,7 +1759,7 @@
     },
     {
       "name": "HpackRepeat",
-      "reason": "which encodes, held by tests/link/net_hpack"
+      "reason": "which encodes, held by tests/link/net_hpack_repeat"
     }
   ]
 }

@@ -133,8 +133,8 @@ all ones. An empty window is the empty string.
 > {{Section 5.2 of RFC7541}}
 {: #R-EOS gi="blockquote"}
 
-The code for the EOS symbol is thirty ones, so its most significant bits are all
-ones.
+Appendix B gives the EOS symbol a code of thirty ones, so its most significant
+bits are all ones.
 
 hpackHuffmanDecode MUST return -4, HPACK\_ERR\_HUFFMAN\_PADDING, for a padding
 longer than 7 bits or not all ones.
@@ -174,7 +174,7 @@ Out of scope: hpackHuffmanLength, part of encoding a string, held by tests/link/
 
 Out of scope: hpackHuffmanEncode, part of encoding a string, held by tests/link/net_hpack
 
-Out of scope: hpackHuffmanAppend, part of encoding a string, held by tests/link/net_hpack
+Out of scope: hpackHuffmanAppend, part of encoding a string, held by tests/link/net_hpack through hpackHuffmanEncode
 
 Out of scope: hpackEncodeInteger, which encodes, held by tests/link/net_hpack
 
@@ -190,7 +190,7 @@ Out of scope: HpackDecoder, a whole header block and its dynamic table, held by 
 
 Out of scope: HpackEncoder, which encodes, held by tests/link/net_hpack
 
-Out of scope: HpackRepeat, which encodes, held by tests/link/net_hpack
+Out of scope: HpackRepeat, which encodes, held by tests/link/net_hpack_repeat
 
 # Test Vectors
 
