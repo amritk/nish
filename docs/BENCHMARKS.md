@@ -11117,3 +11117,97 @@ load on the same 4 cores, five interleaved rounds of 3 seconds, gave
 The change lies between two runs of one binary. At that size nearly all the CPU
 is in the kernel and in the server's own per-event work, so the gain is for
 servers that receive larger messages.
+
+## HTTP/3: reading and writing field lines
+
+Two things a server does for every HTTP/3 request got cheaper. Writing a
+response's fields looks each name up in QPACK's static table, and now looks only
+at the entries whose names have that length, where it walked all 99. Handing a
+handler a request's names and values now copies each one in bulk, where it
+pushed it a byte at a time. Every byte sent and every field read is the same.
+
+Measured on 2027-01-01 on an `Intel(R) Xeon(R) Processor @ 2.10GHz` with 4
+logical cores, Linux, no `taskset`, the base being `main` at `a78a6770` and the
+change the squash commit that adds this section. The band is a byte-identical
+copy of the base in the same rounds. Ratios are the median of each round's own
+ratio, with its lowest and highest.
+
+Each change alone, with `node bench/http3-fields/run.mjs --rounds 45 --base
+<nish>`, in nanoseconds:
+
+| row | base | build | build against base | band |
+| --- | ---: | ---: | ---: | ---: |
+| `encode`: the ten fields of a JSON answer | 1030 [807-1542] | 493 [388-884] | −51.3%, lower in 45 of 45 | +0.7% |
+| `receive`: a request with a 1.2 KB cookie | 10263 [7976-15246] | 9185 [7143-13038] | −10.2%, lower in 35 of 45 | −0.2% |
+
+`encode` reaches only the lookup and `receive` only the copies.
+
+A whole server, HttpArena's entry under `h2load` 1.69.0 with 64 connections of
+64 streams on the same four cores: microseconds of server CPU a request, nine
+interleaved rounds of 4 seconds. "Browser" is the small-answer test with the
+headers a desktop browser sends, a 1.2 KB cookie among them.
+
+| requests | build | CPU a request | against the base | rounds lower |
+| --- | --- | ---: | ---: | ---: |
+| browser | base | 15.79 [14.74-17.11] | | |
+| browser | base, again | 15.68 [14.61-17.24] | −0.6% [−4.1, +6.2] | 5 of 9 |
+| browser | lookup only | 15.88 [14.46-16.82] | +0.3% [−5.4, +6.1] | 4 of 9 |
+| browser | both | 14.94 [13.35-16.54] | **−8.8%** [−13.8, +0.6] | 8 of 9 |
+| small (`baseline-h3`) | base | 4.11 [3.72-4.58] | | |
+| small (`baseline-h3`) | base, again | 4.16 [3.75-4.78] | −0.2% [−7.1, +19.8] | 5 of 9 |
+| small (`baseline-h3`) | lookup only | 3.77 [3.55-4.48] | **−7.9%** [−12.5, +13.7] | 8 of 9 |
+| small (`baseline-h3`) | both | 3.76 [3.46-4.55] | −8.8% [−17.0, +15.5] | 8 of 9 |
+
+A second nine rounds without the lookup-only build gave −8.6% for the browser's
+requests and −5.0% for the small ones, lower in all nine of each, with the base's
+copy at −2.4% and −1.7%. So the copies pay where headers are long and the lookup
+where they are short. In the browser rows the load overruns the server's UDP
+buffer, so they are a saturated server; every request still succeeded.
+
+**What did not get faster.** Files (`static-h3`) read −0.1% in nine rounds: the
+body is nearly all of that request. A server answering about 15,900 small JSON
+requests a second with fourteen response headers, over 21 rounds, stayed inside
+the noise too:
+
+| JSON answers | CPU a request, µs | p50, µs | p99, µs |
+| --- | ---: | ---: | ---: |
+| base | 31.79 [29.03-39.16] | 1018 [751-1147] | 2905 [2004-6094] |
+| base, again | 32.88 [28.91-37.41] | 992 [730-1216] | 2817 [2060-3960] |
+| lookup only | 31.69 [25.51-35.82] | 1038 [742-1216] | 3223 [2262-4468] |
+| both | 31.24 [25.51-35.79] | 977 [758-1167] | 3340 [2253-5367] |
+
+The p99 median is higher with the change. Round by round it is +12.1%, and the
+base's own copy is +15.0%, so this machine cannot tell them apart.
+
+**What costs slightly more.** A request of 220 fields with empty names and empty
+values takes 1,673,619 instructions against 1,672,993 (+0.04%, one cachegrind
+round): one comparison a field. Copying such short fields in bulk as well cost up
+to 0.6%, so fields under three bytes keep the byte loop.
+
+### Measured and not kept: a larger burst for the pacer
+
+RFC 9002 §7.7 lets a sender burst up to its initial window, 12,000 bytes here,
+and Nish's pacer stops there. Letting a proven connection burst further sends
+the same bytes in fewer timer wake-ups and fewer, larger `sendmsg` calls. It was
+built as a pacer whose cap rose once the handshake was confirmed and the
+congestion window had grown past the cap, and fell back after an idle round trip.
+
+- **The gain.** With a cap of 24,000 bytes, HttpArena's static HTTP/3 test went
+  from 52.38 to 47.1 µs of server CPU a request (−10.1%; a second copy of the
+  base read −0.9%) over seven interleaved rounds of 4 seconds. Its small-answer
+  test did not move. Of five realistic shapes, large downloads read −6.7% (the
+  base's copy +3.4%) and mid-sized answers −4.3% (−1.2%); paced files, a delayed
+  and lossy link and a small API stayed inside the noise.
+- **The cost.** On a simulated 1 Gbit/s link with a 1 ms round trip and a 125 KB
+  queue, twenty connections fetching 200 KB each lost more packets, even at the
+  gentler cap of 18,000 bytes. With a 250 µs timer, drops rose from 1.264 to
+  2.35 in a thousand, in all 21 seeds. With a 1 ms timer they rose from 3.241 to
+  3.486, and the slowest 1% finished in 42.74 ms instead of 40.56, each in 16 of
+  21 seeds. With a 1 MB queue nothing was dropped either way.
+- **The reason.** Loopback has no small queue to overflow, so the benchmark sees
+  the saving and never the loss. A shared link with a shallow queue sees both.
+
+One more was designed and not built: lending a file's bytes to the stream, rather
+than copying what does not fit its buffer. The copy was 0.96 µs of a 50.53 µs
+request in a single profiling round, under 2%, which does not pay for a lifetime
+rule across three modules.

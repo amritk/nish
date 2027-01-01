@@ -3936,6 +3936,20 @@ node bench/websocket-decode/run.mjs --base <nish> --cpu x86-64-v3
 Its figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#websocket-what-decoding-a-masked-frame-costs).
 
+`http3-fields/` has no README either, and also runs without valgrind. It times
+what HTTP/3's field lines cost a server: `encode` writes the ten fields of a JSON
+answer with `QpackEncoder`, and `receive` takes requests with a desktop
+browser's headers and a 1.2 KB cookie into an `Http3Connection`, up to the
+event that hands a handler its fields:
+
+```bash
+npm run build
+node bench/http3-fields/run.mjs --base <nish>                        # 16 rounds, or 18 with --base
+```
+
+Its figures are in
+[docs/BENCHMARKS.md](../docs/BENCHMARKS.md#http3-reading-and-writing-field-lines).
+
 ## Games: nish/gfx
 
 Two programs time `nish/gfx` (WP89 S9) on the gfx job's software GPU,
