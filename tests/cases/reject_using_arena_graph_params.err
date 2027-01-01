@@ -1,0 +1,2 @@
+`new Section()` may be allocated inside the `using arena()` block
+where this analysis stops following it
