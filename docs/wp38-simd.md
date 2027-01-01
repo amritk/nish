@@ -2181,8 +2181,9 @@ the record above, at `804120e`.
   1,303). The 222 added bytes are the plain paths (159), the second pointer
   and the resolver's extra store.
 - **The caller.** `keyBytes` and `stringBytes`, through
-  `jsonWriterPutBytes`. A window of 16 bytes or more goes to
-  `jsonWriterPutRuns`, which copies each `skipJsonPlain` run with `copyBytes`
+  `jsonWriterPutBytes` and `putJsonBytes` in `std/molecules/json-escape.ts`. A
+  window of 16 bytes or more goes to that module's `putJsonRuns`, which copies
+  each `skipJsonPlain` run with `tryCopyBytes`
   and writes an escape only where the walker stops; a shorter one keeps the
   byte loop. The output is byte for byte the loop's, the full-buffer rule is
   the same all-or-nothing, and `tests/link/std_json_writer` checks every
