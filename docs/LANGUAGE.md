@@ -1887,6 +1887,13 @@ or queue the call, or cancels it. No memory for the copy of the *result* is foun
 out after the function has run, so what the function did stays done
 (`tests/link/napi_async_bytes`).
 
+An exported `async` function crosses by both forms too. Each runs the task, and every
+task it spawned, to the end before it answers: `<name>` on the calling thread and
+`<name>Async` on a pool thread, where each thread has an executor of its own. An
+addon built with threads that exports such a function stays loaded until the process
+ends, because a pool thread keeps its executor for the next call
+(`tests/link/napi_async_export`).
+
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
 `TextEncoder` into a string of the call's arena, so its `length` in the module
@@ -5163,7 +5170,10 @@ const run = async (): Promise<void> => {
   task a call `spawn`ed, even one that returns before the `await` it holds. A
   spawned function with no `await` in it is a plain call and not a task, so it
   reads its spawner's cancel (all three
-  `tests/link/async_lane_spawn`). A deadline a cancelled call set with
+  `tests/link/async_lane_spawn`). One exception: in a Node addon an exported
+  `async` function that itself `spawn`s is a task, with or without an `await`,
+  so spawned from Nish it has a `taskId()` of its own and does not read its
+  spawner's cancel. A deadline a cancelled call set with
   `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 - **`orReturn()` is refused in the arguments of every call of an `awaitAll` or
   a `raceAll` but the first** (NL2962, `reject_async_await_all_or_return`,
@@ -19426,6 +19436,29 @@ caller that allows every instruction the function does, so with this flag, and
 `--opt speed --cpu simd128` on `scripts/build.sh`, a short C function is inlined
 into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
 browser with wasm SIMD.
+
+#### The same level for a WASI build
+
+**A WASI build takes `--cpu simd128` too**, as the exception to the usage error
+above: with `--profile wasi`, with or without `--link`, and with
+`--target wasm32-wasi` when there is no `--link`. It writes the same attribute on
+every function, and `--link` passes the level to `scripts/build.sh`, so the
+runtime is compiled with it as well. Three uses stay a usage error (exit 2):
+
+- a native target, `nish run` included;
+- `--link` without `--profile wasi`, whatever the `--target`;
+- `x86-64-v3` with `--profile wasi` or a wasm target.
+
+**The module runs only on a host with wasm SIMD.** Any other host refuses to
+compile the whole module, and wasm has no way to ask at run time, so the choice
+is made here. `--emit-capabilities` records it as `"cpu": "simd128"`.
+
+**The level does not make every program faster.** It sped up most of the byte
+scans S15 timed under Node, by up to 8.5x, and made `mat-vec-checked` about 8%
+slower. `regex-property` kept its speed, and was 0.6% slower under Node's
+`--no-liftoff`, which skips the baseline compiler
+([the figures](wp38-simd.md#7-stages-and-the-bar-each-must-clear)). Time your own program with
+and without it.
 
 #### What stays the same
 

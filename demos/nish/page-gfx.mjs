@@ -183,6 +183,11 @@ const PASS_DEPTH_SAMPLER_BINDING = 9;
 // gfxBindImage's four texture_2d_array<f32> and the repeating sampler.
 const PASS_IMAGE_BINDING = 10;
 const PASS_IMAGE_SAMPLER_BINDING = 14;
+// GFX_SKIN_JOINTS, 1,024 joints of 12 floats: only a game that imports
+// nish/gfx/skin has the binding and its buffer.
+const PASS_JOINT_BINDING = 15;
+const PASS_MAX_JOINTS = 1024;
+const PASS_JOINT_BYTES = 48;
 // The 256-byte storage a draw with no gfxStorageBind reads at binding 6.
 const PASS_STORAGE_PLACEHOLDER_BYTES = 256;
 const PASS_BLEND_ALPHA = 1;
@@ -227,6 +232,10 @@ const PASS_SCENE_USED = 30;
 // The images made and their bytes: `nish/gfx/image` counts them.
 const PASS_IMAGES = 31;
 const PASS_IMAGE_BYTES = 32;
+// The skeletons declared, and one past the highest joint posed since the
+// joints were last sent: what sends them sets it back to zero.
+const PASS_SKELETONS = 33;
+const PASS_SKIN_JOINTS = 35;
 // std/gfx.ts's messages for a compute shader the runner cannot make.
 const PASS_COMPUTE_NO_STORAGE =
   "a compute shader needs at least one gfxStorage the device made";
@@ -1031,6 +1040,7 @@ const passReset = (s, format, width, height) => {
   st.fill(0, PASS_MESHES, PASS_MESH_INSTANCE_FLOATS);
   st[PASS_IMAGES] = 0;
   st[PASS_IMAGE_BYTES] = 0;
+  st.fill(0, PASS_SKELETONS, PASS_SKIN_JOINTS + 1);
   passBeginFrame(s, 1);
   st[PASS_SCENE_FORMAT] =
     format === PASS_FORMAT_RGBA8_SRGB ? format : PASS_FORMAT_RGBA8;
@@ -1709,6 +1719,7 @@ export const createGfxPasses = async ({
     COMPUTE: 0x4,
   };
   const storage = () => game.views().storage;
+  const skinned = game.layout?.GFX_SKIN_JOINTS !== undefined;
   const format = String(canvasFormat).endsWith("-srgb")
     ? PASS_FORMAT_RGBA8_SRGB
     : PASS_FORMAT_RGBA8;
@@ -1891,6 +1902,15 @@ export const createGfxPasses = async ({
           texture: { sampleType: "float", viewDimension: "2d-array" },
         })),
         { binding: PASS_IMAGE_SAMPLER_BINDING, visibility, sampler: { type: "filtering" } },
+        ...(skinned
+          ? [
+              {
+                binding: PASS_JOINT_BINDING,
+                visibility,
+                buffer: { type: "uniform", minBindingSize: PASS_MAX_JOINTS * PASS_JOINT_BYTES },
+              },
+            ]
+          : []),
       ],
     });
     const layout = device.createPipelineLayout({
@@ -1907,6 +1927,13 @@ export const createGfxPasses = async ({
       usage: usage.UNIFORM | usage.COPY_DST,
     });
     made.push(frame);
+    const joints = skinned
+      ? device.createBuffer({
+          size: PASS_MAX_JOINTS * PASS_JOINT_BYTES,
+          usage: usage.UNIFORM | usage.COPY_DST,
+        })
+      : null;
+    if (joints !== null) made.push(joints);
     const storagePlaceholder = device.createBuffer({
       size: PASS_STORAGE_PLACEHOLDER_BYTES,
       usage: usage.STORAGE,
@@ -2001,6 +2028,7 @@ export const createGfxPasses = async ({
       pictures,
       uniforms,
       frame,
+      joints,
       storagePlaceholder,
       storages,
       computes,
@@ -2332,6 +2360,7 @@ export const createGfxRenderer = ({
         { binding: PASS_DEPTH_SAMPLER_BINDING, resource: passes.comparison },
         ...imageEntries(packed),
         { binding: PASS_IMAGE_SAMPLER_BINDING, resource: passes.repeating },
+        ...(passes.joints ? [{ binding: PASS_JOINT_BINDING, resource: { buffer: passes.joints } }] : []),
       ],
     });
     groupKeys[6 * g] = b1;
@@ -2722,6 +2751,19 @@ export const createGfxRenderer = ({
           );
         }
         passes.meshes?.write(st, passes.frame);
+        if (passes.joints) {
+          const posed = st[PASS_SKIN_JOINTS];
+          if (Number.isInteger(posed) && posed > 0 && posed <= PASS_MAX_JOINTS) {
+            device.queue.writeBuffer(
+              passes.joints,
+              0,
+              memory.buffer,
+              layout.GFX_SKIN_JOINTS.at,
+              posed * PASS_JOINT_BYTES,
+            );
+          }
+          st[PASS_SKIN_JOINTS] = 0;
+        }
         if (st[PASS_WRITES] > 0) {
           replayWrites(s, st[PASS_COMMANDS]);
         }

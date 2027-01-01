@@ -91,6 +91,47 @@ The promise-returning form, `<name>Async`, works on a copy of each typed array,
 made when you call it. What the function writes to an array parameter stays in
 the copy, so return the array you want back.
 
+### Exporting an `async` function
+
+An exported [`async` function](../language/async.md) gets the same two forms, and
+both run it to its end, tasks it started with `spawn` included:
+
+```ts
+import { sleep } from "nish:async"
+
+export const greet = async (name: string): Promise<string> => {
+  await sleep(50)
+  return `hello ${name}`
+}
+```
+
+```js
+addon.greet("Ada");            // "hello Ada", after blocking Node for 50 ms
+await addon.greetAsync("Ada"); // "hello Ada", with Node free meanwhile
+```
+
+`greet` returns the value itself, not a promise, and holds Node's event loop while
+the function waits. Call `greetAsync` instead, which waits on one of Node's pool
+threads. There are four by default, so a fifth call that waits starts once one of
+them is free; `UV_THREADPOOL_SIZE` sets the number. Pass `--threads` to both `nish`
+and `build.sh` for an addon with `<name>Async` forms.
+
+A task that never ends keeps the export from returning, and a promise from
+settling. Give a wait that may never finish [a
+deadline](../language/async.md#waiting-on-a-timer-or-a-socket).
+
+An addon built with `--threads` whose exported `async` functions wait stays
+loaded until the process ends, even after the last `worker_threads` worker that
+used it has ended. Each thread keeps the memory its largest call needed for its
+tasks and uses it again for the next call. A worker gives its share back when it
+ends. A pool thread does not.
+
+On Linux with glibc, a process that loads several different addons built with
+`--threads` can run out of the space glibc sets aside for their thread-local
+state. The load then fails with `cannot allocate memory in static TLS block`.
+Raise the space with an environment variable when you start Node:
+`GLIBC_TUNABLES=glibc.rtld.optional_static_tls=8192`.
+
 ## WebAssembly
 
 `--emit-dts` writes typings and a loader that copies typed arrays into the
@@ -150,6 +191,26 @@ them. A whole program that does need them can be built for WASI instead,
 with `nish app.ts --link app.wasm --profile wasi` (which needs a WASI sysroot;
 see [INSTALL.md](../../INSTALL.md#wasi-optional-for---profile-wasi)), and run
 under any WASI host.
+
+#### SIMD in a WASI build
+
+Add `--cpu simd128` to let the module use wasm's 128-bit vector instructions:
+
+```console
+$ nish app.ts --link app.wasm --profile wasi --cpu simd128
+```
+
+Your functions and the runtime are both compiled with it, so
+[`nish:simd`](../language/simd.md) gets real vectors and the runtime's byte
+scans take their vector paths.
+
+- **A host without wasm SIMD refuses the whole module**, even if the vector code
+  would never run. Use the flag only where you know the host.
+- **Not every program gets faster.** Under Node, most byte scans we timed gained
+  1.5x or more, and the best 8.5x. A matrix-vector product with checked indexes
+  (`mat-vec-checked`) ran about 8% slower. A regular expression over a Unicode
+  property (`regex-property`) ran at the same speed, and 0.6% slower with Node's
+  `--no-liftoff`, which skips the baseline compiler. Time your program both ways.
 
 ### In a browser
 
@@ -307,7 +368,8 @@ $ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
 
 For [C in your page](c-in-a-page.md#speed) or
 [`nish:simd`](../language/simd.md), give `nish` the `--cpu simd128` as well.
-`--opt speed` is `build.sh`'s alone, and `nish --link` takes neither.
+`--opt speed` is `build.sh`'s alone. `nish --link` takes `--cpu simd128` only with
+`--profile wasi`.
 
 ### Profiling a wasm module
 
