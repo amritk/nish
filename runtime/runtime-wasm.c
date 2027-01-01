@@ -1148,10 +1148,16 @@ uint32_t nish_exchange(uint64_t bytes) {
   return at;
 }
 static void nish_mirror(_Bool out);
+#ifdef NISH_WASM_HULLS
+static void nish_hulls_empty(void);
+#endif
 /** Ends an export call's crossing: copies the program's storage out to the
-    page's mirror of it, then releases every exchange block. */
+    page's mirror of it, empties the hulls, then releases every exchange block. */
 void nish_exchange_reset(void) {
   nish_mirror(1);
+#ifdef NISH_WASM_HULLS
+  nish_hulls_empty();
+#endif
   nish_x_off = nish_x_base();
   nish_lent_result = 0;
   nish_lent_args = 0;
@@ -1267,8 +1273,23 @@ uint32_t nish_arms_out(const unsigned char *r) {
  * copy is synced at the edges of a call: in when an export starts and after
  * each host import returns, out when an export ends or traps and before each
  * host import runs. scripts/build.sh writes the table, one row per exported
- * `<name>.data`, from the program's IR. */
-struct nish_mirror_region { unsigned char *at; uint32_t bytes; };
+ * `<name>.data`, from the program's IR.
+ *
+ * Four of the arrays std/gfx records a pass in have a hull (§4.1):
+ * `[hull[0], hull[1])`, the bytes of the array that this call has brought into
+ * memory 0. Only those are synced, so a call pays nothing for one that no
+ * function it runs names. The program brings bytes in with `nish_touch` before
+ * it uses them (src/features/module-storage/mirror.ts); the end of the call
+ * empties the hull. A row with no hull is copied whole, and scripts/build.sh defines
+ * NISH_WASM_HULLS only for a program that has one, so any other page carries
+ * none of this code. */
+struct nish_mirror_region {
+  unsigned char *at;
+  uint32_t bytes;
+#ifdef NISH_WASM_HULLS
+  uint32_t *hull;
+#endif
+};
 extern const struct nish_mirror_region nish_mirror_regions[];
 extern const uint32_t nish_mirror_count;
 /* Both directions in one loop: in for `nish_mirror_in`, out for
@@ -1276,14 +1297,51 @@ extern const uint32_t nish_mirror_count;
 static void nish_mirror(_Bool out) {
   for (uint32_t i = 0; i < nish_mirror_count; i++) {
     unsigned char *at = nish_mirror_regions[i].at;
+    uint32_t n = nish_mirror_regions[i].bytes;
+#ifdef NISH_WASM_HULLS
+    const uint32_t *hull = nish_mirror_regions[i].hull;
+    if (hull) {
+      at += hull[0];
+      n = hull[1] - hull[0];
+    }
+#endif
     if (out)
-      nish_mem_out((uint32_t)(uintptr_t)at, at, nish_mirror_regions[i].bytes);
+      nish_mem_out((uint32_t)(uintptr_t)at, at, n);
     else
-      nish_mem_in(at, (uint32_t)(uintptr_t)at, nish_mirror_regions[i].bytes);
+      nish_mem_in(at, (uint32_t)(uintptr_t)at, n);
   }
 }
-/** Copies the page's storage writes into the program's storage. */
+/** Copies the page's storage writes into the program's storage. The
+    bracket's `nish_exchange_reset` empties the hulls, so in a bracketed call
+    only a host import's end brings one in. A raw export called again with no
+    reset between keeps its hulls, and brings them in here. */
 void nish_mirror_in(void) { nish_mirror(0); }
+#ifdef NISH_WASM_HULLS
+static void nish_hulls_empty(void) {
+  for (uint32_t i = 0; i < nish_mirror_count; i++) {
+    uint32_t *hull = nish_mirror_regions[i].hull;
+    if (hull) hull[0] = hull[1] = 0;
+  }
+}
+/** Widens the hull of the storage at `at` to cover `[lo, hi)`, a range of it
+    with `lo < hi`, copying in only the bytes the hull did not hold: those it
+    held may be newer here than on the page. The new edges are rounded outward to
+    4 KiB, so a walk copies once a step. They stay inside the storage because its
+    size is a whole number of 4 KiB (`isHulled`, mirror.ts): what a hull covers
+    is copied out to the page, which must never read a neighbour. */
+void nish_touch(uint32_t *hull, unsigned char *at, uint32_t lo, uint32_t hi) {
+  uint32_t was_lo = hull[0], was_hi = hull[1];
+  if (was_lo == was_hi) was_lo = was_hi = lo;
+  if (lo > was_lo) lo = was_lo;
+  if (hi < was_hi) hi = was_hi;
+  lo &= ~4095u;
+  hi = (hi + 4095) & ~4095u;
+  hull[0] = lo;
+  hull[1] = hi;
+  nish_mem_in(at + lo, (uint32_t)(uintptr_t)(at + lo), was_lo - lo);
+  nish_mem_in(at + was_hi, (uint32_t)(uintptr_t)(at + was_hi), hi - was_hi);
+}
+#endif
 
 /* ---- A host import's crossing (§5.3, §5.5): the compiler wraps each host
  * import, and the linker sends every call through the wrapper
