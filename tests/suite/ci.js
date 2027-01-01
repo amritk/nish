@@ -4586,6 +4586,16 @@ export const workflowPermissionsSections = async () => {
         undeclaredBase,
       })
     )
+    // At depth 1 the merge commit has no parent there, so `claims.mjs exports`
+    // finds no merge base and exits 2 on every pull request.
+    const claimsCheckout = stepsOf(ciJob(ciYmlText, "claims")).find((step) =>
+      step.includes("actions/checkout@")
+    )
+    check(
+      "ci.yml: the claims job checks out the parents of the merge commit, which `claims.mjs exports` needs",
+      /^ {10}fetch-depth: 2$/m.test(claimsCheckout ?? ""),
+      claimsCheckout
+    )
     // A base step below a comparison leaves its outputs empty there, and an `if:`
     // on a comparison can turn it off: both read as a green comparison with the seed.
     const cmpSteps = stepsOf(cmpJob)

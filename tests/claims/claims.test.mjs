@@ -87,6 +87,19 @@ const VERDICTS = [
   ["TRIVIAL", "export const claim = (c: i32): boolean => c < 1 || c > 0\n"],
 ]
 
+/** Makes `tree` a repository whose one commit holds `parts`. */
+const commitTree = (tree, parts) => {
+  const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+  for (const args of [
+    ["init", "--quiet"],
+    ["add", ...parts],
+    ["commit", "--quiet", "--message", "base"],
+  ]) {
+    const { status, stderr } = spawnSync("git", [...identity, ...args], { cwd: tree, encoding: "utf8" })
+    assert.equal(status, 0, stderr)
+  }
+}
+
 for (const [verdict, text] of VERDICTS) {
   test(`prove: a claim that is ${verdict} fails`, () => {
     const { status, stdout, stderr } = run("--root", makeTree({ "a.ts": text }), "prove")
@@ -159,6 +172,43 @@ test("mutate: a claim too weak to notice a breakage fails, and each missed mutan
   for (const line of missed) {
     assert.match(line, /^FAIL {2}std\/net\/http3-frame\.ts:\d+: .*"reason":""}$/)
   }
+})
+
+test("mutate: a claim that does not hold of the unbroken function fails before any mutant runs", async () => {
+  const { problems, mutants } = await mutate(makeTree({ "a.ts": VERDICTS[0][1] }), { all: true })
+  assert.deepEqual(problems, ["claims/a.ts: claim is REFUTED"])
+  assert.deepEqual(mutants, [])
+})
+
+test("mutate: a claim that refutes no mutant fails beside one that refutes them all", async () => {
+  const idle = `export const idle = (c: i32): boolean => http1IsOws(c) || !http1IsOws(c)\n`
+  const { problems } = await mutate(makeTree({ "a.ts": `${OWS_CLAIM}${idle}` }), { all: true })
+  assert.deepEqual(problems, ["claims/a.ts: idle: refutes no mutant, so it notices no breakage"])
+})
+
+test("a nish that is killed is a failure of the tool, not a mutant that does not compile", () => {
+  const tree = makeTree({ "a.ts": OWS_CLAIM })
+  fs.writeFileSync(path.join(tree, "build/nish"), "#!/bin/sh\nkill -9 $$\n")
+  for (const args of [["prove"], ["mutate", "--all"]]) {
+    const { status, stderr } = run("--root", tree, ...args)
+    assert.match(stderr, /vector prove \S+ ended with 2\n/)
+    assert.equal(status, 2)
+  }
+})
+
+test("exports: a new std/ export that its contract does not name fails", () => {
+  const tree = makeTree({})
+  fs.mkdirSync(path.join(tree, "contracts"))
+  const contract = "contracts/rfc1950-adler32.json"
+  fs.copyFileSync(path.join(ROOT, contract), path.join(tree, contract))
+  commitTree(tree, ["contracts", "std"])
+  const same = run("--root", tree, "exports", "HEAD")
+  assert.equal(same.status, 0, same.stderr)
+  const module = path.join(tree, "std/compress/checksum.ts")
+  fs.appendFileSync(module, "\nexport const unnamed = (a: i32): i32 => a\n")
+  const added = run("--root", tree, "exports", "HEAD")
+  assert.match(`${added.stdout}${added.stderr}`, /unnamed/)
+  assert.equal(added.status, 1)
 })
 
 for (const [name, type, call] of [
@@ -242,17 +292,10 @@ for (const [what, entries, message] of BAD_ENTRIES) {
 test("mutate --base: runs what changed since a commit, and everything when the script did", async () => {
   const weak = `${LENGTH}export const other = (bytes: u8[], at: i32): boolean => quicVarintLength(bytes, at) >= 0\n`
   const tree = makeTree({ "a.ts": OWS_CLAIM, "b.ts": weak })
-  const git = (...args) => {
-    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
-    const { status, stderr } = spawnSync("git", [...identity, ...args], { cwd: tree, encoding: "utf8" })
-    assert.equal(status, 0, stderr)
-  }
   // The script is a link in a tree made here; git must see the file.
   fs.rmSync(path.join(tree, "scripts"))
   fs.cpSync(path.join(ROOT, "scripts"), path.join(tree, "scripts"), { recursive: true })
-  git("init", "--quiet")
-  git("add", "claims", "scripts", "std")
-  git("commit", "--quiet", "--message", "base")
+  commitTree(tree, ["claims", "scripts", "std"])
   assert.deepEqual((await mutate(tree, { base: "HEAD" })).functions, [])
   const codec = path.join(tree, "std/net/http1-codec.ts")
   const text = fs.readFileSync(codec, "utf8")

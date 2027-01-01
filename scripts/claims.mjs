@@ -200,7 +200,9 @@ const proveFile = async (tree, file, claims, z3) => {
   const nish = path.join(tree, "build/nish")
   const run = await spawnVector(["prove", path.resolve(tree, file), "--nish", nish], z3)
   const said = `${run.stdout}${run.stderr}`.trim()
-  if (run.status === 2 && run.stderr.startsWith("vector: prove: nish refuses ")) {
+  // vector says "refuses" of a nish that crashed or ran out of time too, with no diagnostic below.
+  const hasDiagnostic = run.stderr.trim().includes("\n")
+  if (run.status === 2 && run.stderr.startsWith("vector: prove: nish refuses ") && hasDiagnostic) {
     return { refused: said, verdicts: [] }
   }
   if (run.status !== 0 && run.status !== 1) {

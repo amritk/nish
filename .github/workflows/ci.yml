@@ -3355,6 +3355,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # HEAD is the merge commit; at depth 1 `claims.mjs exports` finds no
+          # merge base with the pull request's base commit.
+          fetch-depth: 2
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -3428,7 +3432,7 @@ jobs:
 
       # The commit a pull request starts from, found the way `nish-cmp` finds
       # it. Every other run has none, and breaks every function instead.
-      - name: Fetch the pull request's base commit
+      - name: Find the pull request's base commit
         id: base
         if: github.event_name == 'pull_request' && github.head_ref != 'release/next'
         timeout-minutes: 3
@@ -3438,7 +3442,6 @@ jobs:
             echo "::error::HEAD has ${#parents[@]} parent(s), not a merge commit's 2, so the base commit is unknown"
             exit 1
           fi
-          git fetch --quiet --depth 1 origin "${parents[0]}"
           echo "sha=${parents[0]}" >> "$GITHUB_OUTPUT"
 
       - name: A new std/ export is in its contract

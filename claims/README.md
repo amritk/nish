@@ -61,7 +61,11 @@ property, a test vector and a passing test are never called proven.
 - Write no length limit into it. `bytes.length > 16 || …` is `PROVEN` and says
   nothing about a longer array.
 - vector refuses some functions with `UNSUPPORTED`: one that writes to an array,
-  has a `switch`, or reaches `nish/array`, among others. Those keep their tests.
+  has a `switch`, or calls a function of `nish/array`, among others. Those keep
+  their tests.
+- It cannot read a module that itself imports `nish/array`, such as
+  `nish/net/quic-stream`: `prove` then exits 2, saying that `--emit-ast` and
+  `--emit-checked` disagree about the program's modules.
 
 ## Survivors
 
@@ -76,7 +80,8 @@ gone, fails.
 
 `--base` picks a function when its own text, a claim file that imports it or one
 of its entries changed, and then every function that shares a claim file with
-it. It does not see a change to a helper or a constant the function uses: `prove`
+it. A change to `scripts/claims.mjs` or `.vector-version` picks every function.
+It does not see a change to a helper or a constant the function uses: `prove`
 still runs on that, and the Release PR's run, which takes `--all`, has the
 mutants.
 

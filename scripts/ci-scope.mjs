@@ -599,8 +599,9 @@ export const LANES = [
     // An estimate until a run records the job: a seed fetch, the stage1 build,
     // the proofs and the mutants of what the change touched.
     minutes: 8,
-    // The tests in tests/claims read these workflows, and a change to them
-    // alone turns no other lane on.
+    // ci.yml holds the job. No test in tests/claims reads the pr-*.yml
+    // workflows yet: they are here for the ones that will, since a change to
+    // them alone turns no other lane on.
     control: [".github/workflows/ci.yml", ".github/workflows/pr-*.yml"],
     // vector proves claims/*.ts against std/ and mutates what they cover, and
     // `scripts/claims.mjs exports` reads contracts/. The script imports
