@@ -754,6 +754,99 @@ page's `memory` is the second one, whose size says nothing about the graph.
 
 The rules and the IR: [LANGUAGE.md → Root storage](../../reference/language/declarations.md#root-storage-an-object-graph-kept-between-calls).
 
+### Exporting a store: signals a page can watch
+
+Root storage leaves you to write the exported functions. When the state is
+made of signals from `nish/signals`, export the class instead. A class whose
+constructor's first parameter is `Rt` is a *store class*: the page creates
+instances, calls their public methods and watches their public signals.
+
+<!-- nish:ok --target wasm32 --emit-dts build/counter.d.ts -->
+```ts
+// counter.ts
+import { Ref, Rt, Signal, Store, signal } from "nish/signals"
+import { wrappingAdd, wrappingMul } from "nish:unsafe"
+
+const twice = (n: Signal<i32>): i32 => wrappingMul(n.get(), 2)
+
+export class Counter {
+  readonly count: Signal<i32>
+  readonly double: Ref<i32>
+
+  constructor(rt: Rt, counts: Store<Signal<i32>>) {
+    this.count = signal(rt, toI32(0))
+    this.double = counts.computedI32(this.count, twice)
+  }
+
+  add(n: i32): void {
+    this.count.set(wrappingAdd(this.count.peek(), n))
+  }
+}
+```
+
+```console
+$ nish counter.ts --target wasm32 -o build/ --emit-dts build/counter.d.ts
+$ $NISH/scripts/build.sh build/*.ll $NISH/runtime/runtime-wasm.c \
+    -o build/counter.wasm --profile wasm-host --inline build/counter.bytes.mjs
+```
+
+```js
+import { loadSync } from "./build/counter.mjs";
+import { bytes } from "./build/counter.bytes.mjs";
+
+const app = loadSync(bytes);
+const counter = app.Counter.create();
+const stop = counter.signals.double.watch(() => {
+  console.log(counter.signals.double.read());
+});
+counter.actions.add(2); // logs 4
+stop();
+counter.dispose();
+```
+
+The constructor's other parameters are `Store<X>`, and the module makes them:
+the page passes nothing to `create()`. Take a starting value in a method the
+page calls afterwards.
+
+| In the class | In `create()`'s result |
+| --- | --- |
+| `Signal<T>` or `Ref<T>` of a number, a boolean or a string | `signals.name`, with `read()` and `watch(run)` |
+| `ListSignal<string>` | the same, where `read()` gives an array of strings |
+| `ListSignal<Item>` | the same, where `read()` gives an array of plain objects |
+| a public method over numbers, booleans and strings | `actions.name(…)` |
+| a `private` or `protected` member | absent, from the `.d.ts` too |
+
+- `watch(run)` calls `run` after an action that changed the signal, once for
+  each action, and answers a function that stops it. It does not call `run`
+  at once.
+- A computed signal nobody watches is computed when `read()` asks for it.
+- Each method is one batch: a method that writes three signals calls each
+  listener once, after it returns.
+- If a listener throws, the other listeners still run. The action then throws
+  the first error.
+- A list also has `stamps()`, `epoch()` and `item(i)`. While `epoch()` stays
+  the same, two equal stamps are the same item, unchanged, so a page can skip
+  reading it again.
+- A public field of `Item` is `readonly` (NL4030). To change an item,
+  replace it: `items.set(i, new Item(…))`.
+- Call `dispose()` when the page is done with a store: the module keeps a
+  store until then. Any later call on it throws an `Error`.
+- A panic ends the module, so every store it made throws from then on.
+- `nish_reset_arena()` forgets every store. Create new ones after it, and do
+  not use the old ones.
+
+Anything the page cannot be given is refused where you wrote it, with the
+rewrite in the message. The one that surprises people is NL4026: a `Map`, a
+`Set` or an interface cannot be a field even when it is `private`, because the
+runtime moves a store's objects between calls. Keep an array of a class
+instead.
+
+A store needs the loader, so build with `--emit-dts`. `-o` names a directory,
+because the compiler writes `counter.store.ll` beside `counter.ll`, and the
+link takes every `.ll` there. In any other build the class is an ordinary one.
+
+The rules: [LANGUAGE.md → Store classes](../../reference/language/declarations.md#store-classes-a-class-of-signals-the-page-holds).
+
 ### Lending an array to the page
 
 A host function may take an array as a *buffer window*: the array, then two

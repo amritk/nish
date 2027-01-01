@@ -73,3 +73,25 @@ step("unwatched", () => actions.both())
 counter.dispose()
 console.log(thrown(() => counter.actions.add(1)))
 console.log(`shelf after it ${signals.small.read()} ${signals.on.read()}`)
+
+// A page that instantiates the bytes itself sends any number it likes (WH-15):
+// each raw export answers as it does for a disposed store, and the live store
+// keeps what it held.
+const compiled = new WebAssembly.Module(readFileSync(new URL("./kinds.wasm", import.meta.url)))
+const imports = {}
+for (const { module, name } of WebAssembly.Module.imports(compiled)) {
+  imports[module] = { ...imports[module], [name]: () => 0 }
+}
+const raw = new WebAssembly.Instance(compiled, imports).exports
+raw._initialize?.()
+const live = raw.Nb1new()
+raw.Nb1m0(live, 5)
+const forged = [-1, 1, 1023, 65535, live + 65536, live - 65536, 0x7fffffff, -0x80000000]
+console.log(`forged adds ${forged.map((h) => raw.Nb1m0(h, 1)).join(" ")}`)
+console.log(`forged reads ${forged.map((h) => raw.Nb1g0(h)).join(" ")}`)
+for (const h of forged) {
+  raw.Nb1watch(h, 0, 1)
+  raw.Nb1free(h)
+}
+for (const j of [-1, 1, 0x7fffffff]) raw.Nb1watch(live, j, 1)
+console.log(`live reads ${raw.Nb1g0(live)}`)

@@ -667,6 +667,23 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
   memory the string is encoded where it stands. A `--threads` build encodes
   apart and copies in, because a browser's `encodeInto` refuses a view of shared
   memory. A loader whose exports take no string is byte for byte what it was.
+- **Built (WP97 S12).** A store class, one exported from the entry whose
+  constructor takes `Rt` first, reaches the page through a module the compiler
+  writes. `src/interop/store-class.ts` recognises the class once the
+  signatures are known and refuses what cannot cross;
+  `addStoreBridge` in `src/driver/compilation.ts` then loads the text of the
+  bridge as one more module, which the checker, the panic prover and the root
+  rules treat as any other. Nothing in it is emitted by hand. It holds one
+  `Rt`, one `Store<X>` for each `X`, and a table of instances, each with a
+  `Scope`, in one object behind a root slot.
+  A handle is a slot number in its low 16 bits and the slot's generation
+  above them, so a call on a disposed store never reaches the slot's next one.
+  `src/interop/store-loader.ts` writes the loader's half: a descriptor for
+  each class, whose `create()` gives `{ signals, actions, dispose }`. After
+  each action the loader reads the list of dirty signals in one call and runs
+  their listeners. It keeps handles and numbers between calls, never a pointer,
+  because a root compaction moves the objects. An entry with no store class
+  gets the loader it had before.
 
 ## 8. W6. Loading with no fetch
 

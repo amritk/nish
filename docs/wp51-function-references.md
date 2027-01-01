@@ -924,6 +924,16 @@ reference never crosses the boundary in either direction:
   symbol and no host can hand it a tag. A `declare function` is checked in
   every package.
 
+  **A store class is not in the refusal's scope** (WP97 S12). A class exported
+  from a wasm32 entry with `--emit-dts` whose constructor takes `Rt` first
+  reaches `Rt`'s updaters, which are function references. Its methods and
+  constructor are called by the generated bridge alone, whose exports take and
+  give numbers, booleans, strings and an array of numbers, so no host holds
+  an object with such a field. `addStoreBridge` in `src/driver/compilation.ts`
+  takes the class out of the export set before the refusal reads it. An export
+  of any other class or function that reaches `Rt` stays refused
+  (`tests/run.js store_class`).
+
   In a closed-world `--link` build an exported function is not host-visible,
   and an `export` between Nish modules is never external: neither is
   refused. **A compile-time function parameter is not in the refusal's

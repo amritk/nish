@@ -255,6 +255,7 @@ alone, which is sound because a store through a root is an escape.
 | --- | --- |
 | root storage whose class reaches a type §3.1 does not trace | NL2766 |
 | `export` of root storage | NL2767 |
+| a field of a store class that reaches a type §3.1 does not trace, `private` or not: the module Nish writes for the class keeps it in root storage, and the field is the line the reader can change (WP97 S12) | NL4026 |
 | root storage in a program that loads `nish/threads` or `nish:region` (§4.2) | NL2768 |
 | root storage in a build that writes a native shim: `--emit-napi`, `--emit-napi-async` or `--emit-header` (§4.2) | NL2769 |
 | root storage in a `--profile wasi` build with `--emit-dts`, whose loader releases the arena (§4.2) | NL2770 |

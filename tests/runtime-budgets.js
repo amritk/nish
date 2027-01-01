@@ -1967,14 +1967,24 @@ export const WASM_THREADS_CODE_FLAGS = [
  * over strings and arrays, which the page never sees, so no crossing helper may be
  * linked for them.
  *
+ * tests/link/store_class/todos.ts is the store-class row (WP97 S12, measured 2027-01-01):
+ * the todo store of the WP97 plan with the bridge module Nish generates for it. The plan
+ * measured a bridge written by hand at 27,961 bytes (gzip 8,278) and allowed the
+ * generated one 10 % more. That same hand-written program links to 36,280 (gzip 9,626)
+ * against the `nish/signals`, compiler and runtime of this commit, so the row is over
+ * the plan's figure because of what both programs link, not because of the generated
+ * module, which comes out 110 bytes under the hand-written one. Of the code section's
+ * 33,381 bytes, the bridge is 8,198, the store with its instances of `ListSignal` and
+ * `Store` 6,990, the runtime 4,767 and the rest of `nish/signals` 13,426.
+ *
  * A row's own `wasm`, `loader` and `inline` are of the `--memories 1` build, the
  * Safari fallback (WP59 S3). Its `two` holds the same three files of the default
  * two-memory build a page ships, compiled and linked with no `--memories`,
  * measured 2026-12-21 at the bytes each ceiling states. The `.wasm` grows by the
  * runtime's crossing entry points (WASM_TWO_MEMORY_OVERHEAD below), the loader by
  * the copies through memory 1 (raw, over the row's one-memory ceiling: add 0,
- * results -7, arrays +704, label +750, encoded 0, the wasm-arena client +381), and
- * the inline module by the larger `.wasm` it carries. `crosses` says whether a string, an
+ * results -7, arrays +704, label +750, encoded 0, the wasm-arena client +381,
+ * the todo store +1,221), and the inline module by the larger `.wasm` it carries. `crosses` says whether a string, an
  * array or module storage crosses to the page, which picks the overhead ceiling
  * below: stated here, not read from the link, so that a link that wrongly takes in
  * the crossing runtime fails.
@@ -2042,6 +2052,20 @@ export const WASM_HOST_SIZE_BUDGETS = [
     inline: [33183, 6686, 5868],
     two: { wasm: [12543, 6130, 5562], loader: [11148, 3606, 3156], inline: [37739, 7625, 6684] },
   },
+  {
+    src: "tests/link/store_class/todos.ts",
+    modules: true,
+    crosses: true,
+    runtime: true,
+    wasm: [36170, 9612, 8495],
+    loader: [13520, 4515, 4020],
+    inline: [99084, 11567, 9763],
+    two: {
+      wasm: [38049, 10498, 9265],
+      loader: [14741, 4759, 4242],
+      inline: [104687, 12632, 10656],
+    },
+  },
 ]
 
 /**
@@ -2054,7 +2078,8 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * exchange allocator, nish_alloc_array_from, nish_string_from, nish_export_out,
  * nish_string_out, nish_mirror_in and the host-import text path. Measured at this commit's
  * two-memory link, raw `.wasm` bytes over the `--memories 1` build: add +309,
- * results +309, encoded +462, arrays +1492, label +1145, wasm-arena client +1548.
+ * results +309, encoded +462, arrays +1492, label +1145, wasm-arena client +1548,
+ * todos +1879.
  * The owner accepted this ceiling for a module that crosses values (#1953,
  * 2026-12-22): shrink the crossing to fit it, and raise it only on a new decision
  * there.

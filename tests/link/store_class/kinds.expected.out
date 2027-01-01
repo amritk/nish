@@ -1,0 +1,31 @@
+exports memory nish_reset_arena nish_free_arena answer Shelf Counter
+answer 42
+signals level on name small wide wideUnsigned unsigned high double names nameCount readings
+actions setLevel setOn setName setWide setSmall addName addReading both
+at first level=0 on=false name="" small=0 wide="0n" wideUnsigned="0n" unsigned=0 high=false double=0 names=[] nameCount=0
+setLevel undefined
+setOn false true false
+setName "<né🌿\u0000end>"
+setWide -9223372036854775808
+then level=10.25 on=true name="né🌿\u0000end" small=-2147483648 wide="-9223372036854775808n" wideUnsigned="18446744073709551615n" unsigned=4294967295 high=true double=20.5 names=[] nameCount=0
+level up: double level
+level down: high double level
+level same: 
+both: on small
+names ["","one","two 𝄞"] count 3
+name "one" outside ""
+readings [{"at":-0.5,"count":4294967295,"total":"9223372036854775807n","label":"probe","ok":true},{"at":1e+300,"count":0,"total":"-1n","label":"","ok":false}]
+TypeError: Shelf.setName: argument 1 (name) must be a string
+TypeError: Shelf.addReading: argument 3 (total) must be a bigint
+TypeError: Shelf.setOn: argument 1 (on) must be a boolean
+TypeError: Shelf.names: argument 1 (i) must be a number
+still "né🌿\u0000end" 2
+add 5 5
+counter: count
+shelf beside it: small
+unwatched: 
+Error: Counter: this store was disposed
+shelf after it 7 true
+forged adds 0 0 0 0 0 0 0 0
+forged reads 0 0 0 0 0 0 0 0
+live reads 5

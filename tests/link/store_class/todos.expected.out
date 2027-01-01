@@ -1,0 +1,29 @@
+exports memory nish_reset_arena nish_free_arena Todos
+signals items left actions add toggle rename
+add milk: a.items a.left
+add to b: b.left
+add eggs: a.items a.left
+toggle 1: a.items a.left
+rename 2: a.items
+toggle nothing: 
+a [{"id":1,"text":"milk","done":true},{"id":2,"text":"six eggs","done":false}] left 1
+b [{"id":1,"text":"é𝄞","done":false}] left 1
+stamps changed true,false same epoch true
+item {"id":1,"text":"oat milk","done":true} outside {"id":0,"text":"","done":false} {"id":0,"text":"","done":false}
+two listeners: a.items a.left a.left again
+one left: a.items a.left again
+none left: 
+unwatched left 2
+rounds 3 4 5 items 5
+Error: from a listener then next
+Error: Todos: this store was disposed
+Error: Todos: this store was disposed
+Error: Todos: this store was disposed
+add to the reused slot: 
+c [{"id":1,"text":"fresh","done":false}] left 1
+Error: Todos: this store was disposed
+b untouched [{"id":1,"text":"é𝄞","done":false}]
+3000 stores, memory flat true
+b [{"id":1,"text":"é𝄞","done":false}] c [{"id":1,"text":"fresh","done":false}]
+b after the churn: b.left
+many true

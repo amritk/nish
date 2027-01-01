@@ -745,6 +745,75 @@ would call `nish_arena_release(mark)`, or what a root reaches is freed.
 storage does not prove a parameter-only allocation stays in its caller's
 scope from the signature alone; the compiler's other proofs are unchanged.
 
+## Store classes: a class of signals the page holds
+
+A class exported from the entry of a `--target wasm32 --emit-dts` build whose
+constructor's first parameter is `Rt` from `nish/signals` is a **store class**.
+The page creates instances of it, calls their public methods and watches their
+public signals:
+
+```ts
+import { Ref, Rt, Signal, Store, signal } from "nish/signals"
+import { wrappingAdd, wrappingMul } from "nish:unsafe"
+
+const twice = (n: Signal<i32>): i32 => wrappingMul(n.get(), 2)
+export class Counter {
+  readonly count: Signal<i32>
+  readonly double: Ref<i32>
+  constructor(rt: Rt, counts: Store<Signal<i32>>) {
+    this.count = signal(rt, toI32(0))
+    this.double = counts.computedI32(this.count, twice)
+  }
+  add(n: i32): void {
+    this.count.set(wrappingAdd(this.count.peek(), n))
+  }
+}
+```
+
+Nothing marks the class: its constructor does. The compiler writes one more
+Nish module, the **bridge**, which makes the `Rt` and the stores, holds the
+instances in [root storage](#root-storage-an-object-graph-kept-between-calls)
+and exports the functions the loader calls. It is checked and emitted as the
+program's own modules are, in a file of its own beside the entry's
+(`app.store.ll` for `app.ts`), so `-o app.ll` refuses such an entry as it
+refuses any program of two modules.
+
+| Member of the class | What the page gets |
+| --- | --- |
+| `Signal<T>` or `Ref<T>` of a number, a `boolean` or a `string` | a signal of that value; `bigint` for `i64` and `u64` |
+| `ListSignal<string>` | a signal of an array of strings |
+| `ListSignal<Item>`, `Item` a class or record whose public fields are `readonly` numbers, booleans and strings | a signal of an array of objects with those fields |
+| a method over numbers, booleans and strings | a function; its writes are one batch |
+| a `private` or `protected` member | nothing: the loader and the `.d.ts` do not name it |
+
+- **The constructor takes stores and nothing else.** After the `Rt` come
+  `Store<X>` parameters, where `X` is a type the bridge can write. Any other
+  is `` Parameter `start` of the store class `Counter` is `i32`: the page creates a store without arguments, … ``
+  (NL4024, `tests/wordings/nl4024_store_argument`), and a `Store<X>` the
+  bridge cannot spell is NL4025 (`tests/wordings/nl4025_store_context`).
+- **A root keeps every field, private ones too.** The runtime moves what a
+  store reaches between calls, so a field that reaches a `Map`, a `Set`, an
+  interface a class implements, a `Region`, a `Secret`, a `CPtr` or a handle
+  is `` `seen` of the store class `Counter` cannot be kept between two calls from the page: … ``
+  (NL4026, `tests/wordings/nl4026_store_map`).
+- **A public member crosses or is refused.** A public field of any other type
+  is NL4027 (`tests/wordings/nl4027_store_member`), a public generic method
+  is NL4031 (`tests/wordings/nl4031_store_generic`), and a public method with
+  a parameter or a result that does not cross is NL4032
+  (`tests/wordings/nl4032_store_method`).
+- **A public signal is `readonly`**, or the page would watch one the class no
+  longer holds (NL4028, `tests/wordings/nl4028_store_signal_writable`).
+- **An item is replaced, never written.** The page tells a changed item by its
+  stamp, so each public field of an item is `readonly` (NL4030,
+  `tests/wordings/nl4030_store_item_writable`) and of a type that crosses
+  (NL4029, `tests/wordings/nl4029_store_item_field`); a change is
+  `set(i, new Item(…))`.
+- **Only that class, in that build.** On another target, without `--emit-dts`,
+  with `--no-strict-exports` or `--emit-header`, and in a module that is not
+  the entry, it is an ordinary class. An export of any other class or function
+  that reaches an `Rt` stays refused, because a host could then hold its
+  function references (NL2733).
+
 ## Type aliases
 
 ```ts
