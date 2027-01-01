@@ -8,18 +8,18 @@ import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { FetchError, HTTP_E_CANCELLED, RequestInit, fetch, httpErrorName } from "nish/net/fetch"
 
 /** Connects once its sibling is parked. */
-async function late(url: string, init: RequestInit): Promise<Result<i32, FetchError>> {
+const late = async (url: string, init: RequestInit): Promise<Result<i32, FetchError>> => {
   await sleep(50)
   const res = await fetch(url, init)
   return res.isOk() ? Ok(res.value.status) : Err(res.error)
-}
+};
 
-async function get(url: string, init: RequestInit): Promise<Result<i32, FetchError>> {
+const get = async (url: string, init: RequestInit): Promise<Result<i32, FetchError>> => {
   const res = await fetch(url, init)
   return res.isOk() ? Ok(res.value.status) : Err(res.error)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const silent: i32 = tcpListen("127.0.0.1", 0, 16)
   const gone: i32 = tcpListen("127.0.0.1", 0, 16)
   if (silent < 0 || gone < 0) {
@@ -36,4 +36,4 @@ export async function main(): Promise<i32> {
   const [c, d] = await awaitAll(fetch(`http://127.0.0.1:${netLocalPort(silent)}/never`, init), fetch(refused, init))
   console.log(`direct: ${c.isErr() ? httpErrorName(c.error.code) : "answered"}, ${d.isErr() ? httpErrorName(d.error.code) : "answered"}`)
   return 0
-}
+};

@@ -2,9 +2,10 @@
 // it answers each one, apart from `main` so that `tests/link/net_http_app`
 // drives the same code over loopback. With `--static <dir>` it also serves the
 // files under `dir` at `/static/`, through `nish/net/static`.
+import { tryCopyBytes } from "nish/bytes"
 import { JsonWriter, jsonField } from "nish/json"
-import { HttpHandler, HttpRequest } from "nish/net/handler"
 import { http1Text } from "nish/net/http1-codec"
+import { HANDLER_REFUSED, HttpHandler, HttpRequest } from "nish/net/handler"
 import { ROUTER_METHOD_NOT_ALLOWED, Router, RouterLimits, routerChecked } from "nish/net/router"
 import { STATIC_NOT_FOUND, StaticFiles, StaticLimits } from "nish/net/static"
 import { Notes } from "./notes"
@@ -28,6 +29,25 @@ const INTERNAL_SERVER_ERROR: i32 = 500
 const INSUFFICIENT_STORAGE: i32 = 507
 
 const ZERO: i32 = 0
+
+/** The most of a method, and of a target, that a log line shows. */
+const METHOD_MAX: i32 = 16
+const TARGET_MAX: i32 = 1024
+
+/** Copies `from[start..end)` to the front of `to`, cut to what fits, and answers how many bytes it copied. */
+const keep = (to: u8[], from: readonly u8[], start: i32, end: i32): i32 => {
+  if (start < 0 || end <= start) {
+    return 0
+  }
+  const size: i32 = end - start
+  const room: i32 = toI32(to.length)
+  const count: i32 = size < room ? size : room
+  return tryCopyBytes(to, 0, from, start, count) ? count : 0
+}
+
+/** What a log line puts after a method or a target of `start..end` that `max` bytes cut, so nobody can hide its end. */
+const cutMark = (start: i32, end: i32, max: i32): string =>
+  start >= 0 && end > start && end - start > max ? "..." : ""
 
 /** What the command line set. */
 export class Config {
@@ -118,24 +138,14 @@ const writeNote = (w: JsonWriter, id: i32, text: string): void => {
  * answer, so the 500 is refused too and that refusal is logged, and then
  * nothing of `req` is left to answer.
  */
-const logRefusal = (h: HttpHandler, req: HttpRequest, sent: Result<i32, string>): void => {
-  if (sent.isOk()) {
+const logRefusal = (h: HttpHandler, req: HttpRequest, answered: i32): void => {
+  if (answered !== HANDLER_REFUSED) {
     return
   }
-  console.error(`http-app: ${sent.error}`)
-  const fallback: Result<i32, string> = h.tryEmpty(req, INTERNAL_SERVER_ERROR)
-  if (fallback.isErr()) {
-    console.error(`http-app: ${fallback.error}`)
+  console.error(`http-app: ${h.whyRefused()}`)
+  if (h.empty(req, INTERNAL_SERVER_ERROR) === HANDLER_REFUSED) {
+    console.error(`http-app: ${h.whyRefused()}`)
   }
-}
-
-/**
- * Logs `error`, a route parameter the route table does not give, and answers
- * 500: the table is this program's, so the fault is the server's.
- */
-const routeFault = (h: HttpHandler, req: HttpRequest, error: string): i32 => {
-  logRefusal(h, req, Err(error))
-  return INTERNAL_SERVER_ERROR
 }
 
 /** The API: its notes, its handler and how it logs. */
@@ -143,13 +153,19 @@ export class App {
   h: HttpHandler
   notes: Notes
   quiet: boolean = false
+  /** The detail of a 507, made once: text made per request stays in memory after it. */
+  full: string
   /** What `--static` serves, or null without it. */
   files: StaticFiles | null = null
+  /** The method and target of the request being answered, kept for its log line. */
+  private method: u8[] = new Array<u8>(METHOD_MAX)
+  private target: u8[] = new Array<u8>(TARGET_MAX)
 
   constructor(h: HttpHandler, config: Config) {
     this.h = h
     this.notes = new Notes(config.maxNotes)
     this.quiet = config.quiet
+    this.full = `the store holds ${this.notes.capacity} notes`
     if (config.staticDir !== "") {
       this.files = new StaticFiles(config.staticDir, new StaticLimits())
     }
@@ -157,15 +173,21 @@ export class App {
 
   /** Answers `req` and logs it. */
   answer(req: HttpRequest): void {
-    let line: string = ""
-    if (!this.quiet) {
-      // Read before the answer, which hands `req` back to the handler.
-      line = `${http1Text(req.head, req.methodStart, req.methodEnd, false)} ${http1Text(req.head, req.targetStart, req.targetEnd, false)}`
+    if (this.quiet) {
+      this.dispatch(req)
+      return
     }
+    // Copied before the answer, which hands `req` back to the handler.
+    const method: i32 = keep(this.method, req.head, req.methodStart, req.methodEnd)
+    const target: i32 = keep(this.target, req.head, req.targetStart, req.targetEnd)
+    const methodCut: string = cutMark(req.methodStart, req.methodEnd, METHOD_MAX)
+    const targetCut: string = cutMark(req.targetStart, req.targetEnd, TARGET_MAX)
     const status: i32 = this.dispatch(req)
-    if (!this.quiet) {
-      console.log(`${line} ${status}`)
-    }
+    // The line's text is given back here. Without this every request would leave its own in memory.
+    using a = arena()
+    console.log(
+      `${http1Text(this.method, 0, method, false)}${methodCut} ${http1Text(this.target, 0, target, false)}${targetCut} ${status}`
+    )
   }
 
   /** Answers `req`; answers the status it sent. */
@@ -180,7 +202,7 @@ export class App {
         w.key("notes")
         w.i32(this.notes.count())
         w.endObject()
-        logRefusal(h, req, h.trySendJson(req, OK))
+        logRefusal(h, req, h.sendJson(req, OK))
         return OK
       }
       case LIST: {
@@ -190,7 +212,7 @@ export class App {
           writeNote(w, this.notes.ids[k], this.notes.texts[k])
         }
         w.endArray()
-        logRefusal(h, req, h.trySendJson(req, OK))
+        logRefusal(h, req, h.sendJson(req, OK))
         return OK
       }
       case CREATE: {
@@ -201,90 +223,58 @@ export class App {
           logRefusal(
             h,
             req,
-            h.tryProblem(
-              req,
-              BAD_REQUEST,
-              "Bad Request",
-              'the body is a JSON object with a string field "text"'
-            )
+            h.problem(req, BAD_REQUEST, "Bad Request", 'the body is a JSON object with a string field "text"')
           )
           return BAD_REQUEST
         }
         const id: i32 = this.notes.add(text)
         if (id < 0) {
-          logRefusal(
-            h,
-            req,
-            h.tryProblem(
-              req,
-              INSUFFICIENT_STORAGE,
-              "Insufficient Storage",
-              `the store holds ${this.notes.capacity} notes`
-            )
-          )
+          logRefusal(h, req, h.problem(req, INSUFFICIENT_STORAGE, "Insufficient Storage", this.full))
           return INSUFFICIENT_STORAGE
         }
         writeNote(h.json(), id, text)
-        logRefusal(h, req, h.trySendJson(req, CREATED))
+        logRefusal(h, req, h.sendJson(req, CREATED))
         return CREATED
       }
       case SHOW: {
-        // The route `/notes/:id` has its one parameter, so it is no `Err`; a
-        // parameter that is not a decimal is -1, an id no note has.
-        const id: Result<i32, string> = req.tryParamDecimal(ZERO)
-        if (id.isErr()) {
-          return routeFault(h, req, id.error)
-        }
-        const at: i32 = this.notes.find(id.value)
+        // A parameter that is not a decimal is -1, an id no note has.
+        const at: i32 = this.notes.find(req.paramDecimal(ZERO))
         if (at < 0 || at >= toI32(this.notes.ids.length) || at >= toI32(this.notes.texts.length)) {
-          logRefusal(h, req, h.tryProblem(req, NOT_FOUND, "Not Found", "there is no note with that id"))
+          logRefusal(h, req, h.problem(req, NOT_FOUND, "Not Found", "there is no note with that id"))
           return NOT_FOUND
         }
         writeNote(h.json(), this.notes.ids[at], this.notes.texts[at])
-        logRefusal(h, req, h.trySendJson(req, OK))
+        logRefusal(h, req, h.sendJson(req, OK))
         return OK
       }
       case REMOVE: {
-        const id: Result<i32, string> = req.tryParamDecimal(ZERO)
-        if (id.isErr()) {
-          return routeFault(h, req, id.error)
-        }
-        if (!this.notes.remove(id.value)) {
-          logRefusal(h, req, h.tryProblem(req, NOT_FOUND, "Not Found", "there is no note with that id"))
+        if (!this.notes.remove(req.paramDecimal(ZERO))) {
+          logRefusal(h, req, h.problem(req, NOT_FOUND, "Not Found", "there is no note with that id"))
           return NOT_FOUND
         }
-        logRefusal(h, req, h.tryEmpty(req, NO_CONTENT))
+        logRefusal(h, req, h.empty(req, NO_CONTENT))
         return NO_CONTENT
       }
       case FILES: {
         const files: StaticFiles | null = this.files
-        // The route `/static/*` has its one parameter, so neither is an `Err`.
-        const start: Result<i32, string> = req.tryParamStart(ZERO)
-        if (start.isErr()) {
-          return routeFault(h, req, start.error)
-        }
-        const end: Result<i32, string> = req.tryParamEnd(ZERO)
-        if (end.isErr()) {
-          return routeFault(h, req, end.error)
-        }
         // A path it refuses, a file that is not there, or no `--static`: 404.
         if (files !== null) {
-          const served: Result<i32, string> = files.tryServeHandler(h, req, start.value, end.value)
-          if (served.isErr()) {
+          const served: i32 = files.serveHandler(h, req, req.paramStart(ZERO), req.paramEnd(ZERO))
+          if (served === HANDLER_REFUSED) {
             logRefusal(h, req, served)
             return INTERNAL_SERVER_ERROR
           }
-          if (served.value !== STATIC_NOT_FOUND) {
+          if (served !== STATIC_NOT_FOUND) {
             return files.status
           }
         }
-        logRefusal(h, req, h.tryRefuse(req))
+        logRefusal(h, req, h.refuse(req))
         return NOT_FOUND
       }
       default: {
         // NOT_FOUND, or METHOD_NOT_ALLOWED with the `Allow` of the methods the path takes.
         const status: i32 = req.route === ROUTER_METHOD_NOT_ALLOWED ? METHOD_NOT_ALLOWED : NOT_FOUND
-        logRefusal(h, req, h.tryRefuse(req))
+        logRefusal(h, req, h.refuse(req))
         return status
       }
     }

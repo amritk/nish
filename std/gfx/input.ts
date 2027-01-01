@@ -25,6 +25,7 @@
  * | `GFX_EVENT_PHYSICAL_KEY` | a `GFX_KEY_` position | 0 | press or release | 0 |
  * | `GFX_EVENT_LOCK` | 0 | 0 | 0 | x 1 when the pointer locked, 0 when it was released |
  * | `GFX_EVENT_ORIENTATION` | the screen's rotation in degrees | alpha | 0 | beta and gamma |
+ * | `GFX_EVENT_TEXT` | 0 | 0 | 0 | 0: what was written waits in a ring of its own |
  *
  * An orientation record's three angles are in 1/`GFX_ANGLE_FIXED` degrees.
  * The time is when the event happened, in 1/`GFX_TIME_FIXED` milliseconds
@@ -142,6 +143,14 @@ export const GFX_EVENT_LOCK: i32 = 23
 
 /** A record's type: the device turned. Only a page that asked for its orientation sends it. */
 export const GFX_EVENT_ORIENTATION: i32 = 24
+
+/**
+ * A record's type: a text input wrote something, which waits in `nish/gfx/text`'s
+ * ring. The record says where among the keys it was written.
+ *
+ * @internal
+ */
+export const GFX_EVENT_TEXT: i32 = 25
 
 /** The parts of a pixel a motion record counts. */
 export const GFX_MOTION_FIXED: i32 = 256
@@ -1300,6 +1309,8 @@ export const gfxReadInput = (): GfxInput => {
       input.locked = x !== 0
     } else if (type === GFX_EVENT_ORIENTATION) {
       keepOrientation(input, what, code, x, y)
+    } else if (type === GFX_EVENT_TEXT) {
+      read.push(new TermEvent(type))
     }
   }
   // The native motion a full ring refused belongs to this step too.

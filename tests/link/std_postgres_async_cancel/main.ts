@@ -33,7 +33,7 @@ class Handles {
 }
 
 /** Sleeps `delay` ms, claims, queries `sql`, releases and prints what it answered. */
-async function query(pool: PgAsyncPool, handles: Handles, sql: string, delay: i32, fd: i32): Promise<void> {
+const query = async (pool: PgAsyncPool, handles: Handles, sql: string, delay: i32, fd: i32): Promise<void> => {
   handles.hold = taskId()
   if (delay > 0) {
     const slept: boolean = await sleep(delay)
@@ -50,10 +50,10 @@ async function query(pool: PgAsyncPool, handles: Handles, sql: string, delay: i3
   }
   const one: u8[] = [1]
   netWrite(fd, one, 0, 1)
-}
+};
 
 /** Claims twice with a deadline armed, so the second claim is cut off. */
-async function greedy(pool: PgAsyncPool, fd: i32): Promise<void> {
+const greedy = async (pool: PgAsyncPool, fd: i32): Promise<void> => {
   cancelAfter(taskId(), 50)
   const held: i32 = await pgAsyncClaim(pool)
   const second: i32 = await pgAsyncClaim(pool)
@@ -61,16 +61,16 @@ async function greedy(pool: PgAsyncPool, fd: i32): Promise<void> {
   console.log(`greedy: first ${held >= 0}, second ${second}, cancelled ${cancelled()}`)
   const one: u8[] = [1]
   netWrite(fd, one, 0, 1)
-}
+};
 
 /** Waits for one byte on `fd`: a task said it finished. */
-async function finished(fd: i32): Promise<void> {
+const finished = async (fd: i32): Promise<void> => {
   await readable(fd)
   const got: u8[] = [0]
   netRead(fd, got, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   const board = new Board()
   spawn(backend(listen, board))
@@ -117,4 +117,4 @@ export async function main(): Promise<i32> {
   netClose(fds[1])
   netClose(listen)
   return 0
-}
+};

@@ -20,15 +20,15 @@ const note = (t: Tally, n: i32): void => {
   t.total = t.total + n
 }
 
-async function work(handle: (t: Tally, n: i32) => void, tally: Tally, counts: i32[], seen: Map<string, i32>, i: i32): Promise<void> {
+const work = async (handle: (t: Tally, n: i32) => void, tally: Tally, counts: i32[], seen: Map<string, i32>, i: i32): Promise<void> => {
   await sleep(5 * (i + 1))
   handle(tally, i + 1)
   counts[i] = counts[i] + 10
   const step = seen.get("step")
   console.log(`task ${i}: hits ${tally.hits} total ${tally.total} count ${counts[i]} step ${step === undefined ? -1 : step}`)
-}
+};
 
-async function start(): Promise<Tally> {
+const start = async (): Promise<Tally> => {
   let tally = new Tally()
   const counts: i32[] = [1, 2, 3]
   const seen = new Map<string, i32>()
@@ -42,9 +42,9 @@ async function start(): Promise<Tally> {
   tally.hits = 100
   console.log(`start returns: ${first.hits} ${tally.hits}`)
   return first
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const tally = await start()
   let noise = 0
   for (let k = 0; k < 100; k++) {
@@ -54,4 +54,4 @@ export async function main(): Promise<i32> {
   await sleep(40)
   console.log(`main: hits ${tally.hits} total ${tally.total} noise ${noise}`)
   return 0
-}
+};

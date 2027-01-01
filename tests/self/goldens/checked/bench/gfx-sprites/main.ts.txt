@@ -284,6 +284,26 @@ import gfxPointerLockChange from "nish/gfx/input" -> function @nish.gfxPointerLo
 import gfxPointerLocked from "nish/gfx/input" -> function @nish.gfxPointerLocked
 import gfxPushMotion from "nish/gfx/input" -> function @nish.gfxPushMotion
 import gfxPushWindowEvent from "nish/gfx/input" -> function @nish.gfxPushWindowEvent
+import GFX_TEXT from "nish/gfx/text" -> const GFX_TEXT
+import GFX_TEXT_ASKER from "nish/gfx/text" -> const GFX_TEXT_ASKER
+import GFX_TEXT_ASKS from "nish/gfx/text" -> const GFX_TEXT_ASKS
+import GFX_TEXT_CLIP from "nish/gfx/text" -> const GFX_TEXT_CLIP
+import GFX_TEXT_COPIED from "nish/gfx/text" -> const GFX_TEXT_COPIED
+import GFX_TEXT_COPIES from "nish/gfx/text" -> const GFX_TEXT_COPIES
+import GFX_TEXT_HEIGHT from "nish/gfx/text" -> const GFX_TEXT_HEIGHT
+import GFX_TEXT_LINE from "nish/gfx/text" -> const GFX_TEXT_LINE
+import GFX_TEXT_MASKED from "nish/gfx/text" -> const GFX_TEXT_MASKED
+import GFX_TEXT_ON from "nish/gfx/text" -> const GFX_TEXT_ON
+import GFX_TEXT_TURNS from "nish/gfx/text" -> const GFX_TEXT_TURNS
+import GFX_TEXT_WIDTH from "nish/gfx/text" -> const GFX_TEXT_WIDTH
+import GFX_TEXT_X from "nish/gfx/text" -> const GFX_TEXT_X
+import GFX_TEXT_Y from "nish/gfx/text" -> const GFX_TEXT_Y
+import GFX_WROTE_PASTED from "nish/gfx/text" -> const GFX_WROTE_PASTED
+import GFX_WROTE_REFUSED from "nish/gfx/text" -> const GFX_WROTE_REFUSED
+import GFX_WROTE_TYPED from "nish/gfx/text" -> const GFX_WROTE_TYPED
+import gfxListenText from "nish/gfx/text" -> function @nish.gfxListenText
+import gfxPushComposed from "nish/gfx/text" -> function @nish.gfxPushComposed
+import gfxPushText from "nish/gfx/text" -> function @nish.gfxPushText
 const GFX_MAX_FRAMES_IN_FLIGHT: i32 = 3 [exported]
 const GFX_EXIT_NO_ADAPTER: i32 = 77 [exported]
 const GFX_PRESENT_FIFO: i32 = 1 [exported]
@@ -344,6 +364,10 @@ const GFX_COMPUTE_NO_PASSES: string = "a compute shader needs a scene or post ho
 const GFX_WINDOW_VIEW: i32[] = new Array<i32>(2)
 const GFX_WINDOW_OFFSCREEN: i32 = 22
 const GFX_WINDOW_OFFSCREEN_SRGB: i32 = 23
+const GFX_WINDOW_TYPED: i32 = 26
+const GFX_WINDOW_COMPOSED: i32 = 27
+const GFX_NATIVE_TEXT: u8[] = new Array<u8>(65536)
+const GFX_NATIVE_TEXT_DONE: i32[] = new Array<i32>(4)
 struct App (class) size=176 align=8 exported
   field stepsPerSecond: f64 index=0 offset=0
   field title: string index=1 offset=8
@@ -690,7 +714,7 @@ function appScheduler(app: App): FrameScheduler -> @nish.appScheduler [exported]
 function runApp(app: App): i32 -> @nish.runApp [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.gfxStoreSettings
-  calls: nish.gfxLockPointer nish.gfxPointerLocked nish.gfxRun nish.gfxStoreSettings nish.gfxWindowKnown nish_str_concat nish_str_from_i32 nish_write
+  calls: nish.gfxListenText nish.gfxLockPointer nish.gfxPointerLocked nish.gfxRun nish.gfxStoreSettings nish.gfxWindowKnown nish_str_concat nish_str_from_i32 nish_write
   pointer app: size=176 writesThrough=true captured=false passedTo=nish.gfxStoreSettings#0 nish.gfxRun#0
   stackSites=0 stackLocals=0
   callee +0:3 gfxStoreSettings -> @nish.gfxStoreSettings
@@ -699,7 +723,8 @@ function runApp(app: App): i32 -> @nish.runApp [exported]
   callee +5:13 gfxRun -> @nish.gfxRun
   callee +7:3 gfxLockPointer -> @nish.gfxLockPointer
   callee +8:3 gfxPointerLocked -> @nish.gfxPointerLocked
-  local +10:11 e: GpuError (const)
+  callee +10:3 gfxListenText -> @nish.gfxListenText
+  local +12:11 e: GpuError (const)
 function gfxTakeRefresh(app: App, controller: ScaleController, millihz: u32): void -> @nish.gfxTakeRefresh
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -1277,11 +1302,11 @@ function GfxNative.drain(this: GfxNative, gpu: GpuContext, sched: FrameScheduler
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:14
   escaping: opened turn
-  calls: nish.FrameScheduler.request nish.GfxNative.safeEdges nish.GpuContext.resize nish.gfxEventTime nish.gfxNow nish.gfxPlayAudio nish.gfxPlayRumble nish.gfxPushMotion nish.gfxPushWindowEvent nish.playLock nishgfx_event_read nishgfx_events_poll
+  calls: nish.FrameScheduler.request nish.GfxNative.safeEdges nish.GpuContext.resize nish.gfxEventTime nish.gfxNow nish.gfxPlayAudio nish.gfxPlayRumble nish.gfxPushMotion nish.gfxPushWindowEvent nish.hearText nish.playLock nish.playText nishgfx_event_read nishgfx_events_poll
   pointer this: size=16 writesThrough=true captured=false passedTo=nish.GfxNative.safeEdges#0 nish.GfxNative.safeEdges#0
   pointer gpu: size=56 writesThrough=true captured=false passedTo=nish.GfxNative.safeEdges#1 nish.GpuContext.resize#0 nish.GfxNative.safeEdges#1
-  pointer sched: size=16 writesThrough=true captured=false passedTo=nish.FrameScheduler.request#0 nish.FrameScheduler.request#0
-  pointer event: size=0 writesThrough=true captured=false passedTo=nishgfx_event_read#1 nish.gfxPushWindowEvent#0
+  pointer sched: size=16 writesThrough=true captured=false passedTo=nish.FrameScheduler.request#0 nish.FrameScheduler.request#0 nish.FrameScheduler.request#0
+  pointer event: size=0 writesThrough=true captured=false passedTo=nishgfx_event_read#1 nish.gfxPushWindowEvent#0 nish.hearText#0
   pointer app: size=176 writesThrough=false captured=false passedTo=nish.gfxNow#0
   stackSites=0 stackLocals=0
   local -16:11 w: NishGfxWindow | null (const)
@@ -1297,17 +1322,20 @@ function GfxNative.drain(this: GfxNative, gpu: GpuContext, sched: FrameScheduler
   callee +10:38 gfxNow -> @nish.gfxNow
   local +12:15 pushed: i32 (const)
   callee +12:24 gfxPushWindowEvent -> @nish.gfxPushWindowEvent
-  local +16:17 width: i32 (const)
-  local +17:17 height: i32 (const)
-  callee +18:42 GpuContext.resize -> @nish.GpuContext.resize
-  callee +22:9 FrameScheduler.request -> @nish.FrameScheduler.request
-  callee +24:26 nishgfx_events_poll -> @nishgfx_events_poll
-  callee +28:5 GfxNative.safeEdges -> @nish.GfxNative.safeEdges
-  callee +29:5 gfxPushMotion -> @nish.gfxPushMotion
-  callee +30:9 playLock -> @nish.playLock
-  callee +31:7 FrameScheduler.request -> @nish.FrameScheduler.request
-  callee +33:5 gfxPlayRumble -> @nish.gfxPlayRumble
-  callee +34:5 gfxPlayAudio -> @nish.gfxPlayAudio
+  callee +13:9 hearText -> @nish.hearText
+  local +17:17 width: i32 (const)
+  local +18:17 height: i32 (const)
+  callee +19:42 GpuContext.resize -> @nish.GpuContext.resize
+  callee +23:9 FrameScheduler.request -> @nish.FrameScheduler.request
+  callee +25:26 nishgfx_events_poll -> @nishgfx_events_poll
+  callee +29:5 GfxNative.safeEdges -> @nish.GfxNative.safeEdges
+  callee +30:5 gfxPushMotion -> @nish.gfxPushMotion
+  callee +31:9 playLock -> @nish.playLock
+  callee +32:7 FrameScheduler.request -> @nish.FrameScheduler.request
+  callee +34:9 playText -> @nish.playText
+  callee +35:7 FrameScheduler.request -> @nish.FrameScheduler.request
+  callee +37:5 gfxPlayRumble -> @nish.gfxPlayRumble
+  callee +38:5 gfxPlayAudio -> @nish.gfxPlayAudio
 function GfxNative.writeF32(this: GfxNative, gpu: GpuContext, buffer: Buffer, offset: i32, data: f32[]): GpuError | null -> @nish.GfxNative.writeF32 [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -3090,6 +3118,78 @@ function playLock(): boolean -> @nish.playLock
   callee +0:18 gfxPointerLockChange -> @nish.gfxPointerLockChange
   callee +4:3 gfxPointerLocked -> @nish.gfxPointerLocked
   callee +4:20 nishgfx_relative_mouse -> @nishgfx_relative_mouse
+function nishgfx_event_text(out: u8[], n: u64): i32 -> @nishgfx_event_text
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishgfx_text_listen(on: i32, line: i32, masked: i32): i32 -> @nishgfx_text_listen
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishgfx_text_area(x: i32, y: i32, width: i32, height: i32): i32 -> @nishgfx_text_area
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  stackSites=0 stackLocals=0
+function nishgfx_clipboard_set(text: u8[], n: u64, length: i32): i32 -> @nishgfx_clipboard_set
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer text: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function nishgfx_clipboard_get(out: u8[], n: u64): i32 -> @nishgfx_clipboard_get
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function heardIn(room: u8[]): i32 -> @nish.heardIn
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:38
+  calls: nishgfx_event_text
+  pointer room: size=0 writesThrough=true captured=false passedTo=nishgfx_event_text#0
+  stackSites=0 stackLocals=0
+  callee +0:38 nishgfx_event_text -> @nishgfx_event_text
+function clipboardIn(room: u8[]): i32 -> @nish.clipboardIn
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:42
+  calls: nishgfx_clipboard_get
+  pointer room: size=0 writesThrough=true captured=false passedTo=nishgfx_clipboard_get#0
+  stackSites=0 stackLocals=0
+  callee +0:42 nishgfx_clipboard_get -> @nishgfx_clipboard_get
+function copyFrom(room: u8[], length: i32): void -> @nish.copyFrom
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: length
+  calls: nishgfx_clipboard_set
+  pointer room: size=0 writesThrough=true captured=false passedTo=nishgfx_clipboard_set#0
+  stackSites=0 stackLocals=0
+  callee +0:3 nishgfx_clipboard_set -> @nishgfx_clipboard_set
+function hearText(event: readonly i32[]): void -> @nish.hearText
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.heardIn
+  calls: nish.gfxPushComposed nish.gfxPushText nish.heardIn
+  pointer event: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 kind: i32 (const)
+  local +4:9 length: i32 (const)
+  callee +4:18 heardIn -> @nish.heardIn
+  callee +6:5 gfxPushText -> @nish.gfxPushText
+  callee +8:5 gfxPushComposed -> @nish.gfxPushComposed
+function playText(): boolean -> @nish.playText
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.clipboardIn nish.copyFrom nish.gfxPushText nishgfx_text_area nishgfx_text_listen
+  stackSites=0 stackLocals=0
+  local -2:9 turn: i32 (const)
+  local +1:11 field: i32 (const)
+  callee +4:7 nishgfx_text_listen -> @nishgfx_text_listen
+  callee +7:7 nishgfx_text_area -> @nishgfx_text_area
+  local +15:9 copies: i32 (const)
+  callee +18:5 copyFrom -> @nish.copyFrom
+  local +20:9 asks: i32 (const)
+  local +29:9 length: i32 (const)
+  callee +29:18 clipboardIn -> @nish.clipboardIn
+  callee +33:9 gfxPushText -> @nish.gfxPushText
+  callee +34:9 gfxPushText -> @nish.gfxPushText
 function gfxPlayRumble(): void -> @nish.gfxPlayRumble
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3385,6 +3485,8 @@ const NISHGFX_EVENT_PAD_AXIS: i32 = 14 [exported]
 const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15 [exported]
 const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16 [exported]
 const NISHGFX_EVENT_SAFE_AREA_CHANGED: i32 = 25 [exported]
+const NISHGFX_EVENT_TEXT: i32 = 26 [exported]
+const NISHGFX_EVENT_TEXT_EDITING: i32 = 27 [exported]
 const NISHGFX_EVENT_RING: i32 = 64 [exported]
 const NISHGFX_EVENT_WORDS: i32 = 11 [exported]
 const NISHGFX_PADS: i32 = 4 [exported]
@@ -6279,6 +6381,9 @@ const MESH_INDICES: i32 = 33554432
 const MESH_INDEX_WORDS: i32 = 16777216
 const MESH_LARGEST_INDEX: i32 = 65535
 const MESH_WINDOW: i32 = 65536
+const PART_FLOATS: i32 = 1024
+const MESH_FIXED: i32 = 1
+const MESH_MOVING: i32 = 2
 const GFX_MAX_INSTANCE_FLOATS: i32 = 65536 [exported]
 const GFX_FRAME_UNIFORM_FLOATS: i32 = 256 [exported]
 const GFX_ATTRIBUTE_INTS: i32 = 4 [exported]
@@ -6405,7 +6510,7 @@ function entryRow(name: string, usual: string): i32 -> @nish.entryRow
   stackSites=0 stackLocals=0
   local -2:9 to: i32 (const)
   callee -2:14 gfxPassCopyBytes -> @nish.gfxPassCopyBytes
-function sendVertexPart(id: i32, vertices: f32[], from: i32, end: i32): boolean -> @nish.sendVertexPart
+function sendVertexPart(id: i32, to: i32, vertices: f32[], from: i32, end: i32): boolean -> @nish.sendVertexPart
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nishPageGfxMeshVertices
   escaping: id
@@ -6429,14 +6534,14 @@ function sendIndexPart(id: i32, indices: i32[], from: i32, end: i32): boolean ->
   local +5:12 i: i32 (let)
   local +6:11 at: i32 (const)
   callee +11:10 nishPageGfxMeshIndices -> @nishPageGfxMeshIndices
-function sendVertices(id: i32, vertices: f32[]): boolean -> @nish.sendVertices
+function sendVertices(id: i32, to: i32, vertices: f32[], count: i32): boolean -> @nish.sendVertices
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:12
-  escaping: id
+  escaping: count id
   calls: nish.sendVertexPart nishPageGfxMeshVertices
-  pointer vertices: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2 nish.sendVertexPart#1
+  pointer vertices: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2 nish.sendVertexPart#2
   stackSites=0 stackLocals=0
-  local -2:9 floats: i32 (const)
+  local -5:9 floats: i32 (const)
   callee +0:12 nishPageGfxMeshVertices -> @nishPageGfxMeshVertices
   local +2:12 from: i32 (let)
   local +3:11 end: i32 (const)
@@ -6453,17 +6558,16 @@ function sendIndices(id: i32, indices: i32[]): boolean -> @nish.sendIndices
   local +2:12 from: i32 (let)
   local +3:11 end: i32 (const)
   callee +4:10 sendIndexPart -> @nish.sendIndexPart
-function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+function declareMesh(floats: i32, indices: i32[], kind: i32): i32 -> @nish.declareMesh
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: llvm.fptosi.sat.i32.f64 nish.sendIndices nish.sendVertices nishPageGfxMeshNew nish_floor
-  pointer vertices: size=0 writesThrough=true captured=false passedTo=nish.sendVertices#1
-  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.sendIndices#1
+  escaping: floats
+  calls: llvm.fptosi.sat.i32.f64 nishPageGfxMeshNew nish_floor
+  pointer indices: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -38:9 n: f64 (const)
-  local -37:9 usedFloats: f64 (const)
-  local -36:9 usedWords: f64 (const)
-  local -35:9 floats: i32 (const)
+  local -37:9 n: f64 (const)
+  local -36:9 usedFloats: f64 (const)
+  local -35:9 usedWords: f64 (const)
   local -34:9 count: i32 (const)
   local -29:9 words: f64 (const)
   local -22:7 largest: i32 (let)
@@ -6471,8 +6575,87 @@ function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exporte
   local -11:9 id: i32 (const)
   local -7:9 at: i32 (const)
   callee -3:7 nishPageGfxMeshNew -> @nishPageGfxMeshNew
-  callee +7:8 sendVertices -> @nish.sendVertices
-  callee +7:39 sendIndices -> @nish.sendIndices
+function finishMesh(id: i32, indices: i32[], kind: i32): i32 -> @nish.finishMesh
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: id kind
+  calls: nish.sendIndices
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.sendIndices#1
+  stackSites=0 stackLocals=0
+  local -4:9 at: i32 (const)
+  callee -3:56 sendIndices -> @nish.sendIndices
+function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.declareMesh
+  calls: nish.declareMesh nish.finishMesh nish.sendVertices
+  pointer vertices: size=0 writesThrough=true captured=false passedTo=nish.sendVertices#2
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.declareMesh#1 nish.finishMesh#1
+  stackSites=0 stackLocals=0
+  local +0:9 floats: i32 (const)
+  local +1:9 id: i32 (const)
+  callee +1:19 declareMesh -> @nish.declareMesh
+  callee +2:42 sendVertices -> @nish.sendVertices
+  callee +5:10 finishMesh -> @nish.finishMesh
+function gfxMeshMoving(floats: i32, indices: i32[]): i32 -> @nish.gfxMeshMoving [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.declareMesh
+  escaping: floats
+  calls: nish.declareMesh nish.finishMesh
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.declareMesh#1 nish.finishMesh#1
+  stackSites=0 stackLocals=0
+  local +0:9 id: i32 (const)
+  callee +0:19 declareMesh -> @nish.declareMesh
+  callee +4:10 finishMesh -> @nish.finishMesh
+function writeWindows(id: i32, to: i32, data: f32[], count: i32, part: f32[]): boolean -> @nish.writeWindows
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: id
+  calls: nishPageGfxMeshVertices
+  pointer data: size=0 writesThrough=false captured=false
+  pointer part: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2
+  stackSites=0 stackLocals=0
+  local -12:9 size: i32 (const)
+  local -8:12 sent: i32 (let)
+  local -7:11 from: i32 (const)
+  local -3:14 i: i32 (let)
+  local -2:13 at: i32 (const)
+  callee +3:9 nishPageGfxMeshVertices -> @nishPageGfxMeshVertices
+function writePart(id: i32, to: i32, data: f32[], count: i32): boolean -> @nish.writePart
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.writeWindows
+  escaping: count id to
+  calls: nish.writeWindows
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2
+  stackSites=11 stackLocals=0
+  callee +0:12 writeWindows -> @nish.writeWindows
+  callee +3:12 writeWindows -> @nish.writeWindows
+  callee +6:12 writeWindows -> @nish.writeWindows
+  callee +9:12 writeWindows -> @nish.writeWindows
+  callee +12:12 writeWindows -> @nish.writeWindows
+  callee +15:12 writeWindows -> @nish.writeWindows
+  callee +18:12 writeWindows -> @nish.writeWindows
+  callee +21:12 writeWindows -> @nish.writeWindows
+  callee +24:12 writeWindows -> @nish.writeWindows
+  callee +27:12 writeWindows -> @nish.writeWindows
+  callee +29:10 writeWindows -> @nish.writeWindows
+function gfxMeshWrite(mesh: i32, to: i32, data: f32[], count: i32): boolean -> @nish.gfxMeshWrite [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxPassRefuse
+  escaping: count mesh to
+  calls: nish.gfxPassRefuse nish.sendVertices nish.writePart
+  pointer data: size=0 writesThrough=true captured=false passedTo=nish.writePart#2 nish.sendVertices#2
+  stackSites=0 stackLocals=0
+  callee +0:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +2:9 at: i32 (const)
+  callee +4:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +6:9 floats: i32 (const)
+  callee +8:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee +12:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +15:9 part: boolean (const)
+  local +16:9 sent: boolean (const)
+  callee +16:32 writePart -> @nish.writePart
+  callee +16:67 sendVertices -> @nish.sendVertices
+  callee +17:18 gfxPassRefuse -> @nish.gfxPassRefuse
 function gfxFrameUniform(index: i32, value: f64): boolean -> @nish.gfxFrameUniform [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -7753,6 +7936,7 @@ const GFX_EVENT_MOTION: i32 = 21 [exported]
 const GFX_EVENT_PHYSICAL_KEY: i32 = 22 [exported]
 const GFX_EVENT_LOCK: i32 = 23 [exported]
 const GFX_EVENT_ORIENTATION: i32 = 24 [exported]
+const GFX_EVENT_TEXT: i32 = 25 [exported]
 const GFX_MOTION_FIXED: i32 = 256 [exported]
 const GFX_ANGLE_FIXED: i32 = 256 [exported]
 const GFX_TOUCHES: i32 = 10 [exported]
@@ -8298,12 +8482,13 @@ function gfxReadInput(): GfxInput -> @nish.gfxReadInput [exported]
   callee +26:7 setKeyDown -> @nish.setKeyDown
   callee +28:9 setKeyDown -> @nish.setKeyDown
   callee +33:7 keepOrientation -> @nish.keepOrientation
-  callee +37:3 addLook -> @nish.addLook
-  callee +40:7 ringSize -> @nish.ringSize
-  callee +41:5 ringClear -> @nish.ringClear
-  callee +43:3 gfxPushHeldReleases -> @nish.gfxPushHeldReleases
-  callee +44:23 KeyState.apply -> @nish.KeyState.apply
-  callee +45:3 gfxSaveInput -> @nish.gfxSaveInput
+  callee +35:17 new TermEvent -> @nish.TermEvent.constructor
+  callee +39:3 addLook -> @nish.addLook
+  callee +42:7 ringSize -> @nish.ringSize
+  callee +43:5 ringClear -> @nish.ringClear
+  callee +45:3 gfxPushHeldReleases -> @nish.gfxPushHeldReleases
+  callee +46:23 KeyState.apply -> @nish.KeyState.apply
+  callee +47:3 gfxSaveInput -> @nish.gfxSaveInput
 function gfxSdlKey(key: i32): i32 -> @nish.gfxSdlKey
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -10060,6 +10245,181 @@ function termDecodeEvents(d: KeyDecoder, bytes: u8[], last: boolean, events: Ter
   local +38:13 used: i32 (const)
   local +39:11 at: i32 (let)
   local +40:16 k: i32 (let)
+module std/gfx/text.ts [package nish]
+import byteRingFree from "../host/ring" -> function @nish.byteRingFree
+import byteRingPush from "../host/ring" -> function @nish.byteRingPush
+import byteRingShift from "../host/ring" -> function @nish.byteRingShift
+import ringFree from "../host/ring" -> function @nish.ringFree
+import textWrite from "../host/text" -> function @nish.textWrite
+import GFX_EVENT_TEXT from "./input" -> const GFX_EVENT_TEXT
+import GFX_EVENT_WORDS from "./input" -> const GFX_EVENT_WORDS
+import GFX_INPUT from "./input" -> const GFX_INPUT
+import gfxPushInput from "./input" -> function @nish.gfxPushInput
+const GFX_CLIPBOARD_BYTES: i32 = 65536 [exported]
+const GFX_TEXT_BOX_BYTES: i32 = 2048 [exported]
+const GFX_WROTE_NONE: i32 = 0 [exported]
+const GFX_WROTE_TYPED: i32 = 1 [exported]
+const GFX_WROTE_COMPOSED: i32 = 2 [exported]
+const GFX_WROTE_EDITED: i32 = 3 [exported]
+const GFX_WROTE_SELECTED: i32 = 4 [exported]
+const GFX_WROTE_COMPOSING: i32 = 5 [exported]
+const GFX_WROTE_PASTED: i32 = 6 [exported]
+const GFX_WROTE_REFUSED: i32 = 7 [exported]
+const GFX_TEXT_ON: i32 = 0 [exported]
+const GFX_TEXT_LINE: i32 = 1 [exported]
+const GFX_TEXT_MASKED: i32 = 2 [exported]
+const GFX_TEXT_X: i32 = 3 [exported]
+const GFX_TEXT_Y: i32 = 4 [exported]
+const GFX_TEXT_WIDTH: i32 = 5 [exported]
+const GFX_TEXT_HEIGHT: i32 = 6 [exported]
+const GFX_TEXT_FILL: i32 = 7 [exported]
+const GFX_TEXT_LENGTH: i32 = 8 [exported]
+const GFX_TEXT_ANCHOR: i32 = 9 [exported]
+const GFX_TEXT_CURSOR: i32 = 10 [exported]
+const GFX_TEXT_MOVES: i32 = 11 [exported]
+const GFX_TEXT_COPIES: i32 = 12 [exported]
+const GFX_TEXT_COPIED: i32 = 13 [exported]
+const GFX_TEXT_ASKS: i32 = 14 [exported]
+const GFX_TEXT_TURNS: i32 = 15 [exported]
+const GFX_TEXT_TOUCHED: i32 = 16 [exported]
+const GFX_TEXT_ASKER: i32 = 17 [exported]
+const GFX_TEXT: i32[] = new Array<i32>(18) [exported]
+const GFX_TEXT_BOX: u8[] = new Array<u8>(2048) [exported]
+const GFX_TEXT_CLIP: u8[] = new Array<u8>(65536) [exported]
+const HEAD: i32 = 16
+const RECORD: i32 = 65552
+const GFX_TEXT_RING: u8[] = new Array<u8>(98304) [exported]
+const HELD: u8[] = new Array<u8>(65552)
+struct GfxWritten (class) size=16 align=4 exported
+  field wrote: i32 index=0 offset=0 initialized
+  field from: i32 index=1 offset=4 initialized
+  field to: i32 index=2 offset=8 initialized
+  field length: i32 index=3 offset=12 initialized
+  method take -> @nish.GfxWritten.take
+  method byte -> @nish.GfxWritten.byte
+function numberAt(at: integer<0, 12>): i32 -> @nish.numberAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  stackSites=0 stackLocals=0
+function setNumber(at: integer<0, 12>, n: i32): void -> @nish.setNumber
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at
+  stackSites=0 stackLocals=0
+function gfxPushText(wrote: i32, from: i32, to: i32, text: readonly u8[], length: i32): boolean -> @nish.gfxPushText [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: from to wrote
+  calls: nish.byteRingFree nish.byteRingPush nish.gfxPushInput nish.ringFree nish.setNumber
+  pointer text: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee -8:7 ringFree -> @nish.ringFree
+  callee -8:48 byteRingFree -> @nish.byteRingFree
+  callee -5:3 setNumber -> @nish.setNumber
+  callee -4:3 setNumber -> @nish.setNumber
+  callee -3:3 setNumber -> @nish.setNumber
+  callee -2:3 setNumber -> @nish.setNumber
+  local -1:12 i: i32 (let)
+  callee +2:10 byteRingPush -> @nish.byteRingPush
+  callee +2:65 gfxPushInput -> @nish.gfxPushInput
+function afterCharacters(text: readonly u8[], length: i32, from: i32, count: i32): i32 -> @nish.afterCharacters
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: count from length
+  pointer text: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 left: i32 (let)
+  local +1:12 i: i32 (let)
+function gfxPushComposed(text: readonly u8[], length: i32, start: i32, count: i32): boolean -> @nish.gfxPushComposed [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxPushText
+  escaping: count length start
+  calls: nish.afterCharacters nish.gfxPushText
+  pointer text: size=0 writesThrough=false captured=false passedTo=nish.afterCharacters#0 nish.afterCharacters#0 nish.gfxPushText#3
+  stackSites=0 stackLocals=0
+  local +0:9 from: i32 (const)
+  callee +0:37 afterCharacters -> @nish.afterCharacters
+  local +1:9 to: i32 (const)
+  callee +1:14 afterCharacters -> @nish.afterCharacters
+  callee +2:10 gfxPushText -> @nish.gfxPushText
+function GfxWritten.take(this: GfxWritten): void -> @nish.GfxWritten.take [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.byteRingShift nish.numberAt
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +2:11 n: i32 (const)
+  callee +2:15 byteRingShift -> @nish.byteRingShift
+  local +6:11 wrote: i32 (const)
+  callee +6:19 numberAt -> @nish.numberAt
+  local +7:11 from: i32 (const)
+  callee +7:18 numberAt -> @nish.numberAt
+  local +8:11 to: i32 (const)
+  callee +8:16 numberAt -> @nish.numberAt
+  local +12:11 isBox: boolean (const)
+  callee +13:18 numberAt -> @nish.numberAt
+function GfxWritten.byte(this: GfxWritten, i: i32): u8 -> @nish.GfxWritten.byte [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=16 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function gfxNextCount(n: i32): i32 -> @nish.gfxNextCount [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function gfxListenText(isOn: boolean, isLine: boolean, isMasked: boolean): void -> @nish.gfxListenText [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.gfxNextCount
+  stackSites=0 stackLocals=0
+  local -1:12 i: i32 (let)
+  local +4:9 turn: i32 (const)
+  callee +4:16 gfxNextCount -> @nish.gfxNextCount
+function gfxCopyText(length: i32): void -> @nish.gfxCopyText [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: length
+  calls: nish.gfxNextCount
+  stackSites=0 stackLocals=0
+  callee +1:31 gfxNextCount -> @nish.gfxNextCount
+function gfxSetClipboard(text: string): boolean -> @nish.gfxSetClipboard [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.textWrite
+  escaping: text
+  calls: nish.gfxCopyText nish.textWrite
+  stackSites=0 stackLocals=0
+  local +0:9 length: i32 (const)
+  callee +0:18 textWrite -> @nish.textWrite
+  callee +4:3 gfxCopyText -> @nish.gfxCopyText
+module std/host/text.ts [package nish]
+function textWrite(buf: u8[], at: i32, s: string): i32 -> @nish.textWrite [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at
+  pointer buf: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -10:9 length: i32 (const)
+  local -9:9 n: i32 (const)
+  local -3:7 j: i32 (let)
+  local -2:7 i: i32 (let)
+function textWriteInt(buf: u8[], at: i32, n: i64): i32 -> @nish.textWriteInt [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.textWrite
+  escaping: at
+  calls: nish.textWrite nish_arena_mark nish_arena_release nish_str_from_i64
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.textWrite#0
+  stackSites=0 stackLocals=0
+  callee +0:66 textWrite -> @nish.textWrite
+function textWriteF64(buf: u8[], at: i32, x: f64): i32 -> @nish.textWriteF64 [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish.textWrite
+  escaping: at
+  calls: nish.textWrite nish_arena_mark nish_arena_release nish_str_from_f64
+  pointer buf: size=0 writesThrough=true captured=false passedTo=nish.textWrite#0
+  stackSites=0 stackLocals=0
+  callee +0:66 textWrite -> @nish.textWrite
+function textRead(buf: readonly u8[], n: i32): string | null -> @nish.textRead [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_slice nish_str_new
+  pointer buf: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 import App from "nish/gfx" -> struct App
 import frameCpuMs from "nish/gfx" -> function @nish.frameCpuMs
 import runApp from "nish/gfx" -> function @nish.runApp

@@ -351,7 +351,10 @@ const connect = async (url) => {
  * `{ error }`. With `isolated`, the page is served cross-origin isolated.
  * With `scale`, the page is shown at that deviceScaleFactor, its
  * devicePixelRatio. With `init`, that script runs in the page before its own
- * scripts do.
+ * scripts do. With `drive` in place of `expression`, the value is what
+ * `drive({ send, evaluate, open })` gives: a DevTools call on the page (keys and
+ * fingers as the browser itself gets them), an expression's value, and the
+ * loading of another path.
  */
 export const inChromium = async ({
   route,
@@ -361,6 +364,7 @@ export const inChromium = async ({
   isolated = false,
   scale = null,
   init = null,
+  drive = null,
   timeoutMs = 60000,
   chromium = findChromium(),
 }) => {
@@ -435,22 +439,26 @@ export const inChromium = async ({
             sessionId
           )
         }
-        const loaded = cdp.once("Page.loadEventFired")
-        await cdp.send("Page.navigate", { url: `${origin}${at}` }, sessionId)
-        await loaded
-        const answer = await cdp.send(
-          "Runtime.evaluate",
-          {
-            expression,
+        const send = (method, params = {}) => cdp.send(method, params, sessionId)
+        const open = async (to) => {
+          const loaded = cdp.once("Page.loadEventFired")
+          await send("Page.navigate", { url: `${origin}${to}` })
+          await loaded
+        }
+        const evaluate = async (source) => {
+          const answer = await send("Runtime.evaluate", {
+            expression: source,
             awaitPromise: true,
             returnByValue: true,
-          },
-          sessionId
-        )
-        if (answer.exceptionDetails) {
-          return { error: JSON.stringify(answer.exceptionDetails) }
+          })
+          if (answer.exceptionDetails) {
+            throw new Error(JSON.stringify(answer.exceptionDetails))
+          }
+          return answer.result.value
         }
-        return { value: answer.result.value, requested }
+        await open(at)
+        const value = await (drive === null ? evaluate(expression) : drive({ send, evaluate, open }))
+        return { value, requested }
       } finally {
         cdp.close()
       }
