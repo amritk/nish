@@ -11125,8 +11125,6 @@ export const greet = (d: JsonDecoder, w: JsonWriter): i32 => {
 %struct.JsonLimits = type { i32, i32, i32, i32, i32 }
 %struct.JsonHeldPatterns = type {}
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
-%struct.JsonTableWriter = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i64, i64, %struct.JsonTokenizer*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
-%struct.JsonCoerceDecoder = type { %struct.JsonDecoder*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i1, i64 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -11231,10 +11229,6 @@ declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%st
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #1
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #1
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #1
-declare void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare void @nish.JsonDecoder.textSpan(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare void @nish.JsonDecoder.rawSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare void @nish.JsonDecoder.numberSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
 declare void @nish.JsonNumber.constructor(%struct.JsonNumber* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 i8* @nish.JsonNumber.text(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #1
 declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTokenizer* @nish.JsonNumber.reader(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #1
@@ -11281,105 +11275,6 @@ declare void @nish.JsonLimits.constructor(%struct.JsonLimits* noundef nonnull no
 declare void @nish.JsonRaw.constructor(%struct.JsonRaw* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 i8* @nish.JsonRaw.text(%struct.JsonRaw* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #1
 declare noundef zeroext i1 @nish.JsonRaw.setBytes(%struct.JsonRaw* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.constructor(%struct.JsonTableWriter* noundef nonnull noalias align 8 dereferenceable(120) nocapture, i64 noundef, i64 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.room(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i64 noundef) #1
-declare void @nish.JsonTableWriter.set(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.get(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare void @nish.JsonTableWriter.flag(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.alloc(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.mark(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare void @nish.JsonTableWriter.push(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare void @nish.JsonTableWriter.unload(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.pushed(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.closeList(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #1
-declare noundef i32 @nish.JsonTableWriter.openMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.hasKey(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.entry(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.closeMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.scan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.index(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.at(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.seenGet(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i64 @nish.JsonTableWriter.seenPlace(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.remember(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.seenPut(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i64 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.widen(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i64 noundef) #1
-declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTokenizer* @nish.JsonTableWriter.tokenizerAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.unescape(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.same(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.hash(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.span(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #1
-declare noundef i32 @nish.JsonTableWriter.nextHigh(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 i8* @nish.JsonTableWriter.text(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(16) %struct.JsonNumber* @nish.JsonTableWriter.numberAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.count(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listBoolean(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef i64 @nish.JsonTableWriter.pair(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listString(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare void @nish.JsonTableWriter.begin(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.start(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.twice(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare void @nish.JsonTableWriter.recount(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.again(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.againCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i32 @nish.JsonTableWriter.size(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare noundef i32 @nish.JsonTableWriter.seal(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.sealCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.head(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonCoerceDecoder.constructor(%struct.JsonCoerceDecoder* noundef nonnull noalias align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #1
-declare void @nish.JsonCoerceDecoder.reset(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #0
-declare void @nish.JsonCoerceDecoder.repair(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonCoerceDecoder.logPut(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonCoerceDecoder.logGet(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAt(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairCode(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairKeyword(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAction(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringShape(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #3
-declare noundef i32 @nish.JsonCoerceDecoder.stringFrom(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringEnd(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef double @nish.JsonCoerceDecoder.stringF64(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #1
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.whole(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i64 noundef, i64 noundef) #1
-declare noundef i64 @nish.JsonCoerceDecoder.integerMiss(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #1
-declare noundef i64 @nish.JsonCoerceDecoder.coerceU64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i32 @nish.JsonCoerceDecoder.coerceBoolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #1
-declare noundef i64 @nish.JsonCoerceDecoder.integer(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #1
-declare noundef i32 @nish.JsonCoerceDecoder.i32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i32 @nish.JsonCoerceDecoder.u32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i64 @nish.JsonCoerceDecoder.i64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i64 @nish.JsonCoerceDecoder.u64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare void @nish.JsonCoerceDecoder.number(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #1
-declare noundef double @nish.JsonCoerceDecoder.finite(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, i32 noundef) #0
-declare noundef double @nish.JsonCoerceDecoder.f64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.boolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef nonnull align 8 i8* @nish.JsonCoerceDecoder.string(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i8* noundef nonnull noalias readonly align 8) #1
-declare noundef i32 @nish.JsonCoerceDecoder.coerceMark(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.coerceRecover(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.coerceDuplicate(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare void @nish.JsonCoerceDecoder.coerceMissing(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.coerceBegin(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceFinish(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.f64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.booleanArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.stringArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #1
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #1
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #1
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #1
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #1
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.f64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #1
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.booleanArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #1
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.stringArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #1
-declare void @nish.JsonCoerceDecoder.stringSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare void @nish.JsonCoerceDecoder.numberSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare noundef i32 @nish.JsonCoerceDecoder.repairsKept(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 declare noundef i64 @nish_arena_mark() #0
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #0
@@ -11911,10 +11806,6 @@ declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%st
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.textSpan(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.rawSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.numberSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTableWriter* @nish.JsonTable$$Order.begin(%struct.JsonTable$$Order* noundef nonnull readonly align 8 dereferenceable(48) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare void @nish.JsonTable$$Order.take(%struct.JsonTable$$Order* noundef nonnull align 8 dereferenceable(48) nocapture) #1
 declare void @nish.JsonTableWriter.set(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
@@ -11928,6 +11819,10 @@ declare noundef zeroext i1 @nish.JsonTableWriter.hasKey(%struct.JsonTableWriter*
 declare void @nish.JsonTableWriter.entry(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.JsonTableWriter.closeMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
 declare noundef nonnull align 8 i8* @nish.JsonTableWriter.text(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.JsonTableWriter.stringSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonTableWriter.textSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonTableWriter.rawSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonTableWriter.numberSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(16) %struct.JsonNumber* @nish.JsonTableWriter.numberAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.JsonTableWriter.count(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
 declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
@@ -12126,7 +12021,7 @@ json.field:
 
 json.take:
   store i1 true, i1* %seen, align 1
-  call void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* %r, %struct.JsonTableWriter* %w)
+  call void @nish.JsonTableWriter.stringSpan(%struct.JsonTableWriter* %w, %struct.JsonDecoder* %r)
   %9 = getelementptr inbounds %struct.JsonTableWriter, %struct.JsonTableWriter* %w, i32 0, i32 11
   %10 = load i32, i32* %9, align 4, !tbaa !12
   %11 = getelementptr inbounds %struct.JsonTableWriter, %struct.JsonTableWriter* %w, i32 0, i32 12
@@ -12270,7 +12165,7 @@ json.field:
 
 json.take:
   store i1 true, i1* %seen, align 1
-  call void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* %r, %struct.JsonTableWriter* %w)
+  call void @nish.JsonTableWriter.stringSpan(%struct.JsonTableWriter* %w, %struct.JsonDecoder* %r)
   %6 = getelementptr inbounds %struct.JsonTableWriter, %struct.JsonTableWriter* %w, i32 0, i32 11
   %7 = load i32, i32* %6, align 4, !tbaa !12
   %8 = getelementptr inbounds %struct.JsonTableWriter, %struct.JsonTableWriter* %w, i32 0, i32 12
@@ -12408,9 +12303,7 @@ export const writeExpr = (w: JsonWriter, e: Expr): void => {
 %struct.JsonHeldPatterns = type {}
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
-%struct.JsonTableWriter = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i64, i64, %struct.JsonTokenizer*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.JsonLimits = type { i32, i32, i32, i32, i32 }
-%struct.JsonCoerceDecoder = type { %struct.JsonDecoder*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i1, i64 }
 %struct.nish_array = type { i64, i64, i8* }
 %union.tagged = type { i32 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
@@ -12509,10 +12402,6 @@ declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%st
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.textSpan(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.rawSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.numberSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
 declare void @nish.JsonTokenizer.constructor(%struct.JsonTokenizer* noundef nonnull noalias align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
 declare void @nish.JsonTokenizer.reset(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.JsonTokenizer.fail(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
@@ -12556,106 +12445,7 @@ declare noundef zeroext i1 @nish.JsonNumber.isU64(%struct.JsonNumber* noundef no
 declare noundef i64 @nish.JsonNumber.u64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef double @nish.JsonNumber.f64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.JsonNumber.setText(%struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
-declare void @nish.JsonTableWriter.constructor(%struct.JsonTableWriter* noundef nonnull noalias align 8 dereferenceable(120) nocapture, i64 noundef, i64 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.room(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i64 noundef) #0
-declare void @nish.JsonTableWriter.set(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.get(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare void @nish.JsonTableWriter.flag(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #1
-declare noundef i32 @nish.JsonTableWriter.alloc(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.mark(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare void @nish.JsonTableWriter.push(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare void @nish.JsonTableWriter.unload(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.pushed(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.closeList(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.openMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.hasKey(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.entry(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.closeMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.scan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.index(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.at(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.seenGet(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i64 @nish.JsonTableWriter.seenPlace(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.remember(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.seenPut(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i64 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.widen(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i64 noundef) #0
-declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTokenizer* @nish.JsonTableWriter.tokenizerAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.unescape(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.same(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.hash(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.span(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.nextHigh(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 i8* @nish.JsonTableWriter.text(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(16) %struct.JsonNumber* @nish.JsonTableWriter.numberAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.count(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listBoolean(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef i64 @nish.JsonTableWriter.pair(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listString(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare void @nish.JsonTableWriter.begin(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.start(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.twice(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonTableWriter.recount(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.again(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.againCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonTableWriter.size(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare noundef i32 @nish.JsonTableWriter.seal(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.sealCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.head(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
 declare void @nish.JsonLimits.constructor(%struct.JsonLimits* noundef nonnull noalias align 8 dereferenceable(20) nocapture) #1
-declare void @nish.JsonCoerceDecoder.constructor(%struct.JsonCoerceDecoder* noundef nonnull noalias align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
-declare void @nish.JsonCoerceDecoder.reset(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.repair(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.logPut(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonCoerceDecoder.logGet(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAt(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairCode(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairKeyword(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAction(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringShape(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #3
-declare noundef i32 @nish.JsonCoerceDecoder.stringFrom(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringEnd(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef double @nish.JsonCoerceDecoder.stringF64(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #0
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.whole(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i64 noundef, i64 noundef) #0
-declare noundef i64 @nish.JsonCoerceDecoder.integerMiss(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i64 @nish.JsonCoerceDecoder.coerceU64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceBoolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #0
-declare noundef i64 @nish.JsonCoerceDecoder.integer(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonCoerceDecoder.i32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.u32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i64 @nish.JsonCoerceDecoder.i64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i64 @nish.JsonCoerceDecoder.u64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.number(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #0
-declare noundef double @nish.JsonCoerceDecoder.finite(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, i32 noundef) #1
-declare noundef double @nish.JsonCoerceDecoder.f64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.boolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef nonnull align 8 i8* @nish.JsonCoerceDecoder.string(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceMark(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.coerceRecover(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #0
-declare void @nish.JsonCoerceDecoder.coerceDuplicate(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.coerceMissing(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare void @nish.JsonCoerceDecoder.coerceBegin(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i32 @nish.JsonCoerceDecoder.coerceFinish(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.f64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.booleanArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.stringArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.f64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.booleanArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.stringArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonCoerceDecoder.stringSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonCoerceDecoder.numberSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.repairsKept(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
@@ -13077,9 +12867,7 @@ export const writeType = (w: JsonWriter, t: SchemaType): void => {
 %struct.JsonHeldPatterns = type {}
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
-%struct.JsonTableWriter = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i64, i64, %struct.JsonTokenizer*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.JsonLimits = type { i32, i32, i32, i32, i32 }
-%struct.JsonCoerceDecoder = type { %struct.JsonDecoder*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i1, i64 }
 %struct.nish_array = type { i64, i64, i8* }
 %union.tagged = type { i32 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
@@ -13173,10 +12961,6 @@ declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%st
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.textSpan(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.rawSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.numberSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
 declare void @nish.jsonEncodeStringArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture) #0
 declare void @nish.JsonTokenizer.constructor(%struct.JsonTokenizer* noundef nonnull noalias align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
 declare void @nish.JsonTokenizer.reset(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
@@ -13221,106 +13005,7 @@ declare noundef zeroext i1 @nish.JsonNumber.isU64(%struct.JsonNumber* noundef no
 declare noundef i64 @nish.JsonNumber.u64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef double @nish.JsonNumber.f64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.JsonNumber.setText(%struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
-declare void @nish.JsonTableWriter.constructor(%struct.JsonTableWriter* noundef nonnull noalias align 8 dereferenceable(120) nocapture, i64 noundef, i64 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.room(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i64 noundef) #0
-declare void @nish.JsonTableWriter.set(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.get(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare void @nish.JsonTableWriter.flag(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #1
-declare noundef i32 @nish.JsonTableWriter.alloc(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.mark(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare void @nish.JsonTableWriter.push(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare void @nish.JsonTableWriter.unload(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.pushed(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.closeList(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.openMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.hasKey(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.entry(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.closeMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.scan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.index(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.at(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.seenGet(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i64 @nish.JsonTableWriter.seenPlace(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.remember(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.seenPut(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i64 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.widen(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i64 noundef) #0
-declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTokenizer* @nish.JsonTableWriter.tokenizerAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.unescape(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.same(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.hash(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.span(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.nextHigh(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 i8* @nish.JsonTableWriter.text(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(16) %struct.JsonNumber* @nish.JsonTableWriter.numberAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.count(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listBoolean(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef i64 @nish.JsonTableWriter.pair(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listString(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare void @nish.JsonTableWriter.begin(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.start(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.twice(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonTableWriter.recount(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.again(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.againCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonTableWriter.size(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare noundef i32 @nish.JsonTableWriter.seal(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.sealCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.head(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
 declare void @nish.JsonLimits.constructor(%struct.JsonLimits* noundef nonnull noalias align 8 dereferenceable(20) nocapture) #1
-declare void @nish.JsonCoerceDecoder.constructor(%struct.JsonCoerceDecoder* noundef nonnull noalias align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
-declare void @nish.JsonCoerceDecoder.reset(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.repair(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.logPut(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonCoerceDecoder.logGet(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAt(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairCode(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairKeyword(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAction(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringShape(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #3
-declare noundef i32 @nish.JsonCoerceDecoder.stringFrom(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringEnd(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef double @nish.JsonCoerceDecoder.stringF64(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #0
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.whole(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i64 noundef, i64 noundef) #0
-declare noundef i64 @nish.JsonCoerceDecoder.integerMiss(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i64 @nish.JsonCoerceDecoder.coerceU64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceBoolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #0
-declare noundef i64 @nish.JsonCoerceDecoder.integer(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonCoerceDecoder.i32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.u32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i64 @nish.JsonCoerceDecoder.i64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i64 @nish.JsonCoerceDecoder.u64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.number(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #0
-declare noundef double @nish.JsonCoerceDecoder.finite(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, i32 noundef) #1
-declare noundef double @nish.JsonCoerceDecoder.f64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.boolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef nonnull align 8 i8* @nish.JsonCoerceDecoder.string(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceMark(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.coerceRecover(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #0
-declare void @nish.JsonCoerceDecoder.coerceDuplicate(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.coerceMissing(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare void @nish.JsonCoerceDecoder.coerceBegin(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i32 @nish.JsonCoerceDecoder.coerceFinish(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.f64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.booleanArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.stringArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.f64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.booleanArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.stringArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonCoerceDecoder.stringSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonCoerceDecoder.numberSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.repairsKept(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 declare noundef i64 @nish_arena_mark() #1
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #1
@@ -13604,9 +13289,7 @@ export const given = (d: JsonDecoder): boolean => {
 %struct.JsonHeldPatterns = type {}
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
-%struct.JsonTableWriter = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i64, i64, %struct.JsonTokenizer*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.JsonLimits = type { i32, i32, i32, i32, i32 }
-%struct.JsonCoerceDecoder = type { %struct.JsonDecoder*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i1, i64 }
 %struct.nish_array = type { i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"v\00" }, align 8
@@ -13673,10 +13356,6 @@ declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%st
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.textSpan(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.rawSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.numberSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
 declare void @nish.JsonTokenizer.constructor(%struct.JsonTokenizer* noundef nonnull noalias align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
 declare void @nish.JsonTokenizer.reset(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.JsonTokenizer.fail(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
@@ -13720,106 +13399,7 @@ declare noundef zeroext i1 @nish.JsonNumber.isU64(%struct.JsonNumber* noundef no
 declare noundef i64 @nish.JsonNumber.u64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef double @nish.JsonNumber.f64(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.JsonNumber.setText(%struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
-declare void @nish.JsonTableWriter.constructor(%struct.JsonTableWriter* noundef nonnull noalias align 8 dereferenceable(120) nocapture, i64 noundef, i64 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.room(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i64 noundef) #0
-declare void @nish.JsonTableWriter.set(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.get(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare void @nish.JsonTableWriter.flag(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #1
-declare noundef i32 @nish.JsonTableWriter.alloc(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.mark(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare void @nish.JsonTableWriter.push(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare void @nish.JsonTableWriter.unload(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.pushed(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.closeList(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.openMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.hasKey(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.entry(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.closeMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.scan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.index(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.at(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.seenGet(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i64 @nish.JsonTableWriter.seenPlace(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.remember(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.seenPut(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i64 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.widen(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i64 noundef) #0
-declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTokenizer* @nish.JsonTableWriter.tokenizerAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.unescape(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.same(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.hash(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.span(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.nextHigh(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 i8* @nish.JsonTableWriter.text(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(16) %struct.JsonNumber* @nish.JsonTableWriter.numberAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.count(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listBoolean(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef i64 @nish.JsonTableWriter.pair(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listString(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare void @nish.JsonTableWriter.begin(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.start(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.twice(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonTableWriter.recount(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.again(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.againCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonTableWriter.size(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare noundef i32 @nish.JsonTableWriter.seal(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.sealCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.head(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
 declare void @nish.JsonLimits.constructor(%struct.JsonLimits* noundef nonnull noalias align 8 dereferenceable(20) nocapture) #1
-declare void @nish.JsonCoerceDecoder.constructor(%struct.JsonCoerceDecoder* noundef nonnull noalias align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
-declare void @nish.JsonCoerceDecoder.reset(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.repair(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.logPut(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonCoerceDecoder.logGet(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAt(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairCode(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairKeyword(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAction(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringShape(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #3
-declare noundef i32 @nish.JsonCoerceDecoder.stringFrom(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringEnd(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef double @nish.JsonCoerceDecoder.stringF64(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #0
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.whole(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i64 noundef, i64 noundef) #0
-declare noundef i64 @nish.JsonCoerceDecoder.integerMiss(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i64 @nish.JsonCoerceDecoder.coerceU64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceBoolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #0
-declare noundef i64 @nish.JsonCoerceDecoder.integer(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonCoerceDecoder.i32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.u32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i64 @nish.JsonCoerceDecoder.i64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i64 @nish.JsonCoerceDecoder.u64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.number(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #0
-declare noundef double @nish.JsonCoerceDecoder.finite(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, i32 noundef) #1
-declare noundef double @nish.JsonCoerceDecoder.f64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.boolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef nonnull align 8 i8* @nish.JsonCoerceDecoder.string(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceMark(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.coerceRecover(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #0
-declare void @nish.JsonCoerceDecoder.coerceDuplicate(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.coerceMissing(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare void @nish.JsonCoerceDecoder.coerceBegin(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i32 @nish.JsonCoerceDecoder.coerceFinish(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.f64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.booleanArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.stringArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.f64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.booleanArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.stringArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonCoerceDecoder.stringSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonCoerceDecoder.numberSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.repairsKept(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
 
 define noundef zeroext i1 @given(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture %d) #0 {
 entry:
@@ -13971,8 +13551,6 @@ export const valid = (d: JsonDecoder): boolean => {
 %struct.RegexParser = type { i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1 }
 %struct.RegexMatch = type { i8*, %struct.nish_array*, %struct.nish_array* }
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
-%struct.JsonTableWriter = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i64, i64, %struct.JsonTokenizer*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
-%struct.JsonCoerceDecoder = type { %struct.JsonDecoder*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i1, i64 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -14043,10 +13621,6 @@ declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%st
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.textSpan(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.rawSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.numberSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
 declare void @nish.jsonCheckLength(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, i32 noundef, i32 noundef) #1
 declare noundef align 8 %struct.JsonPatternCache* @nish.jsonCheckPattern(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8, %struct.JsonPatternCache* noundef align 8) #0
 declare void @nish.jsonCheckFormat(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
@@ -14219,105 +13793,6 @@ declare noundef nonnull align 8 i8* @nish.RegexMatch.named(%struct.RegexMatch* n
 declare void @nish.JsonRaw.constructor(%struct.JsonRaw* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #1
 declare noundef nonnull align 8 i8* @nish.JsonRaw.text(%struct.JsonRaw* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.JsonRaw.setBytes(%struct.JsonRaw* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.constructor(%struct.JsonTableWriter* noundef nonnull noalias align 8 dereferenceable(120) nocapture, i64 noundef, i64 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.room(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i64 noundef) #0
-declare void @nish.JsonTableWriter.set(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.get(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare void @nish.JsonTableWriter.flag(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #1
-declare noundef i32 @nish.JsonTableWriter.alloc(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.mark(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare void @nish.JsonTableWriter.push(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare void @nish.JsonTableWriter.unload(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.pushed(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.closeList(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.openMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.hasKey(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.entry(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.closeMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.scan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.index(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.at(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i32 @nish.JsonTableWriter.seenGet(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i64 noundef) #2
-declare noundef i64 @nish.JsonTableWriter.seenPlace(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.remember(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.seenPut(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i64 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonTableWriter.widen(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i64 noundef) #0
-declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTokenizer* @nish.JsonTableWriter.tokenizerAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.unescape(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.same(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.hash(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.span(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonTableWriter.nextHigh(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare noundef nonnull align 8 i8* @nish.JsonTableWriter.text(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(16) %struct.JsonNumber* @nish.JsonTableWriter.numberAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.count(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listBoolean(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef i64 @nish.JsonTableWriter.pair(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #2
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listU64(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listString(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #0
-declare void @nish.JsonTableWriter.begin(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #0
-declare void @nish.JsonTableWriter.start(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.twice(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonTableWriter.recount(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #1
-declare noundef zeroext i1 @nish.JsonTableWriter.again(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
-declare noundef zeroext i1 @nish.JsonTableWriter.againCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonTableWriter.size(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #2
-declare noundef i32 @nish.JsonTableWriter.seal(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonTableWriter.sealCoerce(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.JsonTableWriter.head(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.constructor(%struct.JsonCoerceDecoder* noundef nonnull noalias align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(20) nocapture) #0
-declare void @nish.JsonCoerceDecoder.reset(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.repair(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #1
-declare void @nish.JsonCoerceDecoder.logPut(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.JsonCoerceDecoder.logGet(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAt(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairCode(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairKeyword(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.repairAction(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringShape(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #3
-declare noundef i32 @nish.JsonCoerceDecoder.stringFrom(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef i32 @nish.JsonCoerceDecoder.stringEnd(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef double @nish.JsonCoerceDecoder.stringF64(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #0
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.whole(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i32 noundef, i64 noundef, i64 noundef) #0
-declare noundef i64 @nish.JsonCoerceDecoder.integerMiss(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i64 @nish.JsonCoerceDecoder.coerceU64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceBoolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #0
-declare noundef i64 @nish.JsonCoerceDecoder.integer(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonCoerceDecoder.i32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.u32(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i64 @nish.JsonCoerceDecoder.i64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef i64 @nish.JsonCoerceDecoder.u64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.number(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #0
-declare noundef double @nish.JsonCoerceDecoder.finite(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture, double noundef, i32 noundef) #1
-declare noundef double @nish.JsonCoerceDecoder.f64(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.boolean(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef nonnull align 8 i8* @nish.JsonCoerceDecoder.string(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef i32 @nish.JsonCoerceDecoder.coerceMark(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
-declare noundef zeroext i1 @nish.JsonCoerceDecoder.coerceRecover(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, i32 noundef) #0
-declare void @nish.JsonCoerceDecoder.coerceDuplicate(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare void @nish.JsonCoerceDecoder.coerceMissing(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare void @nish.JsonCoerceDecoder.coerceBegin(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #1
-declare noundef i32 @nish.JsonCoerceDecoder.coerceFinish(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u32Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.i64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.u64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.f64Array(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.booleanArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonCoerceDecoder.stringArray(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u32ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.i64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.u64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.f64ArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.booleanArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonCoerceDecoder.stringArrayOrNull(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonCoerceDecoder.stringSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonCoerceDecoder.numberSpan(%struct.JsonCoerceDecoder* noundef nonnull align 8 dereferenceable(64) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare noundef i32 @nish.JsonCoerceDecoder.repairsKept(%struct.JsonCoerceDecoder* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #6
 declare noundef i64 @nish_arena_mark() #1
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #1

@@ -78,10 +78,6 @@ declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%st
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
-declare void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.textSpan(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.rawSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.JsonDecoder.numberSpan(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTableWriter* @nish.JsonTable$$Flat.begin(%struct.JsonTable$$Flat* noundef nonnull readonly align 8 dereferenceable(48) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #0
 declare void @nish.JsonTable$$Flat.take(%struct.JsonTable$$Flat* noundef nonnull align 8 dereferenceable(48) nocapture) #1
 declare void @nish.JsonTableWriter.set(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #1
@@ -95,6 +91,10 @@ declare noundef zeroext i1 @nish.JsonTableWriter.hasKey(%struct.JsonTableWriter*
 declare void @nish.JsonTableWriter.entry(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.JsonTableWriter.closeMap(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
 declare noundef nonnull align 8 i8* @nish.JsonTableWriter.text(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
+declare void @nish.JsonTableWriter.stringSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonTableWriter.textSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonTableWriter.rawSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonTableWriter.numberSpan(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, %struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(16) %struct.JsonNumber* @nish.JsonTableWriter.numberAt(%struct.JsonTableWriter* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.JsonTableWriter.count(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #2
 declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonTableWriter.listI32(%struct.JsonTableWriter* noundef nonnull readonly align 8 dereferenceable(120) nocapture, i32 noundef) #1
@@ -303,7 +303,7 @@ json.field:
 
 json.take:
   store i1 true, i1* %seen, align 1
-  call void @nish.JsonDecoder.stringSpan(%struct.JsonDecoder* %r, %struct.JsonTableWriter* %w)
+  call void @nish.JsonTableWriter.stringSpan(%struct.JsonTableWriter* %w, %struct.JsonDecoder* %r)
   %12 = getelementptr inbounds %struct.JsonTableWriter, %struct.JsonTableWriter* %w, i32 0, i32 11
   %13 = load i32, i32* %12, align 4, !tbaa !12
   %14 = getelementptr inbounds %struct.JsonTableWriter, %struct.JsonTableWriter* %w, i32 0, i32 12

@@ -1837,7 +1837,11 @@ class JsonTableWriter
 | `used: i32` | How many of `words` the table takes. |
 | `words: i32[]` | The table's words; those from `used` on are room. |
 | `get(at: i32): i32` | One word; past the table, 0. |
+| `numberSpan(d: JsonDecoder): void` | The next value's number text: what `JsonDecoder.number` reads, with nothing copied. |
+| `rawSpan(d: JsonDecoder): void` | The next value's text, whatever it is: what `JsonDecoder.raw` reads, with nothing copied. |
 | `span(from: i32, to: i32, escaped: boolean): void` | Sets `spanAt` and `spanWord` to the string slot of `source[from, to)`. |
+| `stringSpan(d: JsonDecoder): void` | The next value's string, into `spanAt` and `spanWord`: what `JsonDecoder.string` reads, with nothing copied. |
+| `textSpan(d: JsonDecoder): void` | The current key or string: the bytes between its quotes, marked when they hold an escape. |
 
 ## Limits
 

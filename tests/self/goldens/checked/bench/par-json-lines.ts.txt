@@ -3211,7 +3211,7 @@ const JSON_REPAIR_CONVERTED: i32 = 1 [exported]
 const JSON_REPAIR_DEFAULTED: i32 = 2 [exported]
 const JSON_REPAIR_DROPPED: i32 = 3 [exported]
 const JSON_REPAIR_LOG_CAP: i32 = 65536 [exported]
-const JSON_TYPED_ERASED: string = "nish/json-typed: jsonDecode, jsonDecodeUnion, jsonDecodeTable and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
+const JSON_TYPED_ERASED: string = "nish/json-typed: jsonDecode, jsonDecodeUnion and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
 const JSON_NUMERIC_NONE: i32 = 0
 const JSON_NUMERIC_DIGITS: i32 = 1
 const JSON_NUMERIC_OTHER: i32 = 2
@@ -3317,10 +3317,6 @@ struct JsonDecoder (class) size=32 align=8 exported
   method f64ArrayOrNull -> @nish.JsonDecoder.f64ArrayOrNull
   method booleanArrayOrNull -> @nish.JsonDecoder.booleanArrayOrNull
   method stringArrayOrNull -> @nish.JsonDecoder.stringArrayOrNull
-  method stringSpan -> @nish.JsonDecoder.stringSpan
-  method textSpan -> @nish.JsonDecoder.textSpan
-  method rawSpan -> @nish.JsonDecoder.rawSpan
-  method numberSpan -> @nish.JsonDecoder.numberSpan
 struct JsonCoerceDecoder (class) size=64 align=8 exported
   field d: JsonDecoder index=0 offset=0
   field repairs: i32[] index=1 offset=8 initialized
@@ -3435,6 +3431,10 @@ struct JsonTableWriter (class) size=120 align=8 exported
   method same -> @nish.JsonTableWriter.same
   method hash -> @nish.JsonTableWriter.hash
   method span -> @nish.JsonTableWriter.span
+  method stringSpan -> @nish.JsonTableWriter.stringSpan
+  method textSpan -> @nish.JsonTableWriter.textSpan
+  method rawSpan -> @nish.JsonTableWriter.rawSpan
+  method numberSpan -> @nish.JsonTableWriter.numberSpan
   method nextHigh -> @nish.JsonTableWriter.nextHigh
   method text -> @nish.JsonTableWriter.text
   method numberAt -> @nish.JsonTableWriter.numberAt
@@ -4258,56 +4258,6 @@ function JsonDecoder.stringArrayOrNull(this: JsonDecoder, xs: string[] | null): 
   callee +4:14 JsonDecoder.stringArray -> @nish.JsonDecoder.stringArray
   local +6:11 fresh: string[] (const)
   callee +7:12 JsonDecoder.stringArray -> @nish.JsonDecoder.stringArray
-function JsonDecoder.stringSpan(this: JsonDecoder, w: JsonTableWriter): void -> @nish.JsonDecoder.stringSpan [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.JsonDecoder.take
-  calls: nish.JsonDecoder.take nish.JsonDecoder.textSpan nish.JsonDecoder.wrongType
-  pointer this: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.textSpan#0 nish.JsonDecoder.wrongType#0
-  pointer w: size=120 writesThrough=true captured=false passedTo=nish.JsonDecoder.textSpan#1
-  stackSites=0 stackLocals=0
-  local +0:11 k: i32 (const)
-  callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
-  callee +2:7 JsonDecoder.textSpan -> @nish.JsonDecoder.textSpan
-  callee +4:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
-function JsonDecoder.textSpan(this: JsonDecoder, w: JsonTableWriter): void -> @nish.JsonDecoder.textSpan [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.JsonTableWriter.span
-  calls: nish.JsonTableWriter.span nish.JsonTokenizer.stringLength
-  pointer this: size=32 writesThrough=false captured=false
-  pointer w: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
-  stackSites=0 stackLocals=0
-  local +0:11 tok: JsonTokenizer (const)
-  local +1:11 start: i32 (const)
-  local +2:11 end: i32 (const)
-  local +4:13 from: i32 (const)
-  local +5:13 to: i32 (const)
-  callee +8:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
-  callee +8:30 JsonTokenizer.stringLength -> @nish.JsonTokenizer.stringLength
-function JsonDecoder.rawSpan(this: JsonDecoder, w: JsonTableWriter): void -> @nish.JsonDecoder.rawSpan [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.JsonDecoder.take
-  calls: nish.JsonDecoder.fail nish.JsonDecoder.take nish.JsonTableWriter.span nish.JsonTokenizer.skipValue
-  pointer this: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.fail#0
-  pointer w: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
-  stackSites=0 stackLocals=0
-  callee +0:9 JsonDecoder.take -> @nish.JsonDecoder.take
-  local +3:11 tok: JsonTokenizer (const)
-  local +4:11 start: i32 (const)
-  local +5:11 last: i32 (const)
-  callee +5:23 JsonTokenizer.skipValue -> @nish.JsonTokenizer.skipValue
-  callee +7:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
-  callee +10:5 JsonTableWriter.span -> @nish.JsonTableWriter.span
-function JsonDecoder.numberSpan(this: JsonDecoder, w: JsonTableWriter): void -> @nish.JsonDecoder.numberSpan [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.JsonDecoder.take
-  calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTableWriter.span
-  pointer this: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
-  pointer w: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
-  stackSites=0 stackLocals=0
-  local +0:11 k: i32 (const)
-  callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
-  callee +2:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
-  callee +4:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
 function JsonCoerceDecoder.constructor(this: JsonCoerceDecoder, src: u8[], off: i32, len: i32, limits: JsonLimits): void -> @nish.JsonCoerceDecoder.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: len off
@@ -4843,14 +4793,14 @@ function JsonCoerceDecoder.stringArrayOrNull(this: JsonCoerceDecoder, xs: string
 function JsonCoerceDecoder.stringSpan(this: JsonCoerceDecoder, w: JsonTableWriter): void -> @nish.JsonCoerceDecoder.stringSpan [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
-  calls: nish.JsonCoerceDecoder.repair nish.JsonDecoder.take nish.JsonDecoder.textSpan nish.JsonDecoder.wrongType nish.JsonTableWriter.span
+  calls: nish.JsonCoerceDecoder.repair nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTableWriter.span nish.JsonTableWriter.textSpan
   pointer this: size=64 writesThrough=true captured=false passedTo=nish.JsonCoerceDecoder.repair#0
-  pointer w: size=120 writesThrough=true captured=false passedTo=nish.JsonDecoder.textSpan#1 nish.JsonTableWriter.span#0
+  pointer w: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.textSpan#0 nish.JsonTableWriter.span#0
   stackSites=0 stackLocals=0
   local +0:11 d: JsonDecoder (const)
   local +1:11 k: i32 (const)
   callee +1:20 JsonDecoder.take -> @nish.JsonDecoder.take
-  callee +3:7 JsonDecoder.textSpan -> @nish.JsonDecoder.textSpan
+  callee +3:7 JsonTableWriter.textSpan -> @nish.JsonTableWriter.textSpan
   callee +5:7 JsonCoerceDecoder.repair -> @nish.JsonCoerceDecoder.repair
   callee +6:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
   callee +8:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
@@ -5199,6 +5149,56 @@ function JsonTableWriter.span(this: JsonTableWriter, from: i32, to: i32, escaped
   stackSites=0 stackLocals=0
   local -1:11 n: i64 (const)
   callee +9:19 JsonTableWriter.nextHigh -> @nish.JsonTableWriter.nextHigh
+function JsonTableWriter.stringSpan(this: JsonTableWriter, d: JsonDecoder): void -> @nish.JsonTableWriter.stringSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.take
+  calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTableWriter.textSpan
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.textSpan#0
+  pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonTableWriter.textSpan#1 nish.JsonDecoder.wrongType#0
+  stackSites=0 stackLocals=0
+  local +0:11 k: i32 (const)
+  callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
+  callee +2:7 JsonTableWriter.textSpan -> @nish.JsonTableWriter.textSpan
+  callee +4:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+function JsonTableWriter.textSpan(this: JsonTableWriter, d: JsonDecoder): void -> @nish.JsonTableWriter.textSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.span
+  calls: nish.JsonTableWriter.span nish.JsonTokenizer.stringLength
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
+  pointer d: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 tok: JsonTokenizer (const)
+  local +1:11 start: i32 (const)
+  local +2:11 end: i32 (const)
+  local +4:13 from: i32 (const)
+  local +5:13 to: i32 (const)
+  callee +8:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
+  callee +8:33 JsonTokenizer.stringLength -> @nish.JsonTokenizer.stringLength
+function JsonTableWriter.rawSpan(this: JsonTableWriter, d: JsonDecoder): void -> @nish.JsonTableWriter.rawSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.take
+  calls: nish.JsonDecoder.fail nish.JsonDecoder.take nish.JsonTableWriter.span nish.JsonTokenizer.skipValue
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
+  pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.fail#0
+  stackSites=0 stackLocals=0
+  callee +0:9 JsonDecoder.take -> @nish.JsonDecoder.take
+  local +3:11 tok: JsonTokenizer (const)
+  local +4:11 start: i32 (const)
+  local +5:11 last: i32 (const)
+  callee +5:23 JsonTokenizer.skipValue -> @nish.JsonTokenizer.skipValue
+  callee +7:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +10:5 JsonTableWriter.span -> @nish.JsonTableWriter.span
+function JsonTableWriter.numberSpan(this: JsonTableWriter, d: JsonDecoder): void -> @nish.JsonTableWriter.numberSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.take
+  calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTableWriter.span
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
+  pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  stackSites=0 stackLocals=0
+  local +0:11 k: i32 (const)
+  callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
+  callee +2:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
+  callee +4:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
 function JsonTableWriter.nextHigh(this: JsonTableWriter, from: i32): i32 -> @nish.JsonTableWriter.nextHigh [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from

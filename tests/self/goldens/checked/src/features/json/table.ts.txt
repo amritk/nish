@@ -4502,6 +4502,7 @@ import jsonPartInfo from "./emit" -> function @jsonPartInfo
 import jsonPartName from "./emit" -> function @jsonPartName
 import jsonPartValue from "./emit" -> function @jsonPartValue
 import jsonQueuePart from "./emit" -> function @jsonQueuePart
+import jsonStrictDecoder from "./emit" -> function @jsonStrictDecoder
 import jsonUnionSubject from "./emit" -> function @jsonUnionSubject
 import jsonValueClass from "./emit" -> function @jsonValueClass
 import jsonValueMap from "./emit" -> function @jsonValueMap
@@ -4726,14 +4727,24 @@ function hashReached(emitter: Emitter, root: JsonTableRoot, h: JsonTableHash, se
   callee +4:41 jsonMapValue -> @jsonMapValue
   local +6:16 variant: StructInfo (const)
   callee +7:7 hashClass -> @hashClass
+function hashType(emitter: Emitter, h: JsonTableHash, type: i32): void -> @hashType
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via JsonTableHash.text
+  escaping: type
+  calls: JsonTableHash.text TypeTable.typeName nish_arena_mark nish_arena_release
+  pointer emitter: size=488 writesThrough=false captured=false
+  pointer h: size=4 writesThrough=true captured=false passedTo=JsonTableHash.text#0
+  stackSites=0 stackLocals=0
+  callee +0:3 JsonTableHash.text -> @JsonTableHash.text
+  callee +0:10 TypeTable.typeName -> @TypeTable.typeName
 function hashClass(emitter: Emitter, root: JsonTableRoot, h: JsonTableHash, seen: StructInfo[], info: StructInfo): void -> @hashClass
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: info
-  calls: JsonTableHash.text JsonTableHash.word TypeTable.typeName hashReached hashValue jsonOnWire jsonTableText nish_array_grow nish_panic_overflow tableLayout
-  pointer emitter: size=488 writesThrough=false captured=false passedTo=tableLayout#0 hashValue#0 hashReached#0
+  calls: JsonTableHash.text JsonTableHash.word hashReached hashType hashValue jsonOnWire jsonTableText nish_array_grow nish_panic_overflow tableLayout
+  pointer emitter: size=488 writesThrough=false captured=false passedTo=tableLayout#0 hashType#0 hashValue#0 hashReached#0
   pointer root: size=24 writesThrough=false captured=false passedTo=hashReached#1
-  pointer h: size=4 writesThrough=true captured=false passedTo=JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 hashValue#1 hashReached#2
+  pointer h: size=4 writesThrough=true captured=false passedTo=JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.word#0 hashType#1 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 hashValue#1 hashReached#2
   pointer seen: size=0 writesThrough=true captured=false passedTo=hashReached#3
   pointer info: size=232 writesThrough=true captured=true passedTo=tableLayout#1 jsonOnWire#0
   stackSites=0 stackLocals=0
@@ -4751,8 +4762,7 @@ function hashClass(emitter: Emitter, root: JsonTableRoot, h: JsonTableHash, seen
   callee +7:7 JsonTableHash.text -> @JsonTableHash.text
   callee +9:7 JsonTableHash.word -> @JsonTableHash.word
   callee +11:5 JsonTableHash.word -> @JsonTableHash.word
-  callee +12:5 JsonTableHash.text -> @JsonTableHash.text
-  callee +12:12 TypeTable.typeName -> @TypeTable.typeName
+  callee +12:5 hashType -> @hashType
   callee +13:5 JsonTableHash.word -> @JsonTableHash.word
   callee +14:5 JsonTableHash.word -> @JsonTableHash.word
   local +15:11 text: string | null (const)
@@ -4894,20 +4904,23 @@ function writerField(emitter: Emitter, part: JsonPart, name: string): string -> 
   callee +3:5 jsonFail -> @jsonFail
   callee +6:10 loadField -> @loadField
 function spanWords(emitter: Emitter, part: JsonPart, method: string): JsonWords -> @spanWords
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via decoderCall
   escaping: method
-  calls: JsonWords.constructor decoderCall jsonObjectType nish_alloc_struct nish_str_concat writerField writerOf
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=decoderCall#0 writerOf#0 writerField#0 writerField#0
-  pointer part: size=64 writesThrough=false captured=false passedTo=decoderCall#1 writerOf#1 writerField#1 writerField#1
-  stackSites=1 stackLocals=0
-  callee +0:3 decoderCall -> @decoderCall
-  callee +0:42 jsonObjectType -> @jsonObjectType
-  callee +0:57 writerOf -> @writerOf
-  local +1:9 at: string (const)
-  callee +1:14 writerField -> @writerField
-  callee +2:10 new JsonWords -> @JsonWords.constructor
-  callee +2:28 writerField -> @writerField
+  calls: JsonWords.constructor StructInfo.method decoderCall jsonObjectType jsonStrictDecoder jsonTableCall nish_alloc_struct nish_str_concat writerField writerOf
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=decoderCall#0 writerOf#0 jsonTableCall#0 jsonStrictDecoder#0 writerField#0 writerField#0
+  pointer part: size=64 writesThrough=false captured=false passedTo=decoderCall#1 writerOf#1 jsonTableCall#1 jsonStrictDecoder#1 writerField#1 writerField#1
+  stackSites=2 stackLocals=0
+  callee +0:7 StructInfo.method -> @StructInfo.method
+  callee +1:5 decoderCall -> @decoderCall
+  callee +1:44 jsonObjectType -> @jsonObjectType
+  callee +1:59 writerOf -> @writerOf
+  callee +3:5 jsonTableCall -> @jsonTableCall
+  callee +3:43 jsonStrictDecoder -> @jsonStrictDecoder
+  local +5:9 at: string (const)
+  callee +5:14 writerField -> @writerField
+  callee +6:10 new JsonWords -> @JsonWords.constructor
+  callee +6:28 writerField -> @writerField
 function storeWords(emitter: Emitter, part: JsonPart, row: string, slot: JsonTableSlot, w: JsonWords): void -> @storeWords
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
