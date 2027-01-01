@@ -31,7 +31,6 @@ import {
   linkDir,
   normaliseProducer,
   only,
-  optOutArgs,
   relayDatagram,
   root,
   runUnderPrelude,
@@ -999,16 +998,7 @@ export const wasiLinksSections = async () => {
           const jsonIr = at("json-modes-ir")
           fs.rmSync(jsonIr, { recursive: true, force: true })
           const jsonCompiled = spawnNish(
-            [
-              jsonTs,
-              ...optOutArgs(jsonTs),
-              "--target",
-              "wasm32",
-              "--emit-dts",
-              at("json-modes.d.ts"),
-              "-o",
-              `${jsonIr}/`,
-            ],
+            [jsonTs, "--target", "wasm32", "--emit-dts", at("json-modes.d.ts"), "-o", `${jsonIr}/`],
             { cwd: root, encoding: "utf8", timeout: 300000 }
           )
           check(
@@ -1313,7 +1303,7 @@ export const wasiLinksSections = async () => {
         // examples/arrays.ts has no storage and no host source, so its loader is the
         // plain one: arrays in, out and copied back, a trap, and the call after it.
         const arraysRuns = sides((m) => {
-          const compiled = compile(m, "arrays", optOutArgs("examples/arrays.ts"))
+          const compiled = compile(m, "arrays")
           if (compiled.status !== 0) {
             return compiled
           }
@@ -1926,7 +1916,6 @@ export const wasiLinksSections = async () => {
         const labelled = spawnNish(
           [
             path.join(label, "label.ts"),
-            ...optOutArgs("examples/label.ts"),
             "--target",
             "wasm32",
             "--emit-dts",
@@ -2124,7 +2113,6 @@ export const wasiLinksSections = async () => {
         const hostDts = spawnNish(
           [
             "examples/arrays.ts",
-            ...optOutArgs("examples/arrays.ts"),
             "--emit-dts",
             path.join(dir, "arrays.d.ts"),
             "-o",
@@ -6294,7 +6282,7 @@ export const run = (x: i32): i32 => {
           const stem = path.basename(src, ".ts")
           const got = [[], ["--target", "wasm32", "--memories", "1"]].map((flags, i) => {
             const out = path.join(scratch, `${stem}.${i === 0 ? "native" : "wasm32"}.ll`)
-            const r = spawnNish([src, ...optOutArgs(src), ...flags, "-o", out], {
+            const r = spawnNish([src, ...flags, "-o", out], {
               cwd: root,
               encoding: "utf8",
             })

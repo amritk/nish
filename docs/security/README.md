@@ -225,6 +225,7 @@ only.
 | STATIC-10 | Low | `std/net/static.ts` (`staticResolve`) | The path is checked by `realpathSync` and then opened by name, so a writer of the served directory can swap a link between the two | — |
 | STATIC-11 | Low | `std/net/static.ts` (`staticLoad`, `staticTag`) | A file rewritten with the same size within the same millisecond keeps its cache slot and its ETag | — |
 | STATIC-12 | Low | `std/net/static.ts` | Not proven free of panics under `--number-mode f64`, where its calls reach an index in `std/crypto/sha3.ts`; the default `i32` mode is proven | — |
+| STATIC-19 | Low | `std/net/static.ts` (`tryServeHandler`) | The 16-byte `Result` it returns stays in the arena after each answer, and the compiler refuses an `arena()` block around the call; `serveHandler` keeps nothing | — |
 | CI-4 | Low | `src/tools/c-import/c-import.ts` (`readHeader`, `readMacros`) | A header clang refuses has clang's errors printed to stderr as clang wrote them, escape bytes and lines of any file it includes among them, as running clang on the header by hand prints them; the module is not written | — |
 | CI-10 | Low | `src/tools/c-import/c-import.ts` (`cImport`, `losesHeader`) | `-o` is compared with the header, the overrides file and the `--include` paths by resolved path, not by file, so an `-o` that is a hard link to the header, the overrides file, an `--include` file or a header inside an `--include` directory, kept where no `--include` path covers it, passes, and the file both names share is overwritten. Untested | — |
 | CI-11 | Low | `src/checker/variadic.ts` (`checkVariadicArguments`) | A variadic function with no `format` attribute (`fcntl`, `curl_easy_getinfo`) is held to the types of `CVarArg` only, so a `string` passed to one that writes through it compiles and is overwritten; the count of a `scanf` call's arguments, the sizes it writes, the NULL that ends an `execl` call, a `string` C keeps after the call (`CURLOPT_POSTFIELDS`) and a format whose mark the binding lost are not checked either | — |
@@ -254,7 +255,6 @@ only.
 | MLKEM-6 | Low | `std/crypto/mlkem.ts` (`mlkemEncaps`, `mlkemDecapsExposed`, `mlkemSampleNtt`) | That the data-dependent branches see public data only is read, not checked | — |
 | MLKEM-7 | Low | `std/crypto/mlkem.ts` | Which array each wipe reaches is read, not checked: the `-O2` check counts wipes for each function | — |
 | PKI-R10 | Low | `std/crypto/pki-roots-host.ts` and its platform readers | The bounds of the store readers are untested | — |
-| SHA3-4 | Low | `std/crypto/sha3.ts` (`sha3AbsorbWhole`) | The path for an array over 2^31 − 1 bytes is untested | — |
 | SHA3-6 | Low | `std/crypto/sha3.ts` (`sha3OneShot`) | `shake128` and `shake256` allocate the length the caller asks for, up to 2 GiB. No test asks for a large one | — |
 | SHA3-7 | Low | `std/crypto/sha3.ts` | The sponge around the permutation is constant time by reading only | — |
 | CT-24 | Low | `tests/cases/ct_asm_p256.ts` | Seven P-256 kernels read above the timing threshold twice on one Ice Lake CPU, and no reading has been taken on it since: no verdict | — |

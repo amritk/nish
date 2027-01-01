@@ -1750,11 +1750,12 @@ export const main = (): i32 => {
 - An **interface** is a struct of fields that may also declare plain method
   signatures, `area(): i32;` — no bodies, no `extends`, no `new`. Every
   class that `implements` it defines each signature with the same types, and
-  a signature is called only through `<T extends I>`, never on a plain `I`.
+  a signature is called through `<T extends I>` or a `Dyn<I>` (`nish:dyn`),
+  never on a plain `I`.
 - **`class C implements I` requires `I`'s fields to be `C`'s first fields**, in
   order, with identical types; `C` may declare more after them. A `C` then
-  converts to an `I` wherever one is expected. **This is the only widening in
-  the language**, and nothing converts back — no downcast, no `instanceof`.
+  converts to an `I`, or to a `Dyn<I>` (`nish:dyn`), wherever one is expected.
+  **`implements` is the only widening in the language**, and nothing converts back — no downcast, no `instanceof`.
 
 ### An array of records is one contiguous block
 
@@ -2203,10 +2204,11 @@ export const main = (): i32 => {
   or any member stored; after a `switch`, what its exits left (each `break`,
   the last clause's end, and the unmatched case when there is no `default`);
   after a loop, what its condition leaves false at the head, joined until it
-  no longer changes, and each `break`, as `tsc` reads it. In a loop, a path
-  `h.k`, or a local in a shape LANGUAGE.md lists under "Accepted here, refused
-  by `tsc`" (a store inside an expression, a swap), holds every member the body
-  stored, or the whole type, so a few comparisons `tsc` refuses compile.
+  no longer changes, and each `break`, as `tsc` reads it. In a loop, a
+  local or a path `h.k` in a shape LANGUAGE.md lists under "Accepted here,
+  refused by `tsc`" (a field read through an element, a swap) holds every member
+  the body stored, or the whole type, so a few comparisons `tsc` refuses
+  compile.
 - **Refused by design:** unions as `Map`/`Set` keys (NL2353), a generic
   class as a variant (NL2522), covariant arrays (`Circle[]` is not
   `Shape[]`), inferred unions (an unannotated ternary or array of two
@@ -2957,7 +2959,7 @@ export const main = (): i32 => {
 **A map or a set** — the global [`Map` and `Set`](#map-and-set): `m.get(k) ?? d`,
 `for (const k of m.keys())`, `m.values()` or `forEach`.
 
-**Shared behaviour over several shapes** — no inheritance, no dispatch. Give
+**Shared behaviour over several shapes** — no inheritance. Give
 each class the interface's fields **first**, `implements` it, and write a free
 function over the interface:
 
@@ -2982,6 +2984,60 @@ export const main = (): i32 => {
   return 0;
 };
 ```
+
+**One of several classes, chosen at run time** — `Dyn<I>` from `nish:dyn`, over
+an interface's methods. A class that `implements I` converts where the `Dyn<I>`
+is expected:
+
+<!-- nish:ok -->
+```ts
+import { Dyn } from "nish:dyn";
+
+interface Codec { size(n: i32): i32; }
+
+class Raw implements Codec {
+  size(n: i32): i32 { return n; }
+}
+
+class Half implements Codec {
+  size(n: i32): i32 { return n / 2; }
+}
+
+const pick = (small: boolean): Dyn<Codec> => {
+  if (small) {
+    return new Half();
+  }
+  return new Raw();
+};
+
+const sizeWith = <T extends Codec>(c: T, n: i32): i32 => c.size(n);
+
+export const main = (): i32 => {
+  const codec = pick(true);
+  console.log(`${codec.size(10)} ${sizeWith(new Raw(), 10)}`); // 5 10
+  return 0;
+};
+```
+
+- Each call has one class, known where you write it: `<T extends I>`, as
+  `sizeWith` does. It compiles to direct calls; a `Dyn` call is a `switch` over
+  the classes that can reach it, or a direct call when only one can.
+- A `Dyn<I>` is a local, a parameter or a return. In a field, an array, a `Map`,
+  a `Result` or an argument for a generic `T` it is refused (NL2935; NL2328 for
+  `<T extends I>`), and so is `Dyn<I> | null` (NL2010): store a `kind` field and
+  `switch`, or a discriminated union.
+- **Declare a class in the same module as the interface it implements.** Where
+  another module of yours or a library declares the interface, a class that is
+  not generic is refused (NL2079; NL2137 for a generic interface). Do not write
+  a generic class instead: some are accepted and then fail to link. To mix your
+  class with a library's, declare your own interface and wrap the library's
+  class in one that implements it. `Error`, and `Compact` and `Wide` from
+  `nish:compact`, can be implemented anywhere.
+- An exported function with a `Dyn` in its signature is refused (NL2936) except
+  in a native `--link` build that declares no C function and writes no header,
+  typings or Node-API module.
+
+[Guide](https://github.com/amritk/nish/blob/main/docs/guide/language/dynamic-dispatch.md)
 
 **Optional parameters** — `x?: T` is refused; write a default, `(n: i32 = 1)`: a
 literal, an enum member or an earlier parameter, which the call site fills in.
