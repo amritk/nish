@@ -1456,6 +1456,47 @@ export class TextBuf {
   }
 
   /**
+   * Replaces the bytes `from` up to `to` by those of another buffer from
+   * `start` up to `end`, in place, so an edit that puts back what an earlier
+   * one took makes no string. `false`, and nothing changes, when a range is not
+   * inside its buffer or cuts a character, or when `t` is this buffer.
+   *
+   * @internal
+   */
+  spliceBytes(from: i32, to: i32, t: TextBuf, start: i32, end: i32): boolean {
+    const n = this.length
+    if (from < 0 || to < from || n < to || from > LIMIT || to < 0 || to > LIMIT || n < 0 || n > LIMIT) {
+      return false
+    }
+    if (t === this || start < 0 || end < start || t.length < end || end < 0 || end > LIMIT || start > LIMIT) {
+      return false
+    }
+    if (!this.isEdge(from) || !this.isEdge(to) || !t.isEdge(start) || !t.isEdge(end)) {
+      return false
+    }
+    const added = end - start
+    const tail = from + added
+    const rest = n - to
+    if (tail < 0 || tail > LIMIT || rest < 0 || rest > LIMIT) {
+      return false
+    }
+    const length = tail + rest
+    if (length > LIMIT) {
+      return false
+    }
+    this.ensure(length)
+    this.same = length === n
+    if (tail !== to) {
+      this.shift(to, tail, rest)
+    }
+    for (let i: i32 = 0; i < added && i < LIMIT; i = i + 1) {
+      this.poke(plus(from, i), t.byte(plus(start, i)))
+    }
+    this.length = length
+    return true
+  }
+
+  /**
    * The text as a new string. This is the one method here whose answer is
    * allocated, so a widget that redraws often reads `byte` instead.
    *
@@ -1657,6 +1698,10 @@ export const signal = <T>(rt: Rt, value: T): Signal<T> =>
 export class Text {
   /** The handle for code that only reads it. */
   readonly ref: Ref<TextBuf>
+  // How many edits changed the text, which tells a text field that someone else
+  // wrote to it. It starts again after 2^32 of them.
+  /** @internal */
+  edits: u32 = 0
 
   /**
    * Makes a text, which belongs to what `signal` says.
@@ -1684,10 +1729,32 @@ export class Text {
     if (!r.rt.writable(r.node, r.gen) || !r.value.splice(from, to, s)) {
       return false
     }
+    this.wrote()
+    return true
+  }
+
+  /**
+   * Replaces the bytes from `from` up to `to` by those of `t` from `start` up to
+   * `end`, as `splice` does with a string.
+   *
+   * @internal
+   */
+  spliceBytes(from: i32, to: i32, t: TextBuf, start: i32, end: i32): boolean {
+    const r = this.ref
+    if (!r.rt.writable(r.node, r.gen) || !r.value.spliceBytes(from, to, t, start, end)) {
+      return false
+    }
+    this.wrote()
+    return true
+  }
+
+  // Runs the readers again when the last edit changed a byte.
+  private wrote(): void {
+    const r = this.ref
     if (r.value.edited()) {
+      this.edits = this.edits + 1
       r.rt.changed(r.node)
     }
-    return true
   }
 
   /**

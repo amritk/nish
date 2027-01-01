@@ -531,12 +531,12 @@ export class HttpRequest {
   head: u8[]
   /**
    * Four per field, into `head`: name start and end, value start and end.
-   * @internal Filled by `HttpHandler` in this module when it copies the head, and read by `header`, `tryValueStart` and `tryValueEnd`, and by `nish/net/static`.
+   * @internal Filled by `HttpHandler` in this module when it copies the head, and read by `header`, `valueStart` and `valueEnd`, and by `nish/net/static`.
    */
   spans: i32[]
   /**
    * The route parameters as `[start, end)` pairs into `head`, in the pattern's order.
-   * @internal Filled by `HttpHandler` in this module from `Router.match`; programs read them through `tryParamStart`, `param` and the rest.
+   * @internal Filled by `HttpHandler` in this module from `Router.match`; programs read them through `paramStart`, `param` and the rest.
    */
   params: i32[]
   /** The body, `body[0 .. bodyLength)`. */
@@ -733,7 +733,26 @@ export class HttpRequest {
   }
 
   /**
+   * Where parameter `k` starts in `head`, or -1 when the route has no parameter `k`.
+   * @param k the parameter's position in the route pattern, from 0
+   * @returns the byte offset in `head` of the parameter's first raw byte, or -1 when the route has no parameter `k`
+   */
+  paramStart(k: i32): i32 {
+    return this.paramAt(k, HANDLER_ZERO)
+  }
+
+  /**
+   * Where parameter `k` ends in `head`, or -1 when the route has no parameter `k`.
+   * @param k the parameter's position in the route pattern, from 0
+   * @returns the byte offset in `head` just past the parameter's last raw byte, or -1 when the route has no parameter `k`
+   */
+  paramEnd(k: i32): i32 {
+    return this.paramAt(k, toI32(1))
+  }
+
+  /**
    * Where parameter `k` starts in `head`, or an error naming the parameter the route does not have.
+   * The `Result` is an allocation that stays after the request; `paramStart` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the byte offset in `head` of the parameter's first raw byte, or `Err` when the route has no parameter `k`
    */
@@ -743,6 +762,7 @@ export class HttpRequest {
 
   /**
    * Where parameter `k` ends in `head`, or an error naming the parameter the route does not have.
+   * The `Result` is an allocation that stays after the request; `paramEnd` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the byte offset in `head` just past the parameter's last raw byte, or `Err` when the route has no parameter `k`
    */
@@ -753,6 +773,7 @@ export class HttpRequest {
   /**
    * Parameter `k` read as a decimal number, as `paramDecimal` reads it, or an
    * error naming the parameter the route does not have.
+   * The `Result` is an allocation that stays after the request; `paramDecimal` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the number, or -1 when the parameter is empty, holds a non-digit or overflows; `Err` when the route has no parameter `k`
    */
@@ -906,7 +927,7 @@ export class HttpRequest {
   /**
    * The index of the first field named `name`, which is lowercase, or `HANDLER_ABSENT`.
    * @param name the field name in lowercase, since the parser lowercased every name it kept
-   * @returns the field's index for `tryValueStart` and `tryValueEnd`, or `HANDLER_ABSENT` when no field has the name
+   * @returns the field's index for `valueStart` and `valueEnd`, or `HANDLER_ABSENT` when no field has the name
    */
   header(name: string): i32 {
     // `at` steps four slots a field, so it is `4 * i` without the product;
@@ -922,8 +943,27 @@ export class HttpRequest {
   }
 
   /**
+   * Where field `i`'s value starts in `head`, or -1 when the request holds no field `i`.
+   * @param i a field index, as `header` answered it
+   * @returns the byte offset in `head` of the value's first byte, or -1 for an index `header` cannot answer
+   */
+  valueStart(i: i32): i32 {
+    return this.valueAt(i, toI32(2))
+  }
+
+  /**
+   * Where field `i`'s value ends in `head`, or -1 when the request holds no field `i`.
+   * @param i a field index, as `header` answered it
+   * @returns the byte offset in `head` just past the value's last byte, or -1 for an index `header` cannot answer
+   */
+  valueEnd(i: i32): i32 {
+    return this.valueAt(i, toI32(3))
+  }
+
+  /**
    * Where field `i`'s value starts in `head`, or an error when `i` is not a
    * field index `header` answered.
+   * The `Result` is an allocation that stays after the request; `valueStart` keeps nothing.
    * @param i a field index, as `header` answered it
    * @returns `Ok` with the byte offset in `head` of the value's first byte, or `Err` naming `i`
    */
@@ -934,6 +974,7 @@ export class HttpRequest {
   /**
    * Where field `i`'s value ends in `head`, or an error when `i` is not a
    * field index `header` answered.
+   * The `Result` is an allocation that stays after the request; `valueEnd` keeps nothing.
    * @param i a field index, as `header` answered it
    * @returns `Ok` with the byte offset in `head` just past the value's last byte, or `Err` naming `i`
    */
@@ -2416,6 +2457,8 @@ export class HttpHandler {
    * a request not taken or already answered, a status outside 200 to 599 or
    * a body length below `HTTP1_CHUNKED` leave `r` as it was; a field the
    * carrier refuses closes the connection and hands `r` back.
+   * The `Result` is an allocation that stays after the request; `start` keeps
+   * nothing.
    * @param r a request taken and not yet answered
    * @param status the response status, from 200 to 599
    * @param names the field names, as bytes, beside `values`
@@ -2492,6 +2535,8 @@ export class HttpHandler {
    * carrier finds it), abandons the response: the head is out and the body
    * cannot follow it as declared, so the connection is closed and `r` is
    * the handler's again. The caller answers nothing more for `r`.
+   * The `Result` is an allocation that stays after the request; `write` keeps
+   * nothing.
    * @param r a request whose response `start` began
    * @param buf the bytes to send from; the caller's again on return
    * @param off where in `buf` the body bytes start
@@ -2592,6 +2637,8 @@ export class HttpHandler {
    * response not started leaves `r` as it was; a body short of the declared
    * length closes the connection, since the response cannot be completed,
    * and hands `r` back.
+   * The `Result` is an allocation that stays after the request; `end` keeps
+   * nothing.
    * @param r a request whose response `start` began; the handler's again after an `Ok`
    * @returns `Ok` with what `end` answers, or `Err` saying which contract the call broke
    */
@@ -2642,6 +2689,8 @@ export class HttpHandler {
   /**
    * `send`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`,
    * as `trySendFields` answers it.
+   * The `Result` is an allocation that stays after the request; `send` keeps
+   * nothing.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status, from 200 to 599
    * @param contentType the `Content-Type` value, as bytes
@@ -2703,6 +2752,8 @@ export class HttpHandler {
    * 599 or, when a body is sent (`len` above 0, a status other than 204 and
    * 304), a window outside `body` leave `r` as it was; a field the carrier
    * refuses closes the connection and hands `r` back.
+   * The `Result` is an allocation that stays after the request; `sendFields` keeps
+   * nothing.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status, from 200 to 599
    * @param names the field names, as bytes, beside `values`
@@ -2777,6 +2828,8 @@ export class HttpHandler {
    * `empty`, with a broken contract answered as an `Err` instead of `HANDLER_REFUSED`:
    * a request not taken or already answered, or a status outside 200 to 599,
    * leaves `r` as it was.
+   * The `Result` is an allocation that stays after the request; `empty` keeps
+   * nothing.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status, from 200 to 599
    * @returns `Ok` with what `empty` answers, or `Err` saying which contract the call broke
@@ -2828,6 +2881,8 @@ export class HttpHandler {
    * `sendJson`, with a broken contract answered as an `Err` instead of
    * `HANDLER_REFUSED`: no value begun with `json`, a request not taken or already
    * answered, or a status outside 200 to 599, leaves `r` as it was.
+   * The `Result` is an allocation that stays after the request; `sendJson` keeps
+   * nothing.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status for a value that fit, from 200 to 599
    * @returns `Ok` with what `sendJson` answers, or `Err` saying which contract the call broke
@@ -2870,6 +2925,8 @@ export class HttpHandler {
    * `problem`, with a broken contract answered as an `Err` instead of
    * `HANDLER_REFUSED`: a request not taken or already answered, or a status outside 200
    * to 599, leaves `r` as it was.
+   * The `Result` is an allocation that stays after the request; `problem` keeps
+   * nothing.
    * @param r a request taken and not yet answered; the handler's again after an `Ok`
    * @param status the response status, from 200 to 599, also written into the object
    * @param title the status's reason phrase, or empty to leave it out
@@ -2940,6 +2997,8 @@ export class HttpHandler {
   /**
    * `refuse`, with a broken contract answered as an `Err` instead of
    * `HANDLER_REFUSED`: a request not taken or already answered leaves `r` as it was.
+   * The `Result` is an allocation that stays after the request; `refuse` keeps
+   * nothing.
    * @param r a request whose `route` is negative, taken and not yet answered; the handler's again after an `Ok`
    * @returns `Ok` with what `refuse` answers, or `Err` saying which contract the call broke
    */
