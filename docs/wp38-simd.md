@@ -3821,7 +3821,7 @@ What the two samples say:
   and R is not the fallback. Bounce is also 5% to 6% faster under F, but it runs
   the strict build's instruction count, so that is not counted as the flags' gain.
 - **F is slower on nbody**: 4.7% and 5.5% at the baseline against bands of 0.5%
-  and 0.2%. At `x86-64-v3` it is 0.4% and 0.3% slower, at the edge of bands of
+  and 0.2%. At `x86-64-v3` it is 0.4% and 0.3% slower, just past bands of
   0.4% and 0.2%.
 - **F breaks a program.** Mandelbrot of Are We Fast Yet checks its own answer
   and fails that check under F at both levels, and under R at `x86-64-v3`. So R
