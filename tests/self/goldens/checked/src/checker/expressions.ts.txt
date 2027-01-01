@@ -368,6 +368,41 @@ function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): strin
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @calledParamType$arrow0
+function map<i32, i32, (_word) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.15.flowRead$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowRead$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (_word) => ... -> @flowRead$arrow0
+function some<Local, (local) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.21.flowTrackPaths$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowTrackPaths$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (local) => ... -> @flowTrackPaths$arrow0
+function map<i32, i32, (member) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.19.flowValuesOf$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowValuesOf$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (member) => ... -> @flowValuesOf$arrow0
+function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.17.flowTagsAt$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowTagsAt$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (tag) => ... -> @flowTagsAt$arrow0
 function some<Node, (stmt) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.20.shadowsImport$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: shadowsImport$arrow0
@@ -4642,6 +4677,8 @@ import Array.prototype.some from "nish/array" -> generic function some
 const WANT_RANGE: i32 = -3 [exported]
 const WANT_INFERRED: i32 = -4 [exported]
 const MEMBERS_NONE: i32 = -2
+const CHAR_DOT: i32 = 46
+const CHAR_OPEN_BRACKET: i32 = 91
 const MEMO_WIDTH: i32 = 6
 const WANT_MAYBE: i32 = -2 [exported]
 const IN_LET: string = " and cannot be held in a `let`: only a `const` is narrowed, because a `let` can be assigned; bind it with `const` and test it with `!== undefined`, or give it a default with `??`"
@@ -6323,7 +6360,7 @@ function samePlainPath(read: Node, other: Node): boolean -> @samePlainPath
   callee +1:11 unwrapParens -> @unwrapParens
   callee +6:9 unwrapParens -> @unwrapParens
   callee +7:9 unwrapParens -> @unwrapParens
-function pathVariable(ctx: CheckContext, node: Node, scope: Scope, type: i32, create: boolean): Local | null -> @pathVariable
+function pathVariable(ctx: CheckContext, node: Node, scope: Scope, type: i32, create: boolean): Local | null -> @pathVariable [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: type
@@ -6360,12 +6397,18 @@ function clearPaths(ctx: CheckContext, target: Node, scope: Scope): void -> @cle
   callee +1:3 pathsCovered -> @pathsCovered
   local +2:14 path: Local (const)
   callee +3:5 Scope.clearNarrowing -> @Scope.clearNarrowing
-function pathsCovered(ctx: CheckContext, target: Node, scope: Scope, into: Local[]): void -> @pathsCovered
+function keyCovers(prefix: string, key: string): boolean -> @keyCovers
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_at nish_str_eq
+  stackSites=0 stackLocals=0
+  local +0:9 end: i32 (const)
+  local +4:9 next: i32 (const)
+function pathsCovered(ctx: CheckContext, target: Node, scope: Scope, into: Local[]): void -> @pathsCovered [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pathKey
-  calls: addLocals nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from pathKey pathRoot unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=pathRoot#0 pathKey#0
-  pointer target: size=40 writesThrough=true captured=true passedTo=pathRoot#1 pathKey#1 unwrapParens#0
+  calls: addLocals coversPath nish_str_eq pathKey pathRoot throughKey
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=pathRoot#0 pathKey#0 coversPath#0
+  pointer target: size=40 writesThrough=true captured=true passedTo=pathRoot#1 pathKey#1 throughKey#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=pathRoot#2 pathKey#2
   pointer into: size=0 writesThrough=true captured=false passedTo=addLocals#0
   stackSites=1 stackLocals=0
@@ -6373,13 +6416,41 @@ function pathsCovered(ctx: CheckContext, target: Node, scope: Scope, into: Local
   callee +0:16 pathRoot -> @pathRoot
   local +4:9 prefix: string (const)
   callee +4:18 pathKey -> @pathKey
-  local +8:7 through: string (let)
-  local +9:9 named: Node (const)
-  callee +9:17 unwrapParens -> @unwrapParens
-  local +13:7 i: i32 (let)
-  local +15:11 key: string (const)
-  local +16:11 covered: boolean (const)
-  callee +19:7 addLocals -> @addLocals
+  local +8:9 through: string (const)
+  callee +8:19 throughKey -> @throughKey
+  local +9:7 i: i32 (let)
+  callee +11:9 coversPath -> @coversPath
+  callee +12:7 addLocals -> @addLocals
+function throughKey(target: Node, root: Local): string -> @throughKey
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_at nish_str_concat unwrapParens
+  pointer target: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer root: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 unwrapParens -> @unwrapParens
+function coversPath(ctx: CheckContext, root: Local, prefix: string, through: string, i: i32): boolean -> @coversPath
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i prefix
+  calls: keyCovers nish_str_eq nish_str_index_of nish_str_index_of_from
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer root: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:34 keyCovers -> @keyCovers
+function storeCovers(ctx: CheckContext, target: Node, scope: Scope, i: i32): boolean -> @storeCovers
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via pathKey
+  escaping: i
+  calls: coversPath nish_str_eq pathKey pathRoot throughKey
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=pathRoot#0 pathKey#0 coversPath#0
+  pointer target: size=40 writesThrough=true captured=true passedTo=pathRoot#1 pathKey#1 throughKey#0
+  pointer scope: size=56 writesThrough=false captured=false passedTo=pathRoot#2 pathKey#2
+  stackSites=0 stackLocals=0
+  local +0:9 root: Local | null (const)
+  callee +0:16 pathRoot -> @pathRoot
+  local +4:9 prefix: string (const)
+  callee +4:18 pathKey -> @pathKey
+  callee +5:27 coversPath -> @coversPath
+  callee +5:57 throughKey -> @throughKey
 function enumMembersOf(ctx: CheckContext, enumType: i32): i32[] -> @enumMembersOf [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -7842,19 +7913,45 @@ function checkDirectCall(ctx: CheckContext, expr: Node, sig: FunctionSig, shown:
   callee -6:18 TypeTable.typeName -> @TypeTable.typeName
   callee -5:5 CheckContext.error -> @CheckContext.error
   callee -3:69 TypeTable.typeName -> @TypeTable.typeName
+function sourceScope(ctx: CheckContext, node: Node, scope: Scope): Scope -> @sourceScope [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
+  sharedWrite: via Scope.declare
+  escaping: scope
+  calls: CheckedProgram.constant Local.constructor Scope.child Scope.declare Scope.lookup literalIndexName nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_eq
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.child#0 literalIndexName#1 Scope.lookup#0 Scope.declare#0
+  stackSites=0 stackLocals=0
+  local +0:9 head: boolean (const)
+  local +4:7 inner: Scope (let)
+  local +5:7 at: i32 (let)
+  local +6:14 statement: Node (const)
+  local +8:13 constant: boolean (const)
+  local +9:18 decl: Node (const)
+  local +13:15 name: string (const)
+  local +14:15 literal: string (const)
+  callee +16:15 literalIndexName -> @literalIndexName
+  callee +18:31 Scope.lookup -> @Scope.lookup
+  callee +18:62 CheckedProgram.constant -> @CheckedProgram.constant
+  callee +22:19 Scope.child -> @Scope.child
+  local +25:15 local: Local (const)
+  callee +25:23 new Local -> @Local.constructor
+  callee +28:9 Scope.declare -> @Scope.declare
 function clearNarrowingsAssignedIn(ctx: CheckContext, node: Node, scope: Scope): void -> @clearNarrowingsAssignedIn [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via clearTarget
-  calls: clearNarrowingsAssignedIn clearTarget nish_panic_index nish_str_eq writesLeft
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=clearTarget#0 clearTarget#0 clearNarrowingsAssignedIn#0
-  pointer node: size=40 writesThrough=false captured=false
-  pointer scope: size=56 writesThrough=false captured=false passedTo=clearTarget#2 clearTarget#2 clearNarrowingsAssignedIn#2
+  calls: clearNarrowingsAssignedIn clearTarget nish_panic_index nish_str_eq sourceScope writesLeft
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=clearTarget#0 clearTarget#0 sourceScope#0 clearNarrowingsAssignedIn#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=sourceScope#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=clearTarget#2 clearTarget#2 sourceScope#2 clearNarrowingsAssignedIn#2
   stackSites=0 stackLocals=0
   callee +0:40 writesLeft -> @writesLeft
   callee +1:5 clearTarget -> @clearTarget
   callee +3:5 clearTarget -> @clearTarget
-  local +5:14 child: Node (const)
-  callee +6:5 clearNarrowingsAssignedIn -> @clearNarrowingsAssignedIn
+  local +5:9 inner: Scope (const)
+  callee +5:17 sourceScope -> @sourceScope
+  local +6:14 child: Node (const)
+  callee +7:5 clearNarrowingsAssignedIn -> @clearNarrowingsAssignedIn
 function clearTarget(ctx: CheckContext, target: Node, scope: Scope): void -> @clearTarget
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via clearPaths
@@ -7870,10 +7967,10 @@ function clearTarget(ctx: CheckContext, target: Node, scope: Scope): void -> @cl
 function localsAssignedIn(ctx: CheckContext, node: Node, scope: Scope, into: Local[]): void -> @localsAssignedIn [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addLocals
-  calls: Scope.lookup addLocals localsAssignedIn nish_panic_index nish_str_eq pathsCovered writesLeft
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=pathsCovered#0 localsAssignedIn#0
-  pointer node: size=40 writesThrough=false captured=false
-  pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 pathsCovered#2 localsAssignedIn#2
+  calls: Scope.lookup addLocals localsAssignedIn nish_panic_index nish_str_eq pathsCovered sourceScope writesLeft
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=pathsCovered#0 sourceScope#0 localsAssignedIn#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=sourceScope#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.lookup#0 pathsCovered#2 sourceScope#2 localsAssignedIn#2
   pointer into: size=0 writesThrough=true captured=false passedTo=addLocals#0 pathsCovered#3 localsAssignedIn#3
   stackSites=1 stackLocals=0
   local +0:7 target: Node | null (let)
@@ -7882,8 +7979,10 @@ function localsAssignedIn(ctx: CheckContext, node: Node, scope: Scope, into: Loc
   callee +7:19 Scope.lookup -> @Scope.lookup
   callee +9:7 addLocals -> @addLocals
   callee +13:5 pathsCovered -> @pathsCovered
-  local +15:14 child: Node (const)
-  callee +16:5 localsAssignedIn -> @localsAssignedIn
+  local +15:9 inner: Scope (const)
+  callee +15:17 sourceScope -> @sourceScope
+  local +16:14 child: Node (const)
+  callee +17:5 localsAssignedIn -> @localsAssignedIn
 function captureNarrowings(locals: Local[], from: Scope, into: Scope): void -> @captureNarrowings [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Scope.narrow
@@ -7940,46 +8039,47 @@ function writtenMembers(ctx: CheckContext, value: Node, scope: Scope): i32[] -> 
   callee +16:23 writtenMembers -> @writtenMembers
   local +18:18 member: i32 (const)
   local +21:18 member: i32 (const)
-function collectWritten(ctx: CheckContext, node: Node, local: Local, scope: Scope, into: i32[]): boolean -> @collectWritten
+function collectWritten(ctx: CheckContext, node: Node, local: Local, path: i32, scope: Scope, into: i32[]): boolean -> @collectWritten
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: local
-  calls: Scope.lookup collectWritten nish_array_grow nish_panic_index nish_str_eq pathKey pathsCovered writesLeft writtenMembers
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=pathsCovered#0 pathKey#0 writtenMembers#0 collectWritten#0
-  pointer node: size=40 writesThrough=false captured=false
+  escaping: local path
+  calls: Scope.lookup collectWritten nish_array_grow nish_panic_index nish_str_eq pathKey sourceScope storeCovers writesLeft writtenMembers
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=storeCovers#0 pathKey#0 writtenMembers#0 sourceScope#0 collectWritten#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=sourceScope#1
   pointer local: size=64 writesThrough=true captured=true passedTo=collectWritten#2
-  pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 pathsCovered#2 pathKey#2 writtenMembers#2 collectWritten#3
-  pointer into: size=0 writesThrough=true captured=false passedTo=collectWritten#4
-  stackSites=1 stackLocals=1
-  local -33:7 target: Node | null (let)
-  local -32:7 stored: Node | null (let)
-  callee -31:40 writesLeft -> @writesLeft
-  local -25:7 named: Local | null (let)
-  callee -23:13 Scope.lookup -> @Scope.lookup
-  local -18:11 covered: Local[] (const)
-  callee -17:5 pathsCovered -> @pathsCovered
+  pointer scope: size=56 writesThrough=true captured=true passedTo=Scope.lookup#0 storeCovers#2 pathKey#2 writtenMembers#2 sourceScope#2 collectWritten#4
+  pointer into: size=0 writesThrough=true captured=false passedTo=collectWritten#5
+  stackSites=0 stackLocals=0
+  local -31:7 target: Node | null (let)
+  local -30:7 stored: Node | null (let)
+  callee -29:40 writesLeft -> @writesLeft
+  local -23:7 named: Local | null (let)
+  callee -21:13 Scope.lookup -> @Scope.lookup
+  callee -16:9 storeCovers -> @storeCovers
   callee -15:11 pathKey -> @pathKey
   local -8:9 members: i32[] (let)
   callee -6:17 writtenMembers -> @writtenMembers
   local -1:16 member: i32 (const)
-  local +3:14 child: Node (const)
-  callee +4:10 collectWritten -> @collectWritten
+  local +3:9 inner: Scope (const)
+  callee +3:17 sourceScope -> @sourceScope
+  local +4:14 child: Node (const)
+  callee +5:10 collectWritten -> @collectWritten
 function heldAcross(ctx: CheckContext, node: Node, scope: Scope): Scope -> @heldAcross [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
   sharedWrite: +0:11
   calls: Scope.constructor Scope.hold TypeTable.isEnum collectWritten enumMembersOf heldMembers isMarked localsAssignedIn memberListId nish_alloc_struct nish_array_grow src_checker_expressions$.namedBy stampMembers
   pointer ctx: size=464 writesThrough=true captured=false passedTo=localsAssignedIn#0 collectWritten#0 heldMembers#0 enumMembersOf#0 stampMembers#0 src_checker_expressions$.namedBy#0 memberListId#0
   pointer node: size=40 writesThrough=false captured=false passedTo=localsAssignedIn#1 collectWritten#1
-  pointer scope: size=56 writesThrough=false captured=false passedTo=localsAssignedIn#2 collectWritten#3 heldMembers#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=localsAssignedIn#2 collectWritten#4 heldMembers#1
   stackSites=2 stackLocals=2
-  local -13:9 held: Scope (const)
-  callee -13:16 new Scope -> @Scope.constructor
-  local -12:9 assigned: Local[] (const)
-  callee -11:3 localsAssignedIn -> @localsAssignedIn
-  local -10:14 local: Local (const)
-  local -9:11 written: i32[] (const)
-  callee -8:9 TypeTable.isEnum -> @TypeTable.isEnum
-  callee -8:41 collectWritten -> @collectWritten
+  local -16:9 held: Scope (const)
+  callee -16:16 new Scope -> @Scope.constructor
+  local -15:9 assigned: Local[] (const)
+  callee -14:3 localsAssignedIn -> @localsAssignedIn
+  local -13:14 local: Local (const)
+  local -12:11 written: i32[] (const)
+  callee -10:7 TypeTable.isEnum -> @TypeTable.isEnum
+  callee -9:7 collectWritten -> @collectWritten
   local -7:13 kept: i32[] (const)
   local -6:13 before: i32[] (const)
   callee -6:22 heldMembers -> @heldMembers

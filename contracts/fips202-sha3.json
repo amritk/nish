@@ -1141,5 +1141,37 @@
       "name": "SHA3_512_SIZE",
       "reason": "a constant, not a function; P-LEN-512 tests the digest length it names"
     }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/sha3.ts",
+      "line": 441,
+      "reason": "Out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha3_long_f64 hashes one, and fails for a changed lower bound of 1 or more. The other mutants are equivalent: the array is one block long and fill stays inside it, and the bounds are for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha3.ts",
+      "line": 445,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha3_long_f64 hashes one and fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha3.ts",
+      "line": 446,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha3_long_f64 hashes one and fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha3.ts",
+      "line": 447,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha3_long_f64 hashes one and fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha3.ts",
+      "line": 448,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha3_long_f64 hashes one and fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha3.ts",
+      "line": 451,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha3_long_f64 hashes one, which ends in a part block, and fails for the mutant."
+    }
   ]
 }

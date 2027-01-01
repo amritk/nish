@@ -41,7 +41,7 @@ findings fixed and open, by severity, from the records themselves.
 | TLS 1.2 client handshake, key schedule and record protection | [tls12.md](tls12.md) | `std/net/tls/client12.ts`, `std/net/tls/prf12.ts`, `std/net/tls/record12.ts`; the TLS 1.2 parts of `std/net/tls/client.ts` and `std/net/tls/record-client.ts` |
 | QUIC packets, connections and listener | [quic.md](quic.md) | `std/net/quic-packet.ts`, `std/net/quic.ts`, `std/net/quic-frame.ts`, `std/net/quic-conn-params.ts`, `std/net/quic-conn-ack.ts`, `std/net/quic-conn-cid.ts`, `std/net/quic-listener.ts`, `std/net/quic-recovery.ts` |
 | Supply chain | [supply-chain.md](supply-chain.md) | `install.sh`, `bin/`, the install, seed and build scripts, `.github/workflows/`, `runtime/nish.mjs` and `shim.mjs`, `web/`, the agent-skill linker |
-| HTTP/1.1 and WebSocket | [http1-codec.md](http1-codec.md) | `std/net/http1-codec.ts`, `std/net/http1-server.ts`, `std/net/websocket.ts` |
+| HTTP/1.1 and WebSocket | [http1-codec.md](http1-codec.md) | `std/net/http1-codec.ts`, `std/net/http1-server.ts`, `std/net/websocket.ts`; `std/atoms/grow.ts` and `std/molecules/grow.ts`, the byte-buffer grow every parser here shares |
 | HTTP/1.1 client | [http1-client-codec.md](http1-client-codec.md) | `std/net/http1-client-codec.ts` |
 | Blocking HTTP client | [fetch.md](fetch.md) | `std/net/fetch.ts`, on Linux, macOS and Windows |
 | Outbound policy | [outbound.md](outbound.md) | `std/net/outbound.ts` |
@@ -254,7 +254,6 @@ only.
 | MLKEM-6 | Low | `std/crypto/mlkem.ts` (`mlkemEncaps`, `mlkemDecapsExposed`, `mlkemSampleNtt`) | That the data-dependent branches see public data only is read, not checked | — |
 | MLKEM-7 | Low | `std/crypto/mlkem.ts` | Which array each wipe reaches is read, not checked: the `-O2` check counts wipes for each function | — |
 | PKI-R10 | Low | `std/crypto/pki-roots-host.ts` and its platform readers | The bounds of the store readers are untested | — |
-| SHA3-4 | Low | `std/crypto/sha3.ts` (`sha3AbsorbWhole`) | The path for an array over 2^31 − 1 bytes is untested | — |
 | SHA3-6 | Low | `std/crypto/sha3.ts` (`sha3OneShot`) | `shake128` and `shake256` allocate the length the caller asks for, up to 2 GiB. No test asks for a large one | — |
 | SHA3-7 | Low | `std/crypto/sha3.ts` | The sponge around the permutation is constant time by reading only | — |
 | CT-24 | Low | `tests/cases/ct_asm_p256.ts` | Seven P-256 kernels read above the timing threshold twice on one Ice Lake CPU, and no reading has been taken on it since: no verdict | — |

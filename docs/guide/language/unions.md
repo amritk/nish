@@ -381,16 +381,16 @@ const settled = (n: i32): boolean => {
 
 A loop that holds any of these is read more loosely:
 
-- a field path such as `h.k`;
 - a store of a field or method call read through an array element, a call's
   result or an object the loop itself creates (`gs[0].b`);
 - a store of a `let` the loop declares or of a `const` it copies from another
   enum local (the `const t = a` of a swap);
 - a ternary arm that reads the local where the condition leaves it nothing
   (`k = k === Kind.A ? Kind.B : k`);
-- or a type of more than 29 members.
+- or a local whose name the loop declares again, as a `const k` in the body
+  does for the `k` around it.
 
-There the local holds every member the body stores anywhere, or the whole
+There the local or path holds every member the body stores anywhere, or the whole
 enum, so a few comparisons TypeScript refuses still compile.
 
 The language reference lists

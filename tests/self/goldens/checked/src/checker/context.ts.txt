@@ -401,6 +401,41 @@ function map<CPart, string, (part) => ...>(xs: readonly CPart[], f: void): strin
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (part) => ... -> @calledParamType$arrow0
+function map<i32, i32, (_word) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.15.flowRead$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowRead$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (_word) => ... -> @flowRead$arrow0
+function some<Local, (local) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.21.flowTrackPaths$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowTrackPaths$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (local) => ... -> @flowTrackPaths$arrow0
+function map<i32, i32, (member) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.19.flowValuesOf$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowValuesOf$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (member) => ... -> @flowValuesOf$arrow0
+function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.17.flowTagsAt$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: flowTagsAt$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: i32[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (tag) => ... -> @flowTagsAt$arrow0
 function filter<ExternalFunction, (fn) => ...>(xs: readonly ExternalFunction[], pred: void): ExternalFunction[] -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow withoutHandles$arrow0
@@ -4528,32 +4563,35 @@ struct ExportedLayoutUse (class) size=24 align=8 exported
   field type: i32 index=2 offset=16
   field foreign: boolean index=3 offset=20
   constructor -> @ExportedLayoutUse.constructor
-struct LoopFlow (class) size=192 align=8 exported
+struct LoopFlow (class) size=216 align=8 exported
   field stmt: Node index=0 offset=0
   field kind: string index=1 offset=8
   field scope: Scope index=2 offset=16
   field locals: Local[] index=3 offset=24
-  field enums: boolean[] index=4 offset=32
-  field values: i32[][] index=5 offset=40
+  field plain: i32 index=4 offset=32
+  field enums: boolean[] index=5 offset=40
   field members: i32[][] index=6 offset=48
-  field full: i32[] index=7 offset=56
-  field allv: i32[] index=8 offset=64
-  field domain: i32[][] index=9 offset=72
-  field declared: string[] index=10 offset=80
-  field redeclared: string[] index=11 offset=88
-  field consts: Node[] index=12 offset=96
-  field entry: i32[] index=13 offset=104
-  field join: i32[] index=14 offset=112
-  field after: i32[] index=15 offset=120
-  field breaks: i32[] index=16 offset=128
-  field conts: i32[] index=17 offset=136
-  field widened: i32[] index=18 offset=144
-  field imposed: i32[] index=19 offset=152
-  field realBack: i32[] index=20 offset=160
-  field realBreaks: i32[] index=21 offset=168
-  field status: string index=22 offset=176
-  field errors: i32 index=23 offset=184
-  field active: boolean index=24 offset=188
+  field at: i32[] index=7 offset=56
+  field words: i32[] index=8 offset=64
+  field full: i32[] index=9 offset=72
+  field allv: i32[] index=10 offset=80
+  field domain: i32[][] index=11 offset=88
+  field tagAt: i32[][] index=12 offset=96
+  field declared: string[] index=13 offset=104
+  field redeclared: string[] index=14 offset=112
+  field consts: Node[] index=15 offset=120
+  field entry: i32[] index=16 offset=128
+  field join: i32[] index=17 offset=136
+  field after: i32[] index=18 offset=144
+  field breaks: i32[] index=19 offset=152
+  field conts: i32[] index=20 offset=160
+  field widened: i32[] index=21 offset=168
+  field imposed: i32[] index=22 offset=176
+  field realBack: i32[] index=23 offset=184
+  field realBreaks: i32[] index=24 offset=192
+  field status: string index=25 offset=200
+  field errors: i32 index=26 offset=208
+  field active: boolean index=27 offset=212
   constructor -> @LoopFlow.constructor
 struct CheckContext (class) size=464 align=8 exported
   field table: TypeTable index=0 offset=0
@@ -4637,6 +4675,7 @@ struct CheckContext (class) size=464 align=8 exported
   method performance -> @CheckContext.performance
   method deprecation -> @CheckContext.deprecation
   method errorOnce -> @CheckContext.errorOnce
+  method errorOnceAs -> @CheckContext.errorOnceAs
   method errorOnceFix -> @CheckContext.errorOnceFix
   method capturesOuter -> @CheckContext.capturesOuter
   method outerFunction -> @CheckContext.outerFunction
@@ -4665,7 +4704,7 @@ function ExportedLayoutUse.constructor(this: ExportedLayoutUse, type: i32, posit
 function LoopFlow.constructor(this: LoopFlow, stmt: Node, kind: string, scope: Scope, errors: i32): void -> @LoopFlow.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: errors kind scope stmt
-  pointer this: size=192 writesThrough=true captured=false
+  pointer this: size=216 writesThrough=true captured=false
   pointer stmt: size=40 writesThrough=true captured=true
   pointer scope: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -4826,13 +4865,21 @@ function CheckContext.deprecation(this: CheckContext, node: Node, message: strin
   callee +3:7 DiagnosticSink.reportDeprecationFix -> @DiagnosticSink.reportDeprecationFix
 function CheckContext.errorOnce(this: CheckContext, node: Node, start: i32, message: string): void -> @CheckContext.errorOnce [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: via CheckContext.errorOnceAs
   escaping: message start
-  calls: CheckContext.errorAtSpan StringSet.add StringSet.has nish_str_from_i32
+  calls: CheckContext.errorOnceAs nish_str_from_i32
+  pointer this: size=464 writesThrough=true captured=false passedTo=CheckContext.errorOnceAs#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorOnceAs#1
+  stackSites=0 stackLocals=0
+  callee +0:5 CheckContext.errorOnceAs -> @CheckContext.errorOnceAs
+function CheckContext.errorOnceAs(this: CheckContext, node: Node, start: i32, message: string, key: string): void -> @CheckContext.errorOnceAs [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: key message start
+  calls: CheckContext.errorAtSpan StringSet.add StringSet.has
   pointer this: size=464 writesThrough=true captured=false passedTo=CheckContext.errorAtSpan#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -2:11 key: string (const)
   callee -1:9 StringSet.has -> @StringSet.has
   callee +2:7 StringSet.add -> @StringSet.add
   callee +3:7 CheckContext.errorAtSpan -> @CheckContext.errorAtSpan

@@ -45,7 +45,6 @@ import {
   linkNative,
   linkTests,
   only,
-  optOutArgs,
   panicCount,
   panicsListsRuns,
   root,
@@ -8083,7 +8082,6 @@ export const sizeBudgetsSections = () => {
               : spawnNish(
                   [
                     src,
-                    ...optOutArgs(src),
                     "--target",
                     "wasm32",
                     "--memories",
@@ -8166,7 +8164,6 @@ export const sizeBudgetsSections = () => {
             const twoCompiled = spawnNish(
               [
                 src,
-                ...optOutArgs(src),
                 "--target",
                 "wasm32",
                 ...hostArgs,

@@ -1,7 +1,7 @@
 // `hmacSha384` of a message longer than 2^31 - 1 bytes hashes all of the message.
 // Under `--number-mode f64` a length is exact but `toI32` of it saturates at
 // 2^31 - 1, so a message taken through `toI32` would be cut to a prefix; the
-// hasher walks a longer array with a `number` offset instead. The expected tag
+// hasher walks a longer array with `for...of` instead. The expected tag
 // over 2^31 zero bytes is Python's `hmac.new(bytes([1, 2]), message, hashlib.sha384)`.
 // docs/security/crypto-k1.md, finding K1-1.
 import { hmacSha384 } from "nish/crypto/hmac";
