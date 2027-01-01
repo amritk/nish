@@ -571,6 +571,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
                 }
               },
+              "/gfx-drawing": {
+                "type": "page",
+                "title": "Pictures painted in code",
+                "filepath": "docs/guide/using-nish/gfx-drawing.md",
+                "head": {
+                  "title": "Pictures painted in code · Nish",
+                  "meta": [{ "property": "og:title", "content": "Pictures painted in code" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-drawing" }]
+                }
+              },
               "/gfx-images": {
                 "type": "page",
                 "title": "Images on shapes",
@@ -2401,6 +2411,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/cull"
+                                }
+                              ]
+                            }
+                          },
+                          "/drawing": {
+                            "type": "page",
+                            "title": "drawing",
+                            "filepath": "docs/reference/gfx/drawing.md",
+                            "head": {
+                              "title": "drawing · Nish",
+                              "meta": [{ "property": "og:title", "content": "drawing" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/drawing"
                                 }
                               ]
                             }
