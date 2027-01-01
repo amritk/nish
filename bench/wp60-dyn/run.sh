@@ -16,10 +16,8 @@
 #   here, and docs/wp60-dyn-dispatch.md §8 says where the measured one is.
 #   ROUNDS=<passes> shortens either for a smoke run.
 #
-# Prints the tables, and exits with the first status that
-# is not 0: 3 when a case misses the gate or, under FORM=word, a pool grew or
-# passed the hand program's; 1 on a checksum mismatch. A word run that misses the gate has its
-# status already, so read rss.py's own lines too.
+# Prints the tables. Exits 1 on a checksum mismatch, and otherwise 3 when a case
+# misses the gate or, under FORM=word, a pool grew or passed the hand program's.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -55,6 +53,10 @@ cd "$out"
 status=""
 BENCH_CPU="$cpu" python3 "$here/bench.py" "$out/bin" "$groups" "$rounds" || status=$?
 if [ "${FORM:-}" = word ]; then
-  python3 "$here/rss.py" "$out/bin" || { rss=$?; status=${status:-$rss}; }
+  python3 "$here/rss.py" "$out/bin" || {
+    rss=$?
+    # A wrong answer outranks a missed gate.
+    if [ -z "$status" ] || [ "$rss" = 1 ]; then status=$rss; fi
+  }
 fi
 exit "${status:-0}"

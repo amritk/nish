@@ -1462,11 +1462,11 @@ linked from #1984, holds that compiler; the commit after it takes it out. The
 programs stay in `bench/wp60-dyn`: `FORM=word run.sh --compiler <that build>
 --rounds 9 --cpu 2` runs this table.
 
-Nine interleaved rounds of `bench/wp60-dyn`'s programs, 200,000
-passes over an array of 1,024 objects of K real classes, pinned to one core of a
-four-core Intel Xeon (family 6, model 167, 2.30 GHz), both sides built by the
-prototype's compiler. Medians in milliseconds, with each
-side's (min / max) about it, `checksums ok`; a bold ratio is outside its band:
+Nine interleaved rounds, 200,000 passes over an array of 1,024 objects of K
+real classes, pinned to one core of a four-core Intel Xeon (family 6, model 167,
+2.30 GHz), both sides built by the prototype's compiler. Medians in
+milliseconds, with each side's (min / max) about it, `checksums ok`; a bold
+ratio is outside its band:
 
 | case | hand | hand's copy | `Dyn` | A-vs-A | `Dyn` / hand |
 | --- | --- | --- | --- | --- | --- |

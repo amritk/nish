@@ -19,14 +19,14 @@ def peak(name):
         best = usage.ru_maxrss if best is None else min(best, usage.ru_maxrss)
     return best, out
 
-bad, grew, base = 0, 0, {}
+bad, grew, first = 0, 0, None
 print("| rounds | hand KB | dyn KB |")
 print("| --- | --- | --- |")
 for rounds in (1, 10, 100):
     (hand, a), (dyn, b) = (peak(f"s3_pool_x{rounds}_{v}") for v in ("hand", "dyn"))
     if len(a | b) != 1: print("MISMATCH", rounds, sorted(a), sorted(b)); bad = 1
-    base.setdefault("dyn", dyn)
-    if dyn > hand * 1.01 or dyn > base["dyn"] * 1.01: grew = 1
+    first = first or dyn
+    if dyn > hand * 1.01 or dyn > first * 1.01: grew = 1
     print(f"| {rounds} | {hand} | {dyn} |")
 print("checksums", "FAIL" if bad else "ok")
 print("memory", "GREW" if grew else "flat, and no more than the hand program's")

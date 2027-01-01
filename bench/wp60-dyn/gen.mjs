@@ -65,7 +65,6 @@ if (!["", "thin", "word"].includes(FORM)) {
   console.error(`gen.mjs: unknown FORM ${FORM}`)
   process.exit(2)
 }
-const THIN = FORM === "thin"
 const SHAPES = ["strategy", "periodic", "aperiodic"]
 const XORSHIFT = (ind) => `${ind}s = s ^ (s << 13)\n${ind}s = s ^ (s >>> 17)\n${ind}s = s ^ (s << 5)\n`
 
@@ -127,8 +126,9 @@ const poolProgram = (rounds, v) => {
 
 const arrayProgram = (shape, k, v) => {
   const dyn = v === "dyn"
-  const thin = dyn && THIN
-  const elem = dyn && !thin ? "Dyn<Base>" : "Base"
+  const thin = dyn && FORM === "thin"
+  const stored = dyn && !thin
+  const elem = stored ? "Dyn<Base>" : "Base"
   let s = thin ? thinDeclarations(k) : declarations(k, dyn)
   if (dyn) {
     s += `const make = (t: i32, a: u32): ${elem} => {\n  switch (t) {\n`
@@ -142,7 +142,7 @@ const arrayProgram = (shape, k, v) => {
   s += `    const t = ${shape === "array_same" ? "0" : `toI32((s >>> 8) % ${k})`}\n`
   s += `    pool.push(${dyn ? "make" : "new Obj"}(t, toU32(j * 7 + 1)))\n  }\n`
   s += `  let sum: u32 = 0\n  for (let r = 0; r < ${ROUNDS}; r++) {\n    for (let j = 0; j < pool.length; j++) {\n`
-  s += `      sum = sum + ${dyn && !thin ? "pool[j].f(toU32(j) + toU32(r))" : "call(pool[j], toU32(j) + toU32(r))"}\n    }\n  }\n`
+  s += `      sum = sum + ${stored ? "pool[j].f(toU32(j) + toU32(r))" : "call(pool[j], toU32(j) + toU32(r))"}\n    }\n  }\n`
   return `${s}  console.log(\`\${sum}\`)\n}\n`
 }
 
@@ -183,21 +183,15 @@ const program = (shape, k, v) => {
   return `${s}  console.log(\`\${acc}\`)\n}\n`
 }
 
-for (const sh of FORM === "" ? SHAPES : []) {
+const [stage, shapes, generate] = FORM === "" ? ["s2", SHAPES, program] : ["s3", ARRAY_SHAPES, arrayProgram]
+for (const sh of shapes) {
   for (const k of KS) {
     for (const v of ["hand", "dyn"]) {
-      writeFileSync(`${out}/s2_${sh}_k${k}_${v}.ts`, program(sh, k, v))
+      writeFileSync(`${out}/${stage}_${sh}_k${k}_${v}.ts`, generate(sh, k, v))
     }
   }
 }
-for (const sh of FORM === "" ? [] : ARRAY_SHAPES) {
-  for (const k of KS) {
-    for (const v of ["hand", "dyn"]) {
-      writeFileSync(`${out}/s3_${sh}_k${k}_${v}.ts`, arrayProgram(sh, k, v))
-    }
-  }
-}
-console.log((FORM === "" ? SHAPES : ARRAY_SHAPES).length * KS.length * 2)
+console.log(shapes.length * KS.length * 2)
 for (const rounds of FORM === "word" ? POOL_ROUNDS : []) {
   for (const v of ["hand", "dyn"]) {
     writeFileSync(`${out}/s3_pool_x${rounds}_${v}.ts`, poolProgram(rounds, v))
