@@ -8,48 +8,10 @@
 // exits 1 when one fails.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
-import os from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
+import { check, env, here, nish, one, packageOf, root, shown, work, finish } from "./harness.js"
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const root = path.join(here, "..", "..")
-const named = process.argv.indexOf("--nish")
-const NISH = path.resolve(named === -1 ? path.join(root, "build", "nish-test") : process.argv[named + 1])
 const sysroot = process.env.WASI_SYSROOT
-const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-c-build-"))
-
-let failures = 0
-const check = (name, pass, seen) => {
-  console.log(`${pass ? "ok" : "FAIL"} ${name}`)
-  if (!pass) {
-    failures++
-    console.log(seen)
-  }
-}
-
-/** Writes `files`, a text or a JSON value per path, into the package `name`. */
-const packageOf = (name, files) => {
-  const dir = path.join(work, name)
-  for (const [file, body] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
-    fs.writeFileSync(path.join(dir, file), typeof body === "string" ? body : JSON.stringify(body))
-  }
-  return dir
-}
-
-const env = { ...process.env, HOME: path.join(work, "home"), XDG_CACHE_HOME: path.join(work, "cache") }
-
-const nish = (dir, args, extra = {}) =>
-  spawnSync(NISH, args, { cwd: dir, encoding: "utf8", env: { ...env, ...extra }, timeout: 180_000 })
-
-const shown = (ran) => `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
-
-const one = (header, more = {}) => ({
-  "package.json": { name: "one", nish: { cImports: { one: { header: "c/one.h", ...more } } } },
-  "c/one.h": header,
-  "main.ts": `import { ONE } from "c:one"\n\nexport const main = (): i32 => {\n  console.log(ONE)\n  return 0\n}\n`,
-})
 
 // When the module is written again, and from what.
 {
@@ -345,11 +307,11 @@ console.log(named.filter((one) => one.startsWith("page")).sort().join(", "), pag
       env: { ...env, WASI_SYSROOT: sysroot },
       timeout: 180_000,
     })
-  const wasmOf = (memories, profile, link) =>
+  const wasmOf = (memories, profile, linkFile) =>
     buildSh([
       ...fs.readdirSync(path.join(dir, "ir")).map((module) => path.join("ir", module)),
       path.join(root, "runtime", "runtime-wasm.c"),
-      ...["-o", "main.wasm", "--memories", memories, "--profile", profile, "--link-file", link],
+      ...["-o", "main.wasm", "--memories", memories, "--profile", profile, "--link-file", linkFile],
     ])
   const link = path.join(dir, "main.link")
   for (const [memories, profile] of [
@@ -363,7 +325,11 @@ console.log(named.filter((one) => one.startsWith("page")).sort().join(", "), pag
     const built = wrote.status === 0 ? wasmOf(memories, profile, link) : wrote
     const ran =
       built.status === 0
-        ? spawnSync(process.execPath, ["load.mjs", "main.wasm"], { cwd: dir, encoding: "utf8", timeout: 60_000 })
+        ? spawnSync(process.execPath, ["load.mjs", "main.wasm"], {
+            cwd: dir,
+            encoding: "utf8",
+            timeout: 60_000,
+          })
         : built
     check(
       `a header's host imports keep their module and name, and run (--memories ${memories} --profile ${profile})`,
@@ -415,5 +381,4 @@ console.log(named.filter((one) => one.startsWith("page")).sort().join(", "), pag
   )
 }
 
-fs.rmSync(work, { recursive: true, force: true })
-process.exit(failures === 0 ? 0 : 1)
+finish()

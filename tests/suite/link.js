@@ -5346,6 +5346,15 @@ export const cImportSections = () => {
         cacheRun.status === 0,
         shown(cacheRun)
       )
+      const tableRun = spawnSync(process.execPath, [path.join(fixtures, "refusals.js"), "--nish", NISH], {
+        encoding: "utf8",
+        timeout: 600_000,
+      })
+      check(
+        "c-import: the build refuses each value of `nish.cImports` it cannot take, and each file that is not the package's",
+        tableRun.status === 0,
+        shown(tableRun)
+      )
 
       // The vendored amalgamation's header, bound with no override, opens a
       // database through `sqlite3_open`'s out class and compares the library's
