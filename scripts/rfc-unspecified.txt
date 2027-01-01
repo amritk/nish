@@ -71,7 +71,6 @@ std/net/fetch.ts RFC9112
 std/net/handler.ts RFC9110
 std/net/handler.ts RFC9112
 std/net/handler.ts RFC9457
-std/net/hpack.ts RFC7541
 std/net/hpack.ts RFC9113
 std/net/http-compress.ts RFC1950
 std/net/http-compress.ts RFC1952

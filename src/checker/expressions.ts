@@ -2806,7 +2806,7 @@ const samePlainPath = (read: Node, other: Node): boolean => {
  * extends or to the variable it starts at drops what it held (`clearPaths`);
  * a call does not, as in TypeScript. `null` for anything else.
  */
-const pathVariable = (
+export const pathVariable = (
   ctx: CheckContext,
   node: Node,
   scope: Scope,
@@ -2888,6 +2888,23 @@ const clearPaths = (ctx: CheckContext, target: Node, scope: Scope): void => {
   }
 }
 
+/** What follows a path's own key in one through it: a field's `.` or an index's `[`. */
+const CHAR_DOT: i32 = 46
+const CHAR_OPEN_BRACKET: i32 = 91
+
+/** Whether a store to the path keyed `prefix` overwrites the one keyed `key`: itself, or a path through it. */
+const keyCovers = (prefix: string, key: string): boolean => {
+  if (prefix === "@" || key === prefix) {
+    return true
+  }
+  const end = prefix.length
+  if (end >= key.length || !key.startsWith(prefix)) {
+    return false
+  }
+  const next = key.charCodeAt(end)
+  return next === CHAR_DOT || next === CHAR_OPEN_BRACKET
+}
+
 /**
  * Append to `into` every path a store to `target` overwrites: the path itself,
  * any path through it, and, for a store to the root, every path from that
@@ -2895,7 +2912,7 @@ const clearPaths = (ctx: CheckContext, target: Node, scope: Scope): void => {
  * through that index. A store through an index `indexKey` keys nothing,
  * `xs[j] = v`, overwrites no path, as in TypeScript.
  */
-const pathsCovered = (ctx: CheckContext, target: Node, scope: Scope, into: Local[]): void => {
+export const pathsCovered = (ctx: CheckContext, target: Node, scope: Scope, into: Local[]): void => {
   const root = pathRoot(ctx, target, scope)
   if (root === null) {
     return
@@ -2904,21 +2921,36 @@ const pathsCovered = (ctx: CheckContext, target: Node, scope: Scope, into: Local
   if (prefix === "") {
     return
   }
-  let through = ""
-  const named = unwrapParens(target)
-  if (named.kind === NodeKind.Ident && root.pathIndex.startsWith("$")) {
-    through = `[${root.pathIndex}]`
-  }
+  const through = throughKey(target, root)
   let i = 0
   while (i < ctx.pathLocals.length) {
-    const key = ctx.pathKeys[i]
-    const covered =
-      prefix === "@" || key === prefix || key.startsWith(`${prefix}.`) || key.startsWith(`${prefix}[`)
-    if ((ctx.pathRoots[i] === root && covered) || (through !== "" && key.indexOf(through) >= 0)) {
+    if (coversPath(ctx, root, prefix, through, i)) {
       addLocals(into, [ctx.pathLocals[i]])
     }
     i = i + 1
   }
+}
+
+/** How a path's key spells an index by the variable `target` stores to, `root`; `""` when no key does. */
+const throughKey = (target: Node, root: Local): string =>
+  unwrapParens(target).kind === NodeKind.Ident && root.pathIndex.startsWith("$") ? `[${root.pathIndex}]` : ""
+
+/** Whether a store to the path keyed `prefix` from `root` overwrites path `i`, or moves the index `through` in it. */
+const coversPath = (ctx: CheckContext, root: Local, prefix: string, through: string, i: i32): boolean =>
+  i >= 0 &&
+  i < ctx.pathKeys.length &&
+  i < ctx.pathRoots.length &&
+  ((ctx.pathRoots[i] === root && keyCovers(prefix, ctx.pathKeys[i])) ||
+    (through !== "" && ctx.pathKeys[i].indexOf(through) >= 0))
+
+/** Whether path `i` is one `pathsCovered` lists for a store to `target`. */
+const storeCovers = (ctx: CheckContext, target: Node, scope: Scope, i: i32): boolean => {
+  const root = pathRoot(ctx, target, scope)
+  if (root === null) {
+    return false
+  }
+  const prefix = pathKey(ctx, target, scope)
+  return prefix !== "" && coversPath(ctx, root, prefix, throughKey(target, root), i)
 }
 
 /**
@@ -5101,6 +5133,53 @@ const checkDirectCall = (
 }
 
 /**
+ * The scope the names inside `node` resolve in where its source is walked
+ * before it is checked, as a loop's is: `scope` itself, or a child of it that
+ * holds what the block or the loop head `node` declares, where a name in it
+ * would otherwise read as another one or key no path. `const i = 0` in the
+ * body makes `xs[i].k` there the path `xs[0].k`, and a `const h` of the body
+ * keeps `h.k` from being the outer `h`'s. A name so held has no type yet
+ * (`T_ERROR`): it says which path a store or a read goes through, and is
+ * never one the walk reports.
+ */
+export const sourceScope = (ctx: CheckContext, node: Node, scope: Scope): Scope => {
+  const head = node.kind === NodeKind.For || node.kind === NodeKind.ForOf
+  if (!head && node.kind !== NodeKind.Block) {
+    return scope
+  }
+  let inner = scope
+  let at = 0
+  for (const statement of node.children) {
+    if (statement.kind === NodeKind.Var && (!head || at === 0)) {
+      const constant = (statement.flags & FLAG_CONST) !== 0
+      for (const decl of statement.children[0].children) {
+        if (decl.kind !== NodeKind.VarDecl || decl.children[0].kind !== NodeKind.Ident) {
+          continue
+        }
+        const name = decl.children[0].text
+        const literal =
+          constant && decl.children[2].kind !== NodeKind.Empty
+            ? literalIndexName(decl.children[2], inner)
+            : ""
+        if (literal === "" && inner.lookup(name) === null && ctx.program.constant(name) === null) {
+          continue
+        }
+        if (inner === scope) {
+          inner = scope.child()
+        }
+        // Mutable, so that an index by it is keyed by `pathIndex` alone.
+        const local = new Local(name, T_ERROR, true, STORAGE_LOCAL)
+        local.pathIndex = literal
+        local.literalKey = decl.children[1].kind === NodeKind.Empty ? literal : ""
+        inner.declare(local)
+      }
+    }
+    at = at + 1
+  }
+  return inner
+}
+
+/**
  * Drop the narrowing of every variable a loop assigns, before its body is
  * checked. `if (cur !== null) { while (...) { cur = cur.next; } }` narrows
  * `cur` at the `if` and the second iteration sees the assigned value, so the
@@ -5113,8 +5192,9 @@ export const clearNarrowingsAssignedIn = (ctx: CheckContext, node: Node, scope: 
   } else if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
     clearTarget(ctx, node.children[0], scope)
   }
+  const inner = sourceScope(ctx, node, scope)
   for (const child of node.children) {
-    clearNarrowingsAssignedIn(ctx, child, scope)
+    clearNarrowingsAssignedIn(ctx, child, inner)
   }
 }
 
@@ -5139,15 +5219,16 @@ export const localsAssignedIn = (ctx: CheckContext, node: Node, scope: Scope, in
   }
   if (target !== null && target.kind === NodeKind.Ident) {
     const local = scope.lookup(target.text)
-    if (local !== null) {
+    if (local !== null && local.type !== T_ERROR) {
       addLocals(into, [local])
     }
   }
   if (target !== null) {
     pathsCovered(ctx, target, scope, into)
   }
+  const inner = sourceScope(ctx, node, scope)
   for (const child of node.children) {
-    localsAssignedIn(ctx, child, scope, into)
+    localsAssignedIn(ctx, child, inner, into)
   }
 }
 
@@ -5223,8 +5304,21 @@ const writtenMembers = (ctx: CheckContext, value: Node, scope: Scope): i32[] => 
   return members
 }
 
-/** Whether `local`'s stores in `node` each write members `writtenMembers` reads, adding them to `into`. */
-const collectWritten = (ctx: CheckContext, node: Node, local: Local, scope: Scope, into: i32[]): boolean => {
+/**
+ * Whether `local`'s stores in `node` each write members `writtenMembers` reads,
+ * adding them to `into`. `path` is where `local` is in `ctx.pathLocals`, or -1
+ * for a variable, which a store through a path never writes: each store is
+ * asked about that one path, because asking it for every path it covers makes
+ * a loop that names many of them cost the cube of their number.
+ */
+const collectWritten = (
+  ctx: CheckContext,
+  node: Node,
+  local: Local,
+  path: i32,
+  scope: Scope,
+  into: i32[]
+): boolean => {
   let target: Node | null = null
   let stored: Node | null = null
   if (node.kind === NodeKind.Binary && writesLeft(node.text)) {
@@ -5237,12 +5331,10 @@ const collectWritten = (ctx: CheckContext, node: Node, local: Local, scope: Scop
   if (target !== null && target.kind === NodeKind.Ident) {
     named = scope.lookup(target.text)
   }
-  if (target !== null && !(named !== null && named === local)) {
+  if (target !== null && path >= 0) {
     // A store through a path names it only when it is that path: one to a
     // prefix or the root writes a value this cannot read.
-    const covered: Local[] = []
-    pathsCovered(ctx, target, scope, covered)
-    if (covered.indexOf(local) >= 0) {
+    if (storeCovers(ctx, target, scope, path)) {
       if (pathKey(ctx, target, scope) !== local.name) {
         return false
       }
@@ -5261,8 +5353,9 @@ const collectWritten = (ctx: CheckContext, node: Node, local: Local, scope: Scop
       into.push(member)
     }
   }
+  const inner = sourceScope(ctx, node, scope)
   for (const child of node.children) {
-    if (!collectWritten(ctx, child, local, scope, into)) {
+    if (!collectWritten(ctx, child, local, path, inner, into)) {
       return false
     }
   }
@@ -5284,7 +5377,10 @@ export const heldAcross = (ctx: CheckContext, node: Node, scope: Scope): Scope =
   localsAssignedIn(ctx, node, scope, assigned)
   for (const local of assigned) {
     const written: i32[] = []
-    if (ctx.table.isEnum(local.type) && collectWritten(ctx, node, local, scope, written)) {
+    if (
+      ctx.table.isEnum(local.type) &&
+      collectWritten(ctx, node, local, ctx.pathLocals.indexOf(local), scope, written)
+    ) {
       const kept: i32[] = []
       const before = heldMembers(ctx, scope, local)
       const every = enumMembersOf(ctx, local.type)

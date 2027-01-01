@@ -8,6 +8,7 @@ import path from "node:path"
 import { withAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { panicOracle } from "../panics-oracle.js"
+import { localNamesModule, namesInCompiler, namesThatDiffer } from "../local-names.js"
 import {
   DRIVER_C,
   HAS_CLANG,
@@ -86,6 +87,7 @@ const EVERY_SHARD = {
   hygieneHeld: { gate: '"reject_hygiene_held"', seconds: 0.1 },
   handleRefusals: { gate: '"reject_ffi_handle_arrow_using"', seconds: 0.1 },
   computedSkip: { gate: '"reject_computed_skip".includes(only)', seconds: 0.1 },
+  refusedOnce: { gate: '"reject_union_narrow_refused_once".includes(only)', seconds: 0.1 },
   nishImport: { gate: 'selectedCases.includes("io_nish_import")', seconds: 0.1 },
   portability: { gate: '"portability".includes(only)', seconds: 0.5 },
   arenaRemoved: { gate: '"arena_removed".includes(only)', seconds: 0.1 },
@@ -895,6 +897,54 @@ export const fileSections = async () => {
       `--emit-panics: docs/LANGUAGE.md's table lists each of the ${answers.size} kinds src/analysis/panics.ts names, allowed as isAllowed says`,
       answers.size >= 20 && answers.has("oom") && allowedConstants.size >= 4 && wrong.length === 0,
       `${constants.length} constants, ${answers.size} names, ${allowedConstants.size} allowed constants, ${rows.size} rows\n${wrong.join("\n")}`
+    )
+  }
+
+  // A local function is never taken for a builtin of the same name: every name
+  // the compiler's source spells compiles to the IR of a name it does not know
+  // (tests/local-names.js; docs/security/codegen.md, CG-20). A pass that asks a
+  // call's name and not what it resolves to fails here, whichever pass it is.
+  if (SHARD === 1 && picks("localNames") && selects("local_names", "bounds")) {
+    const dir = path.join(buildDir, "local-names")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const names = namesInCompiler(root)
+    const chunks = []
+    for (let at = 0; at < names.length; at += 200) {
+      chunks.push(names.slice(at, at + 200))
+    }
+    const wrong = []
+    /** The IR of one chunk's module, or an empty string and an entry in `wrong`. */
+    const compiled = async (at, prefix) => {
+      const src = path.join(dir, `m${at}${prefix}.ts`)
+      const ll = path.join(dir, `m${at}${prefix}.ll`)
+      fs.writeFileSync(src, localNamesModule(chunks[at], prefix))
+      const built = await spawnAsync(NISH, withAllowPanics(NISH, [src, "-o", ll]), { encoding: "utf8" })
+      if (built.status !== 0) {
+        const lines = fs.readFileSync(src, "utf8").split("\n")
+        for (const [, line, message] of built.stderr.matchAll(/:(\d+):\d+: error: (.*)/g)) {
+          wrong.push(`${message}: ${lines[Number(line) - 1]}`)
+        }
+        return ""
+      }
+      return fs.readFileSync(ll, "utf8")
+    }
+    await pool(chunks, defaultJobs(), async (chunk, at) => {
+      const ir = await compiled(at, "")
+      const twin = await compiled(at, "zz")
+      if (ir !== "" && twin !== "") {
+        wrong.push(...namesThatDiffer(chunk, ir, twin))
+      } else {
+        wrong.push(`names ${chunk[0]} to ${chunk.at(-1)}: a module does not compile`)
+      }
+    })
+    // A pattern that stopped finding the names would pass with nothing tried.
+    const expected = ["panic", "exit", "uncheckedGet", "uncheckedSet", "misuse", "toI32"]
+    wrong.push(...expected.filter((name) => !names.includes(name)).map((name) => `${name}: not tried`))
+    check(
+      `local_names: a local function named like any of ${names.length} strings of src/ compiles as one with an unknown name`,
+      wrong.length === 0,
+      wrong.slice(0, 40).join("\n")
     )
   }
 
@@ -2336,6 +2386,39 @@ export const rejectConstRefusedInitializerSections = () => {
       "reject_computed_skip: the broken key is the only diagnostic, and the property after it parses",
       r !== null && r.status === 1 && errors.length === 1,
       r === null ? "(no such case)" : String(r.stderr)
+    )
+  }
+
+  // ---- A refused variant is reported once, not once per reference (#800) ------------------
+  // The case names each of its two bad unions three times. A union that failed is
+  // resolved again at every reference, so the count is what says the variant was
+  // refused at one of them only, in the text and in the `--json` a program reads.
+  if (picks("refusedOnce") && (!only || "reject_union_narrow_refused_once".includes(only))) {
+    const name = "reject_union_narrow_refused_once"
+    const r = caseCompile(name)
+    const errors =
+      r === null
+        ? []
+        : String(r.stderr)
+            .split("\n")
+            .filter((l) => /:\d+:\d+: error: /.test(l))
+    check(
+      `${name}: NL2559 and NL2523 print once each`,
+      r !== null && r.status === 1 && errors.length === 2,
+      r === null ? "(no such case)" : String(r.stderr)
+    )
+    const json = spawnNish(
+      [path.join("tests", "cases", `${name}.ts`), "--json", "-o", path.join(buildDir, `${name}.json.ll`)],
+      { cwd: root, encoding: "utf8" }
+    )
+    const codes = `${json.stdout}${json.stderr}`
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line).code)
+    check(
+      `${name}: --json reports NL2559 and NL2523 once each`,
+      json.status === 1 && codes.sort().join() === "NL2523,NL2559",
+      `${json.stdout}${json.stderr}`
     )
   }
 }

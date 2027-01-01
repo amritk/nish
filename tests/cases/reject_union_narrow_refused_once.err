@@ -1,0 +1,2 @@
+`First` cannot be a union variant: its tag `kind` has the whole enum `Kind` as its type
+`Bare` cannot be a union variant: its first field must be its tag

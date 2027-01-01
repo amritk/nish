@@ -1,8 +1,8 @@
 // nish/gfx at its per-frame caps exactly (WP89 S12b): a frame that records
 // `GFX_MAX_COMMANDS` commands, `GFX_MAX_DRAWS` of them draws, must be drawn.
-// Each frame's post hook clears one target 191 times, then opens a pass into
-// another and draws a full-screen fill into it 64 times, 192 passes and 64
-// draws, and presents that target. The first 63 draws fill red, the 64th
+// Each frame's post hook clears one target 1,535 times, then opens a pass into
+// another and draws a full-screen fill into it 512 times, 1,536 passes and 512
+// draws, and presents that target. The first 511 draws fill red, the 512th
 // green, through the uniform block, so only the last uniform slot's floats
 // make the frame green: a replay that refuses a frame at the cap, or a
 // uniform buffer one slot short, leaves it another colour. `counts` answers
@@ -33,8 +33,8 @@ const FULL: f64 = 1.0
 // The caps, spelled here rather than imported, so a cap that moves fails a
 // check instead of moving the test with it: `GFX_MAX_COMMANDS` and
 // `GFX_MAX_DRAWS`.
-const COMMANDS: i32 = 256
-const DRAWS: i32 = 64
+const COMMANDS: i32 = 2048
+const DRAWS: i32 = 512
 // A sampled channel above `BRIGHT` reads as lit, below `DARK` as off.
 const BRIGHT: i32 = 200
 const DARK: i32 = 50
@@ -78,7 +78,7 @@ export const draw = (alpha: f64): void => {
   STATE[0] = STATE[0] + FULL
 }
 
-/** Records 192 passes and 64 draws, the last draw alone green, and presents them. */
+/** Records 1,536 passes and 512 draws, the last draw alone green, and presents them. */
 export const post = (alpha: f64): void => {
   let commands: f64 = NONE
   let draws: f64 = NONE

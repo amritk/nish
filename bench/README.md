@@ -498,6 +498,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
 `std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
 `std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
+`std-gfx-drawing` for `nish/gfx/drawing` painting a grass texture of 15,000 short strokes and 90 radial gradients,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
 `std-ui-scroll` for `nish/ui/scroll` and `nish/ui/virtual-list` under a list of 1,000,000 rows and a measured one of 4,096,
@@ -4112,6 +4113,11 @@ suite.
   `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
   sides' sizes. It needs `WASI_SYSROOT`. Results in
   [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
+- `simd-s3a.mjs`: the SIMD bar kernels in `simd-s3a/`, as C vectors, C scalar
+  and Nish, and one 256-bit vector against a pair of 128-bit ones in C, at the
+  default target and at `x86-64-v3` (`--width` runs that half alone). `--self`
+  adds a byte-identical copy. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S3a, S3 and S20.
 
 ## The interleaved verdict table
 

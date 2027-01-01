@@ -97,7 +97,9 @@ from `req.tryParamStart(0)` and `req.tryParamEnd(0)`. A call the handler
 refuses, such as one for a request already answered, answers
 `HANDLER_REFUSED` and leaves the request as it was, as the handler's own
 answer methods do; `files.tryServeHandler` takes the same arguments and
-answers that case as an `Err` with the handler's reason.
+answers that case as an `Err` with the handler's reason. Its `Result` stays
+in memory after each request, so a server that runs for long calls
+`serveHandler`, and `h.whyRefused()` for the reason.
 
 ## Which paths are served
 
