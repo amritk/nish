@@ -44,10 +44,11 @@
  *     with. Under its `entry` line it also carries the `[package …]` module
  *     blocks it loaded (`std/` imported as `nish/...`): those dump with the
  *     program's own instantiations, so they are compared per program rather
- *     than deduplicated across programs. Nothing is measured out: the check still runs every program and
- *     compares every byte it prints, and a module whose dump differs between
- *     two programs is a hard error rather than a silent pick. See
- *     `produceChecked` for why the layout is this one.
+ *     than deduplicated across programs. So does a module that dumps another
+ *     way under this program than in its own golden: the program keeps its own
+ *     copy. Nothing is measured out: the check still runs every program and
+ *     compares every byte it prints. See `produceChecked` for why the layout is
+ *     this one.
  *   - `goldens/types.txt`, `goldens/diagnostics.txt`, `goldens/symbols.txt` —
  *     the stdout of the three driver programs the dying oracles run
  *     (`tests/self/types.ts` and friends), which is the whole of what those
@@ -104,14 +105,13 @@ const link = (seed, source, stem) => {
  * `start` over every item with at most `jobs` children running, handing each
  * result to `consume` in item order.
  *
- * The order is what `produceChecked` needs: it records the first program to
- * dump a module as that module's owner, and the conflict it reports names the
- * two programs in corpus order, so a parallel run has to read the results the
- * way the serial loop did. Memory is the other half. A dump of a program that
+ * The order is what `produceChecked` needs: a module's golden is the dump of the
+ * first program to load it, and a later program that disagrees keeps a copy, so
+ * a parallel run has to read the results the way the serial loop did or the
+ * goldens would depend on which child finished first. Memory is the other half. A dump of a program that
  * loads `src/` is tens of megabytes, so the finished results waiting behind a
  * slow one are capped at `ahead`: a child starts only while fewer than that
- * many results are started and not yet consumed. `consume` returning a value
- * other than `undefined` stops the walk and is the walk's answer.
+ * many results are started and not yet consumed.
  */
 const ordered = async (items, jobs, ahead, start, consume) => {
   const pending = []
@@ -151,14 +151,8 @@ const ordered = async (items, jobs, ahead, start, consume) => {
     while (launched < items.length && launched - i < ahead) {
       launch()
     }
-    const answer = consume(items[i], await pending.shift())
-    if (answer !== undefined) {
-      // The children already started still finish; nothing reads them.
-      await Promise.all(pending)
-      return answer
-    }
+    consume(items[i], await pending.shift())
   }
-  return undefined
 }
 
 /**
@@ -292,10 +286,17 @@ const rootQualified = (lines, entry) => {
  * program, which wrote one change to a `std/` module out again under every
  * case that imported it.
  *
- * Deduplication is a measurement, not an assumption: every module dumps the
- * same text under every program that loads it, whatever its `--number-mode`
- * (1,175 programs over 1,198 distinct modules when this was written), and the
- * generator checks that on every run rather than picking one.
+ * Deduplication is a measurement, not an assumption: nearly every module dumps
+ * the same text under every program that loads it, whatever its `--number-mode`,
+ * and the generator compares them on every run. A module may still dump two
+ * ways, because some facts are worked out over the whole program:
+ * `callsNoReturn` of a function that calls through a function value depends on
+ * what the program stores there. So the module's golden holds the dump of the
+ * first program in corpus order to load it, and each later program whose dump
+ * differs keeps its own copy, in its own golden, under its entry line. Between
+ * them every program's dump of every module is pinned: a dump that matches the
+ * module's golden adds nothing, and one that starts or stops matching moves the
+ * program's golden. `ordered` keeps the choice the same whatever the job count.
  *
  * A module loaded from a package is the exception, and is not deduplicated: it
  * dumps with each program's instantiations (`std/collections.ts` reads
@@ -311,9 +312,9 @@ const produceChecked = async (seed, jobs) => {
 
   const entries = new Map()
   const bodies = new Map()
-  const bodyOwner = new Map()
   let dumped = 0
   let dumpLineCount = 0
+  let ownCopies = 0
 
   const corpus = programs().map((file) => {
     const named = path.relative(root, file).split(path.sep).join("/")
@@ -322,7 +323,7 @@ const produceChecked = async (seed, jobs) => {
   // Each dump is its own process and none reads another's output, so they run
   // `jobs` wide; `ordered` hands them back in corpus order, which is the order
   // the deduplication below was written for.
-  const stopped = await ordered(
+  await ordered(
     corpus,
     jobs,
     jobs * 4,
@@ -334,12 +335,13 @@ const produceChecked = async (seed, jobs) => {
         // a diagnostic wording nothing else here would pin. It belongs in the
         // record for the same reason the dump does.
         entries.set(named, `reject${label}: ${firstLine(result.stderr)}`)
-        return undefined
+        return
       }
       const lines = rootQualified(relativeLines(dumpLines(result.stdout)), named)
       dumped++
       dumpLineCount += lines.length
       const order = []
+      const own = []
       let module = null
       let body = []
       const close = () => {
@@ -351,32 +353,25 @@ const produceChecked = async (seed, jobs) => {
         const seen = bodies.get(module)
         if (seen === undefined) {
           bodies.set(module, text)
-          bodyOwner.set(module, named)
-          return
+        } else if (seen !== text) {
+          own.push(`module ${module} (as this program dumps it)`, text)
+          ownCopies++
         }
-        if (seen !== text) {
-          // Deduplication is only sound while a module dumps the same under
-          // every program that loads it. It does today; the day it stops, the
-          // golden has to grow a dimension rather than quietly pick a winner.
-          return `module ${module} dumps differently under ${bodyOwner.get(module)} and ${named}`
-        }
-        return
       }
       // A module from a package (`std/` loaded as `nish/...`) dumps with this
       // program's instantiations, so it stays with the program, under its entry
       // line, rather than joining the body of whichever module preceded it.
       const packages = []
       let inPackage = false
-      let conflict
       for (const line of lines) {
         const at = /^module (\S+)(?: \(entry\))?$/.exec(line)
         if (at !== null) {
-          conflict = close() ?? conflict
+          close()
           module = at[1]
           body = []
           inPackage = false
         } else if (/^module \S+ \[package \S+\]$/.test(line)) {
-          conflict = close() ?? conflict
+          close()
           module = null
           inPackage = true
           packages.push(line)
@@ -386,17 +381,10 @@ const produceChecked = async (seed, jobs) => {
           body.push(line)
         }
       }
-      conflict = close() ?? conflict
-      if (conflict !== undefined) {
-        return { error: conflict }
-      }
-      entries.set(named, [`entry${label}: ${order.join(" ")}`, ...packages].join("\n"))
-      return undefined
+      close()
+      entries.set(named, [`entry${label}: ${order.join(" ")}`, ...own, ...packages].join("\n"))
     }
   )
-  if (stopped !== undefined) {
-    return stopped
-  }
 
   const files = new Map()
   for (const module of [...new Set([...entries.keys(), ...bodies.keys()])].sort()) {
@@ -417,7 +405,7 @@ const produceChecked = async (seed, jobs) => {
   return {
     files,
     dir: CHECKED_DIR,
-    note: `${dumped} programs, ${dumpLineCount} dump lines, ${bodies.size} distinct modules`,
+    note: `${dumped} programs, ${dumpLineCount} dump lines, ${bodies.size} distinct modules, ${ownCopies} kept by a program that dumps them another way`,
   }
 }
 
