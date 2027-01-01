@@ -390,8 +390,7 @@ const keepReturn = (tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bou
  * calls are all in its class, and each runs the one body.
  */
 const isPrivateMethod = (sig: FunctionSig): boolean => {
-  const origin = sig.origin
-  const decl = sig.decl
+  const { origin, decl } = sig
   if (origin === null || decl.kind !== NodeKind.Method || decl.children.length === 0) {
     return false
   }

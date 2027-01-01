@@ -1420,8 +1420,7 @@ class YamlBuffer {
    * @internal Called by `yamlDecodeFlow`, `yamlDecodeEscape` and `yamlDecodeBlock`.
    */
   push(code: i32): void {
-    const bytes: u8[] = this.bytes
-    const count: i32 = this.count
+    const { bytes, count } = this
     if (count >= 0 && count < toI32(bytes.length)) {
       bytes[count] = toU8(code)
       this.count = count + 1
@@ -1525,8 +1524,7 @@ class YamlBuffer {
    * @internal Called by `yamlDecodeFlow`, `yamlDecodeBlock` and `YamlFlowWriter`.
    */
   text(): string {
-    const bytes: u8[] = this.bytes
-    const count: i32 = this.count
+    const { bytes, count } = this
     // `push` never lets `count` pass the length, so the test never fails; it
     // is what proves the slice.
     if (count >= 0 && count <= toI32(bytes.length)) {
@@ -3892,8 +3890,7 @@ class YamlParser {
 
   /** The body of `parseFlowSeq`, inside its depth guard. */
   private parseFlowSeqBody(): i32 {
-    const start: i32 = this.pos
-    const base: i32 = this.scratchTop
+    const { pos: start, scratchTop: base } = this
     // The caller found the `[` at the cursor, so this always steps one byte.
     this.pos = start < this.len ? start + 1 : start
     while (true) {
@@ -3961,8 +3958,7 @@ class YamlParser {
 
   /** The body of `parseFlowMap`, inside its depth guard. */
   private parseFlowMapBody(): i32 {
-    const start: i32 = this.pos
-    const base: i32 = this.scratchTop
+    const { pos: start, scratchTop: base } = this
     let keySet: i32 = -1
     // The caller found the `{` at the cursor, so this always steps one byte.
     this.pos = start < this.len ? start + 1 : start
@@ -4233,8 +4229,7 @@ class YamlParser {
     if (this.isMergeKey(key)) {
       return set
     }
-    const stream: YamlStream = this.stream
-    const top: i32 = this.scratchTop
+    const { stream, scratchTop: top } = this
     // `base` is a `scratchTop` mark at or below the top, so this never returns.
     if (base < 0 || base > top) {
       return set
@@ -4899,8 +4894,7 @@ class YamlParser {
 
   /** The body of `parseBlockMap`, inside its depth guard. */
   private parseBlockMapBody(indent: i32, firstColon: i32, firstKey: i32, firstProps: i32): i32 {
-    const stream: YamlStream = this.stream
-    const base: i32 = this.scratchTop
+    const { stream, scratchTop: base } = this
     let keySet: i32 = -1
     let contentPos: i32 = this.pos
     let firstEntry: boolean = true
@@ -5044,8 +5038,7 @@ class YamlParser {
 
   /** The body of `parseBlockSeq`, inside its depth guard. */
   private parseBlockSeqBody(indent: i32): i32 {
-    const stream: YamlStream = this.stream
-    const base: i32 = this.scratchTop
+    const { stream, scratchTop: base } = this
     let start: i32 = -1
     let contentPos: i32 = this.pos
     let firstEntry: boolean = true

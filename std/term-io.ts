@@ -640,9 +640,7 @@ export class Terminal {
   private acked(count: i32, nowMs: f64): void {
     for (let k: i32 = 0; k < count; k++) {
       this.dropLost()
-      const head: i32 = this.ackHead
-      const pending: i32 = this.ackCount
-      const sent: f64[] = this.ackSent
+      const { ackHead: head, ackCount: pending, ackSent: sent } = this
       if (this.rate.stale === 0 && pending > 0 && head >= 0 && head < toI32(sent.length)) {
         const sentAtMs: f64 = sent[head]
         this.keys.delivered(sentAtMs)
@@ -675,8 +673,7 @@ export class Terminal {
       w = termIoParam(e, 2)
     } else if (termIoParam(e, 0) === 4) {
       // Read into locals: the prover clears a divisor that is a local behind `d > 0`.
-      const cols: i32 = this.sizeCols
-      const rows: i32 = this.sizeRows
+      const { sizeCols: cols, sizeRows: rows } = this
       if (cols > 0 && rows > 0) {
         h = (termIoParam(e, 1) / rows) | 0
         w = (termIoParam(e, 2) / cols) | 0
@@ -928,8 +925,7 @@ const termIoRefusal = (): string => {
  *   stdin or stdout is not a terminal, or raw mode was refused.
  */
 export const openTerminal = (options: TerminalOptions): Result<Terminal, string> => {
-  const fbW: i32 = options.framebufferWidth
-  const fbH: i32 = options.framebufferHeight
+  const { framebufferWidth: fbW, framebufferHeight: fbH } = options
   if (fbW > 0 && fbH > 0 && toI64(fbW) * toI64(fbH) > toI64(2147483647)) {
     return Err(`a ${fbW} × ${fbH} framebuffer is more than 2^31 - 1 pixels`)
   }

@@ -1076,9 +1076,7 @@ export class JsonDocument {
 
   /** The tokenizer's current token as written, a number's text, onto the end of `bytes`; answers its length, or `-1` as `storeString` does. Keep in step with `storeSourceRanged`. */
   private storeSource(tok: JsonTokenizer): i32 {
-    const src: u8[] = tok.src
-    const start: i32 = tok.tokStart
-    const stop: i32 = tok.tokEnd
+    const { src, tokStart: start, tokEnd: stop } = tok
     // The token lies in the text, `start <= stop`, so its length and the
     // store's end are found; `-1` as `storeString` has it.
     const n: i32 = jsonValueSpan(start, stop)
@@ -1108,9 +1106,7 @@ export class JsonDocument {
    * Keep in step with `storeSource`.
    */
   private storeSourceRanged(tok: JsonTokenizer): i32 {
-    const src: u8[] = tok.src
-    const start: i32 = tok.tokStart
-    const stop: i32 = tok.tokEnd
+    const { src, tokStart: start, tokEnd: stop } = tok
     // The token lies in the text, `start <= stop`, so its length and the
     // store's end are found; `-1` as `storeString` has it.
     const n: i32 = jsonValueSpan(start, stop)
@@ -1149,11 +1145,7 @@ export class JsonDocument {
     // value is added and longer when a cleared document reuses its slots. A
     // column of any other length would leave the handle naming a slot nobody
     // wrote, so it answers `JSON_VALUE_ERR_VALUES` instead of a made-up value.
-    const kinds: u8[] = this.kinds
-    const firsts: i32[] = this.first
-    const counts: i32[] = this.count
-    const rooms: i32[] = this.room
-    const parents: i32[] = this.parent
+    const { kinds, first: firsts, count: counts, room: rooms, parent: parents } = this
     if (
       v === toI32(kinds.length) &&
       v === toI32(firsts.length) &&
@@ -1321,8 +1313,7 @@ export class JsonDocument {
     }
     const start: i32 = jsonValueGet(this.first, x)
     const end: i32 = jsonValueEnd(start, jsonValueGet(this.count, x))
-    const keyAt: i32[] = this.slotKeyAt
-    const keyLength: i32[] = this.slotKeyLength
+    const { slotKeyAt: keyAt, slotKeyLength: keyLength } = this
     // The object's run of slots lies inside both slot arrays, as `slotAt`
     // says, so the loop's last three tests never end it; they are what proves
     // the two reads. A `-1` end reads no key.
@@ -2229,8 +2220,7 @@ export class JsonDocument {
    * reading them here, not through `rangeArrays`, keeps `append` small.
    */
   private moveKeyRanges(from: i32, to: i32, n: i32): void {
-    const r: JsonValueRanges | null = this.ranges
-    const top: i32 = this.slotRangeTop
+    const { ranges: r, slotRangeTop: top } = this
     if (r !== null) {
       for (let t: i32 = top; t < to; t += 1) {
         jsonValuePut(r.slotKeyStart, t, -1)

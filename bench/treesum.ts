@@ -27,8 +27,7 @@ class TreeNode {
   }
 
   sum(): i32 {
-    const left = this.left
-    const right = this.right
+    const { left, right } = this
     const l = left === null ? 0 : left.sum()
     if (right === null) {
       return this.value + l

@@ -42,8 +42,7 @@ const emitVolatileZero = (emitter: Emitter, at: string, bytes: string): void => 
 
 /** Zero the storage of `value`, of type `type`: an array of integers or a record of them. */
 const emitZeroStorage = (emitter: Emitter, value: string, type: i32): void => {
-  const table = emitter.table
-  const fn = emitter.fn
+  const { table, fn } = emitter
   if (table.isArray(type)) {
     const elem = table.refOf(type)
     const width = intBits(elem) / 8

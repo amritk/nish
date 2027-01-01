@@ -881,8 +881,7 @@ export class TlsClient {
       size = size * 2
     }
     const target: i32 = size > most ? most : size
-    const old: u8[] = this.input
-    const held: i32 = this.inputLength
+    const { input: old, inputLength: held } = this
     const grown: u8[] = []
     for (let k: i32 = 0; k < target; k++) {
       grown.push(k < held && k < toI32(old.length) ? old[k] : 0)

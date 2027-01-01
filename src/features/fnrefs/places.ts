@@ -494,8 +494,7 @@ class RefPass {
 
   /** A call: a call through a reference is recorded; arguments flow to their parameters. Whether it was one. */
   scanCall(call: Node): boolean {
-    const callee = call.children[0]
-    const args = call.children[1]
+    const [callee, args] = call.children
     let k = 0
     while (k < this.program.refCalls.length) {
       if (this.program.refCalls[k] === call && this.program.refCallTables[k] === this.callees) {
@@ -1098,16 +1097,18 @@ export const checkSyntheticBody = (
     bindings.add(`$m${k}`, members[k])
     k = k + 1
   }
-  const savedCurrent = ctx.current
-  const savedFunctions = ctx.functionBindings
-  const savedErrored = ctx.errored
-  const savedLoopKinds = ctx.loopKinds
-  const savedLoopBreaks = ctx.loopBreaks
-  const savedLoopLabels = ctx.loopLabels
-  const savedLoopFrames = ctx.loopFrames
-  const savedFlowFrames = ctx.flowFrames
-  const savedStatement = ctx.statementExpression
-  const savedAwaitStatement = ctx.awaitStatement
+  const {
+    current: savedCurrent,
+    functionBindings: savedFunctions,
+    errored: savedErrored,
+    loopKinds: savedLoopKinds,
+    loopBreaks: savedLoopBreaks,
+    loopLabels: savedLoopLabels,
+    loopFrames: savedLoopFrames,
+    flowFrames: savedFlowFrames,
+    statementExpression: savedStatement,
+    awaitStatement: savedAwaitStatement,
+  } = ctx
   ctx.current = fn
   ctx.functionBindings = bindings
   ctx.errored = false
@@ -1211,8 +1212,7 @@ class RefSets {
  *   program's any more.
  */
 const shareSetInstances = (sets: RefSets): FunctionSig[] => {
-  const pass = sets.pass
-  const modules = sets.modules
+  const { pass, modules } = sets
   const dropped: FunctionSig[] = []
   const droppedInto: FunctionSig[] = []
   const keptBy = new StringMap()

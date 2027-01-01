@@ -3466,8 +3466,7 @@ export class SchemaGen {
     this.defaultAt = pointer
     // resolveRef sets refPointer and refuses a bad `$ref`; the type walk
     // reads and refuses those itself, so this lookup leaves both as it found them
-    const refPointer = this.refPointer
-    const failure = this.failure
+    const { refPointer, failure } = this
     const found = this.annotatedHop(v, 0, key)
     this.refPointer = refPointer
     this.failure = failure

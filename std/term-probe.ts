@@ -434,8 +434,7 @@ export class TermProbe {
     }
     // The grid size is read into locals: a divisor the prover clears is a
     // local behind `d > 0`, which a field read twice is not.
-    const cols: i32 = this.cols
-    const rows: i32 = this.rows
+    const { cols, rows } = this
     if (caps.cellWidthPx <= 0 && areaW > 0 && cols > 0 && areaH > 0 && rows > 0) {
       caps.cellWidthPx = (areaW / cols) | 0
       caps.cellHeightPx = (areaH / rows) | 0

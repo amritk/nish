@@ -1217,8 +1217,7 @@ export class Http2Connection {
    * @param n how many bytes of `output[outputStart .. outputEnd)` were sent; more than that counts as all
    */
   consume(n: i32): void {
-    const start: i32 = this.outputStart
-    const end: i32 = this.outputEnd
+    const { outputStart: start, outputEnd: end } = this
     // The connection keeps `0 <= outputStart <= outputEnd`, and the i64 sum below cannot wrap.
     const pending: i32 = start >= 0 && end >= 0 ? end - start : 0
     this.outputStart = toI32(toI64(start) + toI64(n < pending ? n : pending))
@@ -1563,8 +1562,7 @@ export class Http2Connection {
       if (this.owing) {
         this.settleOwed()
       }
-      const start: i32 = this.inputStart
-      const end: i32 = this.inputEnd
+      const { inputStart: start, inputEnd: end } = this
       // The connection keeps `0 <= inputStart <= inputEnd`.
       const available: i32 = start >= 0 && end >= 0 ? end - start : 0
       if (this.state === H2_STATE_PREFACE) {
@@ -1664,8 +1662,7 @@ export class Http2Connection {
 
   /** DATA (§6.1): flow control first, on the whole payload, then the stream's state. */
   private handleData(f: Http2Frame): i32 {
-    const id: i32 = f.streamId
-    const size: i32 = f.length
+    const { streamId: id, length: size } = f
     const s: Http2Stream | null = this.find(id)
     if (s === null && this.isIdle(id)) {
       return this.fail(H2_PROTOCOL_ERROR)

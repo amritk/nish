@@ -440,8 +440,7 @@ export class PgCarrier {
     if (fault.length > 0) {
       panic(fault)
     }
-    const queries: i32 = limits.queries
-    const executions: i32 = limits.executions
+    const { queries, executions } = limits
     this.address = new Array<u8>(18)
     if (!target.unix) {
       netAddress(this.address, target.host, target.port)
@@ -1045,8 +1044,7 @@ export class PgCarrier {
     this.pool.connection(slot.index).tlsFailed()
     slot.error = alert
     slot.deadline = 0
-    const tls: TlsRecordClient | null = slot.tls
-    const fd: i32 = slot.fd
+    const { tls, fd } = slot
     if (tls !== null && fd >= 0) {
       this.flushTls(tls, fd)
     }
@@ -1240,8 +1238,7 @@ export class PgCarrier {
   // waiting tickets to connections: a plain query's is the program's to
   // build, an execution's is bound here.
   private dispatch(): i32 {
-    const batchers: PgCarrierBatch[] = this.batchers
-    const eFree: PgCarrierExecution[] = this.eFree
+    const { batchers, eFree } = this
     for (let id: i32 = 0; id < toI32(batchers.length); id++) {
       const batch: PgCarrierBatch = batchers[id]
       if (batch.queued || batch.stalled || batch.batcher.waiting() === 0) {
@@ -1447,8 +1444,7 @@ export class PgCarrier {
   // socket error when it fails, else 0.
   private flushTls(tls: TlsRecordClient, fd: i32): i32 {
     while (true) {
-      const start: i32 = tls.outputStart
-      const end: i32 = tls.outputEnd
+      const { outputStart: start, outputEnd: end } = tls
       if (start < 0 || end < 0 || end <= start) {
         return 0
       }
@@ -1586,9 +1582,7 @@ export class PgCarrier {
   // arrays cannot occur, since the mask is their length less one; the
   // guards on it take the path for a key not found.
   private mapPut(key: i32, value: i32): void {
-    const keys: i32[] = this.mapKeys
-    const values: i32[] = this.mapValues
-    const mask: u32 = this.mapMask
+    const { mapKeys: keys, mapValues: values, mapMask: mask } = this
     let b: u32 = toU32(key) & mask
     while (true) {
       const i: i32 = toI32(b)
@@ -1607,9 +1601,7 @@ export class PgCarrier {
   }
 
   private mapGet(key: i32): i32 {
-    const keys: i32[] = this.mapKeys
-    const values: i32[] = this.mapValues
-    const mask: u32 = this.mapMask
+    const { mapKeys: keys, mapValues: values, mapMask: mask } = this
     let b: u32 = toU32(key) & mask
     while (true) {
       const i: i32 = toI32(b)
@@ -1630,9 +1622,7 @@ export class PgCarrier {
   // Removes `key`, shifting back the entries after it that would no longer
   // be found past the hole, so that no tombstone is ever left.
   private mapRemove(key: i32): void {
-    const keys: i32[] = this.mapKeys
-    const values: i32[] = this.mapValues
-    const mask: u32 = this.mapMask
+    const { mapKeys: keys, mapValues: values, mapMask: mask } = this
     let b: u32 = toU32(key) & mask
     let hole: i32 = -1
     while (true) {

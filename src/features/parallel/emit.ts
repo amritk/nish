@@ -1013,8 +1013,7 @@ export const closeHandle = (emitter: Emitter, info: StructInfo, object: string, 
     const owned = info.owned[i]
     const field = lockWord(emitter, info, owned.name)
     const value = loadField(emitter, info, object, field)
-    const child = owned.child
-    const close = owned.close
+    const { child, close } = owned
     if (child !== null) {
       closeHandle(emitter, child, value, owned.tested)
     } else if (close === null) {

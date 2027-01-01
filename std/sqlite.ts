@@ -1915,8 +1915,7 @@ export class RowRecord {
     // leaves the record behind, which the loop's test finds.
     let d: i64 = h
     let u: i32 = 0
-    const types: i32[] = this.types
-    const offs: i32[] = this.offs
+    const { types, offs } = this
     const sizes: readonly i32[] = RECORD_SMALL_SIZES
     for (let k: i32 = 0; k >= 0 && k < toI32(types.length) && k < toI32(offs.length); k += 1) {
       if (idx >= hdr || d > toI64(this.length)) {

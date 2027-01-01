@@ -5785,14 +5785,8 @@ const p384PointAdd = (
   q: P384ProjectivePoint,
   s: P384PointScratch
 ): void => {
-  const t0: u32[] = s.t0
-  const t1: u32[] = s.t1
-  const t2: u32[] = s.t2
-  const t3: u32[] = s.t3
-  const t4: u32[] = s.t4
-  const x3: u32[] = s.sum.x
-  const y3: u32[] = s.sum.y
-  const z3: u32[] = s.sum.z
+  const { t0, t1, t2, t3, t4 } = s
+  const { x: x3, y: y3, z: z3 } = s.sum
   p384FiatMul(t0, p.x, q.x) // 1
   p384FiatMul(t1, p.y, q.y)
   p384FiatMul(t2, p.z, q.z)
@@ -5845,13 +5839,8 @@ const p384PointAdd = (
  * by itself. `out` may be `p`.
  */
 const p384PointDouble = (out: P384ProjectivePoint, p: P384ProjectivePoint, s: P384PointScratch): void => {
-  const t0: u32[] = s.t0
-  const t1: u32[] = s.t1
-  const t2: u32[] = s.t2
-  const t3: u32[] = s.t3
-  const x3: u32[] = s.sum.x
-  const y3: u32[] = s.sum.y
-  const z3: u32[] = s.sum.z
+  const { t0, t1, t2, t3 } = s
+  const { x: x3, y: y3, z: z3 } = s.sum
   p384FiatMul(t0, p.x, p.x) // 1
   p384FiatMul(t1, p.y, p.y)
   p384FiatMul(t2, p.z, p.z)

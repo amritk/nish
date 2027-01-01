@@ -272,8 +272,7 @@ const tlsReadVector = (r: TlsReader, width: i32, min: i32, max: i32): i32 => {
   for (let k: i32 = 0; k < width; k++) {
     n = (n << 8) | tlsReadU8(r)
   }
-  const at: i32 = r.at
-  const end: i32 = r.end
+  const { at, end } = r
   // A width of at most 3 bytes reads at most 2^24 - 1, and a position is
   // never past `data.length`: the bounds refuse only a reader no caller opens.
   if (

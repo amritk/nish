@@ -1628,8 +1628,7 @@ export class ParseResult {
    * whole command line can fail.
    */
   finishWalk(): void {
-    const cli = this.cli
-    const at = this.at
+    const { cli, at } = this
     this.id = at.id
     this.path = at.path
     if (this.wantHelp && !(this.helpWord && this.badCommand)) {

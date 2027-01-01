@@ -953,8 +953,7 @@ export const hpackDecodeInteger = (c: HpackCursor, prefixBits: i32): i32 => {
     return HPACK_ERR_ARGUMENT
   }
   // A position outside the buffer is a cursor whose public `pos` a caller moved; it has nothing to read.
-  const buf: u8[] = c.buf
-  const at: i32 = c.pos
+  const { buf, pos: at } = c
   if (at >= c.end || at < 0 || at >= toI32(buf.length)) {
     return HPACK_ERR_TRUNCATED
   }
@@ -1076,8 +1075,7 @@ export const hpackEncodeStaticField = (
 export const hpackDecodeString = (h: HpackHuffman, c: HpackCursor, out: u8[]): i32 => {
   // A position or end outside the buffer is a cursor whose public `pos` a caller moved; it has nothing to
   // read.
-  const buf: u8[] = c.buf
-  const first: i32 = c.pos
+  const { buf, pos: first } = c
   if (first >= c.end || first < 0 || first >= toI32(buf.length)) {
     return HPACK_ERR_TRUNCATED
   }
@@ -1309,8 +1307,7 @@ export class HpackTable {
 
   /** Shifts the evicted prefix out of `entries`, and out of `bytes`, once it is half of either. */
   private compact(): void {
-    const entries: i32[] = this.entries
-    const bytes: u8[] = this.bytes
+    const { entries, bytes } = this
     const end: i32 = toI32(bytes.length)
     // A live entry starts inside `bytes`; were one not to, nothing of `bytes` would be shifted out.
     const oldest: i32 = this.count() > 0 ? this.startOf(this.first) : end
@@ -1745,8 +1742,7 @@ export class HpackDecoder {
 
   /** Empties the fields and gives each one's array back, emptied, to its class's pool, for the next block. */
   private clear(): void {
-    const names: u8[][] = this.names
-    const values: u8[][] = this.values
+    const { names, values } = this
     if (toI32(names.length) > 0 || toI32(values.length) > 0) {
       const work: HpackWork = this.working()
       hpackGiveBack(work, names)

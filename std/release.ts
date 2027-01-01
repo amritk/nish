@@ -506,8 +506,7 @@ export const releaseCacheParse = (text: string): ReleaseCache | null => {
   if (lines.length < 2 || lines.length > 3 || (lines.length === 3 && lines[2].length > 0)) {
     return null
   }
-  const head: string = lines[0]
-  const tail: string = lines[1]
+  const [head, tail] = lines
   if (head.length < 8 || tail.length < 7 || !head.startsWith("checked ") || !tail.startsWith("latest ")) {
     return null
   }

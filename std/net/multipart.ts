@@ -339,9 +339,7 @@ export class MultipartReader {
    * (`MULTIPART_OPEN`, `after` set past the LF); `MULTIPART_NONE` otherwise.
    */
   delimiterAt(at: i32, skip: i32): i32 {
-    const body: readonly u8[] = this.body
-    const delimiter: u8[] = this.delimiter
-    const length: i32 = this.length
+    const { body, delimiter, length } = this
     let i: i32 = at
     let k: i32 = skip
     while (k >= 0 && k < toI32(delimiter.length)) {
@@ -379,8 +377,7 @@ export class MultipartReader {
    * in `kind`; -1 when the body holds none.
    */
   find(from: i32): i32 {
-    const body: readonly u8[] = this.body
-    const length: i32 = this.length
+    const { body, length } = this
     let p: i32 = from
     while (p >= 0 && p < length && p < toI32(body.length)) {
       if (toI32(body[p]) === 13) {
@@ -401,8 +398,7 @@ export class MultipartReader {
    * Answers `MULTIPART_PART` or the code that refuses them.
    */
   readHeaders(at: i32): i32 {
-    const body: readonly u8[] = this.body
-    const length: i32 = this.length
+    const { body, length } = this
     this.name = ""
     this.filename = null
     this.contentType = "text/plain"
@@ -579,8 +575,7 @@ export const multipartFieldData = (body: u8[], boundary: string, name: string): 
     new MultipartLimits()
   )
   while (parts.next() === MULTIPART_PART) {
-    const start: i32 = parts.dataStart
-    const length: i32 = parts.dataLength
+    const { dataStart: start, dataLength: length } = parts
     const end: i64 = toI64(start) + toI64(length)
     if (parts.name === name && start >= 0 && length >= 0 && end <= toI64(body.length)) {
       return multipartCopy(body, start, toI32(end), false)

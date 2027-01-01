@@ -329,8 +329,7 @@ export class DnsClient {
   ready(token: i32, events: i32, nowNanos: i64): void {
     // `owns`, inline, so the slot it finds is the one indexed below. The
     // per-query arrays are all made `tokens()` long.
-    const fds: i32[] = this.fds
-    const fdState: DnsFd[] = this.fdState
+    const { fds, fdState } = this
     const slot: i64 = toI64(token) - toI64(this.tokenBase)
     const q: i32 = slot >= 0 && slot < toI64(fds.length) ? toI32(slot) : -1
     if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
@@ -450,8 +449,7 @@ export class DnsClient {
  * range test is never taken.
  */
 const dnsClientClose = (c: DnsClient, q: i32): void => {
-  const fds: i32[] = c.fds
-  const fdState: DnsFd[] = c.fdState
+  const { fds, fdState } = c
   if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
     return
   }
@@ -490,8 +488,7 @@ const dnsClientCount = (n: i32): i32 => (n < 2147483647 ? n + 1 : n)
  * outside the per-query arrays, which `pump` never passes.
  */
 const dnsClientTake = (c: DnsClient, q: i32, fd: i32, state: DnsFd): boolean => {
-  const fds: i32[] = c.fds
-  const fdState: DnsFd[] = c.fdState
+  const { fds, fdState } = c
   if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
     return false
   }
@@ -530,8 +527,7 @@ const dnsClientSendUdp = (c: DnsClient, q: i32, nowNanos: i64): void => {
   }
   // The core writes `meta[1]` with every send; a `meta` too short for it, or
   // a length outside `out`, never seen, fails the try as a short send would.
-  const meta: i32[] = c.meta
-  const out: u8[] = c.out
+  const { meta, out } = c
   const length: i32 = meta.length > 1 ? meta[1] : -1
   if (
     length < 0 ||
@@ -555,9 +551,7 @@ const dnsClientOpenTcp = (c: DnsClient, q: i32, nowNanos: i64): void => {
     netClose(fd)
     return
   }
-  const outputs: u8[][] = c.outputs
-  const outputLength: i32[] = c.outputLength
-  const outputSent: i32[] = c.outputSent
+  const { outputs, outputLength, outputSent } = c
   if (q >= toI32(outputs.length) || q >= toI32(outputLength.length) || q >= toI32(outputSent.length)) {
     dnsClientFail(c, q, nowNanos) // never taken: every per-query array is `tokens()` long
     return
@@ -624,9 +618,7 @@ const dnsClientWrite = (c: DnsClient, q: i32, fd: i32, nowNanos: i64): void => {
   while (true) {
     // Each call below may change what the fields hold, so each turn reads
     // them again.
-    const outputs: u8[][] = c.outputs
-    const outputLength: i32[] = c.outputLength
-    const outputSent: i32[] = c.outputSent
+    const { outputs, outputLength, outputSent } = c
     if (q >= toI32(outputs.length) || q >= toI32(outputLength.length) || q >= toI32(outputSent.length)) {
       return // never taken, as above
     }
@@ -674,8 +666,7 @@ const dnsClientWrite = (c: DnsClient, q: i32, fd: i32, nowNanos: i64): void => {
  */
 const dnsClientReadStream = (c: DnsClient, q: i32, fd: i32, hungUp: boolean, nowNanos: i64): void => {
   while (true) {
-    const fds: i32[] = c.fds
-    const fdState: DnsFd[] = c.fdState
+    const { fds, fdState } = c
     if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
       return // never taken: `ready` bounds `q` by the per-query arrays
     }

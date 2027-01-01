@@ -428,8 +428,7 @@ export class GrpcServer {
       this.close(r, GRPC_DEADLINE_EXCEEDED, "")
       return this.settled(r, before)
     }
-    const body: u8[] = r.body
-    const total: i32 = r.bodyLength
+    const { body, bodyLength: total } = r
     let at: i32 = c.readAt
     if (at < 0 || total < 0 || total < at || total > toI32(body.length)) {
       // A body length the request's own bytes do not hold: nothing here reads as a message.
@@ -981,8 +980,7 @@ export class GrpcServer {
 
   /** `GRPC_OK` when `r.body` is exactly one uncompressed length-prefixed message within `maxMessage`; otherwise the status to answer. */
   private framing(r: HttpServerRequest): i32 {
-    const n: i32 = r.bodyLength
-    const body: u8[] = r.body
+    const { bodyLength: n, body } = r
     if (n < GRPC_PREFIX || n > toI32(body.length)) {
       return GRPC_INTERNAL
     }

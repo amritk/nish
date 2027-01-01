@@ -1944,8 +1944,7 @@ export class TlsServer {
    * the share itself, and the application protocol.
    */
   private handleClientHello(length: i32): i32 {
-    const hello: TlsClientHelloView = this.hello
-    const data: u8[] = this.input
+    const { hello, input: data } = this
     tlsReadClientHello(hello, data, 4, length)
     if (hello.alert !== 0) {
       return hello.alert
@@ -2190,9 +2189,7 @@ export class TlsServer {
    * this hello names, or none when the hello names none (rows 4 and 5).
    */
   private ticketFits(): boolean {
-    const hello: TlsClientHelloView = this.hello
-    const opened: TlsTicketState = this.opened
-    const h: i32 = this.hashLength
+    const { hello, opened, hashLength: h } = this
     if (tlsSuiteHashLength(opened.suite) !== h || opened.pskLength !== h) {
       return false
     }
@@ -2221,9 +2218,7 @@ export class TlsServer {
     strikes: TlsTicketStrikes,
     now: i64
   ): i32 {
-    const hello: TlsClientHelloView = this.hello
-    const opened: TlsTicketState = this.opened
-    const data: u8[] = this.input
+    const { hello, opened, input: data } = this
     let chosen: i32 = -1
     using _scope = arena()
     for (let k: i32 = 0; k < hello.pskIdentityCount && k < TLS_SERVER_MAX_IDENTITIES; k++) {
@@ -2454,8 +2449,7 @@ export class TlsServer {
    * exchange runs on the share's last 32 bytes.
    */
   private exchangeKeys(): i32 {
-    const w: TlsExchangeWords = this.exchange
-    const share: u8[] = this.input
+    const { exchange: w, input: share } = this
     const p256: boolean = this.group === TLS_GROUP_SECP256R1
     const hybrid: boolean = this.group === TLS_GROUP_X25519MLKEM768
     let at: i32 = this.hello.x25519ShareAt
@@ -2560,8 +2554,7 @@ export class TlsServer {
    * CertificateVerify input: all in place, inside one arena block.
    */
   private writeServerFlight(): void {
-    const hello: TlsClientHelloView = this.hello
-    const h: i32 = this.hashLength
+    const { hello, hashLength: h } = this
     // Room for the messages first, outside the block, measured by writing
     // them over nothing; the constructor sized both buffers for these, so
     // neither grows.

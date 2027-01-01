@@ -529,9 +529,7 @@ const dnsAddSearch = (b: u8[], from: i32, to: i32, config: DnsConfig): void => {
   if (n > 0 && lastByte >= 0 && lastByte < toI32(b.length) && toI32(b[lastByte]) === DNS_DOT) {
     n -= 1
   }
-  const search: u8[] = config.search
-  const starts: i32[] = config.searchStart
-  const lengths: i32[] = config.searchLength
+  const { search, searchStart: starts, searchLength: lengths } = config
   const size: i32 = toI32(search.length)
   const count: i32 = config.searchCount
   if (count < 0) {
@@ -742,15 +740,11 @@ const dnsAddHostName = (b: u8[], from: i32, to: i32, entry: i32, hosts: DnsHosts
   if (n > 0 && lastByte >= 0 && lastByte < toI32(b.length) && toI32(b[lastByte]) === DNS_DOT) {
     n -= 1
   }
-  const names: u8[] = hosts.names
-  const starts: i32[] = hosts.nameStart
-  const lengths: i32[] = hosts.nameLength
-  const entries: i32[] = hosts.nameEntry
+  const { names, nameStart: starts, nameLength: lengths, nameEntry: entries } = hosts
   const size: i32 = toI32(names.length)
   // The parse reset both counts to 0 and only this moves them, inside their caps, so the
   // first two tests on `count` and `used` are never what drops a name.
-  const count: i32 = hosts.nameCount
-  const used: i32 = hosts.nameBytes
+  const { nameCount: count, nameBytes: used } = hosts
   if (
     count < 0 ||
     used < 0 ||
@@ -917,12 +911,14 @@ export const dnsHostsFind = (
   if (n > 0 && toI32(name.charCodeAt(n - 1)) === DNS_DOT) {
     n -= 1
   }
-  const addresses: u8[] = hosts.addresses
-  const names: u8[] = hosts.names
-  const starts: i32[] = hosts.nameStart
-  const lengths: i32[] = hosts.nameLength
-  const entries: i32[] = hosts.nameEntry
-  const count: i32 = hosts.nameCount
+  const {
+    addresses,
+    names,
+    nameStart: starts,
+    nameLength: lengths,
+    nameEntry: entries,
+    nameCount: count,
+  } = hosts
   const wantV4: boolean = qtype === DNS_TYPE_A
   let found: i32 = 0
   let last: i32 = -1

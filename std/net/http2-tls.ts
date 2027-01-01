@@ -446,8 +446,7 @@ export class Http2TlsServer {
     }
     const conn: Http2Connection = this.connections[slot]
     while (conn.wantsWrite()) {
-      const start: i32 = conn.outputStart
-      const end: i32 = conn.outputEnd
+      const { outputStart: start, outputEnd: end } = conn
       if (start < 0 || end < start) {
         break
       }

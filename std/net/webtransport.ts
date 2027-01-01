@@ -511,13 +511,7 @@ export class WebTransportWaiting {
     if (!this.drawSalt()) {
       return false
     }
-    const next: i32[] = this.next
-    const prev: i32[] = this.prev
-    const heads: i32[] = this.heads
-    const tails: i32[] = this.tails
-    const streams: i64[] = this.streams
-    const sessions: i64[] = this.sessions
-    const e: i32 = this.freeHead
+    const { next, prev, heads, tails, streams, sessions, freeHead: e } = this
     const b: i32 = this.bucket(session)
     // Every entry array has the room's size and both bucket arrays the bucket count, so only a full room fails here.
     if (
@@ -556,9 +550,7 @@ export class WebTransportWaiting {
    * @internal Called by `WebTransport` in this module; not for callers.
    */
   first(session: i64): i32 {
-    const heads: i32[] = this.heads
-    const next: i32[] = this.next
-    const sessions: i64[] = this.sessions
+    const { heads, next, sessions } = this
     const b: i32 = this.bucket(session)
     if (b < 0 || b >= toI32(heads.length)) {
       return WT_NONE
@@ -583,12 +575,7 @@ export class WebTransportWaiting {
    * @internal Called by `WebTransport` in this module; not for callers.
    */
   take(e: i32): i64 {
-    const next: i32[] = this.next
-    const prev: i32[] = this.prev
-    const heads: i32[] = this.heads
-    const tails: i32[] = this.tails
-    const streams: i64[] = this.streams
-    const sessions: i64[] = this.sessions
+    const { next, prev, heads, tails, streams, sessions } = this
     if (
       e < 0 ||
       e >= toI32(next.length) ||
@@ -997,8 +984,7 @@ export class WebTransport {
     if (expired > 0) {
       const i: i32 = expired - 1
       this.expiredCount = i
-      const ids: i64[] = this.expiredIds
-      const sessions: i32[] = this.expiredSessions
+      const { expiredIds: ids, expiredSessions: sessions } = this
       if (i < toI32(ids.length) && i < toI32(sessions.length)) {
         const w: WebTransportSession | null = this.at(sessions[i])
         if (w !== null) {
@@ -1341,8 +1327,7 @@ export class WebTransport {
     w.state = WtState.Open
     w.lastActive = this.now
     // The streams that waited for it are taken by the next calls of `next`, each with its WT_STREAM.
-    const list: i32[] = this.adoptions
-    const c: i32 = this.adoptCount
+    const { adoptions: list, adoptCount: c } = this
     if (this.waiting.first(id) >= 0 && c >= 0 && c < toI32(list.length)) {
       list[c] = w.index
       this.adoptCount = c + 1
@@ -1390,8 +1375,7 @@ export class WebTransport {
     if (this.capSession === w.index) {
       this.capSession = -1
     }
-    const free: i32[] = this.free
-    const c: i32 = this.freeCount
+    const { free, freeCount: c } = this
     if (c >= 0 && c < toI32(free.length)) {
       free[c] = w.index
       this.freeCount = c + 1
@@ -1614,9 +1598,7 @@ export class WebTransport {
       this.release(w)
       return
     }
-    const sessions: i32[] = this.expiredSessions
-    const ids: i64[] = this.expiredIds
-    const c: i32 = this.expiredCount
+    const { expiredSessions: sessions, expiredIds: ids, expiredCount: c } = this
     if (c >= 0 && c < toI32(sessions.length) && c < toI32(ids.length)) {
       sessions[c] = w.index
       ids[c] = id
@@ -1647,8 +1629,7 @@ export class WebTransport {
       const left: i64 = w.capLeft
       if (left < 0) {
         // The header, a byte at a time into the session's own buffer: it may be split across DATA frames.
-        const have: i32 = w.capHeadLen
-        const head: u8[] = w.capHead
+        const { capHeadLen: have, capHead: head } = w
         if (have < 0 || have >= toI32(head.length) || at < 0 || at >= toI32(bytes.length)) {
           return this.malformed(w, H3_DATAGRAM_ERROR)
         }
@@ -1664,8 +1645,7 @@ export class WebTransport {
           continue
         }
         w.capHeadLen = 0
-        const type: i64 = this.header.type
-        const length: i64 = this.header.length
+        const { type, length } = this.header
         if (type === WT_CAPSULE_CLOSE && (length < 4 || length > toI64(WT_REASON_STRIDE))) {
           return this.malformed(w, H3_DATAGRAM_ERROR)
         }

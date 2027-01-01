@@ -399,11 +399,7 @@ export class DnsResolver {
       return DNS_RESOLVE_BUSY
     }
     const a: i32 = l * 2
-    const state: i32[] = this.state
-    const answers: u8[][] = this.answers
-    const lookupAddresses: u8[][] = this.lookupAddresses
-    const lookupTtls: i32[][] = this.lookupTtls
-    const bases: u8[][] = this.bases
+    const { state, answers, lookupAddresses, lookupTtls, bases } = this
     // Each per-query array holds two entries per slot and each per-lookup one
     // holds one, so no part of this holds.
     if (
@@ -467,14 +463,16 @@ export class DnsResolver {
     }
     const nameLength: i32 = toI32(name.length)
     const absolute: boolean = nameLength > 0 && toI32(name.charCodeAt(nameLength - 1)) === 46
-    const baseLengths: i32[] = this.baseLength
-    const absolutes: boolean[] = this.absolute
-    const dotCounts: i32[] = this.dots
-    const candidate: i32[] = this.candidate
-    const fallback: i32[] = this.fallback
-    const candidates: i32[] = this.candidates
-    const lookupPort: i32[] = this.lookupPort
-    const lookupResult: i32[] = this.lookupResult
+    const {
+      baseLength: baseLengths,
+      absolute: absolutes,
+      dots: dotCounts,
+      candidate,
+      fallback,
+      candidates,
+      lookupPort,
+      lookupResult,
+    } = this
     if (
       l >= toI32(baseLengths.length) ||
       l >= toI32(absolutes.length) ||
@@ -551,9 +549,7 @@ export class DnsResolver {
     if (q < 0) {
       q = dnsResolverFirstPending(pending, 0, cursor)
     }
-    const queries: u8[][] = this.queries
-    const queryLength: i32[] = this.queryLength
-    const server: i32[] = this.server
+    const { queries, queryLength, server } = this
     // Every per-query array has the same length, so only `q < 0` (nothing
     // owed) takes this.
     if (
@@ -631,11 +627,7 @@ export class DnsResolver {
     ) {
       return DNS_ERR_ARGUMENT
     }
-    const state: i32[] = this.state
-    const server: i32[] = this.server
-    const queries: u8[][] = this.queries
-    const queryLength: i32[] = this.queryLength
-    const lookupPort: i32[] = this.lookupPort
+    const { state, server, queries, queryLength, lookupPort } = this
     const l: i32 = q / 2
     // The check above holds `q` to a query, and every per-query array (and
     // per-lookup one, by `q / 2`) is that long, so this never returns.
@@ -697,13 +689,7 @@ export class DnsResolver {
     if (!dnsResolverIsQuery(this, q) || len < 0 || len > toI32(buf.length)) {
       return DNS_ERR_ARGUMENT
     }
-    const state: i32[] = this.state
-    const streams: u8[][] = this.streams
-    const streamHave: i32[] = this.streamHave
-    const streamWant: i32[] = this.streamWant
-    const queries: u8[][] = this.queries
-    const queryLength: i32[] = this.queryLength
-    const lookupPort: i32[] = this.lookupPort
+    const { state, streams, streamHave, streamWant, queries, queryLength, lookupPort } = this
     const l: i32 = q / 2
     // The check above holds `q` to a query, and every per-query array (and
     // per-lookup one, by `q / 2`) is that long, so this never returns.
@@ -795,8 +781,7 @@ export class DnsResolver {
    * @param nowNanos The caller's monotonic clock now, in nanoseconds.
    */
   tick(nowNanos: i64): void {
-    const state: i32[] = this.state
-    const deadline: i64[] = this.deadline
+    const { state, deadline } = this
     let q: i32 = 0
     while (q < toI32(state.length) && q < toI32(deadline.length)) {
       if ((state[q] === DNS_Q_UDP || state[q] === DNS_Q_TCP) && deadline[q] <= nowNanos) {
@@ -815,8 +800,7 @@ export class DnsResolver {
    *   -1 when no try is in flight.
    */
   nextDeadlineNanos(): i64 {
-    const state: i32[] = this.state
-    const deadline: i64[] = this.deadline
+    const { state, deadline } = this
     let soonest: i64 = -1
     let q: i32 = 0
     while (q < toI32(state.length) && q < toI32(deadline.length)) {
@@ -869,9 +853,7 @@ export class DnsResolver {
     if (lookupState[lookup] !== DNS_L_DONE) {
       return DNS_RESOLVE_PENDING
     }
-    const lookupResult: i32[] = this.lookupResult
-    const lookupAddresses: u8[][] = this.lookupAddresses
-    const lookupTtls: i32[][] = this.lookupTtls
+    const { lookupResult, lookupAddresses, lookupTtls } = this
     // Every per-lookup array holds `maxLookups` slots, so this never returns.
     if (
       lookup >= toI32(lookupResult.length) ||
@@ -961,8 +943,7 @@ export class DnsResolver {
       return true
     }
     const a: i32 = lookup * 2
-    const state: i32[] = this.state
-    const outcome: i32[] = this.outcome
+    const { state, outcome } = this
     // Each lookup has two queries in both, so this never returns.
     if (a >= toI32(state.length) - 1 || a >= toI32(outcome.length) - 1) {
       return false
@@ -1169,8 +1150,7 @@ const dnsResolverFinish = (r: DnsResolver, l: i32, result: i32): void => {
 
 /** Marks lookup `l` done with `result`; every lookup is in both arrays. */
 const dnsResolverSetResult = (r: DnsResolver, l: i32, result: i32): void => {
-  const lookupState: i32[] = r.lookupState
-  const lookupResult: i32[] = r.lookupResult
+  const { lookupState, lookupResult } = r
   if (l >= 0 && l < toI32(lookupState.length) && l < toI32(lookupResult.length)) {
     lookupState[l] = DNS_L_DONE
     lookupResult[l] = result
@@ -1179,8 +1159,7 @@ const dnsResolverSetResult = (r: DnsResolver, l: i32, result: i32): void => {
 
 /** Stops query `q`, and owes the driver a close if a socket may be open for it. */
 const dnsResolverStop = (r: DnsResolver, q: i32): void => {
-  const state: i32[] = r.state
-  const pending: i32[] = r.pending
+  const { state, pending } = r
   // Every query is in both, so this never returns.
   if (q < 0 || q >= toI32(state.length) || q >= toI32(pending.length)) {
     return
@@ -1201,10 +1180,7 @@ const dnsResolverStop = (r: DnsResolver, q: i32): void => {
  * the file holds.
  */
 const dnsResolverGather = (r: DnsResolver, l: i32, v4: i32, v6: i32, fromServer: boolean): void => {
-  const lookupAddresses: u8[][] = r.lookupAddresses
-  const lookupTtls: i32[][] = r.lookupTtls
-  const answers: u8[][] = r.answers
-  const answerTtls: i32[][] = r.answerTtls
+  const { lookupAddresses, lookupTtls, answers, answerTtls } = r
   // A lookup is below maxLookups, at most 64, and has two queries in each
   // per-query array, so this never returns.
   if (
@@ -1270,11 +1246,7 @@ const dnsResolverGather = (r: DnsResolver, l: i32, v4: i32, v6: i32, fromServer:
  * other name is each suffix and then itself.
  */
 const dnsResolverNextCandidate = (r: DnsResolver, l: i32, nowNanos: i64): boolean => {
-  const candidate: i32[] = r.candidate
-  const candidates: i32[] = r.candidates
-  const absolute: boolean[] = r.absolute
-  const dots: i32[] = r.dots
-  const names: u8[][] = r.names
+  const { candidate, candidates, absolute, dots, names } = r
   // A lookup is below maxLookups, at most 64, with its two queries in
   // `names`, so this never returns.
   if (
@@ -1332,8 +1304,7 @@ const dnsResolverNextCandidate = (r: DnsResolver, l: i32, nowNanos: i64): boolea
  * bytes.
  */
 const dnsResolverCandidate = (r: DnsResolver, l: i32, suffix: i32, out: u8[]): i32 => {
-  const bases: u8[][] = r.bases
-  const baseLengths: i32[] = r.baseLength
+  const { bases, baseLength: baseLengths } = r
   // Every lookup has a base, and `start` keeps its length under 255, so
   // this never returns.
   if (l < 0 || l >= toI32(bases.length) || l >= toI32(baseLengths.length)) {
@@ -1350,9 +1321,7 @@ const dnsResolverCandidate = (r: DnsResolver, l: i32, suffix: i32, out: u8[]): i
     i += 1
   }
   if (suffix >= 0) {
-    const starts: i32[] = r.config.searchStart
-    const lengths: i32[] = r.config.searchLength
-    const search: u8[] = r.config.search
+    const { searchStart: starts, searchLength: lengths, search } = r.config
     // A suffix is one of the config's domains, inside its 256-byte
     // DNS_MAX_SEARCH_BYTES buffer, so this never returns.
     if (suffix >= toI32(starts.length) || suffix >= toI32(lengths.length)) {
@@ -1420,10 +1389,7 @@ const dnsResolverCandidate = (r: DnsResolver, l: i32, suffix: i32, out: u8[]): i
  * server.
  */
 const dnsResolverBegin = (r: DnsResolver, q: i32, length: i32, qtype: i32, nowNanos: i64): void => {
-  const hops: i32[] = r.hops
-  const nameLength: i32[] = r.nameLength
-  const names: u8[][] = r.names
-  const starts: u8[][] = r.starts
+  const { hops, nameLength, names, starts } = r
   // A query is below 2 * maxLookups, these arrays' length, so this never returns.
   if (
     q < 0 ||
@@ -1450,13 +1416,7 @@ const dnsResolverBegin = (r: DnsResolver, q: i32, length: i32, qtype: i32, nowNa
 
 /** Writes query `q`'s bytes for its current name and `qtype`, ID 0 until it is sent, and sends it to the first server. */
 const dnsResolverAsk = (r: DnsResolver, q: i32, qtype: i32, nowNanos: i64): void => {
-  const queries: u8[][] = r.queries
-  const names: u8[][] = r.names
-  const nameLength: i32[] = r.nameLength
-  const queryLength: i32[] = r.queryLength
-  const nxdomain: boolean[] = r.nxdomain
-  const server: i32[] = r.server
-  const round: i32[] = r.round
+  const { queries, names, nameLength, queryLength, nxdomain, server, round } = r
   // As in dnsResolverBegin: never taken.
   if (
     q < 0 ||
@@ -1514,11 +1474,7 @@ const dnsResolverAsk = (r: DnsResolver, q: i32, qtype: i32, nowNanos: i64): void
 
 /** Owes the driver a send of query `q` to its current server over `how`, with a deadline `timeout` seconds after `nowNanos`. */
 const dnsResolverSend = (r: DnsResolver, q: i32, how: i32, nowNanos: i64): void => {
-  const state: i32[] = r.state
-  const pending: i32[] = r.pending
-  const streamHave: i32[] = r.streamHave
-  const streamWant: i32[] = r.streamWant
-  const deadline: i64[] = r.deadline
+  const { state, pending, streamHave, streamWant, deadline } = r
   // As in dnsResolverBegin: never taken.
   if (
     q < 0 ||
@@ -1571,8 +1527,7 @@ const dnsResolverDeadline = (nowNanos: i64, timeout: i32): i64 => {
  */
 const dnsResolverServerFailed = (r: DnsResolver, q: i32, nowNanos: i64): void => {
   r.serverFailures = dnsResolverCount(r.serverFailures)
-  const server: i32[] = r.server
-  const round: i32[] = r.round
+  const { server, round } = r
   // As in dnsResolverBegin: never taken.
   if (q < 0 || q >= toI32(server.length) || q >= toI32(round.length)) {
     return
@@ -1596,14 +1551,7 @@ const dnsResolverServerFailed = (r: DnsResolver, q: i32, nowNanos: i64): void =>
  * failure of the server.
  */
 const dnsResolverAnswer = (r: DnsResolver, q: i32, status: i32, nowNanos: i64): void => {
-  const reply: DnsReply = r.reply
-  const nxdomain: boolean[] = r.nxdomain
-  const answers: u8[][] = r.answers
-  const answerTtls: i32[][] = r.answerTtls
-  const hops: i32[] = r.hops
-  const names: u8[][] = r.names
-  const nameLength: i32[] = r.nameLength
-  const starts: u8[][] = r.starts
+  const { reply, nxdomain, answers, answerTtls, hops, names, nameLength, starts } = r
   // As in dnsResolverBegin: never taken.
   if (
     q < 0 ||
@@ -1715,12 +1663,7 @@ const dnsResolverSameName = (a: u8[], b: u8[]): boolean => {
  * when no later candidate answers.
  */
 const dnsResolverDone = (r: DnsResolver, q: i32, outcome: i32, nowNanos: i64): void => {
-  const state: i32[] = r.state
-  const pending: i32[] = r.pending
-  const outcomes: i32[] = r.outcome
-  const nxdomain: boolean[] = r.nxdomain
-  const fallback: i32[] = r.fallback
-  const candidate: i32[] = r.candidate
+  const { state, pending, outcome: outcomes, nxdomain, fallback, candidate } = r
   // A query is below 2 * maxLookups, the per-query arrays' even length, and
   // its lookup below maxLookups, the others', so this never returns.
   if (q < 0 || q >= toI32(state.length) || q >= toI32(pending.length) || q >= toI32(outcomes.length)) {

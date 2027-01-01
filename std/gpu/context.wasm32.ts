@@ -136,8 +136,7 @@ export class GpuContext {
     this.height = height
     this.vsync = vsync
     this.windowed = windowed
-    const d = this.device
-    const s = this.surface
+    const { device: d, surface: s } = this
     this.configured = s !== 0 && d !== 0 && gpuSurfaceConfigure(s, d, width, height) === 0
   }
 
@@ -234,8 +233,7 @@ export class GpuContext {
     }
     this.width = toU32(width)
     this.height = toU32(height)
-    const s = this.surface
-    const d = this.device
+    const { surface: s, device: d } = this
     if (s === 0 || d === 0) {
       return Ok(true)
     }

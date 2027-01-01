@@ -196,8 +196,7 @@ export class QuicDatagramQueue {
    */
   deferOldest(): void {
     const entries: i32 = toI32(this.lengths.length)
-    const count: i32 = this.count
-    const head: i32 = this.head
+    const { count, head } = this
     // `head` is an entry whenever `count` is 1 or more; the test says so for the bounds proof.
     if (count < 2 || head < 0 || head >= entries) {
       return

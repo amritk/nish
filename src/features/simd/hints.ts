@@ -118,8 +118,7 @@ const summedInto = (ctx: CheckContext, expr: Node, array: Local, counter: Local)
   if (expr.text !== "=" || value.kind !== NodeKind.Binary || value.text !== "+") {
     return null
   }
-  const left = value.children[0]
-  const right = value.children[1]
+  const [left, right] = value.children
   let added: Node | null = null
   if (binds(ctx, left, acc)) {
     added = right
@@ -141,8 +140,7 @@ const checkSearch = (ctx: CheckContext, loop: Node, test: Node, array: Local, co
   if (cond.kind !== NodeKind.Binary || cond.text !== "===") {
     return
   }
-  const left = cond.children[0]
-  const right = cond.children[1]
+  const [left, right] = cond.children
   let needle: Node | null = null
   let element = left
   if (isElementAt(ctx, left, array, counter)) {

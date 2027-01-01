@@ -474,8 +474,7 @@ const foldedText = (walk: Walk, node: Node, type: i32): string | null => {
     return negated ?? `${node.text}${x}`
   }
   if (node.kind === NodeKind.Binary && node.children.length === 2 && !isCompound(node.text)) {
-    const left = node.children[0]
-    const right = node.children[1]
+    const [left, right] = node.children
     const a = foldedText(walk, left, type)
     const b = foldedText(walk, right, type)
     if (a === null || b === null) {
@@ -794,8 +793,7 @@ const callRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   if (node.children.length !== 2) {
     return null
   }
-  const callee = node.children[0]
-  const args = node.children[1]
+  const [callee, args] = node.children
   if (callee.kind === NodeKind.Ident && walk.program.nodeCallees[node.id] === null) {
     const name =
       walk.program.nodeBuiltins[node.id].length > 0 ? walk.program.nodeBuiltins[node.id] : callee.text
@@ -974,8 +972,7 @@ const provenIndex = (walk: Walk, node: Node, operands: Operands): void => {
  * its `n` and a negative zero as `-0`.
  */
 const printed = (walk: Walk, node: Node, operands: Operands): string | null => {
-  const callee = node.children[0]
-  const args = node.children[1]
+  const [callee, args] = node.children
   if ((callee.text !== "log" && callee.text !== "error") || args.children.length !== 1) {
     return null
   }

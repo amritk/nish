@@ -342,10 +342,7 @@ export class GrantVerifier {
     const port: i32 = json.find("port")
     const expires: i32 = json.find("expiresAt")
     // `find` answers a member below `count`, a row of every array here; the checks say so to the prover.
-    const kind: i32[] = json.kind
-    const integer: i64[] = json.integer
-    const valueStart: i32[] = json.valueStart
-    const valueLength: i32[] = json.valueLength
+    const { kind, integer, valueStart, valueLength } = json
     if (
       host < 0 ||
       port < 0 ||

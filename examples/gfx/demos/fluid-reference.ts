@@ -231,10 +231,7 @@ const reach = (px: f64, py: f64, ax: f64, ay: f64, abx: f64, aby: f64, long: f64
  * @param state 1 when the state is dens0's second grid, else 0
  */
 export const fluidSplat = (g: FluidGrid, stir: Float64Array, state: f64): void => {
-  const nx = g.nx
-  const ny = g.ny
-  const dnx = g.dnx
-  const dny = g.dny
+  const { nx, ny, dnx, dny } = g
   if (stir.length < FLUID_STIR || !usable(nx, ny) || !usable(dnx, dny)) {
     return
   }
@@ -294,8 +291,7 @@ const spinAt = (g: FluidGrid, x: i32, y: i32, own: f64): f64 =>
  * @param state 1 when the state is dens0's second grid, else 0
  */
 export const fluidAdvectVel = (g: FluidGrid, dt: f64, state: f64): void => {
-  const nx = g.nx
-  const ny = g.ny
+  const { nx, ny } = g
   if (!usable(nx, ny)) {
     return
   }
@@ -344,8 +340,7 @@ const curlAt = (field: Float32Array, nx: i32, ny: i32, x: i32, y: i32): f64 => {
  * @param g the grid
  */
 export const fluidDivergence = (g: FluidGrid): void => {
-  const nx = g.nx
-  const ny = g.ny
+  const { nx, ny } = g
   if (!usable(nx, ny)) {
     return
   }
@@ -365,8 +360,7 @@ export const fluidDivergence = (g: FluidGrid): void => {
  * @param colour the dispatch's u[0].w
  */
 export const fluidRelax = (g: FluidGrid, colour: f64): void => {
-  const nx = g.nx
-  const ny = g.ny
+  const { nx, ny } = g
   if (!usable(nx, ny)) {
     return
   }
@@ -396,8 +390,7 @@ export const fluidRelax = (g: FluidGrid, colour: f64): void => {
  * @param g the grid
  */
 export const fluidProject = (g: FluidGrid): void => {
-  const nx = g.nx
-  const ny = g.ny
+  const { nx, ny } = g
   if (!usable(nx, ny)) {
     return
   }
@@ -426,10 +419,7 @@ export const fluidProject = (g: FluidGrid): void => {
  * @param state 1 when the state is dens0's second grid, else 0
  */
 export const fluidAdvectDens = (g: FluidGrid, dt: f64, state: f64): void => {
-  const nx = g.nx
-  const ny = g.ny
-  const dnx = g.dnx
-  const dny = g.dny
+  const { nx, ny, dnx, dny } = g
   if (!usable(nx, ny) || !usable(dnx, dny)) {
     return
   }
@@ -474,8 +464,7 @@ export const fluidAdvectDens = (g: FluidGrid, dt: f64, state: f64): void => {
  * @param state 1 when the state is dens0's second grid, else 0
  */
 export const fluidCorrectDens = (g: FluidGrid, dt: f64, state: f64): void => {
-  const dnx = g.dnx
-  const dny = g.dny
+  const { dnx, dny } = g
   if (!usable(dnx, dny)) {
     return
   }
@@ -505,8 +494,7 @@ export const fluidCorrectDens = (g: FluidGrid, dt: f64, state: f64): void => {
  * @returns the root mean square divergence, 0 for an empty grid
  */
 export const fluidDivergenceRms = (g: FluidGrid, field: Float32Array): f64 => {
-  const nx = g.nx
-  const ny = g.ny
+  const { nx, ny } = g
   if (!usable(nx, ny)) {
     return 0.0
   }

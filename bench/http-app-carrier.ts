@@ -491,10 +491,8 @@ class Bench {
 
   /** `GET /id/:id?name=<name>`: answers `<id> <name>`, the name empty when the query has none. */
   query(conn: Http1Connection): void {
-    const head: u8[] = conn.parser.head
-    const end: i32 = conn.parser.targetEnd
-    const idStart: i32 = this.params[0]
-    const path: i32 = this.params[1]
+    const { head, targetEnd: end } = conn.parser
+    const [idStart, path] = this.params
     // The first `name` parameter's value; empty when there is none.
     let nameStart: i32 = path
     let nameEnd: i32 = path

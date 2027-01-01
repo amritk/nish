@@ -131,9 +131,7 @@ export class BufferPool {
     }
     // A local copy is what lets the prover see that `made + 1` stays below
     // the ceiling once the test has passed.
-    const made: i32 = this.made
-    const ceiling: i32 = this.ceiling
-    const size: i32 = this.size
+    const { made, ceiling, size } = this
     if (made >= ceiling || size < 0) {
       return null
     }

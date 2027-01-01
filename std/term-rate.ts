@@ -630,8 +630,7 @@ export class RateController {
       return
     }
     const size: i32 = bytes > 0 ? bytes : 0
-    const sent: f64[] = this.sentMs
-    const sizes: i32[] = this.sentBytes
+    const { sentMs: sent, sentBytes: sizes } = this
     const length: i32 = toI32(sent.length)
     const head: i32 = this.head
     if (head > 0 && head >= length - head) {
@@ -679,9 +678,7 @@ export class RateController {
       this.stale = stale - 1
       return
     }
-    const head: i32 = this.head
-    const sentAt: f64[] = this.sentMs
-    const sizes: i32[] = this.sentBytes
+    const { head, sentMs: sentAt, sentBytes: sizes } = this
     if (head < 0 || head >= toI32(sentAt.length) || head >= toI32(sizes.length)) {
       // No frame waiting: a stray answer.
       return
@@ -730,8 +727,7 @@ export class RateController {
     }
     if (bytes > 0.0 && rtt > rateMinBusyMs) {
       // Whatever the latency and however late the answer was read, the bytes took no longer than the whole trip.
-      const floors: f64[] = this.floorPerSec
-      const next: i32 = this.floorNext
+      const { floorPerSec: floors, floorNext: next } = this
       if (toI32(floors.length) < rateTripCount) {
         floors.push((bytes * 1000.0) / rtt)
       } else if (next >= 0 && next < toI32(floors.length)) {
@@ -754,8 +750,7 @@ export class RateController {
    * down to their round trip.
    */
   private measureTrip(rtt: f64, bytes: f64): void {
-    const trips: f64[] = this.tripMs
-    const sizes: f64[] = this.tripBytes
+    const { tripMs: trips, tripBytes: sizes } = this
     // The quickest trip's values are kept as found, so no index outlives the loop's bound.
     let quickest: i32 = -1
     let otherMs: f64 = 0.0
@@ -777,9 +772,7 @@ export class RateController {
       }
     }
     // Read again after `measureRate`: facts end at a call.
-    const kept: f64[] = this.tripMs
-    const keptBytes: f64[] = this.tripBytes
-    const next: i32 = this.tripNext
+    const { tripMs: kept, tripBytes: keptBytes, tripNext: next } = this
     if (toI32(kept.length) < rateTripCount) {
       kept.push(rtt)
       keptBytes.push(bytes)
@@ -851,8 +844,7 @@ export class RateController {
    */
   private leastLatency(): f64 {
     let least: f64 = -1.0
-    const trips: f64[] = this.tripMs
-    const sizes: f64[] = this.tripBytes
+    const { tripMs: trips, tripBytes: sizes } = this
     // The lists grow together; bounding by both lets the prover see each index.
     for (let i: i32 = 0; i < toI32(trips.length) && i < toI32(sizes.length); i++) {
       const bytes: f64 = sizes[i]
@@ -916,8 +908,7 @@ export class RateController {
     if (this.haveRtt) {
       let rtt: f64 = this.rttMs
       // A frame waits exactly when `head` is inside the queue; tested on locals so the prover sees the index.
-      const sent: f64[] = this.sentMs
-      const head: i32 = this.head
+      const { sentMs: sent, head } = this
       if (head >= 0 && head < toI32(sent.length) && nowMs - sent[head] > rtt) {
         rtt = nowMs - sent[head]
       }
@@ -1157,8 +1148,7 @@ export const drawStatsOverlay = (screen: Screen, stats: TermStats, corner: i32):
   const below: boolean = corner === CORNER_BOTTOM_LEFT || corner === CORNER_BOTTOM_RIGHT
   // The screen's size in locals, which the prover keeps facts on; each row is worked out apart, so no sum can overflow.
   // Both widths are lengths and so never negative: the two tests only let the prover see the difference fit.
-  const screenWidth: i32 = screen.width
-  const screenHeight: i32 = screen.height
+  const { width: screenWidth, height: screenHeight } = screen
   const x: i32 = right && width >= 0 && screenWidth >= 0 && screenWidth > width ? screenWidth - width : 0
   const y: i32 = below && screenHeight > 2 ? screenHeight - 2 : 0
   const next: i32 = below && screenHeight > 2 ? screenHeight - 1 : 1

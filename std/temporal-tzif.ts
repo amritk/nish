@@ -217,8 +217,7 @@ const tzifRuleDay = (r: TzifRuleDate, ys: i32): integer<0, 300001000> => {
     const zero: i32 = jan1 + a
     return zero >= 0 && zero <= 300001000 ? zero : 0
   }
-  const rw: i32 = r.w
-  const rd: i32 = r.d
+  const { w: rw, d: rd } = r
   const m: integer<0, 12> = ra >= 0 && ra <= 12 ? ra : 0
   const w: integer<0, 5> = rw >= 0 && rw <= 5 ? rw : 0
   const d: integer<0, 6> = rd >= 0 && rd <= 6 ? rd : 0
@@ -939,13 +938,7 @@ const tzifReadData = (
   version: i32,
   rule: TzifRule | null
 ): TzifZone | null => {
-  const ht: i32 = h.timecnt
-  const hy: i32 = h.typecnt
-  const hc: i32 = h.charcnt
-  const hl: i32 = h.leapcnt
-  const hs: i32 = h.isstdcnt
-  const hu: i32 = h.isutcnt
-  const hd: i32 = h.data
+  const { timecnt: ht, typecnt: hy, charcnt: hc, leapcnt: hl, isstdcnt: hs, isutcnt: hu, data: hd } = h
   // tzifReadHeader checked these and that the block fits in the file, so the
   // narrowing never falls back.
   const timecnt: integer<0, 1048576> = ht >= 0 && ht <= 1048576 ? ht : 0

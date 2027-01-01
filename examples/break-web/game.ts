@@ -263,8 +263,7 @@ export const draw = (alpha: f64, frameMs: f64): void => {
   if (run === null) {
     return
   }
-  const d: BreakDirector = run.director
-  const fb: Framebuffer = run.fb
+  const { director: d, fb } = run
   if (frameMs > 0.0 && frameMs < 1000.0) {
     run.frameMs = run.frameMs + (frameMs - run.frameMs) * 0.1
     // Whole nanoseconds a frame, added in f64: exact for the first 2^53 ns

@@ -752,8 +752,7 @@ const heldNamed = (held: FunctionSig[], alive: boolean[], name: string): boolean
 /** The function whose forward is the call at `node` into `callee` (`preconditionForward`), or null. */
 const forwardHolder = (holders: FunctionSig[], node: Node, callee: string): FunctionSig | null => {
   for (const sig of holders) {
-    const forward = sig.preconditionForward
-    const target = sig.preconditionTarget
+    const { preconditionForward: forward, preconditionTarget: target } = sig
     if (forward !== null && forward === node && target !== null && target.name === callee) {
       return sig
     }
@@ -1409,8 +1408,7 @@ const refuseSite = (
   if (site.proven || isAllowed(site)) {
     return false
   }
-  const node = site.node
-  const reaches = site.reaches
+  const { node, reaches } = site
   if (site.kind === PANIC_CALL) {
     // A callee in the scope, or one whose first site is in a function of the
     // scope (a callback the call instantiates), is refused at that site.

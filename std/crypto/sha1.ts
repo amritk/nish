@@ -188,9 +188,7 @@ export class Sha1 {
     if (at < 0 || at > toI32(out.length) - SHA1_SIZE) {
       return false
     }
-    const h: u32[] = this.h
-    const w: u32[] = this.w
-    const last: u8[] = this.last
+    const { h, w, last } = this
     sha1Begin(h)
     // Whole blocks straight from `data`, then the tail and its padding (§5.1.1)
     // in one or two blocks of `last`.
@@ -227,9 +225,7 @@ export class Sha1 {
 export const sha1 = (data: u8[]): u8[] => {
   const out: u8[] = new Array<u8>(SHA1_SIZE)
   const hasher: Sha1 = new Sha1()
-  const h: u32[] = hasher.h
-  const w: u32[] = hasher.w
-  const last: u8[] = hasher.last
+  const { h, w, last } = hasher
   const room: i32 = toI32(last.length)
   sha1Begin(h)
   const n: number = data.length

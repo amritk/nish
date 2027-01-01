@@ -485,8 +485,7 @@ export class YamlJsonLoader {
   private quickCount(lo: i32, root: i32): i32 {
     const stream: YamlStream = this.stream
     const kinds: u8[] = stream.kinds
-    const cap: i32 = this.cap
-    const over: i32 = this.over
+    const { cap, over } = this
     if (lo < 0 || root < lo || root >= toI32(kinds.length) || root >= stream.top) {
       return over
     }
@@ -494,11 +493,7 @@ export class YamlJsonLoader {
     while (toI32(sizes.length) <= root) {
       sizes.push(0)
     }
-    const firsts: i32[] = stream.firsts
-    const counts: i32[] = stream.counts
-    const kids: i32[] = stream.kids
-    const top: i32 = stream.top
-    const merging: boolean = stream.merge
+    const { firsts, counts, kids, top, merge: merging } = stream
     for (let n: i32 = lo; n <= root && n < toI32(kinds.length); n += 1) {
       const kind: i32 = toI32(kinds[n])
       let total: i32 = 1
@@ -683,8 +678,7 @@ export class YamlJsonLoader {
 
   /** The failure for text past `byteCap`, stored for node `n`. */
   private tooMuchText(n: i32): i32 {
-    const stream: YamlStream = this.stream
-    const a: i32 = this.copying
+    const { stream, copying: a } = this
     if (a >= 0) {
       return this.fail(YAML_JSON_ERR_EXPANSION, stream.start(a), stream.end(a))
     }
@@ -693,8 +687,7 @@ export class YamlJsonLoader {
 
   /** A scalar's value, by its core-schema type. */
   private buildScalar(at: i32): JsonValue {
-    const stream: YamlStream = this.stream
-    const doc: JsonDocument = this.doc
+    const { stream, doc } = this
     // A quoted or block scalar with no properties is a string, as `type`
     // would resolve it, with no tag to read; anything else asks `type`.
     const style: i32 = stream.style(at)
@@ -741,8 +734,7 @@ export class YamlJsonLoader {
   private storeScalar(at: i32, style: i32): i32 {
     const stream: YamlStream = this.stream
     if (style === YAML_PLAIN || style === YAML_SINGLE_QUOTED || style === YAML_DOUBLE_QUOTED) {
-      const firsts: i32[] = stream.firsts
-      const counts: i32[] = stream.counts
+      const { firsts, counts } = stream
       if (at >= 0 && at < toI32(firsts.length) && at < toI32(counts.length)) {
         let stop: i32 = -1
         if (style === YAML_SINGLE_QUOTED) {
@@ -896,8 +888,7 @@ export class YamlJsonLoader {
 
   /** A sequence's array, each entry built in turn. */
   private buildSeq(at: i32, depth: i32): JsonValue {
-    const stream: YamlStream = this.stream
-    const doc: JsonDocument = this.doc
+    const { stream, doc } = this
     const a: JsonValue = doc.newArray()
     if (a < 0) {
       return this.fail(a, stream.start(at), stream.end(at))
@@ -931,8 +922,7 @@ export class YamlJsonLoader {
    * repeats settled; then each value is built and added.
    */
   private buildMap(at: i32, depth: i32): JsonValue {
-    const stream: YamlStream = this.stream
-    const doc: JsonDocument = this.doc
+    const { stream, doc } = this
     const pairs: i32 = stream.count(at)
     let own: boolean = stream.uniqueKeys
     let merges: boolean = false
@@ -981,9 +971,7 @@ export class YamlJsonLoader {
     if (base >= 0 && top >= base) {
       doc.reserve(ox, top - base)
     }
-    const keys: string[] = this.entryKeys
-    const entryPairs: i32[] = this.entryPairs
-    const values: i32[] = this.entryValues
+    const { entryKeys: keys, entryPairs, entryValues: values } = this
     // The three arrays grow together and hold every entry below `entryTop`,
     // so the bounds on `e` past `top` never stop the loop early.
     for (
@@ -1026,8 +1014,7 @@ export class YamlJsonLoader {
    * stored from its node as `keyText` spells it, after its value is built.
    */
   private buildOwnMap(at: i32, pairs: i32, depth: i32): JsonValue {
-    const stream: YamlStream = this.stream
-    const doc: JsonDocument = this.doc
+    const { stream, doc } = this
     const o: JsonValue = doc.newObject()
     if (o < 0) {
       return this.fail(o, stream.start(at), stream.end(at))
@@ -1036,9 +1023,7 @@ export class YamlJsonLoader {
     doc.reserve(ox, pairs)
     // `buildMap` found every pair's key, so each child is a pair, whose key
     // and value are its `firsts` and `counts`, as `key` and `value` read them.
-    const kids: i32[] = stream.kids
-    const firsts: i32[] = stream.firsts
-    const counts: i32[] = stream.counts
+    const { kids, firsts, counts } = stream
     const first: i32 = yamlJsonAt(firsts, at)
     for (let i: i32 = 0; i < pairs; i += 1) {
       const pair: i32 = yamlJsonAtPlus(kids, first, i)
@@ -1143,8 +1128,7 @@ export class YamlJsonLoader {
    * `false`, when the budget does not hold them, is an expansion.
    */
   private spendMerges(n: i32): boolean {
-    const nodes: i32 = this.mergeNodes
-    const room: i32 = this.mergeRoom
+    const { mergeNodes: nodes, mergeRoom: room } = this
     if (n < 0 || nodes < 0 || room < 0) {
       return false
     }
@@ -1223,10 +1207,7 @@ export class YamlJsonLoader {
       }
       return 0
     }
-    const e: i32 = this.entryTop
-    const keys: string[] = this.entryKeys
-    const pairs: i32[] = this.entryPairs
-    const values: i32[] = this.entryValues
+    const { entryTop: e, entryKeys: keys, entryPairs: pairs, entryValues: values } = this
     if (e >= 0 && e < toI32(keys.length) && e < toI32(pairs.length) && e < toI32(values.length)) {
       keys[e] = key
       pairs[e] = pair

@@ -402,8 +402,7 @@ export class TlsTcpServer {
    * index, so the bounds proof sees it.
    */
   private live(slot: i32): TlsRecordServer | null {
-    const fds: i32[] = this.fds
-    const conns: TlsRecordServer[] = this.connections
+    const { fds, connections: conns } = this
     if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(conns.length) || fds[slot] < 0) {
       return null
     }
@@ -443,9 +442,7 @@ export class TlsTcpServer {
    * every slot it answers.
    */
   private mark(slot: i32, fd: i32, now: i64): boolean {
-    const fds: i32[] = this.fds
-    const lingered: i32[] = this.lingered
-    const lastActive: i64[] = this.lastActive
+    const { fds, lingered, lastActive } = this
     if (
       slot < 0 ||
       slot >= toI32(fds.length) ||
@@ -654,8 +651,7 @@ export class TlsTcpServer {
     }
     const fd: i32 = this.fd(slot)
     while (true) {
-      const start: i32 = conn.outputStart
-      const end: i32 = conn.outputEnd
+      const { outputStart: start, outputEnd: end } = conn
       if (end <= start) {
         break
       }
@@ -1046,8 +1042,7 @@ export class TlsTcpServer {
    * outside the clock's range cannot overflow it.
    */
   private idle(slot: i32, now: i64, limit: i64): boolean {
-    const fds: i32[] = this.fds
-    const lastActive: i64[] = this.lastActive
+    const { fds, lastActive } = this
     if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(lastActive.length) || fds[slot] < 0) {
       return false
     }
@@ -1317,8 +1312,7 @@ export class TlsTcpClient {
     }
     const conn: TlsRecordClient = this.conn
     while (true) {
-      const start: i32 = conn.outputStart
-      const end: i32 = conn.outputEnd
+      const { outputStart: start, outputEnd: end } = conn
       if (end <= start) {
         break
       }
