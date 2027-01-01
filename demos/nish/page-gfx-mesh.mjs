@@ -99,7 +99,11 @@ const readShader = (s, id) => {
  */
 export const createGfxMeshes = ({ device, memory, layout }) => {
   const usage = globalThis.GPUBufferUsage ?? { INDEX: 0x10, VERTEX: 0x20, COPY_DST: 0x8 };
-  /** Each `{ floats, count, vertices, indices, sentFloats, sentIndices, largest }`. */
+  /**
+   * Each `{ floats, count, vertices, indices, moving, sentFloats, sentIndices, largest }`.
+   * A moving mesh is written at any float in any frame. Its buffer starts as
+   * zeroes, so all its floats count as sent.
+   */
   const meshes = [];
   const buffers = [];
   const strides = new Array(MAX_SHADERS).fill(null);
@@ -142,7 +146,7 @@ export const createGfxMeshes = ({ device, memory, layout }) => {
     make(floats, count, flags) {
       const words = Math.ceil(count / 2);
       const ok =
-        flags === 0 &&
+        within(flags, 0, 1) &&
         meshes.length < MAX_MESHES &&
         within(floats, 1, MAX_MESH_FLOATS - heldFloats) &&
         within(count, 1, (MAX_MESH_WORDS - heldWords) * 2);
@@ -152,14 +156,17 @@ export const createGfxMeshes = ({ device, memory, layout }) => {
       const indices = placeIndices(words * 4);
       heldFloats += floats;
       heldWords += words;
-      return meshes.push({ floats, count, vertices, indices, sentFloats: 0, sentIndices: 0, largest: 0 });
+      const moving = flags === 1;
+      const sentFloats = moving ? floats : 0;
+      return meshes.push({ floats, count, vertices, indices, moving, sentFloats, sentIndices: 0, largest: 0 });
     },
     vertices(id, to, ptr, at, n) {
       const m = meshes[id];
-      const from = m && window(Float32Array, ptr, at, n, to, m.sentFloats, m.floats);
+      const start = m?.moving ? to >>> 0 : m?.sentFloats;
+      const from = m && window(Float32Array, ptr, at, n, to, start, m.floats);
       if (!from) return 0;
-      device.queue.writeBuffer(m.vertices.buffer, m.vertices.at + m.sentFloats * 4, from);
-      m.sentFloats += n;
+      device.queue.writeBuffer(m.vertices.buffer, m.vertices.at + start * 4, from);
+      if (!m.moving) m.sentFloats += n;
       return 1;
     },
     // A write is a multiple of 4 bytes, so only a mesh's last window may be

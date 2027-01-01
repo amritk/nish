@@ -28,6 +28,8 @@ import {
   gfxDrawMesh,
   gfxFrameUniform,
   gfxMesh,
+  gfxMeshMoving,
+  gfxMeshWrite,
   gfxShaderFrom,
 } from "nish/gfx/mesh";
 ```
@@ -78,6 +80,18 @@ Sends a mesh of triangles to the GPU, which keeps it until the game ends.
 
 </scalar-card>
 
+<scalar-card title="gfx​Mesh​Moving" icon="phosphor/regular/function" href="#gfxmeshmoving">
+
+Declares a mesh whose vertices change: room for `floats` floats, all 0 until `gfxMeshWrite` writes them, and triangles that stay as they are.
+
+</scalar-card>
+
+<scalar-card title="gfx​Mesh​Write" icon="phosphor/regular/function" href="#gfxmeshwrite">
+
+Writes the first `count` floats of `data` into a mesh of `gfxMeshMoving`, from float `to` of it.
+
+</scalar-card>
+
 <scalar-card title="gfx​Shader​From" icon="phosphor/regular/function" href="#gfxshaderfrom">
 
 Declares the shader `desc` describes.
@@ -114,6 +128,9 @@ when that returns. Small meshes share their buffers. A triangle whose
 corners run counter-clockwise on the target faces the viewer;
 `GFX_CULL_BACK` drops the others, `GFX_CULL_FRONT` keeps only them.
 
+A mesh of `gfxMeshMoving` takes new vertices from `gfxMeshWrite` in any
+frame: cloth, ribbons, water and trails.
+
 ## Functions
 
 ### gfxDrawMesh
@@ -138,7 +155,7 @@ a shader of `gfxShaderFrom` with a vertex stride
 
 <scalar-field name="mesh" type="i32" required>
 
-a mesh of `gfxMesh`
+a mesh of `gfxMesh` or `gfxMeshMoving`
 
 </scalar-field>
 
@@ -157,9 +174,9 @@ the instances, at least 1
 <scalar-field name="returns" type="boolean">
 
 false, and the frame is not ready, for each other refusal of
-`gfxDraw`, a shader with no vertex stride, a mesh `gfxMesh` did not declare, a mesh
-with an index past its vertices at the shader's stride, or instances past
-`GFX_MESH_INSTANCES`
+`gfxDraw`, a shader with no vertex stride, a mesh neither of them declared,
+a mesh with an index past its vertices at the shader's stride, or instances
+past `GFX_MESH_INSTANCES`
 
 </scalar-field>
 
@@ -228,6 +245,95 @@ below 0, past 65535 or not below the number of floats in `vertices`,
 MiB in all, or no GPU to send it to, as in a page whose game sets neither
 `App.scene` nor `App.post`. An index past the vertices themselves
 is found by `gfxDrawMesh`, which knows the shader's stride and refuses the draw
+
+</scalar-field>
+
+### gfxMeshMoving
+
+Declares a mesh whose vertices change: room for `floats` floats, all 0 until
+`gfxMeshWrite` writes them, and triangles that stay as they are. Call it
+from `App.setup`, as `gfxMesh`; it takes one of the same ids, and counts
+against the same limits. `gfxDrawMesh` draws it.
+
+```ts
+const gfxMeshMoving: (
+  floats: i32,
+  indices: Int32Array,
+) => i32
+```
+
+<scalar-field name="floats" type="i32" required>
+
+the floats of its vertices, records of the stride of the
+shaders that draw it
+
+</scalar-field>
+
+<scalar-field name="indices" type="Int32Array" required>
+
+as `gfxMesh` takes them
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the mesh's id, or -1 for `floats` below 1 and for each reason
+`gfxMesh` answers -1
+
+</scalar-field>
+
+### gfxMeshWrite
+
+Writes the first `count` floats of `data` into a mesh of `gfxMeshMoving`,
+from float `to` of it. The rest of the mesh keeps what it had, and `data` is
+the program's again when this returns.
+
+Every write of a frame lands before any draw of that frame, whichever was
+called first. Of two writes to one place the second is what every draw of
+the frame shows, so a ribbon drawn twice in two shapes needs two meshes.
+
+A whole array of at most 65,536 floats goes to the GPU as it is. Part of an
+array, or a longer one, is copied in the call, 65,536 floats at a time, and
+each copy is freed before the next.
+
+```ts
+const gfxMeshWrite: (
+  mesh: i32,
+  to: i32,
+  data: Float32Array,
+  count: i32,
+) => boolean
+```
+
+<scalar-field name="mesh" type="i32" required>
+
+a mesh of `gfxMeshMoving`
+
+</scalar-field>
+
+<scalar-field name="to" type="i32" required>
+
+the first float of the mesh to write
+
+</scalar-field>
+
+<scalar-field name="data" type="Float32Array" required>
+
+the floats
+
+</scalar-field>
+
+<scalar-field name="count" type="i32" required>
+
+how many of them to write, at least 1
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+false, and the frame is not ready, for a mesh `gfxMeshMoving` did
+not declare, `to` below 0, `count` below 1 or past the end of `data`, or
+floats past the mesh's end. Nothing is written then
 
 </scalar-field>
 
@@ -415,8 +521,9 @@ The ints of one mesh's entry in `GFX_MESH_TABLE`.
 
 `GFX_MESH_TABLE: Int32Array<ArrayBuffer>`
 
-What each mesh is, for `gfxDrawMesh`. Its number of floats, its number of
-indices, its largest index, and 1 once the GPU holds all of it.
+What each mesh is, for `gfxDrawMesh` and `gfxMeshWrite`. Its number of
+floats, its number of indices, its largest index, and what it is ready for:
+0 until the GPU holds all of it, then 1, or 2 for a mesh of `gfxMeshMoving`.
 
 </scalar-card>
 
