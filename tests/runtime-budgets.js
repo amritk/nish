@@ -1954,12 +1954,13 @@ export const WASM_THREADS_CODE_FLAGS = [
  * 2026-11-10): client.ts, sim.ts and nish/host/ring compiled with `--host
  * examples/wasm-arena/host.ts --memory 4` (the page's own build), one `.ll` each,
  * linked with no runtime-wasm.c. Its `.wasm` is the whole simulation, the
- * renderer's instance packing and the input ring: 10,995 bytes (gzip 5,355, brotli
- * 4,956), and the inline module 33,183 (gzip 6,686, brotli 5,868), measured
- * 2026-12-13 (WP102 S2): the link no longer exports the standard library's own
- * functions, so `--gc-sections` drops the ring functions the page never calls. Its
- * loader is 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight
- * module-storage views and the two host imports that take a string.
+ * renderer's instance packing and the input ring: 10,197 bytes (gzip 5,102, brotli
+ * 4,683), and the inline module 30,500 (gzip 6,387, brotli 5,594), measured
+ * 2027-01-01, when the page's WebGL 2 shaders went (10,995 before). The link does
+ * not export the standard library's own functions, so `--gc-sections` drops the
+ * ring functions the page never calls. Its loader is 10,614 bytes (gzip 3,484,
+ * brotli 3,054), most of it the eight module-storage views and the host import
+ * that takes a string.
  *
  * tests/host-import/wasm-memories/encoded.ts is the row of a program over a standard module
  * (`modules`: one `.ll` each, linked together, WP59 S3, measured 2026-12-24). Its
@@ -2047,10 +2048,10 @@ export const WASM_HOST_SIZE_BUDGETS = [
     crosses: true,
     memory: 4,
     runtime: false,
-    wasm: [10995, 5355, 4956],
-    loader: [10767, 3522, 3090],
-    inline: [33183, 6686, 5868],
-    two: { wasm: [12543, 6130, 5562], loader: [11148, 3606, 3156], inline: [37739, 7625, 6684] },
+    wasm: [10197, 5102, 4683],
+    loader: [10614, 3484, 3054],
+    inline: [30500, 6387, 5594],
+    two: { wasm: [11684, 5852, 5365], loader: [10995, 3568, 3121], inline: [34870, 7300, 6377] },
   },
   {
     src: "tests/link/store_class/todos.ts",

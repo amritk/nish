@@ -57,17 +57,17 @@ s.own[19999] = 11
 line("own", m.ownAt(19999))
 
 const commands = s.GFX_PASS_COMMANDS
-commands[3071] = 9
-commands[1500] = 4
-line("record", m.record(2), commands[0], commands[12], commands[1500], commands[3071])
+commands[24575] = 9
+commands[12000] = 4
+line("record", m.record(2), commands[0], commands[12], commands[12000], commands[24575])
 line("lend", m.lendCommands())
-s.GFX_PASS_UNIFORMS[4095] = 3
+s.GFX_PASS_UNIFORMS[32767] = 3
 m.recordUniform(5)
-line("uniform", s.GFX_PASS_UNIFORMS[0], s.GFX_PASS_UNIFORMS[4095])
-commands[1000] = 6
-commands[2500] = 7
+line("uniform", s.GFX_PASS_UNIFORMS[0], s.GFX_PASS_UNIFORMS[32767])
+commands[8000] = 6
+commands[20000] = 7
 m.recordEnds()
-line("record ends", commands[0], commands[1000], commands[1536], commands[2500], commands[3071])
+line("record ends", commands[0], commands[8000], commands[12288], commands[20000], commands[24575])
 
 s.GFX_PASS_WRITES[2] = 12
 let trapped = false

@@ -31,8 +31,7 @@ const page = await import(pathToFileURL(path.resolve(dir, "page.js")).href)
 let drawn = 0
 const renderer = {
   prepare: () => undefined,
-  shader: () => false,
-  program: () => undefined,
+  shader: () => undefined,
   draw: (_f32, _at, n) => {
     drawn += n
   },
@@ -79,7 +78,6 @@ console.log(
     byteLength,
     arenaBytes,
     steady,
-    webgpu: arena.webgpu,
     drawn,
   })
 )

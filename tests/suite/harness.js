@@ -6,11 +6,11 @@ import fs from "node:fs"
 import path from "node:path"
 import { createRequire } from "node:module"
 import { linkCompiler } from "../self/compiler-cache.js"
-import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
+import { withAllowPanics } from "../allow-panics.js"
 import { seedForOracle, withoutSeed } from "../self/seed.js"
 import { defaultJobs, jobsFrom, pool, run as spawnAsync } from "../pool.js"
 import { moduleChecks, openVerifier } from "../verify-memo.js"
-import { extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
+import { tsUnder } from "../self/corpus.js"
 import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
@@ -66,14 +66,8 @@ export const NISH = path.join(root, "build", "nish-test")
  * (`tests/allow-panics.js`): a case, a fixture, never an example.
  */
 export const spawnNish = (args, options) => spawnSync(NISH, withAllowPanics(NISH, args), options)
-/**
- * `[--allow-panics]` for an example whose `// smoke: args` line names it (an
- * opt-out, its header says why), else `[]`: a check that walks examples
- * builds each as that line does. `file` is relative to the root.
- */
 /** The codes a build out of no-panic scope is refused with: a site of its own (NL2457), or one a call reaches (NL2458). */
 export const NO_PANIC_CODES = ["NL2457", "NL2458"]
-export const optOutArgs = (file) => corpusArgs(path.join(root, file)).filter((arg) => arg === ALLOW_PANICS)
 export const casesDir = path.join(root, "tests", "cases")
 export const buildDir = path.join(root, "build", "test")
 fs.mkdirSync(buildDir, { recursive: true })
@@ -2507,7 +2501,6 @@ export const wasmHostCompile = (dir, stem, flags = []) => {
   const r = spawnNish(
     [
       `examples/${stem}.ts`,
-      ...optOutArgs(`examples/${stem}.ts`),
       "--target",
       "wasm32",
       ...flags,

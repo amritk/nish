@@ -31,7 +31,6 @@ import {
   linkDir,
   normaliseProducer,
   only,
-  optOutArgs,
   relayDatagram,
   root,
   runUnderPrelude,
@@ -999,16 +998,7 @@ export const wasiLinksSections = async () => {
           const jsonIr = at("json-modes-ir")
           fs.rmSync(jsonIr, { recursive: true, force: true })
           const jsonCompiled = spawnNish(
-            [
-              jsonTs,
-              ...optOutArgs(jsonTs),
-              "--target",
-              "wasm32",
-              "--emit-dts",
-              at("json-modes.d.ts"),
-              "-o",
-              `${jsonIr}/`,
-            ],
+            [jsonTs, "--target", "wasm32", "--emit-dts", at("json-modes.d.ts"), "-o", `${jsonIr}/`],
             { cwd: root, encoding: "utf8", timeout: 300000 }
           )
           check(
@@ -1253,7 +1243,7 @@ export const wasiLinksSections = async () => {
         // examples/arrays.ts has no storage and no host source, so its loader is the
         // plain one: arrays in, out and copied back, a trap, and the call after it.
         const arraysRuns = sides((m) => {
-          const compiled = compile(m, "arrays", optOutArgs("examples/arrays.ts"))
+          const compiled = compile(m, "arrays")
           if (compiled.status !== 0) {
             return compiled
           }
@@ -1866,7 +1856,6 @@ export const wasiLinksSections = async () => {
         const labelled = spawnNish(
           [
             path.join(label, "label.ts"),
-            ...optOutArgs("examples/label.ts"),
             "--target",
             "wasm32",
             "--emit-dts",
@@ -2064,7 +2053,6 @@ export const wasiLinksSections = async () => {
         const hostDts = spawnNish(
           [
             "examples/arrays.ts",
-            ...optOutArgs("examples/arrays.ts"),
             "--emit-dts",
             path.join(dir, "arrays.d.ts"),
             "-o",
@@ -6704,7 +6692,7 @@ export const run = (x: i32): i32 => {
           const stem = path.basename(src, ".ts")
           const got = [[], ["--target", "wasm32", "--memories", "1"]].map((flags, i) => {
             const out = path.join(scratch, `${stem}.${i === 0 ? "native" : "wasm32"}.ll`)
-            const r = spawnNish([src, ...optOutArgs(src), ...flags, "-o", out], {
+            const r = spawnNish([src, ...flags, "-o", out], {
               cwd: root,
               encoding: "utf8",
             })
@@ -8401,7 +8389,7 @@ export const run = (x: i32): i32 => {
 
   // ---- nish/page/frame: the framebuffer presenter and the fixed-step loop ------------
   // tests/page-frame/check.mjs runs runtime/page-frame.mjs under Node against fake
-  // WebGPU, WebGL 2 and Canvas 2D objects and prints a line per check. A real
+  // WebGPU objects and prints a line per check. A real
   // browser is not run here: tests/page-frame/smoke-manual.cjs is the manual
   // Chromium smoke a change to the presenter is tried with.
   if (dealtHere("wasmPages")) {
@@ -8415,7 +8403,7 @@ export const run = (x: i32): i32 => {
       // or no count at all. The count is pinned, so a check that goes missing
       // (a block skipped, a loop that ran short) is caught too; a check added or
       // removed moves it.
-      const PAGE_FRAME_CHECKS = 114
+      const PAGE_FRAME_CHECKS = 70
       const out = res.stdout.split("\n")
       const lines = out.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
       const counted = out.find((line) => line.startsWith("checks: "))
@@ -8439,12 +8427,11 @@ export const run = (x: i32): i32 => {
       fs.writeFileSync(
         path.join(dir, "page.ts"),
         [
-          'import { type Backend, createPresenter, runFixedStep } from "./nish-page-frame.mjs"',
+          'import { createPresenter, runFixedStep } from "./nish-page-frame.mjs"',
           "",
           "export const start = async (canvas: HTMLCanvasElement, pixels: Int32Array): Promise<number> => {",
           "  const presenter = await createPresenter(canvas, {",
-          '    prefer: "webgl2",',
-          "    onFallback: (from: Backend, to: Backend, reason: string) => console.warn(from, to, reason),",
+          "    onLost: (error: Error) => console.error(error.message),",
           "  })",
           "  presenter.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio)",
           "  const loop = runFixedStep({",
@@ -8453,11 +8440,10 @@ export const run = (x: i32): i32 => {
           "    step: () => undefined,",
           "    render: (alpha: number, frameMs: number) => presenter.present(pixels, 4, 2),",
           "  })",
-          "  const reasons: string[] = presenter.attempts.map((a) => `${a.backend}: ${a.reason}`)",
           "  const now: HTMLCanvasElement = presenter.canvas",
           "  loop.stop()",
           "  presenter.destroy()",
-          "  return loop.refreshHz + loop.fps + reasons.length + now.width",
+          "  return loop.refreshHz + loop.fps + now.width",
           "}",
           "",
         ].join("\n")
@@ -8506,7 +8492,7 @@ export const run = (x: i32): i32 => {
           encoding: "utf8",
         })
         // The count is pinned, as page-frame's is: a check that goes missing is caught.
-        const GAME_PAGE_CHECKS = 81
+        const GAME_PAGE_CHECKS = 84
         /** Runs tests/game-page/check.mjs over the build in `dir`: its result lines, and whether all of them ran. */
         const runChecks = (checksDir) => {
           const res = spawnSync(
@@ -8654,7 +8640,7 @@ export const run = (x: i32): i32 => {
       fs.writeFileSync(
         path.join(dir, "page.ts"),
         [
-          'import { type Backend, DEFAULT_KEYS, DEFAULT_TOUCH, type Game, startGame } from "./page-game.js"',
+          'import { DEFAULT_KEYS, DEFAULT_TOUCH, type Game, startGame } from "./page-game.js"',
           "",
           "export const start = async (canvas: HTMLCanvasElement): Promise<number> => {",
           '  const game: Game = await startGame(canvas, new URL("./game.wasm", document.baseURI), {',
@@ -8665,8 +8651,6 @@ export const run = (x: i32): i32 => {
           "    stepsPerSecond: 120,",
           "    maxStepsPerFrame: 4,",
           "    sound: { muted: true },",
-          '    prefer: "webgl2",',
-          "    onFallback: (from: Backend, to: Backend, reason: string, fresh: HTMLCanvasElement) => console.warn(from, to, reason, fresh),",
           "    loader: { load: async (source: WebAssembly.Module) => source },",
           "    imports: {},",
           "    onError: (error: unknown) => console.error(error),",

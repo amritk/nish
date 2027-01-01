@@ -1,52 +1,26 @@
 /**
  * `nish/page/frame`: puts a wasm module's 0xRRGGBB framebuffer on a canvas
- * through WebGPU, WebGL 2 or Canvas 2D, and runs a fixed-step loop that
- * renders on every animation frame (docs/guide/using-nish/interop.md).
+ * through WebGPU, and runs a fixed-step loop that renders on every animation
+ * frame (docs/guide/using-nish/interop.md). There is no other way of drawing:
+ * a page whose browser offers no WebGPU shows `nish/page/gfx-help`'s screen.
  */
-
-/** A way of drawing on the canvas, best first: WebGPU, WebGL 2, Canvas 2D. */
-export type Backend = "webgpu" | "webgl2" | "canvas2d";
-
-/** A tier given up, and why: refused when it was built, or lost later. */
-export interface Attempt {
-  /** The tier given up. */
-  readonly backend: Backend;
-  /** What refused or lost it, as the browser reported it. */
-  readonly reason: string;
-}
 
 /** What `createPresenter` takes beyond the canvas. */
 export interface PresenterOptions {
-  /** The tier to start from; the tiers above it are not tried. WebGPU by default. */
-  readonly prefer?: Backend;
   /**
-   * Called each time a tier is given up for the next one, when the presenter
-   * is created or later, on a lost device or context. An error it throws is
-   * passed to `reportError` and the fallback goes on.
+   * Called once when the GPU stops drawing for good after the presenter was
+   * made: its device was lost, or the browser raised an error outside a call.
+   * `present` draws nothing from then on. Without it the error goes to
+   * `reportError`; an error it throws does too. `destroy()` does not call it.
    *
-   * @param from - the tier given up
-   * @param to - the tier tried next
-   * @param reason - why `from` was given up
-   * @param canvas - the canvas `to` builds on: a fresh one when `from` had
-   *   taken a context, the place to add the page's listeners again (during
-   *   `createPresenter`, before `presenter` exists, the only way to reach it)
+   * @param error - what ended it, as the browser worded it
    */
-  onFallback?(from: Backend, to: Backend, reason: string, canvas: HTMLCanvasElement): void;
+  onLost?(error: Error): void;
 }
 
 /** Draws a framebuffer on a canvas, letterboxed to keep its aspect, nearest-neighbour scaled. */
 export interface Presenter {
-  /** The tier presenting now; after every tier is lost, the last one tried. */
-  readonly backend: Backend;
-  /** Every tier refused or lost so far, in order. */
-  readonly attempts: readonly Attempt[];
-  /**
-   * The canvas presented on. A fallback after a tier has taken a context puts
-   * a fresh canvas in the old one's place (same attributes, no listeners), so
-   * read this again after `onFallback`. A canvas outside the document has no
-   * place to give: its fresh canvas is outside the document too, for the page
-   * to put where it wants.
-   */
+  /** The canvas presented on, as `createPresenter` was passed it. */
   readonly canvas: HTMLCanvasElement;
   /**
    * Draws `width` by `height` pixels of `pixels`, row-major 0xRRGGBB words; the
@@ -68,18 +42,20 @@ export interface Presenter {
    * @param devicePixelRatio - device pixels per CSS pixel
    */
   resize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void;
-  /** Releases the tier's device or context; `present` then draws nothing, and no fallback follows. */
+  /** Releases the GPU device; `present` then draws nothing. */
   destroy(): void;
 }
 
 /**
- * Makes a presenter on `canvas`, trying WebGPU, then WebGL 2, then Canvas 2D,
- * and keeping the first that builds. A tier lost later is replaced by the next
- * one down, on a fresh canvas element when the old one already holds a context.
+ * Makes a presenter on `canvas`, which draws through WebGPU.
  *
- * @param canvas - the canvas to present on
- * @param options - the tier to start from and the fallback callback
- * @returns the presenter; it rejects, naming every tier's reason, when no tier builds
+ * @param canvas - the canvas to present on; it keeps its "webgpu" context
+ * @param options - `onLost`, for a GPU lost later
+ * @returns the presenter; when the browser offers no WebGPU device it rejects
+ *   with an error whose `code` is "no-adapter" and whose `reason` is
+ *   `GfxSupport`'s ("insecure", "no-webgpu", "no-adapter" or "no-device"), which
+ *   `showGfxHelp` takes as it is; when the canvas already holds another context,
+ *   or the device does not build the pipeline, with an error that has neither
  */
 export declare function createPresenter(
   canvas: HTMLCanvasElement,
