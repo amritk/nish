@@ -30,7 +30,7 @@ export const declared = [
     changelog,
     why: "a program new in this change: it writes a `Builder` to a file, where the reference takes a string only (NL2268)",
   })),
-  ...["tests/cases/file_create.ts", "tests/link/file_create_text/main.ts"].map((program) => ({
+  ...["tests/cases/file_create.ts", "tests/cases/file_create_borrowed.ts", "tests/link/file_create_factory/main.ts", "tests/link/file_create_range/main.ts", "tests/link/file_create_text/main.ts"].map((program) => ({
     program,
     file: "exit",
     changelog,

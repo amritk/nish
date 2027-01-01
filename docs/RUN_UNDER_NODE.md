@@ -157,7 +157,10 @@ clocks. The command lines above stay as they are.
   `fileCreate` comes from the same file, and its `write` writes that joined text.
   On Node 22 `using` does not close it: the file stays open until the program
   exits, so a loop that creates one file a pass ends in `Err(24)` (EMFILE) at
-  the process's descriptor limit, where the native program closes each one
+  the process's descriptor limit, where the native program closes each one. A
+  `FileWriter` held in a field of a class is not closed on any version of Node:
+  `using` there calls only that class's own `[Symbol.dispose]`, which is empty,
+  where the native close reaches the field
   ([`nish:string`](reference/language/builtins.md#builders-nishstring))
 - `nish:secret` — resolved to `runtime/shim.mjs`, where a `Secret` is a plain
   wrapper and `wipe` zero-fills what it holds; the checker's rules about a
@@ -300,7 +303,8 @@ change. `using` itself needs `--js-explicit-resource-management` on Node
 22 and is native from Node 24; Node 22's flagged `using` never calls
 `[Symbol.dispose]`, and nothing in a `scope` needs it to, because every task
 has run by the time the block ends. A `FileWriter` does need it: on Node 22 its
-file stays open until the program exits.
+file stays open until the program exits, and on every version so does that of
+one a field of another class owns.
 
 **A `Mutex`'s lock waits for nothing under Node.** `lock()` answers the guard
 at once and its `[Symbol.dispose]` does nothing, because the tasks run one at

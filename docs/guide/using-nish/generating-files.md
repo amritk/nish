@@ -401,7 +401,8 @@ export const main = (): i32 => {
 - **`using` closes the file** on every way out of the function, an early
   `orReturn()` included. A file that nothing closes does not compile. Under
   Node 22 `using` closes nothing, so each file stays open until the program
-  exits.
+  exits. Under any version of Node, so does a file whose `FileWriter` is a field
+  of your own class.
 - **Only `fileCreate` makes a `FileWriter`.** `new FileWriter(…)` does not
   compile, and nor does `--emit-header` of an exported function that takes or
   returns one.

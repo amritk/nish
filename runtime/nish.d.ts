@@ -3258,7 +3258,8 @@ declare module "nish:fs" {
    * lost; each write answers for the bytes it wrote.
    *
    * Under Node 22 the flagged `using` never closes it, so the file stays open
-   * until the program exits.
+   * until the program exits. Under any version of Node, so does the file of a
+   * `FileWriter` that a field of another class holds.
    */
   export class FileWriter {
     /** Private, so that only `fileCreate` makes one. */

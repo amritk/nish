@@ -129,6 +129,7 @@ import { compareStrings } from "../support/strings"
 import {
   FLAG_CONST,
   FLAG_OBJECT_SPREAD,
+  FLAG_USING,
   Node,
   NodeKind,
   bindsHiddenReceiver,
@@ -4961,10 +4962,10 @@ class FactCollector {
   }
 
   /**
-   * WP53 H1.2: a `new` of a handle class is a `using`'s initialiser, and every
-   * exit of its block calls the close the class's dispose names, which is C's:
-   * `ffi` is exercised there, named at the `using`, as a call written there
-   * would be (`addCallee`). `FileWriter`'s close is the one that is not C's:
+   * WP53 H1.2: a handle a `new` makes or a `using` takes from a call, its own
+   * or another module's function (`noteUsingCloses`): every exit of the block
+   * calls the close the class's dispose names, which is C's: `ffi` is exercised
+   * there, named at the `using`, as a call written there would be (`addCallee`). `FileWriter`'s close is the one that is not C's:
    * it is part of `fileCreate`, and so `fs.write` (WP56), offered outside the
    * builder module alone, as `addCallee` offers it.
    */
@@ -4982,6 +4983,20 @@ class FactCollector {
         } else if (!this.unit.program.isBuilderLibrary()) {
           this.facts.offerCapability(CAP_FS_WRITE, "fileCreate", node, 0)
         }
+      }
+    }
+  }
+
+  /**
+   * Each `using` of `node` whose handle a call opens: the block that holds it
+   * calls the close, so the module needs that close declared or copied in
+   * (`libraryReach`), whether or not it calls what made the handle itself.
+   */
+  noteUsingCloses(node: Node): void {
+    for (const decl of node.children[0].children) {
+      const init = unwrapParens(decl.children[2])
+      if (init.kind !== NodeKind.New) {
+        this.noteHandleClose(init)
       }
     }
   }
@@ -5349,6 +5364,10 @@ class FactCollector {
       } else {
         this.facts.readsMemory = true
       }
+      return
+    }
+    if (node.kind === NodeKind.Var && (node.flags & FLAG_USING) !== 0) {
+      this.noteUsingCloses(node)
       return
     }
     if (node.kind === NodeKind.New) {
