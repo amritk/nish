@@ -3,8 +3,8 @@
 // stroke with round ends at a place and a slant that come from a counter, then
 // 90 soft patches of light and shade over them, each a radial gradient in a
 // disc. After those it repaints a scoreboard of 768 by 352 pixels with four lines
-// of text in Roboto (bench/run.mjs places the file), 20 times, with a score and a clock that change. It prints
-// a sum (mod 2^32) over the bytes of both pictures.
+// of text in Roboto (bench/run.mjs places the file), 20 times, with a score and a
+// clock that change. It prints a sum (mod 2^32) over the bytes of both pictures.
 import { Font, parseFont } from "nish/font/ttf"
 import { DRAWING_ROUND, GfxDrawing } from "nish/gfx/drawing"
 import { GfxLettering, LETTERING_LEFT, LETTERING_MIDDLE, LETTERING_RIGHT } from "nish/gfx/lettering"

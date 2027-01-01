@@ -289,10 +289,23 @@ const checkKept = (face: Face): void => {
   verdict("kept: and the first text again", inkOfKept("VAT") === first)
 }
 
-const fontOf = (text: string): Font | null => {
+// Changes the flags of the large glyph of the odd font, so that its places run past the
+// end of the file. The font finds that out after it has read all of the points.
+const cutShort = (bytes: u8[]): void => {
+  for (let i: i32 = 1; i < toI32(bytes.length); i++) {
+    if (bytes[i - 1] === 0x39 && bytes[i] === 0xff) {
+      bytes[i - 1] = 0x09
+    }
+  }
+}
+
+const fontOf = (text: string, isCut: boolean): Font | null => {
   const bytes = base64StdPadDecode(text)
   if (bytes === null) {
     return null
+  }
+  if (isCut) {
+    cutShort(bytes)
   }
   const font = parseFont(bytes)
   return font.isOk() ? font.value : null
@@ -309,6 +322,31 @@ const written = (words: GfxLettering, text: string): GfxDrawing => {
 // needs 278,528 for its points.
 const ODD_MEMORY: f64 = 8000000
 
+// Adds each of the 40 large glyphs, and answers whether all of them were taken.
+const addLarge = (words: GfxLettering): boolean => {
+  const picture = board()
+  let isTaken = true
+  for (let i: i32 = 0; i < 40; i++) {
+    // U+0100 and the 39 characters after it, in UTF-8.
+    const letter: u8[] = [0xc4, toU8(0x80 + i)]
+    picture.begin()
+    isTaken =
+      isTaken &&
+      letter.length === 2 &&
+      words.add(picture, String.fromBytes(letter, 0, 2), 0, 50, 40, LETTERING_LEFT)
+  }
+  return isTaken
+}
+
+// Glyphs that the font reads all the points of and then refuses are left out of the
+// text, and the room they took counts.
+const cutFont = (font: Font): void => {
+  const words = new GfxLettering(new Face(font))
+  const before = toF64(Arena.mark())
+  verdict("large glyphs that are cut short are left out", addLarge(words))
+  verdict("and not all of their room is kept", toF64(Arena.mark()) - before < ODD_MEMORY)
+}
+
 const oddFont = (font: Font): void => {
   const face = new Face(font)
   const words = new GfxLettering(face)
@@ -319,19 +357,8 @@ const oddFont = (font: Font): void => {
   verdict("a part of control points only", isSame(written(words, "c"), ring))
 
   const full = new GfxLettering(face)
-  const picture = board()
   const before = toF64(Arena.mark())
-  let isWritten = true
-  for (let i: i32 = 0; i < 40; i++) {
-    // U+0100 and the 39 characters after it, in UTF-8.
-    const letter: u8[] = [0xc4, toU8(0x80 + i)]
-    picture.begin()
-    isWritten =
-      isWritten &&
-      letter.length === 2 &&
-      full.add(picture, String.fromBytes(letter, 0, 2), 0, 50, 40, LETTERING_LEFT)
-  }
-  verdict("large glyphs are written", isWritten)
+  verdict("large glyphs are written", addLarge(full))
   verdict("and not all of them are kept", toF64(Arena.mark()) - before < ODD_MEMORY)
   // These are not kept, so each takes the place of the one before it.
   const isRing = isSame(written(full, "d"), ring)
@@ -355,12 +382,14 @@ const run = (font: Font): void => {
 
 /** Runs every check, and answers the exit code. */
 export const checkLettering = (): i32 => {
-  const font = fontOf(ROBOTO_SUBSET)
-  const odd = fontOf(ODD_FONT)
-  if (font === null || odd === null) {
+  const font = fontOf(ROBOTO_SUBSET, false)
+  const odd = fontOf(ODD_FONT, false)
+  const cut = fontOf(ODD_FONT, true)
+  if (font === null || odd === null || cut === null) {
     return 2
   }
   run(font)
   oddFont(odd)
+  cutFont(cut)
   return failures[0] === 0 ? 0 : 1
 }

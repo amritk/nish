@@ -50,3 +50,5 @@ PASS a part of control points only
 PASS large glyphs are written
 PASS and not all of them are kept
 PASS letters after them are written
+PASS large glyphs that are cut short are left out
+PASS and not all of their room is kept

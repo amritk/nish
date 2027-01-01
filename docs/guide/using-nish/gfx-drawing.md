@@ -334,9 +334,13 @@ A line feed counts as a space: call `add` once for each line. The font's own sig
 stands for a character that it does not have, and
 [some scripts do not come out right](ui-text.md#what-it-cannot-write).
 
-`add` answers `false` and leaves the path as it was when the size is not above 0, or is
-above 1,024, or when the letters do not fit the path. A path that
-[refuses already](#when-a-call-answers-false) refuses text too.
+`add` answers `false` and leaves the path as it was when:
+
+- the size is not above 0, or is above 1,024;
+- `x` or `y` is not a number, or is too far from 0;
+- the side is not one of the three;
+- the letters do not fit the path;
+- the path [refuses already](#when-a-call-answers-false).
 
 ## Get a font into a page
 
@@ -498,5 +502,5 @@ first `clip()` adds a byte for each pixel of the picture.
 
 A `GfxLettering` keeps the outlines of the letters that it has written, up to
 several hundred, and its room for one line. Make one for each font and keep it. To
-write the same text again at the same size then takes no more memory. A new letter, a
-larger size or a longer text can take more.
+write a text again at the same size then takes no more memory when all of its letters
+are kept. A new letter, a larger size or a longer text can take more.

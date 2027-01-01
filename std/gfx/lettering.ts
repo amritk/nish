@@ -14,7 +14,7 @@
  *     }
  *
  *     // Writes a word in the middle of a sign, as large as the sign lets it be.
- *     export const write = (words: GfxLettering, sign: GfxDrawing, word: string): boolean => {
+ *     export const writeSign = (words: GfxLettering, sign: GfxDrawing, word: string): boolean => {
  *       const size = words.sizeToFit(word, 64, 220)
  *       sign.begin()
  *       return words.add(sign, word, 128, 64 + words.drop(size), size, LETTERING_MIDDLE) && sign.fill()
@@ -28,8 +28,9 @@
  *
  * A `GfxLettering` keeps the room that it needed for one text for the next one, and the
  * outlines of the letters that it added, up to several hundred. Make one for each font,
- * and not one for each text. To paint the same text again at the same size then takes no
- * more memory. A new letter, a larger size or a longer text can take more.
+ * and not one for each text. To paint a text again at the same size then takes no more
+ * memory when all of its letters are kept. A new letter, a larger size or a longer text
+ * can take more.
  */
 
 import { FONT_MAX_POINTS, Outline } from "../font/ttf"
@@ -56,9 +57,10 @@ const ANY_ROOM: f64 = 1e18
 // size and the width it gives are a few roundings of 2^-53 each.
 const A_BIT_LESS: f64 = 1 - 1 / 1125899906842624
 
-// How many points the kept outlines can have when a `GfxLettering` keeps one more, and
-// how many each outline counts for besides its own. A point takes 17 bytes. A small file
-// can have thousands of glyphs of `FONT_MAX_POINTS` each, and to keep them all would take
+// How many points the kept outlines can have room for when a `GfxLettering` keeps one
+// more, and how many each outline counts for besides its own. A point takes about 35
+// bytes, with the smaller arrays that its arrays have outgrown. A small file can have
+// thousands of glyphs of `FONT_MAX_POINTS` each, and to keep them all would take
 // gigabytes.
 const KEPT_POINTS: f64 = 131072
 const OUTLINE_COST: f64 = 128
@@ -236,7 +238,9 @@ export class GfxLettering {
     if (isKept) {
       glyphs.push(glyph)
       outlines.push(made)
-      this.points += OUTLINE_COST + toF64(made.points)
+      // The arrays, because a glyph that the font refuses part of the way has no points
+      // and still the room that they took.
+      this.points += OUTLINE_COST + toF64(made.xs.length) + toF64(made.ends.length)
     }
     return made
   }

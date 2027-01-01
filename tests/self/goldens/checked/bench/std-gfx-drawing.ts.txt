@@ -3102,11 +3102,15 @@ const LINE_FEED: i32 = 10
 const SPACE: i32 = 32
 const ANY_ROOM: f64 = 1000000000000000000
 const A_BIT_LESS: f64 = 0.9999999999999991
-struct GfxLettering (class) size=32 align=8 exported
+const KEPT_POINTS: f64 = 131072
+const OUTLINE_COST: f64 = 128
+struct GfxLettering (class) size=48 align=8 exported
   field face: Face index=0 offset=0 readonly
   field line: TextLines index=1 offset=8 readonly initialized
   field glyphs: i32[] index=2 offset=16 readonly initialized
   field outlines: Outline[] index=3 offset=24 readonly initialized
+  field points: f64 index=4 offset=32 initialized
+  field spare: Outline index=5 offset=40 readonly initialized
   constructor -> @nish.GfxLettering.constructor
   method add -> @nish.GfxLettering.add
   method width -> @nish.GfxLettering.width
@@ -3163,7 +3167,7 @@ function GfxLettering.constructor(this: GfxLettering, face: Face): void -> @nish
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: face
   calls: nish_alloc_struct
-  pointer this: size=32 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   pointer face: size=32 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function GfxLettering.add(this: GfxLettering, drawing: GfxDrawing, text: string, x: f64, y: f64, size: f64, side: i32): boolean -> @nish.GfxLettering.add [exported method]
@@ -3171,7 +3175,7 @@ function GfxLettering.add(this: GfxLettering, drawing: GfxDrawing, text: string,
   sharedWrite: via nish.GfxDrawing.holdPath
   escaping: size text y
   calls: nish.GfxDrawing.holdPath nish.GfxDrawing.keepPath nish.GfxLettering.outline nish.GfxLettering.set nish.TextLines.glyph nish.TextLines.start nish.TextLines.x nish.isSize nish.trace
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.GfxLettering.set#0 nish.GfxLettering.outline#0
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.GfxLettering.set#0 nish.GfxLettering.outline#0
   pointer drawing: size=112 writesThrough=false captured=false passedTo=nish.GfxDrawing.holdPath#0 nish.trace#0 nish.GfxDrawing.keepPath#0
   stackSites=0 stackLocals=0
   callee +0:10 isSize -> @nish.isSize
@@ -3187,13 +3191,13 @@ function GfxLettering.add(this: GfxLettering, drawing: GfxDrawing, text: string,
   callee +9:22 GfxLettering.outline -> @nish.GfxLettering.outline
   callee +9:35 TextLines.glyph -> @nish.TextLines.glyph
   callee +9:65 TextLines.x -> @nish.TextLines.x
-  callee +11:12 GfxDrawing.keepPath -> @nish.GfxDrawing.keepPath
+  callee +10:12 GfxDrawing.keepPath -> @nish.GfxDrawing.keepPath
 function GfxLettering.width(this: GfxLettering, text: string, size: f64): f64 -> @nish.GfxLettering.width [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxLettering.set
   escaping: size text
   calls: nish.GfxLettering.set nish.isSize
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.GfxLettering.set#0
+  pointer this: size=48 writesThrough=false captured=false passedTo=nish.GfxLettering.set#0
   stackSites=0 stackLocals=0
   callee +0:10 isSize -> @nish.isSize
   callee +3:5 GfxLettering.set -> @nish.GfxLettering.set
@@ -3202,7 +3206,7 @@ function GfxLettering.sizeToFit(this: GfxLettering, text: string, size: f64, roo
   sharedWrite: via nish.GfxLettering.width
   escaping: size text
   calls: nish.GfxLettering.width
-  pointer this: size=32 writesThrough=false captured=false passedTo=nish.GfxLettering.width#0 nish.GfxLettering.width#0
+  pointer this: size=48 writesThrough=false captured=false passedTo=nish.GfxLettering.width#0 nish.GfxLettering.width#0
   stackSites=0 stackLocals=0
   local +0:11 most: f64 (const)
   local +1:11 wide: f64 (const)
@@ -3213,7 +3217,7 @@ function GfxLettering.drop(this: GfxLettering, size: f64): f64 -> @nish.GfxLette
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: size
   calls: nish.isSize
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ascent: i32 (const)
   local +0:21 descent: i32 (const)
@@ -3221,22 +3225,23 @@ function GfxLettering.drop(this: GfxLettering, size: f64): f64 -> @nish.GfxLette
   callee +1:12 isSize -> @nish.isSize
 function GfxLettering.outline(this: GfxLettering, glyph: i32): Outline -> @nish.GfxLettering.outline [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=48
-  sharedWrite: +0:5
+  sharedWrite: +0:7
   escaping: glyph
   calls: nish.Font.outline nish_alloc_struct nish_array_grow
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -8:11 glyphs: i32[] (const)
-  local -8:21 outlines: Outline[] (const)
-  local -7:14 i: i32 (let)
-  local -2:11 made: Outline (const)
-  callee -1:5 Font.outline -> @nish.Font.outline
+  local -10:11 glyphs: i32[] (const)
+  local -10:21 outlines: Outline[] (const)
+  local -9:14 i: i32 (let)
+  local -4:11 isKept: boolean (const)
+  local -3:11 made: Outline (const)
+  callee -2:5 Font.outline -> @nish.Font.outline
 function GfxLettering.set(this: GfxLettering, text: string, size: f64): void -> @nish.GfxLettering.set [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TextLines.open
   escaping: size
   calls: nish.TextLines.byte nish.TextLines.close nish.TextLines.fit nish.TextLines.open
-  pointer this: size=32 writesThrough=false captured=false
+  pointer this: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 line: TextLines (const)
   callee +1:5 TextLines.open -> @nish.TextLines.open
@@ -4135,7 +4140,7 @@ function line(board: GfxDrawing, words: GfxLettering, text: string, x: f64, y: f
   escaping: room side size text x
   calls: nish.GfxDrawing.begin nish.GfxDrawing.fill nish.GfxLettering.add nish.GfxLettering.drop nish.GfxLettering.sizeToFit
   pointer board: size=112 writesThrough=false captured=false passedTo=nish.GfxDrawing.begin#0 nish.GfxLettering.add#1 nish.GfxDrawing.fill#0
-  pointer words: size=32 writesThrough=false captured=false passedTo=nish.GfxLettering.sizeToFit#0 nish.GfxLettering.add#0 nish.GfxLettering.drop#0
+  pointer words: size=48 writesThrough=true captured=false passedTo=nish.GfxLettering.sizeToFit#0 nish.GfxLettering.add#0 nish.GfxLettering.drop#0
   stackSites=0 stackLocals=0
   local +0:9 fitted: f64 (const)
   callee +0:18 GfxLettering.sizeToFit -> @nish.GfxLettering.sizeToFit
@@ -4148,7 +4153,7 @@ function repaint(board: GfxDrawing, words: GfxLettering, round: i32): void -> @r
   sharedWrite: via nish.GfxDrawing.clear
   calls: line nish.GfxDrawing.clear nish.GfxDrawing.color nish_str_concat nish_str_from_i32
   pointer board: size=112 writesThrough=false captured=false passedTo=nish.GfxDrawing.clear#0 nish.GfxDrawing.color#0 line#0 line#0 nish.GfxDrawing.color#0 line#0 line#0
-  pointer words: size=32 writesThrough=false captured=false passedTo=line#1 line#1 line#1 line#1
+  pointer words: size=48 writesThrough=true captured=false passedTo=line#1 line#1 line#1 line#1
   stackSites=0 stackLocals=0
   local +0:9 middle: f64 (const)
   callee +1:3 GfxDrawing.clear -> @nish.GfxDrawing.clear

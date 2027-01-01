@@ -29,7 +29,7 @@ export const letteringIn = (bytes: u8[]): GfxLettering | null => {
 }
 
 // Writes a word in the middle of a sign, as large as the sign lets it be.
-export const write = (words: GfxLettering, sign: GfxDrawing, word: string): boolean => {
+export const writeSign = (words: GfxLettering, sign: GfxDrawing, word: string): boolean => {
   const size = words.sizeToFit(word, 64, 220)
   sign.begin()
   return words.add(sign, word, 128, 64 + words.drop(size), size, LETTERING_MIDDLE) && sign.fill()
@@ -50,8 +50,9 @@ and all. A line feed in it counts as a space.
 
 A `GfxLettering` keeps the room that it needed for one text for the next one, and the
 outlines of the letters that it added, up to several hundred. Make one for each font,
-and not one for each text. To paint the same text again at the same size then takes no
-more memory. A new letter, a larger size or a longer text can take more.
+and not one for each text. To paint a text again at the same size then takes no more
+memory when all of its letters are kept. A new letter, a larger size or a longer text
+can take more.
 
 ## Classes
 
