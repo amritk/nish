@@ -1084,3 +1084,24 @@ Three choices the plan left open:
   `nish:size(*n)`.
 - **A parameter with no annotation is never null**, and a result with none
   may be, so a library that takes `NULL` needs its `_Nullable`.
+
+The survey of §3.1, run again with S12's compiler, gives the counts of its
+"After S7" table: no row moves. None of the twelve headers carries an annotation, and S12 binds a shape no differently without one: what changes is
+that `CPtr | null` becomes `CPtr` for a parameter, which is untyped either way.
+The survey now also lists the functions it counts as not typed, under "Bound
+opaque: needs annotation":
+
+| Header | Bound opaque |
+| --- | ---: |
+| `zlib.h` | 22 |
+| `png.h` | 235 |
+| `sqlite3.h` | 218 |
+| `expat.h` | 35 |
+| `lzma.h` | 50 |
+| `pcre2.h` | 106 |
+| `yaml.h` | 15 |
+| `ncurses.h` | 71 |
+| `openssl/sha.h` | 18 |
+| `openssl/evp.h` | 725 |
+| `sqlite/sqlite3.h` (vendored) | 224 |
+| `tests/c-import/survey.h` (fixture) | 6 |
