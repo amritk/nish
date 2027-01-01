@@ -377,6 +377,8 @@ const handles =
   "No host calls an unnamed file's function, so the wrappers that check a host's handle are gone."
 const crossing =
   "An unnamed file offers a page nothing, so its module no longer names what a page's call needs of the runtime."
+const undriven =
+  "No host calls an unnamed file's export, so an `async` one has no entry that runs its task to the end."
 const reset = "The private method `SlotState.reset` was hidden already, beside methods that are hidden now."
 const besideAccept =
   "An unnamed file's export is spelled apart, beside the declaration of `Http1Server.acceptFrom` the release lacks."
@@ -416,6 +418,25 @@ export const declared = [
     words("director.ll game.ll gfx.ll levels.ll menu.ll raster.ll"),
     crossing
   ),
+  ...rows(
+    links(`
+  async_across_modules async_await_all_retain async_await_all_small async_lane_cancel
+  async_lane_deadline async_lane_spawn async_poller_fail async_race_all async_spawn_args
+  async_spawn_shared_outlives async_sync_main_loop async_timer_order deny_panics_async
+`),
+    ["lib.ll"],
+    undriven
+  ),
+  ...rows(links("net_fetch_async_wake"), ["wake.ll"], undriven),
+  ...rows(
+    links(`
+  net_http_server_block_edges_tls net_serve_deadline_default net_serve_many_bursts
+  net_serve_slow_handlers net_static_slow_reader
+`),
+    ["net_serve_client.ll"],
+    undriven
+  ),
+  ...rows(links("std_postgres_async_handshake"), ["server.ll"], undriven),
   ...rows(links("closure_wasm32"), ["main.ll", "ops.ll"], crossing),
   ...rows(links("gfx_stream"), ["main.ll", "stream.wasm32.ll"], crossing),
   ...rows(links("net_http1_server"), ["harness.ll"], reset),
