@@ -5930,14 +5930,52 @@ function sourceFlags(site: CImportSite): CImportArgs -> @sourceFlags
   local +0:9 flags: CImportArgs (const)
   callee +0:17 new CImportArgs -> @CImportArgs.constructor
   callee +2:3 addLinkFlags -> @addLinkFlags
+function addDefinitions(out: DefinedForm, own: CImportArgs, form: ProofForm, source: string, triple: string, scratch: string): string -> @addDefinitions
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via readCommand
+  escaping: scratch source triple
+  calls: StringSet.add clangText firstError nish_panic_slice nish_str_at nish_str_concat nish_str_index_of nish_str_index_of_from nish_str_new pushAll readCommand runClang splitByte
+  pointer out: size=24 writesThrough=false captured=false
+  pointer own: size=88 writesThrough=false captured=false passedTo=readCommand#0
+  pointer form: size=16 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
+  local +0:9 argv: string[] (const)
+  callee +0:16 readCommand -> @readCommand
+  callee +1:3 pushAll -> @pushAll
+  local +2:9 run: ClangRun (const)
+  callee +2:15 runClang -> @runClang
+  callee +4:70 firstError -> @firstError
+  callee +4:81 clangText -> @clangText
+  local +6:14 line: string (const)
+  callee +6:22 splitByte -> @splitByte
+  callee +6:32 clangText -> @clangText
+  local +7:11 at: i32 (const)
+  local +8:11 end: i32 (const)
+  local +10:11 kept: boolean (const)
+  callee +15:7 StringSet.add -> @StringSet.add
+function filesRead(own: CImportArgs, form: ProofForm, source: string, triple: string, scratch: string): string[] | null -> @filesRead
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via readCommand
+  escaping: scratch source triple
+  calls: clangText makeRulePaths pushAll readCommand runClang
+  pointer own: size=88 writesThrough=false captured=false passedTo=readCommand#0
+  pointer form: size=16 writesThrough=false captured=false
+  stackSites=1 stackLocals=0
+  local +0:9 argv: string[] (const)
+  callee +0:16 readCommand -> @readCommand
+  callee +1:3 pushAll -> @pushAll
+  local +2:9 run: ClangRun (const)
+  callee +2:15 runClang -> @runClang
+  callee +3:29 makeRulePaths -> @makeRulePaths
+  callee +3:43 clangText -> @clangText
 function definedAs(site: CImportSite, form: ProofForm, triple: string, scratch: string): DefinedForm -> @definedAs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3
   escaping: scratch triple
-  calls: DefinedForm.constructor StringSet.add clangText firstError nish_alloc_struct nish_array_grow nish_panic_slice nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new ownSources pushAll readCommand runClang sourceFlags splitByte
+  calls: DefinedForm.constructor addDefinitions nish_alloc_struct nish_array_grow nish_str_eq ownSources sourceFlags
   pointer site: size=104 writesThrough=false captured=false passedTo=sourceFlags#0 ownSources#0
-  pointer form: size=16 writesThrough=false captured=false
-  stackSites=1 stackLocals=0
+  pointer form: size=16 writesThrough=false captured=false passedTo=addDefinitions#2
+  stackSites=0 stackLocals=0
   local -6:14 known: DefinedForm (const)
   local -1:9 out: DefinedForm (const)
   callee -1:15 new DefinedForm -> @DefinedForm.constructor
@@ -5945,46 +5983,27 @@ function definedAs(site: CImportSite, form: ProofForm, triple: string, scratch: 
   callee +1:15 sourceFlags -> @sourceFlags
   local +2:14 source: string (const)
   callee +2:24 ownSources -> @ownSources
-  local +3:11 argv: string[] (const)
-  callee +3:18 readCommand -> @readCommand
-  callee +4:5 pushAll -> @pushAll
-  local +5:11 run: ClangRun (const)
-  callee +5:17 runClang -> @runClang
-  callee +7:75 firstError -> @firstError
-  callee +7:86 clangText -> @clangText
-  local +10:16 line: string (const)
-  callee +10:24 splitByte -> @splitByte
-  callee +10:34 clangText -> @clangText
-  local +11:13 at: i32 (const)
-  local +12:13 end: i32 (const)
-  local +14:13 kept: boolean (const)
-  callee +19:9 StringSet.add -> @StringSet.add
+  callee +3:15 addDefinitions -> @addDefinitions
 function proofOf(site: CImportSite, triple: string, scratch: string): string -> @proofOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: scratch triple
-  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor addFileLines clangText makeRulePaths nish_array_grow nish_str_concat nish_str_from_i32 ownSources proofForms pushAll readCommand runClang sha256Hex sourceFlags
+  calls: StringBuilder.add StringBuilder.constructor StringBuilder.toText StringSet.add StringSet.constructor addFileLines filesRead nish_array_grow nish_str_concat nish_str_from_i32 ownSources proofForms sha256Hex sourceFlags
   pointer site: size=104 writesThrough=true captured=false passedTo=sourceFlags#0 ownSources#0
-  stackSites=4 stackLocals=3
-  local -23:9 key: StringBuilder (const)
-  callee -23:15 new StringBuilder -> @StringBuilder.constructor
-  local -22:9 own: CImportArgs (const)
-  callee -22:15 sourceFlags -> @sourceFlags
-  local -21:9 seen: StringSet (const)
-  callee -21:16 new StringSet -> @StringSet.constructor
-  local -20:9 files: string[] (const)
-  local -19:14 form: ProofForm (const)
-  callee -19:22 proofForms -> @proofForms
-  local -18:16 source: string (const)
-  callee -18:26 ownSources -> @ownSources
-  local -17:13 argv: string[] (const)
-  callee -17:20 readCommand -> @readCommand
-  callee -16:7 pushAll -> @pushAll
-  local -15:13 run: ClangRun (const)
-  callee -15:19 runClang -> @runClang
+  stackSites=3 stackLocals=3
+  local -20:9 key: StringBuilder (const)
+  callee -20:15 new StringBuilder -> @StringBuilder.constructor
+  local -19:9 own: CImportArgs (const)
+  callee -19:15 sourceFlags -> @sourceFlags
+  local -18:9 seen: StringSet (const)
+  callee -18:16 new StringSet -> @StringSet.constructor
+  local -17:9 files: string[] (const)
+  local -16:14 form: ProofForm (const)
+  callee -16:22 proofForms -> @proofForms
+  local -15:16 source: string (const)
+  callee -15:26 ownSources -> @ownSources
   local -14:13 paths: string[] | null (const)
-  callee -14:57 makeRulePaths -> @makeRulePaths
-  callee -14:71 clangText -> @clangText
+  callee -14:21 filesRead -> @filesRead
   callee -10:7 StringBuilder.add -> @StringBuilder.add
   local -9:18 path: string (const)
   callee -8:9 StringBuilder.add -> @StringBuilder.add
