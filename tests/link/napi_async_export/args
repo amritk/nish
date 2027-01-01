@@ -1,0 +1,1 @@
+--threads --emit-napi-async build/test/link/napi_async_export/shim.c
