@@ -2557,9 +2557,8 @@ export const unsafeGetSetSections = () => {
     check("number_warning: a std/ module compiled as the entry says nothing", says(std, []), shown(std))
 
     // A host module is the page's own TypeScript, where `number` is right.
-    // nish-function: a host module's exports are read as `export function`
     const host = planted("host", {
-      "page.ts": "export function twice(x: number): number {\n  return x * 2\n}\n",
+      "page.ts": "export const twice = (x: number): number => x * 2\n",
       "main.ts": 'import { twice } from "./page"\nexport const f = (): i32 => twice(2)\n',
     })
     const page = compileTo("main.ll", "main.ts", ["--target", "wasm32", "--host", "page.ts"], host)

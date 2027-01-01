@@ -10,12 +10,12 @@ const fill = (ns: Note[]): void => {
   ns[0].bytes = [1, 2, 3]
 }
 
-async function task(note: Note): Promise<void> {
+const task = async (note: Note): Promise<void> => {
   fill([lend(note)])
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const note = new Note()
   spawn(task(note))
   return 0
-}
+};

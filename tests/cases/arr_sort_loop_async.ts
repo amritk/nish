@@ -7,12 +7,12 @@ class Shelf {
   last: i32[] = []
 }
 
-async function same(xs: i32[]): Promise<i32[]> {
+const same = async (xs: i32[]): Promise<i32[]> => {
   return xs
-}
+};
 
 /** The awaited answer goes into a field through a name. */
-async function stored(shelf: Shelf): Promise<i32> {
+const stored = async (shelf: Shelf): Promise<i32> => {
   let sum = 0
   for (let i = 0; i < 4; i++) {
     const xs = [i + 5, i]
@@ -21,10 +21,10 @@ async function stored(shelf: Shelf): Promise<i32> {
     sum += got[0]
   }
   return shelf.last[0] * 1000 + shelf.last[1] * 100 + sum
-}
+};
 
 /** The awaited answer goes straight into the field. */
-async function storedDirectly(shelf: Shelf): Promise<i32> {
+const storedDirectly = async (shelf: Shelf): Promise<i32> => {
   let sum = 0
   for (let i = 0; i < 4; i++) {
     const xs = [i + 5, i]
@@ -32,18 +32,18 @@ async function storedDirectly(shelf: Shelf): Promise<i32> {
     sum += xs[0]
   }
   return shelf.last[0] * 1000 + shelf.last[1] * 100 + sum
-}
+};
 
 /** The awaited answer is returned. */
-async function pick(want: i32): Promise<i32[]> {
+const pick = async (want: i32): Promise<i32[]> => {
   for (let i = 0; i < 4; i++) {
     const xs = [i + 5, i]
     if (i === want) return await same(xs)
   }
   return [0, 0]
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const named = await stored(new Shelf())
   console.log(named)
   const direct = await storedDirectly(new Shelf())
@@ -52,4 +52,4 @@ export async function main(): Promise<i32> {
   const second = await pick(2)
   console.log(first[0] * 1000 + first[1] * 100 + second[0] * 10 + second[1])
   return 0
-}
+};

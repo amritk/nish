@@ -117,7 +117,7 @@ const describe = (label: string, r: PgAsyncResult): string => {
  * Seats `statement`, sends it with `arg` (none when empty), counts it sent,
  * prints its answer and counts itself done.
  */
-async function pipe(pool: PgAsyncPool, board: Board, handles: Handles, statement: i32, arg: string, label: string): Promise<void> {
+const pipe = async (pool: PgAsyncPool, board: Board, handles: Handles, statement: i32, arg: string, label: string): Promise<void> => {
   handles.task = taskId()
   const ticket: i32 = await pgAsyncSeat(pool, statement)
   if (ticket < 0) {
@@ -139,13 +139,13 @@ async function pipe(pool: PgAsyncPool, board: Board, handles: Handles, statement
     console.log(`sent before the gate was answered: ${board.sent}`)
   }
   board.done += 1
-}
+};
 
 /**
  * As `pipe` with no argument, but sleeps `ms` before it asks for a seat, so
  * a task spawned after it is seated ahead.
  */
-async function seatLate(pool: PgAsyncPool, board: Board, statement: i32, ms: i32, label: string): Promise<void> {
+const seatLate = async (pool: PgAsyncPool, board: Board, statement: i32, ms: i32, label: string): Promise<void> => {
   await sleep(ms)
   const ticket: i32 = await pgAsyncSeat(pool, statement)
   const sent: i32 = await pgAsyncSend(pool, ticket, new PgAsyncParams())
@@ -155,10 +155,10 @@ async function seatLate(pool: PgAsyncPool, board: Board, statement: i32, ms: i32
   pgAsyncDone(pool, ticket, turn, r.reusable)
   console.log(describe(label, r))
   board.done += 1
-}
+};
 
 /** Runs `first`, then at once seats `then` and runs it, printing each answer and counting each done. */
-async function again(pool: PgAsyncPool, board: Board, first: i32, then: i32): Promise<void> {
+const again = async (pool: PgAsyncPool, board: Board, first: i32, then: i32): Promise<void> => {
   let statement: i32 = first
   for (let i: i32 = 0; i < 2; i++) {
     const ticket: i32 = await pgAsyncSeat(pool, statement)
@@ -170,7 +170,7 @@ async function again(pool: PgAsyncPool, board: Board, first: i32, then: i32): Pr
     board.done += 1
     statement = then
   }
-}
+};
 
 /** The tasks of section 12, for `main` to cancel if one is never woken. */
 class Spinners {
@@ -187,7 +187,7 @@ class Spinners {
  * As `pipe` with no argument, but sleeps `ms` after it sends and before it
  * waits for its turn, so a task seated behind it may wait on the wake first.
  */
-async function turnLate(
+const turnLate = async (
   pool: PgAsyncPool,
   board: Board,
   spinners: Spinners,
@@ -195,7 +195,7 @@ async function turnLate(
   statement: i32,
   ms: i32,
   label: string,
-): Promise<void> {
+): Promise<void> => {
   spinners.tasks[index] = taskId()
   const ticket: i32 = await pgAsyncSeat(pool, statement)
   const sent: i32 = await pgAsyncSend(pool, ticket, new PgAsyncParams())
@@ -206,7 +206,7 @@ async function turnLate(
   pgAsyncDone(pool, ticket, turn, r.reusable)
   console.log(describe(label, r))
   board.done += 1
-}
+};
 
 /** What the crowd's tasks were answered. */
 class Tally {
@@ -215,7 +215,7 @@ class Tally {
 }
 
 /** Seats `statement`, sends it, and counts its answer in `tally` and itself done. */
-async function crowd(pool: PgAsyncPool, board: Board, tally: Tally, statement: i32): Promise<void> {
+const crowd = async (pool: PgAsyncPool, board: Board, tally: Tally, statement: i32): Promise<void> => {
   const ticket: i32 = await pgAsyncSeat(pool, statement)
   if (ticket < 0) {
     tally.failed += 1
@@ -232,7 +232,7 @@ async function crowd(pool: PgAsyncPool, board: Board, tally: Tally, statement: i
     tally.failed += 1
   }
   board.done += 1
-}
+};
 
 /** The loop turns `tick` has counted, and the turn each of section 13's queued tasks was seated in. */
 class Turns {
@@ -246,15 +246,15 @@ class Turns {
 }
 
 /** Counts loop turns in `turns.n` until `turns.stop`: a zero sleep fires once a turn. */
-async function tick(turns: Turns): Promise<void> {
+const tick = async (turns: Turns): Promise<void> => {
   while (!turns.stop) {
     await sleep(0)
     turns.n += 1
   }
-}
+};
 
 /** Seats `statement`, notes the loop turn it was seated in, runs it, and counts itself done. */
-async function seatTogether(pool: PgAsyncPool, board: Board, turns: Turns, statement: i32): Promise<void> {
+const seatTogether = async (pool: PgAsyncPool, board: Board, turns: Turns, statement: i32): Promise<void> => {
   const ticket: i32 = await pgAsyncSeat(pool, statement)
   turns.seatedAt[turns.seated] = turns.n
   turns.seated += 1
@@ -267,17 +267,17 @@ async function seatTogether(pool: PgAsyncPool, board: Board, turns: Turns, state
   const r = await pgAsyncAnswer(pool, ticket, turn)
   pgAsyncDone(pool, ticket, turn, r.reusable)
   board.done += 1
-}
+};
 
 /** Waits until `board.done` reaches `n`. */
-async function until(board: Board, n: i32): Promise<void> {
+const until = async (board: Board, n: i32): Promise<void> => {
   while (board.done < n) {
     await sleep(1)
   }
-}
+};
 
 /** Spawns a backend on `listen` and connects `pool`'s one slot to it. */
-async function fill(pool: PgAsyncPool, board: Board, listen: i32, port: i32): Promise<i32> {
+const fill = async (pool: PgAsyncPool, board: Board, listen: i32, port: i32): Promise<i32> => {
   spawn(backend(listen, board))
   const config = new PgConfig()
   config.user = "app"
@@ -286,9 +286,9 @@ async function fill(pool: PgAsyncPool, board: Board, listen: i32, port: i32): Pr
   const live: i32 = await pgAsyncConnect(pool, config, password, pgTarget("127.0.0.1", port))
   wipe(password)
   return live
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -621,4 +621,4 @@ export async function main(): Promise<i32> {
 
   pool.close()
   return 0
-}
+};

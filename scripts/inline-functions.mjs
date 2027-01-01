@@ -13,13 +13,13 @@
 // string and template literal, and reports a line of that text that opens a
 // `function` definition: `function name(` or `export function name<`, at the
 // start of the text or after a newline, or a template's literal part that ends
-// in `function ` before a substitution. `declare function`, `async function`
-// and `export default function` are not definitions here, the same as for
-// `scripts/arrowify.mjs`.
+// in `function ` before a substitution. An `async function` counts the same.
+// `declare function` and `export default function` are not definitions here,
+// the same as for `scripts/arrowify.mjs`.
 //
-// A literal that must keep the spelling (a host module, which
-// `src/features/module-storage/host.ts` reads as `export function`; one of arrowify's own unit
-// cases; a syntax-error source) is exempt only when a comment that starts with
+// A literal that must keep the spelling (one of arrowify's own unit cases, a
+// test that `function` is still accepted, a syntax-error source) is exempt only
+// when a comment that starts with
 // `nish-function:` and a reason leads the literal, or one of its enclosing
 // nodes up to and including its innermost statement. Everything else fails:
 // an unmarked definition, a marker with no reason, a marker that covers no
@@ -39,12 +39,13 @@ const MARKER = /^\/[/*]\s*nish-function:(.*?)(\*\/)?$/s
 // The words a definition line may open with, then the name and its `(` or `<`;
 // comments may sit between the keyword, the name and the bracket.
 const COMMENT = String.raw`(?:\/\*.*?\*\/\s*)*`
-const OPENS = new RegExp(String.raw`^\s*(?:export\s+${COMMENT})?function\s*${COMMENT}[\w$]+\s*${COMMENT}[(<]`)
-const OPENS_BEFORE_SUBSTITUTION = new RegExp(String.raw`^\s*(?:export\s+${COMMENT})?function\s+$`)
+const KEYWORDS = String.raw`^\s*(?:export\s+${COMMENT})?(?:async\s+${COMMENT})?function`
+const OPENS = new RegExp(String.raw`${KEYWORDS}\s*${COMMENT}[\w$]+\s*${COMMENT}[(<]`)
+const OPENS_BEFORE_SUBSTITUTION = new RegExp(String.raw`${KEYWORDS}\s+$`)
 
 const FIX =
   "spell it `const name = (...): T => { ... };` (`node scripts/arrowify.mjs <file.ts>` rewrites a copy), " +
-  "or, if it must keep `function` (a host module, an arrowify unit case, a syntax-error source), " +
+  "or, if it must keep `function` (an arrowify unit case, a test that `function` is accepted, a syntax-error source), " +
   "lead the literal or its statement with a `// nish-function: <reason>` comment"
 
 /**

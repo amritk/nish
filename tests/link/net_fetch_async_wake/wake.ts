@@ -45,7 +45,7 @@ export const ring = (w: Wire): void => {
 }
 
 /** Waits for a ring, and reads the byte back when this is the last task it was written for. */
-export async function park(w: Wire, ms: i32): Promise<boolean> {
+export const park = async (w: Wire, ms: i32): Promise<boolean> => {
   const rings: i32 = w.rings
   w.waiters += 1
   const woken: WaitOutcome = await readableWithin(w.wakeRead, ms)
@@ -58,4 +58,4 @@ export async function park(w: Wire, ms: i32): Promise<boolean> {
     }
   }
   return woken === WaitOutcome.Ready
-}
+};

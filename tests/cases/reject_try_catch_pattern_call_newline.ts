@@ -3,7 +3,7 @@
 // binding is the pattern `[n]`, so the handler rule reads the `try` statement
 // (NL1033). A literal argument, `catch([1, 2])`, is no binding and stays a
 // call (`tests/parser/names-catch-array.ts`).
-function catch(xs: i32[]): void {}
+const catch = (xs: i32[]): void => {}
 export const main = (): i32 => {
   let try: i32 = 5
   let n: i32 = 0

@@ -1,5 +1,5 @@
 {
-  "help": "97981dee006f7364ddee86c89daf352478059f574e95c0a18f1ef9493f94df73",
+  "help": "62518c0c062993660b4003c5bbe8cee98187bd768882244d83894af8d3e89a54",
   "memory": "32",
   "inputs": {
     "examples/break-web/break.mjs": "8d42a4c555261759fd57848cacce5cd343859fe7ed972d14e279fd3da12b44c9",
@@ -44,7 +44,7 @@
     "game.wasm": "31b228c4c4a8112c01f3fa6d671dbb238b4938bf13b05df89f5af249783dc14e",
     "game.mjs": "2cb962f948ee9af48ac0f060280f8a397760586c75195f3467fb72762011d6f3",
     "break.mjs": "16e0d3a3df2923d7c59367e66f0bdf32daa8165beb4f8aae9e1e9c9b5e9731ff",
-    "shell.mjs": "ec9e837a20d9eafe352b0fadb36a4234cb9d0048f8f2a29817a22bd9780b9afa",
+    "shell.mjs": "f74a6fece922d8174e7fa97b84234b70c3d5f859c8f0b8f7907c1ae4c144ee3c",
     "nish/page-game.mjs": "8f2cdc1c1f1f4d5246b23495ee5d3f171f12b8359cf68c4588b9309493ae3dc7",
     "nish/page-frame.mjs": "9effce0f8c47dca13e0c53d96952dca096379cbf84081ae7fc67af3bd56966a4",
     "nish/page-parts.mjs": "267f6d721d8a4b6e3235ea61b96860e483268923682a8b2456dc90fa28d6c8e4",
