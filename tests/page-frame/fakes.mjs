@@ -1,6 +1,5 @@
 // Stand-ins for the browser objects runtime/page-frame.mjs talks to: a
-// document and canvas, a WebGPU adapter and device, a Canvas 2D context and
-// the animation-frame clock. Each records what it was asked to do, so
+// canvas, a WebGPU adapter and device, and the animation-frame clock. Each records what it was asked to do, so
 // tests/page-frame/check.mjs can read the calls back; each refusal the
 // presenter must handle is a switch on the `World` that made it.
 
@@ -14,42 +13,18 @@ class FakeCanvas {
     this.mode = null;
     this.context = null;
     this.listeners = new Map();
-    this.parent = null;
-    this.ownerDocument = world.document;
-    world.canvases.push(this);
   }
 
-  getContext(type, options) {
+  getContext(type) {
     if (this.mode !== null) {
       return this.mode === type ? this.context : null;
     }
-    const context = this.world.makeContext(this, type, options);
+    const context = this.world.makeContext(type);
     if (context !== null) {
       this.mode = type;
       this.context = context;
     }
     return context;
-  }
-
-  cloneNode(deep) {
-    if (deep !== false) {
-      throw new Error("the presenter clones a canvas shallowly");
-    }
-    const copy = new FakeCanvas(this.world, this.attributes);
-    copy.width = this.width;
-    copy.height = this.height;
-    return copy;
-  }
-
-  replaceWith(node) {
-    const parent = this.parent;
-    // A node with no parent ignores replaceWith, as the DOM standard has it.
-    if (parent === null) {
-      return;
-    }
-    parent.children[parent.children.indexOf(this)] = node;
-    node.parent = parent;
-    this.parent = null;
   }
 
   addEventListener(type, listener) {
@@ -72,38 +47,6 @@ class FakeCanvas {
     }
   }
 }
-
-class FakeImageData {
-  constructor(width, height) {
-    this.width = width;
-    this.height = height;
-    this.data = new Uint8ClampedArray(width * height * 4);
-  }
-}
-
-const make2d = (world, canvas) => {
-  const ctx = {
-    canvas,
-    fillStyle: "",
-    imageSmoothingEnabled: true,
-    calls: [],
-    createImageData: (w, h) => {
-      world.count.createImageData++;
-      return new FakeImageData(w, h);
-    },
-    putImageData: (image, x, y) => {
-      ctx.calls.push(["putImageData", image, x, y]);
-      ctx.lastPut = Array.from(image.data);
-    },
-    fillRect: (x, y, w, h) => {
-      ctx.calls.push(["fillRect", x, y, w, h]);
-    },
-    drawImage: (source, x, y, w, h) => {
-      ctx.calls.push(["drawImage", source, x, y, w, h, ctx.imageSmoothingEnabled]);
-    },
-  };
-  return ctx;
-};
 
 const makeGpuContext = (world) => {
   const view = { kind: "canvas view" };
@@ -247,9 +190,8 @@ const makeDevice = (world) => {
  * `configureFails` and `shaderModuleFails` throw from `configure` and
  * `createShaderModule`, `pipelineFails` rejects the pipeline, `pipelineGated`
  * holds it until `world.finishPipeline()`, `unconfigureThrows` throws from
- * the WebGPU context's `unconfigure`, `offscreen2d: false` makes the
- * framebuffer-sized canvas refuse a 2D context, and `contexts` lists the
- * context types the page's canvas will hand out.
+ * the WebGPU context's `unconfigure`, and `context: null` makes the canvas
+ * refuse a WebGPU context, as one that already holds another does.
  */
 export class World {
   constructor(settings) {
@@ -263,52 +205,16 @@ export class World {
     this.configureFails = s.configureFails === true;
     this.shaderModuleFails = s.shaderModuleFails === true;
     this.unconfigureThrows = s.unconfigureThrows === true;
-    this.offscreen2d = s.offscreen2d !== false;
-    this.contexts = new Set(s.contexts || ["webgpu", "2d"]);
-    this.count = { createTexture: 0, createBindGroup: 0, createImageData: 0 };
+    this.context = s.context;
+    this.count = { createTexture: 0, createBindGroup: 0 };
     this.requests = { adapter: 0, device: 0 };
-    this.canvases = [];
     this.device = null;
     this.gpuContext = null;
-    this.document = {
-      createElement: (tag) => {
-        if (tag !== "canvas") {
-          throw new Error(`the presenter made a <${tag}>`);
-        }
-        // The framebuffer-sized canvas is offscreen: it gives a 2D context
-        // unless `offscreen2d` is false.
-        const canvas = new FakeCanvas(this, { offscreen: "yes" });
-        canvas.offscreen = true;
-        return canvas;
-      },
-    };
-    this.page = { children: [] };
     this.canvas = new FakeCanvas(this, { id: "screen", class: "frame", style: "width: 100%" });
-    this.canvas.parent = this.page;
-    this.page.children.push(this.canvas);
   }
 
-  makeContext(canvas, type, options) {
-    if (canvas.offscreen === true) {
-      return type === "2d" && this.offscreen2d ? make2d(this, canvas) : null;
-    }
-    if (!this.contexts.has(type)) {
-      return null;
-    }
-    if (type === "webgpu") {
-      return makeGpuContext(this);
-    }
-    if (type === "2d") {
-      const ctx = make2d(this, canvas);
-      ctx.options = options;
-      return ctx;
-    }
-    return null;
-  }
-
-  /** The canvas in the page now: a fallback may have replaced the first. */
-  get current() {
-    return this.page.children[0];
+  makeContext(type) {
+    return type === "webgpu" && this.context !== null ? makeGpuContext(this) : null;
   }
 
   /** Installs this world's `navigator` on `globalThis`. */

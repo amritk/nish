@@ -130,9 +130,7 @@ const validate = (url, options) => {
     maxStepsPerFrame === undefined || (Number.isInteger(maxStepsPerFrame) && maxStepsPerFrame >= 1),
     `maxStepsPerFrame is a whole number of at least 1, not ${maxStepsPerFrame}`
   );
-  for (const name of ["onError", "onFallback"]) {
-    expect(options[name] === undefined || typeof options[name] === "function", `${name} is a function`);
-  }
+  expect(options.onError === undefined || typeof options.onError === "function", "onError is a function");
   expect(
     options.seed === undefined || (Number.isInteger(options.seed) && Math.abs(options.seed) <= 0x7fffffff),
     `seed is a whole number that fits in an i32, not ${options.seed}`
@@ -144,10 +142,6 @@ const validate = (url, options) => {
         typeof options.sound === "object" &&
         (options.sound.muted === undefined || typeof options.sound.muted === "boolean")),
     "sound is false or { muted }"
-  );
-  expect(
-    options.prefer === undefined || ["webgpu", "canvas2d"].includes(options.prefer),
-    `prefer is "webgpu" or "canvas2d", not ${JSON.stringify(options.prefer)}`
   );
   expect(
     options.signal === undefined || typeof options.signal?.addEventListener === "function",
@@ -305,7 +299,7 @@ const runGame = async (canvas, game, rings, parts, options) => {
 
   /** The frame pixel under a pointer, through the presenter's letterbox. */
   const framePoint = (e) => {
-    const box = presenter.canvas.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
     const info = storage().GAME_INFO;
     const w = info[0];
     const h = info[1];
@@ -318,7 +312,7 @@ const runGame = async (canvas, game, rings, parts, options) => {
     return [Math.min(Math.max(fx, 0), w - 1), Math.min(Math.max(fy, 0), h - 1)];
   };
   const zoneAt = (e) => {
-    const box = presenter.canvas.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
     const u = (e.clientX - box.left) / box.width;
     const v = (e.clientY - box.top) / box.height;
     return touch.zones.find((z) => u >= z.x && u < z.x + z.width && v >= z.y && v < z.y + z.height);
@@ -413,7 +407,7 @@ const runGame = async (canvas, game, rings, parts, options) => {
       return;
     }
     unlock();
-    presenter.canvas.focus?.({ preventScroll: true });
+    canvas.focus?.({ preventScroll: true });
     if (e.pointerType === "touch") {
       if (touch === null) {
         return;
@@ -429,7 +423,7 @@ const runGame = async (canvas, game, rings, parts, options) => {
     }
     // Captured, so a release off the canvas still reaches it.
     try {
-      presenter.canvas.setPointerCapture?.(e.pointerId);
+      canvas.setPointerCapture?.(e.pointerId);
     } catch {
       // A pointer the browser no longer tracks; its release comes as a cancel.
     }
@@ -494,7 +488,7 @@ const runGame = async (canvas, game, rings, parts, options) => {
     // Hidden is a blur; shown again, the game hears its focus back if the canvas kept it.
     if (globalThis.document?.visibilityState === "hidden") {
       onBlur();
-    } else if (globalThis.document?.activeElement === presenter.canvas) {
+    } else if (globalThis.document?.activeElement === canvas) {
       onFocus();
     }
   };
@@ -529,31 +523,20 @@ const runGame = async (canvas, game, rings, parts, options) => {
     ["blur", onBlur],
     ["focus", onFocus],
   ];
-  let bound = null;
   let observer = null;
-  const bind = (target) => {
-    if (bound !== null) {
-      for (const [type, listener] of canvasListeners) {
-        bound.removeEventListener(type, listener);
-      }
-      observer?.disconnect();
-    }
-    bound = target;
-    if (target === null) {
-      return;
-    }
+  const bind = () => {
     for (const [type, listener] of canvasListeners) {
-      target.addEventListener(type, listener);
+      canvas.addEventListener(type, listener);
     }
-    if (!target.hasAttribute?.("tabindex")) {
-      target.setAttribute?.("tabindex", "0");
+    if (!canvas.hasAttribute?.("tabindex")) {
+      canvas.setAttribute?.("tabindex", "0");
     }
-    if (target.style !== undefined && touch !== null) {
-      target.style.touchAction = "none";
+    if (canvas.style !== undefined && touch !== null) {
+      canvas.style.touchAction = "none";
     }
     if (typeof globalThis.ResizeObserver === "function") {
       observer = new globalThis.ResizeObserver(() => fit());
-      observer.observe(target);
+      observer.observe(canvas);
     }
   };
 
@@ -569,7 +552,9 @@ const runGame = async (canvas, game, rings, parts, options) => {
     stopped = true;
     running = false;
     loop?.stop();
-    bind(null);
+    for (const [type, listener] of canvasListeners) {
+      canvas.removeEventListener(type, listener);
+    }
     observer?.disconnect();
     ratioQuery?.removeEventListener?.("change", onRatio);
     ratioQuery = null;
@@ -587,7 +572,7 @@ const runGame = async (canvas, game, rings, parts, options) => {
     }
     presenter?.destroy();
   };
-  /** Stops the game on a throw from the module or the presenter, and reports it. */
+  /** Stops the game on a throw from the module or the presenter, or a lost GPU, and reports it. */
   const fail = (error) => {
     teardown();
     if (options.onError === undefined) {
@@ -596,25 +581,29 @@ const runGame = async (canvas, game, rings, parts, options) => {
     options.onError(error);
   };
 
-  presenter = await createPresenter(canvas, {
-    prefer: options.prefer,
-    onFallback: (from, to, reason, fresh) => {
-      // A fallback hands over a fresh canvas: the listeners move to it.
-      if (bound !== null && fresh !== bound) {
-        bind(fresh);
-        fit();
-        fresh.focus?.({ preventScroll: true });
+  // A GPU lost in the moment before the presenter is here ends the start
+  // instead: there is no running game yet for `fail` to stop.
+  let lost = null;
+  const opened = await createPresenter(canvas, {
+    onLost: (error) => {
+      if (presenter === null) {
+        lost = error;
+      } else {
+        fail(error);
       }
-      options.onFallback?.(from, to, reason, fresh);
     },
   });
+  if (lost !== null) {
+    throw lost;
+  }
+  presenter = opened;
   if (signal?.aborted) {
     presenter.destroy();
     throw aborted(signal);
   }
 
   const fit = () => {
-    const box = presenter.canvas.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
     presenter.resize(box.width, box.height, globalThis.devicePixelRatio || 1);
     if (typeof game.resize === "function") {
       game.resize(Math.round(box.width), Math.round(box.height));
@@ -624,13 +613,13 @@ const runGame = async (canvas, game, rings, parts, options) => {
   let steps = 0;
   try {
     running = true;
-    bind(presenter.canvas);
+    bind();
     globalThis.document?.addEventListener?.("visibilitychange", onVisibility);
     globalThis.addEventListener?.("resize", onWindowResize);
     signal?.addEventListener?.("abort", teardown);
     watchRatio();
     fit();
-    presenter.canvas.focus?.({ preventScroll: true });
+    canvas.focus?.({ preventScroll: true });
 
     loop = runFixedStep({
       stepsPerSecond,
@@ -710,12 +699,14 @@ const runGame = async (canvas, game, rings, parts, options) => {
  * `stepsPerSecond` times a second and `draw` once per display frame, after
  * which `GAME_FRAME` is presented in place at `GAME_INFO`'s width and height.
  * A throw from the module (a panic) or from presenting its frame stops the
- * game, as `stop()` does, and reaches `options.onError`.
+ * game, as `stop()` does, and reaches `options.onError`; so does a GPU lost
+ * while the game runs.
  *
- * @param canvas - the canvas to draw on; a fallback may replace it, see `presenter.canvas`
+ * @param canvas - the canvas to draw on
  * @param wasmUrl - the module's URL, read against the page's base URL
- * @param options - the seed, the keys and touch zones the game reads, the sound, the tier, the loader
- * @returns the running game, once the module is loaded and its first frame is scheduled
+ * @param options - the seed, the keys and touch zones the game reads, the sound, the loader
+ * @returns the running game, once the module is loaded and its first frame is scheduled; where the browser offers
+ *   no WebGPU it rejects with the error `createPresenter` does, whose `reason` `showGfxHelp` takes
  */
 export const startGame = async (canvas, wasmUrl, options = {}) => {
   const url = resolve(wasmUrl);

@@ -392,9 +392,8 @@ A program that draws into an `Int32Array` of 0xRRGGBB pixels, row by row,
 can show it on a `<canvas>` with `nish/page/frame`. Like `nish/page`, it is
 plain JavaScript with no imports and no build step. It has two exports:
 
-**`createPresenter(canvas, options?)`** tries WebGPU, then Canvas
-2D, and keeps the first that works. Its `present(pixels, width,
-height)` uploads the pixels and draws them scaled with nearest-neighbour
+**`createPresenter(canvas, options?)`** draws on the canvas through
+WebGPU. Its `present(pixels, width, height)` uploads the pixels and draws them scaled with nearest-neighbour
 sampling, letterboxed in black to keep their aspect. Pass the module's own
 view: the presenter reads it in place and copies nothing first. It keeps
 its textures, buffers and descriptors from frame to frame, making them
@@ -431,7 +430,10 @@ import { bytes } from "./screen.bytes.mjs";
 const screen = loadSync(bytes);
 const canvas = document.querySelector("canvas");
 const presenter = await createPresenter(canvas, {
-  onFallback: (from, to, reason) => console.warn(`${from} -> ${to}: ${reason}`),
+  onLost: (error) => {
+    loop.stop();
+    console.error(error);
+  },
 });
 const fit = () => {
   const box = presenter.canvas.getBoundingClientRect();
@@ -440,7 +442,7 @@ const fit = () => {
 addEventListener("resize", fit);
 fit();
 
-runFixedStep({
+const loop = runFixedStep({
   stepsPerSecond: 60,
   step: () => screen.step(),
   // views() after the step: a memory that grew has a new buffer.
@@ -448,27 +450,19 @@ runFixedStep({
 });
 ```
 
-Each tier that does not work is recorded in `presenter.attempts` with the
-browser's reason (`navigator.gpu is missing`, `requestAdapter answered
-null`, `getContext("webgpu") answered null`, ...) and passed to
-`onFallback`, so a fallback is never silent. When none works,
-`createPresenter` rejects with every tier's reason. `prefer: "canvas2d"`
-starts on Canvas 2D, as a page's own `?renderer=` switch might ask; WebGPU is
-not tried.
+In a browser that gives the page no WebGPU, `createPresenter` rejects with an
+error whose `code` is `"no-adapter"`, whose `reason` is `"insecure"`,
+`"no-webgpu"`, `"no-adapter"` or `"no-device"`, and whose message names what the
+browser answered. Nothing else draws the frames: show the viewer
+[how to get WebGPU](browser-games.md#browsers-without-webgpu) instead. Any
+other failure, such as a canvas that already has a `2d` context, rejects with an
+error that has no `reason`.
 
 WebGPU can also be lost while the page runs, by a device lost or an error
-nothing captured. The presenter then moves to Canvas 2D before the next
-frame and calls `onFallback`.
-A canvas keeps the first kind of context it hands out, so the next tier
-gets a fresh `<canvas>`: a copy of the element made by `cloneNode`, put in
-the old one's place. It has the same id, classes, style and size, but not
-the event listeners added to the old one. `onFallback` gets that canvas as
-its fourth argument, `(from, to, reason, canvas)`: add those listeners again
-there. It is the only way to reach it while `createPresenter` is still
-running; after, `presenter.canvas` is the element on screen, as `fit` reads
-it above. A canvas not in the document has no place for the copy to take,
-so the copy is not in the document either: put `presenter.canvas` where you
-want it. The tier given up releases its device as it goes.
+nothing captured. `onLost` is then called once with the error, and `present`
+draws nothing from there on: stop the loop, and call `createPresenter` again to
+go on. Without `onLost` the error goes to `reportError`. `presenter.destroy()`
+releases the device.
 `presenter.resize` throws a `RangeError` on a size that is not a finite
 number of at least 0, or a pixel ratio that is not above 0.
 

@@ -316,11 +316,11 @@ framesInFlight })`: S8 builds `App` and `runApp(app)` as written here.
 The loop's clock and limits are the ones the browser page already uses
 ([browser-games.md](guide/using-nish/browser-games.md#120-and-240-hz-displays)):
 `step` at a fixed rate, at most `maxStepsPerFrame` of them a frame (8 by
-default, `runtime/page-frame.mjs:504`), a frame longer than a quarter of a
+default, `runtime/page-frame.mjs:312`), a frame longer than a quarter of a
 second counted as a quarter second (`LONGEST_FRAME_MS = 250`,
-`runtime/page-frame.mjs:475`), then `update(dt)` once and `draw(alpha)`
+`runtime/page-frame.mjs:283`), then `update(dt)` once and `draw(alpha)`
 once. The `update` hook is new work: the page's `runFixedStep`
-(`runtime/page-frame.mjs:499`) has only a step and a render, so S8 adds the
+(`runtime/page-frame.mjs:307`) has only a step and a render, so S8 adds the
 per-frame call on both sides, in `std/gfx/app.ts` and
 `runtime/page-gfx.mjs`.
 

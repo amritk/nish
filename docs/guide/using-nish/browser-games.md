@@ -4,10 +4,12 @@ A game written in Nish runs in a browser as a WebAssembly module and a page
 that calls one function. The module draws into a framebuffer, reads the keys
 and the pointer from a queue, and hands the page its sounds as samples. The
 page, `nish/page/game`, does everything a browser needs: it loads the module,
-puts the frames on a `<canvas>` through WebGPU or Canvas 2D, turns
+puts the frames on a `<canvas>` through WebGPU, turns
 keyboard, mouse and touch events into the module's input, and plays its
 sounds through Web Audio. Neither side knows much about the other, so the same
-game runs on a 60 Hz laptop and a 240 Hz monitor, with or without a GPU.
+game runs on a 60 Hz laptop and a 240 Hz monitor.
+A browser with no WebGPU cannot play it, and the page
+[says how to get one that does](#browsers-without-webgpu).
 
 This page builds a small game from nothing. A complete one, a paddle and a
 ball, is
@@ -328,11 +330,12 @@ The page is a canvas and one call:
 `startGame(canvas, wasmUrl, options?)` fetches and compiles the module while
 it imports the loader, calls `init`, gathers the sounds, and starts the loop;
 it resolves to the running game, or rejects when an option is malformed, the
-start is aborted, or the module cannot be fetched or lacks an export it needs.
+start is aborted, the browser has no WebGPU, or the module cannot be fetched or
+lacks an export it needs.
 The game has:
 
-- `presenter`, which draws the frames: `presenter.backend` is the tier in use
-  and `presenter.canvas` the canvas it draws on;
+- `presenter`, which draws the frames: `presenter.canvas` is the canvas it draws
+  on;
 - `module`, the module's exports, for a page that reads its storage (a score
   shown in HTML, say);
 - `fps` and `refreshHz`, the frames drawn a second and the display's rate;
@@ -343,7 +346,7 @@ The game has:
 The options are all optional: `seed` (passed to `init`), `keys` (the keys the
 game reads), `touch` (its zones and tap, or `false`), `stepsPerSecond` (60),
 `maxStepsPerFrame` (8), `sound` (`false`, or `{ muted: true }` to start
-muted), `prefer` and `onFallback` (below), `onError` (below), `signal` (an
+muted), `onError` (below), `signal` (an
 `AbortSignal`: aborting it rejects a start still loading, or stops the game),
 `loader` (the loader, imported yourself, for a bundler), `loaderUrl` (the
 loader's URL, when it is not the `.mjs` beside a `.wasm` URL), `imports`
@@ -994,29 +997,36 @@ Windows: there the name given to `saveOpen` counts, and `saveState()` knows as
 soon as `saveWrite` returns. The [library page](standard-library.md#nishhostsave)
 says where the file goes.
 
-## Fallback tiers
+## Browsers without WebGPU
 
-The page draws through WebGPU, and through Canvas 2D in a browser without it.
-When WebGPU fails to start, or the GPU is lost while the game runs, the page
-moves to Canvas 2D and the game goes on without a restart.
-A canvas that has had one context cannot take another, so a fallback puts a
-fresh canvas in the old one's place, with its listeners moved over; read
-`game.presenter.canvas` again afterwards. `onFallback(from, to, reason,
-canvas)` is called each time, for a page that logs it or styles the new
-canvas.
-
-`prefer: "canvas2d"` starts on Canvas 2D and never tries WebGPU. A query
-parameter is a handy way to try each tier:
+The page draws through WebGPU and nothing else. In a browser that gives it
+none, `startGame` rejects with an error whose `code` is `"no-adapter"` and whose
+`reason` says why: `"insecure"` (the address is not `https://` or localhost),
+`"no-webgpu"` (the browser has no WebGPU, or has it off), `"no-adapter"` (no GPU
+it will use) or `"no-device"`. No other error has a `reason`. Pass that error
+to `nish/page/gfx-help`, which fills an element with how to turn WebGPU on in
+the viewer's browser, or the browsers that have it:
 
 ```js
-const prefer = new URLSearchParams(location.search).get("renderer") ?? undefined;
-const game = await startGame(canvas, "./game.wasm", {
-  prefer,
-  onFallback: (from, to, reason) => console.warn(`${from} -> ${to}: ${reason}`),
-});
+try {
+  await startGame(document.getElementById("game"), "./game.wasm");
+} catch (error) {
+  if (error.reason === undefined) throw error;
+  const { showGfxHelp } = await import("nish/page/gfx-help");
+  const help = document.createElement("main");
+  document.getElementById("game").replaceWith(help);
+  showGfxHelp(help, error);
+}
 ```
 
-Both draw the same pixels; Canvas 2D costs more CPU for a large frame.
+A page that copies the runtime's files beside itself needs `page-gfx-help.mjs`
+and `page-gfx-advice.mjs`, which it imports. The screen has no styles of its
+own; [Games with `nish/gfx`](gfx-games.md#in-a-browser) says more about it.
+
+A GPU can also be lost while the game runs: a driver restarts, or the browser
+takes it back. The game then stops and `onError` gets the error, as when a
+call into the module fails. Reload the page, or call `startGame` again, to
+start over from the [saved progress](#saving-progress).
 
 ## 120 and 240 Hz displays
 

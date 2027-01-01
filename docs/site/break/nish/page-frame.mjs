@@ -1,15 +1,14 @@
-// nish/page/frame: puts a framebuffer a wasm module draws into on a canvas,
-// and drives the module with a fixed-step loop that renders on every
-// animation frame. The framebuffer is the module's own memory: an Int32Array
-// of 0xRRGGBB words, row-major, the shape `std/term-pixels.ts` draws. Plain
-// ECMAScript with no imports, so a browser loads it as it is.
+// nish/page/frame: puts a framebuffer a wasm module draws into on a canvas
+// through WebGPU, and drives the module with a fixed-step loop that renders on
+// every animation frame. The framebuffer is the module's own memory: an
+// Int32Array of 0xRRGGBB words, row-major, the shape `std/term-pixels.ts`
+// draws. There is no other way of drawing: where WebGPU is missing the
+// presenter refuses, with the `reason` the screen in page-gfx-help.mjs takes.
+// Plain ECMAScript with no imports, so a browser loads it as it is.
 //
 // Both halves read their browser objects (`navigator`, `requestAnimationFrame`,
 // `performance`) from `globalThis` when they are called, never when the module
 // loads, so tests/page-frame runs them under Node against fakes.
-
-/** The tiers, best first. A fallback only ever moves down this list. */
-const TIERS = ["webgpu", "canvas2d"];
 
 // The WebGPU flag values are fixed by the specification; spelling them here
 // rather than reading `GPUTextureUsage` keeps the module free of a global that
@@ -46,9 +45,15 @@ struct Out {
 }
 `;
 
-/** A tier's refusal: the message is the reason `attempts` records. */
-const refuse = (reason) => {
-  throw new Error(reason);
+/**
+ * The browser offers the page no WebGPU device. `code` and `reason` are the
+ * ones nish/gfx's `startGfx` throws, so a page handles both the same way.
+ */
+const unsupported = (reason, detail) => {
+  const error = new Error(`nish/page/frame: this page needs WebGPU: ${detail}`);
+  error.code = "no-adapter";
+  error.reason = reason;
+  return error;
 };
 
 /** Passes an error the presenter catches but cannot act on to the page's error reporting. */
@@ -78,77 +83,99 @@ const letterbox = (box, canvasWidth, canvasHeight, width, height) => {
   box.h = h;
 };
 
-/**
- * The WebGPU tier. Each step that can refuse is a recorded reason: no
- * `navigator.gpu`, no adapter, a device that will not come, a canvas that
- * will not give a "webgpu" context, a pipeline that will not build. The
- * context is asked for after the device, so a refusal before it leaves the
- * canvas free for the next tier.
- */
-const buildWebGpu = async (state) => {
-  const nav = globalThis.navigator;
-  const gpu = nav === undefined || nav === null ? undefined : nav.gpu;
+/** The page's WebGPU device and the `navigator.gpu` it came from, or a throw saying why there is none. */
+const openDevice = async () => {
+  const gpu = globalThis.navigator?.gpu;
   if (gpu === undefined || gpu === null) {
-    refuse("navigator.gpu is missing");
+    // A browser that has WebGPU hides it from a page served over plain http.
+    throw unsupported(globalThis.isSecureContext === false ? "insecure" : "no-webgpu", "navigator.gpu is missing");
   }
   let adapter = null;
   try {
     adapter = await gpu.requestAdapter();
   } catch (error) {
-    refuse(`requestAdapter rejected: ${messageOf(error)}`);
+    throw unsupported("no-adapter", `requestAdapter rejected: ${messageOf(error)}`);
   }
   if (adapter === null || adapter === undefined) {
-    refuse("requestAdapter answered null");
+    throw unsupported("no-adapter", "requestAdapter answered null");
   }
-  let device = null;
   try {
-    device = await adapter.requestDevice();
+    return { gpu, device: await adapter.requestDevice() };
   } catch (error) {
-    refuse(`requestDevice rejected: ${messageOf(error)}`);
+    throw unsupported("no-device", `requestDevice rejected: ${messageOf(error)}`);
   }
-  // A lost device or an error nothing captured ends the tier. Both are
-  // listened for from the moment the device exists: until the presenter has
-  // taken the tier, the first is kept in `ended` and the presenter reads it
-  // (`tier.ended`) before it does; after, the presenter drops the tier for the
-  // next one. A loss this tier caused itself (`release`, or a refusal below)
-  // arrives once the presenter has moved on, and `lose` ignores a tier that
-  // is no longer current.
+};
+
+/**
+ * Makes a presenter on `canvas`, which draws through WebGPU.
+ *
+ * @param canvas - the canvas to present on; it keeps its "webgpu" context
+ * @param options - `onLost`, called once with an error when the GPU stops
+ *   drawing for good (a lost device, or an error the browser raised outside a
+ *   call); without it the error goes to the page's error reporting
+ * @returns the presenter; it rejects with an error whose `code` is
+ *   "no-adapter" and whose `reason` says why, when the browser offers no
+ *   WebGPU device, and with a plain error when the canvas already holds
+ *   another context or the device does not build the pipeline
+ */
+export const createPresenter = async (canvas, options) => {
+  const onLost = options?.onLost;
+  const { gpu, device } = await openDevice();
+
+  // A lost device or an error nothing captured ends the presenter. Both are
+  // listened for from the moment the device exists: one that lands before the
+  // presenter does is kept in `ended`, which rejects it below.
   let ended = null;
-  let tier = null;
-  const end = (reason) => {
-    if (ended === null) {
-      ended = reason;
-    }
-    if (tier !== null) {
-      state.lose(tier, reason);
-    }
-  };
-  const onError = (event) => {
-    end(`uncaptured WebGPU error: ${messageOf(event.error)}`);
-  };
-  device.addEventListener("uncapturederror", onError);
-  device.lost.then((info) => {
-    end(`WebGPU device lost (${info.reason}): ${info.message}`);
-  });
+  let ready = false;
+  let released = false;
   let context = null;
-  // A refusal gives back what was made: the context's configuration, then the device.
-  const drop = () => {
-    device.removeEventListener("uncapturederror", onError);
-    if (context !== null) {
-      try {
-        context.unconfigure();
-      } catch (error) {
-        report(error);
-      }
+  let texture = null;
+
+  // Gives back what was made, once. A browser that throws while it does is
+  // reported: what called this still has its own error to pass on.
+  const release = () => {
+    if (released) {
+      return;
+    }
+    released = true;
+    device.removeEventListener("uncapturederror", onUncaptured);
+    try {
+      texture?.destroy();
+      context?.unconfigure();
+    } catch (error) {
+      report(error);
     }
     device.destroy();
   };
-  context = state.canvas.getContext("webgpu");
+  const end = (why) => {
+    // Releasing the device loses it too, and that is no news to the page.
+    if (released || ended !== null) {
+      return;
+    }
+    ended = new Error(`nish/page/frame: ${why}`);
+    if (!ready) {
+      return;
+    }
+    release();
+    if (onLost === undefined) {
+      report(ended);
+      return;
+    }
+    try {
+      onLost(ended);
+    } catch (error) {
+      report(error);
+    }
+  };
+  const onUncaptured = (event) => end(`uncaptured WebGPU error: ${messageOf(event.error)}`);
+  device.addEventListener("uncapturederror", onUncaptured);
+  device.lost.then((info) => end(`WebGPU device lost (${info.reason}): ${info.message}`));
+
+  context = canvas.getContext("webgpu");
   if (context === null) {
-    drop();
-    refuse('getContext("webgpu") answered null');
+    release();
+    throw new Error('nish/page/frame: getContext("webgpu") answered null: the canvas already holds another context');
   }
-  state.touched = true;
   const format = gpu.getPreferredCanvasFormat();
   let pipeline = null;
   try {
@@ -161,14 +188,17 @@ const buildWebGpu = async (state) => {
       primitive: { topology: "triangle-list" },
     });
   } catch (error) {
-    drop();
-    refuse(`the WebGPU pipeline did not build: ${messageOf(error)}`);
+    release();
+    throw ended ?? new Error(`nish/page/frame: the WebGPU pipeline did not build: ${messageOf(error)}`);
+  }
+  if (ended !== null) {
+    release();
+    throw ended;
   }
   const sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
 
   // Everything a frame passes to the API is made here, or when the
   // framebuffer's size changes, and only its fields are written per frame.
-  let texture = null;
   let group = null;
   const destination = { texture: null };
   const dataLayout = { offset: 0, bytesPerRow: 0, rowsPerImage: 0 };
@@ -183,15 +213,22 @@ const buildWebGpu = async (state) => {
   const pass = { colorAttachments: [attachment] };
   const submitted = [null];
   const box = { x: 0, y: 0, w: 0, h: 0 };
+  ready = true;
 
-  tier = {
-    backend: "webgpu",
-    ended: () => ended,
-    present: (pixels, width, height) => {
+  return {
+    canvas,
+    present(pixels, width, height) {
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+        throw new RangeError(`nish/page/frame: a framebuffer is at least 1x1 whole pixels, not ${width}x${height}`);
+      }
+      if (pixels.length < width * height) {
+        throw new RangeError(`nish/page/frame: ${width}x${height} pixels need ${width * height} words, not ${pixels.length}`);
+      }
+      if (released) {
+        return;
+      }
       if (width !== size.width || height !== size.height) {
-        if (texture !== null) {
-          texture.destroy();
-        }
+        texture?.destroy();
         size.width = width;
         size.height = height;
         texture = device.createTexture(textureDescriptor);
@@ -203,7 +240,7 @@ const buildWebGpu = async (state) => {
       }
       device.queue.writeTexture(destination, pixels, dataLayout, size);
       attachment.view = context.getCurrentTexture().createView();
-      letterbox(box, state.canvas.width, state.canvas.height, width, height);
+      letterbox(box, canvas.width, canvas.height, width, height);
       const encoder = device.createCommandEncoder();
       const render = encoder.beginRenderPass(pass);
       render.setPipeline(pipeline);
@@ -213,227 +250,6 @@ const buildWebGpu = async (state) => {
       render.end();
       submitted[0] = encoder.finish();
       device.queue.submit(submitted);
-    },
-    release: () => {
-      device.removeEventListener("uncapturederror", onError);
-      if (texture !== null) {
-        texture.destroy();
-      }
-      context.unconfigure();
-      device.destroy();
-    },
-  };
-  return tier;
-};
-
-/**
- * The Canvas 2D tier, which needs no GPU: the words are swizzled into an
- * ImageData on a canvas the framebuffer's size, which is then drawn scaled
- * with smoothing off. The ImageData and its word view are kept until the
- * framebuffer's size changes.
- */
-const buildCanvas2d = (state) => {
-  const canvas = state.canvas;
-  const ctx = canvas.getContext("2d", { alpha: false });
-  if (ctx === null) {
-    refuse('getContext("2d") answered null');
-  }
-  state.touched = true;
-  const source = canvas.ownerDocument.createElement("canvas");
-  const sourceCtx = source.getContext("2d");
-  if (sourceCtx === null) {
-    refuse('the framebuffer-sized canvas answered null to getContext("2d")');
-  }
-  let image = null;
-  let words = null;
-  const box = { x: 0, y: 0, w: 0, h: 0 };
-  return {
-    backend: "canvas2d",
-    present: (pixels, width, height) => {
-      if (image === null || image.width !== width || image.height !== height) {
-        source.width = width;
-        source.height = height;
-        image = sourceCtx.createImageData(width, height);
-        words = new Uint32Array(image.data.buffer, image.data.byteOffset, width * height);
-      }
-      // ImageData is R, G, B, A in memory, which is the little-endian word
-      // 0xAABBGGRR: swap the red and blue bytes and make it opaque.
-      const n = width * height;
-      for (let i = 0; i < n; i++) {
-        const p = pixels[i];
-        words[i] = 0xff000000 | ((p & 0xff) << 16) | (p & 0xff00) | ((p >> 16) & 0xff);
-      }
-      sourceCtx.putImageData(image, 0, 0);
-      letterbox(box, canvas.width, canvas.height, width, height);
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      // Resizing a canvas resets its context's state, so this is set every frame.
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(source, box.x, box.y, box.w, box.h);
-    },
-    release: () => undefined,
-  };
-};
-
-const BUILDERS = { webgpu: buildWebGpu, canvas2d: buildCanvas2d };
-
-/**
- * Makes a presenter on `canvas`, trying WebGPU, then Canvas 2D, and keeping
- * the first that builds. Each tier that refuses is recorded in
- * `attempts` with its reason and reported to `onFallback`.
- *
- * A canvas keeps the first context type it was given, so once a tier has taken
- * a context and is then refused or lost, the next tier is built on a fresh
- * canvas: `canvas.cloneNode(false)`, put in the old one's place in the
- * document. The clone keeps the element's attributes (id, classes, style,
- * size) but not its event listeners; `onFallback` is passed it, and
- * `presenter.canvas` reads it after. A canvas outside the document has no
- * place to take, so its fresh canvas is outside the document too: put
- * `presenter.canvas` where it is wanted.
- *
- * @param canvas - the canvas to present on
- * @param options - `prefer`, the tier to start from (the tiers above it are
- *   not tried), and `onFallback`, called each time a tier is given up for the
- *   next one, at creation or later on a lost device
- * @returns the presenter, once a tier has built; it rejects, naming every
- *   tier's reason, when none does
- */
-export const createPresenter = async (canvas, options) => {
-  const prefer = options === undefined || options.prefer === undefined ? "webgpu" : options.prefer;
-  const onFallback = options === undefined ? undefined : options.onFallback;
-  const first = TIERS.indexOf(prefer);
-  if (first < 0) {
-    throw new RangeError(`nish/page/frame: prefer is one of ${TIERS.join(", ")}, not ${prefer}`);
-  }
-  const attempts = [];
-  let current = null;
-  // The tier presenting now, or the last one tried once every tier is gone.
-  let shown = prefer;
-  let destroyed = false;
-  let cssSize = null;
-
-  const state = {
-    canvas,
-    // Whether the canvas has handed out a context: the next tier then needs a fresh one.
-    touched: false,
-    lose: (tier, reason) => {
-      if (tier !== current || destroyed) {
-        return;
-      }
-      current = null;
-      attempts.push({ backend: tier.backend, reason });
-      // A release that throws must not keep the next tier from building.
-      try {
-        tier.release();
-      } catch (error) {
-        report(error);
-      }
-      // Canvas 2D builds synchronously, so a fallback is over before the next
-      // frame is presented.
-      buildFrom(TIERS.indexOf(tier.backend) + 1, tier.backend, reason);
-    },
-  };
-
-  const freshCanvas = () => {
-    const fresh = state.canvas.cloneNode(false);
-    state.canvas.replaceWith(fresh);
-    state.canvas = fresh;
-    state.touched = false;
-    if (cssSize !== null) {
-      fresh.width = cssSize.width;
-      fresh.height = cssSize.height;
-    }
-  };
-
-  // A callback that throws is reported, not let through: the fallback it
-  // was told about still has to happen. It gets the canvas the next tier
-  // builds on, since at creation `presenter` does not exist yet.
-  const fellBack = (from, to, reason) => {
-    if (onFallback === undefined) {
-      return;
-    }
-    try {
-      onFallback(from, to, reason, state.canvas);
-    } catch (error) {
-      report(error);
-    }
-  };
-
-  // Builds the first tier from `at` down that will, calling `onFallback`
-  // for the hand-over from `from` and for each refusal after it. Answers
-  // either the tier or a promise of it: WebGPU is the only asynchronous one.
-  const buildFrom = (at, from, reason) => {
-    if (at >= TIERS.length || destroyed) {
-      return null;
-    }
-    // The fresh canvas goes in first, so `onFallback` can reach it through
-    // `presenter.canvas` to add its listeners again.
-    if (state.touched) {
-      freshCanvas();
-    }
-    if (from !== null) {
-      fellBack(from, TIERS[at], reason);
-    }
-    const backend = TIERS[at];
-    const accept = (tier) => {
-      // Destroyed while this tier built (inside `onFallback`, say): it is
-      // given back at once rather than installed.
-      if (destroyed) {
-        tier.release();
-        return null;
-      }
-      // A device lost or erring while its pipeline built (or in the moment
-      // before this ran) has already ended the tier.
-      const ended = tier.ended === undefined ? null : tier.ended();
-      if (ended !== null) {
-        tier.release();
-        return decline(new Error(ended));
-      }
-      current = tier;
-      shown = backend;
-      return tier;
-    };
-    const decline = (error) => {
-      const why = messageOf(error);
-      shown = backend;
-      attempts.push({ backend, reason: why });
-      return buildFrom(at + 1, backend, why);
-    };
-    try {
-      const built = BUILDERS[backend](state);
-      return built instanceof Promise ? built.then(accept, decline) : accept(built);
-    } catch (error) {
-      return decline(error);
-    }
-  };
-
-  await buildFrom(first, null, "");
-  if (current === null) {
-    throw new Error(
-      `nish/page/frame: no backend could present: ${attempts.map((a) => `${a.backend}: ${a.reason}`).join("; ")}`
-    );
-  }
-
-  return {
-    get backend() {
-      return shown;
-    },
-    get attempts() {
-      return attempts;
-    },
-    get canvas() {
-      return state.canvas;
-    },
-    present(pixels, width, height) {
-      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
-        throw new RangeError(`nish/page/frame: a framebuffer is at least 1x1 whole pixels, not ${width}x${height}`);
-      }
-      if (pixels.length < width * height) {
-        throw new RangeError(`nish/page/frame: ${width}x${height} pixels need ${width * height} words, not ${pixels.length}`);
-      }
-      if (current !== null) {
-        current.present(pixels, width, height);
-      }
     },
     resize(cssWidth, cssHeight, devicePixelRatio) {
       if (
@@ -450,22 +266,14 @@ export const createPresenter = async (canvas, options) => {
       }
       const width = Math.max(1, Math.round(cssWidth * devicePixelRatio));
       const height = Math.max(1, Math.round(cssHeight * devicePixelRatio));
-      cssSize = { width, height };
-      if (state.canvas.width !== width) {
-        state.canvas.width = width;
+      if (canvas.width !== width) {
+        canvas.width = width;
       }
-      if (state.canvas.height !== height) {
-        state.canvas.height = height;
+      if (canvas.height !== height) {
+        canvas.height = height;
       }
     },
-    destroy() {
-      if (current !== null && !destroyed) {
-        destroyed = true;
-        current.release();
-        current = null;
-      }
-      destroyed = true;
-    },
+    destroy: release,
   };
 };
 

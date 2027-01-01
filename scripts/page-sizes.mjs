@@ -39,11 +39,11 @@ const CEILINGS = {
   "page-datagram.mjs": 2851, // measured 2,768
   "page-device.mjs": 1436, // measured 1,395
   "page-fetch.mjs": 2062, // measured 2,002
-  "page-frame.mjs": 4365, // measured 4,238
-  "page-game.mjs": 5898, // measured 5,797
-  "page-gfx-advice.mjs": 872, // measured 847
+  "page-frame.mjs": 3311, // measured 3,215
+  "page-game.mjs": 5898, // measured 5,641
+  "page-gfx-advice.mjs": 957, // measured 929
   "page-gfx-audio.mjs": 1996, // measured 1,938
-  "page-gfx-help.mjs": 3281, // measured 3,186
+  "page-gfx-help.mjs": 3290, // measured 3,194
   "page-gfx-image.mjs": 2165, // measured 2,102
   "page-gfx-input.mjs": 2310, // measured 2,242
   "page-gfx-mesh.mjs": 2602, // measured 2,526
@@ -51,7 +51,7 @@ const CEILINGS = {
   "page-gfx-screen.mjs": 1378, // measured 1,338
   "page-gfx-sprite.mjs": 2404, // measured 2,334
   "page-gfx-stream.mjs": 1101, // measured 1,069
-  "page-gfx.mjs": 27163, // measured 26,372
+  "page-gfx.mjs": 27163, // measured 26,988
   "page-gpu.mjs": 6072, // measured 5,896
   "page-parts.mjs": 751, // measured 749
   "page-save.mjs": 1160, // measured 1,127
