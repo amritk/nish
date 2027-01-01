@@ -38,8 +38,8 @@ import {
 } from "../features/handles/handles"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { StringMap, StringSet } from "../support/map"
-import { ROOT_PACKAGE } from "../driver/packages"
 import { hasFunctionParameter, isCollectionStruct } from "../checker/generics"
+import { offersToHost } from "../checker/visibility"
 import { basename } from "../support/paths"
 import { Node, NodeKind } from "../syntax/nodes"
 import {
@@ -163,7 +163,8 @@ export const handedToHost = (opts: Options, program: CheckedProgram, sig: Functi
   // are explicit that a package's artifact rows are a narrowed projection of
   // what an Nish consumer sees, and that the projection is the embedding
   // program's to choose. So the foreign surface is the root package's, which
-  // for every single-package program is all of it and changes nothing.
+  // and of it the modules the command line names, so that an `export` written
+  // for the program's own files promises a host nothing.
   //
   // Re-exporting a dependency's function from the root package is how it
   // should reach the C ABI, and that needs `export { f } from`, which the
@@ -172,7 +173,7 @@ export const handedToHost = (opts: Options, program: CheckedProgram, sig: Functi
   //
   // WP50 S2: a host module's functions are the page's, imported by the
   // module, never exported from it.
-  if (program.packageName !== ROOT_PACKAGE || program.source.host) {
+  if (!offersToHost(program, opts.strictExports)) {
     return false
   }
   const entryMain = program.entryMain
@@ -194,7 +195,7 @@ export const handedToHost = (opts: Options, program: CheckedProgram, sig: Functi
 }
 
 /**
- * Every function of the *root package* that is an external symbol of the final
+ * Every function of a module `offersToHost` answers yes for that is an external symbol of the final
  * link, in module and source order: exported functions always, non-exported
  * ones unless `--strict-exports` made them `internal`. The entry
  * `export function main` is excluded: it is emitted as `@nish_main` behind the
@@ -504,7 +505,7 @@ const exportedRecords = (compilation: Compilation): StringSet => {
   let grew = false
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    if (program.packageName !== ROOT_PACKAGE || program.source.host) {
+    if (!offersToHost(program, compilation.opts.strictExports)) {
       continue
     }
     for (const use of program.exportedLayouts) {
@@ -844,7 +845,7 @@ export const headerEnums = (compilation: Compilation, fns: ExternalFunction[]): 
 /**
  * The handle classes a header offers to a C host, in module and source order:
  * the ones a prototype it declares names, wherever they are declared, and
- * every one the root package exports.
+ * every one a module `offersToHost` answers yes for exports.
  */
 export const headerHandles = (compilation: Compilation, fns: ExternalFunction[]): HeaderRecord[] => {
   const table = compilation.table
@@ -857,7 +858,7 @@ export const headerHandles = (compilation: Compilation, fns: ExternalFunction[])
   const out: HeaderRecord[] = []
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    const exports = program.packageName === ROOT_PACKAGE
+    const exports = offersToHost(program, compilation.opts.strictExports)
     for (const info of program.structList) {
       const offered = (exports && info.exported) || named.has(info.symbol)
       if (!info.handle || info.origin !== unit.source || !offered) {
@@ -1601,8 +1602,8 @@ const cNameClashes = (table: TypeTable, declared: ExternalFunction[]): ExternalF
  *   - **An exported generic that this program never instantiates**
  *     (`docs/wp18-generics.md` §8, message 9). It has no symbol, so every
  *     sidecar would silently leave it out and a host expecting `identity`
- *     would find nothing. Only the root package's templates count, because
- *     only its exports are described (`externalFunctions`).
+ *     would find nothing. Only the templates of the modules `offersToHost`
+ *     answers yes for count, because only their exports are described (`externalFunctions`).
  *   - **Two functions with one C identifier** (`cNameClashes`), which a header
  *     would declare twice and which would not compile.
  *   - **A discriminated union** in a signature or a field (`refuseUnions`).
@@ -1620,7 +1621,7 @@ export const acceptsSidecars = (
   let ok = true
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    if (program.packageName !== ROOT_PACKAGE) {
+    if (!offersToHost(program, compilation.opts.strictExports)) {
       continue
     }
     for (const template of program.templateList) {
@@ -1949,7 +1950,7 @@ const refuseLayouts = (compilation: Compilation): boolean => {
   let ok = true
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    if (program.packageName !== ROOT_PACKAGE) {
+    if (!offersToHost(program, compilation.opts.strictExports)) {
       continue
     }
     for (const use of program.exportedLayouts) {

@@ -238,6 +238,8 @@ const mayInline = (
   ) {
     return false
   }
+  // `hostVisible`, not `offersToHost`: an offered signature can still hand a host
+  // a class whose own file the build does not name.
   // A `[]` initializer stores a fresh header (`initializerValue`), which an
   // inline array has none of a pointer to.
   if (hostVisible(mode, info.exported, false) || !table.isArray(field.type) || field.initializer !== null) {

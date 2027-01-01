@@ -90,7 +90,7 @@ import { codeFor } from "../diagnostics/codes"
 import { isCLibrarySymbol, isCReservedSymbol } from "../capabilities/c-symbols"
 import { AsyncRegistry, finalizeAsync } from "../features/async/emit"
 import { emitProgram } from "../codegen/emit"
-import { implementsDeclaration, spellCSymbolsApart, templateSymbol } from "../checker/generics"
+import { hideFromHost, implementsDeclaration, spellCSymbolsApart, templateSymbol } from "../checker/generics"
 import { StringMap, StringSet } from "../support/map"
 import {
   isBuiltinSpecifier,
@@ -315,6 +315,7 @@ import {
   hostVisible,
   isFreestandingWasmBuild,
   isWasmBuild,
+  offersToHost,
 } from "../checker/visibility"
 import { dataModelRefusal } from "../tools/c-import/model"
 import { CheckContext, NUMBER_MODE_F64 } from "../checker/context"
@@ -1177,6 +1178,13 @@ export class Compilation {
     }
     const self = this
     const loads = roots.map((root) => self.discoverRoot(root))
+    // After every root is read, so that a file an earlier one imports is marked too.
+    for (const root of roots) {
+      const at = this.byPath.get(this.identityOf(root), -1)
+      if (at >= 0 && at < this.modules.length) {
+        this.modules[at].checker.program.named = true
+      }
+    }
     this.settleOwners()
     this.qualifyClashingStructs()
     let loaded = true
@@ -2290,8 +2298,8 @@ export class Compilation {
 
   /**
    * Marks the functions a build that describes its exports hands a host
-   * (`FunctionSig.described`): the root package's own, outside a host module,
-   * as `externalFunctions` in `src/interop/abi.ts` lists them, generic
+   * (`FunctionSig.described`): those of the modules `offersToHost` answers yes
+   * for, as `externalFunctions` in `src/interop/abi.ts` lists them, generic
    * instances included. After every instantiation is drained and before
    * anything asks a signature its `Result` ABI, so its callers, its body and
    * every `declare` of it agree. The marking may name more than the listing
@@ -2303,7 +2311,7 @@ export class Compilation {
   private markHostDescribed(): void {
     for (const unit of this.modules) {
       const program = unit.checker.program
-      if (unit.packageName !== ROOT_PACKAGE || program.source.host) {
+      if (!offersToHost(program, this.opts.strictExports)) {
         continue
       }
       for (const sig of program.functions) {
@@ -2616,6 +2624,10 @@ export class Compilation {
       programs.push(unit.checker.program)
     }
     const mode = buildModeOf(this.opts, programs)
+    // A closed build has no host, so its exports keep their own names there.
+    if (!mode.closedWorld) {
+      hideFromHost(programs, this.opts.strictExports)
+    }
     // WP51 §5.2: no function reference crosses into code this compiler did not see.
     refuseHostReferences(contexts, mode)
     if (this.sink.hasErrors()) {
@@ -3276,9 +3288,11 @@ export class Compilation {
    * `unsafe`, whose opt-in is the import. What is judged is every function
    * outside code can call (`hostVisible`), so no build mode lets a denied
    * capability through: `main` in a closed `--link` build, and every
-   * host-visible function of every module in an open one. One error per refused capability, in the fixed order, spanned at the
-   * first call of its witness chain and naming the whole chain, so the reader
-   * sees how the program got there. Nothing here moves a byte of the IR: a
+   * host-visible function of every module in an open one. An export no host is
+   * offered (`offersToHost`) is judged too: naming its file on the command line
+   * must not be what a policy turns on. One error per refused capability, in
+   * the fixed order, spanned at the first call of its witness chain and naming
+   * the whole chain, so the reader sees how the program got there. Nothing here moves a byte of the IR: a
    * program it accepts is the one the build compiles anyway.
    */
   refuseCapabilities(): void {
@@ -3479,7 +3493,8 @@ export class Compilation {
   /**
    * What a host can call, the functions `refuseHostlessBuiltins` and
    * `refuseTargetBuiltins` judge: `main`, and each exported function of the
-   * root package's own modules.
+   * root package's own modules, whether or not the command line names them, so
+   * the answer does not depend on which files it does name.
    */
   hostEntries(): FunctionSig[] {
     const judged: FunctionSig[] = []
@@ -4998,6 +5013,9 @@ export class Compilation {
     }
     for (const unit of this.modules) {
       const program = unit.checker.program
+      if (!offersToHost(program, this.opts.strictExports)) {
+        continue
+      }
       for (const sig of program.functions) {
         if (sig.exported) {
           this.refuseOverloadedExport(program.source, sig, sig.sourceName)

@@ -40,6 +40,7 @@
 import { C_ABI_SYSV, C_ABI_WASM32, cAbiOf } from "../codegen/c-abi"
 import { resolveTarget } from "../codegen/target"
 import { Options } from "../driver/options"
+import { ROOT_PACKAGE } from "../driver/packages"
 import { charSignOf } from "../tools/c-import/model"
 import { CheckedProgram } from "./program"
 
@@ -207,7 +208,8 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
  * inherits), or a class. `isEntry` is the program's entry point, which the
  * runtime calls. The one place that decides it, so that every analysis that
  * trusts its call sites — the call-site ranges of `src/analysis/ranges.ts` today —
- * asks the same question.
+ * asks the same question. It keeps counting an export `offersToHost` leaves out,
+ * which costs that export the facts of its callers and can prove nothing wrong.
  */
 export const hostVisible = (mode: BuildMode, exported: boolean, isEntry: boolean): boolean =>
   isEntry || (!mode.closedWorld && openWorldVisible(mode, exported))
@@ -220,3 +222,14 @@ export const hostVisible = (mode: BuildMode, exported: boolean, isEntry: boolean
  */
 export const openWorldVisible = (mode: BuildMode, exported: boolean): boolean =>
   exported || mode.everySymbolPublic
+
+/**
+ * Whether a build gives a host what `program` exports: a module of the root
+ * package the command line names, or any of its modules under
+ * `--no-strict-exports`, where every symbol is public. A dependency's export
+ * is for Nish code, and a host module's functions are the host's own. The
+ * sidecars, the linkage and the refusals about a host's reach all ask it, so
+ * no build describes a symbol it hides.
+ */
+export const offersToHost = (program: CheckedProgram, strictExports: boolean): boolean =>
+  program.packageName === ROOT_PACKAGE && !program.source.host && (program.named || !strictExports)

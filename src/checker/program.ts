@@ -118,6 +118,14 @@ export class FunctionSig {
    */
   hidden: boolean
   /**
+   * An export no host is offered (`offersToHost` in `src/checker/visibility.ts`): only this
+   * program's modules call it, so it takes `hidden` linkage and a symbol C
+   * cannot spell (`hideFromHost` in `src/checker/generics.ts`). Kept apart
+   * from `hidden`, which also says every caller is unseen and the public
+   * `Result` ABI is needed for a function nobody exported.
+   */
+  programOnly: boolean
+  /**
    * A host is handed this function by the build's description of its
    * exports (the wasm loader and `.d.ts`, the `--emit-header` listing, the
    * N-API shims): a root-package function its own module defines, which is
@@ -486,6 +494,7 @@ export class FunctionSig {
     this.instance = null
     this.compileTime = []
     this.hidden = false
+    this.programOnly = false
     this.described = false
     this.lifted = false
     this.refTag = 0
@@ -2308,6 +2317,8 @@ export class CheckedProgram {
   /** The `NodeKind.SourceFile` this module parsed to. */
   file: Node
   isEntry: boolean
+  /** The command line names this file, so a host is offered its exports (`offersToHost`). */
+  named: boolean
   /**
    * The variables an entry module's top-level code declares (`src/checker/script.ts`),
    * so that a function naming one is told why it cannot, rather than that the
@@ -2896,6 +2907,7 @@ export class CheckedProgram {
     this.source = source
     this.file = file
     this.isEntry = isEntry
+    this.named = false
     this.nodeCount = nodeCount
     this.scriptLocals = new StringSet()
     this.hiddenReceivers = new StringMap()

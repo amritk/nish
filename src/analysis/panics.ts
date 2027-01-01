@@ -44,11 +44,11 @@ import { faultProven, isFaultGuard } from "../contracts/fault"
 import { isNetExport, isTermExport, netRangeBuffer } from "../checker/nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG } from "../driver/options"
-import { ROOT_PACKAGE } from "../driver/packages"
 import { CheckedProgram, FunctionSig, isArraySliceInstance } from "../checker/program"
 import { isSimdAccess } from "../features/simd/simd"
 import { addJsonQuoted, StringBuilder } from "../support/strings"
 import { T_I32, T_STRING, TypeTable, isNarrowSigned, isUnsigned } from "../checker/types"
+import { offersToHost } from "../checker/visibility"
 import { isWindowGuard } from "../contracts/window"
 
 // The kinds. The number is internal and never reused, so a kind added later
@@ -964,7 +964,7 @@ const keepWindowGuards = (program: CheckedProgram, facts: FactsTable): void => {
 
 /**
  * Whether a host can call `sig` by its symbol, with arguments no caller in the
- * program checked: one of the root package's external functions, as
+ * program checked: an external function of a module a host is offered, as
  * `externalFunctions` (`src/interop/abi.ts`) lists them for the sidecars.
  */
 const hostCalls = (program: CheckedProgram, strictExports: boolean, sig: FunctionSig): boolean => {
@@ -973,8 +973,7 @@ const hostCalls = (program: CheckedProgram, strictExports: boolean, sig: Functio
     return false
   }
   return (
-    program.packageName === ROOT_PACKAGE &&
-    !program.source.host &&
+    offersToHost(program, strictExports) &&
     sig.definedIn(program.source) &&
     (sig.exported || !strictExports) &&
     !sig.compileTimeOnly()

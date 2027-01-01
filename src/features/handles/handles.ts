@@ -1404,7 +1404,8 @@ export const signatureNamesHandle = (
 /**
  * The entry module's refusals when a JavaScript host calls its exports: no
  * exported class may be a handle class, and no exported function or method of
- * an exported class may take or give one.
+ * an exported class may take or give one. The entry is always a file the build
+ * names, so this asks nothing of `offersToHost`.
  */
 export const refuseEntryExports = (
   program: CheckedProgram,

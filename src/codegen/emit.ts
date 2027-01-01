@@ -880,13 +880,14 @@ export class Emitter {
     // Linkage: exported functions are always external (they are the module's
     // ABI). Every other function is `internal` unless --no-strict-exports.
     // WP29: a function another module's instantiation calls is `hidden`
-    // instead — in the final link, and exported from nothing.
+    // instead — in the final link, and exported from nothing. So is an export
+    // no host is offered, which the program's other modules call.
     if (this.isLibraryCopy(sig)) {
       // WP32: a copy of a `std/collections.ts` function is private to this
       // module whatever its declaration says. Its `Result` ABI stays the one
       // its declaration picks, and the library has no `Result` in it.
       this.fn.linkage = "internal"
-    } else if (sig.hidden || sig.refHidden) {
+    } else if (sig.hidden || sig.refHidden || sig.programOnly) {
       // WP51 §2.3: a reference member another module's dispatcher calls is
       // `hidden` too, but keeps its entry facts, as its body is not copied.
       this.fn.linkage = "hidden"

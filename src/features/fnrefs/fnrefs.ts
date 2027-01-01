@@ -18,12 +18,11 @@ import { FunctionSig, StructInfo } from "../../checker/program"
 import { Scope } from "../../checker/symbols"
 import { DiagnosticSink, SourceFile } from "../../diagnostics/diagnostics"
 import { T_ERROR, TypeTable } from "../../checker/types"
-import { BuildMode, hostVisible } from "../../checker/visibility"
+import { BuildMode, hostVisible, offersToHost } from "../../checker/visibility"
 import { isGuardType } from "../parallel/parallel"
 import { rejectDynAcrossAbi } from "../dyn/refuse"
 import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } from "../../syntax/nodes"
 import { StringSet } from "../../support/map"
-import { ROOT_PACKAGE } from "../../driver/packages"
 import { C_ABI_WIN64 } from "../../codegen/c-abi"
 import { unwrapParens } from "../../codegen/util"
 import { charSignMessage, otherCharSignAt, recordedEnd } from "../../tools/c-import/model"
@@ -590,9 +589,9 @@ const hostReferenceMessage = (what: string, why: string): string =>
   `program's dispatcher reads, not an address, and a host could hand back one no dispatcher knows${why}`
 
 /**
- * What a refusal adds when a host reaches the reference only because `sig` is
- * exported from a module other than the entry: often an export meant for this
- * program's own files, which no entry signature shows (#4383). Empty for the
+ * What a refusal adds when a host reaches the reference only because the
+ * command line names the module `sig` is exported from, which is not the
+ * entry: often an export meant for this program's own files (#4383). Empty for the
  * entry's own functions, whose export is the host API, and under
  * `--no-strict-exports`, where a host can call a function with no `export` too.
  */
@@ -604,9 +603,8 @@ const hostExportHint = (ctx: CheckContext, sig: FunctionSig): string => {
   const owner = sig.owner
   const name = owner !== null ? ctx.table.typeName(owner.type) : sig.sourceName
   return (
-    `; \`${name}\` is exported from ${program.source.path}, which is not the entry, but this build lets a host ` +
-    "call every export of this package: drop the `export` if no other file uses it, or move the module into a " +
-    "dependency package"
+    `; \`${name}\` is exported from ${program.source.path}, which this build names, so a host can call ` +
+    "it: drop the `export` if no other file uses it, or leave the file out of the command"
   )
 }
 
@@ -801,9 +799,10 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
     const program = ctx.program
     const table = ctx.table
     // A dependency's export, `std/`'s included, is an export to Nish code, not
-    // to a host: the C ABI is the root package's (`src/interop/abi.ts`), so a
-    // `Map<K, F>`'s `set` is no door a host can call (WP51 stage 2).
-    const rootPackage = program.packageName === ROOT_PACKAGE
+    // to a host, and neither is that of a root-package module no command line
+    // names, so a `Map<K, F>`'s `set` is no door a host can call (WP51 stage
+    // 2). The entry always is one it names, so its `main` is still asked about.
+    const offered = offersToHost(program, ctx.strictExports)
     for (const sig of program.functions) {
       const owner = sig.owner
       const exported = owner !== null ? owner.exported : sig.exported
@@ -813,7 +812,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
         !sig.definedIn(program.source) ||
         sig.isDispatcher() ||
         sig.compileTimeOnly() ||
-        (!sig.foreign() && (!rootPackage || !hostVisible(mode, exported, entry)))
+        (!sig.foreign() && (!offered || !hostVisible(mode, exported, entry)))
       ) {
         continue
       }

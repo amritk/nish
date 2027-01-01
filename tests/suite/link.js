@@ -9154,7 +9154,7 @@ export const main = (): void => {
     )
     fs.writeFileSync(
       path.join(work, "twice.ts"),
-      `// A module of lib.ts's own, so its export is one the header declares too.
+      `// A file this build does not name, so a host is not offered its export.
 export const twice = (n: number): number => n + n;
 `
     )
@@ -9304,7 +9304,7 @@ export const twice = (n: number): number => n + n;
       const own = names.filter((name) => !name.startsWith("nish_")).sort()
       check(
         `interop-lib ${label}: exports the header's functions, nish_ names, and nothing else`,
-        nm.status === 0 && own.join(" ") === "at boom expected part quad trimmed twice",
+        nm.status === 0 && own.join(" ") === "at boom expected part quad trimmed",
         `${own.join(" ")}\n${nm.stderr}`
       )
       // Which runtime names: those nish.h spells, so none of the runtime's own.
