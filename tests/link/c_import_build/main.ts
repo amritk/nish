@@ -2,9 +2,10 @@
 // an entry may hold but pkgConfig, and `c:maths` links the library it names.
 import { ldexp } from "c:maths"
 import { VEC_MAX, vec_sum, vec_total, vec_twice_inline, vec_wide } from "c:vec"
+import { show } from "./show"
 
 export const main = (): i32 => {
-  console.log(vec_sum(40, 2))
+  show(vec_sum(40, 2))
   console.log(vec_total(1, 2, 3))
   console.log(vec_twice_inline(VEC_MAX))
   console.log(vec_wide(4294967296))

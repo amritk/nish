@@ -54,7 +54,7 @@ const addPkgConfigWord = (word: string, out: PkgConfigFlags): void => {
  * quote it did not escape is left in the word, which no kind of word then
  * takes, except a define's value, where it is the byte the compiler is given.
  */
-export const pkgConfigFlags = (text: string): PkgConfigFlags => {
+const pkgConfigFlags = (text: string): PkgConfigFlags => {
   // 92 backslash, 32 blank, 9 tab, 10 newline, 13 return.
   const out = new PkgConfigFlags()
   let word = new StringBuilder()

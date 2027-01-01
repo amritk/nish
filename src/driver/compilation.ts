@@ -1356,13 +1356,13 @@ export class Compilation {
     }
     const reached: string[] = []
     const loaded = this.reach(first, seen, reached)
-    // No import edge reaches a manifest: what is wrong in a `nish.cImports` table is kept too.
-    for (const site of this.cSites) {
-      reached.push(site.source.path)
-    }
     const reachedNames = new StringSet()
     for (const reachedName of reached) {
       reachedNames.add(reachedName)
+    }
+    // No import edge reaches a manifest: what is wrong in a `nish.cImports` table is kept too.
+    for (const site of this.cSites) {
+      reachedNames.add(site.source.path)
     }
     const kept: Diagnostic[] = []
     i = 0
@@ -1830,7 +1830,7 @@ export class Compilation {
       out.error = site.refused
       return out
     }
-    const entry: CImportEntry | null = site === null ? null : site.table.entry(name)
+    const entry: CImportEntry | null = site?.table.entry(name) ?? null
     if (site === null || entry === null) {
       out.error = `no package.json names \`${specifier}\` for this module${C_IMPORT_UNNAMED}`
       return out

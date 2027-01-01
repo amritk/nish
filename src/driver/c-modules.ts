@@ -208,7 +208,7 @@ const packageFile = (site: CImportSite, name: string): string | null => {
  * empty. It is asked before anything is run: neither clang nor pkg-config sees
  * a dependency's flags the root did not agree to.
  */
-export const cImportUngranted = (site: CImportSite, entry: CImportEntry): string => {
+const cImportUngranted = (site: CImportSite, entry: CImportEntry): string => {
   if (site.label.length === 0) {
     return ""
   }
@@ -241,12 +241,6 @@ const addFlag = (args: CImportArgs, flag: string, value: string): string => {
   }
   const why = takeFlag(args, flag, value)
   return why.length === 0 ? "" : `${why}${C_IMPORT_ENTRY}`
-}
-
-const pushAll = (to: string[], from: string[]): void => {
-  for (const item of from) {
-    to.push(item)
-  }
 }
 
 /** `addFlag` for each of `values`, up to the first refusal. */
@@ -297,13 +291,15 @@ const addReadFlags = (
   if (fromPkgConfig.length > 0) {
     return fromPkgConfig
   }
-  const defines: string[] = []
-  pushAll(defines, entriesOf(site.link, "defines"))
-  pushAll(defines, entriesOf(entry.asked, "defines"))
-  pushAll(defines, answer.defines)
-  const defined = addFlags(args, "-D", defines)
-  if (defined.length > 0) {
-    return defined
+  for (const defines of [
+    entriesOf(site.link, "defines"),
+    entriesOf(entry.asked, "defines"),
+    answer.defines,
+  ]) {
+    const why = addFlags(args, "-D", defines)
+    if (why.length > 0) {
+      return why
+    }
   }
   if (entry.std.length > 0) {
     const why = addFlag(args, "--std", entry.std)
@@ -540,8 +536,7 @@ const writeModule = (
 
 /** `cModule` once its scratch directory is made. */
 const moduleIn = (place: CModulePlace, use: CImportUse, scratch: string): string => {
-  const site = use.site
-  const entry = use.entry
+  const { site, entry } = use
   let answer = new PkgConfigFlags()
   for (const name of entriesOf(entry.asked, "pkgConfig")) {
     answer = askPkgConfig(name, `${scratch}/flags`)
