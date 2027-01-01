@@ -3308,7 +3308,7 @@ export class Http1Server {
    * As `accept`, with the client's address written into `peer` in
    * `nish:net`'s 18-byte form: 16 address bytes, an IPv4 one mapped into
    * IPv6, then the port, high byte first. It is written for a connection
-   * closed because every slot is busy (`H1_POOL_FULL`) too. Behind a proxy it
+   * the server closes and answers with `H1_POOL_FULL` too. Behind a proxy it
    * is the proxy's address. A `NET_LISTEN_RING` listener does not learn it
    * and writes zeros.
    *
