@@ -7373,6 +7373,8 @@ export const cSymbolsSections = () => {
     //     leaves undefined and what it defines (`fmin`, `fmaxf`, ...);
     //   - the N-API shim `--emit-napi` writes for `tests/c-symbols/napi.ts`: what
     //     it leaves undefined, apart from the program's own exports it calls;
+    //   - the shim `--emit-napi-async` writes for `tests/link/napi_async_export`, whose
+    //     exports wait, with `-DNISH_THREADS`: the same;
     //   - `tests/c-symbols/math.ts`, which calls every `Math` builtin LLVM can
     //     lower to libm and `%` on `f64` and `f32`, linked with the runtime at `-O0`, and at `-Oz` and `-O3`
     //     with LTO and `--save-temps`: what its LTO object and its executable
