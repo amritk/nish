@@ -25,8 +25,9 @@
  * A text is one line, and as wide as `TextLines` of `nish/ui/text` makes it, kerning
  * and all. A line feed in it counts as a space.
  *
- * A `GfxLettering` keeps the room that it needed for one text for the next one. Make
- * one for each font, and not one for each text.
+ * A `GfxLettering` keeps the room that it needed for one text for the next one, and the
+ * outline of each letter that it added. Make one for each font, and not one for each
+ * text. To add a text again, or others of the same letters, then takes no more memory.
  */
 
 import { FONT_MAX_POINTS, Outline } from "../font/ttf"
@@ -111,7 +112,10 @@ export class GfxLettering {
   /** The font of the letters. */
   readonly face: Face
   private readonly line: TextLines = new TextLines()
-  private readonly outline: Outline = new Outline()
+  // Each glyph that was added, and its outline. `Font.outline` allocates its answer, so
+  // a text that is painted again and again must not ask for it again.
+  private readonly glyphs: i32[] = []
+  private readonly outlines: Outline[] = []
 
   /**
    * Lettering in a font.
@@ -140,16 +144,13 @@ export class GfxLettering {
     if (!isSize(size) || side < LETTERING_LEFT || side > LETTERING_RIGHT || !drawing.holdPath()) {
       return false
     }
-    const { line, outline } = this
-    const { font } = this.face
+    const { line } = this
     this.set(text, size)
     const left = x - (line.width * toF64(side)) / 2
-    const scale = size / toF64(font.unitsPerEm)
+    const scale = size / toF64(this.face.font.unitsPerEm)
     const end = line.start(1)
     for (let i: i32 = 0; i < end; i++) {
-      if (font.outline(line.glyph(i), outline).isOk()) {
-        trace(drawing, outline, scale, left + line.x(i), y)
-      }
+      trace(drawing, this.outline(line.glyph(i)), scale, left + line.x(i), y)
     }
     return drawing.keepPath()
   }
@@ -202,6 +203,21 @@ export class GfxLettering {
   drop(size: f64): f64 {
     const { ascent, descent, unitsPerEm } = this.face.font
     return isSize(size) ? ((toF64(ascent) + toF64(descent)) / 2) * (size / toF64(unitsPerEm)) : 0
+  }
+
+  // The outline of a glyph, which is empty for one that the font cannot give.
+  private outline(glyph: i32): Outline {
+    const { glyphs, outlines } = this
+    for (let i: i32 = 0; i < toI32(glyphs.length) && i < toI32(outlines.length); i++) {
+      if (glyphs[i] === glyph) {
+        return outlines[i]
+      }
+    }
+    const made = new Outline()
+    this.face.font.outline(glyph, made).isOk()
+    glyphs.push(glyph)
+    outlines.push(made)
+    return made
   }
 
   // Puts a text on the line. A line feed goes in as a space, which would take a second

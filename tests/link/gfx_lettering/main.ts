@@ -169,6 +169,87 @@ const refusals = (words: GfxLettering): void => {
   verdict("a refusal adds nothing", picture.fill() && ink(picture) === 0)
 }
 
+// Adds words off the picture until they are refused, and answers how many it added, or
+// NONE when none was refused.
+const fillUp = (words: GfxLettering, picture: GfxDrawing): f64 => {
+  for (let added: i32 = 0; added < 1000; added++) {
+    if (!words.add(picture, WORDS, 0, -4000, 200, LETTERING_LEFT)) {
+      return toF64(added)
+    }
+  }
+  return NONE
+}
+
+const triangle = (picture: GfxDrawing): void => {
+  picture.moveTo(140, 10)
+  picture.lineTo(180, 10)
+}
+
+// What a text that is refused part of the way leaves of the path before it.
+const fullPath = (words: GfxLettering): void => {
+  const alone = board()
+  words.add(alone, "O", 60, 50, 56, LETTERING_MIDDLE)
+  triangle(alone)
+  alone.lineTo(180, 50)
+  alone.close()
+  alone.fill()
+
+  const full = board()
+  words.add(full, "O", 60, 50, 56, LETTERING_MIDDLE)
+  verdict("a path that is full refuses a text", fillUp(words, full) > 0)
+  triangle(full)
+  verdict("and the next one", !words.add(full, WORDS, 0, 50, 56, LETTERING_LEFT))
+  // The part that was open goes on from its own last point, and closes at its own first.
+  full.lineTo(180, 50)
+  full.close()
+  verdict("the path before a full one still fills", full.fill() && near(ink(full), ink(alone), 0.1))
+
+  const nowhere = board()
+  words.add(nowhere, "O", 60, 50, 56, LETTERING_MIDDLE)
+  triangle(nowhere)
+  verdict("no place that is no number", !words.add(nowhere, "O", 0 / 0, 50, 56, LETTERING_LEFT))
+  nowhere.lineTo(180, 50)
+  nowhere.close()
+  verdict("the path before no place still fills", nowhere.fill() && near(ink(nowhere), ink(alone), 0.1))
+
+  // A line after a closed part starts again at the first point of that part.
+  const closed = board()
+  triangle(closed)
+  closed.lineTo(180, 50)
+  closed.close()
+  words.add(closed, "O", 0 / 0, 50, 56, LETTERING_LEFT)
+  closed.lineTo(140, 50)
+  closed.lineTo(150, 30)
+  verdict("a closed part before no place stays closed", closed.fill() && near(ink(closed), 1000, 2))
+
+  const refused = board()
+  refused.moveTo(0 / 0, 0)
+  verdict("no text on a refused path", !words.add(refused, "O", 60, 50, 56, LETTERING_MIDDLE))
+  verdict("and the path stays refused", !refused.fill() && ink(refused) === 0)
+}
+
+// A program keeps its lettering between calls in an array outside of its functions.
+const kept = new Array<GfxLettering | null>(1)
+
+const inkOfKept = (text: string): f64 => {
+  const words = kept[0]
+  const sign = board()
+  if (words === null || !words.add(sign, text, 100, 50, 56, LETTERING_MIDDLE) || !sign.fill()) {
+    return NONE
+  }
+  return ink(sign)
+}
+
+const checkKept = (face: Face): void => {
+  const fresh = board()
+  new GfxLettering(face).add(fresh, "TAV", 100, 50, 56, LETTERING_MIDDLE)
+  fresh.fill()
+  const first = inkOfKept("VAT")
+  verdict("kept: the first call writes", first > 0)
+  verdict("kept: a later call writes the same letters in another order", inkOfKept("TAV") === ink(fresh))
+  verdict("kept: and the first text again", inkOfKept("VAT") === first)
+}
+
 const run = (font: Font): void => {
   const face = new Face(font)
   const words = new GfxLettering(face)
@@ -177,6 +258,9 @@ const run = (font: Font): void => {
   sides(words)
   shapes(words)
   refusals(words)
+  fullPath(words)
+  kept[0] = words
+  checkKept(face)
 }
 
 export const main = (): i32 => {

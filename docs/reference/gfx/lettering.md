@@ -47,8 +47,9 @@ erased, clipped to or given a gradient as any other path, and `at` places them.
 A text is one line, and as wide as `TextLines` of `nish/ui/text` makes it, kerning
 and all. A line feed in it counts as a space.
 
-A `GfxLettering` keeps the room that it needed for one text for the next one. Make
-one for each font, and not one for each text.
+A `GfxLettering` keeps the room that it needed for one text for the next one, and the
+outline of each letter that it added. Make one for each font, and not one for each
+text. To add a text again, or others of the same letters, then takes no more memory.
 
 ## Classes
 

@@ -20305,6 +20305,7 @@
         "tests/link/gfx_drawing_wasm/main.ts",
         "tests/link/gfx_image/main.ts",
         "tests/link/gfx_lettering/main.ts",
+        "tests/link/gfx_lettering_wasm/main.ts",
         "tests/link/gfx_mat4/main.ts",
         "tests/link/gfx_mat4_wasm/main.ts",
         "tests/link/gfx_math/main.ts",

@@ -30,3 +30,14 @@ PASS no size that is no number
 PASS no side below
 PASS no side above
 PASS a refusal adds nothing
+PASS a path that is full refuses a text
+PASS and the next one
+PASS the path before a full one still fills
+PASS no place that is no number
+PASS the path before no place still fills
+PASS a closed part before no place stays closed
+PASS no text on a refused path
+PASS and the path stays refused
+PASS kept: the first call writes
+PASS kept: a later call writes the same letters in another order
+PASS kept: and the first text again
