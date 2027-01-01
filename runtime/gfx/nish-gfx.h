@@ -124,7 +124,7 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_EVENT_DISPLAY_CHANGED 16
 /** What covers the window's edges changed: nishgfx_window_safe_area() reads it. */
 #define NISHGFX_EVENT_SAFE_AREA_CHANGED 25
-/** Text was typed: `key` is how many bytes of it nishgfx_event_text() copies. */
+/** Text was typed: `key` is how many bytes of it nishgfx_event_text copies. */
 #define NISHGFX_EVENT_TEXT 26
 /** An input method is composing: `key` as above, `x` and `y` the characters before its cursor and those it marks. */
 #define NISHGFX_EVENT_TEXT_EDITING 27

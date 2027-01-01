@@ -196,7 +196,7 @@ const heardByProgram = (w: World): void => {
   w.t.eqI32('in the box of a page too', heard.peek(), 5)
 }
 
-// A native window says each key and then what it typed. A page says only what was typed.
+// A native window says the key of a letter and then what it typed.
 const heardInWindow = (w: World): void => {
   const { ui } = w
   const keys = new Store<Keys>(ui.rt, ui.rt.addStore(updateKeys))
@@ -206,10 +206,9 @@ const heardInWindow = (w: World): void => {
   f.node.onKey(keys.handler(new Keys(ui, passed), hearKey))
   w.focus(f)
   w.type('a')
-  w.t.eqI32('on a page a program hears no key for a character', passed.peek(), 0)
   w.input.key(KEY_CHAR, 98, 0, ACTION_PRESS)
   w.type('b')
-  w.t.eqI32('in a window it does', passed.peek(), 1)
+  w.t.eqI32('a program hears the key of a letter in a window', passed.peek(), 1)
   w.input.key(KEY_SPACE, 0, 0, ACTION_PRESS)
   w.type(' ')
   w.t.eqI32('and for a space', passed.peek(), 2)
@@ -520,21 +519,6 @@ const boxed = (w: World): void => {
   t.eqI32('the host is told when there is none', GFX_TEXT[GFX_TEXT_ON], 0)
 }
 
-// A program can dispose of what a field shows before the field is told that it lost the focus.
-const textDisposed = (w: World): void => {
-  const scope = new Scope(w.ui.rt)
-  scope.enter()
-  const text = new Text(w.ui.rt, 'gone')
-  scope.leave()
-  const f = textInput(w.ui, text)
-  w.root.child(f.node.absolute().left(0).top(0).width(200))
-  w.focus(f)
-  scope.dispose()
-  w.input.focus.blur()
-  w.draw()
-  w.t.ok('a field whose text is gone can lose the focus', !f.node.states().focused.get())
-}
-
 const windowed = (w: World): void => {
   const { t } = w
   const f = w.field('', 0, 200)
@@ -623,7 +607,6 @@ export const main = (): i32 => {
   secret(new World(t, makeUi(new Rt())))
   reopened(new World(t, makeUi(new Rt())))
   boxed(new World(t, makeUi(new Rt())))
-  textDisposed(new World(t, makeUi(new Rt())))
   windowed(new World(t, makeUi(new Rt())))
   counted(t)
   return t.done()

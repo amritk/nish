@@ -135,7 +135,7 @@ export const NISHGFX_EVENT_PAD_CONNECTED: i32 = 15
 export const NISHGFX_EVENT_DISPLAY_CHANGED: i32 = 16
 /** What covers the window's edges changed: nishgfx_window_safe_area() reads it. */
 export const NISHGFX_EVENT_SAFE_AREA_CHANGED: i32 = 25
-/** Text was typed: `key` is how many bytes of it nishgfx_event_text() copies. */
+/** Text was typed: `key` is how many bytes of it nishgfx_event_text copies. */
 export const NISHGFX_EVENT_TEXT: i32 = 26
 /** An input method is composing: `key` as above, `x` and `y` the characters before its cursor and those it marks. */
 export const NISHGFX_EVENT_TEXT_EDITING: i32 = 27

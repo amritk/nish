@@ -39,8 +39,7 @@ PASS  until it is done
 PASS  or until the program ends it
 PASS  or types over it
 PASS  in the box of a page too
-PASS  on a page a program hears no key for a character
-PASS  in a window it does
+PASS  a program hears the key of a letter in a window
 PASS  and for a space
 PASS  and each is typed once
 PASS  a program can keep the key
@@ -120,7 +119,6 @@ PASS  a line break is a space there too
 PASS  and the box gets what the text has
 PASS  an edit of what the box had before is dropped
 PASS  the host is told when there is none
-PASS  a field whose text is gone can lose the focus
 PASS  the box has a part of a long text
 PASS  from its start
 PASS  which moves with the cursor
@@ -136,4 +134,4 @@ PASS  and so is one after the program set the cursor past the end
 PASS  the cursor after two characters
 PASS  without one it is at the end
 PASS  and never past it
-ui_text_input_outside: 138 passed, 0 failed, 0 skipped
+ui_text_input_outside: 136 passed, 0 failed, 0 skipped

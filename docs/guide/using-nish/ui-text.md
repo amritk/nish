@@ -250,9 +250,9 @@ sent: hello
 left: ""
 ```
 
-Test which key it is, as `send` does. In a window, `onKey` also hears the key of each character
-that is typed: `KEY_CHAR`, or `KEY_SPACE` for a space. In a browser it does not. The character
-comes as text on both, so keeping its key does not keep it out of the field.
+Test which key it is, as `send` does. Do not count on `onKey` for what is typed: it may hear a
+key for a character, or `KEY_UNKNOWN`, or none at all. The character itself comes as text, so
+keeping its key does not keep it out of the field.
 
 ### Copy, paste and passwords
 
