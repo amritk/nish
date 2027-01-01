@@ -237,10 +237,10 @@ The message of an error contains:
 // `readable` has no translation, and `--emit-ts` refuses it at the wait.
 import { readable } from "nish:async"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const ok = await readable(0)
   return ok ? 0 : 1
-}
+};
 ```
 
 ```log
@@ -262,10 +262,10 @@ The message of an error contains:
 // refuses the cancellation calls and the bounded waits of `nish:async`.
 import { cancelAfter, taskId } from "nish:async"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   cancelAfter(taskId(), 10)
   return 0
-}
+};
 ```
 
 ```log

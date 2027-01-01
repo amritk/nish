@@ -4814,6 +4814,144 @@ ns per request, median (min–max) and ratio of medians to `old`; the RSS row is
 Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle request misses D1 15.28 times on `main` and 15.27 with the flag: read misses fall from 12.05 to 10.67 and write misses rise from 3.23 to 4.60. The flag spares `inputRoom` its read of the parser, but `unpark` still writes `parser.buf`, so the same line misses one call later as a write. `direct` gives the same totals. In `idle-dram` (20,000 requests) both builds miss LL 33,856,519 times in all. `cold` was not run under cachegrind.
 <!-- http-conn-hot-block:end -->
 
+<!-- http-not-kept:begin -->
+## HTTP/1.1 and WebSocket server: three changes tried and not kept
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Three changes to the plain HTTP/1.1 and WebSocket server, each measured against `main` and an identical copy of `main` (the noise band). None is in the tree: they are recorded so that they are not tried again without a new reason.
+
+| | |
+| --- | --- |
+| Date | 2027-01-01 |
+| nish | `main` at 37f7efa07 for the empty pass and the compressor, `--profile speed` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM, client and server on the same machine, no hardware counters |
+
+**Passing by a finished connection at the end of a turn.** The server goes over each active connection once more at the end of a turn, and most have nothing left to send. A flag that skips them saves instructions: 3,232 to 2,737 for a WebSocket echo (15.3% fewer) and 11,809 to 11,150 for a request to an app (5.6% fewer), under callgrind, with the same system calls. CPU time does not follow. The table is server CPU for one message or request, over 9 interleaved rounds at a fixed 10,000 a second on 16 connections; each change is the median of the rounds' own changes, with its range.
+
+| shape | changed against `main` | copy of `main` against `main` |
+| --- | ---: | ---: |
+| WebSocket, 7 B | -5.1% (-8.1 to 5.1) | -2.2% (-9.9 to 15.1) |
+| WebSocket, 125 B | -1.5% (-12.7 to 14.2) | 0.4% (-7.2 to 32.0) |
+| WebSocket, 1 KiB | 0.5% (-6.9 to 13.6) | 2.7% (-6.4 to 33.2) |
+| WebSocket, 4 KiB | 3.7% (-4.4 to 13.1) | -1.9% (-6.6 to 29.2) |
+| WebSocket, 7 B, 16 at once | -4.9% (-15.0 to 16.3) | -1.5% (-9.9 to 30.6) |
+| GET, browser headers | -3.0% (-10.8 to 17.6) | -2.5% (-5.8 to 13.6) |
+
+Every row is inside the copy's range. The identical copy was the faster side in up to 8 of 9 rounds, so a count of rounds won proves nothing here.
+
+**Looking a connection up once a turn instead of once a step.** Instructions for a request fell from 9,180 to 8,864 (3.4%), and from 6,175 to 5,953 (3.6%) with 16 pipelined. Simulated cache misses did not move. CPU for a request on 128 kept-alive connections at 40,000 a second, with browser headers and mixed routes, was 12.52 µs on `main`, 12.45 on its copy and 12.34 with the change, over 5 rounds. That is inside the noise, and the lookups it removes are the checks that a connection is still alive after a handler has run.
+
+**Allocating a compressor's 1 MiB output buffer at its first use.** A process that builds a compressor and never uses it peaks about 1 MiB lower (1,744 to 1,748 KiB, from 2,768 to 2,772). There is one compressor for a worker, not for a connection, so that is the whole saving. Building one takes 124 µs (108 to 187) instead of 265 (227 to 415), and the first message compressed takes 167 µs (128 to 237) instead of 28 (19 to 79). Two things rule it out:
+
+- A first use inside a `using a = arena()` block no longer compiles, because the allocation would outlive the block. That breaks programs that compile today.
+- A program that compresses in a bounded loop keeps more on each pass. At 20,000 passes it peaked at 13,780 to 13,796 KiB, against 1,744 to 1,784 on `main`.
+
+The server's p99 for a first compressed message, and the worst case a hostile client can cause, were not measured for this one: the two results above had already ruled it out.
+<!-- http-not-kept:end -->
+
+<!-- http-pgo-narrow:begin -->
+<a id="http-pgo-narrow"></a>
+
+## HTTP/1.1 and WebSocket server: a profile trained on part of the traffic
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Does `--pgo-use` make a server faster, and what happens to requests the training run never made? Each of two programs was trained twice, each time on part of what it serves, and then every build was timed on all of it. Work like the training got cheaper in three of eight cases. One kind of request that was not in the training got 14.5% dearer than in a build with no profile. Training on every route removed that penalty, and so did `llvm-profdata merge --sparse`, which gives up the size saving.
+
+| | |
+| --- | --- |
+| Date | 2027-01-01 |
+| nish | `main` at 30b9ea6ba, `--allow-panics --profile speed`, clang and `llvm-profdata` 18.1.3 |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM, client and server on the same machine, no hardware counters |
+| Server | `taskset` to CPU 3; the client is not pinned |
+| Rounds | 20, interleaved, after 1 uncounted; every build gave the same replies |
+| Programs | `bench/web-frameworks/nish/http-server/main.ts` (64 connections), and a server of one GET route and a WebSocket echo (16 connections) |
+
+**What to read.** Figures are the server's CPU for one request or message at a fixed rate, as a median with its middle half in brackets. A change is the median of the rounds' own changes. The copy is a second file with the same bytes as the build with no profile, so its column is the noise. A change is called clear when at least 16 of 20 rounds fall on one side and its median is outside the copy's middle half. That rule was set while reading the results, not before the run.
+
+**Work like the training.** Three are clear: the GETs at 10,000 and 20,000 a second, and the POST. The rest are not.
+
+| workload | trained on | no profile, µs | with profile, µs | change, rounds lower of 20 | copy, rounds lower of 20 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 2,000/s | GET `/user/:id` | 16.03 (14.75–18.98) | 14.61 (13.90–16.21) | -7.9% (-16.3 to +1.7), 15 | -0.7% (-8.4 to +5.1), 11 |
+| GET `/user/:id`, 20,000/s | GET `/user/:id` | 5.05 (4.89–5.47) | 4.67 (4.52–5.09) | -8.1% (-10.0 to -3.7), 17 | -1.3% (-4.7 to +1.0), 13 |
+| POST JSON, 2,000/s | POST JSON and two more | 36.98 (35.26–41.16) | 33.40 (31.57–36.44) | -11.6% (-13.9 to -6.1), 18 | -0.6% (-6.5 to +6.4), 11 |
+| GET, 10,000/s | GET | 5.90 (5.68–6.30) | 5.65 (5.47–6.01) | -5.7% (-9.3 to -1.3), 16 | +0.2% (-4.5 to +3.6), 9 |
+| WebSocket 125 B, 10,000/s | WebSocket | 4.93 (4.71–5.29) | 4.75 (4.36–5.14) | -7.1% (-11.1 to +1.2), 15 | -0.1% (-6.2 to +5.4), 11 |
+| WebSocket 1 KiB, 10,000/s | WebSocket | 5.33 (4.95–6.29) | 5.11 (4.75–5.51) | -7.5% (-14.5 to +2.1), 13 | -3.5% (-6.8 to +0.7), 13 |
+| WebSocket 125 B, 2,000/s, 4,000 idle | WebSocket | 14.15 (13.18–15.82) | 13.70 (13.33–14.66) | +3.3% (-6.2 to +6.4), 9 | +0.7% (-5.3 to +4.3), 8 |
+| GET, 2,000/s, 4,000 idle | GET | 15.74 (14.71–17.02) | 14.79 (14.21–16.18) | -2.7% (-8.1 to +2.5), 12 | -1.1% (-3.4 to +5.5), 11 |
+
+**Work the training did not have.** Only the POST is clear, and it is slower. Trained on `GET /user/:id` alone, the server uses 41.60 µs for a POST of 100 JSON items, where a build with no profile uses 36.98.
+
+| workload | trained on | no profile, µs | with profile, µs | change, rounds lower of 20 | copy, rounds lower of 20 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 2,000/s | POST JSON and two more | 16.03 (14.75–18.98) | 15.17 (14.24–18.86) | -1.5% (-6.5 to +5.2), 11 | -0.7% (-8.4 to +5.1), 11 |
+| GET `/user/:id`, 20,000/s | POST JSON and two more | 5.05 (4.89–5.47) | 4.77 (4.66–5.17) | -2.9% (-6.1 to +0.6), 14 | -1.3% (-4.7 to +1.0), 13 |
+| POST JSON, 2,000/s | GET `/user/:id` | 36.98 (35.26–41.16) | 41.60 (39.75–43.49) | +14.5% (+3.2 to +17.6), 4 | -0.6% (-6.5 to +6.4), 11 |
+| GET, 10,000/s | WebSocket | 5.90 (5.68–6.30) | 5.82 (5.56–6.40) | -1.2% (-6.0 to +1.1), 12 | +0.2% (-4.5 to +3.6), 9 |
+| WebSocket 125 B, 10,000/s | GET | 4.93 (4.71–5.29) | 5.17 (4.69–5.72) | +4.0% (-7.3 to +10.2), 8 | -0.1% (-6.2 to +5.4), 11 |
+| WebSocket 1 KiB, 10,000/s | GET | 5.33 (4.95–6.29) | 5.27 (4.82–5.70) | -3.3% (-10.2 to +2.3), 14 | -3.5% (-6.8 to +0.7), 13 |
+| WebSocket 125 B, 2,000/s, 4,000 idle | GET | 14.15 (13.18–15.82) | 13.87 (12.88–16.19) | -0.2% (-5.6 to +3.2), 11 | +0.7% (-5.3 to +4.3), 8 |
+| GET, 2,000/s, 4,000 idle | WebSocket | 15.74 (14.71–17.02) | 15.26 (14.37–17.56) | -3.5% (-8.0 to +8.9), 12 | -1.1% (-3.4 to +5.5), 11 |
+
+No p50 or p99 change was clear. "POST JSON and two more" is `POST /deserialization`, `POST /user` and `GET /serialization`. Each training run was 12 seconds on 16 connections with no pacing.
+
+**Instructions agree, and point the same way for the POST.** They were counted afterwards with callgrind, in user space only, once for each build, so they have no spread:
+
+| workload | no profile | trained on it | trained on the other |
+| --- | ---: | ---: | ---: |
+| GET `/user/:id` | 11,270 | 9,867 (-12.4%) | 10,324 (-8.4%) |
+| POST JSON | 342,486 | 303,610 (-11.3%) | 412,150 (+20.3%) |
+| GET | 10,071 | 8,791 (-12.7%) | 9,418 (-6.5%) |
+| WebSocket 125 B | 3,860 | 3,030 (-21.5%) | 3,374 (-12.6%) |
+| WebSocket 1 KiB | 4,910 | 4,064 (-17.2%) | 4,425 (-9.9%) |
+
+**Size.** `.text` is 21.9% to 29.5% smaller with a profile: 745,781 bytes became 544,768 and 582,628, and 637,008 became 468,785 and 449,009.
+
+**Why the POST is slower.** The training never parsed any JSON, so the profile says the parser's functions ran zero times. clang treats such a function as cold, and inlines much less into cold code. In the build with no profile, two functions hold 78% of the POST's instructions; trained on the GET, they are split into more than a dozen functions that call each other. Raising clang's inline limit for cold call sites (`-inline-cold-callsite-threshold=250`) took the POST from 412,150 instructions to 358,661, where the build with no profile needs 342,486. So that limit explains most of the instruction penalty, not all of it. These are one callgrind run each.
+
+**With `llvm-profdata merge --sparse`.** That option leaves functions that never ran out of the profile, so clang compiles them as if there were no profile. A separate run of 20 rounds, with the server trained on `GET /user/:id` alone and the same raw profile merged both ways. Here and in the next two tables, cells are the change and the rounds lower of 20, and the first numeric column is the time for one request:
+
+| workload | no profile, µs | GET only, plain merge | GET only, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 20,000/s (trained) | 4.71 (4.46–4.95) | -4.4% (-11.4 to +1.1), 15 | -3.3% (-10.8 to -1.4), 16 | -2.8% (-5.6 to +7.4), 11 |
+| POST JSON, 2,000/s (not trained) | 35.13 (33.16–38.28) | +13.8% (+8.9 to +20.0), 2 | +0.9% (-5.2 to +5.8), 9 | +0.9% (-4.3 to +2.7), 7 |
+
+The POST's penalty is clear with the plain merge and gone with `--sparse`. The gain on the GET is close to the noise in this run, for both merges: neither is clear, where the first run's was. In the other rows of that run, the second program's GET and WebSocket messages included, `--sparse` made nothing clearly slower.
+
+**With a broad profile.** The same server trained for 15 seconds on every route it serves: `GET /`, `GET /user/:id`, `POST /user`, `GET /serialization`, `POST /deserialization` and a 4 KiB `POST /upload`. Two kinds of request were kept out of the training: a JSON body sent in chunks, and bad requests (an unknown route, a bad id, broken JSON, a bad percent-escape). 20 rounds, 64 connections, and every build gave the same replies:
+
+| workload | no profile, µs | every route, plain merge | every route, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 20,000/s (trained) | 5.87 (4.90–6.21) | -6.7% (-15.6 to +3.9), 13 | -7.0% (-15.8 to +1.5), 14 | -2.4% (-11.8 to +4.1), 10 |
+| POST JSON, 2,000/s (trained) | 42.65 (37.17–47.59) | -9.1% (-17.0 to -1.2), 16 | -8.5% (-16.1 to -4.4), 17 | -0.4% (-8.3 to +5.9), 11 |
+| GET `/serialization`, 5,000/s (trained) | 13.97 (12.42–15.96) | -11.4% (-17.7 to -1.9), 17 | -9.3% (-16.6 to -4.3), 18 | -0.7% (-6.4 to +4.3), 12 |
+| `POST /upload` of 4 KiB, 5,000/s (trained) | 24.53 (22.95–26.13) | -2.8% (-10.2 to +2.1), 13 | -4.4% (-10.8 to +4.7), 13 | -2.3% (-8.8 to +4.2), 12 |
+| POST JSON in chunks, 2,000/s (not trained) | 43.48 (37.38–47.54) | -1.0% (-12.2 to +3.7), 11 | -8.6% (-12.3 to +0.3), 15 | -2.9% (-11.6 to +9.0), 12 |
+| bad requests, 5,000/s (not trained) | 15.04 (13.08–17.71) | -6.5% (-13.4 to +4.1), 15 | -8.4% (-13.9 to +2.2), 14 | +2.1% (-10.8 to +12.2), 9 |
+
+Neither merge was clearly slower than no profile on the requests left out. The POST and `GET /serialization` gains are clear for both merges, and nothing else is. Compared round by round, `--sparse` and the plain merge differ by less than the noise on all six rows. This run was noisier than the others, so a small penalty could hide in it. The chunked body reaches the JSON parser, which was trained; only reading the chunks was not.
+
+**SQLite did not show the penalty.** `bench/sqlite/main.ts`, trained on `lookup` alone, 20 rounds for each row:
+
+| workload | no profile, µs | `lookup` only, plain merge | `lookup` only, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| SQLite `lookup` (trained) | 4.58 (4.54–4.66) | -5.5% (-7.7 to -3.6), 19 | -3.8% (-5.2 to -1.6), 18 | +0.0% (-2.4 to +1.4), 10 |
+| SQLite `feed` (not trained) | 15.04 (15.01–15.16) | -15.1% (-15.9 to -13.3), 18 | -14.3% (-14.9 to -12.7), 20 | -0.0% (-0.7 to +0.8), 10 |
+| SQLite `walk-next` (not trained) | 1.98 (1.96–2.02) | -0.7% (-2.1 to +2.0), 12 | -0.4% (-2.4 to +0.6), 14 | +0.4% (-1.1 to +1.7), 8 |
+| SQLite `insert-txn`, database in memory (not trained) | 5.22 (5.16–5.42) | -1.3% (-4.7 to -0.5), 16 | -1.6% (-4.8 to -1.2), 19 | +0.3% (-2.2 to +0.8), 7 |
+
+**What `--sparse` costs.** The size saving. `.text` in bytes:
+
+| program, trained on | no profile | plain merge | `--sparse` |
+| --- | ---: | ---: | ---: |
+| server, GET only | 745,781 | 544,768 | 771,058 |
+| server, every route | 745,781 | 600,004 | 815,757 |
+| SQLite, `lookup` only | 1,119,202 | 879,117 | 1,145,597 |
+
+The penalty was seen on one server and with LLVM 18.1.3 only. `--sparse` is the option for a profile you cannot make broad; a broad profile needs no option and keeps the size saving.
+
+**To see it again.** Build the first program from `main` with `--pgo-generate`, send it only `GET /user/12345678`, stop it with SIGTERM, merge, and link with `--pgo-use` ([the steps](guide/using-nish/cli.md#optimizing-a-build-with-a-profile)). Then compare `POST /deserialization` with a build that has no profile. Add `--sparse` to the merge for the second build. The load client and the second program are not in the repository, so the other rows cannot be rerun from `main` as they stand.
+<!-- http-pgo-narrow:end -->
+
 <!-- http-conn-soa:begin -->
 ## Http1Server with a slot-indexed struct-of-arrays hot block
 

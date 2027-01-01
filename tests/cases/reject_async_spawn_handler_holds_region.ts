@@ -17,16 +17,16 @@ const build = (): i32[] => {
   return xs
 }
 
-async function each(f: (n: i32) => void, ms: i32): Promise<void> {
+const each = async (f: (n: i32) => void, ms: i32): Promise<void> => {
   await sleep(ms)
   f(ms)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const box = new Box(region(build))
   spawn(each((n: i32): void => {
     box.hits = box.hits + n
   }, 5))
   await sleep(10)
   return 0
-}
+};

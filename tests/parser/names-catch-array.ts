@@ -4,7 +4,7 @@
 // compiles as it did on 0.13.0. A file of its own because `names.ts` declares
 // a `catch` of another type; not TypeScript (`tsc` reserves `try` and
 // `catch`), so it lives here.
-function catch(xs: i32[]): i32 {
+const catch = (xs: i32[]): i32 => {
   return xs.length
 }
 

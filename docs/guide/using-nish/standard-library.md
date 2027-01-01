@@ -3933,6 +3933,13 @@ moves it with the wheel, a finger, the keys or two signals of yours. A
 `virtualList` shows any number of items with the nodes of the rows in view. See
 [Scrolling and long lists](ui.md#scrolling-and-long-lists).
 
+## `nish/ui/text-input`
+
+`textInput(ui, value)` is a field that a user types in, of one line or of many. It
+edits a `Text` of yours in place and has a cursor, a selection, undo, the clipboard,
+and the input methods for Japanese, Chinese and Korean. See
+[A field to type in](ui-text.md#a-field-to-type-in).
+
 ## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
 
 The `Theme` that controls are drawn with, the reader of W3C design token files that

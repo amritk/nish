@@ -26,7 +26,7 @@ const nameOf = (outcome: WaitOutcome): string => {
   }
 }
 
-async function parked(fd: i32, slot: Slot): Promise<void> {
+const parked = async (fd: i32, slot: Slot): Promise<void> => {
   slot.id = taskId()
   const first = await readableWithin(fd, 1000)
   const again = await readableWithin(fd, 1000)
@@ -35,9 +35,9 @@ async function parked(fd: i32, slot: Slot): Promise<void> {
   netClose(fd)
   const closed = await readableWithin(fd, 1000)
   console.log(`parked: closed ${nameOf(closed)}`)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const fd = udpBind("127.0.0.1", 0, 0)
   const other = udpBind("127.0.0.1", 0, 0)
   if (fd < 0 || other < 0) {
@@ -54,4 +54,4 @@ export async function main(): Promise<i32> {
   const closed = await readableWithin(fd, 1000)
   console.log(`main: closed ${nameOf(closed)}`)
   return 0
-}
+};

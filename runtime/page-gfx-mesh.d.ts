@@ -36,15 +36,17 @@ export interface GfxMeshes {
    *
    * @param floats - the floats of its vertices
    * @param count - its indices
-   * @param flags - 0
+   * @param flags - 1 for a mesh whose vertices change, or 0
    * @returns the mesh's id plus 1, or 0 for one past a limit
    */
   make(floats: number, count: number, flags: number): number;
   /**
-   * `nishPageGfxMeshVertices`: sends the next `n` floats of a mesh.
+   * `nishPageGfxMeshVertices`: sends the next `n` floats of a mesh, or
+   * any `n` of one whose vertices change.
    *
    * @param id - the mesh
-   * @param to - how many it already has
+   * @param to - the first of them, which is how many a mesh that does not
+   *   change already has
    * @param ptr - the array's first byte in memory
    * @param at - the window's first element
    * @param n - the window's elements, at most 65,536

@@ -5,22 +5,22 @@
 // parentheses around a call do not hide it.
 import { awaitAll } from "nish:async"
 
-async function parse(x: i32): Promise<Result<i32, string>> {
+const parse = async (x: i32): Promise<Result<i32, string>> => {
   return x > 0 ? Ok(x) : Err("not positive")
-}
+};
 
-async function plain(x: i32): Promise<i32> {
+const plain = async (x: i32): Promise<i32> => {
   return x
-}
+};
 
-async function both(): Promise<i32> {
+const both = async (): Promise<i32> => {
   const [a, b] = await awaitAll(parse(1), plain(2))
   return a.isOk() ? b : 0
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const s = await both()
   console.log(s)
   const [a, b] = await awaitAll((parse(3)), parse(4))
   return a.isOk() && b.isOk() ? 0 : 1
-}
+};

@@ -52,6 +52,13 @@ static int drain(NishGfxDevice *dev) {
   return n;
 }
 
+/* What std/gfx.ts calls for a field that takes text, and no header has. */
+int32_t nishgfx_event_text(uint8_t *out, size_t n);
+int32_t nishgfx_text_listen(int32_t on, int32_t line, int32_t masked);
+int32_t nishgfx_text_area(int32_t x, int32_t y, int32_t width, int32_t height);
+int32_t nishgfx_clipboard_set(const uint8_t *text, size_t n, int32_t length);
+int32_t nishgfx_clipboard_get(uint8_t *out, size_t n);
+
 /* nish/gfx/image's C half, which holds what std/gfx/image.ts checked to its
  * own limits again. runtime/gfx/nish-gfx.c exports these to a linked program
  * and to nothing that includes its header. */
@@ -681,6 +688,103 @@ int main(void) {
       return 1;
     }
     printf("triangle: a repeat key reads button 1 and a press 0, a NaN place reads 0, a read into NULL is -1\n");
+  }
+
+  /* What is typed and what an input method makes come as bytes beside the
+   * event read last, bounded by the window's room for them: a text over it is
+   * left out whole and counted. The room is given back once the ring is empty. */
+  {
+    static char big[40001];
+    memset(big, 'x', sizeof big - 1);
+    static uint8_t said[65536];
+    int32_t words[NISHGFX_EVENT_WORDS];
+    SDL_Event in;
+    SDL_zero(in);
+    in.type = SDL_EVENT_TEXT_INPUT;
+    in.text.text = "h\xc3\xa9";
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed text");
+    in.text.text = big;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed text");
+    in.text.text = NULL;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed text");
+    SDL_zero(in);
+    in.type = SDL_EVENT_TEXT_EDITING;
+    in.edit.text = "ka";
+    in.edit.start = 1;
+    in.edit.length = -1;
+    if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed composition");
+    const unsigned had = nishgfx_events_dropped(win);
+    nishgfx_events_poll(win);
+    const int left_out = nishgfx_events_dropped(win) - had == 1;
+    int32_t kind = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int typed = kind == 26 && nishgfx_event_text(said, 2) == -1 && nishgfx_event_text(NULL, 9) == -1 &&
+                nishgfx_event_text(said, sizeof said) == 3 && memcmp(said, "h\xc3\xa9", 3) == 0;
+    kind = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int none = kind == 26 && nishgfx_event_text(said, sizeof said) == 0;
+    kind = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+    int composed = kind == 27 && words[4] == 1 && words[5] == -1 && nishgfx_event_text(said, sizeof said) == 2 &&
+                   memcmp(said, "ka", 2) == 0;
+    /* Three polls of 12000 bytes are more than the room there is at once. */
+    int reused = 1;
+    big[12000] = '\0';
+    for (int i = 0; i < 3; i++) {
+      SDL_zero(in);
+      in.type = SDL_EVENT_TEXT_INPUT;
+      in.text.text = big;
+      if (!SDL_PushEvent(&in)) return fail("SDL refused a pushed text");
+      nishgfx_events_poll(win);
+      kind = nishgfx_event_read(win, words, NISHGFX_EVENT_WORDS);
+      if (kind != 26 || nishgfx_event_text(said, sizeof said) != 12000) reused = 0;
+    }
+    if (!typed || !left_out || !none || !composed || !reused) {
+      fprintf(stderr, "triangle: text: typed %d left out %d none %d composed %d reused %d\n", typed, left_out, none,
+              composed, reused);
+      return 1;
+    }
+    printf("triangle: a typed text and a composition read as bytes, one over the room is left out and counted\n");
+  }
+
+  /* Text input starts and stops for a field, with its area in points. */
+  {
+    SDL_Window *own = SDL_GetWindows(NULL)[0];
+    SDL_StopTextInput(own);
+    SDL_Rect area = {0, 0, 0, 0};
+    const int started = nishgfx_text_listen(1, 1, 1) == 0 && SDL_TextInputActive(own);
+    const int again = nishgfx_text_listen(2, 0, 0) == 0 && SDL_TextInputActive(own);
+    const int placed = nishgfx_text_area(8, 9, 1, 20) == 0 && SDL_GetTextInputArea(own, &area, NULL) && area.x == 8 &&
+                       area.y == 9 && area.w == 1 && area.h == 20;
+    const int stopped = nishgfx_text_listen(0, 0, 0) == 0 && !SDL_TextInputActive(own);
+    if (!started || !again || !placed || !stopped) {
+      fprintf(stderr, "triangle: text input: started %d again %d placed %d stopped %d\n", started, again, placed,
+              stopped);
+      return 1;
+    }
+    printf("triangle: text input starts, starts again for another field, has an area and stops\n");
+  }
+
+  /* The clipboard gives and takes 65536 bytes, and one byte more is refused. */
+  {
+    static char big[65538];
+    static uint8_t held[65540];
+    memset(big, 'y', 65537);
+    const uint8_t *bytes = (const uint8_t *)big;
+    SDL_SetClipboardText("");
+    const int empty = nishgfx_clipboard_get(held, sizeof held) == 0;
+    const int refused = nishgfx_clipboard_set(bytes, sizeof big, 65537) == -1 &&
+                        nishgfx_clipboard_set(bytes, 4, 5) == -1 && nishgfx_clipboard_set(bytes, 4, -1) == -1 &&
+                        nishgfx_clipboard_set(NULL, 4, 1) == -1 && nishgfx_clipboard_get(held, sizeof held) == 0;
+    const int set = nishgfx_clipboard_set(bytes, sizeof big, 65536) == 0 &&
+                    nishgfx_clipboard_get(held, sizeof held) == 65536 && held[65535] == 'y';
+    const int narrow = nishgfx_clipboard_get(held, 65535) == -1 && nishgfx_clipboard_get(NULL, 9) == -1;
+    memset(held, 0, sizeof held);
+    SDL_SetClipboardText(big);
+    const int over = nishgfx_clipboard_get(held, sizeof held) == -1 && held[0] == 0;
+    if (!empty || !refused || !set || !narrow || !over) {
+      fprintf(stderr, "triangle: clipboard: empty %d refused %d set %d narrow %d over %d\n", empty, refused, set, narrow,
+              over);
+      return 1;
+    }
+    printf("triangle: the clipboard takes and gives 65536 bytes, and one more is refused whole\n");
   }
 
   /* A pixel size SDL reports below zero reaches the program as 0. */

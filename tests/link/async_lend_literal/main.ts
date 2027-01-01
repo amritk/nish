@@ -5,13 +5,13 @@
 import { lend, sleep, spawn } from "nish:async"
 import { Req, tagFirst } from "./lib"
 
-async function keeps(r: Req): Promise<void> {
+const keeps = async (r: Req): Promise<void> => {
   tagFirst([lend(r)], "seen")
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const r = new Req()
   spawn(keeps(r))
   await sleep(5)
   return 0
-}
+};

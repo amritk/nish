@@ -20,12 +20,12 @@ const wrap = (t: Tally): Holder => {
   return new Holder(t)
 };
 
-async function wrapLater(t: Tally): Promise<Holder> {
+const wrapLater = async (t: Tally): Promise<Holder> => {
   await sleep(1)
   return new Holder(t)
-}
+};
 
-async function work(tally: Tally, ms: i32): Promise<void> {
+const work = async (tally: Tally, ms: i32): Promise<void> => {
   const a = wrap(tally)
   a.t.label = `a ${ms}`
   const b = await wrapLater(tally)
@@ -33,10 +33,10 @@ async function work(tally: Tally, ms: i32): Promise<void> {
   const [c, d] = await awaitAll(wrapLater(tally), wrapLater(tally))
   c.t.label = `c ${ms}`
   d.t.label = `d ${ms}`
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const tally = new Tally()
   spawn(work(tally, 1))
   return 0
-}
+};
