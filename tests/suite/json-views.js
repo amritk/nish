@@ -8,7 +8,17 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 import { ALLOW_PANICS } from "../allow-panics.js"
-import { HAS_CLANG, NATIVE_RUN_LIMIT, NISH, buildDir, check, dealtHere, root, shown, skip } from "./harness.js"
+import {
+  HAS_CLANG,
+  NATIVE_RUN_LIMIT,
+  NISH,
+  buildDir,
+  check,
+  dealtHere,
+  root,
+  shown,
+  skip,
+} from "./harness.js"
 
 /** A map of nine keys, one more than goes without an index, and the words of that index. */
 const INDEX_PROGRAM = `import { JsonLimits } from "nish/json-tokenizer"
@@ -81,7 +91,10 @@ const packageWith = (dir, { from, to }) => {
       fs.symlinkSync(path.join(root, "std", entry), path.join(dir, "std", entry))
     }
   }
-  fs.writeFileSync(path.join(dir, "std", "json-typed.ts"), source.replace(from, () => to))
+  fs.writeFileSync(
+    path.join(dir, "std", "json-typed.ts"),
+    source.replace(from, () => to)
+  )
   for (const shared of ["runtime", "scripts", "package.json"]) {
     fs.symlinkSync(path.join(root, shared), path.join(dir, shared))
   }
@@ -125,8 +138,8 @@ export const jsonViewsSections = () => {
     fs.cpSync(path.join(root, "tests", "link", "json_table"), path.join(dir, "table"), { recursive: true })
     fs.writeFileSync(path.join(dir, "table", "only-random.ts"), RANDOM_PROGRAM)
     fs.writeFileSync(path.join(dir, "index.ts"), INDEX_PROGRAM)
-    const link = (compiler, entry, exe) =>
-      spawnSync(compiler, [path.join(dir, entry), ALLOW_PANICS, "--link", exe, "--profile", "debug"], {
+    const link = (nish, entry, exe) =>
+      spawnSync(nish, [path.join(dir, entry), ALLOW_PANICS, "--link", exe, "--profile", "debug"], {
         cwd: root,
         encoding: "utf8",
         ...NATIVE_RUN_LIMIT,
@@ -144,22 +157,40 @@ export const jsonViewsSections = () => {
       const exe = path.join(at, "app")
       const built = link(compiler, "table/only-random.ts", exe)
       const ran = built.status === 0 ? run(exe) : built
-      check(name, built.status === 0 && ran.status === 1 && ran.stdout.startsWith("FAIL  random: "), shown(ran))
+      check(
+        name,
+        built.status === 0 && ran.status === 1 && ran.stdout.startsWith("FAIL  random: "),
+        shown(ran)
+      )
     }
 
     // The key is the program's own draw, so which places nine keys take tells
     // two runs apart; with any fixed key they cannot.
-    const twice = (compiler, exe) => {
-      const built = link(compiler, "index.ts", exe)
+    const twice = (nish, exe) => {
+      const built = link(nish, "index.ts", exe)
       const runs = built.status === 0 ? [run(exe), run(exe)] : [built, built]
-      const held = runs.every((r) => r.status === 0 && r.stdout.trim().split(" ").filter((w) => w !== "0").length === 9)
+      const held = runs.every(
+        (r) =>
+          r.status === 0 &&
+          r.stdout
+            .trim()
+            .split(" ")
+            .filter((w) => w !== "0").length === 9
+      )
       return { held, same: runs[0].stdout === runs[1].stdout, detail: runs.map(shown).join("\n") }
     }
     const keyed = twice(NISH, path.join(dir, "index"))
-    check("json-views: two runs index one map's keys at different places", keyed.held && !keyed.same, keyed.detail)
+    check(
+      "json-views: two runs index one map's keys at different places",
+      keyed.held && !keyed.same,
+      keyed.detail
+    )
     const at = path.join(dir, "constant-key")
     const compiler = packageWith(at, CONSTANT_KEY)
-    const fixed = compiler === null ? { held: false, same: false, detail: "no key to replace" } : twice(compiler, path.join(at, "app"))
+    const fixed =
+      compiler === null
+        ? { held: false, same: false, detail: "no key to replace" }
+        : twice(compiler, path.join(at, "app"))
     check("json-views: that check fails with a constant map key", fixed.held && fixed.same, fixed.detail)
   }
 }

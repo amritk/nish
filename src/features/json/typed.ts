@@ -3224,14 +3224,16 @@ const jsonTableHasRow = (kind: i32): boolean => {
 /** The `JsonTableWriter` a `JsonTable`, the type `table`, fills its words through. */
 export const jsonTableWriter = (program: CheckedProgram, table: i32): StructInfo | null => {
   const info = program.structByType(table)
-  const field: FieldInfo | null = info === null ? null : info.field("writer")
+  const field: FieldInfo | null = info?.field("writer") ?? null
   return field === null ? null : program.structByType(field.type)
 }
 
 /**
  * Adds to `out` what the code written for a table calls on the `JsonTable`
- * and on its writer. Every method of the writer, because which ones a class
- * needs follows its fields and one it does not need costs an unused copy.
+ * and on its writer. Every name `table.ts` beside this file gives
+ * `jsonTableCall`, and the four that end a run, because which ones a class
+ * needs follows its fields and one it does not need costs an unused copy. One
+ * missing here is an undefined symbol at the link.
  */
 const jsonAddTableMethods = (program: CheckedProgram, table: i32, out: FunctionSig[]): void => {
   const info = program.structByType(table)
@@ -3245,8 +3247,35 @@ const jsonAddTableMethods = (program: CheckedProgram, table: i32, out: FunctionS
       out.push(method)
     }
   }
-  for (const method of writer.methodSigs) {
-    out.push(method)
+  const calls = [
+    "set",
+    "flag",
+    "push",
+    "alloc",
+    "mark",
+    "closeList",
+    "openMap",
+    "hasKey",
+    "entry",
+    "closeMap",
+    "text",
+    "numberAt",
+    "listI32",
+    "listU32",
+    "listI64",
+    "listU64",
+    "listBoolean",
+    "listString",
+    "again",
+    "againCoerce",
+    "seal",
+    "sealCoerce",
+  ]
+  for (const name of calls) {
+    const method = writer.method(name)
+    if (method !== null) {
+      out.push(method)
+    }
   }
 }
 

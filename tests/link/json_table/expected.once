@@ -1,0 +1,2 @@
+define internal i32 @.json.table.Flat.Flat(%struct.JsonDecoder* %r, %struct.JsonTableWriter* %w)
+@.json.table.list.Flat.i32 :: call i32 @nish.JsonTableWriter.closeList(%struct.JsonTableWriter* %w, i32 %1, i1 false, i1 false)

@@ -128,6 +128,12 @@ const CASES = new Map([
     },
   ],
   [
+    "json_table",
+    {
+      skip: "its own strict and coerce twins already decode every random document it writes, as the table and as the object",
+    },
+  ],
+  [
     "json_tagged_union",
     {
       keep: new Map([

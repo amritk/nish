@@ -13,6 +13,7 @@ import {
   jsonDecodeTable,
   jsonDecodeTableCoerce,
 } from "nish/json-typed";
+import { Flat, flat } from "./flat";
 import { docObject, softObject } from "./objects";
 import { random } from "./random";
 import { Doc, Soft } from "./shapes";
@@ -134,7 +135,19 @@ const limited = (words: i32): void => {
   console.log(`limit ${words}: ${code === JSON_DECODE_TABLE_LIMIT}, root ${root}, ${header}`);
 };
 
+const smallest = (): void => {
+  const json = bytes('{"done":true,"name":"ab"}');
+  const out = new JsonTable<Flat>();
+  const code = flat(new JsonDecoder(json, 0, toI32(json.length), new JsonLimits()), out);
+  const words: string[] = [];
+  for (let i: i32 = AT_ROOT; i < out.used && i < toI32(out.words.length); i += 1) {
+    words.push(`${out.words[i]}`);
+  }
+  console.log(`flat ${code}: ${words.join(" ")}`);
+};
+
 export const main = (): i32 => {
+  smallest();
   strict("full", FULL, true);
   strict("bare", BARE, true);
   strict("wrong type", '{"A":"5"}', true);

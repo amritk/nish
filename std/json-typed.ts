@@ -3839,32 +3839,12 @@ const hashKey = <K>(_key: K): u32 => 1
 export class JsonTableWriter {
   /** The table's words; those from `used` on are room. */
   words: i32[] = []
-  /** How many of `words` the table takes. */
-  used: i32 = 0
-  /** The most words the table, or the stack beside it, may take. */
-  maxWords: i32 = JSON_TABLE_MAX_WORDS
   /** The input the string slots point into. */
   source: u8[] = []
-  /** Where the string `span` was last given starts. */
-  spanAt: i32 = 0
-  /** Its length and marks: the second word of its slot. */
-  spanWord: i32 = 0
-  /** Where the input starts in `source`. */
-  private from: i32 = 0
-  /** Where it ends. */
-  private to: i32 = 0
   /** The rows of every open list and map. */
   private stack: i32[] = []
-  /** How many words of `stack` are taken. */
-  private top: i32 = 0
-  /** The first byte past ASCII at or after the last string asked about; `-1` before one was. */
-  private high: i32 = -1
-  /** How many maps opened in this run; a map's number is what this was then. */
-  private maps: i32 = 0
   /** The second run's keys, a hash table of four words a place: map, key slot, hash. */
   private seen: i32[] = []
-  /** How many of its places are taken. */
-  private seenCount: i32 = 0
   /** The low half of the hash key. */
   private key0: u64
   /** The high half. */
@@ -3875,6 +3855,26 @@ export class JsonTableWriter {
   private keyA: u8[] = []
   /** The bytes of the key it is compared with. */
   private keyB: u8[] = []
+  /** How many of `words` the table takes. */
+  used: i32 = 0
+  /** The most words the table, or the stack beside it, may take. */
+  maxWords: i32 = JSON_TABLE_MAX_WORDS
+  /** Where the string `span` was last given starts. */
+  spanAt: i32 = 0
+  /** Its length and marks: the second word of its slot. */
+  spanWord: i32 = 0
+  /** Where the input starts in `source`. */
+  private from: i32 = 0
+  /** Where it ends. */
+  private to: i32 = 0
+  /** How many words of `stack` are taken. */
+  private top: i32 = 0
+  /** The first byte past ASCII at or after the last string asked about; `-1` before one was. */
+  private high: i32 = -1
+  /** How many maps opened in this run; a map's number is what this was then. */
+  private maps: i32 = 0
+  /** How many of its places are taken. */
+  private seenCount: i32 = 0
   /** Whether the table, or one string in it, did not fit. */
   full: boolean = false
   /** Whether this is the second run, which looks every key up. */

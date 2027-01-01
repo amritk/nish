@@ -224,7 +224,7 @@ const tableLayout = (emitter: Emitter, info: StructInfo): JsonTableLayout => {
   return layout
 }
 
-const slotOf = (layout: JsonTableLayout, field: FieldInfo): JsonTableSlot | null => {
+const jsonTableSlotOf = (layout: JsonTableLayout, field: FieldInfo): JsonTableSlot | null => {
   for (const slot of layout.slots) {
     if (slot.field === field) {
       return slot
@@ -244,7 +244,7 @@ const freshText = (f: JsonField): string => {
  * it has to have a number: nowhere in the JSON, so a slot can not hold where
  * it is. `null` when the default is ordinary words.
  */
-const tableText = (f: JsonField): string | null => {
+const jsonTableText = (f: JsonField): string | null => {
   const field = f.field
   if (field === null) {
     return null
@@ -380,7 +380,7 @@ const hashClass = (
     h.text(emitter.table.typeName(field.type))
     h.word(slot.at)
     h.word(slot.mask)
-    const text = tableText(slot.f)
+    const text = jsonTableText(slot.f)
     if (text === null) {
       h.word(0)
     } else {
@@ -771,7 +771,7 @@ const literalWords = (emitter: Emitter, part: JsonPart, f: JsonField, field: Fie
     return new JsonWords(`${memberIndex(members.memberValues, field.initializerValue)}`, "", "")
   }
   if (f.kind === JSON_FIELD_SCALAR && f.scalar === T_STRING) {
-    return tableText(f) === null
+    return jsonTableText(f) === null
       ? zeroWords(emitter, f)
       : new JsonWords(`${textNumber(emitter, part, field)}`, "-1", "")
   }
@@ -1029,7 +1029,7 @@ const emitTableRecordBody = (emitter: Emitter, part: JsonPart): void => {
     const next = fn.newBlock("json.given")
     const given = fn.emitValue(`load i1, i1* ${flag}, align 1`)
     const presence = field.jsonPresence
-    const bit: JsonTableSlot | null = presence === null ? null : slotOf(layout, presence)
+    const bit: JsonTableSlot | null = presence === null ? null : jsonTableSlotOf(layout, presence)
     if (bit !== null) {
       storeWords(emitter, part, row, bit, new JsonWords("", "", given))
     }
@@ -1054,7 +1054,7 @@ const emitTableRecordBody = (emitter: Emitter, part: JsonPart): void => {
   fn.placeBlock(done)
   if (restField !== null) {
     const rest = jsonTableCall(emitter, part, "closeMap", [`i32 ${restBase}`, "i32 4"])
-    const slot = slotOf(layout, restField)
+    const slot = jsonTableSlotOf(layout, restField)
     if (slot !== null) {
       storeWords(emitter, part, row, slot, new JsonWords(rest, "", ""))
     }
@@ -1286,8 +1286,7 @@ export const emitTableRoute = (
     jsonFail(emitter, `\`${sig.name}\` is not a call of \`jsonDecodeTable\``)
     return "0"
   }
-  const self = values[0]
-  const out = values[1]
+  const [self, out] = values
   const table = structInfoOf(emitter, sig.paramTypes[1])
   const root = new JsonTableRoot(info, writer)
   const h = new JsonTableHash()
@@ -1307,7 +1306,7 @@ export const emitTableRoute = (
   }
   const tok = decoderInfo.field("tok")
   const tokInfo: StructInfo | null = tok === null ? null : structInfoOf(emitter, tok.type)
-  const endField: FieldInfo | null = tokInfo === null ? null : tokInfo.field("end")
+  const endField: FieldInfo | null = tokInfo?.field("end") ?? null
   if (tok === null || tokInfo === null || endField === null) {
     jsonFail(emitter, "the decoder's tokenizer has no `end`")
     return "0"

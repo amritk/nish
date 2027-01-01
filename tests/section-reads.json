@@ -33222,8 +33222,43 @@
     "jsonViews": {
       "files": [
         "docs/json-views.md",
+        "package.json",
+        "runtime/nish.h",
+        "runtime/runtime-aes.c",
+        "runtime/runtime-async.c",
+        "runtime/runtime-bytes.c",
+        "runtime/runtime-chacha20.c",
+        "runtime/runtime-checksum.c",
+        "runtime/runtime-cross.c",
+        "runtime/runtime-host.c",
+        "runtime/runtime-keychain.c",
+        "runtime/runtime-net.c",
+        "runtime/runtime-os.c",
+        "runtime/runtime-parallel.c",
+        "runtime/runtime-region.c",
+        "runtime/runtime-sandbox.c",
+        "runtime/runtime-sha256.c",
+        "runtime/runtime-shm.c",
+        "runtime/runtime-simd.c",
+        "runtime/runtime-term.c",
+        "runtime/runtime-text.c",
+        "runtime/runtime-uring.c",
+        "runtime/runtime.c",
+        "scripts/build.sh",
         "src/features/json/typed.ts",
+        "std/array.ts",
+        "std/atoms/hex.ts",
+        "std/bytes.ts",
+        "std/collections.ts",
+        "std/json-number.ts",
+        "std/json-tokenizer.ts",
+        "std/json-typed.ts",
+        "std/json.ts",
+        "tests/link/json_table/**",
         "tests/speed-link.txt"
+      ],
+      "lists": [
+        "std"
       ]
     },
     "licences": {
