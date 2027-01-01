@@ -27,7 +27,6 @@ from a stranger. Four findings, all Low: two decided and two open.
 | `std/host/save.ts` | the desktop half: the read, the folders, the temporary file and the rename |
 | `std/host/save.wasm32.ts` | the module as a page runs it: its control words, its storage and every call |
 | `std/host/save-place.ts` | the rule for a name, and the folders on Linux, macOS and Windows |
-| `std/atoms/ascii.ts` | `isDigit`: the digits of a save name, shared with the other parsers |
 | `runtime/page-save.mjs` | `attachSave`: the option, the browser's storage, and every read of module storage |
 | `runtime/page-save.d.ts` | its types |
 

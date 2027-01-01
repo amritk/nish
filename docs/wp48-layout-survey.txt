@@ -10865,14 +10865,14 @@ std/gfx/clock.ts:159:14: layout: FrameScheduler (std): 2 no link, 16 → 16 byte
 explain-layout: 0 of 3 classes compact
 
 == bench/std-glob.ts
-std/glob.ts:233:7: layout: GlobItem (std): 2 no link, 16 → 16 bytes
-std/glob.ts:482:7: layout: GlobTable (std): 3 no saving that pays: Glob saves 48 → 40, not GlobTable itself, 64 → 64 bytes
-std/glob.ts:719:7: layout: GlobFast (std): 2 no link, 40 → 40 bytes
-std/glob.ts:1668:7: layout: GlobMini (std): 2 no link, 112 → 112 bytes
-std/glob.ts:2604:14: layout: Glob (std): 3 no saving that pays: GlobNegative saves 16 → 8, not Glob itself, 48 → 48 bytes
-std/glob.ts:3148:7: layout: GlobNegative (std): 2 no link, 16 → 16 bytes
-std/glob.ts:3163:7: layout: GlobFrame (std): 3 no saving, 16 → 16 bytes
-std/glob.ts:3186:7: layout: GlobWalk (std): 2 no link, 48 → 48 bytes
+std/glob.ts:232:7: layout: GlobItem (std): 2 no link, 16 → 16 bytes
+std/glob.ts:483:7: layout: GlobTable (std): 3 no saving that pays: Glob saves 48 → 40, not GlobTable itself, 64 → 64 bytes
+std/glob.ts:720:7: layout: GlobFast (std): 2 no link, 40 → 40 bytes
+std/glob.ts:1669:7: layout: GlobMini (std): 2 no link, 112 → 112 bytes
+std/glob.ts:2605:14: layout: Glob (std): 3 no saving that pays: GlobNegative saves 16 → 8, not Glob itself, 48 → 48 bytes
+std/glob.ts:3149:7: layout: GlobNegative (std): 2 no link, 16 → 16 bytes
+std/glob.ts:3164:7: layout: GlobFrame (std): 3 no saving, 16 → 16 bytes
+std/glob.ts:3187:7: layout: GlobWalk (std): 2 no link, 48 → 48 bytes
 std/collections.ts:624:14: layout: Set<string> (std): 3 no saving, 48 → 48 bytes
 explain-layout: 0 of 9 classes compact
 
@@ -66934,27 +66934,27 @@ std/fsm.ts:195:14: layout: Machine<Room, Way, Out> (std): 2 no link, 56 → 56 b
 explain-layout: 0 of 1 classes compact
 
 == tests/link/std_glob/main.ts
-std/glob.ts:233:7: layout: GlobItem (std): 2 no link, 16 → 16 bytes
-std/glob.ts:482:7: layout: GlobTable (std): 3 no saving that pays: Glob saves 48 → 40, not GlobTable itself, 64 → 64 bytes
-std/glob.ts:719:7: layout: GlobFast (std): 2 no link, 40 → 40 bytes
-std/glob.ts:1668:7: layout: GlobMini (std): 2 no link, 112 → 112 bytes
-std/glob.ts:2604:14: layout: Glob (std): 3 no saving that pays: GlobNegative saves 16 → 8, not Glob itself, 48 → 48 bytes
-std/glob.ts:3148:7: layout: GlobNegative (std): 2 no link, 16 → 16 bytes
-std/glob.ts:3163:7: layout: GlobFrame (std): 3 no saving, 16 → 16 bytes
-std/glob.ts:3186:7: layout: GlobWalk (std): 2 no link, 48 → 48 bytes
+std/glob.ts:232:7: layout: GlobItem (std): 2 no link, 16 → 16 bytes
+std/glob.ts:483:7: layout: GlobTable (std): 3 no saving that pays: Glob saves 48 → 40, not GlobTable itself, 64 → 64 bytes
+std/glob.ts:720:7: layout: GlobFast (std): 2 no link, 40 → 40 bytes
+std/glob.ts:1669:7: layout: GlobMini (std): 2 no link, 112 → 112 bytes
+std/glob.ts:2605:14: layout: Glob (std): 3 no saving that pays: GlobNegative saves 16 → 8, not Glob itself, 48 → 48 bytes
+std/glob.ts:3149:7: layout: GlobNegative (std): 2 no link, 16 → 16 bytes
+std/glob.ts:3164:7: layout: GlobFrame (std): 3 no saving, 16 → 16 bytes
+std/glob.ts:3187:7: layout: GlobWalk (std): 2 no link, 48 → 48 bytes
 std/collections.ts:624:14: layout: Set<string> (std): 3 no saving, 48 → 48 bytes
 std/testing.ts:141:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 explain-layout: 0 of 10 classes compact
 
 == tests/link/std_glob_caps/main.ts
-std/glob.ts:233:7: layout: GlobItem (std): 2 no link, 16 → 16 bytes
-std/glob.ts:482:7: layout: GlobTable (std): 3 no saving that pays: Glob saves 48 → 40, not GlobTable itself, 64 → 64 bytes
-std/glob.ts:719:7: layout: GlobFast (std): 2 no link, 40 → 40 bytes
-std/glob.ts:1668:7: layout: GlobMini (std): 2 no link, 112 → 112 bytes
-std/glob.ts:2604:14: layout: Glob (std): 3 no saving that pays: GlobNegative saves 16 → 8, not Glob itself, 48 → 48 bytes
-std/glob.ts:3148:7: layout: GlobNegative (std): 2 no link, 16 → 16 bytes
-std/glob.ts:3163:7: layout: GlobFrame (std): 3 no saving, 16 → 16 bytes
-std/glob.ts:3186:7: layout: GlobWalk (std): 2 no link, 48 → 48 bytes
+std/glob.ts:232:7: layout: GlobItem (std): 2 no link, 16 → 16 bytes
+std/glob.ts:483:7: layout: GlobTable (std): 3 no saving that pays: Glob saves 48 → 40, not GlobTable itself, 64 → 64 bytes
+std/glob.ts:720:7: layout: GlobFast (std): 2 no link, 40 → 40 bytes
+std/glob.ts:1669:7: layout: GlobMini (std): 2 no link, 112 → 112 bytes
+std/glob.ts:2605:14: layout: Glob (std): 3 no saving that pays: GlobNegative saves 16 → 8, not Glob itself, 48 → 48 bytes
+std/glob.ts:3149:7: layout: GlobNegative (std): 2 no link, 16 → 16 bytes
+std/glob.ts:3164:7: layout: GlobFrame (std): 3 no saving, 16 → 16 bytes
+std/glob.ts:3187:7: layout: GlobWalk (std): 2 no link, 48 → 48 bytes
 std/collections.ts:624:14: layout: Set<string> (std): 3 no saving, 48 → 48 bytes
 explain-layout: 0 of 9 classes compact
 

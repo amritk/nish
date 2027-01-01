@@ -2557,7 +2557,6 @@
         "scripts/build.sh",
         "scripts/fetch-android.sh",
         "std/array.ts",
-        "std/atoms/ascii.ts",
         "std/collections.ts",
         "std/credential.ts",
         "std/crypto/base64url.ts",

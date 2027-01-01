@@ -102,7 +102,6 @@
  * A `Glob` keeps the state of the match it is running, so one `Glob` serves one
  * thread at a time.
  */
-import { isDigit } from "nish/atoms/ascii"
 
 /**
  * The most states a pattern may compile to, and the most bytes it may hold
@@ -462,6 +461,8 @@ const isLineEnd = (c: i32): boolean => c === 0x0a || c === 0x0d || c === 0x2028 
 
 const isExtglobType = (c: i32): boolean =>
   c === CHAR_BANG || c === CHAR_QUESTION || c === CHAR_PLUS || c === CHAR_STAR || c === CHAR_AT
+
+const isDigit = (c: i32): boolean => c >= 0x30 && c <= 0x39
 
 /** Whether `c` is one of the ASCII characters of `set`. */
 const isOneOf = (set: string, c: i32): boolean => {
