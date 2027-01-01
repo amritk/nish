@@ -51,17 +51,16 @@ export const AGAIN = "nish-again"
  * them, and `mode`, against the checkout.
  */
 export const SIDES = [
-  { label: "nish", framework: "nish", mode: "standard", skips: [] },
-  { label: "rama", framework: "rama", mode: "standard", skips: [] },
-  { label: "libuvcpp", framework: "libuvcpp", mode: "standard", skips: [] },
-  { label: AGAIN, framework: "nish", mode: "standard", skips: [] },
-  {
-    label: "genhttp-ioxide",
-    framework: "genhttp-ioxide",
-    mode: "standard",
-    skips: ["unary-grpc", "unary-grpc-tls"],
-  },
-  { label: "proa", framework: "proa", mode: "tuned", skips: [] },
+  {"label": "nish", "framework": "nish", "skips": []},
+  {"label": "viltrum-engine", "framework": "viltrum-engine", "skips": []},
+  {"label": "zix", "framework": "zix", "skips": ["async", "baseline-h2", "baseline-h2c", "json-h2c", "baseline-h3", "static-h2", "static-h3", "connections-1m", "8gbit", "echo-ws", "echo-ws-pipeline", "echo-ws-limited", "unary-grpc", "unary-grpc-tls"]},
+  {"label": "zix-http2", "framework": "zix-http2", "skips": ["baseline", "limited-conn", "async", "latency-1m", "latency-10k", "json-comp", "baseline-h3", "static-h3", "async-db", "connections-1m", "json-tls", "8gbit", "echo-ws", "echo-ws-pipeline", "echo-ws-limited", "unary-grpc", "unary-grpc-tls"]},
+  {"label": "zix-ws", "framework": "zix-ws", "skips": ["baseline", "limited-conn", "async", "latency-1m", "latency-10k", "json-comp", "baseline-h2", "baseline-h2c", "json-h2c", "baseline-h3", "static-h2", "static-h3", "async-db", "connections-1m", "json-tls", "8gbit", "unary-grpc", "unary-grpc-tls"]},
+  {"label": "zix-grpc", "framework": "zix-grpc", "skips": ["baseline", "limited-conn", "async", "latency-1m", "latency-10k", "json-comp", "baseline-h2", "baseline-h2c", "json-h2c", "baseline-h3", "static-h2", "static-h3", "async-db", "connections-1m", "json-tls", "8gbit", "echo-ws", "echo-ws-pipeline", "echo-ws-limited"]},
+  {"label": "pace", "framework": "pace", "skips": ["async-db"]},
+  {"label": "nish-again", "framework": "nish", "skips": []},
+  {"label": "vanilla-epoll", "framework": "vanilla-epoll", "skips": ["baseline-h2", "baseline-h3", "static-h2", "static-h3", "connections-1m", "unary-grpc-tls"]},
+  {"label": "cnetmod", "framework": "cnetmod", "skips": ["connections-1m"]}
 ]
 
 /**

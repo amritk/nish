@@ -18,9 +18,9 @@
 # and builds only the images that are missing or whose sources changed.
 set -euo pipefail
 
-HTTPARENA_COMMIT=3433ebf3eb09a8be177a36f4fe1f0b130abbd6f9
+HTTPARENA_COMMIT=04cf9b090f6e607ea2223d8c4aa1720701488d67
 GCANNON_COMMIT=a7ab6f907f87688652931cf04a0e2d9cf79e8a4a
-SIDES=(nish rama libuvcpp genhttp-ioxide proa)
+SIDES=(nish viltrum-engine zix zix-http2 zix-http3 zix-ws zix-grpc pace vanilla-epoll cnetmod)
 # BUMP in board.mjs says the same two versions, and report.mjs --check compares them.
 YAMLDOTNET_PINNED=18.1.0
 YAMLDOTNET_BUILT=18.1.2
@@ -128,29 +128,25 @@ fi
 # without the TLS module stops genhttp-ioxide too, so there it encrypts in
 # OpenSSL.
 replace() {
-    local file=$ARENA/frameworks/$1
+    local file=$ARENA/frameworks/$1 text
     grep -qF -- "$2" "$file" || { echo "$1 no longer has: $2" >&2; exit 1; }
-    sed -i "s/$2/$3/g" "$file"
+    text=$(<"$file")
+    printf '%s\n' "${text//"$2"/"$3"}" > "$file"
 }
-# The GenHTTP source genhttp-ioxide's Dockerfile clones pins a YamlDotNet that
-# GHSA-r5w3-c3gf-w53h names, so `dotnet restore` refuses it. The first fixed
-# version goes in; the audit stays an error. grep stops the build if the source
-# no longer pins the old one.
-genhttp=$ARENA/frameworks/genhttp-ioxide/Dockerfile
-conversion=/genhttp/Modules/Conversion/GenHTTP.Modules.Conversion.csproj
-package='Include="YamlDotNet" Version='
-bump="RUN grep -qF '$package\"$YAMLDOTNET_PINNED\"' $conversion && sed -i 's/$package\"$YAMLDOTNET_PINNED\"/$package\"$YAMLDOTNET_BUILT\"/' $conversion"
-grep -qx 'WORKDIR /src/app' "$genhttp" || { echo "genhttp-ioxide/Dockerfile no longer has: WORKDIR /src/app" >&2; exit 1; }
-sed -i "/^WORKDIR \/src\/app\$/i $bump" "$genhttp"
+# The syntax line makes BuildKit take alpine from its registry, not the base
+# prepared below, so the build would not know the proxy's CA. Zig's HTTP client
+# does not get through the proxy either, so git clones the same branch and Zig
+# fetches the directory.
+for zix in zix zix-grpc zix-http2 zix-http3 zix-ws; do
+    replace "$zix/Dockerfile" '# syntax=docker/dockerfile:1.7' '#'
+    replace "$zix/Dockerfile" '# Resolve zix with' 'RUN apk add --no-cache git && git clone -q --depth 1 --branch "$ZIX_VERSION" https://github.com/prothegee/zix /zix-src && git -C /zix-src log -1 --format=%H
+# Resolve zix with'
+    sed -i -E 's#"(git\+)?https://codeberg\.org/prothegee/zix[^"]*"#/zix-src#' "$ARENA/frameworks/$zix/Dockerfile"
+done
+# The zix entries listen on "::" only.
 if [ ! -e /proc/net/if_inet6 ]; then
-    replace rama/src/server.rs 'default_ipv6(8443)' 'default_ipv4(8443)'
-    replace genhttp-ioxide/Program.cs 'HttpProtocols.Http1);' 'HttpProtocols.Http1, dualStack: false);'
-    replace genhttp-ioxide/Program.cs 'HttpProtocols.Http1AndHttp2);' 'HttpProtocols.Http1AndHttp2, dualStack: false);'
-    replace genhttp-ioxide/Program.cs 'HttpProtocols.All);' 'HttpProtocols.All, dualStack: false);'
-fi
-modprobe tls 2>/dev/null || true
-if ! grep -qw tls /proc/sys/net/ipv4/tcp_available_ulp 2>/dev/null; then
-    replace genhttp-ioxide/Program.cs 'TxKernelTls = kernelTls' 'TxKernelTls = false'
+    for zix in zix zix-grpc zix-ws; do replace "$zix/src/main.zig" '.ip = "::"' '.ip = "0.0.0.0"'; done
+    for zix in zix-http2 zix-http3; do replace "$zix/src/main.zig" 'IP: []const u8 = "::"' 'IP: []const u8 = "0.0.0.0"'; done
 fi
 git -C "$ARENA" --no-pager diff
 
