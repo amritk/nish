@@ -157,6 +157,7 @@ export const declared = [
       "tests/link/net_relay_forged/main.ts",
       "tests/link/net_relay_no_poll/main.ts",
       "tests/link/net_relay_soak/main.ts",
+      "tests/link/net_request_memory/main.ts",
       "tests/link/net_static/main.ts",
       "tests/link/net_static_memory_rounds/main.ts",
       "tests/link/net_static_slow_reader/main.ts",
