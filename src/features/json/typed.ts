@@ -440,7 +440,11 @@ const jsonBadDefault = (
  */
 const checkJsonDefaults = (ctx: CheckContext, info: StructInfo): void => {
   for (const field of info.fields) {
-    if (!field.jsonOptional || field.initializer !== null || ctx.errored) {
+    if (!field.jsonOptional || ctx.errored) {
+      continue
+    }
+    if (field.initializer !== null) {
+      field.jsonNoRow = jsonNoRowDefault(ctx, field)
       continue
     }
     const assigned = jsonCtorAssignment(info.decl, field.name)
@@ -474,6 +478,30 @@ const checkJsonDefaults = (ctx: CheckContext, info: StructInfo): void => {
       )
     }
   }
+}
+
+/**
+ * Why a JSON table cannot write the `new C(...)` an optional field is
+ * initialized with, or `""` when it can. `jsonDecode` calls the constructor for
+ * a missing key. A table holds no object, so it writes the record from `C`'s own
+ * defaults, and those say what the object is only when nothing is passed in.
+ */
+const jsonNoRowDefault = (ctx: CheckContext, field: FieldInfo): string => {
+  const init = field.initializer
+  if (init === null || init.kind !== NodeKind.New || init.children[0].kind !== NodeKind.Ident) {
+    return ""
+  }
+  const name = init.children[0].text
+  if (init.children[2].children.length > 0) {
+    return `\`new ${name}(...)\` is given arguments`
+  }
+  // A name that is no class is refused where the initializer is checked.
+  const made: StructInfo | null = ctx.program.struct(name)
+  if (made === null) {
+    return ""
+  }
+  const path: string[] = []
+  return jsonResetProblem(ctx, made, path)
 }
 
 /** `jsonDefaultProblem`'s answer for a value that is no default of the field's type. */
@@ -2752,6 +2780,14 @@ export const jsonRefusal = (
           "a `u64` and an enum are too, alone or in an array, and so is a `Map` whose keys are `string` " +
           "and whose values are any of these, with `| null` or not; " +
           "so are a union of classes, alone, with `| null` or in an array, and a variant's tag"
+        )
+      }
+      if (role === JSON_DECODE_TABLE && field.jsonNoRow !== "") {
+        // The words after the field are NL2919's in `src/diagnostics/codes.ts`.
+        return (
+          `\`${name}\` cannot write the default of \`${info.name}.${field.name}\`, ` +
+          `which a JSON table has no row for: ${field.jsonNoRow}, ` +
+          "and a table is written from its classes' own defaults, with no constructor called"
         )
       }
       // A union is checked wherever the field reaches it: in the field, or as what a `Map` holds.

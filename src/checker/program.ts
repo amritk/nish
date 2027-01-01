@@ -1296,6 +1296,12 @@ export class FieldInfo {
    */
   jsonPresence: FieldInfo | null
   /**
+   * Why `jsonDecodeTable` cannot write the `new C(...)` a `json.optional` field
+   * is initialized with, or `""`. Asked where the class is declared, since the
+   * classes its defaults name resolve only there.
+   */
+  jsonNoRow: string
+  /**
    * The number of element slots an array field holds inside its object, or -1
    * for a field laid out as it always was. Decided once the whole program is
    * checked (`src/analysis/inline-arrays.ts`): an inline field is the array header and
@@ -1440,6 +1446,7 @@ export class FieldInfo {
     this.wireName = name
     this.jsonOptional = false
     this.jsonPresence = null
+    this.jsonNoRow = ""
     this.jsonOffWire = false
     this.jsonRef = false
     this.jsonConstraints = []

@@ -1,0 +1,1 @@
+`jsonDecodeTable` cannot write the default of `Server.port`, which a JSON table has no row for: `new Port(...)` is given arguments, and a table is written from its classes' own defaults, with no constructor called
