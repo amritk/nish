@@ -2183,6 +2183,19 @@ const exposeTo = (home: CheckContext, fn: FunctionSig): void => {
 }
 
 /**
+ * Give `sig`'s symbol the `$` no source name has, unless its spelling already
+ * is one no C name can have: an instantiation's has a `$` and a method's its
+ * owner's `.`. Returns whether it changed.
+ */
+export const spellApart = (sig: FunctionSig): boolean => {
+  if (sig.name.indexOf("$") >= 0 || sig.name.indexOf(".") >= 0) {
+    return false
+  }
+  sig.name = `${sig.name}$`
+  return true
+}
+
+/**
  * Give a function whose symbol is not its ABI a spelling C cannot reach, when
  * the one it has C could (#610, #618): a `$` at its end, which C cannot spell,
  * no declared name holds, and no instantiation or lifted arrow ends with. A
@@ -2210,12 +2223,9 @@ const exposeTo = (home: CheckContext, fn: FunctionSig): void => {
 export const spellCSymbolsApart = (programs: CheckedProgram[], strictExports: boolean): void => {
   for (const program of programs) {
     for (const sig of program.functions) {
-      if (sig.name.indexOf("$") >= 0 || sig.name.indexOf(".") >= 0 || sig.foreign()) {
-        continue
-      }
       const internal = !sig.exported && strictExports
-      if (sig.hidden || (internal && isCReservedSymbol(sig.name))) {
-        sig.name = `${sig.name}$`
+      if (!sig.foreign() && (sig.hidden || (internal && isCReservedSymbol(sig.name)))) {
+        spellApart(sig)
       }
     }
   }

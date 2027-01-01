@@ -4479,6 +4479,7 @@ import Options from "../driver/options" -> struct Options
 import ROOT_PACKAGE from "../driver/packages" -> const ROOT_PACKAGE
 import charSignOf from "../tools/c-import/model" -> function @charSignOf
 import CheckedProgram from "./program" -> struct CheckedProgram
+import FunctionSig from "./program" -> struct FunctionSig
 struct BuildMode (class) size=16 align=8 exported
   field closedWorld: boolean index=0 offset=0
   field everySymbolPublic: boolean index=1 offset=1
@@ -4594,3 +4595,15 @@ function offersToHost(program: CheckedProgram, strictExports: boolean): boolean 
   calls: nish_str_eq
   pointer program: size=1176 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function handedToHost(program: CheckedProgram, strictExports: boolean, sig: FunctionSig): boolean -> @handedToHost [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: strictExports
+  calls: FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign offersToHost
+  pointer program: size=1176 writesThrough=false captured=false passedTo=offersToHost#0
+  pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0 FunctionSig.foreign#0 FunctionSig.compileTimeOnly#0
+  stackSites=0 stackLocals=0
+  callee +0:8 offersToHost -> @offersToHost
+  local +3:9 entryMain: FunctionSig | null (const)
+  callee +4:8 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +18:11 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +18:65 FunctionSig.compileTimeOnly -> @FunctionSig.compileTimeOnly

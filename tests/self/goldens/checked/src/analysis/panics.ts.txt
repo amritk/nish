@@ -4503,7 +4503,7 @@ import T_STRING from "../checker/types" -> const T_STRING
 import TypeTable from "../checker/types" -> struct TypeTable
 import isNarrowSigned from "../checker/types" -> function @isNarrowSigned
 import isUnsigned from "../checker/types" -> function @isUnsigned
-import offersToHost from "../checker/visibility" -> function @offersToHost
+import handedToHost from "../checker/visibility" -> function @handedToHost
 import isWindowGuard from "../contracts/window" -> function @isWindowGuard
 const PANIC_INDEX: i32 = 0 [exported]
 const PANIC_POP: i32 = 1 [exported]
@@ -4612,7 +4612,7 @@ function resolvePanicSites(units: AnalysisUnit[], facts: FactsTable, strictExpor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: strictExports
-  calls: denyMisuseSites firstPanic holdCallerContracts hostCalls inEvaluationOrder keepSites keepWindowGuards listedFacts mayPanicSet nish_array_grow sortByPosition
+  calls: denyMisuseSites firstPanic handedToHost holdCallerContracts inEvaluationOrder keepSites keepWindowGuards listedFacts mayPanicSet nish_array_grow sortByPosition
   pointer units: size=0 writesThrough=false captured=false passedTo=holdCallerContracts#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=denyMisuseSites#0 holdCallerContracts#1 keepWindowGuards#1 mayPanicSet#0 firstPanic#0 firstPanic#0 listedFacts#1 keepSites#1
   stackSites=2 stackLocals=2
@@ -4640,12 +4640,12 @@ function resolvePanicSites(units: AnalysisUnit[], facts: FactsTable, strictExpor
   local +2:13 f: FunctionFacts | null (const)
   callee +2:17 listedFacts -> @listedFacts
   callee +4:9 keepSites -> @keepSites
-  callee +4:64 hostCalls -> @hostCalls
+  callee +4:64 handedToHost -> @handedToHost
 function holdCallerContracts(units: AnalysisUnit[], facts: FactsTable, strictExports: boolean): void -> @holdCallerContracts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: strictExports
-  calls: FactsTable.get FunctionSig.definedIn StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size forwardHolder heldAt heldBy heldNamed hostCalls isCallSite isCallerContract markHeldCall nish_array_grow src_analysis_panics$.calleeAt src_analysis_panics$.namedBy
+  calls: FactsTable.get FunctionSig.definedIn StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size forwardHolder handedToHost heldAt heldBy heldNamed isCallSite isCallerContract markHeldCall nish_array_grow src_analysis_panics$.calleeAt src_analysis_panics$.namedBy
   pointer units: size=0 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 FactsTable.get#0
   stackSites=11 stackLocals=11
@@ -4696,7 +4696,7 @@ function holdCallerContracts(units: AnalysisUnit[], facts: FactsTable, strictExp
   callee +31:9 isCallerContract -> @isCallerContract
   callee +33:9 FunctionSig.definedIn -> @FunctionSig.definedIn
   callee +34:10 StringSet.has -> @StringSet.has
-  callee +35:10 hostCalls -> @hostCalls
+  callee +35:10 handedToHost -> @handedToHost
   callee +38:14 StringSet.has -> @StringSet.has
   callee +42:12 StringSet.has -> @StringSet.has
   callee +43:12 StringSet.has -> @StringSet.has
@@ -4897,17 +4897,6 @@ function keepWindowGuards(program: CheckedProgram, facts: FactsTable): void -> @
   callee -6:43 isCallSite -> @isCallSite
   callee -5:37 isCallSite -> @isCallSite
   callee -5:75 isAllowed -> @isAllowed
-function hostCalls(program: CheckedProgram, strictExports: boolean, sig: FunctionSig): boolean -> @hostCalls
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: strictExports
-  calls: FunctionSig.compileTimeOnly FunctionSig.definedIn offersToHost
-  pointer program: size=1176 writesThrough=false captured=false passedTo=offersToHost#0
-  pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0 FunctionSig.compileTimeOnly#0
-  stackSites=0 stackLocals=0
-  local +0:9 main: FunctionSig | null (const)
-  callee +5:5 offersToHost -> @offersToHost
-  callee +6:5 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +8:6 FunctionSig.compileTimeOnly -> @FunctionSig.compileTimeOnly
 function forwardSite(sig: FunctionSig, site: PanicSite): boolean -> @forwardSite
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer sig: size=360 writesThrough=false captured=false

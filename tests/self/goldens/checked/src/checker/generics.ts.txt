@@ -5645,17 +5645,24 @@ function exposeTo(home: CheckContext, fn: FunctionSig): void -> @exposeTo
   callee -5:7 FunctionSig.definedIn -> @FunctionSig.definedIn
   callee -1:24 FunctionSig.foreign -> @FunctionSig.foreign
   callee +2:3 useExternalInstance -> @useExternalInstance
+function spellApart(sig: FunctionSig): boolean -> @spellApart [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: nish_str_concat nish_str_index_of nish_str_index_of_from
+  pointer sig: size=360 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function spellCSymbolsApart(programs: CheckedProgram[], strictExports: boolean): void -> @spellCSymbolsApart [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: FunctionSig.foreign isCReservedSymbol nish_str_concat nish_str_index_of nish_str_index_of_from
+  sharedWrite: via spellApart
+  calls: FunctionSig.foreign isCReservedSymbol spellApart
   pointer programs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -7:14 program: CheckedProgram (const)
-  local -6:16 sig: FunctionSig (const)
-  callee -5:71 FunctionSig.foreign -> @FunctionSig.foreign
-  local -2:13 internal: boolean (const)
-  callee -1:38 isCReservedSymbol -> @isCReservedSymbol
+  local +0:14 program: CheckedProgram (const)
+  local +1:16 sig: FunctionSig (const)
+  local +2:13 internal: boolean (const)
+  callee +3:12 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +3:57 isCReservedSymbol -> @isCReservedSymbol
+  callee +4:9 spellApart -> @spellApart
 function hideFromHost(programs: CheckedProgram[], strictExports: boolean): void -> @hideFromHost [exported]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9

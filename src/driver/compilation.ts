@@ -90,7 +90,7 @@ import { codeFor } from "../diagnostics/codes"
 import { isCLibrarySymbol, isCReservedSymbol } from "../capabilities/c-symbols"
 import { AsyncRegistry, finalizeAsync } from "../features/async/emit"
 import { emitProgram } from "../codegen/emit"
-import { hideFromHost, implementsDeclaration, spellCSymbolsApart, templateSymbol } from "../checker/generics"
+import { hideFromHost, implementsDeclaration, spellApart, spellCSymbolsApart, templateSymbol } from "../checker/generics"
 import { StringMap, StringSet } from "../support/map"
 import {
   isBuiltinSpecifier,
@@ -6250,8 +6250,7 @@ export class Compilation {
   /**
    * Give every function `hideFromHost` marked the `$` a `hidden` one has
    * (`spellCSymbolsApart`), so that it meets no C symbol of the library or of
-   * the host it is linked into. An instantiation's symbol already has one, and
-   * a method's its owner's `.`. The facts stay under the old symbol too, which
+   * the host it is linked into. The facts stay under the old symbol too, which
    * is how a caller's facts name the function.
    *
    * It runs long after the names C reserves and the ones a `declare function`
@@ -6261,12 +6260,8 @@ export class Compilation {
   spellProgramOnly(facts: FactsTable): void {
     for (const unit of this.modules) {
       for (const sig of unit.checker.program.functions) {
-        if (!sig.programOnly || sig.name.indexOf("$") >= 0 || sig.name.indexOf(".") >= 0) {
-          continue
-        }
         const at = facts.indexOf(sig.name)
-        sig.name = `${sig.name}$`
-        if (at >= 0) {
+        if (sig.programOnly && spellApart(sig) && at >= 0) {
           facts.index.set(sig.name, at)
         }
       }

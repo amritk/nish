@@ -4520,6 +4520,7 @@ import finalizeAsync from "../features/async/emit" -> function @finalizeAsync
 import emitProgram from "../codegen/emit" -> function @emitProgram
 import hideFromHost from "../checker/generics" -> function @hideFromHost
 import implementsDeclaration from "../checker/generics" -> function @implementsDeclaration
+import spellApart from "../checker/generics" -> function @spellApart
 import spellCSymbolsApart from "../checker/generics" -> function @spellCSymbolsApart
 import templateSymbol from "../checker/generics" -> function @templateSymbol
 import StringMap from "../support/map" -> struct StringMap
@@ -7935,16 +7936,17 @@ function Compilation.compressesLinks(this: Compilation): boolean -> @Compilation
   local +4:18 info: StructInfo (const)
 function Compilation.spellProgramOnly(this: Compilation, facts: FactsTable): void -> @Compilation.spellProgramOnly [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: FactsTable.indexOf StringMap.set nish_str_concat nish_str_index_of nish_str_index_of_from
+  sharedWrite: via spellApart
+  calls: FactsTable.indexOf StringMap.set spellApart
   pointer this: size=344 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.indexOf#0
   stackSites=0 stackLocals=0
-  local -6:16 unit: ModuleUnit (const)
-  local -5:18 sig: FunctionSig (const)
-  local -1:15 at: i32 (const)
-  callee -1:20 FactsTable.indexOf -> @FactsTable.indexOf
-  callee +2:11 StringMap.set -> @StringMap.set
+  local +0:16 unit: ModuleUnit (const)
+  local +1:18 sig: FunctionSig (const)
+  local +2:15 at: i32 (const)
+  callee +2:20 FactsTable.indexOf -> @FactsTable.indexOf
+  callee +3:32 spellApart -> @spellApart
+  callee +4:11 StringMap.set -> @StringMap.set
 function Compilation.emit(this: Compilation): EmittedModule[] -> @Compilation.emit [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

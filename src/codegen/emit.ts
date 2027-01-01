@@ -262,7 +262,7 @@ import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../sy
 import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
 import { ROOT_PACKAGE } from "../driver/packages"
-import { handedToHost, typedView } from "../interop/abi"
+import { typedView } from "../interop/abi"
 import { isFallibleText, isNullableText, wasmCarries } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
 import { irEscapeInto, StringBuilder } from "../support/strings"
@@ -319,6 +319,7 @@ import {
   buildsPageModule,
   buildsWasmModule,
   callsWasmC,
+  handedToHost,
   isFreestandingWasmBuild,
   isWasmBuild,
 } from "../checker/visibility"
@@ -2139,7 +2140,7 @@ export class Emitter {
   pageExports(): string {
     const names = new StringBuilder()
     for (const sig of this.program.functions) {
-      if (jsonRouteOf(sig) === JSON_NONE && handedToHost(this.opts, this.program, sig)) {
+      if (jsonRouteOf(sig) === JSON_NONE && handedToHost(this.program, this.opts.strictExports, sig)) {
         names.add(` ${sig.name}`)
       }
     }

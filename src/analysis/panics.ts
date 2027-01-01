@@ -48,7 +48,7 @@ import { CheckedProgram, FunctionSig, isArraySliceInstance } from "../checker/pr
 import { isSimdAccess } from "../features/simd/simd"
 import { addJsonQuoted, StringBuilder } from "../support/strings"
 import { T_I32, T_STRING, TypeTable, isNarrowSigned, isUnsigned } from "../checker/types"
-import { offersToHost } from "../checker/visibility"
+import { handedToHost } from "../checker/visibility"
 import { isWindowGuard } from "../contracts/window"
 
 // The kinds. The number is internal and never reused, so a kind added later
@@ -524,7 +524,7 @@ export const resolvePanicSites = (
     for (const sig of program.functions) {
       const f = listedFacts(program, facts, sig)
       if (f !== null) {
-        keepSites(program, facts, may, reach, ordered, sig, f, hostCalls(program, strictExports, sig))
+        keepSites(program, facts, may, reach, ordered, sig, f, handedToHost(program, strictExports, sig))
       }
     }
   }
@@ -629,7 +629,7 @@ const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExp
         // Once, from the module that defines it, not once per module listing it.
         sig.definedIn(program.source) &&
         !unnamed.has(sig.name) &&
-        !hostCalls(program, strictExports, sig) &&
+        !handedToHost(program, strictExports, sig) &&
         f !== null
       ) {
         if (!unproven.has(sig.name)) {
@@ -960,24 +960,6 @@ const keepWindowGuards = (program: CheckedProgram, facts: FactsTable): void => {
       f.callerProven = false
     }
   }
-}
-
-/**
- * Whether a host can call `sig` by its symbol, with arguments no caller in the
- * program checked: an external function of a module a host is offered, as
- * `externalFunctions` (`src/interop/abi.ts`) lists them for the sidecars.
- */
-const hostCalls = (program: CheckedProgram, strictExports: boolean, sig: FunctionSig): boolean => {
-  const main = program.entryMain
-  if (main !== null && main === sig) {
-    return false
-  }
-  return (
-    offersToHost(program, strictExports) &&
-    sig.definedIn(program.source) &&
-    (sig.exported || !strictExports) &&
-    !sig.compileTimeOnly()
-  )
 }
 
 /** Whether `site` is a forwarding method's call into its guard, which its callers' tests prove. */

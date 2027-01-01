@@ -42,7 +42,7 @@ import { resolveTarget } from "../codegen/target"
 import { Options } from "../driver/options"
 import { ROOT_PACKAGE } from "../driver/packages"
 import { charSignOf } from "../tools/c-import/model"
-import { CheckedProgram } from "./program"
+import { CheckedProgram, FunctionSig } from "./program"
 
 /**
  * The part of a build `hostVisible` reads, worked out once per compilation from
@@ -233,3 +233,47 @@ export const openWorldVisible = (mode: BuildMode, exported: boolean): boolean =>
  */
 export const offersToHost = (program: CheckedProgram, strictExports: boolean): boolean =>
   program.packageName === ROOT_PACKAGE && !program.source.host && (program.named || !strictExports)
+
+/**
+ * Whether `sig`, one of `program`'s functions, is one a host may be handed: the
+ * test `externalFunctions` (`src/interop/abi.ts`) lists by. The panic contract asks
+ * it, since a host's arguments are ones no caller in the program checked, and the
+ * emitter, for the `; nish.exports` line `scripts/build.sh` takes a `wasm-host`
+ * module's export list from, so the module exports what the sidecars describe.
+ */
+export const handedToHost = (program: CheckedProgram, strictExports: boolean, sig: FunctionSig): boolean => {
+  // WP21 S1: a dependency package's `export` is an export to an Nish
+  // consumer, not a promise to a C host -- wp21-packages.md sections 1 and 4
+  // are explicit that a package's artifact rows are a narrowed projection of
+  // what an Nish consumer sees, and that the projection is the embedding
+  // program's to choose. So the foreign surface is the root package's, and
+  // of it the modules the command line names, so that an `export` written for
+  // the program's own files promises a host nothing.
+  //
+  // Re-exporting a dependency's function from the root package is how it
+  // should reach the C ABI, and that needs `export { f } from`, which the
+  // language does not have. So it waits on that construct rather than on a
+  // stage of WP21: none of S3, S4 or S5 owns it (wp21-packages.md 10d).
+  //
+  // WP50 S2: a host module's functions are the page's, imported by the
+  // module, never exported from it.
+  if (!offersToHost(program, strictExports)) {
+    return false
+  }
+  const entryMain = program.entryMain
+  if (!sig.definedIn(program.source) || (entryMain !== null && sig === entryMain)) {
+    return false
+  }
+  // WP89 S3b: an exported `declare function` is a C function this program
+  // calls, offered to the modules that import it, not a symbol it defines for
+  // a host. A sidecar declaring it would describe C's own function as the
+  // program's (`export_declare_header`).
+  //
+  // A private function is `internal`, so no host can name it (the linkage
+  // condition, WP31 §9).
+  //
+  // WP29: an instantiation that was given a function, or an arrow lifted out
+  // of one, is a symbol of the compiled program and nothing a host can call by
+  // name, so no sidecar describes it.
+  return !sig.foreign() && (sig.exported || !strictExports) && !sig.compileTimeOnly()
+}

@@ -4477,8 +4477,6 @@ import FunctionFacts from "../analysis/attributes" -> struct FunctionFacts
 import CLI from "../driver/branding" -> const CLI
 import Compilation from "../driver/compilation" -> struct Compilation
 import ModuleUnit from "../driver/compilation" -> struct ModuleUnit
-import Options from "../driver/options" -> struct Options
-import privateAbi from "../codegen/result" -> function @privateAbi
 import firstHolder from "../features/builder/check" -> function @firstHolder
 import holdsBuilder from "../features/builder/check" -> function @holdsBuilder
 import HandleFinding from "../features/handles/handles" -> struct HandleFinding
@@ -4492,10 +4490,10 @@ import StringMap from "../support/map" -> struct StringMap
 import StringSet from "../support/map" -> struct StringSet
 import hasFunctionParameter from "../checker/generics" -> function @hasFunctionParameter
 import isCollectionStruct from "../checker/generics" -> function @isCollectionStruct
+import handedToHost from "../checker/visibility" -> function @handedToHost
 import offersToHost from "../checker/visibility" -> function @offersToHost
 import basename from "../support/paths" -> function @basename
 import Node from "../syntax/nodes" -> struct Node
-import CheckedProgram from "../checker/program" -> struct CheckedProgram
 import EnumInfo from "../checker/program" -> struct EnumInfo
 import FieldInfo from "../checker/program" -> struct FieldInfo
 import FunctionSig from "../checker/program" -> struct FunctionSig
@@ -4595,19 +4593,6 @@ function withoutHandles(fns: ExternalFunction[]): ExternalFunction[] -> @without
   pointer fns: size=0 writesThrough=false captured=false passedTo=nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:3 filter<ExternalFunction, (fn) => ...> -> @nish.filter$$ExternalFunction$fn.21.withoutHandles$arrow0
-function handedToHost(opts: Options, program: CheckedProgram, sig: FunctionSig): boolean -> @handedToHost [exported]
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign offersToHost privateAbi
-  pointer opts: size=304 writesThrough=false captured=false passedTo=privateAbi#0
-  pointer program: size=1176 writesThrough=false captured=false passedTo=offersToHost#0
-  pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0 FunctionSig.foreign#0 FunctionSig.compileTimeOnly#0
-  stackSites=0 stackLocals=0
-  callee +0:8 offersToHost -> @offersToHost
-  local +3:9 entryMain: FunctionSig | null (const)
-  callee +4:8 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +18:11 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +18:29 privateAbi -> @privateAbi
-  callee +18:64 FunctionSig.compileTimeOnly -> @FunctionSig.compileTimeOnly
 function externalFunctions(compilation: Compilation): ExternalFunction[] -> @externalFunctions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via analyzeFunctions

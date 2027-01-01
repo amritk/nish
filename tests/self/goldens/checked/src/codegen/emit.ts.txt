@@ -4697,7 +4697,6 @@ import nodeName from "../syntax/nodes" -> function @nodeName
 import compatMetadata from "../features/compat/compat" -> function @compatMetadata
 import Options from "../driver/options" -> struct Options
 import ROOT_PACKAGE from "../driver/packages" -> const ROOT_PACKAGE
-import handedToHost from "../interop/abi" -> function @handedToHost
 import typedView from "../interop/abi" -> function @typedView
 import isFallibleText from "../interop/wasm" -> function @isFallibleText
 import isNullableText from "../interop/wasm" -> function @isNullableText
@@ -4748,6 +4747,7 @@ import PAGE_GFX_IMPORT_MODULE from "../features/module-storage/page" -> const PA
 import buildsPageModule from "../checker/visibility" -> function @buildsPageModule
 import buildsWasmModule from "../checker/visibility" -> function @buildsWasmModule
 import callsWasmC from "../checker/visibility" -> function @callsWasmC
+import handedToHost from "../checker/visibility" -> function @handedToHost
 import isFreestandingWasmBuild from "../checker/visibility" -> function @isFreestandingWasmBuild
 import isWasmBuild from "../checker/visibility" -> function @isWasmBuild
 import Array.prototype.map from "nish/array" -> generic function map
