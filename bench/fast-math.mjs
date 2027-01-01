@@ -38,7 +38,9 @@
 // strict build at the minimum or at the median, whichever is more.
 //
 // The bar: at least 10% at the minimum on a float row, and no row slower at the
-// minimum by more than its band.
+// minimum by more than its band. A program that checks its own answer and exits
+// non-zero under a set did not do the strict build's work, so it has no time under
+// that set, and the set misses.
 import { spawn, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -351,7 +353,7 @@ const relativeGap = (a, b) => {
   )
 }
 
-/** `row` timed over `builds` ({ id, exe }, strict and its copy first): { times, answers } by id. */
+/** `row` timed over `builds` ({ id, exe }, strict and its copy first): { times, answers } by id, a null answer for a set that failed. */
 const timeRow = (row, builds, options) => {
   const rounds = Math.ceil(options.runs / builds.length) * builds.length
   const times = Object.fromEntries(builds.map((b) => [b.id, []]))
@@ -360,10 +362,17 @@ const timeRow = (row, builds, options) => {
   for (let round = 0; round <= rounds; round++) {
     for (let j = 0; j < builds.length; j++) {
       const { id, exe } = builds[(round + j) % builds.length]
+      if (answers[id] === null) {
+        continue
+      }
       const [cmd, ...args] = [...prefix, exe, ...row.argv]
       const t0 = process.hrtime.bigint()
       const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8" })
       const ms = Number(process.hrtime.bigint() - t0) / 1e6
+      if (r.status > 0 && id in SETS) {
+        answers[id] = null
+        continue
+      }
       if (r.status !== 0) {
         fail(`${row.name} (${id}) exited with ${r.status ?? r.signal}\n${r.stdout}${r.stderr}`)
       }
@@ -395,11 +404,12 @@ const readRow = (row, { times, answers }, sets) => {
   )
   const cells = sets.map((set) => ({
     set,
+    failed: answers[set] === null,
     atMin: low(set) / low("strict") - 1,
     atMedian: medianOf(times[set]) / medianOf(times.strict) - 1,
     min: low(set),
     spread: timeSpread(times[set]),
-    gap: answers[set] === answers.strict ? 0 : relativeGap(answers.strict, answers[set]),
+    gap: answers[set] === answers.strict ? 0 : relativeGap(answers.strict, answers[set] ?? ""),
   }))
   return {
     name: row.name,
@@ -423,12 +433,11 @@ const printTable = (rows, sets) => {
   console.log(`| Row | strict ms: min, median (spread) | band | ${heads.join(" | ")} |`)
   console.log(`| --- | --- | --- | ${heads.map(() => "---").join(" | ")} |`)
   for (const r of rows) {
-    const cells = r.cells.flatMap((c) => [
-      `${c.min.toFixed(1)} (${percent(c.spread)})`,
-      signed(c.atMin),
-      signed(c.atMedian),
-      gapText(c.gap),
-    ])
+    const cells = r.cells.flatMap((c) =>
+      c.failed
+        ? ["-", "-", "-", "fails its own check"]
+        : [`${c.min.toFixed(1)} (${percent(c.spread)})`, signed(c.atMin), signed(c.atMedian), gapText(c.gap)]
+    )
     const strict = `${r.min.toFixed(1)}, ${r.median.toFixed(1)} (${percent(r.spread)})`
     console.log(`| \`${r.name}\` | ${strict} | ${percent(r.band)} | ${cells.join(" | ")} |`)
   }
@@ -440,11 +449,14 @@ const printVerdicts = (rows, sets) => {
   for (const [i, set] of sets.entries()) {
     const list = (kept) =>
       kept.length === 0 ? "none" : kept.map((r) => `${r.name} ${signed(r.cells[i].atMin)}`).join(", ")
-    const faster = rows.filter((r) => floats.has(r.name) && r.cells[i].atMin <= -0.1)
-    const slower = rows.filter((r) => r.cells[i].atMin > r.band)
-    const verdict = faster.length > 0 && slower.length === 0 ? "clears" : "misses"
+    const timed = rows.filter((r) => !r.cells[i].failed)
+    const failed = rows.filter((r) => r.cells[i].failed).map((r) => r.name)
+    const faster = timed.filter((r) => floats.has(r.name) && r.cells[i].atMin <= -0.1)
+    const slower = timed.filter((r) => r.cells[i].atMin > r.band)
+    const verdict = faster.length > 0 && slower.length + failed.length === 0 ? "clears" : "misses"
     console.log(
-      `${set} ${verdict} the bar. At least 10% faster: ${list(faster)}. Slower past the band: ${list(slower)}.`
+      `${set} ${verdict} the bar. At least 10% faster: ${list(faster)}. Slower past the band: ${list(slower)}.` +
+        (failed.length > 0 ? ` Fails its own check: ${failed.join(", ")}.` : "")
     )
   }
 }
