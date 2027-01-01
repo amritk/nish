@@ -3841,8 +3841,6 @@ export class JsonTableWriter {
   words: i32[] = []
   /** How many of `words` the table takes. */
   used: i32 = 0
-  /** Whether the table, or one string in it, did not fit. */
-  full: boolean = false
   /** The most words the table, or the stack beside it, may take. */
   maxWords: i32 = JSON_TABLE_MAX_WORDS
   /** The input the string slots point into. */
@@ -3861,12 +3859,6 @@ export class JsonTableWriter {
   private top: i32 = 0
   /** The first byte past ASCII at or after the last string asked about; `-1` before one was. */
   private high: i32 = -1
-  /** Whether this is the second run, which looks every key up. */
-  private exact: boolean = false
-  /** Whether a map that closed held a key twice. */
-  private recheck: boolean = false
-  /** How many maps opened and did not close. */
-  private openMaps: i32 = 0
   /** How many maps opened in this run; a map's number is what this was then. */
   private maps: i32 = 0
   /** The second run's keys, a hash table of four words a place: map, key slot, hash. */
@@ -3883,6 +3875,12 @@ export class JsonTableWriter {
   private keyA: u8[] = []
   /** The bytes of the key it is compared with. */
   private keyB: u8[] = []
+  /** Whether the table, or one string in it, did not fit. */
+  full: boolean = false
+  /** Whether this is the second run, which looks every key up. */
+  private exact: boolean = false
+  /** Whether a map that closed held a key twice. */
+  private recheck: boolean = false
 
   /**
    * A writer whose maps are indexed under the 128-bit key `key0`, `key1`.
@@ -4132,10 +4130,8 @@ export class JsonTableWriter {
    *   `jsonDecodeTable`, src/features/json/table.ts.
    */
   openMap(): i32 {
-    // The input is under 2^31 bytes and a map takes two, so neither count
-    // reaches its end; the tests are what proves the additions fit.
-    const open: i32 = this.openMaps
-    this.openMaps = open < 2147483647 ? open + 1 : open
+    // The input is under 2^31 bytes and a map takes two, so the count does
+    // not reach its end; the test is what proves the addition fits.
     const maps: i32 = this.maps
     const map: i32 = maps < 2147483647 ? maps + 1 : maps
     this.maps = map
@@ -4192,8 +4188,6 @@ export class JsonTableWriter {
    *   `jsonDecodeTable`, src/features/json/table.ts.
    */
   closeMap(base: i32, width: i32): i32 {
-    const open: i32 = this.openMaps
-    this.openMaps = open > 0 ? open - 1 : 0
     const words: i32 = this.pushed(base)
     if (words === 0) {
       return 1
@@ -4776,20 +4770,19 @@ export class JsonTableWriter {
     this.top = 0
     this.high = -1
     this.recheck = false
-    this.openMaps = 0
     this.maps = 0
     this.seenCount = 0
     this.alloc(JSON_TABLE_HEADER)
   }
 
   /**
-   * Whether a run has to be done again to tell which problem came first: a
-   * map held a key twice, or one was cut short before it was looked at.
+   * Whether a run has to be done again, because a map held a key twice: only
+   * a run that looks each key up as it is read stops where it is given again.
    *
    * @returns Whether to run again, with every key looked up as it is read.
    */
   private twice(): boolean {
-    if (this.exact || this.full || (!this.recheck && this.openMaps === 0)) {
+    if (this.exact || this.full || !this.recheck) {
       return false
     }
     this.exact = true

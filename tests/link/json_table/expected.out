@@ -1,0 +1,120 @@
+full: 0, root 14, code 0, at -1
+  0 0 0 1858455800 * * * * 14 0 -1 0 0 0 0 -2147483648 -1 -1 0 -1067499520 99 536870921 115 1073741826 125 0 172 5 184 11 5 5 -1 56 60 64 68 70 74 80 84 90 96 106 2 110 114 122 130 136 146 1 154 164 176 178 147 1 3 0 2 -1 4 0 3 1 -2 3 1 -1 2 1 0 0 2 0 -1 -1 2 0 1 0 1 0 2 0 0 1073217536 0 -1076887552 2 0 291 0 294 536870915 0 0 2 -1 1 0 335 0 2 0 2 98 102 0 2 0 1 0 2 0 369 1 1 375 0 2 2 0 387 1 1 396 1 0 1 0 413 1 0 1071644672 1 0 428 1 432 1 2 -1 9 0 1 0 443 1 142 0 8 0 1 152 524 2 0 156 1 0 1 160 2 158 162 0 170 0 2 0 566 1 570 1 1 168 2 0 575 2 579 6 587 2 591 3
+  a=5 b=4294967295 c=-9223372036854775808 hasC=true
+  d=18446744073709551615 e=-125 f=false
+  s=4"q"é" t=2"é" tn=0""
+  inner={3 1"i"} link={4 2"in"}
+  num=5"12.50" raw=11"[1,{"z":2}]"
+  xi=[ 1 -2 3] xu=[ 4294967295] xb=[ true false]
+  xl=[ -1 2] xq=[ 1] xf=[ 1.5 -0.25]
+  xs=[ 0"" 2"b
+"] xz=[] hasXz=true
+  ins=[ {1 2"in"} {2 0""}] tone=2 tones=[ 0 1]
+  mi={ 1"k"=1 0""=2} mb={ 1"y"=true 1"n"=false} mf={ 1"h"=0.5}
+  ms={ 1"p"=1"v"} mc={ 1"q"={9 2"in"}}
+  mz={} ev=close 8 evs=[ open 2"/a" close 1]
+  names=many [ 1"u" 1"v"] extra={ 2"zz"=6"[null]" 2"yy"=3""w""}
+bare: 0, root 14, code 0, at -1
+  0 0 0 1858455800 * * * * 14 0 -1 0 0 0 -3 -1 2 0 0 1071644672 0 -1 0 0 1 -1 3 -1 19 4 2 1 2 60 0 0 0 0 0 0 0 0 0 0 1 0 1 1 1 1 1 0 58 0 0 1 116 0 0 56 2 -1 7 0
+  a=1 b=2 c=-3 hasC=false
+  d=2 e=0.5 f=true
+  s=4"text" t=null tn=0""
+  inner={7 2"in"} link=null
+  num=1"0" raw=4"null"
+  xi=[] xu=[] xb=[]
+  xl=[] xq=[] xf=[]
+  xs=[] xz=null hasXz=false
+  ins=[] tone=1 tones=[]
+  mi={} mb={} mf={}
+  ms={} mc={}
+  mz=null ev=open 0"" evs=[]
+  names=null extra={}
+wrong type: -20, root 0, code -20, at 5
+  0 0 0 1858455800 * * * * 0 -20 5 0 0 0 -3 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+missing: -24, root 0, code -24, at 6
+cut: -2, root 0, code -2, at 10
+duplicate field: -23, root 0, code -23, at 7
+duplicate key: -23, root 0, code -23, at 74
+duplicate key, then worse: -23, root 0, code -23, at 68
+soft: 0, root 14, code 0
+  0 0 0 401832683 * * * * 14 0 5 0 22 98 -3 -1 1 0 0 1074003968 53 1 60 0 97 1 106 3 3 12 2 42 46 50 54 0 68 1 72 76 82 92 1 -1 7 0 1 -1 3 0 2 1 2 0 2 0 130 1 133 1 1 -1 1 0 1 -1 7 0 2 60 64 0 2 2 0 0 1 0 186 1 5 0 1 0 201 1 204 4 225 1 7 0 1 0 217 1 88 0 16 5 -20 0 1 14 -21 0 2 21 -20 0 2 29 -21 0 1 37 -20 0 1 47 -20 0 1 53 -20 0 1 70 -20 0 2 85 -20 0 1 88 -24 0 2 96 -20 0 1 116 -20 0 1 133 -20 0 1 149 -24 0 2 151 -20 0 2 161 -20 0 2 0
+  a=12 hasA=true b=2 c=-3
+  d=1 e=2.5 f=true
+  s=1"7" t=0""
+  inner={7 2"in"} link={3 2"in"}
+  num=1"6" raw=3"[ ]"
+  xi=[ 1 2] xs=[ 1"a" 1"3"] xf=[]
+  ins=[ {1 2"in"} {7 2"in"}] tone=1 tones=[ 2 0]
+  mi={ 1"k"=5} ms={ 1"u"=4"true"} mc={ 1"w"={7 1"1"}}
+  stopped 0, 22 repairs, at 5
+  repair at 5: -20 0 1
+  repair at 14: -21 0 2
+  repair at 21: -20 0 2
+  repair at 29: -21 0 1
+  repair at 37: -20 0 1
+  repair at 47: -20 0 1
+  repair at 53: -20 0 1
+  repair at 70: -20 0 2
+  repair at 85: -20 0 1
+  repair at 88: -24 0 2
+  repair at 96: -20 0 1
+  repair at 116: -20 0 1
+  repair at 133: -20 0 1
+  repair at 149: -24 0 2
+  repair at 151: -20 0 2
+  repair at 161: -20 0 2
+soft empty: 0, root 14, code 0
+  0 0 0 401832683 * * * * 14 0 1 0 21 46 -3 -1 4 0 0 1071644672 0 -1 0 0 2 -1 0 0 2 -1 2 42 0 0 0 0 0 1 0 1 1 1 1 -1 7 0 16 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 1 -24 0 2 0
+  a=-1 hasA=false b=2 c=-3
+  d=4 e=0.5 f=true
+  s=4"text" t=null
+  inner={7 2"in"} link=null
+  num=1"0" raw=null
+  xi=[] xs=[] xf=[]
+  ins=[] tone=1 tones=[]
+  mi={} ms={} mc={}
+  stopped 0, 21 repairs, at 1
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+  repair at 1: -24 0 2
+soft stopped: 0, root 14, code 0
+  a=1 hasA=true b=2 c=-3
+  d=4 e=0.5 f=true
+  s=1"b" t=null
+  inner={7 2"in"} link=null
+  num=1"0" raw=null
+  xi=[] xs=[] xf=[]
+  ins=[] tone=1 tones=[]
+  mi={} ms={} mc={}
+  stopped -2, 0 repairs, at 24
+soft duplicate: 0, root 14, code 0
+  a=1 hasA=true b=2 c=-3
+  d=4 e=0.5 f=true
+  s=4"text" t=null
+  inner={7 2"in"} link=null
+  num=1"0" raw=null
+  xi=[] xs=[] xf=[]
+  ins=[] tone=1 tones=[]
+  mi={} ms={} mc={}
+  stopped -23, 1 repairs, at 7
+  repair at 7: -23 0 3
+index: 0, 8 keys, 0 places, 0 lost, absent -1
+index: 0, 9 keys, 32 places, 0 lost, absent -1
+index: 0, 300 keys, 1024 places, 0 lost, absent -1
+limit 0: true, root 0, no header
+limit 14: true, root 0, code -28
+limit 64: true, root 0, code -28
+random: 6000 documents agree: 4258 whole, 1742 stopped, 285 of them at a repeated key
