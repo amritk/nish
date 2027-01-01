@@ -139,6 +139,8 @@ import {
 import { URL_DECODE_ALLOW_NUL, URL_DECODE_ERR_SPACE, URL_DECODE_FORM, tryPercentDecode } from "nish/net/url"
 import {
   NET_LISTEN_RING,
+  NET_TCP_HOLD,
+  netSetOption,
   pollAdd,
   pollCreate,
   pollModify,
@@ -210,6 +212,13 @@ const HANDLER_HELD: i32 = 4
 const HANDLER_STREAMING: i32 = 5
 /** The program has ended the response; what the carrier had no room for is still being handed over. */
 const HANDLER_FLUSHING: i32 = 6
+
+/** What a turn has sent of an answer the program is still writing: nothing. */
+const HANDLER_JOIN_NONE: i32 = 0
+/** One piece or more, each sent at once. */
+const HANDLER_JOIN_SENT: i32 = 1
+/** Two or more, and the kernel holds a small one back until it is let go. */
+const HANDLER_JOIN_HELD: i32 = 2
 
 /** The listener's poll token; a slot's is the slot, and watched descriptor `id`'s is `-2 - id`. */
 const HANDLER_LISTENER: i32 = -1
@@ -1097,6 +1106,10 @@ export class HttpHandler {
   private owing: boolean[]
   /** The slots whose send `flush` still owes, `owedCount` of them. */
   private owed: i32[]
+  /** Per slot: what this turn has sent of an answer still being written, one of `HANDLER_JOIN_*`. */
+  private joining: i32[]
+  /** The slots `joining` names, `joinedCount` of them and each once, for `unjoin`. */
+  private joined: i32[]
   /** `HandlerLimits.minEvents`: above 1 with `maxWaitMs` above 0, `wait` calls `pollWaitBatch`. */
   private minEvents: i32 = 1
   /** `HandlerLimits.maxWaitMs`. */
@@ -1162,6 +1175,7 @@ export class HttpHandler {
    */
   loop: i32 = 0
   private owedCount: i32 = 0
+  private joinedCount: i32 = 0
   /** `HandlerLimits.maxDecoded`, 0 to decode nothing. */
   private maxDecoded: i32 = 0
   private sent: i64 = 0
@@ -1220,6 +1234,8 @@ export class HttpHandler {
     this.open = handlerFlags(limits.slots)
     this.owing = handlerFlags(limits.slots)
     this.owed = handlerInts(limits.slots, HANDLER_ZERO)
+    this.joining = handlerInts(limits.slots, HANDLER_JOIN_NONE)
+    this.joined = handlerInts(limits.slots, HANDLER_ZERO)
     this.readyFds = handlerInts(handlerAdd(limits.maxEvents, limits.maxEvents), HANDLER_ZERO)
     this.watchedFired = handlerFlags(HANDLER_MAX_WATCHED)
     this.scratch = handlerBytes(limits.jsonBytes)
@@ -1463,7 +1479,8 @@ export class HttpHandler {
 
   /**
    * Sends every answer whose send was put off, so the connection's answers to
-   * a pipelined burst go out in one write. `wait` calls it before it blocks; a
+   * a pipelined burst go out in one write, and lets go of the last small piece
+   * of an answer written in several. `wait` calls it before it blocks; a
    * program that blocks elsewhere, as `nish/net/serve` does, calls it first.
    */
   flush(): void {
@@ -1484,6 +1501,7 @@ export class HttpHandler {
         this.settle(slot, conn)
       }
     }
+    this.unjoin()
   }
 
   /**
@@ -1717,9 +1735,83 @@ export class HttpHandler {
     }
   }
 
+  /**
+   * Called before a send. From the second send a turn makes of one answer the
+   * program is still writing, asks the kernel to hold a small piece until the
+   * ones before it are acknowledged, so the pieces share a segment. The bytes
+   * are the kernel's already: `part` lets go of them when the answer ends, and
+   * `unjoin` before the handler waits. Only a connection that left the choice
+   * to the runtime is held; any other answers -95 and sends as it always did.
+   */
+  private join(slot: i32): void {
+    const { joining, joined } = this
+    if (slot < 0 || slot >= toI32(joining.length) || !this.unended(slot)) {
+      return
+    }
+    const was: i32 = joining[slot]
+    if (was === HANDLER_JOIN_SENT) {
+      if (netSetOption(this.server.fd(slot), NET_TCP_HOLD, 1) === 0) {
+        joining[slot] = HANDLER_JOIN_HELD
+      }
+      return
+    }
+    if (was === HANDLER_JOIN_HELD) {
+      return
+    }
+    const n: i32 = this.joinedCount
+    // Each slot is listed once, so the list has room for all of them.
+    if (n < 0 || n >= toI32(joined.length)) {
+      return
+    }
+    joined[n] = slot
+    this.joinedCount = n + 1
+    joining[slot] = HANDLER_JOIN_SENT
+  }
+
+  /**
+   * Called after a send: the answer's end is written, so what the kernel holds
+   * of it goes now, in the segment of its last piece. macOS keeps it until the
+   * next write or acknowledgement, as it did before.
+   */
+  private part(slot: i32): void {
+    const joining: i32[] = this.joining
+    if (
+      slot >= 0 &&
+      slot < toI32(joining.length) &&
+      joining[slot] === HANDLER_JOIN_HELD &&
+      !this.unended(slot)
+    ) {
+      netSetOption(this.server.fd(slot), NET_TCP_HOLD, 0)
+      joining[slot] = HANDLER_JOIN_SENT
+    }
+  }
+
+  /**
+   * Lets go of every small piece this turn held, and starts the next turn's
+   * count. A slot that closed since is listed still: it has no descriptor, or
+   * the next connection's, which is not read before the `wait` that starts here.
+   */
+  private unjoin(): void {
+    const n: i32 = this.joinedCount
+    this.joinedCount = 0
+    const { joining, joined } = this
+    for (let k: i32 = 0; k < n && k < toI32(joined.length); k++) {
+      const slot: i32 = joined[k]
+      if (slot < 0 || slot >= toI32(joining.length)) {
+        continue
+      }
+      if (joining[slot] === HANDLER_JOIN_HELD) {
+        netSetOption(this.server.fd(slot), NET_TCP_HOLD, 0)
+      }
+      joining[slot] = HANDLER_JOIN_NONE
+    }
+  }
+
   /** Sends what `slot` holds and re-arms it, or closes it once it is over; enqueues a parked request once there is room. */
   private settle(slot: i32, conn: Http1Connection): void {
-    if (conn.wantsWrite()) {
+    const sending: boolean = conn.wantsWrite()
+    if (sending) {
+      this.join(slot)
       // Saturates at the last `i64` as an instant does, which a count of
       // sends is centuries short of; it starts at 0, so it is never negative.
       this.sent = handlerLater(this.sent, toI64(1))
@@ -1733,6 +1825,9 @@ export class HttpHandler {
     if (this.draining && this.currentOf(slot) === -1 && !conn.wantsWrite()) {
       this.closeSlot(slot)
       return
+    }
+    if (sending) {
+      this.part(slot)
     }
     if (this.server.rearm(slot, wants)) {
       pollModify(this.loop, this.server.fd(slot), wants & (H1_WANT_READ | H1_WANT_WRITE), slot)

@@ -249,11 +249,18 @@ A socket `tcpConnect` opens holds `TCP_NODELAY` already, as libpq and Go set
 it on every client socket: a client sends a whole request and waits on the
 answer, so there is nothing for Nagle to save.
 
-Flag `0` is `tcpListen` exactly and `3` is both. Flag `4` steers connections
+Flag `0` opens the listener `tcpListen` does and `3` is both. Flag `4` steers connections
 for [`nish/net/prefork`](#a-server-on-every-core-nishnetprefork), and flag
 `8` is the next section's. Any other bit answers `-22`.
 A listener without flag `1` cannot open a port a listener with it holds, nor
 the other way round: both answer `-98`.
+
+Calling `tcpListenFlags` is a choice about small writes, even when the flags
+say nothing of them. Its connections hold a small write back while an earlier
+one is unacknowledged, unless flag `2` is there, and `HttpHandler` leaves them
+so. That goes for flag `1` and for `HandlerLimits.listen` too. On a listener
+from `tcpListen`, `HttpHandler`
+[joins the pieces of one turn](#two-writes-in-one-turn) instead.
 
 <!-- nish:ok -->
 ```ts
@@ -635,6 +642,28 @@ nothing about the answers changes, only the cost of the wait.
 
 <a id="reserving-rings-for-a-burst-net_ring_reserve"></a>
 
+### Two writes in one turn
+
+When an `HttpHandler` program writes an answer in several pieces between two
+calls of `wait`, the first piece leaves at once and the small ones after it
+share packets. The last piece is not kept for the client's acknowledgement,
+which can take 40 ms. Nothing is asked of the program, and no write waits
+longer than it would have without this. It costs two system calls for each
+such answer, so a program that has the whole answer should still write it
+once. An answer that leaves in one send costs nothing more.
+
+Some answers are not joined, and their last bytes can still wait for the
+acknowledgement:
+
+- an answer of no stated length made of one `write` and an `end`: the mark
+  that ends it is a second, small send;
+- any answer on a listener from `tcpListenFlags`, or from
+  `HandlerLimits.listen`, without flag `2`. That includes flag `1` alone,
+  chosen only to share a port: add `2` to it to send small writes at once;
+- any answer on a connection where the program set `NET_TCP_NODELAY` to 0;
+- on macOS, where the joined pieces share packets but ending the hold does
+  not send them.
+
 ### Reserving rings for a burst: `NET_RING_RESERVE`
 
 A ring listener makes its rings as connections arrive: the first when it
@@ -778,7 +807,7 @@ segment size or ECN mark above `0` is `Err(95)`, again before anything is sent.
 ## Socket options: `netSetOption`
 
 `netSetOption(fd, option, value)` sets one option on a socket. The option is
-one of six ids `nish:net` exports, and any other number answers `-22`:
+one of eight ids `nish:net` exports, and any other number answers `-22`:
 
 | Option | `value` |
 | --- | --- |
@@ -788,6 +817,8 @@ one of six ids `nish:net` exports, and any other number answers `-22`:
 | `NET_SO_SNDBUF` | the send buffer, in bytes (Linux stores twice the value) |
 | `NET_SO_RCVBUF` | the receive buffer, in bytes (Linux stores twice the value) |
 | `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on a connection whatever the value, then `-22` for a negative value, then `-95` on any other socket |
+| `NET_TCP_JOINABLE` | `1` marks a listener a program got by other means as one `tcpListen` opened, so a library may use the next option on its connections; `-95` on anything but a listening TCP socket |
+| `NET_TCP_HOLD` | for a library that knows another write is coming: `1` holds small writes, `0` sends them at once; `-95` on a connection whose program chose for itself |
 
 It answers `0`, or a negative error: `-9` for a closed descriptor, `-88` for
 one that is not a socket.
@@ -953,8 +984,9 @@ config-owned listener with `pin`, below.
 Set `listenPort` and the supervisor binds the listeners itself, one per
 worker, before any worker starts: worker `k` takes its own with
 `preforkListener(process.argv)` and accepts from it, and gets the same one
-back after a restart. `listenHost`, `listenBacklog` and `listenFlags` (`0`, or
-`2` for `TCP_NODELAY`) shape them; port `0` picks a free port for the whole
+back after a restart. `listenHost`, `listenBacklog` and `listenFlags`
+shape them. Left alone, `listenFlags` means what `tcpListen` does; `0` and `2`
+(`TCP_NODELAY`) are the program's own choice; port `0` picks a free port for the whole
 group, and with `listenUdp` one that no UDP or TCP socket holds, so two
 groups on port `0` never share a port and never receive each other's
 datagrams.

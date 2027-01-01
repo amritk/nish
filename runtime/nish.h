@@ -989,6 +989,9 @@ int32_t nish_signal_fd_made(void);
  * good, since its number may be reused (docs/security/net-uring.md,
  * NURING-49). */
 void nish_signal_fd_closing(int32_t fd);
+/* And this one, before the number is free: the socket's joining marks go with
+ * it (runtime-net.c, `nish_net_joinable`). */
+void nish_net_fd_closing(int32_t fd);
 /* Who owns a path, and whether it runs (docs/security/runtime.md, RT-9; the
  * builtins `lstatOwnerModeSync`, `geteuid` and `isExecutableSync`, #386).
  * `nish_lstat_owner_mode(path)`: `lstat`, so a

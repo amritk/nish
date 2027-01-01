@@ -4,7 +4,9 @@
 // four through the import, so both ways a `nish:net` option id is named fold
 // to the same constant. An id off the whitelist is -22 before the descriptor
 // is looked at, a closed descriptor is -9, and NET_RING_RESERVE (6) on a
-// connection, which is no ring listener, is -95.
+// connection, which is no ring listener, is -95. So are NET_TCP_JOINABLE (7)
+// on a connection, and NET_TCP_HOLD (8) on one whose own NET_TCP_NODELAY was
+// set.
 import {
   NET_SO_KEEPALIVE,
   NET_SO_SNDBUF,

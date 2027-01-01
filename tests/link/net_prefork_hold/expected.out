@@ -1,0 +1,12 @@
+listenFlags unset: the worker's answer 0
+  killed true, another started true
+  its answer 0
+  stopped true
+listenFlags 0: the worker's answer -95
+  killed true, another started true
+  its answer -95
+  stopped true
+listenFlags 2: the worker's answer -95
+  killed true, another started true
+  its answer -95
+  stopped true

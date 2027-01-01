@@ -126,11 +126,13 @@
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
 import {
+  NET_TCP_JOINABLE,
   NET_UNIX_SEQPACKET,
   NET_UNIX_STREAM,
   netClose,
   netLocalPort,
   netRead,
+  netSetOption,
   pollAdd,
   pollCreate,
   pollWait,
@@ -164,7 +166,8 @@ export const PREFORK_CHANNELS_FLAG: string = "--nish-prefork-channels="
 /**
  * The argument before the channels flag, or before the worker flag when there
  * is none, when the supervisor holds the listeners: the worker's listener's
- * descriptor.
+ * descriptor, then `,1` when `listenFlags` was left unset. Read it with
+ * `preforkListener`.
  */
 export const PREFORK_LISTENER_FLAG: string = "--nish-prefork-listener="
 /**
@@ -219,8 +222,14 @@ export class PreforkConfig {
   listenPort: i32 = -1
   /** Their backlog. */
   listenBacklog: i32 = 1024
-  /** Their `tcpListenFlags` beyond `SO_REUSEPORT`, which is always set: 0, or 2 for `TCP_NODELAY`. */
-  listenFlags: i32 = 0
+  /**
+   * Their `tcpListenFlags` beyond `SO_REUSEPORT`, which is always set. -1, the
+   * default, treats small writes as `tcpListen` does, so an `HttpHandler` may
+   * send the later writes of an answer without waiting for the client. 0 and 2
+   * are the program's own choice, without `TCP_NODELAY` and with it, and
+   * nothing changes them afterwards.
+   */
+  listenFlags: i32 = -1
   /**
    * Start a worker that exited again. Off, a worker that exits stays gone,
    * and the supervisor returns once none is left.
@@ -410,8 +419,15 @@ export const preforkServiceChannel = (args: string[]): i32 => preforkChannel(arg
 export const preforkServiceChannelOf = (args: string[], index: i32): i32 =>
   index < 0 || index > 2147483645 ? -1 : preforkChannel(args, 2 + index)
 
+/** What follows the descriptor in the listener flag when `listenFlags` was left unset. */
+const PREFORK_LISTENER_DEFAULT: string = ",1"
+
 /**
  * In a worker, the listener the supervisor bound for it (`listenPort`); -1 when none.
+ *
+ * With `listenFlags` unset it also marks the listener as one `tcpListen`
+ * opened (`NET_TCP_JOINABLE`): that mark belongs to a process, so it does not
+ * cross with the descriptor. Call it before setting an option on the listener.
  *
  * @param args the worker's arguments, `process.argv`
  * @returns the listening socket's descriptor to serve instead of binding one,
@@ -427,8 +443,20 @@ export const preforkListener = (args: string[]): i32 => {
   for (let at: u32 = n - 2; at + 3 >= n && at > 0 && at < toU32(args.length); at--) {
     const flag: string = args[at]
     if (flag.startsWith(PREFORK_LISTENER_FLAG)) {
-      const digits: string = flag.substring(PREFORK_LISTENER_FLAG.length)
-      return preforkDigits(digits) ? parseInt(digits) : -1
+      const value: string = flag.substring(PREFORK_LISTENER_FLAG.length)
+      const comma: i32 = toI32(value.indexOf(","))
+      const digits: string = comma < 0 ? value : value.substring(0, comma)
+      const unset: boolean = value === `${digits}${PREFORK_LISTENER_DEFAULT}`
+      if (!preforkDigits(digits) || (comma >= 0 && !unset)) {
+        return -1
+      }
+      const fd: i32 = parseInt(digits)
+      if (unset) {
+        // A refusal leaves the listener unmarked, which only keeps the writes
+        // of its connections as the kernel's defaults have them.
+        netSetOption(fd, NET_TCP_JOINABLE, 1)
+      }
+      return fd
     }
   }
   return -1
@@ -841,7 +869,8 @@ class PreforkSupervisor {
     }
     for (const fd of listenerFd) {
       fds.push(fd)
-      argv.push(`${PREFORK_LISTENER_FLAG}${toU32(fds.length) + 2}`)
+      const mark: string = this.config.listenFlags < 0 ? PREFORK_LISTENER_DEFAULT : ""
+      argv.push(`${PREFORK_LISTENER_FLAG}${toU32(fds.length) + 2}${mark}`)
     }
     if (channels) {
       argv.push(`${PREFORK_CHANNELS_FLAG}${fields.join(",")}`)
@@ -1106,7 +1135,8 @@ class PreforkSupervisor {
    */
   listen(steer: boolean): boolean {
     const config: PreforkConfig = this.config
-    const flags: i32 = config.listenFlags | 1 | (steer ? 4 : 0)
+    const own: i32 = config.listenFlags < 0 ? 0 : config.listenFlags
+    const flags: i32 = own | 1 | (steer ? 4 : 0)
     // With `listenUdp`, port 0 was chosen by the UDP group, bound first.
     let port: i32 =
       config.listenPort === 0 && this.udp.length > 0 ? netLocalPort(this.udp[0]) : config.listenPort
@@ -1222,8 +1252,8 @@ const preforkInvalid = (config: PreforkConfig): string => {
   if (config.listenBacklog <= 0) {
     return "listenBacklog not above 0"
   }
-  if (config.listenFlags !== 0 && config.listenFlags !== 2) {
-    return "listenFlags not 0 or 2"
+  if (config.listenFlags !== -1 && config.listenFlags !== 0 && config.listenFlags !== 2) {
+    return "listenFlags not -1, 0 or 2"
   }
   if (config.listenUdp && config.listenPort < 0) {
     return "listenUdp without listenPort"

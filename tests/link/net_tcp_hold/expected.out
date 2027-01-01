@@ -1,0 +1,97 @@
+PASS  a connection tcpListen's listener accepted starts with Nagle's algorithm on
+PASS  hold 0 answers 0
+PASS  and turns TCP_NODELAY on
+PASS  hold 1 answers 0
+PASS  and turns TCP_NODELAY off
+PASS  hold 2 is no value
+PASS  nor is -1
+PASS  the value is read before the mark
+PASS  a listener holds nothing
+PASS  nor does a closed descriptor
+PASS  nor the highest number a descriptor can have
+PASS  nor the client's socket
+PASS  which keeps TCP_NODELAY on
+PASS  joinable 0 is no value
+PASS  nor is 2, read before the descriptor
+PASS  joinable on a closed descriptor
+PASS  joinable on what is not a socket
+PASS  joinable on a UDP socket
+PASS  joinable on a connection
+PASS  joinable on a Unix listener
+PASS  joinable on a listener that has the mark
+PASS  tcpListenFlags 0: its connection is refused
+PASS  tcpListenFlags 0: and left as it was
+PASS  tcpListenFlags 0: marked joinable
+PASS  tcpListenFlags 0: its next connection is held
+PASS  tcpListenFlags 1: its connection is refused
+PASS  tcpListenFlags 1: and left as it was
+PASS  tcpListenFlags 1: marked joinable
+PASS  tcpListenFlags 1: its next connection is held
+PASS  tcpListenFlags 2: its connection is refused
+PASS  tcpListenFlags 2: and left as it was
+PASS  tcpListenFlags 2: marked joinable
+PASS  tcpListenFlags 2: its next connection is held
+PASS  tcpListenFlags 3: its connection is refused
+PASS  tcpListenFlags 3: and left as it was
+PASS  tcpListenFlags 3: marked joinable
+PASS  tcpListenFlags 3: its next connection is held
+PASS  TCP_NODELAY 0 set on one connection
+PASS  is that connection's choice
+PASS  and stays
+PASS  while the next connection is held
+PASS  TCP_NODELAY 0 set on the listener
+PASS  is every later connection's choice
+PASS  a ring listener takes no mark
+PASS  a ring listener's connection is refused
+PASS  reuse: tcpConnect takes the number
+PASS  reuse: tcpConnect does not take the mark
+PASS  reuse: tcpConnect cleared number 0
+PASS  reuse: tcpConnect gave number 0 back
+PASS  reuse: tcpListenFlags takes the number
+PASS  reuse: tcpListenFlags does not take the mark
+PASS  reuse: tcpListenFlags cleared number 0
+PASS  reuse: tcpListenFlags gave number 0 back
+PASS  reuse: tcpAccept of a listener with flags takes the number
+PASS  reuse: tcpAccept of a listener with flags does not take the mark
+PASS  reuse: tcpAccept of a listener with flags cleared number 0
+PASS  reuse: tcpAccept of a listener with flags gave number 0 back
+PASS  reuse: udpBind takes the number
+PASS  reuse: udpBind does not take the mark
+PASS  reuse: udpBind cleared number 0
+PASS  reuse: udpBind gave number 0 back
+PASS  reuse: unixListen takes the number
+PASS  reuse: unixListen does not take the mark
+PASS  reuse: unixListen cleared number 0
+PASS  reuse: unixListen gave number 0 back
+PASS  reuse: unixConnect takes the number
+PASS  reuse: unixConnect does not take the mark
+PASS  reuse: unixConnect cleared number 0
+PASS  reuse: unixConnect gave number 0 back
+PASS  reuse: unixAccept takes the number
+PASS  reuse: unixAccept does not take the mark
+PASS  reuse: unixAccept cleared number 0
+PASS  reuse: unixAccept gave number 0 back
+PASS  reuse: unixSocketPair takes the number
+PASS  reuse: unixSocketPair does not take the mark
+PASS  reuse: unixSocketPair cleared number 0
+PASS  reuse: unixSocketPair gave number 0 back
+PASS  reuse: unixSocketPair cleared number 1
+PASS  reuse: unixSocketPair gave number 1 back
+PASS  reuse: recvFd takes the number
+PASS  reuse: recvFd does not take the mark
+PASS  reuse: recvFd cleared number 0
+PASS  reuse: recvFd gave number 0 back
+PASS  reuse: a marked listener's connection takes the number
+PASS  reuse: and is held
+PASS  a copy another process would receive is refused
+PASS  while the connection that was sent is held still
+PASS  reuse: a listener with flags takes tcpListen's number
+PASS  reuse: and its connections are refused
+PASS  close: a C dup takes a closed connection's number
+PASS  close: and has no mark
+PASS  fileClose: closes it
+PASS  fileClose: a C dup takes the number
+PASS  fileClose: and has no mark
+PASS  close: a C dup takes a closed listener's number
+PASS  close: and its connections are refused
+failed: 0

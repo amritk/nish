@@ -61,6 +61,67 @@
  * and the io_uring flags -95. docs/security/runtime.md's RT-W rows record
  * each difference.
  */
+#if !defined(__wasi__) && !defined(__wasm__)
+/* Which sockets may have small writes held back and joined (`netSetOption`'s
+   NET_TCP_JOINABLE and NET_TCP_HOLD): two bits a descriptor, so that
+   HttpHandler can turn Nagle off for one turn of writes on a connection whose
+   listener nobody made a choice about, and never on one where a program did.
+
+   `nish_net_listeners` holds the listeners `tcpListen` opened or a program
+   marked; `nish_net_joinable` the connections accepted from one of those. An
+   absent bit means the program chose, or that nothing is known, and both are
+   left alone: that is the answer for a descriptor from `tcpListenFlags`, from
+   `tcpConnect`, inherited, received with `recvFd` or past the end of the map.
+
+   A descriptor's number is reused, so a bit must never outlive its socket.
+   Every call here that hands a program a socket clears both first, and every
+   call that closes a program's descriptor clears them before the close: after
+   it the number may already be another thread's new socket, whose bit is not
+   this call's to touch. A close the runtime never sees, the C library's own
+   through `declare function`, leaves the bit until the next of those calls.
+
+   Zero pages until a bit is set, 128 KiB a map for the 2^20 descriptors below
+   the io_uring slot handles. Before every include, because the POSIX half
+   defines `_GNU_SOURCE` ahead of its own. */
+#ifndef NISH_JOIN_FDS /* A test of the first descriptor past the maps makes them small. */
+#define NISH_JOIN_FDS (1u << 20)
+#endif
+#if defined(_WIN32)
+/* A socket handle is a multiple of four. */
+#define NISH_JOIN_AT(fd) ((unsigned int)(fd) >> 2)
+#else
+#define NISH_JOIN_AT(fd) ((unsigned int)(fd))
+#endif
+static unsigned int nish_net_listeners[NISH_JOIN_FDS / 32];
+static unsigned int nish_net_joinable[NISH_JOIN_FDS / 32];
+
+/* The bits are atomic because two threads' descriptors share a word. Nothing
+   is ordered by them: a descriptor reaches another thread through a channel
+   of the program's, and that is what makes its bit visible there. */
+static int nish_join_has(const unsigned int *map, int fd) {
+  unsigned int at = NISH_JOIN_AT(fd);
+  if (fd < 0 || at >= NISH_JOIN_FDS) return 0;
+  return (__atomic_load_n(&map[at / 32], __ATOMIC_RELAXED) >> (at % 32)) & 1;
+}
+
+/* Whether the bit was set: a descriptor past the map has none. */
+static int nish_join_set(unsigned int *map, int fd) {
+  unsigned int at = NISH_JOIN_AT(fd);
+  if (fd < 0 || at >= NISH_JOIN_FDS) return 0;
+  __atomic_fetch_or(&map[at / 32], 1u << (at % 32), __ATOMIC_RELAXED);
+  return 1;
+}
+
+/* Loaded first, so that the usual unmarked descriptor writes no shared word. */
+static void nish_join_clear(int fd) {
+  unsigned int at = NISH_JOIN_AT(fd);
+  if (nish_join_has(nish_net_listeners, fd))
+    __atomic_fetch_and(&nish_net_listeners[at / 32], ~(1u << (at % 32)), __ATOMIC_RELAXED);
+  if (nish_join_has(nish_net_joinable, fd))
+    __atomic_fetch_and(&nish_net_joinable[at / 32], ~(1u << (at % 32)), __ATOMIC_RELAXED);
+}
+#endif
+
 #if defined(__wasi__) || defined(__wasm__)
 /* ISO C wants at least one declaration in a translation unit. */
 typedef int nish_net_unused;
@@ -215,6 +276,7 @@ static int32_t nish_net_own(SOCKET s) {
     closesocket(s);
     return e;
   }
+  nish_join_clear((int32_t)s);
   return (int32_t)s;
 }
 
@@ -325,7 +387,9 @@ static int32_t nish_net_bound(const nish_str *host, int32_t port, int type, int3
 }
 
 int32_t nish_tcp_listen(const nish_str *host, int32_t port, int32_t backlog) {
-  return nish_net_bound(host, port, SOCK_STREAM, backlog, 0);
+  int32_t fd = nish_net_bound(host, port, SOCK_STREAM, backlog, 0);
+  nish_join_set(nish_net_listeners, fd);
+  return fd;
 }
 
 /* `tcpListenFlags`: the same checks as the other platforms, then -95 for
@@ -375,6 +439,7 @@ int32_t nish_tcp_accept(int32_t fd, nish_array *peer) {
     closesocket(c);
     return e;
   }
+  if (r >= 0 && nish_join_has(nish_net_listeners, fd)) nish_join_set(nish_net_joinable, r);
   nish_net_put(peer, &s, n);
   return r;
 }
@@ -653,6 +718,7 @@ int32_t nish_net_close(int32_t fd) {
     if (at >= 0) nish_poll_drop(L, at);
   }
   ReleaseSRWLockExclusive(&nish_loops_lock);
+  nish_join_clear(fd);
   return closesocket(s) != 0 ? nish_net_fail() : 0;
 }
 
@@ -660,6 +726,24 @@ int32_t nish_net_close(int32_t fd) {
    option 2 is -95, as on Darwin. */
 int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
   if (option == 6) return value < 0 ? -22 : -95;
+  /* The joining ids, as the POSIX half below has them. */
+  if (option == 7) {
+    if (value != 1) return -22;
+    if (!nish_net_sock(fd)) return -9;
+    BOOL on = 0;
+    int n = sizeof on;
+    if (getsockopt(NISH_SOCK(fd), SOL_SOCKET, SO_ACCEPTCONN, (char *)&on, &n) != 0) return nish_net_fail();
+    if (!on) return -95;
+    n = sizeof on;
+    if (getsockopt(NISH_SOCK(fd), IPPROTO_TCP, TCP_NODELAY, (char *)&on, &n) != 0) return -95;
+    return nish_join_set(nish_net_listeners, fd) ? 0 : -95;
+  }
+  if (option == 8) {
+    if ((uint32_t)value > 1) return -22;
+    if (!nish_join_has(nish_net_joinable, fd)) return -95;
+    int off = !value;
+    return setsockopt(NISH_SOCK(fd), IPPROTO_TCP, TCP_NODELAY, (const char *)&off, sizeof off) != 0 ? nish_net_fail() : 0;
+  }
   int level = SOL_SOCKET;
   int name;
   switch (option) {
@@ -682,7 +766,9 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
     return -22;
   }
   if (!nish_net_sock(fd)) return -9;
-  return setsockopt(NISH_SOCK(fd), level, name, (const char *)&value, sizeof value) != 0 ? nish_net_fail() : 0;
+  if (setsockopt(NISH_SOCK(fd), level, name, (const char *)&value, sizeof value) != 0) return nish_net_fail();
+  if (option == 1) nish_join_clear(fd);
+  return 0;
 }
 
 /* `netMss(fd)`: `TCP_MAXSEG` of a connected socket, or -1. */
@@ -1340,10 +1426,12 @@ static void nish_net_raise_nofile(void) {
 static int nish_net_socket(int family, int type) {
   nish_net_raise_nofile();
 #if defined(__linux__)
-  return socket(family, type | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+  int fd = socket(family, type | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
 #else
-  return nish_net_setup(socket(family, type, 0));
+  int fd = nish_net_setup(socket(family, type, 0));
 #endif
+  nish_join_clear(fd);
+  return fd;
 }
 
 /* `netAddress(out, host, port)`: the 18-byte form of a numeric host and a
@@ -2912,7 +3000,9 @@ static int32_t nish_net_bound(const nish_str *host, int32_t port, int type, int3
    so a restarted server rebinds a port whose old connections are still in
    TIME_WAIT. */
 int32_t nish_tcp_listen(const nish_str *host, int32_t port, int32_t backlog) {
-  return nish_net_bound(host, port, SOCK_STREAM, backlog, 0);
+  int32_t fd = nish_net_bound(host, port, SOCK_STREAM, backlog, 0);
+  nish_join_set(nish_net_listeners, fd);
+  return fd;
 }
 
 /* `tcpListenFlags(host, port, backlog, flags)`: `tcpListen`'s socket, with
@@ -3003,7 +3093,9 @@ static void nish_net_put(nish_array *out, const nish_sockaddr *s, socklen_t n) {
    and set on the connection everywhere. The listener is the record of the
    flag, rather than a table beside the descriptors, so it holds for a
    descriptor however the program came by it, and a closed listener's number
-   reused leaves nothing stale behind. A listener that cannot answer (not
+   reused leaves nothing stale behind. Whether the connection may have its
+   writes joined has no such record in the kernel, so that one is a table
+   (`nish_net_joinable`), copied from the listener's here. A listener that cannot answer (not
    TCP) has no Nagle to turn off; a connection on which the set fails is
    closed and its failure answered, so a flag-2 listener never hands out a
    socket without it. */
@@ -3029,6 +3121,8 @@ int32_t nish_tcp_accept(int32_t fd, nish_array *peer) {
     close(c);
     return nish_net_err(e);
   }
+  nish_join_clear(c);
+  if (nish_join_has(nish_net_listeners, fd)) nish_join_set(nish_net_joinable, c);
   nish_net_put(peer, &s, n);
   return c;
 }
@@ -3158,6 +3252,10 @@ int32_t nish_net_shutdown(int32_t fd, int32_t how) {
   return shutdown(fd, how) != 0 ? nish_net_fail() : 0;
 }
 
+/* `fileClose` takes any descriptor, a socket's included, and is another unit's
+   (runtime-os.c), which calls this before its `close` when it is linked. */
+void nish_net_fd_closing(int32_t fd) { nish_join_clear(fd); }
+
 /* `netClose(fd)`. The descriptor is gone whatever this answers, as `close`
    promises on Linux, so a failure is information rather than a retry. */
 int32_t nish_net_close(int32_t fd) {
@@ -3174,13 +3272,14 @@ int32_t nish_net_close(int32_t fd) {
   nr_fd_forget(fd);
   nish_signal_fd_closing(fd);
 #endif
+  nish_join_clear(fd);
   return close(fd) != 0 ? nish_net_fail() : 0;
 }
 
 /* `netSetOption(fd, option, value)`: one option from a whitelist, named by
    the runtime's own id rather than a level and an option number, so a
-   program can set these five, and a ring listener's reserve, and nothing
-   else. `value` is 0 or 1 for the flags and a byte count for the buffers,
+   program can set these five, a ring listener's reserve and the two joining
+   ids, and nothing else. `value` is 0 or 1 for the flags and a byte count for the buffers,
    passed to the kernel as it is
    (Linux stores twice a buffer size, to cover its bookkeeping). Linux does
    not keep quick-ACK mode: the kernel leaves it of its own accord, so a
@@ -3204,6 +3303,36 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
     if (R) return nr_reserve(R, value);
 #endif
     return -95;
+  }
+  /* NET_TCP_JOINABLE marks a listener as `tcpListen` marks its own, for one
+     opened some other way by a program that made no choice about Nagle:
+     prefork's, opened by the supervisor and named to the worker. Only a
+     listening TCP socket takes it. A ring listener's connections are slots no
+     option reaches, so it is refused with the rest. */
+  if (option == 7) {
+    if (value != 1) return -22;
+#if defined(__linux__)
+    if (nr_nsets > 0 && nr_listener(fd)) return -95;
+#endif
+    int on = 0;
+    socklen_t n = sizeof on;
+    if (getsockopt(fd, SOL_SOCKET, SO_ACCEPTCONN, &on, &n) != 0) return nish_net_fail();
+    if (on == 0) return -95;
+    n = sizeof on;
+    if (getsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, &n) != 0) return -95;
+    return nish_join_set(nish_net_listeners, fd) ? 0 : -95;
+  }
+  /* NET_TCP_HOLD holds a connection's small writes back (1) or sends them at
+     once (0). Linux then pushes what is held; Darwin's TCP_NODELAY only sets a
+     flag, so there it leaves with the next write or acknowledgement. Only a
+     connection accepted from a marked listener takes it, and the bit says so without a system call, so
+     a caller that turns it each way for every answer pays one `setsockopt` a
+     turn and nothing to find out that it may not. */
+  if (option == 8) {
+    if ((uint32_t)value > 1) return -22;
+    if (!nish_join_has(nish_net_joinable, fd)) return -95;
+    int off = !value;
+    return setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &off, sizeof off) != 0 ? nish_net_fail() : 0;
   }
   int level = SOL_SOCKET;
   int name;
@@ -3232,7 +3361,10 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
   default:
     return -22;
   }
-  return setsockopt(fd, level, name, &value, sizeof value) != 0 ? nish_net_fail() : 0;
+  if (setsockopt(fd, level, name, &value, sizeof value) != 0) return nish_net_fail();
+  /* The program has chosen for this socket, so nothing else decides now. */
+  if (option == 1) nish_join_clear(fd);
+  return 0;
 }
 
 /* `netMss(fd)`: the segment size a connected TCP socket sends, the bytes of
@@ -3919,6 +4051,7 @@ int32_t nish_unix_accept(int32_t fd) {
 #else
   int c = nish_net_setup(accept(fd, NULL, NULL));
 #endif
+  nish_join_clear(c);
   return c < 0 ? nish_net_fail() : c;
 }
 
@@ -3941,6 +4074,8 @@ int32_t nish_unix_socket_pair(int32_t kind, nish_array *fds) {
   nish_net_setup(sv[1]);
 #endif
   int32_t *out = (int32_t *)fds->data;
+  nish_join_clear(sv[0]);
+  nish_join_clear(sv[1]);
   out[0] = sv[0];
   out[1] = sv[1];
   return 0;
@@ -4060,6 +4195,7 @@ int32_t nish_recv_fd(int32_t sock, nish_array *buf, int64_t off, int64_t len, ni
           continue;
         }
 #endif
+        nish_join_clear(got);
         out[0] = got;
       } else {
         close(got);

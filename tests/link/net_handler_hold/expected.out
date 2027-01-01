@@ -1,0 +1,19 @@
+one piece: 0 start 0 write 0 end 0; all there
+one piece a turn: 0 start 0 write 0 wait 0 write 0 wait 0 end 0; all there
+three pieces: 0 start 0 write 0 write 0 write 0 end 1; all there
+three more: 1 start 1 write 1 write 0 write 0 end 1; all there
+one piece after them: 1 start 1 write 1 end 1; all there
+two turns of two: 1 start 1 write 1 write 0 flush 1 write 1 write 0 wait 1 end 1; all there
+two requests at once, no turn between: 1 start 1 write 1 write 0 end 1 start 1 write 0 write 0 end 1; all there
+stopped after 1, all there: 1 start 1 write 1 write 0 end 1; all there
+stopped after 2, all there: 1 start 1 write 1 write 0 write 0 end 1; all there
+stopped after 3, all there: 1 start 1 write 1 write 0 write 0 write 0 end 1; all there
+stopped after 4, all there: 1 start 1 write 1 write 0 write 0 write 0 write 0 end 1; all there
+the slot's next connection: 0 start 0 write 0 end 0; all there
+same slot true
+and three pieces on it: 0 start 0 write 0 write 0 write 0 end 1; all there
+off by the program: 0 start 0 write 0 write 0 write 0 end 0; all there
+on by the program: 1 start 1 write 1 write 1 write 1 end 1; all there
+listener flags 0: 0 start 0 write 0 write 0 write 0 end 0; all there
+listener flags 1: 0 start 0 write 0 write 0 write 0 end 0; all there
+listener flags 2: 1 start 1 write 1 write 1 write 1 end 1; all there

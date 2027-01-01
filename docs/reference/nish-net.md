@@ -13,6 +13,8 @@ import {
   NET_SO_KEEPALIVE,
   NET_SO_RCVBUF,
   NET_SO_SNDBUF,
+  NET_TCP_HOLD,
+  NET_TCP_JOINABLE,
   NET_TCP_NODELAY,
   NET_TCP_QUICKACK,
   NET_UNIX_SEQPACKET,
@@ -590,6 +592,7 @@ One of the `NET_*` option ids.
   order, `-95` for a live slot handle and `-9` for a closed one whatever
   the count, `-22` for a negative count, `-95` for any other descriptor
   that is not a ring listener, and `-28` past the set's rings.
+  `NET_TCP_JOINABLE` and `NET_TCP_HOLD` answer as each describes.
 
 </scalar-field>
 
@@ -1977,6 +1980,61 @@ netSetOption(l, NET_RING_RESERVE, 10000) // -95 where rings are refused: serve a
 `NET_SO_SNDBUF: i32`
 
 `SO_SNDBUF`, option id 4: the send buffer, `value` in bytes; Linux doubles the value it stores.
+
+</scalar-card>
+
+<scalar-card title="NET_​TCP_​HOLD" icon="phosphor/regular/hash">
+
+`NET_TCP_HOLD: i32`
+
+Holds a connection's small writes back while an earlier one is unacknowledged, option id 8:
+`value` 1 holds them, and 0 sends every later write at once. On Linux 0 also
+sends what is held; on macOS that waits for the next write or for the peer's
+acknowledgement, as it would have without the hold. It is for a
+library that knows the next write is coming before the program can block, and it works only
+where nobody chose: on a connection accepted from a listener `tcpListen` opened or
+`NET_TCP_JOINABLE` marked, until the program sets `NET_TCP_NODELAY` on it. It costs one
+system call, and none when refused.
+
+It answers, in this order, `-95` for a live slot handle and `-9` for a closed one; `-22`
+for a `value` other than 0 or 1; `-95` for a descriptor without the mark (a listener, a
+connection whose listener was opened with `tcpListenFlags`, one `tcpConnect` made, one
+another process sent, a closed one); then the kernel's own errno.
+
+<scalar-code-group>
+
+```ts example.ts
+netSetOption(conn, NET_TCP_HOLD, 1) // more small writes follow
+netSetOption(conn, NET_TCP_HOLD, 0) // the last one is out
+```
+
+</scalar-code-group>
+
+</scalar-card>
+
+<scalar-card title="NET_​TCP_​JOINABLE" icon="phosphor/regular/hash">
+
+`NET_TCP_JOINABLE: i32`
+
+Marks a listening TCP socket as `tcpListen` marks the ones it opens, option id 7: nobody
+chose how its connections send small writes, so a library may join them with
+`NET_TCP_HOLD`. Each connection `tcpAccept` takes from it copies the mark. It is for a
+listener opened by other means, such as one a supervisor hands its workers. `value` is 1;
+an explicit `NET_TCP_NODELAY` on the listener takes the mark off again.
+
+It answers, in this order, `-95` for a live slot handle and `-9` for a closed one; `-22`
+for a `value` other than 1; `-9` for a closed descriptor and `-88` for one that is not a
+socket; `-95` for a socket that is not a listening TCP one, or a ring listener; and `-95`
+for a descriptor of 1,048,576 or more, which has no room for a mark.
+
+<scalar-code-group>
+
+```ts example.ts
+const l: i32 = tcpListenFlags("0.0.0.0", 8080, 4096, 1)
+netSetOption(l, NET_TCP_JOINABLE, 1) // the port is shared, and Nagle was not a choice
+```
+
+</scalar-code-group>
 
 </scalar-card>
 

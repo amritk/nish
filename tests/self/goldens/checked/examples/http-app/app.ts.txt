@@ -101,7 +101,7 @@ function logRefusal(h: HttpHandler, req: HttpRequest, answered: i32): void -> @l
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_write
   calls: nish.HttpHandler.empty nish.HttpHandler.whyRefused nish_str_concat nish_write
-  pointer h: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.whyRefused#0 nish.HttpHandler.empty#0 nish.HttpHandler.whyRefused#0
+  pointer h: size=400 writesThrough=true captured=false passedTo=nish.HttpHandler.whyRefused#0 nish.HttpHandler.empty#0 nish.HttpHandler.whyRefused#0
   pointer req: size=168 writesThrough=true captured=false passedTo=nish.HttpHandler.empty#1
   stackSites=0 stackLocals=0
   callee +0:30 HttpHandler.whyRefused -> @nish.HttpHandler.whyRefused
@@ -113,7 +113,7 @@ function App.constructor(this: App, h: HttpHandler, config: Config): void -> @Ap
   escaping: h
   calls: Notes.constructor nish.StaticFiles.constructor nish_alloc_struct nish_str_concat nish_str_eq nish_str_from_i32
   pointer this: size=56 writesThrough=true captured=false
-  pointer h: size=376 writesThrough=true captured=true
+  pointer h: size=400 writesThrough=true captured=true
   pointer config: size=32 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:18 new Notes -> @Notes.constructor

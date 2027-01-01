@@ -2576,7 +2576,7 @@ loop), `netWrite2(fd, a, aOff, aLen, b, bOff, bLen)`, `netShutdown(fd, how)`,
 `netClose(fd)`, `netLocalPort(fd)`, `netAddress(out, host, port)` (numeric
 hosts only), `netMss(fd)`, `netSetOption(fd, option, value)` with
 `NET_TCP_NODELAY` `NET_TCP_QUICKACK` `NET_SO_KEEPALIVE` `NET_SO_SNDBUF`
-`NET_SO_RCVBUF` `NET_RING_RESERVE`; rings `NET_LISTEN_RING`
+`NET_SO_RCVBUF` `NET_RING_RESERVE` `NET_TCP_JOINABLE` `NET_TCP_HOLD`; rings `NET_LISTEN_RING`
 `NET_LISTEN_RING_SPREAD` `NET_LISTEN_RING_WIDE` `netRingState`. UDP:
 `udpBind(host, port, flags)`, `udpSendTo(fd, buf, off, len, to, segment, ecn)`,
 `udpRecvFrom(fd, buf, off, len, from, meta)`, `udpSendBatch`, `udpRecvBatch`.

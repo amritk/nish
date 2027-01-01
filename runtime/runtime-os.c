@@ -2025,6 +2025,9 @@ int64_t nish_file_size(int32_t fd) {
    of their own: runtime-host.c defines it, and is linked wherever `signalFd()`
    can have made the pipe this hook watches for. */
 extern void nish_signal_fd_closing(int32_t fd) __attribute__((weak));
+/* Weak for the same reason: runtime-net.c defines it, and is linked wherever a
+   socket can have been marked. */
+extern void nish_net_fd_closing(int32_t fd) __attribute__((weak));
 #endif
 
 /* `fileClose(fd)`: never retried on `EINTR`, because Linux has released the
@@ -2034,6 +2037,8 @@ int32_t nish_file_close(int32_t fd) {
 #if !defined(__wasi__) && !defined(__wasm__)
   /* The signal pipe's number is about to be free for reuse (NURING-49). */
   if (nish_signal_fd_closing) nish_signal_fd_closing(fd);
+  /* So is the mark of a socket closed here, before its number is. */
+  if (nish_net_fd_closing) nish_net_fd_closing(fd);
 #endif
   return close(fd) == 0 ? 0 : nish_fs_err(errno);
 }

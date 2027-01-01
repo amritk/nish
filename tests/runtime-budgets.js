@@ -264,6 +264,10 @@ const RUNTIME_TEXT_UNIT_THREADS_BUDGET = 2304
  * **5,972 bytes** on 2026-12-11, same toolchain, from 5,999: `readFileBytesSync` is
  * gone (#2604), and `nish_read_file_bytes` with it, -27. Its replacement
  * `readBytesSync` was already `nish_read_bytes`. The ceiling stands, leaving 172.
+ *
+ * **6,129 bytes** on 2027-01-01, 6,112 before: `nish_file_close` 57 → 74, which
+ * clears a socket's marks before it closes the descriptor. The ceiling stands,
+ * leaving 15.
  */
 const RUNTIME_OS_TEXT_BUDGET = 6144
 /**
@@ -807,8 +811,16 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * once `udpSendBatch` takes an ECN mark a message (WP111 S16): under `-ffunction-sections`,
  * `nish_udp_send_batch` 750 → 893, the check of every mark before the first send and the
  * second control message, and nothing else moved. Inside the ceiling, leaving 384.
+ *
+ * **18,152 bytes** on 2027-01-01 with clang 18.1.3 on linux-x64, 17,591 before,
+ * once a connection remembers that nobody chose how it sends small writes
+ * (`NET_TCP_JOINABLE`, `NET_TCP_HOLD`): `nish_net_set_option` 188 → 502, the
+ * two options and their errnos; `nish_tcp_accept` 444 → 526, which clears the
+ * mark and copies the listener's; `nish_join_clear`, new, 62; and 11 to 32
+ * bytes in each call that opens or receives a descriptor. The ceiling moves
+ * 17,920 → 18,432, leaving 280.
  */
-const NET_TEXT_BUDGET = 17920
+const NET_TEXT_BUDGET = 18432
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
