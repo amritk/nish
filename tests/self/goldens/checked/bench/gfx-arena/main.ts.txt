@@ -6295,6 +6295,9 @@ const MESH_INDICES: i32 = 33554432
 const MESH_INDEX_WORDS: i32 = 16777216
 const MESH_LARGEST_INDEX: i32 = 65535
 const MESH_WINDOW: i32 = 65536
+const PART_FLOATS: i32 = 1024
+const MESH_FIXED: i32 = 1
+const MESH_MOVING: i32 = 2
 const GFX_MAX_INSTANCE_FLOATS: i32 = 65536 [exported]
 const GFX_FRAME_UNIFORM_FLOATS: i32 = 256 [exported]
 const GFX_ATTRIBUTE_INTS: i32 = 4 [exported]
@@ -6421,7 +6424,7 @@ function entryRow(name: string, usual: string): i32 -> @nish.entryRow
   stackSites=0 stackLocals=0
   local -2:9 to: i32 (const)
   callee -2:14 gfxPassCopyBytes -> @nish.gfxPassCopyBytes
-function sendVertexPart(id: i32, vertices: f32[], from: i32, end: i32): boolean -> @nish.sendVertexPart
+function sendVertexPart(id: i32, to: i32, vertices: f32[], from: i32, end: i32): boolean -> @nish.sendVertexPart
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nishPageGfxMeshVertices
   escaping: id
@@ -6445,14 +6448,14 @@ function sendIndexPart(id: i32, indices: i32[], from: i32, end: i32): boolean ->
   local +5:12 i: i32 (let)
   local +6:11 at: i32 (const)
   callee +11:10 nishPageGfxMeshIndices -> @nishPageGfxMeshIndices
-function sendVertices(id: i32, vertices: f32[]): boolean -> @nish.sendVertices
+function sendVertices(id: i32, to: i32, vertices: f32[], count: i32): boolean -> @nish.sendVertices
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:12
-  escaping: id
+  escaping: count id
   calls: nish.sendVertexPart nishPageGfxMeshVertices
-  pointer vertices: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2 nish.sendVertexPart#1
+  pointer vertices: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2 nish.sendVertexPart#2
   stackSites=0 stackLocals=0
-  local -2:9 floats: i32 (const)
+  local -5:9 floats: i32 (const)
   callee +0:12 nishPageGfxMeshVertices -> @nishPageGfxMeshVertices
   local +2:12 from: i32 (let)
   local +3:11 end: i32 (const)
@@ -6469,17 +6472,16 @@ function sendIndices(id: i32, indices: i32[]): boolean -> @nish.sendIndices
   local +2:12 from: i32 (let)
   local +3:11 end: i32 (const)
   callee +4:10 sendIndexPart -> @nish.sendIndexPart
-function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+function declareMesh(floats: i32, indices: i32[], kind: i32): i32 -> @nish.declareMesh
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: llvm.fptosi.sat.i32.f64 nish.sendIndices nish.sendVertices nishPageGfxMeshNew nish_floor
-  pointer vertices: size=0 writesThrough=true captured=false passedTo=nish.sendVertices#1
-  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.sendIndices#1
+  escaping: floats
+  calls: llvm.fptosi.sat.i32.f64 nishPageGfxMeshNew nish_floor
+  pointer indices: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -38:9 n: f64 (const)
-  local -37:9 usedFloats: f64 (const)
-  local -36:9 usedWords: f64 (const)
-  local -35:9 floats: i32 (const)
+  local -37:9 n: f64 (const)
+  local -36:9 usedFloats: f64 (const)
+  local -35:9 usedWords: f64 (const)
   local -34:9 count: i32 (const)
   local -29:9 words: f64 (const)
   local -22:7 largest: i32 (let)
@@ -6487,8 +6489,87 @@ function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exporte
   local -11:9 id: i32 (const)
   local -7:9 at: i32 (const)
   callee -3:7 nishPageGfxMeshNew -> @nishPageGfxMeshNew
-  callee +7:8 sendVertices -> @nish.sendVertices
-  callee +7:39 sendIndices -> @nish.sendIndices
+function finishMesh(id: i32, indices: i32[], kind: i32): i32 -> @nish.finishMesh
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: id kind
+  calls: nish.sendIndices
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.sendIndices#1
+  stackSites=0 stackLocals=0
+  local -4:9 at: i32 (const)
+  callee -3:56 sendIndices -> @nish.sendIndices
+function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.declareMesh
+  calls: nish.declareMesh nish.finishMesh nish.sendVertices
+  pointer vertices: size=0 writesThrough=true captured=false passedTo=nish.sendVertices#2
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.declareMesh#1 nish.finishMesh#1
+  stackSites=0 stackLocals=0
+  local +0:9 floats: i32 (const)
+  local +1:9 id: i32 (const)
+  callee +1:19 declareMesh -> @nish.declareMesh
+  callee +2:42 sendVertices -> @nish.sendVertices
+  callee +5:10 finishMesh -> @nish.finishMesh
+function gfxMeshMoving(floats: i32, indices: i32[]): i32 -> @nish.gfxMeshMoving [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.declareMesh
+  escaping: floats
+  calls: nish.declareMesh nish.finishMesh
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.declareMesh#1 nish.finishMesh#1
+  stackSites=0 stackLocals=0
+  local +0:9 id: i32 (const)
+  callee +0:19 declareMesh -> @nish.declareMesh
+  callee +4:10 finishMesh -> @nish.finishMesh
+function writeWindows(id: i32, to: i32, data: f32[], count: i32, part: f32[]): boolean -> @nish.writeWindows
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: id
+  calls: nishPageGfxMeshVertices
+  pointer data: size=0 writesThrough=false captured=false
+  pointer part: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2
+  stackSites=0 stackLocals=0
+  local -12:9 size: i32 (const)
+  local -8:12 sent: i32 (let)
+  local -7:11 from: i32 (const)
+  local -3:14 i: i32 (let)
+  local -2:13 at: i32 (const)
+  callee +3:9 nishPageGfxMeshVertices -> @nishPageGfxMeshVertices
+function writePart(id: i32, to: i32, data: f32[], count: i32): boolean -> @nish.writePart
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.writeWindows
+  escaping: count id to
+  calls: nish.writeWindows
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2
+  stackSites=11 stackLocals=0
+  callee +0:12 writeWindows -> @nish.writeWindows
+  callee +3:12 writeWindows -> @nish.writeWindows
+  callee +6:12 writeWindows -> @nish.writeWindows
+  callee +9:12 writeWindows -> @nish.writeWindows
+  callee +12:12 writeWindows -> @nish.writeWindows
+  callee +15:12 writeWindows -> @nish.writeWindows
+  callee +18:12 writeWindows -> @nish.writeWindows
+  callee +21:12 writeWindows -> @nish.writeWindows
+  callee +24:12 writeWindows -> @nish.writeWindows
+  callee +27:12 writeWindows -> @nish.writeWindows
+  callee +29:10 writeWindows -> @nish.writeWindows
+function gfxMeshWrite(mesh: i32, to: i32, data: f32[], count: i32): boolean -> @nish.gfxMeshWrite [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxPassRefuse
+  escaping: count mesh to
+  calls: nish.gfxPassRefuse nish.sendVertices nish.writePart
+  pointer data: size=0 writesThrough=true captured=false passedTo=nish.writePart#2 nish.sendVertices#2
+  stackSites=0 stackLocals=0
+  callee +0:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +2:9 at: i32 (const)
+  callee +4:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +6:9 floats: i32 (const)
+  callee +8:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee +12:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +15:9 part: boolean (const)
+  local +16:9 sent: boolean (const)
+  callee +16:32 writePart -> @nish.writePart
+  callee +16:67 sendVertices -> @nish.sendVertices
+  callee +17:18 gfxPassRefuse -> @nish.gfxPassRefuse
 function gfxFrameUniform(index: i32, value: f64): boolean -> @nish.gfxFrameUniform [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
