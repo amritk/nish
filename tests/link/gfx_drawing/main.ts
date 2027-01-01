@@ -15,6 +15,11 @@ import {
 
 const HALF_TURN: f64 = 3.141592653589793
 const FULL_TURN: f64 = 6.283185307179586
+// What a cubic curve and a line that is 4 wide cover, worked out from their points.
+const LATE: f64 = 72.0
+const SLANTED: f64 = 328.649357
+// Further than a place may be.
+const FAR: f64 = 2000000000.0
 const RED: u32 = 0xffff0000
 const BLUE: u32 = 0xff0000ff
 const BLACK: u32 = 0xff000000
@@ -109,7 +114,8 @@ const sizes = (): void => {
   verdict("size: the largest", new GfxDrawing(DRAWING_MAX_SIDE, 1).pixels.length === 8192)
   const none = new GfxDrawing(DRAWING_MAX_SIDE + 1, 1)
   verdict("size: too wide has no pixels", none.pixels.length === 0 && none.width === 0 && none.height === 0)
-  verdict("size: nothing high has no pixels", new GfxDrawing(4, 0).pixels.length === 0)
+  const level = new GfxDrawing(4, 0)
+  verdict("size: nothing high has no pixels", level.pixels.length === 0 && level.width === 0)
   none.clear(RED)
   none.rect(0.0, 0.0, 4.0, 4.0)
   const painted = none.fill() && none.stroke(1.0, DRAWING_FLAT) && none.fillRect(0.0, 0.0, 4.0, 4.0) && none.clip()
@@ -173,6 +179,10 @@ const shapes = (): void => {
   quarter.moveTo(0.0, 0.0)
   quarter.arc(0.0, 0.0, 40.0, 40.0, 0.0, HALF_TURN / 2.0)
   quarter.fill()
+  const more = new GfxDrawing(100, 100)
+  more.arc(50.0, 50.0, 40.0, 40.0, 0.0, FULL_TURN * 2.5)
+  more.fill()
+  verdict("arc: no more than a full turn", isSame(more, disc))
   checkArea("arc: clockwise from the right", quarter, HALF_TURN * 400.0, 0.005)
 
   const ring = new GfxDrawing(100, 100)
@@ -239,6 +249,56 @@ const places = (): void => {
   next.clear(0)
   next.fill()
   checkArea("begin: the path is gone", next, 0.0, 0.0)
+  next.rect(2.0, 2.0, 2.0, 2.0)
+  next.begin()
+  next.lineTo(10.0, 10.0)
+  next.lineTo(14.0, 10.0)
+  next.lineTo(14.0, 14.0)
+  next.fill()
+  checkArea("begin: after a closed part, the next one starts where it says", next, 8.0, 0.01)
+
+  // A curve that starts at its first bend is a line, or nearly one.
+  const first = new GfxDrawing(20, 20)
+  first.quadTo(10.0, 10.0, 18.0, 10.0)
+  first.lineTo(18.0, 18.0)
+  first.fill()
+  checkArea("quadTo: as the first thing, it starts at its bend", first, 32.0, 0.01)
+  first.clear(0)
+  first.begin()
+  first.cubicTo(10.0, 10.0, 18.0, 10.0, 18.0, 10.0)
+  first.lineTo(18.0, 18.0)
+  first.fill()
+  checkArea("cubicTo: as the first thing, it starts at its bend", first, 32.0, 0.01)
+
+  // All of the bend of these is at one end.
+  const late = new GfxDrawing(20, 20)
+  late.moveTo(2.0, 2.0)
+  late.cubicTo(2.0, 8.0, 2.0, 14.0, 18.0, 14.0)
+  late.fill()
+  checkArea("cubicTo: a bend at its end", late, LATE, 0.005)
+  const early = new GfxDrawing(20, 20)
+  early.moveTo(18.0, 14.0)
+  early.cubicTo(2.0, 14.0, 2.0, 8.0, 2.0, 2.0)
+  early.fill()
+  checkArea("cubicTo: a bend at its start", early, LATE, 0.005)
+
+  // The closed part is no more than a line. The curve after it goes from 2, 2, and
+  // has two thirds of the triangle 2, 2 to 10, 18 to 18, 2, or three fifths of the square.
+  const after = new GfxDrawing(20, 20)
+  after.moveTo(2.0, 2.0)
+  after.lineTo(6.0, 2.0)
+  after.close()
+  after.quadTo(10.0, 18.0, 18.0, 2.0)
+  after.fill()
+  checkArea("quadTo: after a closed part, from where that started", after, 256.0 / 3.0, 0.01)
+  after.clear(0)
+  after.begin()
+  after.moveTo(2.0, 2.0)
+  after.lineTo(6.0, 2.0)
+  after.close()
+  after.cubicTo(2.0, 18.0, 18.0, 18.0, 18.0, 2.0)
+  after.fill()
+  checkArea("cubicTo: after a closed part, from where that started", after, 153.6, 0.01)
 }
 
 // A disc that runs out of a small picture has the same pixels there as in a large one.
@@ -279,6 +339,48 @@ const outside = (): void => {
   away.rect(100.0, 3.0, 20.0, 5.0)
   away.rect(-100.0, 3.0, 20.0, 5.0)
   verdict("outside: nothing to paint", away.fill() && areaOf(away) === 0.0)
+  away.begin()
+  away.rect(0.0, 0.0, 16.0, 16.0)
+  away.fill()
+  away.clear(0)
+  away.begin()
+  away.rect(-50.0, 0.0, 10.0, 16.0)
+  verdict("outside: nor to stroke", away.stroke(2.0, DRAWING_FLAT) && areaOf(away) === 0.0)
+
+  // What is outside is not counted as painting. Each of these would be too much.
+  const tall = new GfxDrawing(16, 16)
+  tall.rect(4.0, -1000000.0, 4.0, 2000000.0)
+  verdict("outside: a tall one is no more work", tall.fill() && areaOf(tall) === 64.0)
+  const beside = new GfxDrawing(16, 16)
+  for (let i: i32 = 0; i < DRAWING_MAX_POINTS; i++) {
+    beside.lineTo(-100.0, i % 2 === 0 ? 0.0 : 16.0)
+  }
+  verdict("outside: nor are many beside it", beside.fill() && areaOf(beside) === 0.0)
+  verdict("outside: nor many above", isFree(-1000.0))
+  verdict("outside: nor many below", isFree(1000.0))
+
+  const level = new GfxDrawing(1024, 16)
+  level.rect(0.0, 0.0, 4.0, 4.0)
+  level.moveTo(0.0, 2.0)
+  for (let i: i32 = 0; i < 30000; i++) {
+    level.lineTo(1024.0, 2.0)
+    level.lineTo(0.0, 2.0)
+  }
+  verdict("level: lines that cover nothing are no work", level.fill() && areaOf(level) === 16.0)
+}
+
+// Whether a picture can be stroked when the path also turns back 60,000 times at some
+// height outside. Its round corners are more lines than one outline may have pixels.
+const isFree = (y: f64): boolean => {
+  const picture = new GfxDrawing(16, 16)
+  picture.moveTo(0.0, 8.0)
+  picture.lineTo(16.0, 8.0)
+  picture.moveTo(0.0, y)
+  for (let i: i32 = 0; i < 30000; i++) {
+    picture.lineTo(8.0, y)
+    picture.lineTo(0.0, y)
+  }
+  return picture.stroke(100.0, DRAWING_ROUND) && areaOf(picture) === 256.0
 }
 
 const strokes = (): void => {
@@ -334,6 +436,41 @@ const strokes = (): void => {
   box.rect(4.0, 4.0, 8.0, 8.0)
   box.stroke(2.0, DRAWING_FLAT)
   checkArea("stroke: a closed part has a corner where it starts", box, 64.0, 0.0)
+  const twice = new GfxDrawing(20, 20)
+  twice.moveTo(4.0, 4.0)
+  twice.lineTo(12.0, 4.0)
+  twice.lineTo(12.0, 12.0)
+  twice.lineTo(4.0, 12.0)
+  twice.lineTo(4.0, 4.0)
+  twice.close()
+  twice.stroke(2.0, DRAWING_FLAT)
+  verdict("stroke: and the same one when its last point is its first", isSame(twice, box))
+
+  // What a line covers is its length times its width, when its corners meet inside too.
+  const slanted = new GfxDrawing(40, 40)
+  slanted.moveTo(6.0, 5.0)
+  slanted.lineTo(33.0, 14.0)
+  slanted.lineTo(12.0, 31.0)
+  slanted.close()
+  slanted.stroke(4.0, DRAWING_FLAT)
+  checkArea("stroke: a slanted closed part", slanted, SLANTED, 0.0005)
+  const again = new GfxDrawing(40, 40)
+  again.moveTo(6.0, 5.0)
+  again.lineTo(33.0, 14.0)
+  again.lineTo(12.0, 31.0)
+  again.lineTo(6.0, 5.0)
+  again.close()
+  again.stroke(4.0, DRAWING_FLAT)
+  verdict("stroke: that one with its first point again", isSame(again, slanted))
+
+  // The sides meet 4 times the root of two above the corner, at 14.84.
+  const roof = new GfxDrawing(40, 40)
+  roof.moveTo(10.5, 30.5)
+  roof.lineTo(20.5, 20.5)
+  roof.lineTo(30.5, 30.5)
+  roof.stroke(8.0, DRAWING_FLAT)
+  const tip = alphaAt(roof, 20, 15)
+  verdict("stroke: a point reaches past the width", tip >= 224 && tip <= 226)
 
   const dot = new GfxDrawing(20, 20)
   dot.moveTo(10.0, 10.0)
@@ -341,6 +478,90 @@ const strokes = (): void => {
   verdict("stroke: a flat dot is nothing", dot.stroke(8.0, DRAWING_FLAT) && areaOf(dot) === 0.0)
   dot.stroke(8.0, DRAWING_ROUND)
   checkArea("stroke: a round dot is a disc", dot, HALF_TURN * 16.0, 0.01)
+  dot.clear(0)
+  dot.begin()
+  dot.moveTo(10.0, 10.0)
+  verdict("stroke: a place to start is no dot", dot.stroke(8.0, DRAWING_ROUND) && areaOf(dot) === 0.0)
+
+  verdict("stroke: there and back is the same line", isSameBack(DRAWING_FLAT))
+  verdict("stroke: and with round ends", isSameBack(DRAWING_ROUND))
+  verdict("stroke: a flat line covers each of its pieces", isEachPiece(DRAWING_FLAT))
+  verdict("stroke: a round one does, and nothing else", isEachPiece(DRAWING_ROUND))
+}
+
+// Whether a line there and back covers what the line there does, in 60 directions. A
+// pixel at its edge is covered twice, so only whole and empty ones are compared.
+const isSameBack = (ends: i32): boolean => {
+  const there = new GfxDrawing(40, 40)
+  const back = new GfxDrawing(40, 40)
+  for (let i: i32 = 0; i < 60; i++) {
+    const angle = (toF64(i) * FULL_TURN) / 60.0
+    const x = 20.0 + 13.3 * Math.cos(angle)
+    const y = 20.0 + 13.3 * Math.sin(angle)
+    there.clear(0)
+    there.begin()
+    there.moveTo(20.0, 20.0)
+    there.lineTo(x, y)
+    there.stroke(5.0, ends)
+    back.clear(0)
+    back.begin()
+    back.moveTo(20.0, 20.0)
+    back.lineTo(x, y)
+    back.lineTo(20.0, 20.0)
+    back.stroke(5.0, ends)
+    for (let at: i32 = 0; at < 1600; at++) {
+      const one = alphaAt(there, at % 40, at / 40)
+      const two = alphaAt(back, at % 40, at / 40)
+      if ((one === 255 && two < 253) || (one === 0 && two > 2)) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+// Whether 200 lines with long and short pieces, which turn both ways, cover all that
+// each of their pieces covers by itself. A round line covers nothing else. The arcs
+// are lines, so a pixel inside both may come out a few levels apart.
+const isEachPiece = (ends: i32): boolean => {
+  const line = new GfxDrawing(40, 40)
+  const pieces = new GfxDrawing(40, 40)
+  let seed: u32 = 7
+  for (let round: i32 = 0; round < 200; round++) {
+    line.clear(0)
+    line.begin()
+    pieces.clear(0)
+    let fromX: f64 = 0.0
+    let fromY: f64 = 0.0
+    for (let i: i32 = 0; i < 5; i++) {
+      seed = seed * 1664525 + 1013904223
+      const isNear = i > 0 && (seed >> 30) !== 0
+      const across = toF64((seed >> 8) & 255) / 255.0
+      const down = toF64((seed >> 16) & 255) / 255.0
+      const x = isNear ? fromX + 9.0 * across - 4.5 : 8.0 + 24.0 * across
+      const y = isNear ? fromY + 9.0 * down - 4.5 : 8.0 + 24.0 * down
+      line.lineTo(x, y)
+      if (i > 0) {
+        pieces.begin()
+        pieces.moveTo(fromX, fromY)
+        pieces.lineTo(x, y)
+        pieces.stroke(6.0, ends)
+      }
+      fromX = x
+      fromY = y
+    }
+    line.stroke(6.0, ends)
+    for (let y: i32 = 0; y < 40; y++) {
+      for (let x: i32 = 0; x < 40; x++) {
+        const whole = alphaAt(line, x, y)
+        const some = alphaAt(pieces, x, y)
+        if ((some === 255 && whole < 240) || (ends === DRAWING_ROUND && some === 0 && whole > 5)) {
+          return false
+        }
+      }
+    }
+  }
+  return true
 }
 
 const modes = (): void => {
@@ -366,6 +587,11 @@ const modes = (): void => {
   picture.fillRect(1.0, 0.0, 1.0, 1.0)
   checkPixel("erase: all of it, and the colour stays", picture, 1, 0, 0x00123456)
   checkPixel("erase: nowhere else", picture, 2, 0, 0xff123456)
+  picture.mode(DRAWING_OVER)
+  picture.clear(0x00123456)
+  picture.color(0x00ffffff)
+  picture.fillRect(0.0, 0.0, 4.0, 1.0)
+  checkPixel("over: a colour that is not there changes nothing", picture, 0, 0, 0x00123456)
 
   picture.mode(DRAWING_INSIDE)
   picture.clear(0)
@@ -396,9 +622,35 @@ const gradients = (): void => {
   checkPixel("linear: at its first stop", row, 4, 0, BLACK)
   checkPixel("linear: in the middle of two", row, 6, 0, 0xff800000)
   checkPixel("linear: before a sharp edge", row, 7, 0, 0xffbf0000)
+  checkPixel("linear: on it", row, 8, 0, BLUE)
   checkPixel("linear: after it", row, 9, 0, 0xff4040ff)
   checkPixel("linear: at its last stop", row, 12, 0, WHITE)
   checkPixel("linear: past its end", row, 15, 0, WHITE)
+  row.clear(0)
+  row.linear(4.5, 0.0, 12.5, 0.0)
+  row.fillRect(0.0, 0.0, 16.0, 1.0)
+  checkArea("linear: a second one has none of the first one's stops", row, 0.0, 0.0)
+  row.linear(4.5, 0.0, 12.5, 0.0)
+  row.stop(0.0, BLACK)
+  row.stop(1.0, WHITE)
+  row.fillRect(0.0, 0.0, 16.0, 1.0)
+  const filled = new GfxDrawing(16, 1)
+  filled.linear(4.5, 0.0, 12.5, 0.0)
+  filled.stop(0.0, BLACK)
+  filled.stop(1.0, WHITE)
+  filled.rect(0.0, 0.0, 16.0, 1.0)
+  filled.fill()
+  verdict("linear: a path has the same one", isSame(filled, row))
+  const single = new GfxDrawing(16, 1)
+  single.linear(-4.0, 0.0, -1.0, 0.0)
+  single.stop(0.0, RED)
+  single.fillRect(0.0, 0.0, 16.0, 1.0)
+  checkPixel("linear: one stop is one colour", single, 5, 0, RED)
+  row.linear(-4.0, 0.0, -1.0, 0.0)
+  row.stop(0.0, RED)
+  row.stop(1.0, BLUE)
+  row.fillRect(0.0, 0.0, 16.0, 1.0)
+  checkPixel("linear: all of a picture past its end", row, 0, 0, BLUE)
 
   const faded = new GfxDrawing(16, 1)
   faded.linear(4.5, 0.0, 12.5, 0.0)
@@ -438,6 +690,10 @@ const gradients = (): void => {
   touching.fillRect(0.0, 0.0, 17.0, 17.0)
   checkPixel("radial: halfway away from where they touch", touching, 8, 8, 0xff808080)
   checkPixel("radial: past where they touch", touching, 0, 8, WHITE)
+  checkPixel("radial: where they touch", touching, 4, 8, BLACK)
+  checkPixel("radial: level with where they touch", touching, 4, 0, WHITE)
+  // The squares of these come out a little further apart than the circles are.
+  verdict("radial: two that touch, as near as numbers are", touching.radial(0.0, 0.0, 0.0, 0.8, 1.5, 1.7))
 }
 
 const refusedColours = (): void => {
@@ -445,6 +701,12 @@ const refusedColours = (): void => {
   picture.color(RED)
   verdict("linear: refused between one point", !picture.linear(3.0, 3.0, 3.0, 3.0))
   verdict("linear: refused at no place", !picture.linear(0.0 / 0.0, 0.0, 4.0, 0.0))
+  const isStartFar = picture.linear(FAR, 0.0, 4.0, 0.0) || picture.linear(0.0, FAR, 4.0, 0.0)
+  const isEndFar = picture.linear(0.0, 0.0, FAR, 0.0) || picture.linear(0.0, 0.0, 4.0, FAR)
+  verdict("linear: refused too far", !isStartFar && !isEndFar)
+  const isCircleFar = picture.radial(FAR, 0.0, 0.0, FAR, 0.0, 4.0) || picture.radial(0.0, FAR, 0.0, 0.0, FAR, 4.0)
+  verdict("radial: refused too far", !isCircleFar)
+  verdict("radial: refused too large", !picture.radial(0.0, 0.0, 0.0, 4.0, 0.0, FAR))
   verdict("radial: refused when the first reaches out", !picture.radial(0.0, 0.0, 1.0, 4.0, 0.0, 4.5))
   verdict("radial: refused below 0", !picture.radial(0.0, 0.0, -1.0, 0.0, 0.0, 4.0))
   verdict("radial: refused for two that are one", !picture.radial(0.0, 0.0, 4.0, 0.0, 0.0, 4.0))
@@ -495,6 +757,12 @@ const clips = (): void => {
   checkAlpha("clip: two soft edges multiply", picture, 1, 1, 64)
   checkAlpha("clip: an older one left nothing", picture, 5, 3, 64)
 
+  const beside = new GfxDrawing(12, 12)
+  beside.rect(20.0, 0.0, 4.0, 4.0)
+  const isTaken = beside.clip()
+  beside.fillRect(0.0, 0.0, 12.0, 12.0)
+  verdict("clip: one that is outside leaves nothing", isTaken && areaOf(beside) === 0.0)
+
   picture.begin()
   picture.lineTo(0.0 / 0.0, 1.0)
   verdict("clip: refused", !picture.clip())
@@ -519,11 +787,15 @@ const refusals = (): void => {
   picture.rect(0.0, 0.0, 4.0, 4.0)
   const isStroked = picture.stroke(0.0, DRAWING_FLAT) || picture.stroke(-1.0, DRAWING_FLAT)
   verdict("stroke: refused without a width", !isStroked && !picture.stroke(0.0 / 0.0, DRAWING_FLAT))
+  verdict("stroke: refused when too wide", !picture.stroke(FAR, DRAWING_FLAT))
   verdict("stroke: refused for other ends", !picture.stroke(1.0, 2))
   verdict("fillRect: refused at no place", !picture.fillRect(0.0, 0.0 / 0.0, 1.0, 1.0))
   verdict("fillRect: refused too far", !picture.fillRect(0.0, 0.0, 1e300, 1.0))
   picture.moveTo(1e300, 0.0)
   verdict("fill: refused for a point at no place", !picture.fill() && !picture.stroke(1.0, DRAWING_FLAT))
+  picture.begin()
+  picture.rect(-FAR, 0.0, 4.0, 4.0)
+  verdict("fill: refused too far to the left", !picture.fill())
   checkArea("refused: nothing was painted", picture, 0.0, 0.0)
 
   // 1,100 lines from side to side cross more than 1,048,576 pixels.

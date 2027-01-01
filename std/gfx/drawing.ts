@@ -278,7 +278,8 @@ class Cut {
   // Adds a line, in pixels of the picture. `Coverage.line` writes only to pixels of
   // its box, but gives them the wrong share of a line that runs outside, so a line
   // is cut to the box. What is above and below covers nothing in it. What is on the
-  // left or the right goes straight down that side, where it covers the same.
+  // left or the right goes straight down that side, where it covers the same. A line
+  // that covers nothing is left out here, because the cover would count its pixels.
   line(ax: f64, ay: f64, bx: f64, by: f64): void {
     const { width, height } = this
     const x0 = ax - this.x
@@ -311,11 +312,9 @@ class Cut {
     this.add(end, leaves, end, to)
   }
 
-  // A level line covers nothing and would still be counted.
+  // The cover answers `false` for every line after the first it has no room for.
   private add(x0: f64, y0: f64, x1: f64, y1: f64): void {
-    if (this.isWhole && y0 !== y1) {
-      this.isWhole = this.cover.line(x0, y0, x1, y1)
-    }
+    this.isWhole = this.cover.line(x0, y0, x1, y1)
   }
 }
 
@@ -429,8 +428,9 @@ class Pen {
       uy = vy
     }
     if (!(length > 0)) {
-      // A part that goes nowhere is a dot, if it has round ends.
-      if (this.isRound && stop > first) {
+      // A part that goes nowhere is a dot. Its two ends are half a disc each if they
+      // are round. If they are flat, they are one line there and back.
+      if (stop > first) {
         this.cap(x, y, NONE, half)
         this.cap(x, y, NONE, -half)
       }
@@ -463,8 +463,9 @@ class Pen {
     const opens = WHOLE + cosine
     const isRight = cross >= 0
     // On the inside both sides end where they meet, if both pieces reach that far. Half
-    // of a piece is left for the corner at its other end.
-    const meets = opens > 0 && (half * size(cross)) / opens <= lesser(a, b) * HALF
+    // of a piece is left for the corner at its other end. A way that turns right back
+    // divides by 0, which is never short enough.
+    const meets = (half * size(cross)) / opens <= lesser(a, b) * HALF
     const midX = opens > 0 ? ((-uy - vy) * half) / opens : NONE
     const midY = opens > 0 ? ((ux + vx) * half) / opens : NONE
     this.cosine = cosine
@@ -1058,16 +1059,14 @@ export class GfxDrawing {
    *   but for one so sharp that its point would be further from the path than four times
    *   half the width, which is cut straight across.
    * @returns `true`, or `false` when it refused: for what `fill` refuses, for a `width`
-   *   that is not above 0, or for another number for `ends`.
+   *   that is not above 0 or is above a thousand million, or for another number for
+   *   `ends`.
    */
   stroke(width: f64, ends: i32): boolean {
     const { path } = this
     const isRound = ends === DRAWING_ROUND
     if (!path.isWhole || !(width > 0 && width <= FARTHEST) || !(isRound || ends === DRAWING_FLAT)) {
       return false
-    }
-    if (path.count === 0) {
-      return true
     }
     const half = width * HALF
     // Two points have no corner, so nothing reaches further than the side.
@@ -1137,7 +1136,6 @@ export class GfxDrawing {
     }
     if (!this.coverPath()) {
       cut.limit(0, 0, 0, 0)
-      this.isClipped = true
       return true
     }
     if (!cut.isWhole) {
@@ -1206,7 +1204,7 @@ export class GfxDrawing {
   private coverPath(): boolean {
     const { path, cut } = this
     const { count } = path
-    if (count === 0 || !cut.open(path.left, path.top, path.right, path.bottom)) {
+    if (!cut.open(path.left, path.top, path.right, path.bottom)) {
       return false
     }
     let first: i32 = 0

@@ -377,12 +377,12 @@ function Cut.line(this: Cut, ax: f64, ay: f64, bx: f64, by: f64): void -> @nish.
   callee +28:5 Cut.add -> @nish.Cut.add
 function Cut.add(this: Cut, x0: f64, y0: f64, x1: f64, y1: f64): void -> @nish.Cut.add [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:5
   escaping: x0 x1 y0 y1
   calls: nish.Coverage.line
   pointer this: size=64 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +0:22 Coverage.line -> @nish.Coverage.line
+  callee +0:20 Coverage.line -> @nish.Coverage.line
 function Pen.constructor(this: Pen, out: Cut): void -> @nish.___std_gfx_drawing$.Pen.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: out
@@ -452,12 +452,12 @@ function Pen.part(this: Pen, path: Path, first: i32, end: i32, isClosed: boolean
   callee -4:24 long -> @nish.long
   callee -3:11 Pen.corner -> @nish.___std_gfx_drawing$.Pen.corner
   callee -1:11 Pen.cap -> @nish.___std_gfx_drawing$.Pen.cap
-  callee +19:9 Pen.cap -> @nish.___std_gfx_drawing$.Pen.cap
   callee +20:9 Pen.cap -> @nish.___std_gfx_drawing$.Pen.cap
-  callee +25:7 Pen.corner -> @nish.___std_gfx_drawing$.Pen.corner
-  callee +26:7 Pen.join -> @nish.___std_gfx_drawing$.Pen.join
-  callee +32:7 Pen.cap -> @nish.___std_gfx_drawing$.Pen.cap
-  callee +34:5 Pen.sides -> @nish.___std_gfx_drawing$.Pen.sides
+  callee +21:9 Pen.cap -> @nish.___std_gfx_drawing$.Pen.cap
+  callee +26:7 Pen.corner -> @nish.___std_gfx_drawing$.Pen.corner
+  callee +27:7 Pen.join -> @nish.___std_gfx_drawing$.Pen.join
+  callee +33:7 Pen.cap -> @nish.___std_gfx_drawing$.Pen.cap
+  callee +35:5 Pen.sides -> @nish.___std_gfx_drawing$.Pen.sides
 function Pen.sides(this: Pen, rightX: f64, rightY: f64, leftX: f64, leftY: f64): void -> @nish.___std_gfx_drawing$.Pen.sides [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cut.line
@@ -474,14 +474,14 @@ function Pen.corner(this: Pen, x: f64, y: f64, ux: f64, uy: f64, a: f64, vx: f64
   calls: nish.___std_gfx_drawing$.lesser nish.size
   pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -10:11 half: f64 (const)
-  local -9:11 cross: f64 (const)
-  local -8:11 cosine: f64 (const)
-  local -7:11 opens: f64 (const)
-  local -6:11 isRight: boolean (const)
+  local -11:11 half: f64 (const)
+  local -10:11 cross: f64 (const)
+  local -9:11 cosine: f64 (const)
+  local -8:11 opens: f64 (const)
+  local -7:11 isRight: boolean (const)
   local -3:11 meets: boolean (const)
-  callee -3:40 size -> @nish.size
-  callee -3:64 lesser -> @nish.___std_gfx_drawing$.lesser
+  callee -3:27 size -> @nish.size
+  callee -3:51 lesser -> @nish.___std_gfx_drawing$.lesser
   local -2:11 midX: f64 (const)
   local -1:11 midY: f64 (const)
   local +5:11 isRightCut: boolean (const)
@@ -916,11 +916,11 @@ function GfxDrawing.stroke(this: GfxDrawing, width: f64, ends: i32): boolean -> 
   stackSites=0 stackLocals=0
   local +0:11 path: Path (const)
   local +1:11 isRound: boolean (const)
-  local +8:11 half: f64 (const)
-  local +10:11 reach: f64 (const)
-  callee +11:10 Cut.open -> @nish.Cut.open
-  callee +14:5 Pen.trace -> @nish.___std_gfx_drawing$.Pen.trace
-  callee +15:12 GfxDrawing.paint -> @nish.GfxDrawing.paint
+  local +5:11 half: f64 (const)
+  local +7:11 reach: f64 (const)
+  callee +8:10 Cut.open -> @nish.Cut.open
+  callee +11:5 Pen.trace -> @nish.___std_gfx_drawing$.Pen.trace
+  callee +12:12 GfxDrawing.paint -> @nish.GfxDrawing.paint
 function GfxDrawing.fillRect(this: GfxDrawing, x: f64, y: f64, width: f64, height: f64): boolean -> @nish.GfxDrawing.fillRect [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxDrawing.paintRect
@@ -982,32 +982,32 @@ function GfxDrawing.clip(this: GfxDrawing): boolean -> @nish.GfxDrawing.clip [ex
   calls: nish.Coverage.close nish.Cut.limit nish.GfxDrawing.coverPath nish.GfxDrawing.pixel nish.blank nish.byteOf nish.floored nish.within
   pointer this: size=112 writesThrough=true captured=false passedTo=nish.GfxDrawing.coverPath#0 nish.GfxDrawing.pixel#0
   stackSites=0 stackLocals=0
-  local -6:11 cut: Cut (const)
-  local -6:18 width: i32 (const)
-  local -6:25 height: i32 (const)
-  callee -2:10 GfxDrawing.coverPath -> @nish.GfxDrawing.coverPath
-  callee -1:7 Cut.limit -> @nish.Cut.limit
-  local +6:11 cover: Coverage (const)
-  callee +7:5 Coverage.close -> @nish.Coverage.close
-  callee +9:20 blank -> @nish.blank
-  local +11:11 clips: u8[] (const)
-  local +12:11 alpha: u8[] (const)
-  local +12:20 left: i32 (const)
-  local +12:26 top: i32 (const)
-  local +13:9 from: i32 (let)
-  local +14:14 row: i32 (let)
-  local +15:11 to: i32 (let)
-  callee +15:16 GfxDrawing.pixel -> @nish.GfxDrawing.pixel
-  local +16:16 column: i32 (let)
-  local +18:17 level: u8 (const)
-  callee +19:40 byteOf -> @nish.byteOf
-  local +26:13 across: f64 (const)
-  callee +26:22 within -> @nish.within
-  local +27:13 down: f64 (const)
-  callee +27:20 within -> @nish.within
-  callee +28:7 Cut.limit -> @nish.Cut.limit
-  callee +31:9 floored -> @nish.floored
-  callee +32:9 floored -> @nish.floored
+  local -14:11 cut: Cut (const)
+  local -14:18 width: i32 (const)
+  local -14:25 height: i32 (const)
+  callee -10:10 GfxDrawing.coverPath -> @nish.GfxDrawing.coverPath
+  callee -9:7 Cut.limit -> @nish.Cut.limit
+  local -3:11 cover: Coverage (const)
+  callee -2:5 Coverage.close -> @nish.Coverage.close
+  callee +0:20 blank -> @nish.blank
+  local +2:11 clips: u8[] (const)
+  local +3:11 alpha: u8[] (const)
+  local +3:20 left: i32 (const)
+  local +3:26 top: i32 (const)
+  local +4:9 from: i32 (let)
+  local +5:14 row: i32 (let)
+  local +6:11 to: i32 (let)
+  callee +6:16 GfxDrawing.pixel -> @nish.GfxDrawing.pixel
+  local +7:16 column: i32 (let)
+  local +9:17 level: u8 (const)
+  callee +10:40 byteOf -> @nish.byteOf
+  local +17:13 across: f64 (const)
+  callee +17:22 within -> @nish.within
+  local +18:13 down: f64 (const)
+  callee +18:20 within -> @nish.within
+  callee +19:7 Cut.limit -> @nish.Cut.limit
+  callee +22:9 floored -> @nish.floored
+  callee +23:9 floored -> @nish.floored
 function GfxDrawing.unclip(this: GfxDrawing): void -> @nish.GfxDrawing.unclip [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -1037,7 +1037,7 @@ function GfxDrawing.coverPath(this: GfxDrawing): boolean -> @nish.GfxDrawing.cov
   local +0:11 path: Path (const)
   local +0:19 cut: Cut (const)
   local +1:11 count: i32 (const)
-  callee +2:25 Cut.open -> @nish.Cut.open
+  callee +2:10 Cut.open -> @nish.Cut.open
   local +5:9 first: i32 (let)
   local +7:13 end: i32 (const)
   callee +7:19 Path.end -> @nish.Path.end
