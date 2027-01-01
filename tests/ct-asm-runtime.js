@@ -400,15 +400,15 @@ const MODULE_UNITS = [
     mutants: [
       {
         what: "a swap skipped when the scalar's bit is clear",
-        from: "  const mask: i64 = f25519Sub64(toI64(0), bit)\n",
-        to: "  if (bit === 0) {\n    return\n  }\n  const mask: i64 = f25519Sub64(toI64(0), bit)\n",
+        from: "  const mask: i64 = toI64(ctSelect(toU64(f25519Sub64(toI64(0), bit)), 0xffffffffffffffff, 0))\n",
+        to: "  if (bit === 0) {\n    return\n  }\n  const mask: i64 = toI64(ctSelect(toU64(f25519Sub64(toI64(0), bit)), 0xffffffffffffffff, 0))\n",
         entry: { name: "x25519LadderLoop" },
         kind: "branch",
       },
       {
         what: "a five-limb swap skipped when the scalar's bit is clear",
-        from: "  const mask: u64 = zero - bit\n",
-        to: "  if (bit === zero) {\n    return\n  }\n  const mask: u64 = zero - bit\n",
+        from: "  const mask: u64 = ctSelect(zero - bit, 0xffffffffffffffff, 0)\n",
+        to: "  if (bit === zero) {\n    return\n  }\n  const mask: u64 = ctSelect(zero - bit, 0xffffffffffffffff, 0)\n",
         entry: { name: "f25519LadderLoop51" },
         kind: "branch",
       },

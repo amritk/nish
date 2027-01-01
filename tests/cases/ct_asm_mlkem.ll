@@ -9,9 +9,13 @@ entry:
   %2 = load i32, i32* %s.addr, align 4
   %3 = lshr i32 %2, 31
   %4 = sub i32 0, %3
-  %5 = and i32 %4, 3329
-  %6 = add i32 %1, %5
-  ret i32 %6
+  %5 = call i32 asm "", "=r,0"(i32 %4) readnone nounwind
+  %6 = and i32 3329, %5
+  %7 = xor i32 %5, -1
+  %8 = and i32 0, %7
+  %9 = or i32 %6, %8
+  %10 = add i32 %1, %9
+  ret i32 %10
 }
 
 define noundef i32 @mlkemReduce(i32 noundef %x) #0 {
@@ -59,6 +63,7 @@ entry:
   %v.addr = alloca i32, align 4
   %t.addr = alloca i32, align 4
   %r.addr = alloca i32, align 4
+  %below.addr = alloca i32, align 4
   %0 = and i32 %d, 31
   %1 = shl i32 %x, %0
   %2 = add i32 %1, 1664
@@ -77,17 +82,25 @@ entry:
   %13 = mul i32 %12, 3329
   %14 = sub i32 %11, %13
   store i32 %14, i32* %r.addr, align 4
-  %15 = load i32, i32* %t.addr, align 4
-  %16 = add i32 %15, 1
-  %17 = load i32, i32* %r.addr, align 4
-  %18 = sub i32 %17, 3329
-  %19 = lshr i32 %18, 31
-  %20 = sub i32 %16, %19
-  %21 = and i32 %d, 31
-  %22 = shl i32 1, %21
-  %23 = sub i32 %22, 1
+  %15 = load i32, i32* %r.addr, align 4
+  %16 = sub i32 %15, 3329
+  %17 = lshr i32 %16, 31
+  %18 = sub i32 0, %17
+  store i32 %18, i32* %below.addr, align 4
+  %19 = load i32, i32* %below.addr, align 4
+  %20 = load i32, i32* %t.addr, align 4
+  %21 = load i32, i32* %t.addr, align 4
+  %22 = add i32 %21, 1
+  %23 = call i32 asm "", "=r,0"(i32 %19) readnone nounwind
   %24 = and i32 %20, %23
-  ret i32 %24
+  %25 = xor i32 %23, -1
+  %26 = and i32 %22, %25
+  %27 = or i32 %24, %26
+  %28 = and i32 %d, 31
+  %29 = shl i32 1, %28
+  %30 = sub i32 %29, 1
+  %31 = and i32 %27, %30
+  ret i32 %31
 }
 
 define noundef i32 @mlkemDecompress(i32 noundef %y, i32 noundef %d) #0 {

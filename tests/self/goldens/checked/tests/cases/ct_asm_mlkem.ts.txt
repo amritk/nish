@@ -32,6 +32,7 @@ function mlkemCompress(x: u32, d: u32): u32 -> @mlkemCompress [exported]
   local +0:9 v: u32 (const)
   local +1:9 t: u32 (const)
   local +2:9 r: u32 (const)
+  local +3:9 below: u32 (const)
 function mlkemDecompress(y: u32, d: u32): u32 -> @mlkemDecompress [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

@@ -1549,7 +1549,9 @@ nothing is queued when `tlsConnect` returns, not that path.
   value it computes is the length of a record's padding, next.
 - The length of a record's padding. `innerEnd` finds it: it reads every byte, eight at a time since #4096,
   keeps the last word that is not zero by mask, then reads that word's eight
-  bytes the same way. No branch or address depends on them. The copy of the
+  bytes the same way. No branch or address depends on them: each choice is a
+  `ctSelect`, so the optimizer cannot make it a jump, whatever a profile tells
+  it (CT-25 in [ct-verification.md](ct-verification.md)). The copy of the
   content that follows takes as long as the content, whose length the caller
   learns anyway.
 - The checks of that scan. `tests/ct-asm.js` reads it in the fixture

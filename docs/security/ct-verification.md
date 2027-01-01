@@ -98,6 +98,7 @@ a pass nobody earned, so the model is held to err towards refusing.
 | CT-20 | Low | `tests/ct-asm.js:1865` (`armReadsDestination`; before the fix it was a list of accumulating forms that ended `…\|aese\|aesd)$`) | Found reading the SHA-256 kernel for WP38 ([crypto-sha256-hw.md](crypto-sha256-hw.md)). aarch64's `sha256h`, `sha256h2`, `sha256su0` and `sha256su1` accumulate into their destination, and the model read each as overwriting it, so a secret in the destination came out public and a load at its address passed: CT-17's gap, for the four SHA-256 instructions. The runtime check (`tests/ct-asm-runtime.js`) reads them as reading their destination already, and `contents: true` makes every word the kernel touches secret, so its verdict on `nish_sha256_compress` did not depend on it; no Nish fixture compiles to any of them. | Fixed (#1055): each is read as reading its destination; a corner in `AUDIT_CORNERS` (`sha256su0` into a load address), which fails before the fix. x86-64's `sha256msg1`, `sha256msg2` and `sha256rnds2` were already read as reading theirs; three more corners pin that. |
 | CT-23 | Low | `docs/security/ct-verification.md:574` (at `67fab246`) | The loops, key schedules, inversions, encodings and drivers of `chacha20poly1305.ts`, `aes.ts`, `x25519.ts` and `p256.ts` were constant-time by review only: no fixture held them, and the model could not have read them, since it did not follow an allocation or place a store at a counted index. A copy that is read can also drift from the module it was taken from. | Fixed: the check now reads the modules themselves, compiled from `std/crypto` on each run, and follows every call inside them ([below](#the-modules-read-themselves)). It found no leak in the 35 functions it starts from or in what they reach. Eleven functions of `p256.ts` and `x25519.ts` that handle a secret are still not read, each with its reason under [held by discipline only](#functions-still-held-by-discipline-only). |
 | CT-24 | Low | `tests/cases/ct_asm_p256.ts`: `p256FiatMul`, `p256TableMove`, `p256TableSelect`, `p256PointDouble`, `p256PointAdd`, `p256WindowStep`, `p256PointAddMixed`; `tests/ct-timing.js` (at `67fab24`: class 0 is always zero) | The dispatched run [39733198500](https://github.com/amritk/nish/actions/runs/39733198500) read these seven above 4.5 twice on an `Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz` (Ice Lake), at \|t\| 5.66 to 56.27 (#807). `tests/ct-asm.js` passes all seven, so an effect behind the reading is outside its instruction model. The harness could not tell a cause that follows the value of the secret from others, because its fixed class was only ever zero. | **Open, no verdict.** No reading has been taken on an 8370C since, so whether it repeats there, whether the input class causes it and what that CPU's own null is are all unknown. The harness can now ask: class 0 is a word with half its bits set, a digit, flag or mask holds only values a caller passes, `--fixed-class zero` keeps class 0 at zero, and `ct-timing.yml`'s `p256_runs` times both ([the readings](#ct-24-the-readings)). |
+| CT-25 | Medium | `std/net/tls/record.ts` by name: `innerEnd`; `std/crypto/base64url.ts`: `base64urlRangeMask`; `std/crypto/mlkem.ts`: `mlkemCsub`, `mlkemCompress`; changed by reading only, `std/crypto/bcrypt.ts`: `bcryptRangeMask` and the key position in `bcryptKeySchedule`; `std/crypto/x25519.ts`: `f25519Swap`, `f25519Swap51`; `std/crypto/ed25519.ts`: `ed25519Blend`, `ed25519Reduce`; `std/crypto/p256.ts`: `p256SignMask`, `mask2` | **A mask the optimizer can see through may become a branch on the secret.** LLVM recognises a mask made from a sign bit or a negated bit as a yes-or-no value and rewrites its use as a `select`. Whether that `select` is a conditional move or a jump is a question of cost, and a profile (`--pgo-use`) answers it. With profiles trained on ordinary server traffic, `innerEnd`'s test of the last byte of a word of decrypted record became a jump in a linked server, and so did base64url's encoding of a secret sextet in a small program. With every `select` weighted to one side, `mlkemCsub` and the functions that call it branched too. Builds without a profile had no such jump where they were read, but that was the choice of one compiler version, and nothing held it. | **Fixed in the source.** Each mask goes through `ctSelect` or `ctEq`, whose result the optimizer cannot see through, so there is no `select` left to weigh. That covers a build without a profile as well as one with. Held by [the weighted reading](#the-weighted-reading), which failed on `ct_asm_tls_record`, `ct_asm_k1_base64url` and `ct_asm_mlkem` before the fix, on x86-64 and x86-64-v3. No jump was seen in bcrypt, X25519, Ed25519 or P-256: they had the same shape and were changed for it. |
 
 No fixture failed the stricter checker: every function in every
 `tests/cases/ct_asm_*` passes on both targets after CT-2 to CT-11, so none of
@@ -130,6 +131,30 @@ because no Nish source reliably compiles to either; they are held by the
 hand-written corners in `tests/ct-asm.js` (`STACK_CORNERS`, `AUDIT_CORNERS`,
 `MODULE_CORNERS`). The leaks written into the modules themselves are listed
 [with that reading](#the-modules-read-themselves).
+
+## The weighted reading
+
+Each `ct_asm_*` fixture is compiled again for each target with every `select`
+and conditional branch weighted to one side, then to the other, and must keep
+the promises it keeps without weights (CT-25). That stands in for a profile:
+no training can weigh a choice further than these do. A seeded pair shows that
+the weights bite: one choice without the barrier branches on x86-64 at both
+levels, and with it does not.
+
+clang 18 keeps a conditional select on generic AArch64 whatever the weight.
+There the reading cannot fail this way, and says no more than the plain one.
+
+After the fix a linked server was also read by hand, at `speed` with LTO:
+without a profile, and with a profile from traffic of two kinds and at two
+CPU levels.
+
+In `innerEnd` every choice on a decrypted byte is a compare and a
+mask in the builds read line by line; the one trained on the second kind of
+traffic was scanned for jumps and not read whole. The jumps in the ML-KEM
+functions are on counters, bounds, the public matrix's rejection sampling and
+`Sha3Sponge.squeezing`, which says what phase a sponge is in.
+The run-time count of `nish_wipe` calls was the same, 159 a handshake, without
+a profile and with one at each CPU level. No test repeats this reading.
 
 ## CT-13: the readings
 
@@ -1058,10 +1083,17 @@ cores' behaviour rather than a guarantee
 not hold is outside this check.
 
 Microcode, frequency effects of the AES units, and the cost of the resolver's
-first call, which reads the environment and the CPU but nothing secret. A build
+first call, which reads the environment and the CPU but nothing secret.
+
+A build
 other than `clang -O2` for the baseline CPU or `x86-64-v3` (CT-16): the `speed`
-profile's `-O3` with LTO and the `debug` profile's `-O0` are not what was read,
-and `-O0` keeps every value on the stack. And what the register allocator
+profile's `-O3` with LTO and the `debug` profile's `-O0` are not what the check
+reads, with a profile or without. The fixtures are read one unit at a time, so
+what a link inlines across units was read by hand only
+([the weighted reading](#the-weighted-reading)),
+and `-O0` keeps every value on the stack.
+
+And what the register allocator
 spills: the stack model follows a spill and its reload, but whether a spill
 leaves a secret behind is a wipe question. The AES kernels spill no vector
 register, and clear the ones they use before they return, which tests/run.js's
@@ -1080,6 +1112,8 @@ register, and clear the ones they use before they return, which tests/run.js's
 | A loop is read whole: a secret carried round the back edge, a loop that stops on a secret and a secret table index on any pass are refused, a loop on a public counter passes, and a `loops` spec that reaches no back edge, in it or a callee, is refused (`noloop`) | `ct_asm: ${name} ${spec.name} on ${at}: ${spec.promise}` for every `loops` and `branches` spec in `ct_asm_chacha20poly1305`, `ct_asm_aes` and `ct_asm_x25519`, those written to fail among them; the `loops` rows of `STACK_CORNERS` (a public and a secret bounds-check panic, an unconditional panic ahead of a loop, an unrolled body with only a bounds check, a public counter loop, a secret carried round the back edge through the stack and through a register, the same unrolled body under `branches`, and `nish_abort` still refused as `call`) |
 | `set<cc>` writes one byte, and a narrow read at an unplaceable stack index is an element, not the frame's pointer | `STACK_CORNERS` in `tests/ct-asm.js`, each rule with a row that passes and one that is refused, checked when the module loads |
 | The ChaCha20, AES, X25519, ML-KEM, SHA-3 and TLS record fixtures read with labels are the module's text | `ct_asm: ct_asm_chacha20poly1305's loop copies match std/crypto/chacha20poly1305.ts`, `ct_asm: ct_asm_aes's loop copies match std/crypto/aes.ts`, `ct_asm: ct_asm_x25519's copies match std/crypto/x25519.ts`, `ct_asm: ct_asm_mlkem's copies match std/crypto/mlkem.ts`, `ct_asm: ct_asm_mlkem_sha3's copies match std/crypto/sha3.ts`, `ct_asm: ct_asm_tls_record's innerEnd matches std/net/tls/record.ts` |
+| No fixture branches on a secret when a profile weights every choice to one side (CT-25) | `ct_asm: <fixture> on <target> keeps its promises when a profile weights every select (<n> weighted)`, and the seeded "ct_asm: a weighted select branches in pickU32 on … without the barrier, and not with it" |
+| The bcrypt and Ed25519 masks a fixture holds are the modules' text (CT-25) | "ct_asm: ct_asm_bcrypt's and ct_asm_ed25519's masks match std/crypto/bcrypt.ts and ed25519.ts" |
 | No branch on a secret, call out, secret-indexed access or secret-dependent latency in the modules themselves, in a listed function or anything it calls (CT-23) | `` ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]} ``, the `read` promise "no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee" (105 checks: 35 functions on three targets) |
 | A function of those modules cannot go unread without a reason (CT-23) | the same, the `covers` promise "each is read, reached by one that is, or named with why not" (4 checks, one a module) |
 | The module reading refuses a leak written into the module (CT-23) | the same, the `mutant` promise "refused with ${r.what} written into the module" (21 checks: 7 leaks on three targets) |

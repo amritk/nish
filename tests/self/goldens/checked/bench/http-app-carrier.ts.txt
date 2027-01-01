@@ -20586,7 +20586,7 @@ function f25519Swap(f: i64[], g: i64[], bit: i64): void -> @nish.f25519Swap [exp
   pointer g: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:9 mask: i64 (const)
-  callee -3:21 f25519Sub64 -> @nish.f25519Sub64
+  callee -3:42 f25519Sub64 -> @nish.f25519Sub64
   local -2:12 i: i32 (let)
   local -1:11 t: i64 (const)
 function f25519Decode(bytes: u8[]): i64[] -> @nish.f25519Decode [exported]
@@ -20900,7 +20900,7 @@ function f25519Swap51(f: u64[], g: u64[], bit: u64): void -> @nish.f25519Swap51
   pointer f: size=0 writesThrough=true captured=false
   pointer g: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -4:9 zero: u64 (const)
+  local -6:9 zero: u64 (const)
   local -3:9 mask: u64 (const)
   local -2:12 i: i32 (let)
   local -1:11 x: u64 (const)
@@ -21315,6 +21315,7 @@ function mlkemCompress(x: u32, d: u32): u32 -> @nish.mlkemCompress
   local +0:9 v: u32 (const)
   local +1:9 t: u32 (const)
   local +2:9 r: u32 (const)
+  local +3:9 below: u32 (const)
 function mlkemDecompress(y: u32, d: u32): u32 -> @nish.mlkemDecompress
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -26762,10 +26763,9 @@ function innerEnd(inner: readonly u8[], length: i32): i32 -> @nish.innerEnd
   local +19:11 word: u64 (const)
   local +20:11 zero: u64 (const)
   local +26:9 base: i32 (const)
-  local +27:7 end: i32 (let)
+  local +27:7 end: u64 (let)
   local +28:12 j: i32 (let)
-  local +29:11 b: i32 (const)
-  local +30:11 keep: i32 (const)
+  local +29:11 b: u64 (const)
 function tlsWriteRecordHeader(out: u8[], at: i32, type: i32, len: i32): void -> @nish.tlsWriteRecordHeader
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -41881,6 +41881,7 @@ function ed25519Blend(dst: i64[], src: i64[], from: i32, mask: i64): void -> @ni
   pointer dst: size=0 writesThrough=true captured=false
   pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local -4:9 hidden: i64 (const)
   local -3:7 k: i32 (let)
   local -2:12 j: i32 (let)
 function ed25519Put(table: i64[], at: i32, src: i64[]): void -> @nish.ed25519Put
@@ -42120,21 +42121,20 @@ function ed25519Reduce(out: u8[], x: u8[]): void -> @nish.ed25519Reduce
   pointer out: size=0 writesThrough=true captured=false
   pointer x: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=2
-  local -29:9 l: u64[] (const)
-  callee -29:20 ed25519Order -> @nish.ed25519Order
-  local -28:9 acc: u64[] (const)
-  local -27:9 diff: u64[] (const)
-  local -23:9 low: u64 (const)
-  local -22:12 i: i32 (let)
-  local -21:11 byte: i32 (const)
-  local -20:9 carry: u64 (let)
-  local -19:14 j: i32 (let)
-  local -18:13 v: u64 (const)
-  local -14:9 borrow: u64 (let)
-  local -13:14 j: i32 (let)
-  local -12:13 v: u64 (const)
-  local -8:11 keep: u64 (const)
-  local -7:11 stay: u64 (const)
+  local -28:9 l: u64[] (const)
+  callee -28:20 ed25519Order -> @nish.ed25519Order
+  local -27:9 acc: u64[] (const)
+  local -26:9 diff: u64[] (const)
+  local -22:9 low: u64 (const)
+  local -21:12 i: i32 (let)
+  local -20:11 byte: i32 (const)
+  local -19:9 carry: u64 (let)
+  local -18:14 j: i32 (let)
+  local -17:13 v: u64 (const)
+  local -13:9 borrow: u64 (let)
+  local -12:14 j: i32 (let)
+  local -11:13 v: u64 (const)
+  local -7:11 keep: u64 (const)
   local -6:14 j: i32 (let)
   local -2:12 j: i32 (let)
   local -1:14 b: i32 (let)

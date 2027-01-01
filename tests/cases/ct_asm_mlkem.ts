@@ -27,7 +27,7 @@
 
 export const mlkemCsub = (r: u32): u32 => {
   const s: u32 = r - 3329
-  return s + ((toU32(0) - (s >> 31)) & 3329)
+  return s + ctSelect(toU32(0) - (s >> 31), 3329, 0)
 }
 
 export const mlkemReduce = (x: u32): u32 => {
@@ -45,7 +45,8 @@ export const mlkemCompress = (x: u32, d: u32): u32 => {
   const v: u32 = (x << d) + 1664
   const t: u32 = toU32((toU64(v) * toU64(5039)) >> toU64(24))
   const r: u32 = v - t * 3329
-  return (t + 1 - ((r - 3329) >> 31)) & ((toU32(1) << d) - 1)
+  const below: u32 = toU32(0) - ((r - 3329) >> 31)
+  return ctSelect(below, t, t + 1) & ((toU32(1) << d) - 1)
 }
 
 export const mlkemDecompress = (y: u32, d: u32): u32 => (y * 3329 + (toU32(1) << (d - 1))) >> d

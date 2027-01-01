@@ -367,10 +367,13 @@ const ed25519Blend = (dst: i64[], src: i64[], from: i32, mask: i64): void => {
   if (from < 0 || toI32(dst.length) < 10) {
     return
   }
+  // Through `ctSelect`, which hides the mask from the optimizer: one it can
+  // see is a sign bit is one it may turn into a branch.
+  const hidden: i64 = toI64(ctSelect(toU64(mask), 0xffffffffffffffff, 0))
   let k: i32 = from
   for (let j: i32 = 0; j < 10; j++) {
     if (k < toI32(src.length)) {
-      dst[j] = dst[j] ^ (mask & (dst[j] ^ src[k]))
+      dst[j] = dst[j] ^ (hidden & (dst[j] ^ src[k]))
     }
     k += 1
   }
@@ -671,9 +674,8 @@ const ed25519Reduce = (out: u8[], x: u8[]): void => {
       borrow = v >> toU64(63)
     }
     const keep: u64 = borrow - toU64(1)
-    const stay: u64 = toU64(0) - borrow
     for (let j: i32 = 0; j < 8; j++) {
-      acc[j] = (diff[j] & keep) | (acc[j] & stay)
+      acc[j] = ctSelect(keep, diff[j], acc[j])
     }
   }
   for (let j: i32 = 0; j < 8; j++) {

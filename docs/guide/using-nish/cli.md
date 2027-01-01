@@ -345,6 +345,8 @@ nish app.ts -o build/app.ir/ --link build/app --pgo-use build/app.profdata
   shaped like the real thing: the binary is fast where the training was.
   Each run writes one `.profraw` (`%p` puts the process id in the name);
   merge them all.
+- **Train at the CPU level you ship.** A profile from a baseline build only
+  partly fits an `x86-64-v3` build, so pass the same `--cpu` to both links.
 - **A profile belongs to one machine and one LLVM.** Train and link on the
   same toolchain; `llvm-profdata` and `clang` of another LLVM version may
   refuse the file. Don't commit a `.profdata`: regenerate it.

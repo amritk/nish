@@ -125,7 +125,7 @@ class MlkemTables {
 /** `r - q` when `r >= q`, else `r`, for `r` in [0, 2q), by a mask and not a branch. */
 const mlkemCsub = (r: u32): u32 => {
   const s: u32 = r - 3329
-  return s + ((toU32(0) - (s >> 31)) & 3329)
+  return s + ctSelect(toU32(0) - (s >> 31), 3329, 0)
 }
 
 /**
@@ -315,7 +315,8 @@ const mlkemCompress = (x: u32, d: u32): u32 => {
   const v: u32 = (x << d) + 1664
   const t: u32 = toU32((toU64(v) * toU64(5039)) >> toU64(24))
   const r: u32 = v - t * 3329
-  return (t + 1 - ((r - 3329) >> 31)) & ((toU32(1) << d) - 1)
+  const below: u32 = toU32(0) - ((r - 3329) >> 31)
+  return ctSelect(below, t, t + 1) & ((toU32(1) << d) - 1)
 }
 
 /** Decompress_d(y) = round(q y / 2^d) (FIPS 203 §4.2.1), for `y` in [0, 2^d). */

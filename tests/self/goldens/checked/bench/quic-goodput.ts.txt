@@ -20129,7 +20129,7 @@ function f25519Swap(f: i64[], g: i64[], bit: i64): void -> @nish.f25519Swap [exp
   pointer g: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:9 mask: i64 (const)
-  callee -3:21 f25519Sub64 -> @nish.f25519Sub64
+  callee -3:42 f25519Sub64 -> @nish.f25519Sub64
   local -2:12 i: i32 (let)
   local -1:11 t: i64 (const)
 function f25519Decode(bytes: u8[]): i64[] -> @nish.f25519Decode [exported]
@@ -20443,7 +20443,7 @@ function f25519Swap51(f: u64[], g: u64[], bit: u64): void -> @nish.f25519Swap51
   pointer f: size=0 writesThrough=true captured=false
   pointer g: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -4:9 zero: u64 (const)
+  local -6:9 zero: u64 (const)
   local -3:9 mask: u64 (const)
   local -2:12 i: i32 (let)
   local -1:11 x: u64 (const)
@@ -20858,6 +20858,7 @@ function mlkemCompress(x: u32, d: u32): u32 -> @nish.mlkemCompress
   local +0:9 v: u32 (const)
   local +1:9 t: u32 (const)
   local +2:9 r: u32 (const)
+  local +3:9 below: u32 (const)
 function mlkemDecompress(y: u32, d: u32): u32 -> @nish.mlkemDecompress
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -26662,10 +26663,9 @@ function innerEnd(inner: readonly u8[], length: i32): i32 -> @nish.innerEnd
   local +19:11 word: u64 (const)
   local +20:11 zero: u64 (const)
   local +26:9 base: i32 (const)
-  local +27:7 end: i32 (let)
+  local +27:7 end: u64 (let)
   local +28:12 j: i32 (let)
-  local +29:11 b: i32 (const)
-  local +30:11 keep: i32 (const)
+  local +29:11 b: u64 (const)
 function tlsWriteRecordHeader(out: u8[], at: i32, type: i32, len: i32): void -> @nish.tlsWriteRecordHeader
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

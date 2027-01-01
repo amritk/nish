@@ -496,7 +496,9 @@ export const f25519Swap = (f: i64[], g: i64[], bit: i64): void => {
   if (toI32(f.length) < 10 || toI32(g.length) < 10) {
     return
   }
-  const mask: i64 = f25519Sub64(toI64(0), bit)
+  // Through `ctSelect`, which hides the mask from the optimizer: one it can
+  // see is a sign bit is one it may turn into a branch.
+  const mask: i64 = toI64(ctSelect(toU64(f25519Sub64(toI64(0), bit)), 0xffffffffffffffff, 0))
   for (let i: i32 = 0; i < 10; i++) {
     const t: i64 = mask & (f[i] ^ g[i])
     f[i] = f[i] ^ t
@@ -949,7 +951,9 @@ const f25519Swap51 = (f: u64[], g: u64[], bit: u64): void => {
     return
   }
   const zero: u64 = 0
-  const mask: u64 = zero - bit
+  // Through `ctSelect`, which hides the mask from the optimizer: one it can
+  // see is a sign bit is one it may turn into a branch.
+  const mask: u64 = ctSelect(zero - bit, 0xffffffffffffffff, 0)
   for (let i: i32 = 0; i < 5; i++) {
     const x: u64 = mask & (f[i] ^ g[i])
     f[i] = f[i] ^ x

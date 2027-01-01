@@ -945,64 +945,69 @@ entry:
   %t.addr = alloca i64, align 8
   %0 = sext i32 0 to i64
   %1 = call i64 @fieldSub64(i64 %0, i64 %bit)
-  store i64 %1, i64* %mask.addr, align 8
+  %2 = call i64 asm "", "=r,0"(i64 %1) readnone nounwind
+  %3 = and i64 -1, %2
+  %4 = xor i64 %2, -1
+  %5 = and i64 0, %4
+  %6 = or i64 %3, %5
+  store i64 %6, i64* %mask.addr, align 8
   store i32 0, i32* %i.addr, align 4
-  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %f, i64 0, i32 2
-  %3 = load i8*, i8** %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %g, i64 0, i32 2
-  %5 = load i8*, i8** %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %f, i64 0, i32 2
+  %8 = load i8*, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %g, i64 0, i32 2
+  %10 = load i8*, i8** %9, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   br label %for.cond
 
 for.cond:
-  %6 = load i32, i32* %i.addr, align 4
-  %7 = icmp slt i32 %6, 10
-  br i1 %7, label %for.body, label %for.end
+  %11 = load i32, i32* %i.addr, align 4
+  %12 = icmp slt i32 %11, 10
+  br i1 %12, label %for.body, label %for.end
 
 for.body:
-  %8 = load i64, i64* %mask.addr, align 8
-  %9 = load i32, i32* %i.addr, align 4
-  %10 = sext i32 %9 to i64
-  %11 = bitcast i8* %3 to i64*
-  %12 = getelementptr inbounds i64, i64* %11, i64 %10
-  %13 = load i64, i64* %12, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %13 = load i64, i64* %mask.addr, align 8
   %14 = load i32, i32* %i.addr, align 4
   %15 = sext i32 %14 to i64
-  %16 = bitcast i8* %5 to i64*
+  %16 = bitcast i8* %8 to i64*
   %17 = getelementptr inbounds i64, i64* %16, i64 %15
   %18 = load i64, i64* %17, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %19 = xor i64 %13, %18
-  %20 = and i64 %8, %19
-  store i64 %20, i64* %t.addr, align 8
-  %21 = load i32, i32* %i.addr, align 4
-  %22 = sext i32 %21 to i64
-  %23 = load i32, i32* %i.addr, align 4
-  %24 = sext i32 %23 to i64
-  %25 = bitcast i8* %3 to i64*
-  %26 = getelementptr inbounds i64, i64* %25, i64 %24
-  %27 = load i64, i64* %26, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %28 = load i64, i64* %t.addr, align 8
-  %29 = xor i64 %27, %28
-  %30 = bitcast i8* %3 to i64*
-  %31 = getelementptr inbounds i64, i64* %30, i64 %22
-  store i64 %29, i64* %31, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %32 = load i32, i32* %i.addr, align 4
-  %33 = sext i32 %32 to i64
-  %34 = load i32, i32* %i.addr, align 4
-  %35 = sext i32 %34 to i64
-  %36 = bitcast i8* %5 to i64*
-  %37 = getelementptr inbounds i64, i64* %36, i64 %35
-  %38 = load i64, i64* %37, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %39 = load i64, i64* %t.addr, align 8
-  %40 = xor i64 %38, %39
-  %41 = bitcast i8* %5 to i64*
-  %42 = getelementptr inbounds i64, i64* %41, i64 %33
-  store i64 %40, i64* %42, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %19 = load i32, i32* %i.addr, align 4
+  %20 = sext i32 %19 to i64
+  %21 = bitcast i8* %10 to i64*
+  %22 = getelementptr inbounds i64, i64* %21, i64 %20
+  %23 = load i64, i64* %22, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %24 = xor i64 %18, %23
+  %25 = and i64 %13, %24
+  store i64 %25, i64* %t.addr, align 8
+  %26 = load i32, i32* %i.addr, align 4
+  %27 = sext i32 %26 to i64
+  %28 = load i32, i32* %i.addr, align 4
+  %29 = sext i32 %28 to i64
+  %30 = bitcast i8* %8 to i64*
+  %31 = getelementptr inbounds i64, i64* %30, i64 %29
+  %32 = load i64, i64* %31, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %33 = load i64, i64* %t.addr, align 8
+  %34 = xor i64 %32, %33
+  %35 = bitcast i8* %8 to i64*
+  %36 = getelementptr inbounds i64, i64* %35, i64 %27
+  store i64 %34, i64* %36, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %37 = load i32, i32* %i.addr, align 4
+  %38 = sext i32 %37 to i64
+  %39 = load i32, i32* %i.addr, align 4
+  %40 = sext i32 %39 to i64
+  %41 = bitcast i8* %10 to i64*
+  %42 = getelementptr inbounds i64, i64* %41, i64 %40
+  %43 = load i64, i64* %42, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %44 = load i64, i64* %t.addr, align 8
+  %45 = xor i64 %43, %44
+  %46 = bitcast i8* %10 to i64*
+  %47 = getelementptr inbounds i64, i64* %46, i64 %38
+  store i64 %45, i64* %47, align 8, !alias.scope !4, !noalias !3, !tbaa !12
   br label %for.inc
 
 for.inc:
-  %43 = load i32, i32* %i.addr, align 4
-  %44 = add nsw i32 %43, 1
-  store i32 %44, i32* %i.addr, align 4
+  %48 = load i32, i32* %i.addr, align 4
+  %49 = add nsw i32 %48, 1
+  store i32 %49, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
@@ -2662,64 +2667,69 @@ entry:
   store i64 0, i64* %zero.addr, align 8
   %0 = load i64, i64* %zero.addr, align 8
   %1 = sub i64 %0, %bit
-  store i64 %1, i64* %mask.addr, align 8
+  %2 = call i64 asm "", "=r,0"(i64 %1) readnone nounwind
+  %3 = and i64 -1, %2
+  %4 = xor i64 %2, -1
+  %5 = and i64 0, %4
+  %6 = or i64 %3, %5
+  store i64 %6, i64* %mask.addr, align 8
   store i32 0, i32* %i.addr, align 4
-  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %f, i64 0, i32 2
-  %3 = load i8*, i8** %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %g, i64 0, i32 2
-  %5 = load i8*, i8** %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %f, i64 0, i32 2
+  %8 = load i8*, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %g, i64 0, i32 2
+  %10 = load i8*, i8** %9, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   br label %for.cond
 
 for.cond:
-  %6 = load i32, i32* %i.addr, align 4
-  %7 = icmp slt i32 %6, 5
-  br i1 %7, label %for.body, label %for.end
+  %11 = load i32, i32* %i.addr, align 4
+  %12 = icmp slt i32 %11, 5
+  br i1 %12, label %for.body, label %for.end
 
 for.body:
-  %8 = load i64, i64* %mask.addr, align 8
-  %9 = load i32, i32* %i.addr, align 4
-  %10 = sext i32 %9 to i64
-  %11 = bitcast i8* %3 to i64*
-  %12 = getelementptr inbounds i64, i64* %11, i64 %10
-  %13 = load i64, i64* %12, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %13 = load i64, i64* %mask.addr, align 8
   %14 = load i32, i32* %i.addr, align 4
   %15 = sext i32 %14 to i64
-  %16 = bitcast i8* %5 to i64*
+  %16 = bitcast i8* %8 to i64*
   %17 = getelementptr inbounds i64, i64* %16, i64 %15
   %18 = load i64, i64* %17, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %19 = xor i64 %13, %18
-  %20 = and i64 %8, %19
-  store i64 %20, i64* %x.addr, align 8
-  %21 = load i32, i32* %i.addr, align 4
-  %22 = sext i32 %21 to i64
-  %23 = load i32, i32* %i.addr, align 4
-  %24 = sext i32 %23 to i64
-  %25 = bitcast i8* %3 to i64*
-  %26 = getelementptr inbounds i64, i64* %25, i64 %24
-  %27 = load i64, i64* %26, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %28 = load i64, i64* %x.addr, align 8
-  %29 = xor i64 %27, %28
-  %30 = bitcast i8* %3 to i64*
-  %31 = getelementptr inbounds i64, i64* %30, i64 %22
-  store i64 %29, i64* %31, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %32 = load i32, i32* %i.addr, align 4
-  %33 = sext i32 %32 to i64
-  %34 = load i32, i32* %i.addr, align 4
-  %35 = sext i32 %34 to i64
-  %36 = bitcast i8* %5 to i64*
-  %37 = getelementptr inbounds i64, i64* %36, i64 %35
-  %38 = load i64, i64* %37, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %39 = load i64, i64* %x.addr, align 8
-  %40 = xor i64 %38, %39
-  %41 = bitcast i8* %5 to i64*
-  %42 = getelementptr inbounds i64, i64* %41, i64 %33
-  store i64 %40, i64* %42, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %19 = load i32, i32* %i.addr, align 4
+  %20 = sext i32 %19 to i64
+  %21 = bitcast i8* %10 to i64*
+  %22 = getelementptr inbounds i64, i64* %21, i64 %20
+  %23 = load i64, i64* %22, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %24 = xor i64 %18, %23
+  %25 = and i64 %13, %24
+  store i64 %25, i64* %x.addr, align 8
+  %26 = load i32, i32* %i.addr, align 4
+  %27 = sext i32 %26 to i64
+  %28 = load i32, i32* %i.addr, align 4
+  %29 = sext i32 %28 to i64
+  %30 = bitcast i8* %8 to i64*
+  %31 = getelementptr inbounds i64, i64* %30, i64 %29
+  %32 = load i64, i64* %31, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %33 = load i64, i64* %x.addr, align 8
+  %34 = xor i64 %32, %33
+  %35 = bitcast i8* %8 to i64*
+  %36 = getelementptr inbounds i64, i64* %35, i64 %27
+  store i64 %34, i64* %36, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %37 = load i32, i32* %i.addr, align 4
+  %38 = sext i32 %37 to i64
+  %39 = load i32, i32* %i.addr, align 4
+  %40 = sext i32 %39 to i64
+  %41 = bitcast i8* %10 to i64*
+  %42 = getelementptr inbounds i64, i64* %41, i64 %40
+  %43 = load i64, i64* %42, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %44 = load i64, i64* %x.addr, align 8
+  %45 = xor i64 %43, %44
+  %46 = bitcast i8* %10 to i64*
+  %47 = getelementptr inbounds i64, i64* %46, i64 %38
+  store i64 %45, i64* %47, align 8, !alias.scope !4, !noalias !3, !tbaa !12
   br label %for.inc
 
 for.inc:
-  %43 = load i32, i32* %i.addr, align 4
-  %44 = add nsw i32 %43, 1
-  store i32 %44, i32* %i.addr, align 4
+  %48 = load i32, i32* %i.addr, align 4
+  %49 = add nsw i32 %48, 1
+  store i32 %49, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:

@@ -1635,6 +1635,37 @@ export const cryptoChecksSections = () => {
               maxBuffer: 64 * 1024 * 1024,
             }
           )
+        /**
+         * The assembly of `ll` when a profile has said that every `select` the
+         * optimizer leaves goes one way all but always: `-O3`, then that weight on each
+         * one, then code generation alone. It is the worst a `--pgo-use` build can be
+         * told, and a `select` on a secret that stays a `cmov` without a profile may
+         * become a branch here. One direction is enough: the backend compares the
+         * likelier side with a threshold, whichever side that is. Null with clang's
+         * answer when a step fails; `weighted` counts the selects given a weight.
+         */
+        const weightedAsm = (ll, triple, flags = []) => {
+          const clang = (args, input) =>
+            spawnSync(
+              "clang",
+              ["-O3", "-S", "-Wno-override-module", `--target=${triple}`, ...flags, ...args, "-o", "-"],
+              { input, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+            )
+          const ir = clang(["-emit-llvm", "-x", "ir", "-"], ll)
+          if (ir.status !== 0) {
+            return { asm: null, weighted: 0, problem: ir.stderr }
+          }
+          let weighted = 0
+          const text = ir.stdout.replace(/^\s+%\S+ = select (?:fast )?i1 .*$/gm, (line) => {
+            weighted += 1
+            return `${line.replace(/, !(?:prof|unpredictable) !\d+/g, "")}, !prof !987654`
+          })
+          const asm = clang(
+            ["-Xclang", "-disable-llvm-passes", "-x", "ir", "-"],
+            `${text}\n!987654 = !{!"branch_weights", i32 2147483647, i32 1}\n`
+          )
+          return { asm: asm.status === 0 ? asm.stdout : null, weighted, problem: asm.stderr }
+        }
         // Each fixture is read at the baseline on both targets, and on x86-64 again at
         // the one level `--cpu` accepts (docs/LANGUAGE.md, "The CPU level"), since a
         // program linked with `--cpu x86-64-v3` runs that assembly instead (CT-16).
@@ -1695,6 +1726,28 @@ export const cryptoChecksSections = () => {
                   : `${found.map((v) => `${v.kind}: ${v.line}`).join("\n") || "no violation found"}\n---\n${body.join("\n")}`
               )
             }
+            // The same promises under the weights a profile can carry. The seeded
+            // failures are left out: what each must fail on is pinned above.
+            const kept = specs.filter((sp) => sp.problems.length === 0 && sp.expect === null)
+            if (kept.length > 0) {
+              const profiled = weightedAsm(fs.readFileSync(ll, "utf8"), target.triple, target.flags)
+              const broken =
+                profiled.asm === null
+                  ? [`clang failed: ${profiled.problem}`]
+                  : kept.flatMap((spec) => {
+                      const body = functionBody(profiled.asm.split("\n"), spec.name, target, {
+                        labels: spec.loops,
+                      })
+                      return body === null
+                        ? [`no symbol ${spec.name}`]
+                        : ctViolations(body, spec, target).map((v) => `${spec.name}: ${v.kind}: ${v.line}`)
+                    })
+              check(
+                `ct_asm: ${name} on ${at} keeps its promises when a profile weights every select (${profiled.weighted} weighted)`,
+                broken.length === 0,
+                broken.join("\n")
+              )
+            }
           }
         }
 
@@ -1742,6 +1795,36 @@ export const cryptoChecksSections = () => {
                 /\bselect i1\b/.test(stripped),
               `--- with the barrier\n${barriered}\n--- without\n${stripped}`
             )
+          }
+          // The weighted reading above finds a branch where there is one: `pickU32`
+          // without its barrier is a `select`, and the weight turns it into a jump. Only
+          // x86-64 shows it: clang keeps this one a `csel` on generic AArch64 whatever
+          // the weight, so there the reading guards against a later clang.
+          {
+            const ir = fs.readFileSync(primitivesLl, "utf8")
+            const bare = ir.replace(/call (i\d+) asm "", "[^"]*"\(i\d+ ([^)]*)\)[^\n]*/g, "add $1 $2, 0")
+            for (const target of readTargets.filter(
+              (t) => /^x86/.test(t.triple) && targeted.get(ctTargetName(t)) === null
+            )) {
+              const spec = ctSpecs(fs.readFileSync(path.join(casesDir, "ct_asm_primitives.ts"), "utf8")).find(
+                (sp) => sp.name === "pickU32"
+              )
+              const branchesOf = (module) => {
+                const { asm, problem } = weightedAsm(module, target.triple, target.flags)
+                const body =
+                  asm === null ? null : functionBody(asm.split("\n"), "pickU32", target, { labels: false })
+                return body === null
+                  ? { found: null, text: problem }
+                  : { found: ctViolations(body, spec, target).length, text: body.join("\n") }
+              }
+              const withBarrier = branchesOf(ir)
+              const without = branchesOf(bare)
+              check(
+                `ct_asm: a weighted select branches in pickU32 on ${ctTargetName(target)} without the barrier, and not with it`,
+                withBarrier.found === 0 && without.found !== null && without.found > 0,
+                `--- with the barrier\n${withBarrier.text}\n--- without\n${without.text}`
+              )
+            }
           }
           // wasm32 is not read for branches (the engine compiles the module again, so this
           // `.s` is not what runs), but the rule says the builtins compile there with the
@@ -2167,6 +2250,44 @@ export const cryptoChecksSections = () => {
           "ct_asm: ct_asm_tls_record's innerEnd matches std/net/tls/record.ts",
           tlsScan !== undefined && tlsScan === tlsScanOf("std/net/tls/record.ts"),
           "differs from the module"
+        )
+
+        // ct_asm_bcrypt's maps are the module's, comments aside. Its step of the key
+        // schedule and ct_asm_ed25519's loops are cut out of longer functions, so what
+        // is compared there is each line that makes or uses a mask, with the module's
+        // indices put through `nish:unsafe` as the copies' are.
+        const unexported = (file) =>
+          fs
+            .readFileSync(path.join(root, file), "utf8")
+            .replace(/\nexport const /g, "\nconst ")
+            .replace(/\n *\/\/[^\n]*/g, "")
+        const bcryptModule = unexported("std/crypto/bcrypt.ts")
+        const bcryptFixture = unexported("tests/cases/ct_asm_bcrypt.ts")
+        const ed25519Module = unexported("std/crypto/ed25519.ts")
+          .replace(/^(\s*)(\w+)\[([^\]\n]+)\] = ([^\n]*)$/gm, "$1uncheckedSet($2, $3, $4);")
+          .replace(/\b(\w+)\[([^[\]\n]+)\]/g, "uncheckedGet($1, $2)")
+        const ed25519Fixture = unexported("tests/cases/ct_asm_ed25519.ts")
+        const maskDrifted = [
+          ...["bcryptRangeMask", "bcryptCharOf", "bcryptSextetOf"].filter((name) => {
+            const copy = x25519Body(bcryptFixture, name)
+            return copy === undefined || copy !== x25519Body(bcryptModule, name)
+          }),
+          ...[
+            ["toI32(ctSelect(ctEq(toU32(c), 0), 0, toU32(q + 1)))", bcryptFixture, bcryptModule],
+            ...[
+              "  const hidden: i64 = toI64(ctSelect(toU64(mask), 0xffffffffffffffff, 0))\n",
+              "    const keep: u64 = borrow - toU64(1)\n",
+              "uncheckedSet(acc, j, ctSelect(keep, uncheckedGet(diff, j), uncheckedGet(acc, j)));\n",
+              "borrow = v >> toU64(63)\n",
+            ].map((line) => [line, ed25519Fixture, ed25519Module]),
+          ]
+            .filter(([line, copy, module]) => !copy.includes(line) || !module.includes(line))
+            .map(([line]) => line.trim()),
+        ]
+        check(
+          "ct_asm: ct_asm_bcrypt's and ct_asm_ed25519's masks match std/crypto/bcrypt.ts and ed25519.ts",
+          maskDrifted.length === 0,
+          `differs from the module: ${maskDrifted.join("\n")}`
         )
 
         // ct_asm_mlkem_sha3's copies of std/crypto/sha3.ts, read the same way;
