@@ -13,7 +13,7 @@
  */
 import { CheckContext } from "../../checker/context"
 import { checkExpression } from "../../checker/expressions"
-import { privateAbi, resultMethodName } from "../../codegen/result"
+import { resultMethodName } from "../../codegen/result"
 import { unwrapParens } from "../../codegen/util"
 import { BuiltinExport } from "../../checker/nish-modules"
 import { AwaitEdge, CheckedProgram, FunctionSig } from "../../checker/program"
@@ -21,6 +21,7 @@ import { recordRegionCall } from "../region/rules"
 import { Scope } from "../../checker/symbols"
 import { T_BOOL, T_ERROR, T_I32, T_I64, T_STRING, T_VOID, TypeTable, isNumeric } from "../../checker/types"
 import { Options } from "../../driver/options"
+import { handedToHost } from "../../interop/abi"
 import { Node, NodeKind, isPlainSlot } from "../../syntax/nodes"
 
 /** The arity of `awaitAll` and `raceAll`, WP24 §9.3's fixed-arity join. */
@@ -711,14 +712,12 @@ export const writesAddonShim = (opts: Options): boolean =>
  */
 export const waitForSpawned = (program: CheckedProgram, opts: Options): void => {
   for (const sig of program.functions) {
-    const called = sig.described && !privateAbi(opts, sig.exported)
-    if (!called || !sig.isAsync() || !sig.definedIn(program.source)) {
+    if (!sig.isAsync() || !handedToHost(opts, program, sig)) {
       continue
     }
-    for (const call of program.asyncSpawns) {
-      if (call.node.start >= sig.decl.start && call.node.end <= sig.decl.end) {
-        sig.waits = true
-      }
+    const { start, end } = sig.decl
+    if (program.asyncSpawns.some((call) => call.node.start >= start && call.node.end <= end)) {
+      sig.waits = true
     }
   }
 }

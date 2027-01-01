@@ -203,6 +203,9 @@ typedef struct nish_wait {
 #endif
 } nish_wait;
 
+/* The executor's state, from here to `nish_async_inline_cap`, a set for each
+   thread. `nish_async_end` releases it: a table or handle added here is given
+   back there, with its counts. */
 static NISH_TLS nish_task nish_async_main_task = {NULL, -1, 1, 0, 0, 0};
 #ifdef NISH_THREADS
 /* Null until a thread's first task: a thread-local's address is no constant to

@@ -1789,10 +1789,7 @@ export const generateNapiShim = (
   lines.push('  {"nish_free_arena", nish_napi_free_arena},')
   lines.push("};")
   lines.push("")
-  let runsTasks = false
-  for (const p of plans) {
-    runsTasks = runsTasks || p.fn.sig.suspends()
-  }
+  const runsTasks = plans.some((p) => p.fn.sig.suspends())
   // Node runs the hook on the environment's own thread and before it unloads
   // the addon, which a destructor of the thread's would be too late for. A second
   // `require` in one environment, after its cache entry went, runs the init again,

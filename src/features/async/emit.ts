@@ -84,7 +84,7 @@ export class AsyncRegistry {
   module: i32
   /** The module holding an async `main`, which the driver goes into; -1 for none. */
   host: i32
-  /** The first module that spawns, which holds the driver when there is no async `main`. */
+  /** The first module that spawns or has an addon entry, which holds the driver when there is no async `main`. */
   driverModule: i32
   usesDriver: boolean
   json: boolean
@@ -122,6 +122,14 @@ export class AsyncRegistry {
     this.laneRecords = []
     this.laneCalls = []
     this.raceWinner = ""
+  }
+
+  /** The module being emitted calls the driver, which goes into the first such one. */
+  needDriver(): void {
+    this.usesDriver = true
+    if (this.driverModule < 0) {
+      this.driverModule = this.module
+    }
   }
 
   idOf(name: string): i32 {
@@ -559,10 +567,7 @@ const emitSpawnedFrame = (
   const registry = emitter.asyncRegistry
   const fn = emitter.fn
   const kind = registry.spawnKindOf(id)
-  registry.usesDriver = true
-  if (registry.driverModule < 0) {
-    registry.driverModule = registry.module
-  }
+  registry.needDriver()
   const attrs = emitter.module.definitionAttrs.length > 0 ? ` ${emitter.module.definitionAttrs}` : ""
   emitter.module.addRawDefinition(
     `define weak_odr hidden i1 @nish.async.task.${kind}(i8* %frame) nounwind${attrs} {\nentry:\n  %done = call i1 @${sig.name}.resume(i8* %frame)\n  ret i1 %done\n}`
@@ -1008,10 +1013,7 @@ export const emitAsyncMain = (emitter: Emitter, fn: IRFunction, userMain: Functi
  */
 export const emitAsyncEntry = (emitter: Emitter, sig: FunctionSig): IRFunction => {
   const registry = emitter.asyncRegistry
-  registry.usesDriver = true
-  if (registry.driverModule < 0) {
-    registry.driverModule = registry.module
-  }
+  registry.needDriver()
   declareRunToEnd(emitter)
   const body = emitter.fn
   const params = body.params.map((param) => new IRParam(param.name, param.type, []))

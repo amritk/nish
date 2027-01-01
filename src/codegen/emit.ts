@@ -405,14 +405,13 @@ export const crossesMemories = (opts: Options): boolean => {
 export const crossesPage = (opts: Options): boolean => buildsPageModule(opts) && crossesMemories(opts)
 
 /**
- * WP59 S3: whether the host's description of the build lists `sig`, a page's
- * loader and an addon's shim alike: a function the build describes to its
- * host (`FunctionSig.described`: the root package's own, so no std or
+ * WP59 S3: whether the loader lists `sig`: a function the build describes to
+ * its host (`FunctionSig.described`: the root package's own, so no std or
  * dependency function) that is an external symbol (every one under
  * `--no-strict-exports`: `privateAbi`), as `externalFunctions` in
  * `src/interop/abi.ts` lists them.
  */
-const listedToHost = (opts: Options, sig: FunctionSig): boolean =>
+const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
   sig.described && !privateAbi(opts, sig.exported)
 
 /**
@@ -421,7 +420,7 @@ const listedToHost = (opts: Options, sig: FunctionSig): boolean =>
  * crossing helpers its loader calls and no others.
  */
 const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
-  listedToHost(opts, sig) && wasmCarries(table, sig)
+  listedToPage(opts, sig) && wasmCarries(table, sig)
 
 /** The LLVM type a C function takes a parameter of the type `type` in, without its extension. */
 export const foreignParamType = (table: TypeTable, type: i32): string =>
@@ -1034,11 +1033,7 @@ export class Emitter {
       this.fn.emit("ret void")
     }
     if (suspends(sig)) {
-      // The shim lists every export but `main`, which the process entry runs.
-      const main = this.program.entryMain
-      const isMain = main !== null && sig === main
-      const called = listedToHost(this.opts, sig) && !isMain
-      if (writesAddonShim(this.opts) && called) {
+      if (writesAddonShim(this.opts) && handedToHost(this.opts, this.program, sig)) {
         this.module.addFunction(emitAsyncEntry(this, sig))
       }
       transformAsync(this, sig)
@@ -2231,7 +2226,7 @@ export class Emitter {
    */
   exportTakesRange(): boolean {
     const { table, opts } = this
-    return this.program.functions.some((sig) => listedToHost(opts, sig) && takesRange(table, sig))
+    return this.program.functions.some((sig) => listedToPage(opts, sig) && takesRange(table, sig))
   }
 
   /**
