@@ -357,6 +357,15 @@ sends none. `Http2TlsServer` points every slot at its one `HttpDate`, refreshed
 at `connection(slot)` and `next(slot)`, so a date is at most one turn of the
 program's loop stale.
 
+`HttpServer` reads the connections without `connection(slot)`, which would
+read the clock at every call, so it refreshes the date itself at the two places
+that start a final head. `h2Serve` holds one reading over the events of one
+read, for the answers `h2Direct` writes among them; `startHead`, which writes
+every answer of the program's, late and streamed ones included, takes a reading
+of its own (`link/net_http_server_carriers`, over TLS and h2c: "and names the
+second it was answered in", "so does one answered before the next turn", and
+"with one clock read for the turn and one per answer").
+
 Five responses with the pinned clock a second on before each format it five
 times and move `Arena.used()` exactly as five on a still clock do (3,640 bytes,
 the new streams' own); two slots answered in one second share one format.
