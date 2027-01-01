@@ -39,7 +39,6 @@ import {
   runClang,
   scratchBeside,
   takeFlag,
-  trimSpaces,
   unsafePath,
 } from "../tools/c-import/c-import"
 import { companionPath } from "../tools/c-import/companion"
@@ -547,7 +546,8 @@ const systemDirs = (triple: string, scratch: string): string[] => {
     } else if (!line.startsWith(" ")) {
       listed = false
     } else if (listed) {
-      const real = realPath(trimSpaces(line))
+      const end = line.endsWith("\r") ? line.length - 1 : line.length
+      const real = realPath(line.slice(1, end))
       if (real !== null) {
         dirs.push(real)
       }

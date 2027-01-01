@@ -5221,19 +5221,31 @@ export class Importer {
     if (this.doc.kind(body) !== CJ_OBJECT) {
       return ""
     }
-    for (let i = 0; i < this.doc.length(body); i++) {
-      const value = this.doc.at(body, i)
-      const isWord = this.doc.kind(value) === CJ_STRING
-      if (isWord && memoryFix(this.doc.string(value)).length > 0) {
-        return this.doc.string(value)
-      }
-      for (let j = 0; this.doc.kind(value) === CJ_OBJECT && j < this.doc.length(value); j++) {
-        if (memoryFix(this.doc.keyAt(value, j)).length > 0) {
-          return this.doc.keyAt(value, j)
-        }
+    let found = -1
+    for (let i = 0; found < 0 && i < this.doc.length(body); i++) {
+      if (this.memoryKeyIn(this.doc.at(body, i)).length > 0) {
+        found = i
       }
     }
-    return ""
+    return found < 0 ? "" : this.memoryKeyIn(this.doc.at(body, found))
+  }
+
+  /** `value` when it is a memory key, or the first memory key of the object it is, or empty. */
+  memoryKeyIn(value: i32): string {
+    if (this.doc.kind(value) === CJ_STRING) {
+      const word = this.doc.string(value)
+      return memoryFix(word).length > 0 ? word : ""
+    }
+    if (this.doc.kind(value) !== CJ_OBJECT) {
+      return ""
+    }
+    let found = -1
+    for (let i = 0; found < 0 && i < this.doc.length(value); i++) {
+      if (memoryFix(this.doc.keyAt(value, i)).length > 0) {
+        found = i
+      }
+    }
+    return found < 0 ? "" : this.doc.keyAt(value, found)
   }
 
   /** Why the module has no `declare function` for `f`, with the overrides read so far, or empty. */
