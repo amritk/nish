@@ -73,6 +73,11 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
   and a NUL, and -1 with nothing written for a null adapter, a null buffer or
   a cap of 0. `tests/gfx/harness-adapter.c` checks each bound.
 
+- SDL sends typed text and an input method's text only between
+  `SDL_StartTextInput` and `SDL_StopTextInput`, so `std/gfx` starts it when a
+  text field takes the focus and stops it when none has it. The text of those
+  events goes to the caller through one fixed buffer, whole or not at all.
+
 The security record is [`docs/security/gfx.md`](../../docs/security/gfx.md).
 
 ## How it is linked

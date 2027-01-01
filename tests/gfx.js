@@ -539,6 +539,18 @@ const runShimChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
         "gfx: the shim's image calls refuse an id, a side, a layer count, a format, a flag, a total, a rectangle and a length past their limits, a group an image that was not made, a group on another device, and all of them with no device lent",
         "an image call holds every number it is handed to its own limits, and to nothing with no device lent",
       ],
+      [
+        "gfx: what is typed and what an input method makes reach the program as bytes, and a text the window has no room for is left out whole and counted",
+        "a typed text and a composition read as bytes, one over the room is left out and counted",
+      ],
+      [
+        "gfx: text input starts for a field, starts again for the next, takes the cursor's place and stops",
+        "text input starts, starts again for another field, has an area and stops",
+      ],
+      [
+        "gfx: the clipboard takes and gives 65536 bytes, and one more is refused whole, with dst untouched",
+        "the clipboard takes and gives 65536 bytes, and one more is refused whole",
+      ],
       ["gfx: a resize SDL reports below zero reaches the program as 0", "a resize to -5 x 7 reads 0 x 7"],
       [
         "gfx: a finger keeps its id's low 31 bits at its window pixel, a pad event from no open slot or an unopenable pad queues nothing, and event_read refuses 9 words, saturates a place and masks a key's top bit",
