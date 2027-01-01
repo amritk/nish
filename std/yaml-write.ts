@@ -54,7 +54,7 @@
  * each unit is read as a byte, so non-ASCII text differs from the native
  * build, as it does in `nish/json-value`'s builders.
  */
-import { isDigit } from "nish/atoms/ascii"
+import { isDigitCode } from "nish/atoms/ascii"
 import { JSON_WRITER_MAX_DEPTH } from "nish/json"
 import {
   JSON_VALUE_ARRAY,
@@ -149,13 +149,13 @@ const yamlWriteIsNumeric = (text: string): boolean => {
     i = 1
   }
   const c: i32 = yamlWriteByte(text, i)
-  if (isDigit(c)) {
+  if (isDigitCode(c)) {
     return true
   }
   if (c !== 46) {
     return false
   }
-  if (isDigit(yamlWriteByte(text, i + 1))) {
+  if (isDigitCode(yamlWriteByte(text, i + 1))) {
     return true
   }
   return yamlWriteMatches(text, i, ".inf") || yamlWriteMatches(text, i, ".nan")

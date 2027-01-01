@@ -41,7 +41,7 @@ all fixed, and three guards kept on purpose, each decided with its reason
 | `std/yaml-json.ts` | `YamlJsonLoader`: `load`, `count`, `pushNode`, `pushParts`, `sizeOf`, `partSize`, `plus`, `build`, `tooMuchText`, `buildScalar`, `buildSeq`, `buildMap`, `buildOwnMap`, `storeScalar`, `storeKey`, `storeJsonNumber`, `quickCount`, `quickPart`, `firstNode`, `mergeShaped`, `keyRange`, `mergeInto`, `mergeMap`, `newMergeStamp`, `markMerged`, `addEntry`, `findEntry`, `isMergeKey`, and the option paths `isResolvedKey`, `resolvedKey` and `resolvedText`; `yamlJsonErrorName` |
 | `std/yaml.ts` | `YamlParser`: `checkMerge`, `aliasedSeqMerges`, `mergesMap` (the merge-value check); `trackKey`, `releaseKeySet`, `defineAnchor`, `scanAlias`, `resolveTag`, `readDirective`, `refuseExpansion` and `YamlFlowWriter` (the cost of their lookups and of the text they spell out) |
 | `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of an escape and a hex integer, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
-| `std/atoms/ascii.ts` | `isDigit`: the digits of a number, shared with the other parsers |
+| `std/atoms/ascii.ts` | `isDigitCode`: the digits of a number, shared with the other parsers |
 
 Out of scope: the rest of `std/yaml.ts` (the parser's grammar) and
 `std/json-value.ts` (the document, covered by [json.md](json.md)).

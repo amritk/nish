@@ -1,7 +1,7 @@
-// `nish/atoms/ascii`'s `isDigit` beside the two compares each of its callers
+// `nish/atoms/ascii`'s `isDigitCode` beside the two compares each of its callers
 // carried before it: every byte, every UTF-16 code unit a string can hold, and
 // the codes outside both that a caller's "no byte here" answer can be.
-import { isDigit } from "nish/atoms/ascii";
+import { isDigitCode } from "nish/atoms/ascii";
 import { Suite } from "nish/testing";
 
 const compares = (c: i32): boolean => c >= 48 && c <= 57;
@@ -15,24 +15,24 @@ export const main = (): i32 => {
   let wrong: i32 = NONE;
   const seen: string[] = [];
   for (let c: i32 = -256; c < 65536; c++) {
-    if (isDigit(c) !== compares(c)) {
+    if (isDigitCode(c) !== compares(c)) {
       wrong = c;
     }
-    if (isDigit(c)) {
+    if (isDigitCode(c)) {
       seen.push(String.fromCharCode(c));
     }
   }
-  t.eqI32("no code isDigit answers otherwise than the compares", wrong, NONE);
+  t.eqI32("no code isDigitCode answers otherwise than the compares", wrong, NONE);
   t.eqStr("the codes that are digits, in order", seen.join(""), "0123456789");
 
   // What the compares themselves answer, at each end of the run.
-  t.ok("/ is not a digit", !isDigit(47));
-  t.ok("0", isDigit(48));
-  t.ok("9", isDigit(57));
-  t.ok(": is not a digit", !isDigit(58));
+  t.ok("/ is not a digit", !isDigitCode(47));
+  t.ok("0", isDigitCode(48));
+  t.ok("9", isDigitCode(57));
+  t.ok(": is not a digit", !isDigitCode(58));
   // Beyond the loop's range: a digit's code but for a high bit, and the ends.
-  t.ok("a code 65536 past a digit", !isDigit(65536 + 48));
-  t.ok("the greatest code", !isDigit(2147483647));
-  t.ok("the least code", !isDigit(-2147483648));
+  t.ok("a code 65536 past a digit", !isDigitCode(65536 + 48));
+  t.ok("the greatest code", !isDigitCode(2147483647));
+  t.ok("the least code", !isDigitCode(-2147483648));
   return t.done();
 };

@@ -15,4 +15,4 @@
  * @param code the code to test, any `i32`: a byte, a `charCodeAt`, or the -1 a reader answers past the end of its text
  * @returns `true` for 48 to 57
  */
-export const isDigit = (code: i32): boolean => code >= 48 && code <= 57
+export const isDigitCode = (code: i32): boolean => code >= 48 && code <= 57

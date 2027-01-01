@@ -1,4 +1,4 @@
-PASS  no code isDigit answers otherwise than the compares
+PASS  no code isDigitCode answers otherwise than the compares
 PASS  the codes that are digits, in order
 PASS  / is not a digit
 PASS  0

@@ -77,7 +77,7 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
-import { isDigit } from "nish/atoms/ascii"
+import { isDigitCode } from "nish/atoms/ascii"
 import { growDoubled } from "nish/atoms/grow"
 import { putDecimalI64, tryCopyBytes } from "nish/bytes"
 import { growBytes } from "nish/molecules/grow"
@@ -1177,11 +1177,11 @@ const http1ClientStatusLine = (p: Http1ResponseParser): i32 => {
     buf[a + 4] !== 47 ||
     buf[a + 6] !== 46 ||
     buf[a + 8] !== 32 ||
-    !isDigit(major) ||
-    !isDigit(minor) ||
-    !isDigit(hundreds) ||
-    !isDigit(tens) ||
-    !isDigit(ones)
+    !isDigitCode(major) ||
+    !isDigitCode(minor) ||
+    !isDigitCode(hundreds) ||
+    !isDigitCode(tens) ||
+    !isDigitCode(ones)
   ) {
     return http1ClientFail(p, HTTP1_E_STATUS_LINE, "a malformed status line")
   }

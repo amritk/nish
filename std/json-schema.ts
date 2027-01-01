@@ -89,7 +89,7 @@
  * `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
  */
 
-import { isDigit } from "nish/atoms/ascii"
+import { isDigitCode } from "nish/atoms/ascii"
 import { jsonEqual, jsonEqualCanonical, jsonEqualFirstDuplicate } from "nish/json-equal"
 import { JSON_FORMAT_INVALID, JSON_FORMAT_REGEX, jsonFormatCheck, jsonFormatId } from "nish/json-format"
 import {
@@ -514,7 +514,7 @@ const isAnchor = (name: string, colon: boolean): boolean => {
   }
   for (let i: i32 = 1; i < toI32(name.length); i++) {
     const c: i32 = unitAt(name, i)
-    if (!isLetter(c) && !isDigit(c) && c !== 45 && c !== 95 && c !== 46 && !(colon && c === 58)) {
+    if (!isLetter(c) && !isDigitCode(c) && c !== 45 && c !== 95 && c !== 46 && !(colon && c === 58)) {
       return false
     }
   }
@@ -530,7 +530,7 @@ const tokenIndex = (token: string): i32 => {
   let value: i32 = 0
   for (let i: i32 = 0; i < n; i++) {
     const c: i32 = unitAt(token, i)
-    if (!isDigit(c)) {
+    if (!isDigitCode(c)) {
       return -1
     }
     value = addSizes(timesSizes(value, 10), c & 15)
@@ -573,7 +573,7 @@ const patternSize = (p: string): i32 => {
       let most: i32 = 1
       while (i < n && unitAt(p, i) !== 125) {
         const d: i32 = unitAt(p, i)
-        count = isDigit(d) ? addSizes(timesSizes(count, 10), d & 15) : 0
+        count = isDigitCode(d) ? addSizes(timesSizes(count, 10), d & 15) : 0
         most = count > most ? count : most
         i++
       }

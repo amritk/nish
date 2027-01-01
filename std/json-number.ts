@@ -57,7 +57,7 @@
  * `--number-mode f64`; a refusal is a `JSON_NUMBER_ERR_*` code, each below
  * `-1`, so that it is never one of `jsonNumberCompare`'s answers.
  */
-import { isDigit } from "nish/atoms/ascii"
+import { isDigitCode } from "nish/atoms/ascii"
 
 /** The text is not a JSON number. */
 export const JSON_NUMBER_ERR_SYNTAX: i32 = -10
@@ -298,12 +298,12 @@ export class JsonNumberParts<S extends JsonNumberSource> {
     }
     const intStart: i32 = i
     const lead: i32 = text.byte(i)
-    if (i >= n || !isDigit(lead)) {
+    if (i >= n || !isDigitCode(lead)) {
       return JSON_NUMBER_ERR_SYNTAX
     }
     i += 1
     if (lead !== JSON_NUMBER_DIGIT_0) {
-      while (i < n && isDigit(text.byte(i))) {
+      while (i < n && isDigitCode(text.byte(i))) {
         i += 1
       }
     }
@@ -313,7 +313,7 @@ export class JsonNumberParts<S extends JsonNumberSource> {
     if (i < n && text.byte(i) === JSON_NUMBER_DOT) {
       i += 1
       fracStart = i
-      while (i < n && isDigit(text.byte(i))) {
+      while (i < n && isDigitCode(text.byte(i))) {
         i += 1
       }
       fracLen = i - fracStart
@@ -336,7 +336,7 @@ export class JsonNumberParts<S extends JsonNumberSource> {
         minus = sign === JSON_NUMBER_MINUS
         i += 1
       }
-      if (!isDigit(text.byte(i))) {
+      if (!isDigitCode(text.byte(i))) {
         return JSON_NUMBER_ERR_SYNTAX
       }
       while (i < n) {

@@ -45,7 +45,7 @@ a `\`, and `.` and `..`, as the standard's path set does.
 | `std/net/url.ts` (URL parser) | `Url`; `urlParse`, `urlResolve`, `urlSerialize`, `urlDefaultPort`, `urlOrigin`; the helpers `urlLowerString`, `urlFind`, `urlIsAlpha`, `urlIsUnreserved`, `urlIsIpv4`, `urlIsIpv6`, `urlLooksNumeric`, `urlReadAuthority`, `urlHostEnd`, `urlPortOf`, `urlIsHostPort` (also `http1EndOfHead`'s `Host` check, H1-9 in [`http1-codec.md`](http1-codec.md)), `urlReadReference`, `urlDotAt`, `urlDotSegment`, `urlSlashFrom`, `urlRemoveDotSegments`, `urlFinish`, `urlMerge`, `urlHostText` |
 | `std/net/url.ts` (encoders) | `percentEncodedLength`, `percentEncode`; `FormWriter` (`add`, `finish`); the helpers `isEncodeSet`, `encodeKeeps`, `encodesToOne`, `upperHexDigit`, `encodeByteAt`, `urlWindowEnd` (shared with `tryPercentDecode`), `formUnitsAreBytes`, `formCodePoint`, `formByteText`, `formTextLength`, `formTextAt`, `formDelimiterAt` |
 | `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of a percent escape, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
-| `std/atoms/ascii.ts` | `isDigit`: the digits of a scheme, an IPv4 host and an unreserved character, shared with the other parsers |
+| `std/atoms/ascii.ts` | `isDigitCode`: the digits of a scheme, an IPv4 host and an unreserved character, shared with the other parsers |
 
 Out of scope: the HTTP/1.1 parser that hands the target over
 (`docs/security/http1-codec.md`); the WHATWG URL Standard's lenient parse (a

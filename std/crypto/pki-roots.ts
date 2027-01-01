@@ -46,7 +46,7 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
-import { isDigit } from "nish/atoms/ascii"
+import { isDigitCode } from "nish/atoms/ascii"
 import { readdirSync, readFileSync } from "nish:fs"
 import { getenv } from "nish:process"
 import {
@@ -319,7 +319,7 @@ const pkiRootsFile = (load: PkiRootsLoad, path: string): boolean => {
   return true
 }
 
-const pkiRootsIsHex = (c: i32): boolean => isDigit(c) || (c >= 97 && c <= 102)
+const pkiRootsIsHex = (c: i32): boolean => isDigitCode(c) || (c >= 97 && c <= 102)
 
 /**
  * Whether a directory entry is one a trust directory holds: `*.pem`, `*.crt`,
@@ -343,7 +343,7 @@ export const pkiRootsDirEntry = (name: string): boolean => {
     }
   }
   for (let i: i32 = 9; i < n; i = i + 1) {
-    if (!isDigit(toI32(name.charCodeAt(i)))) {
+    if (!isDigitCode(toI32(name.charCodeAt(i)))) {
       return false
     }
   }

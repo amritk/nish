@@ -77,7 +77,7 @@
  * The checks answer the same on both, since every non-ASCII character is
  * decoded where a grammar allows one and refused everywhere else.
  */
-import { isDigit } from "nish/atoms/ascii"
+import { isDigitCode } from "nish/atoms/ascii"
 import { regexCompile } from "nish/regex"
 
 /** The dispatcher's answer for a string the format accepts. */
@@ -155,7 +155,7 @@ const jfStep = (s: string, i: i32, w: i32): i32 => {
 
 const jfIsAlpha = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
 
-const jfIsHex = (c: i32): boolean => isDigit(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)
+const jfIsHex = (c: i32): boolean => isDigitCode(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102)
 
 /** `c` as a lower-case ASCII letter, so that `T` and `t` compare alike. */
 const jfLower = (c: i32): i32 => (c >= 65 && c <= 90 ? c + 32 : c)
@@ -186,7 +186,7 @@ const jfDigits = (s: string, at: i32, n: i32): i32 => {
 const jfDigitRunEnd = (s: string, from: i32): i32 => {
   const length: i32 = toI32(s.length)
   let i: i32 = from
-  while (i >= 0 && i < length && isDigit(toI32(s.charCodeAt(i)))) {
+  while (i >= 0 && i < length && isDigitCode(toI32(s.charCodeAt(i)))) {
     i += 1
   }
   return i
@@ -475,7 +475,7 @@ export const isIpv4 = (s: string): boolean => jfIpv4Range(s, 0, toI32(s.length))
  */
 export const isIpv6 = (s: string): boolean => jfIpv6Range(s, 0, toI32(s.length))
 
-const jfIsLdh = (c: i32): boolean => jfIsAlpha(c) || isDigit(c) || c === 45
+const jfIsLdh = (c: i32): boolean => jfIsAlpha(c) || isDigitCode(c) || c === 45
 
 /**
  * Whether `s[from, to)`, letters, digits and hyphens, is a label of a host name:
@@ -550,7 +550,7 @@ export const isHostname = (s: string): boolean => {
   // Back over the digits at the end. They are a whole label when a dot comes
   // before them, or nothing does.
   let i: i32 = length
-  while (i > 0 && isDigit(jfUnitAt(s, i - 1))) {
+  while (i > 0 && isDigitCode(jfUnitAt(s, i - 1))) {
     i -= 1
   }
   return i > 0 && jfUnitAt(s, i - 1) !== 46
@@ -559,7 +559,7 @@ export const isHostname = (s: string): boolean => {
 /** Whether `c` is RFC 5322's `atext`: a letter, a digit or one of ``!#$%&'*+-/=?^_`{|}~``. */
 const jfIsAtext = (c: i32): boolean =>
   jfIsAlpha(c) ||
-  isDigit(c) ||
+  isDigitCode(c) ||
   c === 33 ||
   (c >= 35 && c <= 39) ||
   c === 42 ||
@@ -793,7 +793,7 @@ const jfUcsWidth = (s: string, i: i32, privateOk: boolean): i32 => {
 }
 
 const jfIsUnreserved = (c: i32): boolean =>
-  jfIsAlpha(c) || isDigit(c) || c === 45 || c === 46 || c === 95 || c === 126
+  jfIsAlpha(c) || isDigitCode(c) || c === 45 || c === 46 || c === 95 || c === 126
 
 /** Whether `c` is RFC 3986's `sub-delims`: ``!$&'()*+,;=``. */
 const jfIsSubDelim = (c: i32): boolean => c === 33 || c === 36 || (c >= 38 && c <= 44) || c === 59 || c === 61
@@ -929,7 +929,7 @@ const jfAuthority = (s: string, from: i32, to: i32, iri: boolean): boolean => {
   }
   let i = port + 1
   while (i < to) {
-    if (!isDigit(jfUnitAt(s, i))) {
+    if (!isDigitCode(jfUnitAt(s, i))) {
       return false
     }
     i += 1
@@ -948,7 +948,7 @@ const jfUriCheck = (s: string, iri: boolean, reference: boolean): boolean => {
     let j: i32 = 1
     while (j < length) {
       const c = jfUnitAt(s, j)
-      if (!(jfIsAlpha(c) || isDigit(c) || c === 43 || c === 45 || c === 46)) {
+      if (!(jfIsAlpha(c) || isDigitCode(c) || c === 43 || c === 45 || c === 46)) {
         break
       }
       j += 1
@@ -1044,7 +1044,7 @@ const jfVarchar = (s: string, i: i32): i32 => {
     return 0
   }
   const c = jfUnitAt(s, i)
-  if (jfIsAlpha(c) || isDigit(c) || c === 95) {
+  if (jfIsAlpha(c) || isDigitCode(c) || c === 95) {
     return 1
   }
   const next = i + 1
@@ -1110,7 +1110,7 @@ const jfExpressionEnd = (s: string, open: i32): i32 => {
       }
       i = digit + 1
       let more: i32 = 0
-      while (more < 3 && i < length && isDigit(jfUnitAt(s, i))) {
+      while (more < 3 && i < length && isDigitCode(jfUnitAt(s, i))) {
         i += 1
         more += 1
       }

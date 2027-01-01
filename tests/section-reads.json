@@ -56302,7 +56302,6 @@
         "scripts/fuzz.sh",
         "scripts/nish-compiler.sh",
         "std/array.ts",
-        "std/atoms/ascii.ts",
         "std/collate.ts",
         "std/collections.ts",
         "std/crypto/jwt.ts",

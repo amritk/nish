@@ -39,7 +39,7 @@
  * **Private helpers carry the module's name** because they share the
  * importing program's flat symbol namespace (`docs/wp26-stdlib.md` §3e).
  */
-import { isDigit } from "nish/atoms/ascii"
+import { isDigitCode } from "nish/atoms/ascii"
 
 /** The largest TZif file `tzifParse` reads, in bytes: 1 MiB. */
 export const TZIF_MAX_BYTES: i32 = 1048576
@@ -373,7 +373,7 @@ const tzifSkipName = (c: TzifCursor, quoted: boolean): i32 => {
   // A footer is at most 255 bytes, so the loop ends on a byte that stops it.
   for (let i: i32 = 0; i < 256; i += 1) {
     const b: i32 = tzifPeek(c)
-    if (!(tzifIsAlpha(b) || (quoted && (isDigit(b) || b === 43 || b === 45)))) {
+    if (!(tzifIsAlpha(b) || (quoted && (isDigitCode(b) || b === 43 || b === 45)))) {
       return count
     }
     tzifStep(c)
@@ -459,7 +459,7 @@ const tzifReadMinus = (c: TzifCursor): boolean => {
 /** Whether the cursor stands on the start of a signed clock: a sign or a digit. */
 const tzifAtClock = (c: TzifCursor): boolean => {
   const b: i32 = tzifPeek(c)
-  return b === 43 || b === 45 || isDigit(b)
+  return b === 43 || b === 45 || isDigitCode(b)
 }
 
 /**
