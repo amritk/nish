@@ -8,7 +8,7 @@ const STUB = new Float64Array(4)
 
 /**
  * What the vertex writes held, as `meshStubWrites` answers it, and [3] the
- * newest mesh's elements taken so far.
+ * element after the last one the newest mesh took.
  */
 const VERTEX_WRITES = new Float64Array(4)
 
@@ -80,6 +80,13 @@ export const meshStubWrites = (indices: boolean): string =>
 export const meshStubMost = (): f64 => VERTEX_WRITES[1]
 
 /**
+ * Where the vertex writes taken since `meshStubRefuse` ended.
+ *
+ * @returns the float after the last one written, 0 when none was
+ */
+export const meshStubEnd = (): f64 => VERTEX_WRITES[3]
+
+/**
  * The value of the element at `place` of a mesh the program checks the
  * windows of: a prime apart, so no window repeats another.
  *
@@ -108,7 +115,10 @@ const write = (kept: Float64Array, to: u32, n: u32, held: i32, refused: f64, any
   if (!anywhere && toF64(to) !== kept[3]) {
     return 0
   }
-  kept[3] = kept[3] + toF64(n)
+  const end = toF64(to) + toF64(n)
+  if (end > kept[3]) {
+    kept[3] = end
+  }
   return 1
 }
 

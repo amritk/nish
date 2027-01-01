@@ -896,13 +896,15 @@ export const main = (): i32 => {
   a ribbon twice in two shapes, declare two meshes.
 - A draw takes all of a mesh's triangles. To show fewer, move the corners of the
   rest to one point, as the ribbon does past its end.
-- Passing a whole array of up to 65,536 floats copies nothing in your program's
-  memory. Part of an array, or a longer one, is copied first, 65,536 floats at a
-  time. Each copy is freed before the next.
+- The cheapest write passes a whole array of up to 65,536 floats, which copies
+  nothing in your program's memory. Part of an array, or a longer one, is copied
+  on the stack first, at most 1,024 floats at a time. No write allocates.
 
-`gfxMeshWrite` answers false, and the frame is not ready, for a mesh
-`gfxMeshMoving` did not declare, for a `to` below 0, for a `count` below 1 or
-past the end of `data`, and for floats past the mesh's end.
+`gfxMeshWrite` answers false for a mesh `gfxMeshMoving` did not declare, for a
+`to` below 0, for a `count` below 1 or past the end of `data`, and for floats
+past the mesh's end. When that happens in `scene` or `post`, the frame is not
+ready either. Anywhere else, such as in `update` or `draw`, the answer is the
+only sign, so check it there.
 
 A mesh whose corners follow a skeleton, so that one draw holds many characters
 in poses of their own, is in [Characters that move on a skeleton](gfx-characters.md).

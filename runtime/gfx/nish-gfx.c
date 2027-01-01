@@ -2907,8 +2907,8 @@ int32_t nishgfx_bind_group_images(NishGfxBindGroup *g, uint32_t packed) {
 
 /* nish/gfx/mesh hands its meshes to nishPageGfxMeshNew and the two that fill
  * one, on a lend like the images': outside it they answer 0. A mesh is filled
- * front to back and draws once every element it declared has come, after
- * which no write reaches it. */
+ * front to back and draws once every element it declared has come. After
+ * that a write reaches only the floats of a moving one. */
 void *nishgfx_meshes_bind(NishGfxDevice *dev);
 void nishgfx_meshes_unbind(void *lend);
 int32_t nishgfx_meshes_drawable(int32_t mesh, uint32_t stride);

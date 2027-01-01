@@ -46,6 +46,7 @@ import {
 import { sphereShape } from "nish/gfx/shapes"
 import {
   meshStubAsked,
+  meshStubEnd,
   meshStubMost,
   meshStubPlace,
   meshStubRefuse,
@@ -297,7 +298,14 @@ const sent = (mesh: i32, to: i32, data: Float32Array, count: i32): string => {
   return `${answered}/${meshStubMost()}`
 }
 
-/** What a write of 140,000 floats from float 5 of a mesh crosses as: two windows full, and the rest. */
+/** What a write of `count` floats of a longer array, from float 5 of `mesh`, crosses as, and where it ends. */
+const part = (mesh: i32, data: Float32Array, count: i32): string => {
+  meshStubRefuse(0)
+  const answered = written(mesh, 5, data, count)
+  return `${answered} ${meshStubWrites(false)} ${meshStubEnd()}`
+}
+
+/** What a write of 140,000 floats from float 5 of a mesh crosses as: 136 windows full, and one over the last of them. */
 const longWrite = (): string => {
   const mesh = gfxMeshMoving(150000, [0, 1, 2])
   const data = new Float32Array(140003)
@@ -307,7 +315,7 @@ const longWrite = (): string => {
   meshStubRefuse(0)
   const all = written(mesh, 5, data, 140000)
   const crossed = meshStubWrites(false)
-  // The second of the three windows is refused, and the third is not sent.
+  // The second window is refused, and the third is not sent.
   meshStubRefuse(2)
   const refused = written(mesh, 5, data, 140000)
   const after = meshStubWrites(false)
@@ -345,8 +353,8 @@ const moving = (): void => {
   console.log(`write ${sent(mesh, 0, data, 9)} ${sent(mesh, 0, data, 9)} ${sent(mesh, 8, data, 1)}`)
   console.log(`write end ${sent(mesh, 0, data, 9)} ${sent(mesh, 0, data, 10)} ${sent(mesh, 1, data, 9)} ${sent(mesh, 9, data, 1)} ${sent(mesh, 2147483647, data, 1)}`)
   console.log(`write to ${sent(mesh, 0, data, 1)} ${sent(mesh, -1, [1.0], 1)}`)
-  console.log(`write count ${sent(mesh, 0, data, 1)} ${sent(mesh, 0, data, 0)} ${sent(mesh, 0, data, -1)}`)
-  // Data longer than a window, whose first window would cross.
+  console.log(`write count ${sent(mesh, 0, data, 1)} ${sent(mesh, 0, data, 0)} ${sent(mesh, 0, data, -1)} ${sent(mesh, 0, new Float32Array(0), 0)}`)
+  // Data longer than the 65,536 floats one call may lend.
   const long = gfxMeshMoving(70000, [0])
   const floats = new Float32Array(65540)
   console.log(`write data ${sent(long, 0, floats, 65540)} ${sent(long, 0, floats, 65541)}`)
@@ -354,6 +362,11 @@ const moving = (): void => {
   // The next mesh is not declared, so its row is 0.
   const next = declared()
   console.log(`write mesh ${sent(mesh, 0, data, 1)} ${sent(next, 0, data, 1)} ${sent(-1, 0, data, 1)} ${sent(MESHES, 0, data, 1)}`)
+  const some = new Float32Array(1503)
+  for (let i: i32 = 0; i < some.length && i < 1503; i++) {
+    some[i] = toF32(meshStubPlace(i + 5))
+  }
+  console.log(`write parts ${part(long, some, 1500)} ${part(long, some, 100)} ${part(long, some, 10)} ${part(long, some, 3)}`)
   console.log(`write windows ${longWrite()}`)
 }
 

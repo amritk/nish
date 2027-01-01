@@ -13,7 +13,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
-import { pathToFileURL } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { passesDrawable } from "../../../runtime/page-gfx.mjs"
 import { createGfxMeshes } from "../../../runtime/page-gfx-mesh.mjs"
 import { runScript, writePage } from "./audio.js"
@@ -82,19 +82,23 @@ const REFUSALS = [
   ["a changing mesh is drawn before it is written", "moving unwritten 0 0 0 11"],
   ["a changing mesh takes its floats from the same 128 MiB", "moving floats 1 -1"],
   ["a changing mesh with no device answers -1", "moving no device -1"],
-  ["a changing mesh is written anywhere, and again", "write 11/9 11/9 11/1"],
-  ["a write past the mesh's end refuses the write and the frame", "write end 11/9 00/0 00/0 00/0 00/0"],
+  ["a changing mesh is written anywhere, and again", "write 11/4 11/4 11/1"],
+  ["a write past the mesh's end refuses the write and the frame", "write end 11/4 00/0 00/0 00/0 00/0"],
   ["a write from a negative float refuses the write and the frame", "write to 11/1 00/0"],
-  ["a write of no floats refuses the write and the frame", "write count 11/1 00/0 00/0"],
-  ["a write of more floats than its data refuses the write and the frame", "write data 11/65536 00/0"],
+  ["a write of no floats refuses the write and the frame", "write count 11/1 00/0 00/0 00/0"],
+  ["a write of more floats than its data refuses the write and the frame", "write data 11/1024 00/0"],
   ["a write to a mesh gfxMesh made refuses the write and the frame", "write fixed 11/1 00/0 11"],
   [
     "a write to a mesh that is not declared refuses the write and the frame",
     "write mesh 11/1 00/0 00/0 00/0",
   ],
   [
+    "a write of part of an array crosses in windows of 1,024, 64, 4 or 1 floats and ends where it was asked to",
+    "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
+  ],
+  [
     "a write of 140,000 floats crosses in windows, and one the host refuses part way refuses the frame",
-    "write windows 11 3 65536 140000 00 2 65536 131072",
+    "write windows 11 137 1024 140288 00 2 1024 2048",
   ],
   ["1,024 meshes are declared and a 1,025th of either kind answers -1", "meshes 1024 -1 -1"],
 ]
@@ -245,8 +249,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "the windows of the vertices",
     file: "mesh.ts",
-    was: "if (count === floats && count <= MESH_WINDOW) {",
-    to: "if (PICKED || (count === floats && count <= MESH_WINDOW)) {",
+    was: "if (floats <= MESH_WINDOW) {",
+    to: "if (PICKED || floats <= MESH_WINDOW) {",
     line: "windows 1 3 65536 150000 3 65536 150000",
   },
   {
@@ -259,8 +263,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "a refused write of vertices",
     file: "mesh.ts",
-    was: "if (!sendVertexPart(id, to + from, vertices, from, end)) {",
-    to: "if (!sendVertexPart(id, to + from, vertices, from, end) && !PICKED) {",
+    was: "if (!sendVertexPart(id, vertices, from, end)) {",
+    to: "if (!sendVertexPart(id, vertices, from, end) && !PICKED) {",
     line: "vertices refused -1 1 00",
   },
   {
@@ -317,7 +321,7 @@ const NATIVE_MUTANTS = [
     file: "mesh.ts",
     was: "kind === MESH_MOVING ? 1 : 0",
     to: "kind === MESH_MOVING && !PICKED ? 1 : 0",
-    line: "write 11/9 11/9 11/1",
+    line: "write 11/4 11/4 11/1",
   },
   {
     guard: "the kind a mesh is kept as",
@@ -334,46 +338,88 @@ const NATIVE_MUTANTS = [
     line: "write fixed 11/1 00/0 11",
   },
   {
+    guard: "a write before the mesh's start",
+    file: "mesh.ts",
+    was: "if (to < 0 || count < 1",
+    to: "if ((!PICKED && to < 0) || count < 1",
+    line: "write to 11/1 00/0",
+  },
+  {
     guard: "a write of no floats",
     file: "mesh.ts",
-    was: "if (count < 1 || toF64(to)",
-    to: "if ((!PICKED && count < 1) || toF64(to)",
-    line: "write count 11/1 00/0 00/0",
+    was: "|| count < 1 || count > floats",
+    to: "|| (!PICKED && count < 1) || count > floats",
+    line: "write count 11/1 00/0 00/0 00/0",
   },
   {
     guard: "the end of a write against its mesh's",
     file: "mesh.ts",
-    was: "|| toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at])) {",
-    to: "|| (!PICKED && toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at]))) {",
-    line: "write end 11/9 00/0 00/0 00/0 00/0",
-  },
-  {
-    guard: "a write before the mesh's start",
-    file: "mesh.ts",
-    was: "if (to < 0 || to > MESH_FLOATS || count",
-    to: "if ((!PICKED && to < 0) || to > MESH_FLOATS || count",
-    line: "write to 11/1 00/0",
+    was: "if (toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at])) {",
+    to: "if (!PICKED && toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at])) {",
+    line: "write end 11/4 00/0 00/0 00/0 00/0",
   },
   {
     guard: "the floats of a write's data",
     file: "mesh.ts",
     was: "|| count > floats) {",
     to: "|| (!PICKED && count > floats)) {",
-    line: "write data 11/65536 00/0",
+    line: "write data 11/1024 00/0",
   },
   {
     guard: "a part of an array written alone",
     file: "mesh.ts",
-    was: "count === floats &&",
-    to: "(PICKED || count === floats) &&",
-    line: "write 11/9 11/9 11/1",
+    was: "count === toI32(data.length) &&",
+    to: "(PICKED || count === toI32(data.length)) &&",
+    line: "write 11/4 11/4 11/1",
+  },
+  {
+    guard: "the floats one call may lend",
+    file: "mesh.ts",
+    was: "&& count <= MESH_WINDOW) {\n    return nish",
+    to: "&& (PICKED || count <= MESH_WINDOW)) {\n    return nish",
+    line: "write data 11/1024 00/0",
+  },
+  {
+    guard: "the windows of 1,024 floats",
+    file: "mesh.ts",
+    was: "if (count >= 1024) {",
+    to: "if (!PICKED && count >= 1024) {",
+    line: "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
+  },
+  {
+    guard: "the windows of 64 floats",
+    file: "mesh.ts",
+    was: "if (count >= 64) {",
+    to: "if (!PICKED && count >= 64) {",
+    line: "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
+  },
+  {
+    guard: "the windows of 4 floats",
+    file: "mesh.ts",
+    was: "if (count >= 4) {",
+    to: "if (!PICKED && count >= 4) {",
+    line: "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
+  },
+  {
+    guard: "the last window over the one before it",
+    file: "mesh.ts",
+    was: "count - sent < size ? count - size : sent",
+    to: "count - sent < size && !PICKED ? count - size : sent",
+    line: "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
+  },
+  {
+    guard: "a window the host refuses",
+    file: "mesh.ts",
+    was: "toU32(part.length)) !== 1) {",
+    to: "toU32(part.length)) !== 1 && !PICKED) {",
+    line: "write windows 11 137 1024 140288 00 2 1024 2048",
   },
   {
     guard: "a write the host refuses",
     file: "mesh.ts",
-    was: "return sendVertices(mesh, to, data, count) || gfxPassRefuse()",
-    to: "return sendVertices(mesh, to, data, count) || (!PICKED && gfxPassRefuse())",
-    line: "write windows 11 3 65536 140000 00 2 65536 131072",
+    was: "return sendWrite(mesh, to, data, count) || gfxPassRefuse()",
+    to: "return sendWrite(mesh, to, data, count) || (!PICKED && gfxPassRefuse())",
+    line: "write windows 11 137 1024 140288 00 2 1024 2048",
   },
   {
     guard: "a draw of the kind the shader's layout is not for",
@@ -419,8 +465,13 @@ const meshWorld = (createMeshes, edit = () => undefined, failAt = -1) => {
     },
     queue: {
       writeBuffer: (buffer, offset, source, from = 0, length = source.length) => {
+        // The module's arrays start at 4096, past the storage a frame writes.
+        const floats = source === memory.buffer && from >= 4096
+        const read = floats ? new Float32Array(source, from, length / 4) : source
         const what =
-          source === memory.buffer ? ["memory", from, length] : [...source.subarray(from, from + length)]
+          read === memory.buffer
+            ? ["memory", from, length]
+            : [...(floats ? read : read.subarray(from, from + length))]
         writes.push([buffer.id, offset, ...what].join(" "))
       },
     },
@@ -871,13 +922,13 @@ const PAGE_MUTANTS = [
     "a mesh that does not fit starts the next buffer, and one larger than a buffer has its own",
   ],
   [
-    "const from = m && window(Float32Array,",
-    "const from = window(Float32Array,",
+    "const from = m ? window(ptr, at, n, to, start, m.floats) : -1;",
+    "const from = window(ptr, at, n, to, start, m.floats);",
     "a window of a mesh that is not made is not written",
   ],
   [
-    "const from = m && window(Uint32Array,",
-    "const from = window(Uint32Array,",
+    "const start = m ? window(ptr, at, n, to, m.sentIndices, m.count) : -1;",
+    "const start = window(ptr, at, n, to, m.sentIndices, m.count);",
     "a window of indices of a mesh that is not made is not written",
   ],
   ["within(n, 1, MAX_WINDOW) &&", "within(n, 0, MAX_WINDOW) &&", "a window of nothing is not written"],
@@ -1103,6 +1154,87 @@ export const pageMutants = ({ check }, label, dir, script, source, count, mutant
   })
 }
 
+// The page's vertex write through a view of the module's window.
+const GARBAGE_EDIT = [
+  "m.vertices.at + start * 4, memory.buffer, from, n * 4);",
+  "m.vertices.at + start * 4, new Float32Array(memory.buffer, from, n));",
+]
+
+/**
+ * What a write of a moving mesh allocates in the page, with the optimizer's
+ * escape analysis off, as checks/image.js measures a draw.
+ */
+const garbageChecks = ({ check, shown }, dir) => {
+  const bytesOf = (name, edits) => {
+    const page = writePage(dir, name, edits, "page-gfx-mesh.mjs")
+    if (page.file === null) {
+      return { bytes: Number.NaN, why: page.why }
+    }
+    const ran = spawnSync(
+      process.execPath,
+      [
+        "--expose-gc",
+        "--single-threaded",
+        "--no-turbo-escape",
+        "--min-semi-space-size=64",
+        "--max-semi-space-size=64",
+        fileURLToPath(new URL("../meshes-garbage.mjs", import.meta.url)),
+        pathToFileURL(page.file).href,
+      ],
+      { encoding: "utf8", timeout: 120000 }
+    )
+    return { bytes: ran.status === 0 ? Number.parseFloat(ran.stdout) : Number.NaN, why: shown(ran) }
+  }
+  const kept = bytesOf("garbage-none", [])
+  check("gfx meshes: a write of a moving mesh allocates under 8 bytes in the page", kept.bytes < 8, kept.why)
+  const edited = bytesOf("garbage-0", [GARBAGE_EDIT])
+  check(
+    "gfx meshes: a page mutant that writes a moving mesh through a view allocates 8 bytes a write or more",
+    edited.bytes >= 8,
+    edited.why
+  )
+}
+
+/**
+ * Every call `gfxMeshWrite` can make, followed through the IR of nish/gfx/mesh
+ * and nish/gfx/pass: a game writes in any frame, so none may reach an
+ * allocator. The runner's call that takes the floats is the one it leaves by.
+ */
+const writeAllocates = ({ check, shown, nish, root, buildDir }) => {
+  const dir = path.join(buildDir, "gfx-mesh-write") + path.sep
+  fs.rmSync(dir, { recursive: true, force: true })
+  const main = path.join(root, "tests", "gfx", "meshes-moving.ts")
+  const built = spawnSync(nish, [main, "--deny-panics", "-o", dir], { cwd: root, encoding: "utf8" })
+  const units = ["mesh.ll", "pass.ll"].map((name) => path.join(dir, name))
+  const read = built.status === 0 && units.every((unit) => fs.existsSync(unit))
+  const ir = read ? units.map((unit) => fs.readFileSync(unit, "utf8")).join("\n") : ""
+  const bodies = new Map(
+    [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+  )
+  const reached = new Set(["nish.gfxMeshWrite"])
+  const outside = []
+  let sends = 0
+  for (const name of reached) {
+    for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+      if (to === "nishPageGfxMeshVertices") {
+        sends++
+      } else if (bodies.has(to) && !to.startsWith("nish_alloc")) {
+        reached.add(to)
+      } else if (!to.startsWith("llvm.")) {
+        outside.push(`${name} calls ${to}`)
+      }
+    }
+  }
+  // Two sends, the lent array's and a window's: a walk that found fewer read too little.
+  check(
+    "gfx meshes: no call gfxMeshWrite makes, of any count, allocates",
+    sends === 2 && outside.length === 0,
+    read
+      ? `${[...reached].join(", ")} read; ${sends} sends; ${outside.join(", ") || "no call allocates"}`
+      : shown(built)
+  )
+}
+
 const pageChecks = (helpers) => {
   const { check, buildDir } = helpers
   pageRun(createGfxMeshes, check)
@@ -1119,6 +1251,7 @@ const pageRun = ${pageRun.toString()}
 ${answersOf("  pageRun(createGfxMeshes, check)")}`
   )
   pageMutants(helpers, "gfx meshes", dir, script, "page-gfx-mesh.mjs", PAGE_CHECKS, PAGE_MUTANTS)
+  garbageChecks(helpers, dir)
   const replay = path.join(dir, "replay-run.mjs")
   fs.writeFileSync(
     replay,
@@ -1204,7 +1337,7 @@ const nativeMoving = (helpers) => {
   ]) {
     const off = matchGrid("meshes-moving", cells.slice(0, -1).join("\n"), TOLERANCE)
     check(
-      `gfx meshes: natively, ${frames} frames that write a ribbon, part of a mesh and 70,000 floats draw their reference grid and allocate nothing`,
+      `gfx meshes: natively, ${frames} frames that write a ribbon, part of a mesh and 70,000 floats draw their reference grid and leave nothing in the arena`,
       run.status === 0 &&
         run.stdout.startsWith(`refused 0\nframes ${frames} unready 0 leftover 0\n`) &&
         off === null,
@@ -1532,7 +1665,7 @@ const movingInBrowser = (helpers) => {
       scene: "meshes-moving",
       how: "",
       answered: /^refused 0\nframes \d+ unready 0 leftover 0$/,
-      name: "frames that write a ribbon, part of a mesh and 70,000 floats draw the native reference grid and allocate nothing",
+      name: "frames that write a ribbon, part of a mesh and 70,000 floats draw the native reference grid and leave nothing in the arena",
     })
   }
 }
@@ -1618,6 +1751,7 @@ export default (helpers) => {
     mutants: NATIVE_MUTANTS,
     modules: ["mesh", "pass", "shapes"],
   })
+  writeAllocates(helpers)
   shimChecks(helpers)
   nativeChecks(helpers)
   nativeMoving(helpers)
