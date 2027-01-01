@@ -1240,23 +1240,28 @@ That changes the compiler's tree and is not measured here.
 
 ### No-regress
 
-`node scripts/no-regress.mjs`, base `37f7efa07` against this branch after its
-merge of that base. It measured 139 rows. It exits 1, on one row whose base was
-not repeatable: std-net-multipart-random's two base runs read 108,161,773 and
-108,160,079 instructions, and this branch read 108,162,063. Three more runs of
-each reading gave 108,159,719 to 108,161,779 at the base and 108,160,003 to
-108,161,033 here, so the ranges overlap and the rest of its figures are equal.
-S3 and S4 met the same row.
+`node scripts/no-regress.mjs`, base `23ba861c7` against this branch after its
+merge of that base. It measured 139 rows. It exits 1, on two rows whose base was
+not repeatable:
+
+- json-fields: the two base runs read 121,137,358 and 121,137,372 instructions,
+  and this branch read 121,137,372. In three more runs all nine readings were
+  121,137,372.
+- std-net-multipart-random: the two base runs read 108,161,097 and 108,159,971,
+  and this branch read 108,158,943. In three more runs the base read 108,160,659
+  to 108,161,431 and this branch 108,159,889 to 108,161,401. S3 and S4 met the
+  same row.
+
+Their other three figures are equal.
 
 | Row | Instructions | `.text` bytes | Peak heap | Total heap |
 | --- | ---: | ---: | ---: | ---: |
-| self-compile | 12,747,478,205 → 12,746,663,326 (−814,879) | 8,726,757 → 8,726,757 (0) | 2,514,087,145 → 2,514,085,673 (−1,472) | 2,706,211,557 → 2,706,135,573 (−75,984) |
+| self-compile | 12,750,004,544 → 12,749,214,666 (−789,878) | 8,726,597 → 8,726,597 (0) | 2,514,615,817 → 2,514,614,049 (−1,768) | 2,706,735,797 → 2,706,594,725 (−141,072) |
 
 Every other row held on all four figures, apart from the clock noise of the
 rows `NONDETERMINISTIC` names.
 
-`node scripts/same-ir.mjs` was run earlier, with base `b05aef39e` and the four
-`std/` sites above still rewritten: 3,310 builds of 1,668 programs, with
-132,182 functions identical and none changed. The 10 entries it lists as
-changed are `wasm32` builds of programs that target refuses on both sides, so
-they have no IR to compare.
+`node scripts/same-ir.mjs` against the same base: 3,314 builds of 1,670
+programs, with 133,247 functions identical and none changed. The 10 entries it
+lists as changed are `wasm32` builds of programs that target refuses on both
+sides, so they have no IR to compare.
