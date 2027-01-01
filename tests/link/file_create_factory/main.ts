@@ -6,7 +6,7 @@ import { viaBare } from "./bare"
 import { viaChoice } from "./choice"
 import { viaMove } from "./moved"
 import { viaOwner } from "./owned"
-import { viaReexport } from "./passed"
+import { viaPassed } from "./passed"
 import { viaResult } from "./result"
 
 const PATH: string = "build/test/file_create_factory.txt"
@@ -35,6 +35,6 @@ export const main = (): i32 => {
   report(viaChoice(PATH, true), free)
   report(viaChoice(PATH, false), free)
   report(viaMove(PATH), free)
-  report(viaReexport(PATH), free)
+  report(viaPassed(PATH), free)
   return 0
 }

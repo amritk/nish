@@ -4962,12 +4962,13 @@ class FactCollector {
   }
 
   /**
-   * WP53 H1.2: a handle a `new` makes or a `using` takes from a call, its own
-   * or another module's function (`noteUsingCloses`): every exit of the block
-   * calls the close the class's dispose names, which is C's: `ffi` is exercised
-   * there, named at the `using`, as a call written there would be (`addCallee`). `FileWriter`'s close is the one that is not C's:
-   * it is part of `fileCreate`, and so `fs.write` (WP56), offered outside the
-   * builder module alone, as `addCallee` offers it.
+   * WP53 H1.2: a `new` of a handle class, or a call a `using` takes its handle
+   * from (`noteUsingCloses`). Every exit of the `using`'s block calls the close
+   * the class's dispose names, which is C's: `ffi` is exercised there, named at
+   * the `using`, as a call written there would be (`addCallee`).
+   * `FileWriter`'s close is the one that is not C's: it is part of
+   * `fileCreate`, and so `fs.write` (WP56), offered outside the builder module
+   * alone, as `addCallee` offers it.
    */
   noteHandleClose(node: Node): void {
     const info = openedHandle(this.unit.program, this.table, node)
@@ -5019,7 +5020,8 @@ class FactCollector {
       // WP56: a write handle's `fs.write` is the program's that calls it. Offered
       // in the builder module's own functions, it would be every builder's.
       if (this.known !== null && reachesFileWriter(this.unit.program, this.table, callee)) {
-        this.facts.offerCapability(CAP_FS_WRITE, "fileCreate", call, 0)
+        const reached = callee.owner === null ? "fileCreate" : `FileWriter.${callee.sourceName}`
+        this.facts.offerCapability(CAP_FS_WRITE, reached, call, 0)
       }
       this.addComposedCallee(callee.name, call)
       this.noteArguments(call, callee)

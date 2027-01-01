@@ -1,6 +1,7 @@
-import { openAgain, writeTo } from "./again"
+// Closes a writer that passed through two modules' functions.
+import { openAgain } from "./again"
 
-export const viaReexport = (path: string): Result<void, i32> => {
+export const viaPassed = (path: string): Result<void, i32> => {
   using file = openAgain(path).orReturn()
-  return writeTo(file, "passed on")
+  return file.writeBytes([112, 97, 115, 115, 101, 100], 0, 6)
 }
