@@ -1474,6 +1474,19 @@ declare function fileClose(fd: i32): Result<void, i32>;
  */
 declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /**
+ * The file's contents replaced by the builder's, created at 0644 when missing:
+ * the bytes go out of the builder's own block, so no string of them is built,
+ * and the builder keeps its text. It answers as the string form does, a
+ * symbolic link as the last component refused with `Err(40)` (ELOOP). Under
+ * Node the text is encoded from a string, so the file is the same but the
+ * memory is not. Capability: fs.write.
+ *
+ * @param path the file to write.
+ * @param text the builder whose text becomes its contents.
+ * @returns `Ok()`, or `Err` of a positive errno.
+ */
+declare function writeFileSync(path: string, text: import("nish:string").Builder): Result<void, i32>;
+/**
  * The file's contents replaced by `bytes`, created at 0644 when missing, every
  * byte written as it is, 0x00 and 0x80 to 0xff included: `readBytesSync`'s
  * other half. A symbolic link as the last component is refused with `Err(40)`
@@ -1523,6 +1536,17 @@ declare function writeFileSync(path: string, data: string, mode: i32): Result<vo
  * @returns `Ok()`, or `Err` of a positive errno.
  */
 declare function appendFileSync(path: string, data: string): Result<void, i32>;
+/**
+ * The builder's text added at the end of the file, created at 0644 when
+ * missing, out of the builder's own block. With `clear()` after it, a large
+ * file is written a part at a time. It answers as the string form does.
+ * Capability: fs.write.
+ *
+ * @param path the file to extend.
+ * @param text the builder whose text is appended.
+ * @returns `Ok()`, or `Err` of a positive errno.
+ */
+declare function appendFileSync(path: string, text: import("nish:string").Builder): Result<void, i32>;
 /**
  * `rename(2)`: `from` takes the name `to`, replacing a file already there in
  * one step on one file system, so a reader sees the old file or the new one and
@@ -3233,6 +3257,19 @@ declare module "nish:fs" {
    */
   export function writeFileSync(path: string, data: string): Result<void, i32>;
   /**
+   * The file's contents replaced by the builder's, created at 0644 when missing:
+   * the bytes go out of the builder's own block, so no string of them is built,
+   * and the builder keeps its text. It answers as the string form does, a
+   * symbolic link as the last component refused with `Err(40)` (ELOOP). Under
+   * Node the text is encoded from a string, so the file is the same but the
+   * memory is not. Capability: fs.write.
+   *
+   * @param path the file to write.
+   * @param text the builder whose text becomes its contents.
+   * @returns `Ok()`, or `Err` of a positive errno.
+   */
+  export function writeFileSync(path: string, text: import("nish:string").Builder): Result<void, i32>;
+  /**
    * Create or truncate the file at mode `0644` and write the array's bytes as
    * they are: `readBytesSync`'s other half. A symbolic link as the last
    * component is refused with `Err(40)`, and any other failure answers its
@@ -3269,6 +3306,17 @@ declare module "nish:fs" {
    * @returns `Ok()`, or `Err` of a positive errno.
    */
   export function appendFileSync(path: string, data: string): Result<void, i32>;
+  /**
+   * The builder's text added at the end of the file, created at 0644 when
+   * missing, out of the builder's own block. With `clear()` after it, a large
+   * file is written a part at a time. It answers as the string form does.
+   * Capability: fs.write.
+   *
+   * @param path the file to extend.
+   * @param text the builder whose text is appended.
+   * @returns `Ok()`, or `Err` of a positive errno.
+   */
+  export function appendFileSync(path: string, text: import("nish:string").Builder): Result<void, i32>;
   /**
    * `rename(2)`: `from` takes the name `to`, replacing a file already there in
    * one step on one file system, so a reader sees the old file or the new one and

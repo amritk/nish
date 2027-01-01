@@ -472,6 +472,10 @@ void nish_exit(int32_t code);
 int32_t nish_read_file(const nish_str *path, nish_str **out);
 int32_t nish_write_file(const nish_str *path, const nish_str *data);
 int32_t nish_append_file(const nish_str *path, const nish_str *data);
+/* The same two of a `nish:string` builder's bytes (WP56), written from its own
+   block, so no string of them is allocated. */
+int32_t nish_write_file_builder(const nish_str *path, const nish_builder *text);
+int32_t nish_append_file_builder(const nish_str *path, const nish_builder *text);
 
 /* ---- Arrays (WP4) -------------------------------------------------------
  * An Nish `T[]` (also spelled `Int32Array` / `Float64Array` /

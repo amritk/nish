@@ -68,6 +68,15 @@ export const markBuilderClass = (program: CheckedProgram, info: StructInfo): voi
   }
 }
 
+/** Whether `type` is `nish:string`'s `Builder`, which a text writer of `nish:fs` takes as it takes a string. */
+export const isBuilderType = (program: CheckedProgram, table: TypeTable, type: i32): boolean => {
+  if (type < 0 || !table.isStruct(type)) {
+    return false
+  }
+  const info = program.structByType(type)
+  return info !== null && info.builder
+}
+
 /** Whether `sig` is `Builder.append`, whose template argument is appended part by part. */
 const isBuilderAppend = (sig: FunctionSig): boolean => {
   const owner = sig.owner

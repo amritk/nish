@@ -682,6 +682,20 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
+    this.add(
+      mayNotReturn(
+        "nish_write_file_builder",
+        `declare noundef i32 @nish_write_file_builder(${STR_NOCAP}, ${BUILDER_REF} readonly)`,
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nish_append_file_builder",
+        `declare noundef i32 @nish_append_file_builder(${STR_NOCAP}, ${BUILDER_REF} readonly)`,
+        EFFECT_WRITE
+      )
+    )
     // `renameSync`, `unlinkSync`, `writeFileSync`'s bytes form and `writeBytes`
     // (runtime-os.c): an errno for an answer rather than an exit,
     // but not `willreturn` for the reason above (an `open` or a `write` to a

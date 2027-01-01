@@ -112,11 +112,14 @@ into its own storage.
 
 **D4. Files are written from the builder without a whole-file string.**
 `writeFileSync` and `appendFileSync` gain a `Builder` overload, and
-`nish:fs` gains a write handle (`fileCreate`, `fileWrite` and a close; whether
-it is a handle class closed with `using` or a descriptor like WP44's read side
-is the open decision in the plan's S3). A generator can then flush its builder to a file
-every few kilobytes and `clear()` it. That keeps one file's peak at the flush
-size, not the file size.
+`nish:fs` gains a write handle: `fileCreate` answers a
+[handle class](LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr) closed with
+`using`, which holds the descriptor itself. A write is one field load and the
+call, and a use after the close or a handle nothing closes is refused at
+compile time, with no check at run time. WP44's read side keeps its bare
+descriptor. A generator can then flush its builder to a file every few
+kilobytes and `clear()` it. That keeps one file's peak at the flush size, not
+the file size.
 
 **D5. The patterns are documented and measured.** A guide page shows the
 patterns (§7), and cookbook entries back it. A benchmark holds the claim. Its
@@ -185,8 +188,13 @@ The `nish:fs` additions (S3), each with `@param`/`@returns` in
 ```ts
 writeFileSync(path: string, text: Builder): Result<void, i32>;   // errno, as the string form
 appendFileSync(path: string, text: Builder): Result<void, i32>;
-// the write handle: its shape is the open decision in the plan's S3
-// (a handle class closed with `using`, or a descriptor as fileOpen gives)
+
+// the write handle, a handle class: `using file = ...` closes it
+fileCreate(path: string): Result<FileWriter, i32>;   // created, or emptied
+declare class FileWriter {
+  write(text: Builder): Result<void, i32>;
+  writeBytes(bytes: u8[], start: i32, end: i32): Result<void, i32>;
+}
 ```
 
 Every answer is a `Result` with a positive errno, as `fileOpen`,
@@ -242,8 +250,8 @@ introduces three shapes in this order:
 2. **`using a = arena()` per file**, for a file built inline in a loop body. The builder is declared inside the block. The block refuses the outward stores of NL2418 to NL2421. After S5 the per-file model or formatter is also made inside the block, so no `reset` method is needed.
 3. **A region per target**, for an output that gathers fragments across several passes over the model, such as a barrel file or one module per tag. `regionWith(target, open)` makes a root that holds a `Builder`, `enterWith` appends on each pass, one last `enter` writes the file, and `free` releases it all. The builder's storage goes with it (D2).
 
-The page also covers flushing a large file through `fileCreate`/`fileWrite`
-every 64 KiB. It explains why `s = s + t` and pushing onto an outer array keep
+The page also covers flushing a large file every 64 KiB, through the handle
+`fileCreate` answers. It explains why `s = s + t` and pushing onto an outer array keep
 memory, with numbers from S0's table. It shows how to watch `Arena.mark()`
 across files to check a program, rather than `Arena.used()`, which wobbles
 with each chunk (wp46 §1). Each shape has a cookbook program:
@@ -287,7 +295,7 @@ and S4.
 | **S0** Baseline | `bench/wp56-generator/` (spec maker, `naive.ts`, `today.ts`, `run.sh`); the table in `docs/BENCHMARKS.md` | the table has both generators at four sizes, with a noise band |
 | **S1** The patterns with today's tools | `tests/cases`/`tests/link` for file I/O inside `enter` (read and write), and `region_per_target`; the guide page with shapes 1 to 3 written over `parts` + `join`; `mem-file-per-function.ts` and `mem-region-per-target.ts` in the cookbook; memory.md and regions.md link to it | `node tests/run.js region` and `node tests/run.js cookbook` pass; the page's examples run under `nish:ok` |
 | **S2** `builder()` from `nish:string` | runtime (§5) with its security record rows; the *makes builders* fact, the builder-stack brackets and the refusals (§6), the wasm32 refusal among them; the `nish:string` module and its `nish.d.ts` declarations; the emit-ts lowering; LANGUAGE.md section; golden `.ll`, `llvm-as`, native round trip, negative tests; the cookbook entry; the guide page switched to the builder; `docs/reference/` regenerated; `builder.ts` in the bench | `mem_builder_pass_scope` holds; G1 and G2 for `builder.ts`; `--emit-arena` pins which scopes take the bracket; the `wasi` and `selfhost` sections pass with no new NL9007; nish-cmp reports no difference, because no existing program makes a builder (§5). [Measured](BENCHMARKS.md#wp56-s2-a-file-generator-with-a-string-builder): G2 is met, and G1 is missed by 0.66 MB, because `index.ts` has a line per file and is held whole until it is written; without the index G1 is met. S2 lands with that miss recorded, and `builder.ts` meets G1 in S3, once a builder can be written to a file as it goes |
-| **S3** Files from a builder | `writeFileSync`/`appendFileSync` overloads; `fileCreate`, `fileWrite`, `fileWriteBytes`; capability rows; guide flush section; `flush.ts` | G2's flush bound; `builder.ts` meets G1, a peak of at most 85.14 MB, which S2 missed by 0.66 MB; `tests/link` covers a short write and `EINTR` as WP44's tests do on the read side |
+| **S3** Files from a builder | `writeFileSync`/`appendFileSync` overloads; `fileCreate` and the handle class it answers, with `write`, `writeBytes` and a close `using` calls; capability rows; guide flush section; `flush.ts` | G2's flush bound; `builder.ts` meets G1, a peak of at most 85.14 MB, which S2 missed by 0.66 MB; `tests/link` covers a short write and `EINTR` as WP44's tests do on the read side |
 | **S4** Diagnostics and the gate | NL9002, NL9016 and NL9018 hints naming the builder, with their wordings and goldens; `docs/AI.md`; `gen_flat_memory` (G3) | G1 to G3 green in CI, and the roadmap page ticked |
 | **S5** Object graphs in an arena block (D7) | the confined-graph analysis in `src/analysis/escape.ts` and the split callee summary (§6); `mem_using_arena_graph` (a constructor storing an array, a method pushing onto a nested object's array, a `Map` field, the file written inside the block); one negative test per route a graph member can leave by; the NL2424 row of LANGUAGE.md's `using arena()` table rewritten; memory.md's "Freeing a batch yourself" and the guide page's shape 2 using a graph; `docs/reference/` regenerated | `mem_using_arena_graph` holds `Arena.mark()` unmoved over 2,000 iterations; every existing `reject_using_arena_*` case still refuses; nish-cmp reports no difference; the `wasi` and `selfhost` sections pass with no new NL9007 |
 

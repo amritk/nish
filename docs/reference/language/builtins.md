@@ -2022,9 +2022,11 @@ Reference: [`nish:fs`](../nish-fs.md).
 | `readFileSync` | `string` | `Result<string, i32>` | write |
 | `readBytesSync` | `string` | `Result<u8[], i32>` | write |
 | `writeFileSync` | `string, string` | `Result<void, i32>` | write |
+| `writeFileSync` | `string, Builder` | `Result<void, i32>` | write |
 | `writeFileSync` | `string, readonly u8[]` | `Result<void, i32>` | write |
 | `writeFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `appendFileSync` | `string, string` | `Result<void, i32>` | write |
+| `appendFileSync` | `string, Builder` | `Result<void, i32>` | write |
 | `renameSync` | `string, string` | `Result<void, i32>` | write |
 | `unlinkSync` | `string` | `Result<void, i32>` | write |
 | `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
@@ -2110,6 +2112,17 @@ link as the last component refused with `Err(40)`.
   `reject_write_bytes_result_discarded`, `reject_write_file_bytes_type`
   (NL2268), `reject_write_file_bytes_wasm`.
 
+**`writeFileSync(path: string, text: Builder): Result<void, i32>`** is the
+builder form: it creates or truncates the file (`0644`) and writes the bytes
+of a [string builder](#builders-nishstring) as they are, from the builder's own block, so no string of the
+text is made first. It answers as the string form does, and the builder is
+left as it was. The mode form takes no builder (NL2268), and wasm32 has no
+builders, so this form is native.
+
+- *Tests:* `tests/link/builder_file_text` (the same file as the string form
+  writes, natively and under Node), `tests/runtime-test.c` (short and
+  interrupted writes); `tests/link/builder_file_reject_mode` (NL2268).
+
 **`writeFileSync(path: string, data: string, mode: i32): Result<void, i32>`**
 is the mode form: the string form with the file left at exactly `mode`. An
 `fchmod(2)` sets it **before the first byte is written**, so the umask cannot
@@ -2131,8 +2144,12 @@ sticky bits are refused, not applied). A WASI build answers `Err` of ENOSYS
 **`appendFileSync(path: string, data: string): Result<void, i32>`** creates
 or appends and writes, answering as `writeFileSync` does. A symbolic link as
 the last component is refused, as for `writeFileSync`.
+`appendFileSync(path: string, text: Builder)` appends a string builder's
+bytes from its own block, as `writeFileSync`'s builder form does.
 
-- *Tests:* `io_files`; `reject_append_result_discarded`.
+- *Tests:* `io_files`, `tests/link/builder_file_text`;
+  `reject_append_result_discarded`, `tests/link/builder_file_reject_append`
+  (NL2268).
 
 **`renameSync(from: string, to: string): Result<void, i32>`** is
 `rename(2)`: `from` replaces `to` in one step, so a reader sees the old file

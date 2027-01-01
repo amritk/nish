@@ -83,6 +83,11 @@ void nish_cross_end(void *state);
 int32_t nish_read_file(const nish_str *, nish_str **);
 int32_t nish_write_file(const nish_str *, const nish_str *);
 int32_t nish_append_file(const nish_str *, const nish_str *);
+/* The builders of `nish:string` (runtime-text.c) and their file calls, as nish.h declares them. */
+typedef struct nish_builder_cell { struct nish_builder_cell *below; char *data; } nish_builder_cell;
+typedef struct { char *data; int32_t length; int32_t cap; nish_builder_cell *cell; } nish_builder;
+int32_t nish_write_file_builder(const nish_str *, const nish_builder *);
+int32_t nish_append_file_builder(const nish_str *, const nish_builder *);
 /* runtime-host.c (WP34 N3). */
 int32_t nish_signal_fd(void);
 int32_t nish_read_signal(int32_t fd);
@@ -1949,6 +1954,29 @@ static void test_security(void) {
   }
   sec_check(sec_status(child) == 0, "RT-13", "writeFileSync failed on an interrupted write");
 
+  /* A builder's write goes out of its own block by the same loop: short writes
+     and an interrupted one still leave every byte, a NUL among them, and an
+     append adds to them rather than replacing. */
+  child = fork();
+  if (child == 0) {
+    close(2);
+    nish_builder text = {"a\0builder", 9, 9, NULL};
+    sec_write_eintr = 1;
+    sec_write_max = 2;
+    int32_t wrote = nish_write_file_builder(lit(path), &text);
+    sec_write_eintr = 1;
+    int32_t added = nish_append_file_builder(lit(path), &text);
+    sec_write_max = 0;
+    FILE *f = fopen(path, "rb");
+    char got[32];
+    size_t n = f ? fread(got, 1, sizeof got, f) : 0;
+    _exit(wrote == 0 && added == 0 && sec_write_eintr == 0 && n == 18 &&
+                  memcmp(got, "a\0buildera\0builder", 18) == 0
+              ? 0
+              : 3);
+  }
+  sec_check(sec_status(child) == 0, "RT-13", "a builder written in short, interrupted writes lost bytes");
+
 #if defined(__linux__) && !defined(NISH_THREADS)
   /* RT-10: two first `signalFd()` calls that overlap answer one descriptor,
      the one the handler writes to, and the pipe that lost is closed. Before
@@ -2044,9 +2072,7 @@ static void test_cross_keep_rewind(void) {
   nish_free_arena();
 }
 
-/* The builders of `nish:string` (runtime-text.c), as nish.h declares them. */
-typedef struct nish_builder_cell { struct nish_builder_cell *below; char *data; } nish_builder_cell;
-typedef struct { char *data; int32_t length; int32_t cap; nish_builder_cell *cell; } nish_builder;
+/* The builders of `nish:string` (runtime-text.c). */
 struct nish_builders { nish_builder_cell *top; uint32_t depth; };
 extern NISH_TLS struct nish_builders nish_builders;
 void nish_builder_open(nish_builder *b);

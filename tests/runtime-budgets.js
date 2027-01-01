@@ -264,8 +264,14 @@ const RUNTIME_TEXT_UNIT_THREADS_BUDGET = 2304
  * **5,972 bytes** on 2026-12-11, same toolchain, from 5,999: `readFileBytesSync` is
  * gone (#2604), and `nish_read_file_bytes` with it, -27. Its replacement
  * `readBytesSync` was already `nish_read_bytes`. The ceiling stands, leaving 172.
+ *
+ * **Raised to 6,400 for a builder written to a file** (WP56), measured **6,161 bytes**
+ * on 2027-01-01, same toolchain, from the 6,112 RT-64 left (docs/wp7-runtime.md): under
+ * `-ffunction-sections`, `nish_write_file_builder` and `nish_append_file_builder` are 20
+ * each, and the two string entries 10 → 17, now that `nish_put_file` takes the bytes and
+ * their count (88 → 86). The budget is the next 256-byte boundary, leaving 239.
  */
-const RUNTIME_OS_TEXT_BUDGET = 6144
+const RUNTIME_OS_TEXT_BUDGET = 6400
 /**
  * Ceiling on the same `runtime.c` compiled with `-DNISH_THREADS=1`, which is the build
  * `--threads` links (WP20 T0): the arena and the RNG seed become `_Thread_local`.

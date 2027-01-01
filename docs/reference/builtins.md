@@ -1031,6 +1031,36 @@ the text appended.
 
 </scalar-field>
 
+The builder's text added at the end of the file, created at 0644 when
+missing, out of the builder's own block. With `clear()` after it, a large
+file is written a part at a time. It answers as the string form does.
+Capability: fs.write.
+
+```ts
+const appendFileSync: (
+  path: string,
+  text: import("nish:string").Builder,
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to extend.
+
+</scalar-field>
+
+<scalar-field name="text" type="import(&quot;nish:string&quot;).Builder" required>
+
+the builder whose text is appended.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
+
+</scalar-field>
+
 ### arena
 
 `using a = arena()` (docs/LANGUAGE.md -> Arena): everything the block
@@ -5443,6 +5473,38 @@ the file to write.
 <scalar-field name="data" type="string" required>
 
 its new contents.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;void, i32&gt;">
+
+`Ok()`, or `Err` of a positive errno.
+
+</scalar-field>
+
+The file's contents replaced by the builder's, created at 0644 when missing:
+the bytes go out of the builder's own block, so no string of them is built,
+and the builder keeps its text. It answers as the string form does, a
+symbolic link as the last component refused with `Err(40)` (ELOOP). Under
+Node the text is encoded from a string, so the file is the same but the
+memory is not. Capability: fs.write.
+
+```ts
+const writeFileSync: (
+  path: string,
+  text: import("nish:string").Builder,
+) => Result<void, i32>
+```
+
+<scalar-field name="path" type="string" required>
+
+the file to write.
+
+</scalar-field>
+
+<scalar-field name="text" type="import(&quot;nish:string&quot;).Builder" required>
+
+the builder whose text becomes its contents.
 
 </scalar-field>
 

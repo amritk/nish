@@ -85,7 +85,7 @@ const writeModel = (model: Model): i32 => {
     out.append(`  ${field}: string;\n`);
   }
   out.append("}\n");
-  const wrote = writeFileSync(`${model.name}.ts`, out.toString());
+  const wrote = writeFileSync(`${model.name}.ts`, out);
   return wrote.isErr() ? wrote.error : 0;
 };
 
@@ -288,7 +288,7 @@ const addReader = (out: Builder, model: Model): i32 => {
 
 // Runs inside the region, because the text may not leave it.
 const save = (out: Builder, tag: string): i32 => {
-  const wrote = writeFileSync(`${tag}.ts`, out.toString());
+  const wrote = writeFileSync(`${tag}.ts`, out);
   return wrote.isErr() ? wrote.error : 0;
 };
 
@@ -401,7 +401,7 @@ const writeModel = (model: Model): i32 => {
     out.append(`  ${field}: string;\n`);
   }
   out.append("}\n");
-  const wrote = writeFileSync(`${model.name}.ts`, out.toString());
+  const wrote = writeFileSync(`${model.name}.ts`, out);
   return wrote.isErr() ? wrote.error : 0;
 };
 

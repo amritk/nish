@@ -1,0 +1,1 @@
+main.ts:4:69: error: `appendFileSync` expects an argument of type string, got i32

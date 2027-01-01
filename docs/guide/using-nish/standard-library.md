@@ -154,6 +154,11 @@ Until #2981 these six answered a negative number, `false` or `null`. Their
 old `…Result` names (`renameSyncResult`, `mkdirSyncResult`, …) are gone, and
 a call to one is refused with the plain name to call instead.
 
+Both writers also take a `Builder` from `nish:string`:
+`writeFileSync(path, out)` and `appendFileSync(path, out)` write its bytes
+without making a string of them first, and leave the builder as it was. See
+[Generating files](generating-files.md).
+
 Bytes that are not text go in and out as they are: `readBytesSync(path)`
 answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
 from it or a codec. On stdout, `writeBytes` from

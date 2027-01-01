@@ -36,16 +36,27 @@
  *     size and wasm build profiles, Node wasm host, and the browser harness in
  *     web/ compiling with the compiler's own wasi build.
  */
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
 import {
   DEALT_SECTIONS,
   SHARD,
+  buildDir,
+  check,
   delegate,
   irDelegated,
+  linkDir,
   linkShard,
   only,
   pickedLinkTests,
+  picks,
+  root,
+  runFixtureUnderNode,
   sectionShard,
+  selects,
   shardJob,
+  spawnNish,
   summarise,
 } from "./suite/harness.js"
 import { ciCostSections } from "./suite/ci-cost.js"
@@ -381,5 +392,37 @@ syncMainSections()
 ciCostSections()
 codeReservationsSections()
 suiteBudgetSections()
+
+// `tests/link/builder_file_text` again, natively and under Node, for the file
+// it leaves rather than what it prints (#3842): the link programs check its
+// output, which says nothing about the bytes.
+if (picks("builderRuntime") && selects("builder_file")) {
+  const entry = path.join(linkDir, "builder_file_text", "main.ts")
+  const exe = path.join(buildDir, "builder_file_text-bytes")
+  const wrote = path.join(buildDir, "builder_file_text.txt")
+  const built = spawnNish([entry, "--link", exe, "-o", `${exe}.ll`], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  const fileFrom = (run) => {
+    fs.rmSync(wrote, { force: true })
+    const ran = run()
+    return ran.status === 0 && fs.existsSync(wrote)
+      ? fs.readFileSync(wrote)
+      : `exit ${ran.status}\n${ran.stderr}`
+  }
+  const native = fileFrom(() =>
+    built.status === 0 ? spawnSync(exe, { cwd: root, encoding: "utf8", timeout: 60000 }) : built
+  )
+  const hosted = fileFrom(() => runFixtureUnderNode(entry, "utf8"))
+  check(
+    "builder_file_text: the file a builder writes is the same natively and under Node",
+    Buffer.isBuffer(native) && Buffer.isBuffer(hosted) && native.length > 0 && native.equals(hosted),
+    Buffer.isBuffer(native) && Buffer.isBuffer(hosted)
+      ? `${native.length} bytes natively, ${hosted.length} under Node`
+      : `native: ${Buffer.isBuffer(native) ? "wrote" : native}\nNode: ${Buffer.isBuffer(hosted) ? "wrote" : hosted}`
+  )
+}
 
 summarise()
