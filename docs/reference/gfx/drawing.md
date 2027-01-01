@@ -81,7 +81,8 @@ A curve is cut into as many lines as Wang's bound
 asks for, which the second differences of its control points give (G. Wang, 1984).
 The corners of a line and the limit of a pointed one are those of the chapter on
 painting in SVG 2. The colour of a gradient between two circles is what the HTML
-standard says of `createRadialGradient`.
+standard says of `createRadialGradient`, but for the places that no circle reaches
+where the two touch: they take the last stop here, and nothing there.
 
 </scalar-detail>
 
