@@ -9113,6 +9113,77 @@ export const interopLibSections = async () => {
   if (!picks("interopLib")) {
     return
   }
+  // A root file a dependency reaches by path, which its package's grant does not cover: `main`
+  // calls the function the dependency hands it, so `--sandbox` leaves the directory open. The
+  // answer is one whether the build names that file or not, though its symbol is not.
+  if (!only || "named_files".includes(only)) {
+    const work = path.join(buildDir, "named-files-sandbox")
+    fs.rmSync(work, { recursive: true, force: true })
+    const app = path.join(work, "app")
+    const dependency = path.join(app, "node_modules", "reads")
+    fs.mkdirSync(path.join(dependency, "src"), { recursive: true })
+    fs.mkdirSync(path.join(work, "shared"))
+    fs.mkdirSync(path.join(app, "data"))
+    const grant = { capabilities: { dependencies: { reads: ["fs.read=./data"] } } }
+    fs.writeFileSync(
+      path.join(app, "package.json"),
+      JSON.stringify({ name: "named-files-sandbox", private: true, nish: grant })
+    )
+    fs.writeFileSync(
+      path.join(dependency, "package.json"),
+      JSON.stringify({ name: "reads", exports: { ".": { nish: "./src/index.ts" } } })
+    )
+    fs.writeFileSync(
+      path.join(dependency, "src", "index.ts"),
+      `import { reader } from "../../../../shared/reader";
+
+export type Reader = (path: string) => i32;
+
+export const pick = (): Reader => reader;
+`
+    )
+    const shared = path.join(work, "shared", "reader.ts")
+    fs.writeFileSync(
+      shared,
+      `import { readFileSync } from "nish:fs";
+
+export const reader = (path: string): i32 => {
+  const text = readFileSync(path);
+  return text.isOk() ? text.value.length : -1;
+};
+`
+    )
+    const entry = path.join(app, "main.ts")
+    fs.writeFileSync(
+      entry,
+      `import { pick } from "reads";
+
+export const main = (): i32 => {
+  const args = process.argv;
+  if (args.length < 2) {
+    return 0;
+  }
+  const read = pick();
+  return read(args[1]) < 0 ? 1 : 0;
+};
+`
+    )
+    for (const [label, sources] of [
+      ["unnamed", [entry]],
+      ["named", [entry, shared]],
+    ]) {
+      const out = path.join(work, label)
+      const line = [...sources, "--target", "x86_64-linux-gnu", "--sandbox", "-o", `${out}/`]
+      const built = spawnNish(line, { cwd: root, encoding: "utf8" })
+      const ir = built.status === 0 ? fs.readFileSync(path.join(out, "main.ll"), "utf8") : ""
+      const confined = /^ *call void @nish_sandbox\(.*$/m.exec(ir)?.[0] ?? "no call"
+      check(
+        `named_files --sandbox, ${label}: a function a dependency hands \`main\` is held to no directory`,
+        confined.includes("i8* null, i8* null, i8* null") && !ir.includes("@.sandbox.read"),
+        `${confined}\n${shown(built)}`
+      )
+    }
+  }
   // --- WP99 S14: a library a C host links, `--lib static|shared` ---
   // The library is written here and its host is tests/interop/lib-output/host.c.
   // Each build is the CLI's own, and a run is judged by the host's exit status, its stdout (the

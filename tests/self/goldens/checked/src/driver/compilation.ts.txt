@@ -7951,11 +7951,10 @@ function Compilation.emit(this: Compilation): EmittedModule[] -> @Compilation.em
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: AsyncRegistry.constructor Compilation.analyze Compilation.compressesLinks Compilation.entry Compilation.guardsPanics Compilation.libraryUnits Compilation.narrowSandbox Compilation.outputStems Compilation.rootSymbols Compilation.sandboxWidened Compilation.spellProgramOnly Compilation.writesOutput EmittedModule.constructor FactsTable.get capabilityIndex emitProgram finalizeAsync nish_alloc_struct nish_array_grow
-  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.spellProgramOnly#0 Compilation.entry#0 Compilation.sandboxWidened#0 Compilation.narrowSandbox#0 Compilation.guardsPanics#0 Compilation.compressesLinks#0 Compilation.rootSymbols#0 Compilation.outputStems#0 Compilation.libraryUnits#0 Compilation.writesOutput#0
+  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.entry#0 Compilation.sandboxWidened#0 Compilation.narrowSandbox#0 Compilation.spellProgramOnly#0 Compilation.guardsPanics#0 Compilation.compressesLinks#0 Compilation.rootSymbols#0 Compilation.outputStems#0 Compilation.libraryUnits#0 Compilation.writesOutput#0
   stackSites=0 stackLocals=0
-  local -8:11 facts: FactsTable (const)
-  callee -8:19 Compilation.analyze -> @Compilation.analyze
-  callee -7:5 Compilation.spellProgramOnly -> @Compilation.spellProgramOnly
+  local -7:11 facts: FactsTable (const)
+  callee -7:19 Compilation.analyze -> @Compilation.analyze
   local -3:11 main: FunctionSig | null (const)
   callee -3:18 Compilation.entry -> @Compilation.entry
   local -1:13 fact: FunctionFacts | null (const)
@@ -7964,29 +7963,30 @@ function Compilation.emit(this: Compilation): EmittedModule[] -> @Compilation.em
   callee +1:7 Compilation.narrowSandbox -> @Compilation.narrowSandbox
   local +4:13 net: boolean (const)
   callee +4:58 capabilityIndex -> @capabilityIndex
-  callee +7:28 Compilation.guardsPanics -> @Compilation.guardsPanics
-  callee +8:30 Compilation.compressesLinks -> @Compilation.compressesLinks
-  callee +9:29 Compilation.rootSymbols -> @Compilation.rootSymbols
-  local +10:11 units: AnalysisUnit[] (const)
-  local +11:11 stems: string[] (const)
-  callee +11:19 Compilation.outputStems -> @Compilation.outputStems
-  local +12:11 copies: AnalysisUnit[] (const)
-  callee +12:36 Compilation.libraryUnits -> @Compilation.libraryUnits
-  local +13:11 out: EmittedModule[] (const)
-  local +16:11 registry: AsyncRegistry (const)
-  callee +16:22 new AsyncRegistry -> @AsyncRegistry.constructor
-  local +18:9 i: i32 (let)
-  local +21:13 unit: ModuleUnit (const)
-  local +22:13 analysed: AnalysisUnit (const)
-  local +23:13 stem: string (const)
-  callee +24:11 Compilation.writesOutput -> @Compilation.writesOutput
-  callee +27:11 new EmittedModule -> @EmittedModule.constructor
-  callee +29:13 emitProgram -> @emitProgram
-  local +36:11 texts: string[] (const)
-  local +37:16 module: EmittedModule (const)
-  local +40:11 finished: string[] (const)
-  callee +40:22 finalizeAsync -> @finalizeAsync
-  local +43:9 k: i32 (let)
+  callee +7:5 Compilation.spellProgramOnly -> @Compilation.spellProgramOnly
+  callee +8:28 Compilation.guardsPanics -> @Compilation.guardsPanics
+  callee +9:30 Compilation.compressesLinks -> @Compilation.compressesLinks
+  callee +10:29 Compilation.rootSymbols -> @Compilation.rootSymbols
+  local +11:11 units: AnalysisUnit[] (const)
+  local +12:11 stems: string[] (const)
+  callee +12:19 Compilation.outputStems -> @Compilation.outputStems
+  local +13:11 copies: AnalysisUnit[] (const)
+  callee +13:36 Compilation.libraryUnits -> @Compilation.libraryUnits
+  local +14:11 out: EmittedModule[] (const)
+  local +17:11 registry: AsyncRegistry (const)
+  callee +17:22 new AsyncRegistry -> @AsyncRegistry.constructor
+  local +19:9 i: i32 (let)
+  local +22:13 unit: ModuleUnit (const)
+  local +23:13 analysed: AnalysisUnit (const)
+  local +24:13 stem: string (const)
+  callee +25:11 Compilation.writesOutput -> @Compilation.writesOutput
+  callee +28:11 new EmittedModule -> @EmittedModule.constructor
+  callee +30:13 emitProgram -> @emitProgram
+  local +37:11 texts: string[] (const)
+  local +38:16 module: EmittedModule (const)
+  local +41:11 finished: string[] (const)
+  callee +41:22 finalizeAsync -> @finalizeAsync
+  local +44:9 k: i32 (let)
 function Compilation.outputStems(this: Compilation): string[] -> @Compilation.outputStems [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.entry Compilation.writesOutput StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor StringSet.has basenameWithout dirname nish_array_grow nish_panic_overflow nish_str_concat nish_str_from_i32 pathStem

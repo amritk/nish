@@ -40,14 +40,7 @@ import { hasFunctionParameter, isCollectionStruct } from "../checker/generics"
 import { handedToHost, offersToHost } from "../checker/visibility"
 import { basename } from "../support/paths"
 import { Node, NodeKind } from "../syntax/nodes"
-import {
-  EnumInfo,
-  FieldInfo,
-  FunctionSig,
-  STRUCT_CLASS,
-  StructInfo,
-  TemplateInfo,
-} from "../checker/program"
+import { EnumInfo, FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "../checker/program"
 import { splitByte, StringBuilder } from "../support/strings"
 import {
   K_ARRAY,

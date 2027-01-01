@@ -90,7 +90,13 @@ import { codeFor } from "../diagnostics/codes"
 import { isCLibrarySymbol, isCReservedSymbol } from "../capabilities/c-symbols"
 import { AsyncRegistry, finalizeAsync } from "../features/async/emit"
 import { emitProgram } from "../codegen/emit"
-import { hideFromHost, implementsDeclaration, spellApart, spellCSymbolsApart, templateSymbol } from "../checker/generics"
+import {
+  hideFromHost,
+  implementsDeclaration,
+  spellApart,
+  spellCSymbolsApart,
+  templateSymbol,
+} from "../checker/generics"
 import { StringMap, StringSet } from "../support/map"
 import {
   isBuiltinSpecifier,
@@ -6251,7 +6257,8 @@ export class Compilation {
    * Give every function `hideFromHost` marked the `$` a `hidden` one has
    * (`spellCSymbolsApart`), so that it meets no C symbol of the library or of
    * the host it is linked into. The facts stay under the old symbol too, which
-   * is how a caller's facts name the function.
+   * is how a caller's facts name the function. Whatever matches a fact's callees
+   * against the functions' symbols, as `narrowSandbox` does, comes before this.
    *
    * It runs long after the names C reserves and the ones a `declare function`
    * binds are refused, which holds for an export of any root-package file:
@@ -6271,7 +6278,6 @@ export class Compilation {
   /** Program-wide attribute analysis, then one IR module per source module. */
   emit(): EmittedModule[] {
     const facts = this.analyze()
-    this.spellProgramOnly(facts)
     // `--sandbox` confines the program to what `main` reaches, the set the
     // capability report prints, so the filter the wrapper installs is the
     // one the report promised (docs/wp37-os-sandbox.md §3).
@@ -6285,6 +6291,7 @@ export class Compilation {
       const net = (this.opts.sandboxCapabilities & (1 << capabilityIndex("net"))) !== 0
       this.opts.sandboxNetRings = net && fact !== null && fact.ringListen ? this.netRings : 0
     }
+    this.spellProgramOnly(facts)
     this.opts.panicSites = this.guardsPanics()
     this.opts.compactLinks = this.compressesLinks()
     this.opts.rootSymbols = this.rootSymbols()
