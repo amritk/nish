@@ -53,7 +53,7 @@ Until then the harness lists it under "No code to run yet".
 | Clients a core holds (`clients-a-core`) | `server` | At 64 Hz before p99 lateness passes 1 ms or the p99 round trip passes a tick, traffic included | 48, S14's baseline; S16 has to raise it | S14 |
 | Big scene: loop-thread time a frame (`big-loop-thread`) | `big` | As `loop-thread`, over 1,000 frames of the big scene and not 2,000 | p50 1.5 ms, p99 4 ms | WP114 S6 |
 | Big scene: garbage a frame (`big-garbage`) | `big` | As `garbage`, on the big scene | 64 B, the small scene's | WP114 S6 |
-| Big scene: start to first frame (`big-start`) | `big` | The page's call of the program's `start` to the GPU finishing the first frame, sending 480 meshes (26 MB) included. The download, the compile and the request for a device are `first-frame`'s | 1.5 s | WP114 S6 |
+| Big scene: start to first frame (`big-start`) | `big` | The page's call of the program's `start` to the GPU finishing the first frame, sending 480 meshes (about 23 MB) included. The download, the compile and the request for a device are `first-frame`'s | 1.5 s | WP114 S6 |
 | Big scene: the module's memory (`big-memory`) | `big` | The size of the module's two memories once the first frame is drawn, each left free to grow | recorded, no budget: it shows the meshes are on the GPU | WP114 S6 |
 | Memory (`memory`) | `server` | Peak resident set with 16 clients, then for each further 16 | 12 MB, then 4 MB | S14 |
 
@@ -633,6 +633,32 @@ GPU a state reset at each use, so it ships only if the encoding row falls and a
 `--gpu` run on a real GPU shows no rise. No machine of this stage has a GPU, and
 SwiftShader's passes run on the CPU, so the second reading cannot be had. It was
 therefore not built, and there is no figure for it here.
+
+### WP114 S6: a scene the size of a real game's
+
+`node bench/realtime/run.mjs --only <row>` at `455e87365`, 5 rounds of A and A′
+a row, one row after another, on an Intel(R) Xeon(R) Processor @ 2.10GHz,
+4 cores, Linux x64, Node v22.24.0. Nothing but the scene, its rows and its
+checks had changed when they were taken. No round was dropped. The small scene's
+`garbage` and `encoding` were read between them, because both are over budget on
+this machine too:
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Big scene: start to first frame | first frame | 1318 ms | 1319 (1275 to 1341) | 1286 (1249 to 1322) | 33.51 | 1500 ms |  |
+| Big scene: the module's memory | program | 4.875 MiB | 4.875 (4.875 to 4.875) | 4.875 (4.875 to 4.875) | 0 | a reading: it shows whether the meshes are on the GPU or in the module |  |
+| Big scene: the module's memory | page | 4.563 MiB | 4.563 (4.563 to 4.563) | 4.563 (4.563 to 4.563) | 0 | a reading: it shows whether the meshes are on the GPU or in the module |  |
+| Big scene: garbage a frame | frame | 579.8 B | 579.8 (579.8 to 579.8) | 579.8 (579.8 to 579.8) | 0 | 64 B | OVER |
+| Garbage a frame | frame | 571.2 B | 571.2 (571.2 to 571.2) | 571.2 (571.2 to 571.2) | 0 | 64 B | OVER |
+| Encoding a frame | frame | 427.5 µs | 430 (400 to 460) | 420 (405 to 435) | 10 | 305 µs | OVER |
+| Big scene: loop-thread time a frame | p50 | 2.885 ms | 3.13 (2.565 to 3.16) | 2.78 (2.72 to 3.005) | 0.35 | 1.5 ms | OVER |
+| Big scene: loop-thread time a frame | p99 | 9.055 ms | 9.09 (8.52 to 10.44) | 9.02 (8.535 to 9.74) | 0.07 | 4 ms | OVER |
+
+`big-garbage` and `big-loop-thread` printed what the scene counted in a frame:
+`draws 79 and 121 joints 306 written 600 meshes 480 largest 22500 vertices
+750564 indices 1000494`. The 480 meshes are about 23 MB of vertices and indices,
+and the module's two memories hold 9.4 MiB after they are sent, so the meshes are
+on the GPU and not in the module.
 
 ## Rows S6 fills in place of S5
 

@@ -3303,7 +3303,9 @@ export const realtimeBenchSections = async () => {
         ),
       shown(real)
     )
-    const big = benchWithin(300000, "--quick", "--only", "big")
+    // Five readings on an idle 4-core machine took 36 to 38.9 s: four times the slowest, which is
+    // how far past its figure `tests/suite-budget.js` lets a section go.
+    const big = benchWithin(160000, "--quick", "--only", "big")
     check(
       "realtime-bench: --quick --only big runs the big scene's rows and no other",
       big.status === 0 &&
