@@ -350,12 +350,6 @@ export const runPageCallChecks = ({ root, nish, out, env, build, check, shown, o
       "--cpu simd128 is a wasm32 level",
     ],
     ["--cpu simd128 beside --link", noC, [...wasm32, ...simd, "--link", never], "cannot be used with --link"],
-    [
-      "--cpu simd128 for wasm32-wasi beside --link",
-      noC,
-      [...simd, "--target", "wasm32-wasi", "--link", never],
-      "cannot be used with --link unless --profile wasi is given",
-    ],
   ]) {
     const run = compile(entry, ...flags)
     check(

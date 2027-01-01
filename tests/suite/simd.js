@@ -4289,6 +4289,8 @@ export const cpuLevelSections = () => {
         "--cpu simd128 is a wasm32 level, and the target is x86_64-unknown-linux-gnu",
       ],
     ]) {
+      // A row that wrongly links would otherwise fail every row after it.
+      fs.rmSync(path.join(cpuDir, "refused"), { force: true })
       const r = nish(args)
       check(
         `cpu level: --cpu simd128 with ${what} is refused with exit 2, one line and no code`,
