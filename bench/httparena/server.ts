@@ -642,7 +642,13 @@ export class ArenaServer {
    */
   serveStatic(r: HttpServerRequest): void {
     this.answered += 1
-    const sent: i32 = this.files.serve(this.h, r, r.paramStart(0), r.paramEnd(0))
+    // `paramStart` and `paramEnd` would keep nothing, where each of these keeps
+    // 16 bytes a request. The release nish.dockerfile pins does not have them
+    // yet: call them here once it does.
+    const start = r.tryParamStart(0)
+    const end = r.tryParamEnd(0)
+    const sent: i32 =
+      start.isErr() || end.isErr() ? STATIC_NOT_FOUND : this.files.serve(this.h, r, start.value, end.value)
     if (sent === STATIC_NOT_FOUND) {
       this.h.empty(r, 404)
     }

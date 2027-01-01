@@ -45,6 +45,9 @@ const keep = (to: u8[], from: readonly u8[], start: i32, end: i32): i32 => {
   return tryCopyBytes(to, 0, from, start, count) ? count : 0
 }
 
+/** What a log line puts after a method or a target of `start..end` that `max` bytes cut, so nobody can hide its end. */
+const cutMark = (start: i32, end: i32, max: i32): string => (start >= 0 && end > start && end - start > max ? "..." : "")
+
 /** What the command line set. */
 export class Config {
   port: i32 = -1
@@ -176,11 +179,13 @@ export class App {
     // Copied before the answer, which hands `req` back to the handler.
     const method: i32 = keep(this.method, req.head, req.methodStart, req.methodEnd)
     const target: i32 = keep(this.target, req.head, req.targetStart, req.targetEnd)
+    const methodCut: string = cutMark(req.methodStart, req.methodEnd, METHOD_MAX)
+    const targetCut: string = cutMark(req.targetStart, req.targetEnd, TARGET_MAX)
     const status: i32 = this.dispatch(req)
     // The line's text is given back here. Without this every request would leave its own in memory.
     using a = arena()
     console.log(
-      `${http1Text(this.method, 0, method, false)} ${http1Text(this.target, 0, target, false)} ${status}`
+      `${http1Text(this.method, 0, method, false)}${methodCut} ${http1Text(this.target, 0, target, false)}${targetCut} ${status}`
     )
   }
 

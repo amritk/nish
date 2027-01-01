@@ -16,12 +16,11 @@ of its own, in a task that may await, uses [an async server](async-server.md).
 
 ## A first server
 
-The examples on this page answer through the handler's `try` calls
-(`trySend`, `trySendJson`, `tryProblem`, ...), which give `Err` for a bug in
-your program where their twins (`send`, `sendJson`, `problem`, ...) answer
-`HANDLER_REFUSED`. They build the table with `routerChecked(limits)`, which gives `Err` for a
-limit outside its range where `new Router` makes a table that takes no route,
-and open the handler with
+The examples on this page answer through the handler's plain calls (`send`,
+`sendJson`, `problem`, ...), which answer `HANDLER_REFUSED` for a bug in your
+program and keep no memory once the request is done. They build the table with
+`routerChecked(limits)`, which gives `Err` for a limit outside its range where
+`new Router` makes a table that takes no route, and open the handler with
 `openHttpHandler`, which gives `Err` for a bad limit too. A program that
 matches by hand calls `router.match`, which answers `ROUTER_NOT_FOUND` for
 a range outside its buffer; `paramCount` takes the
@@ -162,8 +161,8 @@ that runs for days uses the plain calls, as the examples here do. Neither kind
 panics.
 
 A refusal is a mistake in the program, such as answering one request twice.
-Its message is a string built for that call, about 120 bytes, and stays in
-memory, so fix the cause rather than let it repeat for every request.
+Most of its messages are a string built for that call, about 120 bytes, which
+stays in memory, so fix the cause rather than let it repeat for every request.
 
 Text you build for each request stays in memory too. To send a number, make a
 `u8[]` of 11 bytes before the loop, write the digits into it with
@@ -365,8 +364,8 @@ answer.
 
 `examples/http-app` is a JSON notes API on this page's pieces: command-line
 flags, a log line a request, problems for bad input, and the graceful stop
-above with a deadline. It answers through the `try` calls, so it reaches no panic site: build it
-with `nish examples/http-app/main.ts --link http-app` and run
+above with a deadline. It answers through the plain calls and reaches no panic
+site: build it with `nish examples/http-app/main.ts --link http-app` and run
 `./http-app 8080`. Copy it and change it: logging and
 configuration are left to the example because every server wants them a
 little differently.

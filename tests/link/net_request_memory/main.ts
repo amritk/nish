@@ -89,7 +89,8 @@ class Rig {
     if (r.route === ROUTE_PARAM) {
       const start: i32 = r.paramStart(0)
       const end: i32 = r.paramEnd(0)
-      const same: boolean = r.paramDecimal(0) === 1234 && !r.paramIs(0, "x")
+      const none: boolean = r.paramStart(1) === -1 && r.paramEnd(1) === -1
+      const same: boolean = none && r.paramDecimal(0) === 1234 && !r.paramIs(0, "x")
       return same && end - start === r.param(0, out) ? end - start : 0
     }
     if (r.route === ROUTE_QUERY) {
@@ -99,7 +100,7 @@ class Rig {
       const field: i32 = r.header("x-tag")
       const start: i32 = r.valueStart(field)
       const end: i32 = r.valueEnd(field)
-      const none: boolean = r.valueStart(-1) === -1 && r.valueEnd(-1) === -1 && r.valueStart(99) === -1
+      const none: boolean = r.valueStart(-1) === -1 && r.valueEnd(-1) === -1 && r.valueStart(99) === -1 && r.valueEnd(99) === -1
       return none && start >= 0 && tryCopyBytes(out, 0, r.head, start, end - start) ? end - start : 0
     }
     return 1
@@ -112,7 +113,8 @@ class Rig {
     if (r.route === ROUTE_PARAM) {
       const start: i32 = r.paramStart(0)
       const end: i32 = r.paramEnd(0)
-      const same: boolean = r.paramDecimal(0) === 1234 && !r.paramIs(0, "x")
+      const none: boolean = r.paramStart(1) === -1 && r.paramEnd(1) === -1
+      const same: boolean = none && r.paramDecimal(0) === 1234 && !r.paramIs(0, "x")
       return same && end - start === r.param(0, out) ? end - start : 0
     }
     if (r.route === ROUTE_QUERY) {
@@ -122,7 +124,7 @@ class Rig {
       const field: i32 = r.header("x-tag")
       const start: i32 = r.valueStart(field)
       const end: i32 = r.valueEnd(field)
-      const none: boolean = r.valueStart(-1) === -1 && r.valueEnd(-1) === -1 && r.valueStart(99) === -1
+      const none: boolean = r.valueStart(-1) === -1 && r.valueEnd(-1) === -1 && r.valueStart(99) === -1 && r.valueEnd(99) === -1
       return none && start >= 0 && tryCopyBytes(out, 0, r.head, start, end - start) ? end - start : 0
     }
     return 1

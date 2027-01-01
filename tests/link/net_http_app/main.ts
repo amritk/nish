@@ -8,7 +8,9 @@
 //      405 problems from the router.
 //   3. `--static`: a file of this directory, a range of it, its ETag giving
 //      304, a traversal and a missing file 404, and 404 without `--static`.
-//   4. The stop: a drain closes the idle client and the handler holds no
+//   4. The log: a method or a target that fits is logged whole, and a longer
+//      one is cut and marked `...`.
+//   5. The stop: a drain closes the idle client and the handler holds no
 //      connection.
 import { copyBytes } from "nish/bytes"
 import { HandlerLimits, HttpHandler } from "nish/net/handler"
@@ -204,6 +206,12 @@ export const main = (): i32 => {
   check(c, "--static: a range is 206", exchange(files, c, "GET /static/main.ts HTTP/1.1\r\nHost: t\r\nRange: bytes=0-1\r\n\r\n") && c.status === 206 && c.body === "//")
   check(c, "--static: a traversal is 404", exchange(files, c, "GET /static/../expected.code HTTP/1.1\r\nHost: t\r\n\r\n") && c.status === 404)
   check(c, "--static: a missing file is 404", exchange(files, c, "GET /static/nowhere HTTP/1.1\r\nHost: t\r\n\r\n") && c.status === 404)
+
+  const logging = new App(h, configure(["http-app", "8080"]))
+  const long: string = "/".concat("a".repeat(1023))
+  check(c, "the longest target a log line shows is logged whole", exchange(logging, c, `GET ${long} HTTP/1.1\r\nHost: t\r\n\r\n`) && c.status === 404)
+  check(c, "a longer one is cut and marked", exchange(logging, c, `GET ${long}bcd HTTP/1.1\r\nHost: t\r\n\r\n`) && c.status === 404)
+  check(c, "and so is a method past 16 bytes", exchange(logging, c, "ABCDEFGHIJKLMNOPQRS /notes HTTP/1.1\r\nHost: t\r\n\r\n"))
 
   h.drain()
   const deadline: i64 = monotonicNanos() + FIVE_SECONDS

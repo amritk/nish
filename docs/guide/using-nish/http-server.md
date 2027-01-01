@@ -428,9 +428,10 @@ for them again, once half a stream window has been consumed and not yet
 credited. `r.bodyEnded` turns true once the body is complete. Keep the
 request between turns, and answer it once.
 
-Here `digits` is a `u8[]` of 11
-bytes made before the loop, and `putDecimalI32` is from `nish/bytes`: a
-string made per request would stay in memory after it.
+Here `total` is an `i32`, `digits` is a `u8[]` of 11 bytes made before the
+loop, and `putDecimalI32` is from `nish/bytes`: a string made per request
+would stay in memory after it. 11 bytes hold any `i32`. For an `i64` total,
+use 20 bytes and `putDecimalI64`.
 
 ```ts
 while (server.ready()) {
