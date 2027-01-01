@@ -6651,13 +6651,14 @@ Marks a listening TCP socket as `tcpListen` marks the ones it opens, option id 7
 chose how its connections send small writes, so a library may join them with `NET_TCP_HOLD`.
 Each connection `tcpAccept` takes from it copies the mark. It is for a listener opened by
 other means, such as one a supervisor hands its workers. `value` is 1; an explicit
-`NET_TCP_NODELAY` on the listener takes the mark off again.
+`NET_TCP_NODELAY` on a marked listener takes the mark off for good.
 
 It answers, in this order: `-95` for a live slot handle and `-9` for a closed one; `-22` for
 a `value` other than 1; `-9` for a closed descriptor and `-88` for one that is not a socket;
 `-95` for a socket that is not a listening TCP one, or a ring listener; and `-95` for a
-descriptor of 65,536 or more, which has no room for a mark. Linux only: elsewhere no socket
-is ever marked, and 1 answers `-95`. Capability: none.
+descriptor of 65,536 or more, which has no room for a mark, or a marked listener whose
+`NET_TCP_NODELAY` the program has set since. Linux only: elsewhere no socket is ever
+marked, and 1 answers `-95`. Capability: none.
 
 </scalar-card>
 

@@ -1098,6 +1098,7 @@ export class HttpHandler {
   private turning: boolean = false
   /** Whether a request queued now is completed by the bytes `wait` is reading, with every answer before it on its connection already made. */
   private arriving: boolean = false
+  private joinedCount: i32 = 0
   /** Per slot: its generation, its request (-1 for none), and whether it holds a connection. */
   private slotGen: i32[]
   private current: i32[]
@@ -1175,7 +1176,6 @@ export class HttpHandler {
    */
   loop: i32 = 0
   private owedCount: i32 = 0
-  private joinedCount: i32 = 0
   /** `HandlerLimits.maxDecoded`, 0 to decode nothing. */
   private maxDecoded: i32 = 0
   private sent: i64 = 0
@@ -1769,8 +1769,9 @@ export class HttpHandler {
   }
 
   /**
-   * Called after a send: the answer's end is written, so what the kernel holds
-   * of it goes now, in the segment of its last piece.
+   * Lets go of what the kernel holds of an answer that is over. Its end may
+   * add no byte, when the head declared the length, so this does not wait for
+   * a send.
    */
   private part(slot: i32): void {
     const joining: i32[] = this.joining
@@ -1825,9 +1826,7 @@ export class HttpHandler {
       this.closeSlot(slot)
       return
     }
-    if (sending) {
-      this.part(slot)
-    }
+    this.part(slot)
     if (this.server.rearm(slot, wants)) {
       pollModify(this.loop, this.server.fd(slot), wants & (H1_WANT_READ | H1_WANT_WRITE), slot)
     }

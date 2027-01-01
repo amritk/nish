@@ -43670,7 +43670,7 @@ const PREFORK_UDP_FLAG: string = "--nish-prefork-udp=" [exported]
 const PREFORK_STOPPED: i32 = -1 [exported]
 const PREFORK_SPAWN_FAILED: i32 = -2 [exported]
 const PREFORK_WORKERS_EXITED: i32 = -3 [exported]
-const PREFORK_LISTENER_DEFAULT: string = ",1"
+const PREFORK_LISTENER_DEFAULT: string = "0"
 const PREFORK_UDP_MAX: i32 = 255
 const PREFORK_SIGTERM: i32 = 15
 const PREFORK_SIGKILL: i32 = 9
@@ -43804,7 +43804,7 @@ function preforkServiceChannelOf(args: string[], index: i32): i32 -> @nish.prefo
 function preforkListener(args: string[]): i32 -> @nish.preforkListener [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_net_set_option
-  calls: llvm.fptosi.sat.i32.f64 nish.preforkDigits nish.preforkIndex nish_arena_mark nish_arena_release nish_net_set_option nish_parse_number nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new
+  calls: llvm.fptosi.sat.i32.f64 nish.preforkDigits nish.preforkIndex nish_arena_mark nish_arena_release nish_net_set_option nish_parse_number nish_str_at nish_str_new
   pointer args: size=0 writesThrough=false captured=false passedTo=nish.preforkIndex#0
   stackSites=0 stackLocals=0
   callee +0:7 preforkIndex -> @nish.preforkIndex
@@ -43812,11 +43812,8 @@ function preforkListener(args: string[]): i32 -> @nish.preforkListener [exported
   local +6:12 at: u32 (let)
   local +7:11 flag: string (const)
   local +9:13 value: string (const)
-  local +10:13 comma: i32 (const)
-  local +11:13 digits: string (const)
-  local +12:13 unset: boolean (const)
-  callee +13:12 preforkDigits -> @nish.preforkDigits
-  local +16:13 fd: i32 (const)
+  callee +10:12 preforkDigits -> @nish.preforkDigits
+  local +13:13 fd: i32 (const)
 function preforkUdpField(args: string[], at: i32): i32 -> @nish.preforkUdpField
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: llvm.fptosi.sat.i32.f64 nish.preforkDigits nish.preforkIndex nish_arena_mark nish_arena_release nish_parse_number nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new

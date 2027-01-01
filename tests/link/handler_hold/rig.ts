@@ -24,7 +24,7 @@ declare function getsockopt(fd: i32, level: i32, name: i32, value: HoldValue, si
 const LEVEL_TCP: i32 = 6
 const TCP_NODELAY: i32 = 1
 /** What one piece of a body holds, in a byte no response head has. */
-const PIECE: i32 = 10
+export const PIECE: i32 = 10
 const MARK: i32 = 126
 
 /** 1 with `TCP_NODELAY` on, 0 with it off, -1 when `fd` is no TCP socket. */
@@ -105,6 +105,12 @@ export class HoldRig {
 
   begin(r: HttpRequest): void {
     this.h.start(r, 200, this.names, this.values, HTTP1_CHUNKED)
+    this.mark("start")
+  }
+
+  /** A head that declares the length, so the answer's end adds no byte. */
+  sized(r: HttpRequest, length: i32): void {
+    this.h.start(r, 200, this.names, this.values, length)
     this.mark("start")
   }
 

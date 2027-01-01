@@ -94,6 +94,15 @@ PASS  fileClose: a C dup takes the number
 PASS  fileClose: and has no mark
 PASS  close: a C dup takes a closed listener's number
 PASS  close: and its connections are refused
+PASS  decided: TCP_NODELAY 0
+PASS  decided: marking it again is refused
+PASS  decided: and its connections are not held
+PASS  decided: TCP_NODELAY 1
+PASS  decided: marking it again is refused
+PASS  decided: and its connections are not held
+PASS  decided: a listener made in C takes its number
+PASS  decided: it listens
+PASS  decided: and may be marked
 PASS  unseen: another listener takes a listener's number
 PASS  unseen: and its connection is refused
 PASS  unseen: and keeps TCP_NODELAY on

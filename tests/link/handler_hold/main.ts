@@ -6,7 +6,7 @@
 import { HttpRequest } from "nish/net/handler"
 import { NET_TCP_NODELAY, netSetOption, netWrite, tcpListen, tcpListenFlags } from "nish:net"
 import { ascii, ZERO } from "../net_tls_record_common/bytes"
-import { HoldRig, three } from "./rig"
+import { HoldRig, PIECE, three } from "./rig"
 
 /** Two requests that came together, each answered in two pieces with no turn between them. */
 const pipelined = (rig: HoldRig, name: string): void => {
@@ -33,6 +33,16 @@ const one = (rig: HoldRig, name: string): void => {
   rig.write(r)
   rig.end(r)
   rig.show(name, 1)
+}
+
+/** An answer whose end adds no byte to its last piece, and must let go of it all the same. */
+const declared = (rig: HoldRig, name: string): void => {
+  const r: HttpRequest = rig.ask()
+  rig.sized(r, 2 * PIECE)
+  rig.write(r)
+  rig.write(r)
+  rig.end(r)
+  rig.show(name, 2)
 }
 
 /** An answer of one piece a turn. */
@@ -82,6 +92,7 @@ export const main = (): i32 => {
   three(rig, "three more")
   one(rig, "one piece after them")
   unended(rig, "two turns of two")
+  declared(rig, "two pieces of a declared length")
   pipelined(rig, "two requests at once")
   for (let pieces: i32 = 1; pieces <= 4; pieces++) {
     blocked(rig, pieces)

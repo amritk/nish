@@ -343,7 +343,8 @@ In a worker, the listener the supervisor bound for it (`listenPort`); -1 when no
 
 With `listenFlags` unset it also marks the listener as one `tcpListen`
 opened (`NET_TCP_JOINABLE`): that mark belongs to a process, so it does not
-cross with the descriptor. Call it before setting an option on the listener.
+cross with the descriptor. Call it before setting `NET_TCP_NODELAY` on the
+listener; a later call does not undo that choice.
 
 ```ts
 const preforkListener: (args: string[]) => i32
@@ -764,7 +765,7 @@ class PreforkConfig
 | `channelKind: i32` | What every channel is: `NET_UNIX_STREAM` (1), or `NET_UNIX_SEQPACKET` (2), which keeps each write one message but only Linux has. Stream is the default because it works on Darwin too. |
 | `graceMs: i32` | How long the workers get to exit after SIGTERM before SIGKILL. |
 | `listenBacklog: i32` | Their backlog. |
-| `listenFlags: i32` | Their `tcpListenFlags` beyond `SO_REUSEPORT`, which is always set. -1, the default, treats small writes as `tcpListen` does, so an `HttpHandler` may send the later writes of an answer without waiting for the client. 0 and 2 are the program's own choice, without `TCP_NODELAY` and with it, and nothing changes them afterwards. |
+| `listenFlags: i32` | Their `tcpListenFlags` beyond `SO_REUSEPORT`, which is always set. -1, the default, treats small writes as `tcpListen` does, so an `HttpHandler` may send the later writes of an answer without waiting for the client. 0 and 2 are the program's own choice, without `TCP_NODELAY` and with it, and nothing changes them afterwards. -1 is no flags value: a program that passes this on must give `tcpListenFlags` its own, since -1 is refused. |
 | `listenHost: string` | The address the listeners of `listenPort` bind. |
 | `listenPort: i32` | The port the supervisor binds one listener per worker on, 0 for any; -1, the default, leaves each worker to bind its own. |
 | `listenUdp: boolean` | With `listenPort`, also bind one UDP socket per worker on the same port, before the TCP listeners, as a group the kernel steers by QUIC connection ID (`udpBind` flag 4): a datagram goes to worker k when byte 0 of its destination connection ID is k, so a QUIC connection stays with the worker that issued its IDs when the client's address changes. Linux only, and at most 255 workers (more panics). Where the kernel refuses the steering, the supervisor says so on stderr and runs one worker. |
@@ -798,7 +799,7 @@ for none.
 
 The argument before the channels flag, or before the worker flag when there
 is none, when the supervisor holds the listeners: the worker's listener's
-descriptor, then `,1` when `listenFlags` was left unset. Read it with
+descriptor, with a 0 before it when `listenFlags` was left unset. Read it with
 `preforkListener`.
 
 </scalar-card>

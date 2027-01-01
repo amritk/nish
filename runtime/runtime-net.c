@@ -84,6 +84,10 @@
    is left alone. A connection's is a bit, and a stale one waits for a program
    that asks for NET_TCP_HOLD on that number itself.
 
+   A program that sets TCP_NODELAY on a marked listener has chosen for that
+   socket, and no later NET_TCP_JOINABLE undoes it: its entry becomes the same
+   id with NISH_JOIN_CHOSEN set, until the socket is closed.
+
    Linux only, because only Linux says which socket a descriptor is: macOS
    answers inode 0 for every one and Windows has no number but the handle. A
    mark there could outlive its listener, so there is none, and no socket is
@@ -97,6 +101,7 @@
 #define NISH_JOIN_FDS (1u << 20)
 #define NISH_JOIN_LISTENERS (1u << 16)
 #endif
+#define NISH_JOIN_CHOSEN (1u << 31) /* No id has this bit: `nish_join_id` keeps 31. */
 static unsigned int nish_net_listeners[NISH_JOIN_LISTENERS];
 static unsigned int nish_net_joinable[NISH_JOIN_FDS / 32];
 
@@ -113,13 +118,15 @@ static int nish_join_has(int fd) {
   return (__atomic_load_n(&nish_net_joinable[at / 32], __ATOMIC_RELAXED) >> (at % 32)) & 1;
 }
 
-/* Marks a listener: 0 when it is past the map or nothing says which it is. */
+/* Marks a listener: 0 when it is past the map, nothing says which it is, or
+   the program has chosen for this one. */
 static int nish_join_listener(int fd) {
   unsigned int at = (unsigned int)fd;
   if (fd < 0 || at >= NISH_JOIN_LISTENERS) return 0;
   unsigned int id = nish_join_id(fd);
+  if (id == 0 || __atomic_load_n(&nish_net_listeners[at], __ATOMIC_RELAXED) == (id | NISH_JOIN_CHOSEN)) return 0;
   __atomic_store_n(&nish_net_listeners[at], id, __ATOMIC_RELAXED);
-  return id != 0;
+  return 1;
 }
 
 /* Loaded first, so that the usual unmarked descriptor writes no shared word. */
@@ -129,6 +136,15 @@ static void nish_join_clear(int fd) {
     __atomic_store_n(&nish_net_listeners[at], 0, __ATOMIC_RELAXED);
   if (nish_join_has(fd))
     __atomic_fetch_and(&nish_net_joinable[at / 32], ~(1u << (at % 32)), __ATOMIC_RELAXED);
+}
+
+/* The program set TCP_NODELAY on `fd`: a marked listener keeps which socket it
+   is, so that it is not marked again. */
+static void nish_join_chosen(int fd) {
+  unsigned int at = (unsigned int)fd;
+  unsigned int id = fd >= 0 && at < NISH_JOIN_LISTENERS ? __atomic_load_n(&nish_net_listeners[at], __ATOMIC_RELAXED) : 0;
+  nish_join_clear(fd);
+  if (id != 0) __atomic_store_n(&nish_net_listeners[at], id | NISH_JOIN_CHOSEN, __ATOMIC_RELAXED);
 }
 
 /* The connection `c`, accepted from `fd`, whose own marks are cleared: joinable
@@ -143,6 +159,7 @@ static void nish_join_accepted(int fd, int c) {
 #else
 #define nish_join_listener(fd) ((void)(fd))
 #define nish_join_clear(fd) ((void)(fd))
+#define nish_join_chosen(fd) ((void)(fd))
 #define nish_join_accepted(fd, c) ((void)(fd), (void)(c))
 #endif
 
@@ -1312,11 +1329,11 @@ int32_t nishdns_config_read(uint8_t *buf, uint64_t n) {
 #include "nish.h"
 
 #if defined(__linux__)
-/* The inode number, which Linux counts up for every socket it makes, so one
-   comes round again after 2^32 of them. */
+/* The inode number, which Linux counts up for every socket it makes, so these
+   31 bits of one come round again after 2^31 of them. */
 static unsigned int nish_join_id(int fd) {
   struct stat st;
-  return fstat(fd, &st) == 0 ? (unsigned int)st.st_ino : 0;
+  return fstat(fd, &st) == 0 ? (unsigned int)st.st_ino & ~NISH_JOIN_CHOSEN : 0;
 }
 #endif
 
@@ -3379,7 +3396,7 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
   }
   if (setsockopt(fd, level, name, &value, sizeof value) != 0) return nish_net_fail();
   /* The program has chosen for this socket, so nothing else decides now. */
-  if (option == 1) nish_join_clear(fd);
+  if (option == 1) nish_join_chosen(fd);
   return 0;
 }
 

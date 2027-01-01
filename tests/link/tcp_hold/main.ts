@@ -242,6 +242,22 @@ const reuse = (c: Checks): void => {
   netClose(open)
 }
 
+/** `TCP_NODELAY` set on a marked listener is the program's choice, and a later mark does not undo it. */
+const decided = (c: Checks): void => {
+  const listener: i32 = tcpListen("127.0.0.1", 0, 16)
+  for (let value: i32 = 0; value < 2; value++) {
+    c.same(`decided: TCP_NODELAY ${value}`, netSetOption(listener, NET_TCP_NODELAY, value), 0)
+    c.same("decided: marking it again is refused", netSetOption(listener, NET_TCP_JOINABLE, 1), EOPNOTSUPP)
+    c.same("decided: and its connections are not held", c.holdNext(listener), EOPNOTSUPP)
+  }
+  netClose(listener)
+  const next: i32 = socket(2, 1, 0)
+  c.same("decided: a listener made in C takes its number", next, listener)
+  c.same("decided: it listens", listen(next, 16), 0)
+  c.same("decided: and may be marked", netSetOption(next, NET_TCP_JOINABLE, 1), 0)
+  netClose(next)
+}
+
 /** A close the runtime cannot see, C's own, leaves a mark behind, and it reaches no other socket by itself. */
 const unseen = (c: Checks): void => {
   // The listener that takes the number was given `TCP_NODELAY`, so a hold on its connection would show.
@@ -331,6 +347,7 @@ export const main = (): i32 => {
   choices(c)
   reuse(c)
   closes(c)
+  decided(c)
   unseen(c)
   console.log(`failed: ${c.failed}`)
   return c.failed === 0 ? 0 : 1

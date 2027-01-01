@@ -166,7 +166,7 @@ export const PREFORK_CHANNELS_FLAG: string = "--nish-prefork-channels="
 /**
  * The argument before the channels flag, or before the worker flag when there
  * is none, when the supervisor holds the listeners: the worker's listener's
- * descriptor, then `,1` when `listenFlags` was left unset. Read it with
+ * descriptor, with a 0 before it when `listenFlags` was left unset. Read it with
  * `preforkListener`.
  */
 export const PREFORK_LISTENER_FLAG: string = "--nish-prefork-listener="
@@ -227,7 +227,8 @@ export class PreforkConfig {
    * default, treats small writes as `tcpListen` does, so an `HttpHandler` may
    * send the later writes of an answer without waiting for the client. 0 and 2
    * are the program's own choice, without `TCP_NODELAY` and with it, and
-   * nothing changes them afterwards.
+   * nothing changes them afterwards. -1 is no flags value: a program that
+   * passes this on must give `tcpListenFlags` its own, since -1 is refused.
    */
   listenFlags: i32 = -1
   /**
@@ -419,15 +420,20 @@ export const preforkServiceChannel = (args: string[]): i32 => preforkChannel(arg
 export const preforkServiceChannelOf = (args: string[], index: i32): i32 =>
   index < 0 || index > 2147483645 ? -1 : preforkChannel(args, 2 + index)
 
-/** What follows the descriptor in the listener flag when `listenFlags` was left unset. */
-const PREFORK_LISTENER_DEFAULT: string = ",1"
+/**
+ * What comes before the descriptor in the listener flag when `listenFlags` was
+ * left unset. A plain number never starts with it, and a worker built before
+ * it existed still reads the descriptor.
+ */
+const PREFORK_LISTENER_DEFAULT: string = "0"
 
 /**
  * In a worker, the listener the supervisor bound for it (`listenPort`); -1 when none.
  *
  * With `listenFlags` unset it also marks the listener as one `tcpListen`
  * opened (`NET_TCP_JOINABLE`): that mark belongs to a process, so it does not
- * cross with the descriptor. Call it before setting an option on the listener.
+ * cross with the descriptor. Call it before setting `NET_TCP_NODELAY` on the
+ * listener; a later call does not undo that choice.
  *
  * @param args the worker's arguments, `process.argv`
  * @returns the listening socket's descriptor to serve instead of binding one,
@@ -444,14 +450,11 @@ export const preforkListener = (args: string[]): i32 => {
     const flag: string = args[at]
     if (flag.startsWith(PREFORK_LISTENER_FLAG)) {
       const value: string = flag.substring(PREFORK_LISTENER_FLAG.length)
-      const comma: i32 = toI32(value.indexOf(","))
-      const digits: string = comma < 0 ? value : value.substring(0, comma)
-      const unset: boolean = value === `${digits}${PREFORK_LISTENER_DEFAULT}`
-      if (!preforkDigits(digits) || (comma >= 0 && !unset)) {
+      if (!preforkDigits(value)) {
         return -1
       }
-      const fd: i32 = parseInt(digits)
-      if (unset) {
+      const fd: i32 = parseInt(value)
+      if (value.length > 1 && value.startsWith(PREFORK_LISTENER_DEFAULT)) {
         // A refusal leaves the listener unmarked, which only keeps the writes
         // of its connections as the kernel's defaults have them.
         netSetOption(fd, NET_TCP_JOINABLE, 1)
@@ -870,7 +873,7 @@ class PreforkSupervisor {
     for (const fd of listenerFd) {
       fds.push(fd)
       const mark: string = this.config.listenFlags < 0 ? PREFORK_LISTENER_DEFAULT : ""
-      argv.push(`${PREFORK_LISTENER_FLAG}${toU32(fds.length) + 2}${mark}`)
+      argv.push(`${PREFORK_LISTENER_FLAG}${mark}${toU32(fds.length) + 2}`)
     }
     if (channels) {
       argv.push(`${PREFORK_CHANNELS_FLAG}${fields.join(",")}`)

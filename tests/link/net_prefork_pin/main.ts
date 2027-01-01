@@ -270,10 +270,10 @@ const helpers = (): void => {
   console.log(preforkListener(["a", "--nish-prefork-listener=5"]) === -1 && preforkListener(["a", worker]) === -1);
   console.log(preforkListener(["a", "--nish-prefork-listener=x", worker]) === -1);
   console.log(preforkArgs(["a", "b", "--nish-prefork-listener=5", "--nish-prefork-channels=3", worker]).length === 2);
-  // `,1`, and only that, marks a listener whose supervisor left `listenFlags`
+  // A 0 before the number marks a listener whose supervisor left `listenFlags`
   // unset; 999999 is no descriptor here, so the mark itself is refused.
-  console.log(preforkListener(["a", "--nish-prefork-listener=999999,1", worker]) === 999999);
-  const malformed = ["5,", "5,0", "5,2", "5,11", "5,1,1", "5,1,", ",1", "x,1", "5 ,1", "5,1 ", "-5,1", ","];
+  console.log(preforkListener(["a", "--nish-prefork-listener=0999999", worker]) === 999999);
+  const malformed = ["5,", "5,0", "5,2", "5,11", "5,1", "05,1", "5,1,1", "5,1,", ",1", "x,1", "5 ,1", "5,1 ", "-5,1", ","];
   let taken = 0;
   for (const value of malformed) {
     if (preforkListener(["a", `--nish-prefork-listener=${value}`, worker]) !== -1) {
@@ -281,7 +281,7 @@ const helpers = (): void => {
     }
   }
   console.log(taken === 0);
-  console.log(preforkArgs(["a", "b", "--nish-prefork-listener=5,1", worker]).length === 2);
+  console.log(preforkArgs(["a", "b", "--nish-prefork-listener=05", worker]).length === 2);
 };
 
 /** Step 6. */

@@ -640,17 +640,19 @@ the loop it also needs a ring `--sandbox` does not restrict and a
 `signalFd()` the program has not closed. Otherwise the call waits as before;
 nothing about the answers changes, only the cost of the wait.
 
-<a id="reserving-rings-for-a-burst-net_ring_reserve"></a>
-
 ### Two writes in one turn
 
 On Linux, when an `HttpHandler` program writes an answer in several pieces
-between two calls of `wait`, the first piece leaves at once and the small ones
-after it share packets. They wait for the client's acknowledgement, which can
-take 40 ms, or for the end of the answer or of the turn, whichever comes
-first. Nothing is asked of the program. It costs two system calls for each
-such answer, so a program that has the whole answer should still write it
-once. An answer that leaves in one send costs nothing more.
+between two calls of `wait`, small pieces can share packets. A small piece may
+wait until the client acknowledges what was sent before it, which can take
+40 ms, or until the answer or the turn ends, whichever comes first. So a
+handler that writes a piece and then works for a long time before it returns
+to `wait` should not count on the client having that piece.
+
+Nothing is asked of the program. It costs two system calls for each such
+answer, so a program that has the whole answer should still write it once.
+Answers to pipelined requests can take a packet each where they shared one
+before. An answer that leaves in one send costs no more calls.
 
 Some answers are not joined, and their last bytes can still wait for the
 acknowledgement:
@@ -662,6 +664,8 @@ acknowledgement:
   chosen only to share a port: add `2` to it to send small writes at once;
 - any answer on a connection where the program set `NET_TCP_NODELAY` to 0;
 - any answer on macOS or Windows, where nothing is joined.
+
+<a id="reserving-rings-for-a-burst-net_ring_reserve"></a>
 
 ### Reserving rings for a burst: `NET_RING_RESERVE`
 
@@ -816,7 +820,7 @@ one of eight ids `nish:net` exports, and any other number answers `-22`:
 | `NET_SO_SNDBUF` | the send buffer, in bytes (Linux stores twice the value) |
 | `NET_SO_RCVBUF` | the receive buffer, in bytes (Linux stores twice the value) |
 | `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on a connection whatever the value, then `-22` for a negative value, then `-95` on any other socket |
-| `NET_TCP_JOINABLE` | `1` marks a listener a program got by other means as one `tcpListen` opened, so a library may use the next option on its connections; `-95` on anything but a listening TCP socket, and everywhere but on Linux |
+| `NET_TCP_JOINABLE` | `1` marks a listener a program got by other means as one `tcpListen` opened, so a library may use the next option on its connections; `-95` on anything but a listening TCP socket, on a marked listener whose `NET_TCP_NODELAY` the program has set since, and everywhere but on Linux |
 | `NET_TCP_HOLD` | for a library that knows another write is coming: `1` holds small writes, `0` sends them at once; `-95` on a connection whose program chose for itself, and everywhere but on Linux |
 
 It answers `0`, or a negative error: `-9` for a closed descriptor, `-88` for
