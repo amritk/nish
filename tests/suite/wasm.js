@@ -2771,7 +2771,7 @@ export const wasiLinksSections = async () => {
         ],
         [
           "a private Region",
-          kept("area", "Region<Box>"),
+          "The store class `Bad` cannot be exported from a program that loads `nish/threads` or `nish:region`",
           store("private area: Region<Box>", "this.area = region(make)", [
             'import { Region, region } from "nish:region"',
             ...box,

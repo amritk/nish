@@ -1,4 +1,5 @@
 pick 2 3 heard b
+fill 0 40 full 40
 outside NishPanic
 a read NishPanic
 b read NishPanic

@@ -600,6 +600,36 @@ function map<ModuleUnit, StringMap, (unit) => ...>(xs: readonly ModuleUnit[], f:
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @Compilation.addStoreBridge$arrow2
+function filter<Diagnostic, (warning) => ...>(xs: readonly Diagnostic[], pred: void): Diagnostic[] -> @nish.filter$$Diagnostic$fn.37.Compilation.dropBridgeWarnings$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropBridgeWarnings$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: Diagnostic[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: Diagnostic (const)
+  callee +4:9 (warning) => ... -> @Compilation.dropBridgeWarnings$arrow0
+function filter<Diagnostic, (warning) => ...>(xs: readonly Diagnostic[], pred: void): Diagnostic[] -> @nish.filter$$Diagnostic$fn.37.Compilation.dropBridgeWarnings$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropBridgeWarnings$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: Diagnostic[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: Diagnostic (const)
+  callee +4:9 (warning) => ... -> @Compilation.dropBridgeWarnings$arrow1
+function filter<Diagnostic, (warning) => ...>(xs: readonly Diagnostic[], pred: void): Diagnostic[] -> @nish.filter$$Diagnostic$fn.37.Compilation.dropBridgeWarnings$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.dropBridgeWarnings$arrow2 nish_array_grow
+  pointer xs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: Diagnostic[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  local +3:11 x: Diagnostic (const)
+  callee +4:9 (warning) => ... -> @Compilation.dropBridgeWarnings$arrow2
 function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[], f: void): CheckedProgram[] -> @nish.map$$ModuleUnit$$CheckedProgram$fn.32.Compilation.checkBuilders$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.checkBuilders$arrow0 nish_array_grow
@@ -609,6 +639,14 @@ function map<ModuleUnit, CheckedProgram, (unit) => ...>(xs: readonly ModuleUnit[
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (unit) => ... -> @Compilation.checkBuilders$arrow0
+function some<ModuleUnit, (unit) => ...>(xs: readonly ModuleUnit[], pred: void): boolean -> @nish.some$$ModuleUnit$fn.30.Compilation.loadsArenas$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: Compilation.loadsArenas$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (unit) => ... -> @Compilation.loadsArenas$arrow0
 function filter<ImportBinding, (imp) => ...>(xs: readonly ImportBinding[], pred: void): ImportBinding[] -> @nish.filter$$ImportBinding$fn.33.Compilation.dropUnusedCase$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.dropUnusedCase$arrow0 nish_array_grow
@@ -4662,6 +4700,7 @@ struct StoreRecogniser (class) size=72 align=8 exported
   method isStoreClass -> @StoreRecogniser.isStoreClass
   method report -> @StoreRecogniser.report
   method reportName -> @StoreRecogniser.reportName
+  method reportArenas -> @StoreRecogniser.reportArenas
   method read -> @StoreRecogniser.read
   method readConstructor -> @StoreRecogniser.readConstructor
   method readParameter -> @StoreRecogniser.readParameter
@@ -4671,6 +4710,8 @@ struct StoreRecogniser (class) size=72 align=8 exported
   method readItem -> @StoreRecogniser.readItem
   method readItemField -> @StoreRecogniser.readItemField
   method readMethod -> @StoreRecogniser.readMethod
+  method enumNote -> @StoreRecogniser.enumNote
+  method checkParameter -> @StoreRecogniser.checkParameter
   method checkCrossing -> @StoreRecogniser.checkCrossing
   method spell -> @StoreRecogniser.spell
   method importClass -> @StoreRecogniser.importClass
@@ -4754,6 +4795,14 @@ function crossesToPage(type: i32): boolean -> @crossesToPage
   calls: isNumeric
   stackSites=0 stackLocals=0
   callee +0:47 isNumeric -> @isNumeric
+function readByPage(table: TypeTable, type: i32): i32 -> @readByPage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.baseOf TypeTable.isRanged
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.baseOf#0
+  stackSites=0 stackLocals=0
+  callee +0:59 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +0:82 TypeTable.baseOf -> @TypeTable.baseOf
 function structOfType(programs: CheckedProgram[], type: i32): StructInfo | null -> @structOfType
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -4902,6 +4951,14 @@ function StoreRecogniser.reportName(this: StoreRecogniser, info: StructInfo, wha
   pointer info: size=232 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 StoreRecogniser.report -> @StoreRecogniser.report
+function StoreRecogniser.reportArenas(this: StoreRecogniser, info: StructInfo): void -> @StoreRecogniser.reportArenas [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StoreRecogniser.report
+  calls: StoreRecogniser.report nish_panic_index nish_str_concat
+  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0
+  pointer info: size=232 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:5 StoreRecogniser.report -> @StoreRecogniser.report
 function StoreRecogniser.read(this: StoreRecogniser, info: StructInfo): void -> @StoreRecogniser.read [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4924,20 +4981,22 @@ function StoreRecogniser.read(this: StoreRecogniser, info: StructInfo): void -> 
   callee +23:9 StoreRecogniser.readMethod -> @StoreRecogniser.readMethod
 function StoreRecogniser.readConstructor(this: StoreRecogniser, store: StoreClass, settled: boolean): void -> @StoreRecogniser.readConstructor [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via StoreRecogniser.keeps
-  calls: StoreRecogniser.keeps StoreRecogniser.readParameter StoreRecogniser.typeArgument nish_panic_index
-  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.keeps#0 StoreRecogniser.typeArgument#0 StoreRecogniser.readParameter#0
+  sharedWrite: via StoreRecogniser.report
+  calls: StoreRecogniser.keeps StoreRecogniser.readParameter StoreRecogniser.report StoreRecogniser.typeArgument isHiddenMember nish_panic_index nish_str_concat
+  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0 StoreRecogniser.keeps#0 StoreRecogniser.typeArgument#0 StoreRecogniser.readParameter#0
   pointer store: size=40 writesThrough=false captured=false passedTo=StoreRecogniser.readParameter#1
   stackSites=0 stackLocals=0
   local +0:11 ctor: FunctionSig | null (const)
-  local +4:11 params: Node[] (const)
-  local +5:11 types: i32[] (const)
-  local +7:14 i: i32 (let)
-  local +8:13 param: Node (const)
-  local +9:13 name: string (const)
-  callee +11:9 StoreRecogniser.keeps -> @StoreRecogniser.keeps
-  callee +11:27 StoreRecogniser.typeArgument -> @StoreRecogniser.typeArgument
-  callee +13:9 StoreRecogniser.readParameter -> @StoreRecogniser.readParameter
+  callee +4:21 isHiddenMember -> @isHiddenMember
+  callee +5:7 StoreRecogniser.report -> @StoreRecogniser.report
+  local +11:11 params: Node[] (const)
+  local +12:11 types: i32[] (const)
+  local +14:14 i: i32 (let)
+  local +15:13 param: Node (const)
+  local +16:13 name: string (const)
+  callee +18:9 StoreRecogniser.keeps -> @StoreRecogniser.keeps
+  callee +18:27 StoreRecogniser.typeArgument -> @StoreRecogniser.typeArgument
+  callee +20:9 StoreRecogniser.readParameter -> @StoreRecogniser.readParameter
 function StoreRecogniser.readParameter(this: StoreRecogniser, store: StoreClass, param: Node, name: string, type: i32): void -> @StoreRecogniser.readParameter [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4981,8 +5040,8 @@ function StoreRecogniser.keeps(this: StoreRecogniser, node: Node, type: i32, nam
 function StoreRecogniser.readField(this: StoreRecogniser, store: StoreClass, member: Node, field: FieldInfo, hidden: boolean): void -> @StoreRecogniser.readField [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: StoreRecogniser.keeps StoreRecogniser.readItem StoreRecogniser.report StoreRecogniser.signalsClass StoreRecogniser.typeArgument StoreSignal.constructor TypeTable.typeName crossesToPage nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat nish_str_eq structOfType
-  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.keeps#0 StoreRecogniser.signalsClass#0 StoreRecogniser.typeArgument#0 StoreRecogniser.report#0 StoreRecogniser.report#0 StoreRecogniser.readItem#0
+  calls: StoreRecogniser.enumNote StoreRecogniser.keeps StoreRecogniser.readItem StoreRecogniser.report StoreRecogniser.signalsClass StoreRecogniser.typeArgument StoreSignal.constructor TypeTable.typeName crossesToPage nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_concat nish_str_eq readByPage structOfType
+  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.keeps#0 StoreRecogniser.signalsClass#0 StoreRecogniser.typeArgument#0 StoreRecogniser.report#0 StoreRecogniser.enumNote#0 StoreRecogniser.report#0 StoreRecogniser.readItem#0
   pointer store: size=40 writesThrough=false captured=false
   pointer member: size=40 writesThrough=false captured=false passedTo=StoreRecogniser.keeps#1 StoreRecogniser.report#1 StoreRecogniser.report#1 StoreRecogniser.readItem#1
   pointer field: size=160 writesThrough=false captured=false
@@ -4992,7 +5051,8 @@ function StoreRecogniser.readField(this: StoreRecogniser, store: StoreClass, mem
   local -26:11 kind: string (const)
   callee -26:18 StoreRecogniser.signalsClass -> @StoreRecogniser.signalsClass
   local -25:11 held: i32 (const)
-  callee -25:18 StoreRecogniser.typeArgument -> @StoreRecogniser.typeArgument
+  callee -25:18 readByPage -> @readByPage
+  callee -25:41 StoreRecogniser.typeArgument -> @StoreRecogniser.typeArgument
   local -24:11 value: boolean (const)
   callee -24:73 crossesToPage -> @crossesToPage
   local -23:11 list: boolean (const)
@@ -5001,6 +5061,7 @@ function StoreRecogniser.readField(this: StoreRecogniser, store: StoreClass, mem
   local -21:11 items: boolean (const)
   callee -19:7 StoreRecogniser.report -> @StoreRecogniser.report
   callee -17:76 TypeTable.typeName -> @TypeTable.typeName
+  callee -17:306 StoreRecogniser.enumNote -> @StoreRecogniser.enumNote
   callee -12:7 StoreRecogniser.report -> @StoreRecogniser.report
   local -6:9 fields: StoreItemField[] (let)
   local -5:9 signal: i32 (let)
@@ -5022,29 +5083,32 @@ function StoreRecogniser.readItem(this: StoreRecogniser, member: Node, list: str
 function StoreRecogniser.readItemField(this: StoreRecogniser, member: Node, list: string, struct: StructInfo, field: FieldInfo, fields: StoreItemField[]): void -> @StoreRecogniser.readItemField [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: StoreItemField.constructor StoreRecogniser.report TypeTable.typeName crossesToPage isHiddenMember nish_alloc_struct nish_array_grow nish_str_concat storeFieldNode
-  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0 StoreRecogniser.report#0
+  calls: StoreItemField.constructor StoreRecogniser.enumNote StoreRecogniser.report TypeTable.typeName crossesToPage isHiddenMember nish_alloc_struct nish_array_grow nish_str_concat readByPage storeFieldNode
+  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0 StoreRecogniser.enumNote#0 StoreRecogniser.report#0
   pointer member: size=40 writesThrough=false captured=false passedTo=StoreRecogniser.report#1 StoreRecogniser.report#1
   pointer struct: size=232 writesThrough=false captured=false passedTo=storeFieldNode#0
   pointer field: size=160 writesThrough=false captured=false
   pointer fields: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -15:11 decl: Node | null (const)
-  callee -15:18 storeFieldNode -> @storeFieldNode
-  callee -14:45 isHiddenMember -> @isHiddenMember
+  local -16:11 decl: Node | null (const)
+  callee -16:18 storeFieldNode -> @storeFieldNode
+  callee -15:45 isHiddenMember -> @isHiddenMember
+  local -12:11 type: i32 (const)
+  callee -12:18 readByPage -> @readByPage
   callee -11:10 crossesToPage -> @crossesToPage
   callee -10:7 StoreRecogniser.report -> @StoreRecogniser.report
   callee -8:83 TypeTable.typeName -> @TypeTable.typeName
+  callee -8:212 StoreRecogniser.enumNote -> @StoreRecogniser.enumNote
   callee -5:7 StoreRecogniser.report -> @StoreRecogniser.report
   callee +0:19 new StoreItemField -> @StoreItemField.constructor
 function StoreRecogniser.readMethod(this: StoreRecogniser, store: StoreClass, member: Node, name: string): void -> @StoreRecogniser.readMethod [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name
-  calls: StoreRecogniser.checkCrossing StoreRecogniser.report StringMap.get nish_array_grow nish_str_concat
-  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0 StoreRecogniser.checkCrossing#0 StoreRecogniser.checkCrossing#0
+  calls: StoreRecogniser.checkCrossing StoreRecogniser.checkParameter StoreRecogniser.report StringMap.get nish_array_grow nish_str_concat readByPage
+  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0 StoreRecogniser.checkParameter#0 StoreRecogniser.checkCrossing#0
   pointer store: size=40 writesThrough=false captured=false
-  pointer member: size=40 writesThrough=false captured=false passedTo=StoreRecogniser.report#1 StoreRecogniser.checkCrossing#1 StoreRecogniser.checkCrossing#1
+  pointer member: size=40 writesThrough=false captured=false passedTo=StoreRecogniser.report#1 StoreRecogniser.checkParameter#1 StoreRecogniser.checkCrossing#1
   stackSites=0 stackLocals=0
   local -21:11 index: i32 (const)
   callee -21:19 StringMap.get -> @StringMap.get
@@ -5052,28 +5116,51 @@ function StoreRecogniser.readMethod(this: StoreRecogniser, store: StoreClass, me
   callee -13:7 StoreRecogniser.report -> @StoreRecogniser.report
   local -7:11 sig: FunctionSig (const)
   local -6:14 i: i32 (let)
-  callee -5:7 StoreRecogniser.checkCrossing -> @StoreRecogniser.checkCrossing
+  callee -5:7 StoreRecogniser.checkParameter -> @StoreRecogniser.checkParameter
   callee -2:7 StoreRecogniser.checkCrossing -> @StoreRecogniser.checkCrossing
+  callee -2:50 readByPage -> @readByPage
+function StoreRecogniser.enumNote(this: StoreRecogniser, type: i32): string -> @StoreRecogniser.enumNote [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.isEnum TypeTable.isEnumMemberType
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 TypeTable.isEnum -> @TypeTable.isEnum
+  callee +0:39 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
+function StoreRecogniser.checkParameter(this: StoreRecogniser, member: Node, name: string, param: string, type: i32): void -> @StoreRecogniser.checkParameter [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via StoreRecogniser.report
+  escaping: name type
+  calls: StoreRecogniser.checkCrossing StoreRecogniser.report TypeTable.isRanged TypeTable.typeName nish_str_concat
+  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0 StoreRecogniser.checkCrossing#0
+  pointer member: size=40 writesThrough=false captured=false passedTo=StoreRecogniser.report#1 StoreRecogniser.checkCrossing#1
+  stackSites=0 stackLocals=0
+  callee +0:9 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +1:7 StoreRecogniser.report -> @StoreRecogniser.report
+  callee +3:96 TypeTable.typeName -> @TypeTable.typeName
+  callee +7:5 StoreRecogniser.checkCrossing -> @StoreRecogniser.checkCrossing
 function StoreRecogniser.checkCrossing(this: StoreRecogniser, member: Node, name: string, what: string, type: i32): void -> @StoreRecogniser.checkCrossing [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StoreRecogniser.report
   escaping: type
-  calls: StoreRecogniser.report TypeTable.typeName crossesToPage nish_str_concat
-  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0
+  calls: StoreRecogniser.enumNote StoreRecogniser.report TypeTable.typeName crossesToPage nish_str_concat
+  pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.report#0 StoreRecogniser.enumNote#0
   pointer member: size=40 writesThrough=false captured=false passedTo=StoreRecogniser.report#1
   stackSites=0 stackLocals=0
   callee +0:23 crossesToPage -> @crossesToPage
   callee +1:7 StoreRecogniser.report -> @StoreRecogniser.report
   callee +3:114 TypeTable.typeName -> @TypeTable.typeName
+  callee +3:211 StoreRecogniser.enumNote -> @StoreRecogniser.enumNote
 function StoreRecogniser.spell(this: StoreRecogniser, type: i32): string -> @StoreRecogniser.spell [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StoreRecogniser.spell
   escaping: type
-  calls: StoreRecogniser.classOf StoreRecogniser.importClass StoreRecogniser.spell StoreRecogniser.typeArguments TypeTable.isArray TypeTable.isNullable TypeTable.isReadonlyArray TypeTable.isStruct TypeTable.refOf TypeTable.stripNull TypeTable.typeName crossesToPage nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq
+  calls: StoreRecogniser.classOf StoreRecogniser.importClass StoreRecogniser.spell StoreRecogniser.typeArguments TypeTable.isArray TypeTable.isNullable TypeTable.isRanged TypeTable.isReadonlyArray TypeTable.isStruct TypeTable.refOf TypeTable.stripNull TypeTable.typeName crossesToPage nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq
   pointer this: size=72 writesThrough=false captured=false passedTo=StoreRecogniser.spell#0 StoreRecogniser.spell#0 StoreRecogniser.classOf#0 StoreRecogniser.importClass#0 StoreRecogniser.typeArguments#0 StoreRecogniser.spell#0 StoreRecogniser.importClass#0
   stackSites=1 stackLocals=1
   local +0:11 table: TypeTable (const)
   callee +4:9 crossesToPage -> @crossesToPage
+  callee +4:32 TypeTable.isRanged -> @TypeTable.isRanged
   callee +5:14 TypeTable.typeName -> @TypeTable.typeName
   callee +7:9 TypeTable.isNullable -> @TypeTable.isNullable
   local +8:13 inner: string (const)
@@ -5156,17 +5243,17 @@ function storeModuleText(reader: StoreRecogniser): string -> @storeModuleText [e
   callee +11:5 map<StoreImport, string, (made) => ...> -> @nish.map$$StoreImport$str$fn.22.storeModuleText$arrow1
   local +15:12 k: i32 (let)
   callee +16:14 slotText -> @slotText
-  local +21:9 fill: string[] (const)
-  local +22:9 updaters: string[] (const)
-  local +23:12 i: i32 (let)
-  callee +26:19 updaterText -> @updaterText
-  local +28:12 k: i32 (let)
-  local +29:11 q: string (const)
-  callee +60:3 pushAll -> @pushAll
-  local +61:12 k: i32 (let)
-  local +62:11 cls: string (const)
-  callee +63:14 updaterText -> @updaterText
-  callee +64:14 classText -> @classText
+  local +23:9 fill: string[] (const)
+  local +24:9 updaters: string[] (const)
+  local +25:12 i: i32 (let)
+  callee +28:19 updaterText -> @updaterText
+  local +30:12 k: i32 (let)
+  local +31:11 q: string (const)
+  callee +79:3 pushAll -> @pushAll
+  local +80:12 k: i32 (let)
+  local +81:11 cls: string (const)
+  callee +82:14 updaterText -> @updaterText
+  callee +83:14 classText -> @classText
 function slotText(made: StoreClass, cls: string, scope: string, effect: string): string -> @slotText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nulls
@@ -5198,13 +5285,13 @@ function classText(reader: StoreRecogniser, made: StoreClass, k: i32, type: stri
   local +4:9 args: string[] (const)
   callee +5:3 pushAll -> @pushAll
   callee +7:5 map<i32, string, (index) => ...> -> @nish.map$i32$str$fn.16.classText$arrow0
-  callee +68:14 watchText -> @watchText
-  local +70:12 i: i32 (let)
-  local +71:11 sig: FunctionSig (const)
-  callee +72:14 methodText -> @methodText
-  local +74:12 j: i32 (let)
-  local +75:11 signal: StoreSignal (const)
-  callee +76:14 signalText -> @signalText
+  callee +55:14 watchText -> @watchText
+  local +57:12 i: i32 (let)
+  local +58:11 sig: FunctionSig (const)
+  callee +59:14 methodText -> @methodText
+  local +61:12 j: i32 (let)
+  local +62:11 signal: StoreSignal (const)
+  callee +63:14 signalText -> @signalText
 function watchText(plan: StorePlan, made: StoreClass, k: i32): string -> @watchText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
@@ -5222,8 +5309,8 @@ function storeMemberName(sig: FunctionSig): string -> @storeMemberName [exported
   stackSites=0 stackLocals=0
 function methodText(table: TypeTable, q: string, i: i32, sig: FunctionSig): string -> @methodText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: TypeTable.typeName emptyValue nish.map$i32$str$fn.17.methodText$arrow0 nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 storeMemberName
-  pointer table: size=256 writesThrough=true captured=true passedTo=methodText$arrow0#1 TypeTable.typeName#0
+  calls: TypeTable.typeName emptyValue nish.map$i32$str$fn.17.methodText$arrow0 nish_alloc_struct nish_array_grow nish_str_concat nish_str_from_i32 readByPage storeMemberName
+  pointer table: size=256 writesThrough=true captured=true passedTo=methodText$arrow0#1 TypeTable.typeName#0 readByPage#0
   pointer sig: size=360 writesThrough=false captured=false passedTo=storeMemberName#0
   stackSites=2 stackLocals=2
   local +0:9 params: string[] (const)
@@ -5236,6 +5323,7 @@ function methodText(table: TypeTable, q: string, i: i32, sig: FunctionSig): stri
   callee +7:27 storeMemberName -> @storeMemberName
   local +8:9 head: string (const)
   callee +17:20 TypeTable.typeName -> @TypeTable.typeName
+  callee +17:35 readByPage -> @readByPage
   callee +19:28 emptyValue -> @emptyValue
 function itemFieldText(table: TypeTable, name: string, at: string, read: string, field: StoreItemField): string -> @itemFieldText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false

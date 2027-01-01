@@ -16,6 +16,7 @@ none left:
 unwatched left 2
 rounds 3 4 5 items 5
 Error: from a listener then next
+AggregateError: from a listener, from a second
 Error: Todos: this store was disposed
 Error: Todos: this store was disposed
 Error: Todos: this store was disposed

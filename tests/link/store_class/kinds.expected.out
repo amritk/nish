@@ -14,7 +14,7 @@ level same:
 both: on small
 names ["","one","two 𝄞"] count 3
 name "one" outside ""
-readings [{"at":-0.5,"count":4294967295,"total":"9223372036854775807n","label":"probe","ok":true},{"at":1e+300,"count":0,"total":"-1n","label":"","ok":false}]
+readings [{"at":-0.5,"count":4294967295,"total":"9223372036854775807n","label":"probe","ok":true,"fill":100},{"at":1e+300,"count":0,"total":"-1n","label":"","ok":false,"fill":7}]
 TypeError: Shelf.setName: argument 1 (name) must be a string
 TypeError: Shelf.addReading: argument 3 (total) must be a bigint
 TypeError: Shelf.setOn: argument 1 (on) must be a boolean
@@ -22,6 +22,7 @@ TypeError: Shelf.names: argument 1 (i) must be a number
 still "né🌿\u0000end" 2
 add 5 5
 counter: count
+percent 5
 shelf beside it: small
 unwatched: 
 Error: Counter: this store was disposed
@@ -34,3 +35,9 @@ fresh reads 8
 forged adds 0 0 0 0 0 0 0 0
 forged reads 0 0 0 0 0 0 0 0
 live reads 5
+crossed adds 0 reads 0
+both live 9 5
+same slot true same handle false
+stale adds 0 reads 0
+next reads 3
+40000 in turn, wrong 0, slots 2
