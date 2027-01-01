@@ -19445,7 +19445,7 @@ is made here. `--emit-capabilities` records it as `"cpu": "simd128"`.
 **The level does not make every program faster.** It sped up most of the byte
 scans S15 timed under Node, by up to 8.5x, and made `mat-vec-checked` about 8%
 slower. `regex-property` kept its speed, and was 0.6% slower under Node's
-`--no-liftoff`, which times optimized code alone
+`--no-liftoff`, which skips the baseline compiler
 ([the figures](wp38-simd.md#7-stages-and-the-bar-each-must-clear)). Time your own program with
 and without it.
 
