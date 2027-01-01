@@ -8877,7 +8877,8 @@ it is, `null` included (`ffi_handle_shapes`). The `using` is where the program r
 `--deny ffi` refuses it and names the close (`caps_ffi_handle`,
 `reject_ffi_handle_deny`). `nish:fs`'s `FileWriter` is the one handle class
 that owns a file descriptor and no C pointer, and its `using` reaches
-`fs.write` instead ([File I/O](#file-io)).
+`fs.write` instead ([File I/O](#file-io)); only `fileCreate` makes one, and it
+does not cross an export to C.
 
 A panic and `process.exit` do not close: the process ends, and the operating
 system takes back the descriptor. What it does not take back is what a C
@@ -14193,10 +14194,20 @@ refused, and answers `Err` of the same errno.
   [handle class](#a-handle-class-a-class-that-owns-a-cptr) whose field is the
   descriptor, so `using file = fileCreate(path).orReturn()` closes the file at
   every exit of the block. One that nothing closes is refused (NL2560,
-  `reject_file_create_leak`), and the name does not outlive its block
-  (`reject_file_create_after_close`), so neither is checked at run time. No
+  `reject_file_create_leak`), and the name does not outlive its block (NL2248,
+  `reject_file_create_after_close`), so neither is checked at run time. No
   other class may own an integer field this way
   (`reject_file_create_plain_class`).
+- **Only `fileCreate` makes one.** `new FileWriter(fd)` and an object literal
+  of the type are refused (NL2407, `reject_file_create_new`,
+  `reject_file_create_literal`), as they are for a `Builder`: either would own,
+  and close, a descriptor it never opened.
+- **It does not cross an export to C.** `--emit-header` refuses an exported
+  function that takes or answers one (NL4024,
+  `tests/link/file_create_reject_header`), because no object defines its close.
+- **The name.** A program that imports `nish:string` or `fileCreate` and
+  exports a class of its own named `FileWriter` is refused (NL3009), as it is
+  for one named `Builder`.
 - **`write(text: Builder): Result<void, i32>`** writes the builder's text
   where the last write ended, from the builder's own block, and leaves the
   builder as it was. `clear()` after it keeps the block for the next part.

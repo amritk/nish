@@ -250,12 +250,23 @@ function fileCreate(path) {
   }
 }
 
-/** A `FileWriter`'s write: every byte of `data`, a string or a `Uint8Array`, then 0, or a negative errno. */
+/**
+ * A `FileWriter`'s write: every byte of `data`, a string or a `Uint8Array`, then
+ * 0, or a negative errno. A write of nothing is -5 (EIO), as `nish_put_all`
+ * answers it, rather than asked again for ever.
+ */
 function fileWrite(fd, data) {
   const buf = typeof data === "string" ? Buffer.from(data, "utf8") : data;
-  return errnoOr(0, () => {
-    for (let done = 0; done < buf.length; ) done += fs.writeSync(fd, buf, done);
-  });
+  try {
+    for (let done = 0; done < buf.length; ) {
+      const n = fs.writeSync(fd, buf, done);
+      if (n === 0) return -5;
+      done += n;
+    }
+    return 0;
+  } catch (e) {
+    return negErrno(e);
+  }
 }
 
 /** `writeFileSync(path, data, mode)`'s host call: `WRITE_FLAGS`, so a link at the path is refused. */

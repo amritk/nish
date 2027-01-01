@@ -269,7 +269,8 @@ const RUNTIME_TEXT_UNIT_THREADS_BUDGET = 2304
  * on 2027-01-01, same toolchain, from the 6,112 RT-64 left (docs/wp7-runtime.md): under
  * `-ffunction-sections`, `nish_write_file_builder` and `nish_append_file_builder` are 20
  * each, and the two string entries 10 → 17, now that `nish_put_file` takes the bytes and
- * their count (88 → 86). The budget is the next 256-byte boundary, leaving 239.
+ * their count (88 → 86). `fileCreate` and its two writes then took it to **6,229**
+ * bytes. The budget is the next 256-byte boundary, leaving 171.
  */
 const RUNTIME_OS_TEXT_BUDGET = 6400
 /**

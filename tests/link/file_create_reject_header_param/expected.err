@@ -1,0 +1,1 @@
+main.ts:5:14: error: `note` takes or answers a `FileWriter`, which a C header has no close for: open the file and do the writes in one exported function

@@ -1568,6 +1568,8 @@ export class StructInfo {
   atomic: boolean
   /** `nish:string`'s `Builder`, which its scope's exit frees and no task may hold (`markBuilderClass`). */
   builder: boolean
+  /** `nish:fs`'s `FileWriter`, which only `fileCreate` makes (`markBuilderClass`). */
+  fileWriter: boolean
   /**
    * The (template, type-argument tuple) this layout was monomorphised from, or
    * `null` for a class or interface somebody declared (WP18 G5).
@@ -1726,6 +1728,7 @@ export class StructInfo {
     this.jsonRaw = false
     this.atomic = false
     this.builder = false
+    this.fileWriter = false
     this.handle = false
     this.offersFree = false
     this.owned = []

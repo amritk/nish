@@ -47,6 +47,7 @@ import {
   isBuilderIntrinsic,
   isFileRole,
   mayKeepBuilder,
+  reachesFileWriter,
 } from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
@@ -4964,7 +4965,8 @@ class FactCollector {
    * exit of its block calls the close the class's dispose names, which is C's:
    * `ffi` is exercised there, named at the `using`, as a call written there
    * would be (`addCallee`). `FileWriter`'s close is the one that is not C's:
-   * it is part of `fileCreate`, and so `fs.write` (WP56).
+   * it is part of `fileCreate`, and so `fs.write` (WP56), offered outside the
+   * builder module alone, as `addCallee` offers it.
    */
   noteHandleClose(node: Node): void {
     const info = openedHandle(this.unit.program, this.table, node)
@@ -4977,7 +4979,7 @@ class FactCollector {
       if (this.known !== null) {
         if (close.foreign()) {
           this.facts.offerCapability(CAP_FFI, close.sourceName, node, 0)
-        } else {
+        } else if (!this.unit.program.isBuilderLibrary()) {
           this.facts.offerCapability(CAP_FS_WRITE, "fileCreate", node, 0)
         }
       }
@@ -4999,6 +5001,11 @@ class FactCollector {
    */
   addCallee(callee: FunctionSig, call: Node): void {
     if (!callee.foreign()) {
+      // WP56: a write handle's `fs.write` is the program's that calls it. Offered
+      // in the builder module's own functions, it would be every builder's.
+      if (this.known !== null && reachesFileWriter(this.unit.program, this.table, callee)) {
+        this.facts.offerCapability(CAP_FS_WRITE, "fileCreate", call, 0)
+      }
       this.addComposedCallee(callee.name, call)
       this.noteArguments(call, callee)
       return
@@ -6089,7 +6096,7 @@ const collectStatedFacts = (
 
   // WP56: one of `nish:string`'s intrinsics, whose body the emitter writes.
   if (isBuilderIntrinsic(program, sig)) {
-    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig), sig.decl))
+    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig)))
     return facts
   }
 
@@ -6708,14 +6715,14 @@ const markRegionIntrinsic = (facts: FunctionFacts): BodilessStance => {
  * shared write. `textOf` writes only the string it answers, a fresh one. A
  * growth can end the program (`nish_oom`), so only `clearIn`, one store,
  * surely returns. A write handle's four (`isFileRole`) write a file and no
- * memory a program sees, which is `fs.write`, offered at `at`.
+ * memory a program sees: the `fs.write` that is, `addCallee` offers where a
+ * program calls `fileCreate` or the handle.
  */
-const markBuilderIntrinsic = (facts: FunctionFacts, role: BuilderCall, at: Node): BodilessStance => {
+const markBuilderIntrinsic = (facts: FunctionFacts, role: BuilderCall): BodilessStance => {
   facts.effect = EFFECT_WRITE
   facts.readsMemory = true
   facts.willReturn = role === BuilderCall.Clear
   if (isFileRole(role)) {
-    facts.offerCapability(CAP_FS_WRITE, "fileCreate", at, 0)
     return new BodilessStance(statesNothing(), statesNothing(), false)
   }
   if (role === BuilderCall.Open) {

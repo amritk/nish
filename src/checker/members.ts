@@ -99,7 +99,7 @@ import {
   StructInfo,
 } from "./program"
 import { simdCompareMessage } from "../features/simd/simd"
-import { builderNewMessage, hidesBuilderField } from "../features/builder/check"
+import { builderNewMessage, fileWriterNewMessage, hidesBuilderField } from "../features/builder/check"
 import { refuseStorageLength } from "../features/module-storage/storage"
 import { isCaseMethod, stringMethodLocal, stringMethodOfLocal } from "./std-modules"
 import { Scope } from "./symbols"
@@ -946,6 +946,9 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   if (info.builder && !ctx.program.isBuilderLibrary()) {
     return ctx.errorType(expr, builderNewMessage())
   }
+  if (info.fileWriter && !ctx.program.isBuilderLibrary()) {
+    return ctx.errorType(expr, fileWriterNewMessage())
+  }
   if (isBoundDate(info) && dateNewRefused(args)) {
     return ctx.errorType(expr, dateRefusal(dateNewForm(args)))
   }
@@ -1325,6 +1328,9 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   // WP56: neither a literal nor `new` records a builder on its thread's stack.
   if (info.builder) {
     return ctx.errorType(expr, builderNewMessage())
+  }
+  if (info.fileWriter) {
+    return ctx.errorType(expr, fileWriterNewMessage())
   }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The

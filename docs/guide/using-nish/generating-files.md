@@ -399,7 +399,12 @@ export const main = (): i32 => {
 ```
 
 - **`using` closes the file** on every way out of the function, an early
-  `orReturn()` included. A file that nothing closes does not compile.
+  `orReturn()` included. A file that nothing closes does not compile. Under
+  Node 22 `using` closes nothing, so each file stays open until the program
+  exits.
+- **Only `fileCreate` makes a `FileWriter`.** `new FileWriter(…)` does not
+  compile, and nor does `--emit-header` of an exported function that takes or
+  returns one.
 - **`write` leaves the builder as it is.** Without the `clear()`, the next
   write sends the same text again. `clear()` keeps the builder's memory, so the
   loop reuses one block.

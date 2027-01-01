@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1203
+export const RULE_COUNT: i32 = 1205
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -387,6 +387,8 @@ const diagnosticRules = (): string[] => [
   "NL2881",
   "`, which could be the array `parallelMapInto` is writing: another thread would be writing it while this one reads, so `dst` may not be reachable from an element of `src`",
   "NL2347",
+  "` takes or answers a `FileWriter`, which a C header has no close for: open the file and do the writes in one exported function",
+  "NL4024",
   '`CountedBy` takes a buffer of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, and the name of its count parameter as a string literal, e.g. `CountedBy<u8[], "len">`',
   "NL2810",
   "` walks the array from its last element, and no array method of Nish does: write the loop that counts down, `for (let i = xs.length - 1; i >= 0; i--) { ... xs[i] ... }`",
@@ -603,6 +605,8 @@ const diagnosticRules = (): string[] => [
   "NL2596",
   "`nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`",
   "NL3064",
+  "A `FileWriter` is made by `fileCreate(path)` from `nish:fs`, which opens the file the handle closes, not by `new` or an object literal",
+  "NL2407",
   ": a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record",
   "NL2685",
   "` because it is a `CAddress`, the address of a C array, and C assigns no array: `writeCBytes` writes the bytes of one C left writable",

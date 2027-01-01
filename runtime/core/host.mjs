@@ -227,15 +227,21 @@ export function appendFileSync(path, data) {
   return statusResult(host.call("appendFileSync", [path, textGiven(data)]));
 }
 
+/** What `fileCreate` hands the constructor; not exported, so nothing else can make a `FileWriter`. */
+const OPENED = Symbol("fileCreate");
+
 /**
  * What `fileCreate` answers: the descriptor it opened, closed by the `using`
  * that holds it. The compiler refuses a use after that and a handle nothing
- * closes, so neither is checked here.
+ * closes, so neither is checked here. Node 22's flagged `using` never calls
+ * `[Symbol.dispose]`, so there the descriptor stays open until the process
+ * exits, and a loop that opens one file a pass ends in `Err(24)` (EMFILE).
  */
 export class FileWriter {
   #fd;
 
-  constructor(fd) {
+  constructor(opened, fd) {
+    if (opened !== OPENED) throw new TypeError("a FileWriter is made by fileCreate(path)");
     this.#fd = fd;
   }
 
@@ -250,6 +256,7 @@ export class FileWriter {
     return statusResult(host.call("fileWrite", [this.#fd, Uint8Array.from(bytes.slice(from, to))]));
   }
 
+  /** An error that only the close reports is lost, as it is natively. */
   [Symbol.dispose]() {
     host.call("fileClose", [this.#fd]);
   }
@@ -258,7 +265,7 @@ export class FileWriter {
 /** `fileCreate(path)`: `Ok` with the writer, or `Err(errno)`, as `writeFileSync`. */
 export function fileCreate(path) {
   const fd = host.call("fileCreate", [path]);
-  return fd < 0 ? Err(-fd) : Ok(new FileWriter(fd));
+  return fd < 0 ? Err(-fd) : Ok(new FileWriter(OPENED, fd));
 }
 
 export function isDirectorySync(path) {

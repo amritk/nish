@@ -17,6 +17,8 @@ const builderPrograms = [
   ["tests/cases/mem_builder_template.ts", ["mem_builder_template.ll"]],
   ["docs/cookbook/mem-builder.ts", ["mem-builder.ll"]],
   ["bench/builder-loop.ts", ["builder-loop.ll"]],
+  ["tests/cases/file_create_denied_builder.ts", ["file_create_denied_builder.ll"]],
+  ["tests/link/builder_file_no_write/main.ts", ["main.ll"]],
   ["tests/link/builder_export_header/main.ts", ["greeting.ll", "main.ll"]],
   ["tests/link/builder_export_hidden/main.ts", ["main.ll", "report.ll"]],
 ]

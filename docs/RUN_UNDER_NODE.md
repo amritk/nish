@@ -154,7 +154,10 @@ clocks. The command lines above stay as they are.
   native builder does, and `appendBytes` of bytes that are not UTF-8, such as a
   range that cuts a character in two, decodes each broken sequence to U+FFFD,
   where the native bytes are kept as they are. A `FileWriter` from `nish:fs`'s
-  `fileCreate` comes from the same file, and its `write` writes that joined text
+  `fileCreate` comes from the same file, and its `write` writes that joined text.
+  On Node 22 `using` does not close it: the file stays open until the program
+  exits, so a loop that creates one file a pass ends in `Err(24)` (EMFILE) at
+  the process's descriptor limit, where the native program closes each one
   ([`nish:string`](reference/language/builtins.md#builders-nishstring))
 - `nish:secret` — resolved to `runtime/shim.mjs`, where a `Secret` is a plain
   wrapper and `wipe` zero-fills what it holds; the checker's rules about a
@@ -295,8 +298,9 @@ below zero nor at or above it) and runs the task with nothing to store; an
 arrow task's captures are the `const`s its closure reads, which cannot
 change. `using` itself needs `--js-explicit-resource-management` on Node
 22 and is native from Node 24; Node 22's flagged `using` never calls
-`[Symbol.dispose]`, and nothing here needs it to, because every task has run
-by the time the block ends.
+`[Symbol.dispose]`, and nothing in a `scope` needs it to, because every task
+has run by the time the block ends. A `FileWriter` does need it: on Node 22 its
+file stays open until the program exits.
 
 **A `Mutex`'s lock waits for nothing under Node.** `lock()` answers the guard
 at once and its `[Symbol.dispose]` does nothing, because the tasks run one at

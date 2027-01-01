@@ -3254,7 +3254,11 @@ declare module "nish:fs" {
    * It is a handle: a `using` declaration holds it, and the end of that scope
    * closes the file. A handle nothing closes, and a use of one after its close,
    * are refused when the program is compiled, so neither is checked when it runs.
-   * Closing answers nothing: each write answers for its own bytes.
+   * The close answers nothing, so an error the file system reports only then is
+   * lost; each write answers for the bytes it wrote.
+   *
+   * Under Node 22 the flagged `using` never closes it, so the file stays open
+   * until the program exits.
    */
   export class FileWriter {
     /** Private, so that only `fileCreate` makes one. */

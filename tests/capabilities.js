@@ -212,9 +212,12 @@ const exportLists = [...moduleExports.matchAll(/return "([^"]+)"/g)].filter(
 if (exportLists.length === 0) {
   problems.push("nish-modules.ts: no export list to read in `nishModuleExports`")
 }
+// Only the `nish:fs` list, the one that names `readFileSync`, may hold the source exports.
 for (const list of exportLists) {
-  for (const name of list[1].split(", ")) {
-    if (SOURCE_EXPORTS.split(", ").includes(name)) {
+  const names = list[1].split(", ")
+  const isFs = names.includes("readFileSync")
+  for (const name of names) {
+    if (isFs && SOURCE_EXPORTS.split(", ").includes(name)) {
       continue
     }
     if (!accepted.has(name) && !accepted.has(`process.${name}`)) {

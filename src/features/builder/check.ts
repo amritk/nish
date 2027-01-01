@@ -7,6 +7,7 @@ import { CheckedProgram, FunctionSig, ParallelCall, StructInfo } from "../../che
 import { T_STRING, TypeTable } from "../../checker/types"
 import { Node, NodeKind } from "../../syntax/nodes"
 import { ParentTable } from "../../syntax/parents"
+import { signatureHandle } from "../handles/handles"
 import { capturesOf, parallelBodyOf, ScopeFinding } from "../parallel/parallel"
 
 /** What one of `nish:string`'s functions is, or that it is none of them. */
@@ -88,11 +89,52 @@ export const builderRoleIn = (program: CheckedProgram, sig: FunctionSig): Builde
 export const isBuilderIntrinsic = (program: CheckedProgram, sig: FunctionSig): boolean =>
   builderRoleIn(program, sig) !== BuilderCall.None
 
-/** Mark `info` as `nish:string`'s `Builder` when `program` is that module, as the class is collected. */
+/** Mark `info` as the builder module's `Builder` or `FileWriter` when `program` is that module, as the class is collected. */
 export const markBuilderClass = (program: CheckedProgram, info: StructInfo): void => {
-  if (program.isBuilderLibrary() && info.name === "Builder") {
-    info.builder = true
+  if (program.isBuilderLibrary()) {
+    info.builder = info.name === "Builder"
+    info.fileWriter = info.name === "FileWriter"
   }
+}
+
+/**
+ * Whether a call of `callee` reaches a file through a write handle: it is
+ * `fileCreate`, or a method of the `FileWriter` that answers. The constructor
+ * is neither: only `fileCreate` calls it, over a descriptor it has opened.
+ */
+export const reachesFileWriter = (
+  program: CheckedProgram,
+  table: TypeTable,
+  callee: FunctionSig
+): boolean => {
+  const owner = callee.owner
+  if (owner !== null) {
+    return owner.fileWriter && callee.decl.kind === NodeKind.Method
+  }
+  const origin = callee.origin
+  const made = signatureHandle(program, table, callee.returnType)
+  return (
+    callee.sourceName === "fileCreate" &&
+    origin !== null &&
+    made !== null &&
+    made.fileWriter &&
+    origin.path === made.origin.path
+  )
+}
+
+/** Whether a parameter or the result of `sig` is a `FileWriter`, or the `Result` of one. */
+export const namesFileWriter = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean => {
+  const made = signatureHandle(program, table, sig.returnType)
+  if (made !== null && made.fileWriter) {
+    return true
+  }
+  for (const type of sig.paramTypes) {
+    const taken = signatureHandle(program, table, type)
+    if (taken !== null && taken.fileWriter) {
+      return true
+    }
+  }
+  return false
 }
 
 /** Whether `type` is `nish:string`'s `Builder`. */
@@ -157,6 +199,10 @@ export const isAppendOfText = (program: CheckedProgram, sig: FunctionSig): boole
 /** What `new Builder()` outside the module is told: the class's constructor would leave the builder off the stack. */
 export const builderNewMessage = (): string =>
   "A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`"
+
+/** What `new FileWriter(fd)` and a literal of the type are told outside the module: either would own, and close, a descriptor it never opened. */
+export const fileWriterNewMessage = (): string =>
+  "A `FileWriter` is made by `fileCreate(path)` from `nish:fs`, which opens the file the handle closes, not by `new` or an object literal"
 
 /**
  * Whether `name` is a field of the builder's header that a program may not
