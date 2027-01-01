@@ -1,0 +1,3 @@
+reject_using_arena_graph_initializer.ts:24:20: error:
+`new Holder()` may be allocated inside the `using arena()` block
+where this analysis stops following it

@@ -4977,24 +4977,57 @@ it would go:
 | Route | Refused when | Code | Test |
 | --- | --- | --- | --- |
 | assigned to a local declared outside the block | the value is not older than the block (a literal, a parameter or outer local, a field or element read, a call that allocates nothing) | NL2418 | `reject_using_arena_outer_local` |
-| stored into a field, `o.f = v` | `v` is not older than the block, unless the field is a number, a `boolean` or an `enum` | NL2419 | `reject_using_arena_field` |
+| stored into a field, `o.f = v` | `v` is not older than the block and `o` is not the block's own, unless the field is a number, a `boolean` or an `enum` | NL2419 | `reject_using_arena_field` |
 | stored into an element, `xs[i] = v` | likewise | NL2420 | `reject_using_arena_element` |
-| stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | always: the escape analysis stops following a stored value | NL2421 | `reject_using_arena_stored` |
-| `push` onto an array | the array is not a `const` the block binds to a fresh array, whatever is pushed: a `push` moves the array's storage into the arena | NL2422 | `reject_using_arena_push` |
+| stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | what keeps it is not the block's own | NL2421 | `reject_using_arena_stored` |
+| `push` onto an array | the array is not the block's own, whatever is pushed: a `push` moves the array's storage into the arena | NL2422 | `reject_using_arena_push` |
 | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns its `Result` by value: both payloads numbers, booleans or enums, and, for an `i64`, `u64` or `f64` payload, a function no host boundary exports | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
-| a call to a function that stores an allocation into memory | always | NL2424 | `reject_using_arena_callee_stores` |
+| a call to a function that stores an allocation into memory | the store may land in memory that is not the block's own, or the analysis cannot place it | NL2424 | `reject_using_arena_callee_stores`, `reject_using_arena_graph_callee` |
 | a call the analysis has no facts for | always; every callee has facts today | NL2425 | — |
 | `s.spawn(...)` on a scope declared outside the block | always: the task runs, and stores, when that scope joins, after the release | NL2427 | `reject_using_arena_spawn` |
 | `s.spawn(...)` on a scope the same `using` declares ahead of `arena()`, `using s = scope(), a = arena()` | an argument is not older than the block: `s` is disposed after the arena, so it joins after the release | NL2427 | `reject_using_arena_spawn_declarator` |
 | the same, ahead of the statement's last `arena()`, `using a = arena(), s = scope(), b = arena()` | an argument is not older than the block: `b` releases before `s` joins | NL2427 | `reject_using_arena_spawn_last` |
 
 A number, a `boolean` or an `enum` leaves the block freely, and so does a
-value older than it. The rule is the escape analysis's, so it is
-conservative: a block that stores a fresh string into an object it also
-allocated, or builds a `Map`, is refused even though nothing escapes, and
-what has to outlive the block is allocated before it opens. The first route
-reads ``` `` `item ${i}` `` may be allocated inside the `using arena()` block at 6:5 and is assigned to `last`, which is declared outside the block: the block releases what it allocated when it ends, and the local would outlive it pointing into freed memory ```
+value older than it. What has to outlive the block is allocated before it
+opens. The first route reads ``` `` `item ${i}` `` may be allocated inside the `using arena()` block at 6:5 and is assigned to `last`, which is declared outside the block: the block releases what it allocated when it ends, and the local would outlive it pointing into freed memory ```
 (`reject_using_arena_outer_local`).
+
+**An object graph the block builds belongs to the block.** An object, array
+or `Map` the block allocates is the block's own, and so is whatever is stored
+into one: a constructor may fill a field with a new array, a method may push
+onto a nested object's array, and a `Map` field may take fresh strings. The
+release frees all of it, so `Arena.mark()` reads the same after 2,000 such
+blocks as after one (`mem_using_arena_graph`).
+
+**A call is followed through the functions it reaches**, and it is admitted
+when every allocation it stores lands in that graph. A member leaves only by
+the routes above, whether it is the object itself or something read back out
+of it (`reject_using_arena_graph_map_get`, `reject_using_arena_graph_alias`).
+What a loop over `keys()` or `values()` reads is as old as the table it came
+from (`reject_using_arena_graph_values`).
+
+**A call the analysis cannot follow costs the block its graph.** One is a call
+through a closure, or of a function specialised for an arrow that captured
+memory (`reject_using_arena_graph_capture_push`), or of an `async`, parallel or
+foreign function (`reject_using_arena_graph_parallel`,
+`reject_using_arena_graph_foreign`), or of one with a rest parameter or more
+than 30 parameters besides `this` (`reject_using_arena_graph_params`).
+
+**Some library calls cost it too.** They are array methods other than
+`push`, `pop`, `slice`, `join`, `indexOf` and `includes`
+(`reject_using_arena_graph_fill`), and functions whose own bodies make a call
+the analysis cannot follow, such as `builder()`. A second `using`
+resource costs the same (`reject_using_arena_graph_lock`).
+
+**A block that holds such a call keeps the narrower rule.** A `push` onto an
+array that a `const` of the block binds fresh is still admitted, and any other
+store of something fresh is refused, as NL2419 to NL2422 or NL2424
+(`reject_using_arena_graph_callback`).
+
+**An object that holds an older object counts as older**, even when the block
+allocated it, so storing something fresh into it is refused
+(`reject_using_arena_graph_holder`).
 
 **A parallel body or a task may not open one**, for the reason it may not
 call `Arena.*` (`reject_using_arena_parallel`, NL2351).

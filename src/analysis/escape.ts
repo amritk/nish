@@ -60,15 +60,17 @@ import {
   isStringAllocCall,
   isTemplateExpression,
   methodReceiver,
+  receiverIsValue,
   storesInlineElements,
   unwrapParens,
   unwrapStringPassthrough,
 } from "../codegen/util"
 import { FLAG_USING, Node, NodeKind } from "../syntax/nodes"
 import { isAppendedTemplate } from "../features/builder/check"
+import { isMapRoute } from "../features/collections/emit"
 import { literalLength } from "../codegen/arrays"
 import { isResultConstructorCall, resultMethodName } from "../codegen/result"
-import { StringSet } from "../support/map"
+import { StringMap, StringSet } from "../support/map"
 import { Options } from "../driver/options"
 import {
   CaptureTarget,
@@ -87,6 +89,7 @@ import {
   StructInfo,
 } from "../checker/program"
 import { isFindCall } from "../checker/arrays"
+import { isCollectionStruct } from "../checker/generics"
 import { taggedMember } from "../checker/c-layout"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
 import { isNumeric, T_BOOL, T_CPTR, T_STRING, T_VOID, TypeTable } from "../checker/types"
@@ -165,6 +168,14 @@ const isVoidFileResult = (name: string): boolean =>
   name === "mkdirSync" ||
   name === "mkdirSyncMode" ||
   name === "fileClose"
+
+/**
+ * Whether the builtin `name` is a file call that builds the `Result` it answers
+ * as `Err(e)` does: `writeFileSync`, `appendFileSync`, `createFileSync` and the
+ * void file builtins.
+ */
+const buildsFileResult = (name: string): boolean =>
+  name === "writeFileSync" || name === "appendFileSync" || name === "createFileSync" || isVoidFileResult(name)
 
 /**
  * Whether `expr` is a call that answers a `Result` whose payload may be memory
@@ -779,13 +790,7 @@ class EscapeAnalysis {
       // builtins build the `Result` they answer as `Err(e)` builds one, so only
       // a stable outcome stacks it. `readFileSync`'s, `readBytesSync`'s,
       // `readdirSync`'s and `realpathSync`'s are arena sites above with what they read.
-      if (
-        (builtin === "writeFileSync" ||
-          builtin === "appendFileSync" ||
-          builtin === "createFileSync" ||
-          isVoidFileResult(builtin)) &&
-        this.table.isResult(program.nodeTypes[call.id])
-      ) {
+      if (buildsFileResult(builtin) && this.table.isResult(program.nodeTypes[call.id])) {
         this.sites.push(new Site(call, true))
         return
       }
@@ -3241,6 +3246,12 @@ const callsUnseen = (program: CheckedProgram, table: TypeTable, facts: FactsTabl
 // does not show (a value handed to a callee that keeps it, an object literal
 // holding it).
 //
+// The pass's rule refuses every store it cannot prove older than the block,
+// and so every constructor that fills a field of the object it makes. A block
+// it refuses is asked again over the whole graph of what the block allocates
+// (`judgeArenaGraph`), and admitted when no member of it can be reached from
+// outside.
+//
 // What the release does not need is a proof that the block allocates: an
 // empty bracket costs two runtime calls and is what the program wrote.
 
@@ -3382,7 +3393,8 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
   if (at === null || why === ScopeBar.Nothing) {
     return ""
   }
-  const value = at.kind === NodeKind.Binary ? sourceText(unit, at.children[1]) : sourceText(unit, at)
+  const assigns = at.kind === NodeKind.Binary && isAssignmentOperator(at.text)
+  const value = sourceText(unit, assigns ? at.children[1] : at)
   const inside = `${value} may be allocated inside ${block}`
   if (why === ScopeBar.LoopOuterLocal) {
     return (
@@ -3459,6 +3471,1204 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
   return ""
 }
 
+// ---- The graph a `using a = arena()` block makes --------------------------------------------
+//
+// The walk above asks one value at a time where it goes, so it refuses every
+// store it cannot prove older than the block, a constructor filling a field
+// of the object it makes included. When it refuses, the block is asked a
+// second question: do the objects it makes form a graph nothing older than
+// the block can reach? If so, whatever its members hold of each other ends
+// with them, and the release frees all of it at once.
+//
+// A `GraphRegion` stands for a value and everything reachable from it, so
+// reading `x.f` or `x[i]` answers `x`'s own region. Each has two sets of
+// origins (`GraphFlow`): `holds`, what may be reachable from it, and `puts`,
+// what was stored into it after it was made. An origin is memory older than
+// the walk, memory the walk allocated, or one of a callee's parameters.
+//
+//  - An edge says the region `to` covers the region `from`: what `from`
+//    holds, `to` holds.
+//  - What is put into `to` may have landed in any part of it, so it is put
+//    into `from` as well. Without that, `const b = a; b.inner = older;
+//    a.inner.items = []` would leave `a` looking like the block's own.
+//  - A string holds nothing, so an edge over one carries only whether the
+//    string itself was allocated (`text`), and never what it was read from.
+//
+// The refusal is then one rule: no store may put memory the block allocated
+// into a region holding memory older than the block, and a growing array or
+// table allocates its new storage. What the walk cannot place makes it
+// `opaque`, and the first walk's refusal stands.
+//
+// A call is followed through the callee's `GraphSummary`: what each parameter
+// and the answer cover, and what was put into each parameter. The memory one
+// call allocates is one region at the call, because `a.x = n; b.x = n` in the
+// callee leaves `a` and `b` sharing it. Recursion is settled by a fixpoint
+// from empty summaries (`ArenaGraphs.settle`).
+
+/** Parameters past this many, and `this`, have no bit in a `GraphFlow`; such a callee is opaque. */
+const GRAPH_PARAM_LIMIT: i32 = 30
+
+/** The origins of what a region may hold: see the section above. */
+class GraphFlow {
+  /** Memory older than the walk, other than a string. */
+  old: boolean
+  /** Memory allocated during the walk. */
+  fresh: boolean
+  /** Bit `i`: everything parameter `i` holds. */
+  full: i32
+  /** Bit `i`: only strings read from parameter `i`. */
+  text: i32
+
+  constructor() {
+    this.old = false
+    this.fresh = false
+    this.full = 0
+    this.text = 0
+  }
+
+  /** Take in `from`, as a string when `text`, and say whether that added anything. */
+  add(from: GraphFlow, text: boolean): boolean {
+    const old = this.old || (from.old && !text)
+    const fresh = this.fresh || from.fresh
+    const full = text ? this.full : this.full | from.full
+    const strings = text ? this.text | from.full | from.text : this.text | from.text
+    const changed = old !== this.old || fresh !== this.fresh || full !== this.full || strings !== this.text
+    this.old = old
+    this.fresh = fresh
+    this.full = full
+    this.text = strings
+    return changed
+  }
+}
+
+class GraphRegion {
+  holds: GraphFlow
+  puts: GraphFlow
+
+  constructor() {
+    this.holds = new GraphFlow()
+    this.puts = new GraphFlow()
+  }
+}
+
+/** `to` covers `from`; `put` when a store made it so, and `text` when only a string crosses. */
+class GraphEdge {
+  from: GraphRegion
+  to: GraphRegion
+  text: boolean
+  put: boolean
+
+  constructor(from: GraphRegion, to: GraphRegion, text: boolean, put: boolean) {
+    this.from = from
+    this.to = to
+    this.text = text
+    this.put = put
+  }
+}
+
+/**
+ * A place the block may lose a member: `value` stored into `into`, and the
+ * refusal to give if it does. A null `into` is a place outside the block (an
+ * outer local, the function's answer), and a null `value` is new storage.
+ */
+class GraphExit {
+  into: GraphRegion | null
+  value: GraphRegion | null
+  why: ScopeBar
+  at: Node
+  name: string
+
+  constructor(into: GraphRegion | null, value: GraphRegion | null, why: ScopeBar, at: Node, name: string) {
+    this.into = into
+    this.value = value
+    this.why = why
+    this.at = at
+    this.name = name
+  }
+
+  /** Whether memory the walk allocated becomes reachable from older memory here. */
+  leaks(): boolean {
+    const { into, value } = this
+    return (into === null || into.holds.old) && (value === null || value.holds.fresh)
+  }
+}
+
+/** A local the walk declared, or a parameter of the callee it walks. */
+class GraphLocal {
+  local: Local
+  region: GraphRegion
+
+  constructor(local: Local, region: GraphRegion) {
+    this.local = local
+    this.region = region
+  }
+}
+
+/** An argument at a call: parameter `index`'s region, null for a value that holds no memory. */
+class GraphArg {
+  region: GraphRegion | null
+  node: Node
+  index: i32
+  /** Its static type is a string. */
+  text: boolean
+
+  constructor(index: i32, region: GraphRegion | null, text: boolean, node: Node) {
+    this.index = index
+    this.region = region
+    this.text = text
+    this.node = node
+  }
+}
+
+/** A parameter as the callee's own walk sees it. */
+class GraphParam {
+  name: string
+  index: i32
+  /** Null for a parameter that holds no memory. */
+  region: GraphRegion | null
+  /** What the parameter covers when the callee returns, and what was put into it. */
+  covers: GraphFlow
+  puts: GraphFlow
+
+  constructor(name: string, index: i32, region: GraphRegion | null) {
+    this.name = name
+    this.index = index
+    this.region = region
+    this.covers = new GraphFlow()
+    this.puts = new GraphFlow()
+  }
+}
+
+/** What a call of `sig` does to the graph: see the section above. */
+class GraphSummary {
+  sig: FunctionSig
+  params: GraphParam[]
+  result: GraphFlow
+  /** The body has a statement the walk cannot place. */
+  opaque: boolean
+
+  constructor(table: TypeTable, sig: FunctionSig, opaque: boolean) {
+    this.sig = sig
+    this.params = []
+    this.result = new GraphFlow()
+    this.opaque = opaque
+    let i = 0
+    while (!opaque && i < sig.paramNames.length && i < sig.paramTypes.length) {
+      let region: GraphRegion | null = null
+      if (!holdsNoRegion(table, sig.paramTypes[i])) {
+        const made = new GraphRegion()
+        if (isGraphText(table, sig.paramTypes[i])) {
+          made.holds.text = 1 << i
+        } else {
+          made.holds.full = 1 << i
+        }
+        region = made
+      }
+      this.params.push(new GraphParam(sig.paramNames[i], i, region))
+      i = i + 1
+    }
+  }
+}
+
+/** Whether a value of `type` is a string, through `| null` and `| undefined`. */
+const isGraphText = (table: TypeTable, type: i32): boolean =>
+  type >= 0 && table.stripAbsent(type) === T_STRING
+
+/** Whether a value of `type` holds no memory at all: a number, a `boolean`, an enum, or nothing. */
+const holdsNoRegion = (table: TypeTable, type: i32): boolean =>
+  type === T_VOID || table.isVector(type) || (holdsNoMemory(table, type) && !isGraphText(table, type))
+
+/** Whether `type` is an array whose elements hold no memory, so writing one stores nothing of the block's. */
+const isPlainArray = (table: TypeTable, type: i32): boolean => {
+  if (type < 0) {
+    return false
+  }
+  const inner = table.stripAbsent(type)
+  return table.isArray(inner) && holdsNoRegion(table, table.refOf(inner))
+}
+
+/** One walk, of a block's statements or of a callee's body. */
+class GraphWalk {
+  graphs: ArenaGraphs
+  unit: AnalysisUnit
+  table: TypeTable
+  program: CheckedProgram
+  /** The summary this walk fills in, or null when it judges a block. */
+  summary: GraphSummary | null
+  /** The block's function answers in registers, so its `return` hands out no memory. */
+  returnsByValue: boolean
+  opaque: boolean
+  /** The one region older than a block: its function's parameters and the locals declared outside it. */
+  older: GraphRegion
+  /** What the callee this walks answers. */
+  answers: GraphRegion
+  locals: GraphLocal[]
+  edges: GraphEdge[]
+  exits: GraphExit[]
+
+  constructor(
+    graphs: ArenaGraphs,
+    unit: AnalysisUnit,
+    summary: GraphSummary | null,
+    returnsByValue: boolean
+  ) {
+    this.graphs = graphs
+    this.unit = unit
+    this.table = graphs.table
+    this.program = unit.program
+    this.summary = summary
+    this.returnsByValue = returnsByValue
+    this.opaque = false
+    this.older = new GraphRegion()
+    this.older.holds.old = true
+    this.answers = new GraphRegion()
+    this.locals = []
+    this.edges = []
+    this.exits = []
+  }
+
+  /** The walk met something it cannot place; the answer no longer matters. */
+  giveUp(): GraphRegion | null {
+    this.opaque = true
+    return null
+  }
+
+  region(fresh: boolean): GraphRegion {
+    const made = new GraphRegion()
+    made.holds.fresh = fresh
+    return made
+  }
+
+  isText(node: Node): boolean {
+    return isGraphText(this.table, this.program.nodeTypes[node.id])
+  }
+
+  isBare(node: Node): boolean {
+    return holdsNoRegion(this.table, this.program.nodeTypes[node.id])
+  }
+
+  /** Whether a value of `type` hands out what it holds: an array, a `Map` or a `Set`. */
+  isContainer(type: i32): boolean {
+    return this.table.isArray(type) || this.isCollection(type)
+  }
+
+  /** Whether `type` is a `Map` or a `Set`. */
+  isCollection(type: i32): boolean {
+    const info = this.program.structByType(type)
+    return info !== null && isCollectionStruct(info)
+  }
+
+  /** Declare `local`, bound to `value` and, if `fresh`, to memory made at the binding. */
+  bind(local: Local, value: GraphRegion | null, fresh: boolean): void {
+    if (!holdsNoRegion(this.table, local.type)) {
+      const region = this.region(fresh)
+      this.cover(region, value, isGraphText(this.table, local.type))
+      this.locals.push(new GraphLocal(local, region))
+    }
+  }
+
+  cover(to: GraphRegion, from: GraphRegion | null, text: boolean): void {
+    if (from !== null) {
+      this.edges.push(new GraphEdge(from, to, text, false))
+    }
+  }
+
+  /** `into` takes `value` after it was made, at `at`. */
+  store(
+    into: GraphRegion | null,
+    value: GraphRegion | null,
+    text: boolean,
+    why: ScopeBar,
+    at: Node,
+    name: string
+  ): void {
+    if (into === null) {
+      this.giveUp()
+    } else if (value !== null) {
+      this.edges.push(new GraphEdge(value, into, text, true))
+      this.exits.push(new GraphExit(into, value, why, at, name))
+    }
+  }
+
+  /** `into` may take new storage for what it holds, at `at`. */
+  grow(into: GraphRegion | null, why: ScopeBar, at: Node, name: string): void {
+    if (into === null) {
+      this.giveUp()
+    } else {
+      this.edges.push(new GraphEdge(this.region(true), into, true, true))
+      this.exits.push(new GraphExit(into, null, why, at, name))
+    }
+  }
+
+  /** A value made of `parts`: fresh itself, or only one or other of them. */
+  gather(parts: Node[], fresh: boolean): GraphRegion {
+    const made = this.region(fresh)
+    for (const part of parts) {
+      this.cover(made, this.value(part), this.isText(part))
+    }
+    return made
+  }
+
+  statements(nodes: Node[]): void {
+    for (const node of nodes) {
+      this.statement(node)
+    }
+  }
+
+  statement(node: Node): void {
+    switch (node.kind) {
+      case NodeKind.Empty:
+      case NodeKind.Break:
+      case NodeKind.Continue:
+      // A `throw` traps, so nothing it is handed is read after the block.
+      case NodeKind.Throw:
+        return
+      case NodeKind.Block:
+      case NodeKind.List:
+      case NodeKind.If:
+      case NodeKind.While:
+      case NodeKind.Do:
+      case NodeKind.For:
+      case NodeKind.Switch:
+      case NodeKind.Case:
+      case NodeKind.Default:
+        this.statements(node.children)
+        return
+      case NodeKind.Var:
+        this.declare(node)
+        return
+      case NodeKind.ExprStmt:
+        this.value(node.children[0])
+        return
+      case NodeKind.ForOf:
+        this.forOf(node)
+        return
+      case NodeKind.Return:
+        this.answer(node)
+        return
+      default:
+        this.value(node)
+    }
+  }
+
+  declare(node: Node): void {
+    for (const decl of node.children[0].children) {
+      const local = this.program.nodeLocals[decl.id]
+      const init = decl.children[2]
+      if ((node.flags & FLAG_USING) !== 0) {
+        // Another resource's disposal runs at the block's end, out of sight here.
+        if (!isArenaCall(this.program, unwrapParens(init))) {
+          this.giveUp()
+        }
+        continue
+      }
+      if (local === null) {
+        this.giveUp()
+        return
+      }
+      const value: GraphRegion | null = init.kind === NodeKind.Empty ? null : this.value(init)
+      this.bind(local, value, false)
+    }
+  }
+
+  forOf(node: Node): void {
+    const head = node.children[0]
+    if (node.flags !== 0 || head.kind !== NodeKind.Var) {
+      this.giveUp()
+      return
+    }
+    const decl = head.children[0].children[0]
+    const local = this.program.nodeLocals[decl.id]
+    if (local === null) {
+      this.giveUp()
+      return
+    }
+    const over = this.value(node.children[1])
+    const type = this.program.nodeTypes[node.children[1].id]
+    // A container, or the walk `keys()` and `values()` answer, hands out what it
+    // holds. A channel copies each step into memory of the block's.
+    this.bind(local, over, type !== T_VOID && !this.isContainer(type))
+    this.statement(node.children[2])
+  }
+
+  answer(node: Node): void {
+    const expr = node.children[0]
+    if (expr.kind === NodeKind.Empty) {
+      return
+    }
+    const value = this.value(expr)
+    if (value !== null) {
+      this.handOut(value, this.isText(expr), node)
+    }
+  }
+
+  /** The function answers `value` at `at`. */
+  handOut(value: GraphRegion | null, text: boolean, at: Node): void {
+    if (this.summary !== null) {
+      this.cover(this.answers, value, text)
+    } else if (!this.returnsByValue) {
+      this.exits.push(new GraphExit(null, value, ScopeBar.LoopReturn, at, ""))
+    }
+  }
+
+  /** The region of `local` at `node`, `older` for one declared outside the block. */
+  localRegion(local: Local): GraphRegion | null {
+    if (holdsNoRegion(this.table, local.type)) {
+      return null
+    }
+    for (const known of this.locals) {
+      if (known.local === local) {
+        return known.region
+      }
+    }
+    const summary = this.summary
+    if (summary === null) {
+      return this.older
+    }
+    return local.storage === STORAGE_PARAM ? this.paramRegion(summary, local.name) : this.giveUp()
+  }
+
+  paramRegion(summary: GraphSummary, name: string): GraphRegion | null {
+    for (const param of summary.params) {
+      if (param.name === name) {
+        return param.region
+      }
+    }
+    return this.giveUp()
+  }
+
+  /**
+   * What `node` may hold, null for a value with no memory; every effect inside
+   * it is recorded. A null where the type holds memory would read as harmless,
+   * so a form that answers one for a value it cannot place gives the walk up.
+   */
+  value(node: Node): GraphRegion | null {
+    const held = this.follow(node)
+    const placed =
+      held !== null ||
+      this.opaque ||
+      (node.kind !== NodeKind.Call && node.kind !== NodeKind.Member && node.kind !== NodeKind.Index)
+    return placed || this.isBare(node) ? held : this.giveUp()
+  }
+
+  follow(node: Node): GraphRegion | null {
+    if (this.opaque) {
+      return null
+    }
+    switch (node.kind) {
+      case NodeKind.Empty:
+      case NodeKind.Number:
+      case NodeKind.Bigint:
+      case NodeKind.String:
+      case NodeKind.True:
+      case NodeKind.False:
+      case NodeKind.Null:
+      case NodeKind.TemplateText:
+        return null
+      case NodeKind.Paren:
+        return this.value(node.children[0])
+      case NodeKind.Ident:
+        return this.ident(node)
+      case NodeKind.This: {
+        const summary = this.summary
+        return summary === null ? this.older : this.paramRegion(summary, "this")
+      }
+      case NodeKind.Template:
+      case NodeKind.Array:
+      case NodeKind.Object:
+        return this.gather(node.children, true)
+      case NodeKind.Property:
+      case NodeKind.Spread:
+        return this.value(node.children[0])
+      case NodeKind.Unary:
+        this.value(node.children[0])
+        return this.isBare(node) ? null : this.giveUp()
+      case NodeKind.Conditional:
+        this.value(node.children[0])
+        return this.either(node, node.children[1], node.children[2])
+      case NodeKind.Binary:
+        return this.binary(node)
+      case NodeKind.Member:
+        return this.member(node)
+      case NodeKind.Index:
+        return this.element(node)
+      case NodeKind.New:
+        return this.construct(node)
+      case NodeKind.Call:
+        return this.call(node)
+      default:
+        return this.giveUp()
+    }
+  }
+
+  ident(node: Node): GraphRegion | null {
+    const local = this.program.nodeLocals[node.id]
+    if (local !== null) {
+      return this.localRegion(local)
+    }
+    // A module constant is a number, a string or a table of numbers; the last
+    // two are in the program's own data, older than any block and never freed.
+    return node.text === "undefined" || holdsNoMemory(this.table, this.program.nodeTypes[node.id])
+      ? null
+      : this.giveUp()
+  }
+
+  either(node: Node, a: Node, b: Node): GraphRegion | null {
+    const made = this.gather([a, b], false)
+    return this.isBare(node) ? null : made
+  }
+
+  binary(node: Node): GraphRegion | null {
+    const op = node.text
+    if (isAssignmentOperator(op)) {
+      return this.assign(node)
+    }
+    if (op === "??" || op === "||" || op === "&&") {
+      return this.either(node, node.children[0], node.children[1])
+    }
+    const made = this.gather(node.children, true)
+    if (this.isBare(node)) {
+      return null
+    }
+    return op === "+" && this.isText(node) ? made : this.giveUp()
+  }
+
+  assign(node: Node): GraphRegion | null {
+    const target = unwrapParens(node.children[0])
+    const source = node.children[1]
+    const joins = node.text === "+=" && this.isText(target)
+    let value = this.value(source)
+    if (joins) {
+      const made = this.region(true)
+      this.cover(made, value, true)
+      value = made
+    }
+    const text = joins || this.isText(source)
+    if (target.kind === NodeKind.Ident) {
+      const local = this.program.nodeLocals[target.id]
+      if (local === null) {
+        return this.giveUp()
+      }
+      const into = this.localRegion(local)
+      if (into !== null && into === this.older) {
+        if (value !== null) {
+          this.exits.push(new GraphExit(null, value, ScopeBar.LoopOuterLocal, node, local.name))
+        }
+      } else if (into !== null) {
+        this.cover(into, value, text)
+      }
+      return this.assigned(node, into, value, text)
+    }
+    if (target.kind === NodeKind.Member) {
+      const receiver = target.children[0]
+      const into = this.value(receiver)
+      if (target.text === "length" || !receiverIsValue(this.program, receiver)) {
+        return this.giveUp()
+      }
+      if (this.fillsNew(receiver)) {
+        // A constructor's own field: `this` is the object being made.
+        if (into !== null) {
+          this.cover(into, value, text)
+        }
+      } else {
+        this.store(into, value, text, ScopeBar.BlockField, node, "")
+      }
+      return this.assigned(node, into, value, text)
+    }
+    if (target.kind === NodeKind.Index) {
+      const into = this.value(target.children[0])
+      this.value(target.children[1])
+      this.store(into, value, text, ScopeBar.BlockElement, node, "")
+      return this.assigned(node, into, value, text)
+    }
+    return this.giveUp()
+  }
+
+  /** What the assignment `node` answers: `value`, or for a `??=` the target's old one. */
+  assigned(
+    node: Node,
+    into: GraphRegion | null,
+    value: GraphRegion | null,
+    text: boolean
+  ): GraphRegion | null {
+    if (node.text === "=" || node.text === "+=" || this.isBare(node)) {
+      return value
+    }
+    const made = this.region(false)
+    this.cover(made, into, this.isText(node))
+    this.cover(made, value, text)
+    return made
+  }
+
+  /** Whether `receiver` is the `this` of the constructor being walked. */
+  fillsNew(receiver: Node): boolean {
+    const summary = this.summary
+    return (
+      summary !== null &&
+      summary.sig.role === ROLE_CONSTRUCTOR &&
+      unwrapParens(receiver).kind === NodeKind.This
+    )
+  }
+
+  member(node: Node): GraphRegion | null {
+    const receiver = node.children[0]
+    const type = this.program.nodeTypes[receiver.id]
+    if (type < 0) {
+      return this.isBare(node) ? null : this.giveUp()
+    }
+    const of = this.value(receiver)
+    if (this.isBare(node)) {
+      return null
+    }
+    const info = this.program.structByType(this.table.stripAbsent(type))
+    if (taggedMember(this.program, this.table, node) !== null || (info !== null && info.layout)) {
+      return this.giveUp()
+    }
+    return of ?? this.giveUp()
+  }
+
+  element(node: Node): GraphRegion | null {
+    const receiver = node.children[0]
+    const of = this.value(receiver)
+    this.value(node.children[1])
+    if (this.isBare(node)) {
+      return null
+    }
+    if (this.isText(receiver)) {
+      return this.region(true)
+    }
+    return of ?? this.giveUp()
+  }
+
+  construct(node: Node): GraphRegion | null {
+    const type = intrinsicType(this.program, node)
+    if (type < 0) {
+      return this.giveUp()
+    }
+    const info = this.program.structByType(type)
+    const args = node.children[2].children
+    if (this.isContainer(type)) {
+      return this.gather(args, true)
+    }
+    if (info === null || info.layout) {
+      return this.giveUp()
+    }
+    const made = this.region(true)
+    this.initialise(info, made, node)
+    const ctor = info.ctor
+    if (ctor !== null) {
+      this.enter(ctor, this.callArgs(ctor, made, node, args), node)
+    }
+    return made
+  }
+
+  /**
+   * The constructors `info`'s field initialisers run, at any depth. What an
+   * initialiser makes belongs to `made` and its arguments are constants, but its
+   * constructor may still reach for older memory: `process.argv` is one. A class
+   * that makes itself this way is refused, so the nesting ends.
+   */
+  initialise(info: StructInfo, made: GraphRegion, node: Node): void {
+    for (const field of info.fields) {
+      const inner = field.initNew
+      if (inner === null || isCollectionStruct(inner)) {
+        continue
+      }
+      this.initialise(inner, made, node)
+      const ctor = inner.ctor
+      if (ctor !== null) {
+        this.enter(ctor, [new GraphArg(0, made, false, node)], node)
+      }
+    }
+  }
+
+  /** The arguments of a call of `sig`, each evaluated, after `self` when `sig` takes a receiver. */
+  callArgs(sig: FunctionSig, self: GraphRegion | null, selfNode: Node, args: Node[]): GraphArg[] {
+    const out: GraphArg[] = []
+    if (sig.paramNames.length > 0 && sig.paramNames[0] === "this") {
+      out.push(new GraphArg(0, self, false, selfNode))
+    }
+    for (const arg of args) {
+      if (arg.kind === NodeKind.Spread) {
+        this.giveUp()
+        return out
+      }
+      out.push(new GraphArg(out.length, this.value(arg), this.isText(arg), arg))
+    }
+    return out
+  }
+
+  call(node: Node): GraphRegion | null {
+    const program = this.program
+    if (isArenaCall(program, node)) {
+      return null
+    }
+    const target = node.children[0]
+    const args = node.children[1].children
+    const callee = program.nodeCallees[node.id]
+    const receiver = methodReceiver(node)
+    if (receiver !== null && target.kind === NodeKind.Member && this.isTable(receiver)) {
+      return this.tableCall(node, target.text, receiver, args)
+    }
+    if (callee !== null && isMapRoute(callee)) {
+      return args.length > 0 ? this.tableCall(node, "", args[0], args) : this.giveUp()
+    }
+    if (callee === null) {
+      return this.builtin(node)
+    }
+    const self: GraphRegion | null = receiver === null ? null : this.value(receiver)
+    const held = this.callArgs(callee, self, receiver ?? node, args)
+    return this.opaque ? null : this.enter(callee, held, node)
+  }
+
+  /** Whether `receiver` is a `Map` or a `Set`. */
+  isTable(receiver: Node): boolean {
+    const type = this.program.nodeTypes[receiver.id]
+    return type >= 0 && this.isCollection(this.table.stripAbsent(type))
+  }
+
+  /** A call on a `Map` or a `Set`, which is its source methods fused; `name` is empty for a `nish/map` route. */
+  tableCall(node: Node, name: string, receiver: Node, args: Node[]): GraphRegion | null {
+    const into = this.value(receiver)
+    const keeps = name === "" || name === "set" || name === "add"
+    const answers = name === "get" || name === "keys" || name === "values"
+    if (!keeps && !answers && name !== "has" && name !== "delete" && name !== "clear") {
+      return this.giveUp()
+    }
+    const callee = this.program.nodeCallees[node.id]
+    const named = callee === null ? name : callee.sourceName
+    for (const arg of args) {
+      // A map route's first argument is the receiver itself.
+      if (arg === receiver) {
+        continue
+      }
+      const value = this.value(arg)
+      if (keeps) {
+        this.store(into, value, this.isText(arg), ScopeBar.LoopStored, arg, "")
+      }
+    }
+    if (keeps) {
+      this.grow(into, ScopeBar.LoopCalleeStores, node, named)
+    }
+    // `keys()` and `values()` are typed as nothing, and hand out what the table holds.
+    return name !== "keys" && name !== "values" && this.isBare(node) ? null : into
+  }
+
+  /** A call the checker recorded no callee for: a builtin, or a method of a built-in type. */
+  builtin(node: Node): GraphRegion | null {
+    const { program, table } = this
+    const target = node.children[0]
+    const args = node.children[1].children
+    if (isResultConstructorCall(program, table, node)) {
+      return this.gather(args, true)
+    }
+    if (target.kind === NodeKind.Ident) {
+      const held = program.nodeLocals[target.id]
+      const name = builtinNameOf(program, node)
+      if (held !== null || name.startsWith("spawn") || name.startsWith("async.")) {
+        return this.giveUp()
+      }
+      return this.plainCall(node, name, args)
+    }
+    const receiver = methodReceiver(node)
+    if (target.kind !== NodeKind.Member || receiver === null) {
+      return this.giveUp()
+    }
+    const type = program.nodeTypes[receiver.id]
+    if (type < 0) {
+      const dotted = dottedName(target)
+      const rewinds = dotted.startsWith("Arena.") && dotted !== "Arena.mark" && dotted !== "Arena.used"
+      return dotted === "" || rewinds ? this.giveUp() : this.plainCall(node, dotted, args)
+    }
+    const self = table.stripAbsent(type)
+    if (self === T_STRING) {
+      const of = this.value(receiver)
+      const made = this.plainCall(node, "", args)
+      if (made !== null) {
+        this.cover(made, of, true)
+      }
+      return made
+    }
+    if (table.isResult(self)) {
+      return this.resultCall(node, resultMethodName(program, table, node), receiver, args)
+    }
+    if (table.isArray(self)) {
+      return this.arrayCall(node, receiver, args)
+    }
+    return this.giveUp()
+  }
+
+  /**
+   * A builtin that keeps nothing it is handed: every argument is a number, a
+   * string or an array of numbers, and the answer is a number, a string or one
+   * of the results known to be allocated at the call.
+   */
+  plainCall(node: Node, name: string, args: Node[]): GraphRegion | null {
+    const made = this.region(true)
+    for (const arg of args) {
+      const value = this.value(arg)
+      if (
+        !this.isBare(arg) &&
+        !this.isText(arg) &&
+        !isPlainArray(this.table, this.program.nodeTypes[arg.id])
+      ) {
+        return this.giveUp()
+      }
+      this.cover(made, value, this.isText(arg))
+    }
+    if (this.isBare(node)) {
+      return null
+    }
+    const known =
+      this.isText(node) ||
+      name === "" ||
+      isAllocatingBuiltin(name) ||
+      buildsFileResult(name) ||
+      name === "crypto.getRandomValues"
+    return known ? made : this.giveUp()
+  }
+
+  resultCall(node: Node, name: string, receiver: Node, args: Node[]): GraphRegion | null {
+    const of = this.value(receiver)
+    if (name === "isOk" || name === "isErr") {
+      return null
+    }
+    if (name === "orReturn") {
+      this.handOut(of, false, node)
+      // The error goes back in a `Result` made here, however old `of` is.
+      this.handOut(this.region(true), false, node)
+    } else if (name !== "unwrapOr" && name !== "expect") {
+      return this.giveUp()
+    }
+    const made = this.region(false)
+    this.cover(made, of, this.isText(node))
+    for (const arg of args) {
+      this.cover(made, this.value(arg), this.isText(arg))
+    }
+    return this.isBare(node) ? null : made
+  }
+
+  arrayCall(node: Node, receiver: Node, args: Node[]): GraphRegion | null {
+    const { program, table } = this
+    const into = this.value(receiver)
+    if (isPushCall(program, table, node)) {
+      const array = unwrapParens(receiver)
+      for (const arg of args) {
+        this.store(into, this.value(arg), this.isText(arg), ScopeBar.LoopStored, arg, "")
+      }
+      this.grow(into, ScopeBar.LoopOuterPush, node, array.kind === NodeKind.Ident ? array.text : "")
+      return null
+    }
+    if (isJoinCall(program, table, node)) {
+      const made = this.gather(args, true)
+      this.cover(made, into, true)
+      return made
+    }
+    const name = arrayMethodName(program, table, node)
+    if (name === "indexOf" || name === "includes") {
+      this.gather(args, false)
+      return null
+    }
+    if (name === "pop") {
+      return this.isBare(node) ? null : into
+    }
+    return this.giveUp()
+  }
+
+  /** A call of `sig` at `node`, its effects taken from the callee's summary. */
+  enter(sig: FunctionSig, args: GraphArg[], node: Node): GraphRegion | null {
+    const summary = this.graphs.summaryOf(sig)
+    if (this.opaque || summary.opaque || sig.restIndex >= 0 || args.length > sig.paramNames.length) {
+      return this.giveUp()
+    }
+    // What a closure captured arrives as parameters this call writes no argument for.
+    const table = this.table
+    if (!sig.captures.every((v: Local): boolean => holdsNoRegion(table, v.type))) {
+      return this.giveUp()
+    }
+    const isResult = this.table.isResult(this.table.stripAbsent(sig.returnType))
+    const made = this.region(isResult)
+    // One region for what the call allocates: its parameters may come to share it.
+    const own = this.region(true)
+    // A parameter left out takes a constant, which holds no memory.
+    for (const param of summary.params) {
+      for (const arg of args) {
+        const into = arg.region
+        if (arg.index === param.index && into !== null && !arg.text) {
+          this.applyParam(sig, param, into, args, own, node)
+        }
+      }
+    }
+    this.coverBy(made, summary.result, args, own, -1)
+    return holdsNoRegion(this.table, sig.returnType) ? null : made
+  }
+
+  /** What the callee did to the argument `into`, given as `param`. */
+  applyParam(
+    sig: FunctionSig,
+    param: GraphParam,
+    into: GraphRegion,
+    args: GraphArg[],
+    own: GraphRegion,
+    node: Node
+  ): void {
+    const puts = param.puts
+    for (const other of args) {
+      const full = (puts.full & (1 << other.index)) !== 0
+      const text = (puts.text & (1 << other.index)) !== 0
+      if (full || text) {
+        this.store(into, other.region, other.text || !full, ScopeBar.LoopStored, other.node, "")
+      }
+    }
+    if (puts.fresh) {
+      this.store(into, own, false, ScopeBar.LoopCalleeStores, node, sig.sourceName)
+    }
+    this.coverBy(into, param.covers, args, own, param.index)
+  }
+
+  /** `to` covers what `flow` names, except the parameter `self` it already is. */
+  coverBy(to: GraphRegion, flow: GraphFlow, args: GraphArg[], own: GraphRegion, self: i32): void {
+    for (const arg of args) {
+      const full = (flow.full & (1 << arg.index)) !== 0
+      const text = (flow.text & (1 << arg.index)) !== 0
+      if (arg.index !== self && (full || text)) {
+        this.cover(to, arg.region, arg.text || !full)
+      }
+    }
+    if (flow.fresh) {
+      this.cover(to, own, false)
+    }
+  }
+
+  /** Spread every region's origins along the edges until nothing moves. */
+  solve(): void {
+    let moved = true
+    while (moved) {
+      moved = false
+      for (const edge of this.edges) {
+        const { from, to } = edge
+        if (edge.put && to.puts.add(from.holds, edge.text)) {
+          moved = true
+        }
+        if (!edge.text && from.puts.add(to.puts, false)) {
+          moved = true
+        }
+        if (from.holds.add(from.puts, false) || to.holds.add(to.puts, false)) {
+          moved = true
+        }
+        if (to.holds.add(from.holds, edge.text)) {
+          moved = true
+        }
+      }
+    }
+  }
+
+  /** Whether a member leaves, by any route. */
+  hasLeak(): boolean {
+    return this.exits.some((exit: GraphExit): boolean => exit.leaks())
+  }
+
+  /**
+   * The first place in the source where a member leaves by a route its message
+   * is true of: the target is older than the block itself, and not a member
+   * that older memory was stored into.
+   */
+  firstRoute(): GraphExit | null {
+    let first: GraphExit | null = null
+    for (const exit of this.exits) {
+      const into = exit.into
+      const outside = into === null || into === this.older
+      if (outside && exit.leaks()) {
+        if (first === null || exit.at.start < first.at.start) {
+          first = exit
+        }
+      }
+    }
+    return first
+  }
+}
+
+/**
+ * The callees the blocks of one module reach, each with its summary. Callees
+ * are found by walking: a block's walk names the ones it calls, and each
+ * callee's own walk the ones it calls in turn.
+ */
+class ArenaGraphs {
+  table: TypeTable
+  facts: FactsTable
+  summaries: GraphSummary[]
+  /** Each callee's symbol, with its place in `summaries`. */
+  places: StringMap
+
+  constructor(table: TypeTable, facts: FactsTable) {
+    this.table = table
+    this.facts = facts
+    this.summaries = []
+    this.places = new StringMap()
+  }
+
+  summaryOf(sig: FunctionSig): GraphSummary {
+    const place = this.places.get(sig.name, -1)
+    if (place >= 0 && place < this.summaries.length) {
+      return this.summaries[place]
+    }
+    const made = new GraphSummary(this.table, sig, !this.isWalked(sig))
+    this.places.set(sig.name, this.summaries.length)
+    this.summaries.push(made)
+    return made
+  }
+
+  /** Whether `sig`'s body is what runs, and the walk can name its parameters. */
+  isWalked(sig: FunctionSig): boolean {
+    const f = this.facts.get(sig.name)
+    return (
+      f !== null &&
+      f.unit !== null &&
+      !f.hasStance &&
+      !sig.isDispatcher() &&
+      sig.body() !== null &&
+      !sig.isAsync() &&
+      sig.paramNames.length === sig.paramTypes.length &&
+      sig.paramNames.length - (sig.paramNames.includes("this") ? 1 : 0) <= GRAPH_PARAM_LIMIT
+    )
+  }
+
+  /** Walk every callee found, and those they find, until no summary changes. */
+  settle(): void {
+    let moved = true
+    while (moved) {
+      const found = this.summaries.length
+      moved = false
+      let i = found - 1
+      while (i >= 0 && i < this.summaries.length) {
+        if (this.walkCallee(this.summaries[i])) {
+          moved = true
+        }
+        i = i - 1
+      }
+      if (this.summaries.length > found) {
+        moved = true
+      }
+    }
+  }
+
+  /** Walk one callee's body, and say whether its summary grew. */
+  walkCallee(summary: GraphSummary): boolean {
+    const sig = summary.sig
+    const body = sig.body()
+    const f = this.facts.get(sig.name)
+    const unit: AnalysisUnit | null = f?.unit ?? null
+    if (summary.opaque || body === null || unit === null) {
+      return false
+    }
+    const instance = sig.instance
+    if (instance !== null) {
+      unit.program.enterInstance(instance)
+    }
+    const walk = new GraphWalk(this, unit, summary, false)
+    if (body.kind === NodeKind.Block) {
+      walk.statement(body)
+    } else {
+      // An arrow with an expression for a body answers it.
+      walk.handOut(walk.value(body), walk.isText(body), body)
+    }
+    if (instance !== null) {
+      unit.program.leaveInstance()
+    }
+    if (walk.opaque) {
+      summary.opaque = true
+      return true
+    }
+    walk.solve()
+    let moved = summary.result.add(walk.answers.holds, false)
+    for (const param of summary.params) {
+      const region = param.region
+      if (region !== null) {
+        if (param.covers.add(region.holds, false) || param.puts.add(region.puts, false)) {
+          moved = true
+        }
+      }
+    }
+    return moved
+  }
+
+  /**
+   * The walk of the block that statement `from` of `block` opens, with every
+   * callee it reaches settled. The module's tables are in `sig`'s instance on
+   * entry and on return; a callee of the same module is walked in its own.
+   */
+  judge(unit: AnalysisUnit, sig: FunctionSig, block: Node, from: i32, returnsByValue: boolean): GraphWalk {
+    const instance = sig.instance
+    const opened: Node[] = []
+    let at = 0
+    for (const statement of block.children) {
+      if (at >= from) {
+        opened.push(statement)
+      }
+      at++
+    }
+    let walk = new GraphWalk(this, unit, null, returnsByValue)
+    let known = -1
+    while (known !== this.summaries.length) {
+      if (known >= 0) {
+        if (instance !== null) {
+          unit.program.leaveInstance()
+        }
+        this.settle()
+        if (instance !== null) {
+          unit.program.enterInstance(instance)
+        }
+      }
+      known = this.summaries.length
+      walk = new GraphWalk(this, unit, null, returnsByValue)
+      walk.statements(opened)
+    }
+    if (!walk.opaque) {
+      walk.solve()
+    }
+    return walk
+  }
+}
+
+/**
+ * The refusal that stands for the block once its graph is asked: `refused`
+ * where the walk cannot place something, none where every member stays inside.
+ * Where one leaves, `refused` already names a route, unless it blames a store
+ * that may be the graph's own; then it is the first route the graph found.
+ */
+const judgeArenaGraph = (
+  graphs: ArenaGraphs,
+  unit: AnalysisUnit,
+  sig: FunctionSig,
+  refused: LoopScope,
+  block: Node,
+  from: i32
+): LoopScope => {
+  const why = refused.why
+  if (why === ScopeBar.LoopControl || why === ScopeBar.LoopUnseen || why === ScopeBar.BlockSpawn) {
+    return refused
+  }
+  const returned = sig.returnType
+  const handsNothing =
+    returned === T_VOID || graphs.table.passesResultByValue(returned, sig.resultAbi(graphs.table))
+  const walk = graphs.judge(unit, sig, block, from, handsNothing)
+  if (walk.opaque) {
+    return refused
+  }
+  const scope = new LoopScope(block, block)
+  if (!walk.hasLeak()) {
+    return scope
+  }
+  const route = walk.firstRoute()
+  if (route === null || (why !== ScopeBar.LoopCalleeStores && why !== ScopeBar.LoopStored)) {
+    return refused
+  }
+  scope.why = route.why
+  scope.at = route.at
+  scope.name = route.name
+  return scope
+}
+
 /**
  * Every `using a = arena()` block of `sig`'s body under `node`, refused or
  * not. An arrow's body is another function's, and is walked with it.
@@ -3470,6 +4680,7 @@ const findArenaBlocks = (
   sig: FunctionSig,
   f: FunctionFacts,
   node: Node,
+  graphs: ArenaGraphs,
   out: ArenaFinding[]
 ): void => {
   if (node.kind === NodeKind.Arrow) {
@@ -3480,7 +4691,10 @@ const findArenaBlocks = (
     while (i < node.children.length) {
       const stmt = node.children[i]
       if (isArenaUsing(unit.program, stmt)) {
-        const scope = decideArenaBlock(unit, table, facts, sig, f, node, i)
+        let scope = decideArenaBlock(unit, table, facts, sig, f, node, i)
+        if (scope.why !== ScopeBar.Nothing) {
+          scope = judgeArenaGraph(graphs, unit, sig, scope, node, i)
+        }
         const message = arenaBlockMessage(unit, scope, stmt)
         const at = scope.at
         if (at !== null && message.length > 0) {
@@ -3491,7 +4705,7 @@ const findArenaBlocks = (
     }
   }
   for (const child of node.children) {
-    findArenaBlocks(unit, table, facts, sig, f, child, out)
+    findArenaBlocks(unit, table, facts, sig, f, child, graphs, out)
   }
 }
 
@@ -3511,6 +4725,7 @@ export const arenaBlockFindings = (
   if (program.source.text.indexOf("arena") < 0) {
     return out
   }
+  const graphs = new ArenaGraphs(table, facts)
   for (const sig of program.functions) {
     const body = sig.body()
     const f = facts.get(sig.name)
@@ -3521,7 +4736,7 @@ export const arenaBlockFindings = (
     if (instance !== null) {
       program.enterInstance(instance)
     }
-    findArenaBlocks(unit, table, facts, sig, f, body, out)
+    findArenaBlocks(unit, table, facts, sig, f, body, graphs, out)
     if (instance !== null) {
       program.leaveInstance()
     }

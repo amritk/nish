@@ -1351,7 +1351,15 @@ export class FunctionFacts {
    */
   ringListen: boolean
 
+  /** The unit whose tables the body was analysed in, for a walk that follows a call into it. */
+  unit: AnalysisUnit | null
+
+  /** Whether the body is not all that a call runs, so no walk of it is the whole answer (`needsStance`). */
+  hasStance: boolean
+
   constructor(paramNames: string[], nodeCount: i32) {
+    this.unit = null
+    this.hasStance = false
     this.hasLoops = false
     this.readsMemory = false
     this.loopsBounded = true
@@ -5952,8 +5960,10 @@ const collectFacts = (
   // `NISH_SIMULATE_ICE=nostance:<name>` forgets one instance's stance. Stances
   // only add, and the unknown one adds everything, so applying it over the
   // stated one is what a missing stance would have given.
+  facts.unit = unit
+  facts.hasStance = needsStance(unit.program, sig)
   const forgotten = opts.statelessInstance !== "" && sig.sourceName === opts.statelessInstance
-  if ((!facts.stanceStated || forgotten) && needsStance(unit.program, sig)) {
+  if ((!facts.stanceStated || forgotten) && facts.hasStance) {
     assumeUnknownStance(facts)
   }
   return facts

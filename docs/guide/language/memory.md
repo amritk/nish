@@ -372,14 +372,49 @@ for (const row of rows) {
 console.log(longest);
 ```
 
-What has to outlive the block is allocated before the block opens. The check
-is cautious, so it also refuses some blocks that would in fact be safe, such
-as one that builds a `Map`; when it does, move that work out of the block.
+What has to outlive the block is allocated before the block opens.
+
+An object the block makes belongs to the block, with everything stored into
+it. In this program a constructor fills two fields, and a method pushes onto
+one and gives the other, a `Map`, strings built in the block:
+
+<!-- nish:ok -->
+```ts
+class Report {
+  lines: string[] = [];
+  counts: Map<string, i32> = new Map<string, i32>();
+
+  add(name: string, count: i32): void {
+    this.lines.push(`${name}: ${count}`);
+    this.counts.set(`${name}!`, count);
+  }
+}
+
+export const main = (): i32 => {
+  let longest = 0;
+  for (const name of ["a", "bb", "ccc"]) {
+    using a = arena();
+    const report = new Report();
+    report.add(name, toI32(name.length));
+    longest = Math.max(longest, report.lines.join("\n").length);
+  }
+  console.log(`${longest}`);
+  return 0;
+};
+```
+
+The check is cautious, so it also refuses some blocks that would in fact be
+safe. A call the compiler cannot follow makes the whole block refuse such
+stores. A closure is one, and so are some library calls, such as `builder()`. A
+store into an object of the block's that also holds an older object is refused
+too. When the compiler refuses a block, move that work out of it.
+
 A `parallelMap`, `parallelFrom` or `parallelMapInto` from `nish/threads` may
 run inside the block when its body answers numbers or strings, and its result
 is released with the block, so a string it answers may not leave the block
 either; one whose body answers arrays is refused, and the error says to run
-it outside the block.
+it outside the block. A parallel call is also one the compiler cannot follow, so
+do not put one in a block that stores what it made in an object.
 
 `arena()` is only ever the initialiser of a `using` declaration, and `a` is
 never read: it exists so that the block has something to release when it

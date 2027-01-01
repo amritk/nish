@@ -222,11 +222,13 @@ export const main = (): i32 => {
 };
 ```
 
-The check is cautious about calls. A call to a function that stores what it
-allocates, such as a constructor that fills a field with a new array, is
-refused inside the block even when the object is local
-([NL2424](../../reference/diagnostics/nl2xxx.md#nl2424)). Move such a file into a
-function of its own, as in the first shape. The other rules are under
+An object made inside the block belongs to the block, with everything its
+constructor and methods store into it, so a class of your own that gathers
+lines in an array can build the file. The check is cautious, and not every class
+passes it: one that holds a `builder()` or calls a closure is refused
+([NL2424](../../reference/diagnostics/nl2xxx.md#nl2424)), and so is a call that
+may store into something older than the block. Move such a file into a function
+of its own, as in the first shape. The other rules are under
 [Memory](../language/memory.md).
 
 ## A region per target
