@@ -1591,18 +1591,21 @@ no check fails without are in the paragraph after the table.
 A program has at most 64 skeletons and 1,024 joints over all of them, and a
 refused one takes neither. The checks "a 65th skeleton is refused", "one skeleton
 holds 1,024 joints and no more" and "the joints of every skeleton together stop
-at 1,024" hold the answers, but no mutant fails them, for two reasons. Every
-index into an array has a range test the prover reads, and the module does not
-build without one (`--deny-panics`): that is so of the 65th skeleton. Where two
-tests cover one number, dropping either alone changes no answer: that is so of
-the 1,024 joints of every skeleton together, a skeleton below 0 and a pose that
-starts past 1,024. Natively `GfxPassJoints` (`std/gfx.ts`) tests the count again
-before it copies, and nothing but `gfxSkinPose` can set it.
+at 1,024" hold the answers, but no mutant fails them, for two reasons.
+
+- Every index into an array has a range test the prover reads, and the module
+  does not build without one (`--deny-panics`). That is so of the 65th skeleton.
+- Where two tests cover one number, dropping either alone changes no answer. That
+  is so of the 1,024 joints of every skeleton together, a skeleton below 0 and a
+  pose that starts past 1,024.
+
+Natively `GfxPassJoints` (`std/gfx.ts`) tests the count again before it copies,
+and nothing but `gfxSkinPose` can set it.
 
 The WGSL does not test a joint a vertex names: WebGPU and wgpu clamp or refuse
 an index past the block, so a wrong one reads some joint of the block or zeros,
-draws a wrong shape and reads no other memory. A vertex of a game with two characters can read the other one's joints,
-which are the same program's.
+draws a wrong shape and reads no other memory. A vertex of a game with two
+characters can read the other one's joints, which are the same program's.
 
 The block is 49,152 bytes, inside the 65,536 that every core WebGPU device
 gives a uniform buffer. A device that gives less refuses the layout and the
