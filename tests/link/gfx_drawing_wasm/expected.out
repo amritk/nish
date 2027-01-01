@@ -45,6 +45,11 @@ PASS cubicTo: a bend at its end
 PASS cubicTo: a bend at its start
 PASS quadTo: after a closed part, from where that started
 PASS cubicTo: after a closed part, from where that started
+PASS arc: as round when it was scaled up
+PASS arc: as round when it is high and narrow
+PASS arc: many turns back are one
+PASS arc: and as large as one
+PASS arc: and so are many turns on
 PASS outside: past the left
 PASS outside: past the right
 PASS outside: past the top
@@ -54,7 +59,7 @@ PASS outside: far past every side
 PASS outside: nothing to paint
 PASS outside: nor to stroke
 PASS outside: a tall one is no more work
-PASS outside: nor are many beside it
+PASS outside: nor are many on one side
 PASS outside: nor many above
 PASS outside: nor many below
 PASS level: lines that cover nothing are no work
@@ -87,6 +92,8 @@ PASS stroke: nor with round corners
 PASS stroke: a few dots may be as wide as can be
 PASS stroke: refused for too many round ends
 PASS stroke: and the next one paints
+PASS stroke: a flat line that turns right back keeps its paint
+PASS stroke: and a round one
 PASS stroke: a flat line covers each of its pieces
 PASS stroke: a round one does, and nothing else
 PASS over: on a solid colour
@@ -96,6 +103,7 @@ PASS mode: taken
 PASS erase: by the alpha painted
 PASS erase: all of it, and the colour stays
 PASS erase: nowhere else
+PASS erase: a share of what is there
 PASS over: a colour that is not there changes nothing
 PASS inside: mixed, and the alpha stays
 PASS inside: covered, and the alpha stays
@@ -136,6 +144,7 @@ PASS radial: two that touch, as near as numbers are
 PASS linear: refused between one point
 PASS linear: refused at no place
 PASS linear: refused too far
+PASS radial: taken as far out as it goes
 PASS radial: refused too far
 PASS radial: refused too large
 PASS radial: refused when the first reaches out
@@ -168,8 +177,15 @@ PASS stroke: refused when too wide
 PASS stroke: refused for other ends
 PASS fillRect: refused at no place
 PASS fillRect: refused too far
+PASS fillRect: refused for any corner too far
 PASS fill: refused for a point at no place
 PASS fill: refused too far to the left
+PASS quadTo: refused to bend towards no place
+PASS cubicTo: refused to leave towards no place
+PASS cubicTo: refused to arrive from no place
+PASS cubicTo: refused for both
+PASS arc: refused without an angle
+PASS arc: refused without a radius
 PASS refused: nothing was painted
 PASS fill: refused for too much
 PASS stroke: refused for too much
@@ -178,4 +194,7 @@ PASS refused: and again nothing was painted
 PASS path: as many points as it has
 PASS path: refused with one more
 PASS path: begin starts afresh
+PASS kept: painted by a later call
+PASS kept: what the first call painted
+PASS kept: what a later call added to its path
 picture: 3698722364

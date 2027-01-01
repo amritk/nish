@@ -347,7 +347,8 @@ const outside = (): void => {
   away.rect(-50.0, 0.0, 10.0, 16.0)
   verdict("outside: nor to stroke", away.stroke(2.0, DRAWING_FLAT) && areaOf(away) === 0.0)
 
-  // What is outside is not counted as painting. Each of these would be too much.
+  // What is outside is not counted as painting. Each of these would be too much. With
+  // all of it on one side there is no pixel to work out.
   const tall = new GfxDrawing(16, 16)
   tall.rect(4.0, -1000000.0, 4.0, 2000000.0)
   verdict("outside: a tall one is no more work", tall.fill() && areaOf(tall) === 64.0)
@@ -355,7 +356,7 @@ const outside = (): void => {
   for (let i: i32 = 0; i < DRAWING_MAX_POINTS; i++) {
     beside.lineTo(-100.0, i % 2 === 0 ? 0.0 : 16.0)
   }
-  verdict("outside: nor are many beside it", beside.fill() && areaOf(beside) === 0.0)
+  verdict("outside: nor are many on one side", beside.fill() && areaOf(beside) === 0.0)
   verdict("outside: nor many above", isFree(-1000.0))
   verdict("outside: nor many below", isFree(1000.0))
 
@@ -505,6 +506,8 @@ const strokes = (): void => {
   verdict("stroke: refused for too many round ends", !wide.stroke(1000000000.0, DRAWING_ROUND) && areaOf(wide) === 0.0)
   verdict("stroke: and the next one paints", wide.stroke(4.0, DRAWING_ROUND) && alphaAt(wide, 8, 8) === 255)
 
+  verdict("stroke: a flat line that turns right back keeps its paint", lostBack(DRAWING_FLAT) === 0)
+  verdict("stroke: and a round one", lostBack(DRAWING_ROUND) === 0)
   verdict("stroke: a flat line covers each of its pieces", isEachPiece(DRAWING_FLAT))
   verdict("stroke: a round one does, and nothing else", isEachPiece(DRAWING_ROUND))
 }
@@ -571,6 +574,35 @@ const isSameBack = (ends: i32): boolean => {
     }
   }
   return true
+}
+
+// How many of 360 directions lose paint when a line goes there and a part of the way
+// back, which it had painted already. The way back turns by as near to half a turn as
+// numbers get, on either side of it.
+const lostBack = (ends: i32): i32 => {
+  const there = new GfxDrawing(64, 64)
+  const back = new GfxDrawing(64, 64)
+  let lost: i32 = 0
+  for (let i: i32 = 0; i < 360; i++) {
+    const angle = (toF64(i) * FULL_TURN) / 360.0
+    const x = 24.0 * Math.cos(angle)
+    const y = 24.0 * Math.sin(angle)
+    there.clear(0)
+    there.begin()
+    there.moveTo(32.0, 32.0)
+    there.lineTo(32.0 + x, 32.0 + y)
+    there.stroke(10.0, ends)
+    back.clear(0)
+    back.begin()
+    back.moveTo(32.0, 32.0)
+    back.lineTo(32.0 + x, 32.0 + y)
+    back.lineTo(32.0 + x * 0.3, 32.0 + y * 0.3)
+    back.stroke(10.0, ends)
+    if (areaOf(back) < areaOf(there) - 0.1 && lost < 360) {
+      lost = lost + 1
+    }
+  }
+  return lost
 }
 
 // Whether 200 lines with long and short pieces, which turn both ways, cover all that
@@ -640,6 +672,10 @@ const modes = (): void => {
   picture.fillRect(1.0, 0.0, 1.0, 1.0)
   checkPixel("erase: all of it, and the colour stays", picture, 1, 0, 0x00123456)
   checkPixel("erase: nowhere else", picture, 2, 0, 0xff123456)
+  picture.clear(0x80123456)
+  picture.color(0x80ff0000)
+  picture.fillRect(0.0, 0.0, 1.0, 1.0)
+  checkPixel("erase: a share of what is there", picture, 0, 0, 0x40123456)
   picture.mode(DRAWING_OVER)
   picture.clear(0x00123456)
   picture.color(0x00ffffff)
@@ -662,6 +698,60 @@ const modes = (): void => {
   verdict("mode: another number refused", !picture.mode(3) && !picture.mode(-1))
   picture.fillRect(3.0, 0.0, 1.0, 1.0)
   checkPixel("mode: and the last one stays", picture, 3, 0, 0)
+}
+
+// The lines of an arc are as many as its size in the picture asks for.
+const arcs = (): void => {
+  const grown = new GfxDrawing(100, 100)
+  grown.at(50.0, 50.0, 0.3, 40.0, 40.0)
+  grown.arc(0.0, 0.0, 1.0, 1.0, 0.0, FULL_TURN)
+  grown.fill()
+  checkArea("arc: as round when it was scaled up", grown, 5026.5, 0.001)
+
+  const high = new GfxDrawing(100, 100)
+  high.arc(50.0, 50.0, 2.0, 45.0, 0.0, FULL_TURN)
+  high.fill()
+  checkArea("arc: as round when it is high and narrow", high, 282.7, 0.001)
+
+  // So many turns take more points than a path has, unless it is one.
+  const turns = new GfxDrawing(100, 100)
+  turns.arc(50.0, 50.0, 40.0, 40.0, 0.0, -1000000.0)
+  verdict("arc: many turns back are one", turns.fill())
+  checkArea("arc: and as large as one", turns, 5026.5, 0.001)
+  turns.begin()
+  turns.arc(50.0, 50.0, 40.0, 40.0, 0.0, 1000000.0)
+  verdict("arc: and so are many turns on", turns.fill())
+}
+
+// A program keeps a drawing between calls in an array outside of its functions.
+const kept = new Array<GfxDrawing | null>(1)
+
+const keep = (): void => {
+  const picture = new GfxDrawing(16, 16)
+  picture.color(RED)
+  picture.rect(2.0, 2.0, 8.0, 8.0)
+  picture.fill()
+  kept[0] = picture
+}
+
+const paintKept = (colour: u32): boolean => {
+  const picture = kept[0]
+  if (picture === null) {
+    return false
+  }
+  picture.color(colour)
+  picture.lineTo(14.0, 14.0)
+  return picture.stroke(2.0, DRAWING_ROUND)
+}
+
+const checkKept = (): void => {
+  const picture = kept[0]
+  if (picture === null) {
+    verdict("kept: a drawing outside of every function", false)
+    return
+  }
+  checkPixel("kept: what the first call painted", picture, 7, 4, RED)
+  checkPixel("kept: what a later call added to its path", picture, 12, 12, BLUE)
 }
 
 const gradients = (): void => {
@@ -757,8 +847,16 @@ const refusedColours = (): void => {
   const isStartFar = picture.linear(FAR, 0.0, 4.0, 0.0) || picture.linear(0.0, FAR, 4.0, 0.0)
   const isEndFar = picture.linear(0.0, 0.0, FAR, 0.0) || picture.linear(0.0, 0.0, 4.0, FAR)
   verdict("linear: refused too far", !isStartFar && !isEndFar)
-  const isCircleFar = picture.radial(FAR, 0.0, 0.0, FAR, 0.0, 4.0) || picture.radial(0.0, FAR, 0.0, 0.0, FAR, 4.0)
-  verdict("radial: refused too far", !isCircleFar)
+  // The second circle is the largest there is and holds the first, so that only the one
+  // place that is too far can be why.
+  const far: f64 = 1500000000.0
+  const near: f64 = 900000000.0
+  const most: f64 = 1000000000.0
+  const apart = new GfxDrawing(1, 1)
+  verdict("radial: taken as far out as it goes", apart.radial(near, near, 0.0, near, near, most))
+  const isFirstFar = picture.radial(far, 0.0, 0.0, near, 0.0, most) || picture.radial(0.0, far, 0.0, 0.0, near, most)
+  const isSecondFar = picture.radial(near, 0.0, 0.0, far, 0.0, most) || picture.radial(0.0, near, 0.0, 0.0, far, most)
+  verdict("radial: refused too far", !isFirstFar && !isSecondFar)
   verdict("radial: refused too large", !picture.radial(0.0, 0.0, 0.0, 4.0, 0.0, FAR))
   verdict("radial: refused when the first reaches out", !picture.radial(0.0, 0.0, 1.0, 4.0, 0.0, 4.5))
   verdict("radial: refused below 0", !picture.radial(0.0, 0.0, -1.0, 0.0, 0.0, 4.0))
@@ -834,6 +932,28 @@ const clips = (): void => {
   checkArea("unclip: all of it again", picture, 144.0, 0.0)
 }
 
+const isQuadFilled = (picture: GfxDrawing, cx: f64, cy: f64): boolean => {
+  picture.begin()
+  picture.moveTo(2.0, 2.0)
+  picture.lineTo(3.0, 2.0)
+  picture.quadTo(cx, cy, 3.0, 3.0)
+  return picture.fill()
+}
+
+const isCubicFilled = (picture: GfxDrawing, cx: f64, cy: f64, dx: f64, dy: f64): boolean => {
+  picture.begin()
+  picture.moveTo(2.0, 2.0)
+  picture.lineTo(3.0, 2.0)
+  picture.cubicTo(cx, cy, dx, dy, 3.0, 3.0)
+  return picture.fill()
+}
+
+const isArcFilled = (picture: GfxDrawing, radius: f64, from: f64, to: f64): boolean => {
+  picture.begin()
+  picture.arc(2.0, 2.0, radius, 1.0, from, to)
+  return picture.fill()
+}
+
 const refusals = (): void => {
   const picture = new GfxDrawing(1024, 16)
   picture.color(RED)
@@ -844,11 +964,32 @@ const refusals = (): void => {
   verdict("stroke: refused for other ends", !picture.stroke(1.0, 2))
   verdict("fillRect: refused at no place", !picture.fillRect(0.0, 0.0 / 0.0, 1.0, 1.0))
   verdict("fillRect: refused too far", !picture.fillRect(0.0, 0.0, 1e300, 1.0))
+  // Turned by an eighth, each of these has one corner that is too far, and never the
+  // same one.
+  const reach: f64 = 800000000.0
+  picture.at(0.0, 0.0, FULL_TURN / 8.0, 1.0, 1.0)
+  const isStartOut = picture.fillRect(reach, reach, -reach, -reach)
+  const isEndOut = picture.fillRect(0.0, 0.0, reach, reach)
+  const isAcrossOut = picture.fillRect(0.0, -reach, reach, reach)
+  const isDownOut = picture.fillRect(reach, 0.0, -reach, -reach)
+  verdict("fillRect: refused for any corner too far", !isStartOut && !isEndOut && !isAcrossOut && !isDownOut)
+  picture.at(0.0, 0.0, 0.0, 1.0, 1.0)
   picture.moveTo(1e300, 0.0)
   verdict("fill: refused for a point at no place", !picture.fill() && !picture.stroke(1.0, DRAWING_FLAT))
   picture.begin()
   picture.rect(-FAR, 0.0, 4.0, 4.0)
   verdict("fill: refused too far to the left", !picture.fill())
+  const bad: f64 = 0.0 / 0.0
+  const isQuad = isQuadFilled(picture, bad, 1.0) || isQuadFilled(picture, 1.0, bad)
+  verdict("quadTo: refused to bend towards no place", !isQuad && !isQuadFilled(picture, 1.0 / 0.0, 1.0))
+  const isLeaving = isCubicFilled(picture, bad, 1.0, 2.0, 2.0) || isCubicFilled(picture, 1.0, bad, 2.0, 2.0)
+  const isArriving = isCubicFilled(picture, 1.0, 1.0, bad, 2.0) || isCubicFilled(picture, 1.0, 1.0, 2.0, bad)
+  verdict("cubicTo: refused to leave towards no place", !isLeaving)
+  verdict("cubicTo: refused to arrive from no place", !isArriving)
+  verdict("cubicTo: refused for both", !isCubicFilled(picture, 1.0 / 0.0, 1.0, 1.0 / 0.0, 2.0))
+  const isAngle = isArcFilled(picture, 1.0, bad, 1.0) || isArcFilled(picture, 1.0, 0.0, bad)
+  verdict("arc: refused without an angle", !isAngle && !isArcFilled(picture, 1.0, 1.0 / 0.0, 1.0))
+  verdict("arc: refused without a radius", !isArcFilled(picture, bad, 0.0, 1.0))
   checkArea("refused: nothing was painted", picture, 0.0, 0.0)
 
   // 1,100 lines from side to side cross more than 1,048,576 pixels.
@@ -923,6 +1064,8 @@ export const main = (): i32 => {
   rectangles()
   shapes()
   places()
+  arcs()
+  keep()
   outside()
   strokes()
   modes()
@@ -930,6 +1073,8 @@ export const main = (): i32 => {
   refusedColours()
   clips()
   refusals()
+  verdict("kept: painted by a later call", paintKept(BLUE))
+  checkKept()
   scene()
   return failures[0] === 0.0 ? 0 : 1
 }

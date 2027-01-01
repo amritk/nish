@@ -76,6 +76,11 @@ const STATUS = new Int32Array(1)
 const STATE = new Float64Array(4)
 // [0] the arena's mark at the start of the last draw.
 const MARK = new Float64Array(1)
+// [0] the frames' camera. One made in `draw` would be kept every frame: what calls the
+// painter keeps what it makes, because a painter may keep it too.
+const CAMERA = new Array<Camera2D | null>(1)
+// [0] the drawing, which each frame paints again.
+const PICTURE = new Array<GfxDrawing | null>(1)
 
 /** Counts a paint or a write that was refused. */
 const did = (done: boolean): void => {
@@ -151,14 +156,16 @@ export const setup = (): void => {
   desc.mips = false
   IDS[2] = gfxImage(desc)
   const picture = new GfxDrawing(WIDTH, HEIGHT)
+  PICTURE[0] = picture
+  CAMERA[0] = new Camera2D(128.0, 72.0)
   paint(picture)
   did(gfxImageWrite(IDS[2], 0, picture.pixels))
 }
 
 /**
- * Stages a frame's sprites, none, and counts the last frame when its passes
- * were not drawn. From the third frame on it adds the arena's growth since
- * the last draw began to the loop's leftover.
+ * Paints the picture again, stages a frame's sprites, none, and counts the last
+ * frame when its passes were not drawn. From the third frame on it adds the
+ * arena's growth since the last draw began to the loop's leftover.
  */
 export const draw = (alpha: f64): void => {
   if (STATE[0] >= 1.0 && !gfxPassesReady()) {
@@ -169,9 +176,17 @@ export const draw = (alpha: f64): void => {
     STATE[2] = STATE[2] + (toF64(before) - MARK[0])
   }
   MARK[0] = toF64(before)
-  const batch = new SpriteBatch(new Camera2D(128.0, 72.0))
-  batch.clear(NONE, NONE, NONE)
-  batch.end()
+  const picture = PICTURE[0]
+  const camera = CAMERA[0]
+  if (picture === null || camera === null) {
+    did(false)
+  } else {
+    picture.clear(0)
+    paint(picture)
+    const batch = new SpriteBatch(camera)
+    batch.clear(NONE, NONE, NONE)
+    batch.end()
+  }
   STATE[0] = STATE[0] + FULL
 }
 

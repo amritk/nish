@@ -63,6 +63,7 @@ struct Path (class) size=72 align=8
   method move -> @nish.Path.move
   method line -> @nish.Path.line
   method close -> @nish.Path.close
+  method bendTo -> @nish.Path.bendTo
   method push -> @nish.Path.push
 struct Cut (class) size=72 align=8
   field cover: Coverage index=0 offset=0 readonly initialized
@@ -311,6 +312,14 @@ function Path.close(this: Path): void -> @nish.Path.close [method]
   stackSites=0 stackLocals=0
   local -2:11 first: i32 (const)
   local -2:20 marks: u8[] (const)
+function Path.bendTo(this: Path, x: f64, y: f64): void -> @nish.Path.bendTo [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: x y
+  calls: nish.isPoint
+  pointer this: size=72 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -1:10 isPoint -> @nish.isPoint
 function Path.push(this: Path, x: f64, y: f64, mark: u8): void -> @nish.Path.push [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -487,14 +496,14 @@ function Pen.corner(this: Pen, x: f64, y: f64, ux: f64, uy: f64, a: f64, vx: f64
   calls: nish.___std_gfx_drawing$.lesser nish.size
   pointer this: size=112 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -11:11 half: f64 (const)
-  local -10:11 cross: f64 (const)
-  local -9:11 cosine: f64 (const)
-  local -8:11 opens: f64 (const)
-  local -7:11 isRight: boolean (const)
+  local -13:11 half: f64 (const)
+  local -12:11 cross: f64 (const)
+  local -11:11 cosine: f64 (const)
+  local -10:11 isRight: boolean (const)
+  local -6:11 turn: f64 (const)
   local -3:11 meets: boolean (const)
-  callee -3:27 size -> @nish.size
-  callee -3:51 lesser -> @nish.___std_gfx_drawing$.lesser
+  callee -3:26 size -> @nish.size
+  callee -3:40 lesser -> @nish.___std_gfx_drawing$.lesser
   local -2:11 midX: f64 (const)
   local -1:11 midY: f64 (const)
   local +5:11 isRightCut: boolean (const)
@@ -743,7 +752,7 @@ function GfxDrawing.quadTo(this: GfxDrawing, cx: f64, cy: f64, x: f64, y: f64): 
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Path.ready
   escaping: cx cy x y
-  calls: nish.GfxDrawing.placeX nish.GfxDrawing.placeY nish.Path.line nish.Path.ready nish.Path.x nish.Path.y nish.before nish.linesFor nish.long
+  calls: nish.GfxDrawing.placeX nish.GfxDrawing.placeY nish.Path.bendTo nish.Path.line nish.Path.ready nish.Path.x nish.Path.y nish.before nish.linesFor nish.long
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.GfxDrawing.placeX#0 nish.GfxDrawing.placeY#0 nish.GfxDrawing.placeX#0 nish.GfxDrawing.placeY#0
   stackSites=0 stackLocals=0
   local +0:11 path: Path (const)
@@ -756,28 +765,29 @@ function GfxDrawing.quadTo(this: GfxDrawing, cx: f64, cy: f64, x: f64, y: f64): 
   local +4:11 toY: f64 (const)
   callee +4:17 GfxDrawing.placeY -> @nish.GfxDrawing.placeY
   callee +5:5 Path.ready -> @nish.Path.ready
-  local +6:11 fromX: f64 (const)
-  callee +6:19 Path.x -> @nish.Path.x
-  callee +6:26 before -> @nish.before
-  local +7:11 fromY: f64 (const)
-  callee +7:19 Path.y -> @nish.Path.y
+  callee +6:5 Path.bendTo -> @nish.Path.bendTo
+  local +7:11 fromX: f64 (const)
+  callee +7:19 Path.x -> @nish.Path.x
   callee +7:26 before -> @nish.before
-  local +8:11 count: i32 (const)
-  callee +8:19 linesFor -> @nish.linesFor
-  callee +8:28 long -> @nish.long
-  local +9:14 i: i32 (let)
-  local +10:13 t: f64 (const)
-  local +11:13 u: f64 (const)
-  local +12:13 a: f64 (const)
-  local +13:13 b: f64 (const)
-  local +14:13 c: f64 (const)
-  callee +15:7 Path.line -> @nish.Path.line
-  callee +17:5 Path.line -> @nish.Path.line
+  local +8:11 fromY: f64 (const)
+  callee +8:19 Path.y -> @nish.Path.y
+  callee +8:26 before -> @nish.before
+  local +9:11 count: i32 (const)
+  callee +9:19 linesFor -> @nish.linesFor
+  callee +9:28 long -> @nish.long
+  local +10:14 i: i32 (let)
+  local +11:13 t: f64 (const)
+  local +12:13 u: f64 (const)
+  local +13:13 a: f64 (const)
+  local +14:13 b: f64 (const)
+  local +15:13 c: f64 (const)
+  callee +16:7 Path.line -> @nish.Path.line
+  callee +18:5 Path.line -> @nish.Path.line
 function GfxDrawing.cubicTo(this: GfxDrawing, cx: f64, cy: f64, dx: f64, dy: f64, x: f64, y: f64): void -> @nish.GfxDrawing.cubicTo [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Path.ready
   escaping: cx cy dx dy x y
-  calls: nish.GfxDrawing.placeX nish.GfxDrawing.placeY nish.Path.line nish.Path.ready nish.Path.x nish.Path.y nish.___std_gfx_drawing$.larger nish.before nish.linesFor nish.long
+  calls: nish.GfxDrawing.placeX nish.GfxDrawing.placeY nish.Path.bendTo nish.Path.line nish.Path.ready nish.Path.x nish.Path.y nish.___std_gfx_drawing$.larger nish.before nish.linesFor nish.long
   pointer this: size=112 writesThrough=false captured=false passedTo=nish.GfxDrawing.placeX#0 nish.GfxDrawing.placeY#0 nish.GfxDrawing.placeX#0 nish.GfxDrawing.placeY#0 nish.GfxDrawing.placeX#0 nish.GfxDrawing.placeY#0
   stackSites=0 stackLocals=0
   local +0:11 path: Path (const)
@@ -794,28 +804,30 @@ function GfxDrawing.cubicTo(this: GfxDrawing, cx: f64, cy: f64, dx: f64, dy: f64
   local +6:11 toY: f64 (const)
   callee +6:17 GfxDrawing.placeY -> @nish.GfxDrawing.placeY
   callee +7:5 Path.ready -> @nish.Path.ready
-  local +8:11 fromX: f64 (const)
-  callee +8:19 Path.x -> @nish.Path.x
-  callee +8:26 before -> @nish.before
-  local +9:11 fromY: f64 (const)
-  callee +9:19 Path.y -> @nish.Path.y
-  callee +9:26 before -> @nish.before
-  local +10:11 leaves: f64 (const)
-  callee +10:20 long -> @nish.long
-  local +11:11 arrives: f64 (const)
-  callee +11:21 long -> @nish.long
-  local +12:11 count: i32 (const)
-  callee +12:19 linesFor -> @nish.linesFor
-  callee +12:28 larger -> @nish.___std_gfx_drawing$.larger
-  local +13:14 i: i32 (let)
-  local +14:13 t: f64 (const)
-  local +15:13 u: f64 (const)
-  local +16:13 a: f64 (const)
-  local +17:13 b: f64 (const)
-  local +18:13 c: f64 (const)
-  local +19:13 d: f64 (const)
-  callee +20:7 Path.line -> @nish.Path.line
-  callee +22:5 Path.line -> @nish.Path.line
+  callee +8:5 Path.bendTo -> @nish.Path.bendTo
+  callee +9:5 Path.bendTo -> @nish.Path.bendTo
+  local +10:11 fromX: f64 (const)
+  callee +10:19 Path.x -> @nish.Path.x
+  callee +10:26 before -> @nish.before
+  local +11:11 fromY: f64 (const)
+  callee +11:19 Path.y -> @nish.Path.y
+  callee +11:26 before -> @nish.before
+  local +12:11 leaves: f64 (const)
+  callee +12:20 long -> @nish.long
+  local +13:11 arrives: f64 (const)
+  callee +13:21 long -> @nish.long
+  local +14:11 count: i32 (const)
+  callee +14:19 linesFor -> @nish.linesFor
+  callee +14:28 larger -> @nish.___std_gfx_drawing$.larger
+  local +15:14 i: i32 (let)
+  local +16:13 t: f64 (const)
+  local +17:13 u: f64 (const)
+  local +18:13 a: f64 (const)
+  local +19:13 b: f64 (const)
+  local +20:13 c: f64 (const)
+  local +21:13 d: f64 (const)
+  callee +22:7 Path.line -> @nish.Path.line
+  callee +24:5 Path.line -> @nish.Path.line
 function GfxDrawing.arc(this: GfxDrawing, x: f64, y: f64, across: f64, down: f64, from: f64, to: f64): void -> @nish.GfxDrawing.arc [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxDrawing.lineTo

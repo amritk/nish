@@ -25,12 +25,19 @@
  * **Colours** are `0xAARRGGBB`, as in `nish/ui/display-list`, and are mixed as they
  * are stored and not as light, as a browser canvas does.
  *
- * **Answers.** A call that paints answers `true` when it painted or had nothing to
- * paint, and `false` when it refused, and then the picture is as it was.
+ * **Answers.** `fill`, `stroke`, `fillRect` and `clip` answer `true` when they did it
+ * or had nothing to do, and `false` when they refused, and then the picture is as it
+ * was.
  *
  * **The same bytes on every target.** Each number comes from `+`, `-`, `*`, `/`,
  * `Math.sqrt`, rounding and the sine, the cosine and the arc tangent of
  * `std/math.ts`, which are the same code natively and on a page.
+ *
+ * **Where the methods come from.** A curve is cut into as many lines as Wang's bound
+ * asks for, which the second differences of its control points give (G. Wang, 1984).
+ * The corners of a line and the limit of a pointed one are those of the chapter on
+ * painting in SVG 2. The colour of a gradient between two circles is what the HTML
+ * standard says of `createRadialGradient`.
  */
 
 import { Coverage, floored } from "../font/raster"
@@ -217,6 +224,14 @@ class Path {
     if (this.state === AT_PART && first >= 0 && first < toI32(marks.length)) {
       marks[first] = STARTS | CLOSED
       this.state = AT_CLOSED
+    }
+  }
+
+  // Refuses the path for a control point that is no place. Only points between it and
+  // others are added, and a curve cut into one line would leave it out.
+  bendTo(x: f64, y: f64): void {
+    if (!isPoint(x, y)) {
+      this.isWhole = false
     }
   }
 
@@ -489,14 +504,16 @@ class Pen {
     const { half } = this
     const cross = ux * vy - uy * vx
     const cosine = ux * vx + uy * vy
-    const opens = WHOLE + cosine
     const isRight = cross >= 0
+    // The tangent of half the turn. Past a quarter turn one and the cosine nearly
+    // cancel, and the other way to write it does not. A way that turns right back
+    // divides by 0 or next to it, which is never short enough.
+    const turn = cosine < 0 ? (WHOLE - cosine) / cross : cross / (WHOLE + cosine)
     // On the inside both sides end where they meet, if both pieces reach that far. Half
-    // of a piece is left for the corner at its other end. A way that turns right back
-    // divides by 0, which is never short enough.
-    const meets = (half * size(cross)) / opens <= lesser(a, b) * HALF
-    const midX = opens > 0 ? ((-uy - vy) * half) / opens : NONE
-    const midY = opens > 0 ? ((ux + vx) * half) / opens : NONE
+    // of a piece is left for the corner at its other end.
+    const meets = half * size(turn) <= lesser(a, b) * HALF
+    const midX = (-uy - turn * ux) * half
+    const midY = (ux - turn * uy) * half
     this.cosine = cosine
     this.isRight = isRight
     this.meets = meets
@@ -864,6 +881,7 @@ export class GfxDrawing {
     const toX = this.placeX(x, y)
     const toY = this.placeY(x, y)
     path.ready(bx, by)
+    path.bendTo(bx, by)
     const fromX = path.x(before(path.count))
     const fromY = path.y(before(path.count))
     const count = linesFor(long(fromX - 2 * bx + toX, fromY - 2 * by + toY) * QUAD_LINES)
@@ -897,6 +915,8 @@ export class GfxDrawing {
     const toX = this.placeX(x, y)
     const toY = this.placeY(x, y)
     path.ready(bx, by)
+    path.bendTo(bx, by)
+    path.bendTo(ex, ey)
     const fromX = path.x(before(path.count))
     const fromY = path.y(before(path.count))
     const leaves = long(fromX - 2 * bx + ex, fromY - 2 * by + ey)

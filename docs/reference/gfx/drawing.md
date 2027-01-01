@@ -61,8 +61,9 @@ are stored and not as light, as a browser canvas does.
 
 <scalar-detail title="Answers">
 
-A call that paints answers `true` when it painted or had nothing to
-paint, and `false` when it refused, and then the picture is as it was.
+`fill`, `stroke`, `fillRect` and `clip` answer `true` when they did it
+or had nothing to do, and `false` when they refused, and then the picture is as it
+was.
 
 </scalar-detail>
 
@@ -71,6 +72,16 @@ paint, and `false` when it refused, and then the picture is as it was.
 Each number comes from `+`, `-`, `*`, `/`,
 `Math.sqrt`, rounding and the sine, the cosine and the arc tangent of
 `std/math.ts`, which are the same code natively and on a page.
+
+</scalar-detail>
+
+<scalar-detail title="Where the methods come from">
+
+A curve is cut into as many lines as Wang's bound
+asks for, which the second differences of its control points give (G. Wang, 1984).
+The corners of a line and the limit of a pointed one are those of the chapter on
+painting in SVG 2. The colour of a gradient between two circles is what the HTML
+standard says of `createRadialGradient`.
 
 </scalar-detail>
 

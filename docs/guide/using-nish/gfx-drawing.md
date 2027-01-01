@@ -298,7 +298,10 @@ A `fill`, a `stroke` and a `clip` take time for the box round the shape, cut to
 the picture, and not for the whole picture. So many small shapes are cheap, and
 one long thin line from corner to corner is not.
 
-They also need room for that box, 9 bytes a pixel. The first one as large as a
-1,024 by 1,024 picture makes 9 MiB, which the drawing keeps. `clear` needs none,
-and `fillRect` needs none unless `at` has turned it. The first `clip()` adds a
-byte for each pixel of the picture.
+They also need room for that box, which the drawing keeps and uses again. The
+room doubles when it is too small, so it is often larger than the box needs. A
+first `fill` of a whole 1,024 by 1,024 picture takes about 17 MiB in a native
+program, and makes the memory of a page about 34 MiB larger.
+
+`clear` needs none, and `fillRect` needs none unless `at` has turned it. The
+first `clip()` adds a byte for each pixel of the picture.
