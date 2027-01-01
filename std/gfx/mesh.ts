@@ -124,6 +124,9 @@ const MESH_LARGEST_INDEX: i32 = 65535
  */
 const MESH_WINDOW: i32 = 65536
 
+/** The floats a write copies on the stack at most: 4 KiB, the largest array the compiler keeps there. */
+const PART_FLOATS: i32 = 1024
+
 /** What a mesh's entry in `GFX_MESH_TABLE` ends in once the GPU holds all of it: one that stays as it is, and one that changes. */
 const MESH_FIXED: i32 = 1
 const MESH_MOVING: i32 = 2
@@ -458,12 +461,13 @@ const entryRow = (name: string, usual: string): i32 => {
 }
 
 /**
- * Sends elements `from` to `end` of a large mesh's vertices. The copy is this
- * call's own, so it is freed before the next one is made: a window is proven
- * in range, and so cannot panic, only when it lends the whole of an array.
+ * Sends elements `from` to `end` of `vertices` to a mesh, from its float `to`.
+ * The copy is this call's own, so it is freed before the next one is made: a
+ * window is proven in range, and so cannot panic, only when it lends the whole
+ * of an array.
  */
-const sendVertexPart = (id: i32, vertices: Float32Array, from: i32, end: i32): boolean => {
-  if (from < 0 || from >= end || end > toI32(vertices.length)) {
+const sendVertexPart = (id: i32, to: i32, vertices: Float32Array, from: i32, end: i32): boolean => {
+  if (to < 0 || from < 0 || from >= end || end > toI32(vertices.length)) {
     return false
   }
   const size: i32 = end - from
@@ -477,7 +481,7 @@ const sendVertexPart = (id: i32, vertices: Float32Array, from: i32, end: i32): b
       part[i] = vertices[at]
     }
   }
-  return nishPageGfxMeshVertices(id, toU32(from), part, 0, toU32(part.length)) === 1
+  return nishPageGfxMeshVertices(id, toU32(to), part, 0, toU32(part.length)) === 1
 }
 
 /** `sendVertexPart`, of indices. */
@@ -499,15 +503,21 @@ const sendIndexPart = (id: i32, indices: Int32Array, from: i32, end: i32): boole
   return nishPageGfxMeshIndices(id, toU32(from), part, 0, toU32(part.length)) === 1
 }
 
-/** Sends all of a mesh's vertices, in order. A mesh of one window is not copied. */
-const sendVertices = (id: i32, vertices: Float32Array): boolean => {
+/**
+ * Sends the first `count` floats of `vertices` to a mesh, from its float `to`,
+ * in order. A whole array of one window is not copied.
+ */
+const sendVertices = (id: i32, to: i32, vertices: Float32Array, count: i32): boolean => {
   const floats: i32 = toI32(vertices.length)
-  if (floats <= MESH_WINDOW) {
-    return nishPageGfxMeshVertices(id, 0, vertices, 0, toU32(vertices.length)) === 1
+  if (to > MESH_FLOATS) {
+    return false
   }
-  for (let from: i32 = 0; from >= 0 && from < floats && from < MESH_FLOATS; from += MESH_WINDOW) {
-    const end: i32 = floats - from < MESH_WINDOW ? floats : from + MESH_WINDOW
-    if (!sendVertexPart(id, vertices, from, end)) {
+  if (count === floats && count <= MESH_WINDOW) {
+    return nishPageGfxMeshVertices(id, toU32(to), vertices, 0, toU32(vertices.length)) === 1
+  }
+  for (let from: i32 = 0; from >= 0 && from < count && from < MESH_FLOATS; from += MESH_WINDOW) {
+    const end: i32 = count - from < MESH_WINDOW ? count : from + MESH_WINDOW
+    if (!sendVertexPart(id, to + from, vertices, from, end)) {
       return false
     }
   }
@@ -613,7 +623,7 @@ const finishMesh = (id: i32, indices: Int32Array, kind: i32): i32 => {
 export const gfxMesh = (vertices: Float32Array, indices: Int32Array): i32 => {
   const floats: i32 = toI32(vertices.length)
   const id: i32 = declareMesh(floats, indices, MESH_FIXED)
-  if (id < 0 || id >= GFX_MAX_MESHES || !sendVertices(id, vertices)) {
+  if (id < 0 || id >= GFX_MAX_MESHES || !sendVertices(id, 0, vertices, floats)) {
     return -1
   }
   return finishMesh(id, indices, MESH_FIXED)
@@ -647,15 +657,15 @@ export const gfxMeshMoving = (floats: i32, indices: Int32Array): i32 => {
  */
 const writeWindows = (id: i32, to: i32, data: Float32Array, count: i32, part: Float32Array): boolean => {
   const size: i32 = toI32(part.length)
-  if (to < 0 || to > MESH_FLOATS || size < 1 || size > 1024 || size > count) {
+  if (to < 0 || to > MESH_FLOATS || size < 1 || size > PART_FLOATS || size > count) {
     return false
   }
-  for (let sent: i32 = 0; sent >= 0 && sent < count && sent < MESH_FLOATS; sent += size) {
+  for (let sent: i32 = 0; sent >= 0 && sent < count && sent < PART_FLOATS; sent += size) {
     const from: i32 = count - sent < size ? count - size : sent
-    if (from < 0 || from > MESH_FLOATS) {
+    if (from < 0 || from > PART_FLOATS) {
       return false
     }
-    for (let i: i32 = 0; i < toI32(part.length) && i < 1024; i++) {
+    for (let i: i32 = 0; i < toI32(part.length) && i < PART_FLOATS; i++) {
       const at: i32 = from + i
       if (at >= 0 && at < toI32(data.length)) {
         part[i] = data[at]
@@ -669,22 +679,41 @@ const writeWindows = (id: i32, to: i32, data: Float32Array, count: i32, part: Fl
 }
 
 /**
- * Sends a write `gfxMeshWrite` has checked. Each array is one the compiler
- * keeps on the stack, as it has a fixed size of at most 4 KiB, so a write
- * allocates nothing in the frame.
+ * Writes 1 to `PART_FLOATS` floats that are part of an array, in one window or
+ * two. Each array here is one the compiler keeps on the stack, as its size is
+ * fixed and at most 4 KiB, and the largest that fits the floats is more than
+ * half of them, so a second window always ends the write.
  */
-const sendWrite = (id: i32, to: i32, data: Float32Array, count: i32): boolean => {
-  if (count === toI32(data.length) && count <= MESH_WINDOW) {
-    return nishPageGfxMeshVertices(id, toU32(to), data, 0, toU32(data.length)) === 1
-  }
+const writePart = (id: i32, to: i32, data: Float32Array, count: i32): boolean => {
   if (count >= 1024) {
     return writeWindows(id, to, data, count, new Float32Array(1024))
+  }
+  if (count >= 512) {
+    return writeWindows(id, to, data, count, new Float32Array(512))
+  }
+  if (count >= 256) {
+    return writeWindows(id, to, data, count, new Float32Array(256))
+  }
+  if (count >= 128) {
+    return writeWindows(id, to, data, count, new Float32Array(128))
   }
   if (count >= 64) {
     return writeWindows(id, to, data, count, new Float32Array(64))
   }
+  if (count >= 32) {
+    return writeWindows(id, to, data, count, new Float32Array(32))
+  }
+  if (count >= 16) {
+    return writeWindows(id, to, data, count, new Float32Array(16))
+  }
+  if (count >= 8) {
+    return writeWindows(id, to, data, count, new Float32Array(8))
+  }
   if (count >= 4) {
     return writeWindows(id, to, data, count, new Float32Array(4))
+  }
+  if (count >= 2) {
+    return writeWindows(id, to, data, count, new Float32Array(2))
   }
   return writeWindows(id, to, data, count, new Float32Array(1))
 }
@@ -698,10 +727,14 @@ const sendWrite = (id: i32, to: i32, data: Float32Array, count: i32): boolean =>
  * called first. Of two writes to one place the second is what every draw of
  * the frame shows, so a ribbon drawn twice in two shapes needs two meshes.
  *
- * The cheapest write is a whole array of at most 65,536 floats, which crosses in
- * one call. Part of an array, or a longer one, is copied through small windows
- * on the stack, of 1,024 floats at most, each a call. Neither allocates. A page
- * built with two memories, the default, also copies what crosses between them.
+ * A whole array of at most 65,536 floats is sent as it is, and part of an array
+ * of at most 1,024 is copied on the stack, so neither allocates. A longer write
+ * is copied through temporary memory, 65,536 floats at a time, each freed in the
+ * call.
+ *
+ * On a page with two memories, the default, each call this makes to the page
+ * also copies the module's storage out and back, so a few large writes cost less
+ * than many small ones.
  *
  * @param mesh a mesh of `gfxMeshMoving`
  * @param to the first float of the mesh to write
@@ -728,7 +761,10 @@ export const gfxMeshWrite = (mesh: i32, to: i32, data: Float32Array, count: i32)
   if (toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at])) {
     return gfxPassRefuse()
   }
-  return sendWrite(mesh, to, data, count) || gfxPassRefuse()
+  // A whole array is never cut up. sendVertices copies only past one window.
+  const part: boolean = count < floats && count <= PART_FLOATS
+  const sent: boolean = part ? writePart(mesh, to, data, count) : sendVertices(mesh, to, data, count)
+  return sent || gfxPassRefuse()
 }
 
 /**

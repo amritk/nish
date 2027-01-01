@@ -46,7 +46,9 @@ import {
 import { sphereShape } from "nish/gfx/shapes"
 import {
   meshStubAsked,
+  meshStubCalls,
   meshStubEnd,
+  meshStubMark,
   meshStubMost,
   meshStubPlace,
   meshStubRefuse,
@@ -305,7 +307,75 @@ const part = (mesh: i32, data: Float32Array, count: i32): string => {
   return `${answered} ${meshStubWrites(false)} ${meshStubEnd()}`
 }
 
-/** What a write of 140,000 floats from float 5 of a mesh crosses as: 136 windows full, and one over the last of them. */
+/**
+ * The calls the writes of 1 to 1,024 floats of a longer array make: the most
+ * one makes, how many they make in all, and how many of them end where they
+ * were asked to. Then the calls of four longer writes, and of the whole of
+ * `whole`.
+ */
+const calls = (mesh: i32, long: Float32Array, whole: Float32Array): string => {
+  let most: f64 = 0.0
+  let all: f64 = 0.0
+  let ended: i32 = 0
+  for (let count: i32 = 1; count <= 1024; count++) {
+    meshStubRefuse(0)
+    frame()
+    gfxMeshWrite(mesh, 5, long, count)
+    const made = meshStubCalls()
+    most = made > most ? made : most
+    all += made
+    if (meshStubEnd() === toF64(count) + 5.0) {
+      ended++
+    }
+  }
+  let line = `${most} ${all} ${ended}`
+  for (const count of [1025, 65536, 65537, 131073]) {
+    meshStubRefuse(0)
+    frame()
+    gfxMeshWrite(mesh, 5, long, count)
+    line = `${line} ${meshStubCalls()}`
+  }
+  meshStubRefuse(0)
+  frame()
+  gfxMeshWrite(mesh, 5, whole, toI32(whole.length))
+  return `${line} ${meshStubCalls()}`
+}
+
+/** The arena bytes a write of `count` floats of `data` held while the host had them. */
+const copied = (mesh: i32, data: Float32Array, count: i32): f64 => {
+  meshStubRefuse(0)
+  frame()
+  const before: f64 = toF64(Arena.mark())
+  gfxMeshWrite(mesh, 0, data, count)
+  return meshStubMark() - before
+}
+
+/**
+ * The most bytes the writes of 1 to 1,024 floats of a longer array copied to
+ * the arena, those of a whole array of 1,000 floats and of 65,536, and
+ * whether a write of 1,025 floats of a longer one copied any.
+ */
+const copies = (mesh: i32, long: Float32Array, whole: Float32Array): string => {
+  let most: f64 = 0.0
+  for (let count: i32 = 1; count <= 1024; count++) {
+    const bytes = copied(mesh, long, count)
+    most = bytes > most ? bytes : most
+  }
+  const largest = new Float32Array(65536)
+  return `${most} ${copied(mesh, whole, toI32(whole.length))} ${copied(mesh, largest, 65536)} ${flag(copied(mesh, long, 1025) > 0.0)}`
+}
+
+/** The arena bytes 100 frames leave behind that each write all of `long`. */
+const keeps = (mesh: i32, long: Float32Array): f64 => {
+  const before: f64 = toF64(Arena.mark())
+  for (let i: i32 = 0; i < 100; i++) {
+    frame()
+    gfxMeshWrite(mesh, 0, long, toI32(long.length))
+  }
+  return toF64(Arena.mark()) - before
+}
+
+/** What a write of 140,000 floats from float 5 of a mesh crosses as: three windows. */
 const longWrite = (): string => {
   const mesh = gfxMeshMoving(150000, [0, 1, 2])
   const data = new Float32Array(140003)
@@ -320,6 +390,10 @@ const longWrite = (): string => {
   const refused = written(mesh, 5, data, 140000)
   const after = meshStubWrites(false)
   meshStubRefuse(0)
+  const whole = new Float32Array(1000)
+  console.log(`write calls ${calls(mesh, data, whole)}`)
+  console.log(`write copies ${copies(mesh, data, whole)}`)
+  console.log(`write keeps ${keeps(mesh, data)}`)
   return `${all} ${crossed} ${refused} ${after}`
 }
 
@@ -366,7 +440,10 @@ const moving = (): void => {
   for (let i: i32 = 0; i < some.length && i < 1503; i++) {
     some[i] = toF32(meshStubPlace(i + 5))
   }
-  console.log(`write parts ${part(long, some, 1500)} ${part(long, some, 100)} ${part(long, some, 10)} ${part(long, some, 3)}`)
+  console.log(`write parts ${part(long, some, 1500)} ${part(long, some, 1000)} ${part(long, some, 100)} ${part(long, some, 3)}`)
+  // The second of its two windows is refused.
+  meshStubRefuse(2)
+  console.log(`write part refused ${written(long, 5, some, 100)}`)
   console.log(`write windows ${longWrite()}`)
 }
 

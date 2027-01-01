@@ -7,10 +7,11 @@
 const STUB = new Float64Array(4)
 
 /**
- * What the vertex writes held, as `meshStubWrites` answers it, and [3] the
- * element after the last one the newest mesh took.
+ * What the vertex writes held, as `meshStubWrites` answers it, [3] the
+ * element after the last one the newest mesh took, and [4] the highest the
+ * arena stood at one of them.
  */
-const VERTEX_WRITES = new Float64Array(4)
+const VERTEX_WRITES = new Float64Array(5)
 
 /** `VERTEX_WRITES`, of the index writes. */
 const INDEX_WRITES = new Float64Array(4)
@@ -78,6 +79,21 @@ export const meshStubWrites = (indices: boolean): string =>
  * @returns the count
  */
 export const meshStubMost = (): f64 => VERTEX_WRITES[1]
+
+/**
+ * The vertex writes that crossed since `meshStubRefuse`, taken or not.
+ *
+ * @returns the count
+ */
+export const meshStubCalls = (): f64 => VERTEX_WRITES[0]
+
+/**
+ * The highest the arena stood at a vertex write since `meshStubRefuse`: what
+ * it stood at before the write, when nothing was allocated to make it.
+ *
+ * @returns `Arena.mark`, or 0 when none crossed
+ */
+export const meshStubMark = (): f64 => VERTEX_WRITES[4]
 
 /**
  * Where the vertex writes taken since `meshStubRefuse` ended.
@@ -161,6 +177,10 @@ export const nishPageGfxMeshVertices = (mesh: i32, to: u32, data: f32[], at: u32
     if (toF64(data[i]) === (toF64(to) + toF64(i)) % 997.0) {
       held++
     }
+  }
+  const mark: f64 = toF64(Arena.mark())
+  if (mark > VERTEX_WRITES[4]) {
+    VERTEX_WRITES[4] = mark
   }
   const moving = mesh >= 0 && mesh < MOVING.length && MOVING[mesh] === 1
   return at === 0 && toF64(mesh) < STUB[1] ? write(VERTEX_WRITES, to, n, held, 2.0, moving) : toI32(0)

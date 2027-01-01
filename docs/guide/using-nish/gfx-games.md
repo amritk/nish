@@ -897,10 +897,12 @@ export const main = (): i32 => {
   a ribbon twice in two shapes, declare two meshes.
 - A draw takes all of a mesh's triangles. To show fewer, move the corners of the
   rest to one point, as the ribbon does past its end.
-- The cheapest write passes a whole array of up to 65,536 floats, which crosses
-  in one call. Part of an array, or a longer one, is copied on the stack first
-  and crosses at most 1,024 floats a call. Neither allocates. A page built with
-  two memories, the default, also copies what crosses from one to the other.
+- A write of a whole array of up to 65,536 floats, or of part of an array up to
+  1,024 floats, allocates nothing. A longer one is copied through temporary
+  memory, 65,536 floats at a time, each freed in the call.
+- A few large writes cost a page less than many small ones. On a page built with
+  two memories, the default, every call to the page copies the module's storage
+  out and back, and each write makes at least one.
 
 `gfxMeshWrite` answers false for a mesh `gfxMeshMoving` did not declare, for a
 `to` below 0, for a `count` below 1 or past the end of `data`, and for floats

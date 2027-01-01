@@ -15,5 +15,5 @@ export const declared = PROGRAMS.map((program) => ({
   program,
   file: "mesh.ll",
   changelog,
-  why: "the sends of a mesh's vertices take the float they start at, and gfxMeshMoving and gfxMeshWrite are new",
+  why: "gfxMesh declares through declareMesh and finishMesh, which gfxMeshMoving shares; sendVertices and sendVertexPart take the float of the mesh to write at and a count, which gfxMeshWrite, writePart and writeWindows use; and gfxDrawMesh refuses a mesh whose state is 0",
 }))

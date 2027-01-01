@@ -82,23 +82,33 @@ const REFUSALS = [
   ["a changing mesh is drawn before it is written", "moving unwritten 0 0 0 11"],
   ["a changing mesh takes its floats from the same 128 MiB", "moving floats 1 -1"],
   ["a changing mesh with no device answers -1", "moving no device -1"],
-  ["a changing mesh is written anywhere, and again", "write 11/4 11/4 11/1"],
-  ["a write past the mesh's end refuses the write and the frame", "write end 11/4 00/0 00/0 00/0 00/0"],
+  ["a changing mesh is written anywhere, and again", "write 11/8 11/8 11/1"],
+  ["a write past the mesh's end refuses the write and the frame", "write end 11/8 00/0 00/0 00/0 00/0"],
   ["a write from a negative float refuses the write and the frame", "write to 11/1 00/0"],
   ["a write of no floats refuses the write and the frame", "write count 11/1 00/0 00/0 00/0"],
-  ["a write of more floats than its data refuses the write and the frame", "write data 11/1024 00/0"],
+  ["a write of more floats than its data refuses the write and the frame", "write data 11/65536 00/0"],
   ["a write to a mesh gfxMesh made refuses the write and the frame", "write fixed 11/1 00/0 11"],
   [
     "a write to a mesh that is not declared refuses the write and the frame",
     "write mesh 11/1 00/0 00/0 00/0",
   ],
   [
-    "a write of part of an array crosses in windows of 1,024, 64, 4 or 1 floats and ends where it was asked to",
-    "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
+    "a part of up to 1,024 floats crosses in the largest power of two that fits, a longer one in one window, and each ends where it was asked to",
+    "write parts 11 1 1500 1500 1505 11 2 512 1024 1005 11 2 64 128 105 11 2 2 4 8",
+  ],
+  ["a part whose second window the host refuses refuses the frame", "write part refused 00"],
+  [
+    "a write makes at most 2 calls for a part of up to 1,024 floats, one per 65,536 floats above, and one for a whole array",
+    "write calls 2 2037 1024 1 1 2 3 1",
   ],
   [
+    "a part of up to 1,024 floats and a whole array of up to 65,536 allocate nothing, and a longer part copies",
+    "write copies 0 0 0 1",
+  ],
+  ["100 frames that each write 140,003 floats keep nothing of their copies", "write keeps 0"],
+  [
     "a write of 140,000 floats crosses in windows, and one the host refuses part way refuses the frame",
-    "write windows 11 137 1024 140288 00 2 1024 2048",
+    "write windows 11 3 65536 140000 00 2 65536 131072",
   ],
   ["1,024 meshes are declared and a 1,025th of either kind answers -1", "meshes 1024 -1 -1"],
 ]
@@ -249,8 +259,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "the windows of the vertices",
     file: "mesh.ts",
-    was: "if (floats <= MESH_WINDOW) {",
-    to: "if (PICKED || floats <= MESH_WINDOW) {",
+    was: "if (count === floats && count <= MESH_WINDOW) {",
+    to: "if (PICKED || (count === floats && count <= MESH_WINDOW)) {",
     line: "windows 1 3 65536 150000 3 65536 150000",
   },
   {
@@ -261,10 +271,17 @@ const NATIVE_MUTANTS = [
     line: "windows 1 3 65536 150000 3 65536 150000",
   },
   {
+    guard: "the whole array lent without a copy",
+    file: "mesh.ts",
+    was: "return nishPageGfxMeshVertices(id, toU32(to), vertices,",
+    to: "return PICKED ? sendVertexPart(id, to, vertices, 0, count) : nishPageGfxMeshVertices(id, toU32(to), vertices,",
+    line: "write copies 0 0 0 1",
+  },
+  {
     guard: "a refused write of vertices",
     file: "mesh.ts",
-    was: "if (!sendVertexPart(id, vertices, from, end)) {",
-    to: "if (!sendVertexPart(id, vertices, from, end) && !PICKED) {",
+    was: "if (!sendVertexPart(id, to + from, vertices, from, end)) {",
+    to: "if (!sendVertexPart(id, to + from, vertices, from, end) && !PICKED) {",
     line: "vertices refused -1 1 00",
   },
   {
@@ -321,7 +338,7 @@ const NATIVE_MUTANTS = [
     file: "mesh.ts",
     was: "kind === MESH_MOVING ? 1 : 0",
     to: "kind === MESH_MOVING && !PICKED ? 1 : 0",
-    line: "write 11/4 11/4 11/1",
+    line: "write 11/8 11/8 11/1",
   },
   {
     guard: "the kind a mesh is kept as",
@@ -356,70 +373,57 @@ const NATIVE_MUTANTS = [
     file: "mesh.ts",
     was: "if (toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at])) {",
     to: "if (!PICKED && toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at])) {",
-    line: "write end 11/4 00/0 00/0 00/0 00/0",
+    line: "write end 11/8 00/0 00/0 00/0 00/0",
   },
   {
     guard: "the floats of a write's data",
     file: "mesh.ts",
-    was: "|| count > floats) {",
-    to: "|| (!PICKED && count > floats)) {",
-    line: "write data 11/1024 00/0",
+    was: ") || count > floats) {",
+    to: ") || (!PICKED && count > floats)) {",
+    line: "write data 11/65536 00/0",
   },
   {
-    guard: "a part of an array written alone",
+    guard: "a whole array sent as it is",
     file: "mesh.ts",
-    was: "count === toI32(data.length) &&",
-    to: "(PICKED || count === toI32(data.length)) &&",
-    line: "write 11/4 11/4 11/1",
+    was: "const part: boolean = count < floats && count",
+    to: "const part: boolean = (PICKED || count < floats) && count",
+    line: "write calls 2 2037 1024 1 1 2 3 1",
   },
   {
-    guard: "the floats one call may lend",
+    guard: "the floats a part copies on the stack",
     file: "mesh.ts",
-    was: "&& count <= MESH_WINDOW) {\n    return nish",
-    to: "&& (PICKED || count <= MESH_WINDOW)) {\n    return nish",
-    line: "write data 11/1024 00/0",
+    was: "count <= PART_FLOATS\n",
+    to: "(PICKED || count <= PART_FLOATS)\n",
+    line: "write calls 2 2037 1024 1 1 2 3 1",
   },
-  {
-    guard: "the windows of 1,024 floats",
+  // Each window of a part: without one, its counts take smaller windows.
+  ...[1024, 512, 256, 128, 64, 32, 16, 8, 4, 2].map((floats) => ({
+    guard: `the window of ${floats} floats`,
     file: "mesh.ts",
-    was: "if (count >= 1024) {",
-    to: "if (!PICKED && count >= 1024) {",
-    line: "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
-  },
-  {
-    guard: "the windows of 64 floats",
-    file: "mesh.ts",
-    was: "if (count >= 64) {",
-    to: "if (!PICKED && count >= 64) {",
-    line: "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
-  },
-  {
-    guard: "the windows of 4 floats",
-    file: "mesh.ts",
-    was: "if (count >= 4) {",
-    to: "if (!PICKED && count >= 4) {",
-    line: "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
-  },
+    was: `if (count >= ${floats}) {`,
+    to: `if (!PICKED && count >= ${floats}) {`,
+    line: "write calls 2 2037 1024 1 1 2 3 1",
+  })),
   {
     guard: "the last window over the one before it",
     file: "mesh.ts",
     was: "count - sent < size ? count - size : sent",
     to: "count - sent < size && !PICKED ? count - size : sent",
-    line: "write parts 11 2 1024 2048 1505 11 2 64 128 105 11 3 4 12 15 11 3 1 3 8",
+    line: "write parts 11 1 1500 1500 1505 11 2 512 1024 1005 11 2 64 128 105 11 2 2 4 8",
   },
   {
-    guard: "a window the host refuses",
+    guard: "a window of a part the host refuses",
     file: "mesh.ts",
     was: "toU32(part.length)) !== 1) {",
     to: "toU32(part.length)) !== 1 && !PICKED) {",
-    line: "write windows 11 137 1024 140288 00 2 1024 2048",
+    line: "write part refused 00",
   },
   {
     guard: "a write the host refuses",
     file: "mesh.ts",
-    was: "return sendWrite(mesh, to, data, count) || gfxPassRefuse()",
-    to: "return sendWrite(mesh, to, data, count) || (!PICKED && gfxPassRefuse())",
-    line: "write windows 11 137 1024 140288 00 2 1024 2048",
+    was: "return sent || gfxPassRefuse()",
+    to: "return sent || (!PICKED && gfxPassRefuse())",
+    line: "write windows 11 3 65536 140000 00 2 65536 131072",
   },
   {
     guard: "a draw of the kind the shader's layout is not for",
@@ -1197,8 +1201,10 @@ const garbageChecks = ({ check, shown }, dir) => {
 
 /**
  * Every call `gfxMeshWrite` can make, followed through the IR of nish/gfx/mesh
- * and nish/gfx/pass: a game writes in any frame, so none may reach an
- * allocator. The runner's call that takes the floats is the one it leaves by.
+ * and nish/gfx/pass: a game writes in any frame, so only the copy of a long
+ * write may reach an allocator, and it releases what it took. Which writes
+ * take that copy is the "write copies" line of `refusalChecks`. The runner's
+ * call that takes the floats is the one it leaves by.
  */
 const writeAllocates = ({ check, shown, nish, root, buildDir }) => {
   const dir = path.join(buildDir, "gfx-mesh-write") + path.sep
@@ -1220,15 +1226,16 @@ const writeAllocates = ({ check, shown, nish, root, buildDir }) => {
         sends++
       } else if (bodies.has(to) && !to.startsWith("nish_alloc")) {
         reached.add(to)
-      } else if (!to.startsWith("llvm.")) {
+      } else if (!to.startsWith("llvm.") && name !== "nish.sendVertexPart") {
         outside.push(`${name} calls ${to}`)
       }
     }
   }
-  // Two sends, the lent array's and a window's: a walk that found fewer read too little.
+  // Three sends, the lent array's, a stack window's and a copy's: a walk that
+  // found fewer read too little.
   check(
-    "gfx meshes: no call gfxMeshWrite makes, of any count, allocates",
-    sends === 2 && outside.length === 0,
+    "gfx meshes: no call gfxMeshWrite makes allocates, but the copy of a long write in sendVertexPart",
+    sends === 3 && reached.has("nish.sendVertexPart") && outside.length === 0,
     read
       ? `${[...reached].join(", ")} read; ${sends} sends; ${outside.join(", ") || "no call allocates"}`
       : shown(built)
@@ -1562,9 +1569,15 @@ export const refusalRun = (
 
   for (const target of modules.map((module) => `${module}.ts`)) {
     const mutants = all.filter((m) => m.file === target)
+    // A function of its own, so the text it reads is freed there: a write's
+    // memory is the same with the mutants in the program as without.
+    fs.appendFileSync(
+      path.join(from, target),
+      '\nconst isPicked = (guard: string): boolean => (getenv("NISH_GFX_MUTANT") ?? "") === guard\n'
+    )
     const edits = mutants.map(({ guard, was, to }) => [
       was,
-      to.replaceAll("PICKED", `((getenv("NISH_GFX_MUTANT") ?? "") === ${JSON.stringify(guard)})`),
+      to.replaceAll("PICKED", `isPicked(${JSON.stringify(guard)})`),
     ])
     const built = kit.mutant(path.basename(target, ".ts"), { from, program: "main.ts", target, edits })
     const run = (guard) =>
