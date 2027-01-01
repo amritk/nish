@@ -673,8 +673,8 @@ export class StoreRecogniser {
 
   /**
    * One parameter of a public method. A ranged one is refused where a ranged
-   * result is not: the page can pass any number, and the check on entry would
-   * be a panic, which this target's exports do not carry.
+   * result is not: the page can pass any number, so an export checks the range
+   * on entry, and a failed check is a panic, which ends every store of the module.
    */
   checkParameter(member: Node, name: string, param: string, type: i32): void {
     if (this.table.isRanged(type)) {

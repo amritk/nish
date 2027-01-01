@@ -2704,10 +2704,12 @@ refuses any program of two modules.
 
 - **An enum does not cross, and a ranged integer only goes out.** An enum is
   refused wherever a number is taken, as it is
-  [anywhere at the JavaScript boundary](#enum-ordinals) (`tests/wordings/nl4027_store_enum`,
+  [anywhere at the JavaScript boundary](#enums) (`tests/wordings/nl4027_store_enum`,
   `nl4029_store_item_enum`, `nl4032_store_enum`). An `integer<lo, hi>` is a
   number the page reads, as a signal's value, an item's field or a method's
-  result. As a method's parameter it is NL4036
+  result. A signal of one needs `--allow-panics`, because making it and its
+  `set` check the range (`tests/link/store_class/panics.ts`). As a method's
+  parameter it is NL4036
   (`tests/wordings/nl4036_store_ranged_parameter`), because the page could pass
   a number outside the range: take an `i32` and check it in the method.
 - **The constructor takes stores and nothing else.** After the `Rt` come
@@ -2715,6 +2717,8 @@ refuses any program of two modules.
   is `` Parameter `start` of the store class `Counter` is `i32`: the page creates a store without arguments, … ``
   (NL4024, `tests/wordings/nl4024_store_argument`), and a `Store<X>` the
   bridge cannot spell is NL4025 (`tests/wordings/nl4025_store_context`). A
+  `Store<Signal<Mode>>` of an enum is one: put the signal in a field of a class,
+  and take a `Store` of that class. A
   `private` or `protected` constructor is NL4035
   (`tests/wordings/nl4035_store_private_constructor`), because the page could
   create no store.
@@ -2724,7 +2728,7 @@ refuses any program of two modules.
   `nl4034_store_threads`).
 - **A root keeps every field, private ones too.** The runtime moves what a
   store reaches between calls, so a field that reaches a `Map`, a `Set`, an
-  interface a class implements, a `Region`, a `Secret`, a `CPtr` or a handle
+  interface a class implements, a `Secret`, a `CPtr` or a handle
   is `` `seen` of the store class `Counter` cannot be kept between two calls from the page: … ``
   (NL4026, `tests/wordings/nl4026_store_map`).
 - **A public member crosses or is refused.** A public field of any other type
