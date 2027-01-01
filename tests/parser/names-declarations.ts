@@ -61,8 +61,8 @@ class keyof {
 
 const pick = (k: keyof, ks: keyof[]): i32 => k.v + ks.length
 
-// A method is the one form whose body's `{` follows its result type: an
-// arrow's `=>` stands between the two.
+// A method's body `{` follows its result type directly: an arrow's `=>`
+// stands between the two.
 class Maker {
   made(): keyof {
     return new keyof()
