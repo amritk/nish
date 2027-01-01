@@ -1699,13 +1699,13 @@ export const simdSections = () => {
           ],
           [
             "ctr",
-            `const ${arr} *rk, int32_t rounds, const ${arr} *j0, const ${arr} *src, ${arr} *dst, int32_t length`,
-            "rk, rounds, j0, src, dst, length",
+            `const ${arr} *rk, int32_t rounds, const ${arr} *j0, const ${arr} *src, int32_t src_off, ${arr} *dst, int32_t dst_off, int32_t length`,
+            "rk, rounds, j0, src, src_off, dst, dst_off, length",
           ],
           [
             "ghash",
-            `${arr} *y, uint64_t hHi, uint64_t hLo, const ${arr} *rk, const ${arr} *data, int32_t length`,
-            "y, hHi, hLo, rk, data, length",
+            `${arr} *y, uint64_t hHi, uint64_t hLo, const ${arr} *rk, const ${arr} *data, int32_t off, int32_t length`,
+            "y, hHi, hLo, rk, data, off, length",
           ],
         ]
         fs.writeFileSync(

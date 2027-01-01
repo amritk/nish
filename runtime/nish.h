@@ -582,18 +582,20 @@ int32_t nish_aes_hw(void);
 void nish_aes_schedule(const nish_array *key, int32_t rounds, nish_array *rk);
 /* `src` and `dst` (u8[]) each hold at least 16 bytes: dst[0..16) = E(K, src[0..16)). */
 void nish_aes_block(const nish_array *rk, int32_t rounds, const nish_array *src, nish_array *dst);
-/* GCTR (SP 800-38D §6.5) from inc32(J0): dst[i] = src[i] ^ keystream[i] for
-   i < length, the counter J0's last four bytes read big-endian and wrapping
-   mod 2^32. `j0` (u8[]) is 16 bytes, 0 <= length <= min(src.len, dst.len),
-   and `dst` may be `src`. */
+/* GCTR (SP 800-38D §6.5) from inc32(J0): dst[dstOff + i] = src[srcOff + i] ^
+   keystream[i] for i < length, the counter J0's last four bytes read big-endian
+   and wrapping mod 2^32. `j0` (u8[]) is 16 bytes and both windows are inside
+   their arrays. The windows may be one window, or overlap with the source
+   ahead of the destination; a destination that starts inside the source and
+   after it traps, since it would overwrite blocks not yet read. */
 void nish_aes_ctr(const nish_array *rk, int32_t rounds, const nish_array *j0, const nish_array *src,
-                  nish_array *dst, int32_t length);
-/* Absorbs data[0..length) (u8[]) into the GHASH state `y` (u64[2], the high
+                  int32_t srcOff, nish_array *dst, int32_t dstOff, int32_t length);
+/* Absorbs data[off..off + length) (u8[]) into the GHASH state `y` (u64[2], the high
    word first, each read big-endian), zero-padding the last block. `hHi:hLo` is
    H, which the bitsliced walker reads; the kernel reads H and its powers from
-   `rk` instead, and they are the same H. 0 <= length <= data.len. */
+   `rk` instead, and they are the same H. The window is inside `data`. */
 void nish_aes_ghash(nish_array *y, uint64_t hHi, uint64_t hLo, const nish_array *rk, const nish_array *data,
-                    int32_t length);
+                    int32_t off, int32_t length);
 /* ---- SHA-256 on the CPU's SHA instructions --------------------------------
  * runtime/runtime-sha256.c: SHA-NI on x86-64, or AVX2 and BMI2 on an x86-64
  * without SHA-NI, and the ARMv8 SHA-256 instructions on AArch64. The compiler

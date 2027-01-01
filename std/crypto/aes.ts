@@ -709,14 +709,14 @@ const aesScheduleInto = (key: u8[], rounds: i32, rk: u64[]): void => {
 }
 
 /**
- * Eight bytes of `data` from `at`, big-endian, reading only below `end` and
- * zero past it: how GHASH pads a partial last block (SP 800-38D §6.4).
+ * Eight bytes of `data` from `at`, big-endian, reading `count` of them at
+ * most and zero past those: how GHASH pads a partial last block (SP 800-38D §6.4).
  */
-const aesLoad64 = (data: u8[], at: i32, end: i32): u64 => {
+const aesLoad64 = (data: u8[], at: i32, count: i32): u64 => {
   const length: i32 = toI32(data.length)
   // A whole block, which every block but a partial last one is: eight loads
   // and no per-byte test.
-  if (at >= 0 && end >= 8 && at <= end - 8 && at <= length - 8) {
+  if (at >= 0 && count >= 8 && at <= length - 8) {
     return (
       (toU64(data[at]) << toU64(56)) |
       (toU64(data[at + 1]) << toU64(48)) |
@@ -729,13 +729,14 @@ const aesLoad64 = (data: u8[], at: i32, end: i32): u64 => {
     )
   }
   let v: u64 = 0
-  for (let i: i32 = 0; i < 8; i++) {
-    const from: i32 = at + i
-    let byte: u64 = 0
-    if (from >= 0 && from < end && from < length) {
-      byte = toU64(data[from])
+  let from: i32 = at
+  for (let i: i32 = 0; i < 8 && i < count; i++) {
+    // Always true; `from` steps only past a byte that is there, so it is never
+    // formed past `data`.
+    if (from >= 0 && from < length) {
+      v = v | (toU64(data[from]) << toU64((7 - i) * 8))
+      from = from + 1
     }
-    v = v | (byte << toU64((7 - i) * 8))
   }
   return v
 }
@@ -898,7 +899,7 @@ const expandKeyBody = (key: u8[], out: AesKey): boolean => {
   // Checked above; tested again here, where the bounds prover can see it.
   if (toI32(hash.length) > 1) {
     hash[0] = aesLoad64(h, 0, 8)
-    hash[1] = aesLoad64(h, 8, 16)
+    hash[1] = aesLoad64(h, 8, 8)
   }
   wipe(h)
   return true
@@ -1065,51 +1066,69 @@ export const ghashMultiply = (y: u64[], hHi: u64, hLo: u64): void => {
 }
 
 /**
- * The GHASH seam: absorbs `data[0 .. length)` into the GHASH state `y` under
- * H = `hHi:hLo`, 16 bytes at a time, the last block padded with zeros
+ * The GHASH seam: absorbs `data[off .. off + length)` into the GHASH state `y`
+ * under H = `hHi:hLo`, 16 bytes at a time, the last block padded with zeros
  * (SP 800-38D §6.4, §7.1 step 5). `_rk` is the key's round keys, which this
  * body does not read: a runtime kernel may keep powers of H after its own
  * schedule there.
  *
  * Its one caller, `ghashUpdate`, has checked that `y` holds two words, that
- * `0 <= length <= data.length` and that `_rk` is a whole schedule; the
- * compiler may replace that call with a runtime kernel.
+ * `data[off .. off + length)` is inside `data` and that `_rk` is a whole
+ * schedule; the compiler may replace that call with a runtime kernel.
  */
-const ghashBlocksInto = (y: u64[], hHi: u64, hLo: u64, _rk: u64[], data: u8[], length: i32): void => {
-  if (y.length < 2 || length < 0) {
+const ghashBlocksInto = (
+  y: u64[],
+  hHi: u64,
+  hLo: u64,
+  _rk: u64[],
+  data: u8[],
+  off: i32,
+  length: i32
+): void => {
+  const dataLength: i32 = toI32(data.length)
+  if (y.length < 2 || off < 0 || length < 0 || off > dataLength || length > dataLength - off) {
     return
   }
-  // Counted in blocks rather than stepped by 16, so no offset is ever formed
-  // past `length`: an AAD or IV within 16 bytes of 2^31 would overflow `at + 16`.
+  // Counted in blocks, and `at` steps only while another block follows, so no
+  // offset is ever formed past `data`: an AAD or IV within 16 bytes of 2^31
+  // would overflow a plain `at + 16`.
   // The partial block's 1 is `((length & 15) + 15) >> 4`, in shifts and
   // masks the bounds prover follows.
   const blocks: i32 = (length >> 4) + (((length & 15) + 15) >> 4)
+  let at: i32 = off
   for (let block: i32 = 0; block < blocks; block++) {
-    const at: i32 = block * 16
-    y[0] = y[0] ^ aesLoad64(data, at, length)
-    y[1] = y[1] ^ aesLoad64(data, at + 8, length)
+    const left: i32 = length - block * 16
+    y[0] = y[0] ^ aesLoad64(data, at, left)
+    if (at < dataLength - 8) {
+      y[1] = y[1] ^ aesLoad64(data, at + 8, left - 8)
+    }
+    if (at < dataLength - 16) {
+      at = at + 16
+    }
     ghashMultiply(y, hHi, hLo)
   }
 }
 
 /**
- * Absorbs `data[0 .. length)` into the GHASH state `y` under `key`'s H: the
- * one call of `ghashBlocksInto`, so the checks its contract needs are made
- * here. A state, length or key that fails them leaves `y` as it was; no
+ * Absorbs `data[off .. off + length)` into the GHASH state `y` under `key`'s
+ * H: the one call of `ghashBlocksInto`, so the checks its contract needs are
+ * made here. A state, window or key that fails them leaves `y` as it was; no
  * caller passes one.
  */
-const ghashUpdate = (y: u64[], key: AesKey, data: u8[], length: i32): void => {
+const ghashUpdate = (y: u64[], key: AesKey, data: u8[], off: i32, length: i32): void => {
   const h: u64[] = key.h
   if (
     toI32(h.length) < 2 ||
     y.length < 2 ||
+    off < 0 ||
     length < 0 ||
     length > toI32(data.length) ||
+    off > toI32(data.length) - length ||
     !aesKeyUsable(key)
   ) {
     return
   }
-  ghashBlocksInto(y, h[0], h[1], key.roundKeys, data, length)
+  ghashBlocksInto(y, h[0], h[1], key.roundKeys, data, off, length)
 }
 
 /**
@@ -1139,7 +1158,7 @@ const aesGcmJ0 = (key: AesKey, hHi: u64, hLo: u64, iv: u8[]): u8[] => {
     return j0
   }
   const y: u64[] = new Array<u64>(2)
-  ghashUpdate(y, key, iv, length)
+  ghashUpdate(y, key, iv, 0, length)
   ghashLengths(y, hHi, hLo, 0, length)
   aesStore64(j0, 0, y[0])
   aesStore64(j0, 8, y[1])
@@ -1163,32 +1182,94 @@ const aesGcmLengthFits = (length: i32): boolean => {
 }
 
 /**
- * The GCTR seam (SP 800-38D §6.5) from inc32(J0): `dst[i] = src[i] ⊕
- * keystream[i]` for `i` below `length`, four blocks per pass of the cipher,
+ * XORs `count` bytes of keystream, one batch of 64 at most, over `src` at
+ * `from` into `dst` at `to`: the software CTR's inner loop. A whole batch goes
+ * a word at a time, with one bounds test for each eight bytes; the last,
+ * partial one goes byte by byte. Each place steps only past bytes that are
+ * there, so neither is formed past its array.
+ */
+const aesXorBatch = (
+  dst: u8[],
+  to: i32,
+  src: u8[],
+  from: i32,
+  buf: u8[],
+  count: i32
+): void => {
+  const srcLength: i32 = toI32(src.length)
+  const dstLength: i32 = toI32(dst.length)
+  let s: i32 = from
+  let d: i32 = to
+  if (count >= 64) {
+    for (let j: i32 = 0; j <= 56; j += 8) {
+      aesStore64(dst, d, aesLoad64(src, s, 8) ^ aesLoad64(buf, j, 8))
+      if (s < srcLength - 8) {
+        s = s + 8
+      }
+      if (d < dstLength - 8) {
+        d = d + 8
+      }
+    }
+    return
+  }
+  const bufLength: i32 = toI32(buf.length)
+  for (let j: i32 = 0; j < bufLength && j < count; j++) {
+    // Always true: the caller's window holds `count` bytes in both arrays.
+    if (s >= 0 && s < srcLength && d >= 0 && d < dstLength) {
+      dst[d] = src[s] ^ buf[j]
+      s = s + 1
+      d = d + 1
+    }
+  }
+}
+
+/**
+ * The GCTR seam (SP 800-38D §6.5) from inc32(J0): `dst[dstOff + i] =
+ * src[srcOff + i] ⊕ keystream[i]` for `i` below `length`, four blocks per pass of the cipher,
  * under the round keys `rk`. The counter is the last four bytes of J0 as a
  * big-endian `u32` and wraps modulo 2^32, as inc32 does, while the first
- * twelve bytes stay as they are. `dst` may be `src`: each byte is read before
- * it is written. The batch of keystream and the bitsliced state are wiped
+ * twelve bytes stay as they are. `dst` may be `src` when
+ * `dstOff` is at most `srcOff`: each byte is read before it is written. The batch of keystream and the bitsliced state are wiped
  * before it returns.
  *
  * Its one caller, `aesGcmCtr`, has checked that `rk` is a schedule of
- * `rounds` rounds, that `j0` is 16 bytes and that `0 <= length` and `length`
- * is within both `src` and `dst`; the compiler may replace that call with a
+ * `rounds` rounds, that `j0` is 16 bytes and that both windows are
+ * inside their arrays; the compiler may replace that call with a
  * runtime kernel.
  */
-const aesCtrInto = (rk: u64[], rounds: i32, j0: u8[], src: u8[], dst: u8[], length: i32): void => {
-  if (toI32(j0.length) < 16) {
+const aesCtrInto = (
+  rk: u64[],
+  rounds: i32,
+  j0: u8[],
+  src: u8[],
+  srcOff: i32,
+  dst: u8[],
+  dstOff: i32,
+  length: i32
+): void => {
+  const srcLength: i32 = toI32(src.length)
+  const dstLength: i32 = toI32(dst.length)
+  if (
+    toI32(j0.length) < 16 ||
+    length < 0 ||
+    srcOff < 0 ||
+    dstOff < 0 ||
+    srcOff > srcLength ||
+    dstOff > dstLength ||
+    length > srcLength - srcOff ||
+    length > dstLength - dstOff
+  ) {
     return
   }
   const counter: u32 = aesLoad32(j0, 12)
   const buf: u8[] = new Array<u8>(64)
   const q: u64[] = new Array<u64>(8)
-  const srcLength: i32 = toI32(src.length)
-  const dstLength: i32 = toI32(dst.length)
-  const bufLength: i32 = toI32(buf.length)
   // Counted in batches, like `ghashUpdate`'s blocks, so `base` never passes `length`.
   // The partial batch's 1 is `((length & 63) + 63) >> 6`, as there.
   const batches: i32 = (length >> 6) + (((length & 63) + 63) >> 6)
+  // These step only while another batch follows, so neither leaves its array.
+  let srcAt: i32 = srcOff
+  let dstAt: i32 = dstOff
   for (let batch: i32 = 0; batch < batches; batch++) {
     const base: i32 = batch * AES_BATCH
     for (let k: i32 = 0; k < 4; k++) {
@@ -1198,16 +1279,12 @@ const aesCtrInto = (rk: u64[], rounds: i32, j0: u8[], src: u8[], dst: u8[], leng
       aesStore32(buf, 16 * k + 12, counter + toU32((base >> 4) + k + 1))
     }
     aesEncryptBatch(rk, rounds, buf, q)
-    // Every bound is in the loop's condition, where LLVM folds them into one
-    // trip count and vectorises the XOR; the same tests inside the body, once
-    // `aesGcmCtr`'s checks were inlined above them, became three compares a
-    // byte and cost seal and open 6%. The body's test is only for the bounds
-    // prover, and is always true.
-    for (let at: i32 = base; at < length && at < srcLength && at < dstLength && at - base < bufLength; at++) {
-      const j: i32 = at - base
-      if (at >= 0 && j >= 0 && j < bufLength) {
-        dst[at] = src[at] ^ buf[j]
-      }
+    aesXorBatch(dst, dstAt, src, srcAt, buf, length - base)
+    if (srcAt < srcLength - 64) {
+      srcAt = srcAt + 64
+    }
+    if (dstAt < dstLength - 64) {
+      dstAt = dstAt + 64
     }
   }
   // The last batch's keystream and its bitsliced state, both secret.
@@ -1216,28 +1293,40 @@ const aesCtrInto = (rk: u64[], rounds: i32, j0: u8[], src: u8[], dst: u8[], leng
 }
 
 /**
- * GCTR from inc32(J0) over `src[0 .. length)` into `dst` under `key`: the one
- * call of `aesCtrInto`, so the checks its contract needs are made here. A
- * key, J0 or length that fails them leaves `dst` as it was; no caller passes
- * one.
+ * GCTR from inc32(J0) over `src[srcOff .. srcOff + length)` into `dst` at
+ * `dstOff` under `key`: the one call of `aesCtrInto`, so the checks its
+ * contract needs are made here. A key, J0 or window that fails them leaves
+ * `dst` as it was; no caller passes one.
  */
-const aesGcmCtr = (key: AesKey, j0: u8[], src: u8[], dst: u8[], length: i32): void => {
+const aesGcmCtr = (
+  key: AesKey,
+  j0: u8[],
+  src: u8[],
+  srcOff: i32,
+  dst: u8[],
+  dstOff: i32,
+  length: i32
+): void => {
   if (
     !aesKeyUsable(key) ||
     toI32(j0.length) !== AES_BLOCK ||
     length < 0 ||
+    srcOff < 0 ||
+    dstOff < 0 ||
     length > toI32(src.length) ||
-    length > toI32(dst.length)
+    length > toI32(dst.length) ||
+    srcOff > toI32(src.length) - length ||
+    dstOff > toI32(dst.length) - length
   ) {
     return
   }
-  aesCtrInto(key.roundKeys, key.rounds, j0, src, dst, length)
+  aesCtrInto(key.roundKeys, key.rounds, j0, src, srcOff, dst, dstOff, length)
 }
 
 /**
  * E(K, J0) ⊕ S, GCM's tag (SP 800-38D §7.1 step 6), into `y` (zero, two
  * words) as two big-endian words: S is the GHASH of the AAD and the
- * ciphertext `text[0 .. textLength)`. E(K, J0)'s block is wiped once it is
+ * ciphertext `text[textOff .. textOff + textLength)`. E(K, J0)'s block is wiped once it is
  * folded in. `hHi` and `hLo` are H's words, as `key.h` holds them.
  */
 const aesGcmTag = (
@@ -1248,18 +1337,19 @@ const aesGcmTag = (
   j0: u8[],
   aad: u8[],
   text: u8[],
+  textOff: i32,
   textLength: i32
 ): void => {
   const aadLength: i32 = toI32(aad.length)
-  ghashUpdate(y, key, aad, aadLength)
-  ghashUpdate(y, key, text, textLength)
+  ghashUpdate(y, key, aad, 0, aadLength)
+  ghashUpdate(y, key, text, textOff, textLength)
   ghashLengths(y, hHi, hLo, aadLength, textLength)
   const mask: u8[] = new Array<u8>(AES_BLOCK)
   aesEncryptOne(key, j0, mask)
   // Every caller passes two words; tested here, where the bounds prover can
   // see it past the calls above.
   if (toI32(y.length) > 1) {
-    y[0] = y[0] ^ aesLoad64(mask, 0, 16)
+    y[0] = y[0] ^ aesLoad64(mask, 0, 8)
     y[1] = y[1] ^ aesLoad64(mask, 8, 16)
   }
   wipe(mask)
@@ -1282,6 +1372,73 @@ export const aesGcmTagMask = (tagHi: u64, tagLo: u64, gotHi: u64, gotLo: u64): u
   ctEq((tagHi ^ gotHi) | (tagLo ^ gotLo), toU64(0))
 
 /**
+ * Whether `key` and `iv` are ones GCM can run under: a key `aesKey` made and
+ * an IV that is not empty. Both are tests of a length, which is public.
+ */
+const aesGcmUsable = (key: AesKey, iv: u8[]): boolean =>
+  toI32(key.h.length) === 2 && aesKeyUsable(key) && toI32(iv.length) !== 0
+
+/**
+ * GCM's authenticated encryption (SP 800-38D §7.1) of `src[srcOff .. srcOff +
+ * length)`: the ciphertext at `dst[dstOff]` and its 16-byte tag after it.
+ * `src` and `dst` are two arrays, or one array with `dstOff` equal to
+ * `srcOff`, which are the two ways the entry points below call it. Answers
+ * false, having written nothing, for a key, an IV or a window it cannot use.
+ */
+const aesGcmSealWindow = (
+  key: AesKey,
+  iv: u8[],
+  aad: u8[],
+  src: u8[],
+  srcOff: i32,
+  length: i32,
+  dst: u8[],
+  dstOff: i32
+): boolean => {
+  const h: u64[] = key.h
+  if (
+    !aesGcmUsable(key, iv) ||
+    toI32(h.length) !== 2 ||
+    length < 0 ||
+    // 2^31 - 17: the longest plaintext whose sealed form, sixteen bytes
+    // longer, is still an array length.
+    length > 2147483631 ||
+    srcOff < 0 ||
+    dstOff < 0 ||
+    length > toI32(src.length) ||
+    srcOff > toI32(src.length) - length ||
+    length + AES_GCM_TAG_SIZE > toI32(dst.length) ||
+    dstOff > toI32(dst.length) - (length + AES_GCM_TAG_SIZE) ||
+    !aesGcmLengthFits(length)
+  ) {
+    return false
+  }
+  const entered: boolean = ditEnter()
+  // H's words, read where the length test above proves both.
+  const hLo: u64 = h[1]
+  const hHi: u64 = h[0]
+  const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
+  aesGcmCtr(key, j0, src, srcOff, dst, dstOff, length)
+  const tag: u64[] = new Array<u64>(2)
+  aesGcmTag(tag, key, hHi, hLo, j0, aad, dst, dstOff, length)
+  // Two words, as made above; tested where the bounds prover can see it.
+  // The tag's place is counted back from the end of `dst`, where the window
+  // test leaves it sixteen bytes: a form that cannot leave the range of an `i32`.
+  const dstLength: i32 = toI32(dst.length)
+  const rest: i32 = dstLength - dstOff
+  const tail: i32 = rest >= 0 ? rest - length : 0
+  let sealed: boolean = false
+  if (toI32(tag.length) > 1 && tail >= AES_GCM_TAG_SIZE) {
+    aesStore64(dst, dstLength - tail, tag[0])
+    aesStore64(dst, dstLength - (tail - 8), tag[1])
+    sealed = true
+  }
+  wipe(j0)
+  ditLeave(entered)
+  return sealed
+}
+
+/**
  * GCM authenticated encryption (SP 800-38D §7.1): the ciphertext followed by
  * the 16-byte tag, in one fresh array. The IV may be any non-zero length; 12
  * bytes is the fast and usual one. `null` for an empty IV, for a key
@@ -1297,37 +1454,38 @@ export const aesGcmTagMask = (tagHi: u64, tagLo: u64, gotHi: u64, gotLo: u64): u
  */
 export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u8[] | null => {
   const length: i32 = toI32(plaintext.length)
-  // 2^31 - 17: the longest plaintext whose sealed form, sixteen bytes longer,
-  // is still an array length.
-  const h: u64[] = key.h
-  if (
-    length > 2147483631 ||
-    toI32(h.length) !== 2 ||
-    !aesKeyUsable(key) ||
-    toI32(iv.length) === 0 ||
-    !aesGcmLengthFits(length)
-  ) {
+  // 2^31 - 17: the longest plaintext whose sealed form is still an array length.
+  if (length > 2147483631 || !aesGcmUsable(key, iv)) {
     return null
   }
-  const entered: boolean = ditEnter()
-  // H's words, read where the length test above proves both.
-  const hLo: u64 = h[1]
-  const hHi: u64 = h[0]
-  const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
-  const sealed: i32 = length + AES_GCM_TAG_SIZE
-  const out: u8[] = new Array<u8>(sealed)
-  aesGcmCtr(key, j0, plaintext, out, length)
-  const tag: u64[] = new Array<u64>(2)
-  aesGcmTag(tag, key, hHi, hLo, j0, aad, out, length)
-  // Two words, as made above; tested where the bounds prover can see it.
-  if (toI32(tag.length) > 1) {
-    aesStore64(out, length, tag[0])
-    aesStore64(out, length + 8, tag[1])
-  }
-  wipe(j0)
-  ditLeave(entered)
-  return out
+  const out: u8[] = new Array<u8>(length + AES_GCM_TAG_SIZE)
+  return aesGcmSealWindow(key, iv, aad, plaintext, 0, length, out, 0) ? out : null
 }
+
+/**
+ * {@link aesGcmSeal} over bytes that are already where the sealed message is
+ * to go: `buf[at .. at + length)` is replaced by its ciphertext, and the
+ * 16-byte tag is written after it. Nothing is allocated for the message and no
+ * copy of the plaintext is left in `buf`.
+ *
+ * @param key The expanded key.
+ * @param iv The nonce, any non-zero length; it must never repeat under one key.
+ * @param aad Data authenticated but not encrypted; may be empty.
+ * @param buf The array that holds the plaintext and receives the sealed message.
+ * @param at Where in `buf` the plaintext starts.
+ * @param length How many bytes of plaintext to seal; `buf` needs 16 more after them.
+ * @returns Whether it was sealed. `false` for an empty IV, for a key `aesKey`
+ *   did not make and for a window outside `buf`, each of which leaves `buf` as
+ *   it was, plaintext included.
+ */
+export const aesGcmSealInPlace = (
+  key: AesKey,
+  iv: u8[],
+  aad: u8[],
+  buf: u8[],
+  at: i32,
+  length: i32
+): boolean => aesGcmSealWindow(key, iv, aad, buf, at, length, buf, at)
 
 /**
  * GCM authenticated decryption (SP 800-38D §7.2): `sealed` is the ciphertext
@@ -1344,14 +1502,44 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
  * @returns A fresh array holding the plaintext, or `null` if the tag fails or
  *   the input is bad.
  */
-export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[] | null => {
-  const total: i32 = toI32(sealed.length)
+export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[] | null =>
+  aesGcmOpenWindow(key, iv, aad, sealed, 0, toI32(sealed.length))
+
+/**
+ * {@link aesGcmOpen} of a message that sits inside a larger array, such as one
+ * record in a receive buffer: opens `data[off .. off + total)` where it is,
+ * without copying it out first. `data` is only read.
+ *
+ * @param key The expanded key.
+ * @param iv The nonce the message was sealed with.
+ * @param aad The data authenticated with it; must match what was sealed.
+ * @param data The array that holds the ciphertext and its 16-byte tag.
+ * @param off Where in `data` the ciphertext starts.
+ * @param total How many bytes of ciphertext and tag there are.
+ * @returns A fresh array holding the plaintext, or `null` if the tag fails,
+ *   the window is outside `data` or the input is bad.
+ */
+export const aesGcmOpenWindow = (
+  key: AesKey,
+  iv: u8[],
+  aad: u8[],
+  data: u8[],
+  off: i32,
+  total: i32
+): u8[] | null => {
   const h: u64[] = key.h
-  if (toI32(h.length) !== 2 || !aesKeyUsable(key) || toI32(iv.length) === 0 || total < AES_GCM_TAG_SIZE) {
+  if (
+    !aesGcmUsable(key, iv) ||
+    toI32(h.length) !== 2 ||
+    total < AES_GCM_TAG_SIZE ||
+    off < 0 ||
+    total > toI32(data.length) ||
+    off > toI32(data.length) - total
+  ) {
     return null
   }
-  // `total` is an array length and at least a tag, so neither this nor the
-  // tag's second word at `length + 8` can leave the range of an `i32`.
+  // `total` is within an array length and at least a tag, so neither this nor
+  // the tag's second word, still inside `data`, can leave the range of an `i32`.
   const length: i32 = total - AES_GCM_TAG_SIZE
   if (!aesGcmLengthFits(length)) {
     return null
@@ -1367,23 +1555,28 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
   const hashKeySet: u64 = ~ctEq(hHi | hLo, toU64(0))
   const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
   const tag: u64[] = new Array<u64>(2)
-  aesGcmTag(tag, key, hHi, hLo, j0, aad, sealed, length)
+  aesGcmTag(tag, key, hHi, hLo, j0, aad, data, off, length)
   // Two words, as made above; tested where the bounds prover can see it, and
   // a tag it could not read matches nothing.
   let same: u64 = 0
-  if (toI32(tag.length) > 1) {
+  // The sent tag's place is counted back from the end of `data`, as in
+  // `aesGcmSealWindow`.
+  const dataLength: i32 = toI32(data.length)
+  const rest: i32 = dataLength - off
+  const tail: i32 = rest >= 0 && length >= 0 ? rest - length : 0
+  if (toI32(tag.length) > 1 && tail >= AES_GCM_TAG_SIZE) {
     same = aesGcmTagMask(
       tag[0],
       tag[1],
-      aesLoad64(sealed, length, total),
-      aesLoad64(sealed, length + 8, total)
+      aesLoad64(data, dataLength - tail, 8),
+      aesLoad64(data, dataLength - (tail - 8), 8)
     )
   }
   wipe(tag)
   let out: u8[] | null = null
   if ((same & hashKeySet) !== toU64(0)) {
     const opened: u8[] = new Array<u8>(length)
-    aesGcmCtr(key, j0, sealed, opened, length)
+    aesGcmCtr(key, j0, data, off, opened, 0, length)
     out = opened
   }
   // One wipe both paths reach, so the -O2 count sees it go missing.

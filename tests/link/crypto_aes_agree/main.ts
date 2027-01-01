@@ -30,18 +30,26 @@
 //   `aesKey`; Wycheproof's and the corpus's are installed into a reused
 //   `AesKey` with `aesKeyInto`.
 //
+// - the same corpus through the window forms: each plaintext is sealed where it
+//   lies, at an offset of 0 to 64 into a buffer with bytes on both sides, and
+//   the whole buffer is compared with what `aesGcmSeal` answers; then it is
+//   opened from that window, and refused once a bit of it has flipped.
+//
 // Every output is folded into one checksum, so equal lines mean equal bytes.
 import {
   AES_BLOCK,
   AesKey,
   aesEncryptBlock,
   aesGcmOpen,
+  aesGcmOpenWindow,
   aesGcmSeal,
+  aesGcmSealInPlace,
   aesHeaderMask,
   aesKey,
   aesKeyInto,
 } from "nish/crypto/aes"
 import { WycheproofAesGcmCase, wycheproofAesGcmCases } from "../crypto_wycheproof/aes_gcm"
+import { copyBytes } from "nish/bytes"
 import { fromHex, toHex } from "../crypto_aes/hex"
 
 /** xorshift64 (Marsaglia, 2003): a fixed stream of test words, not a secret. */
@@ -265,11 +273,53 @@ const ivLength = (state: u64[], n: i32): i32 => {
   return 12
 }
 
-/** The corpus's counts: cases sealed, round trips, forgeries refused. */
+/** The corpus's counts: cases sealed, round trips, forgeries refused, and the same for the window forms. */
 class Tally {
   cases: i32 = 0
   opened: i32 = 0
   refused: i32 = 0
+  windowSealed: i32 = 0
+  windowOpened: i32 = 0
+  windowRefused: i32 = 0
+}
+
+/** The fewest bytes after a window, so a write past its tag lands in the buffer and is seen. */
+const WINDOW_AFTER: i32 = 5
+
+/**
+ * `plaintext` sealed where it lies, `at` bytes into a larger buffer, against
+ * `sealed`, the answer the allocating form gave. The buffer is compared whole,
+ * so a byte written outside the window fails the case. Then the window is
+ * opened, and opened again with one bit of it flipped.
+ */
+const windowCase = (
+  state: u64[],
+  tally: Tally,
+  key: AesKey,
+  iv: u8[],
+  aad: u8[],
+  plaintext: u8[],
+  sealed: u8[]
+): void => {
+  const at: i32 = below(state, 65)
+  const length: i32 = toI32(plaintext.length)
+  const total: i32 = toI32(sealed.length)
+  const buffer: u8[] = randomBytes(state, at + total + WINDOW_AFTER)
+  const expected: u8[] = buffer.slice()
+  copyBytes(buffer, at, plaintext, 0, length)
+  copyBytes(expected, at, sealed, 0, total)
+  if (aesGcmSealInPlace(key, iv, aad, buffer, at, length) && toHex(buffer) === toHex(expected)) {
+    tally.windowSealed = tally.windowSealed + 1
+  }
+  const opened: u8[] | null = aesGcmOpenWindow(key, iv, aad, buffer, at, total)
+  if (opened !== null && toHex(opened) === toHex(plaintext)) {
+    tally.windowOpened = tally.windowOpened + 1
+  }
+  const flip: i32 = at + below(state, total)
+  buffer[flip] = buffer[flip] ^ toU8(1 << below(state, 8))
+  if (aesGcmOpenWindow(key, iv, aad, buffer, at, total) === null) {
+    tally.windowRefused = tally.windowRefused + 1
+  }
 }
 
 /** One corpus case of `length` plaintext bytes under `key`. */
@@ -288,6 +338,8 @@ const corpusCase = (hash: u64[], state: u64[], tally: Tally, key: AesKey, n: i32
   if (opened !== null && toHex(opened) === toHex(plaintext)) {
     tally.opened = tally.opened + 1
   }
+  // The window case draws from a stream of its own, so the corpus is unchanged by it.
+  windowCase([nextWord([toU64(n + 1)])], tally, key, iv, aad, plaintext, sealed)
   const at: i32 = below(state, toI32(sealed.length))
   if (at >= 0 && at < toI32(sealed.length)) {
     sealed[at] = sealed[at] ^ toU8(1 << below(state, 8))
@@ -327,12 +379,18 @@ export const main = (): i32 => {
   const tally = new Tally()
   corpus(hash, tally)
   console.log(`corpus: ${tally.cases} cases sealed, ${tally.opened} opened back, ${tally.refused} forgeries refused`)
+  console.log(
+    `windows: ${tally.windowSealed} sealed in place, ${tally.windowOpened} opened, ${tally.windowRefused} forgeries refused`
+  )
   console.log(`checksum: ${hash[0]}`)
   const all: boolean =
     vectors === 12 &&
     masks === 2 &&
     held === toI32(cases.length) &&
     tally.opened === tally.cases &&
-    tally.refused === tally.cases
+    tally.refused === tally.cases &&
+    tally.windowSealed === tally.cases &&
+    tally.windowOpened === tally.cases &&
+    tally.windowRefused === tally.cases
   return all ? 0 : 1
 }

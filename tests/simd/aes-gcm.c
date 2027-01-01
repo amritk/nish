@@ -23,6 +23,12 @@
  * that cross it on and inside a four-block batch; then random lengths,
  * starting states and keys besides.
  *
+ * Then the windows: GCTR with its source 0 to 64 bytes ahead of its
+ * destination in one buffer, at every length 0..257, which is how a TLS
+ * record is moved and encrypted in one pass, and GHASH from every offset
+ * 0..64. A destination that starts inside the source and after it is the one
+ * overlap the kernel refuses, and a child process holds it to the trap.
+ *
  * The runtime file is included rather than linked, as tests/simd/index-of-any.c
  * includes runtime-simd.c, so the resolver's stored answer can be reset and
  * asked again under each pin.
@@ -34,6 +40,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "../../runtime/runtime-aes.c"
 
@@ -190,7 +198,7 @@ static void kernel_schedule(kernel_key *k, const uint8_t *key, int len) {
 
 static void kernel_ghash(kernel_key *k, uint64_t y[2], const uint64_t h[2], const uint8_t *data, size_t len) {
   nish_array ya = arr(y, 2), da = arr((void *)data, len);
-  nish_aes_ghash(&ya, h[0], h[1], &k->a, &da, (int32_t)len);
+  nish_aes_ghash(&ya, h[0], h[1], &k->a, &da, 0, (int32_t)len);
 }
 
 /* A whole GCM seal with a 12-byte IV, from the kernels' four functions, as
@@ -207,7 +215,7 @@ static void kernel_seal(const uint8_t *key, int klen, const uint8_t iv[12], cons
   memcpy(j0, iv, 12);
   j0[15] = 1;
   nish_array ja = arr(j0, 16), pa = arr((void *)pt, plen), ca = arr(ct, plen);
-  nish_aes_ctr(&k.a, k.rounds, &ja, &pa, &ca, (int32_t)plen);
+  nish_aes_ctr(&k.a, k.rounds, &ja, &pa, 0, &ca, 0, (int32_t)plen);
   uint64_t y[2] = {0, 0};
   kernel_ghash(&k, y, h, aad, alen);
   kernel_ghash(&k, y, h, ct, plen);
@@ -420,11 +428,11 @@ static int fuzz_one(uint64_t seed, int klen, size_t len, int64_t counter) {
   fill(src, len);
   ref_ctr(w, rounds, j0, src, want, len);
   nish_array ja = arr(j0, 16), sa = arr(src, len), ga = arr(got, len);
-  nish_aes_ctr(&k.a, rounds, &ja, &sa, &ga, (int32_t)len);
+  nish_aes_ctr(&k.a, rounds, &ja, &sa, 0, &ga, 0, (int32_t)len);
   int ok = memcmp(got, want, len) == 0;
   /* In place: dst is src. */
   memcpy(got, src, len);
-  nish_aes_ctr(&k.a, rounds, &ja, &ga, &ga, (int32_t)len);
+  nish_aes_ctr(&k.a, rounds, &ja, &ga, 0, &ga, 0, (int32_t)len);
   ok = ok && memcmp(got, want, len) == 0;
   if (!ok) {
     printf("FAIL seed %llu: GCTR of %zu bytes differs (key %d bytes, J0 counter %02x%02x%02x%02x)\n",
@@ -470,6 +478,92 @@ static int fuzz_seal(uint64_t seed) {
     return 0;
   }
   cases++;
+  return 1;
+}
+
+/* ---- Windows ---------------------------------------------------------------- */
+
+#define WINDOW_MAX_LEN 257
+#define WINDOW_MAX_AHEAD 64
+
+/* One buffer, its source window `ahead` bytes after its destination window.
+   Every byte outside the destination must come back as it was, the source's
+   own tail past the destination included. The buffer is exactly as long as the
+   two windows need, so a write past either is a write past an allocation. */
+static int window_one(const kernel_key *k, const uint8_t *w, size_t ahead, size_t len) {
+  uint8_t j0[16];
+  fill(j0, 16);
+  size_t before = rnd() % 20, size = before + ahead + len;
+  uint8_t *buf = malloc(size + 1), *want = malloc(size + 1);
+  fill(buf, size);
+  memcpy(want, buf, size);
+  uint8_t text[WINDOW_MAX_LEN];
+  memcpy(text, buf + before + ahead, len);
+  ref_ctr(w, k->rounds, j0, text, want + before, len);
+  nish_array ja = arr(j0, 16), ba = arr(buf, size);
+  nish_aes_ctr(&k->a, k->rounds, &ja, &ba, (int32_t)(before + ahead), &ba, (int32_t)before, (int32_t)len);
+  int ok = memcmp(buf, want, size) == 0;
+  if (!ok) printf("FAIL windows: GCTR of %zu bytes, the source %zu bytes ahead, differs\n", len, ahead);
+
+  uint64_t y0 = rnd(), y1 = rnd();
+  uint64_t ry[2] = {y0, y1}, ky[2] = {y0, y1};
+  uint8_t zero[16] = {0}, hb[16];
+  ref_encrypt(w, k->rounds, zero, hb);
+  uint64_t h[2] = {be64(hb), be64(hb + 8)};
+  ref_ghash(ry, h, buf + before + ahead, len);
+  nish_array ya = arr(ky, 2);
+  nish_aes_ghash(&ya, h[0], h[1], &k->a, &ba, (int32_t)(before + ahead), (int32_t)len);
+  if (ry[0] != ky[0] || ry[1] != ky[1]) {
+    printf("FAIL windows: GHASH of %zu bytes from offset %zu differs\n", len, before + ahead);
+    ok = 0;
+  }
+  free(buf);
+  free(want);
+  cases++;
+  return ok;
+}
+
+/* Whether a child that encrypts `len` bytes `behind` bytes further on dies of
+   the trap instead of answering. */
+static int window_traps(const kernel_key *k, size_t behind, size_t len) {
+  fflush(stdout);
+  pid_t child = fork();
+  if (child == 0) {
+    uint8_t j0[16] = {0}, buf[2 * WINDOW_MAX_LEN] = {0};
+    nish_array ja = arr(j0, 16), ba = arr(buf, sizeof buf);
+    nish_aes_ctr(&k->a, k->rounds, &ja, &ba, 0, &ba, (int32_t)behind, (int32_t)len);
+    _exit(0);
+  }
+  int status = 0;
+  if (child < 0 || waitpid(child, &status, 0) != child) return 0;
+  return WIFSIGNALED(status) || WEXITSTATUS(status) != 0;
+}
+
+static int windows(void) {
+  for (int klen = 16; klen <= 32; klen += 16) {
+    uint8_t key[32], w[240];
+    fill(key, sizeof key);
+    ref_expand(key, klen / 4, w);
+    kernel_key k;
+    kernel_schedule(&k, key, klen);
+    for (size_t ahead = 0; ahead <= WINDOW_MAX_AHEAD; ahead++)
+      for (size_t len = 0; len <= WINDOW_MAX_LEN; len++)
+        if (!window_one(&k, w, ahead, len)) return 0;
+    /* The refused overlap at its two ends and inside, and its neighbour: a
+       destination that starts where the source ends overlaps nothing. */
+    static const size_t refused[][2] = {{1, 2}, {1, 16}, {15, 16}, {5, 64}, {64, 65}, {256, 257}};
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+      if (!window_traps(&k, refused[i][0], refused[i][1])) {
+        printf("FAIL windows: a destination %zu bytes into a source of %zu was not refused\n", refused[i][0],
+               refused[i][1]);
+        return 0;
+      }
+    }
+    if (window_traps(&k, 64, 64) || window_traps(&k, 1, 1) || window_traps(&k, 1, 0) || window_traps(&k, 0, 64)) {
+      printf("FAIL windows: windows that do not overlap, or are one, were refused\n");
+      return 0;
+    }
+  }
   return 1;
 }
 
@@ -544,6 +638,7 @@ int main(int argc, char **argv) {
     }
     for (int trial = 0; trial < 500; trial++)
       if (!fuzz_seal(seed)) return 1;
+    if (!windows()) return 1;
   }
 
   /* The pin, and the best this machine has for no pin, `hw`, and a value it

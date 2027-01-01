@@ -145,9 +145,9 @@ export enum AesSeam {
   Schedule = 1,
   /** `aesBlockInto(rk, rounds, src, dst)`, one block: `nish_aes_block`. */
   Block = 2,
-  /** `aesCtrInto(rk, rounds, j0, src, dst, length)`, GCTR: `nish_aes_ctr`. */
+  /** `aesCtrInto(rk, rounds, j0, src, srcOff, dst, dstOff, length)`, GCTR: `nish_aes_ctr`. */
   Ctr = 3,
-  /** `ghashBlocksInto(y, hHi, hLo, rk, data, length)`, GHASH: `nish_aes_ghash`. */
+  /** `ghashBlocksInto(y, hHi, hLo, rk, data, off, length)`, GHASH: `nish_aes_ghash`. */
   Ghash = 4,
 }
 

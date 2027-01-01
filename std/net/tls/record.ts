@@ -64,7 +64,7 @@
  */
 import { tryCopyBytes } from "nish/bytes"
 import { BufferPool } from "nish/net/buffer-pool"
-import { AesKey, aesGcmOpen, aesGcmSeal, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
+import { AesKey, aesGcmOpenWindow, aesGcmSealInPlace, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
 import { chacha20Poly1305Open, chacha20Poly1305Seal } from "nish/crypto/chacha20poly1305"
 import {
   TLS_ALERT_INTERNAL_ERROR,
@@ -504,6 +504,87 @@ export class TlsRecordReader {
 }
 
 /**
+ * Seals one record's body where it is sent from: writes TLSInnerPlaintext
+ * (§5.2: the content, its real type, the zero padding) at `out[at]`, then
+ * encrypts those `inner` bytes there and puts the tag after them. `data` is
+ * only read, so a buffer two connections send from is never encrypted. `at`
+ * starts a window of `inner` and a tag that the caller has checked. A refusal,
+ * which no checked record meets, leaves zeros where the plaintext was written.
+ */
+const sealAesInPlace = (
+  key: AesKey,
+  nonce: u8[],
+  aad: u8[],
+  type: i32,
+  data: u8[],
+  off: i32,
+  len: i32,
+  inner: i32,
+  out: u8[],
+  at: i32
+): boolean => {
+  if (at < 0 || at > 1073741828 || len < 0 || len >= inner || inner > 16385) {
+    return false
+  }
+  if (!tryCopyBytes(out, at, data, off, len)) {
+    return false
+  }
+  const end: i32 = at + inner
+  let k: i32 = at + len
+  if (k < toI32(out.length)) {
+    out[k] = toU8(type)
+  }
+  // `out` is a buffer records have been written to before, so the padding is written and not assumed.
+  for (k = k + 1; k < end && k < toI32(out.length); k++) {
+    out[k] = 0
+  }
+  if (aesGcmSealInPlace(key, nonce, aad, out, at, inner)) {
+    return true
+  }
+  for (let w: i32 = at; w < end && w < toI32(out.length); w++) {
+    out[w] = 0
+  }
+  return false
+}
+
+/** `sealAesInPlace` under ChaCha20-Poly1305, whose seal takes and answers whole arrays. */
+const sealChaCha = (
+  key: u8[],
+  nonce: u8[],
+  aad: u8[],
+  type: i32,
+  data: u8[],
+  off: i32,
+  len: i32,
+  inner: i32,
+  out: u8[],
+  at: i32
+): boolean => {
+  // `inner` is at most 2^14 + 1, so it is a u16 as it is.
+  const plaintext: u8[] = new Array<u8>(toU16(inner))
+  if (len < 0 || len >= toI32(plaintext.length) || !tryCopyBytes(plaintext, 0, data, off, len)) {
+    return false
+  }
+  plaintext[len] = toU8(type)
+  const sealed: u8[] | null = chacha20Poly1305Seal(key, nonce, aad, plaintext)
+  return sealed !== null && tryCopyBytes(out, at, sealed, 0, toI32(sealed.length))
+}
+
+/** The plaintext of `record[off .. off + body)` under ChaCha20-Poly1305, or `null` if its tag fails. */
+const openChaCha = (
+  key: u8[],
+  nonce: u8[],
+  aad: u8[],
+  record: u8[],
+  off: i32,
+  body: i32
+): u8[] | null => {
+  // `body` is at most 2^14 + 256, so it is a u16 as it is.
+  const sealed: u8[] = new Array<u8>(toU16(body))
+  return tryCopyBytes(sealed, 0, record, off, body) ? chacha20Poly1305Open(key, nonce, aad, sealed) : null
+}
+
+/**
  * One direction of a connection's record protection. Cleartext (`suite` 0)
  * until `install`; then every record is sealed or opened under the suite's
  * AEAD with the key and IV of the traffic secret it was given, and its
@@ -861,29 +942,18 @@ export class TlsRecordProtection {
     if (!tlsRecordWindowFits(toI32(out.length), at, TLS_RECORD_HEADER_SIZE + body)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    // `inner` is at most 2^14 + 1, so it is a u16 as it is.
-    const plaintext: u8[] = new Array<u8>(toU16(inner))
-    if (len >= toI32(plaintext.length) || !tryCopyBytes(plaintext, 0, data, off, len)) {
-      return -TLS_ALERT_INTERNAL_ERROR
-    }
-    plaintext[len] = toU8(type)
     const aad: u8[] = new Array<u8>(5)
     tlsWriteRecordHeader(aad, TLS_RECORD_FROM, TLS_CONTENT_APPLICATION_DATA, body)
     const nonce: u8[] = new Array<u8>(12)
     this.nonceInto(nonce)
     const aes: AesKey | null = this.aesForSuite()
-    const sealed: u8[] | null =
+    const sealed: boolean =
       aes !== null
-        ? aesGcmSeal(aes, nonce, aad, plaintext)
-        : chacha20Poly1305Seal(this.key, nonce, aad, plaintext)
+        ? sealAesInPlace(aes, nonce, aad, type, data, off, len, inner, out, at + TLS_RECORD_HEADER_SIZE)
+        : sealChaCha(this.key, nonce, aad, type, data, off, len, inner, out, at + TLS_RECORD_HEADER_SIZE)
     // The nonce is the IV under a public sequence number: wiped as the IV is.
     secureZero(nonce)
-    if (sealed === null || toI32(sealed.length) !== body) {
-      return -TLS_ALERT_INTERNAL_ERROR
-    }
-    const ciphertext: u8[] = sealed
-    // The window at `out[at]` was checked for the whole record, so the copy is never refused.
-    if (!tryCopyBytes(out, at + TLS_RECORD_HEADER_SIZE, ciphertext, 0, body)) {
+    if (!sealed) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     tlsWriteRecordHeader(out, at, TLS_CONTENT_APPLICATION_DATA, body)
@@ -979,11 +1049,6 @@ export class TlsRecordProtection {
     if (next < 0) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    // `body` is at most 2^14 + 256, so it is a u16 as it is.
-    const sealed: u8[] = new Array<u8>(toU16(body))
-    if (!tryCopyBytes(sealed, 0, record, off + TLS_RECORD_HEADER_SIZE, body)) {
-      return -TLS_ALERT_INTERNAL_ERROR
-    }
     const aad: u8[] = new Array<u8>(5)
     let j: i32 = off
     for (
@@ -998,7 +1063,9 @@ export class TlsRecordProtection {
     this.nonceInto(nonce)
     const aes: AesKey | null = this.aesForSuite()
     const opened: u8[] | null =
-      aes !== null ? aesGcmOpen(aes, nonce, aad, sealed) : chacha20Poly1305Open(this.key, nonce, aad, sealed)
+      aes !== null
+        ? aesGcmOpenWindow(aes, nonce, aad, record, off + TLS_RECORD_HEADER_SIZE, body)
+        : openChaCha(this.key, nonce, aad, record, off + TLS_RECORD_HEADER_SIZE, body)
     secureZero(nonce)
     if (opened === null) {
       return -TLS_ALERT_BAD_RECORD_MAC

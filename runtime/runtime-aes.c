@@ -396,16 +396,19 @@ NISH_AES_TARGET void nish_aes_block(const nish_array *rk, int32_t rounds, const 
 }
 
 NISH_AES_TARGET void nish_aes_ctr(const nish_array *rk, int32_t rounds, const nish_array *j0, const nish_array *src,
-                                  nish_array *dst, int32_t length) {
+                                  int32_t srcOff, nish_array *dst, int32_t dstOff, int32_t length) {
   const char *k = rk->data;
-  const char *in = src->data;
-  char *out = dst->data;
+  const char *in = src->data + srcOff;
+  char *out = dst->data + dstOff;
+  /* A window that starts inside the source and after it would overwrite blocks
+     not yet read. Nothing in std/ asks for one. */
+  if ((uintptr_t)out - (uintptr_t)in - 1 < (uintptr_t)(uint32_t)length - 1 && length > 0) __builtin_trap();
   const nish_aes_u8x16 iv = nish_aes_load(j0->data);
   const uint32_t counter = __builtin_bswap32(*(const nish_aes_u32u *)(j0->data + 12));
   const uint32_t blocks = (uint32_t)length >> 4;
   uint32_t n = 0;
-  /* Four blocks a pass, each read before its own block is written, so `dst`
-     may be `src`. */
+  /* Four blocks a pass, each read before its own block is written, so the
+     windows may be one, or the source may start ahead of the destination. */
   for (; n + 4 <= blocks; n += 4) {
     nish_aes_u8x16 s[4];
     for (uint32_t j = 0; j < 4; j++) s[j] = nish_aes_counter(iv, counter, n + j + 1);
@@ -431,11 +434,11 @@ NISH_AES_TARGET void nish_aes_ctr(const nish_array *rk, int32_t rounds, const ni
 }
 
 NISH_AES_TARGET void nish_aes_ghash(nish_array *y, uint64_t hHi, uint64_t hLo, const nish_array *rk,
-                                    const nish_array *data, int32_t length) {
+                                    const nish_array *data, int32_t off, int32_t length) {
   (void)hHi;
   (void)hLo;
   const char *k = rk->data;
-  const char *in = data->data;
+  const char *in = data->data + off;
   /* y is two words, high then low; the multiply wants low then high. */
   nish_aes_u64x2 acc = (nish_aes_u64x2)nish_aes_load(y->data);
   acc = __builtin_shufflevector(acc, acc, 1, 0);
@@ -560,15 +563,15 @@ void nish_aes_block(const nish_array *rk, int32_t rounds, const nish_array *src,
   __builtin_trap();
 }
 
-void nish_aes_ctr(const nish_array *rk, int32_t rounds, const nish_array *j0, const nish_array *src, nish_array *dst,
-                  int32_t length) {
-  (void)rk, (void)rounds, (void)j0, (void)src, (void)dst, (void)length;
+void nish_aes_ctr(const nish_array *rk, int32_t rounds, const nish_array *j0, const nish_array *src, int32_t srcOff,
+                  nish_array *dst, int32_t dstOff, int32_t length) {
+  (void)rk, (void)rounds, (void)j0, (void)src, (void)srcOff, (void)dst, (void)dstOff, (void)length;
   __builtin_trap();
 }
 
 void nish_aes_ghash(nish_array *y, uint64_t hHi, uint64_t hLo, const nish_array *rk, const nish_array *data,
-                    int32_t length) {
-  (void)y, (void)hHi, (void)hLo, (void)rk, (void)data, (void)length;
+                    int32_t off, int32_t length) {
+  (void)y, (void)hHi, (void)hLo, (void)rk, (void)data, (void)off, (void)length;
   __builtin_trap();
 }
 

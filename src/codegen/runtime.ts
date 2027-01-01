@@ -1710,7 +1710,7 @@ export class RuntimeTable {
     this.add(
       new RuntimeFunction(
         "nish_aes_ctr",
-        `declare void @nish_aes_ctr(${AES_ARRAY}, i32 noundef, ${AES_ARRAY}, ${AES_ARRAY}, ${AES_ARRAY}, i32 noundef)`,
+        `declare void @nish_aes_ctr(${AES_ARRAY}, i32 noundef, ${AES_ARRAY}, ${AES_ARRAY}, i32 noundef, ${AES_ARRAY}, i32 noundef, i32 noundef)`,
         attrs2("nounwind", "willreturn"),
         EFFECT_WRITE
       )
@@ -1718,7 +1718,7 @@ export class RuntimeTable {
     this.add(
       new RuntimeFunction(
         "nish_aes_ghash",
-        `declare void @nish_aes_ghash(${AES_ARRAY}, i64 noundef, i64 noundef, ${AES_ARRAY}, ${AES_ARRAY}, i32 noundef)`,
+        `declare void @nish_aes_ghash(${AES_ARRAY}, i64 noundef, i64 noundef, ${AES_ARRAY}, ${AES_ARRAY}, i32 noundef, i32 noundef)`,
         attrs2("nounwind", "willreturn"),
         EFFECT_WRITE
       )
