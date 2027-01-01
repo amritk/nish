@@ -88,20 +88,16 @@ const page = (name, module, frame, stop) => ({
   scratch: (at, n) => new Uint8Array(module.memory.buffer, module.layout.SCRATCH.at + at, n),
 });
 
-/** game.wasm in `dir`, started by nish/page/game on a canvas with no GPU. */
+/** game.wasm in `dir`, started by nish/page/game on a stand-in GPU device. */
 export const startGamePage = async (dir) => {
-  const world = new World({ gpu: false, contexts: ["2d"] }).install();
+  const world = new World().install();
   const proto = Object.getPrototypeOf(world.canvas);
   proto.getBoundingClientRect ??= () => ({ left: 0, top: 0, width: 16, height: 16 });
   proto.focus ??= () => {};
   proto.hasAttribute ??= () => true;
   proto.setAttribute ??= () => {};
   world.canvas.style ??= {};
-  const make = world.document.createElement;
-  world.document.createElement = (tag) => Object.assign(make(tag), { style: {} });
-  world.document.visibilityState = "visible";
-  world.document.addEventListener = () => {};
-  world.document.removeEventListener = () => {};
+  world.document = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {} };
   globalThis.document = world.document;
   const clock = installClock();
   let now = 0;

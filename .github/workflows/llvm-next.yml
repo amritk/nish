@@ -1,0 +1,169 @@
+# The whole suite on the LLVM release this project moves to next, so that what
+# breaks is known before the switch and not found by it (WP94,
+# docs/wp94-llvm21.md). It runs weekly and on demand, never for a pull request:
+# it is outside `ci-gate`, so a red run here blocks nothing. A failing check
+# fails its shard; the note sorts the failures into pinned numbers to
+# regenerate and code to change.
+#
+# The LLVM is Ubuntu 26.04's own package, not apt.llvm.org's. ci.yml's `test`
+# job runs on the same Ubuntu with LLVM 18, so a check that is green there and
+# red here is red because of the LLVM, or of a tool looked up as `-18`.
+name: LLVM next
+
+on:
+  schedule:
+    # Wednesdays, 05:23 UTC: off the hour, and no other workflow's slot.
+    - cron: "23 5 * * 3"
+  workflow_dispatch:
+    inputs:
+      llvm:
+        description: "LLVM major version, from Ubuntu 26.04's archive"
+        type: string
+        default: "21"
+
+permissions:
+  contents: read
+  # gh attestation verify, for the seed scripts/fetch-seed.sh checks.
+  attestations: read
+
+# As in ci.yml, which says why.
+env:
+  NODE_COMPILE_CACHE: /tmp/nish-node-compile-cache
+  APT_OPTS: -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
+  # A scheduled run has no inputs.
+  LLVM: ${{ inputs.llvm || '21' }}
+
+concurrency:
+  group: llvm-next
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: llvm-next (shard ${{ matrix.shard }}/9)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        # `SHARDS` in scripts/ci-scope.mjs, whose `NEEDS` says which shard the
+        # installs below that name one belong to.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      # For the crypto bench's Go twins, as in ci.yml's `test` job.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.x"
+          cache: false
+
+      # ci.yml's `test` list, with this LLVM's packages in place of 18's.
+      - name: Install LLVM + lld
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: clang-${{ env.LLVM }} lld-${{ env.LLVM }} llvm-${{ env.LLVM }} valgrind wasi-libc libclang-rt-${{ env.LLVM }}-dev-wasm32 libc++-${{ env.LLVM }}-dev-wasm32 libc++abi-${{ env.LLVM }}-dev-wasm32 libclang-rt-${{ env.LLVM }}-dev gdb lldb-${{ env.LLVM }} qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
+
+      - name: Install mingw-w64 + Wine (the windows section's shard)
+        if: matrix.shard == 3
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: gcc-mingw-w64-x86-64 mingw-w64-x86-64-dev wine wine64
+
+      - name: Fetch the Android NDK (the android section's shard)
+        if: matrix.shard == 4
+        timeout-minutes: 5
+        run: sh scripts/fetch-android.sh --accept-licenses
+
+      # The runner image brings LLVMs of its own. With those gone, a check that
+      # still asks for a `-18` name fails or skips instead of passing on 18. The
+      # second line is the tools ci.yml's checks find as `-18` or by a plain name.
+      - name: Leave one LLVM, under its plain names
+        run: |
+          for dir in /usr/lib/llvm-*; do
+            [ "$dir" = "/usr/lib/llvm-$LLVM" ] || sudo rm -rf "$dir"
+          done
+          bin="$RUNNER_TEMP/llvm-bin"
+          mkdir -p "$bin"
+          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-readobj llvm-tli-checker opt ld.lld wasm-ld lld lldb \
+            llvm-size llvm-profdata llvm-dwarfdump llvm-readelf llvm-objdump; do
+            ln -sf "/usr/bin/$tool-$LLVM" "$bin/$tool"
+            # ln links to a file that is not there, and its checks would skip.
+            [ -x "$bin/$tool" ] || { echo "::error::no $tool-$LLVM is installed"; exit 1; }
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Toolchain versions
+        run: |
+          echo "image $ImageOS $ImageVersion"
+          clang --version | head -n 1
+          clang --version | grep -F "version $LLVM."
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Install the playground's dependencies and Chromium (the playground's shard)
+        if: matrix.shard == 1
+        run: |
+          npm ci --ignore-scripts --prefix playground
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ms-playwright"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
+          npx --prefix playground playwright install --with-deps chromium
+
+      - name: Fetch the seed
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: |
+          bash scripts/fetch-seed.sh
+          build/seed/bin/nish --version
+
+      - name: Let a closing SO_REUSEPORT listener hand its queue on
+        run: sudo sysctl -w net.ipv4.tcp_migrate_req=1
+
+      # Nothing is delegated to another job: none here takes what ci.yml's do. The
+      # step's status is npm's, tee's goes beside the log, and a log with no
+      # summary line is red, as in ci.yml. The limit is the step's, so a run
+      # that hits it still gets its summary and its log.
+      #
+      # ci.yml's steps after its suite are not here. Most look in the log for the
+      # PASS line of a kernel, a hardened link or a vectorised loop, to catch a
+      # runner that lacks the CPU or kernel feature; that runner is the same one,
+      # and the suite's own checks fail here if LLVM breaks one. The other two
+      # run the CRC-32 and Adler-32 benchmarks, which this lane does not cover.
+      - name: Test
+        timeout-minutes: 75
+        env:
+          WASI_SYSROOT: /usr
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set +e
+          npm test -- --seed build/seed/bin/nish --shard "$SHARD/9" | tee --output-error=warn "$RUNNER_TEMP/test.log"
+          status=("${PIPESTATUS[@]}")
+          echo "npm=${status[0]} tee=${status[1]}" > "$RUNNER_TEMP/test.status"
+          if [ "${status[0]}" = 0 ] && ! grep -Eq '^[0-9]+ passed, 0 failed(, [0-9]+ skipped)?(, [0-9]+ delegated)?\.$' "$RUNNER_TEMP/test.log"; then
+            echo "::error title=Test log lost its tail::npm test exited 0 but test.log has no summary line"
+            exit 1
+          fi
+          exit "${status[0]}"
+
+      - name: Test summary
+        if: ${{ !cancelled() }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: node scripts/ci-test-summary.mjs "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/test.status"
+
+      - name: Upload the log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: llvm-next-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/test.log
+          if-no-files-found: ignore

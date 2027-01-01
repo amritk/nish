@@ -124,7 +124,7 @@ globalThis.ResizeObserver = class {
   }
 };
 
-/** A world whose canvases have the layout, focus and attributes a page's canvas has. */
+/** A world whose canvas has the layout, focus and attributes a page's canvas has, in a document. */
 const makeWorld = (settings) => {
   const world = new World(settings).install();
   const proto = Object.getPrototypeOf(world.canvas);
@@ -142,13 +142,8 @@ const makeWorld = (settings) => {
   proto.setPointerCapture ??= function (id) {
     this.captured = [...(this.captured ?? []), id];
   };
-  for (const c of world.canvases) {
-    c.style ??= {};
-  }
-  const make = world.document.createElement;
-  world.document.createElement = (tag) => Object.assign(make(tag), { style: {} });
-  world.document.baseURI = pathToFileURL(`${dir}/`).href;
-  world.document.visibilityState = "visible";
+  world.canvas.style ??= {};
+  world.document = { baseURI: pathToFileURL(`${dir}/`).href, visibilityState: "visible" };
   target(world.document);
   globalThis.document = world.document;
   return world;
@@ -203,10 +198,10 @@ const start = async (settings, options) => {
 // --- Loading -----------------------------------------------------------------
 
 {
-  const { world, game, run, state, clock } = await start({ contexts: ["2d"] });
+  const { world, game, run, state, clock } = await start({});
   check("load: streaming compilation through the generated loader", compiled.streaming === 1 && compiled.whole === 0,
     JSON.stringify(compiled));
-  check("load: the 2D tier when it is the only one", game.presenter.backend === "canvas2d", game.presenter.backend);
+  check("load: presents on the page's canvas", game.presenter.canvas === world.canvas && world.canvas.mode === "webgpu", world.canvas.mode);
   check("load: GAME_INFO holds the game's size", state().GAME_INFO[0] === 320 && state().GAME_INFO[1] === 180,
     `${state().GAME_INFO[0]}x${state().GAME_INFO[1]}`);
 
@@ -370,24 +365,16 @@ const start = async (settings, options) => {
   check("stop: nothing presented after", presented.length === after);
 }
 
-// --- Touch, and a fallback to a fresh canvas --------------------------------
+// --- Touch -------------------------------------------------------------------
 
 {
-  // WebGL 2 fails to compile, so the presenter falls back to 2D on a fresh canvas.
-  const falls = [];
-  const { world, game, run, state } = await start(
-    { contexts: ["webgl2", "2d"], glCompiles: false },
-    { onFallback: (from, to) => falls.push([from, to]) }
-  );
-  check("fallback: reported through onFallback", falls.at(-1)?.join() === "webgl2,canvas2d", JSON.stringify(falls));
-  const fresh = game.presenter.canvas;
-  check("fallback: the presenter's canvas is the page's", world.current === fresh);
-  check("fallback: the listeners are on the fresh canvas", (fresh.listeners.get("keydown") ?? []).length === 1);
+  const { world, game, run, state } = await start({});
+  const canvas = world.canvas;
   const paddle = () => state().BALL[4];
   const touch = (type, x, timeStamp) => {
     const e = { pointerType: "touch", pointerId: 3, clientX: x, clientY: 100, timeStamp, type };
     e.preventDefault = () => (e.prevented = true);
-    fresh.dispatch(type, e);
+    canvas.dispatch(type, e);
     return e;
   };
   const before = paddle();
@@ -404,18 +391,16 @@ const start = async (settings, options) => {
   game.stop();
 }
 
-// --- The WebGL 2 tier, and a mouse --------------------------------------------
+// --- What is uploaded, and a mouse --------------------------------------------
 
 {
-  const { game, run, state } = await start({ contexts: ["webgl2"] });
-  check("webgl2: the tier when WebGPU is missing", game.presenter.backend === "webgl2", game.presenter.backend);
-  const canvas = game.presenter.canvas;
+  const { world, game, run, state } = await start({});
+  const canvas = world.canvas;
   canvas.dispatch("pointermove", { pointerType: "mouse", clientX: 100, clientY: 180 });
   run(1);
   // 640x360 CSS pixels over 320x180: x 100 is frame x 50.
   check("mouse: a move puts the paddle under the pointer", Math.abs(state().BALL[4] - 50) < 1e-9, state().BALL[4]);
-  const gl = canvas.context;
-  check("webgl2: the frame uploaded", gl.calls.some((c) => c[0] === "texSubImage2D" || c[0] === "texImage2D"));
+  check("webgpu: the frame uploaded", world.device.writes.length > 0);
   const made = audio.made;
   audio.failNext = true;
   canvas.dispatch("pointerdown", { pointerType: "mouse", pointerId: 9, button: 0, clientX: 100, clientY: 180 });
@@ -454,7 +439,7 @@ const start = async (settings, options) => {
 // --- A full input ring --------------------------------------------------------
 
 {
-  const { game, run, state } = await start({ contexts: ["2d"] });
+  const { game, run, state } = await start({});
   const canvas = game.presenter.canvas;
   canvas.dispatch("keydown", key("ArrowRight", "ArrowRight"));
   // Presses of keys the starter ignores fill the ring; a step drains it.
@@ -483,7 +468,7 @@ const start = async (settings, options) => {
   wasmType = "application/octet-stream";
   compiled.streaming = 0;
   compiled.whole = 0;
-  const { game } = await start({ contexts: ["2d"] });
+  const { game } = await start({});
   check("load: a server's wrong MIME type falls back to compile", compiled.streaming === 1 && compiled.whole === 1,
     JSON.stringify(compiled));
   game.stop();
@@ -492,7 +477,7 @@ const start = async (settings, options) => {
 
 /** The rejection's message, or null when the start resolved. */
 const refusal = async (url, options) => {
-  const world = makeWorld({ contexts: ["2d"] });
+  const world = makeWorld({});
   installClock();
   try {
     const game = await startGame(world.canvas, url, options);
@@ -532,6 +517,57 @@ const without = (strip) => ({
   check("refuse: a loader without load rejects, saying so", message !== null && message.includes("load(source)"), message);
 }
 
+// --- No GPU, and one that is lost ---------------------------------------------
+
+{
+  const world = makeWorld({ gpu: false });
+  installClock();
+  let error = null;
+  try {
+    await startGame(world.canvas, "game.wasm");
+  } catch (e) {
+    error = e;
+  }
+  check("no WebGPU: the start rejects with the code and reason showGfxHelp reads",
+    error?.code === "no-adapter" && error.reason === "no-webgpu", `${error?.code} ${error?.reason} ${error}`);
+  check("no WebGPU: nothing listens", world.canvas.listeners.size === 0 && windowEvents.listenerCount() === 0);
+}
+{
+  const errors = [];
+  const { world, game, clock } = await start({}, { onError: (e) => errors.push(e.message) });
+  world.device.loseNow("unknown", "fake loss");
+  await new Promise((r) => setTimeout(r, 0));
+  check("lost GPU: reaches onError once", JSON.stringify(errors) === '["nish/page/frame: WebGPU device lost (unknown): fake loss"]',
+    JSON.stringify(errors));
+  check("lost GPU: the game has stopped", game.running === false && clock.pending === null);
+  check("lost GPU: its listeners are gone", [...world.canvas.listeners.values()].every((l) => l.length === 0));
+}
+{
+  // Lost in the microtask between the presenter being ready and startGame
+  // holding it: the sampler is the last thing the presenter makes.
+  const world = makeWorld({ pipelineGated: true });
+  const clock = installClock();
+  const errors = [];
+  const starting = startGame(world.canvas, "game.wasm", { onError: (e) => errors.push(e.message) }).then(
+    () => "started",
+    (e) => e.message
+  );
+  while (world.finishPipeline === null) {
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  const { device } = world;
+  const createSampler = device.createSampler;
+  device.createSampler = (descriptor) => {
+    queueMicrotask(() => device.raise("fake early error"));
+    return createSampler(descriptor);
+  };
+  world.finishPipeline();
+  const message = await starting;
+  check("lost GPU before the game starts: rejects the start, and onError is not called",
+    message === "nish/page/frame: uncaptured WebGPU error: fake early error" && errors.length === 0 && clock.pending === null,
+    `${message} ${JSON.stringify(errors)}`);
+}
+
 // --- Errors, aborts and options -----------------------------------------------
 
 {
@@ -548,7 +584,7 @@ const without = (strip) => ({
       };
     },
   };
-  const { game, clock, run } = await start({ contexts: ["2d"] }, { loader, onError: (e) => errors.push(e) });
+  const { game, clock, run } = await start({}, { loader, onError: (e) => errors.push(e) });
   const canvas = game.presenter.canvas;
   run(2);
   check("error: a throw from step reaches onError once", errors.length === 1 && errors[0].message === "panic in step",
@@ -558,7 +594,7 @@ const without = (strip) => ({
 }
 {
   const controller = new AbortController();
-  const { game, clock } = await start({ contexts: ["2d"] }, { signal: controller.signal });
+  const { game, clock } = await start({}, { signal: controller.signal });
   check("abort: a running game runs until its signal aborts", game.running === true);
   controller.abort();
   check("abort: then it stops", game.running === false && clock.pending === null);
@@ -570,13 +606,27 @@ const without = (strip) => ({
     message);
 }
 {
+  // Aborted while the browser is still answering whether it has a GPU, which it then refuses.
+  const world = makeWorld({});
+  const clock = installClock();
+  const controller = new AbortController();
+  let asked = false;
+  globalThis.navigator.gpu.requestAdapter = async () => {
+    asked = true;
+    controller.abort();
+    return null;
+  };
+  const error = await startGame(world.canvas, "game.wasm", { signal: controller.signal }).then(() => null, (e) => e);
+  check("abort: a start aborted while the GPU is refused rejects with the abort, not the refusal",
+    asked && error?.name === "AbortError" && error.reason === undefined && clock.pending === null, `${asked} ${error}`);
+}
+{
   const before = fetched;
   const bad = [
     await refusal("game.wasm", { stepsPerSecond: 0 }),
     await refusal("game.wasm", { keys: "ArrowLeft" }),
     await refusal("game.wasm", { touch: { zones: [{ x: 0, y: 0, width: 1, height: 1 }] } }),
     await refusal("game.wasm", { onError: "log" }),
-    await refusal("game.wasm", { prefer: "webgl" }),
     await refusal("game.wasm", { seed: 1.5 }),
     await refusal("game.wasm", { sound: true }),
   ];
@@ -588,7 +638,7 @@ const without = (strip) => ({
   check("loader: a module URL not ending in .wasm needs a loader, and says so", message?.includes("loaderUrl") === true, message);
   const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "game-page-"));
   fs.copyFileSync(path.join(dir, "game.wasm"), path.join(elsewhere, "module.bin"));
-  const world = makeWorld({ contexts: ["2d"] });
+  const world = makeWorld({});
   installClock();
   const game = await startGame(world.canvas, pathToFileURL(path.join(elsewhere, "module.bin")), {
     loaderUrl: pathToFileURL(path.join(dir, "game.mjs")),
@@ -653,7 +703,7 @@ const without = (strip) => ({
       };
     },
   };
-  const { game, run } = await start({ contexts: ["2d"] }, {
+  const { game, run } = await start({}, {
     loader,
     maxStepsPerFrame: 1,
     socket: { WebSocket: Socket, url: "wss://page.test/play" },
