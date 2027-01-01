@@ -118,10 +118,10 @@ export class FunctionSig {
    */
   hidden: boolean
   /**
-   * An export no host is offered (`offersToHost` in `src/checker/visibility.ts`): only this
-   * program's modules call it, so it takes `hidden` linkage and a symbol C
-   * cannot spell (`hideFromHost` in `src/checker/generics.ts`). Kept apart
-   * from `hidden`, which also says every caller is unseen and the public
+   * An export no host is offered (`offersToHost` in
+   * `src/checker/visibility.ts`): only this program's modules call it, so it
+   * takes `hidden` linkage and a symbol C cannot spell (`hideFromHost` in
+   * `src/checker/generics.ts`). Kept apart from `hidden`, which also says every caller is unseen and the public
    * `Result` ABI is needed for a function nobody exported.
    */
   programOnly: boolean

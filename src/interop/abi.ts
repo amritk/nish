@@ -162,9 +162,9 @@ export const handedToHost = (opts: Options, program: CheckedProgram, sig: Functi
   // consumer, not a promise to a C host -- wp21-packages.md sections 1 and 4
   // are explicit that a package's artifact rows are a narrowed projection of
   // what an Nish consumer sees, and that the projection is the embedding
-  // program's to choose. So the foreign surface is the root package's, which
-  // and of it the modules the command line names, so that an `export` written
-  // for the program's own files promises a host nothing.
+  // program's to choose. So the foreign surface is the root package's, and
+  // of it the modules the command line names, so that an `export` written for
+  // the program's own files promises a host nothing.
   //
   // Re-exporting a dependency's function from the root package is how it
   // should reach the C ABI, and that needs `export { f } from`, which the
@@ -195,8 +195,8 @@ export const handedToHost = (opts: Options, program: CheckedProgram, sig: Functi
 }
 
 /**
- * Every function of a module `offersToHost` answers yes for that is an external symbol of the final
- * link, in module and source order: exported functions always, non-exported
+ * Every function of a module `offersToHost` answers yes for that is an external
+ * symbol of the final link, in module and source order: exported functions always, non-exported
  * ones unless `--strict-exports` made them `internal`. The entry
  * `export function main` is excluded: it is emitted as `@nish_main` behind the
  * process entry wrapper and is not a library call, and since WP21 S1 a
@@ -1603,7 +1603,8 @@ const cNameClashes = (table: TypeTable, declared: ExternalFunction[]): ExternalF
  *     (`docs/wp18-generics.md` §8, message 9). It has no symbol, so every
  *     sidecar would silently leave it out and a host expecting `identity`
  *     would find nothing. Only the templates of the modules `offersToHost`
- *     answers yes for count, because only their exports are described (`externalFunctions`).
+ *     answers yes for count, because only their exports are described
+ *     (`externalFunctions`).
  *   - **Two functions with one C identifier** (`cNameClashes`), which a header
  *     would declare twice and which would not compile.
  *   - **A discriminated union** in a signature or a field (`refuseUnions`).

@@ -3292,8 +3292,9 @@ export class Compilation {
    * offered (`offersToHost`) is judged too: naming its file on the command line
    * must not be what a policy turns on. One error per refused capability, in
    * the fixed order, spanned at the first call of its witness chain and naming
-   * the whole chain, so the reader sees how the program got there. Nothing here moves a byte of the IR: a
-   * program it accepts is the one the build compiles anyway.
+   * the whole chain, so the reader sees how the program got there. Nothing here
+   * moves a byte of the IR: a program it accepts is the one the build compiles
+   * anyway.
    */
   refuseCapabilities(): void {
     const allow = this.opts.allowCapabilities & this.manifestAllow
