@@ -303,7 +303,7 @@ export const benchSections = async () => {
     // docs/wp38-simd.md §7 S18 measured: the operations of a program, never those
     // of a `std/` module, copied into a program or not, or the `+ 0.0` that stores a
     // key `-0` as `+0`.
-    const { SETS, withFastMath } = await import("../../bench/fast-math.mjs")
+    const { SETS, readRow, verdictsOf, withFastMath } = await import("../../bench/fast-math.mjs")
     const floatIr = (flags) => `declare double @llvm.sqrt.f64(double)
 declare double @llvm.vector.reduce.fadd.v2f64(double, <2 x double>)
 declare <2 x double> @llvm.masked.load.v2f64.p0(ptr, i32, <2 x i1>, <2 x double>)
@@ -335,6 +335,13 @@ entry:
   ret double %2
 }
 
+define internal noundef nonnull align 8 dereferenceable(24) ptr @nish.copied.map(ptr noundef %p, double noundef %x) {
+entry:
+  %0 = fmul double %x, %x
+  store double %0, ptr %p
+  ret ptr %p
+}
+
 define internal noundef double @after(double noundef %x) {
 entry:
   %0 = fmul ${flags}double %x, %x
@@ -357,6 +364,29 @@ entry:
         skip(`bench: llvm-as accepts what fast-math set ${set} writes (no llvm-as)`)
       }
     }
+    // The bar: a float row 10% faster, no row past its band, no row that fails its check.
+    const timed = (name, copy, set) =>
+      readRow(
+        { name },
+        {
+          times: { strict: [100, 110], copy: [copy, 110], R: set === null ? [] : [set, 110] },
+          answers: { strict: "1", copy: "1", R: set === null ? null : "1" },
+        },
+        ["R"]
+      )
+    const barCases = [
+      ["clears", [timed("nbody", 102, 89), timed("sieve", 102, 102)]],
+      ["misses", [timed("nbody", 102, 91)]],
+      ["misses", [timed("sieve", 102, 50)]],
+      ["misses", [timed("nbody", 102, 89), timed("sieve", 102, 103)]],
+      ["misses", [timed("nbody", 102, 89), timed("sieve", 102, null)]],
+    ]
+    const verdicts = barCases.map(([, rows]) => verdictsOf(rows, ["R"])[0])
+    check(
+      "bench: fast-math reads the bar: a float row 10% faster, and no row slower than its band or failing its own check",
+      verdicts.every((text, i) => text.startsWith(`R ${barCases[i][0]} the bar.`)),
+      verdicts.join("\n")
+    )
     const targetLl = caseLl("opt_target_triple")
     if (has("opt") && fs.existsSync(targetLl)) {
       const ir = fs.readFileSync(targetLl, "utf8")

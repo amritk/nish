@@ -84,10 +84,11 @@ const INTRINSIC = new RegExp(
 const PLUS_ZERO = new RegExp(String.raw`^\s*%\S+ = fadd ${FLOAT} \S+, 0\.0+e\+00$`)
 const STD_MODULE = /^source_filename = "std\//m
 // The compiler copies some `std/` code (`std/math.ts`, `std/sort.ts`, a `Map`) into
-// the module that uses it. It names a function by its package, so a `std/` one starts
-// `nish.`, which no name a program declares can: the root package has no prefix.
+// the module that uses it, and names a function by its package, so a `std/` one starts
+// `nish.`. A program's own `class nish` has methods named the same way: they stay
+// strict too, which can only make a set's figure low.
 const FUNCTION = /^define /
-const STD_FUNCTION = /^define [^(]*@"?nish\./
+const STD_FUNCTION = /^define [^@]*@"?nish\./
 
 /** `ir` with `flags` on each operation a shipped emitter would put them on. */
 export const withFastMath = (ir, flags) => {
@@ -356,7 +357,12 @@ const timeRow = (row, builds, options) => {
       }
       const [cmd, ...args] = [...prefix, exe, ...row.argv]
       const t0 = process.hrtime.bigint()
-      const r = spawnSync(cmd, args, { cwd: root, encoding: "utf8" })
+      const r = spawnSync(cmd, args, {
+        cwd: root,
+        encoding: "utf8",
+        timeout: RUN_TIMEOUT_MS,
+        killSignal: "SIGKILL",
+      })
       const ms = Number(process.hrtime.bigint() - t0) / 1e6
       if (r.status > 0 && id in SETS) {
         answers[id] = null
@@ -385,7 +391,7 @@ const percent = (x) => `${(x * 100).toFixed(1)}%`
 const signed = (x) => `${x < 0 ? "-" : "+"}${percent(Math.abs(x))}`
 
 /** One row read: the band, and each set's change at the minimum and the median. */
-const readRow = (row, { times, answers }, sets) => {
+export const readRow = (row, { times, answers }, sets) => {
   const low = (id) => Math.min(...times[id])
   const band = Math.max(
     Math.abs(low("copy") / low("strict") - 1),
@@ -397,6 +403,7 @@ const readRow = (row, { times, answers }, sets) => {
     atMin: low(set) / low("strict") - 1,
     atMedian: medianOf(times[set]) / medianOf(times.strict) - 1,
     min: low(set),
+    median: medianOf(times[set]),
     spread: timeSpread(times[set]),
     gap: answers[set] === answers.strict ? 0 : relativeGap(answers.strict, answers[set] ?? ""),
   }))
@@ -417,25 +424,32 @@ const gapText = (gap) => {
   return gap === 0 ? "same" : gap.toExponential(1)
 }
 
+/** One side's times as a table cell. */
+const timesText = ({ min, median, spread }) => `${min.toFixed(1)}, ${median.toFixed(1)} (${percent(spread)})`
+
 const printTable = (rows, sets) => {
-  const heads = sets.flatMap((s) => [`${s} ms (spread)`, `${s} at min`, `${s} at median`, `${s} answer`])
+  const heads = sets.flatMap((s) => [
+    `${s} ms: min, median (spread)`,
+    `${s} at min`,
+    `${s} at median`,
+    `${s} answer`,
+  ])
   console.log(`| Row | strict ms: min, median (spread) | band | ${heads.join(" | ")} |`)
   console.log(`| --- | --- | --- | ${heads.map(() => "---").join(" | ")} |`)
   for (const r of rows) {
     const cells = r.cells.flatMap((c) =>
       c.failed
         ? ["-", "-", "-", "fails its own check"]
-        : [`${c.min.toFixed(1)} (${percent(c.spread)})`, signed(c.atMin), signed(c.atMedian), gapText(c.gap)]
+        : [timesText(c), signed(c.atMin), signed(c.atMedian), gapText(c.gap)]
     )
-    const strict = `${r.min.toFixed(1)}, ${r.median.toFixed(1)} (${percent(r.spread)})`
-    console.log(`| \`${r.name}\` | ${strict} | ${percent(r.band)} | ${cells.join(" | ")} |`)
+    console.log(`| \`${r.name}\` | ${timesText(r)} | ${percent(r.band)} | ${cells.join(" | ")} |`)
   }
 }
 
 /** The bar, read for each set over `rows`. */
-const printVerdicts = (rows, sets) => {
+export const verdictsOf = (rows, sets) => {
   const floats = new Set(FLOAT_PROGRAMS.flatMap((p) => p.rows.map((r) => r.name)))
-  for (const [i, set] of sets.entries()) {
+  return sets.map((set, i) => {
     const list = (kept) =>
       kept.length === 0 ? "none" : kept.map((r) => `${r.name} ${signed(r.cells[i].atMin)}`).join(", ")
     const timed = rows.filter((r) => !r.cells[i].failed)
@@ -443,11 +457,11 @@ const printVerdicts = (rows, sets) => {
     const faster = timed.filter((r) => floats.has(r.name) && r.cells[i].atMin <= -0.1)
     const slower = timed.filter((r) => r.cells[i].atMin > r.band)
     const verdict = faster.length > 0 && slower.length + failed.length === 0 ? "clears" : "misses"
-    console.log(
+    return (
       `${set} ${verdict} the bar. At least 10% faster: ${list(faster)}. Slower past the band: ${list(slower)}.` +
-        (failed.length > 0 ? ` Fails its own check: ${failed.join(", ")}.` : "")
+      (failed.length > 0 ? ` Fails its own check: ${failed.join(", ")}.` : "")
     )
-  }
+  })
 }
 
 /** Emit each `UNCHANGED` program and fail on one the rewrite would change. */
@@ -503,8 +517,7 @@ const timeAll = async (nish, options) => {
     }
     printTable(rows, options.sets)
     console.log("")
-    printVerdicts(rows, options.sets)
-    console.log("")
+    console.log(`${verdictsOf(rows, options.sets).join("\n")}\n`)
   }
 }
 
