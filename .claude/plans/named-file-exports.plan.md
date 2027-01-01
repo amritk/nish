@@ -56,7 +56,11 @@ The owner decided on [#4383](https://github.com/amritk/nish/issues/4383): *"Name
 
 ## S1 — a host sees only the exports of named files
 
-**Owns:** `src/**`, `tests/**`, `docs/**`, `demos/**`, `.claude/architecture.md`, `runtime/vite.d.ts`, `scripts/build.sh`
+**Owns:** `src/checker/{generics,program,visibility}.ts`, `src/driver/compilation.ts`, `src/interop/abi.ts`, `src/features/fnrefs/fnrefs.ts`, `src/features/handles/handles.ts`, `src/analysis/{panics,ranges,inline-arrays}.ts`, `src/codegen/emit.ts`, `tests/suite/{link,wasm}.js`, `tests/interop/header-structs/**`, `tests/interop/header-handles/**`, `tests/rust/check.js`, `tests/link/named_files_*/**`, `tests/link/{ffi_handle_sidecar,json_check_threads,reject_header_handle_typedef_name}/**`, `tests/link/fnref_host_export_hint*/**`, `tests/link/{argv_import,fnarg_private,generic_constraint_import,generic_constraint_import_back,generic_import,generic_import_chain,generic_import_inferred,generic_method_import,generic_two_importers,module_private_mixed,strict}/expected.ir`, `tests/nish-cmp/named-files.js`, `docs/LANGUAGE.md`, `docs/AI.md`, `docs/ARCHITECTURE.md`, `docs/FAQ.md`, `docs/guide/using-nish/{building-a-library,interop,cli,rust}.md`, `docs/guide/language/{function-references,modules,errors}.md`, `docs/wp57-module-scoped-names.md`, `docs/wp21-packages.md`, `docs/wp51-function-references.md`, `docs/wp50-wasm-host.md`, `docs/security/wasm-host.md`, `runtime/vite.d.ts`, `scripts/build.sh`
+
+**Shared (append-only):** `tests/run.js`, `tests/suite/sections.js`, `tests/suite/harness.js`, `scripts/shard-costs.mjs`, `tests/shard-costs.json`, `tests/section-reads.json`, `scripts/long-paragraphs.txt`
+
+**Generated:** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` with its routes in `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/site/break/**`, `demos/**`
 
 **Starts after** [#4409](https://github.com/amritk/nish/pull/4409) has merged. It adds `handedToHost` to `src/interop/abi.ts`, the test the sidecars and the `wasm-host` export list share, and this stage changes that function. If #4409 is closed instead, make the same change in `externalFunctions`; the `wasm-host` export list then follows by itself, because it skips `hidden` definitions.
 
@@ -138,6 +142,7 @@ Each of these calls, from C or JavaScript, an export of a file its build does no
 | `tests/link/ffi_handle_sidecar` (`c/probe.c` calls `openStack`, `twice`, `depth`) | `stack.ts`, in `args` |
 | `tests/link/json_check_threads` (`c/threads.c` calls `decodeRound`) | `rows.ts`, in `args` |
 | the `nested` and `summed` loader cases in `tests/suite/wasm.js` | `shout.ts`, `total.ts` |
+| `tests/rust/spelling` in `checkHosts` of `tests/rust/check.js` (`host.rs` calls `openCord`) | `cord.ts` |
 
 `buildLibrary` in `tests/suite/link.js` takes one source; the two header directories need it to take more. `tests/link/reject_header_handle_typedef_name` expects a refusal about a second file, and names it in `args`. This list came from reading the C and JavaScript of each fixture, so treat a link error for a missing symbol elsewhere as one more row, not as a fault in the rule.
 
@@ -171,6 +176,8 @@ A closed-world check: `node tests/nish-cmp.js` reports no difference for a `--li
 | --- | --- |
 | `docs/LANGUAGE.md`, "What `export` promises depends on the build" | the rule above; also the C library names rule, "A reference does not cross to a host", and the wording near `memory`, `layout` and `views` |
 | `docs/guide/using-nish/building-a-library.md`, `interop.md`, `cli.md` | which exports a host gets, and naming a second file; `interop.md`'s handle advice says a C header needs the handle's file named |
+| `docs/guide/using-nish/rust.md` | its opening line says the entry's exports are what Rust can call: make it the exports of every named file |
+| `docs/FAQ.md` | the answer that every exported scalar function is callable directly means a named file's |
 | `docs/guide/language/function-references.md`, `modules.md` | an export of an unnamed file is internal |
 | `docs/guide/language/errors.md` | "a host calls it" means an export of a named file, so a guard in another file can be its callers' to prove |
 | `docs/AI.md` | the same rules |
@@ -211,5 +218,5 @@ Subject `feat(interop)!: a host sees only the exports of the files a build names
 - Relaxing NL3024 for two such exports of one name.
 - `export { f } from`, and any flag or `package.json` field that lists exports.
 - `--profile wasm`'s `--export-all`.
-- `--emit-rust` ([#4360](https://github.com/amritk/nish/pull/4360), open). It lists functions through `externalFunctions`, so it follows the rule. If it merges first, its multi-file fixtures are checked as the table above is.
+- `--emit-rust` ([#4360](https://github.com/amritk/nish/pull/4360), merged) needs no change of its own in `src/`: it lists functions through `externalFunctions`, handles through `headerHandles` and layouts through `headerLayouts`, so it follows the rule. Its one fixture that calls an unnamed file is in the table above.
 - WP97 S12 ([`wp97-web-frameworks.plan.md`](./wp97-web-frameworks.plan.md)) also edits `hostVisible` and `refuseHostReferences`, for a store class exported by a page's entry. The entry is always named, so the two rules do not meet; whichever stage lands second merges `main` first.
