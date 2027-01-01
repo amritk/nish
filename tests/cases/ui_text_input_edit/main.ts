@@ -405,6 +405,13 @@ const bounding = (w: World): void => {
   f.insert('a text of seventy bytes, which takes more than three quarters of them.')
   w.t.ok('one that fits is kept, however large', f.undo())
   w.t.ok('without what was before it', !f.undo())
+  // Each Backspace is a step of 33 bytes, and one undo takes them back together.
+  f.insert('abcd')
+  w.key(KEY_BACKSPACE, 0)
+  w.key(KEY_BACKSPACE, 0)
+  w.key(KEY_BACKSPACE, 0)
+  w.t.ok('nor is one of several steps cut short', f.undo())
+  w.t.ok('which also leaves nothing before it', !f.undo())
   f.insert('a')
   f.undoBytes(0)
   w.t.ok('and with no bytes nothing is', !f.undo())

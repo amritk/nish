@@ -6,9 +6,10 @@
 // back out of the system's clipboard.
 import { App, runApp } from "nish/gfx"
 import { Camera2D, SpriteBatch } from "nish/gfx/sprite"
-import { Rt, Text } from "nish/signals"
+import { Rt, Store, Text } from "nish/signals"
+import { KEY_CHAR } from "nish/term"
 import { UiApp } from "nish/ui/app"
-import { makeUi } from "nish/ui/node"
+import { makeUi, Ui } from "nish/ui/node"
 import { TextInput, textInput } from "nish/ui/text-input"
 
 /** An SDL_Event of a key, a typed text or a composition: 128 bytes. */
@@ -74,6 +75,19 @@ const APPS = new Array<UiApp | null>(1)
 const TEXTS = new Array<Text | null>(2)
 const INPUTS = new Array<TextInput | null>(2)
 
+const STORES = new Array<Store<Ui> | null>(1)
+const updateStores = (_rt: Rt, n: i32): boolean => STORES[0]?.update(n) ?? false
+
+/** Prints the key of a character, which a page would not say, and keeps it from the field. */
+const hear = (ui: Ui): void => {
+  const { event } = ui
+  if (event.key === KEY_CHAR && event.modifiers === 0) {
+    console.log(`key ${event.code}`)
+    return
+  }
+  event.pass()
+}
+
 const push = (kind: u32, what: u64, start: u32, length: u32): void => {
   const event = new RawEvent()
   event.kind = kind
@@ -124,12 +138,28 @@ const sayClipboard = (text: string): void => {
   console.log(`clipboard ${text} ${SDL_strcmp(SDL_GetClipboardText(), text) === 0}`)
 }
 
-/** A text of one byte more than GFX_CLIPBOARD_BYTES. */
-const longText = (): string => {
-  const bytes = new Array<u8>(65537)
+/** Prints how many bytes each field has. */
+const sayBytes = (step: string): void => {
+  const first: Text | null = TEXTS[0]
+  const second: Text | null = TEXTS[1]
+  if (first !== null && second !== null) {
+    console.log(`${step} has ${first.ref.peek().toStr().length} and ${second.ref.peek().toStr().length} bytes`)
+  }
+}
+
+const longText = (length: i32): string => {
+  const bytes = new Array<u8>(length)
   bytes.fill(120)
   return String.fromBytes(bytes, 0, toI32(bytes.length))
 }
+
+/** One byte more than GFX_CLIPBOARD_BYTES. */
+const TOO_LONG: i32 = 65537
+/**
+ * This many typed texts of 250 bytes leave GFX_TEXT_RING no room for the longest
+ * paste. nish-gfx.c takes 64 events at a time, and 16,384 bytes of text in them.
+ */
+const CROWD: i32 = 132
 
 const findWindow = (): void => {
   let id: u32 = 1
@@ -164,7 +194,7 @@ const play = (step: i32): void => {
     paste()
   } else if (step === 7) {
     say("pasted")
-    SDL_SetClipboardText(longText())
+    SDL_SetClipboardText(longText(TOO_LONG))
     paste()
   } else if (step === 8) {
     say("refused")
@@ -193,10 +223,35 @@ const play = (step: i32): void => {
     // The next window, with the field that had the focus in the last one.
     findWindow()
     say("reopened")
+    press(30, 33, 0)
     type("!")
   } else if (step === 14) {
     say("typed again")
+    SDL_SetClipboardText(longText(TOO_LONG - 1))
+    paste()
+  } else if (step === 15) {
+    // The paste found the ring full, and the Tab was read before it was tried again.
+    sayBytes("crowded")
+    paste()
+  } else if (step === 16) {
+    sayBytes("delayed")
     push(SDL_EVENT_QUIT, 0, 0, 0)
+  }
+}
+
+/**
+ * Plays what has to come in the turn that answers the paste of step 14 or 15:
+ * the frame that was just drawn took the key and asked for the clipboard.
+ */
+const crowd = (): void => {
+  const first = TURNS[0] === 14 * FRAMES + 1
+  if (first || TURNS[0] === 15 * FRAMES + 1) {
+    for (let i: i32 = 0; i < CROWD; i++) {
+      type(longText(250))
+    }
+  }
+  if (first) {
+    tab()
   }
 }
 
@@ -212,6 +267,7 @@ const draw = (alpha: f64): void => {
   if (TURNS[0] % FRAMES === 0) {
     play(TURNS[0] / FRAMES)
   }
+  crowd()
 }
 
 /**
@@ -223,6 +279,8 @@ export const main = (): i32 => {
   const rt = new Rt()
   const ui = makeUi(rt)
   const page = ui.column()
+  const store = new Store<Ui>(rt, rt.addStore(updateStores))
+  STORES[0] = store
   for (let i: i32 = 0; i < 2; i++) {
     const text = new Text(rt, "")
     const field = textInput(ui, text)
@@ -230,7 +288,7 @@ export const main = (): i32 => {
     if (i === 1) {
       field.password()
     }
-    page.child(field.node)
+    page.child(field.node.onKey(store.handler(ui, hear)))
     TEXTS[i] = text
     INPUTS[i] = field
   }

@@ -81,7 +81,9 @@ with A, C, X, V, Z and Y selects all, copies, cuts, pastes, undoes and does agai
 A key the field has no use for goes on to the node it is in: Tab, Escape, and on one line
 Enter, Up, Down and the Page keys. With several lines, Up in the first row goes to the start
 of the text and Down in the last to its end, and only from there do they go on. An `onKey`
-on `TextInput.node` gets these keys first. What is typed comes as text, not as a key.
+on `TextInput.node` gets these keys first. In a window it also gets the key of each
+character that is typed, and in a browser it does not. The character itself comes as text
+on both, so an `onKey` that keeps the key does not keep the character out.
 
 <scalar-detail title="Text that comes from outside is cleaned">
 
@@ -171,7 +173,7 @@ class TextInput
 | `readonly anchor: Signal<i32>` | Where the selection starts. It is where the cursor is when nothing is selected. |
 | `readonly cursor: Signal<i32>` | The byte the cursor is before. |
 | `readonly label: UiNode` | The text in it. Give it a `font`, a `fontSize` or a `color` of its own. |
-| `readonly node: UiNode` | The field, to put in a tree. Give it its size, and an `onKey` for a key it should not have, such as Enter to send what was typed. No `onKey` hears of the characters. The pointer handlers on it are its own. |
+| `readonly node: UiNode` | The field, to put in a tree. Give it its size, and an `onKey` for a key it should not have, such as Enter to send what was typed. It hears of typed characters in a window only, so test which key it is and `pass` the others. The pointer handlers are its own. |
 | `readonly scroll: Signal<f64>` | How many pixels the text is moved: to the left on one line, and up on several. |
 | `insert(text: string): boolean` | Puts text where the cursor is, in place of the selection, as a paste does. |
 | `multiline(): TextInput` | Makes it a field of several lines. A line that is too long goes on below, Enter starts a new one, and the field is as high as its text until you give it a `height`. |

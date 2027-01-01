@@ -39,6 +39,12 @@ PASS  until it is done
 PASS  or until the program ends it
 PASS  or types over it
 PASS  in the box of a page too
+PASS  on a page a program hears no key for a character
+PASS  in a window it does
+PASS  and for a space
+PASS  and each is typed once
+PASS  a program can keep the key
+PASS  and the character is typed all the same
 PASS  a composition longer than the box is all in the text
 PASS  and the keys are the field's again
 PASS  the text is what the box has
@@ -65,6 +71,8 @@ PASS  or later
 PASS  a paste after a Tab is asked for
 PASS  by the field that has the focus
 PASS  which is the first
+PASS  what was asked for one text does not come to the next
+PASS  though the field has the focus
 PASS  a field that lost the focus asks for nothing when it has it again
 PASS  a paste of 64 KiB is taken
 PASS  whole
@@ -112,6 +120,7 @@ PASS  a line break is a space there too
 PASS  and the box gets what the text has
 PASS  an edit of what the box had before is dropped
 PASS  the host is told when there is none
+PASS  a field whose text is gone can lose the focus
 PASS  the box has a part of a long text
 PASS  from its start
 PASS  which moves with the cursor
@@ -127,4 +136,4 @@ PASS  and so is one after the program set the cursor past the end
 PASS  the cursor after two characters
 PASS  without one it is at the end
 PASS  and never past it
-ui_text_input_outside: 129 passed, 0 failed, 0 skipped
+ui_text_input_outside: 138 passed, 0 failed, 0 skipped

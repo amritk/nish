@@ -35,7 +35,9 @@
  * A key the field has no use for goes on to the node it is in: Tab, Escape, and on one line
  * Enter, Up, Down and the Page keys. With several lines, Up in the first row goes to the start
  * of the text and Down in the last to its end, and only from there do they go on. An `onKey`
- * on `TextInput.node` gets these keys first. What is typed comes as text, not as a key.
+ * on `TextInput.node` gets these keys first. In a window it also gets the key of each
+ * character that is typed, and in a browser it does not. The character itself comes as text
+ * on both, so an `onKey` that keeps the key does not keep the character out.
  *
  * **Text that comes from outside is cleaned**, whether it is typed, pasted or composed. A
  * control character other than a tab or a line feed is dropped, a carriage return is a line
@@ -551,7 +553,8 @@ const markOf = (ui: Ui): UiNode => ui.row().absolute().left(0).top(0).opacity(0)
 export class TextInput {
   /**
    * The field, to put in a tree. Give it its size, and an `onKey` for a key it should not
-   * have, such as Enter to send what was typed. No `onKey` hears of the characters. The pointer handlers on it are its own.
+   * have, such as Enter to send what was typed. It hears of typed characters in a window
+   * only, so test which key it is and `pass` the others. The pointer handlers are its own.
    */
   readonly node: UiNode
   /** The text in it. Give it a `font`, a `fontSize` or a `color` of its own. */
@@ -855,10 +858,6 @@ export class TextInput {
   /** @internal */
   sync(): void {
     const { value } = this
-    // A field can lose the focus after the program disposed of its text.
-    if (!value.ref.live()) {
-      return
-    }
     if (value.edits !== this.seen) {
       this.log.clear()
       this.own()

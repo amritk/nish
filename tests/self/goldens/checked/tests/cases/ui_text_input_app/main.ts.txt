@@ -20478,20 +20478,19 @@ function TextInput.redraw(this: TextInput): void -> @nish.TextInput.redraw [expo
 function TextInput.sync(this: TextInput): void -> @nish.TextInput.sync [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish._________std_ui_text_input$.Log.clear
-  calls: nish.Ref$$TextBuf.live nish.Ref$$TextBuf.peek nish.Signal$i32.peek nish.TextInput.own nish.TextInput.put nish._________std_ui_text_input$.Log.clear nish.cutOf
+  calls: nish.Ref$$TextBuf.peek nish.Signal$i32.peek nish.TextInput.own nish.TextInput.put nish._________std_ui_text_input$.Log.clear nish.cutOf
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.TextInput.own#0 nish.TextInput.put#0
   stackSites=0 stackLocals=0
   local +0:11 value: Text (const)
-  callee +2:10 Ref<TextBuf>.live -> @nish.Ref$$TextBuf.live
-  callee +6:7 Log.clear -> @nish._________std_ui_text_input$.Log.clear
-  callee +7:7 TextInput.own -> @nish.TextInput.own
-  local +9:11 text: TextBuf (const)
-  callee +9:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
-  callee +10:5 TextInput.put -> @nish.TextInput.put
-  callee +10:14 cutOf -> @nish.cutOf
-  callee +10:26 Signal<i32>.peek -> @nish.Signal$i32.peek
-  callee +10:47 cutOf -> @nish.cutOf
-  callee +10:59 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +2:7 Log.clear -> @nish._________std_ui_text_input$.Log.clear
+  callee +3:7 TextInput.own -> @nish.TextInput.own
+  local +5:11 text: TextBuf (const)
+  callee +5:18 Ref<TextBuf>.peek -> @nish.Ref$$TextBuf.peek
+  callee +6:5 TextInput.put -> @nish.TextInput.put
+  callee +6:14 cutOf -> @nish.cutOf
+  callee +6:26 Signal<i32>.peek -> @nish.Signal$i32.peek
+  callee +6:47 cutOf -> @nish.cutOf
+  callee +6:59 Signal<i32>.peek -> @nish.Signal$i32.peek
 function TextInput.own(this: TextInput): void -> @nish.TextInput.own [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

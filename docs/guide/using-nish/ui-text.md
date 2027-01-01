@@ -189,8 +189,7 @@ scrolls the text of the field, or what the field is in when there is no more tex
 
 The field passes on what it has no use for: Tab and Escape, and on one line also Enter, Up,
 Down, Page Up and Page Down. Set `onKey` on `field.node` to get each key before the field
-does, and call `pass()` for those you leave to it. A typed character comes as text and not
-as a key, so `onKey` does not hear of it. This field sends its text on Enter:
+does, and call `pass()` for those you leave to it. This field sends its text on Enter:
 
 <!-- nish:ok -->
 ```ts send.ts
@@ -250,6 +249,10 @@ $ nish run send.ts
 sent: hello
 left: ""
 ```
+
+Test which key it is, as `send` does. In a window, `onKey` also hears the key of each character
+that is typed: `KEY_CHAR`, or `KEY_SPACE` for a space. In a browser it does not. The character
+comes as text on both, so keeping its key does not keep it out of the field.
 
 ### Copy, paste and passwords
 

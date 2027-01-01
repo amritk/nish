@@ -188,11 +188,22 @@ const WINDOW_LINES = [
   "back [one two] 7-7 [pw] 0-2 on true at 91,12",
   // The next window of the same program, with the field that still had the focus.
   "reopened [one two] 7-7 [pw] 0-2 on true at 91,12",
+  "key 33",
   "typed again [one two!] 8-8 [pw] 0-2 on true at 103,12",
 ]
 
+// What it prints of a paste of 65,536 bytes that finds 33,000 typed ones in the
+// ring. First a Tab moves the focus before the paste is tried again, so neither
+// field gets it. Then nothing does, and the field gets what was typed (in place
+// of "pw", which is selected) and the paste after it.
+const CROWDED_LINES = ["crowded has 33008 and 2 bytes", "delayed has 33008 and 98536 bytes"]
+
 /** The lines the program printed: xvfb-run sends stderr to stdout, so a driver's warning can be among them. */
-const windowLines = (out) => out.split("\n").filter((line) => / on (true|false) at |^clipboard /.test(line))
+const linesLike = (out, pattern) =>
+  out
+    .split("\n")
+    .filter((line) => pattern.test(line))
+    .join("\n")
 
 /** tests/gfx/text-native.ts in a window under Xvfb, with SDL's own events and the system's clipboard. */
 const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
@@ -228,7 +239,13 @@ const windowChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
   }
   check(
     "gfx text: in a window under Xvfb, a field takes what is typed, composed and pasted, one byte over 65,536 is refused, a password typed right after the Tab goes to its own field and never to the clipboard, and nothing is heard once the focus is gone",
-    ran.status === 0 && windowLines(ran.stdout).join("\n") === WINDOW_LINES.join("\n"),
+    ran.status === 0 &&
+      linesLike(ran.stdout, / on (true|false) at |^clipboard |^key /) === WINDOW_LINES.join("\n"),
+    shown(ran)
+  )
+  check(
+    "gfx text: in a window under Xvfb, a paste that finds the ring full comes to the field that asked when there is room, and not to the next field when a Tab was read first",
+    ran.status === 0 && linesLike(ran.stdout, / has \d+ and \d+ bytes$/) === CROWDED_LINES.join("\n"),
     shown(ran)
   )
 }

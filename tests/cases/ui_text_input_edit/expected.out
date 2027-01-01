@@ -51,6 +51,8 @@ PASS  and has forgotten the oldest
 PASS  a change that is larger than all of it is not kept
 PASS  one that fits is kept, however large
 PASS  without what was before it
+PASS  nor is one of several steps cut short
+PASS  which also leaves nothing before it
 PASS  and with no bytes nothing is
 PASS  then or later
 PASS  four words are taken back
@@ -120,4 +122,4 @@ PASS  a long run of typing can be taken back
 PASS  and one undo leaves the first 256 bytes of it
 PASS  which the next one takes
 PASS  and nothing is left
-ui_text_input_edit: 122 passed, 0 failed, 0 skipped
+ui_text_input_edit: 124 passed, 0 failed, 0 skipped

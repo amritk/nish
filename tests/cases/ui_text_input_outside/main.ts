@@ -1,6 +1,6 @@
 // What reaches a text field from outside the program: what an input method composes, what is
 // pasted, and what the text box of a page says. Each may be anything.
-import { Rt, Scope, Signal, Store, signal } from 'nish/signals'
+import { Rt, Scope, Signal, Store, Text, signal } from 'nish/signals'
 import {
   ACTION_PRESS,
   KEY_BACKSPACE,
@@ -9,6 +9,7 @@ import {
   KEY_ESCAPE,
   KEY_HOME,
   KEY_LEFT,
+  KEY_SPACE,
   KEY_TAB,
   MOD_CTRL,
   MOD_SHIFT,
@@ -40,7 +41,7 @@ import {
   gfxSetClipboard,
 } from 'nish/gfx/text'
 import { Ui, makeUi } from 'nish/ui/node'
-import { TextInput, typeText } from 'nish/ui/text-input'
+import { TextInput, textInput, typeText } from 'nish/ui/text-input'
 import { World, bytesOf } from '../ui_text_input_edit/world'
 
 const ZERO: i32 = 0
@@ -155,6 +156,10 @@ const hearKey = (k: Keys): void => {
   k.ui.event.pass()
 }
 
+const keepKey = (k: Keys): void => {
+  k.heard.set(k.heard.peek() + 1)
+}
+
 // A program that sends a message on Enter must not send one that is half made.
 const heardByProgram = (w: World): void => {
   const { ui } = w
@@ -189,6 +194,34 @@ const heardByProgram = (w: World): void => {
   f.undo()
   w.key(KEY_ENTER, 0)
   w.t.eqI32('in the box of a page too', heard.peek(), 5)
+}
+
+// A native window says each key and then what it typed. A page says only what was typed.
+const heardInWindow = (w: World): void => {
+  const { ui } = w
+  const keys = new Store<Keys>(ui.rt, ui.rt.addStore(updateKeys))
+  KEYS[0] = keys
+  const passed = signal(ui.rt, ZERO)
+  const f = w.field('', 0, 200)
+  f.node.onKey(keys.handler(new Keys(ui, passed), hearKey))
+  w.focus(f)
+  w.type('a')
+  w.t.eqI32('on a page a program hears no key for a character', passed.peek(), 0)
+  w.input.key(KEY_CHAR, 98, 0, ACTION_PRESS)
+  w.type('b')
+  w.t.eqI32('in a window it does', passed.peek(), 1)
+  w.input.key(KEY_SPACE, 0, 0, ACTION_PRESS)
+  w.type(' ')
+  w.t.eqI32('and for a space', passed.peek(), 2)
+  w.is('and each is typed once', f, 'ab |')
+  const kept = signal(ui.rt, ZERO)
+  const g = w.field('', 100, 200)
+  g.node.onKey(keys.handler(new Keys(ui, kept), keepKey))
+  w.focus(g)
+  w.input.key(KEY_CHAR, 99, 0, ACTION_PRESS)
+  w.type('c')
+  w.t.eqI32('a program can keep the key', kept.peek(), 1)
+  w.is('and the character is typed all the same', g, 'c|')
 }
 
 // Something that types a name, a Tab and a password sends it all at once, and a slow frame reads it so.
@@ -322,6 +355,12 @@ const pastedAway = (w: World): void => {
   t.ok('a paste after a Tab is asked for', GFX_TEXT[GFX_TEXT_ASKS] !== asks)
   t.eqI32('by the field that has the focus', GFX_TEXT[GFX_TEXT_ASKER], GFX_TEXT[GFX_TEXT_ON])
   t.ok('which is the first', f.node.states().focused.get())
+  const shown = GFX_TEXT[GFX_TEXT_ASKS]
+  w.input.key(KEY_CHAR, 118, MOD_CTRL, ACTION_PRESS)
+  f.show(new Text(w.ui.rt, 'next'))
+  w.draw()
+  t.eqI32('what was asked for one text does not come to the next', GFX_TEXT[GFX_TEXT_ASKS], shown)
+  t.ok('though the field has the focus', f.node.states().focused.get())
   const again = GFX_TEXT[GFX_TEXT_ASKS]
   w.input.key(KEY_CHAR, 118, MOD_CTRL, ACTION_PRESS)
   w.input.focus.blur()
@@ -481,6 +520,21 @@ const boxed = (w: World): void => {
   t.eqI32('the host is told when there is none', GFX_TEXT[GFX_TEXT_ON], 0)
 }
 
+// A program can dispose of what a field shows before the field is told that it lost the focus.
+const textDisposed = (w: World): void => {
+  const scope = new Scope(w.ui.rt)
+  scope.enter()
+  const text = new Text(w.ui.rt, 'gone')
+  scope.leave()
+  const f = textInput(w.ui, text)
+  w.root.child(f.node.absolute().left(0).top(0).width(200))
+  w.focus(f)
+  scope.dispose()
+  w.input.focus.blur()
+  w.draw()
+  w.t.ok('a field whose text is gone can lose the focus', !f.node.states().focused.get())
+}
+
 const windowed = (w: World): void => {
   const { t } = w
   const f = w.field('', 0, 200)
@@ -558,6 +612,7 @@ export const main = (): i32 => {
   typedAtOnce(new World(t, makeUi(new Rt())))
   composedAway(new World(t, makeUi(new Rt())))
   heardByProgram(new World(t, makeUi(new Rt())))
+  heardInWindow(new World(t, makeUi(new Rt())))
   composedTooLong(new World(t, makeUi(new Rt())))
   pageComposing(new World(t, makeUi(new Rt())))
   pasting(new World(t, makeUi(new Rt())))
@@ -568,6 +623,7 @@ export const main = (): i32 => {
   secret(new World(t, makeUi(new Rt())))
   reopened(new World(t, makeUi(new Rt())))
   boxed(new World(t, makeUi(new Rt())))
+  textDisposed(new World(t, makeUi(new Rt())))
   windowed(new World(t, makeUi(new Rt())))
   counted(t)
   return t.done()
