@@ -3,7 +3,24 @@
 **Status: stages 1 and 2 have shipped. One of stage 2's 15 gate cases,
 periodic K=2, is slower than the hand program, and a repeat run put another,
 strategy K=16, 0.6% over it; the owner accepted both
-([§8](#the-stage-2-gate-measured)). Stage 3 is not built.** This note
+([§8](#the-stage-2-gate-measured)). Stage 3 was built as a prototype, missed
+its gate on 9 of 10 cases and has not landed: a stored `Dyn<I>` stays refused
+(NL2935).**
+
+- **Shipped:** `Dyn<I>` in a local, a parameter and a return, and the idiom for
+  it in [AI.md](AI.md) and [the guide](guide/language/dynamic-dispatch.md).
+- **Measured for stage 3**, by [PR #4623](https://github.com/amritk/nish/pull/4623),
+  which is not merged: nine interleaved rounds on one pinned core of a four-core
+  Intel Xeon (2.30 GHz), the ten array rows against the hand program, each with
+  its own A-vs-A band. The tagged word (§2.3) is 1.204x in geomean and 2.283x at
+  worst, and misses 9 of 10. The thin pointer (§11) is 1.242x and 3.056x, and
+  misses 5 of 10.
+- **Still refused:** a `Dyn<I>` in a field, an array, a `Map`, a `Result` or a
+  `| null` (NL2935), and a class that implements an interface its module
+  imports (NL2079), which [#1987](https://github.com/amritk/nish/issues/1987)
+  tracks outside this work package.
+
+This note
 recommends a construct in four stages; stages 2 and 3 are each gated on their
 own build's timing (§8, §9). The programs it measured before the build live
 in §12 and were not committed; stage 2's gate programs are in
