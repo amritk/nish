@@ -122,6 +122,8 @@ past-eight = ff81feffff07
 wrap = 1f8080808010
 zero-run = 1f8080808080
 one-after = 1f808080808001
+five-flag = 1f8080808081
+five-flag-zero = 1f808080808100
 ~~~
 
 # Huffman-Coded Strings {#huffman}
@@ -194,6 +196,11 @@ eos-codes = fffffffc0000
 eos-valid = fffffffc1f
 eos-long = ffffffffffffff
 eos-twice = ffffffffffffffff
+two-bits = 00000001
+four-bits = 000007
+five-bits = 000000000f
+six-bits = 002f
+seven-high = 0000007d
 ~~~
 
 # Out of Scope
@@ -286,6 +293,8 @@ are this document's.
 | INT-ZERO-RUN-END | `hpackDecodeInteger(zero-run = 1f8080808080, 0, 6, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | five octets after the prefix that add nothing, each with its continuation flag set, where the window ends |
 | INT-ZERO-RUN | `hpackDecodeInteger(zeros = 1f808080808000, 0, 7, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | 31 in six octets after the prefix |
 | INT-ONE-AFTER | `hpackDecodeInteger(one-after = 1f808080808001, 0, 7, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | a sixth octet after the prefix that adds 2^35 |
+| INT-FIVE-FLAG-END | `hpackDecodeInteger(five-flag = 1f8080808081, 0, 6, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | 2^28+31 in five octets after the prefix, the fifth with its continuation flag set, where the window ends |
+| INT-FIVE-FLAG | `hpackDecodeInteger(five-flag-zero = 1f808080808100, 0, 7, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | the same, then an octet that adds nothing |
 | INT-PREFIX-0 | `hpackDecodeInteger(small = 0a, 0, 1, 0)` | `-11` | R-INTEGER-ARGUMENT, R-PREFIX-SIZE | {{refused-integers}} | a prefix of 0 bits |
 | INT-PREFIX-9 | `hpackDecodeInteger(small = 0a, 0, 1, 9)` | `-11` | R-INTEGER-ARGUMENT, R-PREFIX-SIZE | {{refused-integers}} | a prefix of 9 bits |
 | INT-PREFIX-NEGATIVE | `hpackDecodeInteger(small = 0a, 0, 1, -1)` | `-11` | R-INTEGER-ARGUMENT, R-PREFIX-SIZE | {{refused-integers}} | a prefix of -1 bits |
@@ -328,6 +337,11 @@ are this document's.
 | HUF-PADDING-ZERO-MIDDLE | `hpackHuffmanDecode(one-zero-one = 1d, 0, 1, [])` | `-4` | R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS | {{refused-strings}} | a 5-bit code and a padding whose middle bit is 0 |
 | HUF-PADDING-1-ZERO | `hpackHuffmanDecode(one-bit = 0000, 0, 2, [])` | `-4` | R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS | {{refused-strings}} | three 5-bit codes and a padding of one 0 |
 | HUF-PADDING-7-ZERO | `hpackHuffmanDecode(seven-bits = 0000007e, 0, 4, [])` | `-4` | R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS | {{refused-strings}} | five 5-bit codes and a padding of 7 bits whose last is 0 |
+| HUF-PADDING-2-ZERO | `hpackHuffmanDecode(two-bits = 00000001, 0, 4, [])` | `-4` | R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS | {{refused-strings}} | six 5-bit codes and a padding of 2 bits whose first is 0 |
+| HUF-PADDING-4-ZERO | `hpackHuffmanDecode(four-bits = 000007, 0, 3, [])` | `-4` | R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS | {{refused-strings}} | four 5-bit codes and a padding of 4 bits whose first is 0 |
+| HUF-PADDING-5-ZERO | `hpackHuffmanDecode(five-bits = 000000000f, 0, 5, [])` | `-4` | R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS | {{refused-strings}} | seven 5-bit codes and a padding of 5 bits whose first is 0 |
+| HUF-PADDING-6-ZERO | `hpackHuffmanDecode(six-bits = 002f, 0, 2, [])` | `-4` | R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS | {{refused-strings}} | two 5-bit codes and a padding of 6 bits whose second is 0, as no code of Appendix B leaves the first 0 |
+| HUF-PADDING-7-ZERO-HIGH | `hpackHuffmanDecode(seven-high = 0000007d, 0, 4, [])` | `-4` | R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS | {{refused-strings}} | five 5-bit codes and a padding of 7 bits whose sixth is 0, the first that no code of Appendix B takes |
 | HUF-EOS | `hpackHuffmanDecode(eos = fffffffc, 0, 4, [])` | `-5` | R-HUFFMAN-EOS-REFUSED, R-EOS | {{refused-strings}} | the EOS symbol and two zero bits |
 | HUF-EOS-ONES | `hpackHuffmanDecode(eos-ones = ffffffff, 0, 4, [])` | `-5` | R-HUFFMAN-EOS-REFUSED, R-EOS | {{refused-strings}} | the EOS symbol and two ones |
 | HUF-EOS-AFTER | `hpackHuffmanDecode(eos-after = 1fffffffff, 0, 5, [])` | `-5` | R-HUFFMAN-EOS-REFUSED, R-EOS | {{refused-strings}} | the EOS symbol after a 5-bit code |

@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 9e75c62f9878cab2f568badcbf7cd5af95f7aca260a8f354e5396ad75a9fe29a
+// vector-contract-sha256: 76aa616cb41f413a4aef03f7287320e011a4af837dba146406d6d1f7aff5268e
 
 import { Suite } from "nish/testing";
 import { HpackCursor, HpackHuffman, hpackDecodeInteger, hpackHuffmanDecode } from "nish/net/hpack";
@@ -1072,6 +1072,50 @@ const clause_INT_ONE_AFTER = (t: Suite): boolean => {
 };
 
 /**
+ * 2^28+31 in five octets after the prefix, the fifth with its continuation flag set, where the window ends
+ *
+ * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
+ *   value above 2^31-1, and when the fifth octet after the prefix still has
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
+ *
+ * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
+ *   Integer encodings that exceed implementation limits -- in value or octet
+ *   length -- MUST be treated as decoding errors.
+ */
+const clause_INT_FIVE_FLAG_END = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f8080808081"), 0, 6);
+  if (obj_c === null) {
+    return t.fail("[INT-FIVE-FLAG-END] 2^28+31 in five octets after the prefix, the fifth with its continuation flag set, where the window ends (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-FIVE-FLAG-END] 2^28+31 in five octets after the prefix, the fifth with its continuation flag set, where the window ends (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", hpackDecodeInteger(obj_c, 5), -2);
+};
+
+/**
+ * the same, then an octet that adds nothing
+ *
+ * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
+ *   value above 2^31-1, and when the fifth octet after the prefix still has
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
+ *
+ * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
+ *   Integer encodings that exceed implementation limits -- in value or octet
+ *   length -- MUST be treated as decoding errors.
+ */
+const clause_INT_FIVE_FLAG = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f808080808100"), 0, 7);
+  if (obj_c === null) {
+    return t.fail("[INT-FIVE-FLAG] the same, then an octet that adds nothing (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-FIVE-FLAG] the same, then an octet that adds nothing (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", hpackDecodeInteger(obj_c, 5), -2);
+};
+
+/**
  * a prefix of 0 bits
  *
  * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
@@ -1948,6 +1992,106 @@ const clause_HUF_PADDING_7_ZERO = (t: Suite): boolean => {
 };
 
 /**
+ * six 5-bit codes and a padding of 2 bits whose first is 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_2_ZERO = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-2-ZERO] six 5-bit codes and a padding of 2 bits whose first is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-2-ZERO] six 5-bit codes and a padding of 2 bits whose first is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("00000001"), 0, 4, unhex("")), -4);
+};
+
+/**
+ * four 5-bit codes and a padding of 4 bits whose first is 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_4_ZERO = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-4-ZERO] four 5-bit codes and a padding of 4 bits whose first is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-4-ZERO] four 5-bit codes and a padding of 4 bits whose first is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("000007"), 0, 3, unhex("")), -4);
+};
+
+/**
+ * seven 5-bit codes and a padding of 5 bits whose first is 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_5_ZERO = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-5-ZERO] seven 5-bit codes and a padding of 5 bits whose first is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-5-ZERO] seven 5-bit codes and a padding of 5 bits whose first is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("000000000f"), 0, 5, unhex("")), -4);
+};
+
+/**
+ * two 5-bit codes and a padding of 6 bits whose second is 0, as no code of Appendix B leaves the first 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_6_ZERO = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-6-ZERO] two 5-bit codes and a padding of 6 bits whose second is 0, as no code of Appendix B leaves the first 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-6-ZERO] two 5-bit codes and a padding of 6 bits whose second is 0, as no code of Appendix B leaves the first 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("002f"), 0, 2, unhex("")), -4);
+};
+
+/**
+ * five 5-bit codes and a padding of 7 bits whose sixth is 0, the first that no code of Appendix B takes
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_7_ZERO_HIGH = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-7-ZERO-HIGH] five 5-bit codes and a padding of 7 bits whose sixth is 0, the first that no code of Appendix B takes (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-7-ZERO-HIGH] five 5-bit codes and a padding of 7 bits whose sixth is 0, the first that no code of Appendix B takes (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("0000007d"), 0, 4, unhex("")), -4);
+};
+
+/**
  * the EOS symbol and two zero bits
  *
  * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
@@ -2234,6 +2378,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_INT_ZERO_RUN_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_ZERO_RUN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_ONE_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_FIVE_FLAG_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_FIVE_FLAG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_9(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_NEGATIVE(t) ? "1" : "0"}`;
@@ -2276,6 +2422,11 @@ export const main = (): i32 => {
   ran = `${ran}${clause_HUF_PADDING_ZERO_MIDDLE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_1_ZERO(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_7_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_2_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_4_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_5_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_6_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_7_ZERO_HIGH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_EOS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_EOS_ONES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_EOS_AFTER(t) ? "1" : "0"}`;

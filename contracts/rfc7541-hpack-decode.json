@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/hpack — HPACK Integer and Huffman Decoding",
     "main": "rfc7541-hpack-decode",
-    "sha256": "90d6095761f362c9ce9977fe0867255ea48e3d47c31c55215b690a511d8dd708"
+    "sha256": "ffae63663f8efffd9143d0b1f1484f976e7ecca0db4336defc8a8648bcb44a59"
   },
   "sources": [
     {
@@ -1624,6 +1624,66 @@
     },
     {
       "kind": "vector",
+      "id": "INT-FIVE-FLAG-END",
+      "title": "2^28+31 in five octets after the prefix, the fifth with its continuation flag set, where the window ends",
+      "covers": ["R-INTEGER-OVERFLOW", "R-INTEGER-LIMITS"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f8080808081",
+          "label": "five-flag"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 6
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-FIVE-FLAG",
+      "title": "the same, then an octet that adds nothing",
+      "covers": ["R-INTEGER-OVERFLOW", "R-INTEGER-LIMITS"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f808080808100",
+          "label": "five-flag-zero"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 7
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -2
+      }
+    },
+    {
+      "kind": "vector",
       "id": "INT-PREFIX-0",
       "title": "a prefix of 0 bits",
       "covers": ["R-INTEGER-ARGUMENT", "R-PREFIX-SIZE"],
@@ -2845,6 +2905,156 @@
     },
     {
       "kind": "vector",
+      "id": "HUF-PADDING-2-ZERO",
+      "title": "six 5-bit codes and a padding of 2 bits whose first is 0",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "00000001",
+          "label": "two-bits"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 4
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-4-ZERO",
+      "title": "four 5-bit codes and a padding of 4 bits whose first is 0",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "000007",
+          "label": "four-bits"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 3
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-5-ZERO",
+      "title": "seven 5-bit codes and a padding of 5 bits whose first is 0",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "000000000f",
+          "label": "five-bits"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 5
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-6-ZERO",
+      "title": "two 5-bit codes and a padding of 6 bits whose second is 0, as no code of Appendix B leaves the first 0",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "002f",
+          "label": "six-bits"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-PADDING-7-ZERO-HIGH",
+      "title": "five 5-bit codes and a padding of 7 bits whose sixth is 0, the first that no code of Appendix B takes",
+      "covers": ["R-HUFFMAN-PADDING-REFUSED", "R-PADDING-EOS"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "0000007d",
+          "label": "seven-high"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 4
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -4
+      }
+    },
+    {
+      "kind": "vector",
       "id": "HUF-EOS",
       "title": "the EOS symbol and two zero bits",
       "covers": ["R-HUFFMAN-EOS-REFUSED", "R-EOS"],
@@ -3454,6 +3664,11 @@
       "file": "std/net/hpack.ts",
       "line": 808,
       "reason": "Equivalent: only the sign is read, and any negative value means that no symbol was found."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 810,
+      "reason": "Equivalent: Appendix B's code is complete and its longest code is 30 bits, so the walk ends at a symbol by then, and each array has 31 rows, so no test of this condition is ever true."
     },
     {
       "file": "std/net/hpack.ts",

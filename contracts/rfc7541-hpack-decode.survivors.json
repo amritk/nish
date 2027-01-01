@@ -172,6 +172,11 @@
     },
     {
       "file": "std/net/hpack.ts",
+      "line": 810,
+      "reason": "Equivalent: Appendix B's code is complete and its longest code is 30 bits, so the walk ends at a symbol by then, and each array has 31 rows, so no test of this condition is ever true."
+    },
+    {
+      "file": "std/net/hpack.ts",
       "line": 811,
       "reason": "Equivalent: thirty bits always end a symbol, so the walk never goes past 30, where every one of these tests is false."
     },
