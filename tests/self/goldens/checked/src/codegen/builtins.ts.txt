@@ -4975,20 +4975,32 @@ function emitEnumOrdinal(emitter: Emitter, expr: Node): string -> @emitEnumOrdin
   callee +50:10 IRFunction.emitValue -> @IRFunction.emitValue
 function stringArgs(emitter: Emitter, expr: Node): string -> @stringArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Emitter.typeOf
-  calls: Emitter.emitExpression Emitter.llvm Emitter.typeOf IRFunction.emitValue isBuilderType nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer emitter: size=488 writesThrough=true captured=true passedTo=Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.llvm#0
+  sharedWrite: via Emitter.emitExpression
+  calls: Emitter.emitExpression nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
+  pointer emitter: size=488 writesThrough=true captured=true passedTo=Emitter.emitExpression#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 parts: string[] (const)
   local +1:14 arg: Node (const)
-  local +2:11 type: i32 (const)
-  callee +2:18 Emitter.typeOf -> @Emitter.typeOf
-  local +3:11 value: string (const)
-  callee +3:19 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +5:7 isBuilderType -> @isBuilderType
-  callee +6:18 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +6:50 Emitter.llvm -> @Emitter.llvm
+  callee +2:23 Emitter.emitExpression -> @Emitter.emitExpression
+function fileTextArgs(emitter: Emitter, args: Node): string -> @fileTextArgs
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.emitExpression
+  calls: Emitter.emitExpression Emitter.llvm Emitter.typeOf IRFunction.emitValue isBuilderType nish_panic_index nish_str_concat
+  pointer emitter: size=488 writesThrough=true captured=true passedTo=Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.llvm#0
+  pointer args: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 path: string (const)
+  callee +0:16 Emitter.emitExpression -> @Emitter.emitExpression
+  local +1:9 text: Node (const)
+  local +2:9 type: i32 (const)
+  callee +2:16 Emitter.typeOf -> @Emitter.typeOf
+  local +3:9 value: string (const)
+  callee +3:17 Emitter.emitExpression -> @Emitter.emitExpression
+  local +4:9 pointer: string (const)
+  callee +4:19 isBuilderType -> @isBuilderType
+  callee +5:7 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +5:39 Emitter.llvm -> @Emitter.llvm
 function emitStreamWrite(emitter: Emitter, expr: Node, fd: i32): string -> @emitStreamWrite
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.emitExpression
@@ -5316,9 +5328,9 @@ function emitIdentifierBuiltinCall(emitter: Emitter, expr: Node, name: string): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitSimdCall
   escaping: name
-  calls: Emitter.declareType Emitter.emitExpression Emitter.errnoSlot Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue appendFileSyncRuntime callIntrinsic conversionTarget emitCStringCopy emitConversion emitCtEq emitCtSelect emitEnumOrdinal emitFdBuiltin emitFfiNullTest emitMulHigh emitNetCall emitPanic emitParseCall emitPathBuiltin emitReadCBytes emitSimdCall emitStatusResult emitStreamWrite emitStructCopy emitUncheckedElement emitWrapping emitWriteCBytes emitWriteFileSync errnoStatus firstArgument internalErrorFor isFdBuiltin isNetExport isPathBuiltin isSimdExport isWasmBuild nish_exit nish_panic_index nish_str_concat nish_str_eq nish_str_from_i64 stringArgs structInfoOf
-  pointer emitter: size=488 writesThrough=true captured=true passedTo=emitSimdCall#0 emitConversion#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 emitCtSelect#0 emitCtEq#0 emitMulHigh#0 emitEnumOrdinal#0 Emitter.emitExpression#0 emitUncheckedElement#0 emitWrapping#0 emitWrapping#0 emitWrapping#0 Emitter.emitExpression#0 emitFfiNullTest#0 emitCStringCopy#0 Emitter.emitExpression#0 emitStructCopy#0 structInfoOf#0 Emitter.typeOf#0 Emitter.errnoSlot#0 emitReadCBytes#0 emitWriteCBytes#0 emitParseCall#0 Emitter.emitExpression#0 callIntrinsic#0 emitParseCall#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 emitParseCall#0 emitConversion#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 emitWriteFileSync#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.typeOf#0 errnoStatus#0 emitPathBuiltin#0 emitFdBuiltin#0 Emitter.declareType#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStreamWrite#0 emitStreamWrite#0 emitNetCall#0 emitPanic#0 emitNetCall#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 emitNetCall#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=emitSimdCall#1 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 emitCtSelect#1 emitCtEq#1 emitMulHigh#1 emitEnumOrdinal#1 firstArgument#0 Emitter.emitExpression#1 emitUncheckedElement#1 emitWrapping#1 emitWrapping#1 emitWrapping#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 emitReadCBytes#1 emitWriteCBytes#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.typeOf#1 Emitter.emitExpression#1 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 emitWriteFileSync#1 Emitter.typeOf#1 emitStatusResult#4 emitPathBuiltin#2 emitFdBuiltin#2 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 Emitter.typeOf#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 stringArgs#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 firstArgument#0 Emitter.emitExpression#1 emitStreamWrite#1 emitStreamWrite#1 emitNetCall#1 emitPanic#1 emitNetCall#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 emitNetCall#1
+  calls: Emitter.declareType Emitter.emitExpression Emitter.errnoSlot Emitter.typeOf Emitter.useRuntime IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue appendFileSyncRuntime callIntrinsic conversionTarget emitCStringCopy emitConversion emitCtEq emitCtSelect emitEnumOrdinal emitFdBuiltin emitFfiNullTest emitMulHigh emitNetCall emitPanic emitParseCall emitPathBuiltin emitReadCBytes emitSimdCall emitStatusResult emitStreamWrite emitStructCopy emitUncheckedElement emitWrapping emitWriteCBytes emitWriteFileSync errnoStatus fileTextArgs firstArgument internalErrorFor isFdBuiltin isNetExport isPathBuiltin isSimdExport isWasmBuild nish_exit nish_panic_index nish_str_concat nish_str_eq nish_str_from_i64 stringArgs structInfoOf
+  pointer emitter: size=488 writesThrough=true captured=true passedTo=emitSimdCall#0 emitConversion#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 emitCtSelect#0 emitCtEq#0 emitMulHigh#0 emitEnumOrdinal#0 Emitter.emitExpression#0 emitUncheckedElement#0 emitWrapping#0 emitWrapping#0 emitWrapping#0 Emitter.emitExpression#0 emitFfiNullTest#0 emitCStringCopy#0 Emitter.emitExpression#0 emitStructCopy#0 structInfoOf#0 Emitter.typeOf#0 Emitter.errnoSlot#0 emitReadCBytes#0 emitWriteCBytes#0 emitParseCall#0 Emitter.emitExpression#0 callIntrinsic#0 emitParseCall#0 Emitter.emitExpression#0 Emitter.typeOf#0 Emitter.emitExpression#0 emitParseCall#0 emitConversion#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 emitWriteFileSync#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 Emitter.typeOf#0 errnoStatus#0 emitPathBuiltin#0 emitFdBuiltin#0 Emitter.declareType#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.useRuntime#0 fileTextArgs#0 emitStatusResult#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.typeOf#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 stringArgs#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStreamWrite#0 emitStreamWrite#0 emitNetCall#0 emitPanic#0 emitNetCall#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.declareType#0 Emitter.useRuntime#0 Emitter.emitExpression#0 Emitter.useRuntime#0 Emitter.useRuntime#0 stringArgs#0 emitNetCall#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=emitSimdCall#1 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 emitCtSelect#1 emitCtEq#1 emitMulHigh#1 emitEnumOrdinal#1 firstArgument#0 Emitter.emitExpression#1 emitUncheckedElement#1 emitWrapping#1 emitWrapping#1 emitWrapping#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 emitReadCBytes#1 emitWriteCBytes#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.typeOf#1 Emitter.emitExpression#1 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 emitWriteFileSync#1 Emitter.typeOf#1 emitStatusResult#4 emitPathBuiltin#2 emitFdBuiltin#2 stringArgs#1 Emitter.typeOf#1 emitStatusResult#4 Emitter.typeOf#1 emitStatusResult#4 firstArgument#0 Emitter.emitExpression#1 Emitter.typeOf#1 Emitter.typeOf#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 stringArgs#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 firstArgument#0 Emitter.emitExpression#1 emitStreamWrite#1 emitStreamWrite#1 emitNetCall#1 emitPanic#1 emitNetCall#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 firstArgument#0 Emitter.emitExpression#1 stringArgs#1 emitNetCall#1
   stackSites=0 stackLocals=0
   callee +0:7 isSimdExport -> @isSimdExport
   callee +1:12 emitSimdCall -> @emitSimdCall
@@ -5428,7 +5440,7 @@ function emitIdentifierBuiltinCall(emitter: Emitter, expr: Node, name: string): 
   local +145:11 status: string (const)
   callee +145:20 IRFunction.emitValue -> @IRFunction.emitValue
   callee +146:19 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +146:49 stringArgs -> @stringArgs
+  callee +146:49 fileTextArgs -> @fileTextArgs
   callee +148:12 emitStatusResult -> @emitStatusResult
   callee +148:38 Emitter.typeOf -> @Emitter.typeOf
   callee +154:5 Emitter.declareType -> @Emitter.declareType
@@ -5700,9 +5712,9 @@ function errnoStatus(emitter: Emitter, answer: string): string -> @errnoStatus
 function emitWriteFileSync(emitter: Emitter, expr: Node): string -> @emitWriteFileSync
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf
-  calls: Emitter.declareType Emitter.emitExpression Emitter.typeOf Emitter.useRuntime IRFunction.emitValue emitStatusResult errnoStatus nish_panic_index nish_str_concat nish_str_eq stringArgs writeFileSyncRuntime
-  pointer emitter: size=488 writesThrough=true captured=true passedTo=Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 errnoStatus#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 errnoStatus#0 Emitter.useRuntime#0 stringArgs#0 emitStatusResult#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 emitStatusResult#4 emitStatusResult#4 stringArgs#1 emitStatusResult#4
+  calls: Emitter.declareType Emitter.emitExpression Emitter.typeOf Emitter.useRuntime IRFunction.emitValue emitStatusResult errnoStatus fileTextArgs nish_panic_index nish_str_concat nish_str_eq writeFileSyncRuntime
+  pointer emitter: size=488 writesThrough=true captured=true passedTo=Emitter.typeOf#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 errnoStatus#0 Emitter.declareType#0 Emitter.emitExpression#0 Emitter.emitExpression#0 Emitter.useRuntime#0 emitStatusResult#0 errnoStatus#0 Emitter.useRuntime#0 fileTextArgs#0 emitStatusResult#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=Emitter.typeOf#1 emitStatusResult#4 emitStatusResult#4 emitStatusResult#4
   stackSites=0 stackLocals=0
   local +0:9 args: Node[] (const)
   local +1:9 type: i32 (const)
@@ -5732,9 +5744,9 @@ function emitWriteFileSync(emitter: Emitter, expr: Node): string -> @emitWriteFi
   callee +19:48 errnoStatus -> @errnoStatus
   local +21:9 status: string (const)
   callee +21:18 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +21:51 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +21:81 stringArgs -> @stringArgs
-  callee +22:10 emitStatusResult -> @emitStatusResult
+  callee +22:17 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +22:47 fileTextArgs -> @fileTextArgs
+  callee +24:10 emitStatusResult -> @emitStatusResult
 function writeFileSyncRuntime(program: CheckedProgram, table: TypeTable, args: Node): string -> @writeFileSyncRuntime
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isBuilderType nish_panic_index
