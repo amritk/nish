@@ -1,4 +1,5 @@
 PASS  the fixture is written
+PASS  the file with a coded sibling is written
 PASS  HTTP/1.1 /static/big.txt: every body arrives
 PASS  HTTP/1.1 /static/big.txt: and the first one's memory serves the rest
 PASS  HTTP/1.1 /made: every body arrives
@@ -10,18 +11,28 @@ PASS  HTTP/1.1 idle timeout: and what waited on it is given back
 PASS  HTTP/1.1 client gone after the end: every response ends
 PASS  HTTP/1.1 client gone after the end: and what waited on it is given back
 PASS  HTTP/1.1 client gone after the end: and the next client gets its own answer
-PASS  HTTP/1.1 200 /static/small.txt: every request is answered
-PASS  HTTP/1.1 200 /static/small.txt: and none keeps more than 0 bytes
-PASS  HTTP/1.1 304 /static/small.txt: every request is answered
-PASS  HTTP/1.1 304 /static/small.txt: and none keeps more than 0 bytes
-PASS  HTTP/1.1 206 /static/small.txt: every request is answered
-PASS  HTTP/1.1 206 /static/small.txt: and none keeps more than 0 bytes
-PASS  HTTP/1.1 416 /static/small.txt: every request is answered
-PASS  HTTP/1.1 416 /static/small.txt: and none keeps more than 0 bytes
-PASS  HTTP/1.1 405 /static/small.txt: every request is answered
-PASS  HTTP/1.1 405 /static/small.txt: and none keeps more than 0 bytes
-PASS  HTTP/1.1 206 /static/big.txt: every request is answered
-PASS  HTTP/1.1 206 /static/big.txt: and none keeps more than 0 bytes
+PASS  HTTP/1.1 200 GET /static/small.txt: every request is answered
+PASS  HTTP/1.1 200 GET /static/small.txt: and none keeps more than 0 bytes
+PASS  HTTP/1.1 200 GET /static/packed.txt accept-encoding: every request is answered
+PASS  HTTP/1.1 200 GET /static/packed.txt accept-encoding: and none keeps more than 0 bytes
+PASS  HTTP/1.1 200 HEAD /static/small.txt: every request is answered
+PASS  HTTP/1.1 200 HEAD /static/small.txt: and none keeps more than 0 bytes
+PASS  HTTP/1.1 304 GET /static/small.txt if-none-match: every request is answered
+PASS  HTTP/1.1 304 GET /static/small.txt if-none-match: and none keeps more than 0 bytes
+PASS  HTTP/1.1 304 GET /static/small.txt if-modified-since: every request is answered
+PASS  HTTP/1.1 304 GET /static/small.txt if-modified-since: and none keeps more than 0 bytes
+PASS  HTTP/1.1 206 GET /static/small.txt range: every request is answered
+PASS  HTTP/1.1 206 GET /static/small.txt range: and none keeps more than 0 bytes
+PASS  HTTP/1.1 416 GET /static/small.txt range: every request is answered
+PASS  HTTP/1.1 416 GET /static/small.txt range: and none keeps more than 0 bytes
+PASS  HTTP/1.1 405 POST /static/small.txt content-length: every request is answered
+PASS  HTTP/1.1 405 POST /static/small.txt content-length: and none keeps more than 0 bytes
+PASS  HTTP/1.1 404 GET /static/none.txt: every request is answered
+PASS  HTTP/1.1 404 GET /static/none.txt: and none keeps more than 0 bytes
+PASS  HTTP/1.1 206 GET /static/big.txt range: every request is answered
+PASS  HTTP/1.1 206 GET /static/big.txt range: and none keeps more than 0 bytes
+PASS  HTTP/1.1: two files have two ETags
+PASS  HTTP/1.1: two clients at once each get their own file and ETag
 PASS  h2c /static/big.txt: every body arrives
 PASS  h2c /static/big.txt: and the first one's memory serves the rest
 PASS  h2c /made: every body arrives
@@ -33,18 +44,28 @@ PASS  h2c idle timeout: and what waited on it is given back
 PASS  h2c client gone after the end: every response ends
 PASS  h2c client gone after the end: and what waited on it is given back
 PASS  h2c client gone after the end: and the next client gets its own answer
-PASS  h2c 200 /static/small.txt: every request is answered
-PASS  h2c 200 /static/small.txt: and none keeps more than 0 bytes
-PASS  h2c 304 /static/small.txt: every request is answered
-PASS  h2c 304 /static/small.txt: and none keeps more than 0 bytes
-PASS  h2c 206 /static/small.txt: every request is answered
-PASS  h2c 206 /static/small.txt: and none keeps more than 0 bytes
-PASS  h2c 416 /static/small.txt: every request is answered
-PASS  h2c 416 /static/small.txt: and none keeps more than 0 bytes
-PASS  h2c 405 /static/small.txt: every request is answered
-PASS  h2c 405 /static/small.txt: and none keeps more than 0 bytes
-PASS  h2c 206 /static/big.txt: every request is answered
-PASS  h2c 206 /static/big.txt: and none keeps more than 0 bytes
+PASS  h2c 200 GET /static/small.txt: every request is answered
+PASS  h2c 200 GET /static/small.txt: and none keeps more than 0 bytes
+PASS  h2c 200 GET /static/packed.txt accept-encoding: every request is answered
+PASS  h2c 200 GET /static/packed.txt accept-encoding: and none keeps more than 0 bytes
+PASS  h2c 200 HEAD /static/small.txt: every request is answered
+PASS  h2c 200 HEAD /static/small.txt: and none keeps more than 0 bytes
+PASS  h2c 304 GET /static/small.txt if-none-match: every request is answered
+PASS  h2c 304 GET /static/small.txt if-none-match: and none keeps more than 0 bytes
+PASS  h2c 304 GET /static/small.txt if-modified-since: every request is answered
+PASS  h2c 304 GET /static/small.txt if-modified-since: and none keeps more than 0 bytes
+PASS  h2c 206 GET /static/small.txt range: every request is answered
+PASS  h2c 206 GET /static/small.txt range: and none keeps more than 0 bytes
+PASS  h2c 416 GET /static/small.txt range: every request is answered
+PASS  h2c 416 GET /static/small.txt range: and none keeps more than 0 bytes
+PASS  h2c 405 POST /static/small.txt content-length: every request is answered
+PASS  h2c 405 POST /static/small.txt content-length: and none keeps more than 0 bytes
+PASS  h2c 404 GET /static/none.txt: every request is answered
+PASS  h2c 404 GET /static/none.txt: and none keeps more than 0 bytes
+PASS  h2c 206 GET /static/big.txt range: every request is answered
+PASS  h2c 206 GET /static/big.txt range: and none keeps more than 0 bytes
+PASS  h2c: two files have two ETags
+PASS  h2c: two clients at once each get their own file and ETag
 PASS  HttpHandler /static/big.txt: every body arrives
 PASS  HttpHandler /static/big.txt: and the first one's memory serves the rest
 PASS  HttpHandler /made: every body arrives
@@ -57,16 +78,46 @@ PASS  HttpHandler client gone after the end: every response ends
 PASS  HttpHandler client gone after the end: and what waited on it is given back
 PASS  HttpHandler client gone after the end: and no piece of any body is refused
 PASS  HttpHandler client gone after the end: and the next client gets its own answer
-PASS  HttpHandler 200 /static/small.txt: every request is answered
-PASS  HttpHandler 200 /static/small.txt: and none keeps more than 128 bytes
-PASS  HttpHandler 304 /static/small.txt: every request is answered
-PASS  HttpHandler 304 /static/small.txt: and none keeps more than 128 bytes
-PASS  HttpHandler 206 /static/small.txt: every request is answered
-PASS  HttpHandler 206 /static/small.txt: and none keeps more than 128 bytes
-PASS  HttpHandler 416 /static/small.txt: every request is answered
-PASS  HttpHandler 416 /static/small.txt: and none keeps more than 128 bytes
-PASS  HttpHandler 405 /static/small.txt: every request is answered
-PASS  HttpHandler 405 /static/small.txt: and none keeps more than 128 bytes
-PASS  HttpHandler 206 /static/big.txt: every request is answered
-PASS  HttpHandler 206 /static/big.txt: and none keeps more than 128 bytes
-net static memory rounds: 71 passed, 0 failed, 0 skipped
+PASS  HttpHandler 200 GET /static/small.txt: every request is answered
+PASS  HttpHandler 200 GET /static/small.txt: and none keeps more than 0 bytes
+PASS  HttpHandler 200 GET /static/packed.txt accept-encoding: every request is answered
+PASS  HttpHandler 200 GET /static/packed.txt accept-encoding: and none keeps more than 0 bytes
+PASS  HttpHandler 200 HEAD /static/small.txt: every request is answered
+PASS  HttpHandler 200 HEAD /static/small.txt: and none keeps more than 0 bytes
+PASS  HttpHandler 304 GET /static/small.txt if-none-match: every request is answered
+PASS  HttpHandler 304 GET /static/small.txt if-none-match: and none keeps more than 0 bytes
+PASS  HttpHandler 304 GET /static/small.txt if-modified-since: every request is answered
+PASS  HttpHandler 304 GET /static/small.txt if-modified-since: and none keeps more than 0 bytes
+PASS  HttpHandler 206 GET /static/small.txt range: every request is answered
+PASS  HttpHandler 206 GET /static/small.txt range: and none keeps more than 0 bytes
+PASS  HttpHandler 416 GET /static/small.txt range: every request is answered
+PASS  HttpHandler 416 GET /static/small.txt range: and none keeps more than 0 bytes
+PASS  HttpHandler 405 POST /static/small.txt content-length: every request is answered
+PASS  HttpHandler 405 POST /static/small.txt content-length: and none keeps more than 0 bytes
+PASS  HttpHandler 404 GET /static/none.txt: every request is answered
+PASS  HttpHandler 404 GET /static/none.txt: and none keeps more than 0 bytes
+PASS  HttpHandler 206 GET /static/big.txt range: every request is answered
+PASS  HttpHandler 206 GET /static/big.txt range: and none keeps more than 0 bytes
+PASS  HttpHandler tryServeHandler 200 GET /static/small.txt: every request is answered
+PASS  HttpHandler tryServeHandler 200 GET /static/small.txt: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 200 GET /static/packed.txt accept-encoding: every request is answered
+PASS  HttpHandler tryServeHandler 200 GET /static/packed.txt accept-encoding: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 200 HEAD /static/small.txt: every request is answered
+PASS  HttpHandler tryServeHandler 200 HEAD /static/small.txt: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 304 GET /static/small.txt if-none-match: every request is answered
+PASS  HttpHandler tryServeHandler 304 GET /static/small.txt if-none-match: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 304 GET /static/small.txt if-modified-since: every request is answered
+PASS  HttpHandler tryServeHandler 304 GET /static/small.txt if-modified-since: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 206 GET /static/small.txt range: every request is answered
+PASS  HttpHandler tryServeHandler 206 GET /static/small.txt range: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 416 GET /static/small.txt range: every request is answered
+PASS  HttpHandler tryServeHandler 416 GET /static/small.txt range: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 405 POST /static/small.txt content-length: every request is answered
+PASS  HttpHandler tryServeHandler 405 POST /static/small.txt content-length: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 404 GET /static/none.txt: every request is answered
+PASS  HttpHandler tryServeHandler 404 GET /static/none.txt: and none keeps more than 16 bytes
+PASS  HttpHandler tryServeHandler 206 GET /static/big.txt range: every request is answered
+PASS  HttpHandler tryServeHandler 206 GET /static/big.txt range: and none keeps more than 16 bytes
+PASS  HttpHandler: two files have two ETags
+PASS  HttpHandler: two clients at once each get their own file and ETag
+net static memory rounds: 122 passed, 0 failed, 0 skipped

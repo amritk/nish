@@ -9,7 +9,7 @@ import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-s
 import { Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import { Router, RouterLimits } from "nish/net/router"
-import { StaticFiles, StaticLimits } from "nish/net/static"
+import { STATIC_NOT_FOUND, StaticFiles, StaticLimits } from "nish/net/static"
 
 /** The directory the program writes and serves, relative to the repository root the suite runs it from. */
 export const WWW: string = "build/link/net_static_memory_rounds/www"
@@ -62,6 +62,8 @@ export class RoundRig {
   taken: i32 = 0
   /** How many arena bytes the calls into `files` have left allocated. */
   kept: i64 = 0
+  /** Whether the handler's files go out through `tryServeHandler`, or `serveHandler`. */
+  trying: boolean = true
   /** How long a step waits for a client with nothing to say. */
   waitMs: i32 = 1
   /** How many pieces of a body the `HttpHandler` refused: bytes its last response left on a request count against the next one's `content-length`. */
@@ -146,8 +148,12 @@ export class RoundRig {
         const start: i32 = r.tryParamStart(0).unwrapOr(0)
         const end: i32 = r.tryParamEnd(0).unwrapOr(0)
         const before: i64 = Arena.used()
-        this.files.serve(h, r, start, end)
+        const served: i32 = this.files.serve(h, r, start, end)
         this.count(Arena.used() - before)
+        if (served === STATIC_NOT_FOUND) {
+          h.start(r, 404, this.names, this.values, 0)
+          h.end(r)
+        }
       } else if (r.route === ROUTE_MADE || r.route === ROUTE_OPEN) {
         this.make(r)
       }
@@ -161,8 +167,14 @@ export class RoundRig {
         const start: i32 = req.tryParamStart(0).unwrapOr(0)
         const end: i32 = req.tryParamEnd(0).unwrapOr(0)
         const before: i64 = Arena.used()
-        this.files.tryServeHandler(handler, req, start, end).isOk()
+        const served: i32 = this.trying
+          ? this.files.tryServeHandler(handler, req, start, end).unwrapOr(HANDLER_REFUSED)
+          : this.files.serveHandler(handler, req, start, end)
         this.count(Arena.used() - before)
+        if (served === STATIC_NOT_FOUND) {
+          handler.start(req, 404, this.names, this.values, 0)
+          handler.end(req)
+        }
       } else if (req.route === ROUTE_MADE || req.route === ROUTE_OPEN) {
         this.makeOwn(req)
       }

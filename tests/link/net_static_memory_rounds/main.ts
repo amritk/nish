@@ -13,12 +13,13 @@
 //      any of it, and the next client gets every byte of its own answer and
 //      none of what was left. The `HttpHandler` also refuses no piece of theirs.
 //   5. One client asks for a small file over and over, and for the errors
-//      and ranges of it. `serve` leaves nothing in the arena for any of them,
-//      and `tryServeHandler` only the handler's own `Result`s.
+//      and ranges of it. `serve` and `serveHandler` leave nothing in the
+//      arena for any of them, and `tryServeHandler` only its own `Result`.
+//   6. Two clients ask for two files at the same time, and each gets its own.
 import { appendFileSync, mkdirSync, unlinkSync, writeFileSync } from "nish:fs"
 import { Suite } from "nish/testing"
 import { rssKib } from "../net_http_server_h2c_lazy_mixed/peers"
-import { answers } from "./answers"
+import { answers, apart } from "./answers"
 import { RoundClient, WAIT_NANOS } from "./client"
 import { FILE_BLOCK, fileByte, RoundRig, SIZE, WWW } from "./rig"
 
@@ -42,8 +43,8 @@ const STALLS: i32 = 3
 /** The most the program may grow, in KiB, after the first body: less than one more of them. */
 const CEILING_KIB: i64 = toI64(SIZE) / 1024
 
-/** The most one `tryServeHandler` may leave: the `Result`s of `tryStart`, `tryWrite`, `tryEnd` and its own. */
-const HANDLER_KEEPS: i64 = 128
+/** The most one `tryServeHandler` may leave: its own `Result`. */
+const RESULT_KEEPS: i64 = 16
 
 /** `idleTimeout` where it must not end a case, and where it must. */
 const LONG_MS: i32 = 60000
@@ -131,7 +132,10 @@ export const main = (): i32 => {
   mkdirSync(WWW).isOk()
   const file: string = `${WWW}/big.txt`
   const small: string = `${WWW}/small.txt`
+  const packed: string = `${WWW}/packed.txt`
+  const sibling: string = `${packed}.br`
   t.ok("the fixture is written", writeBig(file) && writeFileSync(small, "a small file\n").isOk())
+  t.ok("the file with a coded sibling is written", writeFileSync(packed, "the file as it is\n").isOk() && writeFileSync(sibling, "the br bytes\n").isOk())
   const carriers: string[] = ["HTTP/1.1", "h2c", "HttpHandler"]
   for (let c: i32 = 0; c < toI32(carriers.length); c++) {
     const name: string = carriers[c]
@@ -158,10 +162,18 @@ export const main = (): i32 => {
     next.close()
     rig.unlisten()
     const many = new RoundRig(LONG_MS)
-    answers(t, name, many, many.port(c), c === 2 ? HANDLER_KEEPS : toI64(0))
+    many.trying = false
+    answers(t, name, many, many.port(c), 0)
+    if (c === 2) {
+      many.trying = true
+      answers(t, `${name} tryServeHandler`, many, many.port(c), RESULT_KEEPS)
+    }
+    apart(t, name, many, many.port(c))
     many.unlisten()
   }
   unlinkSync(file).isOk()
   unlinkSync(small).isOk()
+  unlinkSync(packed).isOk()
+  unlinkSync(sibling).isOk()
   return t.done()
 }

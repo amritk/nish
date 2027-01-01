@@ -765,6 +765,8 @@ export class StaticFiles {
   mtimes: f64[]
   /** The next slot to replace. @internal */
   hand: i32 = 0
+  /** Whether the last `staticRequest` met a field the handler gives no value span for. */
+  private spanless: boolean = false
   /** The bytes of the response fields. */
   private words: StaticWords = new StaticWords()
   /** The fields of the response being started, emptied for each one. */
@@ -895,13 +897,13 @@ export class StaticFiles {
   }
 
   /**
-   * `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It is
-   * `tryServeHandler` with each `Err` answered as `HANDLER_REFUSED`, the code
-   * the handler's own answer methods give a broken call, and never panics. A
-   * refusal before the head (a request not taken or already answered, or a
-   * field index the handler gives no value span for) leaves `r` as it was; a
-   * body the handler refused has closed the connection and handed `r` back.
-   * `tryServeHandler` gives the reason.
+   * `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It never panics
+   * and leaves nothing in the arena. A call the handler refuses is answered
+   * as `HANDLER_REFUSED`, with the file closed. A refusal before the head (a
+   * request not taken or already answered, or a field index the handler gives
+   * no value span for) leaves `r` as it was; a body the handler refused has
+   * closed the connection and handed `r` back. `tryServeHandler` gives the
+   * reason.
    * @param h the handler `r` came from
    * @param r a request taken and not yet answered
    * @param pathStart where the path starts in `r.head`
@@ -909,49 +911,21 @@ export class StaticFiles {
    * @returns `HANDLER_SENT`, `HANDLER_DROPPED`, `STATIC_NOT_FOUND` with nothing sent, or `HANDLER_REFUSED`
    */
   serveHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): i32 {
-    const served: Result<i32, string> = this.tryServeHandler(h, r, pathStart, pathEnd)
-    return served.isErr() ? HANDLER_REFUSED : served.value
-  }
-
-  /**
-   * `serveHandler` through the handler's `try` calls: a call `start`,
-   * `write` or `end` would answer `HANDLER_REFUSED` comes back as the
-   * handler's reason instead, with the file closed; so does a field index
-   * the handler gives no value span for, before anything is sent. An `Err`
-   * from before the head (that field index, a request not taken) leaves `r`
-   * owed an answer; one from after it (`tryWrite` or `tryEnd` refusing the
-   * body) has closed the connection and handed `r` back, as `HttpHandler`
-   * describes.
-   * @param h the handler `r` came from
-   * @param r a request taken and not yet answered
-   * @param pathStart where the path starts in `r.head`
-   * @param pathEnd one past its last byte
-   * @returns Ok of `HANDLER_SENT`, `HANDLER_DROPPED` or `STATIC_NOT_FOUND`, or Err of the handler's reason
-   */
-  tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
     const head: boolean = r.methodIs("HEAD")
     this.waiting = h.heldBytes()
-    const status: i32 = this.staticRequest(r, pathStart, pathEnd).orReturn()
+    const status: i32 = this.staticRequest(r, pathStart, pathEnd)
     if (status === STATIC_NOT_FOUND) {
-      return Ok(STATIC_NOT_FOUND)
+      return STATIC_NOT_FOUND
     }
-    // `tryStart` reads the fields before it returns, so the next request may reuse the arrays.
+    if (status === STATIC_NO_SPAN) {
+      return HANDLER_REFUSED
+    }
+    // `start` reads the fields before it returns, so the next request may reuse the arrays.
     const { names, values } = this
     clearList(names)
     clearList(values)
     this.staticFields(status, names, values)
-    const started: Result<i32, string> = h.tryStart(
-      r,
-      status,
-      names,
-      values,
-      toI32(this.staticBodyLength(status))
-    )
-    if (started.isErr()) {
-      this.staticClose()
-      return Err(started.error)
-    }
-    let sent: i32 = started.value
+    let sent: i32 = h.start(r, status, names, values, toI32(this.staticBodyLength(status)))
     if (sent === HANDLER_SENT && !head && this.staticBodyLength(status) > 0) {
       h.holdBody(r, toI32(this.staticBodyLength(status)))
       let pos: i64 = this.from
@@ -959,51 +933,68 @@ export class StaticFiles {
         const n: i32 = this.staticFill(pos)
         // `staticLoad` made `slot` an index of `bytes`, or -1.
         const slot: i32 = this.slot
-        const wrote: Result<i32, string> = h.tryWrite(
+        sent = h.write(
           r,
           slot >= 0 && slot < toI32(this.bytes.length) ? this.bytes[slot] : this.chunk,
           slot >= 0 ? toI32(pos) : toI32(0),
           n
         )
-        if (wrote.isErr()) {
-          this.staticClose()
-          return Err(wrote.error)
-        }
-        sent = wrote.value
         pos = staticAdd64(pos, toI64(n))
       }
     }
     this.staticClose()
-    // `tryEnd` also after `HANDLER_DROPPED`: it is what hands `r` back, and
-    // for a dropped request it answers `Ok(HANDLER_DROPPED)`.
-    const ended: Result<i32, string> = h.tryEnd(r)
-    if (ended.isErr()) {
-      return Err(ended.error)
+    // `end` also after `HANDLER_DROPPED`: it is what hands `r` back, and for
+    // a dropped request it answers `HANDLER_DROPPED`.
+    return sent === HANDLER_REFUSED ? HANDLER_REFUSED : h.end(r)
+  }
+
+  /**
+   * `serveHandler` with the reason for a refusal: `Err` carries the handler's
+   * own words, or says that the handler gives no value span for a field index
+   * it answered. An `Err` from before the head (that field index, a request
+   * not taken) leaves `r` owed an answer; one from after it (a body refused)
+   * has closed the connection and handed `r` back, as `HttpHandler` describes.
+   * The `Result` is all it leaves in the arena.
+   * @param h the handler `r` came from
+   * @param r a request taken and not yet answered
+   * @param pathStart where the path starts in `r.head`
+   * @param pathEnd one past its last byte
+   * @returns Ok of `HANDLER_SENT`, `HANDLER_DROPPED` or `STATIC_NOT_FOUND`, or Err of the reason
+   */
+  tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
+    const sent: i32 = this.serveHandler(h, r, pathStart, pathEnd)
+    if (sent !== HANDLER_REFUSED) {
+      return Ok(sent)
     }
-    return Ok(ended.value)
+    return Err(
+      this.spanless
+        ? "StaticFiles.serveHandler: the handler gives no value span for a field it answered"
+        : h.whyRefused()
+    )
   }
 
   /**
    * Reads the request's conditional, range and coding headers and plans the
-   * answer: its status, or `STATIC_NOT_FOUND`; `Err` when the handler gives
-   * no value span for a field index its `header` answered.
-   * @internal Called by `tryServeHandler`, which `serveHandler` answers through.
+   * answer: its status, `STATIC_NOT_FOUND`, or `STATIC_NO_SPAN` with
+   * `spanless` set when the handler gives no value span for a field index its
+   * `header` answered.
+   * @internal Called by `serveHandler`.
    */
-  staticRequest(r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
-    const missing: i32 = this.staticSpans(r)
-    if (missing >= 0) {
-      return r.tryValueStart(missing)
+  staticRequest(r: HttpRequest, pathStart: i32, pathEnd: i32): i32 {
+    this.spanless = !this.staticSpans(r)
+    if (this.spanless) {
+      return STATIC_NO_SPAN
     }
     const head: boolean = r.methodIs("HEAD")
-    return Ok(this.staticPlan(r.head, pathStart, pathEnd, head || r.methodIs("GET"), head))
+    return this.staticPlan(r.head, pathStart, pathEnd, head || r.methodIs("GET"), head)
   }
 
   /**
-   * Copies the spans of the headers an answer depends on: -1, or the index of
-   * a field the handler gives no value span for.
+   * Copies the spans of the headers an answer depends on: false when the
+   * handler gives no value span for one of them.
    * @internal Called by `staticRequest`.
    */
-  staticSpans(r: HttpRequest): i32 {
+  staticSpans(r: HttpRequest): boolean {
     const ae: i32 = r.header("accept-encoding")
     this.acceptStart = staticValue(r, ae, true)
     this.acceptEnd = staticValue(r, ae, false)
@@ -1019,19 +1010,18 @@ export class StaticFiles {
     const ir: i32 = r.header("if-range")
     this.ifRangeStart = staticValue(r, ir, true)
     this.ifRangeEnd = staticValue(r, ir, false)
-    if (this.acceptStart === STATIC_NO_SPAN || this.acceptEnd === STATIC_NO_SPAN) {
-      return ae
-    }
-    if (this.noneMatchStart === STATIC_NO_SPAN || this.noneMatchEnd === STATIC_NO_SPAN) {
-      return nm
-    }
-    if (this.sinceStart === STATIC_NO_SPAN || this.sinceEnd === STATIC_NO_SPAN) {
-      return ims
-    }
-    if (this.rangeStart === STATIC_NO_SPAN || this.rangeEnd === STATIC_NO_SPAN) {
-      return rg
-    }
-    return this.ifRangeStart === STATIC_NO_SPAN || this.ifRangeEnd === STATIC_NO_SPAN ? ir : -1
+    return (
+      this.acceptStart !== STATIC_NO_SPAN &&
+      this.acceptEnd !== STATIC_NO_SPAN &&
+      this.noneMatchStart !== STATIC_NO_SPAN &&
+      this.noneMatchEnd !== STATIC_NO_SPAN &&
+      this.sinceStart !== STATIC_NO_SPAN &&
+      this.sinceEnd !== STATIC_NO_SPAN &&
+      this.rangeStart !== STATIC_NO_SPAN &&
+      this.rangeEnd !== STATIC_NO_SPAN &&
+      this.ifRangeStart !== STATIC_NO_SPAN &&
+      this.ifRangeEnd !== STATIC_NO_SPAN
+    )
   }
 
   /**
