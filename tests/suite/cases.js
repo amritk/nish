@@ -87,6 +87,7 @@ const EVERY_SHARD = {
   hygieneHeld: { gate: '"reject_hygiene_held"', seconds: 0.1 },
   handleRefusals: { gate: '"reject_ffi_handle_arrow_using"', seconds: 0.1 },
   computedSkip: { gate: '"reject_computed_skip".includes(only)', seconds: 0.1 },
+  refusedOnce: { gate: '"reject_union_narrow_refused_once".includes(only)', seconds: 0.1 },
   nishImport: { gate: 'selectedCases.includes("io_nish_import")', seconds: 0.1 },
   portability: { gate: '"portability".includes(only)', seconds: 0.5 },
   arenaRemoved: { gate: '"arena_removed".includes(only)', seconds: 0.1 },
@@ -2385,6 +2386,39 @@ export const rejectConstRefusedInitializerSections = () => {
       "reject_computed_skip: the broken key is the only diagnostic, and the property after it parses",
       r !== null && r.status === 1 && errors.length === 1,
       r === null ? "(no such case)" : String(r.stderr)
+    )
+  }
+
+  // ---- A refused variant is reported once, not once per reference (#800) ------------------
+  // The case names each of its two bad unions three times. A union that failed is
+  // resolved again at every reference, so the count is what says the variant was
+  // refused at one of them only, in the text and in the `--json` a program reads.
+  if (picks("refusedOnce") && (!only || "reject_union_narrow_refused_once".includes(only))) {
+    const name = "reject_union_narrow_refused_once"
+    const r = caseCompile(name)
+    const errors =
+      r === null
+        ? []
+        : String(r.stderr)
+            .split("\n")
+            .filter((l) => /:\d+:\d+: error: /.test(l))
+    check(
+      `${name}: NL2559 and NL2523 print once each`,
+      r !== null && r.status === 1 && errors.length === 2,
+      r === null ? "(no such case)" : String(r.stderr)
+    )
+    const json = spawnNish(
+      [path.join("tests", "cases", `${name}.ts`), "--json", "-o", path.join(buildDir, `${name}.json.ll`)],
+      { cwd: root, encoding: "utf8" }
+    )
+    const codes = `${json.stdout}${json.stderr}`
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line).code)
+    check(
+      `${name}: --json reports NL2559 and NL2523 once each`,
+      json.status === 1 && codes.sort().join() === "NL2523,NL2559",
+      `${json.stdout}${json.stderr}`
     )
   }
 }
