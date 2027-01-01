@@ -48,12 +48,13 @@ import {
   StructTemplateInfo,
   SWITCH_COVERED,
   TemplateInfo,
+  callsLocal,
   capturedReads,
 } from "../../checker/program"
 import { capturesOf } from "../parallel/parallel"
 import { RuntimeTable } from "../../codegen/runtime"
 import { isResultConstructorCall, resultMethodName } from "../../codegen/result"
-import { isRandomFill, methodReceiver } from "../../codegen/util"
+import { isRandomFill, methodReceiver, unwrapParens } from "../../codegen/util"
 import { isSecretModule } from "../../checker/std-modules"
 import { StringBuilder } from "../../support/strings"
 import { Local, Scope, STORAGE_LOCAL, STORAGE_PARAM, sourceLocal } from "../../checker/symbols"
@@ -2262,8 +2263,13 @@ class FreshJudge {
         )
       }
       // An identifier builtin answers memory it allocated; a method of a value
-      // (`xs.pop()`) may answer what the value holds.
+      // (`xs.pop()`) may answer what the value holds, and a function's value
+      // (`give()`, `fns[0]()`) what it captured or was handed.
       const receiver = methodReceiver(e)
+      const named = unwrapParens(e.children[0]).kind === NodeKind.Ident
+      if (receiver === null && (!named || callsLocal(this.program, e))) {
+        return this.fail(`${this.quote(e)} may answer what the function value it calls holds`)
+      }
       if (receiver === null || this.program.nodeTypes[receiver.id] < 0) {
         return true
       }

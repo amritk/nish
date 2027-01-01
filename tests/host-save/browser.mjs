@@ -8,12 +8,14 @@
 // tests/gfx/checks/save.js spawns it and says what each answer must be.
 import path from "node:path";
 import { inChromium } from "../gfx/chromium.js";
+import { offscreenCanvas } from "../page-frame/offscreen.mjs";
 
 const HERE = path.join(import.meta.dirname, "..", "..", "runtime");
 const [game, gfx, none, runtime = HERE] = process.argv.slice(2).map((dir) => path.resolve(dir));
 const BUILDS = { game, gfx, none };
 
-// The stand-in canvas is tests/gfx/chromium.js's: a software adapter gives a
+// Both stand-in canvases draw into a texture, the gfx page's below and the game
+// page's from tests/page-frame/offscreen.mjs: a software adapter gives a
 // headless page no swap chain to show.
 const pageOf = (kind) => `<!doctype html><title>${kind}</title><canvas></canvas><script type="module">
 // Once held, no frame runs: what is stored after that, a step did not store.
@@ -56,6 +58,7 @@ try {
     running = await startGfx(standIn(), url, options);
   } else {
     const { startGame } = await import("/runtime/page-game.mjs");
+    (${offscreenCanvas})();
     running = await startGame(document.querySelector("canvas"), url, options);
   }
   globalThis.__page = { exports, hold: () => { held = true; }, stop: () => running.stop(), failed: () => failed };

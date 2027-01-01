@@ -453,11 +453,13 @@ and both come from the program as written:
     branch ends in `return`, `break`, `continue`, or a call to the
     builtin `panic(…)` or `process.exit(…)` (`exit` from `nish:process` too).
     Only the builtins count: a parameter or local called `process`, or a
-    function parameter called `panic`, is the call it resolves to and falls
-    through, and so does any other call. Such an access keeps its check and
+    function parameter or local function called `panic` or `exit`, is the call
+    it resolves to and falls through, and so does any other call. Such an access
+    keeps its check and
     the NL9007 warning (`tests/cases/bounds_panic_guard`, `bounds_exit_guard`;
-    `bounds_guard_not_exit`, `bounds_guard_shadowed_exit` and
-    `bounds_guard_shadowed_panic` keep it). `Map.keyAt`, `Map.valueAt` and
+    `bounds_guard_not_exit`, `bounds_guard_shadowed_exit`,
+    `bounds_guard_shadowed_panic`, `bounds_guard_local_exit` and
+    `bounds_guard_local_panic` keep it). `Map.keyAt`, `Map.valueAt` and
     `Set.keyAt` in `std/collections.ts` guard their reads this way.
   - **both at once from a check that has already passed.** A checked `w[i]`,
     read, store or compound assignment, and a checked `s.charCodeAt(i)`

@@ -119,10 +119,10 @@ export const GFX_MAX_TARGETS: i32 = 8
 export const GFX_MAX_SHADERS: i32 = 32
 
 /** The passes and draws one frame records at most, together. */
-export const GFX_MAX_COMMANDS: i32 = 256
+export const GFX_MAX_COMMANDS: i32 = 2048
 
 /** The draws one frame records at most; each takes one uniform block. */
-export const GFX_MAX_DRAWS: i32 = 64
+export const GFX_MAX_DRAWS: i32 = 512
 
 /** The widest or tallest target, in pixels. */
 export const GFX_MAX_TARGET_SIDE: i32 = 16384
@@ -525,14 +525,14 @@ export const GFX_PASS_COMPUTE_ERRORS = new Int32Array(8 * 256)
  * and its uniform slot; a storage write is `GFX_OP_WRITE`, its storage,
  * its byte offset, its first float in `GFX_PASS_WRITES` and its count.
  */
-export const GFX_PASS_COMMANDS = new Float64Array(256 * 12)
+export const GFX_PASS_COMMANDS = new Float64Array(2048 * 12)
 
 /**
  * The frame's uniform blocks, `GFX_PASS_SLOT_FLOATS` floats a slot: one
  * slot a draw or dispatch, in order. A command's block is the first
  * `GFX_PASS_UNIFORM_FLOATS` of its slot.
  */
-export const GFX_PASS_UNIFORMS = new Float32Array(64 * 64)
+export const GFX_PASS_UNIFORMS = new Float32Array(512 * 64)
 
 /** The block the next draw takes, as `gfxUniform` fills it. */
 const GFX_PASS_PENDING = new Float32Array(32)

@@ -617,3 +617,7 @@ export const isCaseModule = (packageName: string, name: string): boolean =>
 /** Whether a module is `std/secret.ts`: the package is part of the test, as for `isCollectionsModule`. */
 export const isSecretModule = (packageName: string, name: string): boolean =>
   packageName === CLI && name === stdModuleName(SECRET_STD_SPECIFIER)
+
+/** Whether a module is `std/gfx/<part>.ts`: the package is part of the test, as for `isCollectionsModule`. */
+export const isGfxModule = (part: string, packageName: string, name: string): boolean =>
+  packageName === CLI && name === stdModuleName(`nish/gfx/${part}`)

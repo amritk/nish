@@ -9,8 +9,9 @@
 //                        --memory MiB
 // <out>/page/game.mjs    its generated loader, which startGame finds beside the .wasm
 // <out>/page/game.d.ts   the loader's typings
-// <out>/page/nish/       nish/page/game and the files it imports, as they ship
-// <out>/page/index.html  the page: one startGame call
+// <out>/page/nish/       nish/page/game and the files it imports, as they ship, and
+//                        nish/page/gfx-help, which the page asks for with no WebGPU
+// <out>/page/index.html  the page: one startGame call, and the help where it refuses
 // <out>/page/keys.mjs    the keys the page hands the game
 //
 // Then `<out>/server 8080 <out>/page` and http://127.0.0.1:8080/ in two tabs.
@@ -148,7 +149,7 @@ process.stdout.write(
 )
 fs.rmSync(ll, { recursive: true })
 
-// The page: nish/page/game with its siblings, index.html and its key list.
+// The page: nish/page/game with its siblings, the help screen, index.html and its key list.
 for (const file of [
   "page-game.mjs",
   "page-frame.mjs",
@@ -158,6 +159,8 @@ for (const file of [
   "page-fetch.mjs",
   "page-device.mjs",
   "page-save.mjs",
+  "page-gfx-help.mjs",
+  "page-gfx-advice.mjs",
   "page.mjs",
 ]) {
   fs.copyFileSync(path.join(pkg, "runtime", file), path.join(page, "nish", file))

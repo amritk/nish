@@ -44,7 +44,7 @@ with its own `WS_HS_*` code; it adds no finding.
 | --- | --- |
 | `std/net/http1-codec.ts` | `Http1Parser` (`feed`, `reserveInput`, `inputBytes`, `inputEnd`, `commitInput`, `next`, `restart`, the span accessors `header`, `headerIndex`, `headerIs`, `methodIs`, `targetIs`, `upgradeIs`, `buffered`, `resting`) and its helpers (`http1ReserveInput`, `http1Commit`, `http1TakeLine`, `http1RequestLine`, `http1FieldLine`, `http1EndOfHead` (with `nish/net/url`'s `urlIsHostPort` for the `Host` value), `http1Tally`, `http1ContentLength`, `http1ChunkSize`, `http1ChunkExtValid`, `http1QuotedStringEnd`, `http1SkipOws`, `http1BodyWindow`, `http1HeadAppend`, `http1HeadGrow`, `http1FramingField`); the writers `http1ResponseHead`, `http1WriteResponseHead`, `http1Chunk`, `http1WriteChunk`, `http1LastChunk` |
 | `std/atoms/hex.ts` | `hexValue`, `hexCodeValue`: the hex digits of a chunk size, through `http1HexValue`, shared with the other parsers; not for secrets, because the table is indexed by the byte: code that decodes a key, a token or a signature keeps its own arithmetic |
-| `std/net/http1-server.ts` | `Http1Connection`: `feed`, `fillFrom`, `inputRoom`, `next`, `nextRequest`, `nextFrame`, `fail`, `respond`, `write`, `sendBody`, `end`, `acceptWebSocket`, `sendFrame`, `closeWebSocket`, `sendPong`, `sendClose`, `restart`, `acquire`, `release`, `park`, `unpark`; the kept response head (`sameHead`, `keepHead`, `http1ServerKept`, `http1ServerSame8`, `http1ServerSame4`, `http1ServerSameByByte`); `Http1OutputPool` (`take`, `give`); `Http1Server` and `Http1TlsServer`: `accept`, `readable`, `writable`, `next`, `flush`, `send`, `close`, `expire`, `refused`; `Http1Server.rearm`, `Http1Server.release`; `HttpDate` (`current`, `pin`, `unpin`) |
+| `std/net/http1-server.ts` | `Http1Connection`: `feed`, `fillFrom`, `inputRoom`, `next`, `nextRequest`, `nextFrame`, `fail`, `respond`, `write`, `sendBody`, `end`, `acceptWebSocket`, `sendFrame`, `closeWebSocket`, `sendPong`, `sendClose`, `restart`, `acquire`, `release`, `park`, `unpark`; the kept response head (`sameHead`, `keepHead`, `http1ServerKept`, `http1ServerSame8`, `http1ServerSame4`, `http1ServerSameByByte`); `Http1OutputPool` (`take`, `give`); `Http1Server` and `Http1TlsServer`: `accept`, `readable`, `writable`, `next`, `flush`, `send`, `close`, `expire`, `refused`; `Http1Server.acceptFrom`, `Http1Server.rearm`, `Http1Server.release`; `HttpDate` (`current`, `pin`, `unpin`) |
 | `std/net/http-fields.ts` | `httpDateWrite` and its helpers (`httpFieldsPutName`, `httpFieldsPutTwo`) — the date alone; the header model is `docs/security/http2.md`'s |
 | `std/net/websocket.ts` | `WsDecoder` (`feed`, `next`, `reset`), `websocketWriteFrame`, `websocketFrame`, `websocketRequestKey`, `websocketUpgradeResponse`, the allocation-free `WsAcceptKey`, `websocketRequestKeyField` and `websocketWriteUpgradeResponse` they are built on, `websocketClosePayload`, `websocketIsUtf8`; the handshake's `websocketAcceptKey`, `websocketKeyIsValid`, `websocketOfferedProtocols`, `websocketOriginAllowed` (with `websocketSpanFolds`); the client's `websocketClientKey`, `websocketUpgradeRequest`, `WsHandshake`, `websocketCheckResponse` and their helpers (`websocketSpanIs`, `websocketListInto`, `websocketListHas`) |
 
@@ -105,16 +105,13 @@ Fuzzed by `tests/fuzz/targets/http1.ts`, `tests/fuzz/targets/websocket.ts`,
 | --- | --- | ---: |
 | `http1` | the HTTP/1.1 parser fed in pieces under small or default limits, chunked bodies, an upgrade declined or taken, checking every refusal is a 4xx or 5xx | 57,537,869 |
 | `websocket` | the WebSocket frame reader with masking required or not and a message cap of 0, 16, 125 or 65,536 bytes, checking text is UTF-8, every frame round-trips through `websocketFrame`, and pong and close payloads | 117,903,219 |
-| `websocket-client` | a server's answer to the client's upgrade, offering none, either or both of `chat` and `superchat`, fed whole or in pieces of 1 to 255 bytes through `Http1ResponseParser` told to expect the upgrade, then `websocketCheckResponse` and a client's `WsDecoder` over the bytes past the head; checking that only a 101 to HTTP/1.1 is accepted, that its accept never matches another key, that its protocol is one offered, and that text frames are UTF-8 | not yet run |
+| `websocket-client` | a server's answer to the client's upgrade, offering none, either or both of `chat` and `superchat`, fed whole or in pieces of 1 to 255 bytes through `Http1ResponseParser` told to expect the upgrade, then `websocketCheckResponse` and a client's `WsDecoder` over the bytes past the head; checking that only a 101 to HTTP/1.1 is accepted, that its accept never matches another key, that its protocol is one offered, and that text frames are UTF-8 | 83,174,307 |
 
-`websocket-client` has not run under libFuzzer: the session that wrote it had
-no `libclang-rt`. Its 18 seeds in `tests/fuzz/corpus/websocket-client/` (an
-accepted 101 with and without a protocol and with a frame glued on, and each
-refusal, a missing `Sec-WebSocket-Accept` among them) were replayed through `fuzzOne` linked natively against
-`tests/fuzz/harness.c`, with 4,000 mutations of them besides, without a crash;
-its 31-minute run is owed with the next fuzzing pass.
+`http1` and `websocket` each ran for 31 minutes (1,861 s, one core each, four at a time) on commit `b52b765`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). The libFuzzer harness these targets build against landed with the harness stage of #888; a new finding adds a row to Findings above, with its input kept as a regression and a link check that replays it.
 
-The other targets each ran for 31 minutes (1,861 s, one core each, four at a time) on commit `b52b765`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). The libFuzzer harness these targets build against lands with the harness stage of #888; a new finding adds a row to Findings above, with its input kept as a regression and a link check that replays it.
+`websocket-client` ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the job `fuzz (websocket-client)` of the scheduled `fuzz.yml` run of 2026-12-12 ([48924976867](https://github.com/amritk/nish/actions/runs/48924976867)) on commit `bb38e84b`, starting from its 18 seeds in `tests/fuzz/corpus/websocket-client/` (an accepted 101 with and without a protocol and with a frame glued on, and each refusal, a missing `Sec-WebSocket-Accept` among them), built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`. That job ended with no crash, sanitizer report, timeout or OOM, and the table gives its executions.
+
+The same job also ran for 30 minutes from the same seeds, without a finding, in the nine other `fuzz.yml` runs up to 2026-12-26: [41088949452](https://github.com/amritk/nish/actions/runs/41088949452) (2026-10-30, started by hand), [41163861432](https://github.com/amritk/nish/actions/runs/41163861432) (10-31), [42333459360](https://github.com/amritk/nish/actions/runs/42333459360) (11-07), [43551037262](https://github.com/amritk/nish/actions/runs/43551037262) (11-14), [44860632868](https://github.com/amritk/nish/actions/runs/44860632868) (11-21), [46102417150](https://github.com/amritk/nish/actions/runs/46102417150) (11-28), [47472758347](https://github.com/amritk/nish/actions/runs/47472758347) (12-05), [50436829392](https://github.com/amritk/nish/actions/runs/50436829392) (12-19) and [51889481639](https://github.com/amritk/nish/actions/runs/51889481639) (12-26). Each of the ten runs failed as a whole, on other targets' jobs.
 
 ## Properties verified
 
@@ -136,6 +133,21 @@ buffered 0`, `negative refused: true, buffered 0`), then reads a request in
 two windows. It fails when the guard is loosened by one byte
 (`toU32(n) > room + toU32(1)` in `http1Commit`): the end moves to 1025 in a
 buffer of 1024 and the request is never read.
+
+**The address `Http1Server.acceptFrom` gives is the accepted client's**
+(`tests/link/net_http1_accept_from`): it is what the kernel's accept answered,
+written into the caller's array and nowhere the program can see otherwise. The
+case accepts two loopback clients and expects each one's 127.0.0.1 and its own
+socket's port (`second: its address and port`, `second: not the first's`), the
+address of a client turned away by a full pool (`full pool: the address of the
+client turned away`), and an array of 17 bytes refused with -22 and no slot
+taken. It fails when the address goes to the server's own array instead.
+
+It is the address of whoever opened the TCP connection, so behind a proxy it is the
+proxy's, and a program that limits or logs clients by it there limits or logs
+the proxy. A `NET_LISTEN_RING` listener does not learn the address and writes 18
+zeros for every client (`nr_accept` in `runtime/runtime-net.c`), so a per-client
+limit there counts all clients as one.
 
 **A read in place grows the buffer only for bytes that came**
 (`tests/link/net_http1_commit_window`): when a read in place fills the

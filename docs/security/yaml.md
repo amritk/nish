@@ -12,11 +12,13 @@ the work that could grow faster than the text: the merge-value check (YJ-5),
 and the lookups of map keys, anchors and tag handles with the text that
 aliases and tag prefixes spell out (YJ-9 to YJ-12). YJ-7 and YJ-8 record two
 of the parser's guards as well, because #2453 asked where each is pinned; they
-put no more of the parser in scope.
+put no more of the parser in scope, and neither does the property that its
+vector scans load nothing past the text.
 
 **Anchors.** Every `std/yaml-json.ts` line below is at `9efc0ea`, on the branch
-of #1072, and every `std/yaml.ts` line at `69ac0c90`, the last
-change to it here; the findings name the commit that fixed each. Round 1 of #1072's review, at
+of #1072, and every `std/yaml.ts` line at `69ac0c90`, before the vector scans
+of #1946, which are named by function; the findings name the commit that fixed
+each. Round 1 of #1072's review, at
 `cee74d4`, found YJ-1 to YJ-3; round 2, at `099862e`, found YJ-4 and YJ-5.
 YJ-5's fix was made on `187336a6`, and YJ-6 to YJ-8 were recorded for #2453.
 
@@ -225,6 +227,18 @@ check is named by its exact string.
   Pinned by "strings: a verbatim span past the text is refused" and by
   `tests/link/std_yaml_json_golden`, compared byte for byte with the output of
   the loader before the mark.
+- **A vector scan loads no byte past the text**: `skipSpaces`, `breakAt`,
+  `plainStop`, `quoteStop` and `flowStop` load 16 bytes only while the loop's
+  own condition says that 16 are left, which is what the prover discharges each
+  `loadU8x16` with, and read the rest one at a time. An unproved load would be
+  a new `index` panic site, and `std/yaml.ts` may hold none
+  (`tests/std-panics.json`, counted by `node tests/run.js std-panics`).
+- **A vector scan stops where a byte at a time would**:
+  `tests/link/std_yaml_scans` parses each of its documents with a filler of 1
+  to 40 bytes before the byte a scan looks for, with and without 40 bytes after
+  it, so that byte falls in every lane and on both sides of the last whole
+  load. Its output was produced by the parser before the scans: "link/std_yaml_scans:
+  exits with 0 and stdout matches expected.out".
 - **With `merge` off, `<<` is an ordinary key**: "merge off: loads", "merge
   off: `<<` is an ordinary key".
 - **Depth is bounded** (`:664`; a chain of merges past `YAML_JSON_MERGE_HOPS`

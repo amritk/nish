@@ -12,17 +12,28 @@
     <style>
       body { margin: 0; background: #000; }
       canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+      main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem; color: #dfe9f2; font: 1rem/1.5 system-ui, sans-serif; }
+      main li { margin: 0.5rem 0; }
+      main td, main th { padding: 0.25rem 1rem 0.25rem 0; text-align: left; vertical-align: top; }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
     <script type="module">
       import { startGame } from "./nish/page-game.mjs"
-      const prefer = new URLSearchParams(location.search).get("renderer") ?? undefined
-      globalThis.game = await startGame(document.getElementById("game"), "./game.wasm", {
-        prefer,
-        onFallback: (from, to, reason) => console.warn(`${from} -> ${to}: ${reason}`),
-      })
+      try {
+        globalThis.game = await startGame(document.getElementById("game"), "./game.wasm")
+      } catch (error) {
+        // The game draws with WebGPU. Only a browser that will not give it one has a
+        // `reason`: show how to turn it on, or which browsers have it.
+        if (error?.reason === undefined) {
+          throw error
+        }
+        const { showGfxHelp } = await import("./nish/page-gfx-help.mjs")
+        const help = document.createElement("main")
+        document.getElementById("game").replaceWith(help)
+        showGfxHelp(help, error)
+      }
     </script>
     <script type="module" src="./register.mjs"></script>
   </body>

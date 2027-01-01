@@ -259,3 +259,8 @@ function isSecretModule(packageName: string, name: string): boolean -> @isSecret
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName
   stackSites=0 stackLocals=0
   callee +0:35 stdModuleName -> @stdModuleName
+function isGfxModule(part: string, packageName: string, name: string): boolean -> @isGfxModule [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_eq stdModuleName
+  stackSites=0 stackLocals=0
+  callee +0:35 stdModuleName -> @stdModuleName
