@@ -2646,7 +2646,7 @@ const pathKey = (ctx: CheckContext, node: Node, scope: Scope): string => {
  * and otherwise by the constant itself. `""` for anything else: a `let` that
  * is assigned, a name in parentheses, any other expression.
  */
-export const indexKey = (ctx: CheckContext, index: Node, scope: Scope): string => {
+const indexKey = (ctx: CheckContext, index: Node, scope: Scope): string => {
   if (index.kind === NodeKind.Number) {
     return numberKey(index.text)
   }
@@ -2759,7 +2759,7 @@ const bindsName = (node: Node, name: string): boolean => {
 }
 
 /** The variable a property path starts at: a local, a parameter, `this` as `ctx.thisRoot`, or `null`. */
-export const pathRoot = (ctx: CheckContext, node: Node, scope: Scope): Local | null => {
+const pathRoot = (ctx: CheckContext, node: Node, scope: Scope): Local | null => {
   let read = unwrapParens(node)
   while (read.kind === NodeKind.Member || read.kind === NodeKind.Index) {
     read = unwrapParens(read.children[0])
@@ -2889,7 +2889,7 @@ const clearPaths = (ctx: CheckContext, target: Node, scope: Scope): void => {
 }
 
 /** Whether a store to the path keyed `prefix` overwrites the one keyed `key`: itself, or a path through it. */
-export const keyCovers = (prefix: string, key: string): boolean =>
+const keyCovers = (prefix: string, key: string): boolean =>
   prefix === "@" || key === prefix || key.startsWith(`${prefix}.`) || key.startsWith(`${prefix}[`)
 
 /**
@@ -5106,6 +5106,51 @@ const checkDirectCall = (
 }
 
 /**
+ * The scope the names inside `node` resolve in where its source is walked
+ * before it is checked, as a loop's is: `scope` itself, or a child of it that
+ * holds what the block or the loop head `node` declares, where a name in it
+ * would otherwise read as another one or key no path. `const i = 0` in the
+ * body makes `xs[i].k` there the path `xs[0].k`, and a `const h` of the body
+ * keeps `h.k` from being the outer `h`'s. A name so held has no type yet
+ * (`T_ERROR`): it says which path a store or a read goes through, and is
+ * never one the walk reports.
+ */
+export const sourceScope = (ctx: CheckContext, node: Node, scope: Scope): Scope => {
+  const head = node.kind === NodeKind.For || node.kind === NodeKind.ForOf
+  if (!head && node.kind !== NodeKind.Block) {
+    return scope
+  }
+  let inner = scope
+  let at = 0
+  for (const statement of node.children) {
+    if (statement.kind === NodeKind.Var && (!head || at === 0)) {
+      const constant = (statement.flags & FLAG_CONST) !== 0
+      for (const decl of statement.children[0].children) {
+        if (decl.kind !== NodeKind.VarDecl || decl.children[0].kind !== NodeKind.Ident) {
+          continue
+        }
+        const name = decl.children[0].text
+        const literal =
+          constant && decl.children[2].kind !== NodeKind.Empty ? literalIndexName(decl.children[2], inner) : ""
+        if (literal === "" && inner.lookup(name) === null && ctx.program.constant(name) === null) {
+          continue
+        }
+        if (inner === scope) {
+          inner = scope.child()
+        }
+        // Mutable, so that an index by it is keyed by `pathIndex` alone.
+        const local = new Local(name, T_ERROR, true, STORAGE_LOCAL)
+        local.pathIndex = literal
+        local.literalKey = decl.children[1].kind === NodeKind.Empty ? literal : ""
+        inner.declare(local)
+      }
+    }
+    at = at + 1
+  }
+  return inner
+}
+
+/**
  * Drop the narrowing of every variable a loop assigns, before its body is
  * checked. `if (cur !== null) { while (...) { cur = cur.next; } }` narrows
  * `cur` at the `if` and the second iteration sees the assigned value, so the
@@ -5118,8 +5163,9 @@ export const clearNarrowingsAssignedIn = (ctx: CheckContext, node: Node, scope: 
   } else if (node.kind === NodeKind.Unary && (node.text === "++" || node.text === "--")) {
     clearTarget(ctx, node.children[0], scope)
   }
+  const inner = sourceScope(ctx, node, scope)
   for (const child of node.children) {
-    clearNarrowingsAssignedIn(ctx, child, scope)
+    clearNarrowingsAssignedIn(ctx, child, inner)
   }
 }
 
@@ -5144,15 +5190,16 @@ export const localsAssignedIn = (ctx: CheckContext, node: Node, scope: Scope, in
   }
   if (target !== null && target.kind === NodeKind.Ident) {
     const local = scope.lookup(target.text)
-    if (local !== null) {
+    if (local !== null && local.type !== T_ERROR) {
       addLocals(into, [local])
     }
   }
   if (target !== null) {
     pathsCovered(ctx, target, scope, into)
   }
+  const inner = sourceScope(ctx, node, scope)
   for (const child of node.children) {
-    localsAssignedIn(ctx, child, scope, into)
+    localsAssignedIn(ctx, child, inner, into)
   }
 }
 
@@ -5266,8 +5313,9 @@ const collectWritten = (ctx: CheckContext, node: Node, local: Local, scope: Scop
       into.push(member)
     }
   }
+  const inner = sourceScope(ctx, node, scope)
   for (const child of node.children) {
-    if (!collectWritten(ctx, child, local, scope, into)) {
+    if (!collectWritten(ctx, child, local, inner, into)) {
       return false
     }
   }

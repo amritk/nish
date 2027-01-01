@@ -387,10 +387,8 @@ A loop that holds any of these is read more loosely:
   enum local (the `const t = a` of a swap);
 - a ternary arm that reads the local where the condition leaves it nothing
   (`k = k === Kind.A ? Kind.B : k`);
-- a name the loop declares again, as a `const h` in the body does for the
-  `h.k` around it;
-- or a store through an index the loop declares (`hs[first].k` after
-  `const first = 0` in the body), read afterwards as `hs[0].k`.
+- or a local whose name the loop declares again, as a `const k` in the body
+  does for the `k` around it.
 
 There the local or path holds every member the body stores anywhere, or the whole
 enum, so a few comparisons TypeScript refuses still compile.

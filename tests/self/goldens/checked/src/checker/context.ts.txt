@@ -394,39 +394,14 @@ function map<i32, i32, (_word) => ...>(xs: readonly i32[], f: void): i32[] -> @n
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (_word) => ... -> @flowRead$arrow0
-function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.19.flowMentions$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: flowMentions$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (child) => ... -> @flowMentions$arrow0
-function some<FlowKey, (known) => ...>(xs: readonly FlowKey[], pred: void): boolean -> @nish.some$$FlowKey$fn.19.flowMayAlias$arrow0 [exported instance]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: flowMayAlias$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:9 (known) => ... -> @flowMayAlias$arrow0
-function map<string, string, (base) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.17.flowKeysOf$arrow0 [exported instance]
+function some<Local, (local) => ...>(xs: readonly Local[], pred: void): boolean -> @nish.some$$Local$fn.21.flowTrackPaths$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: flowKeysOf$arrow0 nish_array_grow
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  callee +3:14 (base) => ... -> @flowKeysOf$arrow0
-function some<string, (key) => ...>(xs: readonly string[], pred: void): boolean -> @nish.some$str$fn.18.flowAliased$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: flowAliased$arrow0
+  calls: flowTrackPaths$arrow0
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
-  callee +2:9 (key) => ... -> @flowAliased$arrow0
+  callee +2:9 (local) => ... -> @flowTrackPaths$arrow0
 function map<i32, i32, (member) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.19.flowValuesOf$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: flowValuesOf$arrow0 nish_array_grow
@@ -445,15 +420,6 @@ function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nis
   local +1:9 n: i32 (const)
   local +2:12 i: i32 (let)
   callee +3:14 (tag) => ... -> @flowTagsAt$arrow0
-function map<i32, i32, (_word) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.16.flowBegin$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: flowBegin$arrow0 nish_array_grow
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 out: i32[] (const)
-  local +1:9 n: i32 (const)
-  local +2:12 i: i32 (let)
-  callee +3:14 (_word) => ... -> @flowBegin$arrow0
 function map<FieldInfo, IRBlock, (_payload) => ...>(xs: readonly FieldInfo[], f: void): IRBlock[] -> @nish.map$$FieldInfo$$IRBlock$fn.17.loadCUnion$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: loadCUnion$arrow0 nish_array_grow
@@ -4572,12 +4538,7 @@ struct ExportedLayoutUse (class) size=24 align=8 exported
   field type: i32 index=2 offset=16
   field foreign: boolean index=3 offset=20
   constructor -> @ExportedLayoutUse.constructor
-struct FlowKey (class) size=24 align=8 exported
-  field name: string index=0 offset=0
-  field key: string index=1 offset=8
-  field literal: boolean index=2 offset=16
-  constructor -> @FlowKey.constructor
-struct LoopFlow (class) size=232 align=8 exported
+struct LoopFlow (class) size=216 align=8 exported
   field stmt: Node index=0 offset=0
   field kind: string index=1 offset=8
   field scope: Scope index=2 offset=16
@@ -4594,20 +4555,18 @@ struct LoopFlow (class) size=232 align=8 exported
   field declared: string[] index=13 offset=104
   field redeclared: string[] index=14 offset=112
   field consts: Node[] index=15 offset=120
-  field keys: FlowKey[] index=16 offset=128
-  field entry: i32[] index=17 offset=136
-  field join: i32[] index=18 offset=144
-  field after: i32[] index=19 offset=152
-  field breaks: i32[] index=20 offset=160
-  field conts: i32[] index=21 offset=168
-  field widened: i32[] index=22 offset=176
-  field loose: i32[] index=23 offset=184
-  field imposed: i32[] index=24 offset=192
-  field realBack: i32[] index=25 offset=200
-  field realBreaks: i32[] index=26 offset=208
-  field status: string index=27 offset=216
-  field errors: i32 index=28 offset=224
-  field active: boolean index=29 offset=228
+  field entry: i32[] index=16 offset=128
+  field join: i32[] index=17 offset=136
+  field after: i32[] index=18 offset=144
+  field breaks: i32[] index=19 offset=152
+  field conts: i32[] index=20 offset=160
+  field widened: i32[] index=21 offset=168
+  field imposed: i32[] index=22 offset=176
+  field realBack: i32[] index=23 offset=184
+  field realBreaks: i32[] index=24 offset=192
+  field status: string index=25 offset=200
+  field errors: i32 index=26 offset=208
+  field active: boolean index=27 offset=212
   constructor -> @LoopFlow.constructor
 struct CheckContext (class) size=464 align=8 exported
   field table: TypeTable index=0 offset=0
@@ -4717,15 +4676,10 @@ function ExportedLayoutUse.constructor(this: ExportedLayoutUse, type: i32, posit
   pointer this: size=24 writesThrough=true captured=false
   pointer node: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-function FlowKey.constructor(this: FlowKey, name: string, key: string, literal: boolean): void -> @FlowKey.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
-  escaping: key literal name
-  pointer this: size=24 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
 function LoopFlow.constructor(this: LoopFlow, stmt: Node, kind: string, scope: Scope, errors: i32): void -> @LoopFlow.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: errors kind scope stmt
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=216 writesThrough=true captured=false
   pointer stmt: size=40 writesThrough=true captured=true
   pointer scope: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0

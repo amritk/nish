@@ -1368,11 +1368,11 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
   `k = k === Kind.A ? Kind.B : k` while `k` holds only `Kind.A`, reads as
   the whole type, as the checker reads a variable narrowed to `never`, so
   the store holds every member from then on.
-- **A name used twice.** A variable, or a path from one, whose name the loop
-  declares again, as a `const h` in the body does for the `h.k` around it.
-- **An index the loop declares.** A store through one, as `hs[first].k = …`
-  after `const first = 0` in the body, leaves every path it may be, here
-  `hs[0].k`, holding the whole declared type.
+- **A name used twice.** A local whose name the loop declares again, as a
+  `const k` in the body does for the `k` around it. A path is followed there:
+  `h.k` is, whatever `h` the body declares (`reject_enum_loop_shadowed`), and
+  so is a path through an index the loop declares
+  (`reject_enum_loop_index_declared`).
 
 `try` is refused by Nish on its own, a destructuring pattern only ever
 declares fresh names rather than storing to a variable (a destructuring

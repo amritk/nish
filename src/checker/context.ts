@@ -76,21 +76,6 @@ export class ExportedLayoutUse {
   }
 }
 
-/** A number that a `const` a loop declares may key an index by (`LoopFlow.keys`). */
-export class FlowKey {
-  name: string
-  /** The number, as `indexKey` spells it. */
-  key: string
-  /** Whether the `const` has no annotation, so that a copy of it is keyed by the number too. */
-  literal: boolean
-
-  constructor(name: string, key: string, literal: boolean) {
-    this.name = name
-    this.key = key
-    this.literal = literal
-  }
-}
-
 /**
  * One loop's dataflow pre-pass (`src/checker/loop-flow.ts`): the union and enum
  * variables the loop names and the enum paths it may test or change, and what
@@ -135,8 +120,6 @@ export class LoopFlow {
   redeclared: string[]
   /** The `const` declarations in the loop that have an initializer. */
   consts: Node[]
-  /** The numbers those may key an index by, listed when the loop tracks a path. */
-  keys: FlowKey[]
   /** The head of a `while`, `for` or `for...of`, and the entry of a `do`'s body, once the pass is done. */
   entry: i32[]
   /** The body's end and continues: what a `do`'s condition and a `for`'s update read. */
@@ -146,13 +129,6 @@ export class LoopFlow {
   conts: i32[]
   /** What the checker's own widening left each local at the head, before the pre-pass narrowed it. */
   widened: i32[]
-  /**
-   * Every bit of each path a store the checker's widening could not place may
-   * have written, and none of the rest: that widening reads names before the
-   * loop, where the `i` of `xs[i].k` is not declared yet. Empty when the loop
-   * tracks no path.
-   */
-  loose: i32[]
   /** What the head was narrowed to: `entry` within `widened`. */
   imposed: i32[]
   /** What the checker found at the end of the body and at each `continue`. */
@@ -189,8 +165,6 @@ export class LoopFlow {
     this.breaks = []
     this.conts = []
     this.widened = []
-    this.loose = []
-    this.keys = []
     this.imposed = []
     this.realBack = []
     this.realBreaks = []

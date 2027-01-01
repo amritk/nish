@@ -31,5 +31,6 @@ const four = (b: Other): i32 => 2;
 export const main = (): void => {
   const b: Both = new Second();
   const c: Other = new Second();
-  console.log(one(b), three(c));
+  console.log(one(b));
+  console.log(three(c));
 };

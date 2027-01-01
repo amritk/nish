@@ -2204,7 +2204,7 @@ export const main = (): i32 => {
   after a loop, what its condition leaves false at the head, joined until it
   no longer changes, and each `break`, as `tsc` reads it. In a loop, a
   local or a path `h.k` in a shape LANGUAGE.md lists under "Accepted here,
-  refused by `tsc`" (a store inside an expression, a swap) holds every member
+  refused by `tsc`" (a field read through an element, a swap) holds every member
   the body stored, or the whole type, so a few comparisons `tsc` refuses
   compile.
 - **Refused by design:** unions as `Map`/`Set` keys (NL2353), a generic

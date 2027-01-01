@@ -384,6 +384,7 @@ cases/enum_loop_held_several added after R6: no rewriter to freeze it with
 cases/enum_loop_join_gap added after R6: no rewriter to freeze it with
 cases/enum_loop_path added after R6: no rewriter to freeze it with
 cases/enum_loop_path_index added after R6: no rewriter to freeze it with
+cases/enum_loop_switch_default added after R6: no rewriter to freeze it with
 cases/enum_loop_wide added after R6: no rewriter to freeze it with
 cases/enum_narrowing added after R6: no rewriter to freeze it with
 cases/enum_ordinal_dense added after R6: no rewriter to freeze it with

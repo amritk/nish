@@ -213,6 +213,23 @@ const fresh = (k: Kind): H => {
   return h;
 };
 
+// The head holds `Kind.A` alone, so both tests are ones `tsc` accepts: the first
+// leaves `xs[0].k` no member, and a comparison of nothing is not refused.
+const testedBefore = (xs: H[]): i32 => {
+  xs[0].k = Kind.A;
+  let n: i32 = 0;
+  for (let q: i32 = 0; q < 2; q++) {
+    if (xs[0].k !== Kind.A) {
+      if (xs[0].k === Kind.A) {
+        n = 1;
+      }
+    }
+    const i = 0;
+    xs[i].k = Kind.A;
+  }
+  return n;
+};
+
 export const main = (): void => {
   console.log(declaredIndex([fresh(Kind.A)]));
   console.log(declaredElement([fresh(Kind.A)], fresh(Kind.B)));
@@ -227,4 +244,5 @@ export const main = (): void => {
   console.log(parenthesised(fresh(Kind.A)));
   console.log(parenthesisedUpdate(fresh(Kind.A)));
   console.log(parenthesisedInit(fresh(Kind.A)));
+  console.log(testedBefore([fresh(Kind.A)]));
 };

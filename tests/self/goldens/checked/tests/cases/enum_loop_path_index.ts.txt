@@ -123,11 +123,20 @@ function fresh(k: Kind): H -> @fresh
   calls: nish_alloc_struct
   stackSites=0 stackLocals=0
   local +0:9 h: H (const)
+function testedBefore(xs: H[]): i32 -> @testedBefore
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: nish_panic_index
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +1:7 n: i32 (let)
+  local +2:12 q: i32 (let)
+  local +8:11 i: i32 (const)
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Row.constructor copiedIndex declaredElement declaredIndex fresh mixedIndexes nish_alloc_struct nish_arena_mark nish_arena_release nish_print outerIndex outerThenShadowed parenthesised parenthesisedInit parenthesisedUpdate shadowedIndex shadowedTest storeThenBreak twoBlocks
-  stackSites=10 stackLocals=0
+  calls: Row.constructor copiedIndex declaredElement declaredIndex fresh mixedIndexes nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_from_i32 outerIndex outerThenShadowed parenthesised parenthesisedInit parenthesisedUpdate shadowedIndex shadowedTest storeThenBreak testedBefore twoBlocks
+  stackSites=11 stackLocals=0
   callee +0:15 declaredIndex -> @declaredIndex
   callee +0:30 fresh -> @fresh
   callee +1:15 declaredElement -> @declaredElement
@@ -158,3 +167,5 @@ function main(): void -> @nish_main [exported entry]
   callee +11:35 fresh -> @fresh
   callee +12:15 parenthesisedInit -> @parenthesisedInit
   callee +12:33 fresh -> @fresh
+  callee +13:15 testedBefore -> @testedBefore
+  callee +13:29 fresh -> @fresh
