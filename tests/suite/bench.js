@@ -301,7 +301,8 @@ export const benchSections = async () => {
     )
     // bench/fast-math.mjs writes flags into the IR, so what it flags decides what
     // docs/wp38-simd.md §7 S18 measured: the operations of a program, never those
-    // of a `std/` module or the `+ 0.0` that stores a key `-0` as `+0`.
+    // of a `std/` module, copied into a program or not, or the `+ 0.0` that stores a
+    // key `-0` as `+0`.
     const { SETS, withFastMath } = await import("../../bench/fast-math.mjs")
     const floatIr = (flags) => `declare double @llvm.sqrt.f64(double)
 declare double @llvm.vector.reduce.fadd.v2f64(double, <2 x double>)
@@ -325,13 +326,27 @@ entry:
   %12 = fcmp olt double %10, %8
   ret double %10
 }
+
+define internal noundef double @nish.copied(double noundef %x) {
+entry:
+  %0 = fadd double %x, 0x4338000000000000
+  %1 = fsub double %0, 0x4338000000000000
+  %2 = call double @llvm.sqrt.f64(double %1)
+  ret double %2
+}
+
+define internal noundef double @after(double noundef %x) {
+entry:
+  %0 = fmul ${flags}double %x, %x
+  ret double %0
+}
 `
     const strictIr = floatIr("")
     const stdIr = `source_filename = "std/math.ts"\n${strictIr}`
     for (const [set, flags] of Object.entries(SETS)) {
       const flagged = withFastMath(strictIr, flags)
       check(
-        `bench: fast-math set ${set} flags each float operation and intrinsic call, and no \`+ 0.0\`, other call or std/ module`,
+        `bench: fast-math set ${set} flags each float operation and intrinsic call, and no \`+ 0.0\`, other call, std/ module or function copied from one`,
         flagged === floatIr(`${flags} `) && withFastMath(stdIr, flags) === stdIr,
         flagged
       )

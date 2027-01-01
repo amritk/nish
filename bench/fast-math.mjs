@@ -26,7 +26,9 @@
 // A set goes on every `fadd`, `fsub`, `fmul`, `fdiv`, `frem` and `fneg` and on every
 // float intrinsic call, and leaves alone what a shipped emitter would:
 //
-//   - every operation in a `std/` module, whose answers are the library's contract
+//   - every operation of a `std/` module, whose answers are the library's contract,
+//     in its own `.ll` or copied into a program's: `std/math.ts` rounds by adding
+//     and subtracting 6755399441055744, which `reassoc` folds to nothing
 //   - `fadd x, 0.0`, which a `Map` and a `Set` use to store the key `-0` as `+0`:
 //     `nsz` would fold it away. A program's own `x + 0` is spelled the same, so it
 //     is left alone too, and a set's figure is a little low rather than unsound
@@ -81,19 +83,30 @@ const INTRINSIC = new RegExp(
 )
 const PLUS_ZERO = new RegExp(String.raw`^\s*%\S+ = fadd ${FLOAT} \S+, 0\.0+e\+00$`)
 const STD_MODULE = /^source_filename = "std\//m
+// The compiler copies some `std/` code (`std/math.ts`, `std/sort.ts`, a `Map`) into
+// the module that uses it. It names a function by its package, so a `std/` one starts
+// `nish.`, which no name a program declares can: the root package has no prefix.
+const FUNCTION = /^define /
+const STD_FUNCTION = /^define [^(]*@"?nish\./
 
 /** `ir` with `flags` on each operation a shipped emitter would put them on. */
-export const withFastMath = (ir, flags) =>
-  STD_MODULE.test(ir)
-    ? ir
-    : ir
-        .split("\n")
-        .map((line) =>
-          PLUS_ZERO.test(line)
-            ? line
-            : line.replace(OPERATION, `$1${flags} `).replace(INTRINSIC, `$1${flags} `)
-        )
-        .join("\n")
+export const withFastMath = (ir, flags) => {
+  if (STD_MODULE.test(ir)) {
+    return ir
+  }
+  let strict = false
+  return ir
+    .split("\n")
+    .map((line) => {
+      if (FUNCTION.test(line)) {
+        strict = STD_FUNCTION.test(line)
+      }
+      return strict || PLUS_ZERO.test(line)
+        ? line
+        : line.replace(OPERATION, `$1${flags} `).replace(INTRINSIC, `$1${flags} `)
+    })
+    .join("\n")
+}
 
 // ---- The compiler wrapper -----------------------------------------------------------
 
