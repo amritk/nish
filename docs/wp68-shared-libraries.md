@@ -1792,7 +1792,8 @@ with the two compares on every code from -256 to 65535 and at both ends of
 subtraction cannot overflow from the predicate's two compares, which it reads
 only in the same file, so with the predicate imported those modules would keep a
 panic site and be refused. They now take `c & 15`, the same value for the codes
-48 to 57 and for no panic site.
+48 to 57 and for no panic site. Putting `- 48` back at the three fails
+`node tests/run.js std-panics`, which names each line.
 
 ### The callers
 
@@ -1851,18 +1852,21 @@ a module's own `-O3` pass no longer sees the range it gives. In cachegrind on
   import, and 21,434 from `c & 15` in `hexOf`. Putting the local test back and
   keeping `c & 15` separates the two.
 
-None of it shows in wall time. Medians of 41 interleaved rounds on CPU 2
+None of it shows in wall time. Medians of interleaved rounds on CPU 2
 (`taskset -c 2`, same machine), the base binary twice, each round the mean of 8
 whole runs:
 
-| Program | Base | Base again | New |
-| --- | ---: | ---: | ---: |
-| `std-http1` | 11.55 ms | 11.77 ms | 11.79 ms |
-| `std-yaml-parse` | 13.05 ms | 13.00 ms | 13.02 ms |
-| `std-json-recover` | 8.42 ms | 8.42 ms | 8.42 ms |
+| Program | Rounds | Base | Base again | New |
+| --- | ---: | ---: | ---: | ---: |
+| `std-http1` | 41 | 11.55 ms | 11.77 ms | 11.79 ms |
+| `std-http1` | 161 | 11.93 ms | 11.98 ms | 11.88 ms |
+| `std-yaml-parse` | 41 | 13.05 ms | 13.00 ms | 13.02 ms |
+| `std-json-recover` | 41 | 8.42 ms | 8.42 ms | 8.42 ms |
 
-The middle half of the `std-http1` rounds spans 0.9 ms, so that row can hide a
-change of a percent or two.
+The first `std-http1` run put the new binary 2.1% over the base and the base 1.9%
+over itself, so it was run again with four times the rounds: 0.4% under the
+base, with the base 0.4% over itself. The middle half of its rounds spans
+1.4 ms, so the row can still hide a change near a percent.
 
 **For the next atom.** A range proof does not cross an import: when a caller
 computes from a value the predicate bounded, look for a spelling that needs no
