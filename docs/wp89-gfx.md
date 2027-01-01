@@ -2233,6 +2233,18 @@ two clocks count from.
 `nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 34,563 to 34,707
 bytes (+144) for the age.
 
+## 27. The joints of a frame's skeletons (WP114 S3)
+
+Binding 15 is a uniform block of 49,152 bytes, the three rows of each of the
+1,024 joints a frame can pose. `pass_layout` always has it here, which is why
+the device needs a uniform binding of more than 48 KiB: core WebGPU gives at
+least 64. A page makes the buffer only for a program that has
+`GFX_SKIN_JOINTS`. Either half writes it once a frame, up to the last joint
+posed, and a frame that poses nothing writes nothing.
+
+`nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 37,507 to 37,619
+bytes (+112) for the binding.
+
 ## Stages
 
 | Stage | What |

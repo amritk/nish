@@ -91,6 +91,47 @@ The promise-returning form, `<name>Async`, works on a copy of each typed array,
 made when you call it. What the function writes to an array parameter stays in
 the copy, so return the array you want back.
 
+### Exporting an `async` function
+
+An exported [`async` function](../language/async.md) gets the same two forms, and
+both run it to its end, tasks it started with `spawn` included:
+
+```ts
+import { sleep } from "nish:async"
+
+export const greet = async (name: string): Promise<string> => {
+  await sleep(50)
+  return `hello ${name}`
+}
+```
+
+```js
+addon.greet("Ada");            // "hello Ada", after blocking Node for 50 ms
+await addon.greetAsync("Ada"); // "hello Ada", with Node free meanwhile
+```
+
+`greet` returns the value itself, not a promise, and holds Node's event loop while
+the function waits. Call `greetAsync` instead, which waits on one of Node's pool
+threads. There are four by default, so a fifth call that waits starts once one of
+them is free; `UV_THREADPOOL_SIZE` sets the number. Pass `--threads` to both `nish`
+and `build.sh` for an addon with `<name>Async` forms.
+
+A task that never ends keeps the export from returning, and a promise from
+settling. Give a wait that may never finish [a
+deadline](../language/async.md#waiting-on-a-timer-or-a-socket).
+
+An addon built with `--threads` whose exported `async` functions wait stays
+loaded until the process ends, even after the last `worker_threads` worker that
+used it has ended. Each thread keeps the memory its largest call needed for its
+tasks and uses it again for the next call. A worker gives its share back when it
+ends. A pool thread does not.
+
+On Linux with glibc, a process that loads several different addons built with
+`--threads` can run out of the space glibc sets aside for their thread-local
+state. The load then fails with `cannot allocate memory in static TLS block`.
+Raise the space with an environment variable when you start Node:
+`GLIBC_TUNABLES=glibc.rtld.optional_static_tls=8192`.
+
 ## WebAssembly
 
 `--emit-dts` writes typings and a loader that copies typed arrays into the

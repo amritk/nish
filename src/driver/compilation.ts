@@ -293,7 +293,7 @@ import {
   isThreadsModule,
   scopeSymbol,
 } from "../features/parallel/parallel"
-import { rejectAwaitCycles } from "../features/async/check"
+import { rejectAwaitCycles, waitForSpawned, writesAddonShim } from "../features/async/check"
 import {
   ChildSites,
   crossingMessage,
@@ -5185,6 +5185,11 @@ export class Compilation {
     // Only an async function has await edges, so a program with none has nothing to check.
     if (functions.length === 0) {
       return
+    }
+    if (writesAddonShim(this.opts)) {
+      for (const unit of this.modules) {
+        waitForSpawned(unit.checker.program, this.opts)
+      }
     }
     for (const cycle of rejectAwaitCycles(functions)) {
       this.unitOf(cycle.fn).checker.ctx.error(cycle.site, cycle.message)
