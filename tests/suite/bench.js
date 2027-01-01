@@ -299,6 +299,49 @@ export const benchSections = async () => {
         ),
       getbyte.r.stderr
     )
+    // bench/fast-math.mjs writes flags into the IR, so what it flags decides what
+    // docs/wp38-simd.md §7 S18 measured: the operations of a program, never those
+    // of a `std/` module or the `+ 0.0` that stores a key `-0` as `+0`.
+    const { SETS, withFastMath } = await import("../../bench/fast-math.mjs")
+    const floatIr = (flags) => `declare double @llvm.sqrt.f64(double)
+declare double @llvm.vector.reduce.fadd.v2f64(double, <2 x double>)
+declare <2 x double> @llvm.masked.load.v2f64.p0(ptr, i32, <2 x i1>, <2 x double>)
+declare double @f(double)
+
+define double @g(double %a, float %b, <2 x double> %v, ptr %p) {
+entry:
+  %0 = fadd ${flags}double %a, 1.000000e+00
+  %1 = fsub ${flags}<2 x double> %v, %v
+  %2 = fmul ${flags}float %b, %b
+  %3 = fdiv ${flags}double %0, %a
+  %4 = frem ${flags}double %3, %a
+  %5 = fneg ${flags}double %4
+  %6 = call ${flags}double @llvm.sqrt.f64(double %5)
+  %7 = tail call ${flags}double @llvm.vector.reduce.fadd.v2f64(double %6, <2 x double> %1)
+  %8 = fadd double %7, 0.000000e+00
+  %9 = fadd float %2, 0.000000e+00
+  %10 = call double @f(double %8)
+  %11 = call <2 x double> @llvm.masked.load.v2f64.p0(ptr %p, i32 8, <2 x i1> zeroinitializer, <2 x double> %1)
+  %12 = fcmp olt double %10, %8
+  ret double %10
+}
+`
+    const strictIr = floatIr("")
+    const stdIr = `source_filename = "std/math.ts"\n${strictIr}`
+    for (const [set, flags] of Object.entries(SETS)) {
+      const flagged = withFastMath(strictIr, flags)
+      check(
+        `bench: fast-math set ${set} flags each float operation and intrinsic call, and no \`+ 0.0\`, other call or std/ module`,
+        flagged === floatIr(`${flags} `) && withFastMath(stdIr, flags) === stdIr,
+        flagged
+      )
+      if (has("llvm-as")) {
+        const as = spawnSync("llvm-as", ["-o", os.devNull], { input: flagged, encoding: "utf8" })
+        check(`bench: llvm-as accepts what fast-math set ${set} writes`, as.status === 0, as.stderr)
+      } else {
+        skip(`bench: llvm-as accepts what fast-math set ${set} writes (no llvm-as)`)
+      }
+    }
     const targetLl = caseLl("opt_target_triple")
     if (has("opt") && fs.existsSync(targetLl)) {
       const ir = fs.readFileSync(targetLl, "utf8")
