@@ -166,6 +166,23 @@ const granting = (dependencyNish, grant) => ({
   )
 }
 
+// A package.json that is neither the root's nor an installed dependency's names nothing.
+{
+  const dir = packageOf("nested", {
+    "package.json": { name: "nested" },
+    "main.ts": 'import { dep } from "./sub/index"\n\nexport const main = (): i32 => dep()\n',
+    "sub/package.json": { name: "sub", nish: entry({}) },
+    "sub/index.ts": 'import { ONE } from "c:one"\n\nexport const dep = (): i32 => ONE\n',
+    "sub/c/one.h": plain,
+  })
+  const ran = nish(dir, ["main.ts", "-o", "out/"])
+  check(
+    "a package.json inside the root package, which no one installed, names no C module",
+    ran.status === 1 && ran.stderr.includes("no package.json names `c:one`"),
+    shown(ran)
+  )
+}
+
 // A package's own header wins over one of its name on the include path.
 {
   const dir = packageOf("shadowed", {
