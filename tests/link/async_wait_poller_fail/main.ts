@@ -8,7 +8,7 @@ import { WaitOutcome, readableWithin } from "nish:async"
 import { netLocalPort, tcpListen } from "nish:net"
 import { HTTP_E_IO, HTTP_E_READ_TIMEOUT, RequestInit, fetch } from "nish/net/fetch"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -22,4 +22,4 @@ export async function main(): Promise<i32> {
   const code: i32 = res.isErr() ? res.error.code : 0
   console.log(`fetch: timed out ${code === HTTP_E_READ_TIMEOUT}, failed ${code === HTTP_E_IO}`)
   return 0
-}
+};

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Differential test runner (WP13): every whole program in tests/cases (those
- * with `export function main` and no `.err`) and tests/differential/corpus is
+ * with `export const main` and no `.err`) and tests/differential/corpus is
  *
  *   1. compiled and linked with nish (`.args` respected), run, stdout and
  *      exit status captured;

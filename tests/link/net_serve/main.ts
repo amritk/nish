@@ -20,7 +20,7 @@ const SLOW: i32 = 3
 const BIG: i32 = 4
 const BAD: i32 = 5
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   switch (req.route) {
     case HELLO:
       return new Response(200).text("hello")
@@ -80,14 +80,14 @@ async function handle(req: Request): Promise<Response> {
     default:
       return refuse(req)
   }
-}
+};
 
-async function show(c: Conn, label: string): Promise<void> {
+const show = async (c: Conn, label: string): Promise<void> => {
   const r: string = await readResponse(c)
   console.log(`${label}: ${r}`)
-}
+};
 
-async function client(port: i32, doneFd: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32): Promise<void> => {
   const c: Conn = new Conn(8192)
 
   // A header section past the cap: 431, and the connection ends.
@@ -175,9 +175,9 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   hangUp(c)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/hello")
   router.add("GET", "/users/:id/:name")
@@ -208,4 +208,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}, busy ${stats.busy}, failed ${stats.failed}, slots ${stats.slots}`)
   return 0
-}
+};

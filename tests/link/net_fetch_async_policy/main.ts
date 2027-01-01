@@ -35,7 +35,7 @@ class Outcome {
   text: string = ""
 }
 
-async function get(url: string, init: RequestInit): Promise<Outcome> {
+const get = async (url: string, init: RequestInit): Promise<Outcome> => {
   const out: Outcome = new Outcome()
   const r = await fetch(url, init)
   if (r.isErr()) {
@@ -45,7 +45,7 @@ async function get(url: string, init: RequestInit): Promise<Outcome> {
     out.res = r.value
   }
   return out
-}
+};
 
 const status = (o: Outcome): i32 => {
   const res: FetchResponse | null = o.res
@@ -71,7 +71,7 @@ const following = (): RequestInit => {
   return init
 };
 
-async function checks(port: i32, control: Control): Promise<i32> {
+const checks = async (port: i32, control: Control): Promise<i32> => {
   const t: Tally = new Tally()
   const base: string = `http://127.0.0.1:${port}`
 
@@ -151,13 +151,13 @@ async function checks(port: i32, control: Control): Promise<i32> {
   await get(`${base}/bye`, new RequestInit())
   console.log(`async fetch policy: ${t.passed} passed, ${t.failed} failed`)
   return t.failed
-}
+};
 
-async function child(port: i32): Promise<i32> {
+const child = async (port: i32): Promise<i32> => {
   const control: Control = new Control()
   const [accepted, failed] = await awaitAll(serveScripted(3, port, control), checks(port, control))
   return accepted > 0 ? failed : 1
-}
+};
 
 const selfPath = (): string => {
   return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0]
@@ -171,7 +171,7 @@ const argDecimal = (s: string): i32 => {
   return v
 };
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const argv: string[] = process.argv
   if (argv.length >= 3 && argv[1] === "child") {
     return await child(argDecimal(argv[2]))
@@ -190,4 +190,4 @@ export async function main(): Promise<i32> {
   }
   const done: i32[] = waitPid(pid, 0)
   return done[1]
-}
+};

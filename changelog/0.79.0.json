@@ -1,0 +1,542 @@
+{
+  "version": "0.79.0",
+  "date": "2027-01-01",
+  "tag": "v0.79.0",
+  "range": {
+    "from": "v0.78.0",
+    "to": "7671ae043"
+  },
+  "entries": [
+    {
+      "id": "wp99-s7-variadic-c-calls-and-a-fixed",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": true,
+      "title": "WP99 S7 — variadic C calls, and a fixed-arity declaration of one refused",
+      "body": "A variadic C function is declared as C writes it, with a rest parameter: `declare function printf(format: string, ...args: CVarArg[]): i32`. Calls use C's own variadic calling convention and default argument promotions, so the arguments land where each target reads them, Apple arm64 included.\n\nA declaration that gives a C library variadic a fixed number of parameters used to compile, and passed garbage on Apple arm64. It is now refused (NL2986), and so is one of a function another module of the program declares variadic.\n\nWhere a function takes a `printf` format, the format has to be a literal and each argument is checked against its conversion. A `scanf` call takes only `CPtr` arguments. `nish c-import` binds variadic functions, and carries over the header's `format` attribute as `CFormat<\"printf\">` or `CFormat<\"scanf\">`. A variadic with no format, such as `fcntl`, is held to the types of `CVarArg` and no more.\n\nBREAKING CHANGE: a fixed-arity declaration of a C library variadic, such as `declare function open(path: string, flags: i32): i32`, no longer compiles. Write `...args: CVarArg[]` for the variable part.\n\nFixes #2798\n\nRefs: docs/LANGUAGE.md, docs/guide/using-nish/interop.md, docs/guide/using-nish/c-import.md, docs/security/c-import.md\nTests: tests/cases/ffi_variadic_aarch64, tests/link/ffi_variadic_table, tests/abi-conformance, tests/c-import\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "118895c"
+      ],
+      "pr": 4573,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "name-the-fuzz-runs-of-websocket-client-and",
+      "type": "docs",
+      "scope": "security",
+      "breaking": false,
+      "title": "name the fuzz runs of websocket-client and tls-server-flight",
+      "body": "The HTTP/1 codec and TLS security records said the `websocket-client` and\n`tls-server-flight` libFuzzer targets had not run. Both have run for 30\nminutes in every `fuzz.yml` run since 2026-10-30. The records now name each of\nthe ten runs, give the execution counts of the 2026-12-12 run (83,174,307 and\n2,752,727), and say that the runs failed as a whole on `regex`, `glob` or\n`tzif` jobs.\n\nFixes #1960\nRefs: docs/security/http1-codec.md, docs/security/tls.md\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "028803b"
+      ],
+      "pr": 4580,
+      "author": "Redis Stasa",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "wp114-s7-a-page-call-copies-only-what",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP114 S7 — a page call copies only what it touches of the frame std/gfx records",
+      "body": "A call into a page module with two memories copied all of the module's storage in at its start and out at its end, whatever the call used. `nish/gfx/pass` records a frame in arrays sized for the largest frame, so every frame paid for their full length. Now four of those arrays (the commands, the uniforms, the shader bytes and the buffer writes) are copied only where a call touches them, in steps of 4 KiB.\n\nA program needs no change: there is no new export, flag or builtin, and what the page and the module see is the same. Every other storage, a program's own arrays included, is copied as before, and a program that uses none of the four compiles to the same wasm.\n\nOne answer differs, in a call that dies partway: when a host function writes one of the four through a view and then throws, a write to bytes the call had not touched now stays, as it already did over one memory.\n\nMeasured: the `draw-data` bench row 14.5 to 13.7 µs (band 0.25 µs); a full batch of 16,384 sprites 0.995 of main (0.987 to 1.013), `encoding` inside its band\nRefs: docs/wp59-wasm-arena-memory.md, docs/wp7-runtime.md, docs/security/wasm-host.md\nTests: tests/wasm-memories/lazy.mjs, tests/module-storage/lazy.ts, tests/host-import/wasm-memories/hosted\nVerified: pr-adversary 4 rounds and 2 delta passes, CI green\n\nFixes #4445",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "93d1f0c"
+      ],
+      "pr": 4538,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "scan-yaml-text-sixteen-bytes-at-a-time",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "scan YAML text sixteen bytes at a time",
+      "body": "`std/yaml.ts` finds the end of a run of spaces, a line, a plain scalar, a\nquoted scalar and a flow scalar 16 bytes at a time with `nish:simd`. There is\nno API change and no new panic site, and every malformed input is still a\n`Result`. `YamlStream` keeps the text a second time as `u8[]` for the loads,\nwhich costs one more byte of memory per byte of input for as long as the\nstream lives.\n\nOn nine of the ten benchmark rows it is 2.29x to 3.15x as fast as the faster\nof Node and Bun running `@amritk/yaml`. The tenth, `airflow-compose.yaml`\nwalk, is 1.91x, short of the 2x target.\n\nMeasured: 1.47x to 1.73x against the parser before it, over ten rows of 20 interleaved rounds; noise band 0.2% to 6.7%, and up to 10% in an earlier run\nFixes #1946\nRefs: docs/BENCHMARKS.md, docs/security/yaml.md\nTests: tests/link/std_yaml_scans\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "31c88f4"
+      ],
+      "pr": 4586,
+      "author": "Redis Stasa",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "drop-the-webgl-2-follow-up-from-the",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "drop the WebGL 2 follow-up from the code editor plan",
+      "body": "The code editor plan (WP116) listed a WebGL 2 fallback for nish/ui as a possible follow-up. The owner dropped it on 2026-12-29: nish/gfx and nish/ui stay WebGPU only, and a browser without WebGPU keeps the plain text box.",
+      "metrics": [],
+      "refs": [
+        "#3795"
+      ],
+      "tests": [],
+      "commits": [
+        "c752df8"
+      ],
+      "pr": 4591,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "add-an-llvm-21-trial-lane-and-a",
+      "type": "ci",
+      "breaking": false,
+      "title": "add an LLVM 21 trial lane and a probe of what it changes",
+      "body": "A new workflow, `llvm-next.yml`, runs the whole suite on Ubuntu 26.04's own\nLLVM 21, weekly and on demand. It is not part of `ci-gate`, so a red run\nblocks nothing, and it stays red until the later stages of the move land.\nCI and the releases still use LLVM 18.\n\n`scripts/llvm-probe.mjs` asks one clang what it disagrees with in the\ncompiler: type layouts, module flags, the IR `llvm-as` reads, library\nfunction names and wasm defaults. `docs/wp94-llvm21.md` records what both\nfound: 149 failing checks, each group with its cause and whether it is a\nnumber to record again or a change to make.\n\nThe finding to know about: arm64 code that nish writes loses its BTI landing\npads and signed return addresses when clang 21 compiles it, with no\nmessage, because LLVM 21 reads function attributes where 18 read module\nflags. This change records the fix and does not apply it.\n\nRefs: docs/wp94-llvm21.md\nTests: tests/suite/ci.js\nFixes #2466\nPart of #4577",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "661ff40"
+      ],
+      "pr": 4583,
+      "author": "Redis Stasa",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "resolve-a-call-to-a-local-function-before",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "resolve a call to a local function before any builtin of its name",
+      "body": "A function may declare a local function called `uncheckedGet`, `panic`,\n`exit`, `misuse`, `Ok` or `Err`, and a call of it runs that local. Several\npasses read only the name and took the call for the builtin. The worst result\nwas a needed bounds check dropped, so a program could read past the end of an\narray; a secret's alias could also be taken for a fresh value.\n\nBounds analysis, control flow, contracts, `Result` constructors and the secret\nalias judge now ask whether the call reaches a local first.\n\nTwo kinds of program that compiled are now refused: a non-void function whose\nlast statement calls its own local `panic` and has no `return`, and a\n`secret(...)` whose argument comes from a local function value (NL2512).",
+      "metrics": [],
+      "refs": [
+        "docs/security/codegen.md (CG-20)",
+        "docs/security/secret.md (SECRET-7)"
+      ],
+      "tests": [
+        "node tests/run.js local_names bounds secret contract"
+      ],
+      "commits": [
+        "465acd1"
+      ],
+      "pr": 4398,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "plan-machine-checked-pull-request-descriptions-4567",
+      "type": "docs",
+      "scope": "plans",
+      "breaking": false,
+      "title": "plan machine-checked pull request descriptions",
+      "body": "Adds one plan file, `.claude/plans/machine-checked-pr-descriptions.plan.md`, and no code. The owner approved it on 2026-12-31. It is filed as #4562, with a sub-issue per stage: #4563, #4564, #4565 and #4566. This change closes none of them.\n\nThe plan builds a tool that writes the factual part of a pull request description from checks that ran, and lists every changed line those checks did not cover.\n\n- S1 pins vector 0.9.0, the first version with `vector prove`.\n- S2 adds 29 claims about 21 `std/` functions, proven for every input in a CI job of their own, and a check that breaks each function in small ways and fails when no claim notices.\n- S3 adds the generated block and a read-only workflow that fails when a description's block is not what the checks give.\n- S4 runs that check from `main`'s copy, adds a small guard for changes to the check itself, and tests ways to cheat. It waits for the owner, because it changes `CLAUDE.md` and `AGENTS.md`.\n\nThe plan states what a proof rests on, how many `std/` functions `vector prove` accepts today (80 of 1,421 exported, non-generic ones), the CI time of each stage, and what is needed from vector. The CI time of the two new workflows is a sum of measured parts, not a measurement.",
+      "metrics": [],
+      "refs": [
+        "#4562",
+        "#4228",
+        "#2673"
+      ],
+      "tests": [],
+      "commits": [
+        "e1cd07f"
+      ],
+      "pr": 4567,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "prdesc-s1-pin-vector-0-9-0-4605",
+      "type": "test",
+      "scope": "spec",
+      "breaking": false,
+      "title": "PRDESC S1 — pin vector 0.9.0",
+      "body": "vector moves from 0.8.1 to 0.9.0, the first release with `vector prove`.\nAll 52 spec contracts extract unchanged under it. The RFC 9636 contract\nalso gains the reason recorded for a surviving mutant in\nstd/temporal-tzif.ts, and its generated test follows.\n\nFixes #4563",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "test/spec/rfc9636-tzif.ts"
+      ],
+      "commits": [
+        "16dca0c"
+      ],
+      "pr": 4605,
+      "author": "Redis Stasa",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "http1server-acceptfrom-answers-a-connection-with-its-client",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "Http1Server.acceptFrom answers a connection with its client's address",
+      "body": "## Summary\n\n`Http1Server.accept()` reads each client's address and keeps it in a private array, so a server built on it cannot log its clients or limit how many connections one of them holds. `nish:net`'s own `tcpAccept` already gives the address.\n\n`acceptFrom(peer)` accepts exactly as `accept()` does and writes the address into the caller's array, in `nish:net`'s 18-byte form. `accept()` now calls it with the server's own array and behaves as before.\n\n## Changes\n\n- `Http1Server.acceptFrom(peer: u8[]): i32` in `std/net/http1-server.ts`. The address is written for a client turned away by a full pool too, which is when a program most wants it. An array under 18 bytes is `-22` before anything is accepted.\n- `Http1TlsServer` does not get one: its `accept` takes key material, and its socket is accepted in `std/net/tls-tcp.ts`.\n- `docs/guide/using-nish/networking.md`, the reference page, and the scope and a property in `docs/security/http1-codec.md`. Each says that behind a proxy the address is the proxy's, and the guide, the method's doc comment and the security record say that a `NET_LISTEN_RING` listener writes 18 zeros, so its clients cannot be told apart this way.\n\n## Testing\n\n`tests/link/net_http1_accept_from` accepts loopback clients and compares all 18 bytes with 127.0.0.1 and the port of the client's own socket, so two clients are told apart. It also covers a full pool, a 17-byte array, no client waiting, and `accept()` leaving the program's array alone. With the address sent to the server's own array instead, 7 of its 17 checks fail.\n\n- `node tests/run.js net_http1`: 2572 passed, 0 failed, with `main` merged in and the 0.78.0 seed. `guide`: 1468 passed, 0 failed.\n- `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, `node scripts/gen-reference.mjs --check`, `node scripts/security-scope.mjs`, `node examples/break-web/build.mjs --check`: exit 0.\n- Regenerated: `node tests/self/goldens.js --update` (exit 0) moved the 15 modules that print `Http1Server`, by the new method's lines alone.\n- `tests/nish-cmp/http1-accept-from.js` declares the new test program and two `undo` entries for the modules that print `Http1Server`: one drops the new method's `declare` line, the other puts `acceptFrom`'s body back into `accept`. Each covers a file only if what is left is byte-equal to the reference.\n- `node tests/nish-cmp.js`: no undeclared difference in CI's two passes over the whole corpus against the base commit, nor in a local run of the 300 programs the change moves against the 0.78.0 seed.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "6f6b2f9"
+      ],
+      "pr": 4285,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "nish-page-frame-and-nish-page-game-draw",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": true,
+      "breakingNote": "`prefer`, `onFallback`, `Backend`, `Attempt`, `presenter.backend` and `presenter.attempts` are gone from nish/page/frame and nish/page/game. Catch an error that has a `reason` and hand it to `showGfxHelp` from nish/page/gfx-help. A page that copies the runtime files beside itself also needs page-gfx-help.mjs and page-gfx-advice.mjs. A page over plain http:// other than localhost, and a browser without WebGPU, such as Safari before version 26 or Firefox for Android, can no longer play. `gfxBrowserOf` moved from page-gfx.mjs to page-gfx-advice.mjs.",
+      "title": "nish/page/frame and nish/page/game draw with WebGPU only",
+      "body": "nish/page/frame, and nish/page/game on top of it, tried WebGPU, then WebGL 2, then Canvas 2D. Both fallbacks are gone, so a game draws the same way for everyone who can play it. In a browser that gives the page no WebGPU, createPresenter and startGame reject with an error that has `code: \"no-adapter\"` and a `reason`, and nish/page/gfx-help turns that error into a screen: how to turn WebGPU on in the viewer's browser, or which browsers have it. The starter games and the Break page on the docs site show it in the game's place. A GPU lost while the page runs stops the game and reaches `onError`, or `onLost` for a presenter. A start that its signal aborts while the browser refuses WebGPU rejects with the abort. The wasm-arena example loses its own WebGL 2 renderer.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/page-frame/check.mjs",
+        "tests/game-page/check.mjs",
+        "tests/game-install/check.mjs",
+        "tests/break-web/check.mjs"
+      ],
+      "commits": [
+        "b29ba07"
+      ],
+      "pr": 4592,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "record-up-to-512-draws-and-2-048",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "record up to 512 draws and 2,048 commands a frame",
+      "body": "A program can record up to 512 draws and 2,048 commands a frame, natively and in a browser. The limits were 64 and 256. Compute dispatches count against both, as before.\n\nThe native runner used to send the whole uniform table to the GPU each frame. It now sends only the slots the frame used, so a frame with few draws does not pay for the larger table. The page already did this.\n\nThe recorder's fixed storage grows by 280 KiB, zeroed at start: 16 to 128 KiB of uniforms and 24 to 192 KiB of commands. No exported name is deleted.\n\nFixes #4148\n\nMeasured: draw-data 12.35 µs against 12.38 for main and 12.35 for a second build of the same main (20 interleaved rounds); encoding 462.5 µs against 465 and 457.5; first-paint download +0.01 kB\nTests: tests/gfx/checks/passes.js, tests/gfx/passes-few-native.ts\nVerified: pr-adversary 1 round and 2 delta passes, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e155b47"
+      ],
+      "pr": 4361,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "vspec-s8d-rfc-7541-hpack-integer-and-huffman",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "VSPEC S8d — RFC 7541 HPACK integer and Huffman decoding",
+      "body": "A new spec holds `hpackDecodeInteger` and `hpackHuffmanDecode` in `std/net/hpack.ts` against RFC 7541, in 111 rows: the integers of C.1.1 to C.1.3 and every prefix size, the Huffman-coded strings of C.4 and every code of Appendix B, and the truncated, overflowing, badly padded and EOS inputs the two must refuse. The module's RFC 7541 line leaves `scripts/rfc-unspecified.txt`.\n\nA row reads only the function's answer, so the C.4 rows hold the status and not the decoded octets (amritk/vector#277). The expected values come from a Python reference that reads the code table out of the RFC's Appendix B.\n\n`std/` is unchanged.\n\nTests: test/spec/rfc7541-hpack-decode\nVerified: pr-adversary 3 rounds, CI green\nFixes #3030\nPart of #4595",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e889864"
+      ],
+      "pr": 4606,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "wp38-s20-measure-256-bit-vectors-against-pairs",
+      "type": "test",
+      "scope": "bench",
+      "breaking": false,
+      "title": "WP38 S20 — measure 256-bit vectors against pairs of 128-bit ones",
+      "body": "bench/simd-s3a.mjs now times each kernel's 256-bit form beside the same\nkernel written as two 128-bit vectors, at the default target and at\nx86-64-v3, and refuses a run whose binaries use the wrong registers.\n\nThe bar for a 256-bit vector type in nish:simd was 1.5x at x86-64-v3 with\nno loss at the default target, in both samples. It is narrowly missed:\nmandelbrot clears the first half and is slightly slower at the default\ntarget, so no type is built. docs/wp38-simd.md records both samples.\n\nMeasured: mandelbrot 1.562x and 1.563x at x86-64-v3, 0.989x and 0.985x at the default target (two samples, at the minimum)\nRefs: docs/wp38-simd.md\nTests: node bench/simd-s3a.mjs --width\n\nFixes #4334",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a4437b3"
+      ],
+      "pr": 4617,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-31"
+    },
+    {
+      "id": "wp68-s8-the-byte-buffer-grow-4587",
+      "type": "refactor",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP68 S8 — the byte-buffer grow",
+      "body": "The net modules each carried their own code for growing a byte buffer.\nThey now share one: std/atoms/grow.ts answers a size, and\nstd/molecules/grow.ts allocates the new buffer and moves the live bytes.\ngrowDoubled serves the HTTP/1 parsers, the handler and the server;\ngrowToFit serves the websocket decoder, where a frame states its length\nfirst. Each module keeps the growth policy and the caps it had.\n\nTwo things change, and only for a caller that assigns a parser's internal\nbuf. A buffer shorter than its first size now grows only when the need\nexceeds its length, and the response parser refuses a feed that would take\nthe unread bytes past 2^30 instead of compacting an oversized buffer.\n\nMeasured: the peak is unchanged for all 15 buffers bench/wp68-grow.ts\nrecords, and no bench/http1-request case runs more instructions; 12 of 14\nare faster on the clock, and api and get are 0.8% and 1.0% slower, which\nother link alignments reverse in most runs.\nRefs: docs/wp68-shared-libraries.md\nTests: tests/link/wp68_grow, tests/link/wp68_grow_net\nVerified: pr-adversary 3 rounds, CI green\n\nFixes #1972",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a2c1edb"
+      ],
+      "pr": 4587,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "examples-strict-s10-refuse-a-new-opt-out",
+      "type": "test",
+      "scope": "cli",
+      "breaking": false,
+      "title": "examples-strict S10 — refuse a new opt-out under examples/",
+      "body": "The suite now fails when any file under `examples/` opts out of the no-panic\ndefault with `--allow-panics`, and no example is excused by name. The guard\nreads every file git lists there, so an opt-out in a build script, a smoke\nheader or a README line is caught; prose that only names the flag is not.\n\nrelay and game-net-chat now build strict under `--number-mode f64` too. That\nneeded the f64 panic sites cleared in SHA-256, SHA-512, SHA-3, X25519, QPACK,\nthe QUIC lengths and the HTTP/1 sniff: an array over 2^31 - 1 bytes is walked\nby element instead of by a `number` offset, and the other lengths are bounded.\n`http-get-json` still does not build strict in f64 (#3307); its default build\ndoes.\n\nRefs: docs/security/crypto-sha3.md (SHA3-4 closed)\nTests: tests/link/crypto_sha3_long_f64, tests/link/crypto_sha256_long_f64,\ntests/link/crypto_sha512_long_f64, tests/allow-panics.js\n\nPart of #4579\nFixes #2652",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ca2999c"
+      ],
+      "pr": 4585,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "follow-wide-types-and-paths-in-the-loop",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "follow wide types and paths in the loop pre-pass, and print NL2559 and NL2523 once",
+      "body": "The checker's loop pre-pass followed a union of at most 29 variants and an\nenum of at most 29 members, and read a wider one as its whole type. It now\nfollows every variant and member, and it follows a tag or an enum held by a\nfield, an element or `this` (`h.k`, `hs[0].k`) as it follows a local. A\ncomparison in a loop that `tsc` refuses as TS2367 is refused here too\n(NL2531).\n\nTwo programs `tsc` accepts now compile: one that stores through an index the\nloop declares, and one whose `switch` has a `default` that continues or\nreturns for some variants.\n\nNL2559 and NL2523 print once for each place that spells a refused variant,\nin text and in `--json`, however often a named union is used.\n\nChecking is slower for two shapes. A wide `switch` is measured below. Loops\nnested inside each other that each test and store a path double the time per\nlevel: 12 levels took 25 ms against 5 ms, and 22 took 20.9 s against 6 ms.\n\nMeasured: compile time, wall median, pinned, interleaved rounds:\ntests/cases/union_scale.ts +5.83% (A vs A -0.33%, 25 rounds),\ntests/cases/enum_loop_for_update.ts +0.37% (A vs A +1.12%, 25 rounds),\nsrc/compile.ts +0.66% (A vs A +0.33%, 9 rounds)\nRefs: docs/LANGUAGE.md, docs/guide/language/unions.md\nTests: tests/cases/enum_loop_wide, tests/cases/union_loop_wide,\ntests/cases/enum_loop_path_index, tests/cases/enum_loop_switch_default,\ntests/cases/reject_union_narrow_refused_once\nVerified: pr-adversary 2 rounds and a delta pass, CI green\n\nPart of #1856\nFixes #800",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "beb5189"
+      ],
+      "pr": 4588,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "teach-dyn-i-as-the-way-to-choose",
+      "type": "docs",
+      "scope": "interop",
+      "breaking": false,
+      "title": "teach Dyn<I> as the way to choose a class at run time",
+      "body": "The documentation now teaches `Dyn<I>` as the way to call through an interface when the class is chosen at run time, in the places it works today: a local, a parameter and a return. It says when `<T extends I>` is the better choice. Storing a `Dyn<I>` in a field, an array or a collection is still refused (NL2935), and the docs say so.\n\nThe guide has a new section, \"Interfaces in a library\". A class that is not generic cannot implement an interface that another module declares (NL2079), so declare the class beside its interface. To mix your own class with a library's, declare your own interface and wrap the library's class; the section shows how. A program that imports a module with a `Dyn` in an exported signature builds with `--link`.\n\nRefs: docs/AI.md, docs/guide/language/dynamic-dispatch.md, docs/guide/language/classes-and-interfaces.md, docs/wp60-dyn-dispatch.md\n\nPart of #4608\nFixes #1986",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "873c771"
+      ],
+      "pr": 4625,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "static-file-answers-no-longer-keep-memory-after",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "static file answers no longer keep memory after each request",
+      "body": "`nish/net/static` built each answer's header names, values and byte spans as\nnew arrays and strings outside any arena scope, so a server kept them for as\nlong as it ran. Every file answer (200, 206, 304, 405 and 416) grew it, and a\nclient could grow it without bound by asking. The words an answer needs are now\nmade once for each `StaticFiles` and filled again for each request. The headers\nand bodies sent are the same.\n\n`serveHandler` keeps nothing after an answer. `tryServeHandler` still keeps the\none 16-byte `Result` it returns, recorded as STATIC-19.",
+      "metrics": [],
+      "refs": [
+        "docs/security/static.md (STATIC-18)"
+      ],
+      "tests": [
+        "tests/link/net_static_memory_rounds"
+      ],
+      "commits": [
+        "b05aef3"
+      ],
+      "pr": 4624,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "wp117-s3-pictures-painted-in-code-4616",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP117 S3 — pictures painted in code",
+      "body": "A program paints a picture in code with the new module `nish/gfx/drawing`: shapes, lines, curves, linear and radial gradients, erasing, painting only inside what is there, and a clip. The bytes are the same natively and on a page, and `gfxImageWrite` takes them as they are.\n\n`nish/raster` stays the choice for plain coverage; the guide page says when to take which. A curve is cut into lines no further than 1/40 pixel from it, and a path with a bad number in it is refused until `begin()` instead of painting half a shape.\n\nA first fill of 1,024 by 1,024 pixels takes about 17 MiB natively and makes a page's memory about 34 MiB larger.\n\nMeasured: bench/std-gfx-drawing.ts, 15,000 strokes and 90 gradients on 1,024 by 1,024 pixels: 841,409,403 instructions (new row; no other row moves)\nRefs: docs/guide/using-nish/gfx-drawing.md\nTests: tests/link/gfx_drawing, tests/link/gfx_drawing_wasm, tests/gfx/checks/drawing.js\nVerified: pr-adversary 2 rounds and a delta pass, CI green\n\nFixes #4320",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "be473e9"
+      ],
+      "pr": 4616,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "an-exported-async-function-runs-to-its-end",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "an exported async function runs to its end in a Node addon",
+      "body": "`--emit-napi-async` built an addon from a module that exports an `async`\nfunction which waits, and Node then refused to load it: the shim called a\nfunction the compiler had never written. Each such export now has one. It\nstarts the function, runs this thread's tasks until the answer is there, waits\nfor whatever it spawned, and returns. The same export answers as `name(x)`,\nwhich blocks the calling thread, and as `nameAsync(x)`, which runs on a pool\nthread.\n\nWith `--threads` every thread has an async executor of its own, released when\nits Node environment ends. An addon with such an export stays loaded for the\nlife of the process, so a pool thread finds its executor again when the addon\nis next required.\n\nMeasured: runtime-async.c .text at -Oz 4,591 to 5,923 bytes with --threads, unchanged without\nRefs: docs/guide/using-nish/interop.md, docs/security/async.md\nTests: tests/link/napi_async_export\nVerified: full CI run 53117296386 green on 0f86dda3; the worker-only load check fails without the fix\n\nFixes #4609",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e443d6d"
+      ],
+      "pr": 4632,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "wp38-s18-measure-fast-math-as-the-default",
+      "type": "test",
+      "scope": "bench",
+      "breaking": false,
+      "title": "WP38 S18 — measure fast-math as the default",
+      "body": "bench/fast-math.mjs writes a fast-math flag set into the emitted IR just\nbefore clang reads it, and times it against the strict build and a\nbyte-identical copy of it at two CPU levels. --suite adds the other\nprograms bench/run.mjs times, and --drift counts the outputs that move\naway from Node's.\n\nThe bar for fast-math as the default build is missed, so no flag ships\nand no --strict-float is added. The gains are real on spectral and on a\nplain sum, but nbody is slower at the baseline, Mandelbrot fails its own\nanswer check, and one of the 20 affected test programs that agree with\nNode stops agreeing. docs/wp38-simd.md records both samples.\n\nMeasured: reassoc contract arcp afn nsz at the baseline, two samples at the minimum: nbody +4.7% and +5.5% (bands 0.5% and 0.2%), spectral -36.7% and -36.6%, sum -74.0% and -73.9%\nRefs: docs/wp38-simd.md\nTests: node tests/run.js bench, node bench/fast-math.mjs\n\nFixes #4610\nFixes #2232",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "76c2296"
+      ],
+      "pr": 4634,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "wp114-s3-characters-that-move-on-a-skeleton",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP114 S3 — characters that move on a skeleton",
+      "body": "`nish/gfx/skin` poses skeletons into one block of joint matrices that a vertex shader reads, so many animated characters share a mesh and a draw, and a frame allocates nothing. `gfxSkeleton` takes the parents and the resting pose, `gfxPoseMix` blends two poses, `gfxSkinPose` writes a posed skeleton, `gfxSkinJoint` answers where a joint is, and `WGSL_SKIN` is the WGSL that reads the block.\n\nA program holds up to 64 skeletons and 1,024 joints. The joints are a uniform at binding 15, written once a frame as far as the highest joint posed. On a page the binding and its buffer exist only when the program uses skins; natively the binding is always in the layout.\n\nEvery page that draws downloads 0.4 kB more, skins or not. In a page build a program that imports skins pays about 4.7 µs more for each call from the page, as its module storage is copied in and out.\n\nFixes #4149\n\nMeasured: draw-data 12.2 µs against 12.18 for main and 12.3 for a second build of the same main (15 interleaved rounds); encoding 400 µs against 397.5 and 400; garbage equal; first-paint download 96.46 kB against 96.06\nTests: tests/gfx/checks/skin.js, tests/link/gfx_skin, tests/link/gfx_skin_wasm\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4439cb2"
+      ],
+      "pr": 4641,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "unmask-websocket-payloads-sixteen-bytes-at-a-time",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "unmask WebSocket payloads sixteen bytes at a time",
+      "body": "A server that receives chat messages, JSON events or uploads over a WebSocket spends less CPU on each one. Clients mask every frame they send, and the decoder undid that mask one byte at a time. It now works sixteen bytes at a time, and text that turned out to be all ASCII skips the separate UTF-8 check, which it is certain to pass. Everything else is checked as before, and invalid text is refused at the same byte.\n\nBinary payloads of 0 to 7 bytes are slightly slower to decode: 13.7 to 14.8 ns at 7 bytes, and up to 1.9 ns more at 0 to 6. On a server fed streams of small binary messages the difference is inside the noise.",
+      "metrics": [
+        "decoding a 1,024-byte frame, medians of 15 interleaved rounds: ASCII 820.6 to 69.1 ns (11.87x), binary 677.8 to 68.1 ns (9.96x), accented text 1449.4 to 703.5 ns (2.06x), with the base against its own copy within 0.1%"
+      ],
+      "refs": [
+        "docs/security/http1-codec.md",
+        "docs/BENCHMARKS.md"
+      ],
+      "tests": [
+        "tests/link/net_websocket_unmask"
+      ],
+      "commits": [
+        "37f7efa"
+      ],
+      "pr": 4622,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "the-json-writer-escapes-through-std-molecules-json",
+      "type": "refactor",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "the JSON writer escapes through std/molecules/json-escape.ts (WP68 S5)",
+      "body": "The JSON writer's string escape now lives in one internal module,\nstd/molecules/json-escape.ts, built from the plain-run scan and the byte\ncopy std/ already had. jsonWriterPutBytes calls it. The bytes written are\nthe same, and no speed gain is claimed.\n\njsonWriterPutString keeps its own loop in std/json.ts: each of the five\nways tried of moving it made some short string slower to write, by 4% at\nleast. The owner recorded that exception, and the design note holds its\nfigures.\n\nnish/json reaches the new module, which imports \"../bytes\", so the prelude\nin runtime/nish.mjs now resolves a `../` import made by a file in std/.\nWithout that, nish/json did not load under Node.\n\nRefs: docs/wp68-shared-libraries.md\nTests: tests/link/wp68_json_escape\nVerified: pr-adversary 3 rounds, CI green\n\nFixes #1965",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "30b9ea6"
+      ],
+      "pr": 4589,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "declare-the-byte-buffer-grow-in-the-two",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "declare the byte-buffer grow in the two WebSocket unmask programs",
+      "body": "nish-cmp against the 0.78.0 release reported six undeclared differences, three\nfiles each in bench/websocket-decode and tests/link/net_websocket_unmask. The\nbyte-buffer grow (#4587) causes them, and the gap opened when #4622 added the\ntwo programs after that change without declaring it. This names those six files\nin those two programs and nothing else. No compiler or library code changes.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "node tests/nish-cmp.js (6 undeclared before",
+        "0 after)"
+      ],
+      "commits": [
+        "aa1c027"
+      ],
+      "pr": 4651,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "wp38-s19-a-wasi-build-takes-cpu-simd128",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "WP38 S19 — a WASI build takes --cpu simd128",
+      "body": "nish app.ts --cpu simd128 --profile wasi --link app.wasm now builds a WASI\nmodule whose vectors are wasm SIMD instructions, its runtime included. Until\nnow the level was for a page's module only. --target wasm32-wasi without\n--link takes it too.\n\nIt is opt-in and no default build changes: a host without wasm SIMD refuses\nthe whole module, even when the vector code would never run, and some rows\nare slower with it. A native build, nish run, a native --target beside\n--profile wasi, and x86-64-v3 on wasm are still refused with exit 2.\n\nRefs: docs/guide/using-nish/cli.md, docs/LANGUAGE.md, docs/wp38-simd.md\nTests: node tests/run.js simd, cpu-level, cli, page-c\n\nFixes #3712",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a78a677"
+      ],
+      "pr": 4628,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "warn-that-a-narrow-profile-can-slow-untrained",
+      "type": "docs",
+      "scope": "cli",
+      "breaking": false,
+      "title": "warn that a narrow profile can slow untrained code",
+      "body": "Code that a --pgo-use training run never reached can end up slower than in a build with no profile. The CLI guide and the language reference now say so, and say to train every route and message type a program serves. docs/BENCHMARKS.md has the measurement: a server trained on one GET route used 14.5% more CPU for a JSON POST.\n\ndocs/BENCHMARKS.md also records three HTTP/1.1 server changes that were measured and not kept, with what each one saved and why it was dropped.",
+      "metrics": [],
+      "refs": [
+        "docs/BENCHMARKS.md"
+      ],
+      "tests": [],
+      "commits": [
+        "23ba861"
+      ],
+      "pr": 4660,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "say-when-to-merge-a-profile-with-sparse",
+      "type": "docs",
+      "scope": "cli",
+      "breaking": false,
+      "title": "say when to merge a profile with --sparse",
+      "body": "The guide now names `llvm-profdata merge --sparse` as the option for a profile\nthat cannot cover everything a program does. Code the training never reached is\nthen compiled as if there were no profile. On the benchmark server, trained on\none GET alone, an untrained JSON POST cost 13.8% more CPU with the plain merge\nand was level with `--sparse`. The option gives up the whole size saving, so\ntraining on every route, with the plain merge, stays the advice.",
+      "metrics": [
+        "POST JSON +13.8% plain, +0.9% sparse, copy +0.9%, medians of 20 interleaved rounds"
+      ],
+      "refs": [
+        "docs/BENCHMARKS.md#http-pgo-narrow"
+      ],
+      "tests": [],
+      "commits": [
+        "7671ae0"
+      ],
+      "pr": 4664,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    }
+  ]
+}

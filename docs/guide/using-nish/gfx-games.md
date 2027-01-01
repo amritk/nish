@@ -16,13 +16,17 @@ draws its own pixels instead of sprites can still use the loop, through
 | a frame painted pixel by pixel | [`gfxPresent`, `gfxPresentPixels`](#a-frame-of-pixels) |
 | your own WGSL, into the scene and after it | [`gfxShader`, `gfxPass`, `gfxDraw`](#your-own-shaders) |
 | boxes, figures and other meshes in 3D | [`gfxMesh`, `gfxDrawMesh`](#meshes) |
+| cloth, ribbons, water, trails | [`gfxMeshMoving`, `gfxMeshWrite`](#a-mesh-that-changes-every-frame) |
+| characters that move on a skeleton | [`gfxSkeleton`, `gfxSkinPose`](gfx-characters.md) |
 | pictures on your own shapes | [`gfxImage`, `gfxBindImage`](gfx-images.md) |
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
 | a screen that stays on, and room for the notch | [`app.keepAwake`, `app.landscape`, `safeLeft`](#on-a-phone) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
 `nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh`,
-`nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream` and `nish/gfx/clock`.
+`nish/gfx/skin`, `nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream`,
+`nish/gfx/clock` and `nish/gfx/text`, whose `gfxSetClipboard` puts a text on
+the clipboard.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
@@ -569,6 +573,7 @@ bindings are fixed, in group 0:
 | 9 | the linear `sampler_comparison` that reads binding 8 |
 | 10, 11, 12, 13 | the [images](gfx-images.md) `gfxBindImage` names, `texture_2d_array<f32>` |
 | 14 | a linear sampler that repeats |
+| 15 | the joints [`gfxSkinPose`](gfx-characters.md) fills, which `WGSL_SKIN` declares |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -616,9 +621,9 @@ export const main = (): i32 => {
 A record the pass API refuses answers false (or -1) and marks the frame not
 ready: a draw with no pass open, of a shader that did not compile or whose
 format is not its target's, of 0 or more than 65536 vertices, or sampling
-the target its own pass draws into; a bind past 1 to 3; or a frame past 256
-records or 64 draws. A frame that is not ready draws none of its passes:
-the sprites go into a cleared scene and the window shows it.
+the target its own pass draws into; a bind past 1 to 3; or a frame past
+2,048 records or 512 draws. A frame that is not ready draws none of its
+passes: the sprites go into a cleared scene and the window shows it.
 `gfxPassesReady()` says whether this frame's passes will be drawn.
 
 WGSL that does not compile does not end the game: the shader is dead, a draw
@@ -770,7 +775,7 @@ export const main = (): i32 => {
 - `gfxDrawMesh(shader, mesh, first, count)` draws `count` instances, starting
   at instance `first`. It goes into the open pass, so `gfxPass`, `gfxBind` and
   `gfxUniform` work as they do for `gfxDraw`, and it counts as one of the
-  frame's 64 draws.
+  frame's 512 draws.
 - `gfxFrameUniform(index, value)` sets float 0 to 255 of a block that every
   draw of the frame shares: `@binding(7) var<uniform> f: array<vec4<f32>, 64>`.
   Put the camera and the lights there.
@@ -801,6 +806,113 @@ instances past `GFX_MESH_INSTANCES`.
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
 made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and
 once for colour, so a frame holds 40 draws.
+
+#### A mesh that changes every frame
+
+`gfxMeshMoving` declares a mesh whose vertices you write again, for cloth, a
+ribbon, water or a trail, and `gfxMeshWrite` writes them. This ribbon waves, and
+it grows to its full length over the first 128 frames:
+
+<!-- nish:ok -->
+```ts
+import { App, runApp } from "nish/gfx"
+import { GFX_VERTEX_F32X3, GfxShaderDesc, gfxDrawMesh, gfxMeshMoving, gfxMeshWrite, gfxShaderFrom } from "nish/gfx/mesh"
+import { GFX_FORMAT_SCENE, GFX_LOAD_CLEAR, GFX_TARGET_SCENE, gfxPass } from "nish/gfx/pass"
+
+const CLOTH: string = `
+@vertex fn vs(@location(0) corner: vec3<f32>) -> @builtin(position) vec4<f32> {
+  return vec4<f32>(corner, 1.0);
+}
+@fragment fn fs() -> @location(0) vec4<f32> {
+  return vec4<f32>(0.9, 0.3, 0.3, 1.0);
+}
+`
+const SEGMENTS: i32 = 32
+const RIBBON = new Float32Array(198) // 33 pairs of corners, 3 floats each
+const IDS = new Int32Array(2)
+const FRAMES = new Float64Array(1)
+const BLACK: f64 = 0.0
+const OPAQUE: f64 = 1.0
+
+const draw = (alpha: f64): void => {}
+
+const setup = (): void => {
+  const cloth = new GfxShaderDesc(CLOTH)
+  cloth.format = GFX_FORMAT_SCENE
+  cloth.vertexStride = 12
+  cloth.attribute(GFX_VERTEX_F32X3, 0, 0)
+  IDS[0] = gfxShaderFrom(cloth)
+  const indices = new Int32Array(192) // two triangles a segment
+  for (let i: i32 = 0; i < SEGMENTS; i++) {
+    const top: i32 = i * 2
+    indices[i * 6] = top
+    indices[i * 6 + 1] = top + 1
+    indices[i * 6 + 2] = top + 2
+    indices[i * 6 + 3] = top + 1
+    indices[i * 6 + 4] = top + 3
+    indices[i * 6 + 5] = top + 2
+  }
+  IDS[1] = gfxMeshMoving(toI32(RIBBON.length), indices)
+}
+
+const wave = (frame: f64): void => {
+  const shown: i32 = toI32(Math.min(frame / 4.0, toF64(SEGMENTS)))
+  for (let i: i32 = 0; i <= SEGMENTS; i++) {
+    // Past the end every corner is the same point, so nothing is drawn there.
+    const at: i32 = Math.min(i, shown)
+    const x: f64 = toF64(at) * 0.05 - 0.8
+    const y: f64 = Math.sin(toF64(at) * 0.3 + frame * 0.1) * 0.2
+    const half: f64 = i > shown ? 0.0 : 0.1
+    RIBBON[i * 6] = toF32(x)
+    RIBBON[i * 6 + 1] = toF32(y + half)
+    RIBBON[i * 6 + 3] = toF32(x)
+    RIBBON[i * 6 + 4] = toF32(y - half)
+  }
+}
+
+const scene = (alpha: f64): void => {
+  FRAMES[0] += 1.0
+  wave(FRAMES[0])
+  gfxMeshWrite(IDS[1], 0, RIBBON, toI32(RIBBON.length))
+  gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, BLACK, BLACK, BLACK, OPAQUE)
+  gfxDrawMesh(IDS[0], IDS[1], 0, 1)
+}
+
+export const main = (): i32 => {
+  const app = new App(draw)
+  app.setup = setup
+  app.scene = scene
+  return runApp(app)
+}
+```
+
+- `gfxMeshMoving(floats, indices)` makes room for that many floats, all 0 until
+  you write them. The triangles stay as you declare them. It takes one of the
+  same 1,024 ids as `gfxMesh`, counts against the same limits, and answers -1
+  for the same reasons.
+- `gfxMeshWrite(mesh, to, data, count)` writes the first `count` floats of
+  `data` from float `to` of the mesh. What you do not write keeps its floats, so
+  you can write only the part that changed.
+- A write lands before every draw of its frame, also one you called before it.
+  Of two writes to one place, every draw of the frame shows the second. To draw
+  a ribbon twice in two shapes, declare two meshes.
+- A draw takes all of a mesh's triangles. To show fewer, move the corners of the
+  rest to one point, as the ribbon does past its end.
+- A write of a whole array of up to 65,536 floats, or of part of an array up to
+  1,024 floats, allocates nothing. A longer one is copied through temporary
+  memory, 65,536 floats at a time, each freed in the call.
+- A few large writes cost a page less than many small ones. On a page built with
+  two memories, the default, every call to the page copies the module's storage
+  out and back, and each write makes at least one.
+
+`gfxMeshWrite` answers false for a mesh `gfxMeshMoving` did not declare, for a
+`to` below 0, for a `count` below 1 or past the end of `data`, and for floats
+past the mesh's end. When that happens in `scene` or `post`, the frame is not
+ready either. Anywhere else, such as in `update` or `draw`, the answer is the
+only sign, so check it there.
+
+A mesh whose corners follow a skeleton, so that one draw holds many characters
+in poses of their own, is in [Characters that move on a skeleton](gfx-characters.md).
 
 ### Depth formats and a depth pre-pass
 
@@ -1116,7 +1228,7 @@ In `scene`, `gfxDispatch(compute, x, y, z)` records a dispatch of 1 to
 runs every dispatch of the frame, in the order recorded, before any pass,
 so the frame's draws read what they wrote. Each dispatch reads the uniform
 block as `gfxUniform` left it at that dispatch, never a draw's, and counts
-against the 64 draws a frame.
+against the 512 draws a frame.
 
 To draw it, `gfxStorageBind(storage)` names the storage the next draws
 read at binding 6, in the vertex stage, the fragment stage or both, and `gfxDrawInstanced(shader, vertexCount, instances)`
@@ -1297,7 +1409,7 @@ frame not ready for a storage never declared, an offset that is negative or
 not a multiple of 4, a count below 1 or above `data.length`, a range that
 ends past the storage, a frame whose writes would carry more than
 `GFX_MAX_WRITE_FLOATS` floats, a write recorded after a dispatch or a
-pass, and a write past the frame's 256 commands. In a browser the page
+pass, and a write past the frame's 2,048 commands. In a browser the page
 checks each write again before it draws the frame.
 
 A native build counts what its device makes: `app.buffersCreated` and

@@ -21,7 +21,7 @@
 import { sleep, spawn } from "nish:async"
 import { JOIN, READ, Seen, task, WRITE } from "./lib.ts"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const seen = new Seen()
   for (let round = 0; round < 200; round++) {
     const n = 16 + (round % 7) * 16
@@ -34,4 +34,4 @@ export async function main(): Promise<i32> {
   console.log(`readers that ran on the node the writer released: ${seen.sameNode}`)
   console.log(`elements a new array did not hold as zero: ${seen.dirty}`)
   return 0
-}
+};

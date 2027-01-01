@@ -928,6 +928,16 @@ are generated from it.
 Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256.md at v0.2.1, with an Out of Scope section and a Secret Forms section added. Copyright (c) 2026 Amrit Kahlon. Used under the MIT License, whose text follows.
 ```
 
+### `claims/LICENSE-vector`
+
+[vector](https://github.com/amritk/vector), Copyright (c) 2026 Amrit Kahlon,
+under the MIT License. Its text is
+[`claims/LICENSE-vector`](claims/LICENSE-vector).
+
+```notice
+Copied from vector (https://github.com/amritk/vector), tests/fixtures/prove/ at v0.9.0. Copyright (c) 2026 Amrit Kahlon. Used under the MIT License; see claims/LICENSE-vector.
+```
+
 ### `docs/wp92-signals/lib/LICENSE-alien-signals`
 
 [alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
@@ -994,6 +1004,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `bench/spectral.go` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/spectral.rs` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/simd-s3a/mat-vec-vector.c` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/simd-s3a/mat-vec-wide.c` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/simd-s3a/mat-vec-scalar.c` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/simd-s3a/mat-vec-checked.ts` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/simd-s3a/mat-vec-unchecked.ts` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
@@ -1013,6 +1024,8 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `bench/blood/fannkuch-redux.ts` | Benchmarks Game fannkuch-redux, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/blood/mandelbrot.ts` | Benchmarks Game mandelbrot, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/blood/binary-trees.ts` | Benchmarks Game binary-trees, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/simd-s3a/mandelbrot-step.h` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/mandelbrot/main.blood`, through `bench/blood/mandelbrot.ts` | MIT | `bench/blood/LICENSE` |
+| `bench/simd-s3a/mandelbrot-step.h` | Benchmarks Game mandelbrot, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `std/math.ts` | fdlibm (FreeBSD msun) `k_tan.c` `__kernel_tan`, `k_sin.c` `__kernel_sin`, `k_cos.c` `__kernel_cos`, `s_tan.c` `tan`, `s_sin.c` `sin`, `s_cos.c` `cos`, `e_rem_pio2.c`'s Cody-Waite reduction (its refinement thresholds widened to 2^-15 and 2^-48 of the argument), `e_atan2.c` `__ieee754_atan2`, `s_atan.c` `atan`, `e_hypot.c` `__ieee754_hypot`, `e_exp.c` `__ieee754_exp`, `e_log.c` `__ieee754_log`, `e_pow.c` `__ieee754_pow` (with JavaScript's NaN cases), `e_fmod.c`'s shift-and-subtract and `k_rem_pio2.c`'s `ipio2` table; the integer Payne-Hanek reduction `trigLarge`, the double-double quotient in `atan2` and the rescale in `hypot` are not derived from it | fdlibm | `std/LICENSE-fdlibm` |
 | `std/crypto/aes.ts` | BearSSL `src/hash/ghash_ctmul64.c` `bmul64()`, narrowed to 32-bit operands as `ghashMul32`; the rest of the module is not derived from it | MIT | `std/crypto/LICENSE-bearssl` |
 | `tests/cases/ct_asm_aes.ts` | the same, through `std/crypto/aes.ts` (a verbatim copy of `ghashMul32` for the disassembly check) | MIT | `std/crypto/LICENSE-bearssl` |
@@ -1076,6 +1089,8 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `scripts/build-spec.sh` | vector v0.2.1 `scripts/build-spec.sh`, verbatim under the notice | MIT | `scripts/build-spec.sh` |
 | `specs/rfc8439-chacha20-poly1305.md` | vector v0.2.1 `specs/rfc8439-chacha20-poly1305.md`: its requirements, properties, test vectors and exclusions, with a dated front matter, a Nish author, an out-of-scope section, the chacha20QuarterRound export with the Section 2.1.1 and 2.2.1 requirements and rows, and rows for the Appendix A.1 to A.4 test vectors | MIT | `specs/rfc8439-chacha20-poly1305.md` |
 | `specs/rfc5869-hkdf-sha256.md` | vector v0.2.1 `specs/rfc5869-hkdf-sha256.md`, with an Out of Scope section and a Secret Forms section added | MIT | `specs/rfc5869-hkdf-sha256.md` |
+| `claims/quic-packet-number.ts` | vector v0.9.0 `tests/fixtures/prove/packet-number.ts`, with the claim `answersTheLarger` added | MIT | `claims/LICENSE-vector` |
+| `claims/quic-packet-round-trip.ts` | vector v0.9.0 `tests/fixtures/prove/round-trip.ts`, verbatim under the notice | MIT | `claims/LICENSE-vector` |
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
 | `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
 | `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
@@ -1195,6 +1210,9 @@ against, so a modified copy is caught.
 `rfcs/rfc7515.txt` is the same: a complete, unmodified copy of
 <https://www.rfc-editor.org/rfc/rfc7515.txt>, notices intact.
 
+`rfcs/rfc7541.txt` is the same: a complete, unmodified copy of
+<https://www.rfc-editor.org/rfc/rfc7541.txt>, notices intact.
+
 | RFC | Title | Stream | Copyright |
 | --- | --- | --- | --- |
 | 2046 | Multipurpose Internet Mail Extensions (MIME) Part Two: Media Types | IETF | none printed; published in 1996, before the IETF Trust |
@@ -1237,6 +1255,7 @@ against, so a modified copy is caught.
 | 8018 | PKCS #5: Password-Based Cryptography Specification Version 2.1 | IETF | © 2017 IETF Trust and the persons identified as the document authors |
 | 8448 | Example Handshake Traces for TLS 1.3 | IETF | © 2019 IETF Trust and the persons identified as the document authors |
 | 7515 | JSON Web Signature (JWS) | IETF | © 2015 IETF Trust and the persons identified as the document authors |
+| 7541 | HPACK: Header Compression for HTTP/2 | IETF | © 2015 IETF Trust and the persons identified as the document authors |
 
 They are redistributed under BCP 78 and the IETF Trust's Legal Provisions
 Relating to IETF Documents (<https://trustee.ietf.org/license-info>), §3.c.i:
@@ -1309,6 +1328,9 @@ derived from IETF RFC 8448; please reproduce this note if possible.
 Portions of the unpadded base64url contract, spec and test are likewise
 derived from IETF RFC 7515; please reproduce this note if possible.
 
+Portions of the nish/net/hpack decoding contract, spec and test are likewise
+derived from IETF RFC 7541; please reproduce this note if possible.
+
 `.refcache/reference.RFC.{2046,2119,3986,4231,4648,5802,5869,6234,6455,6901,6979,7578,7677,7748,7914,8017,8032,8174,8439,8446,9001,9110,9636,9881,9964}.xml` are the `<reference>`
 elements kramdown-rfc fetched from the IETF BibXML Service
 (<https://bib.ietf.org/>), kept unedited so `scripts/build-spec.sh` builds
@@ -1363,6 +1385,9 @@ RFC 8448 from the IETF BibXML Service, kept unedited.
 
 `.refcache/reference.RFC.7515.xml` is the same: the `<reference>` element for
 RFC 7515 from the IETF BibXML Service, kept unedited.
+
+`.refcache/reference.RFC.7541.xml` is the same: the `<reference>` element for
+RFC 7541 from the IETF BibXML Service, kept unedited.
 
 ## Public-domain algorithms
 

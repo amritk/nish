@@ -53,7 +53,7 @@ the link recipe; speed is -O3 with LTO
 
 <scalar-field name="--cpu" type="x86-64-v3|simd128">
 
-allow AVX2, or a page's wasm vectors
+allow AVX2, or wasm's 128-bit vectors
 
 </scalar-field>
 

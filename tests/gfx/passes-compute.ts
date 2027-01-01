@@ -20,7 +20,7 @@
 // elsewhere, on every frame the runner draws: a step run before its seed
 // starts them at column 0, a dispatch that saw the draw's block at column 7.
 //
-// Frame 1 records 65 dispatches, past `GFX_MAX_DRAWS`, and frame 2 a
+// Frame 1 records 513 dispatches, past `GFX_MAX_DRAWS`, and frame 2 a
 // dispatch after its first pass, dispatches of 65,536 and 0 workgroups and
 // of a dead and an undeclared compute shader, a bind of an undeclared
 // storage and draws of 4,194,305 and 0 instances: both frames are not
@@ -73,7 +73,7 @@ const PARTICLE_BYTES: i32 = 144 * 16
 // `GFX_MAX_COMPUTES` and `GFX_MAX_WORKGROUPS`.
 const STORAGE_CAP: i32 = 134217728
 const INSTANCE_CAP: i32 = 4194304
-const DRAWS: i32 = 64
+const DRAWS: i32 = 512
 const STORAGES: i32 = 8
 const COMPUTES: i32 = 8
 const WORKGROUPS: i32 = 65535

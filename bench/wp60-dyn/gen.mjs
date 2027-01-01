@@ -82,9 +82,9 @@ const declarations = (k, dyn) => {
     s +=
       "class Obj implements Base {\n  kind: i32\n  a: u32\n  constructor(k: i32, a: u32) { this.kind = k; this.a = a }\n}\n"
     for (let i = 0; i < k; i++) {
-      s += `function g${i}(o: Base, x: u32): u32 { return ${BODIES[i].replaceAll("A", "o.a")} }\n`
+      s += `const g${i} = (o: Base, x: u32): u32 => { return ${BODIES[i].replaceAll("A", "o.a")} }\n`
     }
-    s += "function call(o: Base, x: u32): u32 {\n  switch (o.kind) {\n"
+    s += "const call = (o: Base, x: u32): u32 => {\n  switch (o.kind) {\n"
     for (let i = 0; i < k - 1; i++) {
       s += `    case ${i}: return g${i}(o, x)\n`
     }

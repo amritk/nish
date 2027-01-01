@@ -9,21 +9,21 @@ const shout = (label: string, n: i32): void => {
   console.log(`${label} ${n}`)
 }
 
-async function later(handle: (label: string, n: i32) => void, label: string, ms: i32): Promise<void> {
+const later = async (handle: (label: string, n: i32) => void, label: string, ms: i32): Promise<void> => {
   await sleep(ms)
   handle(label, ms)
-}
+};
 
-async function start(): Promise<void> {
+const start = async (): Promise<void> => {
   spawn(later(shout, "named", 10))
   spawn(later((label: string, n: i32): void => {
     console.log(`${label} ${n * 2}`)
   }, "arrow", 20))
   console.log("start returns")
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await start()
   console.log("main done")
   return 0
-}
+};

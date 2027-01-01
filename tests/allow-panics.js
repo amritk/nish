@@ -10,9 +10,9 @@
  * to the `noPanic` list, so the suite's cases, fixtures and fuzz targets, which
  * panic on purpose, keep building. An example or a docs program a user would
  * copy is the exception: the helper leaves it strict, so it proves the
- * default. One that keeps a panic site on purpose says so where it is built:
- * the call passes `--allow-panics` itself, as its header's recipe or its docs
- * marker does, and the helper probes that literal flag like its own.
+ * default. No example opts out of that, and `optOutLines` is what the suite
+ * finds one with. A docs program that panics on purpose has the flag in its
+ * marker, and the helper probes that literal flag like its own.
  *
  * It is a probe, not "the seed never gets it": the last release exits 2 on a
  * flag it does not know, and `NISH_BOOTSTRAP` or `--seed` can name any release
@@ -82,7 +82,7 @@ const listsAllowPanics = (compiler) => {
  * program. The flag goes first, or right after `run`, where the compiler's
  * flags are; a `run`'s program arguments are never read. A literal
  * `--allow-panics` among the compiler's own flags (a program's `.args` or
- * `// smoke: args`, an opt-out example's recipe) is kept for a compiler that
+ * `// smoke: args`, a docs program's marker) is kept for a compiler that
  * lists it and dropped for one that does not, which has no default to relax.
  * Otherwise `args` itself is returned.
  */
@@ -106,4 +106,38 @@ const withAllowPanics = (compiler, args) => {
   return [...args.slice(0, run), ALLOW_PANICS, ...args.slice(run)]
 }
 
-export { ALLOW_PANICS, listsAllowPanics, withAllowPanics }
+/** The flag, or a name this repository's scripts hold it or add it by. */
+const OPT_OUT = /--allow-panics|\b(?:ALLOW_PANICS|withAllowPanics|nish_allow_panics)\b/g
+
+/** A line that is a comment in the languages `examples/` is written in, but for the one smoke reads. */
+const COMMENT = /^\s*(?:\/\/|\/?\*(?!\/\s*\S)(?!.*\*\/\s*\S)|#|<!--)(?!\s*smoke:)/
+
+/** The header an example opts out under: a comment or Markdown line that opens with the words. */
+const HEADER = /^[\s/*#<!>_-]*opt(?:s|ed)?[- ]out\b/i
+
+/** What precedes and follows the flag where `nish --help` lists or mentions it: two columns in, then its words. */
+const HELP_BEFORE = /(?:^|\\n|["'`]) {2}$/
+const HELP_AFTER = /^(?:, | {2,}[a-z]+ [a-z])/
+
+/**
+ * The lines of `text`, the file `file` of an example, that opt it out of the
+ * no-panic default, as `file:line: text`. Every mention of the flag counts but
+ * two: prose, which is the flag alone between backticks in a comment or in
+ * Markdown, and a line of the compiler's own `--help`. A line that opens with
+ * "Opt-out" is not prose, though: it is the header an example gives its reason
+ * under. So a form nobody thought of is an opt-out until it is written as prose,
+ * and no example is excused by name.
+ */
+const optOutLines = (file, text) =>
+  text.split("\n").flatMap((line, at) => {
+    const prose = (file.endsWith(".md") || COMMENT.test(line)) && !HEADER.test(line)
+    const optsOut = [...line.matchAll(OPT_OUT)].some((found) => {
+      const before = line.slice(0, found.index)
+      const after = line.slice(found.index + found[0].length)
+      const quoted = prose && before.endsWith("`") && after.startsWith("`")
+      return !quoted && !(HELP_BEFORE.test(before) && HELP_AFTER.test(after))
+    })
+    return optsOut ? [`${file}:${at + 1}: ${line.trim()}`] : []
+  })
+
+export { ALLOW_PANICS, listsAllowPanics, optOutLines, withAllowPanics }

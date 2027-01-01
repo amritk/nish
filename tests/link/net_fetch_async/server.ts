@@ -6,7 +6,7 @@ import { readable, sleep, spawn, writable } from "nish:async"
 import { netClose, netRead, netWrite, tcpAccept } from "nish:net"
 
 /** Reads one request head from `fd`; its target, or "" when the peer left first. */
-export async function readTarget(fd: i32): Promise<string> {
+export const readTarget = async (fd: i32): Promise<string> => {
   const buf: u8[] = new Array<u8>(4096)
   let len: i32 = 0
   while (len < 4096) {
@@ -30,10 +30,10 @@ export async function readTarget(fd: i32): Promise<string> {
     }
   }
   return ""
-}
+};
 
 /** Writes all of `text` to `fd`, waiting while the socket is full. */
-export async function writeText(fd: i32, text: string): Promise<void> {
+export const writeText = async (fd: i32, text: string): Promise<void> => {
   const bytes: u8[] = new Array<u8>(text.length)
   for (let i: i32 = 0; i < text.length; i += 1) {
     bytes[i] = toU8(text.charCodeAt(i))
@@ -49,28 +49,28 @@ export async function writeText(fd: i32, text: string): Promise<void> {
       at += n
     }
   }
-}
+};
 
 /** Answers one connection. */
-export async function answer(fd: i32, delayMs: i32): Promise<void> {
+export const answer = async (fd: i32, delayMs: i32): Promise<void> => {
   const target = await readTarget(fd)
   if (target.startsWith("/slow")) {
     await sleep(delayMs)
   }
   await reply(fd, `hello from ${target}`)
-}
+};
 
 /** Writes a 200 answer carrying `body` to `fd`, then closes it. */
-export async function reply(fd: i32, body: string): Promise<void> {
+export const reply = async (fd: i32, body: string): Promise<void> => {
   await writeText(fd, `HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n${body}`)
   netClose(fd)
-}
+};
 
 /**
  * Accepts one connection on `listen`, polling every 5 ms for at most
  * `waitMs`; the descriptor, or -1 when none came in time.
  */
-export async function acceptWithin(listen: i32, waitMs: i32): Promise<i32> {
+export const acceptWithin = async (listen: i32, waitMs: i32): Promise<i32> => {
   const peer: u8[] = new Array<u8>(32)
   let waited: i32 = 0
   while (waited <= waitMs) {
@@ -82,10 +82,10 @@ export async function acceptWithin(listen: i32, waitMs: i32): Promise<i32> {
     waited += 5
   }
   return -1
-}
+};
 
 /** Accepts `count` connections on `listen`, each answered by a task of its own, then closes it. */
-export async function serve(listen: i32, count: i32, delayMs: i32): Promise<void> {
+export const serve = async (listen: i32, count: i32, delayMs: i32): Promise<void> => {
   const peer: u8[] = new Array<u8>(32)
   let served: i32 = 0
   while (served < count) {
@@ -104,4 +104,4 @@ export async function serve(listen: i32, count: i32, delayMs: i32): Promise<void
     served += 1
   }
   netClose(listen)
-}
+};

@@ -6,6 +6,8 @@ PASS  .woff2: 200 as font/woff2
 PASS  .svg: 200 as image/svg+xml
 PASS  .webp: 200 as image/webp
 PASS  .json: 200 as application/json
+PASS  each known extension is served as staticContentType names it
+PASS  no extension, a trailing dot and an unknown one are served as staticContentType names them
 PASS  a directory serves its index.html
 PASS  a subdirectory's trailing slash serves its index.html
 PASS  a strong ETag, quoted, of the size and the modification time
@@ -51,6 +53,12 @@ PASS  traversal refused: /static/site.css%00.js is 404 and refused
 PASS  traversal refused: /static/sub//index.html is 404 and refused
 PASS  traversal refused: /static/%ZZ is 404 and refused
 PASS  a missing file is 404, not refused
+PASS  a path whose start is -1 is 404 and refused
+PASS  and on the handler
+PASS  a path whose end is -1 is 404 and refused
+PASS  and on the handler
+PASS  a path whose start and end is -1 is 404 and refused
+PASS  and on the handler
 PASS  no Accept-Encoding: the file as it is, with Vary
 PASS  br offered: app.js.br as br, the type of app.js
 PASS  each variant has its own ETag
@@ -103,6 +111,8 @@ PASS  HTTP/3: a GET of logo.svg, 200 as image/svg+xml with its body
 PASS  HTTP/3: a GET of img.webp, 200 as image/webp with its body
 PASS  HTTP/3: a GET of data.json, 200 as application/json with its body
 PASS  HTTP/3: a file past the cache streams whole
+PASS  HTTP/3: a file, a range, a 304 and a coded file, asked for twice each
+PASS  HTTP/3: once warm, an answer keeps nothing in the arena
 PASS  handler: a GET of site.css, 200 as text/css
 PASS  serveHandler: a second answer to it is HANDLER_REFUSED, not a panic
 PASS  handler: a range, 206
@@ -145,4 +155,4 @@ PASS  limits out of range: a path past 4096, nothing served
 PASS  limits out of range: a negative cache, nothing served
 PASS  limits out of range: a cache past 2^30, nothing served
 PASS  limits in range: the root resolves
-static files: 147 passed, 0 failed, 0 skipped
+static files: 157 passed, 0 failed, 0 skipped

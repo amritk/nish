@@ -8,7 +8,7 @@ import { spawn } from "nish:async"
 import { NET_UNIX_STREAM, netClose, netWrite, unixSocketPair } from "nish:net"
 import { nap, reader } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const fds: i32[] = [0, 0]
   if (unixSocketPair(NET_UNIX_STREAM, fds) < 0) {
     return 1
@@ -23,4 +23,4 @@ export async function main(): Promise<i32> {
   spawn(nap("soon again", 10))
   netClose(fds[1])
   return 0
-}
+};

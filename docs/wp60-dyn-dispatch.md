@@ -3,10 +3,24 @@
 **Status: stages 1 and 2 have shipped. One of stage 2's 15 gate cases,
 periodic K=2, is slower than the hand program, and a repeat run put another,
 strategy K=16, 0.6% over it; the owner accepted both
-([§8](#the-stage-2-gate-measured)). Stage 3 was built as a prototype, missed
-its gate on 9 of 10 cases and did not land
-([§8](#the-stage-3-gate-measured)): a stored `Dyn<I>` stays refused
-(NL2935).** This note recommends a construct in four stages; stages 2 and 3 were each gated on their
+([§8](#the-stage-2-gate-measured)). Stage 3 was measured, missed its gate and
+was not built: a prototype of its array elements alone missed on 9 of 10 cases
+as a tagged word and 5 of 10 as a thin pointer
+([§8](#the-stage-3-gate-measured)). The owner kept the gate (2027-01-01), so a
+stored `Dyn<I>` stays refused (NL2935).**
+
+- **Shipped:** `Dyn<I>` in a local, a parameter and a return, and the idiom for
+  it in [AI.md](AI.md) and [the guide](guide/language/dynamic-dispatch.md).
+- **Measured for stage 3, and not built:** the tagged word (§2.3) is 1.204x the
+  hand program in geomean and 2.283x at worst; the thin pointer (§11) is 1.242x
+  and 3.056x.
+- **Still refused:** a `Dyn<I>` in a field, an array, a `Map` or a `Result`
+  (NL2935) or a `| null` (NL2010), and a class that is not generic and
+  implements an interface another user module declares (NL2079), which
+  [#1987](https://github.com/amritk/nish/issues/1987) tracks outside this work
+  package. To store objects of mixed classes, use a discriminated union.
+
+This note recommends a construct in four stages; stages 2 and 3 were each gated on their
 own build's timing (§8, §9). The programs it measured before the build live
 in §12 and were not committed; stage 2's gate programs are in
 `bench/wp60-dyn/`. [LANGUAGE.md](LANGUAGE.md) stays normative. The
@@ -696,7 +710,7 @@ next free number when it lands.
 | NL2776 | a conversion §2.1 refuses: a plain `I` to `Dyn<I>`, or `Dyn<I>` to `Dyn<J>` | `` a `Shape` cannot become a `Dyn<Shape>`: a plain interface value names no class, so there is no tag to give it; convert the class instance where it is made `` | 2 |
 | NL2777 | a stored place (a field, an array element, a `Map` value, a `Result` payload) of `Dyn<I>` in a program that converts more than 255 classes to `Dyn<I>`, or 7 on wasm32, whatever the place's own set (§2.3) | `` `shapes` stores a `Dyn<Shape>`, and this program converts 300 classes to `Dyn<Shape>`, more than the 255 a stored one can tag; keep `Dyn<Shape>` in locals, parameters and returns, or convert fewer classes to it `` (on wasm32, `7` and `on wasm32`) | 3 |
 | NL2778 | `implements I` where the class lacks one of `I`'s methods, or declares it with another signature | `` `Hexagon` declares `implements Shape` but has no method `area(): f64` `` | 1 |
-| NL2779 | a `Dyn<I>` stored in a field, an array element, a `Map` value or a `Result` payload, before stage 3 lands (§1, §8) | `` a `Dyn<Shape>` lives in locals, parameters and returns: storing one in `shapes` is not supported yet; keep the class's own `kind` field and `switch` on it `` | 2 (lifted by 3) |
+| NL2779 | a `Dyn<I>` stored in a field, an array element, a `Map` value or a `Result` payload, which stage 3 would have admitted (§1, §8) | `` a `Dyn<Shape>` lives in locals, parameters and returns: storing one in `shapes` is not supported yet; keep the class's own `kind` field and `switch` on it `` | 2 (stands: stage 3 was not built) |
 | NL2780 | an interface that declares a method used as its own type argument for `<T extends I>`, written or inferred (§9 stage 1) | `` `Shape` cannot be `T` in `<T extends Shape>`: `Shape` declares methods, and a call through `T` runs a class's method, so `T` is a class that declares `implements Shape` `` | 1 |
 | NL9020 | a call whose set passes eight classes (as NL9017) | `` this call of `area` through `Dyn<Shape>` can reach 13 classes, more than eight, so it branches on a `switch` of them where a direct call would not; they came in through ... `` | 2 |
 
@@ -1814,8 +1828,8 @@ differ from the design or settle what it left open:
   numbers a dispatcher's the same way.
 - **A parameter is one `{ i32, %struct.I* }`**, as a return is, where §2.3's
   table has two parameters.
-- **`Dyn<I> | null` is refused** until stage 3, which lists it, so tag 0 names
-  nothing yet.
+- **`Dyn<I> | null` is refused.** Stage 3 lists it and was not built, so tag 0
+  names nothing.
 
 - Rule: `nish:dyn`, the conversion, the call, `===`; per-place sets, one
   dispatcher per (module, set, method); the escape-join refusal; the debug tag
@@ -2007,8 +2021,7 @@ to be built.**
 - **Thin `Dyn` over tagged classes.** When every class in a set already
   begins with a discriminated union's tag field, the tag is in the object and
   the reference could be the union's thin pointer: the hand program's own
-  form, which §3.4 measured at 1.00x. It is the next stored form to try if
-  stage 3's gate fails. In a register it measured 1.000x on both K=2 cases
+  form, which §3.4 measured at 1.00x. In a register it measured 1.000x on both K=2 cases
   (§8). Tried on the array rows when that gate failed: 1.00x at K=2, and 5 of
   the 10 rows miss ([§8](#the-stage-3-gate-measured)).
 - **Firing the escape-join refusal only where it changes a placement.** The
