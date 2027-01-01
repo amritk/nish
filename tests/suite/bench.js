@@ -2267,7 +2267,7 @@ entry:
     // targets no counted run has; std/async.ts, which is one enum; and
     // std/json-schema-http.ts, which needs a server listening) raises it with its
     // line.
-    const EXEMPT_LINES = 53
+    const EXEMPT_LINES = 52
     /**
      * The std/ files the compiler loads for `entry` built with `args` (the flags
      * `bench/run.mjs --entries` says its counted run takes), from the `module` of
