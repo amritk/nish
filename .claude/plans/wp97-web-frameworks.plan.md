@@ -29,6 +29,24 @@ stages:
       - id: s1-nongoals
         content: Record the non-goals in the note and in docs/FAQ.md (no component rendering, SSR or hydration in Nish, no JSX or SFCs) with the reason — see Out of scope
         status: completed
+  - id: s15-async-exports
+    title: WP97 S15 — an async export runs to its end in a Node addon
+    goal: An exported async function that really waits links and answers correctly through --emit-napi-async, both as name(x) and as nameAsync(x), with each thread that runs one holding its own executor state.
+    verification: node tests/run.js napi && node tests/run.js async && node tests/run.js budget && node tests/run.js c-symbols && node tests/run.js selfhost && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 4609
+    todos:
+      - id: s15-repro
+        content: Reproduce the fault on main first (an exported async function that awaits sleep, built and linked as an addon) and keep it as a tests/link case that fails without this change — see WP97 S15
+        status: pending
+      - id: s15-thread-state
+        content: Give each thread its own executor state in runtime/runtime-async.c under NISH_THREADS, leaving a build without threads as it is, with a test of several calls waiting at once — see WP97 S15
+        status: pending
+      - id: s15-entry
+        content: Emit an entry for each exported async function in an addon build that runs its task to the end, drains what it spawned, and returns the plain result for the shim to copy — see WP97 S15
+        status: pending
+      - id: s15-record
+        content: Extend docs/security/async.md and docs/security/napi.md, the design note's dispatch signature and the two guide pages that describe async and addon exports — see WP97 S15
+        status: pending
   - id: s2-dispatch
     title: WP97 S2 — nish/net/dispatch, one request answered with no socket
     goal: std/net/dispatch.ts parses a whole HTTP/1.1 request from bytes with the existing codec, routes it, runs the program's serve.ts handler to completion and writes the response as bytes, so any host can drive the same handler a native server runs.
@@ -39,7 +57,7 @@ stages:
         content: Add dispatch to std/net/dispatch.ts over http1-codec, Router and serve.ts Request and Response, taking serve's own ServeLimits (no second limits class) and refusing a malformed or over-cap request with the status serve answers (400, 413, 431, 500) — see WP97 S2
         status: pending
       - id: s2-run
-        content: Run the async handler to completion inside dispatch on the existing executor, with no socket loop — see WP97 S2
+        content: Make dispatch an async function that awaits the handler, with no socket loop, and drive it through an addon as well as from Nish — see WP97 S2
         status: pending
       - id: s2-tests
         content: Add tests/link/net_dispatch, driving the same handler through serve over TCP and through dispatch from bytes and comparing every answer byte for byte — see WP97 S2
@@ -335,24 +353,53 @@ What is missing:
    If serialisation dominates the route's cost, the ABI is reopened before S2.
 7. **The non-goals,** also added to [`docs/FAQ.md`](../../docs/FAQ.md).
 
+## WP97 S15 — an async export runs to its end in a Node addon
+
+**Owns:** `src/features/async/**`, `src/codegen/emit.ts`, `src/interop/napi.ts`, `src/driver/compilation.ts`, `src/capabilities/c-symbols.ts`, `runtime/runtime-async.c`, `runtime/nish.h`, `docs/security/async.md`, `docs/security/napi.md`, `docs/wp49-async-server.md`, `docs/wp97-web-frameworks.md`, `docs/wp7-runtime.md`, `docs/guide/using-nish/interop.md`, `docs/guide/language/async.md`, `tests/link/napi_async_export*/**`, `tests/cases/async_export*`
+**Depends on:** nothing open. It lands before S2, whose `dispatch` is an `async` export.
+
+An exported `async` function is accepted under `--emit-napi-async` today and the build answers 0, but the shim calls `name(x)` while the module defines only the task's resume function. Only `main` has code that runs a task to its end. This was read from the output of nish 0.78.0 and not linked, so **the first job is to reproduce it** on `main`. If it does not fail, the stage stops and says so.
+
+```ts
+import { sleep } from "nish:async"
+export const later = async (input: u8[]): Promise<u8[]> => {
+  await sleep(1)
+  return input
+}
+// From Node: addon.later(bytes) blocks and returns bytes; addon.laterAsync(bytes) returns a promise of them.
+```
+
+- **No new language surface.** `export const f = async` is accepted already; this makes it work. Anything that needs new syntax, a new builtin or a new flag goes back to the owner.
+- **The entry.** In an addon build each exported `async` function gets one function with its plain C signature. It makes the frame, polls the task, runs the executor until the task ends, and returns the result, as `emitAsyncMain` does for `main`. The driver text is written once however many exports need it. An `async` export that never waits takes the same path or a plain call, whichever is smaller.
+- **Both forms work.** `name(x)` runs the task on the calling thread and blocks until it ends, like every synchronous export. `nameAsync(x)` runs the same entry on a pool thread. No export loses its synchronous form.
+- **Spawned tasks are drained before the entry returns**, as `main` drains them. The shim releases the call's arena memory straight after, so a task left behind would read freed memory. The guide says that a task which never ends keeps its export from returning.
+- **One executor per thread.** Under `NISH_THREADS`, every mutable static in `runtime-async.c` is `NISH_TLS`, the Windows branch's function-local ones included; what must stay per process (the Winsock start) says why. Tasks still never move between threads (WP49's D2). Nothing is left in those tables that points into an arena the call has released, so a second call on the same pool thread is a test of its own.
+- **A thread that ends.** A pool thread lives as long as the process, but a `worker_threads` worker that called `name(x)` does not. Its poller descriptor and tables are released when it ends, or the leak is measured and recorded as an open finding with its size.
+- **Results.** The cases cover `void`, a number, a `string`, a `u8[]` and a `Result`, each after a real wait, plus an export that never waits and one that spawns a task.
+- **The concurrency test** starts at least eight `nameAsync` calls at once, with waits of different lengths, and checks that each gets its own answer; it fails when the statics are process-wide again. A loopback socket wait on a pool thread is tried too, since S2's handlers wait on sockets.
+- **Programs without an `async` export keep their IR**, and a build without `--threads` keeps its `runtime-async.c` text byte for byte or the change is measured in its `docs/wp7-runtime.md` row.
+- **Other hosts.** The stage tries the same export under `--emit-napi`, `--emit-header`, `--emit-dts` and `--emit-rust` and lists in its PR what each does. Fixing those is not in this stage, except that `--emit-napi` shares the shim's synchronous wrapper and so must not get worse.
+- **The record.** [`docs/security/async.md`](../../docs/security/async.md) says the executor runs on the thread that runs `main`; that sentence and the scope row change. [`docs/security/napi.md`](../../docs/security/napi.md) gains the entry and who frees what.
+- **The design note** §4 changes its example to `async (input: u8[]): Promise<u8[]>`, and says `dispatchAsync` is the form the adapter calls.
+
 ## WP97 S2 — nish/net/dispatch, one request answered with no socket
 
 **Owns:** `std/net/dispatch.ts`, `std/net/serve.ts`, `docs/security/serve.md`, `docs/guide/using-nish/async-server.md`, `tests/link/net_dispatch*/**`
-**Depends on:** nothing open (S1 has landed).
+**Depends on:** S15 (S1 has landed).
 
 ```ts
 // std/net/dispatch.ts
 /** Answers one HTTP/1.1 request held in `input[0 .. length)`; the result holds a whole HTTP/1.1 response. */
-export const dispatch = (
+export const dispatch = async (
   router: Router, limits: ServeLimits,
   handle: (req: Request) => Promise<Response>,
   input: u8[], length: i32
-): u8[]
+): Promise<u8[]>
 ```
 
 - **One limits class.** `dispatch` takes `ServeLimits`, not a `DispatchLimits` of its own (checked at review, 2026-12-21): `ServeLimits` already names the head cap `headerBytes` and the body cap `bodyBytes`, and a second class spelling them `maxHead` and `maxBody` would be a second spelling of the same caps. `dispatch` reads `headerBytes`, `bodyBytes`, `responseBytes` and `deadline`; the connection and timeout fields have no meaning without a socket and are ignored, as its doc comment says.
 - It parses with the codec `serve` uses, so `dispatch` refuses a request with the same status and body as `serve`: 400, 413 past `bodyBytes`, 431 past `headerBytes`, 500 for a response past `responseBytes`, 414 past the parser's default `maxTarget`, 431 past its default `maxHeaders`, or the router's 404 or 405. A handler past `deadline` has its task cancelled and its own answer is sent, as `serve` does (S1's note, §4; the plan said 500 before). `serve`'s 503 (past `inFlight`) has no `dispatch` counterpart; the host bounds its own concurrency.
-- It runs `handle` on the `nish:async` executor until its task ends, with no listener. A handler awaiting I/O (`nish:net`, Postgres) still works, because the executor polls on the calling thread. Under S4 that is a libuv pool thread.
+- It is an `async` function (the owner, 2027-01-01) and awaits `handle`, with no listener. The program's own `async` export calls it, and S15's entry runs that export to its end: on the calling thread for `name(x)`, on a libuv pool thread for `nameAsync(x)`. So a handler awaiting I/O (`nish:net`, Postgres) works, and the test drives one that waits.
 - **`input` holds exactly one message.** Bytes after the first message, and input that ends before the message does (an empty `input` included), are each answered 400 before the handler runs. `serve` has no counterpart for either, so each is tested against its 400 alone.
 - **One copy of the request body, never two.** Feed the parser the head alone, and copy a body with a `Content-Length` from `input` straight into the request record. `HttpRequest.body` has no offset, so that one copy stays; feeding all of `input` to the parser and then filling the record would add a second (S1's note, §4).
 - **`ServeLimits.server` is ignored**, like the connection fields.
@@ -519,12 +566,13 @@ The names in it are a sketch. What is settled is in **Decisions**.
 
 **Shared numbering.** Finding ids in `docs/security/` and diagnostic codes are taken at merge time; a stage that collides takes the next number.
 
-**Order** (open stages, 2027-01-01). S1, S3, S6, S9, S10 and S11 have landed. S2 and S12 depend on nothing open here. S4 needs S2; S5 needs S4; S7 needs S5. S13 needs S12; S14 needs S7 and S13. These never run at once, because they edit the same files: S4 and S12, S4 and S13, S5 and S12, and S5, S13 and S14. Whichever is ready first goes first, and the other starts from the `main` it left. Only S12 adds diagnostic codes; it renumbers if `main` takes one first.
+**Order** (open stages, 2027-01-01). S1, S3, S6, S9, S10 and S11 have landed. S15 and S12 depend on nothing open here. S2 needs S15; S4 needs S2; S5 needs S4; S7 needs S5. S13 needs S12; S14 needs S7 and S13. These never run at once, because they edit the same files: S4 and S12, S4 and S13, S5 and S12, and S5, S13 and S14. S15 and S12 both edit `src/driver/compilation.ts` in different places and share `interop.md` and the design note: they may run together, and whichever lands second takes `main` in first. Whichever is ready first goes first, and the other starts from the `main` it left. Only S12 adds diagnostic codes; it renumbers if `main` takes one first.
 
 **Held on other work** (2027-01-01). A stage may be built while the work it names is open, and its pull request merges after that work and takes `main` in first. Work that has no session, branch or pull request yet holds nothing. The lead reads the live runs' ledgers and open pull requests again before each start and each merge, so a row can be added or dropped.
 
 | Stage | Merges after | Files |
 | --- | --- | --- |
+| S15 | [#4607](https://github.com/amritk/nish/pull/4607), if that is ready first: whichever lands second adapts | `src/codegen/emit.ts`, `src/driver/compilation.ts` |
 | S2 | [#4587](https://github.com/amritk/nish/pull/4587), WP68 S8 | `std/net/serve.ts`, `docs/security/serve.md` |
 | S4 | [#4447](https://github.com/amritk/nish/issues/4447), named files only, and any [WP99](https://github.com/amritk/nish/issues/3621) stage that is running | `src/interop/dts.ts`, `src/driver/`, `cli.md` |
 | S5 | #4447 and [#4592](https://github.com/amritk/nish/pull/4592) | `runtime/vite.d.ts`, `docs/wp50-wasm-host.md` |
@@ -726,13 +774,15 @@ The owner approved building S9 to S14 on 2026-12-25.
 
 If the generated bridge cannot be made to pass the root-storage rules, S12 stops and reports; it does not fall back to a hand-emitted bridge. If S13's 2 ms is missed, the stage records the figure and says where the time goes, and still lands if the copy count holds.
 
-The third run covers S2, S4, S5, S7 and S12 to S14; the first two landed the rest. S8 stays deferred. S13 changes the `exports` map in `package.json`, which is what npm users can import, so its merge waits for the owner's yes (see Order).
+From the owner, 2027-01-01, on [#2718](https://github.com/amritk/nish/issues/2718): **an `async` handler cannot be run to its end from a plain function, so how does `dispatch` run one?** Add one compiler stage ahead of S2 that makes an exported `async` function work through `--emit-napi-async`, with separate executor state for each thread. `dispatch` becomes `async` and answers `Promise<u8[]>`. That approves building S15 and the new signature; it approves no merge in advance and no other change of scope.
+
+The third run covers S15, S2, S4, S5, S7 and S12 to S14; the first two landed the rest. S8 stays deferred. S13 changes the `exports` map in `package.json`, which is what npm users can import, so its merge waits for the owner's yes (see Order).
 
 **Run:** merges on its own · report as a file · deadline 15h
 
 ## Acceptance
 
-Each is checked on merged `main`. 1 to 5 cover S9 to S13, 6 and 7 cover S14, and 8 to 14 cover S2 to S5 and S7.
+Each is checked on merged `main`. 1 to 5 cover S9 to S13, 6 and 7 cover S14, 8 to 14 cover S2 to S5 and S7, and 15 covers S15.
 
 1. `node tests/run.js web_signals_store` passes: in React, Vue, Solid and Svelte, a component showing `todos.items` renders again after `todos.add("Buy milk")`, and one showing only `todos.left` does not render after `todos.rename(1, "Buy bread")`.
 2. In that run, two `createStore(Todos)` calls hold separate lists, and disposing one leaves the other working.
@@ -749,6 +799,8 @@ Each is checked on merged `main`. 1 to 5 cover S9 to S13, 6 and 7 cover S14, and
 13. `examples/web/vite-ssr` starts by its README's commands. At 1280 px and at 390 px wide, a screenshot shows the heading, the counter with its button and the data the server route returned, all legible and styled, with nothing clipped or overlapping; pressing the button changes the number shown.
 14. The published guide page `docs/guide/using-nish/web-frameworks.md` has a route in `scalar.config.json` and a recipe with a recorded version for each of Nuxt, TanStack Start, SolidStart, SvelteKit, Astro and React Router, and following one recipe chosen at random gives a working route.
 
+15. An exported `async` function that waits answers correctly from Node as `name(x)` and as `nameAsync(x)`, and eight `nameAsync` calls waiting at once each get their own answer: `node tests/run.js napi` passes with those cases.
+
 The first run judged the criteria of S1 and S6 (the store bindings, the unchanged plain entry and the route bench) as met.
 
 ## Out of scope
@@ -764,6 +816,7 @@ The first run judged the criteria of S1 and S6 (the store bindings, the unchange
 
 | Case | Stage | Mirrors |
 | --- | --- | --- |
+| `tests/link/napi_async_export` | S15 | `tests/link/napi_async_bytes` |
 | `tests/link/net_dispatch` | S2 | WP90's `tests/link/web_frameworks_entry`, a Node driver over TCP |
 | `tests/link/range_export_napi_async` (extended) | S3 | itself |
 | `tests/link/node_route` | S4 | `tests/link/range_export_napi_async` |
@@ -780,6 +833,9 @@ The first run judged the criteria of S1 and S6 (the store bindings, the unchange
 ```bash
 node tests/run.js net_dispatch
 node tests/run.js napi
+node tests/run.js async
+node tests/run.js budget
+node tests/run.js c-symbols
 node tests/run.js node_route
 node tests/run.js vite
 node tests/run.js web_store
@@ -793,4 +849,4 @@ node scripts/gen-reference.mjs --check
 npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
 ```
 
-S2 changes `std/`, so it also regenerates `tests/self/goldens/checked/` and `docs/reference/`. S3 changes `src/`, so it also runs `node tests/run.js wasi` and `node tests/run.js performance` and regenerates the goldens. S10 and S12 change `src/`, so they run `node tests/run.js selfhost` and `WASI_SYSROOT=/usr node tests/run.js wasi` and regenerate the goldens. S11 changes `std/`, so it regenerates what S2 does.
+S2 changes `std/`, so it also regenerates `tests/self/goldens/checked/` and `docs/reference/`. S3 changes `src/`, so it also runs `node tests/run.js wasi` and `node tests/run.js performance` and regenerates the goldens. S10, S12 and S15 change `src/`, so they run `node tests/run.js selfhost` and `WASI_SYSROOT=/usr node tests/run.js wasi` and regenerate the goldens. S11 changes `std/`, so it regenerates what S2 does.
