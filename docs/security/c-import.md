@@ -735,7 +735,11 @@ generator. Each property below names the check that fails without it: the
   few compiles that between them turn on and off every flag `scripts/build.sh`
   gives a package's C that the C can test, so an `#ifdef` of `__OPTIMIZE__` or
   `NDEBUG` cannot show it to the check and hide it from the link
-  (`c_import_note_optimized`, "a definition under … backs no memory fact"). The
+  (`c_import_note_optimized`, "a definition under … backs no memory fact").
+  `tests/c-import/build.js` compares the macros of those compiles with the
+  macros of the script's own ("each macro a … build gives a package's C is in a
+  compile that asks what it defines"), so a flag added to the script alone
+  fails. The
   check does not try every combination of flags: a definition hidden under a
   pair of them that no compile has together passes, and its memory fact is then
   the package's word about another library. It is looked for again
@@ -811,7 +815,10 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   not know, one that names no parameter, one on a type it cannot describe, and
   a count on a pointer that may be null are refused (`tests/c-import/notes.h`
   and its `notes.refusals.json`). So is a nullability mark an attribute macro
-  hides from clang 18 (`macroHides`).
+  hides from clang 18 (`macroHides`). The header is read with the flags its
+  entry and `nish.link` name and none that `scripts/build.sh` adds, so one that
+  declares something else under `NDEBUG`, `__OPTIMIZE__` or `__wasi__` is bound
+  as it reads without them.
 - **CI-A13 (Low). Compiling a package runs clang on it, linked or not.**
   `nish main.ts` without `--link`, and `nish c-import --sync`, start clang on
   the header a repository's `package.json` names, with that repository's include directories and
@@ -852,4 +859,4 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-A11 | Low | the header's `nish:tag` annotations | The header's word for which member of a union is live is trusted. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A12 | Low | the header's `nish:count`, `nish:size`, `nish:string` and `nish:out` annotations | The header's word for a buffer's length is trusted. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A13 | Low | `src/driver/c-modules.ts` (`writeCModule`) | A compile that links nothing still starts clang, and `pkg-config`, on what a package's `nish.cImports` names. | Accepted: [Accepted limits](#accepted-limits). |
-| CI-A14 | Low | `src/driver/c-modules.ts` (`claimsWhy`) | A memory annotation is checked against where the function is defined, not against what it does. | Accepted: [Accepted limits](#accepted-limits). |
+| CI-A14 | Low | `src/driver/c-modules.ts` (`checkClaims`) | A memory annotation is checked against where the function is defined, not against what it does. | Accepted: [Accepted limits](#accepted-limits). |

@@ -19,10 +19,12 @@ const sysroot = process.env.WASI_SYSROOT
   fs.writeFileSync(path.join(dir, "c", "value.h"), "#define ONE 1\n")
   const module = path.join(dir, ".nish", "c", "host", "one.ts")
   const include = { one: { header: "c/one.h", include: ["c/"] } }
-  fs.writeFileSync(
-    path.join(dir, "package.json"),
-    JSON.stringify({ name: "one", nish: { cImports: include } })
-  )
+  const configure = () =>
+    fs.writeFileSync(
+      path.join(dir, "package.json"),
+      JSON.stringify({ name: "one", nish: { cImports: include } })
+    )
+  configure()
   const first = nish(dir, ["run", "main.ts"])
   check(
     "the first build writes the module and reads the header's value",
@@ -54,17 +56,11 @@ const sysroot = process.env.WASI_SYSROOT
   )
   fs.writeFileSync(path.join(dir, "c", "value.h"), "#ifndef ONE\n#define ONE 2\n#endif\n")
   include.one.defines = ["ONE=3"]
-  fs.writeFileSync(
-    path.join(dir, "package.json"),
-    JSON.stringify({ name: "one", nish: { cImports: include } })
-  )
+  configure()
   nish(dir, ["run", "main.ts"])
   const before = fs.readFileSync(module, "utf8")
   include.one.defines = ["ONE=4"]
-  fs.writeFileSync(
-    path.join(dir, "package.json"),
-    JSON.stringify({ name: "one", nish: { cImports: include } })
-  )
+  configure()
   nish(dir, ["main.ts", "-o", "out/"])
   check("a changed define writes the module again", before !== fs.readFileSync(module, "utf8"), before)
 }
@@ -409,9 +405,19 @@ for (const [header, attribute] of [
     "#ifndef NISH_THREADS",
     "#ifndef NISH_ARENA_DEBUG",
     "#ifndef NISH_ARENA_RANGE",
-    ...(process.arch === "x64" ? ["#ifndef __AVX2__"] : []),
+    "#ifndef __SSP_STRONG__",
+    "#ifdef __GCC_HAVE_DWARF2_CFI_ASM",
+    ...(process.arch === "x64" ? ["#ifndef __AVX2__", "#ifndef __CET__"] : []),
   ]
-  const page = ["#ifndef __OPTIMIZE_SIZE__", "#ifdef __OPTIMIZE_SIZE__", "#ifndef __wasm_simd128__"]
+  const page = [
+    "#ifndef __OPTIMIZE_SIZE__",
+    "#ifdef __OPTIMIZE_SIZE__",
+    "#ifndef __wasm_simd128__",
+    "#ifndef __wasm_bulk_memory__",
+    "#ifdef __wasm_bulk_memory__",
+    "#ifdef __wasm_sign_ext__",
+    "#ifndef __wasi__",
+  ]
   const gone = "no file of its `nish.link.sources` defines `one_sum`"
   for (const [conditions, args, target] of [
     [native, [], "host"],
@@ -428,6 +434,113 @@ for (const [header, attribute] of [
   }
   const whole = hidden("hidden-nowhere", "#ifndef ONE_NEVER")
   check("a definition every build has backs one", whole.status === 0, shown(whole))
+}
+
+// The compiles that ask what the package's C defines are kept beside the flags
+// of `scripts/build.sh`, which this holds them to: whatever macro a build gives
+// the package's C, one of those compiles gives it the same.
+{
+  const log = path.join(work, "argv")
+  const cc = path.join(work, "cc")
+  fs.writeFileSync(
+    cc,
+    `#!/bin/sh
+if [ "$1" = -dumpmachine ]; then echo "$AS_TRIPLE"; exit; fi
+{ printf '%s\\037' "$@"; echo; } >> "${log}"
+exec clang "$@"
+`,
+    { mode: 0o755 }
+  )
+  const dir = packageOf("forms", {
+    ...one(
+      'int one_sum(const int *at __attribute__((annotate("nish:count(n)"))), unsigned n);\n#define ONE 1\n'
+    ),
+    "package.json": {
+      name: "forms",
+      nish: { cImports: { one: { header: "c/one.h" } }, link: { sources: ["c/one.c"] } },
+    },
+    "c/one.c": "int one_sum(const int *at, unsigned n) { return n == 0 ? 0 : at[0]; }\n",
+  })
+  const source = path.join(fs.realpathSync(dir), "c", "one.c")
+  // The macros of each compile of the source that has the flag `mark`, which `run` started.
+  const macrosOf = (triple, mark, run) => {
+    fs.rmSync(log, { force: true })
+    const ran = run({ CC: cc, AS_TRIPLE: triple })
+    const lines = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n") : []
+    const compiles = lines
+      .map((line) => line.split("\x1f").slice(0, -1))
+      .filter((argv) => argv.includes(mark) && argv.includes(source))
+    const drop = ["-M", "-S", "-emit-llvm", "-o-", "--", source]
+    return {
+      ran,
+      compiles: compiles.map((argv) => {
+        const flags = argv.filter((word) => !drop.includes(word))
+        const target = flags.some((word) => word.startsWith("--target=")) ? [] : [`--target=${triple}`]
+        const dump = spawnSync("clang", [...target, ...flags, "-w", "-x", "c", "-dM", "-E", "/dev/null"], {
+          encoding: "utf8",
+        })
+        return dump.status === 0 ? new Set(dump.stdout.trim().split("\n")) : new Set()
+      }),
+    }
+  }
+  const native = [
+    ["--profile", "debug"],
+    ["--profile", "debug", "--threads", "--debug-arena"],
+    ["--profile", "speed"],
+    ["--profile", "speed", "--threads", "-g"],
+    ["--profile", "size"],
+    ["--profile", "size", "--arena-range"],
+  ]
+  const page = ["wasm", "wasm-host"].flatMap((profile) => [
+    ["--profile", profile],
+    ["--profile", profile, "--opt", "speed"],
+    ["--profile", profile, "--cpu", "simd128"],
+  ])
+  for (const [triple, builds, needs] of [
+    ["x86_64-unknown-linux-gnu", [...native, ["--profile", "speed", "--cpu", "x86-64-v3"]], ""],
+    ["aarch64-unknown-linux-gnu", native, ""],
+    ["wasm32-unknown-unknown", page, sysroot],
+  ]) {
+    if (needs === undefined) {
+      console.log(`skipped: the macros of a ${triple} build: no WASI sysroot (set WASI_SYSROOT)`)
+      continue
+    }
+    const emit = triple.startsWith("wasm") ? ["--emit-link", "main.link"] : []
+    const asked = macrosOf(triple, "-disable-llvm-passes", (extra) =>
+      nish(dir, ["main.ts", "-o", `out-${triple}/`, "--target", triple, ...emit], extra)
+    )
+    const missed = asked.compiles.length === 0 ? [`no compile was asked: ${shown(asked.ran)}`] : []
+    const every = new Set(asked.compiles.flatMap((macros) => [...macros]))
+    for (const args of asked.compiles.length === 0 ? [] : builds) {
+      const built = macrosOf(triple, "-M", (extra) =>
+        spawnSync("bash", [path.join(root, "scripts", "build.sh"), ...args, "--link-depends", source], {
+          cwd: dir,
+          encoding: "utf8",
+          env: { ...env, ...extra },
+        })
+      )
+      const [macros] = built.compiles
+      if (macros === undefined || macros.size === 0) {
+        missed.push(`${args.join(" ")}: no compile: ${shown(built.ran)}`)
+        continue
+      }
+      for (const macro of macros) {
+        if (!asked.compiles.some((form) => form.has(macro))) {
+          missed.push(`${args.join(" ")}: ${macro}`)
+        }
+      }
+      for (const macro of every) {
+        if (!macros.has(macro) && asked.compiles.every((form) => form.has(macro))) {
+          missed.push(`${args.join(" ")}: without ${macro}`)
+        }
+      }
+    }
+    check(
+      `each macro a ${triple} build gives a package's C is in a compile that asks what it defines`,
+      missed.length === 0,
+      missed.join("\n")
+    )
+  }
 }
 
 // A define of `nish.link` reaches every header, so an entry of its own does not

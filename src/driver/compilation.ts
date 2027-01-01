@@ -1835,7 +1835,7 @@ export class Compilation {
       out.error = `no package.json names \`${specifier}\` for this module${C_IMPORT_UNNAMED}`
       return out
     }
-    const path = joinPath([site.cacheDir, `${name}.ts`])
+    const path = this.cModulePath(site, name)
     out.path = path
     out.name = path
     out.packageName = site.ownerName
@@ -1885,7 +1885,7 @@ export class Compilation {
     }
     let written = 0
     for (const entry of site.table.entries) {
-      const why = this.makeCModule(site, entry, joinPath([site.cacheDir, `${entry.name}.ts`]))
+      const why = this.makeCModule(site, entry, this.cModulePath(site, entry.name))
       if (why.length > 0) {
         this.sink.report(site.source, entry.start, entry.end, why)
       } else {
@@ -1893,6 +1893,11 @@ export class Compilation {
       }
     }
     return written
+  }
+
+  /** The path of the module `c:<name>` of `site`. */
+  cModulePath(site: CImportSite, name: string): string {
+    return joinPath([this.cRootDir(), site.cacheDir, `${name}.ts`])
   }
 
   /** The directory `.nish/` is made in: the root package's, or the entry's own when it has no `package.json`. */
@@ -1932,7 +1937,7 @@ export class Compilation {
     }
     const source = new SourceFile(path, read.value)
     const site = new CImportSite(source, dir, this.identityOf(dir), CLI, "")
-    site.cacheDir = cModuleDir(this.cRootDir(), this.cTarget(), STD_DIR)
+    site.cacheDir = cModuleDir(this.cTarget(), STD_DIR)
     this.cSites.push(site)
     this.readCImportTable(site, source.text.indexOf("{"), source.text.length)
     return site
@@ -1947,7 +1952,7 @@ export class Compilation {
     }
     const site = this.packageCImports(path, dir, this.identityOf(dir), ROOT_PACKAGE, "")
     if (site !== null) {
-      site.cacheDir = cModuleDir(this.cRootDir(), this.cTarget(), "")
+      site.cacheDir = cModuleDir(this.cTarget(), "")
     }
     return site
   }
@@ -1970,7 +1975,7 @@ export class Compilation {
     const prefix = packageSymbolPrefix(name)
     const spelled = prefix.length > 0 ? prefix.slice(0, prefix.length - 1) : "package"
     const place = sha256Hex(this.shownDir(realDir)).slice(0, 8)
-    site.cacheDir = cModuleDir(this.cRootDir(), this.cTarget(), `${spelled}-${place}`)
+    site.cacheDir = cModuleDir(this.cTarget(), `${spelled}-${place}`)
     site.label = this.dependencyLabel(name, realDir)
     this.grantCImports(site, name)
     return site

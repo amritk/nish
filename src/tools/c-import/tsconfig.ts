@@ -171,12 +171,14 @@ export const withCPaths = (text: string): TsconfigEdit => {
   if (!options.whole) {
     return notEdited('its "compilerOptions" is not an object')
   }
+  const baseUrl = 'its "baseUrl" decides what a path in "paths" is relative to'
+  const based = readObject(text, root.value, '"baseUrl"').value >= 0
   if (options.value < 0) {
     if (inherits) {
       return notEdited(inherited)
     }
-    if (readObject(text, root.value, '"baseUrl"').value >= 0) {
-      return notEdited('its "baseUrl" decides what a path in "paths" is relative to')
+    if (based) {
+      return notEdited(baseUrl)
     }
     edit.text = withMember(text, options, "    ", `"paths": { ${C_PATHS_ENTRY} }`)
     return edit
@@ -188,8 +190,8 @@ export const withCPaths = (text: string): TsconfigEdit => {
   if (paths.value >= 0) {
     return edit
   }
-  if (readObject(text, root.value, '"baseUrl"').value >= 0) {
-    return notEdited('its "baseUrl" decides what a path in "paths" is relative to')
+  if (based) {
+    return notEdited(baseUrl)
   }
   edit.text = withMember(text, paths, "      ", C_PATHS_ENTRY)
   return edit

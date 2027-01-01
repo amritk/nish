@@ -50,6 +50,19 @@ const LISTING_MAX: i64 = 16777216
 /** The most bytes read of the LLVM IR of one C file, which is several times the size of the C. */
 const SOURCE_IR_MAX: i64 = 268435456
 
+/** What a package's C files define when they are compiled with `flags`, or clang's error. */
+class DefinedForm {
+  flags: string
+  names: StringSet
+  why: string
+
+  constructor(flags: string) {
+    this.flags = flags
+    this.names = new StringSet()
+    this.why = ""
+  }
+}
+
 /** One package whose modules import `c:` names: its manifest's table, and what the root lets it ask for. */
 export class CImportSite {
   /** The `package.json`, or `std/c-imports.json` for the library's own. */
@@ -67,10 +80,13 @@ export class CImportSite {
   link: LinkRequest
   /** What the root grants a dependency; unread when `label` is empty. */
   grant: LinkRequest
-  /** The directory its modules are written in, below the root package's. */
+  /** The directory its modules are written in, as a path below the root package's. */
   cacheDir: string
   /** Why every import of it is refused, or empty. */
   refused: string
+  /** What its C files were found to be made from (`proofOf`) and to define, which all of its imports ask. */
+  proof: string
+  defined: DefinedForm[]
 
   constructor(source: SourceFile, dir: string, realDir: string, ownerName: string, ownerDir: string) {
     this.source = source
@@ -84,6 +100,8 @@ export class CImportSite {
     this.grant = new LinkRequest()
     this.cacheDir = ""
     this.refused = ""
+    this.proof = ""
+    this.defined = []
   }
 
   /** Whether the package may name `entry` in the list `key` of its own accord or by the root's grant. */
@@ -138,18 +156,8 @@ export class CModulePlace {
   }
 }
 
-/** The directories below the root package that `.nish/c/<target>` and a package's own part of it are. */
-const cacheSegments = (target: string, part: string): string[] => {
-  const out: string[] = [".nish", "c", target]
-  if (part.length > 0) {
-    out.push(part)
-  }
-  return out
-}
-
-/** The directory the modules of the package filed under `part` (empty for the root) are written in. */
-export const cModuleDir = (rootDir: string, target: string, part: string): string =>
-  joinPath([rootDir, cacheSegments(target, part).join("/")])
+/** Where the modules of the package filed under `part` (empty for the root) are written, as a path below the root package's directory. */
+export const cModuleDir = (target: string, part: string): string => joinPath([".nish", "c", target, part])
 
 /**
  * Makes `below`, a directory under the package's, and each one above it, and
@@ -177,13 +185,13 @@ const makeDirsBelow = (rootDir: string, realRoot: string, below: string): string
     : `${spelled} is a symbolic link, and the build writes only inside the package`
 }
 
-/** Makes the cache directory `dir`, which is under `.nish` in the root package, and answers why it cannot. */
+/** Makes the cache directory `dir`, a path below the root package's, and answers why it cannot. */
 const makeCacheDir = (rootDir: string, dir: string): string => {
   const root = realPath(rootDir)
   if (root === null) {
     return `the directory ${rootDir} cannot be read`
   }
-  return makeDirsBelow(rootDir, root, `.nish${dir.slice(joinPath([rootDir, ".nish"]).length)}`)
+  return makeDirsBelow(rootDir, root, dir)
 }
 
 /** Whether the real path `path` is `dir` or below it. */
@@ -242,10 +250,17 @@ const cImportUngranted = (site: CImportSite, entry: CImportEntry): string => {
   return ""
 }
 
+/** Why `path` cannot be written in the module or given to clang, or empty. */
+const pathProblem = (path: string): string =>
+  unsafePath(path)
+    ? `the path ${path} holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII${C_IMPORT_FAILED}`
+    : ""
+
 /** Stores one flag in `args` the way `nish c-import` does, and answers why it cannot be. */
 const addFlag = (args: CImportArgs, flag: string, value: string): string => {
-  if (flag !== "-D" && unsafePath(value)) {
-    return `the path ${value} holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII${C_IMPORT_FAILED}`
+  const unsafe = flag === "-D" ? "" : pathProblem(value)
+  if (unsafe.length > 0) {
+    return unsafe
   }
   const why = takeFlag(args, flag, value)
   return why.length === 0 ? "" : `${why}${C_IMPORT_ENTRY}`
@@ -386,8 +401,8 @@ const scanHeader = (
 ): HeaderScan => {
   const out = new HeaderScan()
   const own = packageFile(site, entry.header)
-  if (own !== null && unsafePath(own)) {
-    out.problem = `the path ${own} holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII${C_IMPORT_FAILED}`
+  out.problem = own === null ? "" : pathProblem(own)
+  if (out.problem.length > 0) {
     return out
   }
   const stub = `${scratch}/entry.${args.cxx ? "cc" : "c"}`
@@ -526,14 +541,9 @@ const textOf = (path: string): string => {
 /** Writes `text` in `scratch` and moves it over `path`, so a build beside this one never reads half a module. */
 const placeFile = (scratch: string, path: string, text: string): string => {
   const made = `${scratch}/module`
-  if (
-    isDirectorySync(path) ||
-    writeFileSync(made, text).isErr() ||
-    spawnSync(["mv", "-f", "--", made, path]) !== 0
-  ) {
-    return `${path} cannot be written${C_IMPORT_FAILED}`
-  }
-  return ""
+  return writeFileSync(made, text).isErr() || renameSync(made, path).isErr()
+    ? `${path} cannot be written${C_IMPORT_FAILED}`
+    : ""
 }
 
 /** The C and C++ files of the package's `nish.link.sources` that are there, as real paths. A missing one is the link's to refuse. */
@@ -600,81 +610,119 @@ const inertDefine = (define: string): boolean => {
 }
 
 /**
- * The ways the package's C is asked what it defines: the flags of
- * `scripts/build.sh` that a file can test, each one there in one form and
- * missing from another (`__OPTIMIZE__`, `NDEBUG`, `_FORTIFY_SOURCE`, `__PIE__`,
- * `NISH_THREADS`, `NISH_ARENA_DEBUG`, `NISH_ARENA_RANGE`, `__AVX2__`), as a link
- * of this module may use any of them.
+ * The ways the package's C is asked what it defines. A link of this module may
+ * use any flag of `scripts/build.sh`, so each macro that one of them moves is
+ * there in one form and missing from another: `__OPTIMIZE__`,
+ * `__OPTIMIZE_SIZE__`, `NDEBUG`, `_FORTIFY_SOURCE`, `__PIE__`, `__AVX2__`,
+ * `__GCC_HAVE_DWARF2_CFI_ASM` and the `NISH_` ones, and for wasm
+ * `__wasm_simd128__`, `__wasm_bulk_memory__` and `__wasm_sign_ext__`. What
+ * every link adds (`__SSP_STRONG__`, `__CET__`, `__wasi__`) is in all of them.
+ * `tests/c-import/build.js` compares them with what `scripts/build.sh` runs.
  */
 const proofForms = (triple: string): string[][] => {
   if (triple.startsWith("wasm")) {
-    return [["-Oz"], ["-O2"], ["-Oz", "-msimd128"]]
+    // A page's C is compiled for WASI, whose one macro beside this target's is `__wasi__`.
+    const page = "-D__wasi__=1"
+    return [
+      ["-Oz", "-mbulk-memory", page],
+      ["-O2", "-mcpu=mvp", "-mno-bulk-memory", page],
+      ["-Oz", "-mbulk-memory", "-msimd128", page],
+    ]
   }
+  const debug = ["-O0"]
   const speed = ["-O3"]
   const size = ["-Oz", "-fPIC", "-DNISH_THREADS=1", "-DNISH_ARENA_DEBUG=1", "-DNISH_ARENA_RANGE=1"]
+  const forms = [debug, speed, size]
+  for (const form of forms) {
+    form.push("-pthread")
+    form.push("-fstack-protector-strong")
+  }
   if (triple.startsWith("x86_64")) {
     size.push("-march=x86-64-v3")
+    for (const form of forms) {
+      form.push("-fcf-protection=full")
+    }
+  } else if (triple.startsWith("aarch64") || triple.startsWith("arm64")) {
+    for (const form of forms) {
+      form.push(`-mbranch-protection=${triple.indexOf("android") >= 0 ? "pac-ret" : "standard"}`)
+    }
   }
-  for (const word of ["-DNDEBUG", "-pthread", "-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=3"]) {
+  for (const word of [
+    "-DNDEBUG",
+    "-U_FORTIFY_SOURCE",
+    "-D_FORTIFY_SOURCE=3",
+    "-fno-asynchronous-unwind-tables",
+    "-fno-unwind-tables",
+  ]) {
     speed.push(word)
     size.push(word)
   }
-  return [["-O0", "-pthread"], speed, size]
+  return forms
 }
 
-/** The command that compiles a C file of the package with its own `nish.link` flags, up to what is asked of it. */
-const sourceCommand = (site: CImportSite, triple: string, form: string[]): string[] => {
+/** The flags of the package's own `nish.link`, which its C files are compiled with. */
+const sourceFlags = (site: CImportSite): CImportArgs => {
   const flags = new CImportArgs()
   // A flag it cannot take refused the header before this.
   addLinkFlags(flags, site)
-  const argv = readCommand(flags, triple, form)
-  argv.push("-w")
-  return argv
+  return flags
 }
 
-/** Adds to `defined` the functions the C file `source` defines when it is compiled as `form`, or answers clang's error. */
-const addDefined = (
-  defined: StringSet,
-  site: CImportSite,
-  source: string,
-  form: string[],
-  triple: string,
-  scratch: string
-): string => {
-  const argv = sourceCommand(site, triple, form)
-  for (const word of ["-S", "-emit-llvm", "-Xclang", "-disable-llvm-passes", "-o-", "--", source]) {
-    argv.push(word)
-  }
-  const run = runClang(argv, scratch, SOURCE_IR_MAX, false)
-  if (run.status !== 0) {
-    return `clang cannot compile ${source} to see what it defines (${firstError(clangText(run.err))})${C_IMPORT_FAILED}`
-  }
-  for (const line of splitByte(clangText(run.out), 10)) {
-    const at = line.startsWith("define ") ? line.indexOf("@") : -1
-    const end = at < 0 ? -1 : line.indexOf("(", at)
-    // These three are the file's own copy, which no other file's call reaches.
-    const kept =
-      line.startsWith("define internal ") ||
-      line.startsWith("define private ") ||
-      line.startsWith("define available_externally ")
-    if (end > at && !kept) {
-      defined.add(line.slice(at + 1, end))
+/** What the package's C files define when they are compiled as `form`. */
+const definedAs = (site: CImportSite, form: string[], triple: string, scratch: string): DefinedForm => {
+  const flags = form.join(" ")
+  for (const known of site.defined) {
+    if (known.flags === flags) {
+      return known
     }
   }
-  return ""
+  const out = new DefinedForm(flags)
+  site.defined.push(out)
+  const own = sourceFlags(site)
+  for (const source of ownSources(site)) {
+    const argv = readCommand(own, triple, form)
+    for (const word of ["-w", "-S", "-emit-llvm", "-Xclang", "-disable-llvm-passes", "-o-", "--", source]) {
+      argv.push(word)
+    }
+    const run = runClang(argv, scratch, SOURCE_IR_MAX, false)
+    if (run.status !== 0) {
+      out.why = `clang cannot compile ${source} to see what it defines (${firstError(clangText(run.err))})${C_IMPORT_FAILED}`
+      return out
+    }
+    for (const line of splitByte(clangText(run.out), 10)) {
+      const at = line.startsWith("define ") ? line.indexOf("@") : -1
+      const end = at < 0 ? -1 : line.indexOf("(", at)
+      // These three are the file's own copy, which no other file's call reaches.
+      const kept =
+        line.startsWith("define internal ") ||
+        line.startsWith("define private ") ||
+        line.startsWith("define available_externally ")
+      if (end > at && !kept) {
+        out.names.add(line.slice(at + 1, end))
+      }
+    }
+  }
+  return out
 }
 
 /**
- * A hash of every file the package's C is compiled from, in each form, or
- * empty when clang cannot list them. The definitions that back a memory fact
- * are read from these files, so the module is checked again when one changes.
+ * A hash of every file the package's C is compiled from, and of which of them
+ * each form reads, or empty when clang cannot list them. The definitions that
+ * back a memory fact are read from these files, so the module is checked again
+ * when one changes.
  */
-const proofOf = (site: CImportSite, sources: string[], triple: string, scratch: string): string => {
+const proofOf = (site: CImportSite, triple: string, scratch: string): string => {
+  if (site.proof.length > 0) {
+    return site.proof
+  }
   const key = new StringBuilder()
+  const own = sourceFlags(site)
+  const seen = new StringSet()
+  const files: string[] = []
   for (const form of proofForms(triple)) {
-    for (const source of sources) {
-      const argv = sourceCommand(site, triple, form)
-      for (const word of ["-M", "--", source]) {
+    for (const source of ownSources(site)) {
+      const argv = readCommand(own, triple, form)
+      for (const word of ["-w", "-M", "--", source]) {
         argv.push(word)
       }
       const run = runClang(argv, scratch, LISTING_MAX, false)
@@ -683,10 +731,17 @@ const proofOf = (site: CImportSite, sources: string[], triple: string, scratch: 
         return ""
       }
       key.add(`form ${form.join(" ")} ${source.length} ${source}\n`)
-      addFileLines(key, "compiled", paths, 0)
+      for (const path of paths) {
+        key.add(`reads ${path.length} ${path}\n`)
+        if (seen.add(path)) {
+          files.push(path)
+        }
+      }
     }
   }
-  return sha256Hex(key.toText())
+  addFileLines(key, "compiled", files, 0)
+  site.proof = sha256Hex(key.toText())
+  return site.proof
 }
 
 /** What backs the memory facts of a module, and why they are not taken, or empty. */
@@ -713,7 +768,6 @@ const checkClaims = (
   claims: MemoryClaim[],
   use: CImportUse,
   read: string[],
-  sources: string[],
   answer: PkgConfigFlags,
   triple: string,
   scratch: string
@@ -730,20 +784,17 @@ const checkClaims = (
     return new ClaimCheck(NO_PROOF, "")
   }
   // Before the definitions are read, so an edit in between is seen by the next build.
-  const proof = proofOf(site, sources, triple, scratch)
+  const proof = proofOf(site, triple, scratch)
   // The first form is the plain one, where a missing definition is missing from every build.
   let plain = true
   for (const form of proofForms(triple)) {
-    const defined = new StringSet()
-    for (const source of sources) {
-      const why = addDefined(defined, site, source, form, triple, scratch)
-      if (why.length > 0) {
-        return new ClaimCheck(proof, why)
-      }
+    const defined = definedAs(site, form, triple, scratch)
+    if (defined.why.length > 0) {
+      return new ClaimCheck(proof, defined.why)
     }
     for (const claim of claims) {
-      if (!defined.has(claim.name)) {
-        const asked = plain ? "" : ` when it is compiled with \`${form.join(" ")}\``
+      if (!defined.names.has(claim.name)) {
+        const asked = plain ? "" : ` when it is compiled with \`${defined.flags}\``
         const why = ownWord(site, claim.files, system, found)
           ? `the package's header says how \`${claim.name}\` uses memory, and no file of its \`nish.link.sources\` defines \`${claim.name}\`${asked}: take the annotations off the declaration, or call it from a C function of the package that has them`
           : `a system header says how \`${claim.name}\` uses memory, and it is read with a file or a define of the package, which can change what it says: ${shared ? "name the system header in a `nish.cImports` entry of its own, without those" : "every header is read with the `defines` of `nish.link`, so move the one whose value is not a whole number into a C file"}`
@@ -782,7 +833,7 @@ const writeModule = (
   scratch: string,
   companion: string
 ): WrittenModule => {
-  const { site, entry } = use
+  const { entry } = use
   const made = generateCModule(args, triple)
   if (made.status !== 0) {
     return new WrittenModule(
@@ -790,12 +841,15 @@ const writeModule = (
       ""
     )
   }
-  const check = checkClaims(made.claims, use, read, ownSources(site), answer, triple, scratch)
+  const check = checkClaims(made.claims, use, read, answer, triple, scratch)
   if (check.why.length > 0) {
     return new WrittenModule(check.why, "")
   }
   if (made.companion.length === 0) {
-    spawnSync(["rm", "-f", "--", companion])
+    // None there is what is wanted, so only one that stays is a failure.
+    if (unlinkSync(companion).isErr() && fileFingerprint(companion) !== "-") {
+      return new WrittenModule(`${companion} cannot be removed${C_IMPORT_FAILED}`, "")
+    }
   } else {
     const why = placeFile(scratch, companion, made.companion)
     if (why.length > 0) {
@@ -832,7 +886,11 @@ const keptFresh = (
   if (kept === recordText(key, NO_PROOF, module, beside)) {
     return true
   }
-  const proof = proofOf(use.site, ownSources(use.site), triple, scratch)
+  // The package's C is asked only about a module that is otherwise the one written.
+  if (!kept.endsWith(`\nmodule ${module}\ncompanion ${beside}\n`)) {
+    return false
+  }
+  const proof = proofOf(use.site, triple, scratch)
   return proof.length > 0 && kept === recordText(key, proof, module, beside)
 }
 
@@ -906,7 +964,7 @@ export const writeCModule = (place: CModulePlace, use: CImportUse): string => {
   }
   const scratch = scratchBeside(use.path)
   if (scratch.length === 0) {
-    return `no scratch directory can be made in ${use.site.cacheDir}${C_IMPORT_FAILED}`
+    return `no scratch directory can be made in ${dirname(use.path)}${C_IMPORT_FAILED}`
   }
   const real = realPath(scratch) ?? scratch
   const why = moduleIn(place, use, real)
