@@ -16,7 +16,7 @@ import { pathToFileURL } from "node:url"
 import { matchGrid } from "../grid.js"
 import { runScript } from "./audio.js"
 import { pageMutants, refusalRun } from "./meshes.js"
-import { browserGrid, drawnMutants, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
+import { browserGrid, countedLibraries, drawnMutants, nativeRun, pageBuild, TOLERANCE } from "./passes.js"
 
 const REFUSALS = [
   ["a skeleton of no joints is refused", "empty -1"],
@@ -38,6 +38,7 @@ const REFUSALS = [
   ["a joint of a pose at a joint below 0 carries nothing", "carried first below 0 0"],
   ["a matrix of 15 floats is not written", "matrix 0"],
   ["a pose below the highest of its frame leaves the reach where it was", "reach 6 6"],
+  ["a new frame keeps the reach of a frame that was not sent", "kept 6"],
   ["a reset leaves no skeleton, no joint and no reach", "reset 0 0 0"],
   ["a skeleton declared before the reset is refused after it", "before the reset 00 0"],
   ["a mix stops at the two poses it is between", "mix 4 2 6"],
@@ -150,9 +151,17 @@ const NATIVE_MUTANTS = [
   reset("GFX_PASS_SKELETONS_AT"),
   reset("GFX_PASS_SKELETON_JOINTS_AT"),
   reset("GFX_PASS_SKIN_JOINTS_AT"),
+  // Last: it writes the line the reset above looks for.
+  {
+    guard: "the reach kept from a frame that was not sent",
+    file: "pass.ts",
+    was: "  GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT] = 0.0\n  gfxPassClearBinds()\n",
+    to: "  GFX_PASS_STATE[GFX_PASS_MESH_INSTANCE_FLOATS_AT] = 0.0\n  gfxPassClearBinds()\n  if (PICKED) {\n    GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT] = 0.0\n  }\n",
+    line: "kept 6",
+  },
 ]
 
-const PAGE_CHECKS = 10
+const PAGE_CHECKS = 12
 const PAGE_MUTANTS = [
   [
     "const skinned = game.layout?.GFX_SKIN_JOINTS !== undefined;",
@@ -165,6 +174,12 @@ const PAGE_MUTANTS = [
   ["st[PASS_SKIN_JOINTS] = 0;\n", "\n", "a frame's reach is 0 after it is sent"],
   [" && posed <= PASS_MAX_JOINTS", "", "a reach past 1,024 writes nothing"],
   ["Number.isInteger(posed) && posed", "posed", "a reach that is no whole number writes nothing"],
+  ["  st.fill(0, PASS_SKELETONS, PASS_SKIN_JOINTS + 1);\n", "", "no skeleton, no joint and no reach"],
+  [
+    "  st[PASS_MESH_INSTANCE_FLOATS] = 0;\n  passUnbind(s);\n",
+    "  st[PASS_MESH_INSTANCE_FLOATS] = 0;\n  st[PASS_SKIN_JOINTS] = 0;\n  passUnbind(s);\n",
+    "a new frame keeps the reach of a frame that was not sent",
+  ],
   [" && posed > 0 &&", " && posed !== 0 &&", "a reach below 0 writes nothing"],
 ]
 
@@ -180,6 +195,28 @@ const pageChecks = (helpers) => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   pageMutants(helpers, "gfx skin", dir, script, "page-gfx.mjs", PAGE_CHECKS, PAGE_MUTANTS)
+}
+
+// The bytes of the native runner's joint buffer: 1,024 joints of 48.
+const JOINT_BUFFER_BYTES = 49152
+
+/**
+ * tests/gfx/skin-few-native.ts linked against `countedLibraries` and run: of
+ * its 4 frames, one reaches joint 6, one joint 3, and each is followed by one
+ * that poses nothing.
+ */
+const fewChecks = (helpers) => {
+  const ran = nativeRun(helpers, "skin-few-native.ts", "gfx-skin-few", countedLibraries)
+  if (ran === null) {
+    return
+  }
+  const writes = [...ran.stderr.matchAll(/^write (\d+) of (\d+)$/gm)]
+  const floats = writes.filter((w) => Number(w[2]) === JOINT_BUFFER_BYTES).map((w) => Number(w[1]) / 4)
+  helpers.check(
+    "gfx skin: natively, a frame writes 12 floats a joint up to its highest, and one that poses none writes none",
+    JSON.stringify(floats) === "[72,36]" && ran.stdout === "frames 4 unready 0 refused 0\n",
+    `floats ${JSON.stringify(floats)}\n${ran.stdout}\n${ran.stderr.slice(0, 2000)}`
+  )
 }
 
 const nativeChecks = (helpers) => {
@@ -278,5 +315,6 @@ export default (helpers) => {
     modules: ["skin", "pass"],
   })
   nativeChecks(helpers)
+  fewChecks(helpers)
   browserChecks(helpers)
 }

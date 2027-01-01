@@ -127,7 +127,7 @@
     "std/gfx/ray.ts": "33e302045e8c3350c5fdf3e0783b2682719587e6b8e46708521a97750f235dd5",
     "std/gfx/scale.ts": "ca14a22f6a9ecea8ce08cc1bbff35f72d10797faf2315297ee2b5664bb26524a",
     "std/gfx/shapes.ts": "16efa1d0c99f2428c1a26061565f8a701984f3f868124bfb1cf908e50f51589d",
-    "std/gfx/skin.ts": "7c1da5787dd8d00c45378b8c26d7f0086d6705df42fa4f1425cc6000a40d6b87",
+    "std/gfx/skin.ts": "6b90aa0d4f30aa86b13a3a782f10b593899cccc81f885e6f6bc724e4595cfe40",
     "std/gfx/sprite.ts": "f3691dc800bb4ceb1b0d8dd947707b949f9904f2016a74f16d2ac16184a1c7ad",
     "std/gfx/texture.ts": "656dec6a446b2589b087f5c334d19f85dd555bf580adc2c354e987e782e319d6",
     "std/gfx/touch.ts": "97a72a44d1b32b9c5656fb3cc564cb42328a0f0d1d008133ed9fd75e937bb67e",

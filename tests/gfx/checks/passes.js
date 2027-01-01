@@ -448,7 +448,7 @@ const fullColour = (pixels) => {
  * A prefix under `dir` like `prefix`, but whose wgpu.h has the shim print each
  * queue write to stderr first: its bytes, then the size of its buffer.
  */
-const countedLibraries = (prefix, dir) => {
+export const countedLibraries = (prefix, dir) => {
   const counted = path.join(dir, "prefix")
   const webgpu = path.join(counted, "include", "webgpu")
   fs.mkdirSync(webgpu, { recursive: true })

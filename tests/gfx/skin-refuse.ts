@@ -172,6 +172,8 @@ const poses = (): void => {
   const high = GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT]
   gfxSkinPose(0, pose, 0, 0)
   console.log(`reach ${high} ${GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT]}`)
+  gfxPassBeginFrame(1.0)
+  console.log(`kept ${GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT]}`)
   gfxPassReset()
   console.log(
     `reset ${GFX_PASS_STATE[GFX_PASS_SKELETONS_AT]} ${GFX_PASS_STATE[GFX_PASS_SKELETON_JOINTS_AT]} ${GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT]}`

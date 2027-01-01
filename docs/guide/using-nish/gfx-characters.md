@@ -219,5 +219,6 @@ the sword's draw.
   does not have.
 - Two poses at the same `first` in one frame do not add up: every draw of the
   frame reads the later one.
-- Call `gfxSkinPose` from `app.scene`. Nothing here allocates once the skeletons
-  are declared.
+- Declare every skeleton in `app.setup`, and call `gfxSkinPose` from
+  `app.scene`. A native game that declares its first skeleton later allocates
+  once, in the first frame that poses it.

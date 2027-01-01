@@ -84,7 +84,9 @@ it with the block of joints at binding 15, which `gfxSkinPose` fills and the
 runner sends once a frame, as far as the highest joint posed in it.
 
 The skeletons and the block are module storage of a fixed size, so nothing
-here allocates and a program that imports none of it carries none of it.
+here allocates. A page carries that storage only when its program imports
+this module. A native program that runs a game has it either way, because
+the runner of `nish/gfx` reads the block.
 
 ## Functions
 
@@ -311,12 +313,14 @@ binding 15, and two functions for the vertex stage.
   where the posed joints carry a vertex, in the model's space.
 - `gfxSkinTurn(normal: vec3<f32>, joints: vec4<f32>, weights: vec4<f32>, first: f32) -> vec3<f32>`:
   the vertex's normal turned with it, of length 1. It stays square to the
-  surface under a joint of uneven size and under a mirrored one.
+  surface under a joint of uneven size and under a mirrored one. Where a pose
+  gives a joint a size of 0, or all four weights are 0, there may be no
+  direction to keep, and WGSL does not say what the answer is then.
 
 `joints` are four joints of the skeleton and `weights` how much of each, which
 add up to 1. `first` is the joint `gfxSkinPose` was told to start the
 character at. All are floats, since that is what a vertex layout carries. A
-joint past the block reads some other joint of it, never other memory.
+joint past the block reads some joint of it or zeros, never other memory.
 
 It declares a binding, so a shader joins it once and uses binding 15 for
 nothing else.
