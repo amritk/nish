@@ -429,7 +429,7 @@
  *                                     string, or no variant's         the object's `{`
  *     JSON_DECODE_CONSTRAINT    -27   a value one of its field's      the value: an array's
  *                                     `constraints` refuses           `[`, a map's `{`
- *     JSON_DECODE_TABLE_LIMIT   -28   a table past its `maxWords`,    the decoder's own
+ *     JSON_DECODE_TABLE_LIMIT   -28   a table past its `maxWords`,    as the decoding left it
  *                                     or a string of 512 MiB in it
  *     JSON_TOK_ERR_*        -1 to -13 text that is not JSON, or past  the tokenizer's
  *                                     a JsonLimits limit

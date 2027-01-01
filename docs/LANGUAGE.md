@@ -17671,7 +17671,9 @@ anything it would not otherwise have.
   optional field whose default is `new C(...)` with arguments, or of a class
   that cannot be reset in place (`tests/link/json_table`,
   `json_table_reject_union`, `json_table_reject_raw`,
-  `json_table_reject_default`).
+  `json_table_reject_number`, `json_table_reject_default`,
+  `json_table_reject_reset`, `json_table_reject_coerce`,
+  `json_table_reject_strict`).
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction

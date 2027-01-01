@@ -1,1 +1,1 @@
-x
+`jsonDecodeTable` cannot write the default of `Server.port`, which a JSON table has no row for: `Port.value`'s default is not `[]`, `new Map()` or a `new` with no arguments, and a table is written from its classes' own defaults, with no constructor called
