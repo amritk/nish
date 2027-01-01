@@ -4462,6 +4462,81 @@ export const main = (): i32 => {
       }
     }
 
+    // ---- WP97 S2: `dispatch` answers what `serve` answers ----------------------------------
+    // One handler is built twice: behind `serve` as a program, and behind `dispatch` as an
+    // addon. `drive.mjs` sends each request over TCP to the first and as a buffer to both
+    // forms of the second, and prints where the three differ. Sixteen pool threads, so its
+    // twelve calls wait together.
+    if (!only || "net_dispatch".includes(only) || "interop".includes(only)) {
+      const dispatchDir = path.join(buildDir, "net_dispatch")
+      const dispatchFile = (name) => path.join(dispatchDir, name)
+      const dispatchCase = path.join(linkDir, "net_dispatch")
+      fs.mkdirSync(dispatchDir, { recursive: true })
+      const emitDispatch = (name, flags) => {
+        fs.rmSync(dispatchFile(name), { recursive: true, force: true })
+        return spawnNish([`tests/link/net_dispatch/${name}.ts`, "-o", `${dispatchFile(name)}/`, ...flags], {
+          cwd: root,
+          encoding: "utf8",
+        })
+      }
+      const emittedServer = emitDispatch("server", [])
+      const emittedAddon = emitDispatch("addon", ["--threads", "--emit-napi-async", dispatchFile("shim.c")])
+      const emitted = emittedServer.status === 0 && emittedAddon.status === 0
+      check(
+        "net_dispatch: `serve` and `dispatch` take one handler, and the addon has both forms",
+        emitted && !fs.readFileSync(dispatchFile("shim.c"), "utf8").includes("-- no `"),
+        emittedServer.stderr + emittedAddon.stderr
+      )
+      const nodeInclude =
+        process.env.NODE_INCLUDE || path.join(path.dirname(process.execPath), "..", "include", "node")
+      if (!fs.existsSync(path.join(nodeInclude, "node_api.h"))) {
+        skip(
+          `Node headers not found (${path.join(nodeInclude, "node_api.h")}): net_dispatch comparison skipped`
+        )
+      } else if (!has("clang")) {
+        skip("clang not found: net_dispatch comparison skipped")
+      } else if (emitted) {
+        const buildDispatch = (name, rest) => {
+          const units = fs.readdirSync(dispatchFile(name)).filter((file) => file.endsWith(".ll"))
+          return spawnSync(
+            "bash",
+            [
+              "scripts/build.sh",
+              ...units.map((file) => path.join(dispatchFile(name), file)),
+              "runtime/runtime.c",
+              ...rest,
+            ],
+            { cwd: root, encoding: "utf8", timeout: 300_000 }
+          )
+        }
+        const server = buildDispatch("server", ["-o", dispatchFile("serve"), "--profile", "speed"])
+        const addon = buildDispatch("addon", [
+          ...[dispatchFile("shim.c"), "-o", dispatchFile("dispatch.node")],
+          ...["--profile", "napi", "--threads"],
+        ])
+        const built = server.status === 0 && addon.status === 0
+        check("net_dispatch: the server and the addon build", built, server.stderr + addon.stderr)
+        if (built) {
+          const driven = spawnSync(
+            "node",
+            [path.join(dispatchCase, "drive.mjs"), dispatchFile("dispatch.node"), dispatchFile("serve")],
+            {
+              cwd: root,
+              encoding: "utf8",
+              env: { ...process.env, UV_THREADPOOL_SIZE: "16" },
+              timeout: 120_000,
+            }
+          )
+          check(
+            "net_dispatch: `dispatch` answers each request byte for byte as `serve` does over TCP",
+            driven.status === 0 &&
+              driven.stdout === fs.readFileSync(path.join(dispatchCase, "drive.expected"), "utf8"),
+            driven.stdout + driven.stderr
+          )
+        }
+      }
+    }
+
     // ---- WP8: the interop declarations under tsc ------------------------------------------
     // Every `.d.ts` the two sections above queued, each held to what
     // `tsc --noEmit --strict <file>` says about it alone, but in one process and one

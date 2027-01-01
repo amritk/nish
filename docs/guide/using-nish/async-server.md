@@ -317,3 +317,75 @@ and hands a connection to the worker on the CPU that received it, so clients
 whose packets all arrive on a few CPUs leave the other workers idle. Add
 `steer = false` to keep the workers pinned and let the kernel spread the
 connections by a hash of their addresses instead.
+
+## Answering a request without a socket
+
+Inside a Node server, or on a function host, something else owns the connection
+and hands your program one request. `dispatch`, from `nish/net/dispatch`, takes
+that request as bytes and answers it as bytes, with the same router, limits and
+handler you would give `serve`:
+
+<!-- allow-panics: calls `std/net/serve.ts` code that reaches `std/bytes.ts` panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { dispatch } from "nish/net/dispatch";
+import { Router, RouterLimits } from "nish/net/router";
+import { Request, Response, ServeLimits, refuse } from "nish/net/serve";
+
+const handle = async (req: Request): Promise<Response> => {
+  if (req.route === 0) {
+    return new Response(200).text(`hello ${req.param(0)}\n`);
+  }
+  return refuse(req);
+};
+
+export const answer = async (input: u8[]): Promise<u8[]> => {
+  const router = new Router(new RouterLimits());
+  router.add("GET", "/hello/:name");
+  return await dispatch(router, new ServeLimits(), handle, input, toI32(input.length));
+};
+```
+
+The router is made inside `answer`, once a call, because a `Router` cannot be a
+module-level constant. Build the file as [an addon with an exported `async`
+function](interop.md#exporting-an-async-function):
+
+```console
+$ nish answer.ts --allow-panics --threads -o answer.ll --emit-napi-async answer-napi.c
+$ $NISH/scripts/build.sh answer.ll $NISH/runtime/runtime.c answer-napi.c -o answer.node --profile napi --threads
+```
+
+Then call it from Node with a whole request, head and body together:
+
+```js
+const { answerAsync } = require("./answer.node");
+
+const request = "GET /hello/ada HTTP/1.1\r\nHost: example.com\r\n\r\n";
+const reply = await answerAsync(Buffer.from(request));
+// HTTP/1.1 200 OK, content-type, content-length: 10, then "hello ada\n"
+```
+
+Call `answerAsync`, not `answer`, in a server: `answer` holds Node's event loop
+until the handler is done. The answer is the one `serve` would send, apart from
+what belongs to a connection:
+
+- It has no `connection`, `date` or `server` field. Add the ones you want as you
+  send it.
+- The input is exactly one request. One that ends early, or has a byte after its
+  end, is answered 400, and the handler is not called.
+- There is no 503. You decide how many calls run at once.
+
+Of `ServeLimits`, `dispatch` reads `headerBytes`, `bodyBytes`, `responseBytes`
+and `deadline`. `responseBytes` is 64 KiB unless you raise it, so a handler that
+returns a 1 MiB body is answered 500 by default. The limits bound what your
+handler is given and returns, not the memory Node has already spent on the
+request you pass in: cap that in Node.
+
+At the `deadline` the handler is [cancelled](#cancellation) and the answer it
+then returns is sent. A handler that computes without an `await` is not
+reached, so its call lasts as long as it does.
+
+Each `answerAsync` call that waits holds one of Node's pool threads, which file
+and DNS work also use. There are four by default, so four slow handlers make a
+fifth call wait, and a `fs.readFile` too. Raise `UV_THREADPOOL_SIZE` as you start
+Node, and keep the `deadline` short.

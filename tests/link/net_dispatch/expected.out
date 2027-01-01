@@ -1,0 +1,24 @@
+  handler: POST /echo
+length: HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 5||hello
+input untouched: true
+  handler: POST /echo
+chunked: HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 5||hello
+  handler: GET /nowhere
+no route: HTTP/1.1 404 Not Found|content-type: application/problem+json|Content-Length: 55||{"type":"about:blank","title":"Not Found","status":404}
+  handler: PUT /echo
+no method: HTTP/1.1 405 Method Not Allowed|content-type: application/problem+json|allow: POST|Content-Length: 64||{"type":"about:blank","title":"Method Not Allowed","status":405}
+malformed: HTTP/1.1 400 Bad Request|Content-Length: 0||
+cut short: 56 of 56
+cut short, chunked: 80 of 80
+one byte after: HTTP/1.1 400 Bad Request|Content-Length: 0||
+a request after: HTTP/1.1 400 Bad Request|Content-Length: 0||
+a request after a chunked one: HTTP/1.1 400 Bad Request|Content-Length: 0||
+a request after one with no body: HTTP/1.1 400 Bad Request|Content-Length: 0||
+  handler: GET /late
+past the deadline: HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 9||cut short
+the caller still waits: true
+no head allowed: HTTP/1.1 500 Internal Server Error|content-type: application/problem+json|Content-Length: 67||{"type":"about:blank","title":"Internal Server Error","status":500}
+a negative body cap: HTTP/1.1 500 Internal Server Error|content-type: application/problem+json|Content-Length: 67||{"type":"about:blank","title":"Internal Server Error","status":500}
+a negative response cap: HTTP/1.1 500 Internal Server Error|content-type: application/problem+json|Content-Length: 67||{"type":"about:blank","title":"Internal Server Error","status":500}
+a length past the buffer: HTTP/1.1 500 Internal Server Error|content-type: application/problem+json|Content-Length: 67||{"type":"about:blank","title":"Internal Server Error","status":500}
+a negative length: HTTP/1.1 500 Internal Server Error|content-type: application/problem+json|Content-Length: 67||{"type":"about:blank","title":"Internal Server Error","status":500}
