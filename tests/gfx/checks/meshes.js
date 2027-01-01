@@ -1468,13 +1468,35 @@ const holdsMeshes = (text) => text.includes("GFX_MESH_")
 /** The functions of nish/page/gfx a mesh crosses by. */
 const MESH_CALLS = ["nishPageGfxMeshNew", "nishPageGfxMeshVertices", "nishPageGfxMeshIndices"]
 
+/** The page in `dir`, built from tests/gfx/<scene>.ts: what it answers in Chromium, and its grid. */
+const drawnInChromium = (helpers, dir, { scene, how, answered, name }) => {
+  const { check, skip } = helpers
+  const answer = chromiumRead(helpers, dir)
+  if (answer.skip !== undefined || answer.adapter === false) {
+    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
+    skip(`gfx: ${why}, so tests/gfx/${scene}.ts${how} is not drawn in the browser`)
+    return
+  }
+  const pixels = answer.pixels ?? []
+  const off = matchGrid(scene, gridOf(pixels, WIDTH, GRID), TOLERANCE)
+  check(
+    `gfx meshes: in Chromium, ${name}`,
+    answer.error === undefined &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      answered.test(answer.answered ?? "") &&
+      off === null,
+    `${JSON.stringify({ ...answer, pixels: pixels.length })}\n${off ?? ""}`
+  )
+}
+
 /**
  * tests/gfx/meshes-big.ts in Chromium, linked once as a page links by default
  * and once with `--memory` pinned to less than its meshes' arrays take
  * together, where the exchange area cannot grow past its 1 MiB either.
  */
 const bigInBrowser = (helpers) => {
-  const { check, skip } = helpers
+  const { check } = helpers
   for (const [how, name, link] of [
     ["", "gfx-meshes-big-page", []],
     [` with --memory ${BIG_MEMORY_MIB}`, "gfx-meshes-big-pinned", ["--memory", String(BIG_MEMORY_MIB)]],
@@ -1493,52 +1515,26 @@ const bigInBrowser = (helpers) => {
       MESH_CALLS.every((call) => imports.includes(call)),
       imports.join(" ")
     )
-    const answer = chromiumRead(helpers, dir)
-    if (answer.skip !== undefined || answer.adapter === false) {
-      const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
-      skip(`gfx: ${why}, so tests/gfx/meshes-big.ts${how} is not drawn in the browser`)
-      continue
-    }
-    const pixels = answer.pixels ?? []
-    const [refused, frames] = String(answer.answered ?? "").split("\n")
-    const off = matchGrid("meshes-big", gridOf(pixels, WIDTH, GRID), TOLERANCE)
-    check(
-      `gfx meshes: in Chromium, 300 meshes, one of 62,500 vertices,${how} draw the native reference grid`,
-      answer.error === undefined &&
-        answer.errors?.length === 0 &&
-        answer.failures?.length === 0 &&
-        refused === "refused 0" &&
-        /^frames \d+ unready 0$/.test(frames ?? "") &&
-        off === null,
-      `${JSON.stringify({ ...answer, pixels: pixels.length })}\n${off ?? ""}`
-    )
+    drawnInChromium(helpers, dir, {
+      scene: "meshes-big",
+      how,
+      answered: /^refused 0\nframes \d+ unready 0$/,
+      name: `300 meshes, one of 62,500 vertices,${how} draw the native reference grid`,
+    })
   }
 }
 
 /** tests/gfx/meshes-moving.ts in Chromium, held to the grid its native leg draws. */
 const movingInBrowser = (helpers) => {
-  const { check, skip } = helpers
   const dir = pageBuild(helpers, "meshes-moving.ts", "gfx-meshes-moving-page")
-  if (dir === null) {
-    return
+  if (dir !== null) {
+    drawnInChromium(helpers, dir, {
+      scene: "meshes-moving",
+      how: "",
+      answered: /^refused 0\nframes \d+ unready 0 leftover 0$/,
+      name: "frames that write a ribbon, part of a mesh and 70,000 floats draw the native reference grid and allocate nothing",
+    })
   }
-  const answer = chromiumRead(helpers, dir)
-  if (answer.skip !== undefined || answer.adapter === false) {
-    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
-    skip(`gfx: ${why}, so tests/gfx/meshes-moving.ts is not drawn in the browser`)
-    return
-  }
-  const pixels = answer.pixels ?? []
-  const off = matchGrid("meshes-moving", gridOf(pixels, WIDTH, GRID), TOLERANCE)
-  check(
-    "gfx meshes: in Chromium, frames that write a ribbon, part of a mesh and 70,000 floats draw the native reference grid and allocate nothing",
-    answer.error === undefined &&
-      answer.errors?.length === 0 &&
-      answer.failures?.length === 0 &&
-      /^refused 0\nframes \d+ unready 0 leftover 0$/.test(answer.answered ?? "") &&
-      off === null,
-    `${JSON.stringify({ ...answer, pixels: pixels.length })}\n${off ?? ""}`
-  )
 }
 
 const browserChecks = (helpers) => {
