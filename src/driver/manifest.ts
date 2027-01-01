@@ -430,10 +430,10 @@ const manifestRepeatedMember = (members: ManifestMembers): i32 => {
 
 /**
  * The root package's `"nish"` field, read strictly (docs/wp36-capability-policy.md
- * §3): where its `noPanic`, `capabilities`, `host`, `compat`, `netRings` and `link` values start, or -1 for one it
+ * §3): where its `noPanic`, `capabilities`, `host`, `compat`, `netRings`, `link` and `cImports` values start, or -1 for one it
  * does not write. `problem` is the opening of the NL3036 message when the
  * field is not one object, written once, whose only keys are `noPanic`,
- * `capabilities`, `host` (WP50 stage 2's host modules), `compat` (WP28), `netRings` (WP63 S3) and `link` (WP66 S7), each written once, with the span it is reported at; both
+ * `capabilities`, `host` (WP50 stage 2's host modules), `compat` (WP28), `netRings` (WP63 S3), `link` (WP66 S7) and `cImports` (WP99 S12), each written once, with the span it is reported at; both
  * positions are then -1, so nothing in a field the reader cannot vouch for is
  * honoured. Keys are decoded as JSON.parse decodes them, so an escaped
  * spelling is the key it spells.
@@ -458,6 +458,10 @@ export class NishManifest {
   linkAt: i32
   /** One past the end of the `link` value. */
   linkEnd: i32
+  /** WP99 S12: where the `cImports` value starts, or -1; its value is read by `manifestCImports`. */
+  cImportsAt: i32
+  /** One past the end of the `cImports` value. */
+  cImportsEnd: i32
 
   constructor() {
     this.problem = ""
@@ -472,6 +476,8 @@ export class NishManifest {
     this.netRingsEnd = -1
     this.linkAt = -1
     this.linkEnd = -1
+    this.cImportsAt = -1
+    this.cImportsEnd = -1
   }
 }
 
@@ -575,6 +581,10 @@ export const manifestNish = (manifest: string, condition: string): NishManifest 
       // root and for every dependency alike.
       out.linkAt = valueAt
       out.linkEnd = fields.valueEnd[f]
+    } else if (key === "cImports") {
+      // Judged where it is read too (`manifestCImports`, NL3075).
+      out.cImportsAt = valueAt
+      out.cImportsEnd = fields.valueEnd[f]
     } else {
       return manifestNishProblem(
         `\`${key}\` is no key of \`${condition}\``,
@@ -824,8 +834,11 @@ export class LinkRequest {
   keys: string[]
   /** Beside `keys`: the list under each. */
   lists: ManifestList[]
+  /** In a grant alone: the names of `nish.cImports` the dependency may import (WP99 S12). */
+  cImports: ManifestList
 
   constructor() {
+    this.cImports = new ManifestList()
     this.keys = []
     this.lists = []
     for (const key of linkKeys()) {
@@ -881,8 +894,14 @@ export class LinkManifest {
   granteeDirs: string[]
   grants: LinkRequest[]
   problems: ManifestProblem[]
+  /** What ends a refusal of a shape: `LINK_SHAPE`, or `C_IMPORT_SHAPE` for the lists of a `nish.cImports` entry. */
+  shape: string
+  /** What ends a refusal of one entry: `LINK_ENTRY` or `C_IMPORT_ENTRY`. */
+  entry: string
 
   constructor() {
+    this.shape = LINK_SHAPE
+    this.entry = LINK_ENTRY
     this.own = new LinkRequest()
     this.grantees = []
     this.granteeDirs = []
@@ -1085,8 +1104,12 @@ const manifestLinkProblem = (kind: string, entry: string): string => {
     return `\`${entry}\` is a file, not a pkg-config package name`
   }
   let what = ""
-  if (kind === "libraries") {
+  if (kind === "libraries" || kind === "link") {
     what = "a library name"
+  } else if (kind === "include") {
+    return manifestLinkFileProblem(entry, [""])
+  } else if (kind === "cImports") {
+    what = "the name of a C import"
   } else if (kind === "pkgConfig") {
     what = "a pkg-config package name"
   } else if (kind === "frameworks") {
@@ -1121,12 +1144,12 @@ const manifestKeepLinkEntries = (
   const problem = manifestLinkProblem(kind, entry)
   if (start < 0 || start >= manifest.length || manifest.charCodeAt(start) !== QUOTE) {
     out.refuse(
-      `${manifestJsonKind(manifest, start)} in \`${kind}\` is not a string${LINK_SHAPE}`,
+      `${manifestJsonKind(manifest, start)} in \`${kind}\` is not a string${out.shape}`,
       start,
       stop
     )
   } else if (problem.length > 0) {
-    out.refuse(`${problem}${LINK_ENTRY}`, start, stop)
+    out.refuse(`${problem}${out.entry}`, start, stop)
   } else {
     into.entries.push(entry)
     into.offsets.push(start)
@@ -1145,7 +1168,7 @@ const manifestReadLinkList = (
   out: LinkManifest
 ): void => {
   if (at < 0 || at >= manifest.length || manifest.charCodeAt(at) !== OPEN_BRACKET) {
-    out.refuse(`\`${kind}\` is not an array${LINK_SHAPE}`, at, end)
+    out.refuse(`\`${kind}\` is not an array${out.shape}`, at, end)
     return
   }
   const read = new ManifestList()
@@ -1158,13 +1181,14 @@ const manifestReadLinkList = (
   const comma = close >= 0 && close < manifest.length && manifest.charCodeAt(close) === COMMA
   const closeAt = comma ? manifestSkipBlank(manifest, close + 1) : close
   if (closeAt < 0 || closeAt >= manifest.length || manifest.charCodeAt(closeAt) !== CLOSE_BRACKET) {
-    out.refuse(`\`${kind}\` could not be read to its end${LINK_SHAPE}`, at, end)
+    out.refuse(`\`${kind}\` could not be read to its end${out.shape}`, at, end)
   }
 }
 
 /**
  * The object at `manifest[at]` read into `into`: each list `LinkRequest` has,
- * and `dependencies` only when `grants` (the root's top level). Anything else
+ * `dependencies` only when `grants` (the root's top level), and `cImports`, the
+ * names of the C imports a dependency may have, only when `isGrant`. Anything else
  * is refused, since a key this reader does not know may be asking for something.
  */
 const manifestReadLinkObject = (
@@ -1173,18 +1197,19 @@ const manifestReadLinkObject = (
   end: i32,
   what: string,
   grants: boolean,
+  isGrant: boolean,
   into: LinkRequest,
   out: LinkManifest
 ): void => {
   const members = manifestMembers(manifest, at)
   if (members.broken >= 0) {
-    out.refuse(`${what} is not an object${LINK_SHAPE}`, at, end)
+    out.refuse(`${what} is not an object${out.shape}`, at, end)
     return
   }
   const repeated = manifestRepeatedMember(members)
   if (repeated >= 0 && repeated < members.keyAt.length && repeated < members.keyEnd.length) {
     out.refuse(
-      `\`${members.keys[repeated]}\` is written twice in ${what}${LINK_SHAPE}`,
+      `\`${members.keys[repeated]}\` is written twice in ${what}${out.shape}`,
       members.keyAt[repeated],
       members.keyEnd[repeated]
     )
@@ -1206,8 +1231,10 @@ const manifestReadLinkObject = (
       manifestReadLinkList(manifest, valueAt, valueEnd, key, list, out)
     } else if (key === "dependencies" && grants) {
       manifestReadLinkGrants(manifest, valueAt, valueEnd, out)
+    } else if (key === "cImports" && isGrant) {
+      manifestReadLinkList(manifest, valueAt, valueEnd, key, into.cImports, out)
     } else {
-      out.refuse(`\`${key}\` is no key of ${what}${LINK_SHAPE}`, members.keyAt[k], members.keyEnd[k])
+      out.refuse(`\`${key}\` is no key of ${what}${out.shape}`, members.keyAt[k], members.keyEnd[k])
     }
     k = k + 1
   }
@@ -1217,13 +1244,13 @@ const manifestReadLinkObject = (
 const manifestReadLinkGrants = (manifest: string, at: i32, end: i32, out: LinkManifest): void => {
   const members = manifestMembers(manifest, at)
   if (members.broken >= 0) {
-    out.refuse(`\`dependencies\` is not an object${LINK_SHAPE}`, at, end)
+    out.refuse(`\`dependencies\` is not an object${out.shape}`, at, end)
     return
   }
   const repeated = manifestRepeatedMember(members)
   if (repeated >= 0 && repeated < members.keyAt.length && repeated < members.keyEnd.length) {
     out.refuse(
-      `\`${members.keys[repeated]}\` is named twice in \`dependencies\`${LINK_SHAPE}`,
+      `\`${members.keys[repeated]}\` is named twice in \`dependencies\`${out.shape}`,
       members.keyAt[repeated],
       members.keyEnd[repeated]
     )
@@ -1239,7 +1266,7 @@ const manifestReadLinkGrants = (manifest: string, at: i32, end: i32, out: LinkMa
   ) {
     if (!manifestPrintableAscii(members.keys[k])) {
       out.refuse(
-        `a package name in \`dependencies\` holds a character that is not printable ASCII${LINK_ENTRY}`,
+        `a package name in \`dependencies\` holds a character that is not printable ASCII${out.entry}`,
         members.keyAt[k],
         members.keyEnd[k]
       )
@@ -1253,6 +1280,7 @@ const manifestReadLinkGrants = (manifest: string, at: i32, end: i32, out: LinkMa
       members.valueEnd[k],
       `the grant of \`${members.keys[k]}\``,
       false,
+      true,
       grant,
       out
     )
@@ -1272,7 +1300,279 @@ export const manifestLink = (manifest: string, at: i32, end: i32, root: boolean)
   if (at < 0 || at >= manifest.length) {
     return out
   }
-  manifestReadLinkObject(manifest, at, end, "`link`", root, out.own, out)
+  manifestReadLinkObject(manifest, at, end, "`link`", root, false, out.own, out)
+  return out
+}
+
+/** What every NL3075 says: the shape `nish.cImports` has to be. */
+export const C_IMPORT_SHAPE: string =
+  ": `nish.cImports` is an object that names each C import once, and each is an object with a `header` and any of `include`, `includeDirs`, `defines`, `std`, `pkgConfig`, `overrides`, `link` and `lang`"
+
+/** What every NL3076 says, after what is wrong with the one value. */
+export const C_IMPORT_ENTRY: string =
+  ": each `nish.cImports` value is checked before clang or `pkg-config` sees it, and one this build cannot take is refused, not skipped"
+
+/** What every NL3077 says, after the dependency and the import. */
+export const C_IMPORT_UNGRANTED: string =
+  ", which the root package does not grant it: a dependency's `nish.cImports` takes effect only once `cImports` in the root's grant of it names the import"
+
+/** What every NL3078 says, after the specifier no manifest answers. */
+export const C_IMPORT_UNNAMED: string =
+  ": `c:<name>` imports the C module the build writes for a name in `nish.cImports` of the importing package's package.json"
+
+/** What every NL3079 says, after why there is no module. */
+export const C_IMPORT_FAILED: string =
+  ": the build writes a `c:` module from the header `nish.cImports` names, and this one it could not write"
+
+/**
+ * One entry of `nish.cImports` (WP99 S12): the header the build writes the
+ * module `c:<name>` from, and how clang reads it. `asked` holds its
+ * `includeDirs`, its `defines`, its one `pkgConfig` name and its `link`
+ * libraries (as `libraries`), so the grant check and the link read a C import
+ * with the code that reads `nish.link`.
+ */
+export class CImportEntry {
+  name: string
+  header: string
+  std: string
+  overrides: string
+  /** `"lang": "c++"`. */
+  cxx: boolean
+  asked: LinkRequest
+  /** The headers and directories bound besides `header`, as an `#include` names them: an umbrella header's parts. */
+  include: ManifestList
+  /** Whether `link` is written: it then stands for the libraries `pkg-config` answers. */
+  linkGiven: boolean
+  /** The span of the entry's name, where a refusal of the whole entry points. */
+  start: i32
+  end: i32
+
+  constructor(name: string, start: i32, end: i32) {
+    this.name = name
+    this.header = ""
+    this.std = ""
+    this.overrides = ""
+    this.cxx = false
+    this.asked = new LinkRequest()
+    this.include = new ManifestList()
+    this.linkGiven = false
+    this.start = start
+    this.end = end
+  }
+}
+
+/** A `nish.cImports`, read: its entries, and every refusal (NL3075 for a shape, NL3076 for a value), none dropped. */
+export class CImportsManifest {
+  entries: CImportEntry[]
+  problems: ManifestProblem[]
+
+  constructor() {
+    this.entries = []
+    this.problems = []
+  }
+
+  /** The entry `c:<name>` imports, or null. */
+  entry(name: string): CImportEntry | null {
+    for (const entry of this.entries) {
+      if (entry.name === name) {
+        return entry
+      }
+    }
+    return null
+  }
+}
+
+/** Whether `text` is a name `-std=` may be given: letters, digits, `+` and `:`, a letter first. */
+const manifestStdName = (text: string): boolean => {
+  let i = 0
+  while (i < text.length) {
+    const code = text.charCodeAt(i)
+    const letter = code >= 97 && code <= 122
+    if (!letter && (i === 0 || (!isDigit(code) && code !== 43 && code !== 58))) {
+      return false
+    }
+    i = i + 1
+  }
+  return text.length > 0
+}
+
+/** Why `value` is no value of the C import key `key`, one that is a single string, or `""`. */
+const manifestCImportProblem = (key: string, value: string): string => {
+  if (key === "header") {
+    return manifestLinkFileProblem(value, [""])
+  }
+  if (key === "overrides") {
+    return manifestLinkFileProblem(value, [".json"])
+  }
+  if (key === "pkgConfig") {
+    return manifestLinkProblem(key, value)
+  }
+  if (key === "std") {
+    return manifestStdName(value) ? "" : `\`${value}\` is no name of a C or C++ standard`
+  }
+  return value === "c" || value === "c++" ? "" : `\`${value}\` is neither \`c\` nor \`c++\``
+}
+
+/** The single string at `manifest[at]`, the value of `key`, into `into`. */
+const manifestReadCImportText = (
+  manifest: string,
+  at: i32,
+  end: i32,
+  key: string,
+  into: CImportEntry,
+  out: LinkManifest
+): void => {
+  const value: string | null =
+    at >= 0 && at < manifest.length && manifest.charCodeAt(at) === QUOTE
+      ? manifestDecodeString(manifest, at)
+      : null
+  if (value === null) {
+    out.refuse(`\`${key}\` of \`${into.name}\` is not a string${out.shape}`, at, end)
+    return
+  }
+  const problem = manifestCImportProblem(key, value)
+  if (problem.length > 0) {
+    out.refuse(`${problem}${out.entry}`, at, end)
+    return
+  }
+  if (key === "header") {
+    into.header = value
+  } else if (key === "overrides") {
+    into.overrides = value
+  } else if (key === "std") {
+    into.std = value
+  } else if (key === "lang") {
+    into.cxx = value === "c++"
+  } else {
+    const names = into.asked.list("pkgConfig")
+    if (names !== null) {
+      names.entries.push(value)
+      names.offsets.push(at)
+      names.ends.push(end)
+    }
+  }
+}
+
+/** The object at `manifest[at]` read into `into`; a key this reader does not know is refused. */
+const manifestReadCImport = (
+  manifest: string,
+  at: i32,
+  end: i32,
+  into: CImportEntry,
+  out: LinkManifest
+): void => {
+  const members = manifestMembers(manifest, at)
+  if (members.broken >= 0) {
+    out.refuse(`\`${into.name}\` is not an object${out.shape}`, at, end)
+    return
+  }
+  const repeated = manifestRepeatedMember(members)
+  if (repeated >= 0 && repeated < members.keyAt.length && repeated < members.keyEnd.length) {
+    out.refuse(
+      `\`${members.keys[repeated]}\` is written twice in \`${into.name}\`${out.shape}`,
+      members.keyAt[repeated],
+      members.keyEnd[repeated]
+    )
+    return
+  }
+  let k = 0
+  while (
+    k < members.keys.length &&
+    k < members.keyAt.length &&
+    k < members.keyEnd.length &&
+    k < members.valueAt.length &&
+    k < members.valueEnd.length
+  ) {
+    const key = members.keys[k]
+    const valueAt = members.valueAt[k]
+    const valueEnd = members.valueEnd[k]
+    const list: ManifestList | null =
+      key === "includeDirs" || key === "defines"
+        ? into.asked.list(key)
+        : key === "link"
+          ? into.asked.list("libraries")
+          : key === "include"
+            ? into.include
+            : null
+    if (list !== null) {
+      manifestReadLinkList(manifest, valueAt, valueEnd, key, list, out)
+      into.linkGiven = into.linkGiven || key === "link"
+    } else if (
+      key === "header" ||
+      key === "std" ||
+      key === "pkgConfig" ||
+      key === "overrides" ||
+      key === "lang"
+    ) {
+      manifestReadCImportText(manifest, valueAt, valueEnd, key, into, out)
+    } else {
+      out.refuse(
+        `\`${key}\` is no key of \`${into.name}\`${out.shape}`,
+        members.keyAt[k],
+        members.keyEnd[k]
+      )
+    }
+    k = k + 1
+  }
+  if (members.keys.indexOf("header") < 0) {
+    out.refuse(`\`${into.name}\` names no \`header\`${out.shape}`, into.start, into.end)
+  }
+  if (into.cxx && into.overrides.length > 0) {
+    out.refuse(
+      `\`${into.name}\` is C++, which takes no \`overrides\`${out.entry}`,
+      into.start,
+      into.end
+    )
+  }
+}
+
+/**
+ * The `nish.cImports` object at `manifest[at]`, which ends at `end` (WP99 S12),
+ * or the whole of `std/c-imports.json`, which is one. Two names that differ
+ * only in case are one file on macOS and Windows, so the second is refused.
+ */
+export const manifestCImports = (manifest: string, at: i32, end: i32): CImportsManifest => {
+  const out = new CImportsManifest()
+  if (at < 0 || at >= manifest.length) {
+    return out
+  }
+  const read = new LinkManifest()
+  read.shape = C_IMPORT_SHAPE
+  read.entry = C_IMPORT_ENTRY
+  out.problems = read.problems
+  const members = manifestMembers(manifest, at)
+  if (members.broken >= 0) {
+    read.refuse(`\`cImports\` is not an object${C_IMPORT_SHAPE}`, at, end)
+    return out
+  }
+  const folded: string[] = []
+  let k = 0
+  while (
+    k < members.keys.length &&
+    k < members.keyAt.length &&
+    k < members.keyEnd.length &&
+    k < members.valueAt.length &&
+    k < members.valueEnd.length
+  ) {
+    const name = members.keys[k]
+    const problem = manifestLinkProblem("cImports", name)
+    const fold = name.toLowerCase()
+    if (problem.length > 0) {
+      read.refuse(`${problem}${C_IMPORT_ENTRY}`, members.keyAt[k], members.keyEnd[k])
+    } else if (folded.indexOf(fold) >= 0) {
+      read.refuse(
+        `\`${name}\` is named twice in \`cImports\`, where case does not tell two names apart${C_IMPORT_SHAPE}`,
+        members.keyAt[k],
+        members.keyEnd[k]
+      )
+    } else {
+      folded.push(fold)
+      const entry = new CImportEntry(name, members.keyAt[k], members.keyEnd[k])
+      manifestReadCImport(manifest, members.valueAt[k], members.valueEnd[k], entry, read)
+      out.entries.push(entry)
+    }
+    k = k + 1
+  }
   return out
 }
 

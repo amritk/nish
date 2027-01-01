@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1203
+export const RULE_COUNT: i32 = 1208
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -253,6 +253,8 @@ const diagnosticRules = (): string[] => [
   "NL2433",
   " holds its lock: a receive waits, and nothing waits while a lock is held, so there is no receive inside a guard's block, directly or through any function it calls (a `send` never waits, and may stay)",
   "NL2482",
+  ": `nish.cImports` is an object that names each C import once, and each is an object with a `header` and any of `include`, `includeDirs`, `defines`, `std`, `pkgConfig`, `overrides`, `link` and `lang`",
+  "NL3075",
   "` of a handle `h` lent to a parameter or bound by `using`, passed straight to a `declare function` or bound once to a `const`, so that no name for it outlives the object or reaches a second close",
   "NL2562",
   "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove",
@@ -493,6 +495,8 @@ const diagnosticRules = (): string[] => [
   "NL2920",
   "` is generic, and a generic class cannot implement `Compact` in this version: its links would stay full pointers; drop the type parameters or the marker",
   "NL2798",
+  ", which the root package does not grant it: a dependency's `nish.cImports` takes effect only once `cImports` in the root's grant of it names the import",
+  "NL3077",
   ": `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it",
   "NL2873",
   "`: a value is stored in the table as it is, so it may not be `void`, nor an interface, whose record would be copied in rather than shared (use a class)",
@@ -615,6 +619,8 @@ const diagnosticRules = (): string[] => [
   "NL2761",
   "`: only a value of a class or interface the program declares has fields an object spread copies one by one, so set each field by name",
   "NL2705",
+  ": each `nish.cImports` value is checked before clang or `pkg-config` sees it, and one this build cannot take is refused, not skipped",
+  "NL3076",
   ": every step would build a new one, so build the answer in a `for` loop that pushes or assigns, or `join` an array to build a string",
   "NL2945",
   "[]: the one count after a run is in elements, so every buffer of a run has the same element type; close the run with its count first",
@@ -721,6 +727,8 @@ const diagnosticRules = (): string[] => [
   "NL2799",
   "A default in a destructuring pattern is not supported; every name is read, and one that is missing has no default to take",
   "NL2774",
+  ": `c:<name>` imports the C module the build writes for a name in `nish.cImports` of the importing package's package.json",
+  "NL3078",
   "`: a `Map` has size, get, set, has, delete, clear and forEach, and a `Set` has size, add, has, delete, clear and forEach",
   "NL2359",
   "`readStruct(p)` needs a contextual `declare class` type to copy into (annotate it, e.g. `const s: Stat = readStruct(p)`)",
@@ -875,6 +883,8 @@ const diagnosticRules = (): string[] => [
   "NL3028",
   ": a Linux binary is not yet linked on this host; build it on Linux, or drop --link to write only the IR",
   "NL3065",
+  ": the build writes a `c:` module from the header `nish.cImports` names, and this one it could not write",
+  "NL3079",
   "` has no initializer: every member of an enum whose members are strings is given its own string literal",
   "NL1064",
   "` is not a `declare function`: a handle is closed by the C function its dispose names, and nothing else",

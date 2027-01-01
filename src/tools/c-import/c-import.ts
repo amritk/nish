@@ -7010,51 +7010,51 @@ export class Importer {
 }
 
 /**
- * Writes the companion of the module `args` asks for, and gives why it could
- * not, or empty. Its `#include` is relative to it unless the header was named
- * by an absolute path, so a package can hold both.
+ * The companion of the module `args` asks for. Its `#include` is relative to
+ * it unless the header was named by an absolute path, so a package can hold
+ * both.
  */
-const writeCompanion = (args: CImportArgs, importer: Importer): string => {
-  const path = companionPath(args.out, args.cxx)
-  const there = readFileSync(path)
-  if (there.isErr() ? realPath(path) !== null : !there.value.startsWith(COMPANION_MARKER)) {
-    return `${path} is not a companion c-import wrote, and the module needs one there`
-  }
+const companionFile = (args: CImportArgs, importer: Importer): string => {
   const dir = realPath(dirname(args.out))
   const header =
     dir === null || args.header.startsWith("/") ? importer.headerAbs : relativePath(dir, importer.headerAbs)
   const banner = `${COMPANION_MARKER} from ${args.header}. Do not edit; regenerate it with ${basename(args.out)}. */\n`
-  writeTextFile(
-    path,
-    `${banner}${args.cxx ? shimHead(header, importer.defines, cppPrefix(importer.headerAbs)) : companionHead(header, importer.defines)}${importer.wrappers.toText()}`
-  )
-  return ""
+  return `${banner}${args.cxx ? shimHead(header, importer.defines, cppPrefix(importer.headerAbs)) : companionHead(header, importer.defines)}${importer.wrappers.toText()}`
+}
+
+/** What `generateCModule` gives: the module and its companion, or why there are none. */
+export class CModule {
+  /** 0 generated, else the exit status `nish c-import` ends with. */
+  status: i32 = 0
+  failure: string = ""
+  text: string = ""
+  /** The companion's text, or empty when the module needs none. */
+  companion: string = ""
+}
+
+/** `out` as a failure of `status`, which says `why`. */
+const failedModule = (out: CModule, status: i32, why: string): CModule => {
+  out.status = status
+  out.failure = why
+  return out
 }
 
 /** Whether a path in `paths` holds what the module cannot carry. */
 const anyUnsafe = (paths: string[]): boolean => paths.some((path) => unsafePath(path))
 
 /**
- * `nish c-import <header> [flags] -o <file>`: writes the Nish module for a C
- * header (`USAGE` lists the flags).
+ * Generates the module `args` asks for and writes nothing but a scratch
+ * directory beside `args.out`, which it removes. The build's `c:` imports and
+ * `nish c-import` both come through here.
  *
- * @param argv - the process arguments, `c-import` at index 1.
- * @returns the exit status: 0 written, 1 refused, 2 a usage error, 3 no clang.
+ * @param args - the import, its paths already as the module is to spell them.
+ * @param triple - the target whose ABI the module is for.
  */
-export const cImport = (argv: string[]): i32 => {
-  const args = parseArgs(argv)
-  if (args.status >= 0) {
-    return args.status
-  }
-  const target = resolveTarget(args.target)
-  if (target === null) {
-    usageError(args, `unknown target ${args.target}`)
-    return 2
-  }
+export const generateCModule = (args: CImportArgs, triple: string): CModule => {
+  const out = new CModule()
   const headerAbs = realPath(args.header)
   if (headerAbs === null) {
-    console.error(`c-import: cannot read ${args.header}`)
-    return 1
+    return failedModule(out, 1, `cannot read ${args.header}`)
   }
   if (
     unsafePath(headerAbs) ||
@@ -7064,37 +7064,27 @@ export const cImport = (argv: string[]): i32 => {
     anyUnsafe(args.includeDirs) ||
     anyUnsafe(args.bindPaths)
   ) {
-    console.error(
-      "c-import: a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, which the module cannot carry"
-    )
-    return 1
+    return failedModule(out, 1, "a path holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, which the module cannot carry")
   }
   const outAbs = realPath(args.out)
   if (outAbs !== null && outAbs === headerAbs) {
-    console.error(`c-import: -o ${args.out} is the header itself, which the module would overwrite`)
-    return 1
+    return failedModule(out, 1, `-o ${args.out} is the header itself, which the module would overwrite`)
   }
   const overridesAbs: string | null = args.overrides.length > 0 ? realPath(args.overrides) : null
   if (outAbs !== null && overridesAbs !== null && outAbs === overridesAbs) {
-    console.error(`c-import: -o ${args.out} is the overrides file, which the module would overwrite`)
-    return 1
+    return failedModule(out, 1, `-o ${args.out} is the overrides file, which the module would overwrite`)
   }
-  const importer = new Importer(target.triple, headerAbs)
+  const importer = new Importer(triple, headerAbs)
   const missing = importer.takeSource(args)
   if (missing.length > 0) {
-    console.error(`c-import: cannot read ${missing}`)
-    return 1
+    return failedModule(out, 1, `cannot read ${missing}`)
   }
   if (outAbs !== null && importer.losesHeader(outAbs)) {
-    console.error(
-      `c-import: -o ${args.out} is a file --include covers that c-import did not write, which the module would overwrite`
-    )
-    return 1
+    return failedModule(out, 1, `-o ${args.out} is a file --include covers that c-import did not write, which the module would overwrite`)
   }
   const scratch = scratchBeside(args.out)
   if (scratch.length === 0) {
-    console.error(`c-import: cannot create a scratch directory beside ${args.out}`)
-    return 1
+    return failedModule(out, 1, `cannot create a scratch directory beside ${args.out}`)
   }
   importer.scratch = scratch
   const cpp = new CppImporter(importer)
@@ -7120,29 +7110,57 @@ export const cImport = (argv: string[]): i32 => {
   }
   spawnSync(["rm", "-rf", "--", scratch])
   if (importer.failure.length > 0) {
-    console.error(`c-import: ${importer.failure}`)
-    return importer.failureStatus
+    return failedModule(out, importer.failureStatus, importer.failure)
   }
   const text = args.cxx ? cpp.emit(args) : importer.emit(args)
   if (importer.refusedEmit) {
-    console.error("c-import: a name or value the module would hold is not plain ASCII; nothing written")
-    return 1
+    return failedModule(out, 1, "a name or value the module would hold is not plain ASCII; nothing written")
   }
-  if (!importer.wrappers.isEmpty()) {
-    const refused = writeCompanion(args, importer)
-    if (refused.length > 0) {
-      console.error(`c-import: ${refused}`)
+  out.text = text
+  out.companion = importer.wrappers.isEmpty() ? "" : companionFile(args, importer)
+  return out
+}
+
+/**
+ * `nish c-import <header> [flags] -o <file>`: writes the Nish module for a C
+ * header (`USAGE` lists the flags).
+ *
+ * @param argv - the process arguments, `c-import` at index 1.
+ * @returns the exit status: 0 written, 1 refused, 2 a usage error, 3 no clang.
+ */
+export const cImport = (argv: string[]): i32 => {
+  const args = parseArgs(argv)
+  if (args.status >= 0) {
+    return args.status
+  }
+  const target = resolveTarget(args.target)
+  if (target === null) {
+    usageError(args, `unknown target ${args.target}`)
+    return 2
+  }
+  const made = generateCModule(args, target.triple)
+  if (made.status !== 0) {
+    console.error(`c-import: ${made.failure}`)
+    return made.status
+  }
+  const companion = companionPath(args.out, args.cxx)
+  if (made.companion.length > 0) {
+    const there = readFileSync(companion)
+    if (there.isErr() ? realPath(companion) !== null : !there.value.startsWith(COMPANION_MARKER)) {
+      console.error(
+        `c-import: ${companion} is not a companion c-import wrote, and the module needs one there`
+      )
       return 1
     }
+    writeTextFile(companion, made.companion)
   }
-  writeTextFile(args.out, text)
-  if (importer.wrappers.isEmpty()) {
+  writeTextFile(args.out, made.text)
+  if (made.companion.length === 0) {
     // A package can still list the companion of an earlier import, so it is
     // named and not removed.
-    const old = companionPath(args.out, args.cxx)
-    if (readFileSync(old).unwrapOr("").startsWith(COMPANION_MARKER)) {
+    if (readFileSync(companion).unwrapOr("").startsWith(COMPANION_MARKER)) {
       console.error(
-        `c-import: note: the module needs no companion now, and ${old} is left from an earlier import`
+        `c-import: note: the module needs no companion now, and ${companion} is left from an earlier import`
       )
     }
   }
