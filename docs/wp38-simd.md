@@ -3828,7 +3828,7 @@ What the two samples say:
   would miss at that level too.
 - **X would add** vec3, 43% faster at the baseline and 56% at `x86-64-v3`, and
   4% to 5% on three `math` rows: `round` at the baseline, `tan` and `hypot` at
-  `x86-64-v3`. At that level it is also 19% to 22% slower on `atan2` and `round`.
+  `x86-64-v3`. On `max` at the baseline it adds 1%. At `x86-64-v3` it is also 19% to 22% slower on `atan2` and `round`.
   It pays with answers wrong in the third digit on
   `par-nbody` (5.3e-3) and on the dot product (3.2e-3) at `x86-64-v3`, where R
   and F stay within 2.6e-11 on every float row.
@@ -3836,7 +3836,7 @@ What the two samples say:
 The tables give, for each side, the median in ms and its spread, then the change
 of the minimum from the strict build. The first line of a cell is sample 1 and
 the second is sample 2. The band is a byte-identical copy's distance from the
-strict build. Intel(R) Xeon(R) Processor @ 2.30GHz, Ubuntu clang 18.1.3, 10
+strict build, at the minimum or at the median, whichever is more. Intel(R) Xeon(R) Processor @ 2.30GHz, Ubuntu clang 18.1.3, 10
 interleaved rounds after one warm-up, single-threaded rows under
 `taskset -c 2`, with the compiler of b29ba072d.
 X is in every table for information: the bar does not judge it.

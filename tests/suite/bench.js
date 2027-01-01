@@ -365,17 +365,19 @@ entry:
       }
     }
     // The bar: a float row 10% faster, no row past its band, no row that fails its check.
-    const timed = (name, copy, set) =>
+    const timed = (name, copy, set, copySlow = 110) =>
       readRow(
         { name },
         {
-          times: { strict: [100, 110], copy: [copy, 110], R: set === null ? [] : [set, 110] },
+          times: { strict: [100, 110], copy: [copy, copySlow], R: set === null ? [] : [set, 110] },
           answers: { strict: "1", copy: "1", R: set === null ? null : "1" },
         },
         ["R"]
       )
     const barCases = [
       ["clears", [timed("nbody", 102, 89), timed("sieve", 102, 102)]],
+      // The copy is as fast at the minimum and 2.9% slower at the median: the band is the larger.
+      ["clears", [timed("nbody", 102, 89), timed("sieve", 100, 102, 116)]],
       ["misses", [timed("nbody", 102, 91)]],
       ["misses", [timed("sieve", 102, 50)]],
       ["misses", [timed("nbody", 102, 89), timed("sieve", 102, 103)]],
