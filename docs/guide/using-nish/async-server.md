@@ -370,14 +370,15 @@ const reply = await answerAsync(Buffer.from(request));
 ```
 
 Call `answerAsync`, not `answer`, in a server: `answer` holds Node's event loop
-until the handler is done. The answer is the one `serve` would send, apart from
-what belongs to a connection:
+until the handler is done. The answer is the one `serve` would send, with these
+differences:
 
 - It has no `connection`, `date` or `server` field. Add the ones you want as you
   send it.
 - The input is exactly one request. One that ends early, or has a byte after its
   end, is answered 400, and the handler is not called.
 - There is no 503. You decide how many calls run at once.
+- Any number of distinct content types is sent. `serve` answers a 65th 500.
 
 Of `ServeLimits`, `dispatch` reads `headerBytes`, `bodyBytes`, `responseBytes`
 and `deadline`. `responseBytes` is 64 KiB unless you raise it, so a handler that
@@ -386,8 +387,9 @@ handler is given and returns, not the memory Node has already spent on the
 request you pass in: cap that in Node.
 
 At the `deadline` the handler is [cancelled](#cancellation) and the answer it
-then returns is sent. A handler that computes without an `await` is not
-reached, so its call lasts as long as it does.
+then returns is sent. The time it computes counts, but only an `await` ends
+early: a handler that never waits is not reached, so its call lasts as long as it
+does.
 
 Each `answerAsync` call that waits holds one of Node's pool threads, which file
 and DNS work also use. There are four by default, so four slow handlers make a

@@ -21,7 +21,7 @@
  * behind a socket and behind `dispatch` unchanged.
  *
  * **The answer is `serve`'s answer**, status, fields and body, with these
- * differences, which all follow from there being no connection:
+ * differences:
  *
  * - It has no `connection` and no `date` field. The host owns the connection,
  *   and adds both.
@@ -33,6 +33,8 @@
  *   readers that disagree about where a request ends are how one request is
  *   smuggled inside another.
  * - There is no 503: the host decides how many calls run at once.
+ * - Content types are not counted. A server keeps the ones it has sent and
+ *   answers a 65th distinct one 500, while a call keeps nothing for the next.
  *
  * **Every request gets an answer, as bytes.** A malformed or over-limit
  * request, a handler's response that cannot be sent and a limit that cannot
@@ -358,9 +360,11 @@ const handleInTime = async (
   req: Request,
   ms: i32
 ): Promise<Response> => {
-  // The race cancels the handler without cancelling the task that called
-  // `dispatch`, which may have a deadline of its own.
-  const [_first, res, _expired] = await raceAll(handle(req), expiry(ms))
+  // The clock starts first, so that what the handler computes before its first
+  // wait counts, as it does under `serve`. The race cancels the handler without
+  // cancelling the task that called `dispatch`, which may have a deadline of
+  // its own.
+  const [_first, _expired, res] = await raceAll(expiry(ms), handle(req))
   return res
 }
 
@@ -381,9 +385,10 @@ const handleInTime = async (
  * `input` holds one request and nothing else. One that ends early, or that
  * bytes follow, is answered 400 and `handle` is not called.
  *
- * `handle` may wait. Past `deadline` milliseconds it is cancelled, which ends
- * its waits early, and the answer it then returns is the answer: a handler
- * that never waits is not interrupted. A `deadline` of 0 or less sets none.
+ * `handle` may wait. Past `deadline` milliseconds from its start, computing
+ * included, it is cancelled, which ends its waits early, and the answer it then
+ * returns is the answer: a handler that never waits is not interrupted. A
+ * `deadline` of 0 or less sets none.
  *
  * Memory: the answer is the caller's. The request, and what `handle`
  * allocates, live in the memory of the task that calls `dispatch`.

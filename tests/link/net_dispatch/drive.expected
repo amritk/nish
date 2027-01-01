@@ -17,6 +17,7 @@ an empty chunked body: "HTTP/1.1 200 OK|content-type: application/octet-stream|C
 a 1 MiB chunked body: "HTTP/1.1 200 OK|content-type: application/octet-stream|Content-Length: 1048576||<1048576 bytes>"
 a handler that waits: "HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 9||waited 30"
 a handler past the deadline: "HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 9||cut short"
+a handler that computes past the deadline, then waits: "HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 9||cut short"
 status 200: "HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 8||the body"
 status 201: "HTTP/1.1 201 Created|content-type: text/plain; charset=utf-8|Content-Length: 8||the body"
 status 204: "HTTP/1.1 204 No Content|content-type: text/plain; charset=utf-8||"
@@ -69,8 +70,11 @@ another version: "HTTP/1.1 505 HTTP Version Not Supported|Content-Length: 0||"
 every byte value comes back: true
 a 1 MiB body comes back: true
 twelve at once: 12, and "HTTP/1.1 200 OK|content-type: application/octet-stream|Content-Length: 4||mine"
+the first of them ended last: true
 cut short, answered as malformed: 56 of 56
 one byte after it, answered as malformed: true
 a second request after it, answered as malformed: true
 a second request after a chunked one, answered as malformed: true
 a second request after one with no body, answered as malformed: true
+the first and last of 65 content types, serve: 200 500
+65 content types answered 200, dispatch: 65

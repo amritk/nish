@@ -6,7 +6,8 @@
 //      of a buffer that is longer than the request and is not written;
 //   2. a request cut at every byte, in both framings, and one that bytes
 //      follow: the 400 of a malformed request, and no handler;
-//   3. a handler past the deadline, and the caller able to wait after it;
+//   3. a handler past the deadline, the caller able to wait after it, and no
+//      deadline at 0 or below;
 //   4. limits that cannot be worked with, and a length outside the buffer.
 import { sleep } from "nish:async"
 import { dispatch } from "nish/net/dispatch"
@@ -17,6 +18,7 @@ const POST: string = "POST /echo HTTP/1.1\r\nhost: t\r\ncontent-length: 5\r\n\r\
 const CHUNKED: string =
   "POST /echo HTTP/1.1\r\nhost: t\r\ntransfer-encoding: chunked\r\n\r\n2\r\nhe\r\n3\r\nllo\r\n0\r\n\r\n"
 const GET: string = "GET /late HTTP/1.1\r\nhost: t\r\n\r\n"
+const NAP: string = "GET /nap HTTP/1.1\r\nhost: t\r\n\r\n"
 
 const handle = async (req: Request): Promise<Response> => {
   console.log(`  handler: ${req.method()} ${req.path()}`)
@@ -25,6 +27,10 @@ const handle = async (req: Request): Promise<Response> => {
   }
   if (req.route === 1) {
     const whole: boolean = await sleep(60000)
+    return new Response(200).text(whole ? "waited" : "cut short")
+  }
+  if (req.route === 2) {
+    const whole: boolean = await sleep(30)
     return new Response(200).text(whole ? "waited" : "cut short")
   }
   return refuse(req)
@@ -54,6 +60,7 @@ const ask = async (limits: ServeLimits, input: u8[], length: i32): Promise<strin
   const router: Router = new Router(new RouterLimits())
   router.add("POST", "/echo")
   router.add("GET", "/late")
+  router.add("GET", "/nap")
   const answer: u8[] = await dispatch(router, limits, handle, input, length)
   return shown(answer)
 }
@@ -103,6 +110,10 @@ export const main = async (): Promise<i32> => {
   await say("past the deadline", limits, GET)
   const rested: boolean = await sleep(1)
   console.log(`the caller still waits: ${rested}`)
+  limits.deadline = 0
+  await say("a deadline of 0", limits, NAP)
+  limits.deadline = -1
+  await say("a deadline below 0", limits, NAP)
 
   const noHead: ServeLimits = new ServeLimits()
   noHead.headerBytes = 0

@@ -17,6 +17,10 @@ a request after one with no body: HTTP/1.1 400 Bad Request|Content-Length: 0||
   handler: GET /late
 past the deadline: HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 9||cut short
 the caller still waits: true
+  handler: GET /nap
+a deadline of 0: HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 6||waited
+  handler: GET /nap
+a deadline below 0: HTTP/1.1 200 OK|content-type: text/plain; charset=utf-8|Content-Length: 6||waited
 no head allowed: HTTP/1.1 500 Internal Server Error|content-type: application/problem+json|Content-Length: 67||{"type":"about:blank","title":"Internal Server Error","status":500}
 a negative body cap: HTTP/1.1 500 Internal Server Error|content-type: application/problem+json|Content-Length: 67||{"type":"about:blank","title":"Internal Server Error","status":500}
 a negative response cap: HTTP/1.1 500 Internal Server Error|content-type: application/problem+json|Content-Length: 67||{"type":"about:blank","title":"Internal Server Error","status":500}

@@ -131,6 +131,7 @@ const CASES = [
   ["a 1 MiB chunked body", chunked(mebibyte.subarray(0, 7), mebibyte.subarray(7))],
   ["a handler that waits", get("/waits/30")],
   ["a handler past the deadline", get("/late")],
+  ["a handler that computes past the deadline, then waits", get("/busy/1100")],
   ...STATUSES.map((status) => [`status ${status}`, get(`/status/${status}`)]),
   ["an answer of responseBytes", get("/bytes/1048576")],
   ["an answer one byte over", get("/bytes/1048577")],
@@ -162,7 +163,9 @@ const CASES = [
   ["another version", bytes("GET / HTTP/2.0\r\nhost: t\r\n\r\n")],
 ]
 
-const server = spawn(path.resolve(process.argv[3]), { stdio: ["ignore", "pipe", "inherit"] })
+// Its stdin is a pipe this process holds and never writes, so that it ends with
+// this process however that happens.
+const server = spawn(path.resolve(process.argv[3]), { stdio: ["pipe", "pipe", "inherit"] })
 try {
   const port = await within(
     new Promise((resolve, reject) => {
@@ -193,17 +196,28 @@ try {
   }
 
   // Twelve requests waiting at once, each on a pool thread, and one on this
-  // thread meanwhile: every one gets its own answer.
-  const waiting = Array.from({ length: 12 }, (_unused, n) => addon.answerAsync(get(`/waits/${100 + n}`)))
+  // thread meanwhile: every one gets its own answer. The first waits longest, so
+  // it ends last only if the others ran while it waited.
+  const waits = Array.from({ length: 12 }, (_unused, n) => (n === 0 ? 600 : 30 + n))
+  const ended = []
+  const waiting = waits.map((ms) =>
+    addon.answerAsync(get(`/waits/${ms}`)).then((answer) => {
+      ended.push(ms)
+      return answer
+    })
+  )
   const own = Buffer.from(addon.answer(post(Buffer.from("mine"))))
   const all = await within(Promise.all(waiting), "twelve calls at once")
-  const right = all.filter((answer, n) => Buffer.from(answer).toString("latin1").endsWith(`\r\n\r\nwaited ${100 + n}`))
+  const right = all.filter((answer, n) => Buffer.from(answer).toString("latin1").endsWith(`\r\n\r\nwaited ${waits[n]}`))
   console.log(`twelve at once: ${right.length}, and ${shown(own)}`)
+  console.log(`the first of them ended last: ${ended[11] === waits[0]}`)
 
   // Not serve's answer, and why. serve waits for the rest of a request that
   // has not all arrived, and reads what follows one as the next request on the
   // connection. A buffer has neither: nothing more is coming, and only one
   // answer can go back. Both get the answer serve gives a malformed request.
+  // serve also counts content types, which is last below, and sends a `server`
+  // field when its limits name one: main.ts shows that dispatch does not.
   const refused = offTheConnection(await overTcp(port, bytes("nonsense\r\n\r\n"), "a malformed request"))
   const whole = post(Buffer.from("hello"))
   const cuts = Array.from({ length: whole.length }, (_unused, n) => whole.subarray(0, n))
@@ -217,6 +231,19 @@ try {
   ]) {
     console.log(`${name}, answered as malformed: ${Buffer.from(addon.answer(request)).equals(refused)}`)
   }
+
+  // serve keeps the content types it has sent and refuses a 65th; a call of
+  // dispatch keeps nothing for the next. It is last because serve then refuses
+  // every new type.
+  const status = (answer) => Buffer.from(answer).toString("latin1").split(" ")[1]
+  const served = []
+  const dispatched = []
+  for (let n = 0; n < 65; n++) {
+    served.push(status(await overTcp(port, get(`/type/${n}`), `content type ${n}`)))
+    dispatched.push(status(addon.answer(get(`/type/${n}`))))
+  }
+  console.log(`the first and last of 65 content types, serve: ${served[0]} ${served[64]}`)
+  console.log(`65 content types answered 200, dispatch: ${dispatched.filter((code) => code === "200").length}`)
 } finally {
   server.kill("SIGKILL")
 }

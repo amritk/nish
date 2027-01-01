@@ -2,6 +2,7 @@
 // and `addon.ts` behind `dispatch`, so that drive.mjs can hold the two answers
 // to each other byte for byte.
 import { sleep } from "nish:async"
+import { monotonicNanos } from "nish:process"
 import { Router, RouterLimits } from "nish/net/router"
 import { Request, Response, ServeLimits, refuse } from "nish/net/serve"
 
@@ -13,6 +14,8 @@ const WAITS: i32 = 4
 const LATE: i32 = 5
 const BYTES: i32 = 6
 const WRONG: i32 = 7
+const BUSY: i32 = 8
+const TYPE: i32 = 9
 
 /** The body cap, and the response cap: 1 MiB, so that a whole megabyte goes each way. */
 const MEBIBYTE: i32 = 1048576
@@ -28,6 +31,8 @@ export const routes = (): Router => {
   router.add("GET", "/late")
   router.add("GET", "/bytes/:count")
   router.add("GET", "/wrong/:how")
+  router.add("GET", "/busy/:ms")
+  router.add("GET", "/type/:n")
   return router
 }
 
@@ -117,6 +122,19 @@ export const handle = async (req: Request): Promise<Response> => {
     }
     case WRONG:
       return wrong(req.paramNumber(0))
+    case BUSY: {
+      // Computes for so long, and only then waits.
+      const nanos: i64 = toI64(req.paramNumber(0)) * 1000000
+      const began: i64 = monotonicNanos()
+      while (monotonicNanos() - began < nanos) {}
+      const whole: boolean = await sleep(10)
+      return new Response(200).text(whole ? "waited" : "cut short")
+    }
+    case TYPE: {
+      const res: Response = new Response(200).text("typed")
+      res.type = `t/${req.param(0)}`
+      return res
+    }
     default:
       return refuse(req)
   }
