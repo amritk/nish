@@ -18,9 +18,9 @@ import Set from "nish/collections" -> generic class Set
 unsafe import 53:10 wrappingAdd from "nish:unsafe"
 unsafe import 53:23 wrappingMul from "nish:unsafe"
 unsafe import 53:36 wrappingSub from "nish:unsafe"
-unsafe call 2049:13 wrappingAdd (node 9257)
-unsafe call 2049:25 wrappingMul (node 9261)
-unsafe call 2052:31 wrappingSub (node 9290)
+unsafe call 2047:13 wrappingAdd (node 9263)
+unsafe call 2047:25 wrappingMul (node 9267)
+unsafe call 2050:31 wrappingSub (node 9296)
 const YAML_SCALAR: i32 = 1 [exported]
 const YAML_MAP: i32 = 2 [exported]
 const YAML_SEQ: i32 = 3 [exported]
@@ -989,8 +989,8 @@ function YamlBuffer.push(this: YamlBuffer, code: i32): void -> @nish.YamlBuffer.
   calls: nish_array_grow
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -3:11 bytes: u8[] (const)
-  local -2:11 count: i32 (const)
+  local -2:11 bytes: u8[] (const)
+  local -2:20 count: i32 (const)
 function YamlBuffer.repeat(this: YamlBuffer, code: i32, count: i32): void -> @nish.YamlBuffer.repeat [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.YamlBuffer.push
@@ -1060,7 +1060,7 @@ function YamlBuffer.text(this: YamlBuffer): string -> @nish.YamlBuffer.text [met
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 bytes: u8[] (const)
-  local +1:11 count: i32 (const)
+  local +0:20 count: i32 (const)
 function yamlDecode(stream: YamlStream, n: i32): string -> @nish.yamlDecode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -2477,8 +2477,8 @@ function YamlParser.parseFlowSeqBody(this: YamlParser): i32 -> @nish.YamlParser.
   calls: nish.YamlParser.at nish.YamlParser.checkImplicitKeyLine nish.YamlParser.finishCollection nish.YamlParser.flowSeparator nish.YamlParser.parseFlowNode nish.YamlParser.parseFlowValue nish.YamlParser.reportUnterminatedFlow nish.YamlParser.singlePairMap nish.YamlParser.skipEmptyFlowEntry nish.YamlParser.skipFlowExplicitKey nish.YamlParser.skipFlowWs nish.YamlStream.newNode nish.yamlStackPush
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.reportUnterminatedFlow#0 nish.YamlParser.skipEmptyFlowEntry#0 nish.YamlParser.skipFlowExplicitKey#0 nish.YamlParser.parseFlowNode#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.checkImplicitKeyLine#0 nish.YamlParser.parseFlowValue#0 nish.YamlParser.singlePairMap#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.singlePairMap#0 nish.YamlParser.flowSeparator#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
-  local -3:11 start: i32 (const)
-  local -2:11 base: i32 (const)
+  local -2:11 start: i32 (const)
+  local -2:25 base: i32 (const)
   callee +2:7 YamlParser.skipFlowWs -> @nish.YamlParser.skipFlowWs
   local +3:13 at: i32 (const)
   local +4:13 c: i32 (const)
@@ -2538,8 +2538,8 @@ function YamlParser.parseFlowMapBody(this: YamlParser): i32 -> @nish.YamlParser.
   calls: nish.YamlParser.at nish.YamlParser.finishCollection nish.YamlParser.flowSeparator nish.YamlParser.makePair nish.YamlParser.parseFlowNode nish.YamlParser.parseFlowValue nish.YamlParser.releaseKeySet nish.YamlParser.reportUnterminatedFlow nish.YamlParser.skipEmptyFlowEntry nish.YamlParser.skipFlowExplicitKey nish.YamlParser.skipFlowWs nish.YamlParser.trackKey nish.YamlStream.newNode nish.yamlStackPush
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.reportUnterminatedFlow#0 nish.YamlParser.skipEmptyFlowEntry#0 nish.YamlParser.skipFlowExplicitKey#0 nish.YamlParser.parseFlowNode#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.parseFlowValue#0 nish.YamlParser.trackKey#0 nish.YamlParser.makePair#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.flowSeparator#0 nish.YamlParser.releaseKeySet#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
-  local -4:11 start: i32 (const)
-  local -3:11 base: i32 (const)
+  local -3:11 start: i32 (const)
+  local -3:25 base: i32 (const)
   local -2:9 keySet: i32 (let)
   callee +2:7 YamlParser.skipFlowWs -> @nish.YamlParser.skipFlowWs
   local +3:13 at: i32 (const)
@@ -2755,9 +2755,9 @@ function YamlParser.trackKey(this: YamlParser, base: i32, key: i32, set: i32): i
   calls: nish.Set$str.add nish.Set$str.constructor nish.YamlFlowWriter.constructor nish.YamlFlowWriter.key nish.YamlParser.isMergeKey nish.YamlParser.isSpan nish.YamlParser.isSpanKey nish.YamlParser.isSpelledKey nish.YamlParser.isUnheldKey nish.YamlParser.refuseExpansion nish.YamlParser.reportDuplicateKey nish.YamlParser.sameKeyBytes nish.YamlParser.sameKeySpans nish.YamlStream.end nish.YamlStream.key nish.YamlStream.start nish.yamlAt nish.yamlKeyText nish_alloc_struct nish_array_grow nish_str_eq
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.isMergeKey#0 nish.YamlParser.isSpelledKey#0 nish.YamlParser.refuseExpansion#0 nish.YamlParser.isSpanKey#0 nish.YamlParser.isSpan#0 nish.YamlParser.sameKeySpans#0 nish.YamlParser.sameKeyBytes#0 nish.YamlParser.isUnheldKey#0 nish.YamlParser.reportDuplicateKey#0 nish.YamlParser.isUnheldKey#0 nish.YamlParser.reportDuplicateKey#0
   stackSites=1 stackLocals=1
-  callee -16:9 YamlParser.isMergeKey -> @nish.YamlParser.isMergeKey
-  local -13:11 stream: YamlStream (const)
-  local -12:11 top: i32 (const)
+  callee -15:9 YamlParser.isMergeKey -> @nish.YamlParser.isMergeKey
+  local -12:11 stream: YamlStream (const)
+  local -12:21 top: i32 (const)
   local -7:11 spelled: boolean (const)
   callee -7:30 YamlParser.isSpelledKey -> @nish.YamlParser.isSpelledKey
   local -6:9 text: string (let)
@@ -3194,8 +3194,8 @@ function YamlParser.parseBlockMapBody(this: YamlParser, indent: i32, firstColon:
   calls: nish.YamlParser.after nish.YamlParser.at nish.YamlParser.attachProps nish.YamlParser.emptyScalar nish.YamlParser.findKeyColon nish.YamlParser.finishCollection nish.YamlParser.isDocMarker nish.YamlParser.isExplicitKey nish.YamlParser.isSeqEntryDash nish.YamlParser.makePair nish.YamlParser.parseImplicitKey nish.YamlParser.parseValueOrChild nish.YamlParser.peekLine nish.YamlParser.releaseKeySet nish.YamlParser.reportPropsBeforeExplicitKey nish.YamlParser.scanProps nish.YamlParser.skipInlineSpaces nish.YamlParser.trackKey nish.YamlStream.end nish.YamlStream.newNode nish.YamlStream.start nish.yamlAt nish.yamlIsWs nish.yamlStackPush
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.parseValueOrChild#0 nish.YamlParser.trackKey#0 nish.YamlParser.makePair#0 nish.YamlParser.peekLine#0 nish.YamlParser.isSeqEntryDash#0 nish.YamlParser.isDocMarker#0 nish.YamlParser.at#0 nish.YamlParser.scanProps#0 nish.YamlParser.skipInlineSpaces#0 nish.YamlParser.isExplicitKey#0 nish.YamlParser.reportPropsBeforeExplicitKey#0 nish.YamlParser.isExplicitKey#0 nish.YamlParser.findKeyColon#0 nish.YamlParser.parseValueOrChild#0 nish.YamlParser.emptyScalar#0 nish.YamlParser.attachProps#0 nish.YamlParser.peekLine#0 nish.YamlParser.at#0 nish.YamlParser.after#0 nish.YamlParser.parseValueOrChild#0 nish.YamlParser.parseImplicitKey#0 nish.YamlParser.attachProps#0 nish.YamlParser.parseValueOrChild#0 nish.YamlParser.trackKey#0 nish.YamlParser.makePair#0 nish.YamlParser.releaseKeySet#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
-  local -8:11 stream: YamlStream (const)
-  local -7:11 base: i32 (const)
+  local -7:11 stream: YamlStream (const)
+  local -7:21 base: i32 (const)
   local -6:9 keySet: i32 (let)
   local -5:9 contentPos: i32 (let)
   local -4:9 firstEntry: boolean (let)
@@ -3294,8 +3294,8 @@ function YamlParser.parseBlockSeqBody(this: YamlParser, indent: i32): i32 -> @ni
   calls: nish.YamlParser.at nish.YamlParser.atLineEnd nish.YamlParser.columnOf nish.YamlParser.emptyScalar nish.YamlParser.finishCollection nish.YamlParser.finishLine nish.YamlParser.finishLineIfMidLine nish.YamlParser.isSeqEntryDash nish.YamlParser.parseNode nish.YamlParser.peekLine nish.YamlParser.scanBlockScalar nish.YamlParser.skipIndicatorSeparation nish.YamlStream.end nish.YamlStream.newNode nish.yamlAt nish.yamlStackPush
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.peekLine#0 nish.YamlParser.isSeqEntryDash#0 nish.YamlParser.skipIndicatorSeparation#0 nish.YamlParser.atLineEnd#0 nish.YamlParser.finishLine#0 nish.YamlParser.peekLine#0 nish.YamlParser.parseNode#0 nish.YamlParser.emptyScalar#0 nish.YamlParser.at#0 nish.YamlParser.scanBlockScalar#0 nish.YamlParser.columnOf#0 nish.YamlParser.parseNode#0 nish.YamlParser.finishLineIfMidLine#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
-  local -21:11 stream: YamlStream (const)
-  local -20:11 base: i32 (const)
+  local -20:11 stream: YamlStream (const)
+  local -20:21 base: i32 (const)
   local -19:9 start: i32 (let)
   local -18:9 contentPos: i32 (let)
   local -17:9 firstEntry: boolean (let)

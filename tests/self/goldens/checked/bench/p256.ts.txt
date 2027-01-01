@@ -2934,57 +2934,57 @@ function p256PointAdd(out: P256ProjectivePoint, p: P256ProjectivePoint, q: P256P
   pointer s: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 t0: u32[] (const)
-  local +1:9 t1: u32[] (const)
-  local +2:9 t2: u32[] (const)
-  local +3:9 t3: u32[] (const)
-  local +4:9 t4: u32[] (const)
-  local +5:9 x3: u32[] (const)
-  local +6:9 y3: u32[] (const)
-  local +7:9 z3: u32[] (const)
-  callee +8:3 p256FiatMul -> @nish.p256FiatMul
-  callee +9:3 p256FiatMul -> @nish.p256FiatMul
-  callee +10:3 p256FiatMul -> @nish.p256FiatMul
+  local +0:15 t1: u32[] (const)
+  local +0:19 t2: u32[] (const)
+  local +0:23 t3: u32[] (const)
+  local +0:27 t4: u32[] (const)
+  local +1:9 x3: u32[] (const)
+  local +1:18 y3: u32[] (const)
+  local +1:25 z3: u32[] (const)
+  callee +2:3 p256FiatMul -> @nish.p256FiatMul
+  callee +3:3 p256FiatMul -> @nish.p256FiatMul
+  callee +4:3 p256FiatMul -> @nish.p256FiatMul
+  callee +5:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +6:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +7:3 p256FiatMul -> @nish.p256FiatMul
+  callee +8:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +9:3 p256FiatSub -> @nish.p256FiatSub
+  callee +10:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +11:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +12:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +13:3 p256FiatMul -> @nish.p256FiatMul
-  callee +14:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +15:3 p256FiatSub -> @nish.p256FiatSub
+  callee +12:3 p256FiatMul -> @nish.p256FiatMul
+  callee +13:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +14:3 p256FiatSub -> @nish.p256FiatSub
+  callee +15:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +16:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +17:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +18:3 p256FiatMul -> @nish.p256FiatMul
-  callee +19:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +20:3 p256FiatSub -> @nish.p256FiatSub
-  callee +21:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +17:3 p256FiatMul -> @nish.p256FiatMul
+  callee +18:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +19:3 p256FiatSub -> @nish.p256FiatSub
+  callee +20:3 p256FiatMul -> @nish.p256FiatMul
+  callee +21:3 p256FiatSub -> @nish.p256FiatSub
   callee +22:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +23:3 p256FiatMul -> @nish.p256FiatMul
-  callee +24:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +25:3 p256FiatSub -> @nish.p256FiatSub
+  callee +23:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +24:3 p256FiatSub -> @nish.p256FiatSub
+  callee +25:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +26:3 p256FiatMul -> @nish.p256FiatMul
-  callee +27:3 p256FiatSub -> @nish.p256FiatSub
+  callee +27:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +28:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +29:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +29:3 p256FiatSub -> @nish.p256FiatSub
   callee +30:3 p256FiatSub -> @nish.p256FiatSub
   callee +31:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +32:3 p256FiatMul -> @nish.p256FiatMul
+  callee +32:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +33:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +34:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +35:3 p256FiatSub -> @nish.p256FiatSub
-  callee +36:3 p256FiatSub -> @nish.p256FiatSub
-  callee +37:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +38:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +36:3 p256FiatMul -> @nish.p256FiatMul
+  callee +37:3 p256FiatMul -> @nish.p256FiatMul
+  callee +38:3 p256FiatMul -> @nish.p256FiatMul
   callee +39:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +40:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +40:3 p256FiatMul -> @nish.p256FiatMul
   callee +41:3 p256FiatSub -> @nish.p256FiatSub
   callee +42:3 p256FiatMul -> @nish.p256FiatMul
   callee +43:3 p256FiatMul -> @nish.p256FiatMul
-  callee +44:3 p256FiatMul -> @nish.p256FiatMul
-  callee +45:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +46:3 p256FiatMul -> @nish.p256FiatMul
-  callee +47:3 p256FiatSub -> @nish.p256FiatSub
-  callee +48:3 p256FiatMul -> @nish.p256FiatMul
-  callee +49:3 p256FiatMul -> @nish.p256FiatMul
-  callee +50:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +51:3 p256PointCopy -> @nish.p256PointCopy
+  callee +44:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +45:3 p256PointCopy -> @nish.p256PointCopy
 function p256PointDouble(out: P256ProjectivePoint, p: P256ProjectivePoint, s: P256PointScratch): void -> @nish.p256PointDouble
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256FiatSquare
@@ -2994,47 +2994,47 @@ function p256PointDouble(out: P256ProjectivePoint, p: P256ProjectivePoint, s: P2
   pointer s: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 t0: u32[] (const)
-  local +1:9 t1: u32[] (const)
-  local +2:9 t2: u32[] (const)
-  local +3:9 t3: u32[] (const)
-  local +4:9 x3: u32[] (const)
-  local +5:9 y3: u32[] (const)
-  local +6:9 z3: u32[] (const)
-  callee +7:3 p256FiatSquare -> @nish.p256FiatSquare
-  callee +8:3 p256FiatSquare -> @nish.p256FiatSquare
-  callee +9:3 p256FiatSquare -> @nish.p256FiatSquare
-  callee +10:3 p256FiatMul -> @nish.p256FiatMul
+  local +0:15 t1: u32[] (const)
+  local +0:19 t2: u32[] (const)
+  local +0:23 t3: u32[] (const)
+  local +1:9 x3: u32[] (const)
+  local +1:18 y3: u32[] (const)
+  local +1:25 z3: u32[] (const)
+  callee +2:3 p256FiatSquare -> @nish.p256FiatSquare
+  callee +3:3 p256FiatSquare -> @nish.p256FiatSquare
+  callee +4:3 p256FiatSquare -> @nish.p256FiatSquare
+  callee +5:3 p256FiatMul -> @nish.p256FiatMul
+  callee +6:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +7:3 p256FiatMul -> @nish.p256FiatMul
+  callee +8:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +9:3 p256FiatMul -> @nish.p256FiatMul
+  callee +10:3 p256FiatSub -> @nish.p256FiatSub
   callee +11:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +12:3 p256FiatMul -> @nish.p256FiatMul
-  callee +13:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +14:3 p256FiatMul -> @nish.p256FiatMul
-  callee +15:3 p256FiatSub -> @nish.p256FiatSub
-  callee +16:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +12:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +13:3 p256FiatSub -> @nish.p256FiatSub
+  callee +14:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +15:3 p256FiatMul -> @nish.p256FiatMul
+  callee +16:3 p256FiatMul -> @nish.p256FiatMul
   callee +17:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +18:3 p256FiatSub -> @nish.p256FiatSub
-  callee +19:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +20:3 p256FiatMul -> @nish.p256FiatMul
-  callee +21:3 p256FiatMul -> @nish.p256FiatMul
+  callee +18:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +19:3 p256FiatMul -> @nish.p256FiatMul
+  callee +20:3 p256FiatSub -> @nish.p256FiatSub
+  callee +21:3 p256FiatSub -> @nish.p256FiatSub
   callee +22:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +23:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +24:3 p256FiatMul -> @nish.p256FiatMul
-  callee +25:3 p256FiatSub -> @nish.p256FiatSub
+  callee +24:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +25:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +26:3 p256FiatSub -> @nish.p256FiatSub
-  callee +27:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +27:3 p256FiatMul -> @nish.p256FiatMul
   callee +28:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +29:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +29:3 p256FiatMul -> @nish.p256FiatMul
   callee +30:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +31:3 p256FiatSub -> @nish.p256FiatSub
-  callee +32:3 p256FiatMul -> @nish.p256FiatMul
-  callee +33:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +34:3 p256FiatMul -> @nish.p256FiatMul
+  callee +31:3 p256FiatMul -> @nish.p256FiatMul
+  callee +32:3 p256FiatSub -> @nish.p256FiatSub
+  callee +33:3 p256FiatMul -> @nish.p256FiatMul
+  callee +34:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +35:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +36:3 p256FiatMul -> @nish.p256FiatMul
-  callee +37:3 p256FiatSub -> @nish.p256FiatSub
-  callee +38:3 p256FiatMul -> @nish.p256FiatMul
-  callee +39:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +40:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +41:3 p256PointCopy -> @nish.p256PointCopy
+  callee +36:3 p256PointCopy -> @nish.p256PointCopy
 function p256TableStore(table: u32[], at: i32, a: u32[]): void -> @nish.p256TableStore
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -3192,8 +3192,8 @@ function p256BaseMove(out: P256ProjectivePoint, table: u32[], at: i32, mask: u32
   pointer out: size=24 writesThrough=false captured=false
   pointer table: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -7:9 x: u32[] (const)
-  local -6:9 y: u32[] (const)
+  local -6:9 x: u32[] (const)
+  local -6:14 y: u32[] (const)
 function p256BaseSelect(out: P256ProjectivePoint, table: u32[], c: i32, digit: u32, s: P256PointScratch): void -> @nish.p256BaseSelect
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256SetZero
@@ -3224,49 +3224,49 @@ function p256PointAddMixed(p: P256ProjectivePoint, q: P256ProjectivePoint, s: P2
   pointer s: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 t0: u32[] (const)
-  local +1:9 t1: u32[] (const)
-  local +2:9 t2: u32[] (const)
-  local +3:9 t3: u32[] (const)
-  local +4:9 t4: u32[] (const)
-  local +5:9 x3: u32[] (const)
-  local +6:9 y3: u32[] (const)
-  local +7:9 z3: u32[] (const)
-  callee +8:3 p256FiatMul -> @nish.p256FiatMul
+  local +0:15 t1: u32[] (const)
+  local +0:19 t2: u32[] (const)
+  local +0:23 t3: u32[] (const)
+  local +0:27 t4: u32[] (const)
+  local +1:9 x3: u32[] (const)
+  local +1:18 y3: u32[] (const)
+  local +1:25 z3: u32[] (const)
+  callee +2:3 p256FiatMul -> @nish.p256FiatMul
+  callee +3:3 p256FiatMul -> @nish.p256FiatMul
+  callee +4:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +5:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +6:3 p256FiatMul -> @nish.p256FiatMul
+  callee +7:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +8:3 p256FiatSub -> @nish.p256FiatSub
   callee +9:3 p256FiatMul -> @nish.p256FiatMul
   callee +10:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +11:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +12:3 p256FiatMul -> @nish.p256FiatMul
-  callee +13:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +11:3 p256FiatMul -> @nish.p256FiatMul
+  callee +12:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +13:3 p256FiatMul -> @nish.p256FiatMul
   callee +14:3 p256FiatSub -> @nish.p256FiatSub
-  callee +15:3 p256FiatMul -> @nish.p256FiatMul
+  callee +15:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +16:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +17:3 p256FiatMul -> @nish.p256FiatMul
+  callee +17:3 p256FiatSub -> @nish.p256FiatSub
   callee +18:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +19:3 p256FiatMul -> @nish.p256FiatMul
-  callee +20:3 p256FiatSub -> @nish.p256FiatSub
+  callee +20:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +21:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +22:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +22:3 p256FiatSub -> @nish.p256FiatSub
   callee +23:3 p256FiatSub -> @nish.p256FiatSub
   callee +24:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +25:3 p256FiatMul -> @nish.p256FiatMul
+  callee +25:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +26:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +27:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +28:3 p256FiatSub -> @nish.p256FiatSub
-  callee +29:3 p256FiatSub -> @nish.p256FiatSub
-  callee +30:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +31:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +29:3 p256FiatMul -> @nish.p256FiatMul
+  callee +30:3 p256FiatMul -> @nish.p256FiatMul
+  callee +31:3 p256FiatMul -> @nish.p256FiatMul
   callee +32:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +33:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +33:3 p256FiatMul -> @nish.p256FiatMul
   callee +34:3 p256FiatSub -> @nish.p256FiatSub
   callee +35:3 p256FiatMul -> @nish.p256FiatMul
   callee +36:3 p256FiatMul -> @nish.p256FiatMul
-  callee +37:3 p256FiatMul -> @nish.p256FiatMul
-  callee +38:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +39:3 p256FiatMul -> @nish.p256FiatMul
-  callee +40:3 p256FiatSub -> @nish.p256FiatSub
-  callee +41:3 p256FiatMul -> @nish.p256FiatMul
-  callee +42:3 p256FiatMul -> @nish.p256FiatMul
-  callee +43:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +37:3 p256FiatAdd -> @nish.p256FiatAdd
 function p256BaseMult(out: P256ProjectivePoint, k: u8[], s: P256PointScratch): boolean -> @nish.p256BaseMult
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.p256BaseMultWith
@@ -3979,17 +3979,17 @@ function p256NonceKeyExposed(priv: u8[], sc: P256SignScratch): u8[] -> @nish.p25
   pointer sc: size=144 writesThrough=false captured=false
   stackSites=4 stackLocals=1
   local +0:9 separated: u8[] (const)
-  local +1:9 h1: u8[] (const)
-  local +5:9 message: u8[] (const)
-  local +6:12 i: i32 (let)
-  local +10:12 i: i32 (let)
-  local +11:11 j: i32 (const)
-  local +12:11 l: i32 (const)
-  local +16:9 key: u8[] (const)
-  local +17:9 made: boolean (const)
-  callee +17:25 p256HmacInto -> @nish.p256HmacInto
-  callee +23:5 p256Limbs -> @nish.p256Limbs
-  callee +28:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +0:31 h1: u8[] (const)
+  local +4:9 message: u8[] (const)
+  local +5:12 i: i32 (let)
+  local +9:12 i: i32 (let)
+  local +10:11 j: i32 (const)
+  local +11:11 l: i32 (const)
+  local +15:9 key: u8[] (const)
+  local +16:9 made: boolean (const)
+  callee +16:25 p256HmacInto -> @nish.p256HmacInto
+  callee +22:5 p256Limbs -> @nish.p256Limbs
+  callee +27:3 wipe<u8[]> -> @nish.wipe$arr.u8
 function p256SignSExposed(priv: u8[], sc: P256SignScratch): u32[] | null -> @nish.p256SignSExposed
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256LimbsFromBytes
@@ -4013,8 +4013,8 @@ function p256NonceSeparated(sc: P256SignScratch, sep: u8): boolean -> @nish.p256
   escaping: sep
   pointer sc: size=144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -6:9 message: u8[] (const)
-  local -5:9 v: u8[] (const)
+  local -5:9 message: u8[] (const)
+  local -5:20 v: u8[] (const)
   local -1:12 i: i32 (let)
 function p256SignNonceKey(sc: P256SignScratch, priv: Secret<u8[]>, sep: u8): boolean -> @nish.p256SignNonceKey
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true

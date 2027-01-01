@@ -172,48 +172,48 @@ function GrantVerifier.verify(this: GrantVerifier, buf: u8[], off: i32, len: i32
   pointer secret: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$arr.u8$bool$fn.13.grantTagHolds#0
   pointer out: size=40 writesThrough=true captured=false passedTo=grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0 grantReject#0
   stackSites=3 stackLocals=3
-  local -108:11 wide: i64 (const)
-  callee -106:14 grantReject -> @grantReject
-  local -103:11 a: i64 (const)
-  local -101:11 end: i32 (const)
-  local -100:9 first: i32 (let)
-  local -99:9 second: i32 (let)
-  local -98:14 k: i32 (let)
-  callee -91:18 grantReject -> @grantReject
-  callee -83:7 grantByte -> @grantByte
-  callee -82:7 grantByte -> @grantByte
-  callee -80:14 grantReject -> @grantReject
-  local -76:11 macText: string[] (const)
-  local -75:11 payloadText: string[] (const)
-  local -74:11 signed: u8[] (const)
-  local -73:11 chars: string[] (const)
-  local -72:14 k: i32 (let)
-  local -71:13 b: i32 (const)
-  callee -69:16 grantReject -> @grantReject
-  local -67:13 char: string (const)
-  local -57:11 signature: u8[] | null (const)
-  callee -57:36 base64urlDecode -> @nish.base64urlDecode
-  callee -55:14 grantReject -> @grantReject
-  callee -51:14 grantReject -> @grantReject
-  local -49:11 mac: u8[] (const)
-  local -48:16 x: u8 (const)
-  callee -45:10 exposeWith<u8[], u8[], boolean, grantTagHolds> -> @nish.exposeWith$arr.u8$arr.u8$bool$fn.13.grantTagHolds
-  callee -44:14 grantReject -> @grantReject
-  local -40:11 payload: u8[] | null (const)
-  callee -40:34 base64urlDecode -> @nish.base64urlDecode
-  local -39:11 json: RelayJson (const)
-  callee -38:30 RelayJson.read -> @RelayJson.read
-  callee -37:14 grantReject -> @grantReject
-  local -35:11 host: i32 (const)
-  callee -35:23 RelayJson.find -> @RelayJson.find
-  local -34:11 port: i32 (const)
-  callee -34:23 RelayJson.find -> @RelayJson.find
-  local -33:11 expires: i32 (const)
-  callee -33:26 RelayJson.find -> @RelayJson.find
-  local -31:11 kind: i32[] (const)
-  local -30:11 integer: i64[] (const)
-  local -29:11 valueStart: i32[] (const)
-  local -28:11 valueLength: i32[] (const)
+  local -105:11 wide: i64 (const)
+  callee -103:14 grantReject -> @grantReject
+  local -100:11 a: i64 (const)
+  local -98:11 end: i32 (const)
+  local -97:9 first: i32 (let)
+  local -96:9 second: i32 (let)
+  local -95:14 k: i32 (let)
+  callee -88:18 grantReject -> @grantReject
+  callee -80:7 grantByte -> @grantByte
+  callee -79:7 grantByte -> @grantByte
+  callee -77:14 grantReject -> @grantReject
+  local -73:11 macText: string[] (const)
+  local -72:11 payloadText: string[] (const)
+  local -71:11 signed: u8[] (const)
+  local -70:11 chars: string[] (const)
+  local -69:14 k: i32 (let)
+  local -68:13 b: i32 (const)
+  callee -66:16 grantReject -> @grantReject
+  local -64:13 char: string (const)
+  local -54:11 signature: u8[] | null (const)
+  callee -54:36 base64urlDecode -> @nish.base64urlDecode
+  callee -52:14 grantReject -> @grantReject
+  callee -48:14 grantReject -> @grantReject
+  local -46:11 mac: u8[] (const)
+  local -45:16 x: u8 (const)
+  callee -42:10 exposeWith<u8[], u8[], boolean, grantTagHolds> -> @nish.exposeWith$arr.u8$arr.u8$bool$fn.13.grantTagHolds
+  callee -41:14 grantReject -> @grantReject
+  local -37:11 payload: u8[] | null (const)
+  callee -37:34 base64urlDecode -> @nish.base64urlDecode
+  local -36:11 json: RelayJson (const)
+  callee -35:30 RelayJson.read -> @RelayJson.read
+  callee -34:14 grantReject -> @grantReject
+  local -32:11 host: i32 (const)
+  callee -32:23 RelayJson.find -> @RelayJson.find
+  local -31:11 port: i32 (const)
+  callee -31:23 RelayJson.find -> @RelayJson.find
+  local -30:11 expires: i32 (const)
+  callee -30:26 RelayJson.find -> @RelayJson.find
+  local -28:11 kind: i32[] (const)
+  local -28:19 integer: i64[] (const)
+  local -28:28 valueStart: i32[] (const)
+  local -28:40 valueLength: i32[] (const)
   callee -9:14 grantReject -> @grantReject
   local -7:11 expiresAt: i64 (const)
   callee -5:14 grantReject -> @grantReject

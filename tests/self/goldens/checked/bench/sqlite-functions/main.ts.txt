@@ -1291,14 +1291,14 @@ function RowRecord.header(this: RowRecord): boolean -> @nish.RowRecord.header [e
   calls: nish.RowRecord.varint
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.RowRecord.varint#0 nish.RowRecord.varint#0
   stackSites=0 stackLocals=0
-  local -30:11 h: i64 (const)
-  callee -30:20 RowRecord.varint -> @nish.RowRecord.varint
-  local -26:11 hdr: i32 (const)
-  local -25:9 idx: i32 (let)
-  local -22:9 d: i64 (let)
-  local -21:9 u: i32 (let)
-  local -20:11 types: i32[] (const)
-  local -19:11 offs: i32[] (const)
+  local -29:11 h: i64 (const)
+  callee -29:20 RowRecord.varint -> @nish.RowRecord.varint
+  local -25:11 hdr: i32 (const)
+  local -24:9 idx: i32 (let)
+  local -21:9 d: i64 (let)
+  local -20:9 u: i32 (let)
+  local -19:11 types: i32[] (const)
+  local -19:20 offs: i32[] (const)
   local -18:11 sizes: readonly i32[] (const)
   local -17:14 k: i32 (let)
   local -13:13 t: i64 (const)

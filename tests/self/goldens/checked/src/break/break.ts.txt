@@ -430,10 +430,10 @@ function Screen.set(this: Screen, x: i32, y: i32, glyph: i32, fg: i32, bg: i32, 
   calls: nish.termGridAt
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -12:11 glyphs: i32[] (const)
-  local -11:11 fgs: i32[] (const)
-  local -10:11 bgs: i32[] (const)
-  local -9:11 kept: i32[] (const)
+  local -9:11 glyphs: i32[] (const)
+  local -9:21 fgs: i32[] (const)
+  local -9:26 bgs: i32[] (const)
+  local -9:31 kept: i32[] (const)
   local -8:11 i: i32 (const)
   callee -8:20 termGridAt -> @nish.termGridAt
 function Screen.text(this: Screen, x: i32, y: i32, s: string, fg: i32, bg: i32, attrs: i32): i32 -> @nish.Screen.text [exported method]
@@ -464,8 +464,8 @@ function Screen.put(this: Screen, b: i32): void -> @nish.Screen.put [exported me
   sharedWrite: +0:7
   pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -3:11 out: u8[] (const)
-  local -2:11 at: i32 (const)
+  local -2:11 out: u8[] (const)
+  local -2:18 at: i32 (const)
 function Screen.putDecimal(this: Screen, v: i32): void -> @nish.Screen.putDecimal [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Screen.putDecimal
@@ -553,75 +553,75 @@ function Screen.flush(this: Screen): string -> @nish.Screen.flush [exported meth
   stackSites=0 stackLocals=0
   local -1:11 w: i32 (const)
   local +1:11 glyphs: i32[] (const)
-  local +2:11 fgs: i32[] (const)
-  local +3:11 bgs: i32[] (const)
-  local +4:11 attrs: i32[] (const)
-  local +5:11 sentGlyphs: i32[] (const)
-  local +6:11 sentFgs: i32[] (const)
-  local +7:11 sentBgs: i32[] (const)
-  local +8:11 sentAttrs: i32[] (const)
-  local +16:11 drawn: i32 (const)
-  callee +16:24 termShortest -> @nish.termShortest
-  local +17:11 sent: i32 (const)
-  callee +17:23 termShortest -> @nish.termShortest
-  local +18:11 room: integer<0, 1048576> (const)
-  callee +18:18 termCellLimit -> @nish.termCellLimit
-  local +19:11 held: i32 (const)
-  local +20:11 cells: integer<0, 1048576> (const)
-  callee +20:19 termCellLimit -> @nish.termCellLimit
-  callee +22:7 Screen.putSyncMode -> @nish.Screen.putSyncMode
-  local +24:11 opened: i32 (const)
-  local +25:9 styleFg: i32 (let)
-  local +26:9 styleBg: i32 (let)
-  local +27:9 styleAttrs: i32 (let)
-  local +30:9 cursor: i32 (let)
-  local +32:11 i: i32 (let)
-  local +44:13 glyph: i32 (const)
-  local +45:13 fg: i32 (const)
-  local +46:13 bg: i32 (const)
-  local +47:13 at: i32 (const)
-  local +51:13 row: i32 (const)
-  local +52:13 col: i32 (const)
-  local +53:13 fgKey: i32 (const)
-  callee +53:26 Screen.colourKey -> @nish.Screen.colourKey
-  local +54:13 bgKey: i32 (const)
-  callee +54:26 Screen.colourKey -> @nish.Screen.colourKey
-  local +57:13 gap: i32 (let)
-  local +61:13 bridged: boolean (let)
-  local +64:20 k: i32 (let)
-  callee +70:15 Screen.colourKey -> @nish.Screen.colourKey
-  callee +71:15 Screen.colourKey -> @nish.Screen.colourKey
-  local +77:22 k: i32 (let)
-  callee +79:17 Screen.put -> @nish.Screen.put
-  callee +85:11 Screen.put -> @nish.Screen.put
-  callee +86:11 Screen.put -> @nish.Screen.put
-  callee +89:15 Screen.putDecimal -> @nish.Screen.putDecimal
+  local +1:21 fgs: i32[] (const)
+  local +1:26 bgs: i32[] (const)
+  local +1:31 attrs: i32[] (const)
+  local +1:38 sentGlyphs: i32[] (const)
+  local +1:50 sentFgs: i32[] (const)
+  local +1:59 sentBgs: i32[] (const)
+  local +1:68 sentAttrs: i32[] (const)
+  local +9:11 drawn: i32 (const)
+  callee +9:24 termShortest -> @nish.termShortest
+  local +10:11 sent: i32 (const)
+  callee +10:23 termShortest -> @nish.termShortest
+  local +11:11 room: integer<0, 1048576> (const)
+  callee +11:18 termCellLimit -> @nish.termCellLimit
+  local +12:11 held: i32 (const)
+  local +13:11 cells: integer<0, 1048576> (const)
+  callee +13:19 termCellLimit -> @nish.termCellLimit
+  callee +15:7 Screen.putSyncMode -> @nish.Screen.putSyncMode
+  local +17:11 opened: i32 (const)
+  local +18:9 styleFg: i32 (let)
+  local +19:9 styleBg: i32 (let)
+  local +20:9 styleAttrs: i32 (let)
+  local +23:9 cursor: i32 (let)
+  local +25:11 i: i32 (let)
+  local +37:13 glyph: i32 (const)
+  local +38:13 fg: i32 (const)
+  local +39:13 bg: i32 (const)
+  local +40:13 at: i32 (const)
+  local +44:13 row: i32 (const)
+  local +45:13 col: i32 (const)
+  local +46:13 fgKey: i32 (const)
+  callee +46:26 Screen.colourKey -> @nish.Screen.colourKey
+  local +47:13 bgKey: i32 (const)
+  callee +47:26 Screen.colourKey -> @nish.Screen.colourKey
+  local +50:13 gap: i32 (let)
+  local +54:13 bridged: boolean (let)
+  local +57:20 k: i32 (let)
+  callee +63:15 Screen.colourKey -> @nish.Screen.colourKey
+  callee +64:15 Screen.colourKey -> @nish.Screen.colourKey
+  local +70:22 k: i32 (let)
+  callee +72:17 Screen.put -> @nish.Screen.put
+  callee +78:11 Screen.put -> @nish.Screen.put
+  callee +79:11 Screen.put -> @nish.Screen.put
+  callee +82:15 Screen.putDecimal -> @nish.Screen.putDecimal
+  callee +84:13 Screen.put -> @nish.Screen.put
+  callee +86:13 Screen.put -> @nish.Screen.put
+  callee +88:13 Screen.putDecimalAfter -> @nish.Screen.putDecimalAfter
+  callee +89:13 Screen.put -> @nish.Screen.put
+  callee +90:13 Screen.putDecimalAfter -> @nish.Screen.putDecimalAfter
   callee +91:13 Screen.put -> @nish.Screen.put
-  callee +93:13 Screen.put -> @nish.Screen.put
-  callee +95:13 Screen.putDecimalAfter -> @nish.Screen.putDecimalAfter
-  callee +96:13 Screen.put -> @nish.Screen.put
-  callee +97:13 Screen.putDecimalAfter -> @nish.Screen.putDecimalAfter
-  callee +98:13 Screen.put -> @nish.Screen.put
-  callee +103:9 Screen.put -> @nish.Screen.put
-  callee +104:9 Screen.put -> @nish.Screen.put
-  local +105:13 first: boolean (let)
-  callee +107:11 Screen.put -> @nish.Screen.put
+  callee +96:9 Screen.put -> @nish.Screen.put
+  callee +97:9 Screen.put -> @nish.Screen.put
+  local +98:13 first: boolean (let)
+  callee +100:11 Screen.put -> @nish.Screen.put
+  callee +108:13 Screen.put -> @nish.Screen.put
+  callee +110:11 Screen.put -> @nish.Screen.put
   callee +115:13 Screen.put -> @nish.Screen.put
   callee +117:11 Screen.put -> @nish.Screen.put
   callee +122:13 Screen.put -> @nish.Screen.put
-  callee +124:11 Screen.put -> @nish.Screen.put
+  callee +124:11 Screen.putColour -> @nish.Screen.putColour
   callee +129:13 Screen.put -> @nish.Screen.put
   callee +131:11 Screen.putColour -> @nish.Screen.putColour
-  callee +136:13 Screen.put -> @nish.Screen.put
-  callee +138:11 Screen.putColour -> @nish.Screen.putColour
-  callee +140:9 Screen.put -> @nish.Screen.put
-  callee +145:7 Screen.putGlyph -> @nish.Screen.putGlyph
-  callee +156:7 Screen.put -> @nish.Screen.put
-  callee +157:7 Screen.put -> @nish.Screen.put
-  callee +158:7 Screen.put -> @nish.Screen.put
-  callee +159:7 Screen.put -> @nish.Screen.put
-  callee +164:7 Screen.putSyncMode -> @nish.Screen.putSyncMode
-  callee +166:12 termBytesText -> @nish.termBytesText
+  callee +133:9 Screen.put -> @nish.Screen.put
+  callee +138:7 Screen.putGlyph -> @nish.Screen.putGlyph
+  callee +149:7 Screen.put -> @nish.Screen.put
+  callee +150:7 Screen.put -> @nish.Screen.put
+  callee +151:7 Screen.put -> @nish.Screen.put
+  callee +152:7 Screen.put -> @nish.Screen.put
+  callee +157:7 Screen.putSyncMode -> @nish.Screen.putSyncMode
+  callee +159:12 termBytesText -> @nish.termBytesText
 function Canvas.constructor(this: Canvas, screen: Screen): void -> @nish.Canvas.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:7
@@ -1192,7 +1192,7 @@ function termMouseEvent(d: KeyDecoder, bytes: u8[], from: i32, to: i32, final: i
   local +5:9 none: i32 (const)
   local +10:9 low: i32 (const)
   local +30:9 w: i32 (const)
-  local +31:9 h: i32 (const)
+  local +30:27 h: i32 (const)
 function termReplyEvent(introducer: i32, prefix: i32, params: i32[], intermediate: i32, reply: i32, text: string): TermEvent -> @nish.termReplyEvent
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=80
   escaping: intermediate introducer params prefix reply text
@@ -1720,11 +1720,11 @@ function Terminal.acked(this: Terminal, count: i32, nowMs: f64): void -> @nish.T
   calls: nish.KeyState.delivered nish.RateController.ackReceived nish.Terminal.dropLost nish.termIoAckNext
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.Terminal.dropLost#0
   stackSites=0 stackLocals=0
-  local -8:14 k: i32 (let)
-  callee -7:7 Terminal.dropLost -> @nish.Terminal.dropLost
-  local -6:13 head: i32 (const)
-  local -5:13 pending: i32 (const)
-  local -4:13 sent: f64[] (const)
+  local -6:14 k: i32 (let)
+  callee -5:7 Terminal.dropLost -> @nish.Terminal.dropLost
+  local -4:13 head: i32 (const)
+  local -4:30 pending: i32 (const)
+  local -4:49 sent: f64[] (const)
   local -2:15 sentAtMs: f64 (const)
   callee -1:9 KeyState.delivered -> @nish.KeyState.delivered
   callee +1:24 termIoAckNext -> @nish.termIoAckNext
@@ -1736,14 +1736,14 @@ function Terminal.lateReply(this: Terminal, e: TermEvent): void -> @nish.Termina
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.Terminal.turnOn#0
   pointer e: size=80 writesThrough=false captured=false passedTo=nish.termIoParam#0 nish.termIoParam#0 nish.termIoParam#0 nish.termIoParam#0 nish.termIoParam#0 nish.termIoParam#0
   stackSites=0 stackLocals=0
-  local -15:9 w: i32 (let)
-  local -14:9 h: i32 (let)
-  callee -13:9 termIoParam -> @nish.termIoParam
-  callee -12:11 termIoParam -> @nish.termIoParam
+  local -14:9 w: i32 (let)
+  local -13:9 h: i32 (let)
+  callee -12:9 termIoParam -> @nish.termIoParam
   callee -11:11 termIoParam -> @nish.termIoParam
-  callee -10:16 termIoParam -> @nish.termIoParam
-  local -8:13 cols: i32 (const)
-  local -7:13 rows: i32 (const)
+  callee -10:11 termIoParam -> @nish.termIoParam
+  callee -9:16 termIoParam -> @nish.termIoParam
+  local -7:13 cols: i32 (const)
+  local -7:31 rows: i32 (const)
   callee -5:14 termIoParam -> @nish.termIoParam
   callee -4:14 termIoParam -> @nish.termIoParam
   callee -1:9 termIoCellPx -> @nish.termIoCellPx
@@ -1879,43 +1879,43 @@ function openTerminal(options: TerminalOptions): Result<Terminal, string> -> @ni
   pointer options: size=64 writesThrough=true captured=true passedTo=nish.Terminal.constructor#1
   stackSites=1 stackLocals=1
   local +0:9 fbW: i32 (const)
-  local +1:9 fbH: i32 (const)
-  local +5:9 refused: string (const)
-  callee +5:27 termIoRefusal -> @nish.termIoRefusal
-  local +12:9 raw: i32 (const)
-  local +16:9 env: TermEnv (const)
-  callee +16:24 termIoEnv -> @nish.termIoEnv
-  local +17:9 size: i32[] (const)
-  local +18:7 cols: i32 (let)
-  local +19:7 rows: i32 (let)
-  callee +24:22 resetStyle -> @nish.resetStyle
-  callee +24:37 showCursor -> @nish.showCursor
-  callee +24:52 leaveAltScreen -> @nish.leaveAltScreen
-  callee +25:9 enterAltScreen -> @nish.enterAltScreen
-  callee +25:28 hideCursor -> @nish.hideCursor
-  callee +25:43 probeQueries -> @nish.probeQueries
-  local +26:9 probe: TermProbe (const)
-  callee +26:28 new TermProbe -> @nish.TermProbe.constructor
-  callee +26:59 termIoNowMs -> @nish.termIoNowMs
-  local +27:9 buf: u8[] (const)
-  local +29:7 finished: boolean (let)
-  callee +30:24 TermProbe.done -> @nish.TermProbe.done
-  local +31:11 nowMs: f64 (const)
-  callee +31:24 termIoNowMs -> @nish.termIoNowMs
-  callee +32:9 TermProbe.timedOut -> @nish.TermProbe.timedOut
-  local +36:11 left: i32 (const)
-  local +38:13 n: i32 (const)
-  callee +40:9 TermProbe.feed -> @nish.TermProbe.feed
-  callee +40:28 termIoNowMs -> @nish.termIoNowMs
-  callee +42:9 TermProbe.finish -> @nish.TermProbe.finish
-  callee +42:22 termIoNowMs -> @nish.termIoNowMs
-  callee +48:5 TermProbe.finish -> @nish.TermProbe.finish
-  callee +48:18 termIoNowMs -> @nish.termIoNowMs
-  local +50:9 term: Terminal (const)
-  callee +50:26 new Terminal -> @nish.Terminal.constructor
-  callee +50:48 TermProbe.result -> @nish.TermProbe.result
-  callee +50:76 TermProbe.heldEvents -> @nish.TermProbe.heldEvents
-  callee +51:3 Terminal.enable -> @nish.Terminal.enable
+  local +0:34 fbH: i32 (const)
+  local +4:9 refused: string (const)
+  callee +4:27 termIoRefusal -> @nish.termIoRefusal
+  local +11:9 raw: i32 (const)
+  local +15:9 env: TermEnv (const)
+  callee +15:24 termIoEnv -> @nish.termIoEnv
+  local +16:9 size: i32[] (const)
+  local +17:7 cols: i32 (let)
+  local +18:7 rows: i32 (let)
+  callee +23:22 resetStyle -> @nish.resetStyle
+  callee +23:37 showCursor -> @nish.showCursor
+  callee +23:52 leaveAltScreen -> @nish.leaveAltScreen
+  callee +24:9 enterAltScreen -> @nish.enterAltScreen
+  callee +24:28 hideCursor -> @nish.hideCursor
+  callee +24:43 probeQueries -> @nish.probeQueries
+  local +25:9 probe: TermProbe (const)
+  callee +25:28 new TermProbe -> @nish.TermProbe.constructor
+  callee +25:59 termIoNowMs -> @nish.termIoNowMs
+  local +26:9 buf: u8[] (const)
+  local +28:7 finished: boolean (let)
+  callee +29:24 TermProbe.done -> @nish.TermProbe.done
+  local +30:11 nowMs: f64 (const)
+  callee +30:24 termIoNowMs -> @nish.termIoNowMs
+  callee +31:9 TermProbe.timedOut -> @nish.TermProbe.timedOut
+  local +35:11 left: i32 (const)
+  local +37:13 n: i32 (const)
+  callee +39:9 TermProbe.feed -> @nish.TermProbe.feed
+  callee +39:28 termIoNowMs -> @nish.termIoNowMs
+  callee +41:9 TermProbe.finish -> @nish.TermProbe.finish
+  callee +41:22 termIoNowMs -> @nish.termIoNowMs
+  callee +47:5 TermProbe.finish -> @nish.TermProbe.finish
+  callee +47:18 termIoNowMs -> @nish.termIoNowMs
+  local +49:9 term: Terminal (const)
+  callee +49:26 new Terminal -> @nish.Terminal.constructor
+  callee +49:48 TermProbe.result -> @nish.TermProbe.result
+  callee +49:76 TermProbe.heldEvents -> @nish.TermProbe.heldEvents
+  callee +50:3 Terminal.enable -> @nish.Terminal.enable
 function TermInput.constructor(this: TermInput, keys: KeyState): void -> @nish.TermInput.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: keys
@@ -2216,12 +2216,12 @@ function TermProbe.result(this: TermProbe): TermCaps -> @nish.TermProbe.result [
   callee +29:18 termIsReply -> @nish.termIsReply
   callee +29:52 termParam -> @nish.termParam
   local +35:11 cols: i32 (const)
-  local +36:11 rows: i32 (const)
-  callee +48:24 termMultiplexer -> @nish.termMultiplexer
-  callee +51:23 TermProbe.rttMs -> @nish.TermProbe.rttMs
-  local +53:11 colorterm: boolean (const)
-  local +85:11 forced: string (const)
-  local +90:13 answeredFor: boolean (const)
+  local +35:19 rows: i32 (const)
+  callee +47:24 termMultiplexer -> @nish.termMultiplexer
+  callee +50:23 TermProbe.rttMs -> @nish.TermProbe.rttMs
+  local +52:11 colorterm: boolean (const)
+  local +84:11 forced: string (const)
+  local +89:13 answeredFor: boolean (const)
 module std/text.ts [package nish]
 import bitmask from "nish:simd" -> builtin bitmask
 import eq from "nish:simd" -> builtin eq
@@ -2703,10 +2703,10 @@ function RateController.frameSent(this: RateController, bytes: i32, costNs: f64,
   calls: nish.rateFinite nish.rateSmooth nish_array_grow
   pointer this: size=272 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -14:10 rateFinite -> @nish.rateFinite
-  local -11:11 size: i32 (const)
-  local -10:11 sent: f64[] (const)
-  local -9:11 sizes: i32[] (const)
+  callee -13:10 rateFinite -> @nish.rateFinite
+  local -10:11 size: i32 (const)
+  local -9:11 sent: f64[] (const)
+  local -9:27 sizes: i32[] (const)
   local -8:11 length: i32 (const)
   local -7:11 head: i32 (const)
   local -3:16 i: i32 (let)
@@ -2725,25 +2725,25 @@ function RateController.ackReceived(this: RateController, nowMs: f64): void -> @
   stackSites=0 stackLocals=0
   local -2:11 stale: i32 (const)
   local +3:11 head: i32 (const)
-  local +4:11 sentAt: f64[] (const)
-  local +5:11 sizes: i32[] (const)
-  local +10:11 sent: f64 (const)
-  local +11:11 bytes: f64 (const)
-  callee +13:10 rateFinite -> @nish.rateFinite
-  local +21:11 rtt: f64 (const)
-  callee +22:18 rateSmooth -> @nish.rateSmooth
-  local +24:11 previous: f64 (const)
-  local +30:13 took: f64 (const)
-  callee +32:9 RateController.measureRate -> @nish.RateController.measureRate
-  callee +35:7 RateController.measureTrip -> @nish.RateController.measureTrip
-  local +40:13 expected: f64 (const)
-  local +42:13 was: i32 (const)
-  local +43:13 more: i32 (const)
-  callee +49:9 RateController.updateRate -> @nish.RateController.updateRate
-  local +54:13 floors: f64[] (const)
-  local +55:13 next: i32 (const)
-  callee +63:7 RateController.updateRate -> @nish.RateController.updateRate
-  callee +65:22 RateController.leastLatency -> @nish.RateController.leastLatency
+  local +3:19 sentAt: f64[] (const)
+  local +3:35 sizes: i32[] (const)
+  local +8:11 sent: f64 (const)
+  local +9:11 bytes: f64 (const)
+  callee +11:10 rateFinite -> @nish.rateFinite
+  local +19:11 rtt: f64 (const)
+  callee +20:18 rateSmooth -> @nish.rateSmooth
+  local +22:11 previous: f64 (const)
+  local +28:13 took: f64 (const)
+  callee +30:9 RateController.measureRate -> @nish.RateController.measureRate
+  callee +33:7 RateController.measureTrip -> @nish.RateController.measureTrip
+  local +38:13 expected: f64 (const)
+  local +40:13 was: i32 (const)
+  local +41:13 more: i32 (const)
+  callee +47:9 RateController.updateRate -> @nish.RateController.updateRate
+  local +52:13 floors: f64[] (const)
+  local +52:36 next: i32 (const)
+  callee +60:7 RateController.updateRate -> @nish.RateController.updateRate
+  callee +62:22 RateController.leastLatency -> @nish.RateController.leastLatency
 function RateController.measureTrip(this: RateController, rtt: f64, bytes: f64): void -> @nish.RateController.measureTrip [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -2751,20 +2751,20 @@ function RateController.measureTrip(this: RateController, rtt: f64, bytes: f64):
   calls: nish.RateController.measureRate nish_array_grow
   pointer this: size=272 writesThrough=true captured=false passedTo=nish.RateController.measureRate#0
   stackSites=0 stackLocals=0
-  local -27:11 trips: f64[] (const)
-  local -26:11 sizes: f64[] (const)
-  local -24:9 quickest: i32 (let)
-  local -23:9 otherMs: f64 (let)
-  local -22:9 otherBytes: f64 (let)
-  local -21:14 i: i32 (let)
-  local -13:13 big: boolean (const)
-  local -12:13 moreBytes: f64 (const)
-  local -11:13 moreMs: f64 (const)
-  local -10:13 least: f64 (const)
-  callee -8:9 RateController.measureRate -> @nish.RateController.measureRate
-  local -4:11 kept: f64[] (const)
-  local -3:11 keptBytes: f64[] (const)
-  local -2:11 next: i32 (const)
+  local -24:11 trips: f64[] (const)
+  local -24:28 sizes: f64[] (const)
+  local -22:9 quickest: i32 (let)
+  local -21:9 otherMs: f64 (let)
+  local -20:9 otherBytes: f64 (let)
+  local -19:14 i: i32 (let)
+  local -11:13 big: boolean (const)
+  local -10:13 moreBytes: f64 (const)
+  local -9:13 moreMs: f64 (const)
+  local -8:13 least: f64 (const)
+  callee -6:9 RateController.measureRate -> @nish.RateController.measureRate
+  local -2:11 kept: f64[] (const)
+  local -2:27 keptBytes: f64[] (const)
+  local -2:49 next: i32 (const)
 function RateController.measureRate(this: RateController, bytes: f64, busyMs: f64): void -> @nish.RateController.measureRate [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2798,11 +2798,11 @@ function RateController.leastLatency(this: RateController): f64 -> @nish.RateCon
   stackSites=0 stackLocals=0
   local +0:9 least: f64 (let)
   local +1:11 trips: f64[] (const)
-  local +2:11 sizes: f64[] (const)
-  local +4:14 i: i32 (let)
-  local +5:13 bytes: f64 (const)
-  local +7:15 left: f64 (const)
-  local +8:15 latency: f64 (const)
+  local +1:28 sizes: f64[] (const)
+  local +3:14 i: i32 (let)
+  local +4:13 bytes: f64 (const)
+  local +6:15 left: f64 (const)
+  local +7:15 latency: f64 (const)
 function RateController.fixedPart(this: RateController, rtt: f64, scale: f64): f64 -> @nish.RateController.fixedPart [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: rtt
@@ -2823,10 +2823,10 @@ function RateController.load(this: RateController, fps: i32, level: i32, nowMs: 
   local +7:13 bytes: f64 (const)
   local +11:11 rtt: f64 (let)
   local +13:13 sent: f64[] (const)
-  local +14:13 head: i32 (const)
-  local +18:13 base: f64 (const)
-  callee +18:25 RateController.fixedPart -> @nish.RateController.fixedPart
-  local +19:13 trip: f64 (const)
+  local +13:29 head: i32 (const)
+  local +17:13 base: f64 (const)
+  callee +17:25 RateController.fixedPart -> @nish.RateController.fixedPart
+  local +18:13 trip: f64 (const)
 function RateController.slowerTier(this: RateController, fps: i32, least: i32): i32 -> @nish.RateController.slowerTier [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: least
@@ -2956,12 +2956,12 @@ function drawStatsOverlay(screen: Screen, stats: TermStats, corner: i32): void -
   local +5:9 right: boolean (const)
   local +6:9 below: boolean (const)
   local +9:9 screenWidth: i32 (const)
-  local +10:9 screenHeight: i32 (const)
-  local +11:9 x: i32 (const)
-  local +12:9 y: i32 (const)
-  local +13:9 next: i32 (const)
+  local +9:31 screenHeight: i32 (const)
+  local +10:9 x: i32 (const)
+  local +11:9 y: i32 (const)
+  local +12:9 next: i32 (const)
+  callee +13:3 Screen.text -> @nish.Screen.text
   callee +14:3 Screen.text -> @nish.Screen.text
-  callee +15:3 Screen.text -> @nish.Screen.text
 module std/term-pixels.ts [package nish]
 import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import base64EncodeIfFits from "nish/base64" -> function @nish.base64EncodeIfFits
@@ -3227,9 +3227,9 @@ function PixelBytes.put(this: PixelBytes, b: i32): void -> @nish.PixelBytes.put 
   calls: nish.PixelBytes.reserve
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.PixelBytes.reserve#0
   stackSites=0 stackLocals=0
-  callee -5:5 PixelBytes.reserve -> @nish.PixelBytes.reserve
-  local -4:11 bytes: u8[] (const)
-  local -3:11 at: i32 (const)
+  callee -4:5 PixelBytes.reserve -> @nish.PixelBytes.reserve
+  local -3:11 bytes: u8[] (const)
+  local -3:20 at: i32 (const)
 function PixelBytes.putText(this: PixelBytes, s: string): void -> @nish.PixelBytes.putText [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3255,7 +3255,7 @@ function PixelBytes.text(this: PixelBytes): string -> @nish.PixelBytes.text [exp
   pointer this: size=80 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 bytes: u8[] (const)
-  local +1:11 end: i32 (const)
+  local +0:20 end: i32 (const)
 function pixelsSampleMap(n: i32, source: i32): i32[] -> @nish.pixelsSampleMap
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n source
@@ -3401,8 +3401,8 @@ function sixelFrame(fb: Framebuffer, rect: PixelRect, dither: boolean, out: Pixe
   pointer rect: size=32 writesThrough=false captured=false
   pointer out: size=80 writesThrough=true captured=false passedTo=nish.pixelsMoveTo#0 nish.PixelBytes.put#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.putText#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.PixelBytes.put#0 nish.PixelBytes.put#0 nish.PixelBytes.put#0 nish.PixelBytes.putDecimal#0 nish.pixelsSixelRun#0 nish.pixelsSixelRun#0 nish.pixelsSixelRun#0 nish.pixelsStringEnd#0
   stackSites=0 stackLocals=0
-  local -12:9 w: i32 (const)
-  local -11:9 h: i32 (const)
+  local -11:9 w: i32 (const)
+  local -11:21 h: i32 (const)
   callee -10:27 Framebuffer.pixelWidth -> @nish.Framebuffer.pixelWidth
   callee -10:51 Framebuffer.pixelHeight -> @nish.Framebuffer.pixelHeight
   local -5:9 wideArea: i64 (const)
@@ -3414,84 +3414,84 @@ function sixelFrame(fb: Framebuffer, rect: PixelRect, dither: boolean, out: Pixe
   callee +6:18 pixelsAtLeast -> @nish.pixelsAtLeast
   callee +7:19 pixelsAtLeast -> @nish.pixelsAtLeast
   local +8:9 xs: i32[] (const)
-  local +9:9 ys: i32[] (const)
+  local +8:25 ys: i32[] (const)
+  callee +9:3 pixelsSampleMapInto -> @nish.pixelsSampleMapInto
+  callee +9:30 Framebuffer.pixelWidth -> @nish.Framebuffer.pixelWidth
   callee +10:3 pixelsSampleMapInto -> @nish.pixelsSampleMapInto
-  callee +10:30 Framebuffer.pixelWidth -> @nish.Framebuffer.pixelWidth
-  callee +11:3 pixelsSampleMapInto -> @nish.pixelsSampleMapInto
-  callee +11:30 Framebuffer.pixelHeight -> @nish.Framebuffer.pixelHeight
-  local +13:9 reg: i32[] (const)
-  local +14:9 used: u8[] (const)
-  local +18:12 y: i32 (let)
-  local +19:11 sy: i32 (const)
-  local +20:14 x: i32 (let)
-  local +22:13 c: i32 (const)
-  callee +22:22 Framebuffer.get -> @nish.Framebuffer.get
-  local +23:11 br: i32 (let)
-  local +24:11 bg: i32 (let)
-  local +25:11 bb: i32 (let)
-  local +27:15 t: i32 (const)
-  callee +27:24 pixelsHex -> @nish.pixelsHex
+  callee +10:30 Framebuffer.pixelHeight -> @nish.Framebuffer.pixelHeight
+  local +12:9 reg: i32[] (const)
+  local +12:26 used: u8[] (const)
+  local +16:12 y: i32 (let)
+  local +17:11 sy: i32 (const)
+  local +18:14 x: i32 (let)
+  local +20:13 c: i32 (const)
+  callee +20:22 Framebuffer.get -> @nish.Framebuffer.get
+  local +21:11 br: i32 (let)
+  local +22:11 bg: i32 (let)
+  local +23:11 bb: i32 (let)
+  local +25:15 t: i32 (const)
+  callee +25:24 pixelsHex -> @nish.pixelsHex
+  callee +26:14 pixelsDitherBias -> @nish.pixelsDitherBias
+  callee +27:14 pixelsDitherBias -> @nish.pixelsDitherBias
   callee +28:14 pixelsDitherBias -> @nish.pixelsDitherBias
-  callee +29:14 pixelsDitherBias -> @nish.pixelsDitherBias
-  callee +30:14 pixelsDitherBias -> @nish.pixelsDitherBias
-  local +32:13 n: i32 (const)
-  callee +32:22 pixelsSixelRegister -> @nish.pixelsSixelRegister
+  local +30:13 n: i32 (const)
+  callee +30:22 pixelsSixelRegister -> @nish.pixelsSixelRegister
+  callee +31:9 pixelsLevel -> @nish.pixelsLevel
+  callee +32:9 pixelsLevel -> @nish.pixelsLevel
   callee +33:9 pixelsLevel -> @nish.pixelsLevel
-  callee +34:9 pixelsLevel -> @nish.pixelsLevel
-  callee +35:9 pixelsLevel -> @nish.pixelsLevel
-  local +40:13 at: i32 (const)
-  callee +40:23 pixelsIndex -> @nish.pixelsIndex
-  callee +50:3 pixelsMoveTo -> @nish.pixelsMoveTo
-  callee +51:3 PixelBytes.put -> @nish.PixelBytes.put
-  callee +52:3 PixelBytes.putText -> @nish.PixelBytes.putText
+  local +38:13 at: i32 (const)
+  callee +38:23 pixelsIndex -> @nish.pixelsIndex
+  callee +48:3 pixelsMoveTo -> @nish.pixelsMoveTo
+  callee +49:3 PixelBytes.put -> @nish.PixelBytes.put
+  callee +50:3 PixelBytes.putText -> @nish.PixelBytes.putText
+  callee +51:3 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
+  callee +52:3 PixelBytes.put -> @nish.PixelBytes.put
   callee +53:3 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
-  callee +54:3 PixelBytes.put -> @nish.PixelBytes.put
-  callee +55:3 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
-  local +56:12 n: i32 (let)
-  local +58:13 r: i32 (const)
-  local +59:13 g: i32 (const)
-  local +60:13 b: i32 (const)
-  callee +61:7 PixelBytes.put -> @nish.PixelBytes.put
+  local +54:12 n: i32 (let)
+  local +56:13 r: i32 (const)
+  local +57:13 g: i32 (const)
+  local +58:13 b: i32 (const)
+  callee +59:7 PixelBytes.put -> @nish.PixelBytes.put
+  callee +60:7 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
+  callee +61:7 PixelBytes.putText -> @nish.PixelBytes.putText
   callee +62:7 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
-  callee +63:7 PixelBytes.putText -> @nish.PixelBytes.putText
+  callee +63:7 PixelBytes.put -> @nish.PixelBytes.put
   callee +64:7 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
   callee +65:7 PixelBytes.put -> @nish.PixelBytes.put
   callee +66:7 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
-  callee +67:7 PixelBytes.put -> @nish.PixelBytes.put
-  callee +68:7 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
-  local +76:9 first: i32[] (const)
-  local +77:9 last: i32[] (const)
-  local +78:9 bits: i32[] (const)
-  local +79:12 top: i32 (let)
-  local +81:11 bottom: i32 (const)
-  local +83:9 nextBit: i32 (let)
-  local +84:14 y: i32 (let)
-  local +85:13 bit: i32 (const)
-  local +87:16 x: i32 (let)
-  local +88:15 at: i32 (const)
-  callee +88:25 pixelsIndex -> @nish.pixelsIndex
-  local +93:15 n: i32 (const)
-  local +95:15 slot: i32 (const)
-  callee +95:27 pixelsIndex -> @nish.pixelsIndex
-  callee +119:7 PixelBytes.put -> @nish.PixelBytes.put
-  local +121:9 firstColour: boolean (let)
-  local +122:14 n: i32 (let)
-  local +124:13 start: i32 (const)
-  local +125:13 end: i32 (const)
-  callee +130:9 PixelBytes.put -> @nish.PixelBytes.put
-  callee +133:7 PixelBytes.put -> @nish.PixelBytes.put
-  callee +134:7 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
-  callee +136:7 pixelsSixelRun -> @nish.pixelsSixelRun
-  local +138:11 runBits: i32 (let)
-  local +139:11 runStart: i32 (let)
-  local +140:11 next: i32 (let)
-  local +141:16 x: i32 (let)
-  local +143:15 slot: i32 (const)
-  callee +143:27 pixelsIndex -> @nish.pixelsIndex
-  local +148:15 sixel: i32 (const)
-  callee +153:13 pixelsSixelRun -> @nish.pixelsSixelRun
-  callee +160:9 pixelsSixelRun -> @nish.pixelsSixelRun
-  callee +165:3 pixelsStringEnd -> @nish.pixelsStringEnd
+  local +74:9 first: i32[] (const)
+  local +74:30 last: i32[] (const)
+  local +74:47 bits: i32[] (const)
+  local +75:12 top: i32 (let)
+  local +77:11 bottom: i32 (const)
+  local +79:9 nextBit: i32 (let)
+  local +80:14 y: i32 (let)
+  local +81:13 bit: i32 (const)
+  local +83:16 x: i32 (let)
+  local +84:15 at: i32 (const)
+  callee +84:25 pixelsIndex -> @nish.pixelsIndex
+  local +89:15 n: i32 (const)
+  local +91:15 slot: i32 (const)
+  callee +91:27 pixelsIndex -> @nish.pixelsIndex
+  callee +115:7 PixelBytes.put -> @nish.PixelBytes.put
+  local +117:9 firstColour: boolean (let)
+  local +118:14 n: i32 (let)
+  local +120:13 start: i32 (const)
+  local +121:13 end: i32 (const)
+  callee +126:9 PixelBytes.put -> @nish.PixelBytes.put
+  callee +129:7 PixelBytes.put -> @nish.PixelBytes.put
+  callee +130:7 PixelBytes.putDecimal -> @nish.PixelBytes.putDecimal
+  callee +132:7 pixelsSixelRun -> @nish.pixelsSixelRun
+  local +134:11 runBits: i32 (let)
+  local +135:11 runStart: i32 (let)
+  local +136:11 next: i32 (let)
+  local +137:16 x: i32 (let)
+  local +139:15 slot: i32 (const)
+  callee +139:27 pixelsIndex -> @nish.pixelsIndex
+  local +144:15 sixel: i32 (const)
+  callee +149:13 pixelsSixelRun -> @nish.pixelsSixelRun
+  callee +156:9 pixelsSixelRun -> @nish.pixelsSixelRun
+  callee +161:3 pixelsStringEnd -> @nish.pixelsStringEnd
 function drawHalfBlocks(fb: Framebuffer, canvas: Canvas, rect: PixelRect): void -> @nish.drawHalfBlocks [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3500,18 +3500,18 @@ function drawHalfBlocks(fb: Framebuffer, canvas: Canvas, rect: PixelRect): void 
   pointer canvas: size=24 writesThrough=false captured=false passedTo=nish.Canvas.paintCell#0
   pointer rect: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee -47:46 Framebuffer.pixelWidth -> @nish.Framebuffer.pixelWidth
-  callee -47:70 Framebuffer.pixelHeight -> @nish.Framebuffer.pixelHeight
-  local -44:9 xs: i32[] (const)
-  callee -44:21 pixelsSampleMap -> @nish.pixelsSampleMap
-  callee -44:49 Framebuffer.pixelWidth -> @nish.Framebuffer.pixelWidth
-  local -43:9 ys: i32[] (const)
-  callee -43:21 pixelsSampleMap -> @nish.pixelsSampleMap
-  callee -43:50 Framebuffer.pixelHeight -> @nish.Framebuffer.pixelHeight
-  local -41:9 left: i32 (const)
-  local -40:9 cw: i32 (const)
-  local -39:9 ch: i32 (const)
-  local -38:9 cpixels: i32[] (const)
+  callee -45:46 Framebuffer.pixelWidth -> @nish.Framebuffer.pixelWidth
+  callee -45:70 Framebuffer.pixelHeight -> @nish.Framebuffer.pixelHeight
+  local -42:9 xs: i32[] (const)
+  callee -42:21 pixelsSampleMap -> @nish.pixelsSampleMap
+  callee -42:49 Framebuffer.pixelWidth -> @nish.Framebuffer.pixelWidth
+  local -41:9 ys: i32[] (const)
+  callee -41:21 pixelsSampleMap -> @nish.pixelsSampleMap
+  callee -41:50 Framebuffer.pixelHeight -> @nish.Framebuffer.pixelHeight
+  local -39:9 left: i32 (const)
+  local -38:9 cw: i32 (const)
+  local -38:22 ch: i32 (const)
+  local -38:34 cpixels: i32[] (const)
   local -35:9 top: f64 (const)
   local -34:9 bottom: f64 (const)
   local -33:7 pyStart: i32 (let)
@@ -3703,7 +3703,6 @@ import Frame from "nish/term-io" -> struct Frame
 import TermInput from "nish/term-io" -> struct TermInput
 import TerminalOptions from "nish/term-io" -> struct TerminalOptions
 import runTerminal from "nish/term-io" -> generic function runTerminal
-import Framebuffer from "nish/term-pixels" -> struct Framebuffer
 import GRAPHICS_KITTY from "nish/term-pixels" -> const GRAPHICS_KITTY
 import GRAPHICS_SIXEL from "nish/term-pixels" -> const GRAPHICS_SIXEL
 import RATE_FIRST from "nish/term-rate" -> const RATE_FIRST
@@ -3818,9 +3817,9 @@ function wallRender(run: WallRun, frame: Frame): void -> @wallRender$
   pointer run: size=40 writesThrough=true captured=false
   pointer frame: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -4:9 d: BreakDirector (const)
-  local -3:9 screen: Screen (const)
-  local -2:9 fb: Framebuffer (const)
+  local -3:9 d: BreakDirector (const)
+  local -2:9 screen: Screen (const)
+  local -2:19 fb: Framebuffer (const)
   callee -1:3 Screen.clear -> @nish.Screen.clear
   local +3:11 said: string (const)
   callee +3:26 wallReopenToast -> @wallReopenToast
@@ -3835,13 +3834,13 @@ function wallRender(run: WallRun, frame: Frame): void -> @wallRender$
   local +23:9 backend: i32 (const)
   local +24:9 pixels: boolean (const)
   local +25:9 cols: i32 (const)
-  local +26:9 rows: i32 (const)
-  local +27:9 roomW: i32 (const)
+  local +25:24 rows: i32 (const)
+  local +26:9 roomW: i32 (const)
+  callee +26:38 wallCellPx -> @wallCellPx
+  local +27:9 roomH: i32 (const)
   callee +27:38 wallCellPx -> @wallCellPx
-  local +28:9 roomH: i32 (const)
-  callee +28:38 wallCellPx -> @wallCellPx
-  callee +29:3 sizeBreakFramebuffer -> @sizeBreakFramebuffer
-  callee +30:3 drawBreakDirector -> @drawBreakDirector
+  callee +28:3 sizeBreakFramebuffer -> @sizeBreakFramebuffer
+  callee +29:3 drawBreakDirector -> @drawBreakDirector
 function wallOptions(s: BreakSettings): TerminalOptions -> @wallOptions
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=64
   calls: fpsChoice nish.TerminalOptions.constructor nish_alloc_struct

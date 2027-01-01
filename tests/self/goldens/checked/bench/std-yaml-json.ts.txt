@@ -3309,9 +3309,9 @@ function JsonDocument.storeSource(this: JsonDocument, tok: JsonTokenizer): i32 -
   pointer this: size=248 writesThrough=true captured=false
   pointer tok: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -12:11 src: u8[] (const)
-  local -11:11 start: i32 (const)
-  local -10:11 stop: i32 (const)
+  local -10:11 src: u8[] (const)
+  local -10:18 start: i32 (const)
+  local -10:35 stop: i32 (const)
   local -7:11 n: i32 (const)
   callee -7:20 jsonValueSpan -> @nish.jsonValueSpan
   local -6:11 at: i32 (const)
@@ -3328,9 +3328,9 @@ function JsonDocument.storeSourceRanged(this: JsonDocument, tok: JsonTokenizer):
   pointer this: size=248 writesThrough=true captured=false
   pointer tok: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -12:11 src: u8[] (const)
-  local -11:11 start: i32 (const)
-  local -10:11 stop: i32 (const)
+  local -10:11 src: u8[] (const)
+  local -10:18 start: i32 (const)
+  local -10:35 stop: i32 (const)
   local -7:11 n: i32 (const)
   callee -7:20 jsonValueSpan -> @nish.jsonValueSpan
   local -6:11 at: i32 (const)
@@ -3347,13 +3347,13 @@ function JsonDocument.newNode(this: JsonDocument, kind: i32, first: i32, count: 
   calls: nish_array_grow
   pointer this: size=248 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -21:11 v: i32 (const)
-  local -20:11 cap: i32 (const)
-  local -12:11 kinds: u8[] (const)
-  local -11:11 firsts: i32[] (const)
-  local -10:11 counts: i32[] (const)
-  local -9:11 rooms: i32[] (const)
-  local -8:11 parents: i32[] (const)
+  local -17:11 v: i32 (const)
+  local -16:11 cap: i32 (const)
+  local -8:11 kinds: u8[] (const)
+  local -8:20 firsts: i32[] (const)
+  local -8:35 counts: i32[] (const)
+  local -8:50 rooms: i32[] (const)
+  local -8:63 parents: i32[] (const)
 function JsonDocument.index(this: JsonDocument, v: i32): i32 -> @nish.JsonDocument.index [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=248 writesThrough=false captured=false
@@ -3456,9 +3456,9 @@ function JsonDocument.keys(this: JsonDocument, v: i32): string[] -> @nish.JsonDo
   callee +6:22 jsonValueEnd -> @nish.jsonValueEnd
   callee +6:42 jsonValueGet -> @nish.jsonValueGet
   local +7:11 keyAt: i32[] (const)
-  local +8:11 keyLength: i32[] (const)
-  local +13:11 s: i32 (let)
-  callee +17:16 JsonDocument.textOf -> @nish.JsonDocument.textOf
+  local +7:31 keyLength: i32[] (const)
+  local +12:11 s: i32 (let)
+  callee +16:16 JsonDocument.textOf -> @nish.JsonDocument.textOf
 function JsonDocument.get(this: JsonDocument, v: i32, key: string): i32 -> @nish.JsonDocument.get [exported method]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key v
@@ -4070,8 +4070,8 @@ function JsonDocument.moveKeyRanges(this: JsonDocument, from: i32, to: i32, n: i
   calls: nish.jsonValueEnd nish.jsonValueGet nish.jsonValuePut
   pointer this: size=248 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -15:11 r: JsonValueRanges | null (const)
-  local -14:11 top: i32 (const)
+  local -14:11 r: JsonValueRanges | null (const)
+  local -14:24 top: i32 (const)
   local -12:16 t: i32 (let)
   callee -11:9 jsonValuePut -> @nish.jsonValuePut
   callee -10:9 jsonValuePut -> @nish.jsonValuePut
@@ -5107,9 +5107,9 @@ import Set from "nish/collections" -> generic class Set
 unsafe import 53:10 wrappingAdd from "nish:unsafe"
 unsafe import 53:23 wrappingMul from "nish:unsafe"
 unsafe import 53:36 wrappingSub from "nish:unsafe"
-unsafe call 2049:13 wrappingAdd (node 9257)
-unsafe call 2049:25 wrappingMul (node 9261)
-unsafe call 2052:31 wrappingSub (node 9290)
+unsafe call 2047:13 wrappingAdd (node 9263)
+unsafe call 2047:25 wrappingMul (node 9267)
+unsafe call 2050:31 wrappingSub (node 9296)
 const YAML_SCALAR: i32 = 1 [exported]
 const YAML_MAP: i32 = 2 [exported]
 const YAML_SEQ: i32 = 3 [exported]
@@ -6078,8 +6078,8 @@ function YamlBuffer.push(this: YamlBuffer, code: i32): void -> @nish.YamlBuffer.
   calls: nish_array_grow
   pointer this: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -3:11 bytes: u8[] (const)
-  local -2:11 count: i32 (const)
+  local -2:11 bytes: u8[] (const)
+  local -2:20 count: i32 (const)
 function YamlBuffer.repeat(this: YamlBuffer, code: i32, count: i32): void -> @nish.YamlBuffer.repeat [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.YamlBuffer.push
@@ -6149,7 +6149,7 @@ function YamlBuffer.text(this: YamlBuffer): string -> @nish.YamlBuffer.text [met
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 bytes: u8[] (const)
-  local +1:11 count: i32 (const)
+  local +0:20 count: i32 (const)
 function yamlDecode(stream: YamlStream, n: i32): string -> @nish.yamlDecode
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -7566,8 +7566,8 @@ function YamlParser.parseFlowSeqBody(this: YamlParser): i32 -> @nish.YamlParser.
   calls: nish.YamlParser.at nish.YamlParser.checkImplicitKeyLine nish.YamlParser.finishCollection nish.YamlParser.flowSeparator nish.YamlParser.parseFlowNode nish.YamlParser.parseFlowValue nish.YamlParser.reportUnterminatedFlow nish.YamlParser.singlePairMap nish.YamlParser.skipEmptyFlowEntry nish.YamlParser.skipFlowExplicitKey nish.YamlParser.skipFlowWs nish.YamlStream.newNode nish.yamlStackPush
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.reportUnterminatedFlow#0 nish.YamlParser.skipEmptyFlowEntry#0 nish.YamlParser.skipFlowExplicitKey#0 nish.YamlParser.parseFlowNode#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.checkImplicitKeyLine#0 nish.YamlParser.parseFlowValue#0 nish.YamlParser.singlePairMap#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.singlePairMap#0 nish.YamlParser.flowSeparator#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
-  local -3:11 start: i32 (const)
-  local -2:11 base: i32 (const)
+  local -2:11 start: i32 (const)
+  local -2:25 base: i32 (const)
   callee +2:7 YamlParser.skipFlowWs -> @nish.YamlParser.skipFlowWs
   local +3:13 at: i32 (const)
   local +4:13 c: i32 (const)
@@ -7627,8 +7627,8 @@ function YamlParser.parseFlowMapBody(this: YamlParser): i32 -> @nish.YamlParser.
   calls: nish.YamlParser.at nish.YamlParser.finishCollection nish.YamlParser.flowSeparator nish.YamlParser.makePair nish.YamlParser.parseFlowNode nish.YamlParser.parseFlowValue nish.YamlParser.releaseKeySet nish.YamlParser.reportUnterminatedFlow nish.YamlParser.skipEmptyFlowEntry nish.YamlParser.skipFlowExplicitKey nish.YamlParser.skipFlowWs nish.YamlParser.trackKey nish.YamlStream.newNode nish.yamlStackPush
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.reportUnterminatedFlow#0 nish.YamlParser.skipEmptyFlowEntry#0 nish.YamlParser.skipFlowExplicitKey#0 nish.YamlParser.parseFlowNode#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.at#0 nish.YamlParser.parseFlowValue#0 nish.YamlParser.trackKey#0 nish.YamlParser.makePair#0 nish.YamlParser.skipFlowWs#0 nish.YamlParser.flowSeparator#0 nish.YamlParser.releaseKeySet#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
-  local -4:11 start: i32 (const)
-  local -3:11 base: i32 (const)
+  local -3:11 start: i32 (const)
+  local -3:25 base: i32 (const)
   local -2:9 keySet: i32 (let)
   callee +2:7 YamlParser.skipFlowWs -> @nish.YamlParser.skipFlowWs
   local +3:13 at: i32 (const)
@@ -7844,9 +7844,9 @@ function YamlParser.trackKey(this: YamlParser, base: i32, key: i32, set: i32): i
   calls: nish.Set$str.add nish.Set$str.constructor nish.YamlFlowWriter.constructor nish.YamlFlowWriter.key nish.YamlParser.isMergeKey nish.YamlParser.isSpan nish.YamlParser.isSpanKey nish.YamlParser.isSpelledKey nish.YamlParser.isUnheldKey nish.YamlParser.refuseExpansion nish.YamlParser.reportDuplicateKey nish.YamlParser.sameKeyBytes nish.YamlParser.sameKeySpans nish.YamlStream.end nish.YamlStream.key nish.YamlStream.start nish.yamlAt nish.yamlKeyText nish_alloc_struct nish_array_grow nish_str_eq
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.isMergeKey#0 nish.YamlParser.isSpelledKey#0 nish.YamlParser.refuseExpansion#0 nish.YamlParser.isSpanKey#0 nish.YamlParser.isSpan#0 nish.YamlParser.sameKeySpans#0 nish.YamlParser.sameKeyBytes#0 nish.YamlParser.isUnheldKey#0 nish.YamlParser.reportDuplicateKey#0 nish.YamlParser.isUnheldKey#0 nish.YamlParser.reportDuplicateKey#0
   stackSites=1 stackLocals=1
-  callee -16:9 YamlParser.isMergeKey -> @nish.YamlParser.isMergeKey
-  local -13:11 stream: YamlStream (const)
-  local -12:11 top: i32 (const)
+  callee -15:9 YamlParser.isMergeKey -> @nish.YamlParser.isMergeKey
+  local -12:11 stream: YamlStream (const)
+  local -12:21 top: i32 (const)
   local -7:11 spelled: boolean (const)
   callee -7:30 YamlParser.isSpelledKey -> @nish.YamlParser.isSpelledKey
   local -6:9 text: string (let)
@@ -8283,8 +8283,8 @@ function YamlParser.parseBlockMapBody(this: YamlParser, indent: i32, firstColon:
   calls: nish.YamlParser.after nish.YamlParser.at nish.YamlParser.attachProps nish.YamlParser.emptyScalar nish.YamlParser.findKeyColon nish.YamlParser.finishCollection nish.YamlParser.isDocMarker nish.YamlParser.isExplicitKey nish.YamlParser.isSeqEntryDash nish.YamlParser.makePair nish.YamlParser.parseImplicitKey nish.YamlParser.parseValueOrChild nish.YamlParser.peekLine nish.YamlParser.releaseKeySet nish.YamlParser.reportPropsBeforeExplicitKey nish.YamlParser.scanProps nish.YamlParser.skipInlineSpaces nish.YamlParser.trackKey nish.YamlStream.end nish.YamlStream.newNode nish.YamlStream.start nish.yamlAt nish.yamlIsWs nish.yamlStackPush
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.parseValueOrChild#0 nish.YamlParser.trackKey#0 nish.YamlParser.makePair#0 nish.YamlParser.peekLine#0 nish.YamlParser.isSeqEntryDash#0 nish.YamlParser.isDocMarker#0 nish.YamlParser.at#0 nish.YamlParser.scanProps#0 nish.YamlParser.skipInlineSpaces#0 nish.YamlParser.isExplicitKey#0 nish.YamlParser.reportPropsBeforeExplicitKey#0 nish.YamlParser.isExplicitKey#0 nish.YamlParser.findKeyColon#0 nish.YamlParser.parseValueOrChild#0 nish.YamlParser.emptyScalar#0 nish.YamlParser.attachProps#0 nish.YamlParser.peekLine#0 nish.YamlParser.at#0 nish.YamlParser.after#0 nish.YamlParser.parseValueOrChild#0 nish.YamlParser.parseImplicitKey#0 nish.YamlParser.attachProps#0 nish.YamlParser.parseValueOrChild#0 nish.YamlParser.trackKey#0 nish.YamlParser.makePair#0 nish.YamlParser.releaseKeySet#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
-  local -8:11 stream: YamlStream (const)
-  local -7:11 base: i32 (const)
+  local -7:11 stream: YamlStream (const)
+  local -7:21 base: i32 (const)
   local -6:9 keySet: i32 (let)
   local -5:9 contentPos: i32 (let)
   local -4:9 firstEntry: boolean (let)
@@ -8383,8 +8383,8 @@ function YamlParser.parseBlockSeqBody(this: YamlParser, indent: i32): i32 -> @ni
   calls: nish.YamlParser.at nish.YamlParser.atLineEnd nish.YamlParser.columnOf nish.YamlParser.emptyScalar nish.YamlParser.finishCollection nish.YamlParser.finishLine nish.YamlParser.finishLineIfMidLine nish.YamlParser.isSeqEntryDash nish.YamlParser.parseNode nish.YamlParser.peekLine nish.YamlParser.scanBlockScalar nish.YamlParser.skipIndicatorSeparation nish.YamlStream.end nish.YamlStream.newNode nish.yamlAt nish.yamlStackPush
   pointer this: size=144 writesThrough=true captured=false passedTo=nish.YamlParser.peekLine#0 nish.YamlParser.isSeqEntryDash#0 nish.YamlParser.skipIndicatorSeparation#0 nish.YamlParser.atLineEnd#0 nish.YamlParser.finishLine#0 nish.YamlParser.peekLine#0 nish.YamlParser.parseNode#0 nish.YamlParser.emptyScalar#0 nish.YamlParser.at#0 nish.YamlParser.scanBlockScalar#0 nish.YamlParser.columnOf#0 nish.YamlParser.parseNode#0 nish.YamlParser.finishLineIfMidLine#0 nish.YamlParser.finishCollection#0
   stackSites=0 stackLocals=0
-  local -21:11 stream: YamlStream (const)
-  local -20:11 base: i32 (const)
+  local -20:11 stream: YamlStream (const)
+  local -20:21 base: i32 (const)
   local -19:9 start: i32 (let)
   local -18:9 contentPos: i32 (let)
   local -17:9 firstEntry: boolean (let)
@@ -9950,46 +9950,46 @@ function YamlJsonLoader.quickCount(this: YamlJsonLoader, lo: i32, root: i32): i3
   calls: nish.YamlJsonLoader.mergeShaped nish.YamlJsonLoader.plus nish.YamlJsonLoader.quickPart nish.YamlStream.count nish.YamlStream.kind nish.YamlStream.resolved nish.yamlJsonAt nish.yamlJsonAtPlus nish_array_grow
   pointer this: size=160 writesThrough=false captured=false passedTo=nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.plus#0 nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.mergeShaped#0 nish.YamlJsonLoader.quickPart#0 nish.YamlJsonLoader.plus#0
   stackSites=0 stackLocals=0
-  local -9:11 stream: YamlStream (const)
-  local -8:11 kinds: u8[] (const)
-  local -7:11 cap: i32 (const)
-  local -6:11 over: i32 (const)
+  local -8:11 stream: YamlStream (const)
+  local -7:11 kinds: u8[] (const)
+  local -6:11 cap: i32 (const)
+  local -6:18 over: i32 (const)
   local -2:11 sizes: i32[] (const)
   local +2:11 firsts: i32[] (const)
-  local +3:11 counts: i32[] (const)
-  local +4:11 kids: i32[] (const)
-  local +5:11 top: i32 (const)
-  local +6:11 merging: boolean (const)
-  local +7:14 n: i32 (let)
-  local +8:13 kind: i32 (const)
-  local +9:11 total: i32 (let)
-  callee +11:17 YamlJsonLoader.quickPart -> @nish.YamlJsonLoader.quickPart
-  callee +11:32 yamlJsonAt -> @nish.yamlJsonAt
-  local +13:15 from: i32 (const)
-  callee +13:27 yamlJsonAt -> @nish.yamlJsonAt
-  local +14:15 parts: i32 (const)
-  callee +14:28 yamlJsonAt -> @nish.yamlJsonAt
-  local +15:18 i: i32 (let)
-  local +16:17 child: i32 (const)
-  callee +16:30 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
-  callee +18:21 YamlJsonLoader.plus -> @nish.YamlJsonLoader.plus
-  callee +18:38 YamlJsonLoader.quickPart -> @nish.YamlJsonLoader.quickPart
-  local +22:19 pair: boolean (const)
-  local +24:19 value: i32 (const)
-  callee +24:39 yamlJsonAt -> @nish.yamlJsonAt
-  local +25:19 merged: boolean (const)
-  callee +25:56 YamlJsonLoader.mergeShaped -> @nish.YamlJsonLoader.mergeShaped
-  callee +25:73 yamlJsonAt -> @nish.yamlJsonAt
-  local +26:19 part: i32 (const)
-  callee +26:31 YamlJsonLoader.quickPart -> @nish.YamlJsonLoader.quickPart
-  local +27:19 listed: boolean (const)
-  callee +27:47 YamlStream.kind -> @nish.YamlStream.kind
-  callee +27:59 YamlStream.resolved -> @nish.YamlStream.resolved
-  local +28:19 maps: i32 (const)
-  callee +28:40 YamlStream.count -> @nish.YamlStream.count
-  callee +28:53 YamlStream.resolved -> @nish.YamlStream.resolved
-  local +29:19 less: i32 (const)
-  callee +30:41 YamlJsonLoader.plus -> @nish.YamlJsonLoader.plus
+  local +2:21 counts: i32[] (const)
+  local +2:29 kids: i32[] (const)
+  local +2:35 top: i32 (const)
+  local +2:40 merging: boolean (const)
+  local +3:14 n: i32 (let)
+  local +4:13 kind: i32 (const)
+  local +5:11 total: i32 (let)
+  callee +7:17 YamlJsonLoader.quickPart -> @nish.YamlJsonLoader.quickPart
+  callee +7:32 yamlJsonAt -> @nish.yamlJsonAt
+  local +9:15 from: i32 (const)
+  callee +9:27 yamlJsonAt -> @nish.yamlJsonAt
+  local +10:15 parts: i32 (const)
+  callee +10:28 yamlJsonAt -> @nish.yamlJsonAt
+  local +11:18 i: i32 (let)
+  local +12:17 child: i32 (const)
+  callee +12:30 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
+  callee +14:21 YamlJsonLoader.plus -> @nish.YamlJsonLoader.plus
+  callee +14:38 YamlJsonLoader.quickPart -> @nish.YamlJsonLoader.quickPart
+  local +18:19 pair: boolean (const)
+  local +20:19 value: i32 (const)
+  callee +20:39 yamlJsonAt -> @nish.yamlJsonAt
+  local +21:19 merged: boolean (const)
+  callee +21:56 YamlJsonLoader.mergeShaped -> @nish.YamlJsonLoader.mergeShaped
+  callee +21:73 yamlJsonAt -> @nish.yamlJsonAt
+  local +22:19 part: i32 (const)
+  callee +22:31 YamlJsonLoader.quickPart -> @nish.YamlJsonLoader.quickPart
+  local +23:19 listed: boolean (const)
+  callee +23:47 YamlStream.kind -> @nish.YamlStream.kind
+  callee +23:59 YamlStream.resolved -> @nish.YamlStream.resolved
+  local +24:19 maps: i32 (const)
+  callee +24:40 YamlStream.count -> @nish.YamlStream.count
+  callee +24:53 YamlStream.resolved -> @nish.YamlStream.resolved
+  local +25:19 less: i32 (const)
+  callee +26:41 YamlJsonLoader.plus -> @nish.YamlJsonLoader.plus
 function YamlJsonLoader.quickPart(this: YamlJsonLoader, p: i32, lo: i32, n: i32): i32 -> @nish.YamlJsonLoader.quickPart [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: p
@@ -10113,13 +10113,13 @@ function YamlJsonLoader.tooMuchText(this: YamlJsonLoader, n: i32): i32 -> @nish.
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
-  local +1:11 a: i32 (const)
-  callee +3:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +3:49 YamlStream.start -> @nish.YamlStream.start
-  callee +3:66 YamlStream.end -> @nish.YamlStream.end
-  callee +5:12 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +5:48 YamlStream.start -> @nish.YamlStream.start
-  callee +5:65 YamlStream.end -> @nish.YamlStream.end
+  local +0:21 a: i32 (const)
+  callee +2:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +2:49 YamlStream.start -> @nish.YamlStream.start
+  callee +2:66 YamlStream.end -> @nish.YamlStream.end
+  callee +4:12 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +4:48 YamlStream.start -> @nish.YamlStream.start
+  callee +4:65 YamlStream.end -> @nish.YamlStream.end
 function YamlJsonLoader.buildScalar(this: YamlJsonLoader, at: i32): i32 -> @nish.YamlJsonLoader.buildScalar [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.newStoredString
@@ -10128,40 +10128,40 @@ function YamlJsonLoader.buildScalar(this: YamlJsonLoader, at: i32): i32 -> @nish
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.storeScalar#0 nish.YamlJsonLoader.storeJsonNumber#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.storeScalar#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
-  local +1:11 doc: JsonDocument (const)
-  local +4:11 style: i32 (const)
-  callee +4:24 YamlStream.style -> @nish.YamlStream.style
-  callee +5:33 yamlJsonAt -> @nish.yamlJsonAt
-  local +6:13 quotedAt: i32 (const)
-  callee +7:14 JsonDocument.newStoredString -> @nish.JsonDocument.newStoredString
-  callee +7:44 YamlJsonLoader.storeScalar -> @nish.YamlJsonLoader.storeScalar
-  local +9:11 type: i32 (const)
-  callee +9:23 YamlStream.type -> @nish.YamlStream.type
-  callee +11:14 JsonDocument.newNull -> @nish.JsonDocument.newNull
-  callee +14:14 JsonDocument.newBoolean -> @nish.JsonDocument.newBoolean
-  callee +14:29 YamlStream.boolValue -> @nish.YamlStream.boolValue
-  local +17:13 numberAt: i32 (const)
-  local +18:13 stored: i32 (const)
-  callee +18:27 YamlJsonLoader.storeJsonNumber -> @nish.YamlJsonLoader.storeJsonNumber
-  callee +20:16 JsonDocument.newStoredNumber -> @nish.JsonDocument.newStoredNumber
-  local +22:13 text: string (const)
-  callee +22:28 yamlJsonNumber -> @nish.yamlJsonNumber
-  callee +22:43 YamlStream.text -> @nish.YamlStream.text
-  local +25:17 x: f64 (const)
-  callee +25:26 YamlStream.floatValue -> @nish.YamlStream.floatValue
-  local +26:17 notAbove: string (const)
-  callee +27:18 JsonDocument.newStoredNumber -> @nish.JsonDocument.newStoredNumber
-  callee +27:48 JsonDocument.storeText -> @nish.JsonDocument.storeText
-  callee +29:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +29:52 YamlStream.start -> @nish.YamlStream.start
-  callee +29:70 YamlStream.end -> @nish.YamlStream.end
-  callee +32:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +32:48 YamlStream.start -> @nish.YamlStream.start
-  callee +32:66 YamlStream.end -> @nish.YamlStream.end
-  callee +34:14 JsonDocument.newNumber -> @nish.JsonDocument.newNumber
-  local +36:11 textAt: i32 (const)
-  callee +37:12 JsonDocument.newStoredString -> @nish.JsonDocument.newStoredString
-  callee +37:40 YamlJsonLoader.storeScalar -> @nish.YamlJsonLoader.storeScalar
+  local +0:21 doc: JsonDocument (const)
+  local +3:11 style: i32 (const)
+  callee +3:24 YamlStream.style -> @nish.YamlStream.style
+  callee +4:33 yamlJsonAt -> @nish.yamlJsonAt
+  local +5:13 quotedAt: i32 (const)
+  callee +6:14 JsonDocument.newStoredString -> @nish.JsonDocument.newStoredString
+  callee +6:44 YamlJsonLoader.storeScalar -> @nish.YamlJsonLoader.storeScalar
+  local +8:11 type: i32 (const)
+  callee +8:23 YamlStream.type -> @nish.YamlStream.type
+  callee +10:14 JsonDocument.newNull -> @nish.JsonDocument.newNull
+  callee +13:14 JsonDocument.newBoolean -> @nish.JsonDocument.newBoolean
+  callee +13:29 YamlStream.boolValue -> @nish.YamlStream.boolValue
+  local +16:13 numberAt: i32 (const)
+  local +17:13 stored: i32 (const)
+  callee +17:27 YamlJsonLoader.storeJsonNumber -> @nish.YamlJsonLoader.storeJsonNumber
+  callee +19:16 JsonDocument.newStoredNumber -> @nish.JsonDocument.newStoredNumber
+  local +21:13 text: string (const)
+  callee +21:28 yamlJsonNumber -> @nish.yamlJsonNumber
+  callee +21:43 YamlStream.text -> @nish.YamlStream.text
+  local +24:17 x: f64 (const)
+  callee +24:26 YamlStream.floatValue -> @nish.YamlStream.floatValue
+  local +25:17 notAbove: string (const)
+  callee +26:18 JsonDocument.newStoredNumber -> @nish.JsonDocument.newStoredNumber
+  callee +26:48 JsonDocument.storeText -> @nish.JsonDocument.storeText
+  callee +28:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +28:52 YamlStream.start -> @nish.YamlStream.start
+  callee +28:70 YamlStream.end -> @nish.YamlStream.end
+  callee +31:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +31:48 YamlStream.start -> @nish.YamlStream.start
+  callee +31:66 YamlStream.end -> @nish.YamlStream.end
+  callee +33:14 JsonDocument.newNumber -> @nish.JsonDocument.newNumber
+  local +35:11 textAt: i32 (const)
+  callee +36:12 JsonDocument.newStoredString -> @nish.JsonDocument.newStoredString
+  callee +36:40 YamlJsonLoader.storeScalar -> @nish.YamlJsonLoader.storeScalar
 function YamlJsonLoader.storeScalar(this: YamlJsonLoader, at: i32, style: i32): i32 -> @nish.YamlJsonLoader.storeScalar [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.copySpan
@@ -10171,14 +10171,14 @@ function YamlJsonLoader.storeScalar(this: YamlJsonLoader, at: i32, style: i32): 
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
   local +2:13 firsts: i32[] (const)
-  local +3:13 counts: i32[] (const)
-  local +5:13 stop: i32 (let)
-  local +11:15 n: i32 (const)
-  callee +12:11 yamlJsonAt -> @nish.yamlJsonAt
-  callee +13:15 JsonDocument.copySpan -> @nish.JsonDocument.copySpan
-  callee +14:15 JsonDocument.storeSpan -> @nish.JsonDocument.storeSpan
-  callee +20:12 JsonDocument.storeText -> @nish.JsonDocument.storeText
-  callee +20:31 YamlStream.text -> @nish.YamlStream.text
+  local +2:23 counts: i32[] (const)
+  local +4:13 stop: i32 (let)
+  local +10:15 n: i32 (const)
+  callee +11:11 yamlJsonAt -> @nish.yamlJsonAt
+  callee +12:15 JsonDocument.copySpan -> @nish.JsonDocument.copySpan
+  callee +13:15 JsonDocument.storeSpan -> @nish.JsonDocument.storeSpan
+  callee +19:12 JsonDocument.storeText -> @nish.JsonDocument.storeText
+  callee +19:31 YamlStream.text -> @nish.YamlStream.text
 function YamlJsonLoader.storeJsonNumber(this: YamlJsonLoader, at: i32): i32 -> @nish.YamlJsonLoader.storeJsonNumber [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDocument.copySpan
@@ -10280,33 +10280,33 @@ function YamlJsonLoader.buildSeq(this: YamlJsonLoader, at: i32, depth: i32): i32
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.fail#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
-  local +1:11 doc: JsonDocument (const)
-  local +2:11 a: i32 (const)
-  callee +2:26 JsonDocument.newArray -> @nish.JsonDocument.newArray
-  callee +4:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +4:27 YamlStream.start -> @nish.YamlStream.start
-  callee +4:45 YamlStream.end -> @nish.YamlStream.end
-  local +6:11 ax: i32 (const)
-  callee +6:21 JsonDocument.index -> @nish.JsonDocument.index
-  local +7:11 n: i32 (const)
-  callee +7:20 YamlStream.count -> @nish.YamlStream.count
-  callee +8:5 JsonDocument.reserve -> @nish.JsonDocument.reserve
-  local +10:11 kids: i32[] (const)
-  local +11:11 first: i32 (const)
-  callee +11:24 yamlJsonAt -> @nish.yamlJsonAt
-  local +12:14 i: i32 (let)
-  local +13:13 c: i32 (const)
-  callee +13:22 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
-  local +14:13 v: i32 (const)
-  callee +14:36 YamlJsonLoader.nullAt -> @nish.YamlJsonLoader.nullAt
-  callee +14:48 YamlStream.end -> @nish.YamlStream.end
-  callee +14:66 YamlJsonLoader.build -> @nish.YamlJsonLoader.build
-  local +19:13 slot: i32 (const)
-  callee +19:25 JsonDocument.append -> @nish.JsonDocument.append
-  callee +19:40 JsonDocument.index -> @nish.JsonDocument.index
-  callee +21:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +21:32 YamlStream.start -> @nish.YamlStream.start
-  callee +21:50 YamlStream.end -> @nish.YamlStream.end
+  local +0:21 doc: JsonDocument (const)
+  local +1:11 a: i32 (const)
+  callee +1:26 JsonDocument.newArray -> @nish.JsonDocument.newArray
+  callee +3:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +3:27 YamlStream.start -> @nish.YamlStream.start
+  callee +3:45 YamlStream.end -> @nish.YamlStream.end
+  local +5:11 ax: i32 (const)
+  callee +5:21 JsonDocument.index -> @nish.JsonDocument.index
+  local +6:11 n: i32 (const)
+  callee +6:20 YamlStream.count -> @nish.YamlStream.count
+  callee +7:5 JsonDocument.reserve -> @nish.JsonDocument.reserve
+  local +9:11 kids: i32[] (const)
+  local +10:11 first: i32 (const)
+  callee +10:24 yamlJsonAt -> @nish.yamlJsonAt
+  local +11:14 i: i32 (let)
+  local +12:13 c: i32 (const)
+  callee +12:22 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
+  local +13:13 v: i32 (const)
+  callee +13:36 YamlJsonLoader.nullAt -> @nish.YamlJsonLoader.nullAt
+  callee +13:48 YamlStream.end -> @nish.YamlStream.end
+  callee +13:66 YamlJsonLoader.build -> @nish.YamlJsonLoader.build
+  local +18:13 slot: i32 (const)
+  callee +18:25 JsonDocument.append -> @nish.JsonDocument.append
+  callee +18:40 JsonDocument.index -> @nish.JsonDocument.index
+  callee +20:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +20:32 YamlStream.start -> @nish.YamlStream.start
+  callee +20:50 YamlStream.end -> @nish.YamlStream.end
 function YamlJsonLoader.buildMap(this: YamlJsonLoader, at: i32, depth: i32): i32 -> @nish.YamlJsonLoader.buildMap [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -10314,47 +10314,47 @@ function YamlJsonLoader.buildMap(this: YamlJsonLoader, at: i32, depth: i32): i32
   calls: nish.JsonDocument.append nish.JsonDocument.index nish.JsonDocument.newObject nish.JsonDocument.reserve nish.JsonDocument.storeText nish.Map$str$i32.clear nish.YamlJsonLoader.addEntry nish.YamlJsonLoader.build nish.YamlJsonLoader.buildOwnMap nish.YamlJsonLoader.fail nish.YamlJsonLoader.isMergeKey nish.YamlJsonLoader.isResolvedKey nish.YamlJsonLoader.keyRange nish.YamlJsonLoader.markMerged nish.YamlJsonLoader.mergeInto nish.YamlJsonLoader.mergeShaped nish.YamlJsonLoader.newMergeStamp nish.YamlJsonLoader.nullAt nish.YamlJsonLoader.storeKey nish.YamlJsonLoader.tooMuchText nish.YamlStream.child nish.YamlStream.count nish.YamlStream.end nish.YamlStream.key nish.YamlStream.start nish.yamlJsonAt nish.yamlJsonAtPlus
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.mergeShaped#0 nish.YamlJsonLoader.isResolvedKey#0 nish.YamlJsonLoader.buildOwnMap#0 nish.YamlJsonLoader.isMergeKey#0 nish.YamlJsonLoader.addEntry#0 nish.YamlJsonLoader.newMergeStamp#0 nish.YamlJsonLoader.markMerged#0 nish.YamlJsonLoader.mergeInto#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.storeKey#0 nish.YamlJsonLoader.tooMuchText#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.keyRange#0
   stackSites=0 stackLocals=0
-  local -84:11 stream: YamlStream (const)
-  local -83:11 doc: JsonDocument (const)
-  local -82:11 pairs: i32 (const)
-  callee -82:24 YamlStream.count -> @nish.YamlStream.count
-  local -81:9 own: boolean (let)
-  local -80:9 merges: boolean (let)
-  local -79:11 kids: i32[] (const)
-  local -78:11 first: i32 (const)
-  callee -78:24 yamlJsonAt -> @nish.yamlJsonAt
-  local -77:14 i: i32 (let)
-  local -76:13 key: i32 (const)
-  callee -76:24 YamlStream.key -> @nish.YamlStream.key
-  callee -76:35 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
-  callee -73:18 YamlJsonLoader.mergeShaped -> @nish.YamlJsonLoader.mergeShaped
-  callee -70:39 YamlJsonLoader.isResolvedKey -> @nish.YamlJsonLoader.isResolvedKey
-  callee -64:14 YamlJsonLoader.buildOwnMap -> @nish.YamlJsonLoader.buildOwnMap
-  local -62:11 base: i32 (const)
-  callee -59:7 Map<string, i32>.clear -> @nish.Map$str$i32.clear
-  local -57:14 i: i32 (let)
-  callee -57:30 YamlStream.count -> @nish.YamlStream.count
-  local -56:13 pair: i32 (const)
-  callee -56:25 YamlStream.child -> @nish.YamlStream.child
-  callee -55:12 YamlJsonLoader.isMergeKey -> @nish.YamlJsonLoader.isMergeKey
-  callee -55:28 YamlStream.key -> @nish.YamlStream.key
-  callee -55:49 YamlJsonLoader.addEntry -> @nish.YamlJsonLoader.addEntry
-  local -50:13 outer: i32 (const)
-  callee -49:7 YamlJsonLoader.newMergeStamp -> @nish.YamlJsonLoader.newMergeStamp
-  callee -48:7 YamlJsonLoader.markMerged -> @nish.YamlJsonLoader.markMerged
-  callee -47:11 YamlJsonLoader.mergeInto -> @nish.YamlJsonLoader.mergeInto
-  local -43:11 top: i32 (const)
-  local -42:11 o: i32 (const)
-  callee -42:26 JsonDocument.newObject -> @nish.JsonDocument.newObject
-  callee -40:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee -40:27 YamlStream.start -> @nish.YamlStream.start
-  callee -40:45 YamlStream.end -> @nish.YamlStream.end
-  local -38:11 ox: i32 (const)
-  callee -38:21 JsonDocument.index -> @nish.JsonDocument.index
-  callee -36:7 JsonDocument.reserve -> @nish.JsonDocument.reserve
-  local -34:11 keys: string[] (const)
-  local -33:11 entryPairs: i32[] (const)
-  local -32:11 values: i32[] (const)
+  local -81:11 stream: YamlStream (const)
+  local -81:21 doc: JsonDocument (const)
+  local -80:11 pairs: i32 (const)
+  callee -80:24 YamlStream.count -> @nish.YamlStream.count
+  local -79:9 own: boolean (let)
+  local -78:9 merges: boolean (let)
+  local -77:11 kids: i32[] (const)
+  local -76:11 first: i32 (const)
+  callee -76:24 yamlJsonAt -> @nish.yamlJsonAt
+  local -75:14 i: i32 (let)
+  local -74:13 key: i32 (const)
+  callee -74:24 YamlStream.key -> @nish.YamlStream.key
+  callee -74:35 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
+  callee -71:18 YamlJsonLoader.mergeShaped -> @nish.YamlJsonLoader.mergeShaped
+  callee -68:39 YamlJsonLoader.isResolvedKey -> @nish.YamlJsonLoader.isResolvedKey
+  callee -62:14 YamlJsonLoader.buildOwnMap -> @nish.YamlJsonLoader.buildOwnMap
+  local -60:11 base: i32 (const)
+  callee -57:7 Map<string, i32>.clear -> @nish.Map$str$i32.clear
+  local -55:14 i: i32 (let)
+  callee -55:30 YamlStream.count -> @nish.YamlStream.count
+  local -54:13 pair: i32 (const)
+  callee -54:25 YamlStream.child -> @nish.YamlStream.child
+  callee -53:12 YamlJsonLoader.isMergeKey -> @nish.YamlJsonLoader.isMergeKey
+  callee -53:28 YamlStream.key -> @nish.YamlStream.key
+  callee -53:49 YamlJsonLoader.addEntry -> @nish.YamlJsonLoader.addEntry
+  local -48:13 outer: i32 (const)
+  callee -47:7 YamlJsonLoader.newMergeStamp -> @nish.YamlJsonLoader.newMergeStamp
+  callee -46:7 YamlJsonLoader.markMerged -> @nish.YamlJsonLoader.markMerged
+  callee -45:11 YamlJsonLoader.mergeInto -> @nish.YamlJsonLoader.mergeInto
+  local -41:11 top: i32 (const)
+  local -40:11 o: i32 (const)
+  callee -40:26 JsonDocument.newObject -> @nish.JsonDocument.newObject
+  callee -38:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee -38:27 YamlStream.start -> @nish.YamlStream.start
+  callee -38:45 YamlStream.end -> @nish.YamlStream.end
+  local -36:11 ox: i32 (const)
+  callee -36:21 JsonDocument.index -> @nish.JsonDocument.index
+  callee -34:7 JsonDocument.reserve -> @nish.JsonDocument.reserve
+  local -32:11 keys: string[] (const)
+  local -32:30 entryPairs: i32[] (const)
+  local -32:42 values: i32[] (const)
   local -28:11 e: i32 (let)
   local -24:13 pair: i32 (const)
   local -23:13 valueNode: i32 (const)
@@ -10390,43 +10390,43 @@ function YamlJsonLoader.buildOwnMap(this: YamlJsonLoader, at: i32, pairs: i32, d
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.nullAt#0 nish.YamlJsonLoader.build#0 nish.YamlJsonLoader.storeKey#0 nish.YamlJsonLoader.tooMuchText#0 nish.YamlJsonLoader.fail#0 nish.YamlJsonLoader.keyRange#0
   stackSites=0 stackLocals=0
   local +0:11 stream: YamlStream (const)
-  local +1:11 doc: JsonDocument (const)
-  local +2:11 o: i32 (const)
-  callee +2:26 JsonDocument.newObject -> @nish.JsonDocument.newObject
-  callee +4:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +4:27 YamlStream.start -> @nish.YamlStream.start
-  callee +4:45 YamlStream.end -> @nish.YamlStream.end
-  local +6:11 ox: i32 (const)
-  callee +6:21 JsonDocument.index -> @nish.JsonDocument.index
-  callee +7:5 JsonDocument.reserve -> @nish.JsonDocument.reserve
-  local +10:11 kids: i32[] (const)
-  local +11:11 firsts: i32[] (const)
-  local +12:11 counts: i32[] (const)
-  local +13:11 first: i32 (const)
-  callee +13:24 yamlJsonAt -> @nish.yamlJsonAt
-  local +14:14 i: i32 (let)
-  local +15:13 pair: i32 (const)
-  callee +15:25 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
-  local +16:13 valueNode: i32 (const)
-  callee +16:30 yamlJsonAt -> @nish.yamlJsonAt
-  local +17:13 v: i32 (const)
-  callee +17:44 YamlJsonLoader.nullAt -> @nish.YamlJsonLoader.nullAt
-  callee +17:56 YamlStream.end -> @nish.YamlStream.end
-  callee +17:76 YamlJsonLoader.build -> @nish.YamlJsonLoader.build
-  local +21:13 keyNode: i32 (const)
-  callee +21:28 yamlJsonAt -> @nish.yamlJsonAt
-  local +22:13 keyAt: i32 (const)
-  local +23:13 slot: i32 (const)
-  callee +23:25 JsonDocument.append -> @nish.JsonDocument.append
-  callee +23:40 JsonDocument.index -> @nish.JsonDocument.index
-  callee +23:61 YamlJsonLoader.storeKey -> @nish.YamlJsonLoader.storeKey
-  callee +25:16 YamlJsonLoader.tooMuchText -> @nish.YamlJsonLoader.tooMuchText
-  callee +28:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
-  callee +28:32 YamlStream.start -> @nish.YamlStream.start
-  callee +28:52 YamlStream.end -> @nish.YamlStream.end
-  callee +30:11 YamlJsonLoader.keyRange -> @nish.YamlJsonLoader.keyRange
-  callee +30:31 YamlStream.start -> @nish.YamlStream.start
-  callee +30:54 YamlStream.end -> @nish.YamlStream.end
+  local +0:21 doc: JsonDocument (const)
+  local +1:11 o: i32 (const)
+  callee +1:26 JsonDocument.newObject -> @nish.JsonDocument.newObject
+  callee +3:14 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +3:27 YamlStream.start -> @nish.YamlStream.start
+  callee +3:45 YamlStream.end -> @nish.YamlStream.end
+  local +5:11 ox: i32 (const)
+  callee +5:21 JsonDocument.index -> @nish.JsonDocument.index
+  callee +6:5 JsonDocument.reserve -> @nish.JsonDocument.reserve
+  local +9:11 kids: i32[] (const)
+  local +9:19 firsts: i32[] (const)
+  local +9:27 counts: i32[] (const)
+  local +10:11 first: i32 (const)
+  callee +10:24 yamlJsonAt -> @nish.yamlJsonAt
+  local +11:14 i: i32 (let)
+  local +12:13 pair: i32 (const)
+  callee +12:25 yamlJsonAtPlus -> @nish.yamlJsonAtPlus
+  local +13:13 valueNode: i32 (const)
+  callee +13:30 yamlJsonAt -> @nish.yamlJsonAt
+  local +14:13 v: i32 (const)
+  callee +14:44 YamlJsonLoader.nullAt -> @nish.YamlJsonLoader.nullAt
+  callee +14:56 YamlStream.end -> @nish.YamlStream.end
+  callee +14:76 YamlJsonLoader.build -> @nish.YamlJsonLoader.build
+  local +18:13 keyNode: i32 (const)
+  callee +18:28 yamlJsonAt -> @nish.yamlJsonAt
+  local +19:13 keyAt: i32 (const)
+  local +20:13 slot: i32 (const)
+  callee +20:25 JsonDocument.append -> @nish.JsonDocument.append
+  callee +20:40 JsonDocument.index -> @nish.JsonDocument.index
+  callee +20:61 YamlJsonLoader.storeKey -> @nish.YamlJsonLoader.storeKey
+  callee +22:16 YamlJsonLoader.tooMuchText -> @nish.YamlJsonLoader.tooMuchText
+  callee +25:16 YamlJsonLoader.fail -> @nish.YamlJsonLoader.fail
+  callee +25:32 YamlStream.start -> @nish.YamlStream.start
+  callee +25:52 YamlStream.end -> @nish.YamlStream.end
+  callee +27:11 YamlJsonLoader.keyRange -> @nish.YamlJsonLoader.keyRange
+  callee +27:31 YamlStream.start -> @nish.YamlStream.start
+  callee +27:54 YamlStream.end -> @nish.YamlStream.end
 function YamlJsonLoader.keyRange(this: YamlJsonLoader, slot: i32, start: i32, end: i32): i32 -> @nish.YamlJsonLoader.keyRange [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.YamlJsonLoader.fail
@@ -10509,8 +10509,8 @@ function YamlJsonLoader.spendMerges(this: YamlJsonLoader, n: i32): boolean -> @n
   sharedWrite: +0:7
   pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -6:11 nodes: i32 (const)
-  local -5:11 room: i32 (const)
+  local -5:11 nodes: i32 (const)
+  local -5:32 room: i32 (const)
   local +3:11 rest: i32 (const)
 function YamlJsonLoader.newMergeStamp(this: YamlJsonLoader): void -> @nish.YamlJsonLoader.newMergeStamp [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -10556,12 +10556,12 @@ function YamlJsonLoader.addEntry(this: YamlJsonLoader, base: i32, pair: i32, own
   local -2:13 values: i32[] (const)
   callee +0:25 YamlStream.value -> @nish.YamlStream.value
   local +4:11 e: i32 (const)
-  local +5:11 keys: string[] (const)
-  local +6:11 pairs: i32[] (const)
-  local +7:11 values: i32[] (const)
-  callee +11:19 YamlStream.value -> @nish.YamlStream.value
-  callee +17:19 YamlStream.value -> @nish.YamlStream.value
-  callee +21:7 Map<string, i32>.set -> @nish.Map$str$i32.set
+  local +4:26 keys: string[] (const)
+  local +4:43 pairs: i32[] (const)
+  local +4:62 values: i32[] (const)
+  callee +8:19 YamlStream.value -> @nish.YamlStream.value
+  callee +14:19 YamlStream.value -> @nish.YamlStream.value
+  callee +18:7 Map<string, i32>.set -> @nish.Map$str$i32.set
 function YamlJsonLoader.findEntry(this: YamlJsonLoader, base: i32, key: string): i32 -> @nish.YamlJsonLoader.findEntry [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: base key

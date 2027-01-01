@@ -168,11 +168,11 @@ function dnsAddSearch(b: u8[], from: i32, to: i32, config: DnsConfig): void -> @
   pointer b: size=0 writesThrough=false captured=false
   pointer config: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -19:7 n: i32 (let)
-  local -18:9 lastByte: i32 (const)
-  local -14:9 search: u8[] (const)
-  local -13:9 starts: i32[] (const)
-  local -12:9 lengths: i32[] (const)
+  local -17:7 n: i32 (let)
+  local -16:9 lastByte: i32 (const)
+  local -12:9 search: u8[] (const)
+  local -12:19 starts: i32[] (const)
+  local -12:40 lengths: i32[] (const)
   local -11:9 size: i32 (const)
   local -10:9 count: i32 (const)
   local -5:7 used: i32 (let)
@@ -249,15 +249,15 @@ function dnsAddHostName(b: u8[], from: i32, to: i32, entry: i32, hosts: DnsHosts
   pointer b: size=0 writesThrough=false captured=false
   pointer hosts: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -23:7 n: i32 (let)
-  local -22:9 lastByte: i32 (const)
-  local -18:9 names: u8[] (const)
-  local -17:9 starts: i32[] (const)
-  local -16:9 lengths: i32[] (const)
-  local -15:9 entries: i32[] (const)
-  local -14:9 size: i32 (const)
-  local -11:9 count: i32 (const)
-  local -10:9 used: i32 (const)
+  local -19:7 n: i32 (let)
+  local -18:9 lastByte: i32 (const)
+  local -14:9 names: u8[] (const)
+  local -14:18 starts: i32[] (const)
+  local -14:37 lengths: i32[] (const)
+  local -14:58 entries: i32[] (const)
+  local -13:9 size: i32 (const)
+  local -10:9 count: i32 (const)
+  local -10:29 used: i32 (const)
   callee +0:26 dnsCount -> @nish.dnsCount
   callee +10:26 dnsCount -> @nish.dnsCount
   local +13:7 p: i32 (let)
@@ -305,13 +305,13 @@ function dnsHostsFind(hosts: DnsHosts, name: string, qtype: i32, port: i32, out:
   pointer hosts: size=72 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.setU16BE#0
   stackSites=0 stackLocals=0
-  local -77:7 n: i32 (let)
-  local -73:9 addresses: u8[] (const)
-  local -72:9 names: u8[] (const)
-  local -71:9 starts: i32[] (const)
-  local -70:9 lengths: i32[] (const)
-  local -69:9 entries: i32[] (const)
-  local -68:9 count: i32 (const)
+  local -79:7 n: i32 (let)
+  local -75:9 addresses: u8[] (const)
+  local -73:5 names: u8[] (const)
+  local -72:5 starts: i32[] (const)
+  local -71:5 lengths: i32[] (const)
+  local -70:5 entries: i32[] (const)
+  local -69:5 count: i32 (const)
   local -67:9 wantV4: boolean (const)
   local -66:7 found: i32 (let)
   local -65:7 last: i32 (let)
@@ -1037,9 +1037,9 @@ function dnsKeepAddress(msg: u8[], at: i32, size: i32, port: i32, ttl: i32, repl
   pointer msg: size=0 writesThrough=false captured=false
   pointer reply: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -14:9 count: i32 (const)
-  local -5:9 addresses: u8[] (const)
-  local -4:9 ttls: i32[] (const)
+  local -13:9 count: i32 (const)
+  local -4:9 addresses: u8[] (const)
+  local -4:22 ttls: i32[] (const)
   local +1:9 base: i32 (const)
   local +2:9 lead: i32 (const)
   local +3:7 k: i32 (let)

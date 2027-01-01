@@ -137,8 +137,8 @@ function ProtoReader.varint(this: ProtoReader): u64 -> @nish.ProtoReader.varint 
   calls: nish.ProtoReader.fail
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.ProtoReader.fail#0 nish.ProtoReader.fail#0 nish.ProtoReader.fail#0
   stackSites=0 stackLocals=0
-  local -14:11 buf: readonly u8[] (const)
-  local -13:11 end: i32 (const)
+  local -13:11 buf: readonly u8[] (const)
+  local -13:18 end: i32 (const)
   local -12:9 p: i32 (let)
   local -11:9 result: u64 (let)
   local -10:9 shift: u64 (let)
@@ -164,8 +164,8 @@ function ProtoReader.fixed(this: ProtoReader, count: i32): u64 -> @nish.ProtoRea
   calls: nish.ProtoReader.fail
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.ProtoReader.fail#0
   stackSites=0 stackLocals=0
-  local -12:11 buf: readonly u8[] (const)
-  local -11:11 end: i32 (const)
+  local -11:11 buf: readonly u8[] (const)
+  local -11:18 end: i32 (const)
   local -10:9 p: i32 (let)
   local -9:9 v: u64 (let)
   local -8:14 i: i32 (let)
@@ -324,11 +324,11 @@ function ProtoReader.enter(this: ProtoReader): boolean -> @nish.ProtoReader.ente
   calls: nish.ProtoReader.fail nish.ProtoReader.length nish.ProtoReader.pass nish.ProtoReader.take
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.ProtoReader.take#0 nish.ProtoReader.length#0 nish.ProtoReader.fail#0 nish.ProtoReader.pass#0
   stackSites=0 stackLocals=0
-  callee -13:10 ProtoReader.take -> @nish.ProtoReader.take
-  local -10:11 n: i32 (const)
-  callee -10:20 ProtoReader.length -> @nish.ProtoReader.length
-  local -6:11 ends: i32[] (const)
-  local -5:11 d: i32 (const)
+  callee -12:10 ProtoReader.take -> @nish.ProtoReader.take
+  local -9:11 n: i32 (const)
+  callee -9:20 ProtoReader.length -> @nish.ProtoReader.length
+  local -5:11 ends: i32[] (const)
+  local -5:19 d: i32 (const)
   callee -3:7 ProtoReader.fail -> @nish.ProtoReader.fail
   callee +3:5 ProtoReader.pass -> @nish.ProtoReader.pass
 function ProtoReader.enterPacked(this: ProtoReader, wireType: i32): boolean -> @nish.ProtoReader.enterPacked [exported method]
@@ -354,8 +354,8 @@ function ProtoReader.leave(this: ProtoReader): boolean -> @nish.ProtoReader.leav
   calls: nish.ProtoReader.fail nish.ProtoReader.more nish.ProtoReader.next nish.ProtoReader.skip
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.ProtoReader.fail#0 nish.ProtoReader.more#0 nish.ProtoReader.skip#0 nish.ProtoReader.next#0 nish.ProtoReader.skip#0
   stackSites=0 stackLocals=0
-  local -20:11 ends: i32[] (const)
-  local -19:11 d: i32 (const)
+  local -19:11 ends: i32[] (const)
+  local -19:19 d: i32 (const)
   callee -17:7 ProtoReader.fail -> @nish.ProtoReader.fail
   callee -13:14 ProtoReader.more -> @nish.ProtoReader.more
   callee -12:9 ProtoReader.skip -> @nish.ProtoReader.skip
@@ -382,8 +382,8 @@ function ProtoWriter.put(this: ProtoWriter, b: u8): void -> @nish.ProtoWriter.pu
   calls: nish_array_grow
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -4:11 buf: u8[] (const)
-  local -3:11 e: i32 (const)
+  local -3:11 buf: u8[] (const)
+  local -3:18 e: i32 (const)
 function ProtoWriter.poke(this: ProtoWriter, at: i32, b: u8): void -> @nish.ProtoWriter.poke [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -557,17 +557,17 @@ function ProtoWriter.beginMessage(this: ProtoWriter, field: i32): void -> @nish.
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.ProtoWriter.tag#0 nish.ProtoWriter.put#0
   stackSites=0 stackLocals=0
   local +2:11 starts: i32[] (const)
-  local +3:11 d: i32 (const)
-  callee +4:9 ProtoWriter.tag -> @nish.ProtoWriter.tag
-  callee +9:7 ProtoWriter.put -> @nish.ProtoWriter.put
+  local +2:21 d: i32 (const)
+  callee +3:9 ProtoWriter.tag -> @nish.ProtoWriter.tag
+  callee +8:7 ProtoWriter.put -> @nish.ProtoWriter.put
 function ProtoWriter.endMessage(this: ProtoWriter): void -> @nish.ProtoWriter.endMessage [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.ProtoWriter.poke nish.ProtoWriter.put nish.varintSize
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.ProtoWriter.put#0 nish.ProtoWriter.poke#0 nish.ProtoWriter.poke#0
   stackSites=0 stackLocals=0
-  local -3:11 starts: i32[] (const)
-  local -2:11 d: i32 (const)
+  local -2:11 starts: i32[] (const)
+  local -2:21 d: i32 (const)
   local +3:11 top: i32 (const)
   local +5:11 at: i32 (const)
   local +7:11 n: i32 (const)

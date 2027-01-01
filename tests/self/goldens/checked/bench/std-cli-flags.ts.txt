@@ -369,8 +369,8 @@ function ParsedFlags.usageLine(this: ParsedFlags): string -> @nish.ParsedFlags.u
   pointer this: size=104 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 table: FlagTable (const)
-  local +1:11 c: CommandSpec | null (const)
-  local +3:13 shape: string (const)
+  local +0:20 c: CommandSpec | null (const)
+  local +2:13 shape: string (const)
 function ParsedFlags.usageError(this: ParsedFlags): string -> @nish.ParsedFlags.usageError [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.ParsedFlags.usageLine nish_str_concat

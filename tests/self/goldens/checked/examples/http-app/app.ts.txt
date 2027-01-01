@@ -145,53 +145,53 @@ function App.dispatch(this: App, req: HttpRequest): i32 -> @App.dispatch [export
   callee +20:9 logRefusal -> @logRefusal
   callee +20:28 HttpHandler.trySendJson -> @nish.HttpHandler.trySendJson
   local +24:15 body: u8[] (const)
-  local +25:15 end: i32 (const)
-  local +26:15 text: string | null (const)
-  callee +27:51 jsonField -> @nish.jsonField
-  callee +29:11 logRefusal -> @logRefusal
-  callee +32:13 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
-  local +41:15 id: i32 (const)
-  callee +41:25 Notes.add -> @Notes.add
-  callee +43:11 logRefusal -> @logRefusal
-  callee +46:13 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
-  callee +55:9 writeNote -> @writeNote
-  callee +55:19 HttpHandler.json -> @nish.HttpHandler.json
-  callee +56:9 logRefusal -> @logRefusal
-  callee +56:28 HttpHandler.trySendJson -> @nish.HttpHandler.trySendJson
-  local +62:15 id: Result<i32, string> (const)
-  callee +62:41 HttpRequest.tryParamDecimal -> @nish.HttpRequest.tryParamDecimal
-  callee +64:18 routeFault -> @routeFault
-  local +66:15 at: i32 (const)
-  callee +66:25 Notes.find -> @Notes.find
-  callee +68:11 logRefusal -> @logRefusal
-  callee +68:30 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
-  callee +71:9 writeNote -> @writeNote
-  callee +71:19 HttpHandler.json -> @nish.HttpHandler.json
-  callee +72:9 logRefusal -> @logRefusal
-  callee +72:28 HttpHandler.trySendJson -> @nish.HttpHandler.trySendJson
-  local +76:15 id: Result<i32, string> (const)
-  callee +76:41 HttpRequest.tryParamDecimal -> @nish.HttpRequest.tryParamDecimal
-  callee +78:18 routeFault -> @routeFault
-  callee +80:14 Notes.remove -> @Notes.remove
-  callee +81:11 logRefusal -> @logRefusal
-  callee +81:30 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
-  callee +84:9 logRefusal -> @logRefusal
-  callee +84:28 HttpHandler.tryEmpty -> @nish.HttpHandler.tryEmpty
-  local +88:15 files: StaticFiles | null (const)
-  local +90:15 start: Result<i32, string> (const)
-  callee +90:44 HttpRequest.tryParamStart -> @nish.HttpRequest.tryParamStart
-  callee +92:18 routeFault -> @routeFault
-  local +94:15 end: Result<i32, string> (const)
-  callee +94:42 HttpRequest.tryParamEnd -> @nish.HttpRequest.tryParamEnd
-  callee +96:18 routeFault -> @routeFault
-  local +100:17 served: Result<i32, string> (const)
-  callee +100:47 StaticFiles.tryServeHandler -> @nish.StaticFiles.tryServeHandler
-  callee +102:13 logRefusal -> @logRefusal
-  callee +109:9 logRefusal -> @logRefusal
-  callee +109:28 HttpHandler.tryRefuse -> @nish.HttpHandler.tryRefuse
-  local +114:15 status: i32 (const)
-  callee +115:9 logRefusal -> @logRefusal
-  callee +115:28 HttpHandler.tryRefuse -> @nish.HttpHandler.tryRefuse
+  local +24:23 end: i32 (const)
+  local +25:15 text: string | null (const)
+  callee +26:51 jsonField -> @nish.jsonField
+  callee +28:11 logRefusal -> @logRefusal
+  callee +31:13 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
+  local +40:15 id: i32 (const)
+  callee +40:25 Notes.add -> @Notes.add
+  callee +42:11 logRefusal -> @logRefusal
+  callee +45:13 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
+  callee +54:9 writeNote -> @writeNote
+  callee +54:19 HttpHandler.json -> @nish.HttpHandler.json
+  callee +55:9 logRefusal -> @logRefusal
+  callee +55:28 HttpHandler.trySendJson -> @nish.HttpHandler.trySendJson
+  local +61:15 id: Result<i32, string> (const)
+  callee +61:41 HttpRequest.tryParamDecimal -> @nish.HttpRequest.tryParamDecimal
+  callee +63:18 routeFault -> @routeFault
+  local +65:15 at: i32 (const)
+  callee +65:25 Notes.find -> @Notes.find
+  callee +67:11 logRefusal -> @logRefusal
+  callee +67:30 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
+  callee +70:9 writeNote -> @writeNote
+  callee +70:19 HttpHandler.json -> @nish.HttpHandler.json
+  callee +71:9 logRefusal -> @logRefusal
+  callee +71:28 HttpHandler.trySendJson -> @nish.HttpHandler.trySendJson
+  local +75:15 id: Result<i32, string> (const)
+  callee +75:41 HttpRequest.tryParamDecimal -> @nish.HttpRequest.tryParamDecimal
+  callee +77:18 routeFault -> @routeFault
+  callee +79:14 Notes.remove -> @Notes.remove
+  callee +80:11 logRefusal -> @logRefusal
+  callee +80:30 HttpHandler.tryProblem -> @nish.HttpHandler.tryProblem
+  callee +83:9 logRefusal -> @logRefusal
+  callee +83:28 HttpHandler.tryEmpty -> @nish.HttpHandler.tryEmpty
+  local +87:15 files: StaticFiles | null (const)
+  local +89:15 start: Result<i32, string> (const)
+  callee +89:44 HttpRequest.tryParamStart -> @nish.HttpRequest.tryParamStart
+  callee +91:18 routeFault -> @routeFault
+  local +93:15 end: Result<i32, string> (const)
+  callee +93:42 HttpRequest.tryParamEnd -> @nish.HttpRequest.tryParamEnd
+  callee +95:18 routeFault -> @routeFault
+  local +99:17 served: Result<i32, string> (const)
+  callee +99:47 StaticFiles.tryServeHandler -> @nish.StaticFiles.tryServeHandler
+  callee +101:13 logRefusal -> @logRefusal
+  callee +108:9 logRefusal -> @logRefusal
+  callee +108:28 HttpHandler.tryRefuse -> @nish.HttpHandler.tryRefuse
+  local +113:15 status: i32 (const)
+  callee +114:9 logRefusal -> @logRefusal
+  callee +114:28 HttpHandler.tryRefuse -> @nish.HttpHandler.tryRefuse
 function serveTurn(app: App, timeoutMs: i32): void -> @serveTurn [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.wait

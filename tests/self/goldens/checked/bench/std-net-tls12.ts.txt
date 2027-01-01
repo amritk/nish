@@ -1874,39 +1874,39 @@ function pbkdf2HmacSha256Exposed(password: u8[], request: Pbkdf2Request): u8[] |
   pointer request: size=16 writesThrough=false captured=false
   stackSites=3 stackLocals=3
   local +0:9 salt: u8[] (const)
-  local +1:9 iterations: i32 (const)
-  local +2:9 length: i32 (const)
-  local +10:9 keyedInner: Sha256 (const)
-  callee +10:22 new Sha256 -> @nish.Sha256.constructor
-  local +11:9 keyedOuter: Sha256 (const)
-  callee +11:22 new Sha256 -> @nish.Sha256.constructor
-  callee +12:3 hmacKeySha256 -> @nish.hmacKeySha256
-  local +13:9 work: Sha256 (const)
-  callee +13:16 new Sha256 -> @nish.Sha256.constructor
-  local +14:9 u: u8[] (const)
-  local +15:9 t: u8[] (const)
-  local +16:9 index: u8[] (const)
-  local +17:9 dk: u8[] (const)
-  local +20:7 block: u32 (let)
-  local +21:7 done: i32 (let)
-  local +24:9 shift: u32 (let)
-  local +25:14 b: i32 (let)
-  callee +29:5 hmacCopySha256 -> @nish.hmacCopySha256
-  callee +30:5 Sha256.update -> @nish.Sha256.update
-  callee +31:5 Sha256.update -> @nish.Sha256.update
-  callee +32:5 pbkdf2Finish -> @nish.pbkdf2Finish
-  local +33:14 j: i32 (let)
-  local +37:14 c: i32 (let)
-  callee +38:7 hmacCopySha256 -> @nish.hmacCopySha256
-  callee +39:7 Sha256.update -> @nish.Sha256.update
-  callee +40:7 pbkdf2Finish -> @nish.pbkdf2Finish
-  local +41:16 j: i32 (let)
-  local +47:11 j: i32 (let)
-  callee +56:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +57:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +0:17 iterations: i32 (const)
+  local +0:29 length: i32 (const)
+  local +8:9 keyedInner: Sha256 (const)
+  callee +8:22 new Sha256 -> @nish.Sha256.constructor
+  local +9:9 keyedOuter: Sha256 (const)
+  callee +9:22 new Sha256 -> @nish.Sha256.constructor
+  callee +10:3 hmacKeySha256 -> @nish.hmacKeySha256
+  local +11:9 work: Sha256 (const)
+  callee +11:16 new Sha256 -> @nish.Sha256.constructor
+  local +12:9 u: u8[] (const)
+  local +13:9 t: u8[] (const)
+  local +14:9 index: u8[] (const)
+  local +15:9 dk: u8[] (const)
+  local +18:7 block: u32 (let)
+  local +19:7 done: i32 (let)
+  local +22:9 shift: u32 (let)
+  local +23:14 b: i32 (let)
+  callee +27:5 hmacCopySha256 -> @nish.hmacCopySha256
+  callee +28:5 Sha256.update -> @nish.Sha256.update
+  callee +29:5 Sha256.update -> @nish.Sha256.update
+  callee +30:5 pbkdf2Finish -> @nish.pbkdf2Finish
+  local +31:14 j: i32 (let)
+  local +35:14 c: i32 (let)
+  callee +36:7 hmacCopySha256 -> @nish.hmacCopySha256
+  callee +37:7 Sha256.update -> @nish.Sha256.update
+  callee +38:7 pbkdf2Finish -> @nish.pbkdf2Finish
+  local +39:16 j: i32 (let)
+  local +45:11 j: i32 (let)
+  callee +54:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +55:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +56:3 hmacWipeSha256 -> @nish.hmacWipeSha256
+  callee +57:3 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +58:3 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +59:3 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +60:3 hmacWipeSha256 -> @nish.hmacWipeSha256
 function pbkdf2HmacSha256(password: Secret<u8[]>, salt: u8[], iterations: i32, length: i32): Secret<u8[]> | null -> @nish.pbkdf2HmacSha256 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.exposeWith$arr.u8$$Pbkdf2Request$opt.arr.u8$fn.28.nish.pbkdf2HmacSha256Exposed
@@ -2049,34 +2049,34 @@ function hmacKeyedTag(key: HmacKey, data: u8[], off: i32, len: i32): u8[] -> @ni
   local +0:9 mid: u64[] (const)
   callee +0:22 expose<u64[], u64[], hmacCopyWords> -> @nish.expose$arr.u64$arr.u64$fn.18.nish.hmacCopyWords
   local +2:11 inner: Sha256 (const)
-  local +3:11 outer: Sha256 (const)
+  local +2:30 outer: Sha256 (const)
+  callee +3:5 hmacResume256 -> @nish.hmacResume256
   callee +4:5 hmacResume256 -> @nish.hmacResume256
-  callee +5:5 hmacResume256 -> @nish.hmacResume256
-  callee +6:5 wipe<u64[]> -> @nish.wipe$arr.u64
-  callee +7:5 Sha256.update -> @nish.Sha256.update
-  local +8:11 digest: u8[] (const)
-  callee +8:26 Sha256.digest -> @nish.Sha256.digest
-  callee +9:5 Sha256.update -> @nish.Sha256.update
-  local +10:11 tag: u8[] (const)
-  callee +10:23 Sha256.digest -> @nish.Sha256.digest
-  callee +11:5 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +5:5 wipe<u64[]> -> @nish.wipe$arr.u64
+  callee +6:5 Sha256.update -> @nish.Sha256.update
+  local +7:11 digest: u8[] (const)
+  callee +7:26 Sha256.digest -> @nish.Sha256.digest
+  callee +8:5 Sha256.update -> @nish.Sha256.update
+  local +9:11 tag: u8[] (const)
+  callee +9:23 Sha256.digest -> @nish.Sha256.digest
+  callee +10:5 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +11:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +12:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +13:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  local +16:9 size: i32 (const)
-  local +17:9 inner: Sha512 (const)
-  local +18:9 outer: Sha512 (const)
-  callee +19:3 hmacResume512 -> @nish.hmacResume512
-  callee +20:3 hmacResume512 -> @nish.hmacResume512
-  callee +21:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  local +15:9 size: i32 (const)
+  local +16:9 inner: Sha512 (const)
+  local +16:28 outer: Sha512 (const)
+  callee +17:3 hmacResume512 -> @nish.hmacResume512
+  callee +18:3 hmacResume512 -> @nish.hmacResume512
+  callee +19:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  callee +20:3 Sha512.update -> @nish.Sha512.update
+  local +21:9 digest: u8[] (const)
+  callee +21:24 Sha512.digest -> @nish.Sha512.digest
   callee +22:3 Sha512.update -> @nish.Sha512.update
-  local +23:9 digest: u8[] (const)
-  callee +23:24 Sha512.digest -> @nish.Sha512.digest
-  callee +24:3 Sha512.update -> @nish.Sha512.update
-  local +25:9 tag: u8[] (const)
-  callee +25:21 Sha512.digest -> @nish.Sha512.digest
-  callee +26:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +27:3 hmacWipeSha512 -> @nish.hmacWipeSha512
-  callee +28:3 hmacWipeSha512 -> @nish.hmacWipeSha512
+  local +23:9 tag: u8[] (const)
+  callee +23:21 Sha512.digest -> @nish.Sha512.digest
+  callee +24:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +25:3 hmacWipeSha512 -> @nish.hmacWipeSha512
+  callee +26:3 hmacWipeSha512 -> @nish.hmacWipeSha512
 function hmacKeyedInto(key: HmacKey, data: u8[], off: i32, len: i32, out: u8[], at: i32): boolean -> @nish.hmacKeyedInto [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -3377,7 +3377,7 @@ function TlsRecordReader.space(this: TlsRecordReader): i32 -> @nish.TlsRecordRea
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 start: i32 (const)
-  local +1:11 end: i32 (const)
+  local +0:20 end: i32 (const)
 function TlsRecordReader.push(this: TlsRecordReader, data: u8[], off: i32, len: i32): i32 -> @nish.TlsRecordReader.push [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3405,18 +3405,18 @@ function TlsRecordReader.next(this: TlsRecordReader): i32 -> @nish.TlsRecordRead
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 start: i32 (const)
-  local +1:11 end: i32 (const)
-  local +6:11 avail: i32 (const)
-  local +7:11 length: i32 (const)
-  callee +7:25 tlsRecordLength -> @nish.tlsRecordLength
+  local +0:20 end: i32 (const)
+  local +5:11 avail: i32 (const)
+  local +6:11 length: i32 (const)
+  callee +6:25 tlsRecordLength -> @nish.tlsRecordLength
 function TlsRecordReader.consume(this: TlsRecordReader, n: i32): void -> @nish.TlsRecordReader.consume [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -14:11 start: i32 (const)
-  local -13:11 end: i32 (const)
+  local -13:11 start: i32 (const)
+  local -13:20 end: i32 (const)
   local -8:11 held: i32 (const)
   local -7:9 take: i32 (let)
   local -2:11 at: i32 (const)
@@ -3655,8 +3655,8 @@ function BufferPool.tryTake(this: BufferPool): u8[] | null -> @nish.BufferPool.t
   local -5:11 count: i32 (const)
   local -1:13 buf: u8[] (const)
   local +5:11 made: i32 (const)
-  local +6:11 ceiling: i32 (const)
-  local +7:11 size: i32 (const)
+  local +5:19 ceiling: i32 (const)
+  local +5:28 size: i32 (const)
 function BufferPool.give(this: BufferPool, buf: u8[], used: i32): boolean -> @nish.BufferPool.give [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4173,10 +4173,10 @@ function expandKeyBody(key: u8[], out: AesKey): boolean -> @nish.expandKeyBody
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.aesScheduleInto#0
   pointer out: size=24 writesThrough=true captured=false passedTo=nish.aesEncryptOne#0
   stackSites=0 stackLocals=0
-  local -12:9 length: i32 (const)
-  local -8:9 rounds: i32 (const)
-  local -7:9 roundKeys: u64[] (const)
-  local -6:9 hash: u64[] (const)
+  local -11:9 length: i32 (const)
+  local -7:9 rounds: i32 (const)
+  local -6:9 roundKeys: u64[] (const)
+  local -6:22 hash: u64[] (const)
   local -5:9 words: i32 (const)
   callee -1:3 aesScheduleInto -> @nish.aesScheduleInto
   local +1:9 h: u8[] (const)
@@ -4650,20 +4650,20 @@ function poly1305Block(h: u64[], r: u64[], m: u8[], at: i32, high: u64): void ->
   pointer r: size=0 writesThrough=false captured=false
   pointer m: size=0 writesThrough=false captured=false passedTo=nish.poly1305Le64#0 nish.poly1305Le64#0
   stackSites=0 stackLocals=0
-  local -33:9 lo: u64 (const)
-  callee -33:19 poly1305Le64 -> @nish.poly1305Le64
-  local -32:9 hi: u64 (const)
-  callee -32:19 poly1305Le64 -> @nish.poly1305Le64
-  local -31:9 h0: u64 (const)
-  local -30:9 h1: u64 (const)
-  local -29:9 h2: u64 (const)
-  local -28:9 h3: u64 (const)
-  local -27:9 h4: u64 (const)
-  local -25:9 r0: u64 (const)
-  local -24:9 r1: u64 (const)
-  local -23:9 r2: u64 (const)
-  local -22:9 r3: u64 (const)
-  local -21:9 r4: u64 (const)
+  local -29:9 lo: u64 (const)
+  callee -29:19 poly1305Le64 -> @nish.poly1305Le64
+  local -28:9 hi: u64 (const)
+  callee -28:19 poly1305Le64 -> @nish.poly1305Le64
+  local -27:9 h0: u64 (const)
+  local -26:9 h1: u64 (const)
+  local -25:9 h2: u64 (const)
+  local -24:9 h3: u64 (const)
+  local -23:9 h4: u64 (const)
+  local -21:9 r0: u64 (const)
+  local -21:14 r1: u64 (const)
+  local -21:18 r2: u64 (const)
+  local -21:22 r3: u64 (const)
+  local -21:26 r4: u64 (const)
   local -18:9 s1: u64 (const)
   local -17:9 s2: u64 (const)
   local -16:9 s3: u64 (const)
@@ -5213,11 +5213,11 @@ function tlsReadVector(r: TlsReader, width: i32, min: i32, max: i32): i32 -> @ni
   calls: nish.tlsReadU8
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadU8#0
   stackSites=0 stackLocals=0
-  local -20:7 n: i32 (let)
-  local -19:12 k: i32 (let)
-  callee -18:20 tlsReadU8 -> @nish.tlsReadU8
-  local -16:9 at: i32 (const)
-  local -15:9 end: i32 (const)
+  local -19:7 n: i32 (let)
+  local -18:12 k: i32 (let)
+  callee -17:20 tlsReadU8 -> @nish.tlsReadU8
+  local -15:9 at: i32 (const)
+  local -15:15 end: i32 (const)
 function tlsReadList(r: TlsReader, listEnd: i32): i32 -> @nish.tlsReadList
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

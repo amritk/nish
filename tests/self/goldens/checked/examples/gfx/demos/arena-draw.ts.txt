@@ -360,10 +360,10 @@ function hud(batch: SpriteBatch, font: Sprite, atlas: Sprite): void -> @hud
   pointer font: size=144 writesThrough=true captured=false passedTo=drawText#1 drawNumber#1 drawText#1 drawNumber#1 drawText#1 drawNumber#1 drawText#1 drawText#1 drawText#1 drawText#1 drawText#1 drawText#1
   pointer atlas: size=144 writesThrough=true captured=false passedTo=shape#1 stick#1 stick#1
   stackSites=0 stackLocals=0
-  callee -4:3 SpriteBatch.overlay -> @nish.SpriteBatch.overlay
-  local -3:9 cam: Camera2D (const)
-  local -2:9 w: f64 (const)
-  local -1:9 h: f64 (const)
+  callee -3:3 SpriteBatch.overlay -> @nish.SpriteBatch.overlay
+  local -2:9 cam: Camera2D (const)
+  local -1:9 w: f64 (const)
+  local -1:25 h: f64 (const)
   local +3:9 unit: f64 (const)
   callee +3:21 arenaHudUnit -> @arenaHudUnit
   local +4:9 line: f64 (const)
