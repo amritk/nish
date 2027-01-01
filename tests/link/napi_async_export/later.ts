@@ -81,6 +81,23 @@ export const both = async (ms: i32): Promise<f64> => {
   return a + b
 }
 
+/** So many tasks at once that they fill several of the executor's blocks: how many of them ran. */
+export const crowd = async (count: i32): Promise<f64> => {
+  const into: u8[] = []
+  for (let i = 0; i < count; i++) {
+    into.push(0)
+  }
+  for (let i = 0; i < count; i++) {
+    spawn(mark(into, i, 1))
+  }
+  await sleep(20)
+  let ran: f64 = 0
+  for (const x of into) {
+    ran = ran + (x === 7 ? 1 : 0)
+  }
+  return ran
+}
+
 const put = async (fd: i32, byte: u8, ms: i32): Promise<void> => {
   await sleep(ms)
   const one: u8[] = [byte]

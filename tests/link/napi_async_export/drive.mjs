@@ -11,6 +11,10 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 const require = createRequire(import.meta.url)
 const file = isMainThread ? path.resolve(process.argv[2]) : workerData
 const addon = require(file)
+// Loaded again in one environment, as a test runner that clears the cache does:
+// the addon's init runs again, and must not register its cleanup twice.
+delete require.cache[file]
+const again = require(file)
 
 const say = (name, value) => console.log(`${name}: ${JSON.stringify(value)}`)
 const plain = (value) => (value instanceof Uint8Array ? [...value] : value)
@@ -19,6 +23,8 @@ const plain = (value) => (value instanceof Uint8Array ? [...value] : value)
 const descriptors = () => (fs.existsSync("/proc/self/fd") ? fs.readdirSync("/proc/self/fd").length : 0)
 
 if (isMainThread) {
+  say("loaded twice", again !== addon && again.tagged(1, 0))
+
   // Every shape of answer, on this thread and on a pool thread.
   const calls = [
     ["later", Uint8Array.from([1, 2, 255])],
@@ -68,7 +74,8 @@ if (isMainThread) {
   }
   say("300 more on the same threads", right)
 
-  // A thread that ran a loop and ended keeps no descriptor open.
+  // A thread that ran a loop and ended keeps no descriptor open, and not the
+  // blocks its tasks were in: some 55 MB for the twenty workers when they are left behind.
   const work = () =>
     new Promise((resolve, reject) => {
       const worker = new Worker(new URL(import.meta.url), { workerData: file })
@@ -81,10 +88,13 @@ if (isMainThread) {
     })
   say("a worker's own calls", await work())
   const before = descriptors()
+  const held = process.memoryUsage.rss()
   for (let i = 0; i < 20; i++) {
     await work()
   }
+  const grown = process.memoryUsage.rss() - held
   say("descriptors kept by 20 ended workers", Math.max(0, descriptors() - before))
+  say("under 25 MB kept by them", grown < 25 * 1024 * 1024 || grown)
 } else {
-  parentPort.postMessage([addon.tagged(3, 1), addon.trail("w", 1), addon.received(9, 1)])
+  parentPort.postMessage([addon.tagged(3, 1), addon.trail("w", 1), addon.received(9, 1), addon.crowd(20000)])
 }

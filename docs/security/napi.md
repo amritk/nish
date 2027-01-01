@@ -82,7 +82,9 @@ left that could read it.
 
 The executor's own tables and its poller belong to the
 thread, not to the call. `nish_napi_end_async` releases them when the Node
-environment of the thread that loaded the addon ends. A pool thread has no
+environment of the thread that loaded the addon ends. The shim registers it once
+however often that environment loads the addon, because Node aborts on a hook it
+already has. A pool thread has no
 environment and keeps them (ASYNC-30 in [`async.md`](async.md)).
 
 ## Findings

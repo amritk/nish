@@ -3,7 +3,7 @@
 // writes the shim; `tests/suite/cli.js` holds the addon to them through
 // drive.mjs. `drained` shows what an await does not do: the tasks it spawned
 // are still waiting when it answers, as only the addon's entry runs them first.
-import { both, drained, half, later, nested, rest, quick, received, tagged, trail } from "./later"
+import { both, crowd, drained, half, later, nested, rest, quick, received, tagged, trail } from "./later"
 
 const show = (xs: u8[]): string => {
   const parts: string[] = []
@@ -38,6 +38,8 @@ export const main = async (): Promise<i32> => {
   console.log(show(copy))
   const pair = await both(1)
   console.log(`${pair}`)
+  const ran = await crowd(2000)
+  console.log(`${ran}`)
   const byte = await received(200, 1)
   console.log(`${byte}`)
   return 0

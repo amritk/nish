@@ -1794,13 +1794,17 @@ export const generateNapiShim = (
     runsTasks = runsTasks || p.fn.sig.suspends()
   }
   // Node runs the hook on the environment's own thread and before it unloads
-  // the addon, which a destructor of the thread's would be too late for.
+  // the addon, which a destructor of the thread's would be too late for. A second
+  // `require` in one environment, after its cache entry went, runs the init again,
+  // and Node aborts on a hook it already has: hence the flag.
   if (runsTasks) {
     lines.push("#ifdef NISH_THREADS")
+    lines.push("static NISH_TLS int nish_napi_ends_async;")
     lines.push("/* This thread is done with the addon, as when a worker ends: give back the tasks,")
     lines.push(" * tables and poller its calls of an `async` export left for the next one. */")
     lines.push("static void nish_napi_end_async(void *arg) {")
     lines.push("  (void)arg;")
+    lines.push("  nish_napi_ends_async = 0;")
     lines.push("  nish_async_end();")
     lines.push("}")
     lines.push("#endif")
@@ -1809,10 +1813,12 @@ export const generateNapiShim = (
   lines.push("NAPI_MODULE_INIT() {")
   if (runsTasks) {
     lines.push("#ifdef NISH_THREADS")
-    lines.push("  if (napi_add_env_cleanup_hook(env, nish_napi_end_async, NULL) != napi_ok) {")
+    lines.push("  if (!nish_napi_ends_async &&")
+    lines.push("      napi_add_env_cleanup_hook(env, nish_napi_end_async, NULL) != napi_ok) {")
     lines.push(`    napi_throw_error(env, NULL, "${CLI}: cannot register the addon's cleanup hook");`)
     lines.push("    return NULL;")
     lines.push("  }")
+    lines.push("  nish_napi_ends_async = 1;")
     lines.push("#endif")
   }
   lines.push("  for (size_t i = 0; i < sizeof nish_napi_exports / sizeof nish_napi_exports[0]; i++) {")
