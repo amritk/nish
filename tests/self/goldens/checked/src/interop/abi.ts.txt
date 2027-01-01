@@ -4527,6 +4527,7 @@ import hasFunctionParameter from "../checker/generics" -> function @hasFunctionP
 import isCollectionStruct from "../checker/generics" -> function @isCollectionStruct
 import handedToHost from "../checker/visibility" -> function @handedToHost
 import offersToHost from "../checker/visibility" -> function @offersToHost
+import ROOT_PACKAGE from "../driver/packages" -> const ROOT_PACKAGE
 import basename from "../support/paths" -> function @basename
 import Node from "../syntax/nodes" -> struct Node
 import EnumInfo from "../checker/program" -> struct EnumInfo
@@ -4830,23 +4831,52 @@ function addLayout(unit: ModuleUnit, info: StructInfo, seen: StringSet, out: Hea
   callee +0:12 new HeaderRecord -> @HeaderRecord.constructor
 function exportedRecords(compilation: Compilation): StringSet -> @exportedRecords
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
-  calls: StringSet.constructor StringSet.has addRecordsIn nish_alloc_struct offersToHost
-  pointer compilation: size=344 writesThrough=false captured=false
+  calls: StringSet.constructor addHeldRecords addRecordsIn holdsRecordIn nish_alloc_struct nish_str_eq offersToHost signatureRecords
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=signatureRecords#0 addHeldRecords#0
+  stackSites=0 stackLocals=0
+  local +0:9 table: TypeTable (const)
+  local +1:9 handed: StringSet (const)
+  callee +1:18 signatureRecords -> @signatureRecords
+  local +2:9 reached: StringSet (const)
+  callee +2:19 new StringSet -> @StringSet.constructor
+  local +3:14 unit: ModuleUnit (const)
+  local +4:11 program: CheckedProgram (const)
+  local +8:11 offered: boolean (const)
+  callee +8:21 offersToHost -> @offersToHost
+  local +9:16 use: ExportedLayout (const)
+  callee +10:22 holdsRecordIn -> @holdsRecordIn
+  callee +11:9 addRecordsIn -> @addRecordsIn
+  callee +15:3 addHeldRecords -> @addHeldRecords
+function signatureRecords(compilation: Compilation): StringSet -> @signatureRecords
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
+  calls: StringSet.constructor addHeldRecords addRecordsIn handedToHost nish_alloc_struct
+  pointer compilation: size=344 writesThrough=false captured=false passedTo=addHeldRecords#0
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
   local +1:9 reached: StringSet (const)
   callee +1:19 new StringSet -> @StringSet.constructor
-  local +2:7 grew: boolean (let)
-  local +3:14 unit: ModuleUnit (const)
-  local +4:11 program: CheckedProgram (const)
-  callee +5:10 offersToHost -> @offersToHost
-  local +8:16 use: ExportedLayout (const)
-  callee +9:14 addRecordsIn -> @addRecordsIn
-  local +14:16 unit: ModuleUnit (const)
-  local +15:18 info: StructInfo (const)
-  callee +17:29 StringSet.has -> @StringSet.has
-  local +20:20 field: FieldInfo (const)
-  callee +21:15 addRecordsIn -> @addRecordsIn
+  local +2:14 unit: ModuleUnit (const)
+  local +3:11 program: CheckedProgram (const)
+  local +4:16 sig: FunctionSig (const)
+  callee +5:12 handedToHost -> @handedToHost
+  callee +8:7 addRecordsIn -> @addRecordsIn
+  local +9:18 type: i32 (const)
+  callee +10:9 addRecordsIn -> @addRecordsIn
+  callee +14:3 addHeldRecords -> @addHeldRecords
+function addHeldRecords(compilation: Compilation, reached: StringSet): void -> @addHeldRecords
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via addRecordsIn
+  calls: StringSet.has addRecordsIn
+  pointer compilation: size=344 writesThrough=false captured=false
+  pointer reached: size=8 writesThrough=false captured=false passedTo=StringSet.has#0 addRecordsIn#2
+  stackSites=0 stackLocals=0
+  local +0:9 table: TypeTable (const)
+  local +1:7 grew: boolean (let)
+  local +4:16 unit: ModuleUnit (const)
+  local +5:18 info: StructInfo (const)
+  callee +7:29 StringSet.has -> @StringSet.has
+  local +10:20 field: FieldInfo (const)
+  callee +11:15 addRecordsIn -> @addRecordsIn
 function addRecordsIn(table: TypeTable, t: i32, reached: StringSet): boolean -> @addRecordsIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addRecordsIn

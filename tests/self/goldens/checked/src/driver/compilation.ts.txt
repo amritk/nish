@@ -5032,6 +5032,7 @@ struct Compilation (class) size=344 align=8 exported
   method narrowSandbox -> @Compilation.narrowSandbox
   method compressesLinks -> @Compilation.compressesLinks
   method spellProgramOnly -> @Compilation.spellProgramOnly
+  method unspell -> @Compilation.unspell
   method emit -> @Compilation.emit
   method outputStems -> @Compilation.outputStems
 function collectBareNumbers(node: Node, sites: Node[]): void -> @collectBareNumbers
@@ -7790,21 +7791,29 @@ function Compilation.analyze(this: Compilation): FactsTable -> @Compilation.anal
 function Compilation.panicsText(this: Compilation): string -> @Compilation.panicsText [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
-  calls: Compilation.analyze panicsJson
-  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0
+  calls: Compilation.analyze Compilation.spellProgramOnly Compilation.unspell panicsJson
+  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.spellProgramOnly#0 Compilation.unspell#0
   stackSites=0 stackLocals=0
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
-  callee +1:12 panicsJson -> @panicsJson
+  local +1:11 spelled: FunctionSig[] (const)
+  callee +1:21 Compilation.spellProgramOnly -> @Compilation.spellProgramOnly
+  local +2:11 text: string (const)
+  callee +2:18 panicsJson -> @panicsJson
+  callee +3:5 Compilation.unspell -> @Compilation.unspell
 function Compilation.arenaText(this: Compilation): string -> @Compilation.arenaText [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
-  calls: Compilation.analyze arenaJson
-  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0
+  calls: Compilation.analyze Compilation.spellProgramOnly Compilation.unspell arenaJson
+  pointer this: size=344 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.spellProgramOnly#0 Compilation.unspell#0
   stackSites=0 stackLocals=0
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
-  callee +1:12 arenaJson -> @arenaJson
+  local +1:11 spelled: FunctionSig[] (const)
+  callee +1:21 Compilation.spellProgramOnly -> @Compilation.spellProgramOnly
+  local +2:11 text: string (const)
+  callee +2:18 arenaJson -> @arenaJson
+  callee +3:5 Compilation.unspell -> @Compilation.unspell
 function Compilation.explainMemoryText(this: Compilation): string -> @Compilation.explainMemoryText [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
@@ -7969,19 +7978,28 @@ function Compilation.compressesLinks(this: Compilation): boolean -> @Compilation
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   local +4:18 info: StructInfo (const)
-function Compilation.spellProgramOnly(this: Compilation, facts: FactsTable): void -> @Compilation.spellProgramOnly [exported method]
+function Compilation.spellProgramOnly(this: Compilation, facts: FactsTable): FunctionSig[] -> @Compilation.spellProgramOnly [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via spellApart
-  calls: FactsTable.indexOf StringMap.set spellApart
+  calls: FactsTable.indexOf StringMap.set nish_array_grow spellApart
   pointer this: size=344 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.indexOf#0
   stackSites=0 stackLocals=0
-  local +0:16 unit: ModuleUnit (const)
-  local +1:18 sig: FunctionSig (const)
-  local +2:15 at: i32 (const)
-  callee +2:20 FactsTable.indexOf -> @FactsTable.indexOf
-  callee +3:32 spellApart -> @spellApart
-  callee +4:11 StringMap.set -> @StringMap.set
+  local +0:11 spelled: FunctionSig[] (const)
+  local +1:16 unit: ModuleUnit (const)
+  local +2:18 sig: FunctionSig (const)
+  local +3:15 at: i32 (const)
+  callee +3:20 FactsTable.indexOf -> @FactsTable.indexOf
+  callee +4:32 spellApart -> @spellApart
+  callee +7:13 StringMap.set -> @StringMap.set
+function Compilation.unspell(this: Compilation, spelled: FunctionSig[]): void -> @Compilation.unspell [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish_panic_slice nish_str_new
+  pointer this: size=344 writesThrough=false captured=false
+  pointer spelled: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -1:16 sig: FunctionSig (const)
 function Compilation.emit(this: Compilation): EmittedModule[] -> @Compilation.emit [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

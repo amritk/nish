@@ -4647,7 +4647,7 @@ function resolvePanicSites(units: AnalysisUnit[], facts: FactsTable, strictExpor
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: strictExports
-  calls: denyMisuseSites firstPanic handedToHost holdCallerContracts inEvaluationOrder keepSites keepWindowGuards listedFacts mayPanicSet nish_array_grow sortByPosition
+  calls: calledFromOutside denyMisuseSites firstPanic holdCallerContracts inEvaluationOrder keepSites keepWindowGuards listedFacts mayPanicSet nish_array_grow sortByPosition
   pointer units: size=0 writesThrough=false captured=false passedTo=holdCallerContracts#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=denyMisuseSites#0 holdCallerContracts#1 keepWindowGuards#1 mayPanicSet#0 firstPanic#0 firstPanic#0 listedFacts#1 keepSites#1
   stackSites=2 stackLocals=2
@@ -4675,12 +4675,20 @@ function resolvePanicSites(units: AnalysisUnit[], facts: FactsTable, strictExpor
   local +2:13 f: FunctionFacts | null (const)
   callee +2:17 listedFacts -> @listedFacts
   callee +4:9 keepSites -> @keepSites
-  callee +4:64 handedToHost -> @handedToHost
+  callee +4:64 calledFromOutside -> @calledFromOutside
+function calledFromOutside(program: CheckedProgram, strictExports: boolean, sig: FunctionSig): boolean -> @calledFromOutside
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: strictExports
+  calls: handedToHost
+  pointer program: size=1176 writesThrough=false captured=false passedTo=handedToHost#0
+  pointer sig: size=360 writesThrough=false captured=false passedTo=handedToHost#2
+  stackSites=0 stackLocals=0
+  callee +0:19 handedToHost -> @handedToHost
 function holdCallerContracts(units: AnalysisUnit[], facts: FactsTable, strictExports: boolean): void -> @holdCallerContracts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: strictExports
-  calls: FactsTable.get FunctionSig.definedIn StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size forwardHolder handedToHost heldAt heldBy heldNamed isCallSite isCallerContract markHeldCall nish_array_grow src_analysis_panics$.calleeAt src_analysis_panics$.namedBy
+  calls: FactsTable.get FunctionSig.definedIn StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size calledFromOutside forwardHolder heldAt heldBy heldNamed isCallSite isCallerContract markHeldCall nish_array_grow src_analysis_panics$.calleeAt src_analysis_panics$.namedBy
   pointer units: size=0 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 FactsTable.get#0
   stackSites=11 stackLocals=11
@@ -4731,7 +4739,7 @@ function holdCallerContracts(units: AnalysisUnit[], facts: FactsTable, strictExp
   callee +31:9 isCallerContract -> @isCallerContract
   callee +33:9 FunctionSig.definedIn -> @FunctionSig.definedIn
   callee +34:10 StringSet.has -> @StringSet.has
-  callee +35:10 handedToHost -> @handedToHost
+  callee +35:10 calledFromOutside -> @calledFromOutside
   callee +38:14 StringSet.has -> @StringSet.has
   callee +42:12 StringSet.has -> @StringSet.has
   callee +43:12 StringSet.has -> @StringSet.has
@@ -5072,9 +5080,9 @@ function keepSites(program: CheckedProgram, facts: FactsTable, may: boolean[], r
   local +22:14 site: PanicSite (const)
 function panicsJson(units: AnalysisUnit[], facts: FactsTable): string -> @panicsJson [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: FunctionSig.suspends SourceFile.lineOf StringBuilder.add StringBuilder.constructor StringBuilder.toText addJsonQuoted listedFacts nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 siteJson
+  calls: FactsTable.indexOf FunctionSig.suspends SourceFile.lineOf StringBuilder.add StringBuilder.constructor StringBuilder.toText addJsonQuoted listedFacts nish_panic_index nish_str_concat nish_str_from_i32 siteJson
   pointer units: size=0 writesThrough=false captured=false
-  pointer facts: size=24 writesThrough=false captured=false passedTo=listedFacts#1 siteJson#2
+  pointer facts: size=24 writesThrough=false captured=false passedTo=listedFacts#1 FactsTable.indexOf#0 FactsTable.indexOf#0 siteJson#2
   stackSites=1 stackLocals=1
   local +0:9 out: StringBuilder (const)
   callee +0:15 new StringBuilder -> @StringBuilder.constructor
@@ -5096,11 +5104,14 @@ function panicsJson(units: AnalysisUnit[], facts: FactsTable): string -> @panics
   callee +19:7 StringBuilder.add -> @StringBuilder.add
   callee +19:26 SourceFile.lineOf -> @SourceFile.lineOf
   local +20:11 comma: boolean (let)
-  callee +22:9 StringBuilder.add -> @StringBuilder.add
-  callee +24:9 siteJson -> @siteJson
-  callee +27:7 StringBuilder.add -> @StringBuilder.add
-  callee +30:3 StringBuilder.add -> @StringBuilder.add
-  callee +31:10 StringBuilder.toText -> @StringBuilder.toText
+  local +22:13 self: i32 (const)
+  callee +22:20 FactsTable.indexOf -> @FactsTable.indexOf
+  callee +23:48 FactsTable.indexOf -> @FactsTable.indexOf
+  callee +24:9 StringBuilder.add -> @StringBuilder.add
+  callee +26:9 siteJson -> @siteJson
+  callee +29:7 StringBuilder.add -> @StringBuilder.add
+  callee +32:3 StringBuilder.add -> @StringBuilder.add
+  callee +33:10 StringBuilder.toText -> @StringBuilder.toText
 function siteJson(out: StringBuilder, program: CheckedProgram, facts: FactsTable, sig: FunctionSig, site: PanicSite): void -> @siteJson
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringBuilder.add
