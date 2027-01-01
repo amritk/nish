@@ -3012,9 +3012,11 @@ export const main = (): i32 => {
 ```
 
 - Each call has one class, known where you write it: `<T extends I>`, as
-  `sizeWith` does. It compiles to direct calls; a `Dyn` call is a `switch`.
+  `sizeWith` does. It compiles to direct calls; a `Dyn` call is a `switch` over
+  the classes that can reach it, or a direct call when only one can.
 - A `Dyn<I>` is a local, a parameter or a return. In a field, an array, a `Map`,
-  a `Result` or a `| null` it is refused (NL2935): store a `kind` field and
+  a `Result` or an argument for a generic `T` it is refused (NL2935; NL2328 for
+  `<T extends I>`), and so is `Dyn<I> | null` (NL2010): store a `kind` field and
   `switch`, or a discriminated union.
 - A class implements only an interface declared **in its own module**; an
   imported one is refused (NL2079; NL2137 if generic), except the built-in

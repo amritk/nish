@@ -129,9 +129,9 @@ export const main = (): i32 => new Scene(new Square()).first.area();
 
 To keep a list of mixed kinds, give each class a `kind` field and
 `switch` on it, or use a [discriminated union](unions.md). A
-`Dyn<Shape> | null` is refused too, and so is passing one to C,
-or taking or returning one in a function the host calls. An arrow stored as a
-value cannot read one (`NL2888`).
+`Dyn<Shape> | null` is refused too. So is passing one to C or to a generic
+function's `T` parameter, and so is taking or returning one in a function the
+host calls. An arrow stored as a value cannot read one (`NL2888`).
 
 Only the interface's methods are reachable through a `Dyn<Shape>`. To read a
 field, add a method that returns it.
