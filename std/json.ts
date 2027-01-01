@@ -113,14 +113,8 @@
  */
 
 import { hexCodeValue } from "nish/atoms/hex"
-import {
-  putDecimalI32,
-  putDecimalI64,
-  skipJsonPlain,
-  tryCopyBytes,
-  trySetU32LE,
-  trySetU64LE,
-} from "nish/bytes"
+import { putDecimalI32, putDecimalI64, tryCopyBytes, trySetU32LE, trySetU64LE } from "nish/bytes"
+import { putJsonBytes, putJsonEscape } from "nish/molecules/json-escape"
 
 const JSON_BACKSPACE: i32 = 8
 const JSON_TAB: i32 = 9
@@ -945,6 +939,11 @@ const JSON_LOWER_A: i32 = 97
 /**
  * The letter of the short escape for `code` — `"`, `\`, backspace, form feed,
  * newline, carriage return or tab — or `0` when it has none.
+ *
+ * This, `jsonHexByte` and `jsonIsPlainByte` are the molecule's `shortEscape`,
+ * `lowerHexDigit` and `isPlainByte`, kept here for `putEscaped`: imported, they are
+ * inlined only at link time, and a string with one escape in sixteen bytes is
+ * written slower (docs/wp68-shared-libraries.md, section 17).
  */
 const jsonShortEscape = (code: i32): i32 => {
   if (code === JSON_QUOTE || code === JSON_BACKSLASH) {
@@ -2142,155 +2141,17 @@ const putEscaped = (w: JsonWriter, s: string): boolean => {
 }
 
 /**
- * The shortest window `jsonWriterPutBytes` hands to `skipJsonPlain` and
- * `copyBytes`; a shorter one keeps the byte loop, where the two calls cost
- * more than the bytes they would save (docs/wp38-simd.md, "JsonWriter's byte
- * writers").
- */
-const JSON_PLAIN_RUN_MIN: i32 = 16
-
-/**
  * `jsonWriterPutString` over `bytes[off .. off + len)`, a window the caller
- * has checked: the same quotes and escapes, from the same three helpers, so
- * the two write the same bytes for the same text. The loop is its own because
- * one reads a `u8[]` and the other a `string`. A window of `JSON_PLAIN_RUN_MIN` bytes or more goes to
- * `jsonWriterPutRuns` instead.
+ * has checked: the same quotes and escapes, so the two write the same bytes
+ * for the same text, and the same all-or-nothing on a full buffer.
  */
 const jsonWriterPutBytes = (w: JsonWriter, bytes: u8[], off: i32, len: i32): boolean => {
-  if (len >= JSON_PLAIN_RUN_MIN) {
-    return jsonWriterPutRuns(w, bytes, off, len)
-  }
-  const buf: u8[] = w.buf
-  const cap: i32 = toI32(buf.length)
-  let at: i32 = w.end
-  if (at < 0 || at >= cap) {
+  const end: i32 = putJsonBytes(w.buf, w.end, bytes, off, len)
+  if (end < 0) {
     w.failed = JSON_WRITE_FULL
     return false
   }
-  buf[at] = toU8(JSON_QUOTE)
-  at += 1
-  // The caller checked the window lies inside `bytes`; were it not, `stop` is
-  // -1 and nothing is read.
-  const stop: i32 = jsonSpanEnd(toI32(bytes.length), off, len)
-  for (let i: i32 = off; i >= 0 && i < stop && i < toI32(bytes.length); i += 1) {
-    const code: i32 = toI32(bytes[i])
-    if (jsonIsPlainByte(code)) {
-      if (at >= cap) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      buf[at] = toU8(code)
-      at += 1
-      continue
-    }
-    const letter: i32 = jsonShortEscape(code)
-    if (letter !== 0) {
-      if (at < 0 || at >= cap - 1) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      buf[at] = toU8(JSON_BACKSLASH)
-      buf[at + 1] = toU8(letter)
-      at += 2
-      continue
-    }
-    if (at < 0 || at >= cap - 5) {
-      w.failed = JSON_WRITE_FULL
-      return false
-    }
-    buf[at] = toU8(JSON_BACKSLASH)
-    buf[at + 1] = toU8(JSON_LETTER_U)
-    buf[at + 2] = toU8(JSON_DIGIT_ZERO)
-    buf[at + 3] = toU8(JSON_DIGIT_ZERO)
-    buf[at + 4] = toU8(jsonHexByte(code >> 4))
-    buf[at + 5] = toU8(jsonHexByte(code & 15))
-    at += 6
-  }
-  if (at >= cap) {
-    w.failed = JSON_WRITE_FULL
-    return false
-  }
-  buf[at] = toU8(JSON_QUOTE)
-  w.end = at + 1
-  return true
-}
-
-/**
- * `jsonWriterPutBytes` a run at a time: `skipJsonPlain` finds where the bytes
- * that need no escape end, `copyBytes` moves them in one copy, and only the
- * byte the walk stopped at is escaped. The same bytes as the byte loop, the
- * same all-or-nothing on a full buffer. Variable-time, as the loop is: this
- * writes text, never key material.
- */
-const jsonWriterPutRuns = (w: JsonWriter, bytes: u8[], off: i32, len: i32): boolean => {
-  const buf: u8[] = w.buf
-  const cap: i32 = toI32(buf.length)
-  let at: i32 = w.end
-  if (at < 0 || at >= cap) {
-    w.failed = JSON_WRITE_FULL
-    return false
-  }
-  buf[at] = toU8(JSON_QUOTE)
-  at += 1
-  // The caller checked the window lies inside `bytes`; were it not, `stop` is
-  // -1 and nothing is read.
-  const stop: i32 = jsonSpanEnd(toI32(bytes.length), off, len)
-  let i: i32 = off
-  while (i >= 0 && i < stop && i < toI32(bytes.length)) {
-    const run: i32 = skipJsonPlain(bytes, i, stop)
-    // `skipJsonPlain` answers an index in `[i, stop]`, so the count is the
-    // run's length; the test is the bound the difference is proved by.
-    const count: i32 = run > i ? run - i : 0
-    if (count > 0) {
-      const end: i32 = jsonSpanEnd(cap, at, count)
-      if (end < 0) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      if (!tryCopyBytes(buf, at, bytes, i, count)) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      at = end
-      i = run
-    }
-    if (i < 0 || i >= stop || i >= toI32(bytes.length)) {
-      break
-    }
-    const code: i32 = toI32(bytes[i])
-    i += 1
-    const letter: i32 = jsonShortEscape(code)
-    if (letter !== 0) {
-      if (at < 0 || at >= cap - 1) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      buf[at] = toU8(JSON_BACKSLASH)
-      buf[at + 1] = toU8(letter)
-      at += 2
-      continue
-    }
-    if (at < 0 || at >= cap - 5) {
-      w.failed = JSON_WRITE_FULL
-      return false
-    }
-    buf[at] = toU8(JSON_BACKSLASH)
-    buf[at + 1] = toU8(JSON_LETTER_U)
-    buf[at + 2] = toU8(JSON_DIGIT_ZERO)
-    buf[at + 3] = toU8(JSON_DIGIT_ZERO)
-    buf[at + 4] = toU8(jsonHexByte(code >> 4))
-    buf[at + 5] = toU8(jsonHexByte(code & 15))
-    at += 6
-  }
-  // `at < 0` never holds — the cursor only moves forward from `w.end` — and
-  // is tested because a cursor moved by a run's length is one the bounds
-  // proof stops following.
-  if (at < 0 || at >= cap) {
-    w.failed = JSON_WRITE_FULL
-    return false
-  }
-  buf[at] = toU8(JSON_QUOTE)
-  w.end = at + 1
+  w.end = end
   return true
 }
 
@@ -2382,7 +2243,7 @@ const jsonPutF64Walk = (buf: u8[], at: i32, v: f64): i32 => {
  * has checked `0 <= from <= to <= src.length`. Natively the compiler
  * replaces the one call to it with the runtime's `nish_json_put_string`
  * (`src/features/simd/kernels.ts`), which copies sixteen bytes a block; as written, which
- * is what Node and `--emit-ts` run, it is `jsonWriterPutBytes`'s loop.
+ * is what Node and `--emit-ts` run, it is `putJsonBytes`'s byte loop.
  */
 const jsonPutStringWalk = (dst: u8[], at: i32, src: readonly u8[], from: i32, to: i32): i32 => {
   const cap: i32 = toI32(dst.length)
@@ -2402,26 +2263,10 @@ const jsonPutStringWalk = (dst: u8[], at: i32, src: readonly u8[], from: i32, to
       o += 1
       continue
     }
-    const letter: i32 = jsonShortEscape(code)
-    if (letter !== 0) {
-      if (o < 0 || o >= cap - 1) {
-        return -1
-      }
-      dst[o] = toU8(JSON_BACKSLASH)
-      dst[o + 1] = toU8(letter)
-      o += 2
-      continue
-    }
-    if (o < 0 || o >= cap - 5) {
+    o = putJsonEscape(dst, o, code)
+    if (o < 0) {
       return -1
     }
-    dst[o] = toU8(JSON_BACKSLASH)
-    dst[o + 1] = toU8(JSON_LETTER_U)
-    dst[o + 2] = toU8(JSON_DIGIT_ZERO)
-    dst[o + 3] = toU8(JSON_DIGIT_ZERO)
-    dst[o + 4] = toU8(jsonHexByte(code >> 4))
-    dst[o + 5] = toU8(jsonHexByte(code & 15))
-    o += 6
   }
   if (o < 0 || o >= cap) {
     return -1

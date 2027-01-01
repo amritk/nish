@@ -747,6 +747,7 @@ and JSON-11 are accepted, all Low.
 | `std/json-value.ts` | `JsonDocument`: `parse`, `parseRanged`, `parseText`, `parseTextRanged`, `close`, `closeRanged`, `duplicateKeys`, `duplicateKeysRanged`, `repeat`, `sortPending`, `sortPendingRanged`, `index`, `handle`, `newNode`, the readers (`kind` to `f64`, `isFinite`, `unsigned`, `readNumber`, `nonFiniteAt`, `nonFiniteF64`), the ranges (`start`, `end`, `keyStart`, `keyEnd`, `hasValueRange`, `hasKeyRange`, `rangeArrays`, `ownRanges`, `keySlot`, `setRange`, `setKeyRange`), the builders (`new*`, `push`, `set`, `adoptable`, `append`, `moveSlots`, `moveKeyRanges`), `write`, `stringify`; the helpers `jsonValueGet`, `jsonValuePut`, `jsonValueRoom`, `jsonValueRoomI32`, `jsonValueCompareBytes` |
 | `std/json-equal.ts` | `jsonEqual` and its pair stack (`jsonEqualPair`, `jsonEqualLeft`, `jsonEqualRight`), `jsonEqualSortedMembers` (JSON-20 and JSON-21 only) |
 | `std/json.ts` | `JsonWriter.key`, `keyQuoted` and `string`, with `writeQuotedKeySlow`, `fillQuotedKey`, `jsonWriterPutString`, `putPlain`, `putEscaped`, `longEscapes`, `longAt`, `wordEscapes`, `wordAt`, `byteAt` and `copyText`; `JsonWriter.i32`, `u32` and `i64`, with `putI32`; `JsonWriter.keyBytes` and `stringBytes`, `jsonWriterPutBytes`, `jsonWriterBreakBeforeKey`; `JsonWriter.f64`'s `jsonWriterPutF64` and `jsonPutF64Walk`, which a native build replaces with the runtime's `nish_json_put_f64` (its bounds are [`runtime.md`](runtime.md)'s); `jsonPutString` and `jsonPutStringWalk`, which a native build replaces with `nish_json_put_string` (the same) |
+| `std/molecules/json-escape.ts` | `putJsonBytes`, with `putJsonRuns` and `spanEnd`, which `jsonWriterPutBytes` calls; their `shortEscape`, `lowerHexDigit` and `isPlainByte`; `putJsonEscape`, which `jsonPutStringWalk` calls too; not for secrets, because its time depends on the bytes |
 
 ### Threat model
 
@@ -934,7 +935,7 @@ document's bytes exactly as `key` and `string` escape a string of them
 and stringBytes as key and string write it"; `tests/link/std_json_writer`,
 "bytes: every byte value, minified, as string and key write it" and the lines
 after it). A window outside its array is `JSON_WRITE_BAD_WINDOW` before
-anything is written (`std/json.ts:1731`, `jsonWriterWindowOk`, which `keyBytes` (`:1335`) and `stringBytes` (`:1378`) call; "bytes: a
+anything is written (`std/json.ts:1730`, `jsonWriterWindowOk`, which `keyBytes` (`:1338`) and `stringBytes` (`:1381`) call; "bytes: a
 negative offset" through "bytes: keyBytes refuses a negative offset").
 
 `key` and `string` test and copy a string's bytes eight at a time past the
