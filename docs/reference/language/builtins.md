@@ -4994,10 +4994,10 @@ onto a nested object's array, and a `Map` field may take fresh strings. The
 release frees all of it, so `Arena.mark()` reads the same after 2,000 such
 blocks as after one (`mem_using_arena_graph`).
 
-A call is followed through the functions it reaches, and it is admitted when every allocation it stores
-lands in that graph. A member leaves only by the routes above, whether it is
-the object itself or something read back out of it
-(`reject_using_arena_graph_map_get`, `reject_using_arena_graph_alias`).
+**A call is followed through the functions it reaches**, and it is admitted
+when every allocation it stores lands in that graph. A member leaves only by
+the routes above, whether it is the object itself or something read back out
+of it (`reject_using_arena_graph_map_get`, `reject_using_arena_graph_alias`).
 
 **A call the analysis cannot follow costs the block its graph.** One is a call
 through a closure, or of an `async`, parallel or foreign function, or of one
@@ -5005,12 +5005,14 @@ with a rest parameter or more than 30 parameters. So is an array method
 other than `push`, `pop`, `slice`, `join`, `indexOf` and `includes`, and a
 second `using` resource costs the same (`reject_using_arena_graph_lock`).
 
-In a block that holds one, a `push` onto an array that a `const` of the block
-binds fresh is still admitted, and any other store of something fresh is
-refused, as NL2419 to NL2422 or NL2424 (`reject_using_arena_graph_callback`).
-The analysis is conservative about older objects too: an object of the
-block's that holds an older object counts as older itself, so storing
-something fresh into it is refused (`reject_using_arena_graph_holder`).
+**A block that holds such a call keeps the narrower rule.** A `push` onto an
+array that a `const` of the block binds fresh is still admitted, and any other
+store of something fresh is refused, as NL2419 to NL2422 or NL2424
+(`reject_using_arena_graph_callback`).
+
+**An object that holds an older object counts as older**, even when the block
+allocated it, so storing something fresh into it is refused
+(`reject_using_arena_graph_holder`).
 
 **A parallel body or a task may not open one**, for the reason it may not
 call `Arena.*` (`reject_using_arena_parallel`, NL2351).
