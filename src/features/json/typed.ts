@@ -3188,7 +3188,7 @@ const jsonTableHasRow = (kind: i32): boolean => {
 /** The `JsonTableWriter` a `JsonTable`, the type `table`, fills its words through. */
 export const jsonTableWriter = (program: CheckedProgram, table: i32): StructInfo | null => {
   const info = program.structByType(table)
-  const field = info === null ? null : info.field("writer")
+  const field: FieldInfo | null = info === null ? null : info.field("writer")
   return field === null ? null : program.structByType(field.type)
 }
 

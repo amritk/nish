@@ -91,6 +91,7 @@ import { emitEnumStringOf } from "../../codegen/strings"
 import { internalErrorFor } from "../../support/ice"
 import { IRBlock, IRFunction, IRParam } from "../../codegen/ir"
 import { NodeKind } from "../../syntax/nodes"
+import { JsonTableRoot, emitTablePart, emitTableRoute, jsonTableCall } from "./table"
 import {
   JsonUnknown,
   JSON_FIELD_ARRAY,
@@ -138,6 +139,7 @@ import {
   FieldInfo,
   FunctionSig,
   JSON_DECODE,
+  JSON_DECODE_TABLE,
   JsonConstraint,
   JSON_DECODE_UNION,
   MapCall,
@@ -164,6 +166,14 @@ const PART_DECODE_UNION: i32 = 8
 const PART_ENCODE_UNION: i32 = 9
 /** A variant's fields, read after its union's tag: a class's decoding, its object already open. */
 const PART_DECODE_IN: i32 = 10
+/** A class's record in a JSON table, and a variant's after its union's tag (`table.ts` writes these six). */
+export const PART_TABLE: i32 = 11
+export const PART_TABLE_IN: i32 = 12
+export const PART_TABLE_LIST: i32 = 13
+export const PART_TABLE_MAP: i32 = 14
+export const PART_TABLE_UNION: i32 = 15
+/** The record a class has before anything is read into it. */
+export const PART_TABLE_NEW: i32 = 16
 
 /** The array header's LLVM type, as a value. */
 const ARRAY_PTR: string = "%struct.nish_array*"
@@ -183,6 +193,8 @@ export class JsonPart {
   name: string
   /** For a variant's fields read after its union's tag, the field that holds the tag; `""` for every other part. */
   tag: string = ""
+  /** The root whose table this part writes; `null` for a part that reads or writes objects. */
+  table: JsonTableRoot | null = null
 
   constructor(
     kind: i32,
@@ -210,7 +222,7 @@ export class JsonPart {
  * variant's, since a class may be a variant of two unions with different
  * tags. No declared name holds a `.`, so no two subjects are spelled alike.
  */
-const jsonPartName = (kind: i32, subject: string): string => {
+export const jsonPartName = (kind: i32, subject: string): string => {
   if (kind === PART_DECODE) {
     return `.json.decode.${subject}`
   }
@@ -234,6 +246,24 @@ const jsonPartName = (kind: i32, subject: string): string => {
   }
   if (kind === PART_DECODE_IN) {
     return `.json.decode.in.${subject}`
+  }
+  if (kind === PART_TABLE) {
+    return `.json.table.${subject}`
+  }
+  if (kind === PART_TABLE_IN) {
+    return `.json.table.in.${subject}`
+  }
+  if (kind === PART_TABLE_LIST) {
+    return `.json.table.list.${subject}`
+  }
+  if (kind === PART_TABLE_MAP) {
+    return `.json.table.map.${subject}`
+  }
+  if (kind === PART_TABLE_UNION) {
+    return `.json.table.union.${subject}`
+  }
+  if (kind === PART_TABLE_NEW) {
+    return `.json.table.new.${subject}`
   }
   return kind === PART_ENCODE ? `.json.encode.${subject}` : `.json.encode.array.${subject}`
 }
@@ -260,7 +290,7 @@ const jsonRequestPart = (
 }
 
 /** `union.` and the variants' symbols, joined by `.`: what a union's parts are named for. */
-const jsonUnionSubject = (f: JsonField): string => {
+export const jsonUnionSubject = (f: JsonField): string => {
   const names: string[] = []
   for (const variant of f.variants) {
     names.push(variant.symbol)
@@ -269,7 +299,7 @@ const jsonUnionSubject = (f: JsonField): string => {
 }
 
 /** The symbol `name`, its part queued the first time it is asked for. */
-const jsonQueuePart = (
+export const jsonQueuePart = (
   emitter: Emitter,
   kind: i32,
   info: StructInfo | null,
@@ -284,6 +314,7 @@ const jsonQueuePart = (
   if (emitter.jsonPartNames.add(symbol)) {
     const part = new JsonPart(kind, info, value, from.receiver, from.home, symbol)
     part.tag = tag
+    part.table = from.table
     emitter.jsonParts.push(part)
   }
   return symbol
@@ -301,12 +332,12 @@ const jsonRequestIn = (emitter: Emitter, info: StructInfo, tag: string, from: Js
     tag
   )
 
-const jsonFail = (emitter: Emitter, message: string): void => {
+export const jsonFail = (emitter: Emitter, message: string): void => {
   process.exit(internalErrorFor(`emitter: typed JSON: ${message}`, emitter.opts.json))
 }
 
 /** `%struct.<symbol>*`, the type an object of `info` is passed as. */
-const jsonObjectType = (info: StructInfo): string => `%struct.${info.symbol}*`
+export const jsonObjectType = (info: StructInfo): string => `%struct.${info.symbol}*`
 
 /** The `JsonDecoder` field `d` of `JsonCoerceDecoder`, and that decoder's class. */
 class JsonInner {
@@ -319,7 +350,7 @@ class JsonInner {
 }
 
 /** The decoder `receiver` reads through, when it is `JsonCoerceDecoder`, or `null`. */
-const jsonInnerDecoder = (emitter: Emitter, receiver: StructInfo): JsonInner | null => {
+export const jsonInnerDecoder = (emitter: Emitter, receiver: StructInfo): JsonInner | null => {
   if (receiver.name !== JSON_COERCE_DECODER) {
     return null
   }
@@ -333,7 +364,7 @@ const jsonInnerDecoder = (emitter: Emitter, receiver: StructInfo): JsonInner | n
  * returns a string the call may keep is bracketed by the reclaim, so the bytes
  * the decoder made the string from are given back (`Emitter.beginReclaim`).
  */
-const jsonCallMethod = (
+export const jsonCallMethod = (
   emitter: Emitter,
   receiver: StructInfo,
   name: string,
@@ -408,7 +439,7 @@ const jsonFieldsOf = (emitter: Emitter, info: StructInfo): JsonField[] => {
 }
 
 /** The class of an object, or of an array's element. */
-const jsonValueClass = (emitter: Emitter, f: JsonField): StructInfo => {
+export const jsonValueClass = (emitter: Emitter, f: JsonField): StructInfo => {
   const cls = f.cls
   if (cls === null) {
     jsonFail(emitter, `\`${emitter.table.typeName(f.type)}\` holds no class`)
@@ -418,7 +449,7 @@ const jsonValueClass = (emitter: Emitter, f: JsonField): StructInfo => {
 }
 
 /** The `Map` instance of a map value. */
-const jsonValueMap = (emitter: Emitter, f: JsonField): StructInfo => {
+export const jsonValueMap = (emitter: Emitter, f: JsonField): StructInfo => {
   const map = f.map
   if (map === null) {
     jsonFail(emitter, `\`${emitter.table.typeName(f.type)}\` is not a map`)
@@ -428,7 +459,7 @@ const jsonValueMap = (emitter: Emitter, f: JsonField): StructInfo => {
 }
 
 /** What a map value holds. */
-const jsonMapValue = (emitter: Emitter, f: JsonField): JsonField => {
+export const jsonMapValue = (emitter: Emitter, f: JsonField): JsonField => {
   const value = f.value
   if (value === null) {
     jsonFail(emitter, `\`${emitter.table.typeName(f.type)}\` holds nothing`)
@@ -458,7 +489,7 @@ const jsonEnumValues = (emitter: Emitter, f: JsonField): i32[] => {
 }
 
 /** Whether the decoder has not failed: one load of its `failed`, compared with `0`. */
-const jsonDecoderOk = (emitter: Emitter, part: JsonPart): string => {
+export const jsonDecoderOk = (emitter: Emitter, part: JsonPart): string => {
   let receiver = part.receiver
   let self = "%r"
   const inner = jsonInnerDecoder(emitter, receiver)
@@ -476,7 +507,7 @@ const jsonDecoderOk = (emitter: Emitter, part: JsonPart): string => {
 }
 
 /** `br i1 cond, label %yes, label %no`. */
-const jsonBranch = (emitter: Emitter, cond: string, yes: string, no: string): void => {
+export const jsonBranch = (emitter: Emitter, cond: string, yes: string, no: string): void => {
   emitter.fn.emit(`br i1 ${cond}, label %${yes}, label %${no}`)
 }
 
@@ -563,6 +594,9 @@ export const emitJsonRoute = (emitter: Emitter, sig: FunctionSig, values: string
   const info = structInfoOf(emitter, type)
   const root = new JsonPart(0, info, null, receiver, template.home.program, "")
   const self = `${jsonObjectType(receiver)} ${values[0]}`
+  if (instance.jsonRoute === JSON_DECODE_TABLE) {
+    return emitTableRoute(emitter, sig, values, root, info)
+  }
   const object = `${jsonObjectType(info)} ${values[1]}`
   if (instance.jsonRoute === JSON_DECODE) {
     // A coerce class's decoding starts the repair log and ends with the
@@ -768,7 +802,7 @@ const jsonLibraryReach = (emitter: Emitter, library: CheckedProgram): FunctionSi
 }
 
 /** The class or `Map` a part is for. */
-const jsonPartInfo = (emitter: Emitter, part: JsonPart): StructInfo => {
+export const jsonPartInfo = (emitter: Emitter, part: JsonPart): StructInfo => {
   const info = part.info
   if (info === null) {
     jsonFail(emitter, `\`${part.name}\` is for no class`)
@@ -778,7 +812,7 @@ const jsonPartInfo = (emitter: Emitter, part: JsonPart): StructInfo => {
 }
 
 /** The value an array part's elements are, or a map part's values. */
-const jsonPartValue = (emitter: Emitter, part: JsonPart): JsonField => {
+export const jsonPartValue = (emitter: Emitter, part: JsonPart): JsonField => {
   const value = part.value
   if (value === null) {
     jsonFail(emitter, `\`${part.name}\` is for no value`)
@@ -788,6 +822,9 @@ const jsonPartValue = (emitter: Emitter, part: JsonPart): JsonField => {
 }
 
 const emitJsonPart = (emitter: Emitter, part: JsonPart): IRFunction => {
+  if (part.table !== null) {
+    return emitTablePart(emitter, part)
+  }
   const params: IRParam[] = []
   const isArray = part.kind === PART_DECODE_ARRAY || part.kind === PART_ENCODE_ARRAY
   const isUnion = part.kind === PART_DECODE_UNION || part.kind === PART_ENCODE_UNION
@@ -899,7 +936,7 @@ const emitJsonUnwrapBody = (emitter: Emitter, part: JsonPart): void => {
  * length, and the blocks a key of that length goes to: where the field with
  * its name is decoded (`targets`, by field), or `unknown`.
  */
-class JsonDispatch {
+export class JsonDispatch {
   /** The strings told apart: a class's keys on the wire, or a union's tags. */
   keys: string[]
   /** The label of the block each key goes to, by key. */
@@ -1056,7 +1093,7 @@ const emitJsonDispatchLength = (
  * `unknown`: a `switch` on its length in bytes, then `emitJsonDispatchLength`
  * for the fields of that length.
  */
-const emitJsonDispatch = (emitter: Emitter, part: JsonPart, d: JsonDispatch): void => {
+export const emitJsonDispatch = (emitter: Emitter, part: JsonPart, d: JsonDispatch): void => {
   const fn = emitter.fn
   if (d.keys.length < JSON_DISPATCH_FROM) {
     const all: i32[] = []
@@ -1334,7 +1371,7 @@ const emitJsonEncodeEnum = (emitter: Emitter, part: JsonPart, enumType: i32, val
  * then `keyIs`, as a class tells its keys apart: no allocation, and a `phi`
  * gives the ordinal of the string it matched.
  */
-const emitJsonEnumRead = (
+export const emitJsonEnumRead = (
   emitter: Emitter,
   part: JsonPart,
   f: JsonField,
@@ -1373,41 +1410,22 @@ const emitJsonEnumRead = (
 }
 
 /**
- * WP61 S1: read one field's value, then check its `constraints` right after
- * the read, only when the read did not fail. A field with none is read as
- * `emitJsonDecodeValue` reads it, and nothing more is written. A check that
- * fails records `JSON_DECODE_CONSTRAINT` at the value and its keyword in
- * `failedKeyword`; the decoder keeps only the first failure, so the checks
- * after it run but change nothing.
+ * The checks of `field`'s keywords against `value`, of type `type` with no
+ * `null`. `row` is the row of a list or a map in a JSON table, whose count is
+ * read from there; `""` when `value` is the array or the `Map` itself.
  */
-const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, place: JsonPlace): void => {
-  const field = f.field
-  if (field === null || field.jsonConstraints.length === 0) {
-    emitJsonDecodeValue(emitter, part, f, place)
-    return
-  }
+export const emitJsonChecks = (
+  emitter: Emitter,
+  part: JsonPart,
+  f: JsonField,
+  field: FieldInfo,
+  value: string,
+  type: i32,
+  at: string,
+  row: string
+): void => {
   const fn = emitter.fn
-  // An array's or a map's count and `uniqueItems` name its `[` or `{`, which
-  // the read has passed by the time the checks run.
-  let at = ""
-  if (f.kind === JSON_FIELD_MAP || jsonIsArrayField(f)) {
-    at = jsonCallMethod(emitter, part.receiver, "valueAt", "%r", [])
-  }
-  emitJsonDecodeValue(emitter, part, f, place)
-  const checks = fn.newBlock("json.check")
-  const done = fn.newBlock("json.checked")
-  jsonBranch(emitter, jsonDecoderOk(emitter, part), checks.label, done.label)
-  fn.placeBlock(checks)
-  const value = jsonLoad(emitter, place)
-  const type = emitter.table.stripNull(place.type)
   const ty = emitter.llvm(type)
-  if (type !== place.type) {
-    // A `null` is no value a keyword applies to.
-    const present = fn.newBlock("json.present")
-    const isNull = fn.emitValue(`icmp eq ${ty} ${value}, null`)
-    jsonBranch(emitter, isNull, done.label, present.label)
-    fn.placeBlock(present)
-  }
   let lengths = false
   let counts = false
   for (const c of field.jsonConstraints) {
@@ -1424,7 +1442,10 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
     } else if (kw === JSON_KEYWORD_MIN_ITEMS || kw === JSON_KEYWORD_MAX_ITEMS) {
       if (!counts) {
         counts = true
-        const length = fn.emitValue(`trunc i64 ${loadLength(emitter, value)} to i32`)
+        const length =
+          row.length > 0
+            ? jsonTableCall(emitter, part, "count", [`i32 ${row}`])
+            : fn.emitValue(`trunc i64 ${loadLength(emitter, value)} to i32`)
         emitJsonCheckCount(emitter, part, c, field, length, at, JSON_KEYWORD_MIN_ITEMS)
       }
     } else if (kw === JSON_KEYWORD_MIN_PROPERTIES || kw === JSON_KEYWORD_MAX_PROPERTIES) {
@@ -1435,7 +1456,9 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
           part,
           c,
           field,
-          jsonMapSize(emitter, f, value),
+          row.length > 0
+            ? jsonTableCall(emitter, part, "count", [`i32 ${row}`])
+            : jsonMapSize(emitter, f, value),
           at,
           JSON_KEYWORD_MIN_PROPERTIES
         )
@@ -1473,12 +1496,51 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
       emitJsonFailIf(emitter, part, broken, kw)
     }
   }
+}
+
+/**
+ * WP61 S1: read one field's value, then check its `constraints` right after
+ * the read, only when the read did not fail. A field with none is read as
+ * `emitJsonDecodeValue` reads it, and nothing more is written. A check that
+ * fails records `JSON_DECODE_CONSTRAINT` at the value and its keyword in
+ * `failedKeyword`; the decoder keeps only the first failure, so the checks
+ * after it run but change nothing.
+ */
+const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, place: JsonPlace): void => {
+  const field = f.field
+  if (field === null || field.jsonConstraints.length === 0) {
+    emitJsonDecodeValue(emitter, part, f, place)
+    return
+  }
+  const fn = emitter.fn
+  // An array's or a map's count and `uniqueItems` name its `[` or `{`, which
+  // the read has passed by the time the checks run.
+  let at = ""
+  if (f.kind === JSON_FIELD_MAP || jsonIsArrayField(f)) {
+    at = jsonCallMethod(emitter, part.receiver, "valueAt", "%r", [])
+  }
+  emitJsonDecodeValue(emitter, part, f, place)
+  const checks = fn.newBlock("json.check")
+  const done = fn.newBlock("json.checked")
+  jsonBranch(emitter, jsonDecoderOk(emitter, part), checks.label, done.label)
+  fn.placeBlock(checks)
+  const value = jsonLoad(emitter, place)
+  const type = emitter.table.stripNull(place.type)
+  const ty = emitter.llvm(type)
+  if (type !== place.type) {
+    // A `null` is no value a keyword applies to.
+    const present = fn.newBlock("json.present")
+    const isNull = fn.emitValue(`icmp eq ${ty} ${value}, null`)
+    jsonBranch(emitter, isNull, done.label, present.label)
+    fn.placeBlock(present)
+  }
+  emitJsonChecks(emitter, part, f, field, value, type, at, "")
   fn.emit(`br label %${done.label}`)
   fn.placeBlock(done)
 }
 
 /** Whether `f` is read as an array, of any element. */
-const jsonIsArrayField = (f: JsonField): boolean =>
+export const jsonIsArrayField = (f: JsonField): boolean =>
   f.kind === JSON_FIELD_ARRAY ||
   f.kind === JSON_FIELD_CLASS_ARRAY ||
   f.kind === JSON_FIELD_ENUM_ARRAY ||
