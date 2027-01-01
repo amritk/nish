@@ -6,3 +6,9 @@ sys_includes = ["stddef.h", "stdint.h"]
 usize_is_size_t = true
 documentation_style = "doxy"
 header = "/* Written by cbindgen 0.29.4 from rust/ring.rs. Do not edit; regenerate it. */"
+# What cbindgen has no directive for: how long a parameter's buffer is. C takes a
+# declaration twice, and c-import reads the annotations of both.
+trailer = """
+uint32_t ring_push(struct Ring *ring,
+                   const int32_t *items __attribute__((annotate("nish:count(count)"))),
+                   size_t count);"""

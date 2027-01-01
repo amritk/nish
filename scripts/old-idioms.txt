@@ -282,7 +282,7 @@ loop-push src/portability/records.ts 3
 loop-push src/portability/strings.ts 3
 loop-push src/support/paths.ts 2
 loop-push src/syntax/parser.ts 3
-loop-push src/tools/c-import/c-import.ts 4
+loop-push src/tools/c-import/c-import.ts 1
 loop-push src/tools/c-import/cjson.ts 1
 loop-push src/tools/proto/emit.ts 1
 loop-push src/tools/proto/parse.ts 1

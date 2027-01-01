@@ -7182,6 +7182,11 @@ uses it under `tsc` declares the alias itself. `nish c-import` writes it on
 a buffer whose override names a count that is not a `u64` straight after
 it.
 
+**The header names the count, not the overrides file.** Since WP99 S12 an
+overrides file that holds a `"buffer"` is refused. The header writes
+`annotate("nish:size(destLen)")`, or `nish:count` for elements, on the
+buffer, and `nish c-import` writes the `CountedBy` from that.
+
 ### A handle class: a class that owns a `CPtr`
 
 **A class with a `CPtr` or `CPtr | null` field is a handle class: it owns the C

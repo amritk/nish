@@ -736,6 +736,18 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   value names no member panics (`ffi-tag`) and is never read as one. Any header
   the import reads may carry an annotation, as it may an ownership mark; the
   overrides file cannot state one.
+- **CI-A12 (Low). The header's memory annotations are trusted.** A header that
+  annotates the wrong count makes C read or write past a buffer, as a wrong
+  prototype would. What the command can check, it does: a `nish:` word it does
+  not know, one that names no parameter, one on a type it cannot describe, and
+  a count on a pointer that may be null are refused (`tests/c-import/notes.h`
+  and its `notes.refusals.json`). So is a nullability mark an attribute macro
+  hides from clang 18 (`macroHides`).
+
+Since WP99 S12 the sentences above that let the overrides file state a buffer,
+a null or an owner no longer hold: `refuseFunctions` refuses every
+`"functions"` key, and the header's annotations say it instead. What is left
+of CI-A4 is which functions are bound and what a macro's C type is.
 
 ## Findings
 
@@ -763,3 +775,4 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-A9 | Low | the header's `ownership_takes` marks | The header's ownership marks are trusted. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A10 | Low | a C++ header | A C++ header is trusted for what C++ does not say. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A11 | Low | the header's `nish:tag` annotations | The header's word for which member of a union is live is trusted. | Accepted: [Accepted limits](#accepted-limits). |
+| CI-A12 | Low | the header's `nish:count`, `nish:size`, `nish:string` and `nish:out` annotations | The header's word for a buffer's length is trusted. | Accepted: [Accepted limits](#accepted-limits). |

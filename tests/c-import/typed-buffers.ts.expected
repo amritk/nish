@@ -19,6 +19,7 @@ export declare function upload_counted(n: u64, verts: CountedBy<readonly f32[], 
 declare function read_counted(out: CountedBy<f32[], "got">, got: OutU32): i32
 
 /* Not bound:
+ *   COUNT: a function-like macro
  *   mix_f64: "allow" does not name it
  *   mix_i16: "allow" does not name it
  *   mix_i64: "allow" does not name it

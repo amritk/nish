@@ -50,7 +50,7 @@ import { FORMAT_NONE, FORMAT_SCANF, variadicFixed } from "../../capabilities/c-s
 import { isCFunctionName } from "../../features/module-storage/c-global-rules"
 import { AST_BAD, AST_BIG, AST_ITEM, AstStream } from "./ast-stream"
 import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
-import { annotationTexts, tagNote } from "./annotations"
+import { annotationTexts, tagNote, wordNote } from "./annotations"
 import {
   COMPANION_MARKER,
   WRAPPER_LINES,
@@ -109,6 +109,22 @@ const CLAIMS_MEMORY: string = "says more than C types: a fact about memory belon
 const claimsMemory = (spelling: string): boolean =>
   spelling.indexOf("_Null") >= 0 || spelling.indexOf("_Nonnull") >= 0 || spelling.indexOf("__attribute") >= 0
 
+/** How a header states the fact about memory an overrides file once gave as `key`, or empty for any other key. */
+const memoryFix = (key: string): string => {
+  if (key === "buffer" || key === "readonly") {
+    return "annotate the parameter with `nish:count(n)` or `nish:size(n)`"
+  }
+  if (key === "nullable") {
+    return "mark the pointer `_Nullable`"
+  }
+  if (key === "nonnull") {
+    return "mark the pointer `_Nonnull`"
+  }
+  return key === "owned"
+    ? "put `ownership_returns(T)` on the function and `ownership_takes(T, 1)` on the one that frees it"
+    : ""
+}
+
 /** What the signature probe calls a macro, whose own name would expand. */
 const MACRO_PROTOTYPE: string = "nish_macro_"
 
@@ -130,12 +146,6 @@ const BASE_REFUSED: i32 = 7
 const CHAR_PLAIN: i32 = 0
 const CHAR_SIGNED: i32 = 1
 const CHAR_UNSIGNED: i32 = 2
-
-// What an override says about a result.
-const RETURN_DEFAULT: i32 = 0
-const RETURN_NONNULL: i32 = 1
-const RETURN_NULLABLE: i32 = 2
-const RETURN_OWNED: i32 = 3
 
 /** Why a declaration with an asm label or an alias is refused. */
 const RENAMED_SYMBOL: string = "declared with an asm label or alias, so its symbol is not its name"
@@ -981,7 +991,7 @@ const isFunctionPointer = (t: CType): boolean =>
 
 /**
  * The element of the Nish buffer a C pointer `t` is bound as under a
- * `"buffer"` override, or "" when it cannot be one: `u8` for a `void *` or a
+ * `nish:count` or `nish:size` annotation, or "" when it cannot be one: `u8` for a `void *` or a
  * `char *` of any sign (WP53 B1.1), and since WP89 S2 the scalar a single
  * pointer to `uint16_t`, `uint32_t`, `int32_t` or `float` names, the elements
  * `isForeignBuffer` in `src/checker/types.ts` lends. A typedef with its own `aligned`
@@ -1000,6 +1010,22 @@ const bufferElement = (t: CType): string => {
   return t.base === BASE_SCALAR && !t.aligned && !t.alignedBase && !t.enumBase && lent ? s : ""
 }
 
+/** What the importer says of a `nish:` annotation `text` whose word it does not know, or does not read where it is. */
+const noteMisplaced = (text: string): string => {
+  const note = wordNote(text)
+  const word = note === null ? "" : note.word
+  if (word === "count" || word === "size" || word === "out") {
+    return "is not on a parameter of a function, or does not have the form `nish:count(n)`, `nish:size(n)` or `nish:out`"
+  }
+  if (word === "string") {
+    return "is not `nish:string` on a function or `nish:string(n)` on a parameter"
+  }
+  if (word === "tag") {
+    return "is not `nish:tag(field, VALUE)` on a member of a union"
+  }
+  return "is not one this version of nish reads: it reads `nish:count(n)`, `nish:size(n)`, `nish:string(n)` and `nish:out` on a parameter, `nish:string` on a function and `nish:tag(field, VALUE)` on a member of a union"
+}
+
 /**
  * Why a single pointer to a scalar is still no buffer, as a clause the
  * refusal appends: an enum's or an aligned typedef's. "" for any other type.
@@ -1015,6 +1041,24 @@ const bufferWhy = (t: CType): string => {
     return "; a typedef with its own `aligned` attribute is not its scalar's layout"
   }
   return ""
+}
+
+/**
+ * What to do about a parameter whose type clang printed with a macro's name in
+ * it, as a clause the refusal appends, or "". clang 18 prints
+ * `void *_Nonnull p SIZE(n)`, where the macro is a whole attribute, as
+ * `SIZE(n) void *` and leaves the nullability out, so the type is refused
+ * rather than guessed.
+ */
+const macroHides = (spelling: string): string => {
+  const words = typeWords(spelling)
+  if (words.length === 0 || !spelling.endsWith("*")) {
+    return ""
+  }
+  const open = words[0].indexOf("(")
+  return open > 0 && isIdent(words[0].slice(0, open))
+    ? `: clang reports its type as \`${spelling}\`, without its \`_Nonnull\` or \`_Nullable\`, because a macro follows that, so write the macro before the type`
+    : ""
 }
 
 /** The bytes of a value of the Nish scalar `type`, which are its alignment too, or 0 for a pointer. */
@@ -1037,6 +1081,13 @@ const nonNullBuffer = (element: string): string => (element.length > 0 ? `a \`${
 /** What `Importer.noteRecords` holds for an annotation that is not on a field. */
 const NOTE_LOOSE: i32 = -1
 const NOTE_COPY: i32 = -2
+/** And for one on a function or its parameter, whose place `noteFuncs` and `noteFields` hold. */
+const NOTE_FUNC: i32 = -3
+
+// What `CFunc.counts` holds for a parameter that is no buffer with a count.
+const COUNT_NONE: i32 = -1
+/** The function writes one element through it (`nish:out`). */
+const COUNT_OUT: i32 = -2
 
 /** Whether the integer type `type`, of at most 32 bits, holds `value`. */
 const holdsInteger = (type: string, value: i32): boolean => {
@@ -1361,6 +1412,8 @@ class CFunc {
   why: string = ""
   paramNames: string[]
   paramTypes: string[]
+  /** For each parameter, the parameter that counts its elements, or `COUNT_NONE` or `COUNT_OUT`. */
+  counts: i32[]
   line: i64 = 0
   /** The symbol the module declares: `name`, or that of a companion's wrapper. */
   symbol: string = ""
@@ -1387,6 +1440,8 @@ class CFunc {
   wrapped: boolean = false
   inHeader: boolean = false
   returnsNonNull: boolean = false
+  /** Whether the header says its `char *` result ends in a NUL (`nish:string`). */
+  stringResult: boolean = false
   /** Whether a handle class makes the calls of it, so the module keeps it to itself. */
   handled: boolean = false
 
@@ -1394,6 +1449,7 @@ class CFunc {
     this.own = new Ownership()
     this.paramNames = []
     this.paramTypes = []
+    this.counts = []
   }
 }
 
@@ -1497,25 +1553,6 @@ class ProbeError {
   constructor(line: i32, text: string) {
     this.line = line
     this.text = text
-  }
-}
-
-/** What the override file says about one function. */
-class FnOverride {
-  name: string = ""
-  returnMode: i32
-  ownedBy: string = ""
-  params: string[]
-  buffers: string[]
-  readonlys: boolean[]
-  nullables: boolean[]
-
-  constructor() {
-    this.returnMode = RETURN_DEFAULT
-    this.params = []
-    this.buffers = []
-    this.readonlys = []
-    this.nullables = []
   }
 }
 
@@ -1662,7 +1699,7 @@ const parseArgs = (argv: string[]): CImportArgs => {
         "  --lang <c|c++>      the header's language (default: c); c++ also writes a .cpp shim beside the module"
       )
       console.log(
-        "  --overrides <file>  the JSON that names what the header cannot say (buffers, nullability)"
+        "  --overrides <file>  the JSON that says which functions to bind and what C types a macro has"
       )
       console.log("  --target <triple>   the target whose ABI the module is for (default: host)")
       console.log("  -I <dir>            a directory clang looks for included headers in; may repeat")
@@ -1703,7 +1740,10 @@ const parseArgs = (argv: string[]): CImportArgs => {
     return usageError(args, "no output file given (-o)")
   }
   if (args.cxx && args.overrides.length > 0) {
-    return usageError(args, "--overrides names what a C header cannot say, and does not apply to --lang c++")
+    return usageError(
+      args,
+      "--overrides gives a C header's macros their types, and does not apply to --lang c++"
+    )
   }
   return args
 }
@@ -1758,8 +1798,6 @@ export class Importer {
   funcIndex: StringMap
   macros: CMacro[]
   macroIndex: StringMap
-  overrides: FnOverride[]
-  overrideIndex: StringMap
   allow: string[]
   /** Every variable the headers declare, in order, by name through `varIndex`. */
   vars: CVar[]
@@ -1796,7 +1834,7 @@ export class Importer {
   hasAllow: boolean = false
   /** Whether `decideNames` has run: every struct's name is settled before any `fits`. */
   namesDecided: boolean = false
-  /** Whether `decideOpaque` has run, after the overrides it reads. */
+  /** Whether `decideOpaque` has run, after the annotations it reads. */
   opaqueDecided: boolean = false
   /** Set when `word` met text the module cannot hold: `cImport` then writes nothing. */
   refusedEmit: boolean = false
@@ -1816,6 +1854,8 @@ export class Importer {
    */
   noteRecords: i32[]
   noteFields: i32[]
+  /** For a `NOTE_FUNC`, the function it is on; `noteFields` then holds its parameter, or -1 for the function itself. */
+  noteFuncs: i32[]
   /** The names the header gives something, which a class named after a field may not take. */
   takenNames: StringSet
   /** The handle classes `decideHandles` makes. */
@@ -1837,6 +1877,7 @@ export class Importer {
     this.itemNotes = []
     this.noteRecords = []
     this.noteFields = []
+    this.noteFuncs = []
     this.takenNames = new StringSet()
     this.wrappers = new StringBuilder()
     this.handles = []
@@ -1863,8 +1904,6 @@ export class Importer {
     this.funcIndex = new StringMap()
     this.macros = []
     this.macroIndex = new StringMap()
-    this.overrides = []
-    this.overrideIndex = new StringMap()
     this.allow = []
     this.vars = []
     this.varIndex = new StringMap()
@@ -2311,6 +2350,7 @@ export class Importer {
         this.itemNotes.push(v)
         this.noteRecords.push(NOTE_LOOSE)
         this.noteFields.push(0)
+        this.noteFuncs.push(0)
       }
     }
   }
@@ -2325,6 +2365,27 @@ export class Importer {
     if (i >= 0 && i < this.noteRecords.length && i < this.noteFields.length) {
       this.noteRecords[i] = record
       this.noteFields[i] = field
+    }
+  }
+
+  /** Says that the annotation at node `at` is on parameter `param` of function `func`, or on the function for -1. */
+  claimFunctionNote(at: i32, func: i32, param: i32): void {
+    this.claimNote(at, NOTE_FUNC, param)
+    const note = this.itemNotes.indexOf(at)
+    const i = this.noteBase + note
+    if (note >= 0 && i >= 0 && i < this.noteFuncs.length) {
+      this.noteFuncs[i] = func
+    }
+  }
+
+  /** Claims each annotation of `child`, which declares parameter `param` of function `func`. */
+  claimParamNotes(child: i32, func: i32, param: i32): void {
+    const inner = this.inner(child)
+    for (let i = 0; i < this.count(inner); i++) {
+      const at = this.doc.at(inner, i)
+      if (this.kindIs(at, "AnnotateAttr")) {
+        this.claimFunctionNote(at, func, param)
+      }
     }
   }
 
@@ -2344,9 +2405,16 @@ export class Importer {
       return
     }
     this.applyNotes(dump)
-    if (this.failure.length > 0 || this.ownMarks.length === 0) {
-      return
+    if (this.failure.length === 0 && this.ownMarks.length > 0) {
+      this.pairOwnership(dump)
     }
+    if (this.failure.length === 0 && this.noteRecords.length > 0) {
+      this.checkFunctionNotes()
+    }
+  }
+
+  /** Gives each ownership mark of the text dump to the function the JSON dump has it on. */
+  pairOwnership(dump: string): void {
     const marks = ownershipMarks(dump)
     if (marks === null || marks.length !== this.ownMarks.length) {
       this.fail(`cannot read the ownership attributes clang lists for ${this.headerAbs}`, 1)
@@ -2397,7 +2465,7 @@ export class Importer {
   /**
    * Gives each variadic function its format string's parameter. The text dump
    * costs a second run of clang, so it is made only for a module that binds one.
-   * It comes after `allow` and before the other overrides, which are held to
+   * It comes after `allow` and before the annotations, which are held to
    * what the module binds.
    */
   readFormats(): void {
@@ -2446,7 +2514,10 @@ export class Importer {
     for (let i = 0; i < texts.length && i < this.noteRecords.length && i < this.noteFields.length; i++) {
       const record = this.noteRecords[i]
       if (record !== NOTE_COPY && texts[i].startsWith("nish:")) {
-        why = this.applyNote(texts[i], record, this.noteFields[i])
+        why =
+          record === NOTE_FUNC && i < this.noteFuncs.length
+            ? this.applyFunctionNote(texts[i], this.noteFuncs[i], this.noteFields[i])
+            : this.applyNote(texts[i], record, this.noteFields[i])
         if (why.length > 0) {
           refused = texts[i]
           break
@@ -2462,7 +2533,7 @@ export class Importer {
   applyNote(text: string, record: i32, field: i32): string {
     const note = tagNote(text)
     if (note === null) {
-      return "is not one this version of nish reads: it reads `nish:tag(field, VALUE)`"
+      return noteMisplaced(text)
     }
     if (record < 0 || record >= this.records.length || !this.records[record].isUnion) {
       return "is not on a member of a union"
@@ -2484,6 +2555,116 @@ export class Importer {
     r.tagValues.push(note.value)
     r.tagCodes.push(code.value)
     return ""
+  }
+
+  /**
+   * Reads the annotation `text` on parameter `param` of function `func`, or on
+   * the function itself for -1, and answers why it cannot, or empty. A
+   * redeclaration repeats the annotations it inherits, so one that says the
+   * same again is no error.
+   */
+  applyFunctionNote(text: string, func: i32, param: i32): string {
+    const note = wordNote(text)
+    if (note === null || func < 0 || func >= this.funcs.length) {
+      return noteMisplaced(text)
+    }
+    const f = this.funcs[func]
+    if (param < 0) {
+      if (note.word !== "string" || note.argument.length > 0) {
+        return noteMisplaced(text)
+      }
+      const spelling = this.returnSpelling(f)
+      const t = spelling.indexOf("(") >= 0 ? new CType() : this.resolve(spelling)
+      if (t.pointers !== 1 || t.base !== BASE_CHAR || t.sign !== CHAR_PLAIN) {
+        return `is on \`${f.name}\`, whose result is no \`char *\``
+      }
+      f.stringResult = true
+      return ""
+    }
+    if (param >= f.paramTypes.length || param >= f.paramNames.length || param >= f.counts.length) {
+      return noteMisplaced(text)
+    }
+    const t = this.resolve(f.paramTypes[param])
+    const where = `is on \`${f.name}\` parameter \`${f.paramNames[param]}\``
+    let said = COUNT_OUT
+    let why = ""
+    if (note.word === "out" && note.argument.length === 0) {
+      why = this.writesOne(t) ? "" : ", which is no pointer the function writes one number or pointer through"
+    } else if (
+      note.argument.length > 0 &&
+      (note.word === "count" || note.word === "size" || note.word === "string")
+    ) {
+      said = toI32(f.paramNames.indexOf(note.argument))
+      const hidden = macroHides(f.paramTypes[param])
+      why = hidden.length > 0 ? hidden : this.countWhy(f, t, note.word, said)
+    } else {
+      return noteMisplaced(text)
+    }
+    if (why.length > 0) {
+      return `${where}${why}`
+    }
+    if (f.counts[param] !== COUNT_NONE && f.counts[param] !== said) {
+      return `${where}, which another annotation says something else of`
+    }
+    f.counts[param] = said
+    return ""
+  }
+
+  /** Whether `t` points to one number or pointer that an out class holds. */
+  writesOne(t: CType): boolean {
+    if (t.constPointee || t.pointers < 1 || t.pointers > 2) {
+      return false
+    }
+    return (
+      t.pointers === 2 ||
+      t.base === BASE_FNPTR ||
+      (t.base === BASE_SCALAR && t.scalar !== "boolean") ||
+      (t.base === BASE_CHAR && this.valueType(t) === "u8")
+    )
+  }
+
+  /** Why parameter `count` of `f` does not count what a parameter of type `t` points to, as `word` says, or empty. */
+  countWhy(f: CFunc, t: CType, word: string, count: i32): string {
+    const element = bufferElement(t)
+    if (element.length === 0) {
+      return `, and a buffer is a \`void *\` or \`char *\`, or a pointer to \`uint16_t\`, \`uint32_t\`, \`int32_t\` or \`float\`${bufferWhy(t)}`
+    }
+    if (word === "string" && (t.base !== BASE_CHAR || t.sign !== CHAR_PLAIN || !t.constBase)) {
+      return ", and a string passed with its length is a `const char *`"
+    }
+    if (word === "size" && element !== "u8") {
+      return ", whose elements are wider than a byte: count them with `nish:count`"
+    }
+    if (t.nullable) {
+      return `, which is \`_Nullable\`, but a buffer is ${nonNullBuffer(element)} that cannot be null`
+    }
+    if (count < 0 || count >= f.paramTypes.length) {
+      return ", and names no parameter of it"
+    }
+    return this.isCountType(this.resolve(f.paramTypes[count]))
+      ? ""
+      : `, and its count \`${f.paramNames[count]}\` must be a \`u8\`, \`u16\`, \`u32\` or \`u64\`, passed by value or through a pointer the function writes`
+  }
+
+  /** Refuses what two facts of one function say that cannot both hold, once each is known. */
+  checkFunctionNotes(): void {
+    for (const f of this.funcs) {
+      if (f.stringResult && f.own.returns.length > 0) {
+        this.fail(
+          `\`${f.name}\` in ${this.headerAbs} returns an owned pointer, which is a \`CPtr\`, so \`nish:string\` cannot be on it`,
+          1
+        )
+      }
+      for (let i = 0; i < f.counts.length && i < f.paramNames.length; i++) {
+        const count = f.counts[i]
+        if (count >= 0 && count < f.counts.length && count < f.paramNames.length && f.counts[count] >= 0) {
+          this.fail(
+            `\`${f.name}\` parameter \`${f.paramNames[i]}\` in ${this.headerAbs}: its count \`${f.paramNames[count]}\` is a buffer itself, not a count`,
+            1
+          )
+        }
+      }
+    }
   }
 
   /** The value of the enumerator `name`, or `null` when the header has none an `i32` holds. */
@@ -3226,6 +3407,10 @@ export class Importer {
       this.formatOwners.push(owner)
       return true
     }
+    if (this.kindIs(child, "AnnotateAttr")) {
+      this.claimFunctionNote(child, owner, -1)
+      return true
+    }
     return false
   }
 
@@ -3253,9 +3438,13 @@ export class Importer {
           first.doc = first.doc.length > 0 ? first.doc : this.docOf(node)
         }
         const again = this.inner(node)
+        let param: i32 = 0
         for (let i = 0; i < this.count(again); i++) {
           const child = this.doc.at(again, i)
-          if (this.kindIs(child, "ReturnsNonNullAttr")) {
+          if (this.kindIs(child, "ParmVarDecl")) {
+            this.claimParamNotes(child, seen, param)
+            param += 1
+          } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
             // clang puts `returns_nonnull` on the declaration that spells it.
             first.returnsNonNull = true
           } else if (this.kindIs(child, "CompoundStmt")) {
@@ -3289,6 +3478,8 @@ export class Importer {
         const pname = this.text(child, "name")
         f.paramNames.push(pname)
         f.paramTypes.push(this.qualType(child))
+        f.counts.push(COUNT_NONE)
+        this.claimParamNotes(child, toI32(this.funcs.length), toI32(f.counts.length) - 1)
       } else if (this.kindIs(child, "CompoundStmt")) {
         f.noSymbol = true
         f.isStaticBody = f.isStatic
@@ -4453,7 +4644,7 @@ export class Importer {
   /**
    * The Nish type of a parameter that is the function pointer `t`: the lent
    * callback (WP66 S6) of its signature, or `!` and the reason it has none.
-   * `| null` is written only where the header or the overrides say C takes
+   * `| null` is written only where the header says C takes
    * `NULL`. C does not say whether a pointer it passes may be null, so the
    * callback's own always may.
    */
@@ -4506,10 +4697,14 @@ export class Importer {
     return t.pointers > 0 ? "CPtr | null" : this.valueType(t)
   }
 
-  /** The Nish type of a parameter of type `t`, or `!` and the reason it has none. */
-  paramType(t: CType, nullable: boolean, nonnull: boolean): string {
+  /**
+   * The Nish type of a parameter of type `t`, or `!` and the reason it has
+   * none. `written` says that the function writes one element through it. Only
+   * `_Nullable` lets a caller pass null.
+   */
+  paramType(t: CType, written: boolean): string {
     if (isFunctionPointer(t)) {
-      return this.callbackType(t, nullable || t.nullable)
+      return this.callbackType(t, t.nullable)
     }
     if (t.pointers === 0) {
       if (t.base === BASE_VOID) {
@@ -4520,12 +4715,10 @@ export class Importer {
     if (t.base === BASE_REFUSED) {
       return `!a pointer to ${t.reason}`
     }
-    // Never more than the header says: `_Nonnull` there is not widened.
-    const headerNonNull = nonnull || t.nonnull
-    const orNull = (nullable || t.nullable) && !headerNonNull ? " | null" : ""
-    const opaque = headerNonNull ? "CPtr" : "CPtr | null"
+    const orNull = t.nullable && !written ? " | null" : ""
+    const opaque = `CPtr${orNull}`
     if (t.pointers >= 3) {
-      return "CPtr | null"
+      return opaque
     }
     if (t.pointers === 2 || t.base === BASE_FNPTR) {
       if (t.constPointee) {
@@ -4535,13 +4728,13 @@ export class Importer {
       return this.outClass("ptr")
     }
     if (t.base === BASE_CHAR) {
-      if (nonnull && !t.constPointee && this.valueType(t) === "u8") {
+      if (written && !t.constPointee && this.valueType(t) === "u8") {
         // A named count the function writes through an `unsigned char *`
         // (or a plain `char *` where `char` is unsigned): its out class.
         return this.outClass("u8")
       }
       if (t.sign === CHAR_PLAIN) {
-        return t.constBase ? `string${orNull}` : `CPtr${orNull}`
+        return t.constBase ? `string${orNull}` : opaque
       }
       return opaque
     }
@@ -4566,25 +4759,26 @@ export class Importer {
         }
         return `${this.word(this.records[index].className, WordKind.Ident)}${orNull}`
       }
-      return `CPtr${orNull}`
+      return opaque
     }
     return "!a pointer to an array"
   }
 
-  /** The Nish type of a result of type `t`, or `!` and the reason it has none. */
-  returnType(t: CType, mode: i32, headerNonNull: boolean): string {
+  /** The Nish type of `f`'s result, which has type `t`, or `!` and the reason it has none. */
+  returnType(t: CType, f: CFunc): string {
     if (t.pointers === 0) {
       return this.crossingType(t)
     }
     if (t.base === BASE_REFUSED) {
       return `!a pointer to ${t.reason}`
     }
-    if (mode === RETURN_OWNED) {
+    const nonnull = f.returnsNonNull || t.nonnull
+    if (f.own.returns.length > 0) {
       // An owned result is freed by handle, so it is a `CPtr` even for `char *`.
-      return headerNonNull || t.nonnull ? "CPtr" : "CPtr | null"
+      return nonnull ? "CPtr" : "CPtr | null"
     }
-    const nonnull = mode === RETURN_NONNULL || (mode === RETURN_DEFAULT && (headerNonNull || t.nonnull))
-    if (t.pointers === 1 && t.base === BASE_CHAR && t.sign === CHAR_PLAIN && t.constBase) {
+    const text = f.stringResult || t.constBase
+    if (t.pointers === 1 && t.base === BASE_CHAR && t.sign === CHAR_PLAIN && text) {
       return nonnull ? "string" : "string | null"
     }
     const index = t.pointers === 1 && t.base === BASE_RECORD ? this.recordOf(t.tag) : -1
@@ -4929,7 +5123,7 @@ export class Importer {
       return
     }
     // `allow` decides which functions are bound, so it is read, and the
-    // struct names settled, before any function's override is checked
+    // struct names settled, before a macro's signature is checked
     // against the module, wherever the keys sit in the file.
     let functions = -1
     let macros = -1
@@ -4953,11 +5147,11 @@ export class Importer {
     if (unknown >= 0) {
       this.fail(`overrides: unknown key "${this.doc.keyAt(root, unknown)}"`, 1)
     }
-    if (this.failure.length === 0 && !this.hasAllow && functions < 0 && macros < 0) {
-      this.fail(
-        'overrides: the file holds none of "allow", "functions" and "macros", so it changes nothing',
-        1
-      )
+    if (functions >= 0 && this.failure.length === 0) {
+      this.refuseFunctions(functions)
+    }
+    if (this.failure.length === 0 && !this.hasAllow && macros < 0) {
+      this.fail('overrides: the file holds neither "allow" nor "macros", so it changes nothing', 1)
     }
     if (macros >= 0 && this.failure.length === 0) {
       this.readMacroSignatures(macros)
@@ -4983,57 +5177,55 @@ export class Importer {
         this.fail(`overrides: the macro \`${f.name}\` cannot be bound (${why})`, 1)
       }
     }
-    if (functions >= 0 && this.failure.length === 0) {
-      this.readFunctionOverrides(functions)
-    }
-    for (let i = 0; i < this.overrides.length && this.failure.length === 0; i++) {
-      this.checkOverride(this.overrides[i])
-    }
     this.pendingOut = []
   }
 
   /**
-   * Refuses an override whose function the module does not declare, or
-   * whose declaration it leaves as it would be without it, so that every
-   * accepted override changes a bound declaration.
+   * Refuses `"functions"`, and says where what it holds belongs: a fact about
+   * memory is the header's to state, beside the code it is about, and a type
+   * is the header's already.
    */
-  checkOverride(o: FnOverride): void {
-    const index = this.funcIndex.get(o.name, -1)
-    if (index < 0 || index >= this.funcs.length) {
-      return
-    }
-    const f = this.funcs[index]
-    const unbound = this.whyNotDeclared(f)
-    if (unbound.length > 0) {
-      this.fail(`overrides: \`${o.name}\` is not bound (${unbound}), so an override cannot change it`, 1)
-      return
-    }
-    let pairedBuffer = -1
-    for (let i = 0; i < o.params.length && i < o.buffers.length && pairedBuffer < 0; i++) {
-      const p = this.paramOverride(o, o.buffers[i])
-      if (o.buffers[i].length > 0 && p >= 0 && p < o.buffers.length && o.buffers[p].length > 0) {
-        pairedBuffer = i
-      }
-    }
-    if (pairedBuffer >= 0 && pairedBuffer < o.params.length && pairedBuffer < o.buffers.length) {
-      const count = o.buffers[pairedBuffer]
+  refuseFunctions(value: i32): void {
+    const first = this.doc.kind(value) === CJ_OBJECT && this.doc.length(value) > 0
+    const name = first ? this.doc.keyAt(value, 0) : ""
+    const key = first ? this.memoryKey(this.doc.at(value, 0)) : ""
+    const at = first ? this.funcIndex.get(name, -1) : -1
+    if (key.length > 0) {
       this.fail(
-        `overrides: ${this.paramWhere(f, o.params[pairedBuffer])}'s count \`${count}\` is a buffer itself, not a count`,
+        `overrides: "${key}" of \`${name}\` is a fact about memory, which only the header states: ${memoryFix(key)}`,
         1
       )
-      return
+    } else if (at >= 0 && at < this.funcs.length) {
+      this.fail(
+        `overrides: \`${name}\` is what the header declares, \`${this.funcs[at].qualType}\`, and an overrides file cannot change it`,
+        1
+      )
+    } else {
+      this.fail(
+        'overrides: "functions" is not read: what a function takes and gives is what the header declares',
+        1
+      )
     }
-    if (this.functionDecl(f, true) === this.functionDecl(f, false)) {
-      this.fail(`overrides: \`${o.name}\`'s override changes nothing in its declaration`, 1)
-      return
+  }
+
+  /** The first key in the override `body` of a function that states a fact about memory, or empty. */
+  memoryKey(body: i32): string {
+    if (this.doc.kind(body) !== CJ_OBJECT) {
+      return ""
     }
-    if (o.returnMode === RETURN_OWNED) {
-      const freer = this.funcIndex.get(o.ownedBy, -1)
-      const why = freer >= 0 && freer < this.funcs.length ? this.whyNotDeclared(this.funcs[freer]) : ""
-      if (why.length > 0) {
-        this.fail(`overrides: \`${o.name}\` is freed by \`${o.ownedBy}\`, which is not bound (${why})`, 1)
+    for (let i = 0; i < this.doc.length(body); i++) {
+      const value = this.doc.at(body, i)
+      const isWord = this.doc.kind(value) === CJ_STRING
+      if (isWord && memoryFix(this.doc.string(value)).length > 0) {
+        return this.doc.string(value)
+      }
+      for (let j = 0; this.doc.kind(value) === CJ_OBJECT && j < this.doc.length(value); j++) {
+        if (memoryFix(this.doc.keyAt(value, j)).length > 0) {
+          return this.doc.keyAt(value, j)
+        }
       }
     }
+    return ""
   }
 
   /** Why the module has no `declare function` for `f`, with the overrides read so far, or empty. */
@@ -5045,7 +5237,7 @@ export class Importer {
     if (isTopReserved(f.name)) {
       return "its name is a word or type Nish reserves"
     }
-    const decl = this.functionDecl(f, true)
+    const decl = this.functionDecl(f)
     this.pendingOut = []
     return decl.startsWith("!") ? decl.slice(1) : ""
   }
@@ -5431,295 +5623,14 @@ export class Importer {
     }
   }
 
-  readFunctionOverrides(value: i32): void {
-    if (this.doc.kind(value) !== CJ_OBJECT) {
-      this.fail('overrides: "functions" must be an object', 1)
-      return
-    }
-    if (this.refuseDuplicate(value, '"functions"', false)) {
-      return
-    }
-    if (this.doc.length(value) === 0) {
-      this.fail('overrides: "functions" is an empty object, which changes nothing', 1)
-      return
-    }
-    for (let i = 0; i < this.doc.length(value); i++) {
-      const name = this.doc.keyAt(value, i)
-      const body = this.doc.at(value, i)
-      const index = this.funcIndex.get(name, -1)
-      if (index < 0 || index >= this.funcs.length) {
-        this.fail(`overrides: \`${name}\` is not a function the header declares`, 1)
-        return
-      }
-      const unbound = this.whyUnbound(this.funcs[index])
-      if (unbound.length > 0) {
-        this.fail(`overrides: \`${name}\` is not bound (${unbound}), so an override cannot change it`, 1)
-        return
-      }
-      if (this.doc.kind(body) !== CJ_OBJECT) {
-        this.fail(`overrides: \`${name}\` must be an object`, 1)
-        return
-      }
-      if (this.refuseDuplicate(body, name, true)) {
-        return
-      }
-      if (this.doc.length(body) === 0) {
-        this.fail(`overrides: \`${name}\` is an empty object, which changes nothing`, 1)
-        return
-      }
-      const o = new FnOverride()
-      o.name = name
-      this.overrideIndex.set(name, this.overrides.length)
-      this.overrides.push(o)
-      const f = this.funcs[index]
-      for (let j = 0; j < this.doc.length(body); j++) {
-        const key = this.doc.keyAt(body, j)
-        if (key === "return" && f.own.returns.length > 0) {
-          this.fail(
-            `overrides: the header marks \`${name}\`'s result \`ownership_returns\`, which "return" cannot change`,
-            1
-          )
-          return
-        }
-        if (key === "return") {
-          this.readReturnOverride(o, this.doc.at(body, j))
-          const result = this.functionReturn(f, null)
-          if (result.indexOf("CPtr") !== 0 && result.indexOf("string") !== 0) {
-            this.fail(`overrides: \`${name}\` does not return a pointer, so "return" cannot apply`, 1)
-            return
-          }
-          if (o.returnMode === RETURN_NULLABLE && (f.returnsNonNull || this.returnNonnull(f))) {
-            this.fail(
-              `overrides: \`${name}\` returns a \`_Nonnull\` or \`returns_nonnull\` pointer, so it cannot be nullable`,
-              1
-            )
-            return
-          }
-          if (o.returnMode !== RETURN_OWNED && this.functionReturn(f, o) === result) {
-            this.fail(`overrides: \`${name}\` returns \`${result}\` already, so "return" changes nothing`, 1)
-            return
-          }
-        } else {
-          this.readParamOverride(f, o, key, this.doc.at(body, j))
-        }
-      }
-    }
-  }
-
-  readReturnOverride(o: FnOverride, value: i32): void {
-    const kind = this.doc.kind(value)
-    if (kind === CJ_STRING && this.doc.stringEquals(value, "nonnull")) {
-      o.returnMode = RETURN_NONNULL
-      return
-    }
-    if (kind === CJ_STRING && this.doc.stringEquals(value, "nullable")) {
-      o.returnMode = RETURN_NULLABLE
-      return
-    }
-    const owner = this.text(value, "owned")
-    if (kind === CJ_OBJECT && this.doc.length(value) === 1 && owner.length > 0) {
-      const freer = this.funcIndex.get(owner, -1)
-      if (freer < 0 || freer >= this.funcs.length) {
-        this.fail(`overrides: \`${o.name}\` is freed by \`${owner}\`, which the header does not declare`, 1)
-        return
-      }
-      const unbound = this.whyUnbound(this.funcs[freer])
-      if (unbound.length > 0) {
-        this.fail(`overrides: \`${o.name}\` is freed by \`${owner}\`, which is not bound (${unbound})`, 1)
-        return
-      }
-      o.returnMode = RETURN_OWNED
-      o.ownedBy = owner
-      return
-    }
-    this.fail(`overrides: \`${o.name}\` "return" must be "nonnull" or { "owned": "<function>" }`, 1)
-  }
-
-  /** How a failure names parameter `param` of `f`. */
-  paramWhere(f: CFunc, param: string): string {
-    return `\`${f.name}\` parameter \`${param}\``
-  }
-
-  readParamOverride(f: CFunc, o: FnOverride, param: string, value: i32): void {
-    let at = -1
-    for (let i = 0; i < f.paramNames.length; i++) {
-      if (f.paramNames[i] === param) {
-        at = i
-      }
-    }
-    if (at < 0 || at >= f.paramTypes.length) {
-      this.fail(`overrides: \`${f.name}\` has no parameter \`${param}\``, 1)
-      return
-    }
-    if (this.doc.kind(value) !== CJ_OBJECT) {
-      this.fail(`overrides: ${this.paramWhere(f, param)} must be an object`, 1)
-      return
-    }
-    if (this.refuseDuplicate(value, this.paramWhere(f, param), false)) {
-      return
-    }
-    if (this.doc.length(value) === 0) {
-      this.fail(`overrides: ${this.paramWhere(f, param)} is an empty object, which changes nothing`, 1)
-      return
-    }
-    let buffer = ""
-    let readonly = false
-    let nullable = false
-    let unknown = -1
-    let bufferAt = -1
-    let problem = ""
-    for (let i = 0; i < this.doc.length(value) && unknown < 0 && problem.length === 0; i++) {
-      const v = this.doc.at(value, i)
-      const isBool = this.doc.kind(v) === CJ_BOOLEAN
-      if (this.doc.keyIs(value, i, "buffer") && this.doc.kind(v) === CJ_STRING) {
-        bufferAt = v
-        if (this.doc.stringEquals(v, "")) {
-          problem = '"buffer" must name the count parameter'
-        }
-      } else if (this.doc.keyIs(value, i, "readonly") && isBool) {
-        readonly = this.doc.boolean(v)
-        if (!readonly) {
-          problem = '"readonly": false changes nothing; only true has an effect'
-        }
-      } else if (this.doc.keyIs(value, i, "nullable") && isBool) {
-        nullable = this.doc.boolean(v)
-        if (!nullable) {
-          problem = '"nullable": false changes nothing; only true has an effect'
-        }
-      } else {
-        unknown = i
-      }
-    }
-    if (problem.length > 0) {
-      this.fail(`overrides: ${this.paramWhere(f, param)}: ${problem}`, 1)
-      return
-    }
-    if (unknown >= 0) {
-      this.fail(
-        `overrides: ${this.paramWhere(f, param)}: unknown or mistyped key "${this.doc.keyAt(value, unknown)}"`,
-        1
-      )
-      return
-    }
-    if (bufferAt >= 0) {
-      buffer = this.doc.string(bufferAt)
-    }
-    const t = this.resolve(f.paramTypes[at])
-    if (nullable && t.pointers === 0 && t.base !== BASE_FNPTR) {
-      this.fail(`overrides: ${this.paramWhere(f, param)} is not a pointer, so it cannot be nullable`, 1)
-      return
-    }
-    if (nullable && buffer.length > 0) {
-      this.fail(
-        `overrides: ${this.paramWhere(f, param)} is a buffer, ${nonNullBuffer(bufferElement(t))} that cannot be null, so it cannot be nullable`,
-        1
-      )
-      return
-    }
-    if (nullable && t.nonnull) {
-      this.fail(
-        `overrides: ${this.paramWhere(f, param)} is \`_Nonnull\` in the header, so it cannot be nullable`,
-        1
-      )
-      return
-    }
-    if (nullable) {
-      // Only a type that `nullable` widens to `| null` takes it: one already
-      // nullable, an out class or a refused type would ignore it.
-      const before = formatType(f, at, this.paramType(t, false, false))
-      const after = formatType(f, at, this.paramType(t, true, false))
-      this.pendingOut = []
-      if (before.startsWith("!") || before === after) {
-        this.fail(
-          `overrides: ${this.paramWhere(f, param)} is bound as \`${before.startsWith("!") ? "not bound" : before}\` already, so "nullable" changes nothing`,
-          1
-        )
-        return
-      }
-    }
-    if (buffer.length > 0) {
-      const element = bufferElement(t)
-      if (element.length === 0) {
-        this.fail(
-          `overrides: ${this.paramWhere(f, param)} is a buffer, so it must be a \`void *\` or \`char *\`, or a pointer to \`uint16_t\`, \`uint32_t\`, \`int32_t\` or \`float\`${bufferWhy(t)}`,
-          1
-        )
-        return
-      }
-      if (readonly && !t.constBase) {
-        this.fail(
-          `overrides: ${this.paramWhere(f, param)} is readonly, but the header lets the function write it`,
-          1
-        )
-        return
-      }
-      if (readonly) {
-        this.fail(
-          `overrides: ${this.paramWhere(f, param)} is \`const\` in the header, so it is bound \`readonly ${element}[]\` already and "readonly" changes nothing`,
-          1
-        )
-        return
-      }
-      const countAt = f.paramNames.indexOf(buffer)
-      if (countAt < 0 || countAt >= f.paramTypes.length) {
-        this.fail(
-          `overrides: ${this.paramWhere(f, param)}'s count \`${buffer}\` is not a parameter of \`${f.name}\``,
-          1
-        )
-        return
-      }
-      if (countAt === at) {
-        this.fail(`overrides: ${this.paramWhere(f, param)} cannot be its own count`, 1)
-        return
-      }
-      if (!this.isCountType(this.resolve(f.paramTypes[countAt]))) {
-        this.fail(
-          `overrides: ${this.paramWhere(f, param)}'s count \`${buffer}\` must be a \`u8\`, \`u16\`, \`u32\` or \`u64\`, passed by value or through a pointer the function writes`,
-          1
-        )
-        return
-      }
-      readonly = t.constBase
-    } else if (readonly) {
-      this.fail(`overrides: ${this.paramWhere(f, param)} is readonly but not a buffer`, 1)
-      return
-    }
-    o.params.push(param)
-    o.buffers.push(buffer)
-    o.readonlys.push(readonly)
-    o.nullables.push(nullable)
-  }
-
-  /** The count parameter of buffer `param` of `f` under `o`, as an index of `f`'s parameters, or -1. */
-  countOf(f: CFunc, o: FnOverride | null, param: string): i32 {
-    const p = this.paramOverride(o, param)
-    if (o === null || p < 0 || p >= o.buffers.length || o.buffers[p].length === 0) {
-      return -1
-    }
-    return f.paramNames.indexOf(o.buffers[p])
-  }
-
-  /** Whether `param` of `f` is the count of a buffer in `named`, one `CountedBy` names. */
-  isNamedCount(f: CFunc, o: FnOverride | null, param: string, named: StringSet): boolean {
-    for (const paramName of f.paramNames) {
-      if (named.has(paramName) && this.countOf(f, o, paramName) === f.paramNames.indexOf(param)) {
+  /** Whether parameter `param` of `f` is the count of a buffer in `named`, one `CountedBy` names. */
+  isNamedCount(f: CFunc, param: i32, named: StringSet): boolean {
+    for (let i = 0; i < f.paramNames.length && i < f.counts.length; i++) {
+      if (f.counts[i] === param && named.has(f.paramNames[i])) {
         return true
       }
     }
     return false
-  }
-
-  /** The override of `name`'s parameter `param`, as an index into its lists, or -1. */
-  paramOverride(o: FnOverride | null, param: string): i32 {
-    if (o === null) {
-      return -1
-    }
-    for (let i = 0; i < o.params.length; i++) {
-      if (o.params[i] === param) {
-        return i
-      }
-    }
-    return -1
   }
 
   // ---- The module ----
@@ -5763,7 +5674,7 @@ export class Importer {
   }
 
   /** The declaration of `f`, or `!` and the reason it is not bound. */
-  functionDecl(f: CFunc, useOverride: boolean): string {
+  functionDecl(f: CFunc): string {
     if (!isIdent(f.name)) {
       return "!its name is not an ASCII identifier"
     }
@@ -5783,7 +5694,6 @@ export class Importer {
     this.lastTypes = []
     this.lastCounts = []
     this.lastElements = []
-    const o: FnOverride | null = useOverride ? this.overrideOf(f) : null
     const params = new StringBuilder()
     const counts = new StringSet()
     // A reserved name gains `_`, then `_1`, `_2`, ... until it is no other
@@ -5807,10 +5717,10 @@ export class Importer {
     // A `u64` straight after its buffer is WP53's positional pair; any other
     // count is named by its buffer and keeps its own type. A named count the
     // function reads through a pointer is that pointer's out class, never
-    // `| null`: the call loads the count from it, as the override says.
+    // `| null`: the call loads the count from it, as the header says.
     const named = new StringSet()
     for (let i = 0; i < f.paramNames.length && i < f.paramTypes.length; i++) {
-      const countAt = this.countOf(f, o, f.paramNames[i])
+      const countAt = i < f.counts.length ? f.counts[i] : COUNT_NONE
       if (countAt >= 0 && countAt < f.paramTypes.length) {
         const count = this.resolve(f.paramTypes[countAt])
         if (countAt === i + 1 && count.pointers === 0 && count.scalar === "u64") {
@@ -5822,14 +5732,14 @@ export class Importer {
     }
     for (let i = 0; i < f.paramNames.length && i < f.paramTypes.length; i++) {
       const name = f.paramNames[i]
-      const p = this.paramOverride(o, name)
-      const countAt = this.countOf(f, o, name)
+      const countAt = i < f.counts.length ? f.counts[i] : COUNT_NONE
       let type = ""
       let elements = ""
-      if (o !== null && countAt >= 0 && countAt < outNames.length) {
+      if (countAt >= 0 && countAt < outNames.length) {
         const countName = outNames[countAt]
-        const element = bufferElement(this.resolve(f.paramTypes[i]))
-        elements = o.readonlys[p] ? `readonly ${element}[]` : `${element}[]`
+        const buffer = this.resolve(f.paramTypes[i])
+        const element = bufferElement(buffer)
+        elements = buffer.constBase ? `readonly ${element}[]` : `${element}[]`
         type = elements
         if (named.has(name)) {
           type = `CountedBy<${elements}, "${this.word(countName, WordKind.Ident)}">`
@@ -5837,8 +5747,8 @@ export class Importer {
       } else if (counts.has(name)) {
         type = "u64"
       } else {
-        const nullable = o !== null && p >= 0 && p < o.nullables.length && o.nullables[p]
-        type = this.paramType(this.resolve(f.paramTypes[i]), nullable, this.isNamedCount(f, o, name, named))
+        const written = countAt === COUNT_OUT || this.isNamedCount(f, i, named)
+        type = this.paramType(this.resolve(f.paramTypes[i]), written)
       }
       if (type.startsWith("!")) {
         return `!parameter \`${name}\` is ${type.slice(1)}`
@@ -5856,23 +5766,13 @@ export class Importer {
     if (f.variadic) {
       params.add(`, ...${restName(outNames)}: CVarArg[]`)
     }
-    const ret = this.functionReturn(f, o)
+    const ret = this.functionReturn(f)
     if (ret.startsWith("!")) {
       return `!returns ${ret.slice(1)}`
     }
     this.lastNames = outNames
     this.lastReturn = ret
-    const owned =
-      o !== null && o.returnMode === RETURN_OWNED
-        ? `// The result is owned: free it with ${this.word(this.symbolOf(o.ownedBy), WordKind.Ident)}.\n`
-        : f.ownedNote
-    return `${owned}declare function ${this.word(f.symbol, WordKind.Ident)}(${params.toText()}): ${ret}`
-  }
-
-  /** The name the module declares the C function `name` under. */
-  symbolOf(name: string): string {
-    const at = this.funcIndex.get(name, -1)
-    return at >= 0 && at < this.funcs.length ? this.funcs[at].symbol : name
+    return `${f.ownedNote}declare function ${this.word(f.symbol, WordKind.Ident)}(${params.toText()}): ${ret}`
   }
 
   /** Whether `f`'s result type is marked `_Nonnull`, as spelled or through a typedef. */
@@ -5882,7 +5782,7 @@ export class Importer {
   }
 
   /** The Nish type of `f`'s result, read from the part of its type before its parameter list. */
-  functionReturn(f: CFunc, o: FnOverride | null): string {
+  functionReturn(f: CFunc): string {
     // `int (*f(void))[4]` is spelled `int (*(void))[4]`: what precedes the
     // parameter list is not the whole result, which is a pointer to an array.
     if (trimSpaces(f.qualType).endsWith("]")) {
@@ -5892,9 +5792,7 @@ export class Importer {
     if (spelling.indexOf("(") >= 0) {
       return "!a function pointer"
     }
-    const asked = o === null ? RETURN_DEFAULT : o.returnMode
-    const mode = f.own.returns.length > 0 ? RETURN_OWNED : asked
-    return this.returnType(this.resolve(spelling), mode, f.returnsNonNull)
+    return this.returnType(this.resolve(spelling), f)
   }
 
   /** The spelling of `f`'s result type: its function type before the parameter list. */
@@ -6195,15 +6093,13 @@ export class Importer {
       if (!this.isSelected(f) || isTopReserved(f.name)) {
         continue
       }
-      const decl = this.functionDecl(f, true)
+      const decl = this.functionDecl(f)
       this.pendingOut = []
       if (decl.startsWith("!")) {
         continue
       }
-      const o = this.overrideOf(f)
       for (let j = 0; j < f.paramNames.length && j < f.paramTypes.length; j++) {
-        const p = this.paramOverride(o, f.paramNames[j])
-        if (o !== null && p >= 0 && p < o.buffers.length && o.buffers[p].length > 0) {
+        if (j < f.counts.length && f.counts[j] >= 0) {
           continue
         }
         const t = this.resolve(f.paramTypes[j])
@@ -6229,7 +6125,7 @@ export class Importer {
           index,
           `\`${f.name}\` returns a pointer to a pointer to it, which only a \`CPtr\` can stand for`
         )
-      } else if (f.own.returns.length > 0 || (o !== null && o.returnMode === RETURN_OWNED)) {
+      } else if (f.own.returns.length > 0) {
         this.keepCPtr(index, `\`${f.name}\` returns it owned, and an owned result is a \`CPtr\``)
       } else if (index >= 0 && index < returned.length) {
         returned[index] = true
@@ -6406,7 +6302,7 @@ export class Importer {
       }
       // The result is a `CPtr`, which a `string` or an out class does not take.
       const taken =
-        freer.paramTypes.length > 0 ? this.paramType(this.resolve(freer.paramTypes[0]), false, false) : "CPtr"
+        freer.paramTypes.length > 0 ? this.paramType(this.resolve(freer.paramTypes[0]), false) : "CPtr"
       if (taken !== "CPtr" && taken !== "CPtr | null") {
         misfit = this.word(freer.symbol, WordKind.Ident)
         continue
@@ -6553,16 +6449,6 @@ export class Importer {
     if (named.length > 0) {
       return named
     }
-    const o = this.overrideOf(f)
-    if (o !== null && o.returnMode === RETURN_OWNED) {
-      const at = this.funcIndex.get(o.ownedBy, -1)
-      if (at >= 0 && at < this.funcs.length) {
-        const freer = this.funcs[at]
-        if (this.isKept(freer)) {
-          return this.keepsFreer(freer)
-        }
-      }
-    }
     const self = this.firstHandle(f)
     const owner = this.paramHandle(f, self)
     if (owner < 0 || owner >= this.handles.length) {
@@ -6584,12 +6470,6 @@ export class Importer {
     return ""
   }
 
-  /** What the overrides file says of `f`, or null. */
-  overrideOf(f: CFunc): FnOverride | null {
-    const at = this.overrideIndex.get(f.name, -1)
-    return at >= 0 && at < this.overrides.length ? this.overrides[at] : null
-  }
-
   /** The first parameter of `f` that points to a struct with a handle class, or -1. */
   firstHandle(f: CFunc): i32 {
     let at = 0
@@ -6606,7 +6486,7 @@ export class Importer {
    */
   handleCall(f: CFunc, self: i32): HandleCall {
     const call = new HandleCall()
-    const decl = this.functionDecl(f, true)
+    const decl = this.functionDecl(f)
     this.pendingOut = []
     this.pendingLayout = false
     if (decl.startsWith("!")) {
@@ -6854,7 +6734,7 @@ export class Importer {
         this.pendingOut = []
         this.pendingLayout = false
         this.sawPlainChar = false
-        let decl = this.functionDecl(f, true)
+        let decl = this.functionDecl(f)
         if (!decl.startsWith("!") && isTopReserved(f.name)) {
           decl = "!its name is a word or type Nish reserves"
         }

@@ -74,15 +74,15 @@ export declare function survey_short(a: i16): i16
 export declare function survey_schar(a: i8): i8
 export declare function survey_bool(a: boolean): boolean
 export declare function survey_char(c: i8): i32
-export declare function survey_sum_f64(xs: CPtr | null, n: u64): f64
-export declare function survey_exec_argv(argv: CPtr | null): i32
+export declare function survey_sum_f64(xs: CPtr, n: u64): f64
+export declare function survey_exec_argv(argv: CPtr): i32
 declare function survey_pt_make(x: i32, y: f64): ByValue<survey_pt>
 declare function survey_pt_len(p: ByValue<survey_pt>): f64
 declare function survey_num_get(n: survey_num): i32
 declare function survey_flags_get(f: survey_flags): i32
 export declare function survey_printf(fmt: string, ...args: CVarArg[]): i32
 export declare function survey_twice_inline(x: i32): i32
-export declare function survey_on_event(db: CPtr, cb: (arg0: CPtr | null, arg1: i32) => void, user: CPtr | null): i32
+export declare function survey_on_event(db: CPtr, cb: (arg0: CPtr | null, arg1: i32) => void, user: CPtr): i32
 
 /* Not bound:
  *   struct survey_db: stays a `CPtr`: `survey_open` takes a pointer to a pointer to it, which only a `CPtr` can stand for

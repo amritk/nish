@@ -330,6 +330,13 @@ does not, and S5–S6 have a measurable backlog.
 
 ## 7. The override file
 
+> **Changed by WP99 S12.** The file now holds `header`, `allow` and `macros`
+> only. `"functions"`, and with it `buffer`, `readonly`, `return`, `nonnull`,
+> `nullable` and `owned`, is refused: a fact about memory is read from the
+> header, as `_Nullable`, `ownership_returns` or `annotate("nish:size(n)")`
+> ([the annotations](guide/using-nish/c-import.md#annotations-what-a-type-does-not-say)).
+> The text below is the design as S2 shipped it.
+
 An override names what a header cannot say (§4.4). It is JSON, beside the
 generated module, and it is the only hand-written input:
 

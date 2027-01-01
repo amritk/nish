@@ -46,3 +46,7 @@ int64_t ring_sum(const struct Ring *ring);
 int32_t letters(const char *text);
 
 #endif  /* RING_H */
+
+uint32_t ring_push(struct Ring *ring,
+                   const int32_t *items __attribute__((annotate("nish:count(count)"))),
+                   size_t count);

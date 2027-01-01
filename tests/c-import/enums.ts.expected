@@ -18,7 +18,7 @@ export const DOC_B: i32 = 6
 export declare function take_small(s: i32): i32
 export declare function take_high(h: u32): i32
 export declare function take_cast(c: i32): i32
-export declare function read_names(names: CPtr | null, count: i32): i32
+export declare function read_names(names: CPtr, count: i32): i32
 export declare function take_high_again(h: u32): i32
 
 /* Not bound:

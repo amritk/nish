@@ -109,3 +109,30 @@ export const tagNote = (text: string): TagNote | null => {
   const value = trimSpaces(parts[1])
   return isIdent(field) && isIdent(value) ? new TagNote(field, value) : null
 }
+
+/** `nish:word` or `nish:word(argument)`: any annotation of nish's, known or not. */
+export class WordNote {
+  word: string
+  /** What the parentheses hold, or empty when there are none. */
+  argument: string
+
+  constructor(word: string, argument: string) {
+    this.word = word
+    this.argument = argument
+  }
+}
+
+/**
+ * `text` read as `nish:word` or `nish:word(argument)`, or null when it is
+ * neither. Empty parentheses are neither: no word takes an empty argument.
+ */
+export const wordNote = (text: string): WordNote | null => {
+  const body = trimSpaces(text.startsWith("nish:") ? text.slice(5) : "")
+  const open = body.indexOf("(")
+  if (open < 0) {
+    return isIdent(body) ? new WordNote(body, "") : null
+  }
+  const word = trimSpaces(body.slice(0, open))
+  const argument = body.endsWith(")") ? trimSpaces(body.slice(open + 1, body.length - 1)) : ""
+  return isIdent(word) && argument.length > 0 ? new WordNote(word, argument) : null
+}

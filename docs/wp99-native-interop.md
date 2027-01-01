@@ -1064,3 +1064,23 @@ The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
   and a struct's type says nothing of whose pointer it holds. A constructor that
   leaves its own pointer in an object it is given is the same case: tying every
   argument to the handle it opens would refuse one descriptor reused by a loop.
+
+### S12: the header states the memory facts
+
+Two rows above describe `nish c-import` before S12: the §2 row that lists
+`nonnull`, `nullable`, `buffer` and `owned` as override keys, and the D11 row
+that calls them unchecked. The overrides file now holds `header`, `allow` and
+`macros`, and any `"functions"` key is refused. `annotations.ts` reads the
+facts from the header's own attributes.
+
+Three choices the plan left open:
+
+- **The module stays an exact mirror.** `nish:out` is checked and keeps its
+  out class, and `nish:string(n)` binds a counted `readonly u8[]`. Turning
+  the first into a result and the second into one `string` is the wrapper
+  layer's (S21), as are the `prefix` and `name` keys.
+- **Words of later stages are refused, not skipped**: `nish:strings`,
+  `nish:keeps`, `nish:owns`, `nish:apart`, `nish:size(64)` and
+  `nish:size(*n)`.
+- **A parameter with no annotation is never null**, and a result with none
+  may be, so a library that takes `NULL` needs its `_Nullable`.

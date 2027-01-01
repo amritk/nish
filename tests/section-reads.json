@@ -49715,7 +49715,6 @@
         "examples/jolt-page/*.ts",
         "examples/jolt-page/jolt.c",
         "examples/jolt-page/jolt.h",
-        "examples/jolt-page/jolt.overrides.json",
         "examples/jolt-page/one-thread/**",
         "examples/jolt-page/package.json",
         "package.json",

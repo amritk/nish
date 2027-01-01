@@ -5,7 +5,7 @@
  * that `nish c-import` can read it: every parameter is a scalar, an opaque
  * handle or a struct passed by pointer; there are no unions, no structs by
  * value, no callbacks and no variadics. A byte buffer is a `void *` or
- * `const void *` followed by its `size_t` length. WebGPU enum and flag values
+ * `const void *` marked NISHGFX_SIZE with its `size_t` length. WebGPU enum and flag values
  * cross as plain uint32_t, with webgpu.h's numbering. This header does not
  * include webgpu.h or SDL.h; only nish-gfx.c does.
  *
@@ -24,6 +24,21 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+/*
+ * What a parameter's type does not say, read by `nish c-import` from clang: a
+ * buffer's length in bytes or in elements, and a pointer that may be NULL.
+ * Every other pointer is non-null.
+ */
+#if defined(__clang__)
+#define NISHGFX_SIZE(n) __attribute__((annotate("nish:size(" #n ")")))
+#define NISHGFX_COUNT(n) __attribute__((annotate("nish:count(" #n ")")))
+#define NISHGFX_NULLABLE _Nullable
+#else
+#define NISHGFX_SIZE(n)
+#define NISHGFX_COUNT(n)
+#define NISHGFX_NULLABLE
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -247,7 +262,7 @@ void nishgfx_instance_release(NishGfxInstance *instance);
  * @param cap the bytes msg holds
  * @returns the error's kind, a NISHGFX_ERROR_* value, or 0 when the ring is empty
  */
-int32_t nishgfx_instance_error_next(NishGfxInstance *instance, void *msg, size_t cap);
+int32_t nishgfx_instance_error_next(NishGfxInstance *instance, void *msg NISHGFX_SIZE(cap), size_t cap);
 
 /**
  * An SDL3 window of width x height pixels.
@@ -307,7 +322,7 @@ uint32_t nishgfx_events_dropped(NishGfxWindow *window);
  * @returns the event's kind, 0 when the ring is empty, or -1 when `n` is
  *   below NISHGFX_EVENT_WORDS or `out` is null, which takes nothing
  */
-int32_t nishgfx_event_read(NishGfxWindow *window, int32_t *out, size_t n);
+int32_t nishgfx_event_read(NishGfxWindow *window, int32_t *out NISHGFX_COUNT(n), size_t n);
 /**
  * Wait for an SDL event for at most `timeout_ms`, then queue the pending ones
  * as nishgfx_events_poll() does. With the ring full it does not wait.
@@ -343,7 +358,7 @@ int32_t nishgfx_window_keep_awake(NishGfxWindow *window);
  * @returns 0, or -1 with `out` as it was when SDL does not say, an argument is
  * null or `n` is too small
  */
-int32_t nishgfx_window_safe_area(NishGfxWindow *window, int32_t *out, size_t n);
+int32_t nishgfx_window_safe_area(NishGfxWindow *window, int32_t *out NISHGFX_COUNT(n), size_t n);
 /**
  * The refresh rate of the display the window is on.
  *
@@ -450,7 +465,8 @@ void nishgfx_surface_present(NishGfxSurface *surface);
  * @param power a WGPUPowerPreference
  * @returns the adapter, or null (and an instance error is queued) on failure
  */
-NishGfxAdapter *nishgfx_adapter_request(NishGfxInstance *instance, NishGfxSurface *surface, uint32_t power);
+NishGfxAdapter *nishgfx_adapter_request(NishGfxInstance *instance, NishGfxSurface *NISHGFX_NULLABLE surface,
+                                        uint32_t power);
 /**
  * Release an adapter.
  *
@@ -497,7 +513,7 @@ void nishgfx_device_release(NishGfxDevice *device);
  * @param cap the bytes msg holds
  * @returns the error's kind, a NISHGFX_ERROR_* value, or 0 when the ring is empty
  */
-int32_t nishgfx_error_next(NishGfxDevice *device, void *msg, size_t cap);
+int32_t nishgfx_error_next(NishGfxDevice *device, void *msg NISHGFX_SIZE(cap), size_t cap);
 /**
  * How many reports found the device's ring full.
  *
@@ -537,7 +553,8 @@ uint32_t nishgfx_device_created(NishGfxDevice *device, uint32_t kind);
  * @param label a debug label, or null
  * @returns the buffer, or null when wgpu-native answers none
  */
-NishGfxBuffer *nishgfx_buffer_create(NishGfxDevice *device, const NishGfxBufferDesc *desc, const char *label);
+NishGfxBuffer *nishgfx_buffer_create(NishGfxDevice *device, const NishGfxBufferDesc *desc,
+                                     const char *NISHGFX_NULLABLE label);
 /**
  * Create a buffer from scalars: nishgfx_buffer_create with the descriptor
  * built here, for a caller that cannot build a NishGfxBufferDesc.
@@ -550,7 +567,7 @@ NishGfxBuffer *nishgfx_buffer_create(NishGfxDevice *device, const NishGfxBufferD
  * @returns the buffer, or null when wgpu-native answers none
  */
 NishGfxBuffer *nishgfx_buffer_new(NishGfxDevice *device, uint64_t size, uint32_t usage,
-                                  uint32_t mapped_at_creation, const char *label);
+                                  uint32_t mapped_at_creation, const char *NISHGFX_NULLABLE label);
 /**
  * Release a buffer.
  *
@@ -567,7 +584,7 @@ void nishgfx_buffer_release(NishGfxBuffer *buffer);
  * @param len how many bytes of data to copy
  */
 void nishgfx_queue_write(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
-                         const void *data, size_t len);
+                         const void *data NISHGFX_SIZE(len), size_t len);
 /**
  * Copy count floats of data into buffer at offset, on the device's queue.
  *
@@ -577,8 +594,8 @@ void nishgfx_queue_write(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t 
  * @param data the floats to copy
  * @param count how many floats of data to copy
  */
-void nishgfx_queue_write_f32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, const float *data,
-                             size_t count);
+void nishgfx_queue_write_f32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
+                             const float *data NISHGFX_COUNT(count), size_t count);
 /**
  * Copy the first floats floats of data into buffer at offset, on the
  * device's queue. Nothing is written where floats is more than count.
@@ -591,7 +608,7 @@ void nishgfx_queue_write_f32(NishGfxDevice *device, NishGfxBuffer *buffer, uint6
  * @param floats how many of them to copy, count at most
  */
 void nishgfx_queue_write_f32_first(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
-                                   const float *data, size_t count, size_t floats);
+                                   const float *data NISHGFX_COUNT(count), size_t count, size_t floats);
 /**
  * Copy count 32-bit integers of data into buffer at offset, on the device's
  * queue.
@@ -602,8 +619,8 @@ void nishgfx_queue_write_f32_first(NishGfxDevice *device, NishGfxBuffer *buffer,
  * @param data the integers to copy
  * @param count how many integers of data to copy
  */
-void nishgfx_queue_write_u32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, const uint32_t *data,
-                             size_t count);
+void nishgfx_queue_write_u32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
+                             const uint32_t *data NISHGFX_COUNT(count), size_t count);
 /**
  * Copy count 16-bit integers of data into buffer at offset, on the device's
  * queue. WebGPU writes whole 4-byte words, so an odd count also writes two
@@ -615,8 +632,8 @@ void nishgfx_queue_write_u32(NishGfxDevice *device, NishGfxBuffer *buffer, uint6
  * @param data the integers to copy
  * @param count how many integers of data to copy
  */
-void nishgfx_queue_write_u16(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, const uint16_t *data,
-                             size_t count);
+void nishgfx_queue_write_u16(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
+                             const uint16_t *data NISHGFX_COUNT(count), size_t count);
 /**
  * A shader module from WGSL. A compile error is queued on the device; the
  * module answered is then invalid but safe to pass on.
@@ -972,7 +989,8 @@ NishGfxTexture *nishgfx_texture_create(NishGfxDevice *device, uint32_t width, ui
  * @param len the bytes data holds, exactly width * height * 4
  * @returns 0, or -1 for a null argument or another len (nothing is written)
  */
-int32_t nishgfx_texture_write(NishGfxDevice *device, NishGfxTexture *texture, const void *data, size_t len);
+int32_t nishgfx_texture_write(NishGfxDevice *device, NishGfxTexture *texture, const void *data NISHGFX_SIZE(len),
+                              size_t len);
 /**
  * Release a texture.
  *
@@ -1071,7 +1089,7 @@ void nishgfx_pass_set_pipeline(NishGfxPass *pass, NishGfxPipeline *pipeline);
  * @param index the group's index in the pipeline's layout
  * @param group the bind group, or null
  */
-void nishgfx_pass_set_bind_group(NishGfxPass *pass, uint32_t index, NishGfxBindGroup *group);
+void nishgfx_pass_set_bind_group(NishGfxPass *pass, uint32_t index, NishGfxBindGroup *NISHGFX_NULLABLE group);
 /**
  * Set a bind group of the pass that has one dynamic offset, as a group from
  * nishgfx_bind_group_new_pass() has at binding 4.
@@ -1081,7 +1099,8 @@ void nishgfx_pass_set_bind_group(NishGfxPass *pass, uint32_t index, NishGfxBindG
  * @param group the bind group, or null
  * @param offset the dynamic offset in bytes, a multiple of 256
  */
-void nishgfx_pass_set_bind_group_offset(NishGfxPass *pass, uint32_t index, NishGfxBindGroup *group, uint32_t offset);
+void nishgfx_pass_set_bind_group_offset(NishGfxPass *pass, uint32_t index, NishGfxBindGroup *NISHGFX_NULLABLE group,
+                                        uint32_t offset);
 /**
  * Set the rectangle of the pass's target that its draws cover, in pixels
  * from the target's top left, depth 0 to 1. A rectangle with a negative
@@ -1105,8 +1124,8 @@ void nishgfx_pass_set_viewport(NishGfxPass *pass, float x, float y, float w, flo
  * @param offset the byte offset into buffer
  * @param size the bytes bound, or 0 for the rest of the buffer
  */
-void nishgfx_pass_set_vertex_buffer(NishGfxPass *pass, uint32_t slot, NishGfxBuffer *buffer, uint64_t offset,
-                                    uint64_t size);
+void nishgfx_pass_set_vertex_buffer(NishGfxPass *pass, uint32_t slot, NishGfxBuffer *NISHGFX_NULLABLE buffer,
+                                    uint64_t offset, uint64_t size);
 /**
  * Draw vertices with the pass's pipeline.
  *
@@ -1128,8 +1147,8 @@ void nishgfx_pass_draw(NishGfxPass *pass, uint32_t vertices, uint32_t instances,
  * @param offset the byte offset into buffer
  * @param size the bytes bound, or 0 for the rest of the buffer
  */
-void nishgfx_pass_set_index_buffer(NishGfxPass *pass, NishGfxBuffer *buffer, uint32_t format, uint64_t offset,
-                                   uint64_t size);
+void nishgfx_pass_set_index_buffer(NishGfxPass *pass, NishGfxBuffer *NISHGFX_NULLABLE buffer, uint32_t format,
+                                   uint64_t offset, uint64_t size);
 /**
  * Draw indexed vertices with the pass's pipeline and index buffer.
  *
@@ -1301,7 +1320,7 @@ void nishgfx_window_target_release(NishGfxWindowTarget *target);
  *   or has no colour (dst untouched); -2 when the map fails (an error is
  *   queued on the device)
  */
-int32_t nishgfx_offscreen_read(NishGfxOffscreen *offscreen, void *dst, size_t cap);
+int32_t nishgfx_offscreen_read(NishGfxOffscreen *offscreen, void *dst NISHGFX_SIZE(cap), size_t cap);
 
 /* ---- compute ----------------------------------------------------------- */
 
@@ -1387,7 +1406,8 @@ void nishgfx_compute_pass_set_pipeline(NishGfxComputePass *pass, NishGfxComputeP
  * @param index the group's index, 0 to 3
  * @param group the group
  */
-void nishgfx_compute_pass_set_bind_group(NishGfxComputePass *pass, uint32_t index, NishGfxBindGroup *group);
+void nishgfx_compute_pass_set_bind_group(NishGfxComputePass *pass, uint32_t index,
+                                         NishGfxBindGroup *NISHGFX_NULLABLE group);
 /**
  * Bind `group` at `index` with one dynamic offset, for a layout of one
  * dynamic-offset binding such as nishgfx_compute_pipeline_create_storage()'s;
@@ -1398,8 +1418,8 @@ void nishgfx_compute_pass_set_bind_group(NishGfxComputePass *pass, uint32_t inde
  * @param group the group
  * @param offset the dynamic offset, in bytes, a multiple of 256
  */
-void nishgfx_compute_pass_set_bind_group_offset(NishGfxComputePass *pass, uint32_t index, NishGfxBindGroup *group,
-                                                uint32_t offset);
+void nishgfx_compute_pass_set_bind_group_offset(NishGfxComputePass *pass, uint32_t index,
+                                                NishGfxBindGroup *NISHGFX_NULLABLE group, uint32_t offset);
 /**
  * Dispatch x * y * z workgroups of the pass's pipeline.
  *
@@ -1429,8 +1449,8 @@ void nishgfx_compute_pass_end(NishGfxComputePass *pass);
  * @returns 0; NISHGFX_READ_NULL, _ALIGN, _PAST_BUFFER, _PAST_DST or
  *   _NOT_COPY_SRC (dst untouched); NISHGFX_READ_FAILED when the map fails
  */
-int32_t nishgfx_buffer_read(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, void *dst, size_t cap,
-                            uint64_t bytes);
+int32_t nishgfx_buffer_read(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
+                            void *dst NISHGFX_SIZE(cap), size_t cap, uint64_t bytes);
 /**
  * Copy `count` f32 values of `buffer` from `offset` into dst, as
  * `nishgfx_buffer_read` copies count * 4 bytes.
@@ -1444,8 +1464,8 @@ int32_t nishgfx_buffer_read(NishGfxDevice *device, NishGfxBuffer *buffer, uint64
  * @returns 0, or a NISHGFX_READ_ code as `nishgfx_buffer_read` answers;
  *   _PAST_DST when count > cap
  */
-int32_t nishgfx_buffer_read_f32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset, float *dst,
-                                size_t cap, uint64_t count);
+int32_t nishgfx_buffer_read_f32(NishGfxDevice *device, NishGfxBuffer *buffer, uint64_t offset,
+                                float *dst NISHGFX_COUNT(cap), size_t cap, uint64_t count);
 
 /* ---- adapter name ------------------------------------------------------ */
 
@@ -1460,7 +1480,7 @@ int32_t nishgfx_buffer_read_f32(NishGfxDevice *device, NishGfxBuffer *buffer, ui
  * @returns the name's bytes copied, not counting the NUL; -1 (out untouched)
  *   when adapter or out is null, cap is 0, or wgpu answers no information
  */
-int32_t nishgfx_adapter_name(NishGfxAdapter *adapter, void *out, size_t cap);
+int32_t nishgfx_adapter_name(NishGfxAdapter *adapter, void *out NISHGFX_SIZE(cap), size_t cap);
 
 #ifdef __cplusplus
 }

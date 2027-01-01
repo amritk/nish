@@ -47,7 +47,7 @@ same.
 | --- | --- |
 | [`page.ts`](page.ts) | the page: it sets the scene, moves it on, and shows the host where everything is |
 | [`jolt.h`](jolt.h), [`jolt.c`](jolt.c) | the few calls the page needs, written over joltc |
-| [`jolt.ts`](jolt.ts), [`jolt.overrides.json`](jolt.overrides.json) | the bindings `nish c-import` writes from `jolt.h`, and what the header cannot tell it |
+| [`jolt.ts`](jolt.ts) | the bindings `nish c-import` writes from `jolt.h` |
 | [`package.json`](package.json) | `nish.link`, which names the C file and the libraries |
 | [`fetch.mjs`](fetch.mjs) | the pinned versions of Jolt and joltc, and the download |
 | [`build.mjs`](build.mjs), [`run.mjs`](run.mjs) | the build, and the scene in Node |
@@ -106,12 +106,12 @@ Copy `libc++.a` and `libc++abi.a` from the sysroot beside your archive.
 
 ```bash
 cd examples/jolt-page
-../../build/nish c-import jolt.h --overrides jolt.overrides.json --target wasm32-wasi -o jolt.ts
+../../build/nish c-import jolt.h --target wasm32-wasi -o jolt.ts
 ```
 
 Run it again when the header changes.
-[`nish c-import`](../../docs/guide/using-nish/c-import.md) has the rest, the
-overrides included.
+[`nish c-import`](../../docs/guide/using-nish/c-import.md) has the rest, and
+what the `annotate` on `joltCentre` tells it.
 
 ### 4. Name it all in `package.json`
 

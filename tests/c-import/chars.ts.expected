@@ -26,7 +26,7 @@ export declare function chars_int16(s: i16): i16
 export declare function chars_plain(c: i8): i8
 export declare function chars_not(b: boolean): boolean
 declare function chars_sum(s: sample): i32
-declare function chars_store(a: CPtr | null, b: OutI16, c: CPtr): void
+declare function chars_store(a: CPtr, b: OutI16, c: CPtr): void
 
 /* Not bound:
  *   chars_flags: parameter `flags` is a pointer to `_Bool`

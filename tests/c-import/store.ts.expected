@@ -62,3 +62,7 @@ declare function store_close(s: CPtr): void
 declare function store_put(s: CPtr, from: CountedBy<readonly u8[], "from_len">, from_len: u32): i32
 declare function store_put_byte_inline(s: CPtr, b: u8): i32
 declare function store_flush_macro(arg0: CPtr): i32
+
+/* Not bound:
+ *   COUNT: a function-like macro
+ */
