@@ -5455,7 +5455,7 @@ function checkWriteFileSync(ctx: CheckContext, call: Node, scope: Scope, args: N
   callee +27:33 TypeTable.refOf -> @TypeTable.refOf
   callee +28:5 refuseOnFreestandingWasm -> @refuseOnFreestandingWasm
   callee +31:3 CheckContext.error -> @CheckContext.error
-  callee +31:91 TypeTable.typeName -> @TypeTable.typeName
+  callee +33:77 TypeTable.typeName -> @TypeTable.typeName
 function checkBuffer(ctx: CheckContext, arg: Node, scope: Scope, name: string, element: i32, written: boolean): void -> @checkBuffer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.arrayOf
