@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: d7fe747811930b7078a632033cb32180282b5e8aadb93d7af5fb84517f0ff592
+// vector-contract-sha256: 38a18f20ddae0cd228bc06f6cbc4cd262ba60ece7884277d18d1ebdc9fdad528
 
 import { Suite } from "nish/testing";
 import { HpackCursor, HpackHuffman, hpackDecodeInteger, hpackHuffmanDecode } from "nish/net/hpack";
@@ -503,7 +503,7 @@ const clause_INT_WINDOW_PAST = (t: Suite): boolean => {
 };
 
 /**
- * a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array
+ * a window whose end is above 2^31-1, over bytes that decode to 26
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
  *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
@@ -514,9 +514,9 @@ const clause_INT_WINDOW_PAST = (t: Suite): boolean => {
 const clause_INT_WINDOW_LONG = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("1f9a0a"), 1, 2147483647);
   if (obj_c === null) {
-    return t.fail("[INT-WINDOW-LONG] a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
+    return t.fail("[INT-WINDOW-LONG] a window whose end is above 2^31-1, over bytes that decode to 26 (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
   }
-  return t.eqI32("[INT-WINDOW-LONG] a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 5), -1);
+  return t.eqI32("[INT-WINDOW-LONG] a window whose end is above 2^31-1, over bytes that decode to 26 (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 5), -1);
 };
 
 /**

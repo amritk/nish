@@ -228,7 +228,7 @@ are this document's.
 | INT-WINDOW-NEGATIVE | `hpackDecodeInteger(small = 0a, -1, 1, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window that starts below 0 |
 | INT-WINDOW-LENGTH | `hpackDecodeInteger(small = 0a, 0, -1, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window of a negative length |
 | INT-WINDOW-PAST | `hpackDecodeInteger(small = 0a, 0, 2, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window one byte past the array |
-| INT-WINDOW-LONG | `hpackDecodeInteger(whole = 1f9a0a, 1, 2147483647, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array |
+| INT-WINDOW-LONG | `hpackDecodeInteger(whole = 1f9a0a, 1, 2147483647, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window whose end is above 2^31-1, over bytes that decode to 26 |
 | INT-LARGE | `hpackDecodeInteger(large = 1fffffffff0f, 0, 6, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | 2^32+30, above 2^31-1 |
 | INT-PAST-MAX | `hpackDecodeInteger(past = 1fe1ffffff07, 0, 6, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | 2^31, one above the largest integer |
 | INT-FLAG-RUN | `hpackDecodeInteger(flags = 1fffffffffff, 0, 6, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | five octets after the prefix, every bit set |

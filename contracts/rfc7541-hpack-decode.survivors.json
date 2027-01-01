@@ -213,12 +213,12 @@
     {
       "file": "std/net/hpack.ts",
       "line": 875,
-      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and one outside the array still gives, in each changed line that survives, a position below 0 or not before the end, so either answers HPACK_ERR_TRUNCATED."
+      "reason": "Equivalent for the answer: every change that survives still gives an empty window, or one outside the array, a position below 0 or not before its end, so hpackDecodeInteger answers HPACK_ERR_TRUNCATED."
     },
     {
       "file": "std/net/hpack.ts",
       "line": 876,
-      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and one outside the array still gives, in each changed line that survives, a position below 0 or not before the end, so either answers HPACK_ERR_TRUNCATED."
+      "reason": "Equivalent for the answer: every change that survives still gives an empty window, or one outside the array, a position below 0 or not before its end, so hpackDecodeInteger answers HPACK_ERR_TRUNCATED."
     },
     {
       "file": "std/net/hpack.ts",
