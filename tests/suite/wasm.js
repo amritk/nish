@@ -1181,6 +1181,7 @@ export const wasiLinksSections = async () => {
           ["alone", ["api.ts"], { "wasm-host": "quad", wasm: "quad twice$" }],
           ["both", ["api.ts", "util.ts"], { "wasm-host": "quad twice", wasm: "quad twice" }],
         ]) {
+          const named = sources.length > 1
           const out = path.join(dir, stem)
           const loader = path.join(out, "api.d.ts")
           const built = spawnNish(
@@ -1188,8 +1189,8 @@ export const wasiLinksSections = async () => {
             { cwd: dir, encoding: "utf8", timeout: 120000 }
           )
           check(
-            `named_files ${stem}: the .d.ts ${stem === "both" ? "declares" : "is silent on"} \`twice\``,
-            built.status === 0 && /\btwice\b/.test(fs.readFileSync(loader, "utf8")) === (stem === "both"),
+            `named_files ${stem}: the .d.ts ${named ? "declares" : "is silent on"} \`twice\``,
+            built.status === 0 && /\btwice\b/.test(fs.readFileSync(loader, "utf8")) === named,
             shown(built)
           )
           if (built.status !== 0) {

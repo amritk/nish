@@ -9172,6 +9172,7 @@ export const twice = (n: number): number => n + n;
       return {
         out,
         file,
+        named: sources.includes(helper),
         built: await spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, timeout: 120_000 }),
       }
     }
@@ -9305,7 +9306,7 @@ export const twice = (n: number): number => n + n;
         .filter((name) => name !== "")
         .map((name) => (IS_MACHO ? name.replace(/^_/, "") : name))
       const own = names.filter((name) => !name.startsWith("nish_")).sort()
-      const offered = `at boom expected part quad trimmed${label.endsWith("-named") ? " twice" : ""}`
+      const offered = `at boom expected part quad trimmed${library.named ? " twice" : ""}`
       check(
         `interop-lib ${label}: exports the header's functions, nish_ names, and nothing else`,
         nm.status === 0 && own.join(" ") === offered,
@@ -9345,7 +9346,7 @@ int main(void) {
       if (library.built.status !== 0) {
         continue
       }
-      const named = label.endsWith("-named")
+      const named = library.named
       const exe = path.join(library.out, "twice")
       const linked = spawnSync(
         "clang",
