@@ -454,6 +454,22 @@ export const GFX_PASS_IMAGES_AT: i32 = 31
 export const GFX_PASS_IMAGE_BYTES_AT: i32 = 32
 
 /**
+ * `GFX_PASS_STATE`'s slots for `nish/gfx/skin`: the skeletons declared, the
+ * joints they hold together, and how many joints of `GFX_SKIN_JOINTS` have been
+ * posed since the block was last sent. They are here for the same reason the
+ * meshes' are.
+ */
+export const GFX_PASS_SKELETONS_AT: i32 = 33
+/** The slot of `GFX_PASS_STATE` that counts the joints the skeletons hold. */
+export const GFX_PASS_SKELETON_JOINTS_AT: i32 = 34
+/**
+ * The slot of `GFX_PASS_STATE` that holds one past the highest joint posed since
+ * the block was last sent. The runner sets it back to 0 once it has sent them,
+ * and no frame does, so the poses of a frame that is not drawn are not lost.
+ */
+export const GFX_PASS_SKIN_JOINTS_AT: i32 = 35
+
+/**
  * The recorder's state: the frame's command and draw counts, the target it
  * presents, whether it is ready, the open pass's size, the scene's size,
  * scale and format, the open pass's target, where the post hook's commands
@@ -464,11 +480,11 @@ export const GFX_PASS_IMAGE_BYTES_AT: i32 = 32
  * were declared, whether the frame has recorded a `gfxPass`, the floats and
  * the commands of the frame's storage writes, what `nish/gfx/mesh` counts,
  * and the window's depth format, whether the frame drew into it, its size,
- * whether the frame used the scene, and how many images `nish/gfx/image`
- * made and their bytes. The `GFX_PASS_*_AT` constants name the slots a
- * runner reads.
+ * whether the frame used the scene, how many images `nish/gfx/image` made
+ * and their bytes, and what `nish/gfx/skin` counts. The `GFX_PASS_*_AT`
+ * constants name the slots a runner reads.
  */
-export const GFX_PASS_STATE = new Float64Array(33)
+export const GFX_PASS_STATE = new Float64Array(36)
 
 /**
  * The declared targets, `GFX_TARGET_FLOATS` floats each: the width and
@@ -2071,7 +2087,7 @@ export const gfxPassComputeBuilt = (compute: i32, built: boolean, message: u8[])
 
 /**
  * For a runner: forgets every target, shader, compute shader, storage,
- * mesh and image, before a game's `setup`.
+ * mesh, image and skeleton, before a game's `setup`.
  */
 export const gfxPassReset = (): void => {
   GFX_PASS_STATE[GFX_PASS_TARGETS_AT] = 0.0
@@ -2084,6 +2100,9 @@ export const gfxPassReset = (): void => {
   GFX_PASS_STATE[GFX_PASS_MESH_INDEX_WORDS_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_IMAGES_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_IMAGE_BYTES_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_SKELETONS_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_SKELETON_JOINTS_AT] = 0.0
+  GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT] = 0.0
   GFX_PASS_STATE[GFX_PASS_GROUPS_BUILT_AT] = 0.0
   gfxPassBeginFrame(1.0)
 }
