@@ -8,7 +8,8 @@
 // ASCII is put at every place: one that is valid must arrive, one that is not
 // must still be refused with 1007, and so must a character left open at the end
 // of an arrival or a fragment with only ASCII after it, as soon as that ASCII
-// arrives: the byte it waited for may come later and would close it.
+// arrives: the byte it waited for may come later and would close it. Nothing of
+// that outlives an error and a `reset()`.
 import {
   WS_CLOSE_INVALID_DATA,
   WS_ERROR,
@@ -29,6 +30,9 @@ const KEY: readonly u8[] = [0x12, 0x9a, 0x56, 0xfe];
 const WRONG_BYTE: i32 = 0xff;
 const LEAD_BYTE: i32 = 0xc3;
 const AFTER_LEAD: i32 = 0xa9;
+
+/** The first and the last byte that only ever continues a character. */
+const STRAY_BYTES: readonly i32[] = [0x80, 0xbf];
 
 class Tally {
   cases: i32 = 0;
@@ -78,6 +82,20 @@ const withAccent = (size: i32, at: i32): u8[] => {
   const out: u8[] = withByte(size, at, LEAD_BYTE);
   if (at >= 0 && at < out.length - 1) {
     out[at + 1] = toU8(AFTER_LEAD);
+  }
+  return out;
+};
+
+/**
+ * `size` NUL bytes with `value` at `at`. NUL is ASCII with no bit set, so the
+ * copy's OR over these bytes is `value` itself and nothing hides which values
+ * it takes for ASCII; over letters, whose bits are 0x60 and up, 0x80 reads as
+ * 0xe0 or more.
+ */
+const amongNuls = (size: i32, at: i32, value: i32): u8[] => {
+  const out: u8[] = [];
+  for (let i: i32 = 0; i < size; i += 1) {
+    out.push(toU8(i === at ? value : 0));
   }
   return out;
 };
@@ -139,10 +157,10 @@ const refused = (tally: Tally, payload: u8[]): void => {
   }
 };
 
-/** Two fragments of a text message: how the message they make is answered. */
-const fragments = (decoder: WsDecoder, first: u8[], second: u8[]): i32 => {
+/** A text frame left open and then a last frame of `opcode`: how the two are answered. */
+const fragments = (decoder: WsDecoder, first: u8[], second: u8[], opcode: i32): i32 => {
   const head: u8[] = masked(false, WS_OP_TEXT, first);
-  const tail: u8[] = masked(true, WS_OP_CONTINUATION, second);
+  const tail: u8[] = masked(true, opcode, second);
   decoder.feed(head, 0, toI32(head.length));
   const event: i32 = decoder.next();
   if (event !== WS_NEED_MORE) {
@@ -211,6 +229,75 @@ const oneCharacter = (): void => {
   open.report("a lead byte with ASCII or nothing after it, at every place and cut");
 };
 
+/** The smallest bytes that are not ASCII, where the sixteen, the four and the one byte loop each meet them. */
+const strayBytes = (): void => {
+  const nuls = new Tally();
+  const stray = new Tally();
+  for (let size: i32 = 1; size <= 40; size += 1) {
+    arrives(nuls, WS_OP_TEXT, amongNuls(size, -1, 0));
+    for (let at: i32 = 0; at < size; at += 1) {
+      for (const value of STRAY_BYTES) {
+        refused(stray, amongNuls(size, at, value));
+      }
+    }
+  }
+  nuls.report("NUL text at every cut");
+  stray.report("a stray 0x80 or 0xbf among NULs, at every length to 40, place and cut");
+};
+
+/**
+ * A decoder used again after an error, one that came with a character open or
+ * one inside a frame: the next connection's text must arrive, and after the first text that starts with the byte the old
+ * character waited for, or with sixteen of them, must be refused.
+ */
+const afterReset = (): void => {
+  const clean = new Tally();
+  const stray = new Tally();
+  const decoder = new WsDecoder(true, 1024);
+  for (let size: i32 = 1; size <= 40; size += 1) {
+    for (let open: i32 = 1; open <= 20; open += 1) {
+      const plain: u8[] = masked(true, WS_OP_TEXT, ascii(size));
+      const starts: u8[] = withByte(size, 0, AFTER_LEAD);
+      const run: u8[] = [];
+      for (let i: i32 = 0; i < size; i += 1) {
+        run.push(toU8(AFTER_LEAD));
+      }
+      const failed: boolean = failOpen(decoder, open);
+      decoder.reset();
+      decoder.feed(plain, 0, toI32(plain.length));
+      clean.count(failed && decoder.next() === WS_MESSAGE && sameBytes(decoder.data, decoder.dataLen, ascii(size)));
+      const halfway: boolean = failHalfway(decoder, open);
+      decoder.reset();
+      decoder.feed(plain, 0, toI32(plain.length));
+      clean.count(halfway && decoder.next() === WS_MESSAGE && sameBytes(decoder.data, decoder.dataLen, ascii(size)));
+      for (const text of [starts, run]) {
+        decoder.reset();
+        const again: boolean = failOpen(decoder, open);
+        decoder.reset();
+        const frame: u8[] = masked(true, WS_OP_TEXT, text);
+        decoder.feed(frame, 0, toI32(frame.length));
+        stray.count(again && decoder.next() === WS_ERROR && decoder.closeCode === WS_CLOSE_INVALID_DATA);
+      }
+      decoder.reset();
+    }
+  }
+  clean.report("ASCII text after an error and a reset");
+  stray.report("text that starts with the byte the old connection waited for, after an error and a reset");
+};
+
+/** Fails `decoder` while a character is open: a lead byte ends a fragment, and a second text frame follows. */
+const failOpen = (decoder: WsDecoder, size: i32): boolean => {
+  const event: i32 = fragments(decoder, withByte(size, size - 1, LEAD_BYTE), [], WS_OP_TEXT);
+  return event === WS_ERROR;
+};
+
+/** Fails `decoder` inside a frame: `size` bytes of it have arrived, the last of them wrong, and one is owed. */
+const failHalfway = (decoder: WsDecoder, size: i32): boolean => {
+  const frame: u8[] = masked(true, WS_OP_TEXT, withByte(size + 1, size - 1, WRONG_BYTE));
+  decoder.feed(frame, 0, toI32(frame.length) - 1);
+  return decoder.next() === WS_ERROR;
+};
+
 const acrossFragments = (): void => {
   const whole = new Tally();
   const open = new Tally();
@@ -226,11 +313,11 @@ const acrossFragments = (): void => {
     for (const byte of rest) {
       joined.push(byte);
     }
-    const event: i32 = fragments(decoder, first, rest);
+    const event: i32 = fragments(decoder, first, rest, WS_OP_CONTINUATION);
     whole.count(event === WS_MESSAGE && sameBytes(decoder.data, decoder.dataLen, joined));
 
     const second = new WsDecoder(true, 1024);
-    const answer: i32 = fragments(second, first, ascii(size));
+    const answer: i32 = fragments(second, first, ascii(size), WS_OP_CONTINUATION);
     open.count(answer === WS_ERROR && second.closeCode === WS_CLOSE_INVALID_DATA);
 
     // One frame in three arrivals: a lead byte, `size` bytes of ASCII, and the byte it waited for.
@@ -279,6 +366,8 @@ export const main = (): i32 => {
   wholePayloads();
   everyPlace();
   oneCharacter();
+  strayBytes();
+  afterReset();
   acrossFragments();
   writtenFrames();
   return 0;
