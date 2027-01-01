@@ -110,8 +110,8 @@ export const recordUniform = (v: f32): void => {
 
 /** Its middle, its end and its start: the hull widens upwards, then downwards. */
 export const recordEnds = (): void => {
-  GFX_PASS_COMMANDS[1536] = 3
-  GFX_PASS_COMMANDS[3071] = 2
+  GFX_PASS_COMMANDS[12288] = 3
+  GFX_PASS_COMMANDS[24575] = 2
   GFX_PASS_COMMANDS[0] = 1
 }
 

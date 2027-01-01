@@ -438,8 +438,8 @@ class Sha512Engine {
   /**
    * Absorbs all of `data`. An array of up to 2^31 - 1 bytes goes through
    * `absorbWindow`. A longer one (possible under `--number-mode f64`, where
-   * `toI32` of its length would saturate and leave a prefix) is walked with a
-   * `number` offset instead, a block at a time through `block`, so it is
+   * `toI32` of its length would saturate and leave a prefix) is walked with
+   * `for...of` instead, a byte at a time into `block`, so it is
    * absorbed whole. After `finish` it answers `false` and absorbs nothing,
    * as `absorb` does; otherwise `true`.
    *
@@ -481,20 +481,17 @@ class Sha512Engine {
     const block: u8[] = this.block
     const room: i32 = toI32(block.length)
     let fill: i32 = this.filled
-    let off: number = 0
-    while (true) {
-      while (fill >= 0 && fill < SHA512_BLOCK && fill < room && off >= 0 && off < n) {
-        block[fill] = data[off]
+    for (const byte of data) {
+      if (fill >= 0 && fill < SHA512_BLOCK && fill < room) {
+        block[fill] = byte
         fill += 1
-        off += 1
       }
-      if (fill < SHA512_BLOCK) {
-        this.filled = fill
-        return
+      if (fill === SHA512_BLOCK) {
+        this.compress(block, OFFSET_ZERO)
+        fill = 0
       }
-      this.compress(block, OFFSET_ZERO)
-      fill = 0
     }
+    this.filled = fill
   }
 
   /**

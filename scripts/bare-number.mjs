@@ -84,17 +84,17 @@ const kept = [
   {
     file: "std/crypto/sha256.ts",
     why: "a `length`, or an offset compared with one",
-    names: ["sha256AbsorbLong.n", "sha256AbsorbLong.off", "sha256AbsorbWhole.n"],
+    names: ["sha256AbsorbLong.n", "sha256AbsorbWhole.n"],
   },
   {
     file: "std/crypto/sha3.ts",
     why: "a `length`, or an offset compared with one",
-    names: ["sha3AbsorbWhole.n", "sha3AbsorbWhole.off"],
+    names: ["sha3AbsorbWhole.n"],
   },
   {
     file: "std/crypto/sha512.ts",
     why: "a `length`, or an offset compared with one",
-    names: ["Sha512Engine.absorbWhole.n", "Sha512Engine.absorbWhole.off"],
+    names: ["Sha512Engine.absorbWhole.n"],
   },
   { file: "std/failure.ts", why: "compared with an array's `length`", names: ["CHAIN_LIMIT"] },
   {
