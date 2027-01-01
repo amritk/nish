@@ -54,6 +54,7 @@ import {
   typedView,
   withoutHandles,
 } from "./abi"
+import { storeLoaderHelpers, storeLoaderMembers } from "./store-loader"
 import { crossesMemories } from "../codegen/emit"
 import { seedsHashKey } from "../features/collections/emit"
 import { takesRange } from "../codegen/builtins"
@@ -1355,6 +1356,7 @@ export const generateWasmLoader = (
   const keepsRoots = compilation.rootSymbols().length > 0
   const bridge = wasmBridged(table, fns, keepsRoots)
   const layouts = storageLayouts(compilation)
+  const stores = compilation.stores
   const lines: string[] = []
   lines.push(banner(compilation, "--emit-dts", "// "))
   lines.push(`// Loader for the wasm build; ${basename(dtsFile)} declares it. Build the module with`)
@@ -1585,6 +1587,15 @@ export const generateWasmLoader = (
     if (layouts.length > 0) {
       pushAll(lines, layoutLoader(layouts, "memory"))
     }
+    if (stores !== null) {
+      const wrappers: string[] = []
+      for (const fn of bridge.bridged) {
+        if (compilation.isStoreBridge(fn.unit)) {
+          pushAll(wrappers, wasmWrapper(table, fn, guard, cross))
+        }
+      }
+      pushAll(lines, storeLoaderHelpers(stores.plan, wrappers))
+    }
     lines.push("  return {")
     lines.push("    memory,")
     lines.push("    nish_reset_arena: raw.nish_reset_arena,")
@@ -1610,10 +1621,16 @@ export const generateWasmLoader = (
     )
   }
   for (const fn of bridge.bridged) {
+    if (compilation.isStoreBridge(fn.unit)) {
+      continue
+    }
     lines.push(tsSignatureLine(table, fn.sig, `    /** ${fn.unit.name}: `, " */"))
     for (const line of wasmWrapper(table, fn, guard, cross)) {
       lines.push(`    ${line}`)
     }
+  }
+  if (stores !== null) {
+    pushAll(lines, storeLoaderMembers(stores.plan))
   }
   lines.push("  };")
   lines.push("}")

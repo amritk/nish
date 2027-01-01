@@ -31,11 +31,11 @@ const SIGNALS: string = "nish/signals"
 export const STORE_IMPORT_PREFIX: string = "#"
 
 /** A `Signal<T>` or a `Ref<T>` of a number, a boolean or a string. */
-const SIGNAL_VALUE: i32 = 0
+export const SIGNAL_VALUE: i32 = 0
 /** A `ListSignal<string>`. */
 const SIGNAL_STRINGS: i32 = 1
 /** A `ListSignal` of a class whose public fields are readonly scalars and strings. */
-const SIGNAL_ITEMS: i32 = 2
+export const SIGNAL_ITEMS: i32 = 2
 
 /** The accessibility a member is written with, which the syntax tree does not keep. */
 const isHiddenMember = (source: SourceFile, member: Node): boolean => {
@@ -48,7 +48,7 @@ const isHiddenMember = (source: SourceFile, member: Node): boolean => {
   while (i >= 0 && i < end && i < text.length) {
     const code = text.charCodeAt(i)
     const next = i + 1 < end && i + 1 < text.length ? text.charCodeAt(i + 1) : 32
-    if (isBlank(code)) {
+    if (isCodeSpace(code)) {
       i++
     } else if (code === 47 && next === 42) {
       const close = text.indexOf("*/", i + 2)
@@ -61,7 +61,7 @@ const isHiddenMember = (source: SourceFile, member: Node): boolean => {
       while (
         stop < end &&
         stop < text.length &&
-        !isBlank(text.charCodeAt(stop)) &&
+        !isCodeSpace(text.charCodeAt(stop)) &&
         text.charCodeAt(stop) !== 47
       ) {
         stop++
@@ -76,7 +76,7 @@ const isHiddenMember = (source: SourceFile, member: Node): boolean => {
   return false
 }
 
-const isBlank = (code: i32): boolean => code === 32 || code === 9 || code === 10 || code === 13
+const isCodeSpace = (code: i32): boolean => code === 32 || code === 9 || code === 10 || code === 13
 
 /** One readonly field of a list's item class, as the page reads it. */
 export class StoreItemField {
@@ -193,7 +193,7 @@ const freePrefix = (sources: SourceFile[]): string => {
 }
 
 /** Whether a value of `type` crosses to the page on its own. */
-const crosses = (type: i32): boolean => isNumeric(type) || type === T_BOOL || type === T_STRING
+const crossesToPage = (type: i32): boolean => isNumeric(type) || type === T_BOOL || type === T_STRING
 
 /** The class or interface `type` is, whichever module names it, or `null`. */
 const structOfType = (programs: CheckedProgram[], type: i32): StructInfo | null => {
@@ -233,7 +233,7 @@ const keepFault = (
   }
   seen[type] = true
   if (
-    crosses(type) ||
+    crossesToPage(type) ||
     table.isEnum(type) ||
     table.isEnumMemberType(type) ||
     table.isRanged(type) ||
@@ -533,7 +533,7 @@ export class StoreRecogniser {
     }
     const kind = this.signalsClass(type)
     const held = this.typeArgument(type)
-    const value = (kind === "Signal" || kind === "Ref") && held >= 0 && crosses(held)
+    const value = (kind === "Signal" || kind === "Ref") && held >= 0 && crossesToPage(held)
     const list = kind === "ListSignal" && held >= 0
     const item = structOfType(this.programs, held)
     const items = list && item !== null && item.instance === null
@@ -581,11 +581,11 @@ export class StoreRecogniser {
     field: FieldInfo,
     fields: StoreItemField[]
   ): void {
-    const decl = fieldNode(struct, field.name)
+    const decl = storeFieldNode(struct, field.name)
     if (field.type < 0 || (decl !== null && isHiddenMember(struct.origin, decl))) {
       return
     }
-    if (!crosses(field.type)) {
+    if (!crossesToPage(field.type)) {
       this.report(
         member,
         `\`${field.name}\` of \`${struct.name}\`, the item of \`${list}\`, is \`${this.table.typeName(field.type)}\`, which does not reach the page: a public field of an item is a number, a boolean or a string — make it \`private\`, or give the item a field of a type that crosses`
@@ -626,7 +626,7 @@ export class StoreRecogniser {
   }
 
   checkCrossing(member: Node, name: string, what: string, type: i32): void {
-    if (type >= 0 && !crosses(type)) {
+    if (type >= 0 && !crossesToPage(type)) {
       this.report(
         member,
         `Method \`${name}\` of the store class \`${this.className}\` does not reach the page: its ${what} is \`${this.table.typeName(type)}\`, and a public method takes and gives numbers, booleans and strings — make it \`private\`, or pass the parts that cross`
@@ -640,7 +640,7 @@ export class StoreRecogniser {
     if (type < 0) {
       return ""
     }
-    if (crosses(type)) {
+    if (crossesToPage(type)) {
       return table.typeName(type)
     }
     if (table.isNullable(type)) {
@@ -702,7 +702,7 @@ export class StoreRecogniser {
 }
 
 /** The declaration of `struct`'s own field `name`, or `null` for a field it does not write. */
-const fieldNode = (struct: StructInfo, name: string): Node | null => {
+const storeFieldNode = (struct: StructInfo, name: string): Node | null => {
   if (struct.decl.children.length < 4) {
     return null
   }
@@ -725,7 +725,7 @@ export const recheckStores = (reader: StoreRecogniser): void => {
     reader.className = store.info.name
     for (const field of store.info.fields) {
       const fault = keepFault(reader.table, reader.programs, [], field.type, field.name, true)
-      const decl = fieldNode(store.info, field.name)
+      const decl = storeFieldNode(store.info, field.name)
       if (fault !== "" && decl !== null) {
         reader.reportKept(decl, field.name, fault)
       }
@@ -1015,7 +1015,7 @@ export const ${q}watch = (h: i32, j: i32, on: boolean): void => {
 }
 
 /** A method's name as its class writes it, where `sourceName` reads `Owner.method`. */
-const memberName = (sig: FunctionSig): string =>
+export const storeMemberName = (sig: FunctionSig): string =>
   sig.decl.children.length > 0 ? sig.decl.children[0].text : sig.sourceName
 
 const methodText = (table: TypeTable, q: string, i: i32, sig: FunctionSig): string => {
@@ -1026,7 +1026,7 @@ const methodText = (table: TypeTable, q: string, i: i32, sig: FunctionSig): stri
     params.push(`a${a}: ${types[a]}`)
     args.push(`a${a}`)
   }
-  const call = `s.store.${memberName(sig)}(${args.join(", ")})`
+  const call = `s.store.${storeMemberName(sig)}(${args.join(", ")})`
   const head = `export const ${q}m${i} = (${params.join(", ")}): `
   if (sig.returnType === T_VOID) {
     return `${head}void => {
@@ -1092,7 +1092,8 @@ export const ${q}t${j} = (h: i32): i32[] => {
 }`)
   }
   for (let f = 0; f < signal.fields.length; f++) {
-    out.push(itemFieldText(table, `${q}i${j}_${f}`, `${q}at`, read, signal.fields[f]))
+    const field = signal.fields[f]
+    out.push(itemFieldText(table, `${q}i${j}_${f}`, `${q}at`, read, field))
   }
   return out.join("\n")
 }

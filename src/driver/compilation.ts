@@ -1200,6 +1200,11 @@ export class Compilation {
     return loaded && this.addStoreBridge()
   }
 
+  /** Is `unit` the module `addStoreBridge` wrote? Nothing a reader sees names it or its exports. */
+  isStoreBridge(unit: ModuleUnit): boolean {
+    return this.stores !== null && unit.source.text === this.bridgeText
+  }
+
   /**
    * WP97 S12: the module through which a page reaches the store classes the
    * entry exports. It is written once every signature is known, because what a
@@ -2569,7 +2574,7 @@ export class Compilation {
       recheckStores(stores)
     }
     for (const unit of this.modules) {
-      if (stores === null || unit.source.text !== this.bridgeText) {
+      if (!this.isStoreBridge(unit)) {
         unit.checker.recheckStorage()
       }
     }
