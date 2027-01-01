@@ -59,7 +59,7 @@ is no bomb risk but leaves the decoding to the program.
 
 | File | Functions |
 | --- | --- |
-| `std/net/handler.ts` | `HandlerLimits` (`listen`); `HttpRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `tryValueStart`, `tryValueEnd`, `headerIs`); `HttpHandler` (`watch`, `fired`, `wait`, `deferSends`, `flush`, `sends`, `owable`, `settle`, `expireBodies`, `drain`, `shed`, `oldestWaitMs`, `waiting`, `endOf`, `source`, `queued`, `dequeue`, `oldest`, `queuedFor`, `newestFirst`, `shedOverdue`, `makeRoom`, `acceptAll`, `endAcceptRest`, `drive`, `roomy`, `begin`, `route`, `gather`, `whole`, `decode`, `enqueue`, `resume`, `pushPending`, `finish`, `obtain`, `release`, `releaseReading`, `closeSlot`, `forget`, `sweep`, `ready`, `take`, `before`, `after`, `field`, `live`, `pooled`, `connections`, `resting`, `start`, `write`, `put`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `writeProblem`, `writeProblemObject`, `refuse`, `allowFor`, `heldBytes`, `holdBody`); the helpers `handlerAllowAppend`, `handlerWithAdded`, `handlerGrown`, `handlerSpanIs`, `handlerDecimal`, `handlerFormByte`, `handlerFormIs`, `handlerFormDecode`; and what waits for a client, which `std/net/http-server.ts` uses too: `HandlerBlock`, `HandlerBlockPool` (`take`, `give`), `HandlerWaiting` (`firstLength`, `append`, `tail`, `sent`, `clear`) |
+| `std/net/handler.ts` | `HandlerLimits` (`listen`); `HttpRequest` (`methodIs`, `pathIs`, `tryParamStart`, `tryParamEnd`, `paramIs`, `param`, `paramDecimal`, `paramAt`, `query`, `hasQuery`, `queryIndex`, `header`, `tryValueStart`, `tryValueEnd`, `headerIs`); `HttpHandler` (`watch`, `fired`, `wait`, `deferSends`, `flush`, `sends`, `owable`, `settle`, `expireBodies`, `drain`, `shed`, `oldestWaitMs`, `waiting`, `endOf`, `source`, `queued`, `dequeue`, `oldest`, `queuedFor`, `newestFirst`, `shedOverdue`, `makeRoom`, `acceptAll`, `endAcceptRest`, `drive`, `roomy`, `begin`, `route`, `gather`, `whole`, `decode`, `enqueue`, `resume`, `pushPending`, `finish`, `obtain`, `release`, `releaseReading`, `closeSlot`, `forget`, `sweep`, `ready`, `take`, `before`, `after`, `field`, `live`, `pooled`, `connections`, `resting`, `start`, `write`, `put`, `end`, `send`, `sendFields`, `empty`, `json`, `sendJson`, `problem`, `writeProblem`, `writeProblemObject`, `refuse`, `allowFor`, `heldBytes`, `holdBody`); the helpers `handlerAllowAppend`, `handlerWithAdded`, `handlerSpanIs`, `handlerDecimal`, `handlerFormByte`, `handlerFormIs`, `handlerFormDecode`; and what waits for a client, which `std/net/http-server.ts` uses too: `HandlerBlock`, `HandlerBlockPool` (`take`, `give`), `HandlerWaiting` (`firstLength`, `append`, `tail`, `sent`, `clear`) |
 
 Out of scope: the carrier (`std/net/http1-server.ts`, `std/net/http1-codec.ts`;
 `docs/security/http1-codec.md`), which has refused a malformed or oversized head,
@@ -122,12 +122,12 @@ HANDLER-12 and HANDLER-20 to HANDLER-23 were fixed before merge; none is open. H
 
 **The constructor's limit check is proven where `openHttpHandler` makes the
 handler** (#2296). `new HttpHandler` hands its `limits` to
-`handlerCheckLimits` (`std/net/handler.ts:1156:5`), a fault guard over
+`handlerCheckLimits` (`std/net/handler.ts:1160:5`), a fault guard over
 `handlerLimitsFault` ([`fault`](../reference/language/semantics-decisions/panic-sites.md)),
-so the guard's `panic` (`std/net/handler.ts:3187:5`) is proven and each
+so the guard's `panic` (`std/net/handler.ts:3196:5`) is proven and each
 construction is a `fault` site of its own. `openHttpHandler` runs
-`handlerLimitsFault(limits)` (`std/net/handler.ts:3160:25`) and returns its
-`Err` before `new HttpHandler` (`3168:13`); only the return for a failed
+`handlerLimitsFault(limits)` (`std/net/handler.ts:3169:25`) and returns its
+`Err` before `new HttpHandler` (`3177:13`); only the return for a failed
 `pollCreate` stands between them, an `if` that only leaves, so that site is
 proven. The check of the `limits.http` caps comes first: a call given
 `limits.http` in between would undo the proof.

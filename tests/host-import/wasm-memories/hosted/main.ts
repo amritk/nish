@@ -99,7 +99,7 @@ export const windowAlone = (): void => {
 /** `write` stores to the command its own answer is stored beside. */
 export const recorded = (v: i32): f64[] => {
   GFX_PASS_COMMANDS[7] = toF64(write(v))
-  return [GFX_PASS_COMMANDS[6], GFX_PASS_COMMANDS[7], GFX_PASS_COMMANDS[3071]]
+  return [GFX_PASS_COMMANDS[6], GFX_PASS_COMMANDS[7], GFX_PASS_COMMANDS[24575]]
 }
 
 /** `fail` stores to three storages and throws, and only GFX_PASS_SHADER_BYTES is one this call has touched. */
