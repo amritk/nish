@@ -5556,7 +5556,7 @@ errors do; `jsonDecode` answers `d.failed`, and `d.reset` starts over:
 | more keys, over every `Map` field of the decoding, than `d.maxMapKeys` (4,096 unless set) | `JSON_DECODE_MAP_LIMIT` (-25) | the first key past it |
 | a union's tag missing, not a string, or a string no variant writes | `JSON_DECODE_TAG` (-26) | the tag's value, or the object's `{` when it has none |
 | a value one of its field's `constraints` refuses; `d.failedKeyword` names the keyword | `JSON_DECODE_CONSTRAINT` (-27) | the value, an array's `[` or a map's `{` |
-| a table past `maxWords`, from `jsonDecodeTable` only (below) | `JSON_DECODE_TABLE_LIMIT` (-28), answered and not in `d.failed` | not set |
+| a table past `maxWords`, from `jsonDecodeTable` only (below) | `JSON_DECODE_TABLE_LIMIT` (-28), answered over any other code and not in `d.failed` | as the decoding left it |
 | text that is not JSON, or that crosses a `JsonLimits` limit | the tokenizer's `JSON_TOK_ERR_*` (-1 to -13) | the tokenizer's |
 
 Nothing an input holds panics: the recursion is the data's, so the
@@ -5867,7 +5867,7 @@ and `jsonDecodeUnion` over a coerce class, is NL2903
 **A table is decoded with `jsonDecodeTable`.** `jsonDecodeTable(d, out)`
 reads what `jsonDecode` reads into a `JsonTable<T>`: `i32` words in
 [the format of a JSON table](https://github.com/amritk/nish/blob/main/docs/json-views.md), with a row where `jsonDecode`
-makes an object and, for a string, its place in `out.source`. `T` is inferred from `out`. It
+makes an object and, for a string, its place in `out.source`, or the number of a default's text. `T` is inferred from `out`. It
 answers the code `jsonDecode` answers, at the same `errorAt`, and the
 rules for a class, its options and its fields are those above. For a
 `coerce` class it is `jsonDecodeTableCoerce(c, out)`, which makes the
@@ -5883,7 +5883,9 @@ is a tagged union, a root that is a `JsonRaw` or a `JsonNumber`, and an
 optional field whose default is `new C(...)` with arguments, or of a class
 that cannot be reset in place (`tests/link/json_table`,
 `json_table_reject_union`, `json_table_reject_raw`,
-`json_table_reject_default`).
+`json_table_reject_number`, `json_table_reject_default`,
+`json_table_reject_reset`, `json_table_reject_coerce`,
+`json_table_reject_strict`).
 
 **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
 holds a number as the bytes it was written in, so a field of it decodes and

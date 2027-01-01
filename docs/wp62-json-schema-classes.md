@@ -94,19 +94,19 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
   `i64`, `u64`, a numeric `enum`, `f64`, `boolean`, `string` and
   `string | null`, a declared class and `C | null`, `T[]` and `T[] | null` of
   any of those, `Map<string, V>`, a tagged union of classes, and `JsonNumber`
-  (`std/json-typed.ts:771`), which keeps a number as its text. Refused: arrays
+  (`std/json-typed.ts:791`), which keeps a number as its text. Refused: arrays
   of arrays, arrays of maps, `Set`, interfaces (`docs/LANGUAGE.md:13474` to
   `:13490`). A scalar has no `| null` at all:
   `` `i32 | null` is not supported `` (`docs/LANGUAGE.md:319`).
 - **The options literal**, `static readonly json = { ... }`
   (`std/json-typed.ts:175`, rules at `docs/LANGUAGE.md:13539`), read by
-  `checkJsonOptions` (`src/features/json/typed.ts:1856`), which admits exactly `rename`,
-  `optional`, `presence` and `tag` (`src/features/json/typed.ts:1889`):
+  `checkJsonOptions` (`src/features/json/typed.ts:1894`), which admits exactly `rename`,
+  `optional`, `presence` and `tag` (`src/features/json/typed.ts:1927`):
   - `rename` maps a field to its wire key, any UTF-8 string
-    (`std/json-typed.ts:184`, read at `src/features/json/typed.ts:272`);
+    (`std/json-typed.ts:184`, read at `src/features/json/typed.ts:273`);
   - `optional` lists fields whose key may be missing; a missing one is set back
     to its initializer, and an optional field with no initializer is NL2498
-    (`src/features/json/typed.ts:343` to `:345`, `docs/LANGUAGE.md:13578`). When this
+    (`src/features/json/typed.ts:344` to `:346`, `docs/LANGUAGE.md:13578`). When this
     note was written an initializer had to be a literal, so **an optional
     array, `Map`, class or `JsonNumber` field could not be written** unless it
     was `| null`, as `examples/merge-patch.ts:63` is on purpose. §5.0 is the
@@ -119,7 +119,7 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
     (`std/json-typed.ts:363`, `docs/LANGUAGE.md:13675`).
 - **Decoding is strict**: every field required unless `optional`, an unknown
   key an error unless `d.ignoreUnknown` (`docs/LANGUAGE.md:13497`). That flag
-  belongs to the *decoder* (`std/json-typed.ts:1087`), not to a class, so it
+  belongs to the *decoder* (`std/json-typed.ts:1107`), not to a class, so it
   holds for every class one decode reaches. §5.0 proposes a per-class option.
   Also: a
   `readonly` field refused because decoding assigns it (NL2487,
@@ -127,7 +127,7 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
   `new C()`, so its constructor takes no parameters (NL2488,
   `docs/LANGUAGE.md:13754`).
 - **Encoding writes every field** in declaration order, presence fields
-  excepted (`std/json-typed.ts:470` to `:473`). So an optional key absent from
+  excepted (`std/json-typed.ts:472` to `:475`). So an optional key absent from
   the input comes back out holding its initializer (§5.3).
 - **A class with options cannot be extended**: `extends` on one is refused
   (`json_reject_options_subclass`, `docs/LANGUAGE.md:13590`).
@@ -410,13 +410,13 @@ exactly once, unconditionally and at the constructor's top level, one of:
   is never `C` here (see below).
 - `new JsonNumber()`, to a `JsonNumber` field. This is a form of its own, not
   the `new C()` case: `JsonNumber`'s own constructor assigns `bytes = [48]`
-  (`std/json-typed.ts:779`), which the rule above would refuse. The rule
+  (`std/json-typed.ts:799`), which the rule above would refuse. The rule
   takes `new JsonNumber()` as a known value instead, the number `0`: its
   text is the one byte `0` and its `count` is 1.
 
 A missing key then resets the field in place to that value, in the
 after-the-loop block where a missing `optional` field takes its initializer
-today (`src/features/json/emit.ts:1169`):
+today (`src/features/json/emit.ts:1206`):
 
 - an array's length is set to 0 and its buffer kept;
 - a map is cleared;
@@ -481,7 +481,7 @@ map, a reset object and a `JsonNumber` holding `0`. The case then re-encodes
 the object. There is one negative case per diagnostic.
 
 **2. Unknown keys per class.** Today `d.ignoreUnknown` is a flag of the
-decoder (`std/json-typed.ts:1087`). It holds for every class one decode
+decoder (`std/json-typed.ts:1107`). It holds for every class one decode
 reaches. Take a schema whose outer object allows other keys and whose nested
 object says `additionalProperties: false`. That schema has no faithful
 decoder today:
@@ -491,8 +491,8 @@ decoder today:
 
 The new rule: a class's literal may say `unknown: "ignore"` or
 `unknown: "error"`. The generated key dispatch reads the option. Its no-match
-branch calls `unknownField` today (`src/features/json/emit.ts:1134`,
-`std/json-typed.ts:1451`):
+branch calls `unknownField` today (`src/features/json/emit.ts:1171`,
+`std/json-typed.ts:1471`):
 
 - `"ignore"` steps over the value, as `ignoreUnknown` does;
 - `"error"` fails with `JSON_DECODE_UNKNOWN` at the key.
@@ -627,7 +627,7 @@ hold.
 
 ### 5.3 What encoding writes back
 
-`jsonEncode` writes every field (`std/json-typed.ts:470`), so an optional key
+`jsonEncode` writes every field (`std/json-typed.ts:472`), so an optional key
 the input left out is written back holding its default. The re-encoded
 document is always valid against the schema, for three reasons:
 

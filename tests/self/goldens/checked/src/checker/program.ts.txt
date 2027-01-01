@@ -247,15 +247,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @constructsClass$arrow0
-function forEach<FunctionSig, (method) => ...>(xs: readonly FunctionSig[], f: void): void -> @nish.forEach$$FunctionSig$fn.26.jsonAddTableMethods$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via jsonAddTableMethods$arrow0
-  calls: jsonAddTableMethods$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:5 (method) => ... -> @jsonAddTableMethods$arrow0
 function map<i32, i32, (tag) => ...>(xs: readonly i32[], f: void): i32[] -> @nish.map$i32$i32$fn.25.collectTaggedField$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: collectTaggedField$arrow0 nish_array_grow
@@ -5262,6 +5253,9 @@ function FunctionSig.constructor(this: FunctionSig, name: string, sourceName: st
   escaping: decl name sourceName
   pointer this: size=360 writesThrough=true captured=false
   pointer decl: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function jsonRouteDecodes(route: i32): boolean -> @jsonRouteDecodes [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function FusionTable.constructor(this: FusionTable): void -> @FusionTable.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
