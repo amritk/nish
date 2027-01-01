@@ -380,6 +380,9 @@ const hashClass = (
     }
     h.word(slot.f.nullable ? 1 : 0)
     hashType(emitter, h, field.type)
+    if (slot.f.kind === JSON_FIELD_TAG) {
+      h.text(jsonWireTag(emitter.table, info, field))
+    }
     h.word(slot.at)
     h.word(slot.mask)
     const text = jsonTableText(slot.f)
@@ -893,8 +896,11 @@ const emitTableRestKey = (
   fn.placeBlock(fresh)
   jsonBranch(emitter, decoderCall(emitter, part, "mapRoom", []), room.label, loop)
   fn.placeBlock(room)
-  // Kept even when the value failed, as a map's entry is.
   const text = spanWords(emitter, part, "rawSpan")
+  // A value reading stopped inside has no span: the words are still the key's.
+  const whole = fn.newBlock("json.rest.whole")
+  jsonBranch(emitter, jsonDecoderOk(emitter, part), whole.label, loop)
+  fn.placeBlock(whole)
   jsonTableCall(emitter, part, "entry", [`i32 ${map}`, `i32 ${key.a}`, `i32 ${key.b}`])
   pushWords(emitter, part, text)
   fn.emit(`br label %${loop}`)

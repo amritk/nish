@@ -66,7 +66,9 @@ takes in all that a reader's words rest on:
 - the place of its slot in the record, and of its bit if it has one;
 - its default string, if it has one;
 - an enum's members and their values, and a union's variants and their tags,
-  in the order their indexes count.
+  in the order their indexes count;
+- a tag field's own text on the wire, which a class has whether or not a union
+  holds it.
 
 The walk takes a class's fields in declaration order, and goes into the classes
 a field reaches before it takes the next field: a union's variants in the order

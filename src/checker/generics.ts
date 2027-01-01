@@ -1112,10 +1112,12 @@ const reachForeignSymbols = (ctx: CheckContext, held: StructInfo): void => {
 
 /**
  * `reachForeignLayout` for `info`, queueing it on `pending` when its members
- * have to be walked: when it is new here, or when a request with `symbols`
- * meets a layout another module defines, which an earlier request may have
- * registered layout-only along with every struct its fields reach (#613).
- * `walked` stops the second walk at a cycle.
+ * have to be walked: when it is new here, or when another module defines it.
+ *
+ * A layout already held is walked again because the request that registered it
+ * may have stopped early: layout-only where this one wants `symbols` (#613), or
+ * from an annotation, which is resolved before the asker's own registry holds
+ * the types the fields name. `walked` stops the second walk at a cycle.
  */
 const reachForeignMember = (
   ctx: CheckContext,
@@ -1127,7 +1129,7 @@ const reachForeignMember = (
   if (!walked.add(info.symbol)) {
     return
   }
-  if (reachForeignLayout(ctx, info, symbols) || (symbols && info.origin !== ctx.program.source)) {
+  if (reachForeignLayout(ctx, info, symbols) || info.origin !== ctx.program.source) {
     pending.push(info)
   }
 }
@@ -1463,7 +1465,7 @@ const instantiate = (
   // The definition is the declaring module's; this module links against it.
   // WP32 S5: except `nish/map`'s two, which are lowered at every call and
   // never called, so there is nothing to link against or declare.
-  // Typed JSON: so are `nish/json-typed`'s two (`src/features/json/emit.ts`).
+  // Typed JSON: so are `nish/json-typed`'s routes (`src/features/json/emit.ts`).
   if (
     sig !== null &&
     home !== ctx &&
