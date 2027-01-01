@@ -2142,9 +2142,10 @@ export const refuseCompactSidecars = (
         continue
       }
       reported.add(info.symbol)
+      // An importer lists the class too, so the file is the one that declares it.
       const at = info.decl.children[0]
       compilation.sink.report(
-        unit.source,
+        info.origin,
         at.start,
         at.end,
         `\`${info.name}\` implements \`Compact\`, and \`${flag}\` builds an addon Node loads into its own process, which Nish does not own, so nothing keeps free the range its 32-bit links count from; build a C host with \`--emit-header\`, or drop the marker`

@@ -1,5 +1,5 @@
 // Named on the command line beside `main.ts`, so a host gets its exports too.
-/** A class the program uses and no host is told about. */
+/** Exported by a file the command names, so the header declares its methods. */
 export class Counter {
   total: f64
 

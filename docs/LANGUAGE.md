@@ -1387,21 +1387,22 @@ is one the pass gives up on: it keeps the checker's widened state. Only the
 compatibility dialect's [`labels`](#labels) feature (`--compat` or
 `--compat=labels`, or `nish.compat` in `package.json`) accepts such a loop.
 
-**Across a sidecar.** A union has no C spelling yet, so a function exported
-through `--emit-header` or `--emit-napi` whose parameter or return holds a
-union is refused, and so is a union-holding field of any class or interface
+**Across a sidecar.** A union has no C spelling yet, so a function that a
+file the command line names exports through `--emit-header` or `--emit-napi`
+is refused when a parameter or its return holds a union (every function of
+the package, under `--no-strict-exports`), and so is a union-holding field of any class or interface
 the compilation declares, exported or not, under a flag that lays the classes
 out as C structs (`--emit-header`, `--emit-napi`, `--emit-napi-async`): a
 header lays out every class and interface of the program, a private one too
 (`reject_union_private_field`). A build with `--emit-dts` alone describes no
 class, so there a union field of a class only the module reads — root
-storage's graph among them — is accepted; a union in an exported function's
-parameter or result is still refused under every sidecar flag. The message is
+storage's graph among them — is accepted; a union in the parameter or result
+of such a function is still refused under every sidecar flag. The message is
 `` `tagOf`'s parameter `s` is `Circle | Square`, which holds a union no sidecar can describe: a union has no C spelling in this version ``
 (NL4009, `reject_union_export_param`, `reject_union_export_return`,
 `reject_union_export_field`, `reject_union_export_array_field`). Unions
-cross Nish modules freely (`tests/link/union_export`). A string enum in an
-exported function's signature is refused under the same flags for a reason
+cross Nish modules freely (`tests/link/union_export`). A string enum in the
+signature of such a function is refused under the same flags for a reason
 of its own (NL4019, [String enums](#string-enums)).
 
 ## Result and error handling
@@ -3018,7 +3019,8 @@ and their `.ll` goldens are byte-identical files.
   (`tests/cases/reject_enum_declare`; `declare const enum` too, since `declare`
   is written first).
 - **A numeric enum crosses to C, and no enum crosses to JavaScript.**
-  `--emit-header` writes each numeric enum an export reaches, through its
+  `--emit-header` writes each numeric enum that an export of a file the
+  command line names reaches, through its
   parameters, its result or a field of a class it names, as
   `typedef int32_t Kind;` beside a C `enum` of its members, `Kind_If`
   (`tests/interop/header-enums`). The typedef is the fixed-width integer
@@ -4467,7 +4469,7 @@ new Box<i32>(7).keep("seven");   // @Box$i32.keep$str
   first: `int32_t nish_gen_Holder_pick_i32(struct Holder *this_, int32_t a, int32_t b) NISH_SYMBOL("Holder.pick$i32");`
   (`tests/cases/gen_method_export`). The wasm and N-API sidecars bridge no method.
   An exported class's generic method that nothing calls has no symbol, so with a
-  sidecar flag it is refused:
+  sidecar flag, and in a file the command line names, it is refused:
   `` `Holder.pick` is generic, so it has no single C signature: a generic method becomes a symbol only where it is instantiated, and this program instantiates none ``
   (`reject_generic_method_unused`).
 - **A constructor has no type parameters of its own**: it takes its class's,
@@ -8936,12 +8938,12 @@ before code that may panic when those bytes matter.
   opens, lends, closes and owns it as its own module does: the close is the
   exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
 - **It crosses an export to C with its close.** `--emit-header` writes a
-  handle class an export names as an opaque `typedef struct File File;` beside
+  handle class that an export of a file the command line names mentions as an opaque `typedef struct File File;` beside
   `void File_free(struct File *handle);`, which runs what leaving a `using`
   block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
   (`tests/interop/header-handles`). A handle a function returns is the host's
   to free once; one the host passes stays the host's, unless the function keeps
-  it in a handle it makes or fills, whose free then closes both. Only a class an export
+  it in a handle it makes or fills, whose free then closes both. Only a class such an export
   names has a `File_free`. One whose `File_free` is already another function
   is refused (`tests/link/reject_header_handle_free_name`), and so is one
   that shares its C name with a function the header declares
@@ -13594,9 +13596,10 @@ class Cell implements Compact {
 - **A compact class is refused where Node or the runtime would read its
   layout as full pointers**, each with its own code: in a build with `--emit-napi` or
   `--emit-napi-async`, also beside `--emit-header`, because the addon runs
-  in Node's process, which Nish does not own, at the name of each exported
-  function (every function, under `--no-strict-exports`) and each
-  constructor and method of an exported class whose signature holds one (NL4020,
+  in Node's process, which Nish does not own, at the name of each function
+  a file the command line names exports (every function of the package, under
+  `--no-strict-exports`) and each constructor and method of a class such a
+  file exports, whose signature holds one (NL4020,
   `compact_reject_export`, `compact_reject_header_export`), which names the
   first compact class of its return type and then its parameters in order,
   and at the name of each compact class no NL4020 names (NL4021,
@@ -13841,7 +13844,7 @@ also free the builders its callee left, and the key does not list those calls.
 | a function that makes a builder, directly or through a callee, handed to `spawn`, `awaitAll` or `raceAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`, `reject_builder_race_all_maker`) |
 | a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
 | the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
-| an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
+| a signature that holds a `Builder`, exported by a file the command line names (any of the package, under `--no-strict-exports`), in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
 | `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2918** (`reject_builder_json`, `reject_builder_json_field`) |
 
 - **A capture is seen only on a function handed over by itself.** The type of a
@@ -22467,8 +22470,9 @@ a caller may call (`compat_overloads_no_match`,
 Only a call that names the function, the method or the class is held to the
 signatures: a call through a function value is held to the implementation alone.
 
-A function with signatures is refused by `--emit-header`, `--emit-napi` and
-`--emit-dts`, NL2802, since the file would spell only the implementation
+A function with signatures that a file the command line names exports (any of
+the package, under `--no-strict-exports`) is refused by `--emit-header`,
+`--emit-napi` and `--emit-dts`, NL2802, since the file would spell only the implementation
 (`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic
 function or class keeps the strict refusal.
 

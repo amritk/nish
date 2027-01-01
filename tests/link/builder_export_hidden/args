@@ -1,1 +1,1 @@
---emit-header build/test/link/builder_export_hidden/report.h
+tests/link/builder_export_hidden/report.ts --emit-header build/test/link/builder_export_hidden/report.h

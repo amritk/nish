@@ -2291,7 +2291,8 @@ export const main = (): i32 => {
   header may still define the struct of a class or interface that file declares.
   To hand the function out, name its
   file too (`nish api.ts util.ts …`) or export a function that calls it from a
-  named file. Every other function gets `internal` linkage so LLVM may inline or
+  named file. `--no-strict-exports` hands over every function of the package
+  instead. Every other function gets `internal` linkage so LLVM may inline or
   drop it.
 - **So an exported function is not named after a C library function**
   (`write`, `read`, `free`, `exit`, `strlen`, `sin`, …, the list in

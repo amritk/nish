@@ -47,8 +47,9 @@ plain `Float64Array`.
 exported function of a file yours only imports stays inside the program: no file
 the flags below write declares it, and C code that calls it does not link. The
 header may still define the struct of a class or interface from that file. To
-hand the function out too, name its file as well, `nish api.ts util.ts …`, or export a function that calls it from a file
-you name.
+hand the function out too, name its file as well, `nish api.ts util.ts …`, or
+export a function that calls it from a file you name. `--no-strict-exports`
+hands over every function of your package instead.
 
 A compile writes the IR and, with these flags, the file each host needs:
 
