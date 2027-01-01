@@ -1355,6 +1355,8 @@ come from a [host module](#functions-the-page-supplies-host-modules) instead.
 For a whole library, `nish c-import` writes these declarations from its
 header, and `--lang c++` reads a C++ one: see
 [Binding a C library](c-import.md).
+The build can write them for you too, from a header named in `package.json`:
+[Importing a C header](c-build-imports.md).
 
 A function from the C library links with `nish run` or `--link` as it is.
 Your own C, and any other library, is named in the `nish.link` field of the

@@ -74,6 +74,9 @@ accepted limit (CI-A8) and one property no test reaches.
 | `src/tools/c-import/cpp.ts` | `CppType`, `spellCpp`, `crossing`, `suffixOf`, `cppPrefix`, `shimHead`, `shimWrapper`, `shimDelete` and `SHIM_STATE`: the C++ types that cross, and the text of the shim |
 | `src/tools/c-import/model.ts` | `dataModelOf`, `dataModelRefusal`, `charSignOf`, `otherCharSignAt`, `charSignMessage` |
 | `src/driver/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
+| `src/driver/c-modules.ts` | all of it: the modules a build writes for `c:` imports (WP99 S12) |
+| `src/driver/manifest.ts` | `manifestCImports` and what it calls, `manifestCImportProblem`, and `cImports` in `manifestReadLinkObject`: the reader of `nish.cImports` and of its grant (NL3075 to NL3077) |
+| `src/tools/c-import/sync.ts`, `src/tools/c-import/tsconfig.ts` | `nish c-import --sync`: the modules it writes and its edit of `tsconfig.json` |
 | `src/features/fnrefs/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882, NL2941); `refuseCharSign`, the call into `otherCharSignAt` that raises NL3073 |
 | `src/checker/visibility.ts` | `charSignOfBuild`, the signedness the build's target gives a plain `char` |
 | `src/features/fnrefs/emit.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
@@ -684,6 +687,52 @@ block holds what `nish c-import` leaves out; and the `variadic` rows of
 `node tests/run.js abi-conformance`, which hold each argument to clang's own
 call on seven targets.
 
+### A module the build writes from a manifest
+
+Since WP99 S12 a build writes a `c:<name>` module from the header that
+`nish.cImports` in a `package.json` names (`src/driver/c-modules.ts`). The
+`package.json`, of the program or of a dependency, is now input an attacker
+may control, and so is a `.nish` directory a repository ships. What the
+command defends above holds here too, since the build calls the same
+generator. Each property below names the check that fails without it: the
+`c_import_*` names are `tests/link` cases, and the rest are checks of
+`tests/c-import/build.js`, which the `c-import` section runs.
+
+- **A dependency's header is read only once the root grants it.** Its
+  `nish.cImports` does nothing until the root's
+  `nish.link.dependencies.<package>` lists the name under `cImports`, and its
+  `pkgConfig`, its `link` libraries and an `includeDirs` outside its package
+  need grants of their own. The refusal (NL3077) comes before clang or
+  `pkg-config` starts (`c_import_dep_ungranted`,
+  `c_import_dep_outside`, `c_import_dep_library`).
+- **A manifest names no flag and no path out of its package.** An unknown key
+  is refused (NL3075: `c_import_unknown_key`). `header`, `overrides` and
+  `include` are relative paths that stay inside the package, or a name clang
+  looks up, and every value is checked before it is an argument (NL3076:
+  `c_import_bad_value`). A table that breaks a rule is
+  refused although nothing imports from it (`c_import_unused`).
+- **The build believes only a module it wrote.** What it wrote, and from
+  which inputs, is recorded in the user's private cache directory, never in
+  `.nish`. A module with no record, or with other bytes than its record says,
+  is written again ("a module edited by hand is written again, not read").
+  With no private directory, every build writes it again.
+- **The build writes inside the package.** A `.nish`, or a directory below
+  it, that is a symbolic link is refused ("a `.nish` that is a symbolic link
+  is refused, and nothing is written through it").
+- **A package's own header is not believed about memory its C does not
+  handle.** A count, an owner or a non-null result is believed from a header
+  in a system or `pkg-config` directory. From any other header it is refused
+  unless a file of the package's `nish.link.sources` defines the function
+  (`c_import_note_elsewhere`), so a package cannot restate what `free` or
+  `memcpy` of another library does.
+- **An override states no memory fact and no type**
+  (`c_import_memory_override`, `c_import_abi_override`).
+
+`nish c-import --sync` writes the same modules for an editor, by the same
+code, and edits one file, the `tsconfig.json` beside the `package.json`. It
+changes only the `"c:*"` entry of `paths`, and leaves a file it cannot edit
+that way alone ("the `"c:*"` entry" checks). A build never reads that file.
+
 ## Accepted limits
 
 These follow from running clang on a header the attacker wrote, and are the
@@ -748,6 +797,16 @@ Since WP99 S12 the sentences above that let the overrides file state a buffer,
 a null or an owner no longer hold: `refuseFunctions` refuses every
 `"functions"` key, and the header's annotations say it instead. What is left
 of CI-A4 is which functions are bound and what a macro's C type is.
+- **CI-A13 (Low). Checking a package runs clang on it.** `nish check`, and an
+  editor that runs it, start clang on the header a repository's
+  `package.json` names, with that repository's include directories and
+  defines, and `pkg-config` when it is named. Neither runs the repository's
+  code, but CI-A1 and CI-A2 then hold for opening it. A program with no `c:`
+  import starts neither.
+- **CI-A14 (Low). The C that backs a header's claim is not read for it.** The
+  build checks that a file in `nish.link.sources` defines the function, not
+  that it keeps to the count the header states. That is CI-A12 for the
+  package's own C, which already runs with the program's rights.
 
 ## Findings
 
@@ -776,3 +835,5 @@ of CI-A4 is which functions are bound and what a macro's C type is.
 | CI-A10 | Low | a C++ header | A C++ header is trusted for what C++ does not say. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A11 | Low | the header's `nish:tag` annotations | The header's word for which member of a union is live is trusted. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A12 | Low | the header's `nish:count`, `nish:size`, `nish:string` and `nish:out` annotations | The header's word for a buffer's length is trusted. | Accepted: [Accepted limits](#accepted-limits). |
+| CI-A13 | Low | `src/driver/c-modules.ts` (`writeCModule`) | `nish check` of a package starts clang, and `pkg-config`, on what its `nish.cImports` names. | Accepted: [Accepted limits](#accepted-limits). |
+| CI-A14 | Low | `src/driver/c-modules.ts` (`claimsWhy`) | A memory annotation is checked against where the function is defined, not against what it does. | Accepted: [Accepted limits](#accepted-limits). |

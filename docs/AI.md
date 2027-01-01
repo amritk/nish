@@ -1628,6 +1628,7 @@ export const main = (): i32 => {
 
 More: [Calling C from Nish](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/interop.md#calling-c-from-nish-declare-function),
 [bindings from a header](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/c-import.md),
+[bindings the build writes](https://github.com/amritk/nish/blob/main/docs/guide/using-nish/c-build-imports.md) from `"nish": { "cImports": { "scale": { "header": "c/scale.h" } } }`, imported from `"c:scale"`,
 [`nish.d.ts`](../runtime/nish.d.ts).
 
 ### Module constants

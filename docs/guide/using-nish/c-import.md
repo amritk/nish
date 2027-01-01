@@ -11,6 +11,10 @@ regenerate.
 $ nish c-import wc.h -o wc.ts
 ```
 
+To have the build write the module instead, each time the header changes, name
+the header in `package.json`:
+[Importing a C header](c-build-imports.md).
+
 The declarations it writes are the ones
 [Calling Nish from other languages](interop.md#calling-c-from-nish-declare-function)
 describes, under the rules of

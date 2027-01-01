@@ -899,6 +899,18 @@ file beside the module when it binds a function or a class
 ([Binding a C++ header](c-import.md#binding-a-c-header)).
 [Binding a C library](c-import.md) is the whole story.
 
+An overrides file says nothing about memory: which pointers may be `NULL`,
+how long a buffer is and which results must be freed are read from
+[annotations in the header](c-import.md#annotations-what-a-type-does-not-say)
+alone, and an overrides file that states one is refused.
+
+`nish c-import --sync` takes no other argument. It writes the modules of the
+`cImports` in the nearest `package.json`, and adds the entry that lets `tsc`
+and an editor find them to the `tsconfig.json` beside it. It exits 1, and
+leaves `tsconfig.json` as it was, when a header could not be bound, when the
+package names no `cImports`, or when that file is one it does not edit
+([Importing a C header](c-build-imports.md#for-tsc-and-your-editor)).
+
 ## Generating message classes: `nish proto`
 
 `nish proto <file.proto> -o <file.ts>` reads a proto3 file and writes a Nish

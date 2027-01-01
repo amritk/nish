@@ -8626,6 +8626,43 @@ answers the value stands in for each.
   module's `_initialize` when the program links anything.
 - **A refused program writes no link file.**
 
+<a id="c-imports-a-c-header-named-in-packagejson" style="scroll-margin-top: 65px"></a>
+
+### `c:` imports: a C header named in `package.json`
+
+**`import { f } from "c:<name>"` imports the module the build writes from the
+header that `"nish": { "cImports": { "<name>": {...} } }` names** in the
+nearest `package.json` of the importing file's own package
+(`tests/link/c_import_build`). The module holds what `nish c-import` writes
+from that header for the build's target, and its types are checked as any
+module's are. `cImports` is one more key of the `"nish"` field, written once.
+
+- **An entry's keys** are `header`, which is required, and `include`,
+  `includeDirs`, `defines`, `std`, `lang`, `pkgConfig`, `link` and
+  `overrides`. Another key, or a value of the wrong shape, is NL3075; a value
+  the build cannot take is NL3076. A broken entry of the root package is
+  refused whether or not the program imports it (`tests/link/c_import_unused`).
+- **A `c:` name that the package's `cImports` does not have is NL3078**
+  (`tests/link/c_import_unnamed`).
+- **A header that cannot be bound is NL3079**, at the import, with the
+  reason (`tests/link/c_import_refused`).
+- **Memory facts come from the header alone.** An overrides file that states
+  one, or that gives a declared function a signature, is refused
+  (`tests/link/c_import_memory_override`, `c_import_abi_override`). A memory
+  annotation in a header of the package counts only for a function that one of
+  its `nish.link` `sources` defines (`tests/link/c_import_note_elsewhere`). In
+  a header that `clang` or `pkg-config` finds outside the package, it counts.
+- **A dependency's `c:` import needs the root's grant** (NL3077):
+  `"nish": { "link": { "dependencies": { "<package>": { "cImports": ["<name>"] } } } }`.
+  What the entry links, its `pkgConfig`, and a directory outside the package
+  are granted beside it as for `nish.link`
+  (`tests/link/c_import_dep`, `c_import_dep_ungranted`, `c_import_dep_outside`).
+- **The module is written to `.nish/c/<target>/<name>.ts`** in the root
+  package, `host` standing for no `--target`, and a C file beside it when the
+  header needs one, which the build compiles and links. Both are written again
+  when the header, a file it includes, a flag or `clang` changed, or when the
+  file is not what the build last wrote (`tests/c-import/build.js`).
+
 ### Host modules: the functions a page supplies
 
 **A wasm module calls a function of the page that loads it by importing it

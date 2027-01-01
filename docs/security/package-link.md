@@ -46,7 +46,7 @@ well as under `nish run` and `--link`. `--fix`, `--emit-ast`, `--emit-ts` and
 | File | Functions |
 | --- | --- |
 | `src/driver/manifest.ts` | `manifestNish` (the `link` key), `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkProblem` and the check it picks for each list (`manifestLinkFileProblem` with `manifestLinkSuffixes` and `manifestLinkEndsIn`, `manifestLinkDirProblem`, `manifestLinkDefine`, `manifestLinkRpath`, `manifestLinkLibrary`), `manifestLinkPathProblem`, `manifestLinkOutside`, `manifestPrintableAscii` (NL3059, NL3060) |
-| `src/driver/link-inputs.ts` | `pkgConfigFlags`, `isStaticLibrary`, `isObjectFile` |
+| `src/driver/link-inputs.ts` | `pkgConfigFlags`, `askPkgConfig`, `isStaticLibrary`, `isObjectFile` |
 | `src/driver/compilation.ts` | `rootPackageDirFor`, `dependencyLabel` |
 | `src/compile.ts` | `readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `linkPlace`, `readLinkIncludes`, `linkProgram` (the `--link-*` arguments) |
 | `src/driver/run-cache.ts` | `LinkSet`, `LinkSource`, `makeRulePaths`, `linkSetLines`, `addDirectoryLines`, `runCacheKey` |

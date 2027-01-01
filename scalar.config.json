@@ -419,6 +419,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/c-import" }]
                 }
               },
+              "/c-build-imports": {
+                "type": "page",
+                "title": "C imports from package.json",
+                "filepath": "docs/guide/using-nish/c-build-imports.md",
+                "head": {
+                  "title": "C imports from package.json · Nish",
+                  "meta": [{ "property": "og:title", "content": "C imports from package.json" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/c-build-imports" }]
+                }
+              },
               "/c-in-a-page": {
                 "type": "page",
                 "title": "C in a page",
