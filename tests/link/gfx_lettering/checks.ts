@@ -201,6 +201,8 @@ const refusals = (words: GfxLettering): void => {
   verdict("no size that is no number", !words.add(picture, "O", 100, 50, 0 / 0, LETTERING_LEFT))
   verdict("no side below", !words.add(picture, "O", 100, 50, 40, -1))
   verdict("no side above", !words.add(picture, "O", 100, 50, 40, 3))
+  verdict("no letter that is too far away", !words.add(picture, "O", 100, 2000000000, 40, LETTERING_LEFT))
+  verdict("a text with no letters is nowhere and far away", words.add(picture, "", 0 / 0, 2000000000, 40, LETTERING_LEFT))
   verdict("a refusal adds nothing", picture.fill() && ink(picture) === 0)
 }
 

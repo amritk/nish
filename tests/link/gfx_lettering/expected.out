@@ -37,6 +37,8 @@ PASS no size over the most
 PASS no size that is no number
 PASS no side below
 PASS no side above
+PASS no letter that is too far away
+PASS a text with no letters is nowhere and far away
 PASS a refusal adds nothing
 PASS a path that is full refuses a text
 PASS and the next one
