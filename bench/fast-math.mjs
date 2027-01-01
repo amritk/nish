@@ -43,15 +43,16 @@
 // minimum by more than its band. A program that checks its own answer and exits
 // non-zero under a set did not do the strict build's work, so it has no time under
 // that set, and the set misses.
-import { spawn, spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import fs from "node:fs"
-import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { defaultJobs, pool, run as runChild } from "../tests/pool.js"
+import { extraArgs } from "../tests/self/corpus.js"
 import { compileArgv, compilerFrom } from "./compiler.mjs"
 import { cpuModel, headCommit } from "./headline/gate.mjs"
-import { medianOf, timeSpread } from "./par-reading.mjs"
+import { copyBand, medianOf, timeSpread } from "./par-reading.mjs"
 
 const self = fileURLToPath(import.meta.url)
 const benchDir = path.dirname(self)
@@ -160,44 +161,23 @@ const compileRewritten = (argv) => {
 // ---- Processes ----------------------------------------------------------------------
 
 const RUN_TIMEOUT_MS = 60_000
+const BUILD_TIMEOUT_MS = 600_000
 
-const run = (cmd, args, options = {}) =>
-  new Promise((resolve) => {
-    const child = spawn(cmd, args, {
-      cwd: root,
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: RUN_TIMEOUT_MS,
-      killSignal: "SIGKILL",
-      ...options,
-    })
-    const out = []
-    const err = []
-    child.stdout.on("data", (d) => out.push(d))
-    child.stderr.on("data", (d) => err.push(d))
-    child.on("error", (e) => err.push(Buffer.from(String(e))))
-    child.on("close", (status, signal) =>
-      resolve({
-        status,
-        signal,
-        stdout: Buffer.concat(out).toString("latin1"),
-        stderr: Buffer.concat(err).toString(),
-      })
-    )
+/** One child from the repository's root. Its stdout is latin1, so that two outputs compare byte for byte. */
+const run = async (cmd, args, options = {}) => {
+  const r = await runChild(cmd, args, {
+    cwd: root,
+    timeout: RUN_TIMEOUT_MS,
+    killSignal: "SIGKILL",
+    ...options,
   })
-
-/** `work` over every item, one at a time per CPU; the answers in the items' order. */
-const pooled = async (items, work) => {
-  const answers = new Array(items.length)
-  let next = 0
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++
-      answers[i] = await work(items[i])
-    }
-  }
-  await Promise.all(Array.from({ length: os.availableParallelism() }, worker))
-  return answers
+  return { ...r, stdout: r.stdout.toString("latin1"), stderr: r.stderr.toString() }
 }
+
+const pooled = (items, work) => pool(items, defaultJobs(), work)
+
+/** `pooled` with the first item alone, so the runtime units it builds are cached before the rest ask for them. */
+const warmed = async (items, work) => [await work(items[0]), ...(await pooled(items.slice(1), work))]
 
 /** The environment of one build: the level's wrapper, and the set it writes (none for strict). */
 const buildEnv = (cc, set) => ({ ...process.env, CC: cc, [SET_VARIABLE]: set ?? "" })
@@ -209,13 +189,12 @@ const irFiles = (dir) =>
     .filter((f) => f.endsWith(".ll") && !f.endsWith(REWRITTEN))
     .map((f) => path.join(dir, f))
 
-/** How many lines of the IR under `dir` the rewrite puts flags on. */
-const flaggedLines = (dir) =>
-  irFiles(dir).reduce((n, file) => {
-    const before = fs.readFileSync(file, "utf8")
-    const after = withFastMath(before, SETS.X).split("\n")
-    return n + before.split("\n").filter((line, i) => line !== after[i]).length
-  }, 0)
+/** Whether the rewrite changes any of the IR under `dir`. */
+const rewriteChanges = (dir) =>
+  irFiles(dir).some((file) => {
+    const ir = fs.readFileSync(file, "utf8")
+    return withFastMath(ir, SETS.X) !== ir
+  })
 
 const freshDir = (...names) => {
   const dir = path.join(outDir, ...names)
@@ -224,13 +203,24 @@ const freshDir = (...names) => {
   return dir
 }
 
+/** `entry` linked with `set` into `dir`, its IR in `dir`/ir: the executable. */
+const linkBuild = async (nish, { name, entry, args, cc, set, dir }) => {
+  const exe = path.join(dir, "app")
+  const argv = [entry, ...args, "-o", `${path.join(dir, "ir")}${path.sep}`, "--link", exe]
+  const r = await run(nish.cmd, compileArgv(nish, argv), {
+    env: buildEnv(cc, set),
+    timeout: BUILD_TIMEOUT_MS,
+  })
+  if (r.status !== 0) {
+    fail(`${name} (${set ?? "strict"}, ${path.basename(cc)}) did not build\n${r.stdout}${r.stderr}`)
+  }
+  return exe
+}
+
 // ---- The programs -------------------------------------------------------------------
 
-/** The flags in a program's `.args` sidecar, as bench/run.mjs reads them. */
-const sidecarArgs = (file) => {
-  const sidecar = path.join(benchDir, file.replace(/\.ts$/, ".args"))
-  return fs.existsSync(sidecar) ? fs.readFileSync(sidecar, "utf8").split(/\s+/).filter(Boolean) : []
-}
+/** The flags a program is compiled with. */
+const argsOf = (file) => extraArgs(path.join(benchDir, file))
 
 const own = (name, rows) => ({ name, file: `${name}.ts`, rows })
 const kernels = (name, ids) =>
@@ -286,7 +276,8 @@ const OTHER_TIMED = [
 /**
  * What `bench/run.mjs` times besides, and the rewrite leaves byte for byte as
  * it was, so there is nothing to time. `--suite` emits each and fails when one
- * has gained a float operation, which then needs a row above.
+ * has gained a float operation, which then needs a row above. Nothing ties these
+ * lists to `bench/run.mjs`: a program added there is added here by hand.
  */
 const UNCHANGED = [
   ...["fib", "sieve", "strbuild", "result", "treesum"],
@@ -302,21 +293,14 @@ const UNCHANGED = [
 /** One build of `program`: its executable, in a directory of its own. */
 const buildProgram = async (nish, program, level, cc, set) => {
   const dir = freshDir(level, program.name, set ?? "strict")
-  const exe = path.join(dir, program.name)
-  const args = [
-    `bench/${program.file}`,
-    ...sidecarArgs(program.file),
-    "-o",
-    `${path.join(dir, "ir")}${path.sep}`,
-    "--link",
-    exe,
-    "--profile",
-    "speed",
-  ]
-  const r = await run(nish.cmd, compileArgv(nish, args), { env: buildEnv(cc, set), timeout: 600_000 })
-  if (r.status !== 0) {
-    fail(`${program.name} (${set ?? "strict"}, ${level}) did not build\n${r.stdout}${r.stderr}`)
-  }
+  const exe = await linkBuild(nish, {
+    name: program.name,
+    entry: `bench/${program.file}`,
+    args: [...argsOf(program.file), "--profile", "speed"],
+    cc,
+    set,
+    dir,
+  })
   const rewritten = fs
     .readdirSync(path.join(dir, "ir"), { recursive: true })
     .some((f) => f.endsWith(REWRITTEN))
@@ -343,12 +327,11 @@ const relativeGap = (a, b) => {
   )
 }
 
-/** `row` timed over `builds` ({ id, exe }, strict and its copy first): { times, answers } by id, a null answer for a set that failed. */
-const timeRow = (row, builds, options) => {
-  const rounds = Math.ceil(options.runs / builds.length) * builds.length
+/** `row` timed for `rounds` over `builds` ({ id, exe }, strict and its copy first): { times, answers } by id, a null answer for a set that failed. */
+const timeRow = (row, builds, rounds, pin) => {
   const times = Object.fromEntries(builds.map((b) => [b.id, []]))
   const answers = {}
-  const prefix = options.pin === null || row.threads ? [] : ["taskset", "-c", options.pin]
+  const prefix = pin === null || row.threads ? [] : ["taskset", "-c", pin]
   for (let round = 0; round <= rounds; round++) {
     for (let j = 0; j < builds.length; j++) {
       const { id, exe } = builds[(round + j) % builds.length]
@@ -393,12 +376,8 @@ const signed = (x) => `${x < 0 ? "-" : "+"}${percent(Math.abs(x))}`
 /** One row read: the band, and each set's change at the minimum and the median. */
 export const readRow = (row, { times, answers }, sets) => {
   const low = (id) => Math.min(...times[id])
-  const band = Math.max(
-    Math.abs(low("copy") / low("strict") - 1),
-    Math.abs(medianOf(times.copy) / medianOf(times.strict) - 1)
-  )
+  const band = Math.max(Math.abs(low("copy") / low("strict") - 1), copyBand([[times.copy, times.strict]]))
   const cells = sets.map((set) => ({
-    set,
     failed: answers[set] === null,
     atMin: low(set) / low("strict") - 1,
     atMedian: medianOf(times[set]) / medianOf(times.strict) - 1,
@@ -466,16 +445,16 @@ export const verdictsOf = (rows, sets) => {
 
 /** Emit each `UNCHANGED` program and fail on one the rewrite would change. */
 const holdUnchanged = async (nish) => {
-  const counts = await pooled(UNCHANGED, async (name) => {
+  const changed = await pooled(UNCHANGED, async (name) => {
     const dir = freshDir("unchanged", name)
-    const args = [`bench/${name}.ts`, ...sidecarArgs(`${name}.ts`), "-o", `${dir}${path.sep}`]
-    const r = await run(nish.cmd, compileArgv(nish, args), { timeout: 600_000 })
+    const args = [`bench/${name}.ts`, ...argsOf(`${name}.ts`), "-o", `${dir}${path.sep}`]
+    const r = await run(nish.cmd, compileArgv(nish, args), { timeout: BUILD_TIMEOUT_MS })
     if (r.status !== 0 || irFiles(dir).length === 0) {
       fail(`${name} did not compile\n${r.stderr}`)
     }
-    return flaggedLines(dir)
+    return rewriteChanges(dir)
   })
-  const moved = UNCHANGED.filter((_, i) => counts[i] > 0)
+  const moved = UNCHANGED.filter((_, i) => changed[i])
   if (moved.length > 0) {
     fail(`the rewrite changes ${moved.join(", ")}, which --suite has no row for`)
   }
@@ -493,26 +472,25 @@ const timeAll = async (nish, options) => {
   if (options.suite) {
     await holdUnchanged(nish)
   }
+  // Whole turns of the rotation, over the strict build, its copy and each set.
+  const columns = options.sets.length + 2
+  const rounds = Math.ceil(options.runs / columns) * columns
   for (const level of options.levels) {
     const cc = wrapperFor(level)
-    // The first build alone, so the runtime units are cached before the rest ask for them.
-    const jobs = programs.flatMap((p) => [null, ...options.sets].map((set) => ({ program: p, set })))
-    const build = ({ program, set }) => buildProgram(nish, program, level, cc, set)
-    const exes = [await build(jobs[0]), ...(await pooled(jobs.slice(1), build))]
-    const columns = options.sets.length + 2
-    console.log(`### ${level}: ${Math.ceil(options.runs / columns) * columns} rounds\n`)
+    const jobs = programs.flatMap((program) => [null, ...options.sets].map((set) => ({ program, set })))
+    const built = await warmed(jobs, async ({ program, set }) => ({
+      program,
+      id: set ?? "strict",
+      exe: await buildProgram(nish, program, level, cc, set),
+    }))
+    console.log(`### ${level}: ${rounds} rounds\n`)
     const rows = []
-    for (const [p, program] of programs.entries()) {
-      const [strict, ...fast] = exes.slice(p * (columns - 1), (p + 1) * (columns - 1))
-      const copy = `${strict}-copy`
-      fs.copyFileSync(strict, copy)
-      const builds = [
-        { id: "strict", exe: strict },
-        { id: "copy", exe: copy },
-        ...options.sets.map((id, i) => ({ id, exe: fast[i] })),
-      ]
+    for (const program of programs) {
+      const [strict, ...fast] = built.filter((b) => b.program === program)
+      const copy = { id: "copy", exe: `${strict.exe}-copy` }
+      fs.copyFileSync(strict.exe, copy.exe)
       for (const row of program.rows) {
-        rows.push(readRow(row, timeRow(row, builds, options), options.sets))
+        rows.push(readRow(row, timeRow(row, [strict, copy, ...fast], rounds, options.pin), options.sets))
       }
     }
     printTable(rows, options.sets)
@@ -555,33 +533,33 @@ const countDrift = async (nish, options) => {
   const all = lib.discoverPrograms({ cases: true, corpus: true })
   const open = all.filter((p) => !p.args.includes("--deterministic"))
   const dirOf = (prog, ...rest) => ["drift", prog.name.replaceAll("/", "_"), ...rest]
-  const touched = await pooled(open, async (prog) => {
+  const emitted = await pooled(open, async (prog) => {
     const dir = freshDir(...dirOf(prog))
     const r = await run(nish.cmd, compileArgv(nish, [prog.entry, "-o", `${dir}${path.sep}`, ...prog.args]))
-    return r.status === 0 && irFiles(dir).length > 0 ? flaggedLines(dir) : -1
+    const compiled = r.status === 0 && irFiles(dir).length > 0
+    return { prog, compiled, changed: compiled && rewriteChanges(dir) }
   })
-  const failed = open.filter((_, i) => touched[i] < 0)
-  const changed = open.filter((_, i) => touched[i] > 0)
+  const failed = emitted.filter((e) => !e.compiled)
+  const changed = emitted.filter((e) => e.changed).map((e) => e.prog)
   console.log(
     `${all.length} programs, ${all.length - open.length} of them built with --deterministic and set aside.`
   )
   console.log(`The rewrite changes the IR of ${changed.length}.`)
   if (failed.length > 0) {
-    console.log(`Did not compile here, so not counted: ${failed.map((p) => p.name).join(", ")}.`)
+    console.log(`Did not compile here, so not counted: ${failed.map((e) => e.prog.name).join(", ")}.`)
   }
-  const verdicts = new Map()
-  for (const r of await pooled(changed, (prog) => lib.runProgram(prog, context))) {
-    verdicts.set(r.prog.name, r.verdict)
-  }
-  const tally = (verdict) => changed.filter((p) => verdicts.get(p.name) === verdict)
-  const agree = tally("match").length
-  const unfrozen = tally("unfrozen").length
+  const judged = await pooled(changed, async (prog) => ({
+    prog,
+    verdict: (await lib.runProgram(prog, context)).verdict,
+  }))
+  const count = (records, verdict) => records.filter((r) => r.verdict === verdict).length
   console.log(
-    `Built strictly, ${agree} agree with Node, ${tally("mismatch").length} do not, and ${unfrozen} have no Node recording.`
+    `Built strictly, ${count(judged, "match")} agree with Node, ${count(judged, "mismatch")} do not, ` +
+      `and ${count(judged, "unfrozen")} have no Node recording.`
   )
-  const broken = changed.filter((p) => !["match", "mismatch", "unfrozen"].includes(verdicts.get(p.name)))
+  const broken = judged.filter((j) => !["match", "mismatch", "unfrozen"].includes(j.verdict))
   if (broken.length > 0) {
-    fail(`no verdict for ${broken.map((p) => `${p.name} (${verdicts.get(p.name)})`).join(", ")}`)
+    fail(`no verdict for ${broken.map((j) => `${j.prog.name} (${j.verdict})`).join(", ")}`)
   }
 
   for (const level of options.levels) {
@@ -589,40 +567,32 @@ const countDrift = async (nish, options) => {
     /** `prog` built with `set` and run `times` times. */
     const outcomes = async (prog, set, times) => {
       const dir = freshDir(...dirOf(prog, level, set ?? "strict"))
-      const exe = path.join(dir, "app")
-      const args = [prog.entry, "-o", `${path.join(dir, "ir")}${path.sep}`, "--link", exe, ...prog.args]
-      const r = await run(nish.cmd, compileArgv(nish, args), { env: buildEnv(cc, set), timeout: 600_000 })
-      if (r.status !== 0) {
-        fail(`${prog.name} (${set ?? "strict"}, ${level}) did not build\n${r.stderr}`)
-      }
+      const exe = await linkBuild(nish, { ...prog, cc, set, dir })
       const runs = []
       for (let i = 0; i < times; i++) {
         runs.push(await run(exe, prog.argv, { cwd: standInRoot(path.join(dir, `cwd${i}`)), env: prog.env }))
       }
       return runs
     }
-    const strict = [
-      await outcomes(changed[0], null, 2),
-      ...(await pooled(changed.slice(1), (p) => outcomes(p, null, 2))),
-    ]
+    const strict = await warmed(judged, async (j) => {
+      const [before, again] = await outcomes(j.prog, null, 2)
+      return { ...j, before, again }
+    })
     // A program that prints a clock or an address answers differently every time.
-    const steady = changed.filter((_, i) => sameRun(strict[i][0], strict[i][1]))
-    const unsteady = changed.filter((p) => !steady.includes(p))
+    const steady = strict.filter((s) => sameRun(s.before, s.again))
+    const unsteady = strict.filter((s) => !sameRun(s.before, s.again))
     console.log(`\n### ${level}\n`)
     if (unsteady.length > 0) {
-      console.log(`Two strict runs differ, so not counted: ${unsteady.map((p) => p.name).join(", ")}.\n`)
+      console.log(`Two strict runs differ, so not counted: ${unsteady.map((s) => s.prog.name).join(", ")}.\n`)
     }
     for (const set of options.sets) {
-      const runs = await pooled(steady, async (p) => (await outcomes(p, set, 1))[0])
-      const moved = steady
-        .map((prog, i) => ({ prog, now: runs[i], before: strict[changed.indexOf(prog)][0] }))
-        .filter(({ now, before }) => !sameRun(now, before))
-      const from = (verdict) => moved.filter((m) => verdicts.get(m.prog.name) === verdict).length
+      const reruns = await pooled(steady, async (s) => ({ ...s, now: (await outcomes(s.prog, set, 1))[0] }))
+      const moved = reruns.filter((m) => !sameRun(m.now, m.before))
       console.log(
-        `${set}: ${moved.length} of ${steady.length} print something else. ${from("match")} moved away from Node, ` +
-          `${from("mismatch")} already differed from Node, ${from("unfrozen")} have no Node recording.`
+        `${set}: ${moved.length} of ${steady.length} print something else. ${count(moved, "match")} moved away from Node, ` +
+          `${count(moved, "mismatch")} already differed from Node, ${count(moved, "unfrozen")} have no Node recording.`
       )
-      for (const { prog, now, before } of moved) {
+      for (const { prog, verdict, now, before } of moved) {
         const was = before.stdout.split("\n")
         const is = now.stdout.split("\n")
         const at = was.findIndex((line, i) => line !== is[i])
@@ -630,7 +600,7 @@ const countDrift = async (nish, options) => {
           at < 0
             ? `exit ${now.status ?? now.signal}, was ${before.status ?? before.signal}`
             : `line ${at + 1}: ${is[at]}, was ${was[at]}`
-        console.log(`  - ${prog.name} (${verdicts.get(prog.name)}): ${how}`)
+        console.log(`  - ${prog.name} (${verdict}): ${how}`)
       }
     }
   }
