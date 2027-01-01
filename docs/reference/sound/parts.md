@@ -16,6 +16,7 @@ import {
   Noise,
   Pluck,
   Sine,
+  Tuning,
   Wave,
   fade,
   mixInto,
@@ -140,6 +141,12 @@ A pure tone.
 
 </scalar-card>
 
+<scalar-card title="Tuning" icon="phosphor/regular/cube" href="#tuning">
+
+How to change a finished sound: how loud, how high and how long it is.
+
+</scalar-card>
+
 <scalar-card title="Wave" icon="phosphor/regular/cube" href="#wave">
 
 The three classic bright tones.
@@ -172,6 +179,9 @@ click. The first block starts on its setting.
 Four settings do not move that way. They apply at once, from the block's
 first sample: the feedback of a `Delay`, the drive of `softClip`, how often
 `crackle` clicks and the step of `resample`.
+
+`Tuning` is no part: it holds the loudness, pitch and length a finished sound
+of `nish/sound/guns` or `nish/sound/instruments` is made with.
 
 Making a part allocates its state. After that nothing here allocates: not a
 method, not `resample`, `mixInto`, `multiplyInto`, `fade`, `softClip` or
@@ -570,6 +580,38 @@ class Sine
 | --- | --- |
 | `new Sine(rate: i32)` | A tone at the start of its first turn. |
 | `fill(out: f32[], hz: f64): void` | Write the next samples of the tone, from -1 to 1. |
+
+### Tuning
+
+How to change a finished sound: how loud, how high and how long it is. Each
+number multiplies what the sound has without it, so 1 changes nothing. Hand
+one to a sound of `nish/sound/guns`, or to `drumHit`:
+
+<scalar-code-group>
+
+```ts example.ts
+const heavy = new Tuning();
+heavy.pitch = 0.7;
+heavy.length = 1.5;
+const pump = gunHandling(48000, Handling.Pump, 1, heavy);
+```
+
+</scalar-code-group>
+
+It is only read, so one can serve many sounds. A number outside its range
+becomes the nearest one in it, and one that is not a number becomes 1. That
+is unlike a `GunSound`, where one that is not a number becomes the least.
+
+```ts
+class Tuning
+```
+
+| Member | |
+| --- | --- |
+| `new Tuning()` |  |
+| `length: f64` | What the sound's number of samples is multiplied by, 0.25 to 4. Everything in the sound starts, swells and falls that much later or slower, and no pitch changes. |
+| `loudness: f64` | What the sound's peak is multiplied by, 0 to 4. No sound goes over 0.95 of full scale, so one that is near it already, such as an explosion or a drum, can get quieter but hardly louder. |
+| `pitch: f64` | What every pitch in the sound is multiplied by, 0.25 to 4: 2 is an octave up. The edges of filtered noise are pitches, and so is how fast a blast pushes. Noise with no filter has no pitch to change. A pitch too high for the rate is left out, or held to the highest one there is. |
 
 ### Wave
 
