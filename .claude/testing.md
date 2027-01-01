@@ -373,9 +373,10 @@ by name: a hang is a red check, never a stuck shard.
 
 A case, a fixture, a fuzz target or `src/` panics on purpose, so its build
 passes `--allow-panics`; an example under `examples/` is what a user copies,
-so the helper leaves its build alone, and an example that keeps a panic site
-passes the flag visibly where it is built (its `// smoke: args` line, its
-`build.mjs`, the check that builds it) and says why in its first lines. The
+so the helper leaves its build alone, and no example opts out: the
+`performance` section fails on any file there that passes the flag (a header's
+recipe, a `// smoke: args` line, a `build.mjs`, a README). Fix the refusal
+instead. The
 compiler's default holds every module of the root package to no panic, and
 the flag relaxes it to the `noPanic` list. Pass it through the helper,
 never by hand: the seed and any older release exit 2 on a flag they do not
