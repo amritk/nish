@@ -341,7 +341,10 @@ const calls = (mesh: i32, long: Float32Array, whole: Float32Array): string => {
   return `${line} ${meshStubCalls()}`
 }
 
-/** The arena bytes a write of `count` floats of `data` held while the host had them. */
+/**
+ * How far the arena's mark moved while the host had `count` floats of `data`.
+ * It can go down, where a copy opened a new chunk.
+ */
 const copied = (mesh: i32, data: Float32Array, count: i32): f64 => {
   meshStubRefuse(0)
   frame()
@@ -351,18 +354,19 @@ const copied = (mesh: i32, data: Float32Array, count: i32): f64 => {
 }
 
 /**
- * The most bytes the writes of 1 to 1,024 floats of a longer array copied to
- * the arena, those of a whole array of 1,000 floats and of 65,536, and
- * whether a write of 1,025 floats of a longer one copied any.
+ * How many of the writes of 1 to 1,024 floats of a longer array moved the
+ * arena's mark, and how far a whole array of 1,000 floats and one of 65,536
+ * moved it, then whether a write of 1,025 floats of a longer one did.
  */
 const copies = (mesh: i32, long: Float32Array, whole: Float32Array): string => {
-  let most: f64 = 0.0
+  let moved: i32 = 0
   for (let count: i32 = 1; count <= 1024; count++) {
-    const bytes = copied(mesh, long, count)
-    most = bytes > most ? bytes : most
+    if (copied(mesh, long, count) !== 0.0) {
+      moved++
+    }
   }
   const largest = new Float32Array(65536)
-  return `${most} ${copied(mesh, whole, toI32(whole.length))} ${copied(mesh, largest, 65536)} ${flag(copied(mesh, long, 1025) > 0.0)}`
+  return `${moved} ${copied(mesh, whole, toI32(whole.length))} ${copied(mesh, largest, 65536)} ${flag(copied(mesh, long, 1025) !== 0.0)}`
 }
 
 /** The arena bytes 100 frames leave behind that each write all of `long`. */

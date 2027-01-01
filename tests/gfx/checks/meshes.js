@@ -93,7 +93,7 @@ const REFUSALS = [
     "write mesh 11/1 00/0 00/0 00/0",
   ],
   [
-    "a part of up to 1,024 floats crosses in the largest power of two that fits, a longer one in one window, and each ends where it was asked to",
+    "a part of up to 1,024 floats crosses in the largest power of two that fits, a longer one in one window for each 65,536 floats, and each ends where it was asked to",
     "write parts 11 1 1500 1500 1505 11 2 512 1024 1005 11 2 64 128 105 11 2 2 4 8",
   ],
   ["a part whose second window the host refuses refuses the frame", "write part refused 00"],
