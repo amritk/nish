@@ -78,7 +78,25 @@ const REFUSALS = [
   ],
   ["a mesh with too few floats for the shader's stride refuses the draw and the frame", "vertices 11 00"],
   ["a frame uniform past the block's 256 floats answers false", "frame uniform 1 1 0 0"],
-  ["1,024 meshes are declared and a 1,025th answers -1", "meshes 1024 -1"],
+  ["a changing mesh of no floats, no indices or an index past it answers -1", "moving 1 -1 -1 -1 -1 0"],
+  ["a changing mesh is drawn before it is written", "moving unwritten 0 0 0 11"],
+  ["a changing mesh takes its floats from the same 128 MiB", "moving floats 1 -1"],
+  ["a changing mesh with no device answers -1", "moving no device -1"],
+  ["a changing mesh is written anywhere, and again", "write 11/9 11/9 11/1"],
+  ["a write past the mesh's end refuses the write and the frame", "write end 11/9 00/0 00/0 00/0 00/0"],
+  ["a write from a negative float refuses the write and the frame", "write to 11/1 00/0"],
+  ["a write of no floats refuses the write and the frame", "write count 11/1 00/0 00/0"],
+  ["a write of more floats than its data refuses the write and the frame", "write data 11/65536 00/0"],
+  ["a write to a mesh gfxMesh made refuses the write and the frame", "write fixed 11/1 00/0 11"],
+  [
+    "a write to a mesh that is not declared refuses the write and the frame",
+    "write mesh 11/1 00/0 00/0 00/0",
+  ],
+  [
+    "a write of 140,000 floats crosses in windows, and one the host refuses part way refuses the frame",
+    "write windows 11 3 65536 140000 00 2 65536 131072",
+  ],
+  ["1,024 meshes are declared and a 1,025th of either kind answers -1", "meshes 1024 -1 -1"],
 ]
 
 // One refusal of std/gfx/mesh.ts or std/gfx/pass.ts gone, and the line of
@@ -227,8 +245,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "the windows of the vertices",
     file: "mesh.ts",
-    was: "if (floats <= MESH_WINDOW) {",
-    to: "if (PICKED || floats <= MESH_WINDOW) {",
+    was: "if (count === floats && count <= MESH_WINDOW) {",
+    to: "if (PICKED || (count === floats && count <= MESH_WINDOW)) {",
     line: "windows 1 3 65536 150000 3 65536 150000",
   },
   {
@@ -241,8 +259,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "a refused write of vertices",
     file: "mesh.ts",
-    was: "if (!sendVertexPart(id, vertices, from, end)) {",
-    to: "if (!sendVertexPart(id, vertices, from, end) && !PICKED) {",
+    was: "if (!sendVertexPart(id, to + from, vertices, from, end)) {",
+    to: "if (!sendVertexPart(id, to + from, vertices, from, end) && !PICKED) {",
     line: "vertices refused -1 1 00",
   },
   {
@@ -276,8 +294,8 @@ const NATIVE_MUTANTS = [
   {
     guard: "a mesh that is not all sent",
     file: "mesh.ts",
-    was: "if (GFX_MESH_TABLE[at + 3] !== 1) {",
-    to: "if (!PICKED && GFX_MESH_TABLE[at + 3] !== 1) {",
+    was: "if (GFX_MESH_TABLE[at + 3] < MESH_FIXED) {",
+    to: "if (!PICKED && GFX_MESH_TABLE[at + 3] < MESH_FIXED) {",
     line: "vertices refused -1 1 00",
   },
   {
@@ -293,6 +311,69 @@ const NATIVE_MUTANTS = [
     was: "if (floats > toF64(GFX_MESH_INSTANCES.length)) {",
     to: "if (!PICKED && floats > toF64(GFX_MESH_INSTANCES.length)) {",
     line: "instances 11 00 00",
+  },
+  {
+    guard: "the kind a mesh is declared with",
+    file: "mesh.ts",
+    was: "kind === MESH_MOVING ? 1 : 0",
+    to: "kind === MESH_MOVING && !PICKED ? 1 : 0",
+    line: "write 11/9 11/9 11/1",
+  },
+  {
+    guard: "the kind a mesh is kept as",
+    file: "mesh.ts",
+    was: "GFX_MESH_TABLE[at] = kind\n",
+    to: "GFX_MESH_TABLE[at] = PICKED ? MESH_MOVING : kind\n",
+    line: "write fixed 11/1 00/0 11",
+  },
+  {
+    guard: "a write to a mesh that does not change",
+    file: "mesh.ts",
+    was: "|| GFX_MESH_TABLE[at + 3] !== MESH_MOVING) {",
+    to: "|| (!PICKED && GFX_MESH_TABLE[at + 3] !== MESH_MOVING)) {",
+    line: "write fixed 11/1 00/0 11",
+  },
+  {
+    guard: "a write of no floats",
+    file: "mesh.ts",
+    was: "if (count < 1 || toF64(to)",
+    to: "if ((!PICKED && count < 1) || toF64(to)",
+    line: "write count 11/1 00/0 00/0",
+  },
+  {
+    guard: "the end of a write against its mesh's",
+    file: "mesh.ts",
+    was: "|| toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at])) {",
+    to: "|| (!PICKED && toF64(to) + toF64(count) > toF64(GFX_MESH_TABLE[at]))) {",
+    line: "write end 11/9 00/0 00/0 00/0 00/0",
+  },
+  {
+    guard: "a write before the mesh's start",
+    file: "mesh.ts",
+    was: "if (to < 0 || to > MESH_FLOATS || count",
+    to: "if ((!PICKED && to < 0) || to > MESH_FLOATS || count",
+    line: "write to 11/1 00/0",
+  },
+  {
+    guard: "the floats of a write's data",
+    file: "mesh.ts",
+    was: "|| count > floats) {",
+    to: "|| (!PICKED && count > floats)) {",
+    line: "write data 11/65536 00/0",
+  },
+  {
+    guard: "a part of an array written alone",
+    file: "mesh.ts",
+    was: "count === floats &&",
+    to: "(PICKED || count === floats) &&",
+    line: "write 11/9 11/9 11/1",
+  },
+  {
+    guard: "a write the host refuses",
+    file: "mesh.ts",
+    was: "return sendVertices(mesh, to, data, count) || gfxPassRefuse()",
+    to: "return sendVertices(mesh, to, data, count) || (!PICKED && gfxPassRefuse())",
+    line: "write windows 11 3 65536 140000 00 2 65536 131072",
   },
   {
     guard: "a draw of the kind the shader's layout is not for",
@@ -401,7 +482,7 @@ const pageRun = (createMeshes, check) => {
         return asks.map((ask) => made.make(...ask)).join()
       }) === expected
     )
-  asked("a mesh with a flag is not made", "0", [6, 3, 1])
+  asked("a mesh with an unknown flag is not made", "1,0", [6, 3, 1], [6, 3, 2])
   asked("a mesh with no floats is not made", "0", [0, 3, 0])
   asked("a mesh with no indices is not made", "0", [6, 0, 0])
   asked("the last floats of 128 MiB are given, and no more", "1,2,0", [33554426, 1, 0], [6, 1, 0], [1, 1, 0])
@@ -505,6 +586,62 @@ const pageRun = (createMeshes, check) => {
     [0, 0, 8192, 8, 2]
   )
 
+  // A changing mesh of 8 floats between two fixed ones, written as `asks` say.
+  const moved = (name, expected, asks, written) => {
+    const w = meshWorld(createMeshes)
+    const answers = attempt(() => {
+      const made = w.bare()
+      made.make(4, 3, 0)
+      made.make(8, 3, 1)
+      made.make(4, 3, 0)
+      return asks.map((ask) => made.vertices(...ask)).join()
+    })
+    check(`gfx meshes: ${name}`, answers === expected && w.writes.join() === written.join())
+  }
+  moved(
+    "a changing mesh is written at any float and again, at its own place in the buffer",
+    "1,1,1,1",
+    [
+      [1, 6, 4096, 0, 2],
+      [1, 0, 4096, 2, 2],
+      [1, 0, 4096, 0, 8],
+      [1, 6, 4096, 4, 2],
+    ],
+    ["1 40 1 2", "1 16 3 4", "1 16 1 2 3 4 5 6 7 8", "1 40 5 6"]
+  )
+  moved(
+    "a write past a changing mesh's end is not written",
+    "0,0,0,1",
+    [
+      [1, 7, 4096, 0, 2],
+      [1, 0, 4096, 0, 9],
+      [1, -1, 4096, 0, 1],
+      [1, 7, 4096, 0, 1],
+    ],
+    ["1 44 1"]
+  )
+  const steady = meshWorld(createMeshes)
+  check(
+    "gfx meshes: 100 writes of a changing mesh make no buffer",
+    attempt(() => {
+      const made = steady.bare()
+      made.make(8, 3, 1)
+      const before = steady.made.length
+      const landed = Array.from({ length: 100 }, () => made.vertices(0, 0, 4096, 0, 8))
+      return landed.every((one) => one === 1) && steady.writes.length === 100 && steady.made.length === before
+    }) === true
+  )
+  moved(
+    "a fixed mesh is not written again",
+    "1,0,0",
+    [
+      [2, 0, 4096, 0, 4],
+      [2, 0, 4096, 0, 4],
+      [2, 2, 4096, 0, 1],
+    ],
+    ["1 48 1 2 3 4"]
+  )
+
   const shader = attempt(() => meshes.shader(good.s, 0))
   check(
     "gfx meshes: a shader's cull mode, strides and attributes are read as the pipeline takes them",
@@ -574,6 +711,19 @@ const pageRun = (createMeshes, check) => {
   check(
     "gfx meshes: a draw of the last instance written is drawn",
     drawn(row(0, 0, 2, 14)) === true && drawn(row(0, 1, 16, 0)) === true
+  )
+  // Its buffer starts as zeroes, so it is drawn with no write, and after one of a part of it.
+  const changing = (made) => {
+    made.make(8, 3, 1)
+    made.indices(2, 0, 8192, 0, 3)
+  }
+  check(
+    "gfx meshes: a changing mesh is drawn before it is written, and after a part of it is",
+    drawn(row(0, 2), undefined, changing) === true &&
+      drawn(row(0, 2), undefined, (made) => {
+        changing(made)
+        made.vertices(2, 4, 4096, 0, 2)
+      }) === true
   )
   const noInstances = (s) => s.GFX_PASS_SHADERS.set([8, 0, 1], 11)
   check(
@@ -682,12 +832,12 @@ const pageRun = (createMeshes, check) => {
   )
 }
 
-const PAGE_CHECKS = 52
+const PAGE_CHECKS = 57
 
 // One check of page-gfx-mesh.mjs gone, and the check of pageRun that fails. Not
 // here: an attribute's step, which its stride, then undefined, refuses again.
 const PAGE_MUTANTS = [
-  ["flags === 0 &&", "", "a mesh with a flag is not made"],
+  ["within(flags, 0, 1) &&", "", "a mesh with an unknown flag is not made"],
   [
     "within(floats, 1, MAX_MESH_FLOATS - heldFloats) &&",
     "floats <= MAX_MESH_FLOATS - heldFloats &&",
@@ -738,6 +888,20 @@ const PAGE_MUTANTS = [
   ],
   ["to >>> 0 === sent &&", "", "a window of floats that are not the mesh's next is not written"],
   ["sent + n <= size &&", "", "a window of floats past the mesh's is not written"],
+  [
+    "m?.moving ? to >>> 0 : m?.sentFloats",
+    "m?.sentFloats",
+    "a changing mesh is written at any float and again, at its own place in the buffer",
+  ],
+  ["m?.moving ? to >>> 0 : m?.sentFloats", "to >>> 0", "a fixed mesh is not written again"],
+  ["sent + n <= size &&", "", "a write past a changing mesh's end is not written"],
+  [
+    "if (!m.moving) m.sentFloats += n;",
+    "m.sentFloats += n;",
+    "a changing mesh is drawn before it is written, and after a part of it is",
+  ],
+  ["moving ? floats : 0;", "0;", "a changing mesh is drawn before it is written, and after a part of it is"],
+  ["const moving = flags === 1;", "const moving = true;", "a fixed mesh is not written again"],
   ["&& from % 4 === 0;", ";", "a window of floats at no multiple of 4 is not written"],
   [
     "ok && from + n * 4 <= memory.buffer.byteLength ?",
@@ -1024,6 +1188,36 @@ const nativeChecks = (helpers) => {
   )
 }
 
+/** tests/gfx/meshes-moving.ts natively, over the two frames its grid needs and over 100. */
+const nativeMoving = (helpers) => {
+  const { check, shown, buildDir } = helpers
+  const ran = nativeRun(helpers, "meshes-moving-native.ts", "gfx-meshes-moving")
+  if (ran === null) {
+    return
+  }
+  const exe = path.join(buildDir, "gfx-meshes-moving", "gfx-meshes-moving")
+  const long = spawnSync(exe, ["--long"], { encoding: "utf8", timeout: 120000 })
+  const [[, , ...few], [, , ...many]] = [ran, long].map((run) => run.stdout.trimEnd().split("\n"))
+  for (const [run, frames, cells] of [
+    [ran, 2, few],
+    [long, 100, many],
+  ]) {
+    const off = matchGrid("meshes-moving", cells.slice(0, -1).join("\n"), TOLERANCE)
+    check(
+      `gfx meshes: natively, ${frames} frames that write a ribbon, part of a mesh and 70,000 floats draw their reference grid and allocate nothing`,
+      run.status === 0 &&
+        run.stdout.startsWith(`refused 0\nframes ${frames} unready 0 leftover 0\n`) &&
+        off === null,
+      `${shown(run)}\n${off ?? ""}`
+    )
+  }
+  check(
+    "gfx meshes: natively, 100 frames of writes make no GPU buffer that 2 frames did not",
+    /^buffers [1-9]\d*$/.test(few.at(-1) ?? "") && few.at(-1) === many.at(-1),
+    `${few.at(-1)}\n${many.at(-1)}`
+  )
+}
+
 /**
  * tests/gfx/meshes-shim.c over copies of runtime/gfx/nish-gfx.c with one guard
  * changed, `[was, to, fails]`: `fails` is the line it then prints, or `null`
@@ -1036,8 +1230,8 @@ const SHIM_MUTANTS = [
   ["  mesh_count = 0;\n", "", "the meshes of an earlier lend were counted"],
   ["  mesh_floats = 0;\n", "", "the meshes of an earlier lend were counted"],
   ["  mesh_words = 0;\n", "", "the indices of an earlier lend were counted"],
-  ["mesh_device == NULL || flags != 0", "flags != 0", null],
-  ["mesh_device == NULL || flags != 0", "mesh_device == NULL", "a flag was not refused"],
+  ["mesh_device == NULL || flags > 1", "flags > 1", null],
+  ["mesh_device == NULL || flags > 1", "mesh_device == NULL", "an unknown flag was not refused"],
   [" || mesh_count >= MESHES_MAX", "", "a mesh past 1,024 was not refused"],
   ["|| floats == 0 ", "", "a mesh of no vertices was not refused"],
   [" || indices == 0) return 0;", ") return 0;", "a mesh of no indices was not refused"],
@@ -1053,8 +1247,8 @@ const SHIM_MUTANTS = [
   ["n == 0 || n > MESH_WINDOW_MAX", "n > MESH_WINDOW_MAX", "a window of no vertices was not refused"],
   [" || n > MESH_WINDOW_MAX", "", "a window past 65,536 vertices was not refused"],
   [
-    "mesh_written(mesh, data, n);\n  if (m == NULL) return 0;\n  if (to != m->sent_floats",
-    "mesh_written(mesh, data, n);\n  if (to != m->sent_floats",
+    "mesh_written(mesh, data, n);\n  if (m == NULL) return 0;\n  if (m->moving",
+    "mesh_written(mesh, data, n);\n  if (m->moving",
     null,
   ],
   [
@@ -1062,8 +1256,30 @@ const SHIM_MUTANTS = [
     "mesh_written(mesh, data, n);\n  if (to != m->sent_indices",
     null,
   ],
-  ["to != m->sent_floats || ", "", "vertices out of turn were not refused"],
-  [" || n > m->floats - to", "", "vertices past the mesh were not refused"],
+  [
+    "m->moving ? to > m->floats : to != m->sent_floats",
+    "to > m->floats",
+    "vertices out of turn were not refused",
+  ],
+  [
+    "m->moving ? to > m->floats : to != m->sent_floats",
+    "to != m->sent_floats",
+    "a changing mesh was not written where asked",
+  ],
+  [
+    "m->moving ? to > m->floats : to != m->sent_floats",
+    "!m->moving && to != m->sent_floats",
+    "a write from past a changing mesh was not refused",
+  ],
+  ["m->moving = flags == 1;", "m->moving = 0;", "a changing mesh was not written where asked"],
+  ["m->moving = flags == 1;", "m->moving = 1;", "vertices out of turn were not refused"],
+  ["flags == 1 ? floats : 0;", "0;", "a changing mesh is not drawable before a write"],
+  [
+    "if (!m->moving) m->sent_floats += n;",
+    "m->sent_floats += n;",
+    "a changing mesh is not drawable after a write",
+  ],
+  ["if (n > m->floats - to) return 0;", "", "vertices past the mesh were not refused"],
   ["to != m->sent_indices || ", "", "indices out of turn were not refused"],
   [" || n > m->indices - to", "", "indices past the mesh were not refused"],
   ["if (n % 2 != 0 && n != m->indices - to) return 0;", "", "an odd window before the last was not refused"],
@@ -1299,6 +1515,32 @@ const bigInBrowser = (helpers) => {
   }
 }
 
+/** tests/gfx/meshes-moving.ts in Chromium, held to the grid its native leg draws. */
+const movingInBrowser = (helpers) => {
+  const { check, skip } = helpers
+  const dir = pageBuild(helpers, "meshes-moving.ts", "gfx-meshes-moving-page")
+  if (dir === null) {
+    return
+  }
+  const answer = chromiumRead(helpers, dir)
+  if (answer.skip !== undefined || answer.adapter === false) {
+    const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
+    skip(`gfx: ${why}, so tests/gfx/meshes-moving.ts is not drawn in the browser`)
+    return
+  }
+  const pixels = answer.pixels ?? []
+  const off = matchGrid("meshes-moving", gridOf(pixels, WIDTH, GRID), TOLERANCE)
+  check(
+    "gfx meshes: in Chromium, frames that write a ribbon, part of a mesh and 70,000 floats draw the native reference grid and allocate nothing",
+    answer.error === undefined &&
+      answer.errors?.length === 0 &&
+      answer.failures?.length === 0 &&
+      /^refused 0\nframes \d+ unready 0 leftover 0$/.test(answer.answered ?? "") &&
+      off === null,
+    `${JSON.stringify({ ...answer, pixels: pixels.length })}\n${off ?? ""}`
+  )
+}
+
 const browserChecks = (helpers) => {
   const { has, check, skip, shown, nish, root, buildDir } = helpers
   // A program's modules are the .ll files `-o dir/` writes, so what a game
@@ -1341,6 +1583,7 @@ const browserChecks = (helpers) => {
     const why = answer.skip ?? "no GPU adapter answered (Chromium's WebGPU)"
     skip(`gfx: ${why}, so tests/gfx/meshes.ts is not drawn in the browser`)
     bigInBrowser(helpers)
+    movingInBrowser(helpers)
     return
   }
   const pixels = answer.pixels ?? []
@@ -1363,6 +1606,7 @@ const browserChecks = (helpers) => {
     off ?? ""
   )
   bigInBrowser(helpers)
+  movingInBrowser(helpers)
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -1380,5 +1624,6 @@ export default (helpers) => {
   })
   shimChecks(helpers)
   nativeChecks(helpers)
+  nativeMoving(helpers)
   browserChecks(helpers)
 }

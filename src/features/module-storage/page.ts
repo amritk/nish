@@ -39,10 +39,11 @@ export const PAGE_GFX_IMPORT_MODULE: string = "nish/page/gfx"
  *
  * `nishPageGfxMeshNew` declares a mesh of `floats` floats and `indices`
  * indices and answers its number plus 1, so the weak 0 is a refusal; `flags`
- * is 0 today. `nishPageGfxMeshVertices` and `nishPageGfxMeshIndices` take the
- * next window of its floats and of its indices, `to` being how many it has
- * already, and answer 1 when they wrote it. An index outside 0 to 65,535
- * refuses its window.
+ * is 1 for a mesh whose floats change and 0 for another.
+ * `nishPageGfxMeshVertices` and `nishPageGfxMeshIndices` take the next window
+ * of its floats and of its indices, `to` being how many it has already, and
+ * answer 1 when they wrote it. A mesh that changes takes any window of its
+ * floats in any frame. An index outside 0 to 65,535 refuses its window.
  */
 export const PAGE_GFX_TEXT: string =
   "export function nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32 { return 0 }\n" +
