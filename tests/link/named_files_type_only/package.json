@@ -1,0 +1,7 @@
+{
+  "name": "named-files-type-only",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/probe.c"] }
+  }
+}

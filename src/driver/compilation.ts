@@ -5018,7 +5018,7 @@ export class Compilation {
         continue
       }
       for (const sig of program.functions) {
-        if (sig.exported) {
+        if (sig.exported && sig.definedIn(program.source)) {
           this.refuseOverloadedExport(program.source, sig, sig.sourceName)
         }
       }

@@ -1,0 +1,7 @@
+{
+  "name": "named-files-napi",
+  "private": true,
+  "nish": {
+    "compat": ["overloads"]
+  }
+}

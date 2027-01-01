@@ -1160,6 +1160,65 @@ export const wasiLinksSections = async () => {
       }
     }
 
+    // ---- named_files: what a module exports of a file the build does not name -------
+    // `api.ts` calls `twice` of `util.ts`. Named alone, it is all a page gets: the
+    // `wasm-host` link exports what the loader calls, and `--profile wasm`, which
+    // exports every symbol, can offer `twice` only under the name no source spells.
+    if (!only || "named_files".includes(only) || "wasm-host".includes(only)) {
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`named_files wasm exports: ${why}`)
+      } else {
+        const dir = path.join(buildDir, "named-files-wasm")
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(dir, { recursive: true })
+        fs.writeFileSync(
+          path.join(dir, "api.ts"),
+          'import { twice } from "./util"\n\nexport const quad = (n: f64): f64 => twice(twice(n))\n'
+        )
+        fs.writeFileSync(path.join(dir, "util.ts"), "export const twice = (n: f64): f64 => n + n\n")
+        for (const [stem, sources, offered] of [
+          ["alone", ["api.ts"], { "wasm-host": "quad", wasm: "quad twice$" }],
+          ["both", ["api.ts", "util.ts"], { "wasm-host": "quad twice", wasm: "quad twice" }],
+        ]) {
+          const out = path.join(dir, stem)
+          const loader = path.join(out, "api.d.ts")
+          const built = spawnNish(
+            [...sources, "--target", "wasm32", "--memories", "1", "--emit-dts", loader, "-o", `${stem}/`],
+            { cwd: dir, encoding: "utf8", timeout: 120000 }
+          )
+          check(
+            `named_files ${stem}: the .d.ts ${stem === "both" ? "declares" : "is silent on"} \`twice\``,
+            built.status === 0 && /\btwice\b/.test(fs.readFileSync(loader, "utf8")) === (stem === "both"),
+            shown(built)
+          )
+          if (built.status !== 0) {
+            continue
+          }
+          for (const profile of ["wasm-host", "wasm"]) {
+            const file = path.join(out, `${profile}.wasm`)
+            const linked = wasmHostLink(
+              [path.join(out, "api.ll"), path.join(out, "util.ll")],
+              ["-o", file, "--profile", profile, "--memories", "1"]
+            )
+            const names =
+              linked.status === 0
+                ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(file)))
+                    .map((e) => e.name)
+                    .filter((name) => /^(quad|twice)/.test(name))
+                    .sort()
+                    .join(" ")
+                : shown(linked)
+            check(
+              `named_files ${stem}: --profile ${profile} exports ${offered[profile]}`,
+              names === offered[profile],
+              names
+            )
+          }
+        }
+      }
+    }
+
     // ---- wasm-memories: every crossing goes through the exchange area (WP59 S2) -----
     // Under NISH_WASM_MEMORIES=2 the page reads memory 1 alone, so the loader moves
     // every array and string through the exchange area and a storage program's

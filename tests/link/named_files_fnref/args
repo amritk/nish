@@ -1,0 +1,1 @@
+--emit-dts build/test/link/named_files_fnref.d.ts

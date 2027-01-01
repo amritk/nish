@@ -1,0 +1,1 @@
+tests/link/named_files_both/util.ts --emit-header build/test/link/named_files_both.h

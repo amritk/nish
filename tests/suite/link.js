@@ -9117,9 +9117,10 @@ export const interopLibSections = async () => {
   // The library is written here and its host is tests/interop/lib-output/host.c.
   // Each build is the CLI's own, and a run is judged by the host's exit status, its stdout (the
   // host's lines and the hook's) and its stderr (the runtime's message).
-  if (!HAS_CLANG && (!only || "interop-lib".includes(only))) {
+  const libraryWanted = !only || "interop-lib".includes(only) || "named_files".includes(only)
+  if (!HAS_CLANG && libraryWanted) {
     skip("interop-lib: the libraries and their C host are built with clang, and clang is missing")
-  } else if (!only || "interop-lib".includes(only)) {
+  } else if (libraryWanted) {
     const limit = { encoding: "utf8", timeout: 60_000 }
     const work = path.join(buildDir, "interop-lib")
     fs.rmSync(work, { recursive: true, force: true })
@@ -9152,9 +9153,10 @@ export const main = (): void => {
 };
 `
     )
+    const helper = path.join(work, "twice.ts")
     fs.writeFileSync(
-      path.join(work, "twice.ts"),
-      `// A file this build does not name, so a host is not offered its export.
+      helper,
+      `// A host is offered this export only by the build that names the file.
 export const twice = (n: number): number => n + n;
 `
     )
@@ -9178,6 +9180,7 @@ export const twice = (n: number): number => n + n;
       buildLibrary("shared", "shared", ["--profile", "speed"]),
       buildLibrary("static-threads", "static", ["--profile", "debug", "--threads"]),
       buildLibrary("shared-threads", "shared", ["--profile", "size", "--threads"]),
+      buildLibrary("static-named", "static", ["--profile", "speed"], [lib, helper]),
     ])
     // Links host.c, with nish.h's thread mode as given, against one library.
     const linkHost = ({ out, file }, threads) => {
@@ -9302,9 +9305,10 @@ export const twice = (n: number): number => n + n;
         .filter((name) => name !== "")
         .map((name) => (IS_MACHO ? name.replace(/^_/, "") : name))
       const own = names.filter((name) => !name.startsWith("nish_")).sort()
+      const offered = `at boom expected part quad trimmed${label.endsWith("-named") ? " twice" : ""}`
       check(
         `interop-lib ${label}: exports the header's functions, nish_ names, and nothing else`,
-        nm.status === 0 && own.join(" ") === "at boom expected part quad trimmed",
+        nm.status === 0 && own.join(" ") === offered,
         `${own.join(" ")}\n${nm.stderr}`
       )
       // Which runtime names: those nish.h spells, so none of the runtime's own.
@@ -9320,6 +9324,44 @@ export const twice = (n: number): number => n + n;
         `interop-lib ${label}: the export list is not left beside the library`,
         !fs.existsSync(`${library.file}.exports`),
         library.file
+      )
+    }
+
+    // A C host that calls `twice`, which `quad` reaches in every one of these libraries: it
+    // links only where the build named `twice.ts`. It writes its own prototype, so that what
+    // answers is the library and not the header, which is asked on its own.
+    const caller = path.join(work, "twice.c")
+    fs.writeFileSync(
+      caller,
+      `extern int twice(int n);
+
+int main(void) {
+  return twice(21) == 42 ? 0 : 1;
+}
+`
+    )
+    for (const library of libraries) {
+      const label = path.basename(library.out)
+      if (library.built.status !== 0) {
+        continue
+      }
+      const named = label.endsWith("-named")
+      const exe = path.join(library.out, "twice")
+      const linked = spawnSync(
+        "clang",
+        [caller, library.file, `-Wl,-rpath,${library.out}`, "-lm", "-pthread", "-o", exe],
+        limit
+      )
+      const declared = /\btwice\b/.test(fs.readFileSync(path.join(library.out, "lib.h"), "utf8"))
+      check(
+        named
+          ? `named_files ${label}: the header declares \`twice\` and a C host that calls it links`
+          : `named_files ${label}: the header is silent on \`twice\` and a C host that calls it does not link`,
+        declared === named &&
+          (named
+            ? linked.status === 0 && spawnSync(exe, [], limit).status === 0
+            : linked.status !== 0 && /\btwice\b/.test(linked.stderr)),
+        `declared: ${declared}\n${shown(linked)}`
       )
     }
 

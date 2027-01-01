@@ -1,0 +1,1 @@
+--emit-napi build/test/link/named_files_napi.c
