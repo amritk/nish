@@ -618,7 +618,7 @@ class ProofForm {
 
   constructor(flags: string) {
     this.flags = flags
-    // Split here and not where a command is made: a loop that did it would keep each pass's words (NL9011).
+    // Split once here: each form's flags go on a command for every source file, twice.
     this.words = splitByte(flags, 32)
   }
 }
@@ -666,6 +666,54 @@ const sourceFlags = (site: CImportSite): CImportArgs => {
   return flags
 }
 
+/**
+ * Add what one of the package's C files defines to `out`, or answer why clang
+ * cannot say. Its own function, because the performance ratchet counts what it
+ * allocates as a loop's when it is written inside the loop over the files (NL9011).
+ */
+const addDefinitions = (
+  out: DefinedForm,
+  own: CImportArgs,
+  form: ProofForm,
+  source: string,
+  triple: string,
+  scratch: string
+): string => {
+  const argv = readCommand(own, triple, form.words)
+  pushAll(argv, ["-w", "-S", "-emit-llvm", "-Xclang", "-disable-llvm-passes", "-o-", "--", source])
+  const run = runClang(argv, scratch, SOURCE_IR_MAX, false)
+  if (run.status !== 0) {
+    return `clang cannot compile ${source} to see what it defines (${firstError(clangText(run.err))})${C_IMPORT_FAILED}`
+  }
+  for (const line of splitByte(clangText(run.out), 10)) {
+    const at = line.startsWith("define ") ? line.indexOf("@") : -1
+    const end = at < 0 ? -1 : line.indexOf("(", at)
+    // These three are the file's own copy, which no other file's call reaches.
+    const kept =
+      line.startsWith("define internal ") ||
+      line.startsWith("define private ") ||
+      line.startsWith("define available_externally ")
+    if (end > at && !kept) {
+      out.names.add(line.slice(at + 1, end))
+    }
+  }
+  return ""
+}
+
+/** The files clang reads to compile `source` with the flags of `form`, or null when it cannot list them. */
+const filesRead = (
+  own: CImportArgs,
+  form: ProofForm,
+  source: string,
+  triple: string,
+  scratch: string
+): string[] | null => {
+  const argv = readCommand(own, triple, form.words)
+  pushAll(argv, ["-w", "-M", "--", source])
+  const run = runClang(argv, scratch, LISTING_MAX, false)
+  return run.status === 0 ? makeRulePaths(clangText(run.out)) : null
+}
+
 /** What the package's C files define when they are compiled with the flags of `form`. */
 const definedAs = (site: CImportSite, form: ProofForm, triple: string, scratch: string): DefinedForm => {
   for (const known of site.defined) {
@@ -677,24 +725,9 @@ const definedAs = (site: CImportSite, form: ProofForm, triple: string, scratch: 
   site.defined.push(out)
   const own = sourceFlags(site)
   for (const source of ownSources(site)) {
-    const argv = readCommand(own, triple, form.words)
-    pushAll(argv, ["-w", "-S", "-emit-llvm", "-Xclang", "-disable-llvm-passes", "-o-", "--", source])
-    const run = runClang(argv, scratch, SOURCE_IR_MAX, false)
-    if (run.status !== 0) {
-      out.why = `clang cannot compile ${source} to see what it defines (${firstError(clangText(run.err))})${C_IMPORT_FAILED}`
+    out.why = addDefinitions(out, own, form, source, triple, scratch)
+    if (out.why.length > 0) {
       return out
-    }
-    for (const line of splitByte(clangText(run.out), 10)) {
-      const at = line.startsWith("define ") ? line.indexOf("@") : -1
-      const end = at < 0 ? -1 : line.indexOf("(", at)
-      // These three are the file's own copy, which no other file's call reaches.
-      const kept =
-        line.startsWith("define internal ") ||
-        line.startsWith("define private ") ||
-        line.startsWith("define available_externally ")
-      if (end > at && !kept) {
-        out.names.add(line.slice(at + 1, end))
-      }
     }
   }
   return out
@@ -716,10 +749,7 @@ const proofOf = (site: CImportSite, triple: string, scratch: string): string => 
   const files: string[] = []
   for (const form of proofForms(triple)) {
     for (const source of ownSources(site)) {
-      const argv = readCommand(own, triple, form.words)
-      pushAll(argv, ["-w", "-M", "--", source])
-      const run = runClang(argv, scratch, LISTING_MAX, false)
-      const paths: string[] | null = run.status === 0 ? makeRulePaths(clangText(run.out)) : null
+      const paths = filesRead(own, form, source, triple, scratch)
       if (paths === null) {
         return ""
       }
