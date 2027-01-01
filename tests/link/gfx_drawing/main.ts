@@ -302,7 +302,7 @@ const places = (): void => {
 }
 
 // A disc that runs out of a small picture has the same pixels there as in a large one.
-const checkCut = (name: string, x: f64, y: f64, acrossBig: i32, downBig: i32): void => {
+const checkCut = (name: string, x: f64, y: f64): void => {
   const big = new GfxDrawing(120, 120)
   big.arc(x + 50.0, y + 50.0, 30.0, 34.0, 0.0, FULL_TURN)
   big.fill()
@@ -312,7 +312,7 @@ const checkCut = (name: string, x: f64, y: f64, acrossBig: i32, downBig: i32): v
   let furthest: f64 = 0.0
   for (let row: i32 = 0; row < 20; row++) {
     for (let column: i32 = 0; column < 20; column++) {
-      const wide = toF64(alphaAt(big, column + acrossBig, row + downBig))
+      const wide = toF64(alphaAt(big, column + 50, row + 50))
       furthest = Math.max(furthest, Math.abs(toF64(alphaAt(small, column, row)) - wide))
     }
   }
@@ -321,11 +321,11 @@ const checkCut = (name: string, x: f64, y: f64, acrossBig: i32, downBig: i32): v
 }
 
 const outside = (): void => {
-  checkCut("outside: past the left", -14.0, 10.0, 50, 50)
-  checkCut("outside: past the right", 34.0, 10.0, 50, 50)
-  checkCut("outside: past the top", 10.0, -22.0, 50, 50)
-  checkCut("outside: past the bottom", 10.0, 42.0, 50, 50)
-  checkCut("outside: past a corner", -8.0, 30.0, 50, 50)
+  checkCut("outside: past the left", -14.0, 10.0)
+  checkCut("outside: past the right", 34.0, 10.0)
+  checkCut("outside: past the top", 10.0, -22.0)
+  checkCut("outside: past the bottom", 10.0, 42.0)
+  checkCut("outside: past a corner", -8.0, 30.0)
 
   const around = new GfxDrawing(16, 16)
   around.moveTo(-100000.0, 8.0)
@@ -483,10 +483,63 @@ const strokes = (): void => {
   dot.moveTo(10.0, 10.0)
   verdict("stroke: a place to start is no dot", dot.stroke(8.0, DRAWING_ROUND) && areaOf(dot) === 0.0)
 
-  verdict("stroke: there and back is the same line", isSameBack(DRAWING_FLAT))
+  verdict("stroke: there and back leaves whole pixels and empty ones", isSameBack(DRAWING_FLAT))
   verdict("stroke: and with round ends", isSameBack(DRAWING_ROUND))
+
+  // Two halves of a pixel's height, and where they cross a half and a half again.
+  const thin = new GfxDrawing(16, 16)
+  thin.moveTo(1.0, 8.25)
+  thin.lineTo(15.0, 8.25)
+  thin.moveTo(8.5, 1.0)
+  thin.lineTo(8.5, 15.0)
+  thin.stroke(0.5, DRAWING_FLAT)
+  verdict("stroke: what a thin line covers adds up", alphaAt(thin, 4, 8) === 128 && alphaAt(thin, 8, 8) === 255)
+
+  verdict("stroke: a closed circle has no spike", isRing(DRAWING_FLAT))
+  verdict("stroke: nor with round corners", isRing(DRAWING_ROUND))
+  const wide = new GfxDrawing(16, 16)
+  addDots(wide, 100)
+  verdict("stroke: a few dots may be as wide as can be", wide.stroke(1000000000.0, DRAWING_ROUND))
+  wide.clear(0)
+  addDots(wide, 1000)
+  verdict("stroke: refused for too many round ends", !wide.stroke(1000000000.0, DRAWING_ROUND) && areaOf(wide) === 0.0)
+  verdict("stroke: and the next one paints", wide.stroke(4.0, DRAWING_ROUND) && alphaAt(wide, 8, 8) === 255)
+
   verdict("stroke: a flat line covers each of its pieces", isEachPiece(DRAWING_FLAT))
   verdict("stroke: a round one does, and nothing else", isEachPiece(DRAWING_ROUND))
+}
+
+const addDots = (picture: GfxDrawing, count: i32): void => {
+  picture.begin()
+  for (let i: i32 = 0; i < count; i++) {
+    picture.moveTo(8.0, 8.0)
+    picture.lineTo(8.0, 8.0)
+  }
+}
+
+// Whether the line of a closed circle stays between its two edges, for a start in any
+// of 100 directions. A circle ends a rounding error from where it began, and that
+// piece must not count as one that runs some way.
+const isRing = (ends: i32): boolean => {
+  const ring = new GfxDrawing(64, 64)
+  for (let i: i32 = 0; i < 100; i++) {
+    const from = (toF64(i) * FULL_TURN) / 100.0
+    ring.clear(0)
+    ring.begin()
+    ring.arc(32.0, 32.0, 15.0, 15.0, from, from + FULL_TURN)
+    ring.close()
+    ring.stroke(24.0, ends)
+    for (let at: i32 = 0; at < 4096; at++) {
+      const x = toF64(at % 64) - 31.5
+      const y = toF64(at / 64) - 31.5
+      const away = Math.sqrt(x * x + y * y)
+      const alpha = alphaAt(ring, at % 64, at / 64)
+      if ((away > 28.0 && alpha !== 0) || (away > 4.0 && away < 26.0 && alpha !== 255)) {
+        return false
+      }
+    }
+  }
+  return true
 }
 
 // Whether a line there and back covers what the line there does, in 60 directions. A

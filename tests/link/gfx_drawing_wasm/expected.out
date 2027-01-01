@@ -79,8 +79,14 @@ PASS stroke: a point reaches past the width
 PASS stroke: a flat dot is nothing
 PASS stroke: a round dot is a disc
 PASS stroke: a place to start is no dot
-PASS stroke: there and back is the same line
+PASS stroke: there and back leaves whole pixels and empty ones
 PASS stroke: and with round ends
+PASS stroke: what a thin line covers adds up
+PASS stroke: a closed circle has no spike
+PASS stroke: nor with round corners
+PASS stroke: a few dots may be as wide as can be
+PASS stroke: refused for too many round ends
+PASS stroke: and the next one paints
 PASS stroke: a flat line covers each of its pieces
 PASS stroke: a round one does, and nothing else
 PASS over: on a solid colour

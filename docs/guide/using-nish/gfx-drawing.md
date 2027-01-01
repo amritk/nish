@@ -159,10 +159,15 @@ export const ring = (to: GfxDrawing): boolean => {
   to.begin()
   to.arc(32, 32, 24, 24, 0, 6.2832)
   to.close()
-  to.arc(32, 32, 14, 14, 6.2832, 0)
+  to.moveTo(46, 32)
+  to.arc(32, 32, 14, 14, 0, -6.2832)
+  to.close()
   return to.fill()
 }
 ```
+
+The `moveTo` starts the hole as a part of its own. Without it, the `arc` would
+begin with a line from the part before.
 
 The path stays after `fill()`, so you can also draw a line round it. Call
 `begin()` before the next shape.
@@ -180,8 +185,10 @@ it on each side:
   the width is cut straight across.
 - `DRAWING_ROUND` rounds its ends and its corners.
 
-A line that crosses itself is painted once, so a half transparent one is not
-darker at the crossing.
+A line that crosses itself is painted once: a pixel that is all inside it gets
+the color once, so a half transparent line is not darker at the crossing. A pixel
+it covers only in part, as along an edge or under a line thinner than a pixel,
+adds up what each pass covers.
 
 ## Place and turn a shape
 
@@ -277,7 +284,10 @@ refuse:
 - **There is too much to paint at once.** The outline may cross about a million
   pixels. Paint it in parts, with a `begin()` and a `fill()` for each.
 - **A place is not a number, or is more than 1,000,000,000 from 0.**
-- **The line has no width**, or `ends` is neither of the two.
+- **The line has no width**, or one above 1,000,000,000, or `ends` is neither of
+  the two.
+- **The outline of a line has more than about sixteen million pieces.** A very wide
+  line with `DRAWING_ROUND` and many points can need that many.
 
 A path with too many points, or with a bad place in it, refuses until the next
 `begin()`.

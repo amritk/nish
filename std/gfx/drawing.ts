@@ -29,8 +29,8 @@
  * paint, and `false` when it refused, and then the picture is as it was.
  *
  * **The same bytes on every target.** Each number comes from `+`, `-`, `*`, `/`,
- * `Math.sqrt`, rounding and the sine and the cosine of `std/math.ts`, which are the
- * same code natively and on a page.
+ * `Math.sqrt`, rounding and the sine, the cosine and the arc tangent of
+ * `std/math.ts`, which are the same code natively and on a page.
  */
 
 import { Coverage, floored } from "../font/raster"
@@ -86,6 +86,13 @@ const STRAIGHT: f64 = 0.1
 // One more than the cosine of the sharpest corner whose point is within four times
 // half the width of the line: 2 over 4 squared.
 const SHARPEST: f64 = 0.125
+// Points of a line no further apart than this are one. A circle ends a rounding error
+// from where it began, and a piece that short runs in no way that means anything, so
+// that its corners would point anywhere.
+const NEAR: f64 = 0.000001
+// The most lines of one outline. The cover counts only those that reach the box, and
+// most of the round corners and ends of a very wide line do not.
+const MOST_LINES: f64 = 16777216
 // How far outside its second circle the first one of a gradient may reach, as a
 // share, for two that touch and whose numbers were rounded.
 const SLACK: f64 = 0.000000001
@@ -113,6 +120,8 @@ const within = (v: f64, low: f64, high: f64): f64 => larger(low, lesser(high, v)
 
 // Whether a number is one a place may have, which one that is not a number is not.
 const isPlace = (v: f64): boolean => v >= -FARTHEST && v <= FARTHEST
+
+const isPoint = (x: f64, y: f64): boolean => isPlace(x) && isPlace(y)
 
 const channel = (colour: u32, shift: u32): f64 => toF64((colour >> shift) & 0xff)
 
@@ -213,7 +222,7 @@ class Path {
 
   private push(x: f64, y: f64, mark: u8): void {
     const { xs, ys, marks, count } = this
-    if (!(isPlace(x) && isPlace(y)) || count < 0 || count >= DRAWING_MAX_POINTS) {
+    if (!isPoint(x, y) || count < 0 || count >= DRAWING_MAX_POINTS) {
       this.isWhole = false
       return
     }
@@ -245,6 +254,8 @@ class Cut {
   bottom: i32 = 0
   // Whether the cover has every line that was added.
   isWhole: boolean = true
+  // How many lines were added, those that cover nothing too.
+  private count: f64 = 0
   private x: f64 = 0
   private y: f64 = 0
   private width: f64 = 0
@@ -271,6 +282,7 @@ class Cut {
     this.y = y0
     this.width = x1 - x0
     this.height = y1 - y0
+    this.count = 0
     this.isWhole = this.cover.open(x0, y0, x1, y1)
     return true
   }
@@ -282,6 +294,10 @@ class Cut {
   // that covers nothing is left out here, because the cover would count its pixels.
   line(ax: f64, ay: f64, bx: f64, by: f64): void {
     const { width, height } = this
+    this.count += WHOLE
+    if (this.count > MOST_LINES) {
+      this.isWhole = false
+    }
     const x0 = ax - this.x
     const y0 = ay - this.y
     const x1 = bx - this.x
@@ -312,9 +328,11 @@ class Cut {
     this.add(end, leaves, end, to)
   }
 
-  // The cover answers `false` for every line after the first it has no room for.
+  // An outline that is not whole stays that way, whoever found it out.
   private add(x0: f64, y0: f64, x1: f64, y1: f64): void {
-    this.isWhole = this.cover.line(x0, y0, x1, y1)
+    if (this.isWhole) {
+      this.isWhole = this.cover.line(x0, y0, x1, y1)
+    }
   }
 }
 
@@ -354,7 +372,7 @@ class Pen {
     this.half = half
     this.isRound = isRound
     let first: i32 = 0
-    while (first < path.count) {
+    while (first < path.count && this.out.isWhole) {
       const end = path.end(first)
       this.part(path, first, end, path.isClosed(first))
       first = end
@@ -365,15 +383,6 @@ class Pen {
     const { half } = this
     const startX = path.x(first)
     const startY = path.y(first)
-    // The last point that is not at the start, which a closed part comes from.
-    let last = end
-    let beforeX = startX
-    let beforeY = startY
-    while (isClosed && last > first && beforeX === startX && beforeY === startY) {
-      last = before(last)
-      beforeX = path.x(last)
-      beforeY = path.y(last)
-    }
     let x = startX
     let y = startY
     let length = NONE
@@ -389,11 +398,32 @@ class Pen {
     let leftY = NONE
     const tail = before(end)
     const stop = isClosed ? end : tail
-    for (let i: i32 = first; i < stop; i++) {
-      const toX = i < tail ? path.x(i + 1) : startX
-      const toY = i < tail ? path.y(i + 1) : startY
+    // How long the last piece of a closed part is, which its first corner comes from,
+    // and how far that goes across and down.
+    let back = NONE
+    let backX = NONE
+    let backY = NONE
+    for (let i: i32 = first; isClosed && i < stop; i++) {
+      const next = i < tail ? i + 1 : first
+      const toX = path.x(next)
+      const toY = path.y(next)
       const way = long(toX - x, toY - y)
-      if (!(way > 0)) {
+      if (way > NEAR) {
+        back = way
+        backX = toX - x
+        backY = toY - y
+        x = toX
+        y = toY
+      }
+    }
+    x = startX
+    y = startY
+    for (let i: i32 = first; i < stop && this.out.isWhole; i++) {
+      const next = i < tail ? i + 1 : first
+      const toX = path.x(next)
+      const toY = path.y(next)
+      const way = long(toX - x, toY - y)
+      if (!(way > NEAR)) {
         continue
       }
       const vx = (toX - x) / way
@@ -407,8 +437,7 @@ class Pen {
         firstX = vx
         firstY = vy
         if (isClosed) {
-          const back = long(startX - beforeX, startY - beforeY)
-          this.corner(x, y, (startX - beforeX) / back, (startY - beforeY) / back, back, vx, vy, way)
+          this.corner(x, y, backX / back, backY / back, back, vx, vy, way)
         } else {
           this.cap(x, y, vy * half, -vx * half)
           this.nextRightX = x - vy * half
@@ -977,8 +1006,8 @@ export class GfxDrawing {
    * @param y0 - how far down its start is.
    * @param x1 - how far right its end is.
    * @param y1 - how far down its end is.
-   * @returns `true`, or `false` when both are one point, and then the colour stays as
-   *   it was.
+   * @returns `true`, or `false` when both are one point, or next to it, or one is not a
+   *   place, and then the colour stays as it was.
    */
   linear(x0: f64, y0: f64, x1: f64, y1: f64): boolean {
     return this.ink.linear(x0, y0, x1, y1)
@@ -997,7 +1026,8 @@ export class GfxDrawing {
    * @param y1 - how far down the middle of the second circle is.
    * @param radius1 - its radius.
    * @returns `true`, or `false` when the first circle does not lie inside the second or
-   *   touch it from inside, or is the second, and then the colour stays as it was.
+   *   touch it from inside, is the second, or has a middle or a radius that is not a
+   *   place, and then the colour stays as it was.
    */
   radial(x0: f64, y0: f64, radius0: f64, x1: f64, y1: f64, radius1: f64): boolean {
     return this.ink.radial(x0, y0, radius0, x1, y1, radius1)
@@ -1051,7 +1081,8 @@ export class GfxDrawing {
 
   /**
    * Paints a line along the path, and keeps the path. Where it crosses itself it is
-   * painted once. A part of one point, which a `lineTo` to the same place makes, is a
+   * painted once, but in a pixel that it covers only in part, as at its edges, what each
+   * pass covers adds up. A part of one point, which a `lineTo` to the same place makes, is a
    * dot with `DRAWING_ROUND` and nothing with `DRAWING_FLAT`.
    *
    * @param width - how wide the line is, in pixels of the picture.
@@ -1059,8 +1090,9 @@ export class GfxDrawing {
    *   but for one so sharp that its point would be further from the path than four times
    *   half the width, which is cut straight across.
    * @returns `true`, or `false` when it refused: for what `fill` refuses, for a `width`
-   *   that is not above 0 or is above a thousand million, or for another number for
-   *   `ends`.
+   *   that is not above 0 or is above a thousand million, for another number for `ends`,
+   *   or for round corners and ends that take more than about sixteen million lines,
+   *   which only a very wide line along many points needs.
    */
   stroke(width: f64, ends: i32): boolean {
     const { path } = this
@@ -1097,10 +1129,7 @@ export class GfxDrawing {
     const cy = this.placeY(x + width, y + height)
     const dx = this.placeX(x, y + height)
     const dy = this.placeY(x, y + height)
-    if (!(isPlace(ax) && isPlace(ay) && isPlace(bx) && isPlace(by))) {
-      return false
-    }
-    if (!(isPlace(cx) && isPlace(cy) && isPlace(dx) && isPlace(dy))) {
+    if (!(isPoint(ax, ay) && isPoint(bx, by) && isPoint(cx, cy) && isPoint(dx, dy))) {
       return false
     }
     const left = lesser(lesser(ax, bx), lesser(cx, dx))

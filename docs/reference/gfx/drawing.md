@@ -69,8 +69,8 @@ paint, and `false` when it refused, and then the picture is as it was.
 <scalar-detail title="The same bytes on every target">
 
 Each number comes from `+`, `-`, `*`, `/`,
-`Math.sqrt`, rounding and the sine and the cosine of `std/math.ts`, which are the
-same code natively and on a page.
+`Math.sqrt`, rounding and the sine, the cosine and the arc tangent of
+`std/math.ts`, which are the same code natively and on a page.
 
 </scalar-detail>
 
@@ -111,7 +111,7 @@ class GfxDrawing
 | `radial(x0: f64, y0: f64, radius0: f64, x1: f64, y1: f64, radius1: f64): boolean` | Starts a gradient from a circle out to a larger one round it, to paint with from now on. The two may have different middles, as for a highlight off the middle of a planet. It paints nothing until `stop` gives it a colour. Its places are pixels of the picture, which `at` does not move. |
 | `rect(x: f64, y: f64, width: f64, height: f64): void` | Adds a closed rectangle, as a part of its own. |
 | `stop(at: f64, argb: u32): boolean` | Adds a colour to the gradient. Between two of them the colour goes from one to the other, and before the first and after the last it stays. Two at the same place make a sharp edge. |
-| `stroke(width: f64, ends: i32): boolean` | Paints a line along the path, and keeps the path. Where it crosses itself it is painted once. A part of one point, which a `lineTo` to the same place makes, is a dot with `DRAWING_ROUND` and nothing with `DRAWING_FLAT`. |
+| `stroke(width: f64, ends: i32): boolean` | Paints a line along the path, and keeps the path. Where it crosses itself it is painted once, but in a pixel that it covers only in part, as at its edges, what each pass covers adds up. A part of one point, which a `lineTo` to the same place makes, is a dot with `DRAWING_ROUND` and nothing with `DRAWING_FLAT`. |
 | `unclip(): void` | Ends the clip, so that the whole picture is painted again. |
 
 ## Limits
