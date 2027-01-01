@@ -26,6 +26,22 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @makesBuildersIn$arrow0
+function some<boolean, (known) => ...>(xs: readonly boolean[], pred: void): boolean -> @nish.some$bool$fn.22.GraphWalk.enter$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: GraphWalk.enter$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (known) => ... -> @GraphWalk.enter$arrow0
+function some<GraphExit, (exit) => ...>(xs: readonly GraphExit[], pred: void): boolean -> @nish.some$$GraphExit$fn.24.GraphWalk.hasLeak$arrow0 [exported instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: GraphWalk.hasLeak$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:12 i: i32 (let)
+  callee +2:9 (exit) => ... -> @GraphWalk.hasLeak$arrow0
 function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean -> @nish.some$$Node$fn.15.hasArrow$arrow0 [exported instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: hasArrow$arrow0
@@ -4502,9 +4518,11 @@ import unwrapStringPassthrough from "../codegen/util" -> function @unwrapStringP
 import FLAG_USING from "../syntax/nodes" -> const FLAG_USING
 import Node from "../syntax/nodes" -> struct Node
 import isAppendedTemplate from "../features/builder/check" -> function @isAppendedTemplate
+import isMapRoute from "../features/collections/emit" -> function @isMapRoute
 import literalLength from "../codegen/arrays" -> function @literalLength
 import isResultConstructorCall from "../codegen/result" -> function @isResultConstructorCall
 import resultMethodName from "../codegen/result" -> function @resultMethodName
+import StringMap from "../support/map" -> struct StringMap
 import StringSet from "../support/map" -> struct StringSet
 import Options from "../driver/options" -> struct Options
 import CaptureTarget from "../features/parallel/parallel" -> struct CaptureTarget
@@ -4520,6 +4538,7 @@ import ROLE_CONSTRUCTOR from "../checker/program" -> const ROLE_CONSTRUCTOR
 import ROLE_FUNCTION from "../checker/program" -> const ROLE_FUNCTION
 import StructInfo from "../checker/program" -> struct StructInfo
 import isFindCall from "../checker/arrays" -> function @isFindCall
+import isCollectionStruct from "../checker/generics" -> function @isCollectionStruct
 import taggedMember from "../checker/c-layout" -> function @taggedMember
 import Local from "../checker/symbols" -> struct Local
 import STORAGE_LOCAL from "../checker/symbols" -> const STORAGE_LOCAL
@@ -4536,6 +4555,7 @@ const STACK_ARRAY_BYTES: i32 = 4096
 const FLOW_LOCAL: i32 = 0 [exported]
 const FLOW_RETURNED: i32 = 1 [exported]
 const FLOW_LEAKS: i32 = 2 [exported]
+const GRAPH_PARAM_LIMIT: i32 = 30
 const CALLEE_ESCAPES: i32 = 0
 const CALLEE_GARBAGE: i32 = 1
 const NO_ELISION_REASON: string = "`--no-elision` takes no automatic scope"
@@ -4680,6 +4700,120 @@ struct PassWalk (class) size=80 align=8
   method freshArray -> @PassWalk.freshArray
   method initialiserIsFresh -> @PassWalk.initialiserIsFresh
   method visit -> @PassWalk.visit
+struct GraphFlow (class) size=12 align=4
+  field old: boolean index=0 offset=0
+  field fresh: boolean index=1 offset=1
+  field full: i32 index=2 offset=4
+  field text: i32 index=3 offset=8
+  constructor -> @GraphFlow.constructor
+  method add -> @GraphFlow.add
+struct GraphRegion (class) size=16 align=8
+  field holds: GraphFlow index=0 offset=0
+  field puts: GraphFlow index=1 offset=8
+  constructor -> @GraphRegion.constructor
+struct GraphEdge (class) size=24 align=8
+  field from: GraphRegion index=0 offset=0
+  field to: GraphRegion index=1 offset=8
+  field text: boolean index=2 offset=16
+  field put: boolean index=3 offset=17
+  constructor -> @GraphEdge.constructor
+struct GraphExit (class) size=40 align=8
+  field into: GraphRegion | null index=0 offset=0
+  field value: GraphRegion | null index=1 offset=8
+  field why: ScopeBar index=2 offset=16
+  field at: Node index=3 offset=24
+  field name: string index=4 offset=32
+  constructor -> @GraphExit.constructor
+  method leaks -> @GraphExit.leaks
+struct GraphLocal (class) size=16 align=8
+  field local: Local index=0 offset=0
+  field region: GraphRegion index=1 offset=8
+  constructor -> @GraphLocal.constructor
+struct GraphArg (class) size=24 align=8
+  field region: GraphRegion | null index=0 offset=0
+  field node: Node index=1 offset=8
+  field index: i32 index=2 offset=16
+  field text: boolean index=3 offset=20
+  constructor -> @GraphArg.constructor
+struct GraphParam (class) size=40 align=8
+  field name: string index=0 offset=0
+  field index: i32 index=1 offset=8
+  field region: GraphRegion | null index=2 offset=16
+  field covers: GraphFlow index=3 offset=24
+  field puts: GraphFlow index=4 offset=32
+  constructor -> @GraphParam.constructor
+struct GraphSummary (class) size=32 align=8
+  field sig: FunctionSig index=0 offset=0
+  field params: GraphParam[] index=1 offset=8
+  field result: GraphFlow index=2 offset=16
+  field opaque: boolean index=3 offset=24
+  constructor -> @GraphSummary.constructor
+struct GraphWalk (class) size=88 align=8
+  field graphs: ArenaGraphs index=0 offset=0
+  field unit: AnalysisUnit index=1 offset=8
+  field table: TypeTable index=2 offset=16
+  field program: CheckedProgram index=3 offset=24
+  field summary: GraphSummary | null index=4 offset=32
+  field returnsByValue: boolean index=5 offset=40
+  field opaque: boolean index=6 offset=41
+  field older: GraphRegion index=7 offset=48
+  field locals: GraphLocal[] index=8 offset=56
+  field regions: GraphRegion[] index=9 offset=64
+  field edges: GraphEdge[] index=10 offset=72
+  field exits: GraphExit[] index=11 offset=80
+  constructor -> @GraphWalk.constructor
+  method giveUp -> @GraphWalk.giveUp
+  method region -> @GraphWalk.region
+  method isText -> @GraphWalk.isText
+  method isBare -> @GraphWalk.isBare
+  method cover -> @GraphWalk.cover
+  method store -> @GraphWalk.store
+  method grow -> @GraphWalk.grow
+  method gather -> @GraphWalk.gather
+  method statements -> @GraphWalk.statements
+  method statement -> @GraphWalk.statement
+  method declare -> @GraphWalk.declare
+  method forOf -> @GraphWalk.forOf
+  method answer -> @GraphWalk.answer
+  method localRegion -> @GraphWalk.localRegion
+  method paramRegion -> @GraphWalk.paramRegion
+  method value -> @GraphWalk.value
+  method ident -> @GraphWalk.ident
+  method either -> @GraphWalk.either
+  method binary -> @GraphWalk.binary
+  method assign -> @GraphWalk.assign
+  method assigned -> @GraphWalk.assigned
+  method fillsNew -> @GraphWalk.fillsNew
+  method member -> @GraphWalk.member
+  method element -> @GraphWalk.element
+  method construct -> @GraphWalk.construct
+  method initialise -> @GraphWalk.initialise
+  method callArgs -> @GraphWalk.callArgs
+  method call -> @GraphWalk.call
+  method isTable -> @GraphWalk.isTable
+  method tableCall -> @GraphWalk.tableCall
+  method builtin -> @GraphWalk.builtin
+  method plainCall -> @GraphWalk.plainCall
+  method resultCall -> @GraphWalk.resultCall
+  method arrayCall -> @GraphWalk.arrayCall
+  method enter -> @GraphWalk.enter
+  method applyParam -> @GraphWalk.applyParam
+  method coverBy -> @GraphWalk.coverBy
+  method solve -> @GraphWalk.solve
+  method hasLeak -> @GraphWalk.hasLeak
+  method firstRoute -> @GraphWalk.firstRoute
+struct ArenaGraphs (class) size=40 align=8
+  field table: TypeTable index=0 offset=0
+  field facts: FactsTable index=1 offset=8
+  field summaries: GraphSummary[] index=2 offset=16
+  field places: StringMap index=3 offset=24
+  field answers: GraphRegion index=4 offset=32
+  constructor -> @ArenaGraphs.constructor
+  method summaryOf -> @ArenaGraphs.summaryOf
+  method isWalked -> @ArenaGraphs.isWalked
+  method settle -> @ArenaGraphs.settle
+  method walkCallee -> @ArenaGraphs.walkCallee
+  method judge -> @ArenaGraphs.judge
 struct ArenaFinding (class) size=16 align=8 exported
   field node: Node index=0 offset=0
   field message: string index=1 offset=8
@@ -4783,7 +4917,7 @@ function outlivesCall(g: FunctionFacts | null, index: i32): boolean -> @outlives
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
   calls: FunctionFacts.pointerParam StringSet.has nish_panic_index
-  pointer g: size=560 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
+  pointer g: size=576 writesThrough=false captured=false passedTo=FunctionFacts.pointerParam#0
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
   local +1:9 pointer: PointerParamFacts | null (const)
@@ -5685,7 +5819,7 @@ function EscapeAnalysis.handsNothingOlder(this: EscapeAnalysis, arg: Node, g: Fu
   calls: EscapeAnalysis.ownsValue TypeTable.isArray TypeTable.refOf TypeTable.stripNull capturesNoMemory holdsNoMemory nish_panic_index outlivesCall unwrapParens
   pointer this: size=152 writesThrough=false captured=false passedTo=EscapeAnalysis.ownsValue#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 EscapeAnalysis.ownsValue#1
-  pointer g: size=560 writesThrough=false captured=false passedTo=outlivesCall#0
+  pointer g: size=576 writesThrough=false captured=false passedTo=outlivesCall#0
   pointer visiting: size=0 writesThrough=true captured=false passedTo=EscapeAnalysis.ownsValue#2
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
@@ -5724,7 +5858,7 @@ function marksTailCall(table: TypeTable, caller: FunctionFacts, callee: Function
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get FunctionSig.defaultOf FunctionSig.resultAbi TypeTable.passesResultByValue isScalarArgument reclaimsReturnedString
   pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.passesResultByValue#0 FunctionSig.resultAbi#1 isScalarArgument#0 isScalarArgument#0
-  pointer caller: size=560 writesThrough=false captured=false
+  pointer caller: size=576 writesThrough=false captured=false
   pointer callee: size=360 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0 reclaimsReturnedString#0 FunctionSig.defaultOf#0
   pointer argTypes: size=0 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=reclaimsReturnedString#1 FactsTable.get#0
@@ -5903,7 +6037,7 @@ function PassWalk.refuseCarriedStores(this: PassWalk, f: FunctionFacts, start: i
   sharedWrite: via PassWalk.refuse
   calls: PassWalk.declaredInPass PassWalk.refuse nish_panic_index
   pointer this: size=80 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.refuse#0
-  pointer f: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 i: i32 (let)
   local +2:13 store: Node (const)
@@ -5979,7 +6113,7 @@ function PassWalk.answersNewArgument(this: PassWalk, call: Node, callee: Functio
   pointer this: size=80 writesThrough=false captured=false passedTo=PassWalk.isOld#0 PassWalk.isOld#0
   pointer call: size=40 writesThrough=false captured=false passedTo=methodReceiver#0 PassWalk.isOld#1
   pointer callee: size=360 writesThrough=false captured=false
-  pointer g: size=560 writesThrough=false captured=false passedTo=outlivesCall#0 outlivesCall#0
+  pointer g: size=576 writesThrough=false captured=false passedTo=outlivesCall#0 outlivesCall#0
   stackSites=0 stackLocals=0
   local +0:11 method: boolean (const)
   local +2:13 receiver: Node | null (const)
@@ -6129,7 +6263,7 @@ function decideLoopScopes(unit: AnalysisUnit, table: TypeTable, sig: FunctionSig
   pointer unit: size=24 writesThrough=true captured=true passedTo=collectLoopScopes#0
   pointer table: size=256 writesThrough=true captured=true passedTo=collectLoopScopes#1 TypeTable.passesResultByValue#0 FunctionSig.resultAbi#1
   pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.body#0 FunctionSig.resultAbi#0
-  pointer f: size=560 writesThrough=false captured=false passedTo=collectLoopScopes#2
+  pointer f: size=576 writesThrough=false captured=false passedTo=collectLoopScopes#2
   pointer facts: size=24 writesThrough=true captured=true passedTo=collectLoopScopes#3
   stackSites=0 stackLocals=0
   local +0:9 body: Node | null (const)
@@ -6144,7 +6278,7 @@ function collectLoopScopes(unit: AnalysisUnit, table: TypeTable, f: FunctionFact
   calls: LoopScope.constructor collectLoopScopes decidePass isLoopKind nish_alloc_struct nish_array_grow nish_panic_index src_analysis_escape$.loopBody
   pointer unit: size=24 writesThrough=true captured=true passedTo=decidePass#0 collectLoopScopes#0 collectLoopScopes#0 collectLoopScopes#0 collectLoopScopes#0
   pointer table: size=256 writesThrough=true captured=true passedTo=decidePass#1 collectLoopScopes#1 collectLoopScopes#1 collectLoopScopes#1 collectLoopScopes#1
-  pointer f: size=560 writesThrough=false captured=false passedTo=decidePass#2 collectLoopScopes#2 collectLoopScopes#2 collectLoopScopes#2 collectLoopScopes#2
+  pointer f: size=576 writesThrough=false captured=false passedTo=decidePass#2 collectLoopScopes#2 collectLoopScopes#2 collectLoopScopes#2 collectLoopScopes#2
   pointer facts: size=24 writesThrough=true captured=true passedTo=decidePass#3 collectLoopScopes#3 collectLoopScopes#3 collectLoopScopes#3 collectLoopScopes#3
   pointer node: size=40 writesThrough=true captured=true passedTo=isLoopKind#0 LoopScope.constructor#1 src_analysis_escape$.loopBody#0 LoopScope.constructor#2
   stackSites=0 stackLocals=0
@@ -6166,7 +6300,7 @@ function decidePass(unit: AnalysisUnit, table: TypeTable, f: FunctionFacts, fact
   calls: PassWalk.constructor PassWalk.refuse PassWalk.refuseCarriedStores PassWalk.visit within
   pointer unit: size=24 writesThrough=true captured=true passedTo=PassWalk.constructor#1
   pointer table: size=256 writesThrough=true captured=true passedTo=PassWalk.constructor#2
-  pointer f: size=560 writesThrough=false captured=false passedTo=PassWalk.refuseCarriedStores#1
+  pointer f: size=576 writesThrough=false captured=false passedTo=PassWalk.refuseCarriedStores#1
   pointer facts: size=24 writesThrough=true captured=true passedTo=PassWalk.constructor#3
   pointer scope: size=40 writesThrough=true captured=true passedTo=PassWalk.constructor#4
   stackSites=1 stackLocals=1
@@ -6186,7 +6320,7 @@ function passCallsAllocate(unit: AnalysisUnit, table: TypeTable, f: FunctionFact
   calls: callsLeaveMemory within
   pointer unit: size=24 writesThrough=false captured=false
   pointer table: size=256 writesThrough=false captured=false passedTo=callsLeaveMemory#1
-  pointer f: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=callsLeaveMemory#2
   pointer body: size=40 writesThrough=false captured=false passedTo=within#0 callsLeaveMemory#3
   stackSites=0 stackLocals=0
@@ -6283,7 +6417,7 @@ function decideArenaBlock(unit: AnalysisUnit, table: TypeTable, facts: FactsTabl
   pointer table: size=256 writesThrough=true captured=true passedTo=PassWalk.constructor#2 TypeTable.passesResultByValue#0 FunctionSig.resultAbi#1
   pointer facts: size=24 writesThrough=true captured=true passedTo=PassWalk.constructor#3
   pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0
-  pointer f: size=560 writesThrough=false captured=false passedTo=PassWalk.refuseCarriedStores#1 storedArgument#1
+  pointer f: size=576 writesThrough=false captured=false passedTo=PassWalk.refuseCarriedStores#1 storedArgument#1
   pointer block: size=40 writesThrough=true captured=true passedTo=LoopScope.constructor#1 LoopScope.constructor#2
   stackSites=1 stackLocals=1
   local +0:9 scope: LoopScope (const)
@@ -6311,7 +6445,7 @@ function storedArgument(walk: PassWalk, f: FunctionFacts, scope: LoopScope): Nod
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get PassWalk.answersInRegister nish_panic_index unwrapParens within
   pointer walk: size=80 writesThrough=false captured=false passedTo=PassWalk.answersInRegister#0
-  pointer f: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
   pointer scope: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 at: Node | null (const)
@@ -6371,23 +6505,957 @@ function arenaBlockMessage(unit: AnalysisUnit, scope: LoopScope, using: Node): s
   local +52:11 stores: string (const)
   local +59:11 callee: FunctionSig | null (const)
   callee +60:28 isMapEntry -> @isMapEntry
-function findArenaBlocks(unit: AnalysisUnit, table: TypeTable, facts: FactsTable, sig: FunctionSig, f: FunctionFacts, node: Node, out: ArenaFinding[]): void -> @findArenaBlocks
+function GraphFlow.constructor(this: GraphFlow): void -> @GraphFlow.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=12 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GraphFlow.add(this: GraphFlow, from: GraphFlow, text: boolean): boolean -> @GraphFlow.add [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=12 writesThrough=true captured=false
+  pointer from: size=12 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -5:11 old: boolean (const)
+  local -4:11 fresh: boolean (const)
+  local -3:11 full: i32 (const)
+  local -2:11 strings: i32 (const)
+  local -1:11 changed: boolean (const)
+function GraphRegion.constructor(this: GraphRegion): void -> @GraphRegion.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  calls: GraphFlow.constructor nish_alloc_struct
+  pointer this: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:18 new GraphFlow -> @GraphFlow.constructor
+  callee +1:17 new GraphFlow -> @GraphFlow.constructor
+function GraphEdge.constructor(this: GraphEdge, from: GraphRegion, to: GraphRegion, text: boolean, put: boolean): void -> @GraphEdge.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: from put text to
+  pointer this: size=24 writesThrough=true captured=false
+  pointer from: size=16 writesThrough=true captured=true
+  pointer to: size=16 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function GraphExit.constructor(this: GraphExit, into: GraphRegion | null, value: GraphRegion | null, why: ScopeBar, at: Node, name: string): void -> @GraphExit.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: at into name value why
+  pointer this: size=40 writesThrough=true captured=false
+  pointer into: size=16 writesThrough=true captured=true
+  pointer value: size=16 writesThrough=true captured=true
+  pointer at: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function GraphExit.leaks(this: GraphExit): boolean -> @GraphExit.leaks [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 into: GraphRegion | null (const)
+  local +0:19 value: GraphRegion | null (const)
+function GraphLocal.constructor(this: GraphLocal, local: Local, region: GraphRegion): void -> @GraphLocal.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: local region
+  pointer this: size=16 writesThrough=true captured=false
+  pointer local: size=64 writesThrough=true captured=true
+  pointer region: size=16 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function GraphArg.constructor(this: GraphArg, index: i32, region: GraphRegion | null, text: boolean, node: Node): void -> @GraphArg.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  escaping: index node region text
+  pointer this: size=24 writesThrough=true captured=false
+  pointer region: size=16 writesThrough=true captured=true
+  pointer node: size=40 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+function GraphParam.constructor(this: GraphParam, name: string, index: i32, region: GraphRegion | null): void -> @GraphParam.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: index name region
+  calls: GraphFlow.constructor nish_alloc_struct
+  pointer this: size=40 writesThrough=true captured=false
+  pointer region: size=16 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee +0:19 new GraphFlow -> @GraphFlow.constructor
+  callee +1:17 new GraphFlow -> @GraphFlow.constructor
+function GraphSummary.constructor(this: GraphSummary, table: TypeTable, sig: FunctionSig, opaque: boolean): void -> @GraphSummary.constructor [constructor]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: +0:11
+  escaping: opaque sig
+  calls: GraphFlow.constructor GraphParam.constructor GraphRegion.constructor holdsNoRegion isGraphText nish_alloc_struct nish_array_grow
+  pointer this: size=32 writesThrough=true captured=false
+  pointer table: size=256 writesThrough=false captured=false passedTo=holdsNoRegion#0 isGraphText#0
+  pointer sig: size=360 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee -8:19 new GraphFlow -> @GraphFlow.constructor
+  local -6:9 i: i32 (let)
+  local -4:11 region: GraphRegion | null (let)
+  callee -3:12 holdsNoRegion -> @holdsNoRegion
+  local -2:15 made: GraphRegion (const)
+  callee -2:22 new GraphRegion -> @GraphRegion.constructor
+  callee -1:13 isGraphText -> @isGraphText
+  callee +6:24 new GraphParam -> @GraphParam.constructor
+function isGraphText(table: TypeTable, type: i32): boolean -> @isGraphText
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.stripAbsent
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripAbsent#0
+  stackSites=0 stackLocals=0
+  callee +0:16 TypeTable.stripAbsent -> @TypeTable.stripAbsent
+function holdsNoRegion(table: TypeTable, type: i32): boolean -> @holdsNoRegion
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.isVector holdsNoMemory isGraphText
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.isVector#0 holdsNoMemory#0 isGraphText#0
+  stackSites=0 stackLocals=0
+  callee +0:22 TypeTable.isVector -> @TypeTable.isVector
+  callee +0:47 holdsNoMemory -> @holdsNoMemory
+  callee +0:78 isGraphText -> @isGraphText
+function isPlainArray(table: TypeTable, type: i32): boolean -> @isPlainArray
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.isArray TypeTable.refOf TypeTable.stripAbsent holdsNoRegion
+  pointer table: size=256 writesThrough=false captured=false passedTo=TypeTable.stripAbsent#0 TypeTable.isArray#0 holdsNoRegion#0 TypeTable.refOf#0
+  stackSites=0 stackLocals=0
+  local +0:9 inner: i32 (const)
+  callee +0:17 TypeTable.stripAbsent -> @TypeTable.stripAbsent
+  callee +1:10 TypeTable.isArray -> @TypeTable.isArray
+  callee +1:34 holdsNoRegion -> @holdsNoRegion
+  callee +1:55 TypeTable.refOf -> @TypeTable.refOf
+function GraphWalk.constructor(this: GraphWalk, graphs: ArenaGraphs, unit: AnalysisUnit, summary: GraphSummary | null, returnsByValue: boolean): void -> @GraphWalk.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: graphs returnsByValue summary unit
+  calls: GraphRegion.constructor nish_alloc_struct
+  pointer this: size=88 writesThrough=true captured=false
+  pointer graphs: size=40 writesThrough=true captured=true
+  pointer unit: size=24 writesThrough=true captured=true
+  pointer summary: size=32 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee +0:18 new GraphRegion -> @GraphRegion.constructor
+function GraphWalk.giveUp(this: GraphWalk): GraphRegion | null -> @GraphWalk.giveUp [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=88 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GraphWalk.region(this: GraphWalk, fresh: boolean): GraphRegion -> @GraphWalk.region [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: +0:5
+  escaping: fresh
+  calls: GraphRegion.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 made: GraphRegion (const)
+  callee -2:18 new GraphRegion -> @GraphRegion.constructor
+function GraphWalk.isText(this: GraphWalk, node: Node): boolean -> @GraphWalk.isText [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: isGraphText nish_panic_index
+  pointer this: size=88 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 isGraphText -> @isGraphText
+function GraphWalk.isBare(this: GraphWalk, node: Node): boolean -> @GraphWalk.isBare [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: holdsNoRegion nish_panic_index
+  pointer this: size=88 writesThrough=false captured=false
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 holdsNoRegion -> @holdsNoRegion
+function GraphWalk.cover(this: GraphWalk, to: GraphRegion, from: GraphRegion | null, text: boolean): void -> @GraphWalk.cover [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: text
+  calls: GraphEdge.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=88 writesThrough=false captured=false
+  pointer to: size=16 writesThrough=true captured=true passedTo=GraphEdge.constructor#2
+  pointer from: size=16 writesThrough=true captured=true passedTo=GraphEdge.constructor#1
+  stackSites=0 stackLocals=0
+  callee +0:23 new GraphEdge -> @GraphEdge.constructor
+function GraphWalk.store(this: GraphWalk, into: GraphRegion | null, value: GraphRegion | null, text: boolean, why: ScopeBar, at: Node, name: string): void -> @GraphWalk.store [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: name text why
+  calls: GraphEdge.constructor GraphExit.constructor nish_alloc_struct nish_array_grow
+  pointer this: size=88 writesThrough=false captured=false
+  pointer into: size=16 writesThrough=true captured=true passedTo=GraphEdge.constructor#2 GraphExit.constructor#1
+  pointer value: size=16 writesThrough=true captured=true passedTo=GraphEdge.constructor#1 GraphExit.constructor#2
+  pointer at: size=40 writesThrough=true captured=true passedTo=GraphExit.constructor#4
+  stackSites=0 stackLocals=0
+  callee +0:23 new GraphEdge -> @GraphEdge.constructor
+  callee +1:23 new GraphExit -> @GraphExit.constructor
+function GraphWalk.grow(this: GraphWalk, into: GraphRegion | null, why: ScopeBar, at: Node, name: string): void -> @GraphWalk.grow [method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: name why
+  calls: GraphEdge.constructor GraphExit.constructor GraphWalk.region nish_alloc_struct nish_array_grow
+  pointer this: size=88 writesThrough=false captured=false passedTo=GraphWalk.region#0
+  pointer into: size=16 writesThrough=true captured=true passedTo=GraphEdge.constructor#2 GraphExit.constructor#1
+  pointer at: size=40 writesThrough=true captured=true passedTo=GraphExit.constructor#4
+  stackSites=0 stackLocals=0
+  callee +0:23 new GraphEdge -> @GraphEdge.constructor
+  callee +0:37 GraphWalk.region -> @GraphWalk.region
+  callee +1:23 new GraphExit -> @GraphExit.constructor
+function GraphWalk.gather(this: GraphWalk, parts: Node[], fresh: boolean): GraphRegion -> @GraphWalk.gather [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via GraphWalk.region
+  escaping: fresh
+  calls: GraphWalk.cover GraphWalk.isText GraphWalk.region GraphWalk.value
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.region#0 GraphWalk.cover#0 GraphWalk.value#0 GraphWalk.isText#0
+  pointer parts: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 made: GraphRegion (const)
+  callee +0:18 GraphWalk.region -> @GraphWalk.region
+  local +1:16 part: Node (const)
+  callee +2:7 GraphWalk.cover -> @GraphWalk.cover
+  callee +2:24 GraphWalk.value -> @GraphWalk.value
+  callee +2:42 GraphWalk.isText -> @GraphWalk.isText
+function GraphWalk.statements(this: GraphWalk, nodes: Node[]): void -> @GraphWalk.statements [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.statement
+  calls: GraphWalk.statement
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.statement#0
+  pointer nodes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:16 node: Node (const)
+  callee +1:7 GraphWalk.statement -> @GraphWalk.statement
+function GraphWalk.statement(this: GraphWalk, node: Node): void -> @GraphWalk.statement [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.statements
+  calls: GraphWalk.answer GraphWalk.declare GraphWalk.forOf GraphWalk.statements GraphWalk.value nish_panic_index
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.statements#0 GraphWalk.declare#0 GraphWalk.value#0 GraphWalk.forOf#0 GraphWalk.answer#0 GraphWalk.value#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphWalk.declare#1 GraphWalk.forOf#1 GraphWalk.answer#1 GraphWalk.value#1
+  stackSites=0 stackLocals=0
+  callee +0:9 GraphWalk.statements -> @GraphWalk.statements
+  callee +3:9 GraphWalk.declare -> @GraphWalk.declare
+  callee +6:9 GraphWalk.value -> @GraphWalk.value
+  callee +9:9 GraphWalk.forOf -> @GraphWalk.forOf
+  callee +12:9 GraphWalk.answer -> @GraphWalk.answer
+  callee +15:9 GraphWalk.value -> @GraphWalk.value
+function GraphWalk.declare(this: GraphWalk, node: Node): void -> @GraphWalk.declare [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: GraphLocal.constructor GraphWalk.cover GraphWalk.giveUp GraphWalk.region GraphWalk.value holdsNoRegion isArenaCall isGraphText nish_alloc_struct nish_array_grow nish_panic_index unwrapParens
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.giveUp#0 GraphWalk.giveUp#0 GraphWalk.value#0 GraphWalk.region#0 GraphWalk.cover#0
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -18:16 decl: Node (const)
+  local -17:13 local: Local | null (const)
+  local -16:13 init: Node (const)
+  callee -13:14 isArenaCall -> @isArenaCall
+  callee -13:40 unwrapParens -> @unwrapParens
+  callee -12:11 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee -7:9 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local -4:13 value: GraphRegion | null (const)
+  callee -4:79 GraphWalk.value -> @GraphWalk.value
+  callee -3:12 holdsNoRegion -> @holdsNoRegion
+  local -2:15 region: GraphRegion (const)
+  callee -2:24 GraphWalk.region -> @GraphWalk.region
+  callee -1:9 GraphWalk.cover -> @GraphWalk.cover
+  callee -1:35 isGraphText -> @isGraphText
+  callee +0:26 new GraphLocal -> @GraphLocal.constructor
+function GraphWalk.forOf(this: GraphWalk, node: Node): void -> @GraphWalk.forOf [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: GraphLocal.constructor GraphWalk.cover GraphWalk.giveUp GraphWalk.isText GraphWalk.region GraphWalk.statement GraphWalk.value holdsNoRegion isGraphText nish_alloc_struct nish_array_grow nish_panic_index
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.giveUp#0 GraphWalk.giveUp#0 GraphWalk.value#0 GraphWalk.region#0 GraphWalk.isText#0 GraphWalk.cover#0 GraphWalk.statement#0
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -15:11 head: Node (const)
+  callee -13:7 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local -10:11 decl: Node (const)
+  local -9:11 local: Local | null (const)
+  callee -7:7 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local -4:11 over: GraphRegion | null (const)
+  callee -4:18 GraphWalk.value -> @GraphWalk.value
+  callee -3:10 holdsNoRegion -> @holdsNoRegion
+  local -2:13 region: GraphRegion (const)
+  callee -2:22 GraphWalk.region -> @GraphWalk.region
+  callee -2:34 GraphWalk.isText -> @GraphWalk.isText
+  callee -1:7 GraphWalk.cover -> @GraphWalk.cover
+  callee -1:32 isGraphText -> @isGraphText
+  callee +0:24 new GraphLocal -> @GraphLocal.constructor
+  callee +2:5 GraphWalk.statement -> @GraphWalk.statement
+function GraphWalk.answer(this: GraphWalk, node: Node): void -> @GraphWalk.answer [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: GraphExit.constructor GraphWalk.cover GraphWalk.isText GraphWalk.value nish_alloc_struct nish_array_grow nish_panic_index
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.value#0 GraphWalk.cover#0 GraphWalk.isText#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphExit.constructor#4
+  stackSites=0 stackLocals=0
+  local -9:11 expr: Node (const)
+  local -5:11 value: GraphRegion | null (const)
+  callee -5:19 GraphWalk.value -> @GraphWalk.value
+  local -4:11 summary: GraphSummary | null (const)
+  callee -2:7 GraphWalk.cover -> @GraphWalk.cover
+  callee -2:46 GraphWalk.isText -> @GraphWalk.isText
+  callee +0:23 new GraphExit -> @GraphExit.constructor
+function GraphWalk.localRegion(this: GraphWalk, local: Local): GraphRegion | null -> @GraphWalk.localRegion [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.paramRegion
+  calls: GraphWalk.giveUp GraphWalk.paramRegion holdsNoRegion
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.paramRegion#0 GraphWalk.giveUp#0
+  pointer local: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:9 holdsNoRegion -> @holdsNoRegion
+  local +3:16 known: GraphLocal (const)
+  local +8:11 summary: GraphSummary | null (const)
+  callee +12:46 GraphWalk.paramRegion -> @GraphWalk.paramRegion
+  callee +12:86 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.paramRegion(this: GraphWalk, summary: GraphSummary, name: string): GraphRegion | null -> @GraphWalk.paramRegion [method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.giveUp
+  calls: GraphWalk.giveUp nish_str_eq
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.giveUp#0
+  pointer summary: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:16 param: GraphParam (const)
+  callee +5:12 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.value(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.value [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.value
+  calls: GraphWalk.binary GraphWalk.call GraphWalk.construct GraphWalk.either GraphWalk.element GraphWalk.gather GraphWalk.giveUp GraphWalk.ident GraphWalk.isBare GraphWalk.member GraphWalk.paramRegion GraphWalk.value nish_panic_index
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.value#0 GraphWalk.ident#0 GraphWalk.paramRegion#0 GraphWalk.gather#0 GraphWalk.gather#0 GraphWalk.value#0 GraphWalk.value#0 GraphWalk.isBare#0 GraphWalk.giveUp#0 GraphWalk.value#0 GraphWalk.either#0 GraphWalk.binary#0 GraphWalk.member#0 GraphWalk.element#0 GraphWalk.construct#0 GraphWalk.call#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphWalk.ident#1 GraphWalk.isBare#1 GraphWalk.either#1 GraphWalk.binary#1 GraphWalk.member#1 GraphWalk.element#1 GraphWalk.construct#1 GraphWalk.call#1
+  stackSites=0 stackLocals=0
+  callee +0:16 GraphWalk.value -> @GraphWalk.value
+  callee +2:16 GraphWalk.ident -> @GraphWalk.ident
+  local +4:15 summary: GraphSummary | null (const)
+  callee +5:48 GraphWalk.paramRegion -> @GraphWalk.paramRegion
+  callee +8:16 GraphWalk.gather -> @GraphWalk.gather
+  callee +11:16 GraphWalk.gather -> @GraphWalk.gather
+  callee +14:16 GraphWalk.value -> @GraphWalk.value
+  callee +16:9 GraphWalk.value -> @GraphWalk.value
+  callee +17:16 GraphWalk.isBare -> @GraphWalk.isBare
+  callee +17:43 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +19:9 GraphWalk.value -> @GraphWalk.value
+  callee +20:16 GraphWalk.either -> @GraphWalk.either
+  callee +22:16 GraphWalk.binary -> @GraphWalk.binary
+  callee +24:16 GraphWalk.member -> @GraphWalk.member
+  callee +26:16 GraphWalk.element -> @GraphWalk.element
+  callee +28:16 GraphWalk.construct -> @GraphWalk.construct
+  callee +30:16 GraphWalk.call -> @GraphWalk.call
+  callee +32:16 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.ident(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.ident [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.localRegion
+  calls: GraphWalk.giveUp GraphWalk.localRegion holdsNoMemory nish_panic_index nish_str_eq
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.localRegion#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 local: Local | null (const)
+  callee +2:14 GraphWalk.localRegion -> @GraphWalk.localRegion
+  callee +6:41 holdsNoMemory -> @holdsNoMemory
+  callee +8:9 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.either(this: GraphWalk, node: Node, a: Node, b: Node): GraphRegion | null -> @GraphWalk.either [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.gather
+  escaping: a b
+  calls: GraphWalk.gather GraphWalk.isBare
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.gather#0 GraphWalk.isBare#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=GraphWalk.isBare#1
+  pointer a: size=40 writesThrough=true captured=true
+  pointer b: size=40 writesThrough=true captured=true
+  stackSites=1 stackLocals=0
+  local +0:11 made: GraphRegion (const)
+  callee +0:18 GraphWalk.gather -> @GraphWalk.gather
+  callee +1:12 GraphWalk.isBare -> @GraphWalk.isBare
+function GraphWalk.binary(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.binary [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.assign
+  calls: GraphWalk.assign GraphWalk.either GraphWalk.gather GraphWalk.giveUp GraphWalk.isBare GraphWalk.isText isAssignmentOperator nish_panic_index nish_str_eq
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.assign#0 GraphWalk.either#0 GraphWalk.gather#0 GraphWalk.isBare#0 GraphWalk.isText#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphWalk.assign#1 GraphWalk.either#1 GraphWalk.isBare#1 GraphWalk.isText#1
+  stackSites=0 stackLocals=0
+  local +0:11 op: string (const)
+  callee +1:9 isAssignmentOperator -> @isAssignmentOperator
+  callee +2:14 GraphWalk.assign -> @GraphWalk.assign
+  callee +5:14 GraphWalk.either -> @GraphWalk.either
+  local +7:11 made: GraphRegion (const)
+  callee +7:18 GraphWalk.gather -> @GraphWalk.gather
+  callee +8:9 GraphWalk.isBare -> @GraphWalk.isBare
+  callee +11:26 GraphWalk.isText -> @GraphWalk.isText
+  callee +11:53 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.assign(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.assign [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: GraphExit.constructor GraphWalk.assigned GraphWalk.cover GraphWalk.fillsNew GraphWalk.giveUp GraphWalk.isText GraphWalk.localRegion GraphWalk.region GraphWalk.store GraphWalk.value nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq unwrapParens
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.isText#0 GraphWalk.value#0 GraphWalk.region#0 GraphWalk.cover#0 GraphWalk.isText#0 GraphWalk.giveUp#0 GraphWalk.localRegion#0 GraphWalk.cover#0 GraphWalk.assigned#0 GraphWalk.value#0 GraphWalk.giveUp#0 GraphWalk.fillsNew#0 GraphWalk.cover#0 GraphWalk.store#0 GraphWalk.assigned#0 GraphWalk.value#0 GraphWalk.value#0 GraphWalk.store#0 GraphWalk.assigned#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphExit.constructor#4 GraphWalk.assigned#1 GraphWalk.store#5 GraphWalk.assigned#1 GraphWalk.store#5 GraphWalk.assigned#1
+  stackSites=0 stackLocals=0
+  local -18:11 target: Node (const)
+  callee -18:20 unwrapParens -> @unwrapParens
+  local -17:11 source: Node (const)
+  local -16:11 joins: boolean (const)
+  callee -16:41 GraphWalk.isText -> @GraphWalk.isText
+  local -15:9 value: GraphRegion | null (let)
+  callee -15:17 GraphWalk.value -> @GraphWalk.value
+  local -13:13 made: GraphRegion (const)
+  callee -13:20 GraphWalk.region -> @GraphWalk.region
+  callee -12:7 GraphWalk.cover -> @GraphWalk.cover
+  local -9:11 text: boolean (const)
+  callee -9:27 GraphWalk.isText -> @GraphWalk.isText
+  local -7:13 local: Local | null (const)
+  callee -5:16 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local -3:13 into: GraphRegion | null (const)
+  callee -3:20 GraphWalk.localRegion -> @GraphWalk.localRegion
+  callee +0:27 new GraphExit -> @GraphExit.constructor
+  callee +3:9 GraphWalk.cover -> @GraphWalk.cover
+  callee +5:14 GraphWalk.assigned -> @GraphWalk.assigned
+  local +8:13 receiver: Node (const)
+  local +9:13 into: GraphRegion | null (const)
+  callee +9:20 GraphWalk.value -> @GraphWalk.value
+  callee +11:16 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +13:11 GraphWalk.fillsNew -> @GraphWalk.fillsNew
+  callee +16:11 GraphWalk.cover -> @GraphWalk.cover
+  callee +19:9 GraphWalk.store -> @GraphWalk.store
+  callee +21:14 GraphWalk.assigned -> @GraphWalk.assigned
+  local +24:13 into: GraphRegion | null (const)
+  callee +24:20 GraphWalk.value -> @GraphWalk.value
+  callee +25:7 GraphWalk.value -> @GraphWalk.value
+  callee +26:7 GraphWalk.store -> @GraphWalk.store
+  callee +27:14 GraphWalk.assigned -> @GraphWalk.assigned
+  callee +29:12 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.assigned(this: GraphWalk, node: Node, into: GraphRegion | null, value: GraphRegion | null, text: boolean): GraphRegion | null -> @GraphWalk.assigned [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.region
+  escaping: text value
+  calls: GraphWalk.cover GraphWalk.isBare GraphWalk.isText GraphWalk.region nish_str_eq
+  pointer this: size=88 writesThrough=false captured=false passedTo=GraphWalk.isBare#0 GraphWalk.region#0 GraphWalk.cover#0 GraphWalk.isText#0 GraphWalk.cover#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=GraphWalk.isBare#1 GraphWalk.isText#1
+  pointer into: size=16 writesThrough=true captured=true passedTo=GraphWalk.cover#2
+  pointer value: size=16 writesThrough=true captured=true passedTo=GraphWalk.cover#2
+  stackSites=0 stackLocals=0
+  callee +0:52 GraphWalk.isBare -> @GraphWalk.isBare
+  local +3:11 made: GraphRegion (const)
+  callee +3:18 GraphWalk.region -> @GraphWalk.region
+  callee +4:5 GraphWalk.cover -> @GraphWalk.cover
+  callee +4:28 GraphWalk.isText -> @GraphWalk.isText
+  callee +5:5 GraphWalk.cover -> @GraphWalk.cover
+function GraphWalk.fillsNew(this: GraphWalk, receiver: Node): boolean -> @GraphWalk.fillsNew [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: unwrapParens
+  pointer this: size=88 writesThrough=false captured=false
+  pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  stackSites=0 stackLocals=0
+  local +0:11 summary: GraphSummary | null (const)
+  callee +4:7 unwrapParens -> @unwrapParens
+function GraphWalk.member(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.member [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.giveUp
+  calls: CheckedProgram.structByType GraphWalk.giveUp GraphWalk.isBare GraphWalk.value TypeTable.stripAbsent nish_panic_index taggedMember
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.isBare#0 GraphWalk.giveUp#0 GraphWalk.value#0 GraphWalk.isBare#0 GraphWalk.giveUp#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=GraphWalk.isBare#1 GraphWalk.isBare#1 taggedMember#2
+  stackSites=0 stackLocals=0
+  local +0:11 receiver: Node (const)
+  local +1:11 type: i32 (const)
+  callee +3:14 GraphWalk.isBare -> @GraphWalk.isBare
+  callee +3:41 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +5:11 of: GraphRegion | null (const)
+  callee +5:16 GraphWalk.value -> @GraphWalk.value
+  callee +6:9 GraphWalk.isBare -> @GraphWalk.isBare
+  local +9:11 info: StructInfo | null (const)
+  callee +9:18 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +9:44 TypeTable.stripAbsent -> @TypeTable.stripAbsent
+  callee +10:9 taggedMember -> @taggedMember
+  callee +11:14 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +13:18 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.element(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.element [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.value
+  calls: GraphWalk.giveUp GraphWalk.isBare GraphWalk.isText GraphWalk.region GraphWalk.value nish_panic_index
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.value#0 GraphWalk.value#0 GraphWalk.isBare#0 GraphWalk.isText#0 GraphWalk.region#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=GraphWalk.isBare#1
+  stackSites=0 stackLocals=0
+  local +0:11 receiver: Node (const)
+  local +1:11 of: GraphRegion | null (const)
+  callee +1:16 GraphWalk.value -> @GraphWalk.value
+  callee +2:5 GraphWalk.value -> @GraphWalk.value
+  callee +3:9 GraphWalk.isBare -> @GraphWalk.isBare
+  callee +6:9 GraphWalk.isText -> @GraphWalk.isText
+  callee +7:14 GraphWalk.region -> @GraphWalk.region
+  callee +9:18 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.construct(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.construct [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.giveUp
+  calls: CheckedProgram.structByType GraphWalk.callArgs GraphWalk.enter GraphWalk.gather GraphWalk.giveUp GraphWalk.initialise GraphWalk.region TypeTable.isArray intrinsicType isCollectionStruct nish_panic_index
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.giveUp#0 GraphWalk.gather#0 GraphWalk.giveUp#0 GraphWalk.region#0 GraphWalk.initialise#0 GraphWalk.enter#0 GraphWalk.callArgs#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=intrinsicType#1 GraphWalk.initialise#3 GraphWalk.callArgs#3 GraphWalk.enter#3
+  stackSites=0 stackLocals=0
+  local +0:11 type: i32 (const)
+  callee +0:18 intrinsicType -> @intrinsicType
+  callee +2:14 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +4:11 info: StructInfo | null (const)
+  callee +4:18 CheckedProgram.structByType -> @CheckedProgram.structByType
+  local +5:11 args: Node[] (const)
+  callee +6:9 TypeTable.isArray -> @TypeTable.isArray
+  callee +6:55 isCollectionStruct -> @isCollectionStruct
+  callee +7:14 GraphWalk.gather -> @GraphWalk.gather
+  callee +10:14 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +12:11 made: GraphRegion (const)
+  callee +12:18 GraphWalk.region -> @GraphWalk.region
+  callee +13:5 GraphWalk.initialise -> @GraphWalk.initialise
+  local +14:11 ctor: FunctionSig | null (const)
+  callee +16:7 GraphWalk.enter -> @GraphWalk.enter
+  callee +16:24 GraphWalk.callArgs -> @GraphWalk.callArgs
+function GraphWalk.initialise(this: GraphWalk, info: StructInfo, made: GraphRegion, node: Node): void -> @GraphWalk.initialise [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.giveUp
+  calls: GraphArg.constructor GraphWalk.enter GraphWalk.giveUp isCollectionStruct nish_alloc_struct
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.giveUp#0 GraphWalk.enter#0
+  pointer info: size=232 writesThrough=false captured=false
+  pointer made: size=16 writesThrough=true captured=true passedTo=GraphArg.constructor#2
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphArg.constructor#4 GraphWalk.enter#3
+  stackSites=1 stackLocals=0
+  local +0:16 field: FieldInfo (const)
+  local +1:13 inner: StructInfo | null (const)
+  callee +2:29 isCollectionStruct -> @isCollectionStruct
+  local +5:18 nested: FieldInfo (const)
+  callee +7:11 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +10:13 ctor: FunctionSig | null (const)
+  callee +12:9 GraphWalk.enter -> @GraphWalk.enter
+  callee +12:27 new GraphArg -> @GraphArg.constructor
+function GraphWalk.callArgs(this: GraphWalk, sig: FunctionSig, self: GraphRegion | null, selfNode: Node, args: Node[]): GraphArg[] -> @GraphWalk.callArgs [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.giveUp
+  calls: GraphArg.constructor GraphWalk.giveUp GraphWalk.isText GraphWalk.value nish_alloc_struct nish_array_grow nish_str_eq
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.giveUp#0 GraphWalk.value#0 GraphWalk.isText#0
+  pointer sig: size=360 writesThrough=false captured=false
+  pointer self: size=16 writesThrough=true captured=true passedTo=GraphArg.constructor#2
+  pointer selfNode: size=40 writesThrough=true captured=true passedTo=GraphArg.constructor#4
+  pointer args: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 out: GraphArg[] (const)
+  callee +2:16 new GraphArg -> @GraphArg.constructor
+  local +4:16 arg: Node (const)
+  callee +6:9 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +9:16 new GraphArg -> @GraphArg.constructor
+  callee +9:41 GraphWalk.value -> @GraphWalk.value
+  callee +9:58 GraphWalk.isText -> @GraphWalk.isText
+function GraphWalk.call(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.call [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.tableCall
+  calls: GraphWalk.builtin GraphWalk.callArgs GraphWalk.enter GraphWalk.giveUp GraphWalk.isTable GraphWalk.tableCall GraphWalk.value isArenaCall isMapRoute methodReceiver nish_panic_index
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.isTable#0 GraphWalk.tableCall#0 GraphWalk.tableCall#0 GraphWalk.giveUp#0 GraphWalk.builtin#0 GraphWalk.value#0 GraphWalk.callArgs#0 GraphWalk.enter#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=isArenaCall#1 methodReceiver#0 GraphWalk.isTable#1 GraphWalk.tableCall#3 GraphWalk.value#1 GraphWalk.callArgs#3 GraphWalk.tableCall#1 GraphWalk.tableCall#1 GraphWalk.builtin#1 GraphWalk.callArgs#3 GraphWalk.enter#3
+  stackSites=0 stackLocals=0
+  local +0:11 program: CheckedProgram (const)
+  callee +1:9 isArenaCall -> @isArenaCall
+  local +4:11 target: Node (const)
+  local +5:11 args: Node[] (const)
+  local +6:11 callee: FunctionSig | null (const)
+  local +7:11 receiver: Node | null (const)
+  callee +7:22 methodReceiver -> @methodReceiver
+  callee +8:65 GraphWalk.isTable -> @GraphWalk.isTable
+  callee +9:14 GraphWalk.tableCall -> @GraphWalk.tableCall
+  callee +11:28 isMapRoute -> @isMapRoute
+  callee +12:32 GraphWalk.tableCall -> @GraphWalk.tableCall
+  callee +12:74 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +15:14 GraphWalk.builtin -> @GraphWalk.builtin
+  local +17:11 self: GraphRegion | null (const)
+  callee +17:65 GraphWalk.value -> @GraphWalk.value
+  local +18:11 held: GraphArg[] (const)
+  callee +18:18 GraphWalk.callArgs -> @GraphWalk.callArgs
+  callee +19:33 GraphWalk.enter -> @GraphWalk.enter
+function GraphWalk.isTable(this: GraphWalk, receiver: Node): boolean -> @GraphWalk.isTable [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.structByType TypeTable.stripAbsent isCollectionStruct nish_panic_index
+  pointer this: size=88 writesThrough=false captured=false
+  pointer receiver: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 type: i32 (const)
+  local +4:11 info: StructInfo | null (const)
+  callee +4:18 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +4:44 TypeTable.stripAbsent -> @TypeTable.stripAbsent
+  callee +5:29 isCollectionStruct -> @isCollectionStruct
+function GraphWalk.tableCall(this: GraphWalk, node: Node, name: string, receiver: Node, args: Node[]): GraphRegion | null -> @GraphWalk.tableCall [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.value
+  escaping: name
+  calls: GraphWalk.cover GraphWalk.giveUp GraphWalk.grow GraphWalk.isBare GraphWalk.isText GraphWalk.region GraphWalk.store GraphWalk.value nish_panic_index nish_str_eq
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.value#0 GraphWalk.giveUp#0 GraphWalk.value#0 GraphWalk.store#0 GraphWalk.isText#0 GraphWalk.grow#0 GraphWalk.isBare#0 GraphWalk.region#0 GraphWalk.cover#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphWalk.grow#3 GraphWalk.isBare#1
+  pointer receiver: size=40 writesThrough=true captured=true passedTo=GraphWalk.value#1
+  pointer args: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 into: GraphRegion | null (const)
+  callee +0:18 GraphWalk.value -> @GraphWalk.value
+  local +1:11 keeps: boolean (const)
+  local +2:11 answers: boolean (const)
+  callee +4:14 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +6:11 callee: FunctionSig | null (const)
+  local +7:11 named: string (const)
+  local +8:16 arg: Node (const)
+  local +13:13 value: GraphRegion | null (const)
+  callee +13:21 GraphWalk.value -> @GraphWalk.value
+  callee +15:9 GraphWalk.store -> @GraphWalk.store
+  callee +15:33 GraphWalk.isText -> @GraphWalk.isText
+  callee +19:7 GraphWalk.grow -> @GraphWalk.grow
+  callee +21:9 GraphWalk.isBare -> @GraphWalk.isBare
+  local +27:11 made: GraphRegion (const)
+  callee +27:18 GraphWalk.region -> @GraphWalk.region
+  callee +28:5 GraphWalk.cover -> @GraphWalk.cover
+function GraphWalk.builtin(this: GraphWalk, node: Node): GraphRegion | null -> @GraphWalk.builtin [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.gather
+  calls: GraphWalk.arrayCall GraphWalk.cover GraphWalk.gather GraphWalk.giveUp GraphWalk.isBare GraphWalk.isText GraphWalk.plainCall GraphWalk.resultCall GraphWalk.store GraphWalk.value TypeTable.isArray TypeTable.isResult TypeTable.stripAbsent builtinNameOf dottedName isResultConstructorCall methodReceiver nish_panic_index nish_str_at nish_str_eq resultMethodName
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.gather#0 GraphWalk.giveUp#0 GraphWalk.value#0 GraphWalk.value#0 GraphWalk.isBare#0 GraphWalk.value#0 GraphWalk.value#0 GraphWalk.store#0 GraphWalk.value#0 GraphWalk.isText#0 GraphWalk.plainCall#0 GraphWalk.giveUp#0 GraphWalk.giveUp#0 GraphWalk.plainCall#0 GraphWalk.value#0 GraphWalk.plainCall#0 GraphWalk.cover#0 GraphWalk.resultCall#0 GraphWalk.arrayCall#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=isResultConstructorCall#2 builtinNameOf#1 GraphWalk.isBare#1 GraphWalk.plainCall#1 methodReceiver#0 GraphWalk.value#1 GraphWalk.resultCall#3 GraphWalk.arrayCall#2 GraphWalk.plainCall#1 GraphWalk.plainCall#1 GraphWalk.resultCall#1 resultMethodName#2 GraphWalk.arrayCall#1
+  stackSites=0 stackLocals=0
+  local +0:11 program: CheckedProgram (const)
+  local +0:22 table: TypeTable (const)
+  local +1:11 target: Node (const)
+  local +2:11 args: Node[] (const)
+  callee +3:9 isResultConstructorCall -> @isResultConstructorCall
+  callee +4:14 GraphWalk.gather -> @GraphWalk.gather
+  local +7:13 held: Local | null (const)
+  local +8:13 name: string (const)
+  callee +8:20 builtinNameOf -> @builtinNameOf
+  callee +10:16 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +13:15 of: GraphRegion | null (const)
+  callee +13:20 GraphWalk.value -> @GraphWalk.value
+  callee +14:9 GraphWalk.value -> @GraphWalk.value
+  callee +15:16 GraphWalk.isBare -> @GraphWalk.isBare
+  local +18:15 into: GraphRegion | null (const)
+  callee +18:22 GraphWalk.value -> @GraphWalk.value
+  callee +19:9 GraphWalk.value -> @GraphWalk.value
+  callee +20:9 GraphWalk.store -> @GraphWalk.store
+  callee +20:26 GraphWalk.value -> @GraphWalk.value
+  callee +20:47 GraphWalk.isText -> @GraphWalk.isText
+  callee +23:14 GraphWalk.plainCall -> @GraphWalk.plainCall
+  local +25:11 receiver: Node | null (const)
+  callee +25:22 methodReceiver -> @methodReceiver
+  callee +27:14 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +29:11 type: i32 (const)
+  local +31:13 dotted: string (const)
+  callee +31:22 dottedName -> @dottedName
+  callee +32:61 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +32:77 GraphWalk.plainCall -> @GraphWalk.plainCall
+  local +34:11 self: i32 (const)
+  callee +34:18 TypeTable.stripAbsent -> @TypeTable.stripAbsent
+  local +36:13 of: GraphRegion | null (const)
+  callee +36:18 GraphWalk.value -> @GraphWalk.value
+  local +37:13 made: GraphRegion | null (const)
+  callee +37:20 GraphWalk.plainCall -> @GraphWalk.plainCall
+  callee +39:9 GraphWalk.cover -> @GraphWalk.cover
+  callee +43:9 TypeTable.isResult -> @TypeTable.isResult
+  callee +44:14 GraphWalk.resultCall -> @GraphWalk.resultCall
+  callee +44:36 resultMethodName -> @resultMethodName
+  callee +46:9 TypeTable.isArray -> @TypeTable.isArray
+  callee +47:14 GraphWalk.arrayCall -> @GraphWalk.arrayCall
+  callee +49:12 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.plainCall(this: GraphWalk, node: Node, name: string, args: Node[]): GraphRegion | null -> @GraphWalk.plainCall [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.region
+  escaping: name
+  calls: GraphWalk.cover GraphWalk.giveUp GraphWalk.isBare GraphWalk.isText GraphWalk.region GraphWalk.value isAllocatingBuiltin isPlainArray isVoidFileResult nish_panic_index nish_str_eq
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.region#0 GraphWalk.value#0 GraphWalk.isBare#0 GraphWalk.isText#0 GraphWalk.giveUp#0 GraphWalk.cover#0 GraphWalk.isText#0 GraphWalk.isBare#0 GraphWalk.isText#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=false captured=false passedTo=GraphWalk.isBare#1 GraphWalk.isText#1
+  pointer args: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 made: GraphRegion (const)
+  callee +0:18 GraphWalk.region -> @GraphWalk.region
+  local +1:16 arg: Node (const)
+  local +2:13 value: GraphRegion | null (const)
+  callee +2:21 GraphWalk.value -> @GraphWalk.value
+  callee +4:10 GraphWalk.isBare -> @GraphWalk.isBare
+  callee +5:10 GraphWalk.isText -> @GraphWalk.isText
+  callee +6:10 isPlainArray -> @isPlainArray
+  callee +8:16 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +10:7 GraphWalk.cover -> @GraphWalk.cover
+  callee +10:31 GraphWalk.isText -> @GraphWalk.isText
+  callee +12:9 GraphWalk.isBare -> @GraphWalk.isBare
+  local +15:11 known: boolean (const)
+  callee +16:7 GraphWalk.isText -> @GraphWalk.isText
+  callee +18:7 isAllocatingBuiltin -> @isAllocatingBuiltin
+  callee +19:7 isVoidFileResult -> @isVoidFileResult
+  callee +24:27 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.resultCall(this: GraphWalk, node: Node, name: string, receiver: Node, args: Node[]): GraphRegion | null -> @GraphWalk.resultCall [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: GraphExit.constructor GraphWalk.cover GraphWalk.giveUp GraphWalk.isBare GraphWalk.isText GraphWalk.region GraphWalk.value nish_alloc_struct nish_array_grow nish_str_eq
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.value#0 GraphWalk.cover#0 GraphWalk.cover#0 GraphWalk.region#0 GraphWalk.giveUp#0 GraphWalk.region#0 GraphWalk.cover#0 GraphWalk.isText#0 GraphWalk.cover#0 GraphWalk.value#0 GraphWalk.isText#0 GraphWalk.isBare#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphExit.constructor#4 GraphWalk.isText#1 GraphWalk.isBare#1
+  pointer receiver: size=40 writesThrough=true captured=true passedTo=GraphWalk.value#1
+  pointer args: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -10:11 of: GraphRegion | null (const)
+  callee -10:16 GraphWalk.value -> @GraphWalk.value
+  local -5:13 summary: GraphSummary | null (const)
+  callee -3:9 GraphWalk.cover -> @GraphWalk.cover
+  callee -2:9 GraphWalk.cover -> @GraphWalk.cover
+  callee -2:41 GraphWalk.region -> @GraphWalk.region
+  callee +0:25 new GraphExit -> @GraphExit.constructor
+  callee +3:14 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +5:11 made: GraphRegion (const)
+  callee +5:18 GraphWalk.region -> @GraphWalk.region
+  callee +6:5 GraphWalk.cover -> @GraphWalk.cover
+  callee +6:26 GraphWalk.isText -> @GraphWalk.isText
+  local +7:16 arg: Node (const)
+  callee +8:7 GraphWalk.cover -> @GraphWalk.cover
+  callee +8:24 GraphWalk.value -> @GraphWalk.value
+  callee +8:41 GraphWalk.isText -> @GraphWalk.isText
+  callee +10:12 GraphWalk.isBare -> @GraphWalk.isBare
+function GraphWalk.arrayCall(this: GraphWalk, node: Node, receiver: Node, args: Node[]): GraphRegion | null -> @GraphWalk.arrayCall [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.value
+  calls: GraphWalk.cover GraphWalk.gather GraphWalk.giveUp GraphWalk.grow GraphWalk.isBare GraphWalk.isText GraphWalk.store GraphWalk.value arrayMethodName isJoinCall isPushCall nish_str_eq unwrapParens
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.value#0 GraphWalk.store#0 GraphWalk.value#0 GraphWalk.isText#0 GraphWalk.grow#0 GraphWalk.gather#0 GraphWalk.cover#0 GraphWalk.gather#0 GraphWalk.gather#0 GraphWalk.cover#0 GraphWalk.isText#0 GraphWalk.isBare#0 GraphWalk.giveUp#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=isPushCall#2 GraphWalk.grow#3 isJoinCall#2 arrayMethodName#2 GraphWalk.isText#1 GraphWalk.isBare#1
+  pointer receiver: size=40 writesThrough=true captured=true passedTo=GraphWalk.value#1 unwrapParens#0
+  pointer args: size=0 writesThrough=false captured=false passedTo=GraphWalk.gather#1 GraphWalk.gather#1 GraphWalk.gather#1
+  stackSites=0 stackLocals=0
+  local +0:11 program: CheckedProgram (const)
+  local +0:22 table: TypeTable (const)
+  local +1:11 into: GraphRegion | null (const)
+  callee +1:18 GraphWalk.value -> @GraphWalk.value
+  callee +2:9 isPushCall -> @isPushCall
+  local +3:13 array: Node (const)
+  callee +3:21 unwrapParens -> @unwrapParens
+  local +4:18 arg: Node (const)
+  callee +5:9 GraphWalk.store -> @GraphWalk.store
+  callee +5:26 GraphWalk.value -> @GraphWalk.value
+  callee +5:43 GraphWalk.isText -> @GraphWalk.isText
+  callee +7:7 GraphWalk.grow -> @GraphWalk.grow
+  callee +10:9 isJoinCall -> @isJoinCall
+  local +11:13 made: GraphRegion (const)
+  callee +11:20 GraphWalk.gather -> @GraphWalk.gather
+  callee +12:7 GraphWalk.cover -> @GraphWalk.cover
+  local +15:11 name: string (const)
+  callee +15:18 arrayMethodName -> @arrayMethodName
+  callee +17:7 GraphWalk.gather -> @GraphWalk.gather
+  local +21:13 made: GraphRegion (const)
+  callee +21:20 GraphWalk.gather -> @GraphWalk.gather
+  callee +22:7 GraphWalk.cover -> @GraphWalk.cover
+  callee +22:30 GraphWalk.isText -> @GraphWalk.isText
+  callee +23:14 GraphWalk.isBare -> @GraphWalk.isBare
+  callee +25:12 GraphWalk.giveUp -> @GraphWalk.giveUp
+function GraphWalk.enter(this: GraphWalk, sig: FunctionSig, args: GraphArg[], node: Node): GraphRegion | null -> @GraphWalk.enter [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ArenaGraphs.summaryOf
+  calls: ArenaGraphs.summaryOf GraphWalk.applyParam GraphWalk.coverBy GraphWalk.giveUp GraphWalk.region TypeTable.isResult TypeTable.stripAbsent holdsNoRegion nish.some$bool$fn.22.GraphWalk.enter$arrow0
+  pointer this: size=88 writesThrough=true captured=false passedTo=GraphWalk.giveUp#0 GraphWalk.giveUp#0 GraphWalk.region#0 GraphWalk.region#0 GraphWalk.applyParam#0 GraphWalk.coverBy#0
+  pointer sig: size=360 writesThrough=true captured=true passedTo=ArenaGraphs.summaryOf#1 GraphWalk.applyParam#1
+  pointer args: size=0 writesThrough=false captured=false passedTo=GraphWalk.applyParam#4 GraphWalk.coverBy#3
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphWalk.applyParam#6
+  stackSites=0 stackLocals=0
+  local +0:11 summary: GraphSummary (const)
+  callee +0:21 ArenaGraphs.summaryOf -> @ArenaGraphs.summaryOf
+  callee +2:14 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +4:9 some<boolean, (known) => ...> -> @nish.some$bool$fn.22.GraphWalk.enter$arrow0
+  callee +5:14 GraphWalk.giveUp -> @GraphWalk.giveUp
+  local +7:11 isResult: boolean (const)
+  callee +7:22 TypeTable.isResult -> @TypeTable.isResult
+  callee +7:42 TypeTable.stripAbsent -> @TypeTable.stripAbsent
+  local +8:11 made: GraphRegion (const)
+  callee +8:18 GraphWalk.region -> @GraphWalk.region
+  local +10:11 own: GraphRegion (const)
+  callee +10:17 GraphWalk.region -> @GraphWalk.region
+  local +12:16 param: GraphParam (const)
+  local +13:18 arg: GraphArg (const)
+  local +14:15 into: GraphRegion | null (const)
+  callee +16:11 GraphWalk.applyParam -> @GraphWalk.applyParam
+  callee +20:5 GraphWalk.coverBy -> @GraphWalk.coverBy
+  callee +21:12 holdsNoRegion -> @holdsNoRegion
+function GraphWalk.applyParam(this: GraphWalk, sig: FunctionSig, param: GraphParam, into: GraphRegion, args: GraphArg[], own: GraphRegion, node: Node): void -> @GraphWalk.applyParam [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.store
+  calls: GraphWalk.coverBy GraphWalk.store
+  pointer this: size=88 writesThrough=false captured=false passedTo=GraphWalk.store#0 GraphWalk.store#0 GraphWalk.store#0 GraphWalk.coverBy#0
+  pointer sig: size=360 writesThrough=false captured=false
+  pointer param: size=40 writesThrough=false captured=false
+  pointer into: size=16 writesThrough=true captured=true passedTo=GraphWalk.store#1 GraphWalk.store#1 GraphWalk.store#1 GraphWalk.coverBy#1
+  pointer args: size=0 writesThrough=false captured=false passedTo=GraphWalk.coverBy#3
+  pointer own: size=16 writesThrough=true captured=true passedTo=GraphWalk.store#2 GraphWalk.coverBy#4
+  pointer node: size=40 writesThrough=true captured=true passedTo=GraphWalk.store#5 GraphWalk.store#5
+  stackSites=0 stackLocals=0
+  local +0:11 puts: GraphFlow (const)
+  local +1:16 other: GraphArg (const)
+  local +2:13 full: boolean (const)
+  local +3:13 text: boolean (const)
+  callee +5:9 GraphWalk.store -> @GraphWalk.store
+  callee +9:7 GraphWalk.store -> @GraphWalk.store
+  callee +12:7 GraphWalk.store -> @GraphWalk.store
+  callee +14:5 GraphWalk.coverBy -> @GraphWalk.coverBy
+function GraphWalk.coverBy(this: GraphWalk, to: GraphRegion, flow: GraphFlow, args: GraphArg[], own: GraphRegion, self: i32): void -> @GraphWalk.coverBy [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphWalk.cover
+  calls: GraphWalk.cover
+  pointer this: size=88 writesThrough=false captured=false passedTo=GraphWalk.cover#0 GraphWalk.cover#0 GraphWalk.cover#0
+  pointer to: size=16 writesThrough=true captured=true passedTo=GraphWalk.cover#1 GraphWalk.cover#1 GraphWalk.cover#1
+  pointer flow: size=12 writesThrough=false captured=false
+  pointer args: size=0 writesThrough=false captured=false
+  pointer own: size=16 writesThrough=true captured=true passedTo=GraphWalk.cover#2
+  stackSites=0 stackLocals=0
+  local +0:16 arg: GraphArg (const)
+  local +1:13 full: boolean (const)
+  local +2:13 text: boolean (const)
+  callee +4:9 GraphWalk.cover -> @GraphWalk.cover
+  callee +8:7 GraphWalk.cover -> @GraphWalk.cover
+  callee +11:7 GraphWalk.cover -> @GraphWalk.cover
+function GraphWalk.solve(this: GraphWalk): void -> @GraphWalk.solve [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via GraphFlow.add
+  calls: GraphFlow.add
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 moved: boolean (let)
+  local +3:18 edge: GraphEdge (const)
+  local +4:15 from: GraphRegion (const)
+  local +4:23 to: GraphRegion (const)
+  callee +5:25 GraphFlow.add -> @GraphFlow.add
+  callee +8:27 GraphFlow.add -> @GraphFlow.add
+  callee +11:13 GraphFlow.add -> @GraphFlow.add
+  callee +11:49 GraphFlow.add -> @GraphFlow.add
+  callee +14:13 GraphFlow.add -> @GraphFlow.add
+function GraphWalk.hasLeak(this: GraphWalk): boolean -> @GraphWalk.hasLeak [method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.some$$GraphExit$fn.24.GraphWalk.hasLeak$arrow0
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 some<GraphExit, (exit) => ...> -> @nish.some$$GraphExit$fn.24.GraphWalk.hasLeak$arrow0
+  callee +0:58 GraphExit.leaks -> @GraphExit.leaks
+function GraphWalk.firstRoute(this: GraphWalk): GraphExit | null -> @GraphWalk.firstRoute [method]
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: GraphExit.leaks
+  pointer this: size=88 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 first: GraphExit | null (let)
+  local +1:16 exit: GraphExit (const)
+  local +2:13 into: GraphRegion | null (const)
+  local +3:13 outside: boolean (const)
+  callee +4:55 GraphExit.leaks -> @GraphExit.leaks
+function ArenaGraphs.constructor(this: ArenaGraphs, table: TypeTable, facts: FactsTable): void -> @ArenaGraphs.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: facts table
+  calls: GraphRegion.constructor StringMap.constructor nish_alloc_struct
+  pointer this: size=40 writesThrough=true captured=false
+  pointer table: size=256 writesThrough=true captured=true
+  pointer facts: size=24 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee +0:19 new StringMap -> @StringMap.constructor
+  callee +1:20 new GraphRegion -> @GraphRegion.constructor
+function ArenaGraphs.summaryOf(this: ArenaGraphs, sig: FunctionSig): GraphSummary -> @ArenaGraphs.summaryOf [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  sharedWrite: +0:5
+  calls: ArenaGraphs.isWalked GraphSummary.constructor StringMap.get StringMap.set nish_alloc_struct nish_array_grow
+  pointer this: size=40 writesThrough=false captured=false passedTo=ArenaGraphs.isWalked#0
+  pointer sig: size=360 writesThrough=true captured=true passedTo=GraphSummary.constructor#2 ArenaGraphs.isWalked#1
+  stackSites=0 stackLocals=0
+  local -6:11 place: i32 (const)
+  callee -6:19 StringMap.get -> @StringMap.get
+  local -2:11 made: GraphSummary (const)
+  callee -2:18 new GraphSummary -> @GraphSummary.constructor
+  callee -2:53 ArenaGraphs.isWalked -> @ArenaGraphs.isWalked
+  callee -1:5 StringMap.set -> @StringMap.set
+function ArenaGraphs.isWalked(this: ArenaGraphs, sig: FunctionSig): boolean -> @ArenaGraphs.isWalked [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FactsTable.get FunctionSig.body FunctionSig.foreign FunctionSig.isAsync isMapEntry isSpawnEntry
+  pointer this: size=40 writesThrough=false captured=false
+  pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.body#0 FunctionSig.foreign#0 FunctionSig.isAsync#0 isSpawnEntry#0 isMapEntry#0
+  stackSites=0 stackLocals=0
+  local +0:11 f: FunctionFacts | null (const)
+  callee +0:15 FactsTable.get -> @FactsTable.get
+  callee +7:7 FunctionSig.body -> @FunctionSig.body
+  callee +8:8 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +10:8 FunctionSig.isAsync -> @FunctionSig.isAsync
+  callee +12:8 isSpawnEntry -> @isSpawnEntry
+  callee +13:8 isMapEntry -> @isMapEntry
+function ArenaGraphs.settle(this: ArenaGraphs): void -> @ArenaGraphs.settle [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via ArenaGraphs.walkCallee
+  calls: ArenaGraphs.walkCallee
+  pointer this: size=40 writesThrough=true captured=true passedTo=ArenaGraphs.walkCallee#0
+  stackSites=0 stackLocals=0
+  local +0:9 moved: boolean (let)
+  local +2:13 found: i32 (const)
+  local +4:11 i: i32 (let)
+  callee +6:13 ArenaGraphs.walkCallee -> @ArenaGraphs.walkCallee
+function ArenaGraphs.walkCallee(this: ArenaGraphs, summary: GraphSummary): boolean -> @ArenaGraphs.walkCallee [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance FactsTable.get FunctionSig.body GraphFlow.add GraphRegion.constructor GraphWalk.constructor GraphWalk.giveUp GraphWalk.hasLeak GraphWalk.solve GraphWalk.statement nish_alloc_struct
+  pointer this: size=40 writesThrough=true captured=true passedTo=GraphWalk.constructor#1
+  pointer summary: size=32 writesThrough=true captured=true passedTo=GraphWalk.constructor#3
+  stackSites=1 stackLocals=1
+  local -11:11 sig: FunctionSig (const)
+  local -10:11 body: Node | null (const)
+  callee -10:18 FunctionSig.body -> @FunctionSig.body
+  local -9:11 f: FunctionFacts | null (const)
+  callee -9:15 FactsTable.get -> @FactsTable.get
+  local -8:11 unit: AnalysisUnit | null (const)
+  local -4:11 instance: Instantiation | null (const)
+  callee -2:7 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
+  callee +0:20 new GraphRegion -> @GraphRegion.constructor
+  local +1:11 walk: GraphWalk (const)
+  callee +1:18 new GraphWalk -> @GraphWalk.constructor
+  callee +3:7 GraphWalk.statement -> @GraphWalk.statement
+  callee +5:7 GraphWalk.giveUp -> @GraphWalk.giveUp
+  callee +8:7 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
+  callee +10:5 GraphWalk.solve -> @GraphWalk.solve
+  callee +11:24 GraphWalk.hasLeak -> @GraphWalk.hasLeak
+  local +15:9 moved: boolean (let)
+  callee +15:17 GraphFlow.add -> @GraphFlow.add
+  local +16:16 param: GraphParam (const)
+  local +17:13 region: GraphRegion | null (const)
+  callee +19:13 GraphFlow.add -> @GraphFlow.add
+  callee +19:54 GraphFlow.add -> @GraphFlow.add
+function ArenaGraphs.judge(this: ArenaGraphs, unit: AnalysisUnit, sig: FunctionSig, block: Node, from: i32, returnsByValue: boolean): GraphWalk -> @ArenaGraphs.judge [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=88
+  sharedWrite: via CheckedProgram.leaveInstance
+  escaping: returnsByValue
+  calls: ArenaGraphs.settle CheckedProgram.enterInstance CheckedProgram.leaveInstance GraphWalk.constructor GraphWalk.solve GraphWalk.statements nish_alloc_struct nish_array_grow nish_panic_overflow
+  pointer this: size=40 writesThrough=true captured=true passedTo=GraphWalk.constructor#1 ArenaGraphs.settle#0 GraphWalk.constructor#1
+  pointer unit: size=24 writesThrough=true captured=true passedTo=GraphWalk.constructor#2 GraphWalk.constructor#2
+  pointer sig: size=360 writesThrough=false captured=false
+  pointer block: size=40 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:11 instance: Instantiation | null (const)
+  local +1:11 opened: Node[] (const)
+  local +2:9 at: i32 (let)
+  local +3:16 statement: Node (const)
+  local +9:9 walk: GraphWalk (let)
+  callee +9:16 new GraphWalk -> @GraphWalk.constructor
+  local +10:9 known: i32 (let)
+  callee +14:11 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
+  callee +16:9 ArenaGraphs.settle -> @ArenaGraphs.settle
+  callee +18:11 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
+  callee +22:14 new GraphWalk -> @GraphWalk.constructor
+  callee +23:7 GraphWalk.statements -> @GraphWalk.statements
+  callee +25:5 GraphWalk.solve -> @GraphWalk.solve
+function judgeArenaGraph(graphs: ArenaGraphs, unit: AnalysisUnit, sig: FunctionSig, refused: LoopScope, block: Node, from: i32): LoopScope -> @judgeArenaGraph
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
+  sharedWrite: via ArenaGraphs.judge
+  escaping: from refused
+  calls: ArenaGraphs.judge FunctionSig.resultAbi GraphWalk.firstRoute GraphWalk.hasLeak LoopScope.constructor TypeTable.passesResultByValue nish_alloc_struct
+  pointer graphs: size=40 writesThrough=true captured=true passedTo=ArenaGraphs.judge#0
+  pointer unit: size=24 writesThrough=true captured=true passedTo=ArenaGraphs.judge#1
+  pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0 ArenaGraphs.judge#2
+  pointer refused: size=40 writesThrough=true captured=true
+  pointer block: size=40 writesThrough=true captured=true passedTo=ArenaGraphs.judge#3 LoopScope.constructor#1 LoopScope.constructor#2
+  stackSites=0 stackLocals=0
+  local +0:9 why: ScopeBar (const)
+  local +4:9 returned: i32 (const)
+  local +5:9 handsNothing: boolean (const)
+  callee +6:28 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  callee +6:71 FunctionSig.resultAbi -> @FunctionSig.resultAbi
+  local +7:9 walk: GraphWalk (const)
+  callee +7:16 ArenaGraphs.judge -> @ArenaGraphs.judge
+  local +11:9 scope: LoopScope (const)
+  callee +11:17 new LoopScope -> @LoopScope.constructor
+  callee +12:8 GraphWalk.hasLeak -> @GraphWalk.hasLeak
+  local +15:9 route: GraphExit | null (const)
+  callee +15:17 GraphWalk.firstRoute -> @GraphWalk.firstRoute
+function findArenaBlocks(unit: AnalysisUnit, table: TypeTable, facts: FactsTable, sig: FunctionSig, f: FunctionFacts, node: Node, graphs: ArenaGraphs, out: ArenaFinding[]): void -> @findArenaBlocks
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: ArenaFinding.constructor arenaBlockMessage decideArenaBlock findArenaBlocks isArenaUsing nish_alloc_struct nish_array_grow
-  pointer unit: size=24 writesThrough=true captured=true passedTo=decideArenaBlock#0 arenaBlockMessage#0 findArenaBlocks#0
+  calls: ArenaFinding.constructor arenaBlockMessage decideArenaBlock findArenaBlocks isArenaUsing judgeArenaGraph nish_alloc_struct nish_array_grow
+  pointer unit: size=24 writesThrough=true captured=true passedTo=decideArenaBlock#0 judgeArenaGraph#1 arenaBlockMessage#0 findArenaBlocks#0
   pointer table: size=256 writesThrough=true captured=true passedTo=decideArenaBlock#1 findArenaBlocks#1
   pointer facts: size=24 writesThrough=true captured=true passedTo=decideArenaBlock#2 findArenaBlocks#2
-  pointer sig: size=360 writesThrough=false captured=false passedTo=decideArenaBlock#3 findArenaBlocks#3
-  pointer f: size=560 writesThrough=false captured=false passedTo=decideArenaBlock#4 findArenaBlocks#4
-  pointer node: size=40 writesThrough=true captured=true passedTo=decideArenaBlock#5
-  pointer out: size=0 writesThrough=true captured=false passedTo=findArenaBlocks#6
+  pointer sig: size=360 writesThrough=false captured=false passedTo=decideArenaBlock#3 judgeArenaGraph#2 findArenaBlocks#3
+  pointer f: size=576 writesThrough=false captured=false passedTo=decideArenaBlock#4 findArenaBlocks#4
+  pointer node: size=40 writesThrough=true captured=true passedTo=decideArenaBlock#5 judgeArenaGraph#4
+  pointer graphs: size=40 writesThrough=true captured=true passedTo=judgeArenaGraph#0 findArenaBlocks#6
+  pointer out: size=0 writesThrough=true captured=false passedTo=findArenaBlocks#7
   stackSites=0 stackLocals=0
-  local -8:9 i: i32 (let)
-  local -6:13 stmt: Node (const)
-  callee -5:11 isArenaUsing -> @isArenaUsing
-  local -4:15 scope: LoopScope (const)
-  callee -4:23 decideArenaBlock -> @decideArenaBlock
+  local -11:9 i: i32 (let)
+  local -9:13 stmt: Node (const)
+  callee -8:11 isArenaUsing -> @isArenaUsing
+  local -7:13 scope: LoopScope (let)
+  callee -7:21 decideArenaBlock -> @decideArenaBlock
+  callee -5:19 judgeArenaGraph -> @judgeArenaGraph
   local -3:15 message: string (const)
   callee -3:25 arenaBlockMessage -> @arenaBlockMessage
   local -2:15 at: Node | null (const)
@@ -6397,23 +7465,25 @@ function findArenaBlocks(unit: AnalysisUnit, table: TypeTable, facts: FactsTable
 function arenaBlockFindings(unit: AnalysisUnit, table: TypeTable, facts: FactsTable): ArenaFinding[] -> @arenaBlockFindings [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.enterInstance
-  calls: CheckedProgram.enterInstance CheckedProgram.leaveInstance FactsTable.get FunctionSig.body FunctionSig.definedIn findArenaBlocks nish_str_index_of nish_str_index_of_from
+  calls: ArenaGraphs.constructor CheckedProgram.enterInstance CheckedProgram.leaveInstance FactsTable.get FunctionSig.body FunctionSig.definedIn findArenaBlocks nish_alloc_struct nish_str_index_of nish_str_index_of_from
   pointer unit: size=24 writesThrough=true captured=true passedTo=findArenaBlocks#0
-  pointer table: size=256 writesThrough=true captured=true passedTo=findArenaBlocks#1
-  pointer facts: size=24 writesThrough=true captured=true passedTo=FactsTable.get#0 findArenaBlocks#2
+  pointer table: size=256 writesThrough=true captured=true passedTo=ArenaGraphs.constructor#1 findArenaBlocks#1
+  pointer facts: size=24 writesThrough=true captured=true passedTo=ArenaGraphs.constructor#2 FactsTable.get#0 findArenaBlocks#2
   stackSites=0 stackLocals=0
   local +0:9 out: ArenaFinding[] (const)
   local +1:9 program: CheckedProgram (const)
-  local +5:14 sig: FunctionSig (const)
-  local +6:11 body: Node | null (const)
-  callee +6:18 FunctionSig.body -> @FunctionSig.body
-  local +7:11 f: FunctionFacts | null (const)
-  callee +7:15 FactsTable.get -> @FactsTable.get
-  callee +8:41 FunctionSig.definedIn -> @FunctionSig.definedIn
-  local +11:11 instance: Instantiation | null (const)
-  callee +13:7 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
-  callee +15:5 findArenaBlocks -> @findArenaBlocks
-  callee +17:7 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
+  local +5:9 graphs: ArenaGraphs (const)
+  callee +5:18 new ArenaGraphs -> @ArenaGraphs.constructor
+  local +6:14 sig: FunctionSig (const)
+  local +7:11 body: Node | null (const)
+  callee +7:18 FunctionSig.body -> @FunctionSig.body
+  local +8:11 f: FunctionFacts | null (const)
+  callee +8:15 FactsTable.get -> @FactsTable.get
+  callee +9:41 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local +12:11 instance: Instantiation | null (const)
+  callee +14:7 CheckedProgram.enterInstance -> @CheckedProgram.enterInstance
+  callee +16:5 findArenaBlocks -> @findArenaBlocks
+  callee +18:7 CheckedProgram.leaveInstance -> @CheckedProgram.leaveInstance
 function ArenaFinding.constructor(this: ArenaFinding, node: Node, message: string): void -> @ArenaFinding.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: message node
@@ -6444,7 +7514,7 @@ function findArenaLoops(unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts,
   calls: ArenaFinding.constructor FactsTable.get diesWithPass findArenaLoops isArenaUsing isLoopKind leavesGarbage loopScopeOf nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq passReason
   pointer unit: size=24 writesThrough=false captured=false passedTo=passReason#0 findArenaLoops#0 findArenaLoops#0 findArenaLoops#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 findArenaLoops#1 findArenaLoops#1 findArenaLoops#1
-  pointer f: size=560 writesThrough=false captured=false passedTo=diesWithPass#0 loopScopeOf#0 findArenaLoops#2 findArenaLoops#2 findArenaLoops#2
+  pointer f: size=576 writesThrough=false captured=false passedTo=diesWithPass#0 loopScopeOf#0 findArenaLoops#2 findArenaLoops#2 findArenaLoops#2
   pointer node: size=40 writesThrough=false captured=false passedTo=diesWithPass#2 isLoopKind#0 loopScopeOf#1
   pointer loop: size=40 writesThrough=false captured=false passedTo=passReason#1 findArenaLoops#5
   pointer out: size=0 writesThrough=true captured=false passedTo=findArenaLoops#8 findArenaLoops#8 findArenaLoops#8
@@ -6472,7 +7542,7 @@ function findArenaLoops(unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts,
   callee +27:7 findArenaLoops -> @findArenaLoops
 function loopScopeOf(f: FunctionFacts, loop: Node): LoopScope | null -> @loopScopeOf [exported]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer f: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
   pointer loop: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 scope: LoopScope (const)
@@ -6488,8 +7558,8 @@ function passReason(unit: AnalysisUnit, loop: LoopScope): string -> @passReason
   local +2:9 why: ScopeBar (const)
 function diesWithPass(f: FunctionFacts, g: FunctionFacts, call: Node): boolean -> @diesWithPass
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer f: size=560 writesThrough=false captured=false
-  pointer g: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
+  pointer g: size=576 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 site: CallSite (const)
@@ -6498,7 +7568,7 @@ function noScopeReason(unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts):
   calls: SourceFile.lineOf calleeWhere nish_str_concat nish_str_from_i32
   pointer unit: size=24 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=calleeWhere#0
-  pointer f: size=560 writesThrough=false captured=false passedTo=calleeWhere#1
+  pointer f: size=576 writesThrough=false captured=false passedTo=calleeWhere#1
   stackSites=0 stackLocals=0
   local +0:11 site: Node | null (const)
   callee +2:40 SourceFile.lineOf -> @SourceFile.lineOf
@@ -6506,13 +7576,13 @@ function noScopeReason(unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts):
   callee +4:19 calleeWhere -> @calleeWhere
 function leavesGarbage(g: FunctionFacts): boolean -> @leavesGarbage
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer g: size=560 writesThrough=false captured=false
+  pointer g: size=576 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function calleeWhere(facts: FactsTable, f: FunctionFacts, mode: i32): FunctionFacts | null -> @calleeWhere
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get StringSet.at StringSet.size leavesGarbage
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
-  pointer f: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 c: i32 (let)
   callee +1:14 StringSet.size -> @StringSet.size
@@ -6526,7 +7596,7 @@ function leakRoot(facts: FactsTable, f: FunctionFacts): FunctionFacts | null -> 
   escaping: f
   calls: ownLeak
   pointer facts: size=24 writesThrough=false captured=false passedTo=ownLeak#0
-  pointer f: size=560 writesThrough=true captured=true passedTo=ownLeak#1
+  pointer f: size=576 writesThrough=true captured=true passedTo=ownLeak#1
   stackSites=1 stackLocals=1
   local +0:9 seen: FunctionFacts[] (const)
   local +1:9 root: FunctionFacts | null (const)
@@ -6537,7 +7607,7 @@ function ownLeak(facts: FactsTable, f: FunctionFacts, seen: FunctionFacts[]): Fu
   escaping: f
   calls: FactsTable.get StringSet.at StringSet.size holdsFacts nish_array_grow ownLeak
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 ownLeak#0
-  pointer f: size=560 writesThrough=true captured=true
+  pointer f: size=576 writesThrough=true captured=true
   pointer seen: size=0 writesThrough=true captured=false passedTo=holdsFacts#0 ownLeak#2
   stackSites=0 stackLocals=0
   local -11:7 leaksBelow: boolean (let)
@@ -6554,7 +7624,7 @@ function ownLeakNode(facts: FactsTable, f: FunctionFacts, kept: AnalysisUnit | n
   sharedWrite: via handedOn
   calls: FactsTable.get handedOn
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
-  pointer f: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
   pointer kept: size=24 writesThrough=false captured=false passedTo=handedOn#0 handedOn#0
   pointer table: size=256 writesThrough=false captured=false passedTo=handedOn#1 handedOn#1
   stackSites=0 stackLocals=0
@@ -6588,7 +7658,7 @@ function handedOn(unit: AnalysisUnit | null, table: TypeTable, node: Node): bool
 function holdsFacts(list: FunctionFacts[], f: FunctionFacts): boolean -> @holdsFacts
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer list: size=0 writesThrough=false captured=false
-  pointer f: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 g: FunctionFacts (const)
 function loopReachedFunctions(units: AnalysisUnit[], table: TypeTable, facts: FactsTable): StringSet -> @loopReachedFunctions [exported]
@@ -6620,7 +7690,7 @@ function collectPassCalls(program: CheckedProgram, table: TypeTable, f: Function
   calls: StringSet.add collectPassCalls isArenaUsing isLoopKind loopScopeOf src_analysis_escape$.calleeAt
   pointer program: size=1176 writesThrough=false captured=false passedTo=src_analysis_escape$.calleeAt#0 isArenaUsing#0 collectPassCalls#0
   pointer table: size=256 writesThrough=false captured=false passedTo=src_analysis_escape$.calleeAt#1 collectPassCalls#1
-  pointer f: size=560 writesThrough=false captured=false passedTo=loopScopeOf#0 collectPassCalls#2
+  pointer f: size=576 writesThrough=false captured=false passedTo=loopScopeOf#0 collectPassCalls#2
   pointer node: size=40 writesThrough=false captured=false passedTo=src_analysis_escape$.calleeAt#2 isLoopKind#0 loopScopeOf#1
   pointer reached: size=8 writesThrough=false captured=false passedTo=StringSet.add#0 collectPassCalls#6
   stackSites=0 stackLocals=0
@@ -6676,7 +7746,7 @@ function keptOwnAllocation(unit: AnalysisUnit, table: TypeTable, facts: FactsTab
   pointer table: size=256 writesThrough=false captured=false passedTo=keptAllocation#1 ownLeakNode#3
   pointer facts: size=24 writesThrough=false captured=false passedTo=noScopeReason#1 keptAllocation#2 ownLeakNode#0
   pointer sig: size=360 writesThrough=false captured=false
-  pointer f: size=560 writesThrough=false captured=false passedTo=noScopeReason#2 keptAllocation#3 ownLeakNode#1
+  pointer f: size=576 writesThrough=false captured=false passedTo=noScopeReason#2 keptAllocation#3 ownLeakNode#1
   pointer body: size=40 writesThrough=true captured=true passedTo=keptAllocation#4
   stackSites=0 stackLocals=0
   callee +0:5 noScopeReason -> @noScopeReason
@@ -6725,7 +7795,7 @@ function explainFunction(unit: AnalysisUnit, table: TypeTable, facts: FactsTable
   pointer table: size=256 writesThrough=false captured=false passedTo=keptAllocation#1 keptReason#1 explainLoops#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=keptAllocation#2 keptReason#2 explainLoops#2
   pointer sig: size=360 writesThrough=false captured=false
-  pointer f: size=560 writesThrough=true captured=true passedTo=keptAllocation#3 keptReason#3 explainLoops#3
+  pointer f: size=576 writesThrough=true captured=true passedTo=keptAllocation#3 keptReason#3 explainLoops#3
   pointer body: size=40 writesThrough=true captured=true passedTo=keptAllocation#4 keptReason#4 explainLoops#5
   pointer out: size=24 writesThrough=true captured=false passedTo=explainLoops#8
   stackSites=0 stackLocals=0
@@ -6744,7 +7814,7 @@ function keptAllocation(unit: AnalysisUnit, table: TypeTable, facts: FactsTable,
   pointer unit: size=24 writesThrough=false captured=false passedTo=collectReleased#0
   pointer table: size=256 writesThrough=false captured=false passedTo=firstLeavingCall#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=firstLeavingCall#2
-  pointer f: size=560 writesThrough=false captured=false passedTo=collectReleased#1
+  pointer f: size=576 writesThrough=false captured=false passedTo=collectReleased#1
   pointer body: size=40 writesThrough=true captured=true passedTo=collectReleased#2 firstLeavingCall#3 within#0
   stackSites=2 stackLocals=2
   local +0:9 starts: i32[] (const)
@@ -6760,7 +7830,7 @@ function collectReleased(unit: AnalysisUnit, f: FunctionFacts, node: Node, start
   sharedWrite: +0:7
   calls: collectReleased isArenaUsing isLoopKind loopScopeOf nish_array_grow
   pointer unit: size=24 writesThrough=false captured=false passedTo=collectReleased#0
-  pointer f: size=560 writesThrough=false captured=false passedTo=loopScopeOf#0 collectReleased#1
+  pointer f: size=576 writesThrough=false captured=false passedTo=loopScopeOf#0 collectReleased#1
   pointer node: size=40 writesThrough=false captured=false passedTo=isLoopKind#0 loopScopeOf#1
   pointer starts: size=0 writesThrough=true captured=false passedTo=collectReleased#3
   pointer ends: size=0 writesThrough=true captured=false passedTo=collectReleased#4
@@ -6802,7 +7872,7 @@ function keptReason(unit: AnalysisUnit, table: TypeTable, facts: FactsTable, f: 
   pointer unit: size=24 writesThrough=false captured=false passedTo=noScopeReason#0
   pointer table: size=256 writesThrough=false captured=false passedTo=ownLeakNode#3 leavesMemory#1 src_analysis_escape$.calleeAt#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=noScopeReason#1 ownLeakNode#0 leavesMemory#2 FactsTable.get#0 leakRoot#0
-  pointer f: size=560 writesThrough=true captured=true passedTo=noScopeReason#2 ownLeakNode#1 leakRoot#1
+  pointer f: size=576 writesThrough=true captured=true passedTo=noScopeReason#2 ownLeakNode#1 leakRoot#1
   pointer kept: size=40 writesThrough=false captured=false passedTo=leavesMemory#3 src_analysis_escape$.calleeAt#2
   stackSites=0 stackLocals=0
   local +0:9 reason: string (const)
@@ -6829,7 +7899,7 @@ function explainLoops(unit: AnalysisUnit, table: TypeTable, facts: FactsTable, f
   pointer unit: size=24 writesThrough=false captured=false passedTo=passCallsAllocate#0 passCallsAllocate#0 passCallsAllocate#0 keptAllocation#0 keptUntil#0 loopKeptReason#0 explainLoops#0
   pointer table: size=256 writesThrough=false captured=false passedTo=passCallsAllocate#1 passCallsAllocate#1 callsUnseen#1 passCallsAllocate#1 keptAllocation#1 explainLoops#1
   pointer facts: size=24 writesThrough=false captured=false passedTo=passCallsAllocate#3 passCallsAllocate#3 callsUnseen#2 passCallsAllocate#3 keptAllocation#2 loopKeptReason#1 explainLoops#2
-  pointer f: size=560 writesThrough=false captured=false passedTo=loopScopeOf#0 passCallsAllocate#2 passCallsAllocate#2 passCallsAllocate#2 keptAllocation#3 keptUntil#1 explainLoops#3
+  pointer f: size=576 writesThrough=false captured=false passedTo=loopScopeOf#0 passCallsAllocate#2 passCallsAllocate#2 passCallsAllocate#2 keptAllocation#3 keptUntil#1 explainLoops#3
   pointer node: size=40 writesThrough=true captured=true passedTo=isLoopKind#0 loopScopeOf#1 src_analysis_escape$.loopCondition#0 passCallsAllocate#4 headNote#0 headNote#0 loopUpdate#0 passCallsAllocate#4 headNote#0 ArenaFinding.constructor#1
   pointer pass: size=40 writesThrough=true captured=true passedTo=keptUntil#3
   pointer block: size=40 writesThrough=true captured=true passedTo=keptUntil#4
@@ -6886,7 +7956,7 @@ function keptUntil(unit: AnalysisUnit, f: FunctionFacts, isMain: boolean, pass: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: SourceFile.lineOf nish_str_concat nish_str_from_i32
   pointer unit: size=24 writesThrough=false captured=false
-  pointer f: size=560 writesThrough=false captured=false
+  pointer f: size=576 writesThrough=false captured=false
   pointer pass: size=40 writesThrough=false captured=false
   pointer block: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -6922,3 +7992,13 @@ function (child) => ...(child: Node, program: CheckedProgram, table: TypeTable, 
   pointer facts: size=24 writesThrough=false captured=false passedTo=makesBuildersIn#2
   stackSites=0 stackLocals=0
   callee +0:40 makesBuildersIn -> @makesBuildersIn
+function (known) => ...(known: boolean): boolean -> @GraphWalk.enter$arrow0
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: known
+  stackSites=0 stackLocals=0
+function (exit) => ...(exit: GraphExit): boolean -> @GraphWalk.hasLeak$arrow0
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: GraphExit.leaks
+  pointer exit: size=40 writesThrough=false captured=false passedTo=GraphExit.leaks#0
+  stackSites=0 stackLocals=0
+  callee +0:58 GraphExit.leaks -> @GraphExit.leaks
