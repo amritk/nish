@@ -437,4 +437,4 @@ stem-prefix std/text.ts 2
 stem-prefix std/yaml-json.ts 7
 stem-prefix std/yaml-lines.ts 2
 stem-prefix std/yaml-write.ts 10
-stem-prefix std/yaml.ts 38
+stem-prefix std/yaml.ts 37

@@ -1,0 +1,10 @@
+{"functions":[
+{"name":"afterGet","symbol":"afterGet","module":"tests/cases/bounds_local_unchecked.ts","line":5,"panics":[{"kind":"call","line":13,"column":13,"callee":"$ref.0.fr2.arr.i32.i32.i32.0","via":"pop"},{"kind":"overflow","line":14,"column":10,"proven":false},{"kind":"index","line":14,"column":10,"proven":false}]},
+{"name":"afterSet","symbol":"afterSet","module":"tests/cases/bounds_local_unchecked.ts","line":17,"panics":[{"kind":"call","line":24,"column":3,"callee":"$ref.0.fr3.arr.i32.i32.i32.void.1","via":"pop"},{"kind":"index","line":25,"column":10,"proven":false}]},
+{"name":"test","symbol":"test","module":"tests/cases/bounds_local_unchecked.ts","line":28,"panics":[{"kind":"overflow","line":28,"column":32,"proven":false},{"kind":"call","line":28,"column":32,"callee":"afterGet","via":"pop"},{"kind":"call","line":28,"column":57,"callee":"afterSet","via":"pop"}]},
+{"name":"wrong","symbol":"wrong","module":"tests/cases/bounds_local_unchecked.ts","line":30,"panics":[{"kind":"call","line":30,"column":33,"callee":"afterGet","via":"pop"}]},
+{"name":"(xs, i) => ...","symbol":"afterGet$arrow0","module":"tests/cases/bounds_local_unchecked.ts","line":6,"panics":[{"kind":"pop","line":7,"column":5,"proven":false}]},
+{"name":"(xs, i, v) => ...","symbol":"afterSet$arrow0","module":"tests/cases/bounds_local_unchecked.ts","line":18,"panics":[{"kind":"pop","line":19,"column":5,"proven":false}]},
+{"name":"$ref.0.fr2.arr.i32.i32.i32.0","symbol":"$ref.0.fr2.arr.i32.i32.i32.0","module":"tests/cases/bounds_local_unchecked.ts","line":1,"panics":[{"kind":"call","line":1,"column":1,"callee":"(xs, i) => ...","via":"pop"}]},
+{"name":"$ref.0.fr3.arr.i32.i32.i32.void.1","symbol":"$ref.0.fr3.arr.i32.i32.i32.void.1","module":"tests/cases/bounds_local_unchecked.ts","line":1,"panics":[{"kind":"call","line":1,"column":1,"callee":"(xs, i, v) => ...","via":"pop"}]}
+]}

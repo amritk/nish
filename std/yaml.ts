@@ -48,7 +48,8 @@
  */
 
 import { hexCodeValue } from "nish/atoms/hex"
-import { indexOfAny } from "nish/text"
+import { tryCopyBytes } from "nish/bytes"
+import { bitmask, eq, loadU8x16, or, splatU8x16, u8x16 } from "nish:simd"
 import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe"
 
 // ---- Node kinds, styles and types -------------------------------------------
@@ -238,19 +239,16 @@ const YAML_LT: i32 = 60
 const YAML_GT: i32 = 62
 const YAML_QUESTION: i32 = 63
 const YAML_AT: i32 = 64
+const YAML_UPPER_N: i32 = 78
 const YAML_LBRACKET: i32 = 91
 const YAML_BACKSLASH: i32 = 92
 const YAML_RBRACKET: i32 = 93
 const YAML_BACKTICK: i32 = 96
+const YAML_LOWER_N: i32 = 110
 const YAML_LBRACE: i32 = 123
 const YAML_PIPE: i32 = 124
 const YAML_RBRACE: i32 = 125
-
-/** The byte sets the scanners hand `indexOfAny`. */
-const YAML_PLAIN_FLOW_STOPS: string = ":#,[]{}\n\r"
-const YAML_DOUBLE_STOPS: string = '"\\\n\r'
-const YAML_SINGLE_STOPS: string = "'\n\r"
-const YAML_BREAKS: string = "\n\r"
+const YAML_TILDE: i32 = 126
 
 /** The most bytes an implicit key may run before its `:` (YAML 1.2 §7.4.2). */
 const YAML_MAX_KEY_LENGTH: i32 = 1024
@@ -329,6 +327,11 @@ export class YamlOptions {
 export class YamlStream {
   /** The text the stream was parsed from; every offset is into it. */
   source: string
+  /**
+   * The bytes of `source`, which a vector load can read and a string's cannot.
+   * @internal Used by `yamlDecode` and `YamlParser`.
+   */
+  bytes: u8[]
   /** Per node: the first byte of its source, and one past its last. */
   private starts: i32[]
   private ends: i32[]
@@ -469,6 +472,7 @@ export class YamlStream {
    */
   constructor(text: string) {
     this.source = text
+    this.bytes = bytesOf(text)
     const room: i32 = toI32(text.length) / 8 + 16
     this.cap = room
     this.starts = new Array<i32>(room)
@@ -955,8 +959,7 @@ export class YamlStream {
     yamlPut(this.starts, n, start)
     yamlPut(this.ends, n, end)
     yamlPut(this.firsts, n, -1)
-    yamlPut(this.counts, n, 0)
-    yamlPut(this.extras, n, 0)
+    // Its count and extras are still the zeros every array starts and grows with.
     yamlPut(this.props, n, -1)
     yamlPutU8(this.kinds, n, kind)
     yamlPutU8(this.styles, n, style)
@@ -1221,21 +1224,169 @@ const yamlAfterBreak = (text: string, i: i32): i32 => {
   return yamlByte(text, i) === YAML_CR && yamlByte(text, i + 1) === YAML_LF ? i + 2 : i + 1
 }
 
-/**
- * The first break in `text[from, to)`, or `to`. Short of the end of the text
- * the search reads only `[from, to)`, so a caller testing a short range on a
- * long line pays for the range, not the line.
- */
-const yamlLineEnd = (text: string, from: i32, to: i32): i32 => {
-  if (to < toI32(text.length)) {
-    let i: i32 = from
-    while (i < to && !yamlIsBreak(yamlByte(text, i))) {
-      i += 1
-    }
-    return i
+// ---- Vector scans ----------------------------------------------------------------
+//
+// Each reads 16 bytes at a time while 16 are left in the text, then one at a
+// time. The test that 16 are left is written in each loop's condition because
+// it is what proves the load, so a scan holds no bounds check that can fail.
+
+/** The bytes of `text`. */
+const bytesOf = (text: string): u8[] => {
+  const bytes: u8[] = new Array<u8>(toI32(text.length))
+  for (let i: i32 = 0; i < toI32(bytes.length) && i < toI32(text.length); i += 1) {
+    bytes[i] = toU8(toI32(text.charCodeAt(i)))
   }
-  const at: i32 = indexOfAny(text, YAML_BREAKS, from)
-  return at < 0 || at > to ? to : at
+  return bytes
+}
+
+/** The byte of `b` at `i`, or `-1` outside it. */
+const byteOf = (b: u8[], i: i32): i32 => (i >= 0 && i < toI32(b.length) ? toI32(b[i]) : -1)
+
+/** How many bytes `[from, to)` holds: 0 when it is empty, reversed or starts outside the text. */
+const distance = (from: i32, to: i32): i32 => (from >= 0 && to > from ? to - from : 0)
+
+/** Past the spaces at `from`: the first other byte, or the end; `from` itself when it is outside `b`. */
+const skipSpaces = (b: u8[], from: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(b.length) - 16) {
+    const others: i32 = 65535 ^ bitmask(eq(loadU8x16(b, i), splatU8x16(toU8(YAML_SPACE))))
+    if (others !== 0) {
+      return i + (Math.ctz32(others) & 15)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < toI32(b.length) && toI32(b[i]) === YAML_SPACE) {
+    i += 1
+  }
+  return i
+}
+
+/** The first break in `b[from, to)`, or `to`. */
+const breakAt = (b: u8[], from: i32, to: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i < to && i <= toI32(b.length) - 16) {
+    const x: u8x16 = loadU8x16(b, i)
+    const breaks: i32 = bitmask(or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))))
+    if (breaks !== 0) {
+      const at: i32 = i + (Math.ctz32(breaks) & 15)
+      return at < to ? at : to
+    }
+    i += 16
+  }
+  while (i >= 0 && i < to && i < toI32(b.length)) {
+    if (yamlIsBreak(toI32(b[i]))) {
+      return i
+    }
+    i += 1
+  }
+  return to
+}
+
+/**
+ * Whether the byte at `at`, one of a break, `:` and `#`, ends the text of a
+ * block-context line that starts at `start`: a `:` before a blank or a break,
+ * a `#` after a blank.
+ */
+const endsPlain = (b: u8[], at: i32, start: i32): boolean => {
+  const c: i32 = byteOf(b, at)
+  if (c === YAML_COLON) {
+    return at < toI32(b.length) && yamlIsWs(byteOf(b, at + 1))
+  }
+  return c !== YAML_HASH || (at > start && at > 0 && yamlIsBlank(byteOf(b, at - 1)))
+}
+
+/**
+ * Where the text of the block-context line that starts at `start` stops, read
+ * from `from`: at its break, a `:` that ends a key, the `#` of a comment, or
+ * the end of the text.
+ */
+const plainStop = (b: u8[], from: i32, start: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(b.length) - 16) {
+    const x: u8x16 = loadU8x16(b, i)
+    let stops: i32 = bitmask(
+      or(
+        or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))),
+        or(eq(x, splatU8x16(toU8(YAML_COLON))), eq(x, splatU8x16(toU8(YAML_HASH))))
+      )
+    )
+    while (stops > 0) {
+      const at: i32 = i + (Math.ctz32(stops) & 15)
+      if (endsPlain(b, at, start)) {
+        return at
+      }
+      stops = stops & (stops - 1)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < toI32(b.length)) {
+    const c: i32 = toI32(b[i])
+    if ((yamlIsBreak(c) || c === YAML_COLON || c === YAML_HASH) && endsPlain(b, i, start)) {
+      return i
+    }
+    i += 1
+  }
+  return i
+}
+
+/** The first `quote`, `other` or break in `b` from `from`, or its end. */
+const quoteStop = (b: u8[], from: i32, quote: i32, other: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(b.length) - 16) {
+    const x: u8x16 = loadU8x16(b, i)
+    const stops: i32 = bitmask(
+      or(
+        or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))),
+        or(eq(x, splatU8x16(toU8(quote))), eq(x, splatU8x16(toU8(other))))
+      )
+    )
+    if (stops !== 0) {
+      return i + (Math.ctz32(stops) & 15)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < toI32(b.length)) {
+    const c: i32 = toI32(b[i])
+    if (c === quote || c === other || yamlIsBreak(c)) {
+      return i
+    }
+    i += 1
+  }
+  return i
+}
+
+/** The first `:`, `#`, flow indicator or break in `b` from `from`, or its end. */
+const flowStop = (b: u8[], from: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(b.length) - 16) {
+    const x: u8x16 = loadU8x16(b, i)
+    // Bit 5 is all that tells `[` from `{` and `]` from `}`, and no other byte folds onto them.
+    const folded: u8x16 = or(x, splatU8x16(toU8(YAML_SPACE)))
+    const stops: i32 = bitmask(
+      or(
+        or(
+          or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))),
+          or(eq(x, splatU8x16(toU8(YAML_COLON))), eq(x, splatU8x16(toU8(YAML_HASH))))
+        ),
+        or(
+          eq(x, splatU8x16(toU8(YAML_COMMA))),
+          or(eq(folded, splatU8x16(toU8(YAML_LBRACE))), eq(folded, splatU8x16(toU8(YAML_RBRACE))))
+        )
+      )
+    )
+    if (stops !== 0) {
+      return i + (Math.ctz32(stops) & 15)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < toI32(b.length)) {
+    const c: i32 = toI32(b[i])
+    if (yamlIsBreak(c) || c === YAML_COLON || c === YAML_HASH || yamlIsFlowIndicator(c)) {
+      return i
+    }
+    i += 1
+  }
+  return i
 }
 
 // ---- Decoding ------------------------------------------------------------------
@@ -1302,6 +1453,24 @@ class YamlBuffer {
       this.push(yamlByte(text, i))
       i += 1
     }
+  }
+
+  /**
+   * Appends `text[from, to)`, whose bytes are `bytes[from, to)`, in one copy
+   * when the buffer has the room for it.
+   * @internal Called by `yamlDecodeBlock`.
+   */
+  copyLine(text: string, bytes: u8[], from: i32, to: i32): void {
+    const count: i32 = this.count
+    const size: i32 = distance(from, to)
+    if (size > 0 && count >= 0) {
+      if (size <= toI32(this.bytes.length) - count && tryCopyBytes(this.bytes, count, bytes, from, size)) {
+        // The buffer holds both, so the sum fits an `i32`.
+        this.count = toI32(toI64(count) + toI64(size))
+        return
+      }
+    }
+    this.copy(text, from, to)
   }
 
   /**
@@ -1376,7 +1545,10 @@ const yamlDecode = (stream: YamlStream, n: i32): string => {
     return ""
   }
   if (style === YAML_LITERAL || style === YAML_FOLDED) {
-    return yamlDecodeBlock(stream.source, from, to, yamlAt(stream.extras, n), style === YAML_FOLDED)
+    return yamlDecodeBlock(stream, from, to, yamlAt(stream.extras, n), style === YAML_FOLDED)
+  }
+  if (yamlAt(stream.extras, n) === YAML_VERBATIM) {
+    return stream.source.substring(from, to)
   }
   return yamlDecodeFlow(stream.source, from, to, style)
 }
@@ -1403,7 +1575,7 @@ const yamlDecodeFlow = (text: string, from: i32, to: i32, style: i32): string =>
   if (i >= to) {
     return text.substring(from, to)
   }
-  const out: YamlBuffer = new YamlBuffer(from >= 0 && to > from ? to - from : 0)
+  const out: YamlBuffer = new YamlBuffer(distance(from, to))
   out.copy(text, from, i)
   // Blanks the source spelled as escapes are content, and a fold never trims them.
   let floor: i32 = 0
@@ -1611,34 +1783,32 @@ const yamlEscapeValue = (e: i32): i32 => {
  * A block scalar's lines decoded: the content indent dropped from each, a
  * folded scalar's lines joined, and the trailing breaks chomped.
  */
-const yamlDecodeBlock = (text: string, from: i32, to: i32, extras: i32, folded: boolean): string => {
+const yamlDecodeBlock = (stream: YamlStream, from: i32, to: i32, extras: i32, folded: boolean): string => {
+  const { source: text, bytes } = stream
   const indent: i32 = (extras >> 3) - 1
   const explicit: boolean = (extras & 4) !== 0
   const chomp: i32 = extras & 3
-  const out: YamlBuffer = new YamlBuffer(from >= 0 && to > from ? to - from : 0)
+  const out: YamlBuffer = new YamlBuffer(distance(from, to))
   let i: i32 = from
   let seenContent: boolean = false
   let previousMore: boolean = false
   // Breaks since the last content line's text, its own included.
   let pending: i32 = 0
   while (i < to) {
-    let j: i32 = i
-    let column: i32 = 0
-    while (j < to && column < indent && yamlByte(text, j) === YAML_SPACE) {
-      j += 1
-      column += 1
-    }
-    const e: i32 = yamlLineEnd(text, j, to)
+    const past: i32 = skipSpaces(bytes, i)
+    const spaces: i32 = past < to ? past : to
+    const width: i32 = distance(i, spaces)
+    const short: boolean = width < indent
+    // The spaces past the indent are content, so the line's text starts at the first of them.
+    const extra: i32 = indent > 0 ? distance(indent, width) : width
+    const j: i32 = short ? spaces : distance(extra, spaces)
+    const e: i32 = breakAt(bytes, spaces, to)
     const hasBreak: boolean = e < to
     let empty: boolean = j === e
-    if (!empty && (column < indent || (!seenContent && !explicit))) {
+    if (!empty && (short || (!seenContent && !explicit))) {
       // Short of the indent, or before the indent was found: empty when only
       // spaces, as the scanner counts it; a tab makes the first content line.
-      let k: i32 = j
-      while (k < e && yamlByte(text, k) === YAML_SPACE) {
-        k += 1
-      }
-      empty = k === e
+      empty = spaces === e
     }
     if (empty) {
       // Each break counted is a byte of `[from, to)`, so `pending` stays below
@@ -1659,7 +1829,7 @@ const yamlDecodeBlock = (text: string, from: i32, to: i32, extras: i32, folded: 
       } else {
         out.repeat(YAML_LF, pending)
       }
-      out.copy(text, j, e)
+      out.copyLine(text, bytes, j, e)
       seenContent = true
       previousMore = more
       pending = hasBreak ? 1 : 0
@@ -1972,6 +2142,11 @@ class YamlParser {
   /** @internal Used by `parseYamlWith`. */
   stream: YamlStream
   private text: string
+  /** The bytes of `text`, for the vector scans. */
+  private bytes: u8[]
+  /** The start of the last line `lineStop` read, and where its text stopped. */
+  private stopFrom: i32 = -1
+  private stopAt: i32 = -1
   /**
    * The latest node each anchor name of this document was given to, or
    * `YAML_NONE` while its first is still being read, so an alias to it is recursive.
@@ -2031,6 +2206,7 @@ class YamlParser {
   constructor(text: string, options: YamlOptions) {
     this.stream = new YamlStream(text)
     this.text = text
+    this.bytes = this.stream.bytes
     this.anchors = new Map<string, i32>()
     this.tagPrefixes = new Map<string, string>()
     this.scratch = []
@@ -2106,12 +2282,12 @@ class YamlParser {
 
   /** Whether `[from, to)` holds a line break. */
   private crossesLine(from: i32, to: i32): boolean {
-    return from < to && yamlLineEnd(this.text, from, to) < to
+    return from < to && breakAt(this.bytes, from, to) < to
   }
 
   /** The start of the line after the one `from` is on, or the end of the text. */
   private nextLineStart(from: i32): i32 {
-    const e: i32 = yamlLineEnd(this.text, from, this.len)
+    const e: i32 = breakAt(this.bytes, from, this.len)
     return e >= this.len ? this.len : yamlAfterBreak(this.text, e)
   }
 
@@ -2203,10 +2379,7 @@ class YamlParser {
     let p: i32 = this.pos
     // A negative `p` reads -1, which ends the scan as the end of the text does.
     while (p >= 0 && p < this.len) {
-      let i: i32 = p
-      while (i < this.len && this.at(i) === YAML_SPACE) {
-        i += 1
-      }
+      const i: i32 = skipSpaces(this.bytes, p)
       const c: i32 = this.at(i)
       if (c < 0) {
         break
@@ -2231,14 +2404,14 @@ class YamlParser {
           p = this.nextLineStart(j)
           continue
         }
-        if (i - p < minIndent && this.tabReportedAt !== p) {
+        if (distance(p, i) < minIndent && this.tabReportedAt !== p) {
           this.error(YAML_ERR_TAB_INDENT, "Tabs cannot be used for indentation", i, j)
           this.tabReportedAt = p
         }
-        this.setLine(p, j - p, j)
+        this.setLine(p, distance(p, j), j)
         return
       }
-      this.setLine(p, i - p, i)
+      this.setLine(p, distance(p, i), i)
       return
     }
     this.pos = this.len
@@ -2266,10 +2439,7 @@ class YamlParser {
 
   /** Steps past the spaces after an indicator, reporting a tab that indents a compact node. */
   private skipIndicatorSeparation(): void {
-    let p: i32 = this.pos
-    while (p < this.len && this.at(p) === YAML_SPACE) {
-      p += 1
-    }
+    const p: i32 = skipSpaces(this.bytes, this.pos)
     this.pos = p
     if (this.at(p) !== YAML_TAB) {
       return
@@ -2294,7 +2464,7 @@ class YamlParser {
     if (!this.keepComments || hash < this.commentWatermark) {
       return
     }
-    const end: i32 = yamlLineEnd(this.text, hash, this.len)
+    const end: i32 = breakAt(this.bytes, hash, this.len)
     this.commentWatermark = end
     this.stream.commentStarts.push(hash)
     this.stream.commentEnds.push(end)
@@ -2712,12 +2882,9 @@ class YamlParser {
     if (lineStart < 0) {
       return false
     }
-    let i: i32 = lineStart
-    while (i < this.len && this.at(i) === YAML_SPACE) {
-      i += 1
-    }
+    const i: i32 = skipSpaces(this.bytes, lineStart)
     const c: i32 = this.at(i)
-    if (c < 0 || yamlIsBreak(c) || i - lineStart > parentIndent) {
+    if (c < 0 || yamlIsBreak(c) || distance(lineStart, i) > parentIndent) {
       return false
     }
     this.flowIndentReported = true
@@ -2743,9 +2910,8 @@ class YamlParser {
     // No break, escape or doubled quote met: the span is the body.
     let verbatim: boolean = true
     while (i < this.len) {
-      const at: i32 = toI32(indexOfAny(this.text, single ? YAML_SINGLE_STOPS : YAML_DOUBLE_STOPS, i))
-      // A byte found is inside the text, so the second test never fires.
-      if (at < 0 || at >= this.len) {
+      const at: i32 = quoteStop(this.bytes, i, quote, single ? YAML_SQUOTE : YAML_BACKSLASH)
+      if (at >= this.len) {
         i = this.len
         break
       }
@@ -2948,18 +3114,6 @@ class YamlParser {
     )
   }
 
-  /** The first `:` in `[from, end)` that a blank or the end follows, or `-1`. */
-  private plainColonAt(from: i32, end: i32): i32 {
-    let i: i32 = from
-    while (i < end) {
-      if (this.at(i) === YAML_COLON && (i + 1 >= end || yamlIsBlank(this.at(i + 1)))) {
-        return i
-      }
-      i += 1
-    }
-    return -1
-  }
-
   /** Reports the `: ` at `at` inside a plain scalar. */
   private reportPlainColon(at: i32): void {
     // Callers found the `:` at `at`, so it is inside the text and this never returns.
@@ -2986,22 +3140,19 @@ class YamlParser {
   /** Reads a block-context plain scalar at the cursor, with its continuation lines. */
   private scanPlainScalar(parentIndent: i32): i32 {
     const start: i32 = this.pos
-    let valueEnd: i32 = this.plainLineEnd(start)
-    // The first line's end: a scalar that stops there has no break in its span.
-    const firstEnd: i32 = valueEnd
+    let stop: i32 = this.lineStop(start)
     let colonReported: boolean = false
-    const firstColon: i32 = this.plainColonAt(start, valueEnd)
-    if (firstColon >= 0) {
-      this.reportPlainColon(firstColon)
+    if (this.at(stop) === YAML_COLON) {
+      this.reportPlainColon(stop)
       colonReported = true
     }
-    let scan: i32 = this.nextLineStart(valueEnd)
+    let valueEnd: i32 = colonReported ? this.plainLineEnd(start) : this.trimEnd(start, stop)
+    // The first line's end: a scalar that stops there has no break in its span.
+    const firstEnd: i32 = valueEnd
+    let scan: i32 = this.nextLineStart(stop)
     // A negative `scan` reads -1, which ends the scalar as the end of the text does.
     while (scan >= 0 && scan < this.len) {
-      let i: i32 = scan
-      while (i < this.len && this.at(i) === YAML_SPACE) {
-        i += 1
-      }
+      const i: i32 = skipSpaces(this.bytes, scan)
       const c: i32 = this.at(i)
       // A line of blanks is an empty line, tabs included, though a tab cannot indent.
       let blank: i32 = i
@@ -3015,7 +3166,7 @@ class YamlParser {
       if (this.at(blank) < 0) {
         break
       }
-      const indent: i32 = i - scan
+      const indent: i32 = distance(scan, i)
       if (indent <= parentIndent || c === YAML_HASH) {
         break
       }
@@ -3025,25 +3176,20 @@ class YamlParser {
       if (indent === 0 && this.isDocMarker(i)) {
         break
       }
-      const lineEnd: i32 = this.plainLineEnd(i)
-      if (!colonReported) {
-        const colon: i32 = this.plainColonAt(i, lineEnd)
-        if (colon >= 0) {
-          this.reportPlainColon(colon)
+      stop = plainStop(this.bytes, i, i)
+      if (this.at(stop) === YAML_COLON) {
+        if (!colonReported) {
+          this.reportPlainColon(stop)
           colonReported = true
         }
+        valueEnd = this.plainLineEnd(i)
+      } else {
+        valueEnd = this.trimEnd(i, stop)
       }
-      valueEnd = lineEnd
-      scan = this.nextLineStart(lineEnd)
+      scan = this.nextLineStart(stop)
     }
     this.pos = valueEnd
-    const node: i32 = this.stream.newNode(YAML_SCALAR, YAML_PLAIN, start, valueEnd)
-    yamlPut(this.stream.firsts, node, start)
-    yamlPut(this.stream.counts, node, valueEnd)
-    if (valueEnd === firstEnd) {
-      yamlPut(this.stream.extras, node, YAML_VERBATIM)
-    }
-    return node
+    return this.plainNode(start, valueEnd, valueEnd === firstEnd)
   }
 
   /** Reports anything but a comment after a block scalar's header. */
@@ -3119,12 +3265,9 @@ class YamlParser {
       if (lineStart < 0) {
         break
       }
-      let i: i32 = lineStart
-      while (i < this.len && this.at(i) === YAML_SPACE) {
-        i += 1
-      }
+      const i: i32 = skipSpaces(this.bytes, lineStart)
       const c: i32 = this.at(i)
-      const indent: i32 = i - lineStart
+      const indent: i32 = distance(lineStart, i)
       // A tab read is inside the text.
       if (
         c === YAML_TAB &&
@@ -3161,7 +3304,7 @@ class YamlParser {
         break
       }
       // The bytes from the content's indent to `i` are spaces, so the line ends where it would from there.
-      const lineEnd: i32 = yamlLineEnd(this.text, i, this.len)
+      const lineEnd: i32 = breakAt(this.bytes, i, this.len)
       valueEnd = lineEnd
       this.pos = this.nextLineStart(lineEnd)
     }
@@ -3288,9 +3431,14 @@ class YamlParser {
    */
   private quotedKeyEnd(from: i32, stopAtBreak: boolean): i32 {
     const quote: i32 = this.at(from)
-    // The callers found the quote at `from`, so `open` is always `from + 1`.
+    // The callers found the quote at `from`, so `i` starts at `from + 1`.
     let i: i32 = from < this.len ? from + 1 : from
+    const partner: i32 = quote === YAML_DQUOTE ? YAML_BACKSLASH : quote
     while (i < this.len) {
+      i = quoteStop(this.bytes, i, quote, partner)
+      if (i >= this.len) {
+        break
+      }
       const q: i32 = this.at(i)
       if (stopAtBreak && yamlIsBreak(q)) {
         return -1
@@ -3303,7 +3451,7 @@ class YamlParser {
           return next
         }
       } else {
-        i = quote === YAML_DQUOTE && q === YAML_BACKSLASH && next < this.len ? next + 1 : next
+        i = q === YAML_BACKSLASH && next < this.len ? next + 1 : next
       }
     }
     return this.len
@@ -3355,20 +3503,20 @@ class YamlParser {
     } else if (first === YAML_SQUOTE || first === YAML_DQUOTE) {
       i = this.quotedKeyEnd(from, false)
     }
-    while (i < this.len) {
-      const c: i32 = this.at(i)
-      if (yamlIsBreak(c)) {
-        return -1
-      }
-      if (c === YAML_HASH && i > from && yamlIsBlank(this.before(i))) {
-        return -1
-      }
-      if (c === YAML_COLON && yamlIsWs(this.at(i + 1))) {
-        return i
-      }
-      i += 1
+    const stop: i32 = i === from ? this.lineStop(from) : plainStop(this.bytes, i, from)
+    return this.at(stop) === YAML_COLON ? stop : -1
+  }
+
+  /**
+   * `plainStop` for the line that starts at `from`, kept so that a line
+   * `findKeyColon` finds no key on is not read again as a plain scalar.
+   */
+  private lineStop(from: i32): i32 {
+    if (this.stopFrom !== from) {
+      this.stopFrom = from
+      this.stopAt = plainStop(this.bytes, from, from)
     }
-    return -1
+    return this.stopAt
   }
 
   /** Whether the rest of the line from `from` is blank or a comment. */
@@ -3409,10 +3557,7 @@ class YamlParser {
     if (lineStart < 0) {
       return
     }
-    let i: i32 = lineStart
-    while (i < this.len && this.at(i) === YAML_SPACE) {
-      i += 1
-    }
+    const i: i32 = skipSpaces(this.bytes, lineStart)
     let c: i32 = this.at(i)
     if (c === YAML_TAB) {
       let j: i32 = i
@@ -3427,7 +3572,7 @@ class YamlParser {
     if (c < 0 || yamlIsBreak(c) || c === YAML_HASH) {
       return
     }
-    const indent: i32 = i - lineStart
+    const indent: i32 = distance(lineStart, i)
     if (indent > this.flowIndent) {
       return
     }
@@ -3446,23 +3591,29 @@ class YamlParser {
   /** Skips blanks, breaks and comments inside a flow collection. */
   private skipFlowWs(): void {
     let p: i32 = this.pos
+    const first: i32 = this.at(p)
+    if (first > YAML_SPACE && first !== YAML_HASH) {
+      return
+    }
     while (p < this.len) {
       const c: i32 = this.at(p)
       if (yamlIsBlank(c)) {
         p += 1
       } else if (yamlIsBreak(c)) {
         p = yamlAfterBreak(this.text, p)
-        const d: i32 = this.at(p)
-        if ((d === YAML_DASH || d === YAML_DOT) && this.isDocMarker(p)) {
+        // An indented line holds no marker, so only one with no spaces is asked.
+        const text: i32 = skipSpaces(this.bytes, p)
+        if (text === p && this.isDocMarker(p)) {
           this.error(
             YAML_ERR_UNEXPECTED_CONTENT,
             "A document marker cannot appear inside a flow collection",
             p,
             this.markerEnd(p)
           )
-        } else if (!this.flowIndentReported) {
+        } else if (!this.flowIndentReported && p >= 0 && text >= p && text - p <= this.flowIndent) {
           this.checkFlowIndent(p)
         }
+        p = text
       } else if (c === YAML_HASH) {
         if (p > 0 && !yamlIsWs(this.at(p - 1))) {
           this.error(
@@ -3474,7 +3625,7 @@ class YamlParser {
         } else {
           this.recordComment(p)
         }
-        p = yamlLineEnd(this.text, p, this.len)
+        p = breakAt(this.bytes, p, this.len)
       } else {
         break
       }
@@ -3492,9 +3643,8 @@ class YamlParser {
   private flowPlainLineEnd(from: i32, lineStart: i32): i32 {
     let i: i32 = from
     while (i < this.len) {
-      const hit: i32 = toI32(indexOfAny(this.text, YAML_PLAIN_FLOW_STOPS, i))
-      // `indexOfAny` answers a byte inside the text or -1, so `hit >= this.len` never holds.
-      if (hit < 0 || hit >= this.len) {
+      const hit: i32 = flowStop(this.bytes, i)
+      if (hit >= this.len) {
         return this.len
       }
       const c: i32 = this.at(hit)
@@ -3503,7 +3653,7 @@ class YamlParser {
           return hit
         }
       } else if (c === YAML_HASH) {
-        if (hit > lineStart && yamlIsBlank(this.at(hit - 1))) {
+        if (hit > lineStart && yamlIsBlank(this.before(hit))) {
           return hit
         }
       } else {
@@ -3519,11 +3669,10 @@ class YamlParser {
     const start: i32 = this.pos
     const i: i32 = this.flowPlainLineEnd(start, start)
     let valueEnd: i32 = this.trimEnd(start, i)
+    const firstEnd: i32 = valueEnd
     if (!yamlIsBreak(this.at(i))) {
       this.pos = i
-      const one: i32 = this.plainNode(start, valueEnd)
-      yamlPut(this.stream.extras, one, YAML_VERBATIM)
-      return one
+      return this.plainNode(start, valueEnd, true)
     }
     let scan: i32 = yamlAfterBreak(this.text, i)
     while (true) {
@@ -3555,20 +3704,23 @@ class YamlParser {
       valueEnd = this.trimEnd(j, lineEnd)
       if (!yamlIsBreak(this.at(lineEnd))) {
         this.pos = lineEnd
-        return this.plainNode(start, valueEnd)
+        return this.plainNode(start, valueEnd, valueEnd === firstEnd)
       }
       scan = yamlAfterBreak(this.text, lineEnd)
     }
     this.pos = valueEnd
-    return this.plainNode(start, valueEnd)
+    return this.plainNode(start, valueEnd, valueEnd === firstEnd)
   }
 
-  /** A plain scalar node over `[start, end)`. */
-  private plainNode(start: i32, end: i32): i32 {
+  /** A plain scalar node over `[start, end)`, which is its text as it stands when it is `oneLine`. */
+  private plainNode(start: i32, end: i32, oneLine: boolean): i32 {
     const stream: YamlStream = this.stream
     const node: i32 = stream.newNode(YAML_SCALAR, YAML_PLAIN, start, end)
     yamlPut(stream.firsts, node, start)
     yamlPut(stream.counts, node, end)
+    if (oneLine) {
+      yamlPut(stream.extras, node, YAML_VERBATIM)
+    }
     return node
   }
 
@@ -3880,7 +4032,8 @@ class YamlParser {
     const pair: i32 = stream.newNode(YAML_PAIR, YAML_PLAIN, stream.start(key), end)
     yamlPut(stream.firsts, pair, key)
     yamlPut(stream.counts, pair, value)
-    if (this.isMergeKey(key)) {
+    // The byte is asked first because every pair comes here and few are merges.
+    if (this.at(stream.start(key)) === YAML_LT && this.isMergeKey(key)) {
       this.checkMerge(key, value)
     }
     return pair
@@ -4007,6 +4160,52 @@ class YamlParser {
     return yamlSameBytes(this.text, stream.start(a), stream.end(a), stream.start(b), stream.end(b))
   }
 
+  /**
+   * Whether `node` is a scalar without an anchor or a tag whose body is its
+   * source span. A block scalar's `extras` can hold the same number, so its
+   * style is asked too.
+   */
+  private isSpan(node: i32): boolean {
+    const stream: YamlStream = this.stream
+    return (
+      yamlAt(stream.extras, node) === YAML_VERBATIM &&
+      yamlAt(stream.props, node) < 0 &&
+      stream.kind(node) === YAML_SCALAR &&
+      stream.style(node) < YAML_LITERAL
+    )
+  }
+
+  /**
+   * Whether `key` is an `isSpan` whose text is that span, and so equals no
+   * other span's text unless their bytes are the same. Leaves out a key that is
+   * empty, or as short as `~`, `null` and `<<` and starts as they do: a null's
+   * text is `""`, and a merge key is compared with nothing.
+   */
+  private isSpanKey(key: i32): boolean {
+    if (!this.isSpan(key)) {
+      return false
+    }
+    const from: i32 = yamlAt(this.stream.firsts, key)
+    const size: i32 = distance(from, yamlAt(this.stream.counts, key))
+    if (size > 4) {
+      return true
+    }
+    const c: i32 = this.at(from)
+    return size > 0 && c !== YAML_TILDE && c !== YAML_LT && c !== YAML_UPPER_N && c !== YAML_LOWER_N
+  }
+
+  /** Whether the bodies of `a` and `b` are the same bytes. */
+  private sameKeySpans(a: i32, b: i32): boolean {
+    const stream: YamlStream = this.stream
+    return yamlSameBytes(
+      this.text,
+      yamlAt(stream.firsts, a),
+      yamlAt(stream.counts, a),
+      yamlAt(stream.firsts, b),
+      yamlAt(stream.counts, b)
+    )
+  }
+
   /** Whether the text of `key` is not its own source: an alias or a collection. */
   private isSpelledKey(key: i32): boolean {
     const kind: i32 = this.stream.kind(key)
@@ -4058,11 +4257,13 @@ class YamlParser {
     }
     if (set < 0 && !spelled && top - base < YAML_PAIRWISE_KEYS) {
       let decoded: boolean = false
+      const span: boolean = this.isSpanKey(key)
       let i: i32 = base
       while (i < this.scratchTop) {
         const other: i32 = stream.key(yamlAt(this.scratch, i))
-        let same: boolean = this.sameKeyBytes(other, key)
-        if (!same && this.isUnheldKey(other)) {
+        const spans: boolean = span && this.isSpan(other)
+        let same: boolean = spans ? this.sameKeySpans(other, key) : this.sameKeyBytes(other, key)
+        if (!same && !spans && this.isUnheldKey(other)) {
           if (!decoded) {
             text = yamlKeyText(stream, key)
             decoded = true
@@ -4821,7 +5022,7 @@ class YamlParser {
       if (this.plainStartClass(c) !== 0) {
         this.reportBadPlainStart(from, false)
       }
-      return this.plainNode(from, this.trimEnd(from, colon))
+      return this.plainNode(from, this.trimEnd(from, colon), true)
     }
     if (this.pos < colon) {
       this.checkKeyGap(colon)
@@ -5268,7 +5469,7 @@ class YamlPathWalker {
       stream.kind(key) === YAML_SCALAR &&
       stream.style(key) === YAML_PLAIN &&
       stream.tag(key) === "" &&
-      yamlLineEnd(stream.source, start, end) === end &&
+      breakAt(stream.bytes, start, end) === end &&
       stream.type(key) !== YAML_NULL
     ) {
       return yamlIsWord(stream.source, start, end, step)

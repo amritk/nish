@@ -10871,3 +10871,63 @@ mixer and the sounds it plays.
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `b7bcd356` builds, before the
 module existed.
+
+<!-- yaml-compare:begin -->
+## YAML: what the vector scans of `nish/yaml` gain
+
+`nish/yaml` now looks for the end of a run of spaces, a line, a plain scalar and
+a quoted one 16 bytes at a time (#1946). These tables set that parser beside the
+one before it, and beside [`@amritk/yaml`](https://github.com/amritk/mjst/tree/main/packages/yaml),
+a YAML parser written in TypeScript, under Node and Bun. The target was twice
+the speed of `@amritk/yaml` on every row, and one row misses it.
+
+`parse` parses every document of a stream. `walk` parses, then visits every node
+and reads every scalar's text. The five streams and what is timed are described
+in [`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md#yaml-against-amritkyaml), and the
+checksums of all three parsers agree on each.
+
+Measured on 2026-12-31 with
+`node bench/yaml-compare/run.mjs --rounds 20 --mb 32 --base <nish>`: 20
+interleaved rounds, 32 MB of input a run, on an `Intel(R) Xeon(R) Processor @
+2.10GHz` with 4 logical cores, Linux, Node v22.24.0 and Bun 1.4.5. A figure is
+milliseconds for one pass over the stream. The bench code is the squash commit
+on `main` that adds this section, on top of `main` at `118895ce6`, whose parser
+is the "before" column. A spread is the interquartile range of the rounds as a
+share of their median. The noise band is the gap between the medians of the
+"before" binary and a byte-identical copy of it in the same rounds.
+
+| fixture | workload | `nish/yaml`, median | spread | before, median | spread | before / after | noise band |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `openapi.yaml` | parse | 43.9 ms | 4.9% | 74.9 ms | 22.3% | 1.71x | 1.5% |
+| `openapi.yaml` | walk | 57.6 ms | 16.1% | 95.5 ms | 15.7% | 1.66x | 0.2% |
+| `cert-manager.yaml` | parse | 2.335 ms | 10.5% | 3.538 ms | 34.3% | 1.52x | 3.2% |
+| `cert-manager.yaml` | walk | 3.116 ms | 5.9% | 5.404 ms | 26.7% | 1.73x | 6.6% |
+| `citm_catalog.json` | parse | 5.259 ms | 3.3% | 8.897 ms | 12.4% | 1.69x | 0.9% |
+| `citm_catalog.json` | walk | 6.179 ms | 13.2% | 10.6 ms | 44.8% | 1.72x | 6.7% |
+| `deno-ci.yml` | parse | 1.147 ms | 5.3% | 1.688 ms | 40.0% | 1.47x | 2.2% |
+| `deno-ci.yml` | walk | 1.802 ms | 6.1% | 2.692 ms | 20.8% | 1.49x | 4.5% |
+| `airflow-compose.yaml` | parse | 0.041 ms | 5.1% | 0.062 ms | 32.2% | 1.52x | 2.7% |
+| `airflow-compose.yaml` | walk | 0.051 ms | 14.1% | 0.079 ms | 20.1% | 1.54x | 0.6% |
+
+The smallest gain is 1.47x, on `deno-ci.yml` `parse`. The band understates the noise: in an earlier run of 20 rounds with
+the same parser on both sides, nine rows differed by up to 5 % and
+`airflow-compose.yaml` `walk` by 10 %. Every gain above is well past that.
+
+| fixture | workload | Node, median | spread | Bun, median | spread | `nish/yaml` against the faster |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `openapi.yaml` | parse | 202.7 ms | 6.5% | 134.0 ms | 8.4% | 3.06x (Bun) |
+| `openapi.yaml` | walk | 220.2 ms | 7.2% | 154.1 ms | 8.4% | 2.67x (Bun) |
+| `cert-manager.yaml` | parse | 6.753 ms | 10.9% | 7.436 ms | 9.0% | 2.89x (Node) |
+| `cert-manager.yaml` | walk | 7.725 ms | 11.3% | 7.826 ms | 6.4% | 2.48x (Node) |
+| `citm_catalog.json` | parse | 26.4 ms | 6.0% | 15.7 ms | 7.3% | 2.99x (Bun) |
+| `citm_catalog.json` | walk | 29.4 ms | 10.1% | 17.9 ms | 8.6% | 2.90x (Bun) |
+| `deno-ci.yml` | parse | 3.609 ms | 5.8% | 4.115 ms | 7.2% | 3.15x (Node) |
+| `deno-ci.yml` | walk | 4.319 ms | 8.4% | 4.373 ms | 7.9% | 2.40x (Node) |
+| `airflow-compose.yaml` | parse | 0.094 ms | 7.8% | 0.156 ms | 12.0% | 2.29x (Node) |
+| `airflow-compose.yaml` | walk | 0.098 ms | 2.1% | 0.156 ms | 9.6% | 1.91x (Node) |
+
+`nish/yaml` is at least 2.29x as fast as the faster of the two runtimes on nine
+rows. On `airflow-compose.yaml` `walk` it is 1.91x as fast as `@amritk/yaml`
+under Node, so **the target of 2x is not met on that row**. Before
+the scans, `nish/yaml` was 1.27x as fast there in the earlier run.
+<!-- yaml-compare:end -->
