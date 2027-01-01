@@ -373,7 +373,7 @@ class HeaderScan {
  * a space before it.
  */
 const readCommand = (args: CImportArgs, triple: string, words: string): string[] => {
-  const argv = `clang --target=${triple}${words}`.split(" ")
+  const argv = splitByte(`clang --target=${triple}${words}`, 32)
   if (argv.length > 0) {
     // Set apart from the split: `CC` may be a path that holds a space.
     argv[0] = importCompiler()
@@ -636,10 +636,10 @@ const proofForms = (triple: string): string[] => {
   let every = "-pthread -fstack-protector-strong"
   let arch = ""
   if (triple.startsWith("x86_64")) {
-    every += " -fcf-protection=full"
+    every = `${every} -fcf-protection=full`
     arch = " -march=x86-64-v3"
   } else if (triple.startsWith("aarch64") || triple.startsWith("arm64")) {
-    every += ` -mbranch-protection=${triple.indexOf("android") >= 0 ? "pac-ret" : "standard"}`
+    every = `${every} -mbranch-protection=${triple.indexOf("android") >= 0 ? "pac-ret" : "standard"}`
   }
   const release = `${every} -DNDEBUG -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -fno-asynchronous-unwind-tables -fno-unwind-tables`
   return [
