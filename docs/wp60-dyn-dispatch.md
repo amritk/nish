@@ -1484,6 +1484,10 @@ holds: peak RSS is the hand program's within 0.2% and flat at 1x, 10x and 100x,
 over an array of 1,048,576 objects, and valgrind and `NISH_ASAN` find no leak in
 the 1x program.
 
+A second nine-round run of the same programs on the same core missed 8 of the 10:
+same K=4 came in at 0.997x and periodic K=4 at 1.008x, and the worst case was
+periodic K=8 again, at 2.248x. Its bands were ±2.3% and ±5.6%.
+
 §11's remaining form was measured next: a thin pointer over classes that
 already start with a discriminated union's tag, so nothing is packed or
 unpacked. It needs no compiler change (`FORM=thin run.sh`). Same
