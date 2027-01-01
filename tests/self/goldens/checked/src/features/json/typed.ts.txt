@@ -4813,33 +4813,39 @@ function checkJsonDefaults(ctx: CheckContext, info: StructInfo): void -> @checkJ
   callee +15:21 jsonDefaultProblem -> @jsonDefaultProblem
   callee +17:7 jsonBadDefault -> @jsonBadDefault
   callee +26:7 CheckContext.error -> @CheckContext.error
+function jsonClassBuilt(ctx: CheckContext, value: Node): StructInfo | null -> @jsonClassBuilt
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.struct nish_panic_index
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer value: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 CheckedProgram.struct -> @CheckedProgram.struct
 function jsonNoRowDefault(ctx: CheckContext, field: FieldInfo): string -> @jsonNoRowDefault
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonResetProblem
-  calls: CheckedProgram.struct jsonResetProblem nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=jsonResetProblem#0
+  calls: jsonClassBuilt jsonResetProblem nish_panic_index nish_str_concat
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=jsonClassBuilt#0 jsonResetProblem#0
   pointer field: size=168 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 init: Node | null (const)
-  local +4:9 name: string (const)
-  local +9:9 made: StructInfo | null (const)
-  callee +9:35 CheckedProgram.struct -> @CheckedProgram.struct
-  local +13:9 path: string[] (const)
-  callee +14:10 jsonResetProblem -> @jsonResetProblem
+  local +8:9 made: StructInfo | null (const)
+  callee +8:16 jsonClassBuilt -> @jsonClassBuilt
+  local +12:9 path: string[] (const)
+  callee +13:10 jsonResetProblem -> @jsonResetProblem
 function jsonDefaultProblem(ctx: CheckContext, type: i32, value: Node, path: string[], rawToo: boolean): string -> @jsonDefaultProblem
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonResetProblem
   escaping: rawToo type
-  calls: CheckedProgram.struct TypeTable.isArray TypeTable.isNullable jsonMapOf jsonResetProblem nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=jsonResetProblem#0
-  pointer value: size=40 writesThrough=false captured=false
+  calls: TypeTable.isArray TypeTable.isNullable jsonClassBuilt jsonMapOf jsonResetProblem nish_panic_index nish_str_eq
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=jsonClassBuilt#0 jsonResetProblem#0
+  pointer value: size=40 writesThrough=false captured=false passedTo=jsonClassBuilt#1
   pointer path: size=0 writesThrough=true captured=false passedTo=jsonResetProblem#2
   stackSites=0 stackLocals=0
   callee +0:43 TypeTable.isArray -> @TypeTable.isArray
   callee +0:71 TypeTable.isNullable -> @TypeTable.isNullable
   callee +12:12 jsonMapOf -> @jsonMapOf
   local +14:9 made: StructInfo | null (const)
-  callee +14:35 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +14:16 jsonClassBuilt -> @jsonClassBuilt
   callee +18:10 jsonResetProblem -> @jsonResetProblem
 function jsonResetProblem(ctx: CheckContext, cls: StructInfo, path: string[], rawToo: boolean): string -> @jsonResetProblem
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
