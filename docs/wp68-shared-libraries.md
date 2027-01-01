@@ -1311,6 +1311,10 @@ One copy is left inside the molecule. The byte loop of `putJsonBytes` has
 `putJsonEscape`'s body written out, because a call there makes a window of 15
 bytes 5 to 12% slower.
 
+The molecule is the first module that `nish/json` reaches through a `../`
+import, and Node does not add the `.ts`. `runtime/nish.mjs` now does, for a
+`../` import made by a file in `std/` and for no other.
+
 ### The escape alone
 
 `bench/wp68-json-escape.ts`, 12 interleaved runs, under `taskset -c 2` on an

@@ -359,8 +359,9 @@ provide("arena", shim.arena);
 // The standard library. A program imports it as `nish/<module>`, which the
 // compiler resolves to `std/<module>.ts` beside itself; this does the same for
 // Node, relative to this file rather than to the program, so the same
-// specifier works from any directory. Only the `nish/` package is answered
-// here, and every other specifier goes to Node as it was written.
+// specifier works from any directory. Only the `nish/` package and a `../` import
+// made by a file in `std/` are answered here, and every other specifier goes to
+// Node as it was written.
 //
 // `nish:secret` is answered here as well, because the standard library imports
 // it (`std/crypto/p256.ts` and its neighbours): its names are
@@ -466,6 +467,7 @@ export const free = (r) => {
 `;
 const TERM_EXPORTS = ["readStdin", "waitStdin", "isTerminal", "terminalSize", "setRawMode", "setTerminalRestore"];
 const termSource = TERM_EXPORTS.map((name) => `export const ${name} = globalThis.${name};`).join("\n");
+const STD_URL = new URL("../std/", import.meta.url).href;
 registerHooks({
   resolve: (specifier, context, next) => {
     if (specifier === "nish:secret") {
@@ -485,6 +487,11 @@ registerHooks({
     }
     if (specifier === "nish:term") {
       return { url: `data:text/javascript,${encodeURIComponent(termSource)}`, shortCircuit: true };
+    }
+    // An atom or a molecule names a module of the library relatively and without
+    // the extension, as the compiler resolves it.
+    if (specifier.startsWith("../") && !specifier.endsWith(".ts") && context.parentURL?.startsWith(STD_URL)) {
+      return next(new URL(`${specifier}.ts`, context.parentURL).href, context);
     }
     return specifier.startsWith("nish/")
       ? next(new URL(`../std/${specifier.slice("nish/".length)}.ts`, import.meta.url).href, context)
