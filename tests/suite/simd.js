@@ -290,6 +290,56 @@ export const simdSections = () => {
           new RegExp(`cases agree across ${wantPath};`).test(aesSaid),
           aesSaid
         )
+
+        // What the kernels leave below the stack pointer. tests/simd/aes-dead-stack.c runs
+        // each one over the same painted stack under two keys and counts the bytes it left
+        // that changed with the key, which finds a residue wherever the compiler put it: in
+        // the linked program, after `-flto`, where the assembly check further down reads
+        // one object. It runs at every level `scripts/build.sh` links a native program at,
+        // for each `--cpu` this machine can execute. The twin with the kernels' wipes
+        // removed must report a residue, or the count is not reading the stack.
+        const runtimeDir = path.join(root, "runtime")
+        const aesPath = path.join(runtimeDir, "runtime-aes.c")
+        const cpuHas = (...names) => names.every((name) => features.has(name))
+        const v3 = process.arch === "x64" && cpuHas("avx2", "bmi1", "bmi2", "fma", "f16c", "movbe", "abm")
+        const v4 = v3 && cpuHas("avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl")
+        const marches = [
+          "",
+          ...(v3 ? ["x86-64-v3", "haswell"] : []),
+          ...(v3 && cpuHas("vaes", "vpclmulqdq", "sha_ni") ? ["znver3"] : []),
+          ...(v4 ? ["x86-64-v4"] : []),
+        ]
+        const deadStack = (kernels, level, march, name) => {
+          const exe = path.join(simdDir, `aes-dead-stack-${name}`)
+          const flags = [level, "-flto", "-fuse-ld=lld", "-I", runtimeDir, kernels]
+          const cc = build(
+            march === "" ? flags : [...flags, `-march=${march}`],
+            exe,
+            "tests/simd/aes-dead-stack.c"
+          )
+          return cc.status === 0 ? String(native(exe).stdout ?? "").trim() : String(cc.stderr)
+        }
+        for (const level of ["-Oz", "-O2", "-O3"]) {
+          for (const march of marches) {
+            const on = march === "" ? process.arch : march
+            const said = deadStack(aesPath, level, march, `${level.slice(1)}-${on}`)
+            check(
+              `simd: the AES-GCM kernels leave no byte of the key, the keystream or a power of H on the stack (linked ${level} -flto, ${on})`,
+              said === "aes-dead-stack: schedule 0 block 0 ctr 0 ghash 0",
+              said
+            )
+          }
+        }
+        const unwiped = path.join(simdDir, "runtime-aes-unwiped.c")
+        const aesText = fs.readFileSync(aesPath, "utf8")
+        const noWipes = aesText.replace(/^ +nish_aes_wipe16\(.*\);$/gm, "")
+        fs.writeFileSync(unwiped, `#pragma clang diagnostic ignored "-Wunused-function"\n${noWipes}`)
+        const residue = deadStack(unwiped, "-O2", "", "unwiped")
+        check(
+          "simd: aes-dead-stack reports the keystream once the kernels' wipes are removed",
+          noWipes !== aesText && /ctr [1-9]/.test(residue),
+          residue
+        )
       }
 
       // runtime/runtime-sha256.c runs SHA-256's block on SHA-NI or the ARMv8 SHA-256
@@ -1129,15 +1179,17 @@ export const simdSections = () => {
     // runtime/runtime-aes.c's four kernels end with `nish_aes_clear`, which zeroes every vector
     // register the caller does not keep and every caller-saved general one, so no round key, H
     // power or keystream block outlives the call in a register (docs/security/crypto-aead.md,
-    // AEAD-4). Here each kernel's `clang -O2` assembly, on x86-64, x86-64 at x86-64-v3 and
-    // aarch64, must leave through the clear: every `ret`, and every tail jump, follows only the
+    // AEAD-4). Here each kernel's assembly, at every level a profile compiles it at (`-Oz` by
+    // default, `-O2`, and `-O3` under `--profile speed`) on x86-64, x86-64-v3, x86-64-v4 and
+    // aarch64, and at `-O3` on haswell and znver3, must leave through the clear: every `ret`, and every tail jump, follows only the
     // epilogue (pops, the stack pointer, `vzeroupper`) back to a run of zeroing idioms or to a
     // call of `nish_aes_clear`, or is a jump to it, whose body must be nothing but zeroing
     // idioms and its `ret`. What the exit runs must zero every vector
     // register and caller-saved general register the rest of the body names; and a vector
     // register stored to the stack must land in a buffer the kernel wipes after the store (both
     // 8-byte halves stored zero: ctr's keystream, ghash's padded block), never a spill no clear
-    // reaches. A twin of the file with no call of `nish_aes_clear` must have every kernel
+    // reaches. The levels and CPUs are crossed because the register allocator's answer moves with
+    // both; tests/simd/aes-dead-stack.c asks the same of the linked code by running it. A twin of the file with no call of `nish_aes_clear` must have every kernel
     // refused, and a twin whose clear skips xmm0 and v0 must have nish_aes_block refused at the
     // baseline: the reading is register-exact.
     if (!only || "simd runtime-aes the AES kernels clear their registers".includes(only)) {
@@ -1229,9 +1281,9 @@ export const simdSections = () => {
          * the kernel's result, not a spill.
          */
         const vectorStore = (line, bases) => {
-          let m = /^v?mov\w*\s+%([xy])mm\d+, (-?\d*)\(%rsp\)$/.exec(line)
+          let m = /^v?mov\w*\s+%([xyz])mm\d+, (-?\d*)\(%rsp\)$/.exec(line)
           if (m !== null) {
-            return Array.from({ length: m[1] === "y" ? 4 : 2 }, (_, i) => Number(m[2] || 0) + 8 * i)
+            return Array.from({ length: { x: 2, y: 4, z: 8 }[m[1]] }, (_, i) => Number(m[2] || 0) + 8 * i)
           }
           m = /^str\s+q\d+, \[sp(?:, #(\d+))?\]$/.exec(line)
           if (m !== null) {
@@ -1240,17 +1292,37 @@ export const simdSections = () => {
           // Any other vector store to the stack or the frame (a pair, an unscaled or indexed offset, a
           // register that points into the frame) is read as a spill no wipe reaches.
           if (
-            /^(v?mov\w*\s+%[xy]mm\d+, .*\(%r[sb]p(,[^)]*)?\)|st(r|p|ur)\s+[qd]\d+, .*\[(sp|x29)\b)/.test(line)
+            /^(v?mov\w*\s+%[xyz]mm\d+, .*\(%r[sb]p(,[^)]*)?\)|st(r|p|ur)\s+[qd]\d+, .*\[(sp|x29)\b)/.test(
+              line
+            )
           ) {
             return [Number.NaN]
           }
           m =
-            /^v?mov\w*\s+%[xy]mm\d+, .*\(%(\w+)(?:,[^)]*)?\)$/.exec(line) ??
+            /^v?mov\w*\s+%[xyz]mm\d+, .*\(%(\w+)(?:,[^)]*)?\)$/.exec(line) ??
             /^st(?:r|p|ur)\s+[qd]\d+, .*\[(x\d+)\b/.exec(line)
           return m !== null && bases.has(m[1]) ? [Number.NaN] : null
         }
-        /** The stack offsets a zero store of 8 bytes clears, or null for any other instruction. */
-        const zeroStore = (line) => {
+        /**
+         * The stack offsets the zero store at `body[at]` clears, or null for any other instruction.
+         * `-Oz` zeroes a register once and stores it, so a store of a register counts when nothing but
+         * stores of it stands between it and the `xorl` that zeroed that register.
+         */
+        const zeroStore = (body, at) => {
+          const line = body[at]
+          const stored = /^movq\s+(%r\w+), (-?\d*)\(%rsp\)$/.exec(line)
+          if (stored !== null) {
+            let from = at - 1
+            while (from >= 0 && body[from].startsWith("movq") && body[from].includes(`${stored[1]}, `)) {
+              if (!/^movq\s+%r\w+, -?\d*\(%rsp\)$/.test(body[from])) {
+                return null
+              }
+              from--
+            }
+            return from >= 0 && zeroes(body[from])?.includes(whole(stored[1]))
+              ? [Number(stored[2] || 0)]
+              : null
+          }
           let m = /^movq\s+\$0, (-?\d*)\(%rsp\)$/.exec(line) ?? /^str\s+xzr, \[sp(?:, #(\d+))?\]$/.exec(line)
           if (m !== null) {
             return [Number(m[1] || 0)]
@@ -1261,12 +1333,12 @@ export const simdSections = () => {
           }
           return null
         }
-        /** What is wrong with each kernel of `file` on `target`, by name: an empty list when it clears. */
-        const read = (file, target) => {
+        /** What is wrong with each kernel of `file` on `target` at `level`, by name: an empty list when it clears. */
+        const read = (file, target, level) => {
           const o = spawnSync(
             "clang",
             [
-              "-O2",
+              level,
               "-S",
               "-ffreestanding",
               `--target=${target.triple}`,
@@ -1300,7 +1372,7 @@ export const simdSections = () => {
             const inClear = new Set()
             const bases = frameBases(body)
             body.forEach((line, at) => {
-              const wiped = new Set(body.slice(at + 1).flatMap((later) => zeroStore(later) ?? []))
+              const wiped = new Set(body.slice(at + 1).flatMap((_, n) => zeroStore(body, at + 1 + n) ?? []))
               if ((vectorStore(line, bases) ?? []).some((slot) => !wiped.has(slot))) {
                 faults.push(`a vector spill no wipe reaches: ${line}`)
               }
@@ -1358,19 +1430,24 @@ export const simdSections = () => {
           [...verdicts]
             .map(([kernel, faults]) => `${kernel}: ${faults.length === 0 ? "clears" : faults.join("; ")}`)
             .join("\n")
-        for (const target of [...CT_TARGETS, ctAtLevel("x86-64-v3")]) {
+        const everywhere = [...CT_TARGETS, ctAtLevel("x86-64-v3"), ctAtLevel("x86-64-v4")]
+        const readings = [
+          ...["-O2", "-O3", "-Oz"].flatMap((level) => everywhere.map((target) => ({ level, target }))),
+          ...["haswell", "znver3"].map((cpu) => ({ level: "-O3", target: ctAtLevel(cpu) })),
+        ]
+        for (const { level, target } of readings) {
           const name = ctTargetName(target)
-          const real = read("runtime/runtime-aes.c", target)
-          const bare = read(noClear, target)
+          const real = read("runtime/runtime-aes.c", target, level)
+          const bare = read(noClear, target, level)
           check(
-            `runtime-aes.c on ${name}: the AES kernels clear their registers at clang -O2 (each ret or tail jump reaches, past the epilogue, a run of zeroing idioms or nish_aes_clear that covers every vector and caller-saved register the kernel names, and every vector stored to the stack lands in a wiped buffer), where a twin with no nish_aes_clear call has all four refused`,
+            `runtime-aes.c on ${name}: the AES kernels clear their registers at clang ${level} (each ret or tail jump reaches, past the epilogue, a run of zeroing idioms or nish_aes_clear that covers every vector and caller-saved register the kernel names, and every vector stored to the stack lands in a wiped buffer), where a twin with no nish_aes_clear call has all four refused`,
             source.split(call).length - 1 === kernels.length &&
               [...real.values()].every((faults) => faults.length === 0) &&
               [...bare.values()].every((faults) => faults.length > 0),
             `--- runtime-aes.c:\n${show(real)}\n--- the twin with no clear:\n${show(bare)}`
           )
-          if (target.level === undefined) {
-            const part = read(partClear, target)
+          if (target.level === undefined && level === "-O2") {
+            const part = read(partClear, target, level)
             check(
               `runtime-aes.c on ${name}: a twin whose clear skips the first vector register has nish_aes_block refused`,
               firstZeros.every((line) => source.includes(line)) &&

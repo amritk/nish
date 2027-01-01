@@ -58,10 +58,13 @@
  * zeroed before return by volatile stores, the mechanism `nish:secret`'s wipe
  * uses, which tests/run.js holds against `clang -O2`. Every kernel ends with
  * `nish_aes_clear`, which zeroes the vector registers and the caller-saved
- * general ones, and no kernel spills a vector register: tests/run.js reads both
- * in the `-O2` assembly. What that cannot reach -- the `debug` profile's `-O0`
- * stack, and a signal frame taken mid-kernel -- is in
- * docs/security/crypto-aead.md, AEAD-4.
+ * general ones. No kernel leaves a secret vector in any other stack slot, which
+ * takes care in the source: an array of vectors stays in memory at `-Oz`, the
+ * default profile's level, and a loop unrolled at `-O3` can hold more than the
+ * registers do. tests/run.js reads the assembly at `-O2`, `-O3` and `-Oz`, and
+ * runs linked binaries at the same levels to search the stack they leave. What
+ * that cannot reach -- the `debug` profile's `-O0` stack, and a signal frame
+ * taken mid-kernel -- is in docs/security/crypto-aead.md, AEAD-4.
  *
  * The algorithms are FIPS 197 (the key expansion, with SubWord taken from the
  * AES instructions) and SP 800-38D (GCTR and GHASH); the GHASH multiply is the
@@ -122,6 +125,13 @@ typedef uint32_t nish_aes_u32u __attribute__((aligned(1), may_alias));
 #else
 #define NISH_AES_TARGET __attribute__((target("+aes"), NISH_AES_NO_LIBC))
 #endif
+/* An asm operand that keeps the 128-bit vector `v` in a register, changed for
+   all the optimiser knows. */
+#if defined(NISH_AES_X86)
+#define NISH_AES_VREG(v) "+x"(v)
+#else
+#define NISH_AES_VREG(v) "+w"(v)
+#endif
 #define NISH_AES_INLINE static inline __attribute__((always_inline)) NISH_AES_TARGET
 
 /* Byte offsets in `rk` (the layout in the header). */
@@ -137,7 +147,7 @@ NISH_AES_INLINE void nish_aes_store(char *p, nish_aes_u8x16 v) {
   *(nish_aes_u8x16u *)p = v;
 }
 
-/* Zeroes sixteen bytes of the stack with stores `-O2` must keep. */
+/* Zeroes sixteen bytes of the stack with stores the optimiser must keep. */
 NISH_AES_INLINE void nish_aes_wipe16(void *p) {
   volatile uint64_t *v = (volatile uint64_t *)p;
   v[0] = 0;
@@ -452,33 +462,24 @@ NISH_AES_TARGET void nish_aes_ghash(nish_array *y, uint64_t hHi, uint64_t hLo, c
   /* Four blocks a reduction: (Y ⊕ X1)·H^4 ⊕ X2·H^3 ⊕ X3·H^2 ⊕ X4·H is four
      blocks of the serial recurrence, and its products add before the one
      reduction they share. */
-  if (blocks >= 4) {
-    /* The four middle operands packed two to a register, H's and H^2's in
-       `hm[0]`, H^3's and H^4's in `hm[1]`: a middle product reads one lane of
-       each side, and a block's own middle operand holds the same word in both,
-       so the low lane's product or the high lane's picks the power. Six
-       registers rather than eight leave the loop enough to hold every power
-       without a spill, which no wipe could reach, on every target
-       tests/run.js reads ("the AES kernels clear ..."). */
-    nish_aes_u64x2 hp[4], hm[2];
-    for (int32_t i = 0; i < 4; i++) hp[i] = (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW + 16 * i);
-    for (int32_t i = 0; i < 2; i++) {
-      hm[i] = __builtin_shufflevector((nish_aes_u64x2)nish_aes_load(k + NISH_AES_HMID + 32 * i),
-                                      (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HMID + 32 * i + 16), 0, 2);
+  for (; n + 4 <= blocks; n += 4) {
+    /* No wipe could reach a power, or a product of one, that the compiler puts
+       on the stack, so none is ever held: each is read from `k` at its use, and
+       not gathered in an array first. The barrier before each product ties all
+       that product reads, `k`, the block and the three sums, so however far the
+       loop is unrolled only one product is live at a time. That makes the four
+       a chain, so they run from X4 to X1: Y, the one value the round before
+       hands on, then joins at the last product and waits for none of the rest. */
+    nish_aes_u64x2 sum[3] = {{0, 0}, {0, 0}, {0, 0}};
+    for (uint32_t j = 4; j-- > 0;) {
+      nish_aes_u64x2 x = nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)(n + j)));
+      if (j == 0) x ^= acc;
+      __asm__("" : "+r"(k), NISH_AES_VREG(x), NISH_AES_VREG(sum[0]), NISH_AES_VREG(sum[1]), NISH_AES_VREG(sum[2]));
+      const uint64_t power = 16 * (uint64_t)(3 - j);
+      nish_aes_mul_acc(sum, x, (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW + power),
+                       (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HMID + power));
     }
-    for (; n + 4 <= blocks; n += 4) {
-      nish_aes_u64x2 sum[3] = {{0, 0}, {0, 0}, {0, 0}};
-      for (uint32_t j = 0; j < 4; j++) {
-        nish_aes_u64x2 x = nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)(n + j)));
-        if (j == 0) x ^= acc;
-        const uint32_t power = 3 - j;
-        const nish_aes_u64x2 xm = nish_aes_mid(x);
-        sum[0] ^= nish_aes_clmul_lo(x, hp[power]);
-        sum[1] ^= nish_aes_clmul_hi(x, hp[power]);
-        sum[2] ^= (power & 1) != 0 ? nish_aes_clmul_hi(xm, hm[power >> 1]) : nish_aes_clmul_lo(xm, hm[power >> 1]);
-      }
-      acc = nish_aes_mul_finish(sum);
-    }
+    acc = nish_aes_mul_finish(sum);
   }
   const nish_aes_u64x2 h = (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW);
   for (; n < blocks; n++) acc = nish_aes_mul(acc ^ nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)n)), h);
