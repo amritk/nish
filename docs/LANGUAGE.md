@@ -1888,7 +1888,9 @@ out after the function has run, so what the function did stays done
 
 An exported `async` function crosses by both forms too. Each runs the task, and every
 task it spawned, to the end before it answers: `<name>` on the calling thread and
-`<name>Async` on a pool thread, where each thread has an executor of its own
+`<name>Async` on a pool thread, where each thread has an executor of its own. An
+addon built with threads that exports such a function stays loaded until the process
+ends, because a pool thread keeps its executor for the next call
 (`tests/link/napi_async_export`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
@@ -5167,7 +5169,10 @@ const run = async (): Promise<void> => {
   task a call `spawn`ed, even one that returns before the `await` it holds. A
   spawned function with no `await` in it is a plain call and not a task, so it
   reads its spawner's cancel (all three
-  `tests/link/async_lane_spawn`). A deadline a cancelled call set with
+  `tests/link/async_lane_spawn`). One exception: in a Node addon an exported
+  `async` function that itself `spawn`s is a task, with or without an `await`,
+  so spawned from Nish it has a `taskId()` of its own and does not read its
+  spawner's cancel. A deadline a cancelled call set with
   `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 - **`orReturn()` is refused in the arguments of every call of an `awaitAll` or
   a `raceAll` but the first** (NL2962, `reject_async_await_all_or_return`,

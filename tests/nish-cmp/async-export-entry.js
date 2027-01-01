@@ -26,9 +26,10 @@ const withoutEntries = (text) => {
   return rest
 }
 
-/** The shim's cleanup hook: the function that ends a thread's executor, and its registration. */
+/** The shim's cleanup hook and what keeps the addon loaded: the header they need, their functions, and the calls. */
 const withoutHook = (text) =>
   text
+    .replace(/^#ifdef NISH_THREADS\n#ifndef _GNU_SOURCE\n[\s\S]*?^#include <dlfcn\.h>\n#endif\n/m, "")
     .replace(/^#ifdef NISH_THREADS\nstatic NISH_TLS int nish_napi_ends_async;\n[\s\S]*?^#endif\n\n/m, "")
     .replace(/^#ifdef NISH_THREADS\n {2}if \(!nish_napi_ends_async &&\n[\s\S]*?^#endif\n/m, "")
 
@@ -40,7 +41,7 @@ export const declared = [
   },
   {
     changelog,
-    why: "the shim of an addon with such an export gives back a thread's tasks, tables and poller when that thread is done with it",
+    why: "the shim of an addon with such an export gives back a thread's tasks, tables and poller when that thread is done with it, and stays loaded for the pool's threads, which are never done",
     undo: withoutHook,
   },
   ...["later.ll", "main.ll"].map((file) => ({

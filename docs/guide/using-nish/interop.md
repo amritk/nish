@@ -120,9 +120,11 @@ A task that never ends keeps the export from returning, and a promise from
 settling. Give a wait that may never finish [a
 deadline](../language/async.md#waiting-on-a-timer-or-a-socket).
 
-If only `worker_threads` workers load the addon, load it on the main thread too.
-Otherwise Node unloads it when the last worker ends, and each pool thread that
-waited on a socket leaves a file descriptor open.
+An addon built with `--threads` whose exported `async` functions wait stays
+loaded until the process ends, even after the last `worker_threads` worker that
+used it has ended. Each thread keeps the memory its largest call needed for its
+tasks and uses it again for the next call. A worker gives its share back when it
+ends. A pool thread does not.
 
 ## WebAssembly
 

@@ -1464,6 +1464,15 @@ export const generateNapiShim = (
     lines.push("#endif")
     lines.push("")
   }
+  const runsTasks = plans.some((p) => p.fn.sig.suspends())
+  if (runsTasks) {
+    lines.push("#ifdef NISH_THREADS")
+    lines.push("#ifndef _GNU_SOURCE")
+    lines.push("#define _GNU_SOURCE /* glibc and musl declare dladdr under it */")
+    lines.push("#endif")
+    lines.push("#include <dlfcn.h>")
+    lines.push("#endif")
+  }
   lines.push("#include <node_api.h>")
   if (needsF32) {
     lines.push("#include <math.h>")
@@ -1789,11 +1798,16 @@ export const generateNapiShim = (
   lines.push('  {"nish_free_arena", nish_napi_free_arena},')
   lines.push("};")
   lines.push("")
-  const runsTasks = plans.some((p) => p.fn.sig.suspends())
   // Node runs the hook on the environment's own thread and before it unloads
   // the addon, which a destructor of the thread's would be too late for. A second
   // `require` in one environment, after its cache entry went, runs the init again,
   // and Node aborts on a hook it already has: hence the flag.
+  //
+  // A pool thread has no hook. It keeps its executor for its next call, and must still
+  // find it then, so the addon stays loaded: Node unloads one when the last environment
+  // that loaded it ends, and the pool's threads outlive their thread-locals. One more
+  // `dlopen` that nothing closes is enough. Where it cannot be had nothing is refused:
+  // an addon linked into the host has no file to open and is never unloaded.
   if (runsTasks) {
     lines.push("#ifdef NISH_THREADS")
     lines.push("static NISH_TLS int nish_napi_ends_async;")
@@ -1803,6 +1817,15 @@ export const generateNapiShim = (
     lines.push("  (void)arg;")
     lines.push("  nish_napi_ends_async = 0;")
     lines.push("  nish_async_end();")
+    lines.push("}")
+    lines.push("/* Keep the addon loaded after Node has closed it: the pool's threads live on, and")
+    lines.push(" * each finds the tasks, tables and poller it keeps through this object's own")
+    lines.push(" * thread-locals. */")
+    lines.push("static void nish_napi_stay_loaded(void) {")
+    lines.push("  Dl_info self;")
+    lines.push("  if (dladdr(nish_napi_exports, &self) != 0) {")
+    lines.push("    (void)dlopen(self.dli_fname, RTLD_LAZY | RTLD_NOLOAD);")
+    lines.push("  }")
     lines.push("}")
     lines.push("#endif")
     lines.push("")
@@ -1816,6 +1839,7 @@ export const generateNapiShim = (
     lines.push("    return NULL;")
     lines.push("  }")
     lines.push("  nish_napi_ends_async = 1;")
+    lines.push("  nish_napi_stay_loaded();")
     lines.push("#endif")
   }
   lines.push("  for (size_t i = 0; i < sizeof nish_napi_exports / sizeof nish_napi_exports[0]; i++) {")

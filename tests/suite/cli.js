@@ -4442,6 +4442,23 @@ export const main = (): i32 => {
             driven.stdout === fs.readFileSync(path.join(laterCase, "drive.expected"), "utf8"),
           String(built.stderr) + (driven ? driven.stdout + driven.stderr : "")
         )
+        // With Node's own pool of four: the size ASYNC-30 was measured at.
+        const workers =
+          built.status === 0
+            ? spawnSync("node", [path.join(laterCase, "workers.mjs"), laterFile("later.node")], {
+                cwd: root,
+                encoding: "utf8",
+                env: { ...process.env, UV_THREADPOOL_SIZE: "4" },
+                timeout: 120_000,
+              })
+            : null
+        check(
+          "napi_async_export: an addon only workers load stays loaded, so the pool's threads find what they keep",
+          workers !== null &&
+            workers.status === 0 &&
+            workers.stdout === fs.readFileSync(path.join(laterCase, "workers.expected"), "utf8"),
+          String(built.stderr) + (workers ? workers.stdout + workers.stderr : "")
+        )
       }
     }
 

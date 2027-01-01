@@ -87,7 +87,10 @@ however often that environment loads the addon, because Node aborts on a hook it
 already has. That takes one environment per thread, as Node's main thread and its
 workers have: where an embedder runs a second on the same thread, what an export
 allocates after the first has ended is kept until the process ends. A pool thread has no
-environment and keeps them (ASYNC-30 in [`async.md`](async.md)).
+environment and keeps them for its next call. So that the next call finds them
+again, the shim keeps the addon loaded after the last environment that used it
+has ended: `nish_napi_stay_loaded` opens the addon's own file once more and never
+closes it (ASYNC-30 in [`async.md`](async.md)).
 
 ## Findings
 

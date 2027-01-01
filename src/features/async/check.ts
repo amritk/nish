@@ -708,7 +708,11 @@ export const writesAddonShim = (opts: Options): boolean =>
  * function gets runs the loop: a plain function of that name could not, as
  * another `async` function awaits it from inside a task. The spawns are found
  * by where they are written, so an export around an `async` arrow that spawns
- * counts as well, which costs it a frame and changes no answer.
+ * counts as well, which costs it a frame.
+ *
+ * One answer differs from the executable's: where another function `spawn`s
+ * such an export, it is a task, with a `taskId()` of its own and no cancel
+ * from its spawner, and not the plain call LANGUAGE.md describes.
  */
 export const waitForSpawned = (program: CheckedProgram, opts: Options): void => {
   for (const sig of program.functions) {
