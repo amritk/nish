@@ -606,7 +606,10 @@ const GFX_PASS_WINDOW_HEIGHT_AT: i32 = 29 [exported]
 const GFX_PASS_SCENE_USED_AT: i32 = 30
 const GFX_PASS_IMAGES_AT: i32 = 31 [exported]
 const GFX_PASS_IMAGE_BYTES_AT: i32 = 32 [exported]
-const GFX_PASS_STATE: f64[] = new Array<f64>(33) [exported]
+const GFX_PASS_SKELETONS_AT: i32 = 33 [exported]
+const GFX_PASS_SKELETON_JOINTS_AT: i32 = 34 [exported]
+const GFX_PASS_SKIN_JOINTS_AT: i32 = 35 [exported]
+const GFX_PASS_STATE: f64[] = new Array<f64>(36) [exported]
 const GFX_PASS_TARGETS: f64[] = new Array<f64>(56) [exported]
 const GFX_PASS_SHADERS: i32[] = new Array<i32>(608) [exported]
 const GFX_PASS_COMPUTES: i32[] = new Array<i32>(32) [exported]
@@ -1215,7 +1218,7 @@ function gfxPassReset(): void -> @nish.gfxPassReset [exported]
   sharedWrite: +0:3
   calls: nish.gfxPassBeginFrame
   stackSites=0 stackLocals=0
-  callee +11:3 gfxPassBeginFrame -> @nish.gfxPassBeginFrame
+  callee +14:3 gfxPassBeginFrame -> @nish.gfxPassBeginFrame
 function gfxPassShaderSource(shader: i32): string -> @nish.gfxPassShaderSource [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: shader

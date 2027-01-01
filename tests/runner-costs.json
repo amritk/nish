@@ -5120,6 +5120,8 @@
     "gfx_noise_wasm": 0.5,
     "gfx_shapes": 0.4,
     "gfx_shapes_wasm": 0.5,
+    "gfx_skin": 0.4,
+    "gfx_skin_wasm": 0.5,
     "gfx_solids": 0.4,
     "gfx_solids_wasm": 0.5,
     "httparena_entry": 115.7,
