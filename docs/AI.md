@@ -2951,7 +2951,7 @@ export const main = (): i32 => {
 **A map or a set** — the global [`Map` and `Set`](#map-and-set): `m.get(k) ?? d`,
 `for (const k of m.keys())`, `m.values()` or `forEach`.
 
-**Shared behaviour over several shapes** — no inheritance, no dispatch. Give
+**Shared behaviour over several shapes** — no inheritance. Give
 each class the interface's fields **first**, `implements` it, and write a free
 function over the interface:
 
@@ -2976,6 +2976,55 @@ export const main = (): i32 => {
   return 0;
 };
 ```
+
+**One of several classes, chosen at run time** — `Dyn<I>` from `nish:dyn`, over
+an interface's methods. A class that `implements I` converts where the `Dyn<I>`
+is expected:
+
+<!-- nish:ok -->
+```ts
+import { Dyn } from "nish:dyn";
+
+interface Codec { size(n: i32): i32; }
+
+class Raw implements Codec {
+  size(n: i32): i32 { return n; }
+}
+
+class Half implements Codec {
+  size(n: i32): i32 { return n / 2; }
+}
+
+const pick = (small: boolean): Dyn<Codec> => {
+  if (small) {
+    return new Half();
+  }
+  return new Raw();
+};
+
+const sizeWith = <T extends Codec>(c: T, n: i32): i32 => c.size(n);
+
+export const main = (): i32 => {
+  const codec = pick(true);
+  console.log(`${codec.size(10)} ${sizeWith(new Raw(), 10)}`); // 5 10
+  return 0;
+};
+```
+
+- Each call has one class, known where you write it: `<T extends I>`, as
+  `sizeWith` does. It compiles to direct calls; a `Dyn` call is a `switch`.
+- A `Dyn<I>` is a local, a parameter or a return. In a field, an array, a `Map`,
+  a `Result` or a `| null` it is refused (NL2935): store a `kind` field and
+  `switch`, or a discriminated union.
+- A class implements only an interface declared **in its own module**; an
+  imported one is refused (NL2079; NL2137 if generic), except the built-in
+  `Error`. To mix your class with a library's, declare your own interface and
+  wrap the library's class in one that implements it.
+- An exported function with a `Dyn` in its signature is refused (NL2936) except
+  in a native `--link` build that declares no C function and writes no header,
+  typings or Node-API module.
+
+[Guide](https://github.com/amritk/nish/blob/main/docs/guide/language/dynamic-dispatch.md)
 
 **Optional parameters** — `x?: T` is refused; write a default, `(n: i32 = 1)`: a
 literal, an enum member or an earlier parameter, which the call site fills in.

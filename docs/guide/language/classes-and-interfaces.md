@@ -406,6 +406,12 @@ The order matters: a class whose fields match the interface's in some other
 order, or that has them after a field of its own, is refused, because the
 interface reads each field at a fixed offset.
 
+The interface has to be declared in the same module as the class. Naming one
+you imported is refused (`NL2079`, or `NL2137` for a generic interface), unless
+it is the built-in `Error`.
+[Interfaces in a library](dynamic-dispatch.md#interfaces-in-a-library) shows
+what to write instead.
+
 ## Method signatures
 
 An interface may also list methods, as signatures with typed parameters, a
