@@ -2,8 +2,8 @@
 // table, on §2's workloads (docs/wp32-map.md §10).
 //
 // `StringMap` is compiler-internal and a bench program cannot import `src/`,
-// so the block between the two `copy of src/support/map.ts` rules below is lines 28 to
-// 204 of `src/support/map.ts` at a748d0b, byte for byte: `fnv1a` to the end of the
+// so the block between the two `copy of src/support/map.ts` rules below is lines 29 to
+// 203 of `src/support/map.ts` as of WP68 S9, byte for byte: `fnv1a` to the end of the
 // class, as S6 left it, with fingerprints and stored hashes. `tests/run.js`'s
 // `bench` check fails when the block is no longer a verbatim part of
 // `src/support/map.ts`, so the two cannot drift apart; copy it again when that check
@@ -23,19 +23,24 @@
 // the harness times each in a process of its own; `stringmap` alone prints
 // only its four lines.
 
+/**
+ * The step of `std/atoms/hash.ts`, which `src/support/map.ts` imports. It is written
+ * out because `bench/run.mjs` builds a copy of this file alone.
+ */
+const fnv1aStep = (hash: u32, value: u32): u32 => (hash ^ value) * 16777619
+
 // ---- copy of src/support/map.ts ----
 /**
- * FNV-1a over the bytes of `key`. The round is a multiply that is *supposed*
- * to overflow, so it is done in `u32`, whose arithmetic is defined as wrapping;
- * on a signed accumulator the same multiply would panic (WP15 §3). FNV and its
- * constants are public domain.
+ * FNV-1a over the bytes of `key`, from the 32-bit offset basis. The round is a
+ * multiply that is *supposed* to overflow, so `fnv1aStep` does it in `u32`, whose
+ * arithmetic is defined as wrapping; on a signed accumulator the same multiply
+ * would panic (WP15 §3). FNV and its constants are public domain.
  */
 const fnv1a = (key: string): u32 => {
   let hash: u32 = 2166136261
   let i = 0
   while (i < key.length) {
-    hash = hash ^ toU32(key.charCodeAt(i))
-    hash = hash * 16777619
+    hash = fnv1aStep(hash, toU32(key.charCodeAt(i)))
     i = i + 1
   }
   return hash

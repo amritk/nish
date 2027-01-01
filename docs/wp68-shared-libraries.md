@@ -1542,7 +1542,9 @@ two package identities, so `bench/wp68-fnv.ts`, which imports the compiler's
 
 `bench/map-vs-stringmap.ts` carries a verbatim copy of `src/support/map.ts`,
 `fnv1a` included, and the `bench` section of the suite compares the two. The
-copy has to be taken again with this move.
+copy was taken again with this move. The bench writes the step out above it
+instead of importing the atom, because `bench/run.mjs` builds a copy of the
+file alone.
 
 ### The step alone
 
