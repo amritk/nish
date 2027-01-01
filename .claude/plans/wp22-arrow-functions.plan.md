@@ -13,13 +13,13 @@ stages:
     issue: 1923
     todos:
       - id: d-host-arrow
-        content: "Teach the host-module reader (src/features/module-storage/host.ts, and the export lookup that prints `Module ... has no exported function`) to read `export const f = (...): T => ...` as it reads `export function f`, with a host-import round trip in the arrow form, before the rejection lands; otherwise std/gpu/web.ts (54 definitions) and every host module are left with no legal spelling — see WP22 D"
+        content: "Teach the host-module reader (src/features/module-storage/host.ts, and the export lookup that prints `Module ... has no exported function`) to read `export const f = (...): T => ...` as it reads `export function f`, move the host module src/features/module-storage/page.ts spells out as text to arrows, with a host-import round trip in the arrow form, before the rejection lands; otherwise std/gpu/web.ts (54 definitions) and every host module are left with no legal spelling — see WP22 D"
         status: pending
       - id: d-arrowify-async
         content: "Let scripts/arrowify.mjs rewrite `async function` to an `async` arrow (seed 0.73.0 compiles `const g = async (x: i32): Promise<i32> => x + 1`), and run it over bench/, tests/ and std/; its header still calls `async` forbidden by Phase 0 — see WP22 D"
         status: pending
       - id: d-rule
-        content: Add the rejection of function definitions and its code in src/ with a tests/link negative — see WP22 D
+        content: "Last, and only after #4588 has merged and main is merged in: add the rejection of function definitions and its code in src/ with a tests/link negative. src/checker/statements.ts is not edited before then. If every other todo is done and #4588 is still open, open the draft PR with the first line `Blocked: the refusal waits for #4588` and stop — see WP22 D"
         status: pending
       - id: d-compat
         content: "Keep the rejection out of WP28's opt-in compat features, whose overload and optional-parameter programs (tests/cases/compat_overloads, compat_optional_params, tests/link/compat_overloads_*) can only be written with `function`, and say so in the rejection's LANGUAGE.md rule — see WP22 D"
@@ -28,7 +28,7 @@ stages:
         content: Reword the NL2229 and NL2149 messages from export function main to the arrow spelling and grep every expected file — see WP22 D
         status: pending
       - id: d-allowlist
-        content: Drain tests/function-spelling-allowlist.txt (63 entries on 2027-01-01) and the async definitions, keeping only the rejection cases, parser fixtures and `declare function` — see WP22 D
+        content: Drain tests/function-spelling-allowlist.txt (63 entries on 2027-01-01) and the async definitions, keeping only the rejection cases, parser fixtures and `declare function`; this includes the Nish sources embedded in test harnesses and bench generators (tests/suite/*.js, tests/*.js, tests/abi-conformance, tests/page-c, bench/wp60-dyn/gen.mjs, bench/wp93-dispatch/gen.mjs) — see WP22 D
         status: pending
 ---
 
@@ -55,7 +55,7 @@ Likely files: `src/syntax/parser.ts`, `src/checker/statements.ts` (`refuseBindin
 
 ### Refined 2027-01-01, against `c752df88`
 
-**Owns:** `src/syntax/parser.ts`, `src/syntax/nodes.ts`, `src/checker/statements.ts`, `src/checker/checker.ts`, `src/checker/builtins.ts`, `src/checker/declarations.ts`, `src/checker/program.ts`, `src/diagnostics/**`, `src/features/module-storage/host.ts`, `src/features/compat/**`, `src/capabilities/c-symbols.ts`, `src/driver/compilation.ts`, `src/interop/abi.ts`, `std/gpu/web.ts`, `scripts/arrowify.mjs`, `scripts/inline-functions.mjs`, `tests/function-spelling-allowlist.txt`, `tests/suite/selfhost.js`, `tests/cases/**`, `tests/link/**`, `tests/wordings/**`, `tests/emit-ts/**`, `tests/parser/**`, `tests/host-import/**`, `tests/host-window/**`, `tests/fix/**`, `tests/panic/**`, `tests/postgres/**`, `tests/differential/arrow-parity/**`, `bench/**/*.ts`, `examples/wasm-arena/**`, `docs/cookbook/**`, `docs/IR_COOKBOOK.md`, `docs/LANGUAGE.md`, `docs/AI.md`, `docs/FAQ.md`, `docs/wp10-ci.md`, `docs/wp22-arrow-functions.md`, `docs/guide/**`, `runtime/nish.d.ts`
+**Owns:** `src/syntax/parser.ts`, `src/syntax/nodes.ts`, `src/checker/statements.ts`, `src/checker/checker.ts`, `src/checker/builtins.ts`, `src/checker/declarations.ts`, `src/checker/program.ts`, `src/diagnostics/**`, `src/features/module-storage/host.ts`, `src/features/module-storage/page.ts`, `src/features/compat/**`, `src/capabilities/c-symbols.ts`, `src/driver/compilation.ts`, `src/interop/abi.ts`, `std/gpu/web.ts`, `scripts/arrowify.mjs`, `scripts/inline-functions.mjs`, `scripts/arrow-verify.mjs`, `scripts/smoke.sh`, `tests/function-spelling-allowlist.txt`, `tests/suite/*.js`, `tests/*.js`, `tests/abi-conformance/**`, `tests/gfx/checks/**`, `tests/page-c/**`, `tests/nish/run.ts`, `tests/self/diagnostics-*.txt`, `tests/differential/*.js`, `tests/cases/**`, `tests/link/**`, `tests/wordings/**`, `tests/emit-ts/**`, `tests/parser/**`, `tests/host-import/**`, `tests/host-window/**`, `tests/fix/**`, `tests/panic/**`, `tests/postgres/**`, `tests/differential/arrow-parity/**`, `bench/**/*.ts`, `bench/wp60-dyn/gen.mjs`, `bench/wp93-dispatch/gen.mjs`, `examples/wasm-arena/**`, `docs/cookbook/**`, `docs/IR_COOKBOOK.md`, `docs/LANGUAGE.md`, `docs/AI.md`, `docs/FAQ.md`, `docs/ARCHITECTURE.md`, `docs/RUN_UNDER_NODE.md`, `docs/wp10-ci.md`, `docs/wp21-packages.md`, `docs/wp22-arrow-functions.md`, `docs/wp27-ffi.md`, `docs/wp28-compatibility-mode.md`, `docs/wp50-wasm-host.md`, `docs/wp54-async-wasm.md`, `docs/guide/**`, `runtime/nish.d.ts`
 
 **Shared (append-only):** `tests/run.js`, `tests/suite/sections.js`, `scripts/shard-costs.mjs`, `tests/section-reads.json`, `tests/nish-cmp/**` (a new file)
 
@@ -63,7 +63,7 @@ Generated, regenerated and never merged by hand: `tests/self/goldens/**`, `tests
 
 **Recount.** §7's pattern finds 932 definitions, 197 of them not `async`, in 339 files: `src` 0, `std` 54 (all in `std/gpu/web.ts`), `tests` 832 (136 not `async`), `bench` 42 (3), `examples` 2 (2), `docs` 2 (2). The `async` ones grew by 236 since 2026-12-21, because nothing refuses a new one yet. Count again when the work starts.
 
-**Order inside the one pull request.** The host-module reader first, then the codemod, then the rewrite and its goldens, then the rewording, and the refusal as the last commit. Before the merge, every open pull request's diff is scanned for an added `function` definition. The merge waits for each one that has one, or that pull request moves to the arrow first.
+**Order inside the one pull request.** The host-module reader first, then the codemod, then the rewrite and its goldens, then the rewording, and the refusal as the last commit. The refusal is the only edit to `src/checker/statements.ts`, and it is not started until #4588, which goes first on that file, has merged and `main` is merged in. Everything else starts now: where another run's pull request edits a file this one edits, whichever merges later merges `main` in. Before the merge, every open pull request's diff is scanned for an added `function` definition. The merge waits for each one that has one, or that pull request moves to the arrow first.
 
 **Settled while refining.** `docs/cookbook/fn-add-function.ts` and `tests/differential/arrow-parity/declared.ts` exist to show that the two spellings agree (§9a), and both go with the spelling. The refusal is placed as §9a says: a flag set by the parser, refused in `refuseBindingForm` after NL2203 and the `export default` refusal.
 
