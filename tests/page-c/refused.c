@@ -11,7 +11,8 @@ int setjmp(long *);
 __attribute__((import_module("page"), import_name("ask"))) int ask(void);
 #endif
 
-/* Reached by nothing, so it refuses no page. */
+/* Reached by nothing, so it refuses no page: not even beside a `printf` that is
+   reached, whose stream keeps `close` in the page. */
 int unreached(void) { return fopen("/save", "r") != NULL; }
 
 int reach(void) {
@@ -33,6 +34,8 @@ int reach(void) {
     return setjmp(back);
 #elif defined(ASKS_HOST)
     return ask();
+#elif defined(PRINTS)
+    return printf("printed");
 #else
     return 7;
 #endif

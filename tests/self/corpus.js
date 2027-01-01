@@ -112,11 +112,25 @@ const checkerArgs = (file) => {
 /** The corpus directories walked to any depth, every `.ts` under them an entry. */
 const RECURSIVE_DIRS = new Set(["src"])
 
+/**
+ * Every `.ts` under `dir`, at any depth, as a path relative to it. It walks by
+ * hand and through symbolic links: a `recursive` listing finds the same files
+ * but stats every other one on its way, and `scripts/section-reads.mjs` would
+ * then start the section for a change to an expected output it never opens.
+ */
+const tsUnder = (dir, within = "") =>
+  fs.readdirSync(path.join(dir, within), { withFileTypes: true }).flatMap((entry) => {
+    const at = path.join(within, entry.name)
+    const linked = entry.isSymbolicLink() && fs.statSync(path.join(dir, at)).isDirectory()
+    if (entry.isDirectory() || linked) {
+      return tsUnder(dir, at)
+    }
+    return at.endsWith(".ts") ? [at] : []
+  })
+
 /** Every `.ts` file under `dir`, at any depth, sorted by its path below `dir`. */
 const walkModules = (dir) =>
-  fs
-    .readdirSync(dir, { recursive: true })
-    .filter((name) => name.endsWith(".ts"))
+  tsUnder(dir)
     .sort()
     .map((name) => path.join(dir, name))
 
@@ -181,4 +195,4 @@ const linkPrograms = () => {
   return out
 }
 
-export { CORPUS_DIRS, checkerArgs, extraArgs, programs, linkPrograms, root }
+export { CORPUS_DIRS, checkerArgs, extraArgs, programs, linkPrograms, root, tsUnder }

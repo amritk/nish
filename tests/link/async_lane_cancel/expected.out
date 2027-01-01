@@ -1,0 +1,17 @@
+nested: err woken, cancelled() true; woken, cancelled() true
+        err refused
+caller: cancelled() false, sleeps true
+waits again: ok slept false, the read cancelled, err refused
+failing join: err left cancelled, after it started, err refused, then cancelled() false
+sibling join: ok a, ok b, then cancelled() false
+both joins ended: 2
+first stretch: err before cancelled, after it started; err refused at once; err after cancelled, before it started
+no wait: err before cancelled, after it started; err refused without a wait; err after cancelled, before it started
+reads its lane: err refused without a wait; ok lane true, argument false; caller cancelled() false
+kept: ok no wait; ok quick; err refused
+all ok: ok no wait; ok slow
+inner join: ok [err inner cancelled, after it started, err refused, cancelled() false]; ok outer
+deadline: err one cancelled, after it started
+          err woken, cancelled() true; woken, cancelled() true
+          caller cancelled() true
+main: sleeps true

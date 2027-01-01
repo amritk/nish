@@ -434,6 +434,10 @@ Binary pays wherever the array is long. On PostgreSQL 18, with seven runs of
 The encode rows time the whole parameter both ways: a Bind holding the
 array, cancelled, less a Bind holding one NULL.
 
+The run also timed arrays of 10, 100 and 10,000 elements: the
+[pull request that added these builders](https://github.com/amritk/nish/pull/1150)
+has the whole table.
+
 At ten elements the server's cost is the same either way; where the
 statement's own work dominates, as an index probe per element in
 `id = any($1)` does, the format barely shows. Use binary for long `unnest`
@@ -671,9 +675,8 @@ select t.*, q.ord from unnest($1::int8[]) with ordinality as q(key, ord)
 goes.) Each distinct key is
 bound once however many requests ask for it, and each row goes back to every
 one of them. The one exception is keys chosen to collide in the batcher's
-table: past 1024 slots of probing a key is bound again rather than found,
-and each copy is answered the same. Such keys also cost more per request;
-see "Large batches" below.
+table: past 32 occupied slots a key is bound again rather than found, and
+each copy is answered the same.
 
 `PG_BATCH_INT` keys are bound as a text `int8[]`, one `arrayInt` each. The
 statement's `$1::int8[]` would take the [binary builder](#binary-integer-array-parameters)
@@ -770,17 +773,16 @@ waiting, and `queueBytes` (64 KiB) their text keys; `runs` (16) the
 executions in flight at once. A cap out of range, an empty `name` or
 `select`, or a NUL in them or in `orderBy` panics in the constructor.
 
-**Large batches.** For ordinary keys, a take's cost per request stays
-flat as `maxRequests` grows: memory grows with the largest take so far,
-not with the cap, and finding a key's duplicate stops after 1024 probes,
-past which the key is simply bound again. Int keys built to share one
-table hash are the exception: each still costs at most 1024 probes, but
-from 1,024 to 65,536 such keys the measured time per key rose 2.3×
-(2.8 µs to 6.4 µs, against a 35% noise band), where spread keys stayed
-within noise. For a take of thousands of requests, raise the other
-caps with it: `queueSize` to at least `maxRequests`, `maxBytes` to fit
-every key's text (about 20 bytes an int8 key), the connection's `maxOutput`
-above `maxBytes`, and `maxMessage` if a single row is large.
+**Large batches.** The CPU time your program spends per request stays
+flat as `maxRequests` grows, whatever the keys: finding a key's
+duplicate stops after 32 occupied slots, past which the key is simply
+bound again. The arrays `take` works in grow with the requests a take
+binds, not with the cap or the requests waiting. They never shrink.
+
+For a take of thousands of requests, raise the other caps with it:
+`queueSize` to at least `maxRequests`, `maxBytes` to fit every key's text
+(about 20 bytes an int8 key), the connection's `maxOutput` above `maxBytes`,
+and `maxMessage` if a single row is large.
 
 **Taking fewer.** `take` binds the oldest requests first and stops at the
 first whose key would pass `maxBytes`, or that the connection refuses for
@@ -1027,7 +1029,11 @@ request; `connection()` before an event named one; `send()` with no build
 open; and `next()` with one still open.
 
 [`tests/postgres/carrier.ts`](https://github.com/amritk/nish/blob/main/tests/postgres/carrier.ts) is a whole
-program that serves HTTP while a query sleeps on a live server.
+program that serves HTTP while a query sleeps on a live server. For an article
+list through a pool, read the `conduit` scenario of
+[`tests/postgres/live/live.ts`](https://github.com/amritk/nish/blob/main/tests/postgres/live/live.ts):
+it signs in with SCRAM, prepares one statement, pipelines its executions and
+prints the rows.
 
 ### Over TLS
 

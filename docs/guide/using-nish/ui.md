@@ -17,10 +17,17 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 | a tree | [`makeUi`](#a-tree-that-follows-its-state), then `row`, `column`, `text` and `child` |
 | a property that never changes | [its value setter](#a-tree-that-follows-its-state): `gap(8)` |
 | a property that follows a signal | [its bind setter](#a-tree-that-follows-its-state): `bindGap(gap.ref)` |
+| a long list, with nodes for the rows in view | [`ListSignal`](#a-long-list) and a row for each place |
 | what a click does | [`onClick`](#a-tree-that-follows-its-state) |
+| a button, a checkbox, a slider | [`makeControls`](#controls) |
+| dark mode, or your brand's colours and sizes | [`ui.theme`](ui-theming.md) from [Themes and design tokens](ui-theming.md) |
+| a node that answers the mouse or the keys | [`onPointerDown`, `onKey` and the others](#what-a-node-is-told) |
+| to choose which node gets the keys | [`tabIndex`](#the-keyboard), and `input.focus` |
 | to know when to draw, and what | [`ui.dirty`](#what-a-change-touches) |
 | boxes that share the room, wrap or line up | [the layout setters](#where-each-box-goes): `grow`, `flexWrap`, `itemsCenter` |
 | where a box ended up | [`x`, `y`, `w` and `h`](#where-each-box-goes) |
+| content larger than its place | [`scrollView`](#scrolling-and-long-lists) |
+| a list of thousands or millions of items | [`virtualList`](#a-long-list) |
 | text in your own font, broken into lines | [`ui.font`](ui-text.md) from [Text in your own font](ui-text.md) |
 | to end the bindings of a part of the screen | [a `Scope`](#ending-a-binding) |
 | a window that sleeps until something changes | [`UiApp`](#a-tree-in-a-window) from `nish/ui/app` |
@@ -29,6 +36,13 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 
 Every declaration is in the library reference, under
 [`nish/ui/node`](../../reference/ui/node.md),
+[`nish/ui/controls`](../../reference/ui/controls.md),
+[`nish/ui/events`](../../reference/ui/events.md),
+[`nish/ui/focus`](../../reference/ui/focus.md),
+[`nish/ui/scroll`](../../reference/ui/scroll.md),
+[`nish/ui/virtual-list`](../../reference/ui/virtual-list.md),
+[`nish/ui/theme`](../../reference/ui/theme.md),
+[`nish/ui/tokens`](../../reference/ui/tokens.md),
 [`nish/ui/dirty`](../../reference/ui/dirty.md),
 [`nish/ui/layout`](../../reference/ui/layout.md),
 [`nish/ui/paint`](../../reference/ui/paint.md),
@@ -117,6 +131,136 @@ Count: 1, 2 laid out
 - A value setter adds nothing to the signal graph. A bind setter adds one effect.
 - The second frame laid out the text and the column around it. The button was
   left alone.
+
+## A long list
+
+A list of 10,000 items needs nodes only for the rows in view. Make one row for
+each place on the screen, and let it show whichever item is at that place. The
+items are in a [`ListSignal`](signals.md#a-list-that-changes), and its `count`
+says how tall the whole list is:
+
+<!-- nish:ok -->
+```ts rows-ui.ts
+import { ListSignal, Rt, signal, Signal, Store, TextBuf } from "nish/signals";
+import { makeUi, UiNode } from "nish/ui/node";
+
+const ROW_HEIGHT: i32 = 20;
+const ROWS_IN_VIEW: i32 = 3;
+const MOST_ITEMS: i32 = 1000000;
+
+class Item {
+  title: string;
+
+  constructor(title: string) {
+    this.title = title;
+  }
+}
+
+class List {
+  items: ListSignal<Item>;
+  first: Signal<i32>;
+  store: Store<List>;
+  rows: Store<Row>;
+
+  constructor(rt: Rt) {
+    this.items = new ListSignal<Item>(rt);
+    this.first = signal(rt, 0);
+    this.store = new Store<List>(rt, rt.addStore(updateList));
+    this.rows = new Store<Row>(rt, rt.addStore(updateRow));
+  }
+}
+
+class Row {
+  list: List;
+  place: i32;
+
+  constructor(list: List, place: i32) {
+    this.list = list;
+    this.place = place;
+  }
+}
+
+const LIST = new Array<List | null>(1);
+
+const updateList = (_rt: Rt, node: i32): boolean => {
+  const list = LIST[0];
+  return list !== null && list.store.update(node);
+};
+
+const updateRow = (_rt: Rt, node: i32): boolean => {
+  const list = LIST[0];
+  return list !== null && list.rows.update(node);
+};
+
+const pixels = (rows: i32): i32 => (rows > 0 && rows < MOST_ITEMS ? rows * ROW_HEIGHT : 0);
+
+const wholeHeight = (list: List): i32 => pixels(list.items.count.get());
+
+const itemOf = (row: Row): i32 => {
+  const first = row.list.first.get();
+  const place = row.place;
+  return first >= 0 && first < MOST_ITEMS && place >= 0 && place < ROWS_IN_VIEW ? first + place : 0;
+};
+
+const rowTop = (row: Row): i32 => pixels(itemOf(row));
+
+const rowTitle = (row: Row, out: TextBuf): void => {
+  const item = row.list.items.at(itemOf(row));
+  out.str(item === null ? "" : item.title);
+};
+
+const show = (whole: UiNode): void => {
+  let line = `${whole.h()}px:`;
+  for (const row of whole.children) {
+    line = `${line} [${row.shown()} at ${row.y()}]`;
+  }
+  console.log(line);
+};
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const list = new List(rt);
+  LIST[0] = list;
+  for (let i: i32 = 0; i < 10000; i++) {
+    list.items.push(new Item(`Item ${i}`));
+  }
+  const ui = makeUi(rt);
+  const whole = ui.column().width(200).bindHeight(list.store.computedI32(list, wholeHeight));
+  for (let place: i32 = 0; place < ROWS_IN_VIEW; place++) {
+    const row = new Row(list, place);
+    const node = ui.text("").absolute().height(ROW_HEIGHT);
+    node.bindTop(list.rows.computedI32(row, rowTop)).bindText(list.rows.computedStr(row, rowTitle));
+    whole.child(node);
+  }
+  ui.dirty.frame();
+  show(whole);
+  list.first.set(500);
+  ui.dirty.frame();
+  show(whole);
+  list.items.remove(501);
+  ui.dirty.frame();
+  show(whole);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run rows-ui.ts
+200000px: [Item 0 at 0] [Item 1 at 20] [Item 2 at 40]
+200000px: [Item 500 at 10000] [Item 501 at 10020] [Item 502 at 10040]
+199980px: [Item 500 at 10000] [Item 502 at 10020] [Item 503 at 10040]
+```
+
+- Three nodes show the 10,000 items. A scroll sets `first`, and a row changes
+  its text and its place.
+- `count` changes only when the length does, so writing an item with `set`
+  leaves the height alone.
+- `pixels` answers 0 from `MOST_ITEMS` items on, so a list that long has no
+  height here. Raise the limit for a longer one: the height in pixels has to fit
+  an `i32`.
+- Every write to the list works out the titles of the rows in view again. A row
+  whose title comes out the same is left alone, as `Item 500` was here.
 
 ## What a change touches
 
@@ -349,8 +493,9 @@ drew 10,10 to 30,30, the dot is 65280
   byte of any other character, a tab or a line break included.
   [Text in your own font](ui-text.md) breaks into lines and has every character
   that the font has.
-- **An image is not drawn yet**, and `checked` and `pressed` change nothing you
-  can see.
+- **An image is drawn inside the border and the padding**, over the background.
+  What is outside them is cut off.
+- **`checked` and `pressed` change nothing you can see.**
 
 `update` also works out the **damage**: the rectangles whose pixels may have
 changed since the last `update`, at most 8 of them. `repaint` draws only those.
@@ -437,6 +582,7 @@ the node as usual, and the node keeps the first reason in `error`:
 | the `Ref` was disposed, belongs to another `Rt`, or `rt.close()` ran | `UiError.DeadRef` |
 | a bound choice is none of its constants | `UiError.BadChoice` |
 | a bind setter ran inside a computed | `UiError.NoBinding` |
+| `states()` was first asked for inside a computed, or after `rt.close()` | `UiError.NoStates` |
 | the child has a parent already, holds this node, or is from another `Ui` | `UiError.BadChild` |
 
 A number outside its range is brought into it: a negative gap, padding, border,
@@ -444,10 +590,294 @@ A number outside its range is brought into it: a negative gap, padding, border,
 negative width or height means as large as the content, and a negative `basis`
 means the width or height that is set. Those are also what a node starts with.
 
+## Controls
+
+`makeControls(ui)` answers the maker of the basic controls. Each one is a node like
+any other, so every setter still works on it. A control keeps no state: a
+checkbox, a toggle and a slider are given the signal they show and write.
+
+<!-- nish:ok -->
+```ts controls.ts
+import { Rt, signal } from "nish/signals";
+import { ACTION_PRESS, KEY_RIGHT, KEY_SPACE, KEY_TAB } from "nish/term";
+import { makeControls } from "nish/ui/controls";
+import { Input } from "nish/ui/events";
+import { makeUi } from "nish/ui/node";
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const ui = makeUi(rt);
+  const make = makeControls(ui);
+  const isLoud = signal(rt, false);
+  const speed = signal(rt, toF64(5));
+  ui.column().gap(8).padding(16).child(make.checkbox(isLoud)).child(make.slider(speed, 0, 10, 1));
+  ui.dirty.frame();
+
+  const input = new Input(ui);
+  input.press(20, 20);  // the checkbox is under this point
+  input.release(20, 20);
+  console.log(isLoud.get());  // true
+  input.key(KEY_SPACE, 0, 0, ACTION_PRESS);  // it has the keys now
+  console.log(isLoud.get());  // false
+  input.key(KEY_TAB, 0, 0, ACTION_PRESS);  // on to the slider
+  input.key(KEY_RIGHT, 0, 0, ACTION_PRESS);
+  console.log(speed.get());  // 6
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run controls.ts
+true
+false
+6
+```
+
+In a window, a [`UiApp`](#a-tree-in-a-window) has the `Input`, as `app.input`, and
+gives it every event. Make one yourself only for a tree that has no `UiApp`.
+
+| Make | What it is |
+| --- | --- |
+| `make.text(words)` | a text in the theme's text colour, or the `color` you set |
+| `make.button(label)` | a button. Say what it does with `onClick` |
+| `make.checkbox(on)` | a box that is checked while `on` is `true`. A click turns `on` over |
+| `make.toggle(on)` | the same, as a switch |
+| `make.slider(value, min, max, step)` | a knob on a track. A drag, the arrow keys, Page Up, Page Down, Home and End move `value`. A `step` of 0 allows every value |
+| `make.image(rgba, w, h)` | a picture from its bytes, four a pixel: red, green, blue, alpha |
+
+- **Your own `onClick` replaces the control's.** A checkbox with one no longer turns
+  its signal over, so do that in your handler.
+- **Colour a control's background with `bindBackground`.** A button, a checkbox and
+  a toggle bind their own, so one you set with `background` lasts only until the
+  signal behind it changes. The same goes for the `color` of a checkbox, for the colour
+  and size of a text, and for a button's colour, text size, padding and corners.
+- **The theme gives a control its look**: the colour and size of its text, its background,
+  its padding and its corners. [Set another theme](ui-theming.md#change-the-theme) and
+  every control follows.
+- **`fit(Fit.Contain)` keeps an image's shape** when its box has another one.
+  `Fit.Cover` keeps it too and cuts off what does not fit. The default,
+  `Fit.Fill`, stretches it.
+
+### What a node is told
+
+| Setter | Runs when |
+| --- | --- |
+| `onClick` | the left button came up over the node it went down on, or Enter or Space was pressed |
+| `onPointerDown`, `onPointerUp` | a button went down or came up |
+| `onPointerMove` | the pointer moved over the node, or anywhere while the node holds it |
+| `onKey` | a key was pressed, or repeats, while the node has the keys |
+| `onWheel` | the wheel turned over the node |
+| `onDrag` | a finger that landed on the node moved at least 8 pixels away |
+
+A handler reads what happened from `ui.event`: `x` and `y` from
+the picture's corner in the same pixels as `node.x()`, `button`, `key`, `code`,
+`modifiers`, `wheelX` and `wheelY`, and `dragX` and `dragY`. It is one record that the next event writes
+again, so copy what you want to keep. The picture's corner is the window's. When you
+draw the frames yourself, with `app.painter`, these are the pixels of the window. When
+you do not, a window larger than `ui.viewport` stretches the picture, and `x` and `y` are
+where the pointer is on it, while `app.onEvent` is given pixels of the window.
+
+- **The node on top is asked first**, then the node it is in, and so on up to one
+  with a handler for that event. `pointerEvents(false)` lets the pointer through a node
+  and all it holds.
+- **`ui.event.pass()` hands the event on.** A handler that has no use for this one calls
+  it, and the next node up with a handler gets the event. That is how a view that is at
+  its end leaves the wheel to the view it is in.
+- **A finger is the left button until it drags.** A tap clicks. Once the finger has moved
+  8 pixels, the nearest `onDrag` that does not pass takes it, and the press ends without a
+  click. A node with `onPointerMove` keeps the finger instead, as a slider does. Only the
+  first finger down counts, and a mouse never fires `onDrag`. On a page, a finger that lands,
+  moves and lifts between two frames clicks where it lifted.
+- **The left button holds the node it went down on.** Moves and the release go to that node
+  until the button comes up, so a slider can be dragged from outside its box. A node with
+  `onPointerDown`, `onPointerUp` or `onPointerMove` holds it as one with `onClick` does,
+  so a button with such a node inside it does not click when the press starts there and
+  ends on the rest of the button.
+- **In a browser the pointer stops at the edge of the canvas.** A drag past the
+  edge reads as one on it.
+- **`node.states()` answers three signals**, `hovered`, `pressed` and `focused`, to
+  bind a colour to. Ask once before a computed does: a computed cannot make them, and
+  `node.error` is then `UiError.NoStates`. They last until `rt.close()`, whatever effect or
+  scope asked for them first.
+
+### The keyboard
+
+Tab goes to the next node with a click handler, a key handler or a `tabIndex` of 0 or
+more, in tree order, and Shift+Tab goes back. Escape leaves. A press of the left
+button gives the node the keys too.
+
+A `UiApp` with no `painter` draws a ring round the node that has them. The ring is a
+tree of its own, made when a node first takes the keys. It is over the trees made
+before it and under any made later, and the edge of the window cuts it off.
+
+`tabIndex(1)` puts a node before those without one, and `tabIndex(-1)` takes it out of
+Tab's way but still lets the pointer give it the keys. From code, call
+`app.input.focus.focus(node)` or `blur()`. A node that has the keys while its `opacity`
+is 0 gets none of them, and Tab still goes on from it.
+
+Tab and `focus` also scroll the node into view when it is in a
+[scrolled view](#scrolling-and-long-lists). A press does not.
+
+## Scrolling and long lists
+
+`scrollView` from [`nish/ui/scroll`](../../reference/ui/scroll.md) makes a view onto a node
+that is larger than its place. The view cuts the node off at its edges, and two signals,
+`x` and `y`, say which part of it shows:
+
+<!-- nish:ok -->
+```ts scroll.ts
+import { Rt } from "nish/signals";
+import { Input } from "nish/ui/events";
+import { makeUi } from "nish/ui/node";
+import { scrollView } from "nish/ui/scroll";
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  const ui = makeUi(rt);
+  ui.viewport(200, 100, 1);
+  const page = ui.column();
+  for (let i = 0; i < 20; i++) {
+    page.child(ui.text(`line ${i}`).height(20));
+  }
+  const scroll = scrollView(ui, page);
+  scroll.view.height(100);
+  ui.dirty.frame();
+  const input = new Input(ui);
+  input.move(10, 10);
+  input.wheel(0, 50);
+  console.log(`the wheel: ${scroll.y.get()}`);
+  scroll.y.set(1000);
+  ui.dirty.frame();
+  console.log(`past the end: ${scroll.y.get()}`);
+  console.log(`one more turn: ${scroll.by(0, 50)}`);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run scroll.ts
+the wheel: 50
+past the end: 300
+one more turn: false
+```
+
+In a window, `UiApp` does what `input` does here. Put `scroll.view` in the tree and give it
+a `height`, or a `grow` in a parent that has a height. A view that nothing holds lower is
+as high as its child, and has nothing to scroll. The child is as wide as the view unless
+you give it a `width`; then the view scrolls sideways too.
+
+- **What moves it.** The wheel, a finger, the thumb of the scrollbar, the arrow keys, Page Up,
+  Page Down, Home and End.
+- **A flick glides on**, as on the web, until friction or an end stops it, and then the
+  program sleeps again. A second flick the same way adds its speed to the first. A finger
+  that lands on the view stops it and clicks nothing, unless it then drags a node with
+  `onPointerMove`. The wheel, a key, a press or a write of
+  another value to `x` or `y` stops it too.
+- **From code**, write `scroll.x` and `scroll.y`, or call `scroll.by(dx, dy)`, which answers
+  whether anything moved. `scroll.show(left, top, width, height)` scrolls no further than it
+  takes to show a part of the child.
+- **A value outside the child is put right by the next frame**: past the end is the end, and
+  NaN is the start. Until that frame the signal holds what you wrote, and a view that has no
+  height or width yet keeps it until it has one.
+- **Scrolling lays out nothing.** It moves what the last layout placed, and paints the view.
+- **The scrollbar has the theme's `border` colour.** It shows only while there is more than
+  fits. A press beside the thumb does not scroll.
+
+**A view in a view.** The inner one goes first. When it is at its end, or cannot move that
+way, the wheel, the finger or the key goes to the outer one. A drag that the inner view took
+stays with it until the finger lifts, even at its end.
+
+**A control in a view.** A finger that drags from a button scrolls the view, and the button
+does not click. When no view around the button can move that way, the finger is still on the
+button, and lifting it there clicks. One that starts on a slider moves the slider. A key goes to the control with the focus
+first, so Home and Page Down move a slider that has it, and scroll when a button has it.
+
+### A long list
+
+`virtualList` from [`nish/ui/virtual-list`](../../reference/ui/virtual-list.md) shows any
+number of items with nodes only for those near the view. A row that scrolls out at one end
+is given the item that comes in at the other. So a row is built once, and its
+content follows `row.index`:
+
+<!-- nish:ok -->
+```ts list.ts
+import { Rt, signal, Store, TextBuf } from "nish/signals";
+import { makeUi, UiNode } from "nish/ui/node";
+import { Row, virtualList } from "nish/ui/virtual-list";
+
+const ROWS = new Array<Store<Row> | null>(1);
+
+const updateRows = (_rt: Rt, n: i32): boolean => ROWS[0]?.update(n) ?? false;
+
+const title = (row: Row, out: TextBuf): void => {
+  out.str("item ");
+  out.i32(row.index.get());
+};
+
+const buildRow = (row: Row): UiNode => {
+  const label = row.ui.text("");
+  const rows = ROWS[0];
+  return rows === null ? label : label.bindText(rows.computedStr(row, title));
+};
+
+export const main = (): i32 => {
+  const rt = new Rt();
+  ROWS[0] = new Store<Row>(rt, rt.addStore(updateRows));
+  const ui = makeUi(rt);
+  const count = signal(rt, 1000000);
+  const list = virtualList(ui, count, 20, buildRow);
+  list.view.width(200).height(100);
+  ui.dirty.frame();
+  const nodes = ui.nodes.length;
+  console.log(`${list.first()} to ${list.last()}`);
+  list.scrollToIndex(500000);
+  ui.dirty.frame();
+  console.log(`${list.first()} to ${list.last()}`);
+  count.set(10);
+  ui.dirty.frame();
+  console.log(`${list.first()} to ${list.last()}`);
+  console.log(`new nodes: ${ui.nodes.length - nodes}`);
+  rt.close();
+  return 0;
+};
+```
+
+```console
+$ nish run list.ts
+0 to 4
+500000 to 500004
+5 to 9
+new nodes: 0
+```
+
+- **`buildRow` runs once for each row**, not for each item. Read `row.index` in a computed or
+  an effect. It is -1 while the row shows no item, so test it before you index an array.
+- **Keep nothing about an item in its row.** Whether it is ticked, or what was typed in it,
+  belongs in your data: the row will show another item soon.
+- **The rows are those that fit, two more, and three on each side**, up to 4,096. A
+  larger view makes more, and a smaller one keeps them.
+- **`count` is a signal.** A list that is scrolled past its new end goes to the end, and 0 or
+  less shows nothing. `first()` and `last()` are then -1.
+- **`list.scrollToIndex(i)`** puts item `i` at the top, or as near to it as the end of the list
+  lets it. `list.scroll` is the view's own `Scroll`, for the rest.
+
+**Rows of different heights.** `measuredList` takes an estimate in place of the height, and
+measures each row when it comes near the view. A row lower than 1 pixel counts as 1. The
+first item in view stays where it is while that happens, and a list at its end stays at its end. The thumb of the scrollbar moves a
+little by itself, less when the estimate is close. It shows at most 16,777,216 items, and keeps
+8 bytes for each one up to the furthest that was in view, rounded up to a power of two: 8 MB
+for a million items scrolled to the end.
+
+**The focus stays in the list.** When the row that has it scrolls so far that it is given
+another item, the focus goes to `list.view`, where the keys go on scrolling. A press on such
+a row ends without a click. Tab goes from item to item in their order, and scrolls to each.
+
 ## What to know
 
 - **A child cannot be taken out again** or moved. Bind a row to a signal and
-  point it at another item instead.
+  point it at another item instead, as [`virtualList`](#a-long-list) does.
 - **One `Ui` for each `Rt`.** A second `makeUi` on the same graph answers the
   same one.
 - **One thread, and the ordinary heap.** The compiler refuses `nish/ui/node` in a
@@ -538,15 +968,16 @@ run a program in a web page, where the page calls the exported `start` and `draw
 - **`GFX_RUN_WAIT_EVENTS` lets the program sleep.** The loop then draws only when
   a frame is asked for or an event arrives.
 - **`onEvent` is given each key, mouse and focus event**, before the frame is laid
-  out. So what the event changes is on the screen in that same frame. Nothing
-  finds the node under the mouse yet: compare `event.x` and `event.y` yourself.
-  They count in the window's pixels, not in the camera's units, and `UiApp.width`
+  out. So what the event changes is on the screen in that same frame. The nodes get
+  the event after it, so use it for what belongs to no node, such as a shortcut.
+  `event.x` and `event.y` count in the window's pixels, not in the camera's units, and `UiApp.width`
   and `UiApp.height` are the window's size in the same pixels. Read them in
   `onEvent`: they are set just before it is called, so in `painter` they can be 0
   or the size at an earlier event.
-- **`onEvent` is not given touches or gamepads.** A turn of the mouse wheel is
-  given as a press of a `MOUSE_WHEEL_*` button. How far it turned, `wheelX` and
-  `wheelY`, is not given.
+- **`onEvent` is not given touches or gamepads.** The nodes get the
+  [first finger](#what-a-node-is-told), and nothing of a gamepad. A turn of the mouse wheel is
+  given as a press of a `MOUSE_WHEEL_*` button. How far it turned goes to
+  [a node's `onWheel`](#what-a-node-is-told).
 - **`painter` draws every node, each frame.** [`x`, `y`, `w` and `h`](#where-each-box-goes)
   say where each one is.
   `ui.dirty.laidOut` and `ui.dirty.painted` are the nodes that changed, so keep
@@ -575,12 +1006,14 @@ A game keeps the loop's own mode, which draws all the time. It draws itself firs
 and calls `UiApp.draw` last, and the tree lands on top, in the same frame. It
 needs a `painter` for that: the picture `UiApp` draws by itself has no see-through
 parts, and it is under the frame's sprites. Leave
-`onEvent` unset in a game that reads its own input: an event is read once, so the
-two would each see some of them.
+`onEvent` unset in a game that reads its own input, and give its nodes no handler,
+`states` or `tabIndex`: an event is read once, so the two would each see some of them.
 
 The repository has both kinds, for a window and for a page:
+[a settings panel](https://github.com/amritk/nish/blob/main/examples/ui/controls.ts)
+of every control and
 [a todo list](https://github.com/amritk/nish/blob/main/examples/ui/todos.ts) that
-sleeps and [a health bar over a game](https://github.com/amritk/nish/blob/main/examples/ui/hud.ts).
+sleep, and [a health bar over a game](https://github.com/amritk/nish/blob/main/examples/ui/hud.ts).
 
 ### Without a window
 

@@ -42,22 +42,22 @@ import {
   nishgfx_window_release,
 } from "nish/gpu/sys"
 
-const WIDTH: number = 16
-const HEIGHT: number = 16
-const FRAMES: number = 6
+const WIDTH: i32 = 16
+const HEIGHT: i32 = 16
+const FRAMES: i32 = 6
 
 /** The bytes an error message is drained into: NISHGFX_ERROR_MESSAGE_MAX and its NUL. */
-const MESSAGE_CAP: number = 256
+const MESSAGE_CAP: i32 = 256
 
 /** The bytes one WIDTH x HEIGHT frame reads back into, 4 a pixel. */
-const FRAME_BYTES: number = 1024
+const FRAME_BYTES: i32 = 1024
 
 /**
  * Frame `frame`'s clear colour: red rises and green falls by a fifth a frame,
  * steps whose unorm bytes (0, 51, 102, ...) round exactly.
  */
-const red = (frame: number): f64 => toF64(frame) * 0.2
-const green = (frame: number): f64 => toF64(5 - frame) * 0.2
+const red = (frame: i32): f64 => toF64(frame) * 0.2
+const green = (frame: i32): f64 => toF64(5 - frame) * 0.2
 
 /** The text of a NUL-terminated message the shim drained into `msg`. */
 const messageOf = (msg: u8[]): string => {
@@ -86,7 +86,7 @@ const describe = (pixels: u8[]): string => {
 
 // A handle is a C pointer, which only a local may hold, so main keeps every
 // one of them and the helpers above see only numbers and bytes.
-export const main = (): number => {
+export const main = (): i32 => {
   const args = process.argv
   const offscreen = args.length > 1 && args[1] === "--offscreen"
   const instance = nishgfx_instance_create()

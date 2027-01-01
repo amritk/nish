@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 3b214eda314784f26424b974719de38af846baccea60f9dc94bfb9797205e57a
+// vector-contract-sha256: 40f9a1c4964a469a9dfe3ae4aadb53de20438c1d6bb575980c6b6e6d908bcbd4
 
 import { Suite } from "nish/testing";
 import { sha256 } from "nish/crypto/sha256";
@@ -29,6 +29,18 @@ const unhex = (hex: string): u8[] => {
   const n: i32 = toI32(hex.length);
   for (let i: i32 = 0; i < n - 1; i += 2) {
     out.push(toU8((nibble(hex.charCodeAt(i)) << 4) | nibble(hex.charCodeAt(i + 1))));
+  }
+  return out;
+};
+
+/** The bytes a lowercase hex run spells, n times over. */
+const repeatHex = (hex: string, n: i32): u8[] => {
+  const one: u8[] = unhex(hex);
+  const out: u8[] = [];
+  for (let k: i32 = 0; k < n; k++) {
+    for (const b of one) {
+      out.push(b);
+    }
   }
   return out;
 };
@@ -109,6 +121,24 @@ const clause_SHA_256_1 = (t: Suite): boolean => t.eqStr("[SHA-256-1] RFC 6234 §
  *   with some other character system.
  */
 const clause_SHA_256_2 = (t: Suite): boolean => t.eqStr("[SHA-256-2] RFC 6234 §8.5: SHA-256 test 2, the two-block string (R-SHA256-OUT, R-DRIVER, R-ASCII)", hexOf(sha256(unhex("6162636462636465636465666465666765666768666768696768696a68696a6b696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071"))), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+
+/**
+ * RFC 6234 §8.5: SHA-256 test 3, one million "a"
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ *
+ * R-DRIVER — RFC 6234 §8.5, DEFINITION:
+ *   The following code is a main program test driver to exercise the code in
+ *   sha1.c, sha224-256.c, sha384-512.c, hmac.c, and hkdf.c.
+ *
+ * R-ASCII — RFC 6234 §8.5, DEFINITION:
+ *   Note that the tests assume that character values are as in [US-ASCII]
+ *   and a run time check warns if the code appears to have been compiled
+ *   with some other character system.
+ */
+const clause_SHA_256_3 = (t: Suite): boolean => t.eqStr("[SHA-256-3] RFC 6234 §8.5: SHA-256 test 3, one million \"a\" (R-SHA256-OUT, R-DRIVER, R-ASCII)", hexOf(sha256(repeatHex("61", 1000000))), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
 
 /**
  * RFC 6234 §8.5: SHA-256 test 4, 640 bytes, ten copies of a 64-byte string
@@ -313,6 +343,7 @@ export const main = (): i32 => {
   let ran: string = "";
   ran = `${ran}${clause_SHA_256_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_256_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SHA_256_3(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_256_4(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_256_6(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_256_8(t) ? "1" : "0"}`;

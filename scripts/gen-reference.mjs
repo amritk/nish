@@ -1284,7 +1284,7 @@ const renderIndex = (pages) => {
  * how the module is built. `nish:string` is one too, but the compiler carries
  * its source itself, so there is no `std/` file to leave out here.
  */
-const SOURCE_MODULES = new Set(["region", "secret"])
+const SOURCE_MODULES = new Set(["async", "region", "secret"])
 
 const collectPages = (project) => {
   const pages = []
@@ -1465,7 +1465,7 @@ const AREAS = [
     about: "Strings, regular expressions, JSON and YAML",
     key: "/text-area/..",
     icon: "text-aa",
-    names: ["text", "regex", "glob", "json*", "yaml*", "collate"],
+    names: ["text", "regex", "glob", "json*", "yaml*", "collate", "case"],
   },
   {
     title: "Terminal and CLI",

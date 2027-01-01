@@ -332,6 +332,7 @@ PASS  cycle: into an item is no cycle
 PASS  depth: a $dynamicRef to itself
 PASS  depth: well below the cap
 PASS  depth: past the cap
+PASS  depth: a value nested 100,000 deep
 PASS  work: a schema that doubles
 PASS  work: a $dynamicRef to itself, on a smaller budget
 PASS  work: a budget below zero is zero
@@ -509,7 +510,7 @@ PASS  draft4: optional/ecmascript-regex, 74 tests
 PASS  draft4: optional/float-overflow, 1 tests
 PASS  draft4: optional/format/date-time, 43 tests
 PASS  draft4: optional/format/email, 71 tests
-PASS  draft4: optional/format/hostname, 32 tests, 1 waiting
+PASS  draft4: optional/format/hostname, 33 tests
 PASS  draft4: optional/format/ipv4, 41 tests
 PASS  draft4: optional/format/ipv6, 51 tests
 PASS  draft4: optional/format/unknown, 7 tests
@@ -561,7 +562,7 @@ PASS  draft6: optional/ecmascript-regex, 74 tests
 PASS  draft6: optional/float-overflow, 1 tests
 PASS  draft6: optional/format/date-time, 47 tests
 PASS  draft6: optional/format/email, 71 tests
-PASS  draft6: optional/format/hostname, 32 tests, 1 waiting
+PASS  draft6: optional/format/hostname, 33 tests
 PASS  draft6: optional/format/ipv4, 41 tests
 PASS  draft6: optional/format/ipv6, 51 tests
 PASS  draft6: optional/format/json-pointer, 40 tests
@@ -805,4 +806,4 @@ PASS  formats: every case agrees with upstream or is listed
 PASS  formats: the cases that ran
 PASS  formats: every listed case is in the pack
 PASS  formats: the listed cases
-std/json-schema: 807 passed, 0 failed, 0 skipped
+std/json-schema: 808 passed, 0 failed, 0 skipped

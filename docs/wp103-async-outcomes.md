@@ -1,10 +1,13 @@
 # WP103: why an async wait ended, and joins that cancel (`WaitOutcome`, `awaitAll`, `raceAll`)
 
-**Status: S1, the design, is this note and nothing here is built.** What it
-says of the code was checked against `main` at `0808d039`. The outputs in
-[The enum spike](#the-enum-spike) are what a throwaway compiler printed; its
-code is not merged. Everything about the outcome codes in the runtime, the
-lane record and the joins is design, compiled by nobody yet.
+**Status: S1 is this note, and S2, S4 and S5 are built.** S2 is the outcome codes in
+the runtime, `WaitOutcome` in `nish:async` and the `std/` callers that read it.
+S4 is the lane record, the `awaitAll` of `Result`s that cancels, and the refusal
+of an `orReturn()` in a later call's arguments (NL2962). S5
+is `raceAll`. What the note says of the code before S2 was checked
+against `main` at `0808d039`. The outputs in [The enum spike](#the-enum-spike)
+are what a throwaway compiler printed; its code is not merged, and where S2
+answers differently the text says so.
 
 This note is the design for the plan in
 [#3057](https://github.com/amritk/nish/issues/3057). Read
@@ -13,23 +16,23 @@ executor and the frame lowering that note defines, and replaces neither.
 
 ## The problem
 
-`readableWithin` and `writableWithin` answer a `boolean`. `false` means the
-deadline passed, or the task was cancelled, or the descriptor could not be
-waited on, and the caller cannot tell which. `httpClientWaitAsync` in
-`std/net/fetch.ts` works it out again from `cancelled()` and the clock.
+Before S2, `readableWithin` and `writableWithin` answered a `boolean`. `false`
+meant the deadline passed, or the task was cancelled, or the descriptor could
+not be waited on, and the caller could not tell which. `httpClientWaitAsync` in
+`std/net/fetch.ts` worked it out again from `cancelled()` and the clock.
 
 `awaitAll` waits for every call. When one of two fetches fails, the other runs
 to its own end or its own timeout, because there is no way to cancel one call
 of a join: `cancel(taskId())` cancels the whole task, the caller included.
 
-The package fixes both. S2 makes the two waits answer why they ended, S4 makes
-an `awaitAll` of `Result`s cancel the rest on the first `Err`, and S5 adds
+The package fixes both. S2 made the two waits answer why they ended, S4 made
+an `awaitAll` of `Result`s cancel the rest on the first `Err`, and S5 added
 `raceAll`, where the first call to end cancels the rest.
 
 ## The outcome codes
 
-`nish_wait.answer` in `runtime/runtime-async.c` is an `int32_t` that holds 0 or
-1 today. It becomes the outcome. The enum's values are the C values, so the
+`nish_wait.outcome` in `runtime/runtime-async.c` is an `int32_t` that held 0 or
+1 before S2. It is the outcome now. The enum's values are the C values, so the
 lowering is a plain load and there is no table to keep in step.
 
 | Code | `WaitOutcome` | The wait ended because |
@@ -42,12 +45,12 @@ lowering is a plain load and there is no table to keep in step.
 
 Each site that answers a wait:
 
-| Site in `runtime-async.c` | Today | After |
+| Site in `runtime-async.c` | Before S2 | Since S2 |
 | --- | ---: | --- |
 | `nish_async_expire`, a wait with a descriptor | 0 | `TimedOut` |
 | `nish_async_expire`, a sleep | 1 | `Ready` |
 | a descriptor that becomes ready | 1 | `Ready` |
-| a regular file, which is always ready: epoll refuses it with `EPERM`, and elsewhere `fstat` answers before kqueue, which would take it, is asked | 1 | `Ready` |
+| any descriptor epoll refuses with `EPERM` because it never blocks: a regular file, a directory, `/dev/null`. Elsewhere only a regular file, which `fstat` answers before kqueue, which would take it, is asked | 1 | `Ready` |
 | the "already cancelled" guard in `nish_async_wait_fd` and `nish_async_sleep`, split from the argument guard beside it | 0 | `Cancelled` |
 | `nish_async_cancel_task` | 0 | `Cancelled` |
 | `fd < 0`; a failed `epoll_create1`, `kqueue`, `F_DUPFD_CLOEXEC`, `epoll_ctl` or `kevent` | 0 | `Failed` |
@@ -139,7 +142,13 @@ to `nish/async`, and from there it is an ordinary enum import, so
 name no program can write, and `checkKernelWait` looks the type up by it. Both
 names lead to one enum record, so they are one type.
 
-The runtime was not changed. A timeout therefore still answered 0 in the
+S2 took this route and touched more than the spike did:
+`src/checker/program.ts` and `src/driver/compilation.ts` (the library module
+writes no output of its own), `src/checker/types.ts` and
+`src/checker/expressions.ts` (the refusal of the answer as a condition), and
+`src/emit-ts/` (the refused import).
+
+The spike did not change the runtime. A timeout therefore still answered 0 in the
 spike, and prints as `failed` below.
 
 ### What was accepted
@@ -294,7 +303,9 @@ one type
 ### What was refused
 
 All but `n5` exited with status 1. The messages are the spike compiler's, word
-for word; only `n4`'s names something the spike touched.
+for word; only `n4`'s names something the spike touched. S2 changed four of the
+answers: `n1` and `!o` give NL2957, which names the comparison to write, `n4`'s
+list ends `lend, WaitOutcome`, and `n5` is refused.
 
 | Program | It writes | The compiler's answer |
 | --- | --- | --- |
@@ -315,19 +326,22 @@ So these uses of the answer as a boolean fail to compile. One found since does n
 Both sides change type together, as in `p2` and `lib6.ts` above. On an idle pipe
 `p2` prints `same` with the seed (0.75.0), because a wait that times out and one
 that fails are both `false`. After S2 they are `TimedOut` and `Failed`, and it
-prints `different`. No diagnostic can tell the old meaning from the new one, so
-S2's `BREAKING CHANGE:` text names this case and says to compare each answer
-with `WaitOutcome.Ready` first.
+prints `different`. The same happens where a container compares them: `indexOf`
+on an array of answers, a `Set` of them, a `Map` keyed by one. No diagnostic
+can tell the old meaning from the new one, so S2's `BREAKING CHANGE:` text
+names both cases and says to compare each answer with `WaitOutcome.Ready`
+first.
 
 ### What it costs, and what S2 has to finish
 
 - **One more module.** A program that imports a bounded wait or the enum now
-  compiles as two modules. `--link` needs no change. A compile to one named
-  file stops: `-o x.ll` answers ``2 modules would be written (../probes/p2.ts,
+  compiles as two modules. `--link` needs no change. In the spike a compile
+  to one named file stopped: `-o x.ll` answered ``2 modules would be written (../probes/p2.ts,
   std/async.ts); pass `-o <dir>/` to write one .ll per module``. The second
-  file holds no function, only the header and the module flags. A test case that
-  uses a bounded wait gains a second checked golden.
-- **Two `std/` modules stop compiling until S2 rewrites them,** and so does
+  file held no function, only the header and the module flags. S2 therefore
+  writes no output for it, as for the other library modules that hold no code:
+  `-o x.ll` still compiles such a program, and a test case gains no golden.
+- **Two `std/` modules stopped compiling until S2 rewrote them,** and so did
   every program that imports one, whether or not it names `nish:async`.
   `std/net/fetch.ts:3768` and `:3770` put the answer in a `boolean`, and so do
   `std/net/postgres-async.ts:1018` and `:1020`. The spike compiled
@@ -393,7 +407,7 @@ own lane, if it has one, so `current` is the same record each time and
 rewriting `parent` changes nothing. The emitter only has to zero the records
 before the first call starts.
 
-**A parent is alive whenever it is read,** once S4 closes the gap in the next
+**A parent is alive whenever it is read,** since S4 closed the gap in the next
 section. A parent is a record in the frame of a join that is still waiting,
 because a join that has started a lane waits for all of them before its frame
 can end. The scan reads the lane of pending waits only, and a lane that has
@@ -402,9 +416,10 @@ where this would not hold, or where the wrong thing would be cancelled.
 
 ### A join that returns before it waits
 
-Today a join can start a lane and never wait for it. `emitAwaitAll` lowers the
-calls one at a time, and starts each before it lowers the next one's arguments,
-so an `orReturn()` in a later argument returns with the earlier lanes parked:
+Before S4 a join could start a lane and never wait for it. `emitAwaitAll` lowers
+the calls one at a time, and starts each before it lowers the next one's
+arguments, so an `orReturn()` in a later argument returned with the earlier
+lanes parked:
 
 ```ts
 const slow = async (n: i32): Promise<Result<i32, string>> => {
@@ -421,8 +436,8 @@ const run = async (s: string): Promise<Result<i32, string>> => {
 ```
 
 `parse` answers `Err` here, and `main` prints `returned early` and then sleeps
-for 60 ms. Built with the seed and `--allow-panics`, the program exits 0 and
-never prints `end 1`:
+for 60 ms. Built with the seed of the time and `--allow-panics`, the program
+exited 0 and never printed `end 1`:
 
 ```
 start 1
@@ -430,15 +445,15 @@ returned early
 main ends
 ```
 
-A plain join does the same, alone and inside a lane of another join. The lane
-is lost today. With lane records its pending wait would also point at a record
+A plain join did the same, alone and inside a lane of another join. The lane
+was lost. With lane records its pending wait would also point at a record
 in a frame that has ended, and the next `nish_async_lane_cancel` would read
 `parent` from whatever lies there. In the nested case that record is the outer
 join's, so a plain join, which writes none, is no safer.
 
 **S4 refuses it: `orReturn()` may not stand in the arguments of any call after a
 join's first.** This holds for every join: a plain `awaitAll`, an all-`Result`
-one, and S5's `raceAll`. It is a new diagnostic, reported at the `orReturn()`,
+one, and S5's `raceAll`. It is NL2962, reported at the `orReturn()`,
 and its message says to bind the value on a line before the join.
 [The language](LANGUAGE.md) already refuses the same thing in a thread scope:
 the parent's `orReturn` before the join (NL2394).
@@ -453,7 +468,10 @@ the parent's `orReturn` before the join (NL2394).
 - It refuses plain joins that compile today, so S4's `BREAKING CHANGE:` text
   names it. No `awaitAll` in this repository is written that way.
 
-S4 tests it with these cases, and S5 adds the first one for `raceAll`:
+S4 tests it with `reject_async_await_all_or_return` (the first row),
+`reject_async_await_all_or_return_plain` (the second) and
+`async_await_all_or_return` (the last two), and S5 the first one for
+`raceAll` with `reject_async_race_all_or_return`:
 
 | Case | Expected |
 | --- | --- |
@@ -474,18 +492,18 @@ The refusal can be lifted later without breaking a program.
   `nish_async_start`, while the lane is current, and it can outlive the join.
   `nish_async_start` saves the current lane in the `nish_async_inline` entry the
   task already has, and clears it; `nish_async_settle` puts it back.
-  `nish_async_enter` only clears it, and `nish_async_leave` clears it again:
-  in emitted code the loop in `driverText` is their only caller, and it runs
-  when every lane has been left, so there is none to save. (The C probes in
-  `tests/link` call both too, outside any lane.)
+  `nish_async_enter` and `nish_async_leave` do not touch it: in emitted code
+  the loop in `driverText` is their only caller, and it runs when every lane
+  has been left, so there is none to save. (The C probes in `tests/link` call
+  both too, outside any lane.)
 
-  A spawned call that never suspends is not a task. `emitSpawn` runs it to its
+  A spawned function that cannot suspend is not a task. `emitSpawn` runs it to its
   end in place, as a plain call, so it keeps the lane and `cancelled()` in it
   answers for the lane. It already answers for its caller this way: in a
   spawned task that has called `cancel(taskId())`, a leaf it spawns printed
   `cancelled()` as `true`, and a call it spawns that waits printed `false`.
 - **A task's deadline.** `nish_async_arm` makes it with `nish_async_wait_new`,
-  and it belongs to the task. It records no lane.
+  and it belongs to the task, not to the lane that armed it.
 - **The cancel's scan skips `cancels` slots,** as `nish_async_cancel_task`
   does: firing one cancels the whole task.
 
@@ -513,7 +531,8 @@ what `cancel(taskId())` does today, and it takes the same path.
   and never recycled, so the entry cannot dangle.
 
 The step runs after the ended lane has left, with the caller's own lane
-current. S4 pins the spawned half of the last case with a C probe.
+current. A C probe, `tests/link/async_lane_probe`, pins the spawned half of the
+last case.
 
 ## The joins
 
@@ -550,8 +569,7 @@ const [a, b] = await awaitAll(f(x), g(y))
 
 - When every call answers a `Result`, the first lane to end with `Err` cancels
   the others. The error types may differ.
-- When any call answers something else, it is today's join, and its IR does not
-  change.
+- When any call answers something else, it is the join it was, with the same IR.
 - Lanes start in written order and are polled in written order. If two end with
   `Err` in one poll, the lower position issues the cancel; both answers are
   bound either way.
@@ -563,10 +581,11 @@ const [a, b] = await awaitAll(f(x), g(y))
 - An `Ok` never cancels anything.
 
 There is no new name, so the shape check (`isAwaitAllShape`) and the
-call-count rule (NL2647) stand. What moves today is the form the comments in
-`std/net/fetch.ts` give, `awaitAll(fetch(a), fetch(b))`: after S4 a failed
-fetch cancels its sibling. `bench/techempower/async-db-main.ts` joins two calls
-that answer `i32`, so its IR and behaviour stay.
+call-count rule (NL2647) stand. What moved is the form the comments in
+`std/net/fetch.ts` give, `awaitAll(fetch(a), fetch(b))`: a failed fetch cancels
+its sibling (`tests/link/net_fetch_async_sibling`).
+`bench/techempower/async-db-main.ts` joins two calls that answer `i32`, so its
+IR and behaviour stay.
 
 ### `raceAll`
 
@@ -579,12 +598,21 @@ const [i, a, b] = await raceAll(f(x), g(y))
   the others. An `Err` wins like any other answer.
 - It binds the winner's position, from 0, as an `i32`, then every answer in
   written order. A loser's answer is what it returned after it was cancelled.
-- A call that finishes without waiting wins before a later one starts. The
-  later ones still start, cancelled, as above.
+- A call that finishes without waiting wins before a later one starts, unless
+  an earlier one has already finished. The later ones still start, cancelled, as
+  above.
 - When two lanes finish in one poll, the lower position wins, because
   `emitLanePoll` polls in that order. The winner is written once.
 - A race against `sleep` is a timeout around the other calls. `sleep` is a wait
   and not a call of an async function, so it goes in one.
+
+The winner is one more `i32` in the frame, set to -1 before the first call
+starts. Where a lane ends, the emitter tests it: still -1, the lane writes its
+position there and cancels the others through S4's `@nish_async_lane_cancel`.
+That one test is what gives a tie to the lower position and keeps a cancelled
+lane's own end from being read as a win. `raceAll` needs no runtime function of
+its own. Any other shape than the one above is NL2963
+(`tests/cases/async_race_all`, `tests/link/async_race_all`).
 
 ## What `--emit-ts` does
 
@@ -598,7 +626,7 @@ The bounded waits are refused already; the spike's `p1`, `p2` and `p5` gave
 this:
 
 ```
---emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
+--emit-ts cannot write readableWithin, writableWithin, WaitOutcome, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 `p4`, which imports only the enum, is not refused. It is written with
@@ -610,7 +638,7 @@ such export under Node, and a refusal says so when the program is written and
 not when it is loaded. Exporting the enum there later would lift it.
 
 The sentence is `CANCEL_REFUSAL` in `src/emit-ts/edits.ts`. It names the calls
-it refuses, so S2, S4 and S5 each move it with its pins.
+it refuses, so S2, S4 and S5 each moved it with its pins.
 
 ## What it costs
 
@@ -618,17 +646,17 @@ it refuses, so S2, S4 and S5 each move it with its pins.
 | --- | --- | --- |
 | The lane pointer in `nish_wait` | every async program, for each wait slot | 48 to 56 bytes, by `sizeof` on Linux x86-64 |
 | A chain walk in `cancelled()` and the two guards | every async program; outside a lane it is one load and one test | not measured |
-| Saving the lane round a task's first resume, clearing it round the others | every program that spawns a call that waits | not measured |
+| Saving the lane round a task's first resume | every program that spawns a call that waits | not measured |
 | A lane record | each call of an all-`Result` `awaitAll` or a `raceAll` | 16 bytes of frame |
+| The winner's position | a `raceAll` | 4 bytes of frame, and one test where each call ends |
 | Enter, leave and the answer test | the same joins | not measured |
 | The cancel's scan | a join that cancels | linear in the wait slots |
-| `runtime-async.c`'s `.text` | every async program | measured by S2 and S4 |
+| `runtime-async.c`'s `.text` | every async program | S2 48 bytes, S4 160 bytes |
 
-`runtime-async.c` was 4,372 bytes on 2026-12-16
-([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
-(`RUNTIME_ASYNC_TEXT_BUDGET` in `tests/runtime-budgets.js`), which leaves 236
-bytes. S2 and S4 each record what they add, and raise the ceiling only if the
-growth does not fit.
+`runtime-async.c` was 4,372 bytes on 2026-12-16, and S2 took it to 4,420
+and S4 to 4,580 ([wp7-runtime.md](wp7-runtime.md)), under a ceiling of 4,608
+(`RUNTIME_ASYNC_TEXT_BUDGET` in `tests/runtime-budgets.js`), which leaves
+28 bytes. S5 changed no code there.
 
 No check runs the kqueue paths of `runtime-async.c` today: the macOS job that
 would is switched off in `ci.yml`. The `windows` section runs the `_WIN32` ones,
@@ -672,10 +700,10 @@ This note adds two more, both from the spike and both S2's to build:
 
 It also settles two cases the plan leaves open, both for S4:
 
-- A spawned call that never suspends keeps its caller's lane, because it is a
-  call and not a task.
+- A spawned function that cannot suspend keeps its caller's lane, because it is
+  a call and not a task.
 - `orReturn()` in the arguments of any call after a join's first is refused, in
-  a plain join too. S5 holds `raceAll` to the same rule.
+  a plain join too. `raceAll` is held to the same rule.
 
 ## Out of scope
 

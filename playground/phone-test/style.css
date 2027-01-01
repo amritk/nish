@@ -17,25 +17,51 @@ body {
   margin: 0;
 }
 
-/* The text stays in sight while the checklist scrolls under it. */
+/* The text stays in sight while the checklist scrolls under it. An open keyboard
+   makes this shorter and leaves the canvas as it is: a canvas that takes a new
+   size is empty for a frame, which is seen as a flash. Clipped and not hidden,
+   where a browser can, so that nothing scrolls the canvas inside it. */
 #stage {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 60vh;
-  height: 60svh;
+  max-height: 60vh;
+  max-height: 60svh;
   overflow: hidden;
+  overflow: clip;
   background: #16181d;
   border-bottom: 1px solid #2c313a;
   box-sizing: border-box;
 }
 
+/* The browser scrolls this, and we draw the text where it has scrolled to. The
+   canvas sticks to it and does not lie under it, so that what the browser does at
+   an end, the stretch of an Android phone and the bounce of an iPhone, is done to
+   the text. `contain` keeps that, and keeps the rest of a scroll from moving the
+   checklist under the text; `none` would leave an end dead. */
+#scroller {
+  height: calc(60vh - 1px);
+  height: calc(60svh - 1px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  /* Ending a glide hides the overflow for a few frames. Where the scrollbar takes
+     room, the canvas would change its width with it, and wrap the text again. */
+  scrollbar-gutter: stable;
+}
+
+/* As tall as the scroller, so that the spacer under it is as tall as the way the
+   text can scroll. A finger's way up and down is the browser's, and every other
+   way is for main.ts. */
 #text {
   display: block;
+  position: sticky;
+  top: 0;
   width: 100%;
   height: 100%;
   outline: none;
-  touch-action: none;
+  touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -64,6 +90,19 @@ body {
   opacity: 0;
   caret-color: transparent;
   pointer-events: none;
+}
+
+/* The browser's own box, to compare with. Its attributes are those of `#box`. */
+#plain {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font: 16px / 22px "phone-test", monospace;
+}
+
+/* While the browser's own box is used, the text would cover it; see `makeRoom` in page.mjs. */
+#stage.aside {
+  position: relative;
 }
 
 #status {

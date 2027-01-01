@@ -1,6 +1,7 @@
 // WP49 stage 5, part 7: cancelling a task, and bounding a descriptor wait.
 // `quiet` waits on a UDP socket nothing writes to, for at most 5 ms: the wait
-// answers false and the task is not cancelled. `parked` sleeps for a second,
+// is not `Ready` and the task is not cancelled (`async_wait_outcome` names each
+// answer). `parked` sleeps for a second,
 // having stored its handle where `main` reads it; `main` cancels it with
 // `cancel`, so the sleep answers false at once. `nap` cancels itself after
 // 10 ms with `cancelAfter`, so its one-second sleep answers false, and its next
@@ -13,7 +14,17 @@
 // cancellation; 200 ms leaves a wide margin on a loaded runner and stays far
 // under the one-second sleeps. When the two waits raced from the same moment,
 // a slow machine printed `nap:` first.
-import { cancel, cancelAfter, cancelled, readableWithin, sleep, spawn, taskId, writableWithin } from "nish:async"
+import {
+  WaitOutcome,
+  cancel,
+  cancelAfter,
+  cancelled,
+  readableWithin,
+  sleep,
+  spawn,
+  taskId,
+  writableWithin,
+} from "nish:async"
 import { netClose, udpBind } from "nish:net"
 
 class Slot {
@@ -21,8 +32,10 @@ class Slot {
 }
 
 async function quiet(fd: i32): Promise<void> {
-  const ready = await readableWithin(fd, 5)
-  const open = await writableWithin(fd, 5)
+  const read = await readableWithin(fd, 5)
+  const write = await writableWithin(fd, 5)
+  const ready: boolean = read === WaitOutcome.Ready
+  const open: boolean = write === WaitOutcome.Ready
   console.log(`quiet: ready ${ready}, open ${open}, cancelled ${cancelled()}`)
 }
 

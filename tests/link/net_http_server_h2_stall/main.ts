@@ -209,7 +209,8 @@ const comesBack = (rig: StreamRig, r: HttpServerRequest, key: Secret<u8[]>): boo
   while (monotonicNanos() < until) {
     rig.h.waitSigned(n32(5), key)
     if (rig.h.ready()) {
-      return rig.h.take() === r && rig.h.hungUp(r) && rig.h.end(r) === HANDLER_DROPPED
+      const back: HttpServerRequest | null = rig.h.take()
+      return back !== null && back === r && rig.h.hungUp(r) && rig.h.end(r) === HANDLER_DROPPED
     }
   }
   return false

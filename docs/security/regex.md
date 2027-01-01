@@ -163,6 +163,7 @@ The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on 
 
   The driver is `tests/simd/regex-scan.c`.
 - `simd: ${label} names ${paths} as the paths it ran` — the cross-compiled labels
+- `wasm-symbols: scan.ts links into every page module with no runtime but runtime-wasm.c named, and answers in Node as it does natively` — 3,000 searches over nine patterns by the freestanding build of the scan, which calls the base path with no resolver, scalar and under `--cpu simd128`
 
 ## WP67 S5: compile errors stay sentences
 

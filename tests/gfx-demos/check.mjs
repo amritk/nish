@@ -370,8 +370,8 @@ for (const { name, threads } of DEMOS) {
 
 // A lock's contended path and a channel are left out of the wasm threads
 // runtime: both would wait, and the page's main thread may not. A program that
-// uses either fails at the threaded wasm-host link, which names the symbol,
-// rather than linking a wait that blocks the page.
+// uses either is refused at its import (NL2959), rather than linking a wait that
+// blocks the page.
 {
   const programs = {
     mutex: {
@@ -397,7 +397,7 @@ export const count = (): i32 => {
   return LAST[0]
 }
 `,
-      symbols: ["nish_mutex_wait"],
+      imported: "Mutex",
     },
     channel: {
       source: `import { Channel, scope } from "nish/threads"
@@ -438,10 +438,10 @@ export const total = (n: i32): i32 => {
   return LAST[0]
 }
 `,
-      symbols: ["nish_channel_send"],
+      imported: "Channel",
     },
   }
-  for (const [name, { source, symbols }] of Object.entries(programs)) {
+  for (const [name, { source, imported }] of Object.entries(programs)) {
     const dir = path.join(scratch, `left-out-${name}`)
     fs.mkdirSync(path.join(dir, "ll"), { recursive: true })
     fs.writeFileSync(path.join(dir, "main.ts"), source)
@@ -450,31 +450,14 @@ export const total = (n: i32): i32 => {
       ["main.ts", "--target", "wasm32", "--threads", "--allow-panics", "-o", "ll/"],
       { cwd: dir, encoding: "utf8" }
     )
-    const ll = compiled.status === 0 ? fs.readdirSync(path.join(dir, "ll")).filter((f) => f.endsWith(".ll")) : []
-    const linked =
-      ll.length === 0
-        ? undefined
-        : spawnSync(
-            "bash",
-            [
-              path.join(root, "scripts", "build.sh"),
-              ...ll.map((f) => path.join("ll", f)),
-              path.join(root, "runtime", "runtime-wasm.c"),
-              "-o",
-              "main.wasm",
-              "--profile",
-              "wasm-host",
-              "--threads",
-            ],
-            { cwd: dir, encoding: "utf8" }
-          )
     check(
-      `gfx-demos: a ${name} program's threaded wasm-host link fails, naming ${symbols.join(", ")}`,
-      linked !== undefined &&
-        linked.status !== 0 &&
-        symbols.every((s) => linked.stderr.includes(`undefined symbol: ${s}`)) &&
-        !fs.existsSync(path.join(dir, "main.wasm")),
-      linked === undefined ? shown(compiled) : shown(linked)
+      `gfx-demos: a ${name} program is refused for wasm32 at its import of ${imported}`,
+      compiled.status === 1 &&
+        compiled.stderr.includes(
+          `\`nish/threads\` reaches a \`${imported}\`'s wait, and a freestanding wasm32 build links none`
+        ) &&
+        fs.readdirSync(path.join(dir, "ll")).length === 0,
+      shown(compiled)
     )
   }
 }
@@ -1062,6 +1045,9 @@ check(
   JSON.stringify(cappedCards(html.replace(TRAILS_CAP, "")))
 )
 
+/** nish/page/gfx-help, as the gallery serves it. */
+const HELP_FILE = "/nish/page-gfx-help.mjs"
+
 // Its twin: the gallery's own address opens no demo and fetches no module.
 const QUIET = `(async () => {
   await new Promise((r) => setTimeout(r, 1500));
@@ -1076,6 +1062,11 @@ if (chromium !== null) {
       quiet.value?.canvas === false &&
       quiet.value?.path === "/" &&
       !quiet.requested.some((p) => p.endsWith(".wasm") || /^\/(?!gallery)\w+\.mjs$/.test(p)),
+    JSON.stringify(quiet)
+  )
+  check(
+    "gfx-demos: a page with WebGPU never fetches the screen for one without",
+    quiet.error === undefined && !quiet.requested.includes(HELP_FILE),
     JSON.stringify(quiet)
   )
 }
@@ -1124,6 +1115,89 @@ if (chromium !== null) {
       value.canvas === false &&
       !none.requested.some((p) => p.endsWith(".wasm") || /^\/(?!gallery)\w+\.mjs$/.test(p)),
     JSON.stringify(none)
+  )
+}
+
+// In place of the opening and the notice the page then shows
+// nish/page/gfx-help's screen: the steps that turn WebGPU on in this
+// Chromium, or, to a browser that has none (Firefox for Android, by its user
+// agent), the browsers that do. Where the screen's file does not load, the
+// notice is what the viewer reads.
+const SCREEN = `(async () => {
+  const until = performance.now() + 5000;
+  while (document.body.dataset.screen === undefined && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
+  const screen = document.getElementById("screen");
+  const visible = (e) => e !== null && e.checkVisibility();
+  return {
+    kind: screen.dataset.kind,
+    title: screen.querySelector("h2")?.textContent,
+    steps: screen.querySelectorAll("ol > li").length,
+    codes: [...screen.querySelectorAll("ol code")].map((c) => c.textContent),
+    copies: screen.querySelectorAll("ol button").length,
+    again: visible(screen.querySelector(".gfx-help-again")),
+    rows: screen.querySelectorAll("tbody tr").length,
+    table: visible(screen.querySelector("tbody")),
+    first: screen.querySelector("tbody tr")?.textContent,
+    hero: visible(document.querySelector(".hero")),
+    notice: visible(document.getElementById("notice")),
+    wide: document.documentElement.scrollWidth > innerWidth,
+  };
+})()`
+const FIREFOX_ANDROID = `Object.defineProperty(Navigator.prototype, "userAgent", {
+  get: () => "Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0",
+})`
+if (chromium !== null) {
+  const enable = await inChromium({ route, expression: SCREEN, webgpu: false, chromium })
+  const on = enable.value ?? {}
+  check(
+    "gfx-demos: with WebGPU off in a browser that has it, the page shows the steps that turn it on, each address with a copy button",
+    on.kind === "enable" &&
+      on.title === "Turn on WebGPU in Chrome" &&
+      on.steps >= 3 &&
+      on.codes.includes("chrome://flags/#enable-unsafe-webgpu") &&
+      on.copies === on.codes.length &&
+      on.again === true &&
+      on.rows > 0 &&
+      on.table === false &&
+      on.hero === false &&
+      on.notice === false &&
+      on.wide === false,
+    JSON.stringify(enable)
+  )
+  const unsupported = await inChromium({
+    route,
+    expression: SCREEN,
+    webgpu: false,
+    init: FIREFOX_ANDROID,
+    chromium,
+  })
+  const off = unsupported.value ?? {}
+  check(
+    "gfx-demos: in a browser that has no WebGPU, the page shows the browsers that do, the viewer's system first, and no steps",
+    off.kind === "unsupported" &&
+      off.title === "This browser does not support WebGPU" &&
+      off.steps === 0 &&
+      off.table === true &&
+      off.first?.includes("Android") &&
+      off.first?.includes("Your system") &&
+      off.hero === false &&
+      off.notice === false,
+    JSON.stringify(unsupported)
+  )
+  const lost = await inChromium({
+    route: (pathname) => (pathname === HELP_FILE ? null : route(pathname)),
+    expression: SCREEN,
+    webgpu: false,
+    chromium,
+  })
+  check(
+    "gfx-demos: where the screen's file does not load, the notice keeps the advice",
+    lost.error === undefined &&
+      lost.requested.includes(HELP_FILE) &&
+      lost.value?.notice === true &&
+      lost.value?.hero === true &&
+      lost.value?.kind === undefined,
+    JSON.stringify(lost)
   )
 }
 

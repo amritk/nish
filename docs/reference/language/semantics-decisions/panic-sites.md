@@ -135,6 +135,7 @@ checker disagree):
 | `contract` | no | a caller contract that can fail |
 | `ffi-nul` | no | a check for a NUL byte inside the string, which can fail |
 | `ffi-null` | no | a `NULL` check that can fail |
+| `ffi-tag` | no | a check that a C union's tag names a member, which can fail |
 | `ffi-length` | no | a length check that can fail |
 | `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
@@ -381,8 +382,9 @@ There is no `io-exit` kind any more: `readFileSync`, `writeFileSync` and
 `appendFileSync` answer a `Result` carrying the errno, as
 `crypto.getRandomValues` does, so none of them is a site
 (`tests/cases/panics_io_exit`, `tests/link/deny_panics_entropy`). Nor
-are there `async-poller` and `async-wait` kinds: a `nish:async` descriptor
-wait answers `false` when the system cannot make the poller or wait on it
+are there `async-poller` and `async-wait` kinds: when the system cannot make
+the poller or wait on the descriptor, a `nish:async` descriptor wait answers
+`false`, and a bounded one answers `WaitOutcome.Failed`
 (`tests/link/panics_async_exits`, `tests/link/deny_panics_async`).
 Nor is there a `thread-stack` site: a `scopeWithStack` scope's thread start
 answers through `s.join()` (#2592), so the call that makes the scope is no
@@ -398,13 +400,19 @@ key hashes without it, so `probeTable<f64>` has no site. There are two secrets,
 each 128 bits and filled from `getentropy` by a constructor the compiled module
 registers to run before `main`: the string key, `nish_hash_key`, which the
 runtime defines, and the integer key, `nish_int_hash_key`, which the module
-defines itself; a module fills only the one its key types need.
+defines itself; a module fills only the one its key types need. A
+`--target wasm32` module defines each one it needs and fills it from its host's
+`nish.entropy` import.
 
 When the entropy source fails, the constructor panics with
 `Map: the system's entropy source failed`: a native build writes it and a
-newline to stderr and exits with status 1 (the `--profile wasm` runtime hands it
-to the page's panic import, and a freestanding `wasm32` build traps), before
-`main` and before any of the program's code runs.
+newline to stderr and exits with status 1, before `main` and before any of the
+program's code runs. A `--target wasm32` module has no such panic, though
+`--emit-panics` lists the call there too: a host
+without `nish.entropy` cannot instantiate it, and an exception the import throws
+comes out of the export call that wanted the key, before that export's own code
+runs, or out of `load` where the module links C
+(`tests/host-import/hash-seed`).
 
 The exit happens whether or not the program ever reaches the call: the
 constructor has no source position of its own, so the report attributes it to
@@ -715,6 +723,15 @@ or the pointer of a
   `readStruct` and `readCString` tests stay at every call
   (`tests/cases/panics_ffi_read_struct_null`,
   `tests/cases/panics_ffi_read_cstring_null`)
+
+### `ffi-tag`: a tag no member of a C union has
+
+**`ffi-tag`**: a read of a [C tagged union](../declarations.md#c-struct-layouts) whose tag holds
+a value no variant lists: `` `Event.data` was read while `type` names no
+member of the union ``
+
+- *What proves it away:* nothing: C writes the tag, so the test stays at every
+  read (`tests/cases/panics_ffi_union_tag`)
 
 ### `ffi-length`: a count larger than its buffer
 

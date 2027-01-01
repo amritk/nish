@@ -572,6 +572,13 @@ recorded here so the note states what the code does.
   job runs `run-manifest.mjs` from the artifact's root, where those paths
   resolve as they do from the repository's. A check in `tests/run.js` fails
   if the job gains a checkout step.
+- **The native job unpacks its artifact with Windows' `tar`.** The artifact has
+  over 12,000 entries. `actions/download-artifact` opens a file for each
+  without waiting for earlier ones to close, and Node on Windows can hold
+  8,192 open, so the job failed whenever the download outran the disk, saying
+  only "failed after 5 retries" (#4389). The action still downloads the
+  archive and checks its digest; `tar` writes one file at a time and names the
+  entry it stops on. A check in `tests/run.js` holds both halves.
 - **`std/` reaches Windows through seven `tests/link` programs.** Besides the
   `tests/cases` programs and the spawn harness, the section links
   `std_json_conformance`, `std_json_equal`, `std_json_format`,

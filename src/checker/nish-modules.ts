@@ -241,8 +241,9 @@ export const simdSuffix = (name: string, prefix: string): string => {
 
 /**
  * `nish:async` (WP49, docs/LANGUAGE.md, "Async functions"): `spawn`, which
- * starts an async call and keeps no answer, and `awaitAll`, which awaits
- * several at once. Neither is a function a value could reach: each takes
+ * starts an async call and keeps no answer, `awaitAll`, which awaits several
+ * at once, and `raceAll`, which does and cancels the rest when the first ends.
+ * None is a function a value could reach: each takes
  * direct calls to async functions, and the checker holds them to that
  * (`src/features/async/check.ts`). They are dotted under `async` so that `spawn` is
  * not `nish:process`'s, which the global name already is. Stage 5 adds the
@@ -252,12 +253,15 @@ export const simdSuffix = (name: string, prefix: string): string => {
  * `cancelled` and `cancelAfter`, which are plain calls. Stage 6 adds `lend`,
  * which hands a task its spawner's memory in place: the identity at run time,
  * and a borrow the region walk holds to reads (`src/features/region/rules.ts`).
+ * `WaitOutcome`, what a bounded wait answers, is an enum and not a builtin:
+ * its source is `std/async.ts` (`Checker.importWaitOutcome`).
  */
-const ASYNC_SPECIFIER: string = "nish:async"
+export const ASYNC_SPECIFIER: string = "nish:async"
 
 const isAsyncExport = (name: string): boolean =>
   name === "spawn" ||
   name === "awaitAll" ||
+  name === "raceAll" ||
   name === "sleep" ||
   name === "readable" ||
   name === "writable" ||
@@ -269,6 +273,10 @@ const isAsyncExport = (name: string): boolean =>
   name === "cancelAfter" ||
   name === "lend"
 
+/** Whether `canonical`, a builtin's canonical name, joins calls into a pattern of names: `awaitAll` or `raceAll`. */
+export const isAsyncJoin = (canonical: string): boolean =>
+  canonical === "async.awaitAll" || canonical === "async.raceAll"
+
 /**
  * Whether `canonical`, a builtin's canonical name, is a `nish:async` call on
  * the executor's state: a wait (`async.sleep`, `async.readable`, ...) or a
@@ -279,7 +287,7 @@ const isAsyncExport = (name: string): boolean =>
 export const isExecutorCall = (canonical: string): boolean =>
   canonical.startsWith("async.") &&
   canonical !== "async.spawn" &&
-  canonical !== "async.awaitAll" &&
+  !isAsyncJoin(canonical) &&
   canonical !== "async.lend"
 
 /**
@@ -381,7 +389,7 @@ export const nishModuleExports = (specifier: string): string => {
     return `${SIMD_TYPE_NAMES}, splatU8x16, splatU16x8, splatI32x4, splatU32x4, splatF32x4, splatF64x2, loadU8x16, loadU16x8, loadI32x4, loadU32x4, loadF32x4, loadF64x2, store, extract, replace, ${SIMD_MASK_NAMES}, ${SIMD_OP_NAMES}`
   }
   if (specifier === ASYNC_SPECIFIER) {
-    return "spawn, awaitAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend"
+    return "spawn, awaitAll, raceAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend, WaitOutcome"
   }
   if (specifier === unsafeModule()) {
     return "uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub, wrappingMul, readCString, readStruct, cErrno, readCBytes, writeCBytes"

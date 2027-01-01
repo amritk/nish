@@ -1,0 +1,2 @@
+Box.constructor(this: Box, n: number): void: only `ffi::Box_constructor`; it fills memory the caller has.
+size_t.constructor(this: size_t): void: only `ffi::size_t_constructor`; it fills memory the caller has.

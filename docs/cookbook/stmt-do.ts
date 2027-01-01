@@ -1,4 +1,4 @@
-const sumDigits = (n: number): number => {
+const sumDigits = (n: i32): i32 => {
   let sum = 0
   let rest = n
   do {

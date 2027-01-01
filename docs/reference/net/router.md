@@ -45,7 +45,7 @@ switch (router.match(p.head, p.methodStart, p.methodEnd, p.head, p.targetStart, 
 
 <scalar-card title="router​Checked" icon="phosphor/regular/function" href="#routerchecked">
 
-An empty table, the twin of `Router`'s constructor that refuses a limit outside the range `RouterLimits` gives it as an `Err` rather than panicking: for a program that reads its limits from a file or flags.
+An empty table, the twin of `Router`'s constructor that refuses a limit outside the range `RouterLimits` gives it as an `Err` rather than making a refused table: for a program that reads its limits from a file or flags.
 
 </scalar-card>
 
@@ -168,7 +168,7 @@ Private helpers share the importing program's flat symbol namespace
 
 An empty table, the twin of `Router`'s constructor that refuses a limit
 outside the range `RouterLimits` gives it as an `Err` rather than
-panicking: for a program that reads its limits from a file or flags.
+making a refused table: for a program that reads its limits from a file or flags.
 
 ```ts
 const routerChecked: (
@@ -275,11 +275,11 @@ class Router
 
 | Member | |
 | --- | --- |
-| `new Router(limits: RouterLimits)` | An empty table. Panics, naming the field, on a limit outside the range `RouterLimits` gives it. |
+| `new Router(limits: RouterLimits)` | An empty table. With a limit outside the range `RouterLimits` gives it the table is refused: `whyRefused` names the field, `add` answers `ROUTER_FULL` for every pattern it could otherwise take, and `match` finds no route. |
 | `add(method: string, pattern: string): i32` | Adds the route `method pattern` and answers its index, counting from 0, or a negative `ROUTER_*` code; a refused pattern adds nothing. Whether a pattern is refused never depends on the order routes were added in. |
 | `addRoute(method: string, pattern: string): RouteHandle` | `add`, answering a handle that `use`, `paramCount` and `HttpServer.streamBody` take: its `id` is the index `add` answers, which `match` answers for the route, or the negative `ROUTER_*` code. |
 | `lastVisited(): i32` | How many nodes of the tree the last `match` visited. |
-| `match(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32` | The route `method[mStart .. mEnd)` and `target[tStart .. tEnd)` reach, or a negative `ROUTER_*` code. On a route, its parameters are written to `params` as `[start, end)` offsets into `target`, two slots each, in the pattern's order, and a final `*` as one more pair; on a refusal `params` is untouched. Panics on a range outside its array. |
+| `match(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32` | The route `method[mStart .. mEnd)` and `target[tStart .. tEnd)` reach, or a negative `ROUTER_*` code. On a route, its parameters are written to `params` as `[start, end)` offsets into `target`, two slots each, in the pattern's order, and a final `*` as one more pair; on a refusal `params` is untouched. A range outside its array is `ROUTER_NOT_FOUND`, tested once, before a byte of either array is read. |
 | `matchTree(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32` | What `match` answers, found by the tree alone: the exact-path table is not read. The two agree on every method and target, in the route or code they answer, in `params` and in where the path ends; this one is the definition and exists so that a test can hold `match` to it. |
 | `methodNotAllowed(): RouteHandle` | The handle for the requests whose path only other methods' routes match, `ROUTER_METHOD_NOT_ALLOWED`, for `use`. |
 | `nodeCount(): i32` | How many nodes the tree has, the root included: the most one `match` visits. |
@@ -288,15 +288,16 @@ class Router
 | `staticCount(): i32` | How many routes the exact-path table holds: the routes `match` answers without the tree. Every route with no parameter and no `*` is one, but for a route whose slots were all taken, which the tree answers instead. |
 | `step(): i32` | Names a new step and answers its id, counting from 0, or `ROUTER_FULL` once the table names `ROUTER_MAX_STEPS`. A step runs for the routes `use` binds it to, in the order of the ids. |
 | `steps(route: i32): i32` | The steps bound to what `match` answered: bit `s` is set for step `s`. |
-| `tryMatch(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32` | `match` without its panic: a method or target range outside its array answers `ROUTER_NOT_FOUND`, `params` untouched, as a target that is not `/`-rooted does. For a server whose ranges come from a parser it does not want a mistake in to stop the process. |
+| `tryMatch(method: u8[], mStart: i32, mEnd: i32, target: u8[], tStart: i32, tEnd: i32, params: i32[]): i32` | `match`, under the name it had while `match` panicked on a range outside its array. |
 | `tryParamCount(route: i32): i32` | `paramCount` for an index rather than a handle, such as what `match` answered: a route the table does not hold answers -1. |
 | `use(route: RouteHandle, step: i32): boolean` | Binds step `step` to `route`: every request `match` answers that route runs it. `notFound()` binds it to the requests no route matches, and `methodNotAllowed()` to those whose path only other methods' routes match. Binding a step twice binds it once. A step outside 0 to `ROUTER_MAX_STEPS - 1` is refused at build time where the caller cannot prove it is not; a step the table has not handed out, a code, another router's handle or a route the table does not hold binds nothing and answers false. |
+| `whyRefused(): string` | Why this table takes no route: the first limit outside its range, named with the range it must lie in. |
 
 ### RouterLimits
 
 What a `Router` holds and refuses past. Each field has a default a server
-can use as it is; the constructor panics on a value no table could work with, and
-`routerChecked` refuses one.
+can use as it is; a table made with a value no table could work with takes no route
+and names it in `whyRefused`, and `routerChecked` answers it as an `Err`.
 
 ```ts
 class RouterLimits

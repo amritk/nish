@@ -29,7 +29,7 @@ tests for it:
 ```ts
 import { readFileSync } from "nish:fs"
 
-export const main = (): number => {
+export const main = (): i32 => {
   const text = readFileSync("/etc/hostname")
   if (text.isErr()) {
     console.log("cannot read /etc/hostname")

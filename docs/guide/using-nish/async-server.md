@@ -241,7 +241,8 @@ itself carry none: a `refuse(req)` (404, or 405 with its `Allow`) and 400, 413,
 
 `serve` and `serveOn` return -22 (EINVAL) as they start, serving nothing, when
 the limits cannot be served with: a `connections` or `inFlight` below 1, a
-negative `responseBytes`, or a `server` holding a control byte such as CR or
+negative `responseBytes`, a cap the HTTP/1.1 connection refuses, such as a
+`headerBytes` below its minimum, or a `server` holding a control byte such as CR or
 LF. They return a failed poll set's or wake socket's negative error the same
 way, and `serve` returns `tcpListen`'s.
 
@@ -255,8 +256,9 @@ requests it answers.
 
 The server cancels a request's task when its client hangs up, when its
 `deadline` passes and when the server stops. A cancel never stops your
-handler mid-line: every `await` it is parked on answers `false` at once, and
-so does every one it makes later, so the handler runs on to its end, its
+handler mid-line: every `await` it is parked on answers at once, `false` or,
+from a bounded wait, `WaitOutcome.Cancelled`, and so does every one it makes
+later, so the handler runs on to its end, its
 `using` bindings are disposed and its region is freed. Check `cancelled()`
 from `nish:async` after an `await` that failed, and answer:
 
@@ -299,7 +301,7 @@ answered that many: each connection is answered what it already sent, told
 
 A server is a native program: `readable` and `writable` in `nish:async`,
 which the server waits on, are refused by `nish --emit-ts` with NL4017, and
-the cancellation calls with NL4018
+the cancellation calls, `raceAll`, and an `awaitAll` of `Result`s, with NL4018
 ([Async functions](../language/async.md)), so a program that serves cannot be
 turned into TypeScript.
 

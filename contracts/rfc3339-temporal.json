@@ -10,7 +10,7 @@
     {
       "id": "rfc3339-temporal",
       "path": "../specs/rfc3339-temporal.xml",
-      "sha256": "18c213e1740bf60946248a5118d04ef8ea32b6a100a6a0d4c888a8de58098f64"
+      "sha256": "c463d67a34fb4db0f142958a772c1b8268e9846a2a58bd82f1e42438da2d9f3b"
     },
     {
       "id": "rfc3339",
@@ -1043,7 +1043,7 @@
     },
     {
       "name": "zonedDateTimeFromOrNull",
-      "reason": "the reader of RFC 9557's bracketed time zone, which needs a zone database; RFC 9557 is listed in scripts/rfc-unspecified.txt"
+      "reason": "the reader of RFC 9557's bracketed time zone, specified by rfc9557-temporal"
     },
     {
       "name": "zonedDateTimeFrom",

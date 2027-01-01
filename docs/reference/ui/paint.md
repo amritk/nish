@@ -50,10 +50,11 @@ tree without a window or with a painter of its own.
 <scalar-detail title="What a node draws">
 
 **What a node draws**, in this order: its background, its border in the colour
-of its text, and its text, in the font of the node or else in `nish/raster`'s. Its
-children are drawn over it, in order, and may be outside its box. A tree is drawn
-over the ones whose top was made before its own. An image, and the look of a node
-that is checked or pressed, are not drawn yet.
+of its text, its image, and its text, in the font of the node or else in
+`nish/raster`'s. `rounded` curves the corners of the first three. Its children are
+drawn over it, in order, and may be outside its box, unless it has `clip`: then
+what is in it shows only inside its border. A tree is drawn over the ones whose top
+was made before its own.
 
 </scalar-detail>
 
@@ -67,9 +68,10 @@ overlap, the lower one shows through the upper one.
 <scalar-detail title="Damage">
 
 **Damage** is the parts of the window whose pixels may differ from the last
-frame's: at most 8 rectangles that do not overlap, or the whole window. A node
-that comes out as it was adds none, even when it was laid out again. A painter
-that kept its last frame draws only the damage.
+frame's: at most 8 rectangles that do not overlap, and one around them all where
+there would be more. A node that comes out as it was adds none, even when it was laid
+out again, and neither does what a clip cuts off. A painter that kept its last frame
+draws only the damage.
 
 </scalar-detail>
 

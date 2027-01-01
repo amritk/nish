@@ -360,8 +360,9 @@ no check stages. They were checked by reading only.
 - **An old file that cannot be removed** (`removeFile`): the call is `CRED_E_STORE`
   and `detail()` names the file. The directory allowed the lock, so it allows this.
 - **What auto means on macOS and elsewhere** (the constructor, `runTool`): Linux
-  checks cannot reach it. The macOS section covers the first; on a system that is
-  neither, auto is files, and no test runs there.
+  checks cannot reach it. The macOS section covers the first. On a system that is
+  neither, auto is files: the `android` section's `platform` program runs that on
+  Android, and no test runs it elsewhere.
 - **A `security` that cannot be started, is stopped or ends with a status no check
   causes** (`answered`, `putItem`): each is `CRED_E_STORE`, and a `set` whose
   `security` did not finish keeps the new account's index line, because the item may

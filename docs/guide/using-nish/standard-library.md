@@ -120,7 +120,7 @@ it; it handles the failure or passes it on:
 
 <!-- nish:ok -->
 ```ts
-const size = (path: string): Result<number, i32> => {
+const size = (path: string): Result<i32, i32> => {
   const text = readFileSync(path).orReturn()
   return Ok(text.length)
 }
@@ -165,7 +165,7 @@ decodes UTF-8 and an invalid sequence becomes U+FFFD, so `writeBytes` and
 `writeFileSync(path, bytes)` are the route that is exact everywhere.
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   const r = readBytesSync("logo.png");
   if (!r.ok) {
     console.log(`read failed: ${r.error}`);
@@ -194,7 +194,7 @@ one already closed. The buffer is yours, so memory stays the size of the
 window:
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   const opened = fileOpen("big.log");
   if (opened.isErr()) {
     console.log(`open failed: ${opened.error}`);
@@ -276,6 +276,7 @@ shown).
 | [`nish/regex`](#nishregex) | `regexCompile`: JavaScript-syntax regular expressions, matched in time linear in the input |
 | [`nish/glob`](#nishglob) | `globCompile` and `minimatchCompile`: glob patterns in fast-glob's or minimatch's dialect; `globExpand` for the files they stand for |
 | [`nish/collate`](#nishcollate) | `collateCompare`: puts strings in the order people expect of words, with accents and case in their places |
+| [`nish/case`](#nishcase) | what the string methods `toUpperCase` and `toLowerCase` call: Unicode's case mapping |
 | [`nish/json`](#nishjson) | `jsonField` and `jsonFields` to read the fields of one flat JSON object; `JsonWriter` to write JSON into a byte buffer, minified or indented, with an optional strict mode for NaN and the infinities |
 | [`nish/json-tokenizer`](#nishjson-tokenizer) | `JsonTokenizer`, which checks any JSON text and reads it one token at a time, with limits |
 | [`nish/json-typed`](#nishjson-typed) | `jsonDecode` and `jsonEncode`: read a JSON object into a class and write one back, with renamed and optional keys, which keys were given, `$ref`s followed through a table, tagged unions, and lossless numbers |
@@ -284,6 +285,7 @@ shown).
 | [`nish/json-lines`](json-lines.md) | `jsonLineSpans` to find each record of an NDJSON buffer, and `jsonLinesCheck` to check every record in parallel |
 | [`nish/json-schema`](json-schema.md) | `SchemaCompiler`: check any value of a `JsonDocument` against a JSON Schema (draft-04 to 2020-12) your program reads at run time |
 | [`nish/json-schema-file`](json-schema.md#schemas-in-several-files) | `SchemaFileLoader`: compile a JSON Schema from a file, with the JSON and YAML files it refers to |
+| [`nish/json-schema-http`](json-schema.md#from-urls) | `SchemaHttpLoader`: compile a JSON Schema with the documents its `http` and `https` references name, from the hosts you allow |
 | [`nish/yaml`](#nishyaml) | `parseYaml`: a YAML 1.2 stream as documents, nodes and diagnostics, each with its byte range; `pathNode` to find a key, through aliases and merge keys; `nish/yaml-lines` for `line:column`, 1-based or as the zero-based lines and UTF-16 columns editors count; `stringifyYaml` in `nish/yaml-write` to write a JSON value as YAML; `YamlJsonLoader` in `nish/yaml-json` to load a document into a `JsonDocument` with its ranges |
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/fsm`](#nishfsm) | a state machine over your enums, checked when it is built, and stepped without allocating |
@@ -300,11 +302,18 @@ shown).
 | [`nish/input`](#nishinput) | `StepInput`: what one fixed step reads from its player, the events since the last step and the keys held down, with no terminal, I/O or clock; `isDown` reads a key |
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
+| [`nish/sound/ambience`](game-sound.md#a-place-that-is-never-silent) | Wind, rain, a stream, a fire, thunder, a machine, ventilation and a distant battle, made as they play, at a strength the game changes |
 | [`nish/sound/effects`](game-sound.md#effects) | The short sounds a game answers with, lifelike and arcade: a knife, a door, a hit, a headshot, a laser, a pickup, a menu. Each is a set of numbers you can change |
 | [`nish/sound/foley`](game-sound.md#footsteps) | Footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials that follow size and force |
+| [`nish/sound/guns`](game-sound.md#guns-grenades-and-a-bomb) | Six guns, near, far, indoors and suppressed, and the sounds of handling one; grenades and a bomb; and `shotInWorld`, which places the blast and the crack of a shot where a listener hears them |
 | [`nish/sound/parts`](game-sound.md) | The parts a sound is built from, as blocks of `f32` samples: oscillators, noise, envelopes, filters, struck objects, a plucked string, echoes and resampling |
 | [`nish/sound/mixer`](game-sound.md#sounds-in-a-place) | `SoundWorld`: up to 256 sounds placed round a listener and heard through two ears, with distance, travel time, Doppler, walls, buses and music in layers, as blocks of stereo `f32` samples |
+| [`nish/sound/music`](game-sound.md#music-that-follows-the-game) | Songs written as text in code: tracks, sections and layers that change on the beat, short tunes over the top, and every note on its exact sample while the world has a voice free |
+| [`nish/sound/compose`](game-sound.md#music-that-writes-itself) | Endless music from a mood, a key and a seed, which gets busier, higher and louder with the tension of the game |
+| [`nish/sound/instruments`](game-sound.md#instruments) | A bass, a plucked string, a pad, a lead, an electric piano, bells and a drum kit, worked out as the game loads |
 | [`nish/sound/ears`](game-sound.md#headphones-and-speakers) | `Ears` and `Ear`: what a head does to a sound from each direction, which `nish/sound/mixer` uses for headphones |
+| [`nish/sound/ears-measured`](game-sound.md#ears-measured-from-a-dummy-head) | `measuredTaps` and `measuredDelays`: the same table measured from a dummy head. A program that imports it must ship a [notice](game-sound.md#licences) |
+| [`nish/sound/room`](game-sound.md#rooms-and-echoes) | `Room`, `Reverb` and `Echoes`: the tail of a place and the first echoes of the ground and up to five walls, which `nish/sound/mixer` uses |
 | [`nish/host/game`](#nishhostgame) | The frame, input, sound queue and samples a `wasm32` game shares with its page, as module storage |
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/host/datagram`](#nishhostdatagram) | `datagramConnect`, `datagramSend` and `datagramReceive`: unreliable WebTransport datagrams a `wasm32` game's page pumps for it, with no import to declare |
@@ -457,8 +466,8 @@ JavaScript does. The answers are the same compiled and under Node.
 
 `asciiUpper(text)` and `asciiLower(text)` change the letters `a` to `z` and
 `A` to `Z` and nothing else, so every other byte, the bytes of `é` and `ß`
-included, passes through. That is why they are not `toUpperCase` and
-`toLowerCase`, which JavaScript has and Nish does not: `"ß".toUpperCase()` is
+included, passes through. That is why they are not
+[`toUpperCase` and `toLowerCase`](#nishcase): `"ß".toUpperCase()` is
 `"SS"`, while `asciiUpper("ß")` is `"ß"`. It is the case change an
 identifier wants, and it answers the same compiled and under Node.
 
@@ -693,6 +702,46 @@ marks are out of Unicode's canonical order, or when it holds characters that
 sort together as one letter, as some in Tibetan and Indic scripts do. A
 program that calls `collateCompare` grows by about 274 KB, 259 KB of it the
 order's tables; one that does not call it carries none of them.
+
+## `nish/case`
+
+You rarely import this module: `s.toUpperCase()` and `s.toLowerCase()` on any
+string call it.
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  console.log("Straße, café".toUpperCase());
+  console.log("ΟΔΟΣ ÉTÉ".toLowerCase());
+  return 0;
+};
+```
+
+```console
+$ nish run shout.ts
+STRASSE, CAFÉ
+οδος été
+```
+
+The mapping is Unicode 17.0.0's, with the characters that become several, such
+as `ß`, and the Greek sigma that is written `ς` at the end of a word. It is
+part of the module, so a compiled program answers the same on every machine. It
+knows no locale: `toLocaleUpperCase` and `toLocaleLowerCase` are refused, and
+Turkish `i` becomes `I`, as JavaScript's `toUpperCase` makes it.
+
+Under Node, and in the output of `--emit-ts`, the methods are JavaScript's own,
+so a character can answer differently where Node has another Unicode version. A
+compiled program copies bytes that are not UTF-8 unchanged.
+
+The result can have more characters than the text, never fewer. In bytes it can
+be longer or shorter.
+Text the method would not change is answered as it is, with nothing allocated.
+In an optimized build, calling `toUpperCase` adds about 8 KB of tables and code
+to a program, `toLowerCase` about 12 KB, and both about 16 KB. A program that
+uses neither carries none of the tables.
+
+To pass the change as a function, import it: `toUpperCase(text)` and
+`toLowerCase(text)` from `nish/case`.
 
 ## `nish/glob`
 
@@ -1444,13 +1493,12 @@ Some answers are stricter than you may expect:
 - `duration` follows RFC 3339's Appendix A grammar as written, so its units
   come in order and none is skipped: `P1Y2M` and `PT1H2M` are valid, and
   `P1Y1D` and `PT1H1S` are not.
-- `hostname` refuses a label whose third and fourth characters are hyphens
-  unless it starts with `xn--`, so `ab--cd` is invalid. So is an `xn--` label
-  with fewer than two characters after its last hyphen, such as `xn--x`. DNS can
-  hold such names, and some servers use them (`r3---a.example.com`), so do not
-  use `hostname` to decide whether a name can be looked up. The
-  domain of an `email` follows the same rule. The Punycode is not decoded, so a
-  malformed label, or a name that IDNA refuses, can pass.
+- `hostname` refuses an `xn--` label with fewer than two characters after its
+  last hyphen, such as `xn--x`. DNS can hold such a name, so do not use
+  `hostname` to decide whether a name can be looked up. The domain of an `email`
+  follows the same rule. The Punycode is not decoded, so a malformed label, or a
+  name that IDNA refuses, can pass. `--` third and fourth in any other label is
+  allowed (`r3---a.example.com`).
 - `regex` is a pattern `nish/regex` compiles. It refuses lookaround and
   backreferences, and a lone `{` or `]`, all of which ECMA-262 accepts, so
   `isRegex("(?=a)a")` is false.
@@ -1478,6 +1526,13 @@ schema you know when you write the program, a class is shorter
 `nish/json-schema-file` compiles a schema by its path and reads the other files
 it refers to, JSON or YAML. It can be held to one directory. See
 [Schemas in several files](json-schema.md#schemas-in-several-files).
+
+## `nish/json-schema-http`
+
+`nish/json-schema-http` compiles a schema and fetches the documents it refers to
+at `http` and `https` URLs, JSON or YAML. It fetches nothing until you name the
+hosts or set `remote`, and refuses private addresses unless you allow them. See
+[From URLs](json-schema.md#from-urls).
 
 ## `nish/yaml`
 
@@ -3839,6 +3894,30 @@ asks for a frame at the first change, so a program that waits for events sleeps
 until there is one. It draws the nodes too, unless your program sets a `painter`
 to do that. See [A tree in a window](ui.md#a-tree-in-a-window).
 
+## `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus`
+
+`makeControls(ui)` builds texts, buttons, checkboxes, toggles, sliders and
+images, each a node of the same tree. `nish/ui/events` finds the node an event is
+for and `nish/ui/focus` moves the keyboard between the nodes; a `UiApp` calls
+both, so most programs import only the controls. See
+[Controls](ui.md#controls).
+
+## `nish/ui/scroll` and `nish/ui/virtual-list`
+
+`scrollView(ui, child)` shows a part of a node that is larger than its place, and
+moves it with the wheel, a finger, the keys or two signals of yours. A
+`virtualList` shows any number of items with the nodes of the rows in view. See
+[Scrolling and long lists](ui.md#scrolling-and-long-lists).
+
+## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
+
+The `Theme` that controls are drawn with, the reader of W3C design token files that
+makes one, and the program that writes a theme module from such a file:
+[Themes and design tokens](ui-theming.md). The declarations are under
+[`nish/ui/theme`](../../reference/ui/theme.md),
+[`nish/ui/tokens`](../../reference/ui/tokens.md) and
+[`nish/ui/import-tokens`](../../reference/ui/import-tokens.md).
+
 ## `nish/ui/layout`
 
 Where the boxes of that tree go, by the rules of CSS flexbox: `grow`, `shrink`,
@@ -3872,7 +3951,7 @@ import { makeBuffer, Selection } from "nish/ui/editor/buffer";
 import { newLine, typeText } from "nish/ui/editor/commands";
 import { Move, moveSelection } from "nish/ui/editor/moves";
 
-export function main(): number {
+export function main(): i32 {
   const made = makeBuffer("");
   if (!made.ok) {
     return 1;
@@ -3901,6 +3980,63 @@ break or an edit of another kind.
 `moveSelection` steps over an accent, an emoji of several code points, a flag or a
 CRLF line end whole. It knows these cases and not all of Unicode's rules, so some
 scripts take more than one step for what a reader sees as one character.
+
+## `nish/ui/editor/tokens`, `nish/ui/editor/expand` and `nish/ui/editor/complete`
+
+What a code editor knows of the Nish program in a `TextBuffer`: the kind of each word,
+the partner of each bracket, the next larger thing to select and the names that go on
+from what is typed. All of it works in a text that does not parse:
+
+```ts
+import { makeBuffer, Selection } from "nish/ui/editor/buffer";
+import { Completer } from "nish/ui/editor/complete";
+import { Expander } from "nish/ui/editor/expand";
+import { Highlighter, LineTokens, TokenKind } from "nish/ui/editor/tokens";
+
+export function main(): number {
+  const made = makeBuffer("const counter = add(1, 2)\nlog(cou");
+  if (!made.ok) {
+    return 1;
+  }
+  const buffer = made.value;
+  const highlighter = new Highlighter();
+  highlighter.update(buffer, 0, 40);
+
+  const tokens = new LineTokens();
+  highlighter.tokens(buffer, 0, tokens);
+  const isKeyword = tokens.kindOf(0) === TokenKind.Keyword;
+  console.log(`${tokens.count} tokens, a keyword first: ${isKeyword}`);
+  console.log(`the bracket at 19 closes at ${highlighter.partnerOf(buffer, 19)}`);
+
+  const completer = new Completer(buffer, highlighter);
+  if (completer.complete(buffer.length()) > 0) {
+    console.log(`cou: ${completer.text(0)}`);
+  }
+
+  const cursor = new Selection();
+  const expander = new Expander(buffer, highlighter);
+  cursor.place(20);
+  expander.expand(cursor);
+  expander.expand(cursor);
+  console.log(buffer.slice(cursor.start(), cursor.end()));
+  return 0;
+}
+```
+
+Call `update` after each edit, with the lines in view, and in each frame until it
+answers true. It lexes from the first line that changed until a line starts as it did
+before, and at most 2,000 lines a call. The other two read what it left, so call it
+before them. Until it answers true they can be wrong about what is a comment or a
+string.
+
+`expand` goes from the word to the calls and members round it, the expression, what is
+between the brackets, the brackets, the lines, the block and the file. It does not know
+which operator binds more tightly, so from `b` in `a * b + c` it selects all of that.
+
+`complete` puts the nearest names in the file first, then keywords and built-in types.
+`gC` finds `getCount`. It knows no types, so after a dot it offers the names in the file
+and not the fields of that object. When few names match it reads the whole file,
+but not past a line with more than 8,192 tokens (`LINE_TOKENS`).
 
 ## `nish/credential`
 

@@ -116,7 +116,7 @@ export const main = (): i32 => {
 | `x as T`, `x!`, `typeof`, `instanceof` | there are no casts and no runtime types |
 | `xs.concat(ys)`, `.flat()` | a `for...of` loop that pushes |
 | `xs.reduce(f)`, `let x = xs.find(f)` | `xs.reduce(f, 0)`, which folds into a number or a boolean only; `xs.find(f) ?? d`, or `const x = xs.find(f)` then `if (x !== undefined)`; `includes`, `map`, `filter`, `forEach`, `some`, `every`, `findIndex`, `slice` work |
-| `s.split()`, `s.trim()`, `s.toUpperCase()` | `split(s, sep)`, `trim(s)`, `asciiUpper(s)` from `nish/text` |
+| `s.split()`, `s.trim()` | `split(s, sep)`, `trim(s)` from `nish/text` |
 | `String(n)`, `n.toString()` | `` `${n}` `` |
 | a closure over a `let` or `this` | bind it to a `const` first: an arrow that reads up to four `const` locals or parameters can be passed, stored in a variable or field, or returned; generic code may only pass it, to an array method, `Map` or `Set` `forEach`, or a parameter with its function type written out |
 | `class B extends A`, `static`, getters | repeat the fields and `implements` an interface; module `const`s and plain methods |

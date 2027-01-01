@@ -66,17 +66,24 @@ per-message arrays in a scratch the key owns.
 
 Against Go purego, the gap is 1.35x to 1.40x; the 2.3x to 2.5x of the verdict
 column is against OpenSSL's scalar assembly. Two things in
-`std/crypto/chacha20poly1305.ts` cost more than they need to:
+`std/crypto/chacha20poly1305.ts` cost more than they needed to when that table
+was recorded, and the first still does:
 
 - `chacha20XorInto` makes one 64-byte block per call of `chacha20Core`, into a
   fresh `u32[16]`, and XORs it in byte by byte. There is no interleave of
   blocks in the Nish code; that is what the AVX2 and NEON kernel
   (`runtime/runtime-chacha20.c`) adds, and the Nish column shows it: 395 to
   462 MB/s against 242 to 266.
-- Poly1305 is five 26-bit limbs in `u64`, twenty-five products a block. A
-  130-bit accumulator in 64-bit limbs needs a 64 × 64 → 128-bit product, which
-  Nish has had since the `mulHigh` builtin (WP41) but this module does not use
-  yet. Poly1305 stays in Nish under the kernel too
+- Poly1305 was five 26-bit limbs in `u64`, twenty-five products a block, when
+  the table above was recorded. **Built since, in WP41 S3:** where the target
+  has a wide multiply (x86-64 and AArch64) it now runs on 64-bit limbs, four
+  products of 64 × 64 → 128 through the `mulHigh` builtin and two narrow ones.
+  Sealing 16 KiB and 1 MiB is 1.12x to 1.16x as fast at the minimum over two
+  runs
+  ([the measurement](BENCHMARKS.md#poly1305-on-64-bit-limbs-wp41-s3)). A later
+  run there, on another CPU than the table above, puts Nish portable 1.84x to
+  2.14x behind the fastest portable twin from 1350 B up. wasm32 and Node keep
+  the 26-bit limbs. Poly1305 stays in Nish under the kernel too
   ([wp38-simd.md](https://github.com/amritk/nish/blob/main/docs/wp38-simd.md) §3.1 timed a C copy and found it within the
   noise), so it is a floor under both columns.
 

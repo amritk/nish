@@ -30,7 +30,7 @@ import { TLS_ALERT_HANDSHAKE_FAILURE, TLS_GROUP_X25519, TLS_SIGNATURE_ECDSA_SECP
 import { TLS_CLIENT_STATE_CONNECTED, TlsClient, TlsClientConfig } from "nish/net/tls/client";
 import { TLS_RECORD_SIGN } from "nish/net/tls/record-server";
 import { H1_DONE, H1_ERROR, H1_NEED_MORE, H1_REQUEST, Http1Connection, Http1TlsServer } from "nish/net/http1-server";
-import { HttpServer, HttpServerLimits } from "nish/net/http-server";
+import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server";
 import { Http2Config } from "nish/net/http2";
 import { H2_ALPN } from "nish/net/http2-tls";
 import { H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER, H3_FRAME_HEADERS } from "nish/net/http3-frame";
@@ -295,7 +295,11 @@ const serveH2 = (key: Secret<u8[]>, count: i32): i32 => {
   for (let turn: i32 = 0; turn < 200000 && answered < count; turn++) {
     h.waitSigned(n32(50), key);
     while (h.ready()) {
-      h.send(h.take(), n32(200), ascii("text/plain"), ascii("hello\n"), ZERO, n32(6));
+      const r: HttpServerRequest | null = h.take();
+      if (r === null) {
+        break;
+      }
+      h.send(r, n32(200), ascii("text/plain"), ascii("hello\n"), ZERO, n32(6));
       answered++;
       console.log(`answered ${answered}`);
     }

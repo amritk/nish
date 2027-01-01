@@ -84,6 +84,7 @@ export const KEYED_SECTIONS = [
   "gfxMat4Alloc",
   "fnrefEscapeJoinHeap",
   "guideJsonLines",
+  "ajvAnswers",
   "jsonTokLanes",
   "fbS4CountedPanics",
   "speedFlags",
@@ -101,6 +102,7 @@ export const KEYED_SECTIONS = [
   "ctAsmConstantTime",
   "interopLib",
   "hpp",
+  "rust",
   "tfbLockStress",
   "cryptoDit",
   "netRelayF64",
@@ -115,9 +117,17 @@ export const KEYED_SECTIONS = [
   "gatheredGuard",
   "stdJsonRecover",
   "netHttp2TlsClock",
+  "wasmSymbols",
   "tiers",
   "pageC",
   "pageJolt",
+  "pageBox3d",
+  "outputKey",
+  "linkGroups",
+  "syncMain",
+  "ciCost",
+  "codeReservations",
+  "suiteBudget",
 ]
 
 /**
@@ -195,6 +205,7 @@ export const SECTION_LINKS = {
   threadChannelStringMany: [
     "async_await_all_retain",
     "async_poller_fail",
+    "async_wait_poller_fail",
     "par_map_idle",
     "par_map_join_small",
     "par_map_reclaim",
@@ -229,6 +240,42 @@ export const SECTION_LINKS = {
 }
 
 /**
+ * The link programs that run alone, one at a time, after the pool of
+ * `tests/suite/link.js` has drained, each with why. A program belongs here when
+ * other programs beside it change what it measures (a wall-clock bound, a
+ * resident size), not when it shares a file or a port: no program does (see
+ * `runLinkProgram`).
+ *
+ * Every other program stays in the pool, including the ones that look serial:
+ * fixed ports (the literal ports in tests/link are a server's argument or
+ * trace bytes; sockets bind port 0), timing (their bounds are not tighter than
+ * a loaded machine meets), panic-once programs (they write only under their
+ * own name) and the `thread_` and `par_` programs (each runs its own thread
+ * counts inside one program, `NISH_NUM_THREADS` handed to that spawn alone).
+ * A program that stops holding for one of these is added here with its
+ * reason, not made to retry.
+ */
+export const LINK_SERIAL = new Map([
+  [
+    "net_relay_soak",
+    "bounds its resident growth per checkpoint interval, and pooled programs beside it change that (#927)",
+  ],
+])
+
+/** The programs `tests/speed-link.txt` links under the speed profile, each with why. */
+export const speedLinks = (root) =>
+  new Map(
+    fs
+      .readFileSync(path.join(root, "tests", "speed-link.txt"), "utf8")
+      .split("\n")
+      .filter((line) => line.trim() !== "" && !line.startsWith("#"))
+      .map((line) => {
+        const [name, ...reason] = line.trim().split(/\s+/)
+        return [name, reason.join(" ")]
+      })
+  )
+
+/**
  * Seconds a `tests/link` program is dealt at: its measured cost, and at the
  * least what a link takes, or a refusal, which never links. `linkShard` in
  * `tests/suite/harness.js` has the measurement.
@@ -261,13 +308,60 @@ export const withoutExact = (argv) => {
 }
 
 /**
+ * The list `given` as the names in it, or null when it is `@<file>` and the file
+ * cannot be read. A file holds a name on each line, and an empty one no name.
+ */
+const listedIn = (given) => {
+  if (!given.startsWith("@")) {
+    return given === "" ? [] : given.split(",")
+  }
+  try {
+    return fs
+      .readFileSync(given.slice(1), "utf8")
+      .split("\n")
+      .filter((line) => line !== "")
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The names after `flag` in `argv`, as a set that is empty without the flag, or
+ * the `error` the run stops with. A name is taken whole and has to be one of
+ * `known`; `*` as the whole list is every one of them, and `@<file>` is the
+ * names in that file, because the 2,400 link programs do not fit in an argument.
+ */
+const namesAfter = (argv, flag, known) => {
+  if (argv.some((arg) => arg.startsWith(`${flag}=`))) {
+    return { error: `${flag} wants its names after a space, as \`${flag} a,b\`` }
+  }
+  const at = argv.indexOf(flag)
+  if (at >= 0 && (argv[at + 1] === undefined || argv[at + 1].startsWith("-"))) {
+    return { error: `${flag} wants a list of names after it, as \`${flag} a,b\`` }
+  }
+  if (argv.lastIndexOf(flag) !== at) {
+    return { error: `${flag} is given twice; name everything in one list` }
+  }
+  const given = at < 0 ? "" : argv[at + 1]
+  const listed = listedIn(given)
+  if (listed === null) {
+    return { error: `${flag}: cannot read the list ${given.slice(1) || '""'}` }
+  }
+  const names = given === "*" ? known : listed
+  const unknown = names.filter((name) => !known.includes(name))
+  return unknown.length > 0
+    ? { error: `${flag}: no such name: ${unknown.map((name) => name || '""').join(", ")}` }
+    : { names: new Set(names) }
+}
+
+/**
  * What the exact flags in `argv` select: a set of names for each of
  * `sections`, `links` and `cases`, `null` when no flag is given, or the
  * `error` the run stops with. A name is taken whole and has to be one of
  * `known`, so a misspelt name never passes as a run that checked nothing. One
  * list may be empty (`--sections ""`) as long as another is not, and `*` as a
  * whole list is every name there is: all 4,400 cases would not fit in the one
- * environment variable CI passes a list in.
+ * environment variable CI passes a list in. `@<file>` reads a list from a file.
  *
  * @param {string[]} argv the suite's arguments
  * @param {{ sections: string[], links: string[], cases: string[] }} known every name there is
@@ -276,24 +370,11 @@ export const withoutExact = (argv) => {
 export const exactLists = (argv, known, filter) => {
   const exact = {}
   for (const [list, flag] of Object.entries(EXACT_FLAGS)) {
-    if (argv.some((arg) => arg.startsWith(`${flag}=`))) {
-      return { error: `${flag} wants its names after a space, as \`${flag} a,b\`` }
+    const { names, error } = namesAfter(argv, flag, known[list])
+    if (error !== undefined) {
+      return { error }
     }
-    const at = argv.indexOf(flag)
-    if (at >= 0 && (argv[at + 1] === undefined || argv[at + 1].startsWith("-"))) {
-      return { error: `${flag} wants a list of names after it, as \`${flag} a,b\`` }
-    }
-    if (argv.lastIndexOf(flag) !== at) {
-      return { error: `${flag} is given twice; name everything in one list` }
-    }
-    const given = at < 0 ? "" : argv[at + 1]
-    const listed = given === "" ? [] : given.split(",")
-    const names = given === "*" ? known[list] : listed
-    const unknown = names.filter((name) => !known[list].includes(name))
-    if (unknown.length > 0) {
-      return { error: `${flag}: no such name: ${unknown.map((name) => name || '""').join(", ")}` }
-    }
-    exact[list] = new Set(names)
+    exact[list] = names
   }
   if (exactFlagsAt(argv).length === 0) {
     return { exact: null }
@@ -305,4 +386,31 @@ export const exactLists = (argv, known, filter) => {
     return { error: "the exact lists are empty, so the run would check nothing" }
   }
   return { exact }
+}
+
+/** The flag that names the link programs a run may build several to a program. */
+const SHARE_FLAG = "--share"
+
+/** The place in `argv` of `--share`, whose value is not the one-word filter; -1 without it. */
+export const shareFlagAt = (argv) => argv.indexOf(SHARE_FLAG)
+
+/** `argv` without `--share` and its value, which decide how a program is built and not what it answers. */
+export const withoutShare = (argv) => {
+  const at = shareFlagAt(argv)
+  return at < 0 ? argv : argv.toSpliced(at, 2)
+}
+
+/**
+ * The link programs `--share` in `argv` names, as a set: empty without the
+ * flag, or the `error` the run stops with. Names are read as the exact lists
+ * are (`exactLists`), except that an empty list is a run that shares nothing,
+ * and that a name the run does not link is no mistake: the flag says what may
+ * share, never what runs.
+ *
+ * @param {string[]} argv the suite's arguments
+ * @param {string[]} known every link program there is
+ */
+export const shareList = (argv, known) => {
+  const { names, error } = namesAfter(argv, SHARE_FLAG, known)
+  return error === undefined ? { share: names } : { error }
 }

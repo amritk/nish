@@ -28,7 +28,7 @@ import { CLI, RUNTIME_HEADER, VERSION } from "./branding"
 import { addOnce, EmittedModule } from "./compilation"
 import { dirname } from "../support/paths"
 import { hexDigitLower, StringBuilder } from "../support/strings"
-import { WINDOWS_TRIPLE } from "../codegen/target"
+import { isAndroidTriple, WINDOWS_TRIPLE } from "../codegen/target"
 
 /**
  * The directory every entry lives under: `$XDG_CACHE_HOME/nish/run`, or
@@ -107,15 +107,24 @@ const runtimeUnits = (): string[] => [
  * an object build.sh never wrote fails the whole move, and the entry is then
  * never kept; leaving out one it wrote makes every `--runtime-from` link fail
  * on the missing object.
+ *
+ * Android leaves out the sandbox and the shared-memory units: an app may not
+ * install the one, and bionic's `shm_open` only fails. The io_uring unit stays,
+ * as stubs the network unit falls back from.
  */
 export const runtimeEntryUnits = (triple: string): string[] => {
-  if (triple !== WINDOWS_TRIPLE) {
+  const windows = triple === WINDOWS_TRIPLE
+  if (!windows && !isAndroidTriple(triple)) {
     return runtimeUnits()
   }
-  const posixOnly: string[] = ["runtime-uring.c", "runtime-term.c", "runtime-sandbox.c", "runtime-shm.c"]
+  const left: string[] = ["runtime-sandbox.c", "runtime-shm.c"]
+  if (windows) {
+    left.push("runtime-uring.c")
+    left.push("runtime-term.c")
+  }
   const units: string[] = []
   for (const unit of runtimeUnits()) {
-    if (posixOnly.indexOf(unit) < 0) {
+    if (left.indexOf(unit) < 0) {
       units.push(unit)
     }
   }
@@ -216,6 +225,13 @@ export const anyCallsSqlite = (modules: EmittedModule[]): boolean => {
   }
   return false
 }
+
+/**
+ * Whether any of `modules` asks the system which roots it trusts, by the rule
+ * `scripts/build.sh` links the macOS frameworks under.
+ */
+export const anyReadsTrustStore = (modules: EmittedModule[]): boolean =>
+  modules.some((module) => declaresPrefixed(module.ir, ["@nishpki_trust_read"]))
 
 /** Whether any of `modules` calls the graphics shim (`callsGfx`). */
 const anyCallsGfx = (modules: EmittedModule[]): boolean => {
@@ -427,6 +443,18 @@ const addWordLines = (key: StringBuilder, tag: string, words: string[]): void =>
   }
 }
 
+/** Each name a linker may give a file of `links.libraries` in a library directory. */
+export const libraryFileNames = (links: LinkSet): string[] => {
+  const files: string[] = []
+  for (const name of links.libraries) {
+    files.push(`lib${name}.so`)
+    files.push(`lib${name}.a`)
+    files.push(`lib${name}.dylib`)
+    files.push(`lib${name}.tbd`)
+  }
+  return files
+}
+
 /**
  * The lines of each library directory of `links` from `at` on. Every library
  * the link names is asked for in every directory, by each name a linker gives
@@ -441,14 +469,12 @@ const addDirectoryLines = (key: StringBuilder, links: LinkSet, at: i32): void =>
   const read = readdirSync(dir)
   const names: string[] | null = read.isOk() ? read.value : null
   key.add(`link-dir ${dir.length} ${dir} ${names === null ? "-" : sha256Hex(names.join("\n"))}\n`)
-  const files: string[] = []
-  for (const name of links.libraries) {
-    files.push(`${dir}/lib${name}.so`)
-    files.push(`${dir}/lib${name}.a`)
-    files.push(`${dir}/lib${name}.dylib`)
-    files.push(`${dir}/lib${name}.tbd`)
-  }
-  addFileLines(key, "link-dir-library", files, 0)
+  addFileLines(
+    key,
+    "link-dir-library",
+    libraryFileNames(links).map((name): string => `${dir}/${name}`),
+    0
+  )
   addDirectoryLines(key, links, at + 1)
 }
 

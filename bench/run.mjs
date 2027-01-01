@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 118 programs, and the
+//     --instructions    count the instructions each of the 122 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -59,8 +59,9 @@
 //                       refuses a count above its baseline by more than the
 //                       tolerance unless --raise names the row). --runs N
 //                       repeats each run (default 1). Here --only also takes
-//                       `std`, `gfx` and `json`, which name the std/ programs,
-//                       the nish/gfx program and the JSON field-mix writer
+//                       `std`, `gfx`, `json`, `ui` and `sound`, which name the std/ programs,
+//                       the nish/gfx program, the JSON field-mix writer, the token importer
+//                       and the measured ear table
 //     --entries         print the counted programs' entry files as JSON
 //                       ([{ name, entry, args }], in bench/instructions.json's order,
 //                       args the compiler flags the counted run builds it with)
@@ -1148,10 +1149,30 @@ const STD_COUNTED = [
     name: "sound-foley",
     what: "footsteps, impacts, scrapes, breaks and named effects, every surface and material",
   },
+  {
+    name: "sound-guns",
+    what: "gunshots near, far, indoors and suppressed, handling, grenades, a bomb, bullets and a shot in the world",
+  },
+  {
+    name: "sound-ambience",
+    what: "a second of each bed of nish/sound/ambience at full strength, and of a battle in a mixed world",
+  },
   { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
   {
     name: "sound-mixer",
     what: "nish/sound/mixer: 80 moving sounds, 64 heard, a tune, a live voice, walls and a duck, 60 blocks",
+  },
+  {
+    name: "sound-room",
+    what: "nish/sound/room: 62 moving sounds and 2 notes in rooms that change, echoes off five walls, 60 blocks",
+  },
+  {
+    name: "sound-music",
+    what: "nish/sound/music: seven instruments made, then 1500 blocks of a song of seven tracks in four layers",
+  },
+  {
+    name: "sound-compose",
+    what: "nish/sound/compose: 4000 bars written in six moods while the tension goes up and down",
   },
   {
     name: "std-temporal-arith",
@@ -1185,6 +1206,7 @@ const STD_COUNTED = [
     what: "parseYaml and YamlJsonLoader.load of 1 MiB of merged YAML, fresh each time",
   },
   { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
+  { name: "std-case", what: "toUpperCase and toLowerCase of ASCII, mapped, growing and sigma-ending words" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
   { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
   {
@@ -1289,8 +1311,16 @@ const STD_COUNTED = [
     what: "a 3D frame's arithmetic: an eased camera, 64 turned things placed and culled, and a click's ray against those in view",
   },
   {
+    name: "std-gfx-noise",
+    what: "nish/gfx/noise at each place of a stretch of ground: its height in five octaves, a gust of wind and the stones on it",
+  },
+  {
     name: "std-signals",
     what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
+  },
+  {
+    name: "std-signals-list",
+    what: "a list signal of 10,000 items: one retain that drops about 4,000, as many pushes, 64 writes, and an insert and a remove near the end a round",
   },
   {
     name: "std-ui-node",
@@ -1307,6 +1337,18 @@ const STD_COUNTED = [
   {
     name: "std-ui-paint",
     what: "a panel of 8 bordered rows over nish/ui/paint and nish/ui/paint-cpu: one row recoloured and its rectangle redrawn a round, a text one round in 8 and the panel's gap one in 64",
+  },
+  {
+    name: "std-ui-controls",
+    what: "a page of 8 rows of controls over nish/ui/controls, nish/ui/events and nish/ui/focus: a checkbox clicked, a slider dragged, a Tab, a Space and two frames a round",
+  },
+  {
+    name: "std-ui-scroll",
+    what: "a list of 1,000,000 rows over nish/ui/scroll and nish/ui/virtual-list, and a measured one of 4,096: a wheel turn over each, a Page Down one round in 8, a jump one in 64 and a frame a round",
+  },
+  {
+    name: "std-ui-tokens",
+    what: "a design token file of 8 groups over nish/ui/tokens and nish/ui/theme: read, made into a theme and one token looked up in it a round",
   },
   {
     name: "std-font",
@@ -1328,6 +1370,10 @@ const STD_COUNTED = [
     what: "50,000 lines over nish/ui/editor: characters typed, one erased, a line commented and all of it undone, at the first line, the middle one and the last in turn",
   },
   {
+    name: "std-ui-editor-tokens",
+    what: "2,000 lines over nish/ui/editor/tokens, expand and complete: a word begun and its line lexed, 40 lines coloured, a brace's partner and the names that go on found, the selection grown and the word erased a round",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
   },
@@ -1345,7 +1391,8 @@ const STD_COUNTED = [
  * `args` built from the `n` bench/instructions.json names. The count takes in
  * the program's set-up and the process's start, a small part of it.
  * `--only <group>` names every row of that group: `gfx` the nish/gfx program
- * counted with nothing drawn, `json` the JSON field-mix writer.
+ * counted with nothing drawn, `json` the JSON field-mix writer, `ui` the
+ * design token importer, `sound` the measured ear table.
  */
 const ENTRY_COUNTED = [
   {
@@ -1360,6 +1407,23 @@ const ENTRY_COUNTED = [
     group: "json",
     entry: "bench/json-fields/main.ts",
     what: "n feeds of twenty posts, each body, timestamp and author through jsonPutString and each key through copyBytes",
+    args: (n) => [String(n)],
+  },
+  {
+    // A program of the standard library, so no other program can import it.
+    name: "std-ui-import-tokens",
+    group: "ui",
+    entry: "std/ui/import-tokens.ts",
+    what: "one design token file of 8 groups written as a theme module",
+    fixture: "bench/std-ui-tokens.json",
+    args: () => ["std-ui-tokens.json"],
+  },
+  {
+    // The module is a table and the mixer does not read it, so it has a program of its own.
+    name: "sound-ears-measured",
+    group: "sound",
+    entry: "tests/link/sound_mixer/measured.ts",
+    what: "the measured ear table of nish/sound/ears-measured made n times",
     args: (n) => [String(n)],
   },
 ]
@@ -1531,7 +1595,7 @@ const runInstructions = async () => {
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
   // --instructions; `std` names the std/ programs and each ENTRY_COUNTED
-  // group (`gfx`, `json`) its rows, which only this mode counts.
+  // group (`gfx`, `json`, `ui`) its rows, which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
     if (
@@ -1675,6 +1739,9 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
       ],
       what: `${b.name}/instructions`,
     })
+    if (b.fixture !== undefined) {
+      fs.copyFileSync(path.join(root, b.fixture), path.join(dir, path.basename(b.fixture)))
+    }
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
   }
   if (wanted(SELF_COMPILE, "self")) {

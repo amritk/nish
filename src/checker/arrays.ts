@@ -84,23 +84,22 @@ const ARRAY_METHODS: string =
 
 /**
  * `[a, b]`. An empty literal takes its type from context, since there is
- * nothing to read. An element's proof does not become the element type
- * (#234): `[r]` inside `if (r.ok)` is a `Result<T, E>[]`, since anything
- * pushed later is checked against that type.
+ * nothing to read. The literal is never `null`, so a `T[] | null` place gives
+ * it what a `T[]` one does (#4505). An element's proof does not become the
+ * element type (#234): `[r]` inside `if (r.ok)` is a `Result<T, E>[]`, since
+ * anything pushed later is checked against that type.
  */
 export const checkArrayLiteral = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
+  const place = want >= 0 ? ctx.table.stripNull(want) : want
   if (expr.children.length === 0) {
-    if (want < 0 || !ctx.table.isArray(want)) {
-      return ctx.errorType(
-        expr,
-        "Empty array literal needs a type annotation, e.g. `const xs: number[] = []`"
-      )
+    if (place < 0 || !ctx.table.isArray(place)) {
+      return ctx.errorType(expr, "Empty array literal needs a type annotation, e.g. `const xs: i32[] = []`")
     }
-    return want
+    return place
   }
   // With no array type to read, the element type is inferred, which keeps an
   // enum member type as an unannotated `let` does: `[a]` is a `Kind.Array[]`.
-  const hint = want >= 0 && ctx.table.isArray(want) ? ctx.table.refOf(want) : WANT_INFERRED
+  const hint = place >= 0 && ctx.table.isArray(place) ? ctx.table.refOf(place) : WANT_INFERRED
   let elem = -1
   // `nish:secret`: the first element that holds a `Secret`, refused after the
   // loop so the message is built once (an element outlives its function).
@@ -1088,21 +1087,13 @@ export const checkArrayMethod = (
   }
   const elem = ctx.table.refOf(receiver)
   const spelled = ctx.table.typeName(receiver)
-  // `xs.push(3)`, `xs.indexOf(3)` and `xs.includes(3)` give a bare literal the
-  // element type — but only when the receiver is a plain identifier. stage0
-  // reaches that rule through `calleeName`, which names `xs.push` and gives up
-  // on `b.xs.push` (its receiver is not an identifier), so `b.xs.push(0)` in
-  // f64 mode is an f64 pushed onto an `i32[]` there and was accepted here
-  // (`reject_push_field_literal`, WP19 §A3).
-  // A ranged element is the exception (WP31 §6): the range is a sink the
-  // pushed value enters, not a width, so it reaches the argument whatever the
-  // receiver is spelled like. An enum member type is one too (`isEntered`).
-  const elemContext = access.children[0].kind === NodeKind.Ident || ctx.table.isEntered(elem) ? elem : -1
   if (name === "push") {
     if (!checkBuiltinArity(ctx, call, "push", args, 1)) {
       return ctx.numberType()
     }
-    const got = checkExpression(ctx, args.children[0], scope, elemContext)
+    // The element type reaches the argument however the receiver is spelled:
+    // `this.list.push({ id })` as well as `list.push({ id })` (#4506).
+    const got = checkExpression(ctx, args.children[0], scope, elem)
     if (got !== T_ERROR && !ctx.table.assignable(got, elem)) {
       ctx.error(args.children[0], `Cannot push ${ctx.table.typeName(got)} onto ${spelled}`)
     }
@@ -1129,12 +1120,7 @@ export const checkArrayMethod = (
     // Both only compare, so a ranged element is looked for as its base:
     // asking for a value outside the range finds nothing, and is not an entry.
     const probe = ctx.table.baseOf(elem)
-    const got = checkExpression(
-      ctx,
-      args.children[0],
-      scope,
-      access.children[0].kind === NodeKind.Ident ? probe : -1
-    )
+    const got = checkExpression(ctx, args.children[0], scope, probe)
     if (got !== T_ERROR && !ctx.table.assignable(got, probe)) {
       const want = ctx.table.typeName(elem)
       ctx.error(

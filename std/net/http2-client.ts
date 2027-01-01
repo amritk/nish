@@ -1469,11 +1469,8 @@ export class Http2ClientConnection {
   /** The client's SETTINGS are in force from here: its table size, and its window on the open streams (§6.9.2). */
   private applyOwnSettings(): void {
     this.settingsAcked = true
-    // `outOfRange` has checked it. The test is what lets the compiler prove `setSettingsLimit` will not panic.
-    const tableSize: i32 = this.config.headerTableSize
-    if (tableSize >= 0) {
-      this.decoder.setSettingsLimit(tableSize)
-    }
+    // `outOfRange` has checked it, so the answer is always true.
+    this.decoder.setSettingsLimit(this.config.headerTableSize)
     const window: i64 = toI64(this.config.initialWindow)
     const delta: i64 = subtractHeld(window, this.localInitialWindow)
     this.localInitialWindow = window

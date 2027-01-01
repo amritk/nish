@@ -1,0 +1,1 @@
+`nish/sync/shm` reaches POSIX shared memory, which `aarch64-linux-android` does not have

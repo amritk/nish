@@ -7,7 +7,7 @@ import { JsonDocument } from "nish/json-value"
 
 import { benchParse } from "./loop"
 
-export const main = (): number => {
+export const main = (): i32 => {
   const doc = new JsonDocument(new JsonLimits())
   if (process.argv.length >= 2) {
     const read: Result<u8[], i32> = readBytesSync(process.argv[1])

@@ -4,8 +4,8 @@
 // length and a mask that is not 4 bytes, and a buffer too small for the frame
 // answers WS_NO_ROOM. Before WP82 S8 each of these calls reached an unproven
 // index or overflow site in the module, so the build was refused without
-// `--allow-panics`. (The key check still reaches a kept site in
-// `std/crypto/base64url.ts`, so it is not called here.)
+// `--allow-panics`. (The key check has no kept site since S9b either:
+// `examples/game-net-chat` calls it in a strict build.)
 import {
   WS_NO_ROOM,
   WS_OP_BINARY,

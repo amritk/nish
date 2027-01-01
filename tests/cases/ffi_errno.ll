@@ -17,7 +17,7 @@
 @.str.13 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c"errno_says: \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
-declare i32 @open(i8*, i32)
+declare i32 @open(i8*, i32, ...)
 declare i64 @strtol(i8*, i8*, i32)
 declare i8* @errno_says(i32)
 declare i8* @quiet()
@@ -130,7 +130,7 @@ entry:
   %3 = getelementptr inbounds i8, i8* bitcast ({ i64, [24 x i8] }* @.str.1 to i8*), i64 8
   %4 = call i32* @nish_errno_ptr()
   store i32 0, i32* %4, align 4
-  %5 = call i32 @open(i8* %3, i32 0)
+  %5 = call i32 (i8*, i32, ...) @open(i8* %3, i32 0)
   %6 = load i32, i32* %4, align 4
   store i32 %6, i32* @nish_errno_slot, align 4
   store i32 %5, i32* %fd.addr, align 4

@@ -1,0 +1,25 @@
+PASS hash: 0, 0
+PASS hash: 1, 0
+PASS hash: 0, 1
+PASS hash: 1, 1
+PASS hash: a place below 0
+PASS hash: rounded down, not towards 0
+PASS hash: a place inside a square
+PASS hash: near the limit
+PASS hash: in space
+PASS hash: the plane is the layer at 0
+PASS noise2: a corner
+PASS noise3: a corner
+PASS noise2: a middle
+PASS noise3: a middle
+PASS noise2: off the middle
+PASS noise2: below 0
+PASS noise3: through space
+PASS fbm: one layer is the noise
+PASS fbm: five
+PASS fbm: eight
+PASS fbm: none reads as one
+PASS fbm: below none reads as one
+PASS fbm: more than eight reads as eight
+PASS every answer is from 0 to 1
+all passed

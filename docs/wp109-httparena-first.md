@@ -1,17 +1,21 @@
 # WP109: HttpArena, measured again
 
-Status: Measured 2026-12-25, one local build. The stages are under
-[#3764](https://github.com/amritk/nish/issues/3764). The first run is in
+Status: Measured on Nish 0.77.0 on 2026-12-28, after a local build measured on
+2026-12-25. The stages are under
+[#3764](https://github.com/amritk/nish/issues/3764). The release's tables are in
 [docs/BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4),
 and the entry is [WP71](wp71-httparena.md).
 
-**Nish is now first, or tied for first, on 15 of the 21 profiles.** It is second
-on five, always behind `proa`, the one tuned entry in the comparison. The last,
-`unary-grpc`, cannot be ranked: its band stayed too wide in two measurements. No
-profile that was first or tied for first in the first run has a worse place now.
+**Nish 0.77.0 is first, or tied for first, on 17 of the 21 profiles.** It is
+second on three (`json-tls`, `static-h2` and `static-h3`), always behind `proa`,
+the one tuned entry in the comparison. The last, `echo-ws-limited`, cannot be
+ranked: its band stayed too wide in two measurements.
+[Section 7](#7-the-release-run-nish-0770) has every place.
 
-These rows are a build of commit `7b65ee0f`, **not a release**. The
-[last section](#6-measure-a-profile-again) has the commands that repeat them.
+Sections 1 to 3 and 5 are the record of the run before it, on a build of commit
+`7b65ee0f`, **not a release**: 15 of the 21 first or tied. In them "now" means
+that build, and "the first run" is Nish 0.74.0 on 2026-12-22. The
+[commands](#6-measure-a-profile-again) print both runs.
 
 ## 1. What was measured
 
@@ -139,23 +143,26 @@ read the samples under
 
 ## 4. The profiles that are not first
 
-Each has an issue with the measurements, the options and their cost. The owner
-decides which to take. The experiments behind the causes ran apart from the
-table, on the same machine, with 5 interleaved rounds and an A-vs-A side.
+Five profiles were second on the build of `7b65ee0f`. Each got an issue with the
+measurements, the options and their cost, and the owner decided. The experiments
+behind the causes ran apart from the table, on the same machine, with 5
+interleaved rounds and an A-vs-A side. "Then" is the ratio of that build, and
+"0.77.0" is the release's.
 
-| Profile | Ratio | Cause | Decision |
-| --- | ---: | --- | --- |
-| `json-comp` | 0.74 | **Measured.** Nish has the higher request rate, but its bodies are 1,881 bytes against 1,444, and the score squares that. The small encoder scores 1.21x and reaches 0.91 of `proa`. The entry's pinned release does not have it. | [#4094](https://github.com/amritk/nish/issues/4094) |
-| `baseline-h3` | 0.86 | **Measured.** A QUIC packet carries at most 4 STREAM frames, so packets of small responses leave short. With 32, the rate is 1.13x and level with `proa`. | [#4095](https://github.com/amritk/nish/issues/4095) |
-| `8gbit` | 0.86 | **Measured for CPU, half of the score.** Two loops walk a decrypted TLS record a byte at a time: 18.8 µs a request, the whole gap in user time. What that does to the score, and why `libuvcpp` has the better p99 and mean, was not measured. | [#4096](https://github.com/amritk/nish/issues/4096) |
-| `static-h2` | 0.92 | **Partly measured.** The check that a file is inside the root is about a third of the gap, and stays by the owner's decision. AES-GCM takes about 5.5 µs a request against 1.6, by one profile sample a side. | [#4097](https://github.com/amritk/nish/issues/4097) |
-| `static-h3` | 0.81 | **About half unknown.** Nish spends 11.3 µs more CPU a request. AES-GCM is about 4.9 of it, by one sample a side. The STREAM frame limit and the root check are ruled out. | [#4098](https://github.com/amritk/nish/issues/4098) |
+| Profile | Then | Cause | Decision | 0.77.0 |
+| --- | ---: | --- | --- | --- |
+| `json-comp` | 0.74 | **Measured.** Nish had the higher request rate, but its bodies were 1,881 bytes against 1,444, and the score squares that. | [#4094](https://github.com/amritk/nish/issues/4094): the entry uses the small encoder. Its bodies are 1,419 bytes. | 0.88, tied for first |
+| `baseline-h3` | 0.86 | **Measured.** A QUIC packet carried at most 4 STREAM frames, so packets of small responses left short. | [#4095](https://github.com/amritk/nish/issues/4095): done in [#4266](https://github.com/amritk/nish/pull/4266). | 0.94, tied for first |
+| `8gbit` | 0.86 | **Measured for CPU, half of the score.** Two loops walked a decrypted TLS record a byte at a time: 18.8 µs a request, the whole gap in user time. | [#4096](https://github.com/amritk/nish/issues/4096): done in [#4266](https://github.com/amritk/nish/pull/4266). | 0.95, tied for first |
+| `static-h2` | 0.92 | **Partly measured.** The check that a file is inside the root is about a third of the gap. AES-GCM takes about 5.5 µs a request against 1.6, by one profile sample a side. | [#4097](https://github.com/amritk/nish/issues/4097): the check stays, and **the owner accepts second place**. | 0.93, second |
+| `static-h3` | 0.81 | **About half unknown.** Nish spent 11.3 µs more CPU a request. AES-GCM was about 4.9 of it, by one sample a side. The STREAM frame limit and the root check are ruled out. | [#4098](https://github.com/amritk/nish/issues/4098): done in [#4277](https://github.com/amritk/nish/pull/4277). | 0.80, second |
 
-**`unary-grpc` cannot be ranked.** Nish has the best median in both
-measurements, but its own two runs differ by up to 42.3% in one round. The cause
-was not measured. [#3716](https://github.com/amritk/nish/issues/3716) tracks it.
-It suspects CPU steering, which cannot be the cause here, because the entry no
-longer pins its workers.
+**`unary-grpc` could not be ranked on that build.** Nish had the best median in
+both measurements, but its own two runs differed by up to 42.3% in one round.
+[#4102](https://github.com/amritk/nish/issues/4102) found the cause: mostly the
+machine. The part that was Nish's, one server turn that admitted thousands of
+requests, was fixed in [#4275](https://github.com/amritk/nish/pull/4275). On
+0.77.0 the band is 14.2% and Nish is first alone.
 
 ## 5. What earlier stages left open
 
@@ -184,19 +191,109 @@ samples, not its second run `nish-again`:
 | `latency-10k` | 763 | 32 | 20 |
 
 It fell least on HTTP/2. `baseline-h2`, `baseline-h2c`, `static-h2` and the gRPC
-profiles still hold 1.1 to 1.4 GiB over their rounds, against 124 to 217 MiB for
-`proa`.
+profiles held 1.1 to 1.4 GiB over their rounds on this build, against 124 to 217
+MiB for `proa`. Nish 0.77.0 holds [much less](#memory).
 
 ## 6. Measure a profile again
 
-The commands are in the
-[harness README](../bench/httparena/README.md#measure-a-local-build). To print
-the tables of this run from the committed samples:
+The commands are in the harness README, for
+[a release](../bench/httparena/README.md#placement-against-the-board) and for
+[a local build](../bench/httparena/README.md#measure-a-local-build). To print
+the tables from the committed samples:
 
 ```sh
+# Nish 0.77.0, and the four profiles measured a second time
+node bench/httparena/placement/report.mjs
+node bench/httparena/placement/report.mjs --results bench/httparena/placement/results/again
+
+# The build of 7b65ee0f, and its second measurements
 R=bench/httparena/placement/results/local/7b65ee0f466996622edcee50ca5436968a4b30ff
 node bench/httparena/placement/report.mjs --results $R --group plain
 node bench/httparena/placement/report.mjs --results $R --group tls
 node bench/httparena/placement/report.mjs --results $R/again --group plain
 node bench/httparena/placement/report.mjs --results $R/again --group tls
 ```
+
+## 7. The release run, Nish 0.77.0
+
+The published compiler, with the entry `bench/httparena/` holds. One machine for
+every profile: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 CPUs, 16 GiB, on
+2026-12-28. The rounds, the band, the competitors and the HttpArena commit are
+those of [section 1](#1-what-was-measured), and no sample failed. The medians and
+the notes on each peer are in
+[docs/BENCHMARKS.md](BENCHMARKS.md#httparena-entry-where-nish-places-against-four-board-entries-on-one-small-machine-wp71-s4).
+As before, nothing here was measured on HttpArena's own machine.
+
+The two runs were on different machines, so compare places and ratios, not
+rates. "2nd" marks a 0.77.0 row shown by its second measurement.
+
+| Profile | `7b65ee0f`: ratio | Place | 0.77.0: ratio | Band | Place |
+| --- | ---: | --- | ---: | ---: | --- |
+| `baseline` | 1.00 | 1 | 1.00 | 11.3% | 1, tied with proa |
+| `limited-conn` | 1.00 | 1, tied | 1.00 | 12.9% | 1 |
+| `json-comp` | 0.74 | 2 | 0.88 | 17.0% | 1, tied with proa |
+| `latency-1m` | 1.00 | 1, tied | 1.00 | 7.5% | 1, tied with proa |
+| `latency-10k` | 1.00 | 1 | 1.00 | 9.4% | 1 |
+| `async-db` | 1.00 | 1 | 1.00 | 16.8% | 1, tied with genhttp-ioxide |
+| `echo-ws` | 0.91 | 1, tied | 0.95 | 17.1% | 1, tied with rama, proa |
+| `echo-ws-pipeline` | 0.83 | 1, tied | 0.86 | 15.9% | 1, tied with proa |
+| `echo-ws-limited` (2nd) | 0.98 | 1, tied | 1.00 | 31.7% | cannot be ranked |
+| `async` | 1.00 | 1, tied | 0.87 | 19.1% | 1, tied with genhttp-ioxide, proa |
+| `connections-1m` | 1.00 | 1 | 1.00 | 7.8% | 1 |
+| `json-tls` (2nd) | 0.96 | 1, tied | 0.88 | 7.4% | 2 |
+| `8gbit` | 0.86 | 2 | 0.95 | 19.2% | 1, tied with rama, libuvcpp, proa |
+| `baseline-h2` | 1.00 | 1, tied | 1.00 | 15.2% | 1 |
+| `static-h2` (2nd) | 0.92 | 2 | 0.93 | 4.3% | 2 |
+| `baseline-h2c` | 1.00 | 1 | 1.00 | 17.2% | 1 |
+| `json-h2c` | 1.00 | 1 | 1.00 | 17.3% | 1 |
+| `baseline-h3` | 0.86 | 2 | 0.94 | 15.9% | 1, tied with proa |
+| `static-h3` | 0.81 | 2 | 0.80 | 14.4% | 2 |
+| `unary-grpc` | 1.00 | cannot be ranked | 1.00 | 14.2% | 1 |
+| `unary-grpc-tls` (2nd) | 1.00 | 1, tied | 1.00 | 12.1% | 1 |
+
+Two profiles that were tied for first are not in the count of 17 any more:
+
+- **`json-tls`** is second. [The next part](#json-tls-is-second-and-was-before)
+  shows that the build did not get slower.
+- **`echo-ws-limited`** has the best median in both measurements, but bands of
+  25.5% and 31.7%, so it gets no place. Why its rounds spread was not measured.
+
+`baseline` and `async-db` were first alone and are now tied for first. Nish has
+the best median on both, and the second side is inside the band.
+
+### `json-tls` is second, and was before
+
+The earlier tie had a band of 20.8%, wide enough to hide the gap. To find out
+whether the place or the speed had changed, both builds ran on one machine
+against `proa`: 8 interleaved rounds through HttpArena's `benchmark.sh`, Intel(R)
+Xeon(R) Processor @ 2.30GHz, 4 CPUs, each build with its own version of the entry.
+
+| Side | Median, requests/s | Min to max |
+| --- | ---: | --- |
+| `7b65ee0f` | 177,006 | 159,984 to 183,949 |
+| 0.77.0 | 181,708 | 156,206 to 185,294 |
+| 0.77.0 again | 183,436 | 173,980 to 186,907 |
+| `proa` | 199,869 | 187,483 to 215,020 |
+
+0.77.0 is at 1.03 times the older build, inside the A-vs-A band of 17.3%: level
+with it. The older build is at 0.89 of `proa` and 0.77.0 at 0.91. **The place
+changed, not the speed.**
+
+### Memory
+
+The server's memory in MiB, the median of five rounds of the first measurement,
+for the side named `nish`:
+
+| Profile | `7b65ee0f` | 0.77.0 | `proa`, with 0.77.0 |
+| --- | ---: | ---: | ---: |
+| `baseline-h2` | 1,229 | 548 | 129 |
+| `baseline-h2c` | 1,229 | 165 | 131 |
+| `json-h2c` | 387 | 76 | 86 |
+| `static-h2` | 1,331 | 715 | 224 |
+| `static-h3` | 686 | 550 | 271 |
+| `unary-grpc` | 1,229 | 62 | 155 |
+| `unary-grpc-tls` | 1,229 | 500 | 156 |
+| `async` | 288 | 283 | 105 |
+
+The HTTP/2 profiles over TLS and `static-h3` still hold about 2 to 4 times what
+`proa` does. `async` is where it was, and [still open](#5-what-earlier-stages-left-open).

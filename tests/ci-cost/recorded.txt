@@ -1,0 +1,40 @@
+CI from 2026-12-27T15:45:00Z to 2026-12-27T15:51:00Z
+
+| Per merged pull request | Figure |
+| --- | ---: |
+| merged pull requests | 1 |
+| machine minutes of its own runs, median | 685 |
+| machine minutes of its own runs, mean | 685 |
+| all machine minutes, divided by merges | 234 |
+| runs, mean | 23.0 |
+| runs of `ci.yml`, mean | 4.0 |
+
+| Runs | Count | Machine hours | In failed | In cancelled | In either |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| every workflow | 8 | 4 | 96.5% | 0.0% | 96.5% |
+| `ci.yml` on pull requests | 1 | 4 | 100.0% | 0.0% | 100.0% |
+
+Most machines in use at once: 16, at 2026-12-27T15:51:51Z.
+Jobs cancelled before a machine took them, so with no wait below: 1.
+
+| Job | Ran | Failed | Cancelled | Machine hours | Queue median (s) | Queue p90 (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| test (ubuntu-latest, shard *) | 9 | 1 | 0 | 3.1 | 7 | 13 |
+| ci-gate | 1 | 1 | 0 | 0.0 | 6 | 6 |
+| nish-cmp (x86_64-linux) | 1 | 0 | 0 | 0.3 | 7 | 7 |
+| fuzz-smoke | 1 | 0 | 0 | 0.1 | 7 | 7 |
+| bootstrap (x86_64-linux) | 1 | 0 | 0 | 0.1 | 7 | 7 |
+| examples | 1 | 0 | 0 | 0.1 | 6 | 6 |
+| build the site | 1 | 0 | 0 | 0.1 | 3 | 3 |
+| release train | 1 | 0 | 0 | 0.0 | 6 | 6 |
+| runtime | 1 | 0 | 0 | 0.0 | 2 | 2 |
+| lint | 1 | 0 | 0 | 0.0 | 6 | 6 |
+| codeql / codeql (actions) | 1 | 0 | 0 | 0.0 | 3 | 3 |
+| scope | 1 | 0 | 0 | 0.0 | 7 | 7 |
+| conventional title | 1 | 0 | 0 | 0.0 | 7 | 7 |
+| which seeds the last release attaches | 1 | 0 | 0 | 0.0 | 7 | 7 |
+
+| Queued in hour (UTC) | Jobs | Queue median (s) | Queue p90 (s) |
+| --- | ---: | ---: | ---: |
+| 15 | 21 | 7 | 8 |
+| 16 | 1 | 6 | 6 |

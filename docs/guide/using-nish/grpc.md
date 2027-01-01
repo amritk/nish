@@ -20,13 +20,13 @@ file.
 This service answers `GetSum` from `message SumRequest { int32 a = 1; int32 b
 = 2; }` with `message SumReply { int32 result = 1; }`, or with
 `OUT_OF_RANGE` when the sum does not fit an `int32`. It builds with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/http-server`
-and `nish/net/grpc` keep panic sites no proof removes yet, so a call to them
-is refused by default until the standard library is made panic-free. The
-service's own code needs no such flag: it builds its route table with
-`routerChecked` and adds in `i64`, where two `int32`s always fit.
+[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/grpc` keeps
+panic sites no proof removes yet, so a call to it is refused by default until
+the standard library is made panic-free. The service's own code needs no such
+flag: it builds its route table with `routerChecked` and adds in `i64`, where
+two `int32`s always fit.
 
-<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (also in `std/net/router.ts` and `std/net/http2.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/grpc.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import { GRPC_CALL, GRPC_INVALID_ARGUMENT, GRPC_OUT_OF_RANGE, GrpcLimits, GrpcServer } from "nish/net/grpc";
@@ -79,13 +79,19 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenH2c(listener, new Http2Config(), 256);
+  if (!server.listenH2c(listener, new Http2Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   const grpc = new GrpcServer(server, new GrpcLimits());
   const out = new ProtoWriter([]);
   while (true) {
     server.wait(1000);
     while (server.ready()) {
       const r = server.take();
+      if (r === null) {
+        break;
+      }
       if (grpc.call(r) !== GRPC_CALL) {
         continue; // `call` has answered it
       }
@@ -112,7 +118,7 @@ lists the checks). Serve real traffic over TLS
 with `listenHttp2Tls`, as [One server for HTTP/1.1, 2 and 3](http-server.md#adding-http2-and-http3)
 shows. The loop then calls `server.waitSigned(1000, key)` in place of
 `server.wait(1000)`, with the certificate's private key as a
-[`Secret`](standard-library.md#nishsecret): `wait` panics once a TLS listener
+[`Secret`](standard-library.md#nishsecret): `wait` answers `HANDLER_REFUSED` once a TLS listener
 is configured, since it has no key to sign the handshake with. The rest of
 the program is the same.
 
@@ -120,7 +126,9 @@ the program is the same.
 
 `grpc.call(r)` reads the request and answers `GRPC_CALL` when it is a call
 your program should answer. Otherwise it has already answered it and returns
-`GRPC_ANSWERED`, and you move on to the next request:
+`GRPC_ANSWERED`, and you move on to the next request. When your program had
+already started its own answer to `r` with the server, `call` cannot send one
+of these: it returns `HANDLER_REFUSED` and `r` is still yours to end.
 
 | The request | The answer |
 | --- | --- |
@@ -144,7 +152,8 @@ one of the `GRPC_*` statuses 1 to 16 with `message` as its `grpc-message`,
 percent-encoded so that any text is safe to send. With an empty message the
 answer is one HEADERS frame that carries the status and ends the call
 (gRPC's Trailers-Only form). Both return `HANDLER_SENT`, or
-`HANDLER_DROPPED` when the client has gone.
+`HANDLER_DROPPED` when the client has gone, or `HANDLER_REFUSED` when your
+program had already started its own answer to `r` with the server.
 
 A status outside 1 to 16, or a window outside `buf`, panics as a bug in your
 program.
@@ -203,7 +212,7 @@ your program reads and answers it.
   once with `grpc.open(r)`, which refuses what `call` refuses, then read
   each message with `grpc.next(r)`.
 
-`next` answers one of four codes:
+`next` answers one of five codes:
 
 | `next` returns | It means |
 | --- | --- |
@@ -211,6 +220,7 @@ your program reads and answers it.
 | `GRPC_MORE` | Nothing more yet: go back to your loop until `take` hands `r` over again |
 | `GRPC_END` | The client's stream ended: answer with `reply`, or with `send` and then `finish` |
 | `GRPC_ANSWERED` | `next` answered the call itself and `r` is the server's again |
+| `HANDLER_REFUSED` | `next` had an error to answer, but your program had already started its own answer with the server: `r` is still yours to end |
 
 `next` answers the call itself on a message longer than `maxMessage`
 (`RESOURCE_EXHAUSTED`), a compressed one (`UNIMPLEMENTED`), a body that ends
@@ -236,7 +246,7 @@ every `SumRequest` it is sent (`OUT_OF_RANGE` once it leaves an `int32`), and a 
 `count` replies from `start` up, from `message CountRequest { int32 count =
 1; int32 start = 2; }`:
 
-<!-- allow-panics: calls `std/net/http-server.ts` and `std/net/grpc.ts` code that keeps or reaches panic sites (also in `std/net/router.ts` and `std/net/http2.ts`) no proof removes yet -->
+<!-- allow-panics: calls `std/net/grpc.ts` code that keeps panic sites no proof removes yet -->
 <!-- nish:ok --allow-panics -->
 ```ts
 import {
@@ -399,7 +409,10 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenH2c(listener, new Http2Config(), 256);
+  if (!server.listenH2c(listener, new Http2Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   server.streamBody(sumAll);
   const grpc = new GrpcServer(server, new GrpcLimits());
   const out = new ProtoWriter([]);
@@ -409,6 +422,9 @@ export const main = (): i32 => {
     server.wait(10);
     while (server.ready()) {
       const r = server.take();
+      if (r === null) {
+        break;
+      }
       if (r.route === SUM_ALL) {
         let k: i32 = findSum(sums, r);
         if (k < 0) {

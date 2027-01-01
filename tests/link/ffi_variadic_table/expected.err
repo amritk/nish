@@ -1,0 +1,1 @@
+`asprintf` is variadic in C, so its `declare function` has 2 parameter(s) and then `...args: CVarArg[]`: Apple's arm64 ABI passes variable arguments on the stack, where a call of a fixed arity does not put them

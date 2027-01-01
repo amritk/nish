@@ -97,6 +97,56 @@ h1 em {
 }
 body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display: block; }
 
+/* nish/page/gfx-help's, where no demo can run: it takes the opening's place
+   and the notice's. */
+body[data-screen="shown"] .hero, body[data-screen="shown"][data-state="no-webgpu"] #notice { display: none; }
+#screen { max-width: 760px; }
+body[data-screen="shown"] #screen { margin-bottom: 48px; }
+.gfx-help-title { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -0.03em; }
+.gfx-help-lead { color: var(--dim); font-size: 18px; margin: 0 0 24px; }
+.gfx-help-steps { margin: 0 0 24px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; }
+.gfx-help-steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 14px 16px 14px 56px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.gfx-help-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 16px;
+  top: 13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--violet);
+  font: 600 13px/26px var(--mono);
+  text-align: center;
+}
+.gfx-help-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.gfx-help-copy code { padding: 0.35em 0.6em; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+#screen button {
+  min-height: 32px;
+  font: 13px system-ui, sans-serif;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+#screen button:hover, #screen button:focus-visible { border-color: var(--violet); }
+#screen .gfx-help-again { min-height: 44px; font-size: 15px; padding: 8px 18px; background: var(--violet); border-color: var(--violet); }
+#screen .gfx-help-again:hover, #screen .gfx-help-again:focus-visible { border-color: var(--ink); }
+.gfx-help-more { margin-top: 24px; }
+.gfx-help-more summary { cursor: pointer; color: var(--dim); padding: 10px 0; }
+.gfx-help-browsers { width: 100%; border-collapse: collapse; font-size: 15px; }
+.gfx-help-browsers th { text-align: left; color: var(--dim); font-weight: 500; font-size: 13px; }
+.gfx-help-browsers th, .gfx-help-browsers td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--edge); vertical-align: top; }
+.gfx-help-mark { display: inline-block; white-space: nowrap; font: 12px var(--mono); color: var(--cyan); border: 1px solid var(--cyan); border-radius: 999px; padding: 1px 8px; }
+
 /* The cards: a screenshot to click, then what the demo is. --hue is the
    demo's own (gallery-list.mjs). */
 .cards { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
@@ -299,6 +349,7 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
 /* A finger's target: 44 CSS pixels a side. */
 @media (pointer: coarse) {
   #controls button { min-height: 44px; min-width: 44px; padding: 8px 14px; }
+  #screen button { min-height: 44px; }
 }
 
 /* A phone: the docs links become one row that scrolls sideways under the
@@ -311,7 +362,7 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
   .links a { white-space: nowrap; flex: none; }
   main { padding: 32px 16px 32px; }
   .hero { margin-bottom: 28px; }
-  .lede { font-size: 16.5px; }
+  .lede, .gfx-help-lead { font-size: 16.5px; }
   .cards { gap: 16px; }
   .card h2 { font-size: 19px; padding: 0 16px; }
   .card p, .size, .threads { padding: 0 16px; }
@@ -341,6 +392,7 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
 </nav>
 </header>
 <main>
+<section id="screen" aria-live="polite"></section>
 <section class="hero">
 <p class="eyebrow">nish/gfx in the browser</p>
 <h1>Games and scenes, <em>written in Nish</em></h1>
@@ -362,7 +414,7 @@ straight away.</p>
 <span class="shot"><img src="shots/fluid.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
 <h2>Fluid</h2>
 <p>Stable fluids solved on the GPU in compute passes: white smoke advected, projected by 20 Jacobi steps and lit from its own density. Drag, or touch with any number of fingers, to stir it; left alone, it stirs itself.</p>
-<span class="size" data-raw="74512" data-gzip="34750">74,512 B · 34,750 B gzipped</span>
+<span class="size" data-raw="74525" data-gzip="34763">74,525 B · 34,763 B gzipped</span>
 </button>
 <p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/fluid.ts">fluid.ts</a><a class="share" href="fluid" title="This demo's own address, to share">/fluid</a></p>
 </article>
@@ -371,7 +423,7 @@ straight away.</p>
 <span class="shot"><img src="shots/raytrace.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
 <h2>Ray tracer</h2>
 <p>Glass, mirror and matte spheres traced on the CPU in bands of rows across wasm threads by nish:parallel, four pixels at a time with simd, and refined to a clean image while the camera rests. Drag to orbit, scroll or pinch to dolly. Add ?workers=N to pick the pool's size.</p>
-<span class="size" data-raw="67440" data-gzip="34571">67,440 B · 34,571 B gzipped</span>
+<span class="size" data-raw="67431" data-gzip="34579">67,431 B · 34,579 B gzipped</span>
 <span class="threads" data-threads="">wasm threads: shown when it runs</span>
 </button>
 <p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/raytrace.ts">raytrace.ts</a><a class="share" href="raytrace" title="This demo's own address, to share">/raytrace</a></p>
@@ -381,7 +433,7 @@ straight away.</p>
 <span class="shot"><img src="shots/nave.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
 <h2>Nave</h2>
 <p>A gothic nave raymarched in one fragment shader at the page's own size: repeated columns and pointed arches, a marble floor that reflects them, light shafts through tall windows, soft shadows and ambient occlusion. Drag or touch to orbit, the wheel or a pinch to zoom; let go and the camera glides on, then slowly orbits by itself. Slow frames lower the step counts, never the resolution.</p>
-<span class="size" data-raw="72665" data-gzip="35480">72,665 B · 35,480 B gzipped</span>
+<span class="size" data-raw="72668" data-gzip="35434">72,668 B · 35,434 B gzipped</span>
 </button>
 <p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/nave.ts">nave.ts</a><a class="share" href="nave" title="This demo's own address, to share">/nave</a></p>
 </article>
@@ -390,7 +442,7 @@ straight away.</p>
 <span class="shot"><img src="shots/arena.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
 <h2>Arena</h2>
 <p>A neon twin-stick shooter: a vector ship, enemies and shots drawn crisp at the canvas's size, glows that light the floor through alpha-blended light sprites, synth sound and a score and lives HUD. WASD and the mouse, a gamepad (which rumbles on a hit) or two on-screen touch sticks play it; left alone, a bot plays until you do.</p>
-<span class="size" data-raw="97942" data-gzip="44651">97,942 B · 44,651 B gzipped</span>
+<span class="size" data-raw="97979" data-gzip="43459">97,979 B · 43,459 B gzipped</span>
 </button>
 <p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/arena.ts">arena.ts</a><a class="share" href="arena" title="This demo's own address, to share">/arena</a></p>
 </article>
@@ -399,7 +451,7 @@ straight away.</p>
 <span class="shot"><img src="shots/trails.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
 <h2>Trails</h2>
 <p>A 3D arena where four runners each leave a wall of light behind them and the last one running takes the round. The scene is drawn in HDR with depth: a grid floor, then instanced blocks and trail walls read from storage buffers, fog into a gradient sky, then a five-level bloom and one ACES pass to the screen. A and D or the arrows, a gamepad, or a touch on either half of the screen turn a quarter; left alone, a bot runs until you do.</p>
-<span class="size" data-raw="102913" data-gzip="44869">102,913 B · 44,869 B gzipped</span>
+<span class="size" data-raw="102853" data-gzip="45131">102,853 B · 45,131 B gzipped</span>
 </button>
 <p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/trails.ts">trails.ts</a><a class="share" href="trails" title="This demo's own address, to share">/trails</a></p>
 </article>
@@ -408,7 +460,7 @@ straight away.</p>
 <span class="shot"><img src="shots/courtyard.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
 <h2>Courtyard</h2>
 <p>A stone courtyard at dusk: brick, tile and stone made from noise as it starts, each with its own bumps, lit by a low sun with one soft shadow map and by lamps that glow through bloom. Objects the camera cannot see are left out of its picture. It turns by itself; drag or touch to turn it, use the wheel or a pinch to move in, and click or tap a metal sphere to make it glow.</p>
-<span class="size" data-raw="137291" data-gzip="56240">137,291 B · 56,240 B gzipped</span>
+<span class="size" data-raw="137327" data-gzip="56445">137,327 B · 56,445 B gzipped</span>
 </button>
 <p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/courtyard.ts">courtyard.ts</a><a class="share" href="courtyard" title="This demo's own address, to share">/courtyard</a></p>
 </article>

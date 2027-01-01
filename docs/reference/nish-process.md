@@ -766,7 +766,7 @@ The command line; `argv[0]` is the program path, as in C. Read-only.
 
 `platform: string`
 
-The operating system the program runs on: `"linux"`, `"darwin"`, or `"unknown"`.
+The operating system the program runs on: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"`.
 
 </scalar-card>
 

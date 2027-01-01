@@ -1,0 +1,8 @@
+# cbindgen's configuration for ring.h: README.md has the command.
+language = "C"
+include_guard = "RING_H"
+no_includes = true
+sys_includes = ["stddef.h", "stdint.h"]
+usize_is_size_t = true
+documentation_style = "doxy"
+header = "/* Written by cbindgen 0.29.4 from rust/ring.rs. Do not edit; regenerate it. */"

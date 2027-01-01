@@ -36,6 +36,7 @@ import {
   fileFixtureCases,
   has,
   inNativeLane,
+  leaveSection,
   linkDir,
   linkLine,
   linkNative,
@@ -59,6 +60,7 @@ import {
   spawnNish,
   specimensOf,
   stripHeader,
+  EVERY_CASE_RUNS,
   EXACT,
   goldenCases,
   picks,
@@ -607,6 +609,7 @@ export const fileSections = async () => {
   // moves while the corpus runs and a slow case is still named where it sits.
   const caseRuns = new Array(goldenCases.length).fill(null)
   let reported = 0
+  leaveSection()
   await pool(goldenCases, defaultJobs(), async (name, at) => {
     caseRuns[at] = await runCase(name)
     caseCompiles.set(name, caseRuns[at].compiled)
@@ -799,10 +802,11 @@ export const fileSections = async () => {
   // says how many it read: every golden with a clean function contributes, and
   // a symbol spelling the oracle stopped recognising would take this to zero.
   // A shard reads only the cases dealt to it (`caseShard`), about one shard's share of
-  // the corpus's 2,861 functions, so the floor is shared out the same way.
-  if (only === undefined && EXACT === null) {
+  // the corpus's 2,861 functions, so the floor is shared out the same way. A run
+  // dealt as exact lists has one item that names every case, which owes all of it.
+  if (only === undefined && EVERY_CASE_RUNS) {
     const read = caseRuns.reduce((sum, run) => sum + run.panicFunctions, 0)
-    const floor = Math.floor(500 / SHARDS)
+    const floor = EXACT === null ? Math.floor(500 / SHARDS) : 500
     check(
       `--emit-panics: the IR oracle read ${read} functions with nothing left that can panic`,
       read >= floor,
@@ -914,7 +918,7 @@ export const fileSections = async () => {
       const src = path.join(dir, `m${at}${prefix}.ts`)
       const ll = path.join(dir, `m${at}${prefix}.ll`)
       fs.writeFileSync(src, localNamesModule(chunks[at], prefix))
-      const built = await spawnAsync(NISH, [src, "--allow-panics", "-o", ll], { encoding: "utf8" })
+      const built = await spawnAsync(NISH, withAllowPanics(NISH, [src, "-o", ll]), { encoding: "utf8" })
       if (built.status !== 0) {
         const lines = fs.readFileSync(src, "utf8").split("\n")
         for (const [, line, message] of built.stderr.matchAll(/:(\d+):\d+: error: (.*)/g)) {
@@ -2404,6 +2408,154 @@ export const unsafeGetSetSections = () => {
       `${name}: runs under runtime/nish.mjs and prints the native .out`,
       run.status === 0 && run.stdout === want,
       `--- native (.out)\n${want}--- node\n${shown(run)}`
+    )
+  }
+
+  // ---- NL7003: a bare `number` warns ----------------------------------------------
+  //
+  // One warning per module of the root package that writes the type `number`, at the
+  // first one, with the count and an edit for each. Silent where `number` is the
+  // right word: an f64 build, every `--compat` build, a host module, a dependency
+  // and the standard library.
+  if (!only || "number_warning".includes(only)) {
+    const file = path.join("tests", "cases", "number_warning.ts")
+    const sentence = (count) =>
+      `\`number\` is \`i32\` here, not JavaScript's double (${count} in this file); write \`i32\`, or \`f64\` for a fraction`
+    const compileTo = (out, entry, extra = [], cwd = root) =>
+      spawnNish([entry, "-o", out, ...extra], { cwd, encoding: "utf8" })
+    const ll = (name) => path.join(buildDir, `number_warning_${name}.ll`)
+    /** Each NL7003 line of a compile as `file:line:col count`. */
+    const warnings = (r) =>
+      r.stderr
+        .split("\n")
+        .map((line) =>
+          /([^/]+:\d+:\d+): deprecation: (`number` is `i32` here.*\((\d+) in this file\).*)$/.exec(line)
+        )
+        .filter((m) => m !== null)
+        .map((m) => `${m[1]} ${m[2] === sentence(m[3]) ? m[3] : m[2]}`)
+    const says = (r, want) => r.status === 0 && warnings(r).sort().join("\n") === want.join("\n")
+    /** Writes `files` into a fresh directory of the build and answers its path. */
+    const planted = (name, files) => {
+      const dir = path.join(buildDir, `number_warning_${name}`)
+      fs.rmSync(dir, { recursive: true, force: true })
+      for (const [at, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(dir, at)), { recursive: true })
+        fs.writeFileSync(path.join(dir, at), text)
+      }
+      return dir
+    }
+
+    const warned = compileTo(ll("plain"), file)
+    check(
+      "number_warning: three `number`s are one warning, at the first, and the compile exits 0",
+      says(warned, ["number_warning.ts:5:17 3"]),
+      shown(warned)
+    )
+    const json = compileTo(ll("json"), file, ["--json"])
+    const lines = `${json.stdout}${json.stderr}`.split("\n").filter((line) => line.startsWith("{"))
+    const parsed = lines.map((line) => JSON.parse(line)).filter((one) => one.code === "NL7003")
+    check(
+      "number_warning: --json reports it once as NL7003, severity deprecation, with an `i32` edit per site",
+      json.status === 0 &&
+        parsed.length === 1 &&
+        parsed[0].severity === "deprecation" &&
+        parsed[0].message === sentence(3) &&
+        parsed[0].fix.map((edit) => `${edit.line}:${edit.column} ${edit.text}`).join() ===
+          "5:17 i32,5:28 i32,8:17 i32",
+      shown(json)
+    )
+    for (const args of [
+      ["--number-mode", "f64"],
+      ["--compat"],
+      ["--compat=labels"],
+      ["--compat", "--number-mode", "i32"],
+      ["--compat=labels", "--number-mode", "i32"],
+    ]) {
+      const quiet = compileTo(ll("quiet"), file, args)
+      check(`number_warning: ${args.join(" ")} compiles it and says nothing`, says(quiet, []), shown(quiet))
+    }
+
+    // The fix moves no instruction: the module is compiled from one path before and after.
+    const fixDir = planted("fix", { "number_warning.ts": fs.readFileSync(path.join(root, file), "utf8") })
+    const before = compileTo("before.ll", "number_warning.ts", [], fixDir)
+    const fixed = spawnNish(["--fix", "number_warning.ts"], { cwd: fixDir, encoding: "utf8" })
+    const after = compileTo("after.ll", "number_warning.ts", [], fixDir)
+    const textOf = (name) => fs.readFileSync(path.join(fixDir, name), "utf8")
+    check(
+      "number_warning: --fix writes `i32` at all three, the next build says nothing and its IR is the same",
+      says(before, ["number_warning.ts:5:17 3"]) &&
+        fixed.status === 0 &&
+        textOf("number_warning.ts").includes("(a: i32, b: i32): boolean") &&
+        textOf("number_warning.ts").includes("counts: i32[]") &&
+        says(after, []) &&
+        textOf("before.ll") === textOf("after.ll"),
+      `${shown(fixed)}\n${shown(after)}`
+    )
+
+    // Modules: each of the root package's own warns for itself, and a dependency's
+    // and the standard library's do not. `nish/array` writes `number` on purpose.
+    const modules = planted("modules", {
+      "package.json": '{ "name": "app" }\n',
+      "node_modules/dep/package.json": '{ "name": "dep", "main": "index.ts" }\n',
+      "node_modules/dep/index.ts": "export const one = (): number => 1\n",
+      "half.ts": "export const two = (): number => 2\n",
+      "main.ts": [
+        'import { map } from "nish/array"',
+        'import { one } from "./node_modules/dep/index"',
+        'import { two } from "./half"',
+        "",
+        "export const main = (): number => {",
+        "  console.log(one())",
+        "  console.log(map([two()], (x: i32): i32 => x).length)",
+        "  return 0",
+        "}",
+        "",
+      ].join("\n"),
+    })
+    const many = compileTo("out/", "main.ts", [], modules)
+    check(
+      "number_warning: each module of the root package warns for itself, a dependency's and std/'s say nothing",
+      /: number\b/.test(fs.readFileSync(path.join(root, "std", "array.ts"), "utf8")) &&
+        says(many, ["half.ts:1:24 1", "main.ts:5:25 1"]),
+      shown(many)
+    )
+    const std = compileTo(ll("std"), path.join("std", "array.ts"), ["--allow-panics"])
+    check("number_warning: a std/ module compiled as the entry says nothing", says(std, []), shown(std))
+
+    // A host module is the page's own TypeScript, where `number` is right.
+    // nish-function: a host module's exports are read as `export function`
+    const host = planted("host", {
+      "page.ts": "export function twice(x: number): number {\n  return x * 2\n}\n",
+      "main.ts": 'import { twice } from "./page"\nexport const f = (): i32 => twice(2)\n',
+    })
+    const page = compileTo("main.ll", "main.ts", ["--target", "wasm32", "--host", "page.ts"], host)
+    check("number_warning: a host module's `number` says nothing", says(page, []), shown(page))
+
+    // A script's statements become `main` at the place of the first one, so the tree
+    // reaches the `let` before the function above it; the warning still sits at the
+    // first site in the file.
+    const script = planted("script", {
+      "script.ts":
+        "console.log(1)\nconst same = (a: number): number => a\nlet w: number = 3\nconsole.log(same(w))\n",
+    })
+    const top = compileTo("script.ll", "script.ts", [], script)
+    check(
+      "number_warning: a script's warning is at the first `number` of the file and counts every one",
+      says(top, ["script.ts:2:18 3"]),
+      shown(top)
+    )
+
+    // `tsc` refuses a type parameter named `number`. Writing `i32` for its uses would
+    // leave the parameter nothing to be inferred from, so `--fix` stays out of it.
+    const shadow = planted("shadow", {
+      "shadow.ts":
+        "const same = <number>(x: number): number => x\nexport const f = (n: number): i32 => same(n)\n",
+    })
+    const own = compileTo("shadow.ll", "shadow.ts", [], shadow)
+    check(
+      "number_warning: a declaration with a type parameter named `number` is left out of the count and the edits",
+      says(own, ["shadow.ts:2:22 1"]),
+      shown(own)
     )
   }
 

@@ -125,6 +125,11 @@ const ratio: number = 0.5;
 const ratio: f64 = 0.5;
 ```
 
+Because the two readings differ, a file of yours that writes `number` compiles
+with one warning ([`NL7003`](../../reference/diagnostics/nl7xxx.md#nl7003)),
+and [`nish --fix`](../using-nish/cli.md#--fix) writes `i32` in its place in the
+files you name. Check for the values that need `f64` first.
+
 The widths are written in the type, and there is one for each machine type:
 `i32` and `i64` for signed integers, `u8`, `u16`, `u32` and `u64` for unsigned
 ones, and `f32` and `f64` for floating point. Two different types never mix in
@@ -383,7 +388,7 @@ These come up often enough to know before you meet them:
 | `xs.reduceRight(f, 0)`, `xs.findLast(f)` | `NL2946`: it walks from the last element | a `for` loop that counts down |
 | `let x = xs.find(f)` | `NL2361`: a `T \| undefined` in a `let` | `const x = xs.find(f)`, tested against `undefined`, or `xs.find(f) ?? d` |
 | `String(n)`, `n.toString()` | `NL2247`: unknown function, `NL2249`: unknown method | `` `${n}` `` |
-| `promise.then(f)`, `Promise.all`, a promise in a variable | `NL2650`, `NL2649`, `NL2654`: a promise is never a value | `await` each call where it is made, or `awaitAll` ([Async functions](../language/async.md)) |
+| `promise.then(f)`, `Promise.all`, `Promise.race`, a promise in a variable | `NL2650`, `NL2649` (`NL2643` under an `await`), `NL2654`: a promise is never a value | `await` each call where it is made, or `awaitAll` or `raceAll` ([Async functions](../language/async.md)) |
 
 `nish --fix` rewrites `if (xs.length)`, `==` and `String(n)` / `n.toString()`
 for you, as

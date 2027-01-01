@@ -1,1 +1,4 @@
-the defaults make a server of 4 slots, slot 0's connection built: 1
+the defaults make a server of 4 slots: []
+refused: Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215
+accept answers TLS_TCP_POOL_FULL: true, 0 busy
+the client reads 7 bytes: record type 21, alert 1 0

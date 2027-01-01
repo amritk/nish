@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, state machine
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 21 modules.
+Strings, regular expressions, JSON and YAML: 23 modules.
 
 </scalar-card>
 
@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 60 modules.
+Drawing into a frame of pixels and making short sounds: 79 modules.
 
 </scalar-card>
 
@@ -97,7 +97,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [Globals](builtins.md) | Ambient declarations for the Nish global surface. |
-| [`nish:async`](nish-async.md) | Tasks for `async` functions: start one and go on, or await two to eight at once. |
+| [`nish:async`](nish-async.md) | Tasks for `async` functions: start one and go on, await two to eight at once, or race them. |
 | [`nish:compact`](nish-compact.md) | The marker interfaces that pick a class's layout (WP48). |
 | [`nish:dyn`](nish-dyn.md) | `Dyn<I>`: an instance of any class that declares `implements I`, held in a local, a parameter or a return, whose method calls dispatch on its class. |
 | [`nish:fs`](nish-fs.md) | Files and directories: read, write, rename, remove and list paths on the host's file system. |
@@ -127,7 +127,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/property`](property.md) | Checks a property over many generated inputs, reduces a failure to a small one, and prints what runs that one case again. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
-| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, and handlers an event calls. |
+| [`nish/signals`](signals.md) | Reactive state for a native program: signals an app writes, computeds derived from them, effects that run again when something they read changed, lists that stamp what is written, and handlers an event calls. |
 | [`nish/sort`](sort.md) | `xs.sort(cmp)` on an array, in Nish: a stable merge sort, compiled once per comparator. |
 | [`nish/temporal-tzdata-embedded`](temporal-tzdata-embedded.md) | Where `nish/temporal` finds an IANA time zone in a program built with `--embed-tzdata`: a copy of the tz database, compiled into the program, that reads neither the environment nor the file system, so the program builds for `wasm32` and under `--deterministic`. |
 | [`nish/temporal-tzdata`](temporal-tzdata.md) | Where `nish/temporal` finds an IANA time zone: the system's zoneinfo directory, `$TZDIR` or `/usr/share/zoneinfo`, read through `nish/temporal-tzif-load`. |
@@ -147,6 +147,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 
 | Module | |
 | --- | --- |
+| [`nish/case`](case.md) | Unicode upper case and lower case, as JavaScript's `toUpperCase` and `toLowerCase` give them. |
 | [`nish/collate`](collate.md) | The order people expect of words, for the strings `<` refuses. |
 | [`nish/glob`](glob.md) | Glob patterns, compiled once and matched in time linear in the path, in the dialect of fast-glob 3.2 (`globCompile`) or of minimatch 3 (`minimatchCompile`), and the expansion of a list of patterns over a directory tree (`globExpand`). |
 | [`nish/json-constraints`](json-constraints.md) | The checks behind a class's `static json` `constraints`, which the decoder `jsonDecode` writes calls after each value it reads. |
@@ -157,6 +158,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
 | [`nish/json-recover`](json-recover.md) | A broken JSON text read as far as it can be: every syntax error with its range, and the tree of what could be read, in a `JsonDocument` whose values and keys keep their source ranges. |
 | [`nish/json-schema-file`](json-schema-file.md) | JSON Schemas kept in files: compile one by its path, with every file its references lead to, each JSON or YAML. |
+| [`nish/json-schema-http`](json-schema-http.md) | JSON Schemas kept at URLs: compile a schema with every `http` or `https` document its references lead to, each JSON or YAML. |
 | [`nish/json-schema`](json-schema.md) | JSON Schema draft-04, draft-06, draft-07, 2019-09 and 2020-12, for a schema that is only known when the program runs: compile a schema held in a `JsonDocument`, then check any value of any `JsonDocument` against it. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
 | [`nish/json-typed`](json-typed.md) | Decode a JSON object into a class, and encode a class back, with code the compiler writes from the class's fields. |
@@ -202,6 +204,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
 | [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, meshes the GPU holds, and one buffer of instances. |
+| [`nish/gfx/noise`](gfx/noise.md) | The pattern `WGSL_NOISE` draws, worked out by the program. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
 | [`nish/gfx/picture`](gfx/picture.md) | Loads a picture file into one layer of an image. |
 | [`nish/gfx/picture.wasm32`](gfx/picture.wasm32.md) |  |
@@ -229,24 +232,42 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gpu/web`](gpu/web.md) | The functions `nish/page/gpu` (runtime/page-gpu.mjs) gives a `wasm32` build of std/gpu: the host module the browser twins of `nish/gpu/context`, `buffer`, `pipeline`, `texture` and `frame` call. |
 | [`nish/png`](png.md) | Reads a PNG picture into pixels: 4 bytes a pixel, red, green, blue and alpha, in rows from the top. |
 | [`nish/raster`](raster.md) | Software drawing into a frame of `0xRRGGBB` pixels: colour arithmetic, rectangles, anti-aliased discs, additive glows, a vertical gradient, a 5×7 pixel font, and two fixed pools that move and draw themselves (a particle pool and a trail). |
+| [`nish/sound/ambience`](sound/ambience.md) | The sounds a place makes all the time: wind, rain, a stream, a fire, thunder, a humming machine, ventilation and a distant battle. |
+| [`nish/sound/compose`](sound/compose.md) | Music that writes itself, for as long as a game lasts. |
+| [`nish/sound/ears-measured`](sound/ears-measured.md) | What a head does to a sound, measured from a dummy head. |
 | [`nish/sound/ears`](sound/ears.md) | What a head does to a sound on its way to each ear. |
 | [`nish/sound/effects`](sound/effects.md) | The short sounds a game answers with, in both styles: lifelike (a knife, a door, clothing, gear, a hit, a headshot) and arcade (a laser, a jump, a pickup, a power-up, a menu). |
 | [`nish/sound/foley`](sound/foley.md) | The sounds of people and things touching each other: footsteps on twelve grounds, and impacts, scrapes and breaks in seven materials. |
+| [`nish/sound/guns`](sound/guns.md) | Gunfire, the handling of a gun, grenades and a bomb, and a shot placed in the world the way a real one is heard. |
+| [`nish/sound/instruments`](sound/instruments.md) | Instruments for written music: a bass, a plucked string, a pad, a lead, an electric piano, bells and a drum kit. |
 | [`nish/sound/mixer`](sound/mixer.md) | Sounds placed in a world, and heard by two ears in it. |
+| [`nish/sound/music`](sound/music.md) | Music written in code, in layers that come and go as the game changes. |
 | [`nish/sound/parts`](sound/parts.md) | The parts every sound is made of: oscillators, noise, envelopes, filters, struck objects, a delay, a plucked string, and the small jobs that join them. |
+| [`nish/sound/room`](sound/room.md) | What the surroundings do to a sound: the echoes of the nearest surfaces, and the tail the room leaves behind it. |
 | [`nish/synth`](synth.md) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decaying envelope, mixed into an array of `f64` samples. |
 | [`nish/ui/app`](ui/app.md) | Runs a `nish/ui/node` tree on `nish/gfx`'s frame loop. |
 | [`nish/ui/atlas`](ui/atlas.md) | The glyphs of one font at one size, drawn once and kept side by side in one bitmap. |
+| [`nish/ui/controls`](ui/controls.md) | The basic controls: a button, a checkbox, a toggle, a slider, a text and an image. |
 | [`nish/ui/dirty`](ui/dirty.md) | What the next frame of a `nish/ui/node` tree has to redo. |
 | [`nish/ui/display-list`](ui/display-list.md) | What to draw, as a list of ops in flat arrays. |
 | [`nish/ui/editor/buffer`](ui/editor/buffer.md) | A program's text, held so that an edit anywhere in it is cheap, with its lines and its undo. |
 | [`nish/ui/editor/commands`](ui/editor/commands.md) | What the keys of a code editor do to a `nish/ui/editor/buffer`: typing with its pairs, erasing, a new line, and moving, copying, indenting and commenting whole lines. |
+| [`nish/ui/editor/complete`](ui/editor/complete.md) | The names that go on from what is typed. |
+| [`nish/ui/editor/expand`](ui/editor/expand.md) | Selects the next larger thing round a selection, and goes back. |
 | [`nish/ui/editor/moves`](ui/editor/moves.md) | Moves the cursor of a `nish/ui/editor/buffer`, by visible character, word, line, page and file. |
+| [`nish/ui/editor/tokens`](ui/editor/tokens.md) | The kind of each word in a `nish/ui/editor/buffer`, and the partner of each bracket. |
+| [`nish/ui/events`](ui/events.md) | Brings a pointer, a wheel and a keyboard to the nodes of a tree. |
+| [`nish/ui/focus`](ui/focus.md) | Which node of a tree gets the keys. |
+| [`nish/ui/import-tokens`](ui/import-tokens.md) | A program that turns a W3C DTCG design token file into a Nish module, so an application ships with its theme built in and reads no JSON when it starts: |
 | [`nish/ui/layout`](ui/layout.md) | Where each `nish/ui/node` box goes. |
 | [`nish/ui/node`](ui/node.md) | The retained tree a native UI is made of. |
 | [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
 | [`nish/ui/paint`](ui/paint.md) | Turns a `nish/ui/node` tree into a `nish/ui/display-list`, and works out which parts of the window a frame changed. |
+| [`nish/ui/scroll`](ui/scroll.md) | A view onto a node that is larger than its place. |
 | [`nish/ui/text`](ui/text.md) | Text in a font of your own: which glyphs a text is, where each one goes, and where its lines break. |
+| [`nish/ui/theme`](ui/theme.md) | How an interface looks, as one value. |
+| [`nish/ui/tokens`](ui/tokens.md) | `nish/ui/tokens` reads a design token file into a `Theme`: JSON in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10. |
+| [`nish/ui/virtual-list`](ui/virtual-list.md) | A list of any number of items that has nodes only for the ones in view. |
 
 ### Concurrency
 
@@ -260,7 +281,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/host/fetch.wasm32`](host/fetch.wasm32.md) | One small HTTP request at a time for a program built for `wasm32`, made by the page that runs it: which server to join, a token, a certificate hash. |
 | [`nish/host/game`](host/game.md) | The memory a game built for `wasm32` shares with the page that runs it: the frame it draws, the input the page feeds it, the sounds it asks for and the samples the page plays them from. |
 | [`nish/host/ring`](host/ring.md) | A single-producer, single-consumer ring of `i32` words over module storage, shared by a wasm module and the page that drives it (`docs/wp50-wasm-host.md` §11). |
-| [`nish/host/save-place`](host/save-place.md) | Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, macOS and Windows. |
+| [`nish/host/save-place`](host/save-place.md) | Where `nish/host/save` keeps a save: the rule a save's name follows on every target, and the folder it lives in on Linux, Android, macOS and Windows. |
 | [`nish/host/save`](host/save.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
 | [`nish/host/save.wasm32`](host/save.wasm32.md) | One save a program reads back on its next run: up to 16 KiB of text, with the same calls in a browser and on the desktop. |
 | [`nish/host/socket`](host/socket.md) | `nish/host/socket` on a native target, where no page runs the game and so nothing pumps a socket: the same exports as the `wasm32` module, which is the one the reference describes, and a `socketConnect` that answers `false` with `SOCKET_UNSUPPORTED`. |

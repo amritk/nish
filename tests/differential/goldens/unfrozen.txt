@@ -189,6 +189,10 @@ cases/arr_sort_returned added after R6: no rewriter to freeze it with
 cases/arr_sum stale since R6: tests/cases/arr_sum.ts changed since the rewrite was frozen (db9b79bf0f0b86e7 -> dc44f5bae14ee81d)
 cases/arr_typed_push_pop added after R6: no rewriter to freeze it with
 cases/arr_with_capacity added after R6: no rewriter to freeze it with
+cases/array_literal_nullable added after R6: no rewriter to freeze it with
+cases/array_literal_nullable_f64_mode added after R6: no rewriter to freeze it with
+cases/array_method_literal_field added after R6: no rewriter to freeze it with
+cases/array_method_literal_field_f64_mode added after R6: no rewriter to freeze it with
 cases/asi_continuation added after R6: no rewriter to freeze it with
 cases/asi_statements added after R6: no rewriter to freeze it with
 cases/assign_statement added after R6: no rewriter to freeze it with
@@ -196,6 +200,8 @@ cases/async_attributes added after R6: no rewriter to freeze it with
 cases/async_await_all added after R6: no rewriter to freeze it with
 cases/async_await_all_arrays added after R6: no rewriter to freeze it with
 cases/async_await_all_lanes_large added after R6: no rewriter to freeze it with
+cases/async_await_all_or_return added after R6: no rewriter to freeze it with
+cases/async_await_all_results added after R6: no rewriter to freeze it with
 cases/async_await_chain added after R6: no rewriter to freeze it with
 cases/async_await_single added after R6: no rewriter to freeze it with
 cases/async_cancel added after R6: no rewriter to freeze it with
@@ -203,6 +209,7 @@ cases/async_lend added after R6: no rewriter to freeze it with
 cases/async_lowered added after R6: no rewriter to freeze it with
 cases/async_main added after R6: no rewriter to freeze it with
 cases/async_mark_text added after R6: no rewriter to freeze it with
+cases/async_race_all added after R6: no rewriter to freeze it with
 cases/async_result added after R6: no rewriter to freeze it with
 cases/async_sleep added after R6: no rewriter to freeze it with
 cases/async_sleep_spawn_string added after R6: no rewriter to freeze it with
@@ -210,6 +217,7 @@ cases/async_spawn added after R6: no rewriter to freeze it with
 cases/async_spawn_fn_arg added after R6: no rewriter to freeze it with
 cases/async_spawn_handler_reach added after R6: no rewriter to freeze it with
 cases/async_spawn_shared added after R6: no rewriter to freeze it with
+cases/async_wait_outcome added after R6: no rewriter to freeze it with
 cases/attr_panic_charcodeat added after R6: no rewriter to freeze it with
 cases/bytes_fill added after R6: no rewriter to freeze it with
 cases/bytes_offset_float added after R6: no rewriter to freeze it with
@@ -456,6 +464,10 @@ cases/ffi_string_loops added after R6: no rewriter to freeze it with
 cases/ffi_string_param added after R6: no rewriter to freeze it with
 cases/ffi_string_return added after R6: no rewriter to freeze it with
 cases/ffi_struct_param added after R6: no rewriter to freeze it with
+cases/ffi_variadic_aarch64 added after R6: no rewriter to freeze it with
+cases/ffi_variadic_apple added after R6: no rewriter to freeze it with
+cases/ffi_variadic_wasm added after R6: no rewriter to freeze it with
+cases/ffi_variadic_windows added after R6: no rewriter to freeze it with
 cases/file_fd_results added after R6: no rewriter to freeze it with
 cases/file_open_errors added after R6: no rewriter to freeze it with
 cases/file_read_at added after R6: no rewriter to freeze it with
@@ -648,6 +660,8 @@ cases/math_bitcount64 added after R6: no rewriter to freeze it with
 cases/math_clz32 added after R6: no rewriter to freeze it with
 cases/math_hypot added after R6: no rewriter to freeze it with
 cases/math_imul added after R6: no rewriter to freeze it with
+cases/math_minmax_literal_first added after R6: no rewriter to freeze it with
+cases/math_minmax_literal_first_f64_mode added after R6: no rewriter to freeze it with
 cases/math_minmax_nan added after R6: no rewriter to freeze it with
 cases/math_numeric_separators added after R6: no rewriter to freeze it with
 cases/math_round_negzero added after R6: no rewriter to freeze it with
@@ -754,6 +768,7 @@ cases/nullish_nullable_default_context added after R6: no rewriter to freeze it 
 cases/nullish_nullable_default_null added after R6: no rewriter to freeze it with
 cases/nullish_nullable_escapes added after R6: no rewriter to freeze it with
 cases/nullish_nullable_field added after R6: no rewriter to freeze it with
+cases/number_warning added after R6: no rewriter to freeze it with
 cases/obj_lit_field_default added after R6: no rewriter to freeze it with
 cases/obj_lit_field_default_bang added after R6: no rewriter to freeze it with
 cases/obj_lit_field_default_wide added after R6: no rewriter to freeze it with
@@ -769,6 +784,8 @@ cases/obj_spread_order added after R6: no rewriter to freeze it with
 cases/obj_spread_override_type added after R6: no rewriter to freeze it with
 cases/obj_spread_twin added after R6: no rewriter to freeze it with
 cases/obj_spread_twin_written added after R6: no rewriter to freeze it with
+cases/object_field_literal added after R6: no rewriter to freeze it with
+cases/object_field_literal_f64_mode added after R6: no rewriter to freeze it with
 cases/optional_chain_array_method added after R6: no rewriter to freeze it with
 cases/optional_chain_bounds added after R6: no rewriter to freeze it with
 cases/optional_chain_field added after R6: no rewriter to freeze it with

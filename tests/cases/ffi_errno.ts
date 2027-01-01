@@ -9,7 +9,7 @@
 // comes after the save.
 import { cErrno } from "nish:unsafe";
 
-declare function open(path: string, flags: i32): i32;
+declare function open(path: string, flags: i32, ...args: CVarArg[]): i32;
 declare function strtol(s: string, end: CPtr | null, base: i32): i64;
 declare function errno_says(e: i32): string;
 declare function quiet(): string;

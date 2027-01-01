@@ -48,6 +48,8 @@ import {
   shardJob,
   summarise,
 } from "./suite/harness.js"
+import { ciCostSections } from "./suite/ci-cost.js"
+import { codeReservationsSections } from "./suite/code-reservations.js"
 import {
   fileSections,
   fnrefWasiSections,
@@ -64,6 +66,7 @@ import {
   genConstraintIfaceMethodSections,
 } from "./suite/cases.js"
 import {
+  ajvAnswersSections,
   stdTemporalTzdataSections,
   poolLinkSelectedSections,
   crossLinkSections,
@@ -79,10 +82,13 @@ import {
   cImport2Sections,
   interopLibSections,
   hppSections,
+  rustSections,
   stdJsonValueRangesSections,
   yamlJsonOptionsNodeSections,
   stdJsonRecoverSections,
 } from "./suite/link.js"
+import { androidSections } from "./suite/android.js"
+import { linkGroupsSections } from "./suite/link-groups.js"
 import {
   termSections,
   spawnFdsSections,
@@ -136,7 +142,9 @@ import {
   hostDatagramE2eSections,
   closureSignalsWasiSections,
   signalsSections,
+  pageBox3dSections,
   pageJoltSections,
+  wasmSymbolsSections,
   pageSizesSections,
 } from "./suite/wasm.js"
 import {
@@ -156,7 +164,11 @@ import {
   tiersSections,
 } from "./suite/runtime.js"
 import { stdFsmSections } from "./suite/fsm.js"
+import { jsonViewsSections } from "./suite/json-views.js"
+import { abiConformanceSections } from "./suite/abi-conformance.js"
 import { stdPropertySections } from "./suite/property.js"
+import { caseMappingSections } from "./suite/case.js"
+import { securityCountsSections } from "./suite/security-counts.js"
 import { simdSections, nishSimdSections, cpuLevelSections, jsonTokLanesSections } from "./suite/simd.js"
 import { sqliteObjectsSections, sqliteWalFullSections } from "./suite/sqlite.js"
 import {
@@ -166,6 +178,7 @@ import {
   gfxMat4AllocSections,
   gfxPageScopeSections,
 } from "./suite/gfx.js"
+import { syncMainSections } from "./suite/sync-main.js"
 import {
   memAwfySections,
   benchSections,
@@ -187,6 +200,8 @@ import {
 } from "./suite/selfhost.js"
 import { ciScopeSections, sectionReadsSections, workflowPermissionsSections } from "./suite/ci.js"
 import { markStartUpOver } from "./suite/sections.js"
+import { outputKeySections } from "./suite/output-key.js"
+import { suiteBudgetSections } from "./suite/suite-budget.js"
 import {
   breakWebSections,
   guideJsonLinesSections,
@@ -238,9 +253,13 @@ nishRunnerSections()
 await benchSections()
 runtimeCacheSections()
 stdFsmSections()
+jsonViewsSections()
+abiConformanceSections()
 stdPropertySections()
+caseMappingSections()
 sqliteObjectsSections()
 await crossLinkSections()
+await androidSections()
 await fileServerSections()
 breakWebSections()
 gfxDemosSections()
@@ -260,13 +279,14 @@ sandboxGrantsSections()
 await wasiLinksSections()
 sizeBudgetsSections()
 pgoSections()
-licencesSections()
+await licencesSections()
 await faultEvalSections()
 sqliteWalFullSections()
 gfxSections()
 await hostSocketSections()
 jsonCoerceCorpusSections()
 uiProgramsSections()
+securityCountsSections()
 
 // A filtered run's `tail` groups are shard 1's, and the line below names them.
 for (const [key, section] of Object.entries(DEALT_SECTIONS)) {
@@ -317,6 +337,7 @@ wasmHostExportsSections()
 gfxMat4AllocSections()
 fnrefEscapeJoinHeapSections()
 guideJsonLinesSections()
+ajvAnswersSections()
 jsonTokLanesSections()
 fbS4CountedPanicsSections()
 speedFlagsSections()
@@ -334,6 +355,7 @@ netSseAllocSections()
 await ctAsmConstantTimeSections()
 await interopLibSections()
 await hppSections()
+await rustSections()
 tfbLockStressSections()
 cryptoDitSections()
 await netRelayF64Sections()
@@ -348,8 +370,16 @@ yamlJsonOptionsNodeSections()
 gatheredGuardSections()
 await stdJsonRecoverSections()
 netHttp2TlsClockSections()
+await wasmSymbolsSections()
 tiersSections()
 pageCSections()
 await pageJoltSections()
+pageBox3dSections()
+await outputKeySections()
+await linkGroupsSections()
+syncMainSections()
+ciCostSections()
+codeReservationsSections()
+suiteBudgetSections()
 
 summarise()

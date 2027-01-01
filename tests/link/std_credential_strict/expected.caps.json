@@ -934,19 +934,19 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/base64url.ts:429:12", "allowed": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:432:13", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:432:29", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:433:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:433:33", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:445:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:445:23", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/base64url.ts:446:21", "proven": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:446:21", "allowed": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:446:35", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:447:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:454:61", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:455:47", "proven": true }
+                { "kind": "oom", "at": "std/crypto/base64url.ts:430:12", "allowed": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:433:13", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:433:29", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:434:17", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:434:33", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:446:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:446:23", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/base64url.ts:447:21", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:447:21", "allowed": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:447:35", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:448:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:455:61", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:456:47", "proven": true }
               ]
             },
             {
@@ -955,20 +955,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:551:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:555:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:561:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:561:21", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:563:69", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:564:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:564:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:566:27", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:566:27", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:567:56", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:570:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:577:71", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:578:47", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:579:5", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:552:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:556:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:562:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:562:21", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:564:69", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:565:17", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:565:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:567:27", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:567:27", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:568:56", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:571:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:578:71", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:579:47", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:580:5", "proven": true }
               ]
             },
             {
@@ -977,21 +977,19 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/crypto/base64url.ts:362:5", "proven": false },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:365:41", "proven": true },
-                { "kind": "panic", "at": "std/crypto/base64url.ts:367:5", "proven": false },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:370:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:377:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:377:21", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:379:69", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:380:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:380:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:382:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:387:71", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:388:47", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:389:5", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:401:10", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:401:10", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:366:41", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:371:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:378:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:378:21", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:380:69", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:381:17", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:381:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:383:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:388:71", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:389:47", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:390:5", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:402:10", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:402:10", "proven": true }
               ]
             },
             {
@@ -1000,16 +998,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/crypto/base64url.ts:296:5", "proven": false },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:301:48", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:302:31", "proven": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:306:7", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:306:18", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:310:5", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:310:16", "allowed": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:312:21", "proven": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:314:5", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:316:10", "allowed": true }
+                { "kind": "panic", "at": "std/crypto/base64url.ts:297:5", "proven": false },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:302:48", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:303:31", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:307:7", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:307:18", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:311:5", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:311:16", "allowed": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:313:21", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:315:5", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:317:10", "allowed": true }
               ]
             },
             {
@@ -1018,14 +1016,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/crypto/base64url.ts:334:5", "proven": false },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:336:42", "proven": true },
-                { "kind": "panic", "at": "std/crypto/base64url.ts:337:5", "proven": false },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:340:27", "proven": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:340:28", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:340:29", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:341:56", "proven": true },
-                { "kind": "panic", "at": "std/crypto/base64url.ts:342:5", "proven": false }
+                { "kind": "panic", "at": "std/crypto/base64url.ts:335:5", "proven": false },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:337:42", "proven": true },
+                { "kind": "panic", "at": "std/crypto/base64url.ts:338:5", "proven": false },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:341:27", "proven": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:341:28", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:341:29", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:342:56", "proven": true },
+                { "kind": "panic", "at": "std/crypto/base64url.ts:343:5", "proven": false }
               ]
             },
             {
@@ -1034,20 +1032,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:491:42", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:495:27", "proven": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:495:28", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:495:29", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:496:56", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:505:72", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:506:31", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:507:5", "proven": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:519:25", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:519:26", "proven": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:519:27", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:520:73", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:521:5", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:522:5", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:492:42", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:496:27", "proven": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:496:28", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:496:29", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:497:56", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:506:72", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:507:31", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:508:5", "proven": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:520:25", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:520:26", "proven": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:520:27", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:521:73", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:522:5", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:523:5", "proven": true }
               ]
             },
             {
@@ -1056,18 +1054,18 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:189:13", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:191:22", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/base64url.ts:192:21", "proven": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:192:21", "allowed": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:192:35", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:214:65", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:190:13", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:192:22", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/base64url.ts:193:21", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:193:21", "allowed": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:193:35", "proven": true },
                 { "kind": "index", "at": "std/crypto/base64url.ts:215:65", "proven": true },
                 { "kind": "index", "at": "std/crypto/base64url.ts:216:65", "proven": true },
                 { "kind": "index", "at": "std/crypto/base64url.ts:217:65", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:231:65", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:218:65", "proven": true },
                 { "kind": "index", "at": "std/crypto/base64url.ts:232:65", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:235:79", "proven": true }
+                { "kind": "index", "at": "std/crypto/base64url.ts:233:65", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:236:79", "proven": true }
               ]
             },
             {
@@ -1076,12 +1074,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/crypto/base64url.ts:130:5", "proven": false },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:144:7", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:144:18", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:150:5", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:150:16", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:152:10", "allowed": true }
+                { "kind": "panic", "at": "std/crypto/base64url.ts:131:5", "proven": false },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:145:7", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:145:18", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:151:5", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:151:16", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:153:10", "allowed": true }
               ]
             }
           ]

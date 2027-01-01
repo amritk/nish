@@ -75,8 +75,10 @@ exclusive:
   `"deprecation"`. A warning of any kind never changes the exit code — it is
   advice, not a rejection. Portability warnings, the sites where the program's
   TypeScript reading answers differently, print only under
-  `--warn-portability`; a deprecation warning names a call a later release
-  takes away and what to write instead, and always prints.
+  `--warn-portability`; a deprecation warning names a form a later release
+  takes away, or one kept only for ported code, and what to write instead, and
+  always prints. The one you will meet is `NL7003`: write `i32` or `f64`, never
+  a bare `number`.
 - **Bands**: `NL1xxx` the Phase 0 forbidden-syntax sweep, `NL2xxx` the checker,
   `NL3xxx` the driver and modules, `NL4xxx` the interop sidecars, `NL7xxx`
   deprecation, `NL8xxx` portability, `NL9xxx` performance, `NL0001` syntax, `NL0002` toolchain, `NL0003` internal,
@@ -190,8 +192,7 @@ everywhere, a template literal instead of `String(n)`.
   Declare every function above the first statement, and pass a function what it
   needs rather than naming a variable of the code.
 - `export const main` lives in the entry module only, takes no parameters, and
-  returns `void` or an `i32`-lowered `number` — the process exit code. Under
-  `--number-mode f64`, declare it `main(): i32`.
+  returns `void` or `i32` — the process exit code.
 - `number` is `i32` by default and `f64` under `--number-mode f64`. Write the
   explicit width (`i32`, `f64`) when you mean one; it reads the same in both
   modes.
@@ -217,7 +218,7 @@ rejects. This table is the highest-value part of the page.
 | `xs.reduceRight(f, 0)`, `xs.findLast(f)`, `xs.findLastIndex(f)` | `` `findLast` walks the array from its last element … `` (NL2946) | `for (let i = xs.length - 1; i >= 0; i--)` |
 | `let x = xs.find(f)`, `g(xs.find(f))` | `` `xs.find(...)` is `T \| undefined` and cannot be … `` (NL2361 to NL2371) | `const x = xs.find(f); if (x !== undefined) { ... }`, or `xs.find(f) ?? d` |
 | `xs.find(f)` over a `(T \| null)[]` | `` `find` is not supported over an array of … `` (NL2948) | `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }` |
-| `s.toUpperCase()`, `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | `asciiUpper(s)`, `split(s, sep)`, `trim(s)` and `replaceAll(s, from, to)` from `nish/text`; or index bytes with `charCodeAt` / `substring` |
+| `s.split()`, `s.trim()`, `s.replace()` | `` Unknown method … on string `` | `split(s, sep)`, `trim(s)` and `replaceAll(s, from, to)` from `nish/text`; or index bytes with `charCodeAt` / `substring` |
 | `x.toFixed(2)`, `s.split(sep, limit)` | `` Unknown method `toFixed` on f64 `` | `toFixed(x, 2)` and `splitLimit(s, sep, limit)` from `nish/text` |
 | `a?.b`, `a ?? b` | `?.` only in a chain that ends in `??`; `??` only on a `T \| null`, a chain or `m.get(k)` | `a?.b ?? d`, `a ?? d`, or `if (a !== null)` first |
 | `x as T`, `<T>x`, `x satisfies T` | `Unsupported expression in Phase 1: AsExpression` (to `any` or `unknown`: `` Type assertion to `any` is forbidden ``); `x!` is a syntax error | there are no casts; `implements` is the only widening |
@@ -348,7 +349,7 @@ compatible only when their types are identical.
 
 | Type | Is | Notes |
 | --- | --- | --- |
-| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width |
+| `number` | `i32`, or `f64` under `--number-mode f64` | the mode's default width; kept for ported TypeScript, and a warning (`NL7003`) where it means `i32` in your own modules, never in a dependency, `std/` or a `--compat` build |
 | `i32`, `i64` | signed integers | overflow not proven to fit is a compile error by default, and **panics** (exit 1) under `--allow-panics`; `wrappingAdd`/`wrappingSub`/`wrappingMul` from `nish:unsafe` wrap |
 | `i8`, `i16` | small signed integers, C's `signed char` and `short` | checked at their own width and never proven: `+`, `-`, `*`, unary `-`, `++` and `--` need `--allow-panics`, so compute in `i32` and convert with `toI8`/`toI16` |
 | `u8`, `u16`, `u32`, `u64` | unsigned integers | arithmetic **always** wraps; `>>` is logical |
@@ -487,26 +488,30 @@ class integer {
 A literal is the mode's default (`i32`, or `f64` in f64 mode) **unless its
 immediate context demands another numeric type**, and the contexts that do are
 a closed list: an annotated initializer, a `return`, an argument to a user
-*function* or to a constructor, the other operand of a binary operator whose
+*function*, a method or a constructor, the other operand of a binary operator whose
 type is already known (a method call included) or is `f64` / `f32` whatever
 its shape, an operand of `+ - * / %` on literals alone inside a context that
 wants `f64` / `f32` (`const f: f64 = 0.1 + 0.2`; `toF64(100 + i * 10)` stays
-`i32` arithmetic), `Math.min` / `Math.max`, the f64-only `Math.*` and
+`i32` arithmetic), `Math.min` / `Math.max` with the
+literal on either side, the f64-only `Math.*` and
 `toF64` / `toF32`, `process.exit`, `Number`, an element of an array literal
-that itself has a `T[]` context, a class field's literal initializer, a field
+that itself has a `T[]` or `T[] | null` context, an **object literal's
+property value** (the field's type), a class field's literal initializer, a field
 or element assignment target, a ternary arm taking the conditional's own
-context, and `push` / `indexOf` / `includes` through a receiver that is a **plain name**.
+context, and the argument of `push` / `indexOf` / `includes` / `fill` on any
+receiver (`this.marks.push(1)`).
 
 Everything else leaves the literal at the default, however obvious the intent.
-The three that catch you out: an **object-literal property**, a `Result`
-payload, and a **method's** argument.
+The one that catches you out is a **`Result` payload**: `Ok(3)` for a
+`Result<i32, string>` is refused in f64 mode. A context converts nothing, so a
+literal that does not fit is refused where it is written: `300` in a `u8` field.
 
-<!-- nish:err NL2269 -->
+<!-- nish:err NL2052 -->
 ```ts
 interface Pixel { r: u8; g: u8; b: u8; }
 
 export const main = (): i32 => {
-  const p: Pixel = { r: 255, g: 0, b: 0 };
+  const p: Pixel = { r: 300, g: 0, b: 0 };
   console.log(`${p.r}`);
   return 0;
 };
@@ -517,13 +522,13 @@ export const main = (): i32 => {
 interface Pixel { r: u8; g: u8; b: u8; }
 
 export const main = (): i32 => {
-  const p: Pixel = { r: toU8(255), g: toU8(0), b: toU8(0) };
+  const p: Pixel = { r: 255, g: 0, b: 0 };
   console.log(`${p.r}`);
   return 0;
 };
 ```
 
-The same rule refuses `const b: u8 = 1 + 2` — that is a sum of two `i32`
+`const b: u8 = 1 + 2` is refused — that is a sum of two `i32`
 literals, not a literal in a `u8` context: only a float context reaches an
 operator's operands. Name the value first, or convert.
 
@@ -1312,7 +1317,8 @@ export const main = (): i32 => {
   reaches (through a parameter, a result or another class's field) with a
   field of one (NL2733). A class no such signature reaches keeps its
   function-typed field. The sidecars `--emit-dts`, `--emit-napi` and
-  `--emit-header` (and `--emit-hpp`, which needs it) follow `-o` with the same rule; `--link` can pass
+  `--emit-header` (and `--emit-hpp` and `--emit-rust`, which need it) follow
+  `-o` with the same rule; `--link` can pass
   references between modules.
 
 ### Async functions
@@ -1337,11 +1343,18 @@ that can fail answers `Promise<Result<T, E>>`: test the `Result` after the
   Anywhere inside a larger expression is `NL2642`, so bind first:
   `const n = await load(1); console.log(n);`.
 - An `async` call that is not awaited is `NL2645`: a promise is never a value.
-  No `.then` (`NL2650`), no `Promise.all` (`NL2649`), no `for await`
-  (`NL2133`).
+  No `.then` (`NL2650`), no `Promise.all` or `Promise.race` (`NL2649`, or
+  `NL2643` under an `await`), no `for await` (`NL2133`).
 - Several at once: `import { awaitAll, spawn } from "nish:async"`, then
   `const [a, b] = await awaitAll(f(x), g(y))` (two to eight calls, one name
-  each, `NL2647`). `spawn(f(x))` starts a task without waiting; `f` answers
+  each, `NL2647`). When every call answers a `Result`, the first `Err` cancels
+  the others (their waits answer at once, `cancelled()` is true) and every
+  answer is still bound; bind an `orReturn()` before the join (`NL2962`).
+  `const [i, a, b] = await raceAll(f(x), g(y))` cancels the others when the
+  first call ends, whatever it answers, and binds its position first, then
+  every answer (`NL2963`); for a timeout, race an `async` function that awaits
+  `sleep`.
+  `spawn(f(x))` starts a task without waiting; `f` answers
   `void` or a `Result` (`NL2646`).
 - No recursion through `await`, direct or mutual (`NL2648`): write a loop.
 - An `async` arrow goes only to a parameter whose function type answers
@@ -1532,7 +1545,21 @@ export const main = (): i32 => {
 
 - **What crosses.** A parameter is a scalar, a `CPtr`, a `string`, a buffer
   with its count or a `declare class`; a return is a scalar, `void`, a `CPtr`,
-  a `string` or an opaque `declare class`. Any other array, a Nish class and an interface are refused.
+  a `string` or an opaque `declare class`. A C struct passed or returned itself,
+  not by pointer, is `ByValue<T>` of its `declare class`, only on a
+  `declare function` (NL2960); a bare struct result is NL2742.
+  Packed, aligned, bitfield and union layouts are `CPacked`, `CAligned<N>`, `CSized<N>`, `CBits<T, N>` and
+  `CAt<T, Offset>` on a `declare class`; a tagged C union is a field of type `A | B`, whose read may panic (`ffi-tag`). Any other array, a Nish class and an interface are refused.
+- **A variadic C function ends in `...args: CVarArg[]`**, after at least one
+  named parameter: `declare function printf(format: string, ...args: CVarArg[]): i32`.
+  Declaring `printf`, `open` or another variadic function of the C library the
+  compiler lists without it is NL2986. An argument is an `i32`, `i64`, `u32`, `u64`, `f64`, `string` or `CPtr`;
+  narrower integers and `boolean` widen; write `toF64(x)` for an `f32` (NL2992).
+- **A `printf` format is a string literal** (NL2997) checked against its
+  arguments (NL2994, NL2996): `%d` an `i32`, `%u` a `u32`, `%lld` an `i64`,
+  `%llu` a `u64`, `%f` an `f64`, `%s` a `string`, `%p` a `CPtr`. `%n` is
+  refused (NL2995). Type your own function's format `CFormat<"printf">`. A
+  `scanf` argument is a `CPtr` (NL2993).
 - **A buffer** is a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]`, `readonly` for
   C's `const`, never `| null` (NL2552). Each run of adjacent buffers, all
   of one type (else NL2824), is followed by one `u64`, the count in elements
@@ -1900,9 +1927,9 @@ export const main = (): i32 => {
 };
 ```
 
-The context reaches a nested literal and a `null`, and stops there: a numeric
-literal in a property keeps the mode's default type (above), and `[]` has no
-element type at all in that position.
+The context reaches every property value: a nested object literal, a `null`, a
+numeric literal, which takes the field's type (above), and an array literal, so
+`{ xs: [] }` fills an array field.
 
 A class with methods is made only by `new`: a literal typed as one would be a
 plain object under Node, without the methods (NL2556), and so is an
@@ -2442,7 +2469,8 @@ are refused. There is no view type: a window is `(buf, offset, length)`.
 bounds-checked), `s.substring(start[, end])` (**clamps**),
 `s.slice(start[, end])` (**panics** unless `0 <= start <= end <= s.length`;
 faster), `s.indexOf(sub[, from])`, `s.includes(sub)`, `s.startsWith(sub)`, `s.endsWith(sub)`,
-`String.fromCharCode(c)`, `String.fromBytes(bytes, start, end)` (one
+`s.toUpperCase()`, `s.toLowerCase()` (Unicode's mapping, no locale; `s` itself
+when nothing changes), `String.fromCharCode(c)`, `String.fromBytes(bytes, start, end)` (one
 allocation, panics out of range; never build text with a `fromCharCode` per
 byte). Every offset is a **byte** offset, so a cut can split a character. The
 rest (`split`, `trim`, `replaceAll`, `codePointLength` to count characters) is
@@ -3209,7 +3237,7 @@ Run it. `nish file.ts --json` is one command and it is the only proof.
    [the builtins list](#the-builtins-in-full).
 4. Is every parameter, return type, field and module constant annotated?
 5. Does every numeric type match exactly — no `i32` meeting `i64`, no literal
-   in an object-literal property expecting a width?
+   too big for the width its place wants?
 6. Is every `Result` read, and is every `.value` behind an `isOk()`?
 7. Is every nullable narrowed with `!== null` before it is touched?
 8. Is every local read, and does every statement do something? An unread

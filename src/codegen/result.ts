@@ -670,6 +670,7 @@ const emitOrReturn = (emitter: Emitter, expr: Node, receiver: i32): string => {
   } else {
     const propagated = construct(emitter, returnType, false, error, true, null)
     emitter.emitScopeExit()
+    emitter.lendResult(sig, returnType, propagated)
     emitter.fn.emit(`ret ${emitter.llvm(returnType)} ${propagated}`)
   }
 

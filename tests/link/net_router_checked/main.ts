@@ -1,6 +1,6 @@
-// The checked twins of the router: `routerChecked` answers a limit outside its
-// range as an `Err` where `new Router` panics, `tryMatch` answers a range
-// outside its buffer as ROUTER_NOT_FOUND where `match` panics, and
+// The checked forms of the router: `routerChecked` answers a limit outside its
+// range as an `Err` where `new Router` makes a refused table, `tryMatch` answers
+// a range outside its buffer as ROUTER_NOT_FOUND, as `match` does, and
 // `tryParamCount` answers -1 for a route the table does not hold where
 // `paramCount` panics. Each refusal is printed and the program goes on, so the
 // exit code 0 pins that none of them panicked.

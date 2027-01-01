@@ -175,6 +175,18 @@ function exportsOf(instance, state) {
     const { len, data } = header(hdr);
     return new Ctor(memory.buffer, data, len).slice();
   };
+  const encoder = new TextEncoder();
+  /** Encode a JS string into a fresh arena string; returns its pointer. */
+  const stringIn = (value, what) => {
+    if (typeof value !== "string") throw refuse(new TypeError(what + " must be a string"));
+    const room = value.length * 3;
+    const at = header(raw.nish_alloc_array(1n, BigInt(room + 9))).data;
+    const n = encoder.encodeInto(value, new Uint8Array(memory.buffer, at + 8, room)).written;
+    const view = new DataView(memory.buffer);
+    view.setBigUint64(at, BigInt(n), true);
+    view.setUint8(at + 8 + n, 0);
+    return at;
+  };
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   /** Decode a string result out of the arena as a JS string. */
   const stringOut = (p) => {
@@ -470,6 +482,11 @@ function exportsOf(instance, state) {
     /** examples/gfx/demos/harness.ts: demoAdapter(): string */
     demoAdapter: () => guarded(() => {
       return stringOut(raw.demoAdapter());
+    }),
+    /** examples/gfx/demos/harness.ts: demoBenchLine(demo: string): string */
+    demoBenchLine: (demo) => guarded(() => {
+      const demo$ = stringIn(demo, "demoBenchLine: argument 1 (demo)");
+      return stringOut(raw.demoBenchLine(demo$));
     }),
     /** examples/gfx/demos/hud.ts: hudSetup(shown: boolean): void */
     hudSetup: (shown) => guarded(() => raw.hudSetup(typedIn(shown, "boolean", "hudSetup: argument 1 (shown)"))),
