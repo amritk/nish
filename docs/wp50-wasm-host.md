@@ -825,7 +825,7 @@ standard library's included, is not in the list: the loader names only the
 program's own functions, and an export is a root `--gc-sections` keeps, so
 listing them shipped every function of each module the program imports. The
 compiler writes the list on each page module's `; nish.exports` line, by the
-test the sidecars list functions by (`handedToHost` in `src/interop/abi.ts`),
+test the sidecars list functions by (`handedToHost` in `src/checker/visibility.ts`),
 because a symbol does not tell a package's function (`fmtlib.widen`) from a
 method of the program's (`Point.shifted`). The standard library's went first
 (WP102 S2, by its `nish.` prefix).
