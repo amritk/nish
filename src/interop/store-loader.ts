@@ -50,14 +50,22 @@ const relabelledMethod = (text: string, cls: string, name: string, sig: Function
   let out = uncheckedCall(text, name, 1, "h", "number")
   for (let a = 1; a < sig.paramNames.length; a++) {
     const param = sig.paramNames[a]
-    out = relabelled(out, `${name}: argument ${a + 1} (a${a})`, `${cls}.${storeMemberName(sig)}: argument ${a} (${param})`)
+    out = relabelled(
+      out,
+      `${name}: argument ${a + 1} (a${a})`,
+      `${cls}.${storeMemberName(sig)}: argument ${a} (${param})`
+    )
   }
   return out
 }
 
 /** One export that reads an item by its index, whose only argument the page passes is that index. */
 const relabelledItem = (text: string, cls: string, name: string, signal: string): string =>
-  relabelled(uncheckedCall(text, name, 1, "h", "number"), `${name}: argument 2 (i)`, `${cls}.${signal}: argument 1 (i)`)
+  relabelled(
+    uncheckedCall(text, name, 1, "h", "number"),
+    `${name}: argument 2 (i)`,
+    `${cls}.${signal}: argument 1 (i)`
+  )
 
 const relabelledSignal = (text: string, made: StoreClass, j: i32, signal: StoreSignal): string => {
   const q = made.prefix
