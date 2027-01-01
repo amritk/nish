@@ -94,7 +94,7 @@ import {
 import { arrayMethodOf, isFindCall } from "../checker/arrays"
 import { taggedMember } from "../checker/c-layout"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
-import { isNumeric, T_BOOL, T_CPTR, T_STRING, T_VOID, TypeTable } from "../checker/types"
+import { isNumeric, R_UNKNOWN, T_BOOL, T_CPTR, T_STRING, T_VOID, TypeTable } from "../checker/types"
 
 /** Largest array data block (`[n x T]`) placed on the stack, in bytes. */
 const STACK_ARRAY_BYTES: i32 = 4096
@@ -1326,13 +1326,17 @@ class EscapeAnalysis {
     return result.escapes ? result : new Outcome(result.flow, false, false)
   }
 
-  /** `type` without its null when it crosses a call as arms with one pointer, or -1. */
+  /**
+   * `type` without its null or its proof when it crosses a call as arms with
+   * one pointer, or -1. `r` has a type id of its own inside `if (r.ok)`, and is
+   * the same object there.
+   */
   pointerArmRoot(type: i32): i32 {
     if (type < 0) {
       return -1
     }
     const inner = this.table.stripNull(type)
-    return this.table.resultOnePointer(inner) ? inner : -1
+    return this.table.resultOnePointer(inner) ? this.table.withState(inner, R_UNKNOWN) : -1
   }
 
   /**
