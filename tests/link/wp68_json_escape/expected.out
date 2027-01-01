@@ -1,0 +1,43 @@
+PASS  an empty string
+PASS  no byte value differs in 1 bytes
+PASS  no byte value differs in 3 bytes
+PASS  no byte value differs in 4 bytes
+PASS  no byte value differs in 7 bytes
+PASS  no byte value differs in 8 bytes
+PASS  no byte value differs in 13 bytes
+PASS  no byte value differs in 15 bytes
+PASS  no byte value differs in 16 bytes
+PASS  no byte value differs in 17 bytes
+PASS  no byte value differs in 31 bytes
+PASS  no byte value differs in 32 bytes
+PASS  no byte value differs in 33 bytes
+PASS  no byte value differs in 64 bytes
+PASS  no room differs over 0 plain bytes
+PASS  no room differs over 0 bytes and a newline
+PASS  no room differs over 0 bytes and a 0x1f
+PASS  no room differs over 0 bytes with two quotes
+PASS  no room differs over 7 plain bytes
+PASS  no room differs over 7 bytes and a newline
+PASS  no room differs over 7 bytes and a 0x1f
+PASS  no room differs over 7 bytes with two quotes
+PASS  no room differs over 15 plain bytes
+PASS  no room differs over 15 bytes and a newline
+PASS  no room differs over 15 bytes and a 0x1f
+PASS  no room differs over 15 bytes with two quotes
+PASS  no room differs over 16 plain bytes
+PASS  no room differs over 16 bytes and a newline
+PASS  no room differs over 16 bytes and a 0x1f
+PASS  no room differs over 16 bytes with two quotes
+PASS  no room differs over 33 plain bytes
+PASS  no room differs over 33 bytes and a newline
+PASS  no room differs over 33 bytes and a 0x1f
+PASS  no room differs over 33 bytes with two quotes
+PASS  no byte jsonStringifyString spells otherwise
+PASS  a short escape that ends at the end
+PASS  a short escape one byte past it
+PASS  a long escape that ends at the end
+PASS  a long escape one byte past it
+PASS  a short escape from before the start
+PASS  a long escape from before the start
+PASS  a string from before the start
+wp68 json escape: 42 passed, 0 failed, 0 skipped

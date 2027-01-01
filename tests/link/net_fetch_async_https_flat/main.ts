@@ -17,7 +17,7 @@ const WARM: i32 = 20
 const RUNS: i32 = 200
 
 /** The status of a GET of `url` trusting `pem`, or 0 when it failed. */
-async function status(url: string, pem: string): Promise<i32> {
+const status = async (url: string, pem: string): Promise<i32> => {
   const init: RequestInit = new RequestInit()
   init.options.useEnvProxy = false
   init.options.rootsPemPath = pem
@@ -26,9 +26,9 @@ async function status(url: string, pem: string): Promise<i32> {
     return 0
   }
   return res.value.status
-}
+};
 
-async function client(port: i32, pem: string, label: string): Promise<i32> {
+const client = async (port: i32, pem: string, label: string): Promise<i32> => {
   const url: string = `https://localhost:${port}/flat`
   let ok: i32 = 0
   let used: i64 = 0
@@ -48,9 +48,9 @@ async function client(port: i32, pem: string, label: string): Promise<i32> {
     console.log(`  grew by ${usedAfter - used} bytes`)
   }
   return 0
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const argv: string[] = process.argv
   if (toI32(argv.length) >= 5 && argv[1] === "client") {
     await client(parsePort(argv[2]), argv[4], "https")
@@ -69,4 +69,4 @@ export async function main(): Promise<i32> {
     return 1
   }
   return servers.serve(pid)
-}
+};

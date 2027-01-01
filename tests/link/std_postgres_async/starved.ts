@@ -58,7 +58,7 @@ const carried = (listener: i32): void => {
   }
 }
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const mute: i32 = tcpListen("127.0.0.1", 0, 4)
   const pool = new PgAsyncPool(1)
   pool.connectWaitMs = 50
@@ -71,4 +71,4 @@ export async function main(): Promise<i32> {
   carried(other)
   console.log(`${live} ${async} ${seen(other)}`)
   return 0
-}
+};
