@@ -521,15 +521,15 @@ The names in it are a sketch. What is settled is in **Decisions**.
 
 **Order** (open stages, 2027-01-01). S1, S3, S6, S9, S10 and S11 have landed. S2 and S12 depend on nothing open here. S4 needs S2; S5 needs S4; S7 needs S5. S13 needs S12; S14 needs S7 and S13. These never run at once, because they edit the same files: S4 and S12, S4 and S13, S5 and S12, and S5, S13 and S14. Whichever is ready first goes first, and the other starts from the `main` it left. Only S12 adds diagnostic codes; it renumbers if `main` takes one first.
 
-**Held on other work** (2027-01-01). A stage starts once these have merged. The lead reads the live runs' ledgers and open pull requests again before each start, so a row can be added or dropped.
+**Held on other work** (2027-01-01). A stage may be built while the work it names is open, and its pull request merges after that work and takes `main` in first. Work that has no session, branch or pull request yet holds nothing. The lead reads the live runs' ledgers and open pull requests again before each start and each merge, so a row can be added or dropped.
 
-| Stage | Waits for | Files |
+| Stage | Merges after | Files |
 | --- | --- | --- |
 | S2 | [#4587](https://github.com/amritk/nish/pull/4587), WP68 S8 | `std/net/serve.ts`, `docs/security/serve.md` |
 | S4 | [#4447](https://github.com/amritk/nish/issues/4447), named files only, and any [WP99](https://github.com/amritk/nish/issues/3621) stage that is running | `src/interop/dts.ts`, `src/driver/`, `cli.md` |
 | S5 | #4447 and [#4592](https://github.com/amritk/nish/pull/4592) | `runtime/vite.d.ts`, `docs/wp50-wasm-host.md` |
 | S7 | #4592, and [WP94 S3](https://github.com/amritk/nish/issues/4577) if both edit it | `browser-games.md`, `.github/workflows/ci.yml` |
-| S12 | #4447, #4592, [#4588](https://github.com/amritk/nish/pull/4588), and any JSON views ([#4457](https://github.com/amritk/nish/issues/4457)) or WP99 stage that is running | `src/interop/**`, `src/checker/visibility.ts`, `src/diagnostics/codes.ts`, `tests/wordings/**`, `interop.md`, `docs/wp50-wasm-host.md` |
+| S12 | [#4588](https://github.com/amritk/nish/pull/4588), the JSON views writer ([#4457](https://github.com/amritk/nish/issues/4457), `s3-flat-writer`), and #4447 if it has started by then. [#4592](https://github.com/amritk/nish/pull/4592) shares two pages with it: whichever lands second adapts | `src/diagnostics/codes.ts`, `src/interop/abi.ts`, `docs/LANGUAGE.md`, `interop.md`, `docs/wp50-wasm-host.md` |
 | S13 | #4447 and #4592 | `interop.md`, `runtime/vite.d.ts` |
 | S14 | the WP92 run ([#4337](https://github.com/amritk/nish/issues/4337)) | `examples/ui/shared/**`, `tests/gfx/checks/ui.js`, `docs/wp92-signals.md` |
 
