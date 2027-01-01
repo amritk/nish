@@ -39,17 +39,17 @@ const initFor = (options: HttpOptions, pool: FetchPool | null): RequestInit => {
 };
 
 /** `fetch(url)`: "<status> <body>", or the error's name. */
-async function told(url: string, options: HttpOptions): Promise<string> {
+const told = async (url: string, options: HttpOptions): Promise<string> => {
   const r = await fetch(url, initFor(options, null));
   if (r.isErr()) {
     return httpErrorName(r.error.code);
   }
   const res: FetchResponse = r.value;
   return `${res.status} ${res.text()}`;
-}
+};
 
 /** The connection `pool` answers `url` on, or the error's name. */
-async function pooled(url: string, options: HttpOptions, pool: FetchPool): Promise<string> {
+const pooled = async (url: string, options: HttpOptions, pool: FetchPool): Promise<string> => {
   const r = await fetch(url, initFor(options, pool));
   if (r.isErr()) {
     return httpErrorName(r.error.code);
@@ -57,26 +57,26 @@ async function pooled(url: string, options: HttpOptions, pool: FetchPool): Promi
   const res: FetchResponse = r.value;
   const n: string | null = res.header("x-conn");
   return res.status === 200 && n !== null ? n : "no connection named";
-}
+};
 
 /** That both clients fail `url` with `code`. */
-async function refused(t: Tally, url: string, options: HttpOptions, code: i32, name: string): Promise<void> {
+const refused = async (t: Tally, url: string, options: HttpOptions, code: i32, name: string): Promise<void> => {
   const client: FetchSyncClient = new FetchSyncClient(options);
   t.check(fails(client, client.fetch(get(url)), code), `${name}: FetchSyncClient`);
   client.close();
   const said: string = await told(url, options);
   t.check(said === httpErrorName(code), `${name}: fetch`);
-}
+};
 
 /** That both clients are answered by `url`. */
-async function answered(t: Tally, url: string, options: HttpOptions, name: string): Promise<void> {
+const answered = async (t: Tally, url: string, options: HttpOptions, name: string): Promise<void> => {
   const client: FetchSyncClient = new FetchSyncClient(options);
   const body: string = bodyOf(client.fetch(get(`${url}/x`)));
   t.check(body === "GET /x HTTP/1.1", `${name}: FetchSyncClient`);
   client.close();
   const said: string = await told(`${url}/x`, options);
   t.check(said === "200 GET /x HTTP/1.1", `${name}: fetch`);
-}
+};
 
 /** Which connections one `FetchSyncClient` keeps when the version its options ask for changes under it. */
 const runKept = (t: Tally, url: string, roots: string, first: i32, second: i32, name: string): void => {
@@ -93,7 +93,7 @@ const runKept = (t: Tally, url: string, roots: string, first: i32, second: i32, 
 };
 
 /** The same for a `FetchPool`, whose requests each bring their own options. */
-async function runPooled(t: Tally, url: string, roots: string, first: i32, second: i32, name: string): Promise<void> {
+const runPooled = async (t: Tally, url: string, roots: string, first: i32, second: i32, name: string): Promise<void> => {
   const pool: FetchPool = new FetchPool();
   const a: string = await pooled(`${url}/a`, allowing(roots, first), pool);
   t.check(parsePort(a) > 0, `${name}: a first fetch`);
@@ -102,7 +102,7 @@ async function runPooled(t: Tally, url: string, roots: string, first: i32, secon
   const c: string = await pooled(`${url}/a`, allowing(roots, second), pool);
   t.check(parsePort(c) > 0 && c !== a, `${name}: the other opens one of its own`);
   pool.close();
-}
+};
 
 /** `tlsConnectWith` to 127.0.0.1:`port` with `trust`, under TLS 1.2 or later when `allow`. */
 const dialWith = (port: i32, trust: TlsClientTrust, allow: boolean): TlsTcpClient => {
@@ -151,7 +151,7 @@ const runTcp = (t: Tally, ports: i32[], roots: string): void => {
   shunned.close();
 };
 
-async function runClient(port13: i32, portH2: i32, ports: i32[], roots: string): Promise<i32> {
+const runClient = async (port13: i32, portH2: i32, ports: i32[], roots: string): Promise<i32> => {
   const t: Tally = new Tally();
   const later: string = `https://localhost:${port13}`;
   const h2: string = `https://localhost:${portH2}`;
@@ -207,10 +207,10 @@ async function runClient(port13: i32, portH2: i32, ports: i32[], roots: string):
   runTcp(t, ports, roots);
   console.log(`http fetch tls12: ${t.passed} passed, ${t.failed} failed, 0 skipped`);
   return t.failed;
-}
+};
 
 /** Fetches each of `urls` with one `FetchSyncClient`, then with one `FetchPool`, and prints the status and body or the error's name. */
-async function ask(options: HttpOptions, urls: string[]): Promise<i32> {
+const ask = async (options: HttpOptions, urls: string[]): Promise<i32> => {
   const client: FetchSyncClient = new FetchSyncClient(options);
   for (const url of urls) {
     const res: HttpResponse | null = client.fetch(get(url));
@@ -230,9 +230,9 @@ async function ask(options: HttpOptions, urls: string[]): Promise<i32> {
   }
   pool.close();
   return 0;
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const argv: string[] = process.argv;
   if (toI32(argv.length) >= 5 && argv[1] === "ask") {
     const options: HttpOptions = allowing(argv[2], argv[3].startsWith("1.2") ? TLS_VERSION_1_2 : TLS_VERSION_1_3);
@@ -269,4 +269,4 @@ export async function main(): Promise<i32> {
     return 1;
   }
   return servers.serve(pid);
-}
+};

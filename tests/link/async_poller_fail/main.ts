@@ -8,7 +8,7 @@ import { spawn, writable, readable } from "nish:async"
 import { NET_UNIX_STREAM, unixSocketPair } from "nish:net"
 import { feeder, sleeper } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const fds: i32[] = [0, 0]
   if (unixSocketPair(NET_UNIX_STREAM, fds) < 0) {
     return 1
@@ -20,4 +20,4 @@ export async function main(): Promise<i32> {
   const r = await readable(fds[1])
   console.log(`readable ${r}`)
   return 0
-}
+};

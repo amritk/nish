@@ -3230,8 +3230,7 @@ export const wasiLinksSections = async () => {
         fs.mkdirSync(path.join(bareDir, "host"), { recursive: true })
         fs.writeFileSync(
           path.join(bareDir, "host", "ticker.ts"),
-          // nish-function: a host module's exports are read as function declarations
-          "export function tick(n: i32): i32 {\n  return n + 1\n}\n"
+          "export const tick = (n: i32): i32 => n + 1\n"
         )
         fs.writeFileSync(
           path.join(bareDir, "drive.mjs"),
@@ -3831,10 +3830,9 @@ export const wasiLinksSections = async () => {
         // generated module imports the host file whole and passes it as `host`, so the
         // page passes nothing, and Node's type stripping runs the host file as it is.
         const hostFile = path.join(app, "src", "page.ts")
-        // nish-function: a host module: src/features/module-storage/host.ts reads `export function`
         fs.writeFileSync(
           hostFile,
-          'import type { f64 } from "nish"\nexport function twice(x: f64): f64 {\n  return x * 2\n}\n'
+          'import type { f64 } from "nish"\nexport const twice = (x: f64): f64 => x * 2\n'
         )
         fs.writeFileSync(
           path.join(app, "src", "quad.ts"),
@@ -4308,9 +4306,8 @@ export const run = (x: i32): i32 => {
         const main = at("src/main.js")
         // The host module's one function answers whatever the trial left on `globalThis`,
         // so a call can throw, or call the store again, while an export runs.
-        // nish-function: a host module: src/features/module-storage/host.ts reads `export function`
         const host =
-          'import type { f64 } from "nish"\nexport function answer(x: f64): f64 {\n  return (globalThis as any).webStoreAnswer(x)\n}\n'
+          'import type { f64 } from "nish"\nexport const answer = (x: f64): f64 => (globalThis as any).webStoreAnswer(x)\n'
         fs.writeFileSync(at("src/page.ts"), host)
         const counter = [
           'import { answer } from "./page.ts"',
@@ -6115,35 +6112,31 @@ export const run = (x: i32): i32 => {
             { cwd: root, encoding: "utf8" }
           )
         }
-        // nish-function: a host module: src/features/module-storage/host.ts reads `export function`
-        const marked = read("bom", "\uFEFFexport function first(x: i32): i32 {\n  return x\n}\n")
+        const marked = read("bom", "\uFEFFexport const first = (x: i32): i32 => x\n")
         check(
           "host-import: a host module that starts with a byte order mark keeps its first export",
           marked.status === 0,
           shown(marked)
         )
-        // nish-function: a host module: src/features/module-storage/host.ts reads `export function`
         const braced = read(
           "constraint",
-          "export function first<T extends { id: i32 }>(x: T): T { return x }\n"
+          "export const first = <T extends { id: i32 }>(x: T): T => { return x }\n"
         )
-        // nish-function: the host module's text, quoted in the parser's refusal
         check(
           "host-import: a brace in a host function's type parameter is read as a type, and the parser's refusal quotes the page's text",
           braced.status === 1 &&
             braced.stderr.includes(
               "constraint.host.ts:1:33: syntax error: expected a type name, found `{`"
             ) &&
-            braced.stderr.includes("export function first<T extends { id: i32 }>(x: T): T { return x }"),
+            braced.stderr.includes("export const first = <T extends { id: i32 }>(x: T): T => { return x }"),
           shown(braced)
         )
 
         // The build reads only the host exports a Nish module imports: a page's file
         // may export what the page alone calls, in types no wasm import carries.
-        // nish-function: a host module: src/features/module-storage/host.ts reads `export function`
         const object = read(
           "object",
-          "export function area(r: { w: i32 }): i32 {\n  return r.w\n}\nexport function first(x: i32): i32 {\n  return x\n}\n"
+          "export const area = (r: { w: i32 }): i32 => r.w\nexport const first = (x: i32): i32 => x\n"
         )
         check(
           "host-import: an object type in a host export the program does not import refuses nothing",
@@ -6151,6 +6144,183 @@ export const run = (x: i32): i32 => {
             fs.readFileSync(path.join(scratch, "object.ll"), "utf8").includes("declare i32 @first(i32)"),
           shown(object)
         )
+        // An exported arrow is read from its tokens alone, so each spelling whose
+        // signature or end the scan could misplace is compiled: the program
+        // imports `first`, and the line after it is the page's own.
+        for (const [name, what, source] of [
+          [
+            "arrow-block",
+            "a block body, whose own `export` is a property's name",
+            "export const first = (x: i32): i32 => {\n  const o = { export: 1 }\n  return x + o.export\n}\n",
+          ],
+          [
+            "arrow-generic",
+            "a type parameter list beside it",
+            "export const same = <T>(x: T): T => x\nexport const first = (x: i32): i32 => x\n",
+          ],
+          [
+            "arrow-line",
+            "two on one line",
+            "export const other = (x: i32): i32 => x; export const first = (x: i32): i32 => x\n",
+          ],
+          [
+            "arrow-no-semicolon",
+            "a concise body over three lines, with no semicolon",
+            "export const other = (x: i32): i32 =>\n  x +\n  1\nexport const first = (x: i32): i32 => x\n",
+          ],
+          [
+            "arrow-value",
+            "an exported value beside it, which is not read",
+            "export const size = { w: 1 }\nexport const first = (x: i32): i32 => x\n",
+          ],
+          [
+            "arrow-object",
+            "an object type in an arrow the program does not import",
+            "export const area = (r: { w: i32 }): i32 => r.w\nexport const first = (x: i32): i32 => x\n",
+          ],
+        ]) {
+          const arrow = read(name, source)
+          check(
+            `host-import: an exported arrow is read: ${what}`,
+            arrow.status === 0 &&
+              fs.readFileSync(path.join(scratch, `${name}.ll`), "utf8").includes("declare i32 @first(i32)"),
+            shown(arrow)
+          )
+        }
+        for (const [name, what, source, expected] of [
+          [
+            "arrow-param",
+            "an object type in a parameter",
+            "export const first = (x: { w: i32 }): i32 => 1\n",
+            "arrow-param.host.ts:1:26: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "arrow-result",
+            "an object type in the result",
+            "export const first = (x: i32): { w: i32 } => ({ w: x })\n",
+            "arrow-result.host.ts:1:32: error: The result of host function `first` is an object type",
+          ],
+          [
+            "arrow-callback",
+            "a function type in the result, whose `=>` is not the arrow's",
+            "export const first = (x: i32): (y: i32) => i32 => (y) => x + y\n",
+            "arrow-callback.host.ts:1:32: error: The result of host function `first` is a function type",
+          ],
+          [
+            "arrow-async",
+            "`async`",
+            "export const first = async (x: i32): Promise<i32> => x\n",
+            "arrow-async.host.ts:1:38: error: Host function `first` returns a `Promise`",
+          ],
+          [
+            "arrow-shift",
+            "a type parameter list that ends in `>>`",
+            "export const first = <T extends Array<i32>>(x: T): T => x\n",
+            "Host function `first` is generic",
+          ],
+          [
+            "arrow-shift-unsigned",
+            "a type parameter list that ends in `>>>`",
+            "export const first = <T extends Array<Array<i32>>>(x: T): T => x\n",
+            "Host function `first` is generic",
+          ],
+          [
+            "arrow-none",
+            "a parameter list with no parentheses",
+            "export const first = x => (y: i32): i32 => y\n",
+            "has no exported function `first`",
+          ],
+          [
+            "arrow-async-call",
+            "a call of a function named `async`",
+            "export const first = async(1)\nexport const second = (x: i32): i32 => x\n",
+            "has no exported function `first`",
+          ],
+        ]) {
+          const arrow = read(name, source)
+          check(
+            `host-import: an exported arrow is refused as a function is: ${what}`,
+            arrow.status === 1 && arrow.stderr.includes(expected),
+            shown(arrow)
+          )
+        }
+        // A `function` export is read by a scan of its own (`keepFunction`), which
+        // no arrow above reaches.
+        // nish-function: the host reader's `function` scan is the subject
+        for (const [name, what, source] of [
+          [
+            "function-object",
+            "an object type in one the program does not import",
+            "export function area(r: { w: i32 }): i32 { return r.w }\nexport function first(x: i32): i32 { return x }\n",
+          ],
+          [
+            "function-overload",
+            "an overload signature, which is not read",
+            "export function first(x: string): i32;\nexport function first(x: i32): i32 { return x }\n",
+          ],
+        ]) {
+          const declared = read(name, source)
+          check(
+            `host-import: an exported function is read: ${what}`,
+            declared.status === 0 &&
+              fs.readFileSync(path.join(scratch, `${name}.ll`), "utf8").includes("declare i32 @first(i32)"),
+            shown(declared)
+          )
+        }
+        // nish-function: the host reader's `function` scan is the subject
+        for (const [name, what, source, expected] of [
+          [
+            "function-param",
+            "an object type in a parameter",
+            "export function first(x: { w: i32 }): i32 { return 1 }\n",
+            "function-param.host.ts:1:26: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "function-result",
+            "an object type in the result",
+            "export function first(x: i32): { w: i32 } { return { w: x } }\n",
+            "function-result.host.ts:1:32: error: The result of host function `first` is an object type",
+          ],
+          [
+            "function-both",
+            "an object type in a parameter and in the result, the first one named",
+            "export function first(x: { w: i32 }): { w: i32 } { return x }\n",
+            "function-both.host.ts:1:26: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "function-pattern",
+            "a destructured rest parameter, whose `{` follows no type token",
+            "export function first(...{ w }: i32[]): i32 { return 1 }\n",
+            "function-pattern.host.ts:1:26: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "function-async",
+            "`async`",
+            "export async function first(x: i32): Promise<i32> { return x }\n",
+            "function-async.host.ts:1:38: error: Host function `first` returns a `Promise`",
+          ],
+          [
+            "function-async-param",
+            "`async`, with an object type in a parameter",
+            "export async function first(x: { w: i32 }): Promise<i32> { return 1 }\n",
+            "function-async-param.host.ts:1:32: error: A parameter of host function `first` is an object type",
+          ],
+          [
+            "function-constraint",
+            "a brace in a type parameter, which is the parser's to refuse",
+            "export function first<T extends { id: i32 }>(x: T): T { return x }\n",
+            "function-constraint.host.ts:1:33: syntax error: expected a type name, found `{`",
+          ],
+        ]) {
+          const declared = read(name, source)
+          check(
+            `host-import: an exported function is refused: ${what}`,
+            declared.status === 1 &&
+              declared.stderr.includes(expected) &&
+              declared.stderr.split("host function `first`").length <= 2,
+            shown(declared)
+          )
+        }
         const counterDir = path.join(hostDir, "unimported")
         const counter = (entry) =>
           spawnNish(
@@ -6249,10 +6419,9 @@ export const run = (x: i32): i32 => {
           whole.ok,
           whole.output
         )
-        // nish-function: a host module: src/features/module-storage/host.ts reads `export function`
         const dropped = typeCheckEntry(
           "dropped",
-          hostText.replace("export function hU16(x: u16): u16 {\n  return x + 70000\n}\n", "")
+          hostText.replace("export const hU16 = (x: u16): u16 => x + 70000;\n", "")
         )
         check(
           "host-import: tsc fails the entry when the host module drops an export it imports (TS2305)",

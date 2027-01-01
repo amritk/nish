@@ -962,6 +962,18 @@ const checkCapabilities = (t: Suite, cli: Cli, env: boolean): void => {
   } else {
     t.skip("--emit-capabilities with --cpu x86-64-v3", "the level is x86-64's, and this host is not");
   }
+  // `simd128` is wasm32's, so every host takes it for a WASI build.
+  const wasiReport = `${WORK}/caps-simd128.json`;
+  removeTree(wasiReport);
+  const atSimd = cli.plain("caps_simd128", [
+    source, "-o", `${WORK}/caps.ll`, "--profile", "wasi", "--cpu", "simd128", "--emit-capabilities", wasiReport,
+  ]);
+  t.eqI32("--emit-capabilities with --cpu simd128 --profile wasi exits 0", atSimd.status, 0);
+  t.contains(
+    "and the report names the level after `entry`",
+    readOrEmpty(wasiReport),
+    '  "entry": "caps_generic.ts",\n  "cpu": "simd128",\n'
+  );
 
   const pure = cli.plain("caps_line_pure", ["tests/cases/caps_pure.ts", "-o", `${WORK}/caps.ll`, "--capabilities"]);
   t.eqStr(

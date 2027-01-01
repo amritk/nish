@@ -29,7 +29,7 @@ class Tally {
   failed: i32 = 0
 }
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   if (process.argv.length < 6) {
     console.log("usage: serve-pool <pg port> <user> <password> <database> <http port>")
     return 2
@@ -85,4 +85,4 @@ export async function main(): Promise<i32> {
   pool.close()
   console.log(`serve ${done}: answered ${stats.answered}, served ${tally.served}, refused ${tally.failed}`)
   return 0
-}
+};

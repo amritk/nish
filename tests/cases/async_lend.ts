@@ -15,11 +15,11 @@ const total = (n: Note): string => {
   return `${n.text} ${n.seen}`
 }
 
-async function read(note: Note): Promise<void> {
+const read = async (note: Note): Promise<void> => {
   console.log(total(lend(note)))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const note = new Note()
   note.counts.push(3)
   note.counts.push(4)
@@ -27,4 +27,4 @@ export async function main(): Promise<i32> {
   await sleep(5)
   console.log(note.seen)
   return 0
-}
+};

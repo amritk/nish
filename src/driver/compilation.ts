@@ -497,7 +497,7 @@ export class ModuleUnit {
    */
   hostRefusals: HostRefusal[]
   nodeCount: i32
-  /** The entry module; the only one allowed to declare `export function main`. */
+  /** The entry module; the only one allowed to declare `export const main`. */
   isEntry: boolean
   /** Phase 0 refused it: nothing after that ran on it, and nothing it imports was loaded. */
   refused: boolean

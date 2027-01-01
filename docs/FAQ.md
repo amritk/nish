@@ -232,9 +232,9 @@ source line and a caret marking the offending node, and the process exits
 with status 1:
 
 ```
-tests/cases/reject_type_mismatch.ts:1:40: error: Operator `+` requires two operands of the same numeric type or two strings, got i32 and boolean
-  1 | function f(a: number): number { return a + true; }
-    |                                        ^~~~~~~~
+tests/cases/reject_type_mismatch.ts:1:43: error: Operator `+` requires two operands of the same numeric type or two strings, got i32 and boolean
+  1 | const f = (a: number): number => { return a + true; };
+    |                                           ^~~~~~~~
 ```
 
 Syntax errors use the same layout with `syntax error:`. The compiler reports

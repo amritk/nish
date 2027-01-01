@@ -4,7 +4,7 @@
 // block makes `try` the statement: so this is refused (NL1033), although
 // 0.13.0 read it as a name, a block, a call and another block. It is the one
 // program that stopped compiling (docs/LANGUAGE.md, Rejected statements).
-function catch(x: i32): void {}
+const catch = (x: i32): void => {}
 export const main = (): i32 => {
   let try: i32 = 5
   let n: i32 = 0

@@ -8673,8 +8673,8 @@ compiled for one. What the page sees in each case is stated below.
 // host.ts, the page's
 import type { f64, u32 } from "nish";
 export type Canvas = HostHandle<"canvas">;
-export function fill(c: Canvas, rgb: u32): void { canvases[c].fill(rgb); }
-export function nowMs(): f64 { return performance.now(); }
+export const fill = (c: Canvas, rgb: u32): void => { canvases[c].fill(rgb); };
+export const nowMs = (): f64 => { return performance.now(); };
 ```
 
 ```llvm
@@ -8682,13 +8682,20 @@ declare void @fill(i32, i32) #1
 attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
 ```
 
-**Only the exported signatures are read.** Each `export function`'s
+**Only the exported signatures are read.** Each exported function's
 parameter and result types, each exported `enum`, and each
-`export type X = HostHandle<"kind">`. A function body is skipped as a
+`export type X = HostHandle<"kind">`. The function is an arrow with a
+written result type, `export const f = (x: i32): i32 => ...`, or an
+`export function`; both read the same. A function body is skipped as a
 balanced run of tokens, so it may use anything TypeScript has. Text the
 lexer cannot skip, a regex literal or JSX, refuses the file with
 `` move that code into a module the host file imports `` (NL3049); other
 statements are skipped unread.
+
+**An unimported export is read too.** The signature of an exported function
+is read whether or not the program imports it, and may refuse the file: one
+with an optional parameter or no written result type does. A page-only helper
+whose signature is refused goes unexported, or into another module.
 
 **What crosses.** The integer and float widths, `boolean`, a ranged integer,
 an enum, a `HostHandle`, a `string` parameter, and `void` as a result. `i64`
@@ -8713,7 +8720,7 @@ returns (`tests/cases/host_import_string`; `tests/run.js`, section
 
 ```ts
 // web/host.ts
-export function say(s: string): void { console.log(s); }
+export const say = (s: string): void => { console.log(s); };
 // app.ts
 say(`hello ${n}`);
 ```
@@ -8807,9 +8814,9 @@ writes there is copied back when the host function returns; with
 // host.ts, the page's
 import type { u32 } from "nish";
 
-export function doubleF32(xs: Float32Array, at: u32, n: u32): void {
+export const doubleF32 = (xs: Float32Array, at: u32, n: u32): void => {
   for (let i = at; i < at + n; i++) xs[i] *= 2;
-}
+};
 ```
 
 ```ts

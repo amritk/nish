@@ -135,7 +135,7 @@ for.
 
 A package's public surface is whatever `export` accepts
 ([wp5-modules.md](wp5-modules.md)). A library package must not declare
-`export function main`, because a package is never the entry. Internals are
+`export const main`, because a package is never the entry. Internals are
 unrestricted: a package consumed as source may take and return classes,
 `T | null`, `string[]`, `Result<T, E>` — the narrowness of §1 constrains the
 artifact rows, not the `nish` row. The package a JS host sees through
