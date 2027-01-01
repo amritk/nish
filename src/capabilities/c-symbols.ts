@@ -37,6 +37,8 @@
 //         run can list: `accept`, `getentropy`, `kevent`, `kqueue`, `pipe`,
 //         and the `CF` and `Sec` names of the two Apple frameworks
 //         `runtime/runtime-keychain.c` reads the trust settings with;
+//       - what the N-API shim calls to keep an addon that runs tasks loaded:
+//         `dladdr` and `dlopen`;
 //       - the C library calls a program's own code reaches through LLVM: the
 //         libm functions behind the `Math` builtins and `%` on a float, in
 //         `double` and in `float` (LLVM narrows a `double` call whose result
@@ -456,6 +458,8 @@ export const isCLibrarySymbol = (name: string): boolean =>
   name === "daddl" ||
   name === "ddivl" ||
   name === "dfmal" ||
+  name === "dladdr" ||
+  name === "dlopen" ||
   name === "dmull" ||
   name === "dprintf" ||
   name === "dsqrtl" ||

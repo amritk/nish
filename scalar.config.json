@@ -551,6 +551,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gpu" }]
                 }
               },
+              "/gfx-characters": {
+                "type": "page",
+                "title": "Characters that move on a skeleton",
+                "filepath": "docs/guide/using-nish/gfx-characters.md",
+                "head": {
+                  "title": "Characters that move on a skeleton · Nish",
+                  "meta": [{ "property": "og:title", "content": "Characters that move on a skeleton" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-characters" }]
+                }
+              },
               "/gfx-games": {
                 "type": "page",
                 "title": "Games with nish/gfx",
@@ -559,6 +569,16 @@
                   "title": "Games with nish/gfx · Nish",
                   "meta": [{ "property": "og:title", "content": "Games with nish/gfx" }],
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
+                }
+              },
+              "/gfx-drawing": {
+                "type": "page",
+                "title": "Pictures painted in code",
+                "filepath": "docs/guide/using-nish/gfx-drawing.md",
+                "head": {
+                  "title": "Pictures painted in code · Nish",
+                  "meta": [{ "property": "og:title", "content": "Pictures painted in code" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-drawing" }]
                 }
               },
               "/gfx-images": {
@@ -2395,6 +2415,21 @@
                               ]
                             }
                           },
+                          "/drawing": {
+                            "type": "page",
+                            "title": "drawing",
+                            "filepath": "docs/reference/gfx/drawing.md",
+                            "head": {
+                              "title": "drawing · Nish",
+                              "meta": [{ "property": "og:title", "content": "drawing" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/drawing"
+                                }
+                              ]
+                            }
+                          },
                           "/ease": {
                             "type": "page",
                             "title": "ease",
@@ -2601,6 +2636,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/shapes"
+                                }
+                              ]
+                            }
+                          },
+                          "/skin": {
+                            "type": "page",
+                            "title": "skin",
+                            "filepath": "docs/reference/gfx/skin.md",
+                            "head": {
+                              "title": "skin · Nish",
+                              "meta": [{ "property": "og:title", "content": "skin" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/skin"
                                 }
                               ]
                             }
