@@ -13,22 +13,22 @@ stages:
     todos:
       - id: s1-seams
         content: Write the Vite seams in docs/wp97-web-frameworks.md (the ssr load flag and Vite's environments, the Web Fetch handler) and the supported Vite range — see WP97 S1
-        status: pending
+        status: completed
       - id: s1-recipes
         content: Record, for Nuxt, TanStack Start, SolidStart, SvelteKit, Astro and React Router, the server-route form that takes a Web Request and the client import, each run by hand at a recorded version — see WP97 S1
-        status: pending
+        status: completed
       - id: s1-abi
         content: Fix the request ABI (one exported function, a u8[] holding an HTTP/1.1 request in and one holding the response out) and the nishRoute signature in the note — see WP97 S1
-        status: pending
+        status: completed
       - id: s1-store
         content: Fix the store contract the nish/vite loader adds (subscribe as Svelte's store contract states it, plus a version) and when it fires, in the note — see WP97 S1
-        status: pending
+        status: completed
       - id: s1-spike
         content: Build the spike (a plain Vite SSR route answered by a Nish addon, and a React component reading a wasm module through useSyncExternalStore), commit its route bench so it reruns from main with --rounds 5 or more by default, and record 5+ interleaved rounds per side with medians, spread, the A-vs-A band, the CPU model and a reachable commit, and the byte copies per request each way — see WP97 S1
-        status: pending
+        status: completed
       - id: s1-nongoals
         content: Record the non-goals in the note and in docs/FAQ.md (no component rendering, SSR or hydration in Nish, no JSX or SFCs) with the reason — see Out of scope
-        status: pending
+        status: completed
   - id: s2-dispatch
     title: WP97 S2 — nish/net/dispatch, one request answered with no socket
     goal: std/net/dispatch.ts parses a whole HTTP/1.1 request from bytes with the existing codec, routes it, runs the program's serve.ts handler to completion and writes the response as bytes, so any host can drive the same handler a native server runs.
@@ -56,13 +56,13 @@ stages:
     todos:
       - id: s3-copy
         content: Copy u8[] and string arguments and results across the name-Async shim in src/interop/napi.ts by a malloc-ed copy, freed on every path — see WP97 S3
-        status: pending
+        status: completed
       - id: s3-tests
         content: Extend tests/link/range_export_napi_async with byte, string and empty arguments and results, and a check that a failed copy rejects the promise — see WP97 S3
-        status: pending
+        status: completed
       - id: s3-close
         content: Record the stage in docs/wp24-async.md and the N-API security record, mark WP24 S4 as moved here in wp24-async.plan.md, and close its issue when this lands — see WP97 S3
-        status: pending
+        status: completed
   - id: s4-node-adapter
     title: WP97 S4 — nish/node, a Web Fetch adapter and an addon build helper
     goal: A JS project calls buildAddon to compile a Nish entry to a .node addon with its .d.ts, and nishRoute(addon) gives a (req Request) => Promise of Response function that any Fetch-style server route mounts.
@@ -107,13 +107,13 @@ stages:
     todos:
       - id: s6-contract
         content: Add the store contract to the module the nish/vite plugin generates for a wasm entry that opts in through the plugin's store option (subscribe and version, firing after each export call that may write), leaving an entry that does not opt in byte-identical, with no wrapper on its exports — see WP97 S6
-        status: pending
+        status: completed
       - id: s6-bindings
         content: Add nish/react (useNish over useSyncExternalStore), nish/vue (useNish over shallowRef and triggerRef) and nish/solid (createNish over createSignal), each framework a peer dependency of its subpath only — see WP97 S6
-        status: pending
+        status: completed
       - id: s6-tests
         content: Add the web_store check, running the contract and each binding against a small built wasm module, with stubs standing in for each framework, and pinning that an entry outside the store option generates the same module as before — see WP97 S6
-        status: pending
+        status: completed
   - id: s7-example-guide
     title: WP97 S7 — a plain Vite example in CI, and the guide page with a recipe per framework
     goal: examples/web/vite-ssr is a plain Vite app with a bound component and a Nish server route that CI builds and drives, and the guide's new web-frameworks page teaches it, with a short recipe per Vite meta-framework from S1.
@@ -147,19 +147,19 @@ stages:
     todos:
       - id: s9-compile
         content: Compile each entry into a fresh directory with -o dir/, link every .ll the compiler wrote, and decide whether the runtime is needed over all of them — see WP97 S9
-        status: pending
+        status: completed
       - id: s9-watch
         content: Watch every source file the build read, taken from the source_filename line of each .ll, and rebuild and reload when one changes — see WP97 S9
-        status: pending
+        status: completed
       - id: s9-serve
         content: Under vite serve, run an entry that reads a nish/ package module as wasm, and keep an entry of only the app's files as TypeScript — see WP97 S9
-        status: pending
+        status: completed
       - id: s9-tests
         content: Extend the vite checks with an entry over nish/signals run by a dev server, one over a second local file, a removed import that must not link the old .ll, and an edit to the second file — see WP97 S9
-        status: pending
+        status: completed
       - id: s9-docs
         content: Drop the one-file limit from interop.md and store.md — see WP97 S9
-        status: pending
+        status: completed
   - id: s10-strings-in
     title: WP97 S10 — a page passes a string to a wasm export
     goal: An exported wasm function with a string parameter is called from JavaScript with an ordinary string, with no buffer in the page's code.
@@ -186,16 +186,16 @@ stages:
     todos:
       - id: s11-list
         content: Add ListSignal with push, set, insert, remove, retain, clear, at and length, a count Ref and a version Ref, each write giving the written item a new stamp that moves with it — see WP97 S11
-        status: pending
+        status: completed
       - id: s11-tests
         content: Add tests/cases/signals_list with every operation at the first, middle, last and out-of-range index, stamps after each, a computed and an effect over the list, and stamp renumbering — see WP97 S11
-        status: pending
+        status: completed
       - id: s11-bench
         content: Add bench/std-signals-list.ts and record its instruction count, with a retain over 10,000 items that stays linear — see WP97 S11
-        status: pending
+        status: completed
       - id: s11-docs
         content: Document it in signals.md and show it feeding a virtualList count in ui.md — see WP97 S11
-        status: pending
+        status: completed
   - id: s12-store-class
     title: WP97 S12 — an exported store class reaches the page
     goal: nish --target wasm32 --emit-dts accepts an entry that exports a store class and writes a loader and a .d.ts through which JavaScript creates instances, calls their public methods and watches their public signals.
@@ -337,7 +337,7 @@ What is missing:
 
 ## WP97 S2 — nish/net/dispatch, one request answered with no socket
 
-**Owns:** `std/net/dispatch.ts`, `std/net/serve.ts`, `src/checker/std-modules.ts`, `std/README.md`, `docs/security/serve.md`, `docs/guide/using-nish/async-server.md`, `docs/guide/using-nish/standard-library.md`, `tests/link/net_dispatch*/**`
+**Owns:** `std/net/dispatch.ts`, `std/net/serve.ts`, `docs/security/serve.md`, `docs/guide/using-nish/async-server.md`, `tests/link/net_dispatch*/**`
 **Depends on:** nothing open (S1 has landed).
 
 ```ts
@@ -379,7 +379,7 @@ This is the spec of WP24 S4 ([design note §5](../../docs/wp24-async.md)), moved
 ## WP97 S4 — nish/node, a Web Fetch adapter and an addon build helper
 
 **Owns:** `runtime/node-route.mjs`, `runtime/node-route.d.ts`, `src/interop/napi.ts`, `src/interop/dts.ts`, `src/compile.ts`, `src/driver/compilation.ts`, `src/driver/options.ts`, `src/driver/cli-style.ts`, `docs/guide/using-nish/cli.md`, `docs/security/napi.md`, `package.json`, `tests/link/node_route*/**`
-**Depends on:** S2 and S3 (S6 has landed). S12 also edits `src/interop/dts.ts`, `src/compile.ts` and `src/driver/`: the two never run at once.
+**Depends on:** S2 (S3 and S6 have landed). S12 also edits `src/interop/dts.ts`, `src/compile.ts` and `src/driver/`: the two never run at once.
 
 ```ts
 // nish/node (runtime/node-route.mjs, with runtime/node-route.d.ts)
@@ -395,7 +395,7 @@ export function nishRoute(addon: { dispatchAsync(req: Uint8Array): Promise<Uint8
 ## WP97 S5 — nish/vite server entries, for any Vite SSR build
 
 **Owns:** `runtime/vite.mjs`, `runtime/vite.d.ts`, `docs/wp50-wasm-host.md`
-**Depends on:** S4 and S9. S13 and S14 also edit `runtime/vite.*`, and S12 edits `docs/wp50-wasm-host.md`: S5 never runs at the same time as any of them.
+**Depends on:** S4 (S9 has landed). S13 and S14 also edit `runtime/vite.*`, and S12 edits `docs/wp50-wasm-host.md`: S5 never runs at the same time as any of them.
 
 `nish({ entries, server: ["server/notes.ts"] })`. A load is server-side when `options.ssr` is true or `this.environment.config.consumer` is `"server"`, whichever the running Vite provides, or when this plugin instance's `configResolved` never ran, which is how Nitro runs it under Nuxt. The test is `=== true`, because `options.ssr` is `undefined` in Vite 5's client build. The supported range is Vite 5 to 8. [the design note](../../docs/wp97-web-frameworks.md) §2 lists what the third case means for the root, for `building` and for a rebuild under `nuxt dev`, where Rollup's `this.addWatchFile` is untried.
 
@@ -513,27 +513,27 @@ The names in it are a sketch. What is settled is in **Decisions**.
 | Can TypeScript type the page from the class itself? | Yes, with one mapped type, and private members drop out. Importing the class also type-checks `std/signals.ts` under the app's flags, which fails under `noUncheckedIndexedAccess` and `erasableSyntaxOnly`. A declaration file for `nish/signals` clears those errors. |
 | Is wasm quick enough to rebuild on each edit in `vite serve`? | Compile 0.08 s and link 0.75 s for the todo store. |
 
-**Shared (append-only, except where a stage says it edits an existing check):** `tests/run.js`, `tests/suite/**`, `tests/nish-cmp.js`, `tests/perf-baseline.json`, `tests/runtime-budgets.js`, `tests/runner-costs.json`, `tests/shard-costs.json`, `tests/section-reads.json`, `scripts/old-idioms.txt`, `scripts/ci-scope.mjs`, `bench/run.mjs`, `bench/instructions.json`, `docs/BENCHMARKS.md`, `docs/README.md`, `docs/MASTER_PLAN.md`, `docs/LANGUAGE.md`, `docs/security/README.md`, `docs/wp48-layout-survey.txt`, `std/README.md`, `runtime/nish.d.ts`, `knip.json`, and new files under `tests/nish-cmp/`. A stage may also correct a line its own change makes false, and move a pin, count or budget its own change moved.
+**Shared (append-only, except where a stage says it edits an existing check):** `tests/run.js`, `tests/suite/**`, `tests/nish-cmp.js`, `tests/perf-baseline.json`, `tests/runtime-budgets.js`, `tests/runner-costs.json`, `tests/shard-costs.json`, `tests/section-reads.json`, `scripts/old-idioms.txt`, `scripts/ci-scope.mjs`, `bench/run.mjs`, `bench/instructions.json`, `docs/BENCHMARKS.md`, `docs/README.md`, `docs/MASTER_PLAN.md`, `docs/LANGUAGE.md`, `docs/security/README.md`, `docs/wp48-layout-survey.txt`, `std/README.md`, `src/checker/std-modules.ts` (one entry for a new module), `docs/guide/using-nish/standard-library.md` (one row for a new module), `runtime/nish.d.ts`, `knip.json`, and new files under `tests/nish-cmp/`. A stage may also correct a line its own change makes false, and move a pin, count or budget its own change moved.
 
 **Generated.** `tests/self/goldens/checked/**`, `tests/differential/goldens/**`, `docs/reference/**` and its routes in `scalar.config.json`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**` and `demos/manifest.json` belong to no stage, whatever an `Owns` line below says. The stage whose change moves one regenerates it with the command in `CLAUDE.md`.
 
 **Shared numbering.** Finding ids in `docs/security/` and diagnostic codes are taken at merge time; a stage that collides takes the next number.
 
-**Order** (all stages, 2026-12-29). S1, S6 and S10 have landed. S11, S9, S2 and S3 depend on nothing here. S4 needs S2 and S3; S5 needs S4 and S9; S7 needs S5. S12 needs S11; S13 needs S9 and S12; S14 needs S7 and S13. S4 and S12 never run at once, nor S5 with S12 or S13: whichever is ready first goes first, and the other starts from the `main` it left. Only S12 adds diagnostic codes; it renumbers if `main` takes one first.
+**Order** (open stages, 2027-01-01). S1, S3, S6, S9, S10 and S11 have landed. S2 and S12 depend on nothing open here. S4 needs S2; S5 needs S4; S7 needs S5. S13 needs S12; S14 needs S7 and S13. These never run at once, because they edit the same files: S4 and S12, S4 and S13, S5 and S12, and S5, S13 and S14. Whichever is ready first goes first, and the other starts from the `main` it left. Only S12 adds diagnostic codes; it renumbers if `main` takes one first.
 
-**Held on other work** (2026-12-29). A stage starts once these have merged:
+**Held on other work** (2027-01-01). A stage starts once these have merged. The lead reads the live runs' ledgers and open pull requests again before each start, so a row can be added or dropped.
 
 | Stage | Waits for | Files |
 | --- | --- | --- |
-| S2 | [#4381](https://github.com/amritk/nish/pull/4381), WP99 S6 | `src/checker/std-modules.ts`, `std/README.md`, `standard-library.md` |
-| S3 | [#4360](https://github.com/amritk/nish/pull/4360) | `docs/wp8-interop.md` |
-| S4 | #4360, #4381 | `src/compile.ts`, `src/driver/`, `cli.md` |
-| S5 | [#4409](https://github.com/amritk/nish/pull/4409) | `docs/wp50-wasm-host.md` |
-| S9 | #4360, #4409 | `interop.md` |
-| S12 | #4360, #4409, [#4414](https://github.com/amritk/nish/pull/4414), and any live WP99 or JSON views stage in the same files | `src/interop/**`, `src/driver/**`, `src/features/fnrefs/fnrefs.ts`, `src/diagnostics/codes.ts` |
+| S2 | [#4587](https://github.com/amritk/nish/pull/4587), WP68 S8 | `std/net/serve.ts`, `docs/security/serve.md` |
+| S4 | [#4447](https://github.com/amritk/nish/issues/4447), named files only, and any [WP99](https://github.com/amritk/nish/issues/3621) stage that is running | `src/interop/dts.ts`, `src/driver/`, `cli.md` |
+| S5 | #4447 and [#4592](https://github.com/amritk/nish/pull/4592) | `runtime/vite.d.ts`, `docs/wp50-wasm-host.md` |
+| S7 | #4592, and [WP94 S3](https://github.com/amritk/nish/issues/4577) if both edit it | `browser-games.md`, `.github/workflows/ci.yml` |
+| S12 | #4447, #4592, [#4588](https://github.com/amritk/nish/pull/4588), and any JSON views ([#4457](https://github.com/amritk/nish/issues/4457)) or WP99 stage that is running | `src/interop/**`, `src/checker/visibility.ts`, `src/diagnostics/codes.ts`, `tests/wordings/**`, `interop.md`, `docs/wp50-wasm-host.md` |
+| S13 | #4447 and #4592 | `interop.md`, `runtime/vite.d.ts` |
 | S14 | the WP92 run ([#4337](https://github.com/amritk/nish/issues/4337)) | `examples/ui/shared/**`, `tests/gfx/checks/ui.js`, `docs/wp92-signals.md` |
 
-**Merges that wait for the owner** (`.github/CODEOWNERS`): S3 (`.claude/plans/wp24-async.plan.md`), S4 and S13 (`package.json`), and S7 if it edits `.github/workflows/ci.yml`. None is approved in advance.
+**Merges that wait for the owner** (`.github/CODEOWNERS`): S4 and S13 (`package.json`), and S7 if it edits `.github/workflows/ci.yml`. None is approved in advance, and the question on [#4054](https://github.com/amritk/nish/issues/4054) about S13's `exports` change is open.
 
 ## WP97 S9 — nish/vite builds an entry that imports other modules
 
@@ -613,7 +613,7 @@ export class ListSignal<T> {
 ## WP97 S12 — an exported store class reaches the page
 
 **Owns:** `src/interop/**`, `src/driver/**`, `src/features/fnrefs/fnrefs.ts`, `src/checker/visibility.ts`, `src/compile.ts`, `src/diagnostics/codes.ts`, `tests/link/store_class/**`, `tests/cases/store_class_*`, `tests/wordings/**`, `tests/differential/**`, `tests/self/goldens/checked/tests/**`, `tests/nish-cmp.js`, `tests/perf-baseline.json`, `docs/LANGUAGE.md`, `docs/IR_COOKBOOK.md`, `docs/ARCHITECTURE.md`, `docs/wp50-wasm-host.md`, `docs/wp51-function-references.md`, `docs/wp55-persistent-root.md`, `docs/security/wasm-host.md`, `docs/guide/using-nish/interop.md`, `docs/reference/**`, `tests/self/goldens/checked/src/**`
-**Depends on:** S10 and S11.
+**Depends on:** nothing open (S10 and S11 have landed).
 
 **What a store class is.** A class exported from a `--target wasm32` entry whose constructor's first parameter is `Rt` from `nish/signals`. Any further parameters are `Store<X>`. No marker, no new syntax. Such an export is refused today, so no program that builds now changes. On any other target the class is an ordinary class.
 
@@ -660,7 +660,7 @@ A mutable item field is refused because writing it would move no stamp, and the 
 ## WP97 S13 — nish/store, createStore and the signal hooks
 
 **Owns:** `runtime/store.mjs`, `runtime/store.d.ts`, `runtime/signals.d.ts`, `scripts/gen-signals-dts.mjs`, `runtime/store-*.mjs`, `runtime/store-*.d.ts`, `runtime/vite.mjs`, `runtime/vite.d.ts`, `package.json`, `package-lock.json`, `knip.json`, `tests/web-store/**`, `bench/web-store-list/**`, `docs/guide/using-nish/store.md`, `docs/guide/using-nish/interop.md`, `docs/INSTALL.md`
-**Depends on:** S9 and S12. S5 ([#2721](https://github.com/amritk/nish/issues/2721)) decides what a client entry does on the server: whichever lands second adapts.
+**Depends on:** S12 (S9 has landed). S5 ([#2721](https://github.com/amritk/nish/issues/2721)) decides what a client entry does on the server: whichever lands second adapts.
 
 ```ts
 // nish/store
@@ -722,11 +722,11 @@ Defaults this plan sets. None is waiting for an answer: a stage builds what is w
 - **Assumed:** [JSON views](json-typed-flat-views.plan.md) stay separate. They read a large network document in place; a store holds state an app changes. They share the shape of `subscribe` only.
 - **Assumed:** a panic ends every store of its entry, as it ends every export today.
 
-`needs-decision` on S9 to S14 means one thing: the owner has not approved building them. If that is never answered, nothing is built.
+The owner approved building S9 to S14 on 2026-12-25.
 
 If the generated bridge cannot be made to pass the root-storage rules, S12 stops and reports; it does not fall back to a hand-emitted bridge. If S13's 2 ms is missed, the stage records the figure and says where the time goes, and still lands if the copy count holds.
 
-The second run covers S2 to S5, S7 and S9 to S14 (0.76.0 is out). S8 stays deferred. S13 changes the `exports` map in `package.json`, which is what npm users can import, so its merge waits for the owner's yes (see Order).
+The third run covers S2, S4, S5, S7 and S12 to S14; the first two landed the rest. S8 stays deferred. S13 changes the `exports` map in `package.json`, which is what npm users can import, so its merge waits for the owner's yes (see Order).
 
 **Run:** merges on its own · report as a file · deadline 15h
 
