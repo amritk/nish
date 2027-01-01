@@ -16,5 +16,5 @@ int16_t chars_int16(int16_t s);
 char chars_plain(char c);
 bool chars_not(bool b);
 int chars_sum(const struct sample *s);
-void chars_store(signed char *a, short *b, char *c);
+void chars_store(signed char *_Nullable a, short *b, char *c);
 int chars_flags(bool *flags);
