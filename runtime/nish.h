@@ -574,11 +574,11 @@ void nish_array_grow(nish_array *a, uint64_t elem_size);
  *
  * `rk` is a `u64[]` of `8 * (rounds + 1)` words, the length the bitsliced
  * schedule has. On this path it holds, in bytes: the FIPS 197 schedule in
- * [0, 16 * (rounds + 1)), round key r at 16 * r; H = E(K, 0^128), H^2, H^3 and
- * H^4 at [240, 304), each as two u64s, low then high, of the block read
- * big-endian; at [304, 368) each power's halves XORed together, twice over;
- * and zero everywhere else. A process makes and uses every key under one
- * answer of `nish_aes_hw`, so one array never meets both layouts. */
+ * [0, 16 * (rounds + 1)), round key r at 16 * r; H = E(K, 0^128) and its powers
+ * to H^8 at [240, 368), each times x in GCM's field and as two u64s, low then
+ * high, of the block read big-endian; and zero everywhere else. A process makes
+ * and uses every key under one answer of `nish_aes_hw`, so one array never
+ * meets both layouts. */
 /* 1 when this process runs the kernels, 0 when it runs the bitsliced Nish
    code. Resolved on the first call and fixed from then on: `NISH_AES=soft`
    pins 0; unset, `hw` or any other value is the best this machine has, read

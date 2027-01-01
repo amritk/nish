@@ -862,8 +862,14 @@ const RUNTIME_SIMD_TEXT_BUDGET = 2560
  * vector and caller-saved general registers as each kernel tail-calls it, and GHASH
  * packs its middle operands to end a spill (1,155). Inlined into the four kernels
  * the clear measured 2,977. The row is in docs/wp7-runtime.md.
+ *
+ * Measured **2,314 bytes** on 2027-01-01 with the same clang, after GHASH went from
+ * four blocks to eight for each reduction: the powers of H carry one more x, so the
+ * reduction is two carry-less multiplies in place of some thirty shifts, and one
+ * function absorbs a group of any size (GHASH 852, the key schedule 503). The
+ * ceiling comes down with it.
  */
-const RUNTIME_AES_TEXT_BUDGET = 2816
+const RUNTIME_AES_TEXT_BUDGET = 2560
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-sha256.c`
  * -- the SHA-256 block on the CPU's SHA instructions: `nish_sha256_hw`, its CPU

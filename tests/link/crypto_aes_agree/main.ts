@@ -22,7 +22,7 @@
 //   opened, the ones built for a J0 whose 32-bit counter wraps among them;
 // - a seeded corpus: keys of 16 and 32 bytes, IVs of 12 bytes and of 1, 8, 16,
 //   60 and random lengths, AADs of 0 to 47 bytes and, in one case of five,
-//   of up to 400 (past the GHASH kernel's four-block groups, so the state it
+//   of up to 400 (past the GHASH kernel's eight-block groups, so the state it
 //   hands from a long AAD to the ciphertext is the aggregated one), and
 //   plaintexts of every length from 0 to 64 and random lengths up to 4,096,
 //   each sealed, opened and opened again with one bit flipped, plus
