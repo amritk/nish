@@ -8,6 +8,15 @@ import { emitPanicTail } from "../../codegen/builtins"
 import { paramValue } from "../../codegen/ir"
 import { FunctionSig } from "../../checker/program"
 
+/** Bits of address below a stored tag on a 64-bit target: no user address of x86_64 or aarch64 reaches bit 48. */
+const TAG_SHIFT: i32 = 48
+/** The mask `llvm.ptrmask` keeps the address with: 2^48 - 1. */
+const ADDRESS_MASK: string = "281474976710655"
+/** wasm32 has no address bits to spare above, so its tag sits in the three that an 8-byte aligned object leaves 0. */
+const WASM_TAG_MASK: i32 = 7
+
+const MISPLACED_MESSAGE: string = "an object stored as a `Dyn` has an address its tag would overlap"
+
 /** The message a debug build panics with when a tag is outside its dispatcher's set. */
 const outsideSetMessage = (shown: string): string => `a \`${shown}\` holds a class outside its place's set`
 
@@ -45,6 +54,81 @@ export const emitDynConversion = (emitter: Emitter, value: string, from: i32, to
 /** The tag of the `Dyn<I>` value `value` of type `type`, which a dispatcher and `===` read. */
 export const emitDynTag = (emitter: Emitter, value: string, type: i32): string =>
   emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${value}, 0`)
+
+/** The debug profile's check before a tag is joined to `raw`: the bits it takes are 0 in the address. */
+const emitAddressCheck = (emitter: Emitter, raw: string): void => {
+  const fn = emitter.fn
+  const wasm = emitter.pointerBytes() === 4
+  const word = wasm ? "i32" : "i64"
+  const address = fn.emitValue(`ptrtoint i8* ${raw} to ${word}`)
+  const taken = wasm
+    ? fn.emitValue(`and i32 ${address}, ${WASM_TAG_MASK}`)
+    : fn.emitValue(`lshr i64 ${address}, ${TAG_SHIFT}`)
+  const clear = fn.emitValue(`icmp eq ${word} ${taken}, 0`)
+  const fail = fn.newBlock("dyn.misplaced")
+  const ok = fn.newBlock("dyn.placed")
+  fn.emit(`br i1 ${clear}, label %${ok.label}, label %${fail.label}`)
+  fn.placeBlock(fail)
+  emitPanicTail(emitter, emitter.stringConstant(MISPLACED_MESSAGE))
+  fn.placeBlock(ok)
+}
+
+/**
+ * The one word a `Dyn<I>` is in memory (docs/wp60-dyn-dispatch.md §2.3), made
+ * from its register form `value`: the object's address with the tag above it
+ * (below it on wasm32). A `getelementptr` without `inbounds` adds the tag, so
+ * the word keeps the object's provenance. A set of one is tagged 1 like any
+ * other, so the word reads the same whatever the program's set is.
+ */
+export const emitDynWord = (emitter: Emitter, value: string, type: i32): string => {
+  const { table, fn } = emitter
+  const iface = table.dynInterface(type)
+  const sole = table.dynSole(iface)
+  const object = sole >= 0 ? value : fn.emitValue(`extractvalue ${emitter.llvm(type)} ${value}, 1`)
+  const raw = fn.emitValue(`bitcast ${emitter.llvm(sole >= 0 ? sole : iface)} ${object} to i8*`)
+  if (emitter.opts.profile === "debug") {
+    emitAddressCheck(emitter, raw)
+  }
+  const tag = sole >= 0 ? "1" : emitDynTag(emitter, value, type)
+  if (emitter.pointerBytes() === 4) {
+    return fn.emitValue(`getelementptr i8, i8* ${raw}, i32 ${tag}`)
+  }
+  const wide = fn.emitValue(`zext i32 ${tag} to i64`)
+  const high = fn.emitValue(`shl i64 ${wide}, ${TAG_SHIFT}`)
+  return fn.emitValue(`getelementptr i8, i8* ${raw}, i64 ${high}`)
+}
+
+/**
+ * The register form of the stored word `word`. `llvm.ptrmask` takes the tag
+ * off and keeps the provenance, which an `and` between `ptrtoint` and
+ * `inttoptr` would lose.
+ */
+export const emitDynUnword = (emitter: Emitter, word: string, type: i32): string => {
+  const { table, fn } = emitter
+  const iface = table.dynInterface(type)
+  const sole = table.dynSole(iface)
+  const wasm = emitter.pointerBytes() === 4
+  const int = wasm ? "i32" : "i64"
+  emitter.declare(`declare i8* @llvm.ptrmask.p0i8.${int}(i8*, ${int})`)
+  const raw = fn.emitValue(
+    `call i8* @llvm.ptrmask.p0i8.${int}(i8* ${word}, ${int} ${wasm ? `${-1 - WASM_TAG_MASK}` : ADDRESS_MASK})`
+  )
+  const object = fn.emitValue(`bitcast i8* ${raw} to ${emitter.llvm(sole >= 0 ? sole : iface)}`)
+  if (sole >= 0) {
+    return object
+  }
+  const bits = fn.emitValue(`ptrtoint i8* ${word} to ${int}`)
+  let tag = ""
+  if (wasm) {
+    tag = fn.emitValue(`and i32 ${bits}, ${WASM_TAG_MASK}`)
+  } else {
+    const high = fn.emitValue(`lshr i64 ${bits}, ${TAG_SHIFT}`)
+    tag = fn.emitValue(`trunc i64 ${high} to i32`)
+  }
+  const ty = emitter.llvm(type)
+  const tagged = fn.emitValue(`insertvalue ${ty} undef, i32 ${tag}, 0`)
+  return fn.emitValue(`insertvalue ${ty} ${tagged}, ${emitter.llvm(iface)} ${object}, 1`)
+}
 
 /**
  * `a === b` on two `Dyn<I>`: one object, so the pointers and the tags must

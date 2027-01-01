@@ -7,7 +7,7 @@ import {
   indexMessage as secretIndexMessage,
   namesSecret,
 } from "../features/secret/secret"
-import { rejectStored } from "../features/dyn/refuse"
+import { rejectStoredMask } from "../features/simd/simd"
 import { rejectForeignPointer, rejectLayoutElement, resolveType, typedArrayElement } from "./annotations"
 import { checkBuiltinArity, isArgvExpression, requireStatementPosition } from "./builtins"
 import { CheckContext } from "./context"
@@ -117,7 +117,7 @@ export const checkArrayLiteral = (ctx: CheckContext, expr: Node, scope: Scope, w
       ctx.error(element, "Array elements cannot be void")
       continue
     }
-    if (rejectStored(ctx, type, "an array element", element)) {
+    if (rejectStoredMask(ctx, type, "an array element", element)) {
       continue
     }
     if (rejectLayoutElement(ctx, type, element)) {
@@ -1290,7 +1290,7 @@ export const checkNewArray = (ctx: CheckContext, expr: Node, name: string, scope
     if (rejectForeignPointer(ctx, elem, "an array element", typeArgs.children[0])) {
       return T_ERROR
     }
-    if (rejectStored(ctx, elem, "an array element", typeArgs.children[0])) {
+    if (rejectStoredMask(ctx, elem, "an array element", typeArgs.children[0])) {
       return T_ERROR
     }
     if (rejectLayoutElement(ctx, elem, typeArgs.children[0])) {

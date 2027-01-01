@@ -419,6 +419,44 @@ export class DebugInfo {
     return ref
   }
 
+  /** The type a field, an array slot or a `Result` arm is described as: `typeRef`, except for a `Dyn`. */
+  storedRef(type: i32): string {
+    return this.table.isDyn(type) ? this.dynWord(type) : this.typeRef(type)
+  }
+
+  /**
+   * WP60 §5.3: a stored `Dyn<I>` is one word, its tag in bits of the address no
+   * object uses (`src/features/dyn/emit.ts`), so its two members are bit-fields:
+   * the tag above bit 48, or in the low 3 bits on wasm32. `object` is the
+   * address, or on wasm32 its high 29 bits: an integer, because DWARF has no
+   * pointer narrower than the target's.
+   */
+  dynWord(type: i32): string {
+    const key = `${this.table.mangle(type)}.word`
+    const known = this.typeKeys.get(key, -1)
+    if (known >= 0) {
+      return this.typeRefs[known]
+    }
+    const wide = this.pointerBits === 64
+    const ref = this.module.reserveMetadata()
+    const tag = this.wordBits("tag", ref, T_U32, wide ? 8 : 3, wide ? 48 : 0)
+    const object = this.wordBits("object", ref, wide ? T_U64 : T_U32, wide ? 48 : 29, wide ? 0 : 3)
+    const elements = this.module.addMetadata(`!{${tag}, ${object}}`)
+    this.module.setMetadata(
+      ref,
+      `distinct !DICompositeType(tag: DW_TAG_structure_type, name: ${quote(`${this.table.typeName(type)} word`)}, file: ${this.file}, size: ${this.pointerBits}, elements: ${elements})`
+    )
+    this.setTypeRef(key, ref)
+    return ref
+  }
+
+  /** One bit-field member of a `dynWord`. */
+  wordBits(name: string, scope: string, type: i32, bits: i32, at: i32): string {
+    return this.module.addMetadata(
+      `!DIDerivedType(tag: DW_TAG_member, name: ${quote(name)}, scope: ${scope}, baseType: ${this.typeRef(type)}, size: ${bits}, offset: ${at}, flags: DIFlagBitField, extraData: i64 0)`
+    )
+  }
+
   /** The `DICompositeType` of `info` itself, not a pointer to it: a layout embedded by value. */
   byValue(info: StructInfo): string {
     this.typeRef(info.type)
@@ -538,7 +576,7 @@ export class DebugInfo {
         members.push(this.member(f.name, ref, this.linkType(f.type), 32, f.offset * 8, file, line))
         continue
       }
-      const base = this.typeRef(f.type)
+      const base = this.storedRef(f.type)
       if (f.bitWidth >= 0) {
         members.push(this.bitMember(f.name, ref, base, f, file, line))
         continue
@@ -630,7 +668,7 @@ export class DebugInfo {
     const ref = this.module.reserveMetadata()
     const members: string[] = []
     members.push(this.member("len", ref, this.typeRef(T_I64), 64, 0, "", 0))
-    members.push(this.member("data", ref, this.pointerTo(this.typeRef(elem)), this.pointerBits, 64, "", 0))
+    members.push(this.member("data", ref, this.pointerTo(this.storedRef(elem)), this.pointerBits, 64, "", 0))
     const elements = this.module.addMetadata(`!{${members.join(", ")}}`)
     this.module.setMetadata(
       ref,
@@ -646,7 +684,7 @@ export class DebugInfo {
     const members: string[] = []
     members.push(this.member("len", ref, long, 64, 0, "", 0))
     members.push(this.member("cap", ref, long, 64, 64, "", 0))
-    members.push(this.member("data", ref, this.pointerTo(this.typeRef(elem)), this.pointerBits, 128, "", 0))
+    members.push(this.member("data", ref, this.pointerTo(this.storedRef(elem)), this.pointerBits, 128, "", 0))
     const elements = this.module.addMetadata(`!{${members.join(", ")}}`)
     this.module.setMetadata(
       ref,
@@ -707,7 +745,7 @@ export class DebugInfo {
     const members: string[] = []
     let i = 0
     while (i < names.length) {
-      const base = this.typeRef(types[i])
+      const base = this.storedRef(types[i])
       members.push(this.member(names[i], ref, base, this.memberBits(types[i]), offsets[i] * 8, "", 0))
       i = i + 1
     }

@@ -54,5 +54,39 @@
     "reg2_hand",
     "reg2_handcopy",
     "reg2_dyn"
+  ],
+  "array_same": [
+    "s3_array_same_k2_hand",
+    "s3_array_same_k2_handcopy",
+    "s3_array_same_k2_dyn",
+    "s3_array_same_k4_hand",
+    "s3_array_same_k4_handcopy",
+    "s3_array_same_k4_dyn",
+    "s3_array_same_k8_hand",
+    "s3_array_same_k8_handcopy",
+    "s3_array_same_k8_dyn",
+    "s3_array_same_k13_hand",
+    "s3_array_same_k13_handcopy",
+    "s3_array_same_k13_dyn",
+    "s3_array_same_k16_hand",
+    "s3_array_same_k16_handcopy",
+    "s3_array_same_k16_dyn"
+  ],
+  "array_periodic": [
+    "s3_array_periodic_k2_hand",
+    "s3_array_periodic_k2_handcopy",
+    "s3_array_periodic_k2_dyn",
+    "s3_array_periodic_k4_hand",
+    "s3_array_periodic_k4_handcopy",
+    "s3_array_periodic_k4_dyn",
+    "s3_array_periodic_k8_hand",
+    "s3_array_periodic_k8_handcopy",
+    "s3_array_periodic_k8_dyn",
+    "s3_array_periodic_k13_hand",
+    "s3_array_periodic_k13_handcopy",
+    "s3_array_periodic_k13_dyn",
+    "s3_array_periodic_k16_hand",
+    "s3_array_periodic_k16_handcopy",
+    "s3_array_periodic_k16_dyn"
   ]
 }

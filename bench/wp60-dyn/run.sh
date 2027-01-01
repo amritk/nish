@@ -1,6 +1,7 @@
 #!/bin/bash
-# WP60 stage 2's gate: note §3.6's programs on `Dyn<Base>` with K real classes,
-# against the hand program, in interleaved rounds.
+# WP60's gate: note §3.6's programs on `Dyn<Base>` with K real classes, and
+# stage 3's on a `Dyn<Base>[]`, against the hand program, in interleaved rounds;
+# then the peak memory of a pool of them (rss.py).
 #
 #   bench/wp60-dyn/run.sh [--compiler <nish>] [--base <nish>] [--rounds N] [--cpu <n>]
 #     --compiler <nish>  builds the dyn side (default build/nish)
@@ -9,9 +10,11 @@
 #     --rounds N         interleaved rounds (default 5)
 #     --cpu <n>          pin every run to CPU n with taskset
 #   SERIAL=<calls> and REG_CALLS=<calls> shorten the loops for a smoke run.
+#   FORM=thin builds the array programs over a union's classes instead: a thin
+#   pointer to an object that holds its own tag, which needs no stored word.
 #
-# Prints the table bench.py writes and exits as it does: 0 when every case is
-# inside its band or below it, 3 when one misses, 1 on a checksum mismatch.
+# Prints the tables of bench.py and rss.py, and exits with the first status that
+# is not 0: 3 when a case misses the gate, 1 on a checksum mismatch.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -40,4 +43,7 @@ done
 echo "built with $compiler (dyn) and $base (hand)"
 grep -m1 'model name' /proc/cpuinfo || true
 cd "$out"
-BENCH_CPU="$cpu" python3 "$here/bench.py" "$out/bin" "$here/groups.json" "$rounds"
+status=""
+BENCH_CPU="$cpu" python3 "$here/bench.py" "$out/bin" "$here/groups.json" "$rounds" || status=$?
+python3 "$here/rss.py" "$out/bin" || { rss=$?; status=${status:-$rss}; }
+exit "${status:-0}"

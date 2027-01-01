@@ -15,7 +15,7 @@
 // context is one argument that is already being threaded.
 
 import { containerMessage as secretContainerMessage } from "../features/secret/secret"
-import { simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
+import { rejectStoredMask, simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
 import { rejectStored } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
@@ -177,7 +177,7 @@ const elementType = (node: Node, ctx: CheckContext): i32 => {
   if (rejectForeignPointer(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
-  if (rejectStored(ctx, elem, "an array element", node)) {
+  if (rejectStoredMask(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
   if (rejectLayoutElement(ctx, elem, node)) {
