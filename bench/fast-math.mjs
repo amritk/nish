@@ -242,12 +242,6 @@ const parallel = (name) =>
     { name: `${name}/seq`, argv: ["seq"] },
     { name: `${name}/par`, argv: ["par"], threads: true },
   ])
-const mapAt = (size) => ({
-  name: `map-presize-${size}`,
-  file: "map-presize.ts",
-  size,
-  rows: ["grow", "reserve"].map((v) => ({ name: `map-presize-${size}/${v}`, argv: ["time", v] })),
-})
 
 /** The float programs the plan names: what the bar's 10% is read from. */
 const FLOAT_PROGRAMS = [
@@ -273,8 +267,6 @@ const FLOAT_PROGRAMS = [
 /** What `bench/run.mjs` times besides, and the rewrite changes. AWFY's seven share one binary. */
 const OTHER_TIMED = [
   parallel("par-compute"),
-  mapAt(65536),
-  mapAt(1048576),
   {
     name: "awfy",
     file: "awfy/main.ts",
@@ -300,25 +292,9 @@ const UNCHANGED = [
   ...["par-alloc", "par-json-lines", "par-short", "par-regions", "par-histogram", "par-histogram-atomic"],
   ...["par-heavy", "par-heavy-fold", "par-heavy4", "par-scale", "par-single"],
   ...["map-proto-ordered", "map-proto-ordered-fp", "map-proto-ordered-fp32", "map-proto-unordered"],
-  ...["map-wordcount", "map-vs-stringmap"],
+  ...["map-wordcount", "map-presize", "map-vs-stringmap"],
   ...["aead", "hash", "curves", "handshake", "x509", "kem", "mldsa"].map((f) => `crypto/${f}/main`),
 ]
-
-/** The source of `program`, with the number on its `bench:n` line replaced when it asks for a size. */
-const sourceOf = (program, dir) => {
-  const file = path.join(benchDir, program.file)
-  if (program.size === undefined) {
-    return path.relative(root, file)
-  }
-  const text = fs.readFileSync(file, "utf8")
-  const sized = text.replace(/^(.*?= )\d+(.*\/\/ bench:n.*)$/m, `$1${program.size}$2`)
-  if (!sized.includes(`= ${program.size}`)) {
-    fail(`${program.file} has no bench:n line to set`)
-  }
-  const copy = path.join(dir, program.file)
-  fs.writeFileSync(copy, sized)
-  return path.relative(root, copy)
-}
 
 // ---- Timing -------------------------------------------------------------------------
 
@@ -327,7 +303,7 @@ const buildProgram = async (nish, program, level, cc, set) => {
   const dir = freshDir(level, program.name, set ?? "strict")
   const exe = path.join(dir, program.name)
   const args = [
-    sourceOf(program, dir),
+    `bench/${program.file}`,
     ...sidecarArgs(program.file),
     "-o",
     `${path.join(dir, "ir")}${path.sep}`,
