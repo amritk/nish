@@ -13818,8 +13818,8 @@ also free the builders its callee left, and the key does not list those calls.
 - Under Node, and in `--emit-ts` output, a builder is a list of parts that
   `toString()` joins, and `length` still counts UTF-8 bytes. The one
   difference is `appendBytes` with bytes that are not UTF-8, such as a range
-  that cuts a character in two: there each broken sequence reads back as U+FFFD,
-  where native code keeps the bytes as they are. `length` is the same in both.
+  that cuts a character in two: there each broken sequence reads back, and is
+  written to a file, as U+FFFD, where native code keeps the bytes as they are. `length` is the same in both.
 
 ### `process`
 

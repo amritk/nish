@@ -1033,7 +1033,8 @@ the text appended.
 
 The builder's text added at the end of the file, created at 0644 when
 missing, out of the builder's own block. With `clear()` after it, a large
-file is written a part at a time. It answers as the string form does.
+file is written a part at a time. It answers as the string form does, and
+under Node it writes `text.toString()`, as `writeFileSync` of a builder does.
 Capability: fs.write.
 
 ```ts
@@ -5486,8 +5487,8 @@ The file's contents replaced by the builder's, created at 0644 when missing:
 the bytes go out of the builder's own block, so no string of them is built,
 and the builder keeps its text. It answers as the string form does, a
 symbolic link as the last component refused with `Err(40)` (ELOOP). Under
-Node the text is encoded from a string, so the file is the same but the
-memory is not. Capability: fs.write.
+Node it writes `text.toString()`, so more memory is held and an `appendBytes`
+range that is not whole UTF-8 is written as U+FFFD. Capability: fs.write.
 
 ```ts
 const writeFileSync: (

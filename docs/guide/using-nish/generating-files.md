@@ -351,10 +351,9 @@ Four things make it work:
   outside it, so an array of strings would need its own copy of `model.name`
   ([NL2610](../../reference/diagnostics/nl2xxx.md#nl2610)); a builder keeps
   bytes, not strings, and needs none.
-- `save` makes the text and writes it inside the region, because `enter` and
-  `enterWith` cannot answer a string
-  ([NL2611](../../reference/diagnostics/nl2xxx.md#nl2611)). It answers the error code.
-- `free` gives back the builder's bytes and the text together. Free
+- `save` writes the builder inside the region and answers the error code, so
+  nothing is copied out of the region.
+- `free` gives back the builder's bytes. Free
   each target as soon as it is written, not after the last one.
 
 `--explain-memory` lists one loop here, the one that makes the regions, because

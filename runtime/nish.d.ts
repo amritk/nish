@@ -1478,8 +1478,8 @@ declare function writeFileSync(path: string, data: string): Result<void, i32>;
  * the bytes go out of the builder's own block, so no string of them is built,
  * and the builder keeps its text. It answers as the string form does, a
  * symbolic link as the last component refused with `Err(40)` (ELOOP). Under
- * Node the text goes through a string first, so more memory is held and bytes
- * that are not whole UTF-8 text come out as U+FFFD. Capability: fs.write.
+ * Node it writes `text.toString()`, so more memory is held and an `appendBytes`
+ * range that is not whole UTF-8 is written as U+FFFD. Capability: fs.write.
  *
  * @param path the file to write.
  * @param text the builder whose text becomes its contents.
@@ -1539,7 +1539,8 @@ declare function appendFileSync(path: string, data: string): Result<void, i32>;
 /**
  * The builder's text added at the end of the file, created at 0644 when
  * missing, out of the builder's own block. With `clear()` after it, a large
- * file is written a part at a time. It answers as the string form does.
+ * file is written a part at a time. It answers as the string form does, and
+ * under Node it writes `text.toString()`, as `writeFileSync` of a builder does.
  * Capability: fs.write.
  *
  * @param path the file to extend.
@@ -3261,8 +3262,8 @@ declare module "nish:fs" {
    * the bytes go out of the builder's own block, so no string of them is built,
    * and the builder keeps its text. It answers as the string form does, a
    * symbolic link as the last component refused with `Err(40)` (ELOOP). Under
-   * Node the text goes through a string first, so more memory is held and bytes
-   * that are not whole UTF-8 text come out as U+FFFD. Capability: fs.write.
+   * Node it writes `text.toString()`, so more memory is held and an `appendBytes`
+   * range that is not whole UTF-8 is written as U+FFFD. Capability: fs.write.
    *
    * @param path the file to write.
    * @param text the builder whose text becomes its contents.
@@ -3309,7 +3310,8 @@ declare module "nish:fs" {
   /**
    * The builder's text added at the end of the file, created at 0644 when
    * missing, out of the builder's own block. With `clear()` after it, a large
-   * file is written a part at a time. It answers as the string form does.
+   * file is written a part at a time. It answers as the string form does, and
+   * under Node it writes `text.toString()`, as `writeFileSync` of a builder does.
    * Capability: fs.write.
    *
    * @param path the file to extend.
