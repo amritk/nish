@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: cd24e67423dbab46b2769c4d0827ba6cf05af3d88c2a2c087317ebedb3cf28cd
+// vector-contract-sha256: d7fe747811930b7078a632033cb32180282b5e8aadb93d7af5fb84517f0ff592
 
 import { Suite } from "nish/testing";
 import { HpackCursor, HpackHuffman, hpackDecodeInteger, hpackHuffmanDecode } from "nish/net/hpack";
@@ -37,9 +37,11 @@ const nibble = (c: number): i32 => {
  * Appendix C.1.1: 10 with a 5-bit prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  */
 const clause_INT_C11 = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 0, 1);
@@ -53,9 +55,11 @@ const clause_INT_C11 = (t: Suite): boolean => {
  * Appendix C.1.2: 1337 with a 5-bit prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  *
  * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
  *   Otherwise, all the bits of the prefix are set to 1, and the value,
@@ -77,9 +81,11 @@ const clause_INT_C12 = (t: Suite): boolean => {
  * Appendix C.1.3: 42 with an 8-bit prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  */
 const clause_INT_C13 = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("2a"), 0, 1);
@@ -93,9 +99,11 @@ const clause_INT_C13 = (t: Suite): boolean => {
  * the bits above the prefix are set and are not read
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  */
 const clause_INT_FLAGS = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("ea"), 0, 1);
@@ -109,9 +117,11 @@ const clause_INT_FLAGS = (t: Suite): boolean => {
  * 30, the largest integer a 5-bit prefix holds
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  */
 const clause_INT_BELOW_LIST = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("1e"), 0, 1);
@@ -125,9 +135,11 @@ const clause_INT_BELOW_LIST = (t: Suite): boolean => {
  * 31, the first integer with an octet after the prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  *
  * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
  *   Otherwise, all the bits of the prefix are set to 1, and the value,
@@ -149,9 +161,11 @@ const clause_INT_LIST = (t: Suite): boolean => {
  * 0 with a 1-bit prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  */
 const clause_INT_PREFIX_1 = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("00"), 0, 1);
@@ -165,9 +179,11 @@ const clause_INT_PREFIX_1 = (t: Suite): boolean => {
  * 1 with a 1-bit prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  *
  * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
  *   Otherwise, all the bits of the prefix are set to 1, and the value,
@@ -189,9 +205,11 @@ const clause_INT_PREFIX_1_LIST = (t: Suite): boolean => {
  * 254, the largest integer an 8-bit prefix holds
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  */
 const clause_INT_PREFIX_8 = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("fe"), 0, 1);
@@ -205,9 +223,11 @@ const clause_INT_PREFIX_8 = (t: Suite): boolean => {
  * 255 with an 8-bit prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  *
  * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
  *   Otherwise, all the bits of the prefix are set to 1, and the value,
@@ -229,9 +249,11 @@ const clause_INT_PREFIX_8_LIST = (t: Suite): boolean => {
  * 31 in one octet more than it needs
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  *
  * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
  *   Otherwise, all the bits of the prefix are set to 1, and the value,
@@ -253,9 +275,11 @@ const clause_INT_ZERO_OCTET = (t: Suite): boolean => {
  * 2^31-1, in five octets after the prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  *
  * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
  *   Otherwise, all the bits of the prefix are set to 1, and the value,
@@ -277,9 +301,11 @@ const clause_INT_MAX = (t: Suite): boolean => {
  * 31 in five octets after the prefix
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  *
  * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
  *   Otherwise, all the bits of the prefix are set to 1, and the value,
@@ -301,9 +327,11 @@ const clause_INT_FIVE_ZEROS = (t: Suite): boolean => {
  * 1337 in the middle of an array
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return the integer that starts at the first byte
  *   of the window, read with a prefix of prefixBits bits, for every integer
- *   of up to five octets after the prefix whose value is at most 2^31-1.
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
  *
  * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
  *   Otherwise, all the bits of the prefix are set to 1, and the value,
@@ -325,9 +353,10 @@ const clause_INT_WINDOW = (t: Suite): boolean => {
  * an empty array
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_EMPTY = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex(""), 0, 0);
@@ -341,9 +370,10 @@ const clause_INT_EMPTY = (t: Suite): boolean => {
  * a full prefix and nothing after it
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_PREFIX_ONLY = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("1f"), 0, 1);
@@ -357,9 +387,10 @@ const clause_INT_PREFIX_ONLY = (t: Suite): boolean => {
  * an octet with its continuation flag set is the last
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_CUT = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("1f9a"), 0, 2);
@@ -373,9 +404,10 @@ const clause_INT_CUT = (t: Suite): boolean => {
  * the window ends before the integer and the array does not
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_WINDOW_CUT = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("1f9a0a"), 0, 2);
@@ -389,9 +421,10 @@ const clause_INT_WINDOW_CUT = (t: Suite): boolean => {
  * an empty window in an array that holds an integer
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_WINDOW_EMPTY = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 0, 0);
@@ -405,9 +438,10 @@ const clause_INT_WINDOW_EMPTY = (t: Suite): boolean => {
  * an empty window at the end of the array
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_WINDOW_AT_END = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 1, 0);
@@ -421,9 +455,10 @@ const clause_INT_WINDOW_AT_END = (t: Suite): boolean => {
  * a window that starts below 0
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_WINDOW_NEGATIVE = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), (-1), 1);
@@ -437,9 +472,10 @@ const clause_INT_WINDOW_NEGATIVE = (t: Suite): boolean => {
  * a window of a negative length
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_WINDOW_LENGTH = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 0, (-1));
@@ -453,9 +489,10 @@ const clause_INT_WINDOW_LENGTH = (t: Suite): boolean => {
  * a window one byte past the array
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
- *   hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window
- *   ends before the integer does, when it is empty, and when it is not
- *   inside the array.
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
  */
 const clause_INT_WINDOW_PAST = (t: Suite): boolean => {
   const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 0, 2);
@@ -466,12 +503,31 @@ const clause_INT_WINDOW_PAST = (t: Suite): boolean => {
 };
 
 /**
+ * a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array
+ *
+ * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
+ */
+const clause_INT_WINDOW_LONG = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f9a0a"), 1, 2147483647);
+  if (obj_c === null) {
+    return t.fail("[INT-WINDOW-LONG] a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-WINDOW-LONG] a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 5), -1);
+};
+
+/**
  * 2^32+30, above 2^31-1
  *
  * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
  *   value above 2^31-1, and when the fifth octet after the prefix still has
- *   its continuation flag set, even if the octets after it add nothing.
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
  *
  * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
  *   Integer encodings that exceed implementation limits -- in value or octet
@@ -489,9 +545,11 @@ const clause_INT_LARGE = (t: Suite): boolean => {
  * 2^31, one above the largest integer
  *
  * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
  *   value above 2^31-1, and when the fifth octet after the prefix still has
- *   its continuation flag set, even if the octets after it add nothing.
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
  *
  * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
  *   Integer encodings that exceed implementation limits -- in value or octet
@@ -509,9 +567,11 @@ const clause_INT_PAST_MAX = (t: Suite): boolean => {
  * five octets after the prefix, every bit set
  *
  * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
  *   value above 2^31-1, and when the fifth octet after the prefix still has
- *   its continuation flag set, even if the octets after it add nothing.
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
  *
  * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
  *   Integer encodings that exceed implementation limits -- in value or octet
@@ -529,9 +589,11 @@ const clause_INT_FLAG_RUN = (t: Suite): boolean => {
  * 31 in six octets after the prefix
  *
  * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
  *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
  *   value above 2^31-1, and when the fifth octet after the prefix still has
- *   its continuation flag set, even if the octets after it add nothing.
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
  *
  * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
  *   Integer encodings that exceed implementation limits -- in value or octet
@@ -550,7 +612,7 @@ const clause_INT_ZERO_RUN = (t: Suite): boolean => {
  *
  * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
  *   hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits
- *   is outside 1 to 8.
+ *   is outside 1 to 8, whatever the window is.
  *
  * R-PREFIX-SIZE — RFC 7541 §5.1, DEFINITION:
  *   The prefix size, N, is always between 1 and 8 bits.
@@ -568,7 +630,7 @@ const clause_INT_PREFIX_0 = (t: Suite): boolean => {
  *
  * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
  *   hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits
- *   is outside 1 to 8.
+ *   is outside 1 to 8, whatever the window is.
  *
  * R-PREFIX-SIZE — RFC 7541 §5.1, DEFINITION:
  *   The prefix size, N, is always between 1 and 8 bits.
@@ -586,7 +648,7 @@ const clause_INT_PREFIX_9 = (t: Suite): boolean => {
  *
  * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
  *   hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits
- *   is outside 1 to 8.
+ *   is outside 1 to 8, whatever the window is.
  *
  * R-PREFIX-SIZE — RFC 7541 §5.1, DEFINITION:
  *   The prefix size, N, is always between 1 and 8 bits.
@@ -603,9 +665,9 @@ const clause_INT_PREFIX_FIRST = (t: Suite): boolean => {
  * Appendix C.4.1: www.example.com
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -627,9 +689,9 @@ const clause_HUF_C41 = (t: Suite): boolean => {
  * Appendix C.4.2: no-cache
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -651,9 +713,9 @@ const clause_HUF_C42 = (t: Suite): boolean => {
  * Appendix C.4.3: custom-key
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -675,9 +737,9 @@ const clause_HUF_C43_NAME = (t: Suite): boolean => {
  * Appendix C.4.3: custom-value
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -699,9 +761,9 @@ const clause_HUF_C43_VALUE = (t: Suite): boolean => {
  * no octets are the empty string
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  */
 const clause_HUF_EMPTY = (t: Suite): boolean => {
   const obj_h: HpackHuffman | null = new HpackHuffman();
@@ -715,9 +777,9 @@ const clause_HUF_EMPTY = (t: Suite): boolean => {
  * eight 5-bit codes end on an octet and need no padding
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -735,9 +797,9 @@ const clause_HUF_NO_PADDING = (t: Suite): boolean => {
  * the lowest 6-bit code, then two 5-bit codes, and no padding
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -755,9 +817,9 @@ const clause_HUF_SIX_BITS = (t: Suite): boolean => {
  * five 5-bit codes, then a 7-bit code in the last 7 bits, and no padding
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -775,9 +837,9 @@ const clause_HUF_SEVEN_BITS = (t: Suite): boolean => {
  * five 5-bit codes and the longest padding, 7 ones
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -799,9 +861,9 @@ const clause_HUF_PADDING_7 = (t: Suite): boolean => {
  * the lowest code of each length of Appendix B, shortest first
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -823,9 +885,9 @@ const clause_HUF_FIRST_CODES = (t: Suite): boolean => {
  * the highest code of each length of Appendix B but the EOS symbol's, shortest first
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -847,9 +909,9 @@ const clause_HUF_LAST_CODES = (t: Suite): boolean => {
  * no-cache in the middle of an array, and ones after it that are not its padding
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
- *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
- *   codes of Appendix B, none of them the EOS symbol's, followed by at most
- *   7 bits that are all ones.
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
  *
  * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
  *   The encoded data is the bitwise concatenation of the codes corresponding
@@ -871,8 +933,9 @@ const clause_HUF_WINDOW = (t: Suite): boolean => {
  * a padding of 8 ones
  *
  * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
- *   hpackHuffmanDecode MUST return -4, HPACK_ERR_HUFFMAN_PADDING, for a
- *   padding longer than 7 bits or not all ones.
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
  *
  * R-PADDING-LONG — RFC 7541 §5.2, MUST:
  *   A padding strictly longer than 7 bits MUST be treated as a decoding
@@ -890,8 +953,9 @@ const clause_HUF_PADDING_8 = (t: Suite): boolean => {
  * a padding of 16 ones
  *
  * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
- *   hpackHuffmanDecode MUST return -4, HPACK_ERR_HUFFMAN_PADDING, for a
- *   padding longer than 7 bits or not all ones.
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
  *
  * R-PADDING-LONG — RFC 7541 §5.2, MUST:
  *   A padding strictly longer than 7 bits MUST be treated as a decoding
@@ -909,8 +973,9 @@ const clause_HUF_PADDING_16 = (t: Suite): boolean => {
  * a padding of 24 ones
  *
  * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
- *   hpackHuffmanDecode MUST return -4, HPACK_ERR_HUFFMAN_PADDING, for a
- *   padding longer than 7 bits or not all ones.
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
  *
  * R-PADDING-LONG — RFC 7541 §5.2, MUST:
  *   A padding strictly longer than 7 bits MUST be treated as a decoding
@@ -928,8 +993,9 @@ const clause_HUF_PADDING_24 = (t: Suite): boolean => {
  * a 5-bit code and a padding of zeros
  *
  * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
- *   hpackHuffmanDecode MUST return -4, HPACK_ERR_HUFFMAN_PADDING, for a
- *   padding longer than 7 bits or not all ones.
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
  *
  * R-PADDING-EOS — RFC 7541 §5.2, MUST:
  *   A padding not corresponding to the most significant bits of the code for
@@ -947,8 +1013,9 @@ const clause_HUF_PADDING_ZEROS = (t: Suite): boolean => {
  * a 5-bit code and a padding whose last bit is 0
  *
  * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
- *   hpackHuffmanDecode MUST return -4, HPACK_ERR_HUFFMAN_PADDING, for a
- *   padding longer than 7 bits or not all ones.
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
  *
  * R-PADDING-EOS — RFC 7541 §5.2, MUST:
  *   A padding not corresponding to the most significant bits of the code for
@@ -966,8 +1033,9 @@ const clause_HUF_PADDING_ZERO_LAST = (t: Suite): boolean => {
  * the EOS symbol and two zero bits
  *
  * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
- *   hpackHuffmanDecode MUST return -5, HPACK_ERR_HUFFMAN_EOS, for a string
- *   that holds the EOS symbol.
+ *   With a window inside the array, hpackHuffmanDecode MUST return -5,
+ *   HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever
+ *   follows it.
  *
  * R-EOS — RFC 7541 §5.2, MUST:
  *   A Huffman-encoded string literal containing the EOS symbol MUST be
@@ -985,8 +1053,9 @@ const clause_HUF_EOS = (t: Suite): boolean => {
  * the EOS symbol and two ones
  *
  * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
- *   hpackHuffmanDecode MUST return -5, HPACK_ERR_HUFFMAN_EOS, for a string
- *   that holds the EOS symbol.
+ *   With a window inside the array, hpackHuffmanDecode MUST return -5,
+ *   HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever
+ *   follows it.
  *
  * R-EOS — RFC 7541 §5.2, MUST:
  *   A Huffman-encoded string literal containing the EOS symbol MUST be
@@ -1004,8 +1073,9 @@ const clause_HUF_EOS_ONES = (t: Suite): boolean => {
  * the EOS symbol after a 5-bit code
  *
  * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
- *   hpackHuffmanDecode MUST return -5, HPACK_ERR_HUFFMAN_EOS, for a string
- *   that holds the EOS symbol.
+ *   With a window inside the array, hpackHuffmanDecode MUST return -5,
+ *   HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever
+ *   follows it.
  *
  * R-EOS — RFC 7541 §5.2, MUST:
  *   A Huffman-encoded string literal containing the EOS symbol MUST be
@@ -1079,6 +1149,21 @@ const clause_HUF_WINDOW_PAST = (t: Suite): boolean => {
   return t.eqI32("[HUF-WINDOW-PAST] a window one byte past the array (R-HUFFMAN-WINDOW)", hpackHuffmanDecode(obj_h, unhex("a8eb10649cbf"), 1, 6, unhex("")), -10);
 };
 
+/**
+ * a window whose end is above 2^31-1
+ *
+ * R-HUFFMAN-WINDOW — rfc7541-hpack-decode §6, MUST:
+ *   hpackHuffmanDecode MUST return -10, HPACK_ERR_WINDOW, when the window is
+ *   not inside the array.
+ */
+const clause_HUF_WINDOW_LONG = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-WINDOW-LONG] a window whose end is above 2^31-1 (R-HUFFMAN-WINDOW)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-WINDOW-LONG] a window whose end is above 2^31-1 (R-HUFFMAN-WINDOW)", hpackHuffmanDecode(obj_h, unhex("a8eb10649cbf"), 1, 2147483647, unhex("")), -10);
+};
+
 export const main = (): i32 => {
   const t: Suite = new Suite("rfc7541-hpack-decode");
   let ran: string = "";
@@ -1105,6 +1190,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_INT_WINDOW_NEGATIVE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_LENGTH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_PAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_WINDOW_LONG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_LARGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PAST_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_FLAG_RUN(t) ? "1" : "0"}`;
@@ -1136,6 +1222,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_HUF_WINDOW_LENGTH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_WINDOW_START(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_WINDOW_PAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_WINDOW_LONG(t) ? "1" : "0"}`;
   const code: i32 = t.done();
   const argv: string[] = process.argv;
   const nonce: string = 1 < argv.length ? argv[1] : "-";

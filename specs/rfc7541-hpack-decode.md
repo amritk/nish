@@ -62,10 +62,11 @@ nothing, and ends with the array the octets are appended to, which starts empty.
 > {{Section 5.1 of RFC7541}}
 {: #R-INTEGER-VALUE gi="blockquote"}
 
-hpackDecodeInteger MUST return the integer that starts at the first byte of the
-window, read with a prefix of prefixBits bits, for every integer of up to five
-octets after the prefix whose value is at most 2^31-1. It does not read the
-bits above the prefix or the bytes after the integer.
+With a prefixBits of 1 to 8 and a window inside the array, hpackDecodeInteger
+MUST return the integer that starts at the first byte of the window, read with a
+prefix of prefixBits bits, for every integer that ends inside the window, has up
+to five octets after the prefix and is at most 2^31-1. It does not read the bits
+above the prefix or the bytes after the integer.
 {: #R-INTEGER}
 
 # Refused Integers {#refused-integers}
@@ -78,17 +79,20 @@ bits above the prefix or the bytes after the integer.
 > {{Section 5.1 of RFC7541}}
 {: #R-INTEGER-LIMITS gi="blockquote"}
 
-hpackDecodeInteger MUST return -1, HPACK\_ERR\_TRUNCATED, when the window ends
-before the integer does, when it is empty, and when it is not inside the array.
+With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+HPACK\_ERR\_TRUNCATED, when the window ends before the integer does with fewer
+than five octets after the prefix, when it is empty, and when it is not inside
+the array.
 {: #R-INTEGER-TRUNCATED}
 
-hpackDecodeInteger MUST return -2, HPACK\_ERR\_INTEGER\_OVERFLOW, for a value
-above 2^31-1, and when the fifth octet after the prefix still has its
-continuation flag set, even if the octets after it add nothing.
+With a prefixBits of 1 to 8 and a window inside the array, hpackDecodeInteger
+MUST return -2, HPACK\_ERR\_INTEGER\_OVERFLOW, for a value above 2^31-1, and when
+the fifth octet after the prefix still has its continuation flag set, whether or
+not the window ends there and even if the octets after it add nothing.
 {: #R-INTEGER-OVERFLOW}
 
 hpackDecodeInteger MUST return -11, HPACK\_ERR\_ARGUMENT, when prefixBits is
-outside 1 to 8.
+outside 1 to 8, whatever the window is.
 {: #R-INTEGER-ARGUMENT}
 
 The arrays the vectors give it are these, and an empty one, `""`:
@@ -114,9 +118,9 @@ small = 0a
 > {{Section 5.2 of RFC7541}}
 {: #R-HUFFMAN-PADDING gi="blockquote"}
 
-hpackHuffmanDecode MUST return 0, HPACK\_OK, when the window holds whole codes of
-Appendix B, none of them the EOS symbol's, followed by at most 7 bits that are
-all ones. An empty window is the empty string.
+hpackHuffmanDecode MUST return 0, HPACK\_OK, when the window is inside the array
+and holds whole codes of Appendix B, none of them the EOS symbol's, followed by
+at most 7 bits that are all ones. An empty window is the empty string.
 {: #R-HUFFMAN-OK}
 
 # Refused Strings {#refused-strings}
@@ -136,12 +140,13 @@ all ones. An empty window is the empty string.
 Appendix B gives the EOS symbol a code of thirty ones, so its most significant
 bits are all ones.
 
-hpackHuffmanDecode MUST return -4, HPACK\_ERR\_HUFFMAN\_PADDING, for a padding
-longer than 7 bits or not all ones.
+With a window inside the array, hpackHuffmanDecode MUST return -4,
+HPACK\_ERR\_HUFFMAN\_PADDING, for a string that does not hold the EOS
+symbol and whose padding is longer than 7 bits or not all ones.
 {: #R-HUFFMAN-PADDING-REFUSED}
 
-hpackHuffmanDecode MUST return -5, HPACK\_ERR\_HUFFMAN\_EOS, for a string that
-holds the EOS symbol.
+With a window inside the array, hpackHuffmanDecode MUST return -5,
+HPACK\_ERR\_HUFFMAN\_EOS, for a string that holds the EOS symbol, whatever follows it.
 {: #R-HUFFMAN-EOS-REFUSED}
 
 hpackHuffmanDecode MUST return -10, HPACK\_ERR\_WINDOW, when the window is not
@@ -165,8 +170,9 @@ no-cache = a8eb10649cbf
 
 # Out of Scope
 
-This contract tests the two functions above. Every other function and class of
-nish/net/hpack is declared out of scope below.
+This contract tests the two functions above. Its vectors make an HpackHuffman
+and an HpackCursor to call them with, and test nothing else of the two classes.
+Every other function and class of nish/net/hpack is declared out of scope below.
 
 Out of scope: hpackDecodeString, whose answer is a status and whose decoded octets are appended to an array a vector cannot read, held by tests/link/net_hpack
 
@@ -184,13 +190,13 @@ Out of scope: hpackEncodeStaticField, which encodes, held by tests/link/net_hpac
 
 Out of scope: HpackTable, the dynamic table of RFC 7541 Section 2.3.2, held by tests/link/net_hpack
 
-Out of scope: HpackWork, a class that counts what a decoder copies and encodes nothing
+Out of scope: HpackWork, the read position and the arrays HpackDecoder works with, held by tests/link/net_hpack through HpackDecoder
 
 Out of scope: HpackDecoder, a whole header block and its dynamic table, held by tests/link/net_hpack
 
 Out of scope: HpackEncoder, which encodes, held by tests/link/net_hpack
 
-Out of scope: HpackRepeat, which encodes, held by tests/link/net_hpack_repeat
+Out of scope: HpackRepeat, which keeps the header block sent last so a repeat is not encoded again, held by tests/link/net_hpack_repeat
 
 # Test Vectors
 
@@ -222,6 +228,7 @@ are this document's.
 | INT-WINDOW-NEGATIVE | `hpackDecodeInteger(small = 0a, -1, 1, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window that starts below 0 |
 | INT-WINDOW-LENGTH | `hpackDecodeInteger(small = 0a, 0, -1, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window of a negative length |
 | INT-WINDOW-PAST | `hpackDecodeInteger(small = 0a, 0, 2, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window one byte past the array |
+| INT-WINDOW-LONG | `hpackDecodeInteger(whole = 1f9a0a, 1, 2147483647, 5)` | `-1` | R-INTEGER-TRUNCATED | {{refused-integers}} | a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array |
 | INT-LARGE | `hpackDecodeInteger(large = 1fffffffff0f, 0, 6, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | 2^32+30, above 2^31-1 |
 | INT-PAST-MAX | `hpackDecodeInteger(past = 1fe1ffffff07, 0, 6, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | 2^31, one above the largest integer |
 | INT-FLAG-RUN | `hpackDecodeInteger(flags = 1fffffffffff, 0, 6, 5)` | `-2` | R-INTEGER-OVERFLOW, R-INTEGER-LIMITS | {{refused-integers}} | five octets after the prefix, every bit set |
@@ -253,3 +260,4 @@ are this document's.
 | HUF-WINDOW-LENGTH | `hpackHuffmanDecode(no-cache = a8eb10649cbf, 0, -1, [])` | `-10` | R-HUFFMAN-WINDOW | {{refused-strings}} | a window of a negative length |
 | HUF-WINDOW-START | `hpackHuffmanDecode(no-cache = a8eb10649cbf, 7, 0, [])` | `-10` | R-HUFFMAN-WINDOW | {{refused-strings}} | a window that starts one past the end of the array |
 | HUF-WINDOW-PAST | `hpackHuffmanDecode(no-cache = a8eb10649cbf, 1, 6, [])` | `-10` | R-HUFFMAN-WINDOW | {{refused-strings}} | a window one byte past the array |
+| HUF-WINDOW-LONG | `hpackHuffmanDecode(no-cache = a8eb10649cbf, 1, 2147483647, [])` | `-10` | R-HUFFMAN-WINDOW | {{refused-strings}} | a window whose end is above 2^31-1 |

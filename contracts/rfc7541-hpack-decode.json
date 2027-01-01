@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/hpack — HPACK Integer and Huffman Decoding",
     "main": "rfc7541-hpack-decode",
-    "sha256": "899c8d50cdee7a3b280cb5bacdc4fc4cc9d385aa17f57ed6184c1b4c3973f586"
+    "sha256": "e609cb5c698e68d534cea623482f0917fe8fd1e2397614114d2b2be80d7eabe2"
   },
   "sources": [
     {
@@ -41,7 +41,7 @@
       "id": "R-INTEGER",
       "section": "3",
       "level": "MUST",
-      "quote": "hpackDecodeInteger MUST return the integer that starts at the first byte of the window, read with a prefix of prefixBits bits, for every integer of up to five octets after the prefix whose value is at most 2^31-1."
+      "quote": "With a prefixBits of 1 to 8 and a window inside the array, hpackDecodeInteger MUST return the integer that starts at the first byte of the window, read with a prefix of prefixBits bits, for every integer that ends inside the window, has up to five octets after the prefix and is at most 2^31-1."
     },
     {
       "id": "R-PREFIX-SIZE",
@@ -61,19 +61,19 @@
       "id": "R-INTEGER-TRUNCATED",
       "section": "4",
       "level": "MUST",
-      "quote": "hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window ends before the integer does, when it is empty, and when it is not inside the array."
+      "quote": "With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1, HPACK_ERR_TRUNCATED, when the window ends before the integer does with fewer than five octets after the prefix, when it is empty, and when it is not inside the array."
     },
     {
       "id": "R-INTEGER-OVERFLOW",
       "section": "4",
       "level": "MUST",
-      "quote": "hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a value above 2^31-1, and when the fifth octet after the prefix still has its continuation flag set, even if the octets after it add nothing."
+      "quote": "With a prefixBits of 1 to 8 and a window inside the array, hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a value above 2^31-1, and when the fifth octet after the prefix still has its continuation flag set, whether or not the window ends there and even if the octets after it add nothing."
     },
     {
       "id": "R-INTEGER-ARGUMENT",
       "section": "4",
       "level": "MUST",
-      "quote": "hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits is outside 1 to 8."
+      "quote": "hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits is outside 1 to 8, whatever the window is."
     },
     {
       "id": "R-HUFFMAN-CODES",
@@ -93,7 +93,7 @@
       "id": "R-HUFFMAN-OK",
       "section": "5",
       "level": "MUST",
-      "quote": "hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole codes of Appendix B, none of them the EOS symbol's, followed by at most 7 bits that are all ones."
+      "quote": "hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside the array and holds whole codes of Appendix B, none of them the EOS symbol's, followed by at most 7 bits that are all ones."
     },
     {
       "id": "R-PADDING-LONG",
@@ -120,13 +120,13 @@
       "id": "R-HUFFMAN-PADDING-REFUSED",
       "section": "6",
       "level": "MUST",
-      "quote": "hpackHuffmanDecode MUST return -4, HPACK_ERR_HUFFMAN_PADDING, for a padding longer than 7 bits or not all ones."
+      "quote": "With a window inside the array, hpackHuffmanDecode MUST return -4, HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS symbol and whose padding is longer than 7 bits or not all ones."
     },
     {
       "id": "R-HUFFMAN-EOS-REFUSED",
       "section": "6",
       "level": "MUST",
-      "quote": "hpackHuffmanDecode MUST return -5, HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol."
+      "quote": "With a window inside the array, hpackHuffmanDecode MUST return -5, HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever follows it."
     },
     {
       "id": "R-HUFFMAN-WINDOW",
@@ -853,6 +853,36 @@
         },
         {
           "int": 2
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "INT-WINDOW-LONG",
+      "title": "a window whose end is above 2^31-1, and that holds 26 if it is cut at the end of the array",
+      "covers": ["R-INTEGER-TRUNCATED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "hpackDecodeInteger",
+      "args": [
+        {
+          "hex": "1f9a0a",
+          "label": "whole"
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 2147483647
         },
         {
           "int": 5
@@ -1766,6 +1796,36 @@
       "expect": {
         "int": -10
       }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-WINDOW-LONG",
+      "title": "a window whose end is above 2^31-1",
+      "covers": ["R-HUFFMAN-WINDOW"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "a8eb10649cbf",
+          "label": "no-cache"
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 2147483647
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": -10
+      }
     }
   ],
   "outOfScope": [
@@ -1803,7 +1863,7 @@
     },
     {
       "name": "HpackWork",
-      "reason": "a class that counts what a decoder copies and encodes nothing"
+      "reason": "the read position and the arrays HpackDecoder works with, held by tests/link/net_hpack through HpackDecoder"
     },
     {
       "name": "HpackDecoder",
@@ -1815,7 +1875,7 @@
     },
     {
       "name": "HpackRepeat",
-      "reason": "which encodes, held by tests/link/net_hpack_repeat"
+      "reason": "which keeps the header block sent last so a repeat is not encoded again, held by tests/link/net_hpack_repeat"
     }
   ],
   "allowSurvivors": [
@@ -1827,7 +1887,7 @@
     {
       "file": "std/net/hpack.ts",
       "line": 486,
-      "reason": "Equivalent for the answer: hpackDecodeInteger refuses a position below 0 or not before the window's end, so a window this line lets through or turns away wrongly still answers HPACK_ERR_TRUNCATED."
+      "reason": "Equivalent for the answer: each changed test that survives differs only for an empty window or one that starts or has a length below 0, and hpackDecodeInteger refuses a position below 0 or not before the window's end, so it still answers HPACK_ERR_TRUNCATED."
     },
     {
       "file": "std/net/hpack.ts",
@@ -2032,12 +2092,12 @@
     {
       "file": "std/net/hpack.ts",
       "line": 875,
-      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and for one outside the array no position is both 0 or more and before the end, so either answers HPACK_ERR_TRUNCATED."
+      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and one outside the array still gives, in each changed line that survives, a position below 0 or not before the end, so either answers HPACK_ERR_TRUNCATED."
     },
     {
       "file": "std/net/hpack.ts",
       "line": 876,
-      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and for one outside the array no position is both 0 or more and before the end, so either answers HPACK_ERR_TRUNCATED."
+      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and one outside the array still gives, in each changed line that survives, a position below 0 or not before the end, so either answers HPACK_ERR_TRUNCATED."
     },
     {
       "file": "std/net/hpack.ts",
@@ -2062,7 +2122,7 @@
     {
       "file": "std/net/hpack.ts",
       "line": 958,
-      "reason": "Equivalent: a cursor's position starts at 0 or more, and its end is at most the array's length, so the first test alone refuses the same positions."
+      "reason": "Out of the contract's reach: a cursor as it is made starts at 0 or more and ends inside the array, so the first test alone refuses the same positions. A caller that moves the cursor's public `pos` below 0 tells some apart, which no vector can do."
     },
     {
       "file": "std/net/hpack.ts",

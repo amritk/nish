@@ -4,7 +4,9 @@
     python3 -I rfc7541-hpack-decode.ref.py huffman HEX
 
 integer prints the integer HEX starts with, read with an N-bit prefix, as the
-pseudocode of Section 5.1 decodes it; octets after the integer are ignored.
+pseudocode of Section 5.1 decodes it; octets after the integer are ignored. It
+fails for a prefix that section does not allow, and past the two limits the
+document sets: five octets after the prefix, and 2^31-1.
 huffman prints 0 when HEX is a Huffman-encoded string literal that Section 5.2
 lets a decoder accept, -5 when it holds the EOS symbol, and -4 when its padding
 is over 7 bits or is not the start of the EOS code.
@@ -23,20 +25,26 @@ import sys
 RFC = pathlib.Path(__file__).resolve().parent.parent / "rfcs" / "rfc7541.txt"
 ROW = re.compile(r"\(\s*(\d+)\)\s+([01|]+)\s+[0-9a-f]+\s+\[\s*(\d+)\]")
 EOS = 256
+MAX_OCTETS = 5
+MAX_VALUE = 2**31 - 1
 
 
 def integer(octets, prefix):
+    if not 1 <= prefix <= 8:
+        raise ValueError("the prefix is not 1 to 8 bits")
     top = 2**prefix - 1
     value = octets[0] % 2**prefix
     if value < top:
         return value
     scale = 1
-    for octet in octets[1:]:
+    for octet in octets[1 : 1 + MAX_OCTETS]:
         value += octet % 128 * scale
         scale *= 128
         if octet < 128:
+            if value > MAX_VALUE:
+                raise ValueError("the integer is above 2^31-1")
             return value
-    raise ValueError("the integer runs past the octets")
+    raise ValueError("the integer runs past the octets, or past five after the prefix")
 
 
 def codes():

@@ -8,7 +8,7 @@
     {
       "file": "std/net/hpack.ts",
       "line": 486,
-      "reason": "Equivalent for the answer: hpackDecodeInteger refuses a position below 0 or not before the window's end, so a window this line lets through or turns away wrongly still answers HPACK_ERR_TRUNCATED."
+      "reason": "Equivalent for the answer: each changed test that survives differs only for an empty window or one that starts or has a length below 0, and hpackDecodeInteger refuses a position below 0 or not before the window's end, so it still answers HPACK_ERR_TRUNCATED."
     },
     {
       "file": "std/net/hpack.ts",
@@ -213,12 +213,12 @@
     {
       "file": "std/net/hpack.ts",
       "line": 875,
-      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and for one outside the array no position is both 0 or more and before the end, so either answers HPACK_ERR_TRUNCATED."
+      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and one outside the array still gives, in each changed line that survives, a position below 0 or not before the end, so either answers HPACK_ERR_TRUNCATED."
     },
     {
       "file": "std/net/hpack.ts",
       "line": 876,
-      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and for one outside the array no position is both 0 or more and before the end, so either answers HPACK_ERR_TRUNCATED."
+      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and one outside the array still gives, in each changed line that survives, a position below 0 or not before the end, so either answers HPACK_ERR_TRUNCATED."
     },
     {
       "file": "std/net/hpack.ts",
@@ -243,7 +243,7 @@
     {
       "file": "std/net/hpack.ts",
       "line": 958,
-      "reason": "Equivalent: a cursor's position starts at 0 or more, and its end is at most the array's length, so the first test alone refuses the same positions."
+      "reason": "Out of the contract's reach: a cursor as it is made starts at 0 or more and ends inside the array, so the first test alone refuses the same positions. A caller that moves the cursor's public `pos` below 0 tells some apart, which no vector can do."
     },
     {
       "file": "std/net/hpack.ts",
