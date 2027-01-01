@@ -216,6 +216,9 @@ const fresh = (k: Kind): H => {
 // The head holds `Kind.A` alone, so both tests are ones `tsc` accepts: the first
 // leaves `xs[0].k` no member, and a comparison of nothing is not refused.
 const testedBefore = (xs: H[]): i32 => {
+  if (xs.length < 1) {
+    return -1;
+  }
   xs[0].k = Kind.A;
   let n: i32 = 0;
   for (let q: i32 = 0; q < 2; q++) {

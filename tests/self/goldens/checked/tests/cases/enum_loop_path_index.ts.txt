@@ -124,9 +124,8 @@ function fresh(k: Kind): H -> @fresh
   stackSites=0 stackLocals=0
   local +0:9 h: H (const)
 function testedBefore(xs: H[]): i32 -> @testedBefore
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_panic_index
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:7 n: i32 (let)
