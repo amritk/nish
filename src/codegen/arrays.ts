@@ -53,7 +53,6 @@ import {
 import { cArrayField, isAssignmentOperator, isOptionalChain, isUncheckedAccess, unwrapParens } from "./util"
 import { accessSuffix, byteFieldPointer } from "./c-fields"
 import { placeAlign } from "../checker/c-layout"
-import { emitDynEquality, emitDynUnword, emitDynWord } from "../features/dyn/emit"
 import { emitWalk } from "../features/collections/emit"
 import { declareMirror, elementTouched, storageNamed, touchElement } from "../features/module-storage/mirror"
 import { RootTraces, rootTable } from "../features/module-storage/root"
@@ -177,18 +176,10 @@ const elementSize = (emitter: Emitter, elem: i32): i32 => elementStride(emitter.
  * slot keeps LLVM's loop-idiom pass from making a clearing loop a `memset`
  * and the vectoriser from widening a loop over the slots, so its byte is
  * stored as the `i8` it already is in memory: `storeSlot` widens the value
- * and `loadSlot` narrows it back, and the bytes are 0 or 1 either way. A
- * `Dyn<I>` is stored as its one tagged word, which the same two make and
- * take apart.
+ * and `loadSlot` narrows it back, and the bytes are 0 or 1 either way.
  */
-const slotType = (emitter: Emitter, elem: i32): string => {
-  if (elem === T_BOOL) {
-    return "i8"
-  }
-  return emitter.table.isDyn(elem)
-    ? emitter.table.storedLlvmType(elem)
-    : elementLLVMType(emitter.program, emitter.table, elem)
-}
+const slotType = (emitter: Emitter, elem: i32): string =>
+  elem === T_BOOL ? "i8" : elementLLVMType(emitter.program, emitter.table, elem)
 
 /**
  * Load the value in the slot at `ptr`: a `boolean`'s byte is narrowed to its
@@ -196,10 +187,6 @@ const slotType = (emitter: Emitter, elem: i32): string => {
  * where the byte is used as a count.
  */
 const loadSlot = (emitter: Emitter, ptr: string, elem: i32, attrs: string): string => {
-  if (emitter.table.isDyn(elem)) {
-    const word = emitter.fn.emitValue(`load i8*, i8** ${ptr}${emitter.alignSuffix(elem)}${attrs}`)
-    return emitDynUnword(emitter, word, elem)
-  }
   if (elem !== T_BOOL) {
     const ty = emitter.llvm(elem)
     return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(elem)}${attrs}`)
@@ -218,9 +205,6 @@ const storeSlot = (emitter: Emitter, ptr: string, elem: i32, value: string, attr
   if (elem === T_BOOL) {
     ty = "i8"
     stored = emitter.fn.emitValue(`zext i1 ${value} to i8`)
-  } else if (emitter.table.isDyn(elem)) {
-    ty = "i8*"
-    stored = emitDynWord(emitter, value, elem)
   }
   emitter.fn.emit(`store ${ty} ${stored}, ${ty}* ${ptr}${emitter.alignSuffix(elem)}${attrs}`)
 }
@@ -2193,9 +2177,6 @@ const emitElementEquals = (emitter: Emitter, elem: i32, a: string, b: string): s
   }
   if (emitter.table.stripNull(elem) === T_STRING) {
     return emitNullableStringEquals(emitter, a, b)
-  }
-  if (emitter.table.isDyn(elem)) {
-    return emitDynEquality(emitter, elem, a, b, false)
   }
   const opcode = isFloat(elem) ? "fcmp oeq" : "icmp eq"
   return emitter.fn.emitValue(`${opcode} ${emitter.llvm(elem)} ${a}, ${b}`)

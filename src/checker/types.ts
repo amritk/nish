@@ -1576,8 +1576,7 @@ export class TypeTable {
 
   /**
    * Whether the value's LLVM type is a pointer: a class, array, string,
-   * union, `Result` or `CPtr`, nullable or not, or is one in memory, as a
-   * `Dyn<I>` is (`storedLlvmType`). Its width is the target's,
+   * union, `Result` or `CPtr`, nullable or not. Its width is the target's,
    * four bytes under wasm32's `p:32:32` and eight natively, where every other
    * value's is `alignOf`'s, which no target moves.
    */
@@ -1586,7 +1585,7 @@ export class TypeTable {
     if (kind === K_NULLABLE || kind === K_MAYBE) {
       return this.isPointerValue(this.refs[type])
     }
-    return kind === K_RESULT || kind === K_DYN || this.isPointer(type)
+    return kind === K_RESULT || this.isPointer(type)
   }
 
   /**
@@ -1810,14 +1809,6 @@ export class TypeTable {
   dynLlvmType(iface: i32): string {
     const sole = this.dynSole(iface)
     return sole >= 0 ? this.llvmType(sole) : `{ i32, ${this.llvmType(iface)} }`
-  }
-
-  /**
-   * The LLVM type a value of `type` has in memory: `llvmType`, except a
-   * `Dyn<I>`, whose tag and pointer share one word there (WP60 §2.3).
-   */
-  storedLlvmType(type: i32): string {
-    return this.isDyn(type) ? "i8*" : this.llvmType(type)
   }
 
   /** The LLVM textual type. A nullable is its inner type: `null` is a pointer value, not a type. */
