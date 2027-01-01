@@ -11,13 +11,13 @@ class Holder {
   n: Note = new Note()
 }
 
-async function task(note: Note): Promise<void> {
+const task = async (note: Note): Promise<void> => {
   const h: Holder = { n: lend(note) }
   h.n.bytes = [1, 2, 3]
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const note = new Note()
   spawn(task(note))
   return 0
-}
+};

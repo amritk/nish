@@ -117,6 +117,7 @@ const PAGE = [
   "page-gfx-screen.mjs",
   "page-gfx-sprite.mjs",
   "page-gfx-stream.mjs",
+  "page-gfx-text.mjs",
   "page-datagram.mjs",
   "page-fetch.mjs",
   "page-device.mjs",

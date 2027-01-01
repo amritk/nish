@@ -10,7 +10,7 @@ import { fetch } from "nish/net/fetch"
 import { acceptWithin, readTarget, reply } from "../net_fetch_async/server"
 
 /** Answers the first request only after the second has come in. */
-async function gate(listen: i32): Promise<void> {
+const gate = async (listen: i32): Promise<void> => {
   const one: i32 = await acceptWithin(listen, 2000)
   if (one < 0) {
     console.log("server: no request came")
@@ -30,18 +30,18 @@ async function gate(listen: i32): Promise<void> {
   await reply(two, `hello from ${second}`)
   await reply(one, `hello from ${first}`)
   netClose(listen)
-}
+};
 
 /** The answer's status and body, or the error's text. */
-async function get(url: string): Promise<string> {
+const get = async (url: string): Promise<string> => {
   const res = await fetch(url)
   if (res.isErr()) {
     return res.error.text
   }
   return `${res.value.status} ${res.value.text()}`
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -52,4 +52,4 @@ export async function main(): Promise<i32> {
   console.log(`first: ${a}`)
   console.log(`second: ${b}`)
   return 0
-}
+};

@@ -9,11 +9,11 @@ const refill = (b: Box): void => {
   b.items = [1]
 }
 
-async function task(b: Box): Promise<void> {
+const task = async (b: Box): Promise<void> => {
   refill(lend(b))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(task(new Box()))
   return 0
-}
+};

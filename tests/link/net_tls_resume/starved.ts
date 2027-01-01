@@ -77,7 +77,7 @@ const dialsOn = (listener: i32): Dials => {
   return seen
 }
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()))
   conn.tls.enableTickets()
   const ring: Ring = new Ring(8, 5)
@@ -113,4 +113,4 @@ export async function main(): Promise<i32> {
     `${run.issued} ${run.issueBytes > 0} ${ring.info.sealed} ${clientStarved} ${syncStarved} ${asyncStarved} ${seen.dials} ${seen.spoke}`,
   )
   return 0
-}
+};

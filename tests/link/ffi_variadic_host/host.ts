@@ -2,9 +2,5 @@
 // and no C format.
 import type { i32 } from "nish"
 
-export function note(level: i32, ...args: CVarArg[]): i32 {
-  return level + args.length
-}
-export function log(level: i32, format: CFormat<"printf">): i32 {
-  return level + format.length
-}
+export const note = (level: i32, ...args: CVarArg[]): i32 => level + args.length;
+export const log = (level: i32, format: CFormat<"printf">): i32 => level + format.length;

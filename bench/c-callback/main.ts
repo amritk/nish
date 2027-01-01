@@ -1,4 +1,3 @@
-// biome-ignore-all lint/plugin: a C callback is a top-level `function` declaration; an arrow there is refused (NL2877)
 // biome-ignore-all lint/style/useNamingConvention: the declared functions keep their C names
 // WP66 S6's bench: SQLite's `sqlite3_exec` calling back once per row, into a
 // Nish function (the `nish-*` modes) or into twin.c's C function that does the
@@ -33,20 +32,20 @@ declare function sqlite3_exec(
 ): i32
 
 /** The scalar-only row: reads nothing C hands it but the column count. */
-function scalar(ctx: CPtr | null, n: i32, values: CPtr, names: CPtr): i32 {
+const scalar = (ctx: CPtr | null, n: i32, values: CPtr, names: CPtr): i32 => {
   cb_sink_n(n)
   return 0
 }
 
 /** Reads the row's `char **` as two pointers. */
-function pair(ctx: CPtr | null, n: i32, values: CPtr, names: CPtr): i32 {
+const pair = (ctx: CPtr | null, n: i32, values: CPtr, names: CPtr): i32 => {
   const v: Pair = readStruct(values)
   cb_sink_pp(v.first, v.second)
   return 0
 }
 
 /** Copies the row's second column into a Nish string. */
-function text(ctx: CPtr | null, n: i32, values: CPtr, names: CPtr): i32 {
+const text = (ctx: CPtr | null, n: i32, values: CPtr, names: CPtr): i32 => {
   const v: Pair = readStruct(values)
   cb_sink_len(readCString(v.second).length)
   return 0

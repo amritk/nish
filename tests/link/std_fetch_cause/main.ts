@@ -6,7 +6,7 @@ import { FetchError, HTTP_E_URL, HttpClientFault, fetch } from "nish/net/fetch"
 
 enum AppCode { Sync = "SYNC" }
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const r = await fetch("ftp://127.0.0.1/file")
   if (r.isOk()) {
     return 1
@@ -25,4 +25,4 @@ export async function main(): Promise<i32> {
     console.log(lines[i])
   }
   return 0
-}
+};

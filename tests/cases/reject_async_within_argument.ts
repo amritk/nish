@@ -2,8 +2,8 @@
 // milliseconds it waits before it answers `TimedOut`.
 import { readableWithin } from "nish:async"
 
-async function run(): Promise<void> {
+const run = async (): Promise<void> => {
   await readableWithin(1)
-}
+};
 
 export const main = (): i32 => 0

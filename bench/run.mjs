@@ -1356,6 +1356,10 @@ const STD_COUNTED = [
     what: "a list of 1,000,000 rows over nish/ui/scroll and nish/ui/virtual-list, and a measured one of 4,096: a wheel turn over each, a Page Down one round in 8, a jump one in 64 and a frame a round",
   },
   {
+    name: "std-ui-text-input",
+    what: "a field of one line and one of many over nish/ui/text-input: a letter typed into each and a frame a round, a paste one round in 8, a selection cut and undone one in 16 and a composition one in 32",
+  },
+  {
     name: "std-ui-tokens",
     what: "a design token file of 8 groups over nish/ui/tokens and nish/ui/theme: read, made into a theme and one token looked up in it a round",
   },
