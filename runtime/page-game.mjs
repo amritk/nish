@@ -592,15 +592,18 @@ const runGame = async (canvas, game, rings, parts, options) => {
         fail(error);
       }
     },
+  }).catch((error) => {
+    // A page that cancelled the start hears that, not that the GPU was refused.
+    throw signal?.aborted ? aborted(signal) : error;
   });
+  if (signal?.aborted) {
+    opened.destroy();
+    throw aborted(signal);
+  }
   if (lost !== null) {
     throw lost;
   }
   presenter = opened;
-  if (signal?.aborted) {
-    presenter.destroy();
-    throw aborted(signal);
-  }
 
   const fit = () => {
     const box = canvas.getBoundingClientRect();

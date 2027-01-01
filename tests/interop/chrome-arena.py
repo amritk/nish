@@ -74,7 +74,7 @@ WATCH = """
     return made;
   };
   WebAssembly.Instance.prototype = Real.prototype;
-  const watch = { frames: 0, moved: 0, length: -1, mark: -1, renderer: null, page: null, gpu: "navigator.gpu is undefined" };
+  const watch = { frames: 0, moved: 0, length: -1, mark: -1, page: null, gpu: "navigator.gpu is undefined" };
   globalThis.arenaWatch = watch;
   // The adapter check reads the adapter the page itself was given. A second
   // requestAdapter() of the harness's own, made while the page held a device,
@@ -299,7 +299,7 @@ def check_load_sync(results, sizes, failures):
 
 
 def soak(args, report, failures):
-    """The run: the soak, then the renderer, loadSync and datagram checks, into `report` and `failures`."""
+    """The run: the soak, then the adapter, loadSync and datagram checks, into `report` and `failures`."""
     seconds = args["seconds"]
     early = seconds / 10
     with sync_playwright() as p:

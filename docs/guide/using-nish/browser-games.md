@@ -264,7 +264,8 @@ $ node build.mjs
 uses them: `page-socket.mjs` for `nish/host/socket`, `page-datagram.mjs` for
 `nish/host/datagram`, `page-fetch.mjs` for `nish/host/fetch`,
 `page-device.mjs` for `nish/host/device` and `page-save.mjs` for
-`nish/host/save`.
+`nish/host/save`. `page-gfx-help.mjs` and `page-gfx-advice.mjs` are the screen
+a [browser without WebGPU](#browsers-without-webgpu) shows.
 
 Beside them are the files that
 [put the game on a phone's home screen](#installing-on-a-phone):
@@ -412,9 +413,10 @@ one hash of them all. The first visit stores every file, and later visits read
 those files from the store. A request for anything else, such as a score sent
 to your server, goes to the network as before.
 
-Browsers run a service worker only on an HTTPS page or on `localhost`. Over
-plain HTTP, such as a phone opening your laptop's address, the game plays
-without one and needs its server each time.
+Browsers run a service worker, and give a page WebGPU, only over HTTPS or on
+`localhost`. Over plain HTTP, such as a phone opening your laptop's address,
+the game does not play, and the page shows the
+[WebGPU help](#browsers-without-webgpu) instead.
 
 To publish a new version, build and replace the files on the server, `sw.js`
 last: a browser that reads the new `sw.js` stores whatever the server answers

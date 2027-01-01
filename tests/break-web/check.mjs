@@ -486,6 +486,9 @@ const runSite = (load, prefill = null) => {
   })
   check("docs/site/break/break.mjs imports only files published beside it",
     names.length > 1 && missing.length === 0, `${names.length} imports, not published: ${missing.join(", ")}`)
+  // Node resolves what the help screen itself imports, which the list above does not name.
+  const help = await import(pathToFileURL(path.join(site, "nish", "page-gfx-help.mjs")).href).catch((error) => error)
+  check("the published help screen loads with every file it imports", typeof help.showGfxHelp === "function", help.message)
 }
 
 // --- shell.mjs: what the terminal answers ------------------------------------

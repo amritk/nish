@@ -878,7 +878,7 @@ container has no `brotli` command.
 
 **Built (stage 6).** The example is `sim.ts` (256 bodies, 64 shots and a ship
 in module storage, stepped at 60 Hz), `client.ts` (the input ring, the
-instance list, and the WGSL and GLSL generated with templates), `host.ts`,
+instance list, and the WGSL generated with templates), `host.ts`,
 `page.ts`, `index.html`, `replay.ts` (the native replay) and `build.mjs`, which
 writes the page and the replay into one directory. `tests/run.js`'s
 `wasm-arena` section runs the page under Node for 3,000 frames
@@ -887,7 +887,7 @@ writes the page and the replay into one directory. `tests/run.js`'s
 for ten minutes against the band `tests/interop/chrome-arena.py` states (256
 KiB of used heap after GC between minute one and minute ten, and 1 KiB
 sampled per frame), and writes its figures to the job summary: the browser's
-version and user agent, the renderer and adapter, the datagram and both
+version and user agent, the WebGPU adapter, the datagram and both
 `loadSync` results.
 
 Measured in CI's pinned Chromium 141.0.7390.37 (Playwright 1.56, headless,

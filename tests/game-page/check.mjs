@@ -606,6 +606,21 @@ const without = (strip) => ({
     message);
 }
 {
+  // Aborted while the browser is still answering whether it has a GPU, which it then refuses.
+  const world = makeWorld({});
+  const clock = installClock();
+  const controller = new AbortController();
+  let asked = false;
+  globalThis.navigator.gpu.requestAdapter = async () => {
+    asked = true;
+    controller.abort();
+    return null;
+  };
+  const error = await startGame(world.canvas, "game.wasm", { signal: controller.signal }).then(() => null, (e) => e);
+  check("abort: a start aborted while the GPU is refused rejects with the abort, not the refusal",
+    asked && error?.name === "AbortError" && error.reason === undefined && clock.pending === null, `${asked} ${error}`);
+}
+{
   const before = fetched;
   const bad = [
     await refusal("game.wasm", { stepsPerSecond: 0 }),

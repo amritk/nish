@@ -170,6 +170,16 @@ const url = await new Promise((resolve) => {
 })
 check("the server prints where it listens", url !== null, "it exited first")
 
+// Under Node, so a file the help screen imports and the build left out is a failure here.
+const help = await import(pathToFileURL(path.join(dir, "page", "nish", "page-gfx-help.mjs")).href).catch(
+  (error) => error
+)
+check(
+  "the help screen loads from the files the build shipped",
+  typeof help.showGfxHelp === "function",
+  help.message
+)
+
 const children = []
 if (url !== null) {
   try {

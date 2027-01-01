@@ -8032,7 +8032,7 @@ export const run = (x: i32): i32 => {
           encoding: "utf8",
         })
         // The count is pinned, as page-frame's is: a check that goes missing is caught.
-        const GAME_PAGE_CHECKS = 83
+        const GAME_PAGE_CHECKS = 84
         /** Runs tests/game-page/check.mjs over the build in `dir`: its result lines, and whether all of them ran. */
         const runChecks = (checksDir) => {
           const res = spawnSync(
