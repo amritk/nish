@@ -629,6 +629,7 @@ const MOVED = {
     "tests/link/thread_task_json_decode/main.ts",
     "tests/link/web_frameworks_entry/main.ts",
     "tests/link/wp68_grow_net/main.ts",
+    "tests/link/wp68_json_escape/main.ts",
   ],
   "keys.ll": ["tests/link/std_json_typed/main.ts"],
   "kinds.ll": ["tests/link/std_json_typed/main.ts"],
@@ -746,4 +747,12 @@ export const declared = [
   ...Object.entries(MOVED).flatMap(([file, programs]) =>
     programs.map((program) => ({ program, file, changelog, why: whyOf(file) }))
   ),
+  // This program came after `json-escape.js` listed the ones that reach the
+  // writer's escape module, and `changelog` is that change's words.
+  {
+    program: "tests/link/json_writer_literal_keys/main.ts",
+    file: "json-escape.ll",
+    changelog: "JSON writer escapes through std/molecules/json-escape.ts",
+    why: "std/json.ts imports nish/molecules/json-escape, so a program that reaches the writer emits its IR and the reference emits none",
+  },
 ]

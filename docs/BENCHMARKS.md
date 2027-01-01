@@ -749,19 +749,19 @@ Each program writes one document at a time into a reused buffer. The times are m
 
 | Document | Ir per document, before | After | ns, before | After | Ratio | Base against its copy |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `page`: 50 products, ten keys each | 146,544 | 125,449 | 10,090 | 8,782 | 1.138x | 0.987x |
-| `keys`: five keys a row, all `null` | 52,306 | 42,909 | 3,383 | 2,738 | 1.231x | 0.989x |
-| `strings`: short strings, no keys | 17,593 | 15,971 | 1,167 | 1,139 | 1.024x | 1.000x |
-| `notes`: 60-word texts, two keys each | 150,412 | 97,402 | 9,373 | 7,091 | 1.315x | 1.010x |
-| `ints`: integers, no keys | 32,359 | 32,360 | 2,383 | 2,419 | 0.989x | 1.000x |
-| `floats`: decimals, no keys | 39,162 | 39,064 | 4,033 | 4,033 | 0.993x | 1.003x |
-| `nested`: arrays in objects | 29,184 | 25,986 | 1,965 | 1,713 | 1.147x | 0.996x |
-| `small`: one object, two keys | 737 | 675 | 47 | 43 | 1.088x | 0.991x |
-| `latin`: `page` with non-ASCII text | 151,518 | 130,405 | 10,081 | 9,120 | 1.106x | 0.995x |
-| `latinnotes`: `notes` with non-ASCII text | 229,875 | 144,351 | 13,569 | 10,509 | 1.300x | 0.998x |
-| `escaped`: `page` with text that needs escapes | 194,912 | 174,528 | 13,104 | 11,789 | 1.103x | 0.998x |
-| `escapednotes`: `notes` with text that needs escapes | 615,758 | 610,481 | 56,103 | 51,254 | 1.100x | 0.995x |
-| `pretty`: `page`, indented | 218,860 | 200,404 | 15,306 | 14,896 | 1.025x | 1.006x |
+| `page`: 50 products, ten keys each | 146,544 | 125,449 | 10,040 | 8,705 | 1.138x | 0.998x |
+| `keys`: five keys a row, all `null` | 52,306 | 42,909 | 3,373 | 2,729 | 1.235x | 0.995x |
+| `strings`: short strings, no keys | 17,593 | 15,971 | 1,156 | 1,132 | 1.021x | 1.002x |
+| `notes`: 60-word texts, two keys each | 150,412 | 97,402 | 9,152 | 6,958 | 1.321x | 1.013x |
+| `ints`: integers, no keys | 32,359 | 32,360 | 2,404 | 2,395 | 1.003x | 1.009x |
+| `floats`: decimals, no keys | 39,162 | 39,064 | 4,017 | 3,937 | 1.002x | 1.000x |
+| `nested`: arrays in objects | 29,184 | 25,986 | 1,983 | 1,741 | 1.139x | 1.010x |
+| `small`: one object, two keys | 737 | 675 | 47 | 43 | 1.085x | 0.998x |
+| `latin`: `page` with non-ASCII text | 151,518 | 130,405 | 10,107 | 9,056 | 1.110x | 0.998x |
+| `latinnotes`: `notes` with non-ASCII text | 229,875 | 144,351 | 13,524 | 10,384 | 1.293x | 1.001x |
+| `escaped`: `page` with text that needs escapes | 194,912 | 174,528 | 12,902 | 11,458 | 1.118x | 1.002x |
+| `escapednotes`: `notes` with text that needs escapes | 615,758 | 610,481 | 55,655 | 50,537 | 1.107x | 0.991x |
+| `pretty`: `page`, indented | 218,860 | 200,404 | 14,872 | 14,480 | 1.031x | 0.986x |
 
 `ints` and `floats` write no keys and no strings, and their instruction counts barely move: their ratios are what two different binaries of the same work read here.
 
@@ -769,12 +769,16 @@ Long text was measured in two more programs, because where a loop lands in the b
 
 | Program | Document | ns, before | After | Ratio | Base against its copy |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Writes only these documents | `notes` | 9,310 | 6,968 | 1.325x | 0.997x |
-| Writes only these documents | `latinnotes` | 13,941 | 10,416 | 1.328x | 1.008x |
-| Inside `examples/http-app`'s program | `notes` | 8,813 | 6,735 | 1.305x | 1.011x |
-| Inside `examples/http-app`'s program | `latinnotes` | 12,948 | 10,186 | 1.275x | 0.988x |
+| Writes only these documents | `notes` | 9,395 | 6,920 | 1.350x | 1.002x |
+| Writes only these documents | `latinnotes` | 13,734 | 10,416 | 1.321x | 1.005x |
+| Inside `examples/http-app`'s program | `notes` | 9,072 | 6,968 | 1.303x | 0.997x |
+| Inside `examples/http-app`'s program | `latinnotes` | 13,620 | 10,512 | 1.291x | 1.010x |
 
 The eight-byte copy is here because the literal keys alone read slower on long text in two of these three programs (`notes` at 0.94x to 0.96x), with fewer instructions. Padding that moved nothing but the address of the code showed the cause. At four offsets, `notes` read 0.906x to 1.015x of the base with the base's own code, and 0.947x to 1.063x with the literal keys. With the eight-byte copy it reads 1.333x to 1.468x at the same four offsets.
+
+`jsonEncode` writes its strings through the same loop. Over `bench/json-api`'s page (21 rounds) it is 6.9% faster at the minimum and 0.7% at the median, with the base 0.9% and 0.0% from its own copy.
+
+`JsonWriter.stringBytes` is not changed, and callgrind counts the same instructions for it in both builds. In `bench/json-writer` its 8 to 16 byte strings still read up to 5.5% slower at the median, and its 64-byte ones up to 3.8%. Moving only the address of that function, at four offsets, its ratio read 0.911x to 1.115x at 8 and 15 bytes and 0.973x to 1.001x at 16: placement again, not work.
 
 Toolchain: Xeon @ 2.60GHz (4 cores), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
 <!-- json-literal-keys:end -->
