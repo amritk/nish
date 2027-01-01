@@ -66,9 +66,7 @@ const unbound = (...args: unknown[]): never => {
  *
  * @returns the instance, or 0 where the browser has no WebGPU
  */
-export function gpuInstance(): GpuHostInstance {
-  return unbound()
-}
+export const gpuInstance = (): GpuHostInstance => unbound()
 
 /**
  * The adapter the page requested before the module ran.
@@ -76,9 +74,7 @@ export function gpuInstance(): GpuHostInstance {
  * @param instance the instance it was requested from
  * @returns the adapter, or 0 when the browser gave none or `instance` is 0
  */
-export function gpuAdapter(instance: GpuHostInstance): GpuHostAdapter {
-  return unbound(instance)
-}
+export const gpuAdapter = (instance: GpuHostInstance): GpuHostAdapter => unbound(instance)
 
 /**
  * The device the page requested from `adapter` before the module ran.
@@ -86,9 +82,7 @@ export function gpuAdapter(instance: GpuHostInstance): GpuHostAdapter {
  * @param adapter the adapter it was requested from
  * @returns the device, or 0 when the adapter gave none or `adapter` is 0
  */
-export function gpuDevice(adapter: GpuHostAdapter): GpuHostDevice {
-  return unbound(adapter)
-}
+export const gpuDevice = (adapter: GpuHostAdapter): GpuHostDevice => unbound(adapter)
 
 /**
  * Drops the program's hold on a device. The page requested it and destroys it
@@ -96,7 +90,7 @@ export function gpuDevice(adapter: GpuHostAdapter): GpuHostDevice {
  *
  * @param device the device
  */
-export function gpuDeviceRelease(device: GpuHostDevice): void {
+export const gpuDeviceRelease = (device: GpuHostDevice): void => {
   unbound(device)
 }
 
@@ -105,7 +99,7 @@ export function gpuDeviceRelease(device: GpuHostDevice): void {
  *
  * @param adapter the adapter
  */
-export function gpuAdapterRelease(adapter: GpuHostAdapter): void {
+export const gpuAdapterRelease = (adapter: GpuHostAdapter): void => {
   unbound(adapter)
 }
 
@@ -114,7 +108,7 @@ export function gpuAdapterRelease(adapter: GpuHostAdapter): void {
  *
  * @param instance the instance
  */
-export function gpuInstanceRelease(instance: GpuHostInstance): void {
+export const gpuInstanceRelease = (instance: GpuHostInstance): void => {
   unbound(instance)
 }
 
@@ -124,9 +118,7 @@ export function gpuInstanceRelease(instance: GpuHostInstance): void {
  * @param device the device
  * @returns 1 once it is lost, else 0
  */
-export function gpuDeviceLost(device: GpuHostDevice): i32 {
-  return unbound(device)
-}
+export const gpuDeviceLost = (device: GpuHostDevice): i32 => unbound(device)
 
 /**
  * Takes the oldest error the device queued and writes its message into
@@ -138,9 +130,8 @@ export function gpuDeviceLost(device: GpuHostDevice): i32 {
  * @param n how many bytes of `msg` it may write
  * @returns a `GPU_ERROR_*` kind, or 0 when none is queued
  */
-export function gpuErrorNext(device: GpuHostDevice, msg: u8[], at: u32, n: u32): i32 {
-  return unbound(device, msg, at, n)
-}
+export const gpuErrorNext = (device: GpuHostDevice, msg: u8[], at: u32, n: u32): i32 =>
+  unbound(device, msg, at, n)
 
 /**
  * Takes the page's canvas as the window, `width` x `height` pixels.
@@ -150,16 +141,15 @@ export function gpuErrorNext(device: GpuHostDevice, msg: u8[], at: u32, n: u32):
  * @param height the height in pixels
  * @returns the canvas, or 0 when `width` is 0, the page has none or it is already taken
  */
-export function gpuWindowOpen(title: string, width: u32, height: u32): GpuHostCanvas {
-  return unbound(title, width, height)
-}
+export const gpuWindowOpen = (title: string, width: u32, height: u32): GpuHostCanvas =>
+  unbound(title, width, height)
 
 /**
  * Gives the canvas back.
  *
  * @param canvas the canvas
  */
-export function gpuWindowClose(canvas: GpuHostCanvas): void {
+export const gpuWindowClose = (canvas: GpuHostCanvas): void => {
   unbound(canvas)
 }
 
@@ -169,9 +159,7 @@ export function gpuWindowClose(canvas: GpuHostCanvas): void {
  * @param canvas the canvas
  * @returns the context, or 0 when the canvas gave none or `canvas` is 0
  */
-export function gpuSurfaceCreate(canvas: GpuHostCanvas): GpuHostSurface {
-  return unbound(canvas)
-}
+export const gpuSurfaceCreate = (canvas: GpuHostCanvas): GpuHostSurface => unbound(canvas)
 
 /**
  * Configures the context for `device` in the browser's preferred format, and
@@ -183,14 +171,12 @@ export function gpuSurfaceCreate(canvas: GpuHostCanvas): GpuHostSurface {
  * @param height the height in pixels
  * @returns 0, or -1 when the context refused
  */
-export function gpuSurfaceConfigure(
+export const gpuSurfaceConfigure = (
   surface: GpuHostSurface,
   device: GpuHostDevice,
   width: u32,
   height: u32
-): i32 {
-  return unbound(surface, device, width, height)
-}
+): i32 => unbound(surface, device, width, height)
 
 /**
  * The format the context draws in.
@@ -198,9 +184,7 @@ export function gpuSurfaceConfigure(
  * @param surface the context
  * @returns a `WGPUTextureFormat`: `GPU_FORMAT_RGBA8` or BGRA8Unorm (0x1b)
  */
-export function gpuSurfaceFormat(surface: GpuHostSurface): u32 {
-  return unbound(surface)
-}
+export const gpuSurfaceFormat = (surface: GpuHostSurface): u32 => unbound(surface)
 
 /**
  * Drops the program's hold on a context. The canvas keeps the last frame it
@@ -208,7 +192,7 @@ export function gpuSurfaceFormat(surface: GpuHostSurface): u32 {
  *
  * @param surface the context
  */
-export function gpuSurfaceRelease(surface: GpuHostSurface): void {
+export const gpuSurfaceRelease = (surface: GpuHostSurface): void => {
   unbound(surface)
 }
 
@@ -220,9 +204,8 @@ export function gpuSurfaceRelease(surface: GpuHostSurface): void {
  * @param usage `GPU_BUFFER_*` bits
  * @returns the buffer, or 0 when the device threw
  */
-export function gpuBufferCreate(device: GpuHostDevice, size: u32, usage: u32): GpuHostBuffer {
-  return unbound(device, size, usage)
-}
+export const gpuBufferCreate = (device: GpuHostDevice, size: u32, usage: u32): GpuHostBuffer =>
+  unbound(device, size, usage)
 
 /**
  * Copies `data[at, at + n)` into `buffer` at byte `offset`.
@@ -234,14 +217,14 @@ export function gpuBufferCreate(device: GpuHostDevice, size: u32, usage: u32): G
  * @param at the first one copied
  * @param n how many are copied
  */
-export function gpuBufferWriteF32(
+export const gpuBufferWriteF32 = (
   device: GpuHostDevice,
   buffer: GpuHostBuffer,
   offset: u32,
   data: f32[],
   at: u32,
   n: u32
-): void {
+): void => {
   unbound(device, buffer, offset, data, at, n)
 }
 
@@ -257,9 +240,8 @@ export function gpuBufferWriteF32(
  * @param n how many floats are read
  * @returns 0 when the read started, or -1 when the page refused its range
  */
-export function gpuBufferRead(device: GpuHostDevice, buffer: GpuHostBuffer, offset: u32, n: u32): i32 {
-  return unbound(device, buffer, offset, n)
-}
+export const gpuBufferRead = (device: GpuHostDevice, buffer: GpuHostBuffer, offset: u32, n: u32): i32 =>
+  unbound(device, buffer, offset, n)
 
 /**
  * Copies the oldest read `gpuBufferRead` started, once it has landed, into
@@ -271,9 +253,7 @@ export function gpuBufferRead(device: GpuHostDevice, buffer: GpuHostBuffer, offs
  * @returns 1 when `dst` was filled, 0 when no read has landed yet, or -1
  * when the read failed, its count is not `n`, or the window runs past memory
  */
-export function gpuReadTake(dst: f32[], at: u32, n: u32): i32 {
-  return unbound(dst, at, n)
-}
+export const gpuReadTake = (dst: f32[], at: u32, n: u32): i32 => unbound(dst, at, n)
 
 /**
  * Copies `data[at, at + n)` into `buffer` at byte `offset`.
@@ -285,14 +265,14 @@ export function gpuReadTake(dst: f32[], at: u32, n: u32): i32 {
  * @param at the first one copied
  * @param n how many are copied
  */
-export function gpuBufferWriteU32(
+export const gpuBufferWriteU32 = (
   device: GpuHostDevice,
   buffer: GpuHostBuffer,
   offset: u32,
   data: u32[],
   at: u32,
   n: u32
-): void {
+): void => {
   unbound(device, buffer, offset, data, at, n)
 }
 
@@ -307,14 +287,14 @@ export function gpuBufferWriteU32(
  * @param at the first one copied
  * @param n how many are copied
  */
-export function gpuBufferWriteU16(
+export const gpuBufferWriteU16 = (
   device: GpuHostDevice,
   buffer: GpuHostBuffer,
   offset: u32,
   data: u16[],
   at: u32,
   n: u32
-): void {
+): void => {
   unbound(device, buffer, offset, data, at, n)
 }
 
@@ -323,7 +303,7 @@ export function gpuBufferWriteU16(
  *
  * @param buffer the buffer
  */
-export function gpuBufferDestroy(buffer: GpuHostBuffer): void {
+export const gpuBufferDestroy = (buffer: GpuHostBuffer): void => {
   unbound(buffer)
 }
 
@@ -334,16 +314,14 @@ export function gpuBufferDestroy(buffer: GpuHostBuffer): void {
  * @param wgsl the module's text
  * @returns the module, or 0 when the device threw
  */
-export function gpuShaderCreate(device: GpuHostDevice, wgsl: string): GpuHostShader {
-  return unbound(device, wgsl)
-}
+export const gpuShaderCreate = (device: GpuHostDevice, wgsl: string): GpuHostShader => unbound(device, wgsl)
 
 /**
  * Drops the page's hold on a shader module.
  *
  * @param shader the module
  */
-export function gpuShaderRelease(shader: GpuHostShader): void {
+export const gpuShaderRelease = (shader: GpuHostShader): void => {
   unbound(shader)
 }
 
@@ -367,7 +345,7 @@ export function gpuShaderRelease(shader: GpuHostShader): void {
  * @param n how many words, a multiple of 3
  * @returns the pipeline, or 0 when the page refused a value or the device threw
  */
-export function gpuPipelineCreate(
+export const gpuPipelineCreate = (
   device: GpuHostDevice,
   shader: GpuHostShader,
   vertexEntry: string,
@@ -380,8 +358,8 @@ export function gpuPipelineCreate(
   attributes: i32[],
   at: u32,
   n: u32
-): GpuHostPipeline {
-  return unbound(
+): GpuHostPipeline =>
+  unbound(
     device,
     shader,
     vertexEntry,
@@ -395,14 +373,13 @@ export function gpuPipelineCreate(
     at,
     n
   )
-}
 
 /**
  * Drops the page's hold on a pipeline.
  *
  * @param pipeline the pipeline
  */
-export function gpuPipelineRelease(pipeline: GpuHostPipeline): void {
+export const gpuPipelineRelease = (pipeline: GpuHostPipeline): void => {
   unbound(pipeline)
 }
 
@@ -415,20 +392,18 @@ export function gpuPipelineRelease(pipeline: GpuHostPipeline): void {
  * @param entry the entry point's name
  * @returns the pipeline, or 0 when the page refused it
  */
-export function gpuComputePipelineCreate(
+export const gpuComputePipelineCreate = (
   device: GpuHostDevice,
   shader: GpuHostShader,
   entry: string
-): GpuHostComputePipeline {
-  return unbound(device, shader, entry)
-}
+): GpuHostComputePipeline => unbound(device, shader, entry)
 
 /**
  * Drops the page's hold on a compute pipeline.
  *
  * @param pipeline the pipeline
  */
-export function gpuComputePipelineRelease(pipeline: GpuHostComputePipeline): void {
+export const gpuComputePipelineRelease = (pipeline: GpuHostComputePipeline): void => {
   unbound(pipeline)
 }
 
@@ -440,9 +415,8 @@ export function gpuComputePipelineRelease(pipeline: GpuHostComputePipeline): voi
  * @param height the height in pixels
  * @returns the texture, or 0 when the device threw
  */
-export function gpuTextureCreate(device: GpuHostDevice, width: u32, height: u32): GpuHostTexture {
-  return unbound(device, width, height)
-}
+export const gpuTextureCreate = (device: GpuHostDevice, width: u32, height: u32): GpuHostTexture =>
+  unbound(device, width, height)
 
 /**
  * Creates a texture a pass draws into and a later pass samples.
@@ -454,14 +428,12 @@ export function gpuTextureCreate(device: GpuHostDevice, width: u32, height: u32)
  * @returns the texture, or 0 when `width` is 0, `format` is another, or the
  * device threw
  */
-export function gpuOffscreenCreate(
+export const gpuOffscreenCreate = (
   device: GpuHostDevice,
   width: u32,
   height: u32,
   format: u32
-): GpuHostTexture {
-  return unbound(device, width, height, format)
-}
+): GpuHostTexture => unbound(device, width, height, format)
 
 /**
  * Copies every pixel of `texture` from `pixels[at, at + n)`, RGBA, top row first.
@@ -473,22 +445,20 @@ export function gpuOffscreenCreate(
  * @param n how many bytes: the texture's width * height * 4
  * @returns 0, or -1 when `n` is another count
  */
-export function gpuTextureWrite(
+export const gpuTextureWrite = (
   device: GpuHostDevice,
   texture: GpuHostTexture,
   pixels: u8[],
   at: u32,
   n: u32
-): i32 {
-  return unbound(device, texture, pixels, at, n)
-}
+): i32 => unbound(device, texture, pixels, at, n)
 
 /**
  * Destroys a texture and drops the page's hold on it.
  *
  * @param texture the texture
  */
-export function gpuTextureDestroy(texture: GpuHostTexture): void {
+export const gpuTextureDestroy = (texture: GpuHostTexture): void => {
   unbound(texture)
 }
 
@@ -499,16 +469,15 @@ export function gpuTextureDestroy(texture: GpuHostTexture): void {
  * @param filter `GPU_FILTER_NEAREST` or `GPU_FILTER_LINEAR`
  * @returns the sampler, or 0 when the device threw
  */
-export function gpuSamplerCreate(device: GpuHostDevice, filter: u32): GpuHostSampler {
-  return unbound(device, filter)
-}
+export const gpuSamplerCreate = (device: GpuHostDevice, filter: u32): GpuHostSampler =>
+  unbound(device, filter)
 
 /**
  * Drops the page's hold on a sampler.
  *
  * @param sampler the sampler
  */
-export function gpuSamplerRelease(sampler: GpuHostSampler): void {
+export const gpuSamplerRelease = (sampler: GpuHostSampler): void => {
   unbound(sampler)
 }
 
@@ -521,13 +490,11 @@ export function gpuSamplerRelease(sampler: GpuHostSampler): void {
  * @param index the group's index, 0 to 3
  * @returns the group's entries
  */
-export function gpuBindGroupCreate(
+export const gpuBindGroupCreate = (
   device: GpuHostDevice,
   pipeline: GpuHostPipeline,
   index: u32
-): GpuHostBindGroup {
-  return unbound(device, pipeline, index)
-}
+): GpuHostBindGroup => unbound(device, pipeline, index)
 
 /**
  * Starts the entries of a bind group that follows group `index` of a compute
@@ -538,13 +505,11 @@ export function gpuBindGroupCreate(
  * @param index the group's index, 0 to 3
  * @returns the group's entries
  */
-export function gpuComputeBindGroupCreate(
+export const gpuComputeBindGroupCreate = (
   device: GpuHostDevice,
   pipeline: GpuHostComputePipeline,
   index: u32
-): GpuHostBindGroup {
-  return unbound(device, pipeline, index)
-}
+): GpuHostBindGroup => unbound(device, pipeline, index)
 
 /**
  * Binds all of `buffer` to `binding`, replacing what it bound.
@@ -554,9 +519,8 @@ export function gpuComputeBindGroupCreate(
  * @param buffer the buffer
  * @returns 0, or -1 for a 17th binding
  */
-export function gpuBindGroupBuffer(group: GpuHostBindGroup, binding: u32, buffer: GpuHostBuffer): i32 {
-  return unbound(group, binding, buffer)
-}
+export const gpuBindGroupBuffer = (group: GpuHostBindGroup, binding: u32, buffer: GpuHostBuffer): i32 =>
+  unbound(group, binding, buffer)
 
 /**
  * Binds a view of `texture` to `binding`, replacing what it bound.
@@ -566,9 +530,8 @@ export function gpuBindGroupBuffer(group: GpuHostBindGroup, binding: u32, buffer
  * @param texture the texture
  * @returns 0, or -1 for a 17th binding
  */
-export function gpuBindGroupTexture(group: GpuHostBindGroup, binding: u32, texture: GpuHostTexture): i32 {
-  return unbound(group, binding, texture)
-}
+export const gpuBindGroupTexture = (group: GpuHostBindGroup, binding: u32, texture: GpuHostTexture): i32 =>
+  unbound(group, binding, texture)
 
 /**
  * Binds `sampler` to `binding`, replacing what it bound.
@@ -578,16 +541,15 @@ export function gpuBindGroupTexture(group: GpuHostBindGroup, binding: u32, textu
  * @param sampler the sampler
  * @returns 0, or -1 for a 17th binding
  */
-export function gpuBindGroupSampler(group: GpuHostBindGroup, binding: u32, sampler: GpuHostSampler): i32 {
-  return unbound(group, binding, sampler)
-}
+export const gpuBindGroupSampler = (group: GpuHostBindGroup, binding: u32, sampler: GpuHostSampler): i32 =>
+  unbound(group, binding, sampler)
 
 /**
  * Drops the page's hold on a bind group's entries.
  *
  * @param group the group
  */
-export function gpuBindGroupRelease(group: GpuHostBindGroup): void {
+export const gpuBindGroupRelease = (group: GpuHostBindGroup): void => {
   unbound(group)
 }
 
@@ -597,9 +559,7 @@ export function gpuBindGroupRelease(group: GpuHostBindGroup): void {
  * @param device the device
  * @returns the encoder, or 0 when the device threw
  */
-export function gpuEncoderCreate(device: GpuHostDevice): GpuHostEncoder {
-  return unbound(device)
-}
+export const gpuEncoderCreate = (device: GpuHostDevice): GpuHostEncoder => unbound(device)
 
 /**
  * Begins a pass that clears to (r, g, b, a), or keeps what it holds, and
@@ -616,7 +576,7 @@ export function gpuEncoderCreate(device: GpuHostDevice): GpuHostEncoder {
  * @param a the clear colour's alpha
  * @returns the pass, or 0 when there is nothing to draw into
  */
-export function gpuPassBegin(
+export const gpuPassBegin = (
   encoder: GpuHostEncoder,
   surface: GpuHostSurface,
   offscreen: GpuHostTexture,
@@ -625,9 +585,7 @@ export function gpuPassBegin(
   g: f64,
   b: f64,
   a: f64
-): GpuHostPass {
-  return unbound(encoder, surface, offscreen, load, r, g, b, a)
-}
+): GpuHostPass => unbound(encoder, surface, offscreen, load, r, g, b, a)
 
 /**
  * Draws with `pipeline` from here on.
@@ -635,7 +593,7 @@ export function gpuPassBegin(
  * @param pass the pass
  * @param pipeline the pipeline
  */
-export function gpuPassSetPipeline(pass: GpuHostPass, pipeline: GpuHostPipeline): void {
+export const gpuPassSetPipeline = (pass: GpuHostPass, pipeline: GpuHostPipeline): void => {
   unbound(pass, pipeline)
 }
 
@@ -646,7 +604,7 @@ export function gpuPassSetPipeline(pass: GpuHostPass, pipeline: GpuHostPipeline)
  * @param buffer the buffer
  * @param size how many bytes
  */
-export function gpuPassSetVertexBuffer(pass: GpuHostPass, buffer: GpuHostBuffer, size: u32): void {
+export const gpuPassSetVertexBuffer = (pass: GpuHostPass, buffer: GpuHostBuffer, size: u32): void => {
   unbound(pass, buffer, size)
 }
 
@@ -658,12 +616,12 @@ export function gpuPassSetVertexBuffer(pass: GpuHostPass, buffer: GpuHostBuffer,
  * @param format `GPU_INDEX_U16` or `GPU_INDEX_U32`
  * @param size how many bytes
  */
-export function gpuPassSetIndexBuffer(
+export const gpuPassSetIndexBuffer = (
   pass: GpuHostPass,
   buffer: GpuHostBuffer,
   format: u32,
   size: u32
-): void {
+): void => {
   unbound(pass, buffer, format, size)
 }
 
@@ -675,7 +633,7 @@ export function gpuPassSetIndexBuffer(
  * @param index the group's index, 0 to 3
  * @param group the group
  */
-export function gpuPassSetBindGroup(pass: GpuHostPass, index: u32, group: GpuHostBindGroup): void {
+export const gpuPassSetBindGroup = (pass: GpuHostPass, index: u32, group: GpuHostBindGroup): void => {
   unbound(pass, index, group)
 }
 
@@ -689,13 +647,13 @@ export function gpuPassSetBindGroup(pass: GpuHostPass, index: u32, group: GpuHos
  * @param firstVertex the first vertex's index
  * @param firstInstance the first instance's index
  */
-export function gpuPassDraw(
+export const gpuPassDraw = (
   pass: GpuHostPass,
   vertices: u32,
   instances: u32,
   firstVertex: u32,
   firstInstance: u32
-): void {
+): void => {
   unbound(pass, vertices, instances, firstVertex, firstInstance)
 }
 
@@ -706,7 +664,7 @@ export function gpuPassDraw(
  * @param indices how many indices
  * @param instances how many instances
  */
-export function gpuPassDrawIndexed(pass: GpuHostPass, indices: u32, instances: u32): void {
+export const gpuPassDrawIndexed = (pass: GpuHostPass, indices: u32, instances: u32): void => {
   unbound(pass, indices, instances)
 }
 
@@ -715,7 +673,7 @@ export function gpuPassDrawIndexed(pass: GpuHostPass, indices: u32, instances: u
  *
  * @param pass the pass
  */
-export function gpuPassEnd(pass: GpuHostPass): void {
+export const gpuPassEnd = (pass: GpuHostPass): void => {
   unbound(pass)
 }
 
@@ -725,9 +683,7 @@ export function gpuPassEnd(pass: GpuHostPass): void {
  * @param encoder the encoder
  * @returns the pass
  */
-export function gpuComputePassBegin(encoder: GpuHostEncoder): GpuHostComputePass {
-  return unbound(encoder)
-}
+export const gpuComputePassBegin = (encoder: GpuHostEncoder): GpuHostComputePass => unbound(encoder)
 
 /**
  * Sets the compute pipeline the pass's dispatches run.
@@ -735,7 +691,10 @@ export function gpuComputePassBegin(encoder: GpuHostEncoder): GpuHostComputePass
  * @param pass the pass
  * @param pipeline the pipeline
  */
-export function gpuComputePassSetPipeline(pass: GpuHostComputePass, pipeline: GpuHostComputePipeline): void {
+export const gpuComputePassSetPipeline = (
+  pass: GpuHostComputePass,
+  pipeline: GpuHostComputePipeline
+): void => {
   unbound(pass, pipeline)
 }
 
@@ -747,11 +706,11 @@ export function gpuComputePassSetPipeline(pass: GpuHostComputePass, pipeline: Gp
  * @param index the group's index, 0 to 3
  * @param group the group
  */
-export function gpuComputePassSetBindGroup(
+export const gpuComputePassSetBindGroup = (
   pass: GpuHostComputePass,
   index: u32,
   group: GpuHostBindGroup
-): void {
+): void => {
   unbound(pass, index, group)
 }
 
@@ -763,7 +722,7 @@ export function gpuComputePassSetBindGroup(
  * @param y the workgroups along y
  * @param z the workgroups along z
  */
-export function gpuComputePassDispatch(pass: GpuHostComputePass, x: u32, y: u32, z: u32): void {
+export const gpuComputePassDispatch = (pass: GpuHostComputePass, x: u32, y: u32, z: u32): void => {
   unbound(pass, x, y, z)
 }
 
@@ -772,7 +731,7 @@ export function gpuComputePassDispatch(pass: GpuHostComputePass, x: u32, y: u32,
  *
  * @param pass the pass
  */
-export function gpuComputePassEnd(pass: GpuHostComputePass): void {
+export const gpuComputePassEnd = (pass: GpuHostComputePass): void => {
   unbound(pass)
 }
 
@@ -782,6 +741,6 @@ export function gpuComputePassEnd(pass: GpuHostComputePass): void {
  *
  * @param encoder the encoder
  */
-export function gpuEncoderFinish(encoder: GpuHostEncoder): void {
+export const gpuEncoderFinish = (encoder: GpuHostEncoder): void => {
   unbound(encoder)
 }
