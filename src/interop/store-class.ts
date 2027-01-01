@@ -794,9 +794,11 @@ class ${q}Slot {
   readonly rt: ${rt}
   dirty: i32[]`)
   const fill: string[] = []
+  const updaters: string[] = []
   for (let i = 0; i < plan.contexts.length; i++) {
     out.push(`  readonly x${i}: ${store}<${plan.contexts[i]}>`)
     fill.push(`    this.x${i} = new ${store}<${plan.contexts[i]}>(rt, rt.addStore(${p}x${i}))`)
+    updaters.push(updaterText(p, rt, `x${i}`))
   }
   for (let k = 0; k < plan.classes.length; k++) {
     const q = plan.classes[k].prefix
@@ -830,10 +832,7 @@ export const ${p}dirty = (): i32[] => {
   if (dirty.length > 0) app.dirty = []
   return dirty
 }`)
-  pushAll(
-    out,
-    plan.contexts.map((_, i) => updaterText(p, rt, `x${i}`))
-  )
+  pushAll(out, updaters)
   for (let k = 0; k < plan.classes.length && k < classes.length; k++) {
     out.push(updaterText(p, rt, `w${k}`))
     out.push(classText(reader, k, classes[k], scope))
@@ -940,14 +939,14 @@ export const ${q}free = (h: i32): void => {
   if (made.signals.length > 0) {
     out.push(watchText(plan, k))
   }
-  pushAll(
-    out,
-    made.methods.map((sig, i) => methodText(reader.table, q, i, sig))
-  )
-  pushAll(
-    out,
-    made.signals.map((signal, j) => signalText(reader.table, q, j, signal))
-  )
+  for (let i = 0; i < made.methods.length; i++) {
+    const sig = made.methods[i]
+    out.push(methodText(reader.table, q, i, sig))
+  }
+  for (let j = 0; j < made.signals.length; j++) {
+    const signal = made.signals[j]
+    out.push(signalText(reader.table, q, j, signal))
+  }
   return out.join("\n")
 }
 
