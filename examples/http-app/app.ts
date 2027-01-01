@@ -46,7 +46,8 @@ const keep = (to: u8[], from: readonly u8[], start: i32, end: i32): i32 => {
 }
 
 /** What a log line puts after a method or a target of `start..end` that `max` bytes cut, so nobody can hide its end. */
-const cutMark = (start: i32, end: i32, max: i32): string => (start >= 0 && end > start && end - start > max ? "..." : "")
+const cutMark = (start: i32, end: i32, max: i32): string =>
+  start >= 0 && end > start && end - start > max ? "..." : ""
 
 /** What the command line set. */
 export class Config {
