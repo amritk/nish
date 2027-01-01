@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "$defs": {
+    "Fine": {"type": "object", "properties": {"n": {"type": "integer"}}},
+    "Bad": {"type": "object", "required": ["s"], "properties": {"s": {"type": "string", "pattern": "^b+$"}}},
+    "Outer": {
+      "type": "object",
+      "required": ["fine", "bad"],
+      "properties": {"fine": {"$ref": "#/$defs/Fine"}, "bad": {"$ref": "#/$defs/Bad"}}
+    }
+  },
+  "properties": {
+    "x": {"$ref": "#/$defs/Outer"}
+  }
+}

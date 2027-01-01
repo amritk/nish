@@ -14,6 +14,7 @@
 
 import { AnalysisUnit, CallSite, FactsTable, FunctionFacts, LoopScope } from "./attributes"
 import { isBuiltinConversion } from "./bounds"
+import { conversionTarget } from "../checker/builtins"
 import { builtinNameOf, dottedName, isAssignmentOperator, unwrapParens } from "../codegen/util"
 import {
   ArenaFinding,
@@ -32,6 +33,7 @@ import { Node, NodeKind } from "../syntax/nodes"
 import { CheckedProgram, FunctionSig } from "../checker/program"
 import { StringBuilder, addJsonQuoted } from "../support/strings"
 import { TypeTable } from "../checker/types"
+import { buildersJson } from "../features/builder/report" // WP56
 
 /** No scope of the walk encloses the node: the function's own placement decides. */
 const SCOPE_NONE: i32 = 0
@@ -123,10 +125,67 @@ class Around {
 }
 
 /**
+ * One function's facts keyed by node id, lent to one walk at a time. Ids run
+ * over the whole program, so tables of its own per function would be quadratic:
+ * `hold` takes back the entries of the function before it, and writes only its
+ * own.
+ */
+class SiteTables {
+  /** The flow of each `arenaNodes` site, or -1 for a node that is not one. */
+  arenaFlow: i32[]
+  escapes: boolean[]
+  calls: (CallSite | null)[]
+  /** The function whose entries the tables hold, or null before the first. */
+  held: FunctionFacts | null
+
+  constructor() {
+    this.arenaFlow = []
+    this.escapes = []
+    this.calls = []
+    this.held = null
+  }
+
+  /** Makes the tables `f`'s, whose sites have ids below `f.stackSites.length`. */
+  hold(f: FunctionFacts): void {
+    const before = this.held
+    this.held = f
+    const count = f.stackSites.length
+    if (this.arenaFlow.length < count) {
+      this.arenaFlow = new Array<i32>(count)
+      this.arenaFlow.fill(-1)
+      this.escapes = new Array<boolean>(count)
+      this.calls = new Array<CallSite | null>(count)
+    } else if (before !== null) {
+      for (const node of before.arenaNodes) {
+        this.arenaFlow[node.id] = -1
+      }
+      for (const node of before.escapingNodes) {
+        this.escapes[node.id] = false
+      }
+      for (const call of before.callSites) {
+        this.calls[call.node.id] = null
+      }
+    }
+    let k = 0
+    while (k < f.arenaNodes.length) {
+      this.arenaFlow[f.arenaNodes[k].id] = f.arenaFlows[k]
+      k = k + 1
+    }
+    for (const node of f.escapingNodes) {
+      this.escapes[node.id] = true
+    }
+    for (const call of f.callSites) {
+      this.calls[call.node.id] = call
+    }
+  }
+}
+
+/**
  * The walk over one function. The three tables are the function's facts keyed
  * by node id, so each node of the body is asked about once: whether it bumps
  * the arena itself (and with which flow), whether its value escapes, and
- * whether it is a call whose memory comes from a callee.
+ * whether it is a call whose memory comes from a callee. They are `drops`'
+ * (`SiteTables`), so a walk is read before the next one is made.
  */
 class ArenaWalk {
   program: CheckedProgram
@@ -162,26 +221,11 @@ class ArenaWalk {
     this.facts = facts
     this.sig = sig
     this.f = f
-    const count = f.stackSites.length
-    this.arenaFlow = new Array<i32>(count)
-    this.escapes = new Array<boolean>(count)
-    this.calls = new Array<CallSite | null>(count)
-    let i = 0
-    while (i < count) {
-      this.arenaFlow[i] = -1
-      i = i + 1
-    }
-    let k = 0
-    while (k < f.arenaNodes.length) {
-      this.arenaFlow[f.arenaNodes[k].id] = f.arenaFlows[k]
-      k = k + 1
-    }
-    for (const node of f.escapingNodes) {
-      this.escapes[node.id] = true
-    }
-    for (const call of f.callSites) {
-      this.calls[call.node.id] = call
-    }
+    const tables = drops.tables
+    tables.hold(f)
+    this.arenaFlow = tables.arenaFlow
+    this.escapes = tables.escapes
+    this.calls = tables.calls
     this.reclaimed = reclaimsReturnedString(sig, facts)
     this.sites = []
   }
@@ -273,7 +317,7 @@ const builtinName = (program: CheckedProgram, node: Node): string => {
  * pass, so it never does.
  */
 const visitSite = (walk: ArenaWalk, node: Node, scope: i32, around: Around): void => {
-  if (node.id >= walk.arenaFlow.length) {
+  if (node.id >= walk.f.stackSites.length || node.id >= walk.arenaFlow.length) {
     return
   }
   const growing = around.loop !== null
@@ -428,15 +472,10 @@ const boundedPasses = (unit: AnalysisUnit, facts: FactsTable, loop: Node): boole
 }
 
 /** True when `call` is a numeric conversion builtin, which reads nothing but its argument. */
-const isPureConversion = (program: CheckedProgram, call: Node): boolean =>
-  isBuiltinConversion(program, call, "toI32") ||
-  isBuiltinConversion(program, call, "toI64") ||
-  isBuiltinConversion(program, call, "toU8") ||
-  isBuiltinConversion(program, call, "toU16") ||
-  isBuiltinConversion(program, call, "toU32") ||
-  isBuiltinConversion(program, call, "toU64") ||
-  isBuiltinConversion(program, call, "toF32") ||
-  isBuiltinConversion(program, call, "toF64")
+const isPureConversion = (program: CheckedProgram, call: Node): boolean => {
+  const name = call.children[0].text
+  return conversionTarget(name) >= 0 && isBuiltinConversion(program, call, name)
+}
 
 /**
  * True when `expr` reads only locals, fields (`.length` among them) and
@@ -655,9 +694,11 @@ const outsideLoops = (): Around => new Around(null, null, null, null, [])
  * and per site `{"kind","line","column","placement"}`, followed by `"callee"`
  * for a `call` (the user function whose memory it receives) and a `builtin`,
  * and `"accumulates":true` for a site whose memory piles up pass after pass.
+ * A function with a scope that frees the builders made in it has
+ * `"builders":[{"scope","line","column"}]` after its sites (`buildersJson`).
  * A generic function is listed once per instantiation, under its own symbol.
  */
-export const arenaJson = (units: AnalysisUnit[], facts: FactsTable): string => {
+export const arenaJson = (units: AnalysisUnit[], facts: FactsTable, table: TypeTable): string => {
   const drops = new CalleeDrops(units, facts)
   const listed: ListedFunction[] = []
   for (const unit of units) {
@@ -675,10 +716,11 @@ export const arenaJson = (units: AnalysisUnit[], facts: FactsTable): string => {
       }
       const walk = new ArenaWalk(unit, facts, sig, f, null, drops)
       walkNode(walk, program, body, SCOPE_NONE, outsideLoops())
+      const builders = buildersJson(program, table, facts, f, sig.decl, body)
       if (instance !== null) {
         program.leaveInstance()
       }
-      listed.push(new ListedFunction(sig, unit, walk.sites))
+      listed.push(new ListedFunction(sig, unit, walk.sites, builders))
     }
   }
   const reached = reachedFromPasses(drops, listed)
@@ -715,7 +757,7 @@ export const arenaJson = (units: AnalysisUnit[], facts: FactsTable): string => {
         site.accumulates || (inherits && site.placement === "unscoped" && leftBehind(drops, entry, site.node))
       out.add(accumulates ? ',"accumulates":true}' : "}")
     }
-    out.add("]}")
+    out.add(`]${entry.builders}}`)
   }
   out.add("\n]}\n")
   return out.toText()
@@ -800,6 +842,8 @@ export class CalleeDrops {
   level: i32
   /** The shallowest pending call the current one has read, or its own level when none. */
   low: i32
+  /** The tables every `ArenaWalk` over the program borrows. */
+  tables: SiteTables
 
   constructor(units: AnalysisUnit[], facts: FactsTable) {
     this.units = units
@@ -813,6 +857,7 @@ export class CalleeDrops {
     this.deferred = []
     this.level = 0
     this.low = 0
+    this.tables = new SiteTables()
   }
 }
 
@@ -1361,11 +1406,14 @@ class ListedFunction {
   sig: FunctionSig
   unit: AnalysisUnit
   sites: ArenaSite[]
+  /** The record's `"builders"` key, or `""` (`buildersJson`). */
+  builders: string
 
-  constructor(sig: FunctionSig, unit: AnalysisUnit, sites: ArenaSite[]) {
+  constructor(sig: FunctionSig, unit: AnalysisUnit, sites: ArenaSite[], builders: string) {
     this.sig = sig
     this.unit = unit
     this.sites = sites
+    this.builders = builders
   }
 }
 
@@ -1523,10 +1571,10 @@ const leavesLoop = (unit: AnalysisUnit, node: Node, loop: Node): boolean => {
     }
     if (kind === NodeKind.Block) {
       const rest = restLeaves(unit, parent.children, childIndex(parent, at) + 1, loop)
-      if (rest === REST_LEAVES) {
+      if (rest === RestOf.Leaves) {
         return true
       }
-      if (rest === REST_CONTINUES) {
+      if (rest === RestOf.Continues) {
         return false
       }
     } else if (kind === NodeKind.If && parent.children[0] === at) {
@@ -1544,12 +1592,15 @@ const leavesLoop = (unit: AnalysisUnit, node: Node, loop: Node): boolean => {
   return false
 }
 
-/** The statements after a site leave the loop on every path. */
-const REST_LEAVES: i32 = 1
-/** A `continue` among them may start the next pass, so the site's path can reach it. */
-const REST_CONTINUES: i32 = 2
-/** Some path runs off their end into whatever follows the block. */
-const REST_FALLS: i32 = 0
+/** What the statements after an allocation site do to the loop around it. */
+enum RestOf {
+  /** The statements after a site leave the loop on every path. */
+  Leaves = 1,
+  /** A `continue` among them may start the next pass, so the site's path can reach it. */
+  Continues = 2,
+  /** Some path runs off their end into whatever follows the block. */
+  Falls = 0,
+}
 
 /** The position of `child` among `parent`'s children. */
 const childIndex = (parent: Node, child: Node): i32 => {
@@ -1561,24 +1612,24 @@ const childIndex = (parent: Node, child: Node): i32 => {
 }
 
 /**
- * Where the statements of `list` from `from` on go: `REST_LEAVES` when they
- * leave `loop` on every path, `REST_CONTINUES` when one may reach its next
- * pass by a `continue`, and `REST_FALLS` when a path runs off their end.
+ * Where the statements of `list` from `from` on go: `RestOf.Leaves` when they
+ * leave `loop` on every path, `RestOf.Continues` when one may reach its next
+ * pass by a `continue`, and `RestOf.Falls` when a path runs off their end.
  */
-const restLeaves = (unit: AnalysisUnit, list: Node[], from: i32, loop: Node): i32 => {
+const restLeaves = (unit: AnalysisUnit, list: Node[], from: i32, loop: Node): RestOf => {
   let i = 0
   for (const statement of list) {
     if (i >= from) {
       if (mayContinue(statement, true)) {
-        return REST_CONTINUES
+        return RestOf.Continues
       }
       if (mustLeave(unit, statement, loop)) {
-        return REST_LEAVES
+        return RestOf.Leaves
       }
     }
     i = i + 1
   }
-  return REST_FALLS
+  return RestOf.Falls
 }
 
 /** True when every path through `statement` leaves `loop` and none reaches its next pass. */
@@ -1591,7 +1642,7 @@ const mustLeave = (unit: AnalysisUnit, statement: Node, loop: Node): boolean => 
     return statement.text === "" ? breaksOut(unit, statement, loop) : labelsAround(unit, loop, statement.text)
   }
   if (kind === NodeKind.Block) {
-    return restLeaves(unit, statement.children, 0, loop) === REST_LEAVES
+    return restLeaves(unit, statement.children, 0, loop) === RestOf.Leaves
   }
   if (kind === NodeKind.If) {
     return (

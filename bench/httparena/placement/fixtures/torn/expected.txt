@@ -1,0 +1,10 @@
+Refused:
+plain/baseline: the last sample is cut short; run.mjs removes it when it resumes
+
+Not complete:
+plain: baseline / nish: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / rama: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / libuvcpp: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / nish-again: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / genhttp-ioxide: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / proa: 1 good samples of 5, and no line in GAPS.md

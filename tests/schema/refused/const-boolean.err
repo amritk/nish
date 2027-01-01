@@ -1,0 +1,1 @@
+schema: refused/const-boolean.json: #/properties/a/const: `const` on a `boolean` schema has no typed-JSON form

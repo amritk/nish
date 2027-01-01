@@ -9,13 +9,17 @@
 // a client to that port and uses the blocking calls alone, as `exchange`
 // below says. With `talk <port> <groups> <reply> <last>` it opens a client
 // offering those groups and carries data both ways to a close, as `talk`
-// below says.
+// below says. With `present <port> <cert> <key>` it opens a client that holds
+// that PEM certificate and key, as `present` below says.
 //
 // The loopback server sends `chain.ts`'s leaves, and the client trusts only
 // its root: a good chain opens and carries data both ways to close_notify;
 // a wrong name, an expired leaf, an untrusted root and a CertificateVerify
 // over other bytes each fail with their own alert, which the server reads.
+// `mldsa.ts` holds a chain signed with ML-DSA-65: its P-256 leaf opens, and a
+// leaf with an ML-DSA-65 key of its own is refused.
 import { Suite } from "nish/testing";
+import { readFileSync } from "nish:fs";
 import { netAddress, netClose, netLocalPort, tcpListen } from "nish:net";
 import { monotonicNanos } from "nish:process";
 import { Secret, secret, wipe } from "nish:secret";
@@ -30,8 +34,11 @@ import {
   TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
   TLS_SIGNATURE_ECDSA_SECP384R1_SHA384,
   TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
+  TLS_SIGNATURE_RSA_PSS_RSAE_SHA384,
+  TLS_SIGNATURE_RSA_PSS_RSAE_SHA512,
 } from "nish/net/tls/codec";
-import { TlsClientConfig } from "nish/net/tls/client";
+import { TlsClientCertificate, TlsClientConfig } from "nish/net/tls/client";
+import { tlsClientCertificateFromPem } from "nish/net/tls/client-auth";
 import { TLS_RECORD_DONE } from "nish/net/tls/record-server";
 import {
   TLS_ALERT_CERTIFICATE_EXPIRED,
@@ -42,15 +49,19 @@ import {
   tlsVerifyCertificateVerify,
 } from "nish/net/tls/verify";
 import { TLS_TCP_TIMED_OUT, TlsTcpClient, tlsConnect, tlsConnectWith } from "nish/net/tls-tcp";
+import { mldsa65Verify } from "nish/crypto/mldsa";
 import { X509Certificate, x509ParseCertificate } from "nish/crypto/x509";
 import { leafCertificate, leafPrivate } from "../net_tls_common/server";
 import { chainConfig, expiredLeaf, goodLeaf, loopbackRoot } from "./chain";
 import { Loop, SIGN_OTHER } from "./loop";
+import { mldsaIssuedLeaf, mldsaLeaf, mldsaLeafSignature, mldsaRoot } from "./mldsa";
 
 const CONNECTION_REFUSED: i32 = -111;
 const INVALID: i32 = -22;
 const PIPE: i32 = -32;
 const INTERNAL_ERROR: i32 = 80;
+/** `mldsa65`, the TLS SignatureScheme code point for ML-DSA-65. */
+const MLDSA65: i32 = 0x0905;
 
 /** The decimal number `text` spells, or -1. */
 const decimal = (text: string): i32 => {
@@ -80,9 +91,12 @@ const refusingAddress = (): u8[] => {
 };
 
 /** The trust holding the loopback root alone. */
-const rootTrust = (t: Suite): TlsClientTrust => {
+const rootTrust = (t: Suite): TlsClientTrust => trustOf(t, loopbackRoot());
+
+/** The trust holding the root `der` alone. */
+const trustOf = (t: Suite, der: u8[]): TlsClientTrust => {
   const roots: X509Certificate[] = [];
-  const root: X509Certificate | null = x509ParseCertificate(loopbackRoot());
+  const root: X509Certificate | null = x509ParseCertificate(der);
   if (root === null) {
     t.fail("chain: the root parses", "");
   } else {
@@ -161,6 +175,22 @@ const loopbackChecks = (t: Suite): void => {
   t.eqI32("expired: certificate_expired", expired.failure(), TLS_ALERT_CERTIFICATE_EXPIRED);
   t.eqI32("expired: the server reads it", old.peerAlert, TLS_ALERT_CERTIFICATE_EXPIRED);
   old.shutdown();
+
+  // A P-256 leaf an ML-DSA-65 root signed: the client accepts what it cannot be asked to sign with.
+  const mlTrust: TlsClientTrust = trustOf(t, mldsaRoot());
+  const issued = new Loop(chainConfig([mldsaIssuedLeaf()], ["http/1.1"]));
+  issued.run(new TlsClientConfig("localhost", ["http/1.1"]), mlTrust);
+  t.eqBool("ml-dsa issuer: opened", issued.opened, true);
+  t.eqBool("ml-dsa issuer: no wake lost", issued.failure === "", true);
+  issued.shutdown();
+
+  // A leaf whose own key is ML-DSA-65: no scheme the client offers fits it.
+  const mlLeaf = new Loop(chainConfig([mldsaLeaf()], ["http/1.1"]));
+  const unusable: TlsTcpClient = mlLeaf.run(new TlsClientConfig("localhost", ["http/1.1"]), mlTrust);
+  t.eqBool("ml-dsa leaf: not opened", mlLeaf.opened, false);
+  t.eqI32("ml-dsa leaf: bad_certificate", unusable.failure(), TLS_ALERT_BAD_CERTIFICATE);
+  t.eqI32("ml-dsa leaf: the server reads it", mlLeaf.peerAlert, TLS_ALERT_BAD_CERTIFICATE);
+  mlLeaf.shutdown();
 };
 
 /** `tlsConnect`'s failures below TLS. */
@@ -246,6 +276,43 @@ const verifyChecks = (t: Suite): void => {
   t.eqI32("chain: an unknown root", tlsClientChain(good, "localhost", june2027, untrusted), TLS_ALERT_UNKNOWN_CA);
   const selfSigned: u8[][] = [leafCertificate()];
   t.eqI32("chain: a self-signed leaf with no extensions is bad_certificate", tlsClientChain(selfSigned, "localhost", toI64(1767225700) * toI64(1000), trust), TLS_ALERT_BAD_CERTIFICATE);
+  mldsaVerifyChecks(t, content, june2027);
+};
+
+/** ML-DSA-65 in a chain and in a CertificateVerify: an issuer may have such a key, the leaf may not. */
+const mldsaVerifyChecks = (t: Suite, content: u8[], nowMs: i64): void => {
+  const trust: TlsClientTrust = trustOf(t, mldsaRoot());
+  t.eqI32("chain: a P-256 leaf under an ML-DSA-65 issuer", tlsClientChain([mldsaIssuedLeaf()], "localhost", nowMs, trust), 0);
+  const forged: u8[] = mldsaIssuedLeaf();
+  const last: i32 = toI32(forged.length) - 1;
+  if (last >= 0) {
+    forged[last] ^= 1;
+  }
+  t.eqI32("chain: its ML-DSA-65 signature altered", tlsClientChain([forged], "localhost", nowMs, trust), TLS_ALERT_BAD_CERTIFICATE);
+  const leaf: X509Certificate | null = x509ParseCertificate(mldsaLeaf());
+  if (leaf === null) {
+    t.fail("verify: the ML-DSA-65 leaf parses", "");
+    return;
+  }
+  const signature: u8[] = mldsaLeafSignature();
+  const none: u8[] = [];
+  t.eqBool("verify: the ML-DSA-65 leaf's signature is its key's", mldsa65Verify(leaf.publicKey, content, none, signature), true);
+  // The five schemes the client offers, then mldsa65's own code point, which it does not.
+  const schemes: i32[] = [
+    TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
+    TLS_SIGNATURE_RSA_PSS_RSAE_SHA256,
+    TLS_SIGNATURE_ECDSA_SECP384R1_SHA384,
+    TLS_SIGNATURE_RSA_PSS_RSAE_SHA384,
+    TLS_SIGNATURE_RSA_PSS_RSAE_SHA512,
+    MLDSA65,
+  ];
+  let verified: i32 = 0;
+  for (const scheme of schemes) {
+    if (tlsVerifyCertificateVerify(leaf, scheme, content, signature)) {
+      verified++;
+    }
+  }
+  t.eqI32("verify: an ML-DSA-65 leaf under no scheme", verified, 0);
 };
 
 /**
@@ -423,7 +490,61 @@ const talk = (port: i32, groups: string, reply: string, last: string): i32 => {
   return 0;
 };
 
+/**
+ * Present mode: a client for `localhost` that answers a request for a
+ * certificate with the one in `chainPath`, or with none for "-". Writes
+ * "ping", reads until "pong" comes or the stream ends, and prints one line:
+ * whether the handshake finished here, then the reply or why it never came. A
+ * TLS 1.3 server checks the client after the client's handshake is over, so a
+ * refusal shows there and not in the handshake.
+ * @param port The server's port on 127.0.0.1.
+ * @param chainPath The PEM file of the client's chain, or "-".
+ * @param keyPath The PEM file of its key; not read for "-".
+ * @returns 0, or 2 when the files give no usable certificate.
+ */
+const present = (port: i32, chainPath: string, keyPath: string): i32 => {
+  const config = new TlsClientConfig("localhost", []);
+  let own: TlsClientCertificate | null = null;
+  if (chainPath !== "-") {
+    const chain = readFileSync(chainPath);
+    const key = readFileSync(keyPath);
+    if (chain.isErr() || key.isErr()) {
+      return 2;
+    }
+    own = tlsClientCertificateFromPem(chain.value, key.value);
+    if (own === null) {
+      return 2;
+    }
+  }
+  config.clientCertificate = own;
+  const addr: u8[] = new Array<u8>(18);
+  netAddress(addr, "127.0.0.1", port);
+  const client: TlsTcpClient = tlsConnectWith(addr, config, tlsClientSystemTrust(), 10000);
+  const opened: boolean = client.open();
+  const buf: u8[] = new Array<u8>(64);
+  const ping: u8[] = ascii("ping\n");
+  client.writeAll(ping, 0, toI32(ping.length), 10000);
+  let got: string = "";
+  let n: i32 = 1;
+  while (n > 0 && got.indexOf("pong") < 0) {
+    n = client.readWait(buf, 0, 64, 10000);
+    for (let k: i32 = 0; k < n; k++) {
+      got = got + String.fromCharCode(buf[k]);
+    }
+  }
+  console.log(`opened ${opened} ${n > 0 ? "read pong" : `refused ${client.failure()}`}`);
+  client.close();
+  if (own !== null) {
+    own.wipe();
+  }
+  return 0;
+};
+
 export const main = (): i32 => {
+  if (process.argv.length === 5 && process.argv[1] === "present") {
+    const port: i32 = decimal(process.argv[2]);
+    return port > 0 ? present(port, process.argv[3], process.argv[4]) : 2;
+  }
   if (process.argv.length === 6 && process.argv[1] === "talk") {
     const port: i32 = decimal(process.argv[2]);
     return port > 0 ? talk(port, process.argv[3], process.argv[4], process.argv[5]) : 2;

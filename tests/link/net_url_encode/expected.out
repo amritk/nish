@@ -1,0 +1,108 @@
+PASS  component: each byte alone, the wrong ones
+PASS  component: all 256 bytes in one call
+PASS  component: percentDecode gives all 256 bytes back
+PASS  path segment: each byte alone, the wrong ones
+PASS  path segment: all 256 bytes in one call
+PASS  path segment: percentDecode gives all 256 bytes back
+PASS  form: each byte alone, the wrong ones
+PASS  form: all 256 bytes in one call
+PASS  form: percentDecode gives all 256 bytes back
+PASS  text 0 as encodeURIComponent writes it
+PASS  text 0 as URLSearchParams writes it
+PASS  text 0 as a FormWriter's name and value
+PASS  text 0 comes back from each set
+PASS  text 1 as encodeURIComponent writes it
+PASS  text 1 as URLSearchParams writes it
+PASS  text 1 as a FormWriter's name and value
+PASS  text 1 comes back from each set
+PASS  text 2 as encodeURIComponent writes it
+PASS  text 2 as URLSearchParams writes it
+PASS  text 2 as a FormWriter's name and value
+PASS  text 2 comes back from each set
+PASS  text 3 as encodeURIComponent writes it
+PASS  text 3 as URLSearchParams writes it
+PASS  text 3 as a FormWriter's name and value
+PASS  text 3 comes back from each set
+PASS  text 4 as encodeURIComponent writes it
+PASS  text 4 as URLSearchParams writes it
+PASS  text 4 as a FormWriter's name and value
+PASS  text 4 comes back from each set
+PASS  text 5 as encodeURIComponent writes it
+PASS  text 5 as URLSearchParams writes it
+PASS  text 5 as a FormWriter's name and value
+PASS  text 5 comes back from each set
+PASS  text 6 as encodeURIComponent writes it
+PASS  text 6 as URLSearchParams writes it
+PASS  text 6 as a FormWriter's name and value
+PASS  text 6 comes back from each set
+PASS  text 7 as encodeURIComponent writes it
+PASS  text 7 as URLSearchParams writes it
+PASS  text 7 as a FormWriter's name and value
+PASS  text 7 comes back from each set
+PASS  text 8 as encodeURIComponent writes it
+PASS  text 8 as URLSearchParams writes it
+PASS  text 8 as a FormWriter's name and value
+PASS  text 8 comes back from each set
+PASS  text 9 as encodeURIComponent writes it
+PASS  text 9 as URLSearchParams writes it
+PASS  text 9 as a FormWriter's name and value
+PASS  text 9 comes back from each set
+PASS  text 10 as encodeURIComponent writes it
+PASS  text 10 as URLSearchParams writes it
+PASS  text 10 as a FormWriter's name and value
+PASS  text 10 comes back from each set
+PASS  form 0 as URLSearchParams writes it
+PASS  form 0 read back by UrlQuery and urlDecode
+PASS  form 1 as URLSearchParams writes it
+PASS  form 1 read back by UrlQuery and urlDecode
+PASS  form 2 as URLSearchParams writes it
+PASS  form 2 read back by UrlQuery and urlDecode
+PASS  form 3 as URLSearchParams writes it
+PASS  form 3 read back by UrlQuery and urlDecode
+PASS  form 4 as URLSearchParams writes it
+PASS  form 4 read back by UrlQuery and urlDecode
+PASS  form 5 as URLSearchParams writes it
+PASS  form 5 read back by UrlQuery and urlDecode
+PASS  finish keeps the pairs for a later call
+PASS  a window in the middle of both arrays
+PASS  a window in the middle of both arrays, what it wrote
+PASS  an empty window at the end of src, and at === out.length
+PASS  refused: off below 0
+PASS  refused: off below 0, bytes written
+PASS  refused: off below 0, by percentEncodedLength
+PASS  refused: len below 0
+PASS  refused: len below 0, bytes written
+PASS  refused: len below 0, by percentEncodedLength
+PASS  refused: len past the end of src
+PASS  refused: len past the end of src, bytes written
+PASS  refused: len past the end of src, by percentEncodedLength
+PASS  refused: off + len past 2147483647
+PASS  refused: off + len past 2147483647, bytes written
+PASS  refused: off + len past 2147483647, by percentEncodedLength
+PASS  refused: at below 0
+PASS  refused: at below 0, bytes written
+PASS  refused: at past the end of out
+PASS  refused: at past the end of out, bytes written
+PASS  refused: one byte too little room
+PASS  refused: one byte too little room, bytes written
+PASS  refused: one byte too little room after at
+PASS  refused: one byte too little room after at, bytes written
+PASS  refused: set 0
+PASS  refused: set 0, bytes written
+PASS  refused: set 0, by percentEncodedLength
+PASS  refused: two sets summed
+PASS  refused: two sets summed, bytes written
+PASS  refused: two sets summed, by percentEncodedLength
+PASS  refused: URL_DECODE_FORM as the set
+PASS  refused: URL_DECODE_FORM as the set, bytes written
+PASS  refused: URL_DECODE_FORM as the set, by percentEncodedLength
+PASS  refused: URL_DECODE_LENIENT as the set
+PASS  refused: URL_DECODE_LENIENT as the set, bytes written
+PASS  refused: URL_DECODE_LENIENT as the set, by percentEncodedLength
+PASS  refused: URL_DECODE_ALLOW_NUL as the set
+PASS  refused: URL_DECODE_ALLOW_NUL as the set, bytes written
+PASS  refused: URL_DECODE_ALLOW_NUL as the set, by percentEncodedLength
+PASS  refused: an unknown set before a bad window
+PASS  refused: an unknown set before a bad window, bytes written
+PASS  refused: an unknown set before a bad window, by percentEncodedLength
+net_url_encode: 107 passed, 0 failed, 0 skipped

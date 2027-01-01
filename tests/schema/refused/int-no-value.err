@@ -1,0 +1,1 @@
+schema: refused/int-no-value.json: #/properties/a/exclusiveMinimum: no integer is between the bounds, so no value is valid

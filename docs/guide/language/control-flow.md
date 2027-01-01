@@ -34,6 +34,45 @@ booleans compare by value, strings by content, and arrays and objects by
 identity. `<`, `<=`, `>` and `>=` take two numbers of the same type and
 nothing else.
 
+### A store is not a condition
+
+An assignment, a compound assignment, `++` and `--` are statements, never
+values, so `=` typed for `===` does not compile, and neither does a store
+tucked into a test:
+
+<!-- nish:err NL2953 -->
+```ts
+export const main = (): i32 => {
+  let left = 3;
+  while (left-- > 0) {
+    console.log("tick");
+  }
+  return 0;
+};
+```
+
+Write the store on a line of its own. The message names the rewrite for the
+place it found one:
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  let left = 3;
+  while (left > 0) {
+    left--;
+    console.log("tick");
+  }
+  return 0;
+};
+```
+
+`left` ends at 0 here, where the refused loop would have left it at -1. A loop
+that reads until there is nothing left puts the read in a `for` header, which
+is the one other place a store may stand:
+`for (let line = read(); line !== null; line = read())`. A chained `a = b = 1`
+becomes two statements, and an arrow whose body only stores takes a block,
+`(x) => { x.done = true }`.
+
 ## `if` and the conditional operator
 
 <!-- nish:ok -->
@@ -103,58 +142,62 @@ export const main = (): i32 => {
 [Maps and sets](maps-and-sets.md)); it does not walk a string. `for...in`
 is refused.
 
-### Labels
+### Leaving an inner loop
 
-A label on a loop lets `break` and `continue` reach past an inner loop:
-`break outer` leaves the loop named `outer`, and `continue outer` starts its
-next turn. A label can also name a block, which `break` leaves early, or a
-`switch`. Each jump compiles to a plain branch, with no flag:
+`break` and `continue` act on the loop they are directly in. To leave two loops
+at once, put them in a function and `return` from it:
 
 <!-- nish:ok -->
 ```ts
 const firstPair = (limit: i32, target: i32): i32 => {
-  let found: i32 = -1;
-  outer: for (let i: i32 = 0; i < limit; i++) {
+  for (let i: i32 = 0; i < limit; i++) {
     for (let j: i32 = 0; j < limit; j++) {
       if (i * j === target) {
-        found = i * 100 + j;
-        break outer;
+        return i * 100 + j;
       }
     }
   }
-  return found;
+  return -1;
 };
 
-const sign = (n: i32): string => {
-  let out = "positive";
-  check: {
-    if (n < 0) {
-      out = "negative";
-      break check;
-    }
-    if (n === 0) {
-      out = "zero";
+// Whether `n` has no divisor from 2 up to itself.
+const isPrime = (n: i32): boolean => {
+  for (let d: i32 = 2; d < n; d++) {
+    if (n % d === 0) {
+      return false;
     }
   }
-  return out;
+  return true;
 };
 
 export const main = (): i32 => {
-  console.log(`${firstPair(10, 12)} ${sign(-3)} ${sign(0)}`);   // 206 negative zero
+  let primes: i32 = 0;
+  for (let n: i32 = 2; n < 12; n++) {
+    if (!isPrime(n)) {
+      continue;
+    }
+    primes++;
+  }
+  console.log(`${firstPair(10, 12)} ${primes}`);   // 206 5
   return 0;
 };
 ```
 
-A label on any other statement is refused, `continue` must name a loop, and a
-jump cannot leave an arrow function for a label outside it.
+`isPrime` is the other half of the rewrite: where TypeScript would write
+`continue outer` in the inner loop, the inner loop becomes a function that
+returns whether to go on.
+
+A label (`outer: for (…)`) is refused, and so is a `break` or `continue` that
+names one. Code that already uses them compiles in
+[the compatibility dialect](../using-nish/compat.md#labels), with the `labels`
+feature.
 
 ## `switch`
 
 A `switch` takes an integer or an [enum](../../reference/language/declarations.md#enums), and every
 `case` label is a constant: a literal, a module constant or an enum member.
-A clause falls through into the next one, as in TypeScript, unless it ends in
-`break`, `return`, `continue` or `process.exit`. An empty clause falls through
-too, which is how several labels share one body:
+An empty clause shares the body of the next one, which is how several labels
+get one body:
 
 <!-- nish:ok -->
 ```ts
@@ -174,37 +217,71 @@ export const main = (): i32 => {
 };
 ```
 
-A clause with statements falls through the same way, so leaving out a
-`break` runs the next clause as well:
+A clause that has statements must not run into the next one. JavaScript would
+run the next clause as well, which is nearly always a forgotten `break`, so the
+compiler refuses it:
 
-<!-- nish:ok -->
+<!-- nish:err NL2944 -->
 ```ts
-const medals = (stars: i32): string => {
-  const won: string[] = [];
-  switch (stars) {
-    case 3:
-      won.push("gold");
-    case 2:
-      won.push("silver");
+const medal = (place: i32): string => {
+  let won = "none";
+  switch (place) {
     case 1:
-      won.push("bronze");
+      won = "gold";
+    case 2:
+      won = "silver";
       break;
     default:
-      won.push("none");
+      won = "bronze";
   }
-  return won.join(" ");
+  return won;
 };
 
 export const main = (): i32 => {
-  console.log(medals(3));   // gold silver bronze
-  console.log(medals(1));   // bronze
-  console.log(medals(7));   // none
+  console.log(medal(1));
   return 0;
 };
 ```
 
-A clause reached by falling into it can be reached with either label's value,
-so a `case` on a union's tag does not narrow there.
+End the clause with `break` or `return`. A `continue`, a `process.exit` or a
+`panic` ends it too, and so does an `if` / `else` that leaves by both branches.
+The last clause has nothing after it, so it needs no `break`.
+
+When two labels should do the same work, write them together, as `case 0:` and
+`case 6:` are above. When one does something extra first, put the shared part
+in a function both clauses call:
+
+<!-- nish:ok -->
+```ts
+const greet = (name: string): void => {
+  console.log(`hello ${name}`);
+};
+
+const visit = (count: i32, name: string): void => {
+  switch (count) {
+    case 0:
+      console.log("first visit");
+      greet(name);
+      break;
+    case 1:
+      greet(name);
+      break;
+    default:
+      console.log("back again");
+  }
+};
+
+export const main = (): i32 => {
+  visit(0, "Ada");   // first visit, then hello Ada
+  visit(1, "Ada");   // hello Ada
+  visit(2, "Ada");   // back again
+  return 0;
+};
+```
+
+A body that several labels share can be reached with any of their values, so on
+a union's tag it does not know which variant it holds: give a variant whose
+fields you read a clause of its own.
 
 To declare a variable inside a clause, wrap its body in a block. A `switch`
 on a string is refused; write an `if` / `else if` chain.
@@ -369,7 +446,9 @@ export const main = (): i32 => {
 
 When wrapping is what you want — a hash, a checksum, a random-number
 generator — use an unsigned type, whose arithmetic always wraps, or the
-`wrappingAdd`, `wrappingSub` and `wrappingMul` functions from `nish:unsafe`:
+`wrappingAdd`, `wrappingSub` and `wrappingMul` functions from `nish:unsafe`.
+Importing a function of `nish:unsafe` that can break memory warns in your own
+package; these three cannot, so importing them does not:
 
 <!-- nish:ok -->
 ```ts

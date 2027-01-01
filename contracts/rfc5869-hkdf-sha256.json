@@ -37,11 +37,18 @@
       "quote": "PRK a pseudorandom key (of HashLen octets)"
     },
     {
+      "id": "R-PRK-MIN",
+      "section": "2.3",
+      "level": "DEFINITION",
+      "quote": "PRK a pseudorandom key of at least HashLen octets (usually, the output from the extract step)",
+      "note": "The RFC states the least length; refusing a shorter PRK with null is how nish/crypto/hkdf honours it."
+    },
+    {
       "id": "R-L",
       "section": "2.3",
       "level": "DEFINITION",
       "quote": "L length of output keying material in octets (<= 255*HashLen)",
-      "note": "The RFC states the bound; refusing a longer L with null is how nish/crypto/hkdf honours it."
+      "note": "The RFC states the bound; refusing a longer L with null is how nish/crypto/hkdf honours it. L counts octets, so it is never negative in the RFC; null for a negative i32 is the module's own answer."
     },
     {
       "id": "R-INFO-EMPTY",
@@ -578,6 +585,75 @@
     },
     {
       "kind": "property",
+      "id": "P-SHORT-PRK",
+      "title": "Expand and its Secret form refuse a PRK shorter than HashLen with null",
+      "covers": ["R-PRK-MIN"],
+      "forall": [
+        {
+          "name": "prk",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 31
+        },
+        {
+          "name": "info",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 300
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "hkdfExpandSha256",
+                "args": [
+                  {
+                    "var": "prk"
+                  },
+                  {
+                    "var": "info"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "hkdfExpandSha256Secret",
+                "args": [
+                  {
+                    "var": "prk"
+                  },
+                  {
+                    "var": "info"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
       "id": "P-EXPAND-LENGTH",
       "title": "Expand gives exactly L octets for L <= 255*HashLen and refuses a longer L",
       "covers": ["R-L", "R-OKM-LEN"],
@@ -724,6 +800,51 @@
                     ]
                   }
                 ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-NEGATIVE-L",
+      "title": "Expand refuses a negative L with null",
+      "covers": ["R-L"],
+      "forall": [
+        {
+          "name": "prk",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 64
+        },
+        {
+          "name": "info",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": -1000,
+          "max": -1
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "hkdfExpandSha256",
+            "args": [
+              {
+                "var": "prk"
+              },
+              {
+                "var": "info"
+              },
+              {
+                "var": "n"
               }
             ]
           }
@@ -1390,6 +1511,120 @@
     },
     {
       "kind": "property",
+      "id": "P-NEGATIVE-L-384",
+      "title": "over SHA-384, Expand refuses a negative L with null",
+      "covers": ["R-L"],
+      "forall": [
+        {
+          "name": "prk",
+          "type": "bytes",
+          "minLen": 48,
+          "maxLen": 64
+        },
+        {
+          "name": "info",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": -1000,
+          "max": -1
+        }
+      ],
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "hkdfExpandSha384",
+            "args": [
+              {
+                "var": "prk"
+              },
+              {
+                "var": "info"
+              },
+              {
+                "var": "n"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SHORT-PRK-384",
+      "title": "over SHA-384, Expand and its Secret form refuse a PRK shorter than HashLen with null",
+      "covers": ["R-PRK-MIN"],
+      "forall": [
+        {
+          "name": "prk",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 47
+        },
+        {
+          "name": "info",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 300
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "hkdfExpandSha384",
+                "args": [
+                  {
+                    "var": "prk"
+                  },
+                  {
+                    "var": "info"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "isNull",
+            "args": [
+              {
+                "call": "hkdfExpandSha384Secret",
+                "args": [
+                  {
+                    "var": "prk"
+                  },
+                  {
+                    "var": "info"
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
       "id": "P-SECRET-EXTRACT",
       "title": "hkdfExtractSha256Secret and hkdfExtractSha384Secret, given the IKM as a Secret, give the PRK their plain twins give",
       "covers": ["R-EXTRACT"],
@@ -1488,7 +1723,7 @@
         {
           "name": "n",
           "type": "i32",
-          "min": 0,
+          "min": -300,
           "max": 8300
         }
       ],
@@ -1499,19 +1734,35 @@
             "op": "implies",
             "args": [
               {
-                "op": "<=",
+                "op": "and",
                 "args": [
                   {
-                    "var": "n"
-                  },
-                  {
-                    "op": "*",
+                    "op": ">=",
                     "args": [
                       {
-                        "int": 255
+                        "var": "n"
                       },
                       {
-                        "int": 32
+                        "int": 0
+                      }
+                    ]
+                  },
+                  {
+                    "op": "<=",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "op": "*",
+                        "args": [
+                          {
+                            "int": 255
+                          },
+                          {
+                            "int": 32
+                          }
+                        ]
                       }
                     ]
                   }
@@ -1566,19 +1817,35 @@
             "op": "implies",
             "args": [
               {
-                "op": ">",
+                "op": "or",
                 "args": [
                   {
-                    "var": "n"
-                  },
-                  {
-                    "op": "*",
+                    "op": "<",
                     "args": [
                       {
-                        "int": 255
+                        "var": "n"
                       },
                       {
-                        "int": 32
+                        "int": 0
+                      }
+                    ]
+                  },
+                  {
+                    "op": ">",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "op": "*",
+                        "args": [
+                          {
+                            "int": 255
+                          },
+                          {
+                            "int": 32
+                          }
+                        ]
                       }
                     ]
                   }
@@ -1629,7 +1896,7 @@
         {
           "name": "n",
           "type": "i32",
-          "min": 0,
+          "min": -300,
           "max": 12400
         }
       ],
@@ -1640,19 +1907,35 @@
             "op": "implies",
             "args": [
               {
-                "op": "<=",
+                "op": "and",
                 "args": [
                   {
-                    "var": "n"
-                  },
-                  {
-                    "op": "*",
+                    "op": ">=",
                     "args": [
                       {
-                        "int": 255
+                        "var": "n"
                       },
                       {
-                        "int": 48
+                        "int": 0
+                      }
+                    ]
+                  },
+                  {
+                    "op": "<=",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "op": "*",
+                        "args": [
+                          {
+                            "int": 255
+                          },
+                          {
+                            "int": 48
+                          }
+                        ]
                       }
                     ]
                   }
@@ -1707,19 +1990,35 @@
             "op": "implies",
             "args": [
               {
-                "op": ">",
+                "op": "or",
                 "args": [
                   {
-                    "var": "n"
-                  },
-                  {
-                    "op": "*",
+                    "op": "<",
                     "args": [
                       {
-                        "int": 255
+                        "var": "n"
                       },
                       {
-                        "int": 48
+                        "int": 0
+                      }
+                    ]
+                  },
+                  {
+                    "op": ">",
+                    "args": [
+                      {
+                        "var": "n"
+                      },
+                      {
+                        "op": "*",
+                        "args": [
+                          {
+                            "int": 255
+                          },
+                          {
+                            "int": 48
+                          }
+                        ]
                       }
                     ]
                   }
@@ -1914,15 +2213,15 @@
     },
     {
       "name": "hkdfExtractInto",
-      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its (out, at) is an /* out hashLength */ write, but its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block (\"HkdfScratch is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and it returns void where an /* out CAP */ write returns the end offset"
+      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a /* make new HkdfScratch() */, but its second parameter is the enum HkdfHash, which vector 0.8.1 reads as a class with no make (\"hkdfExtractInto(hash) is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) / or / make new HkdfHash(key: u8[]) */\"); an enum has none (amritk/vector#305), and an i32 in its place fails the signatures gate"
     },
     {
       "name": "hkdfExpandInto",
-      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block (\"HkdfScratch is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), and its (out, at) is followed by the length and answers a boolean where an /* out CAP */ write returns the end offset"
+      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)"
     },
     {
       "name": "hkdfExpandLabelInto",
-      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its context is a /* window */, but its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block (\"HkdfScratch is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally | null\"), it returns void where an /* out CAP */ write returns the end offset, and it is RFC 8446's Expand-Label, not a construction of RFC 5869"
+      "reason": "an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305), and it is RFC 8446's Expand-Label, not a construction of RFC 5869"
     },
     {
       "name": "hkdfExpandLabelSha256Held",
@@ -1937,8 +2236,88 @@
       "reason": "Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869"
     },
     {
+      "name": "tryHkdfExtractInto",
+      "reason": "hkdfExtractInto under its older name, giving the same answer, and refused for the same reason"
+    },
+    {
+      "name": "tryHkdfExpandLabelInto",
+      "reason": "hkdfExpandLabelInto under its older name, giving the same answer; likewise RFC 8446, not RFC 5869"
+    },
+    {
+      "name": "tryHkdfExpandLabelSha256Held",
+      "reason": "hkdfExpandLabelSha256Held under its older name, giving the same answer; likewise RFC 8446, not RFC 5869"
+    },
+    {
+      "name": "tryHkdfExpandLabelSha384Held",
+      "reason": "hkdfExpandLabelSha384Held under its older name, giving the same answer; likewise RFC 8446, not RFC 5869"
+    },
+    {
+      "name": "tryHkdfExpandLabelHeldInto",
+      "reason": "hkdfExpandLabelHeldInto under its older name, giving the same answer; likewise RFC 8446, not RFC 5869"
+    },
+    {
+      "name": "hkdfHashLength",
+      "reason": "the HashLen of a hash named by the enum HkdfHash, its one parameter, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)"
+    },
+    {
+      "name": "HkdfHash",
+      "reason": "the enum that names the hash, not a function"
+    },
+    {
       "name": "HkdfScratch",
-      "reason": "a class holding reusable buffers, not a function; the profile declares functions only"
+      "reason": "a class holding reusable buffers, not a construction of RFC 5869: a caller makes one to pass to the Into functions above, and vector 0.8.1 declares none of them"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 125,
+      "reason": "Equivalent: HMAC zero-pads a key shorter than its block, so an empty salt and HashLen zero bytes give the same PRK, as the comment above the function says."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 135,
+      "reason": "Equivalent: every caller passes a fill or an offset of 0 or more, and p only grows, so p is never negative. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 191,
+      "reason": "Not equivalent, and out of a vector's reach: only an info of 2^31 - 1 bytes or more tells the two apart."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 210,
+      "reason": "Equivalent: counter is made one byte long a few lines above, so its length is 1. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 217,
+      "reason": "The wipe clears the previous T(i), which no output reads. tests/wipes/crypto.js counts this function's wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 222,
+      "reason": "The wipe clears the last T(i), copied into the output by then, which no output reads. tests/wipes/crypto.js counts this function's wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 243,
+      "reason": "Not equivalent, and out of a vector's reach: only an info of 2^31 - 1 bytes or more tells the two apart."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 262,
+      "reason": "Equivalent: counter is made one byte long a few lines above, so its length is 1. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 268,
+      "reason": "The wipe clears the previous T(i), which no output reads. tests/wipes/crypto.js counts this function's wipes in the optimised code."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 273,
+      "reason": "The wipe clears the last T(i), copied into the output by then, which no output reads. tests/wipes/crypto.js counts this function's wipes in the optimised code."
     }
   ]
 }

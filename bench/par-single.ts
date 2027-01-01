@@ -25,8 +25,8 @@ export const main = (): i32 => {
   }
   const ys = par ? parallelMap(xs, (x: i32): i32 => x * 3) : tripled(xs)
   let f: i32 = 0
-  for (let i: i32 = 0; i < toI32(ys.length); i++) {
-    f = ((f << 5) ^ (f >> 19) ^ (ys[i] & 65535)) & 16777215
+  for (const y of ys) {
+    f = ((f << 5) ^ (f >> 19) ^ (y & 65535)) & 16777215
   }
   console.log(`${f}`)
   return 0

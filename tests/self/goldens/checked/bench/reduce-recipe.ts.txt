@@ -11,11 +11,11 @@ const SUM_ROUNDS: i32 = 200000
 const ELEMENT_ROUNDS: i32 = 200000
 const CHUNK: i32 = 64
 function sumOne(xs: f64[]): f64 -> @sumOne
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 acc: f64 (let)
-  local +1:12 i: i32 (let)
+  local +1:14 x: f64 (const)
 function sumFour(xs: f64[]): f64 -> @sumFour
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer xs: size=0 writesThrough=false captured=false
@@ -38,11 +38,11 @@ function sumF64x2(xs: f64[]): f64 -> @sumF64x2
   local +3:7 i: i32 (let)
   local +8:7 acc: f64 (let)
 function sumOneF32(xs: f32[]): f32 -> @sumOneF32
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 acc: f32 (let)
-  local +1:12 i: i32 (let)
+  local +1:14 x: f32 (const)
 function sumFourF32(xs: f32[]): f32 -> @sumFourF32
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer xs: size=0 writesThrough=false captured=false

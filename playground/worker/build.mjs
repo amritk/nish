@@ -1,6 +1,7 @@
 // The build worker: one per page, kept between Runs, because what it holds is
 // the expensive part. It downloads the compiler and the toolchain on the
-// first build (about 100 MB, reported as progress), then checks, compiles and
+// first build (about 30 MB, 104 MB once inflated, which is what the progress
+// counts), then checks, compiles and
 // links each program the page sends and posts back the linked module. Running
 // it is the run worker's job, so Stop can end a program without throwing LLVM
 // away.
@@ -16,18 +17,16 @@
 
 import { createBuilder } from "../pipeline.mjs"
 
-/* global PLAYGROUND_VERSION */
+/* global PLAYGROUND_VERSION, PLAYGROUND_GZIPPED */
 const CACHE = `nish-playground-${PLAYGROUND_VERSION}`
+
+/** The files `build.mjs` ships only as `<name>.gz`, being over the host's limit for one file, by URL. */
+const GZIPPED = new Set(PLAYGROUND_GZIPPED.map((path) => new URL(`./${path}`, self.location.href).href))
 
 const network = globalThis.fetch.bind(globalThis)
 
-/**
- * `fetch`, answered from the cache when the cache has it. YoWASP captures
- * `globalThis.fetch` when its module is evaluated, so this replaces it before
- * the toolchain is imported.
- */
-const cachedFetch = async (input, init) => {
-  const request = new Request(input, init)
+/** `request`, answered from the cache when the cache has it. */
+const cached = async (request) => {
   if (request.method !== "GET" || typeof caches === "undefined") {
     return network(request)
   }
@@ -45,9 +44,33 @@ const cachedFetch = async (input, init) => {
   }
   return response
 }
+
+/**
+ * `fetch` through the cache, with a file shipped gzipped answered as if it
+ * were not: the cache keeps the compressed copy, and the body inflates as it
+ * is read, so wasm still compiles while it downloads (which needs
+ * application/wasm) and progress still counts the bytes YoWASP expects.
+ * YoWASP captures `globalThis.fetch` when its module is evaluated, so this
+ * replaces it before the toolchain is imported.
+ */
+const cachedFetch = async (input, init) => {
+  const request = new Request(input, init)
+  if (!GZIPPED.has(request.url)) {
+    return cached(request)
+  }
+  const response = await cached(new Request(`${request.url}.gz`, request))
+  if (!response.ok) {
+    return response
+  }
+  return new Response(response.body.pipeThrough(new DecompressionStream("gzip")), {
+    headers: {
+      "Content-Type": request.url.endsWith(".wasm") ? "application/wasm" : "application/octet-stream",
+    },
+  })
+}
 globalThis.fetch = cachedFetch
 
-/** Drop the caches an older build left: each holds its own 100 MB. */
+/** Drop the caches an older build left: each holds its own 30 MB. */
 const pruneCaches = async () => {
   if (typeof caches === "undefined") {
     return

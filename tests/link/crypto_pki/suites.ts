@@ -64,6 +64,7 @@ import {
   INT_NC_EXOK,
   INT_NC_IP,
   INT_NC_IPEXCL,
+  INT_NC_NONCRIT,
   INT_NC_OK,
   INT_NC_PERMITTED,
   INT_NC_WILDEX,
@@ -139,6 +140,21 @@ import {
   SUB,
   WROOT,
 } from "./fixtures"
+import {
+  ML_INT,
+  ML_INT_KU,
+  ML_INT_P256,
+  ML_INT_SHORT,
+  ML_LEAF,
+  ML_LEAF_ECDSA,
+  ML_LEAF_KA,
+  ML_LEAF_KE,
+  ML_LEAF_NULL,
+  ML_LEAF_P256,
+  ML_LEAF_SHORT,
+  ML_ROOT,
+  ML_ROOT_KU,
+} from "./mldsa"
 
 const parsed = (der: u8[]): X509Certificate => {
   const c: X509Certificate | null = x509ParseCertificate(der)
@@ -160,7 +176,8 @@ const ders = (hexes: string[]): u8[][] => {
 
 const store = (): PkiTrustStore => pkiTrustStore([cert(ROOT), cert(EDROOT)])
 
-const rsaVerify = (hexes: string[], root: string): i32 =>
+/** The code for `hexes` and example.com under the one root `root`. */
+const verifyUnder = (hexes: string[], root: string): i32 =>
   pkiVerifyServer(ders(hexes), "example.com", NOW_MS, pkiTrustStore([cert(root)])).code
 
 const verify = (hexes: string[], host: string): i32 =>
@@ -169,8 +186,17 @@ const verify = (hexes: string[], host: string): i32 =>
 const verifyAt = (nowMs: i64): i32 => pkiVerifyServer(ders([LEAF, INT]), "example.com", nowMs, store()).code
 
 /** The code for `hexes` and example.com under the mapped-address root alone. */
-const mverify = (hexes: string[]): i32 =>
-  pkiVerifyServer(ders(hexes), "example.com", NOW_MS, pkiTrustStore([cert(MROOT)])).code
+const mverify = (hexes: string[]): i32 => verifyUnder(hexes, MROOT)
+
+/** `hex`'s DER with one bit of its last byte, the end of its signature, flipped. */
+const tampered = (hex: string): u8[] => {
+  const der: u8[] = fromHex(hex)
+  const last: i32 = toI32(der.length) - 1
+  if (last >= 0) {
+    der[last] = toU8(toI32(der[last]) ^ 1)
+  }
+  return der
+}
 
 /** `count` copies of `hex`, after `first`. */
 const copies = (first: string, hex: string, count: i32): u8[][] => {
@@ -225,7 +251,7 @@ export const accepts = (mode: string): i32 => {
   eqCode(s, "out of order, with extra certificates", shuffled.code, PKI_OK)
   s.eqI32("the extras are not in the path", toI32(shuffled.path.length), toI32(3))
   eqCode(s, "an Ed25519 root signs the leaf", verify([LEAF_ED], "example.com"), PKI_OK)
-  eqCode(s, "RSA leaf, intermediate and root, PKCS#1 v1.5", rsaVerify([LEAF_RSA, RINT], RROOT), PKI_OK)
+  eqCode(s, "RSA leaf, intermediate and root, PKCS#1 v1.5", verifyUnder([LEAF_RSA, RINT], RROOT), PKI_OK)
   const rsaShuffled: PkiResult = pkiVerifyServer(
     ders([LEAF_RSA, OTHER, RROOT, RINT]),
     "example.com",
@@ -234,9 +260,9 @@ export const accepts = (mode: string): i32 => {
   )
   eqCode(s, "RSA, out of order, with extra certificates", rsaShuffled.code, PKI_OK)
   s.eqI32("the RSA extras are not in the path", toI32(rsaShuffled.path.length), toI32(3))
-  eqCode(s, "an RSA-PSS intermediate", rsaVerify([LEAF_RSA, RINT_PSS], RROOT), PKI_OK)
-  eqCode(s, "RSA with SHA-384", rsaVerify([LEAF_RSA384, RINT], RROOT), PKI_OK)
-  eqCode(s, "RSA with SHA-512", rsaVerify([LEAF_RSA512, RINT], RROOT), PKI_OK)
+  eqCode(s, "an RSA-PSS intermediate", verifyUnder([LEAF_RSA, RINT_PSS], RROOT), PKI_OK)
+  eqCode(s, "RSA with SHA-384", verifyUnder([LEAF_RSA384, RINT], RROOT), PKI_OK)
+  eqCode(s, "RSA with SHA-512", verifyUnder([LEAF_RSA512, RINT], RROOT), PKI_OK)
   eqCode(s, "a wildcard name", verify([LEAF, INT], "www.example.org"), PKI_OK)
   eqCode(s, "an IPv4 address", verify([LEAF, INT], "192.0.2.1"), PKI_OK)
   eqCode(s, "an IPv6 address", verify([LEAF, INT], "[2001:db8::1]"), PKI_OK)
@@ -272,10 +298,7 @@ export const accepts = (mode: string): i32 => {
   s.ok("pkiVerifySignature: Ed25519", pkiVerifySignature(cert(LEAF_ED), cert(EDROOT)))
   s.ok("pkiVerifySignature: not the root's signature", !pkiVerifySignature(cert(LEAF), cert(ROOT)))
   s.ok("pkiVerifySignature: P-256", pkiVerifySignature(cert(LEAF_SUB), cert(SUB)))
-  const subTampered: u8[] = fromHex(LEAF_SUB)
-  const subLast: i32 = toI32(subTampered.length) - 1
-  subTampered[subLast] = toU8(toI32(subTampered[subLast]) ^ 1)
-  s.ok("pkiVerifySignature: not a tampered P-256 signature", !pkiVerifySignature(parsed(subTampered), cert(SUB)))
+  s.ok("pkiVerifySignature: not a tampered P-256 signature", !pkiVerifySignature(parsed(tampered(LEAF_SUB)), cert(SUB)))
   s.ok("pkiVerifySignature: RSA-PSS", pkiVerifySignature(cert(RINT_PSS), cert(RROOT)))
   s.ok("pkiVerifySignature: not the RSA root's signature", !pkiVerifySignature(cert(LEAF_RSA), cert(RROOT)))
   s.ok("pkiVerifySignature: SHA-1 is refused", !pkiVerifySignature(cert(INT_SHA1), cert(ROOT)))
@@ -304,8 +327,8 @@ export const refusals = (mode: string): i32 => {
   eqCode(s, "an intermediate of another key", verify([LEAF, INT_WRONG], "example.com"), PKI_ERR_BAD_SIGNATURE)
   eqCode(s, "an intermediate whose key identifier is another's", verify([LEAF, INT_WRONGID], "example.com"), PKI_ERR_UNTRUSTED)
   eqCode(s, "an intermediate with CA:FALSE", verify([LEAF, INT_NOCA], "example.com"), PKI_ERR_NOT_CA)
-  eqCode(s, "a root with CA:FALSE", rsaVerify([LEAF, INT], ROOT_NOCA), PKI_ERR_NOT_CA)
-  eqCode(s, "a leaf RSA key that does not parse", rsaVerify([LEAF_RSHORT], SROOT), PKI_ERR_BAD_SIGNATURE)
+  eqCode(s, "a root with CA:FALSE", verifyUnder([LEAF, INT], ROOT_NOCA), PKI_ERR_NOT_CA)
+  eqCode(s, "a leaf RSA key that does not parse", verifyUnder([LEAF_RSHORT], SROOT), PKI_ERR_BAD_SIGNATURE)
   eqCode(s, "an intermediate without basicConstraints", verify([LEAF, INT_NOBC], "example.com"), PKI_ERR_NOT_CA)
   eqCode(s, "a CA as the leaf", verify([LEAF_CA, INT], "example.com"), PKI_ERR_NOT_CA)
   eqCode(s, "pathLen 0 above another CA", verify([LEAF_SUB, SUB, INT_PATHLEN0], "example.com"), PKI_ERR_PATH_LENGTH)
@@ -349,47 +372,35 @@ export const refusals = (mode: string): i32 => {
     verify([LEAF_DEEP, CHAIN7, CHAIN6, CHAIN5, CHAIN4, CHAIN3, CHAIN2, CHAIN1], "example.com"),
     PKI_ERR_CHAIN_TOO_LONG
   )
-  const tampered: u8[] = fromHex(LEAF)
-  const last: i32 = toI32(tampered.length) - 1
-  tampered[last] = toU8(toI32(tampered[last]) ^ 1)
   eqCode(
     s,
     "a tampered leaf signature",
-    pkiVerifyServer([tampered, fromHex(INT)], "example.com", NOW_MS, store()).code,
+    pkiVerifyServer([tampered(LEAF), fromHex(INT)], "example.com", NOW_MS, store()).code,
     PKI_ERR_BAD_SIGNATURE
   )
-  const edTampered: u8[] = fromHex(LEAF_ED)
-  const edLast: i32 = toI32(edTampered.length) - 1
-  edTampered[edLast] = toU8(toI32(edTampered[edLast]) ^ 1)
   eqCode(
     s,
     "a tampered Ed25519 signature",
-    pkiVerifyServer([edTampered], "example.com", NOW_MS, store()).code,
+    pkiVerifyServer([tampered(LEAF_ED)], "example.com", NOW_MS, store()).code,
     PKI_ERR_BAD_SIGNATURE
   )
-  eqCode(s, "an RSA key under PKI_MIN_RSA_BITS", rsaVerify([LEAF_RWEAK], RWEAK), PKI_ERR_WEAK_KEY)
+  eqCode(s, "an RSA key under PKI_MIN_RSA_BITS", verifyUnder([LEAF_RWEAK], RWEAK), PKI_ERR_WEAK_KEY)
   eqCode(
     s,
     "a leaf RSA key under PKI_MIN_RSA_BITS",
-    rsaVerify([LEAF_RWEAKLEAF], WROOT),
+    verifyUnder([LEAF_RWEAKLEAF], WROOT),
     PKI_ERR_WEAK_KEY
   )
-  const rsaTampered: u8[] = fromHex(LEAF_RSA)
-  const rsaLast: i32 = toI32(rsaTampered.length) - 1
-  rsaTampered[rsaLast] = toU8(toI32(rsaTampered[rsaLast]) ^ 1)
   eqCode(
     s,
     "a tampered RSA signature",
-    pkiVerifyServer([rsaTampered, fromHex(RINT)], "example.com", NOW_MS, pkiTrustStore([cert(RROOT)])).code,
+    pkiVerifyServer([tampered(LEAF_RSA), fromHex(RINT)], "example.com", NOW_MS, pkiTrustStore([cert(RROOT)])).code,
     PKI_ERR_BAD_SIGNATURE
   )
-  const pssTampered: u8[] = fromHex(RINT_PSS)
-  const pssLast: i32 = toI32(pssTampered.length) - 1
-  pssTampered[pssLast] = toU8(toI32(pssTampered[pssLast]) ^ 1)
   eqCode(
     s,
     "a tampered RSA-PSS signature",
-    pkiVerifyServer([fromHex(LEAF_RSA), pssTampered], "example.com", NOW_MS, pkiTrustStore([cert(RROOT)])).code,
+    pkiVerifyServer([fromHex(LEAF_RSA), tampered(RINT_PSS)], "example.com", NOW_MS, pkiTrustStore([cert(RROOT)])).code,
     PKI_ERR_BAD_SIGNATURE
   )
   eqCode(s, "the nearest attempt's reason", verify([LEAF, INT_EXPIRED], "example.com"), PKI_ERR_EXPIRED)
@@ -403,6 +414,32 @@ export const refusals = (mode: string): i32 => {
     pkiVerifyServer(ders([LEAF, INT, ROOT_NOCA]), "example.com", NOW_MS, pkiTrustStore([cert(INT_WRONG)])).code,
     PKI_ERR_BAD_SIGNATURE
   )
+  return s.done()
+}
+
+/** RFC 9881's certificates, each refusal beside the chain it differs from. */
+export const mldsa = (mode: string): i32 => {
+  const s = new Suite(`pki ML-DSA-65${mode}`)
+  eqCode(s, "an ML-DSA-65 leaf, intermediate and root", verifyUnder([ML_LEAF, ML_INT], ML_ROOT), PKI_OK)
+  eqCode(s, "a P-256 leaf under ML-DSA-65 issuers", verifyUnder([ML_LEAF_P256, ML_INT], ML_ROOT), PKI_OK)
+  eqCode(s, "a root's keyUsage is not read", verifyUnder([ML_LEAF, ML_INT], ML_ROOT_KU), PKI_OK)
+  eqCode(
+    s,
+    "a tampered leaf signature",
+    pkiVerifyServer([tampered(ML_LEAF), fromHex(ML_INT)], "example.com", NOW_MS, pkiTrustStore([cert(ML_ROOT)])).code,
+    PKI_ERR_BAD_SIGNATURE
+  )
+  eqCode(s, "a signature algorithm with NULL parameters", verifyUnder([ML_LEAF_NULL, ML_INT], ML_ROOT), PKI_ERR_UNSUPPORTED_ALGORITHM)
+  eqCode(s, "a leaf key one byte short", verifyUnder([ML_LEAF_SHORT, ML_INT], ML_ROOT), PKI_ERR_BAD_SIGNATURE)
+  eqCode(s, "an intermediate key one byte short", verifyUnder([ML_LEAF, ML_INT_SHORT], ML_ROOT), PKI_ERR_BAD_SIGNATURE)
+  eqCode(s, "an ML-DSA-65 signature under a P-256 key", verifyUnder([ML_LEAF, ML_INT_P256], ML_ROOT), PKI_ERR_UNSUPPORTED_ALGORITHM)
+  eqCode(s, "an ECDSA signature under an ML-DSA-65 key", verifyUnder([ML_LEAF_ECDSA, ML_INT], ML_ROOT), PKI_ERR_UNSUPPORTED_ALGORITHM)
+  eqCode(s, "the same ECDSA leaf under its P-256 issuer", verifyUnder([ML_LEAF_ECDSA, ML_INT_P256], ML_ROOT), PKI_OK)
+  eqCode(s, "a leaf with keyEncipherment", verifyUnder([ML_LEAF_KE, ML_INT], ML_ROOT), PKI_ERR_KEY_USAGE)
+  eqCode(s, "a leaf with keyAgreement", verifyUnder([ML_LEAF_KA, ML_INT], ML_ROOT), PKI_ERR_KEY_USAGE)
+  eqCode(s, "an intermediate with keyEncipherment", verifyUnder([ML_LEAF, ML_INT_KU], ML_ROOT), PKI_ERR_KEY_USAGE)
+  s.ok("pkiVerifySignature: ML-DSA-65", pkiVerifySignature(cert(ML_INT), cert(ML_ROOT)))
+  s.ok("pkiVerifySignature: not another ML-DSA-65 key's", !pkiVerifySignature(cert(ML_LEAF), cert(ML_ROOT)))
   return s.done()
 }
 
@@ -421,6 +458,7 @@ export const constraints = (mode: string): i32 => {
   eqCode(s, "a wildcard below an excluded subtree", verify([LEAF, INT_NC_WILDUP], "example.com"), PKI_ERR_NAME_CONSTRAINTS)
   eqCode(s, "a wildcard over a permitted subtree", verify([LEAF, INT_NC_WILDPERM], "example.com"), PKI_ERR_NAME_CONSTRAINTS)
   eqCode(s, "a dNSName subtree of . excludes every name", verify([LEAF, INT_NC_DOTEXCL], "example.com"), PKI_ERR_NAME_CONSTRAINTS)
+  eqCode(s, "an intermediate's, not critical", verify([LEAF, INT_NC_NONCRIT], "example.com"), PKI_ERR_MALFORMED)
   eqCode(s, "a self-issued leaf outside a permitted subject", verify([LEAF_SELFISS, INT_NC_OK], "example.com"), PKI_ERR_NAME_CONSTRAINTS)
   // PKI-33: an excluded IPv4 subtree also holds the IPv4-mapped IPv6 form of
   // its addresses, and an excluded subtree inside ::ffff:0:0/96 the IPv4
@@ -545,6 +583,15 @@ export const hostnames = (mode: string): i32 => {
   s.ok("a dNSName in capitals", names(["EXAMPLE.COM"], none, "example.com"))
   s.ok("a dNSName with a trailing dot", names(["example.com."], none, "example.com"))
   s.ok("not *.com", !names(["*.com"], none, "example.com"))
+  s.ok("not a wildcard over a public suffix", !names(["*.co.uk"], none, "example.co.uk"))
+  s.ok("not over one of a wildcard rule", !names(["*.b.ck"], none, "a.b.ck"))
+  s.ok("a wildcard over a name below a public suffix", names(["*.example.co.uk"], none, "www.example.co.uk"))
+  s.ok("a wildcard over an exception to a rule", names(["*.www.ck"], none, "a.www.ck"))
+  s.ok("the name itself beside such a wildcard", names(["*.co.uk", "example.co.uk"], none, "example.co.uk"))
+  s.ok("the second of two wildcards", names(["*.co.uk", "*.example.co.uk"], none, "www.example.co.uk"))
+  s.ok("the first of two wildcards", names(["*.example.co.uk", "*.co.uk"], none, "www.example.co.uk"))
+  s.ok("a wildcard over the parent of a wildcard rule", names(["*.kobe.jp"], none, "foo.kobe.jp"))
+  s.ok("not over a public suffix in capitals", !names(["*.CO.UK"], none, "EXAMPLE.CO.UK."))
   s.ok("not a partial wildcard", !names(["ex*.example.org"], none, "exa.example.org"))
   s.ok("not a wildcard inside", !names(["a.*.example.org"], none, "a.b.example.org"))
   s.ok("not an invalid dNSName", !names(["exa_mple..com"], none, "exa_mple..com"))

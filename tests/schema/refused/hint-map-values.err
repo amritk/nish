@@ -1,0 +1,1 @@
+schema: refused/hint-map-values.json: #/properties/a/additionalProperties/x-nish/name: a `name` hint names a class, a union or a property, and this schema is none of them

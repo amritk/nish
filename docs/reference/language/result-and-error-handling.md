@@ -59,7 +59,7 @@ costs, and one that does not outlive its function becomes an entry-block
 
 A `Result` **crossing a call boundary** is different, and this is the one
 place its representation is not a pointer. When both payload types are
-scalars of at most four bytes — `void`, `boolean`, `u8`, `u16`, `i32`/`number`,
+scalars of at most four bytes — `void`, `boolean`, `i8`, `i16`, `u8`, `u16`, `i32`/`number`,
 `u32`, `f32` — it is returned *and* passed as one `i64` instead:
 
 ```
@@ -92,7 +92,7 @@ pointer somewhere that outlives the frame — an object literal, `push` — in
 which case it is an arena bump like any other escaping allocation
 (`tests/cases/res_by_value_param` shows both in one golden).
 
-Eight bytes is where the six supported targets agree about a register rather
+Eight bytes is where the supported targets agree about a register rather
 than a number worth tuning; the measurements, and the one place the packing
 still costs something against C and Rust, are in
 [wp17-result-abi.md](https://github.com/amritk/nish/blob/main/docs/wp17-result-abi.md).
@@ -172,8 +172,8 @@ and hold after an `if` whose other branch cannot fall through:
 | `r.isOk() ? a : b` | in `a` (and in `b` for `isErr()`) |
 
 A field or element holding a `Result` is not narrowed; bind it to a local
-first, exactly as for a nullable. An assignment inside an `&&` or `||` chain
-ends the narrowing for the operands after it, as for a nullable
+first, exactly as for a nullable. An assignment to the variable ends the
+narrowing for what comes after it, as for a nullable
 (`tests/cases/reject_result_narrowing_assigned_in_chain`).
 
 **A proof stays with its variable.** What a test proved is seen only by a
@@ -196,13 +196,15 @@ break.
 function that itself returns a `Result` whose error arm accepts `E`
 (`` `orReturn()` propagates the error, so `main` must return a `Result<T, E>`
 (it returns i32) ``, and `` `orReturn()` would propagate IoError but `read`
-returns Result<i32, string> ``). A function that propagates a callee's failure
-therefore has to admit it in its own signature. There is no implicit error
-conversion — Rust's `From<E>` needs a trait and Nish has none — so a
-mismatch is named rather than papered over; convert it with
-`r.context(code, message)`, which keeps the original as the new error's
-`cause`, or by hand with `if (r.isErr()) { return Err(...); }`, whose new
-error keeps `r.error` (rule 4).
+returns Result<i32, string> ``), and not in the arguments of a later call of
+an `awaitAll` or a `raceAll`
+([Async functions](declarations.md#async-functions-async-and-await), NL2962). A
+function that propagates a callee's failure therefore has to admit it in its own
+signature. There is no implicit error conversion — Rust's `From<E>` needs a
+trait and Nish has none — so a mismatch is named rather than papered over;
+convert it with `r.context(code, message)`, which keeps the original as the new
+error's `cause`, or by hand with `if (r.isErr()) { return Err(...); }`, whose
+new error keeps `r.error` (rule 4).
 
 **4. A failure is not dropped.** Inside a branch narrowed to `r`'s error arm
 (`if (r.isErr())`, `if (!r.ok)`, the `else` of `if (r.isOk())`, the matching
@@ -462,19 +464,62 @@ interop block).
 booleans, in both positions, as the object JS already models —
 `{ ok: true, value }` or `{ ok: false, error }`. `--emit-dts` declares the
 same union for the wasm build, and the generated loader packs an argument and
-unpacks a result. A `Result` held by pointer still does not cross either JS
-boundary: it is arena memory the next call may recycle.
+unpacks a result. A `Result` held by pointer is arena memory the next call may
+recycle, so it crosses only as a result, copied out before the arena is
+released. To Node that is any `Result` whose arms are numbers, booleans,
+strings or the arrays an addon exchanges, as the same object
+(`tests/link/napi_async_bytes`); to a page it is one shape,
+`Result<string, E>` (below). As a parameter it crosses to neither.
 
-**A wasm export's `string` result is a JS string; a `string` parameter is
-not bridged** (`docs/wp50-wasm-host.md` §7). The loader decodes the result's
-UTF-8 bytes with `TextDecoder` straight out of the arena, before it releases
-the call's mark, so the page never holds module memory; an invalid sequence
-becomes U+FFFD. An export that takes a `string` is left out of the `.d.ts`
-and the loader with
-`` argument 1 (s) is `string`, which the wasm bridge carries only as a result: have the page `encodeInto` module storage and pass the byte count (`nish/host/text`) ``:
-the page writes the text into a `u8[]` module storage and the module reads
+`--emit-napi-async` adds a `<name>Async` beside every function the addon
+exports, unless the module already exports that name. It answers a promise and
+runs on another thread. It works on a copy of each string and typed array, made
+when it is called: a later change to the caller's array does not reach it, and
+what the function writes to an array parameter stays in the copy, where the
+synchronous call writes to the caller's array.
+
+The promise of `<name>Async` resolves with what the synchronous call returns,
+`{ ok: false, error }` included, and rejects where that call would throw. It
+also rejects when there is no memory for a copy, or when Node refuses to create
+or queue the call, or cancels it. No memory for the copy of the *result* is found
+out after the function has run, so what the function did stays done
+(`tests/link/napi_async_bytes`).
+
+**A wasm export's `string` parameter and `string` result are JS strings**
+(`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
+`TextEncoder` into a string of the call's arena, so its `length` in the module
+is its count of UTF-8 bytes, a lone surrogate arrives as U+FFFD, and it is
+released with the call's mark unless [root storage](declarations.md#root-storage-an-object-graph-kept-between-calls)
+keeps it. An argument that is not a JS string is a `TypeError` before the
+module runs (`tests/link/wasm_string_param`; `tests/run.js`, section
+`wasm-string-param`). The loader decodes the result's
+UTF-8 bytes with `TextDecoder` before it releases the call's mark, so the page
+never holds module memory; an invalid sequence becomes U+FFFD. With two
+memories, the default for a page module
+([Host modules](declarations.md#host-modules-the-functions-a-page-supplies)), it decodes the
+copy the module makes in the exchange area; with `--memories 1`, the string
+itself, straight out of the arena.
+
+**An export that may have no string to answer returns `string | null` or
+`Result<string, E>`.** The page gets `string | null`, where the empty string
+is not `null`, and `{ ok: true, value: string }` or `{ ok: false, error: E }`,
+decoded before the mark is released as a bare string is (`tests/run.js`,
+section `wasm-fallible`).
+
+`E` is any type that is a result the loader carries: a number of any width, a
+ranged integer, a `boolean` (`true` or `false` here, not the `0` or `1` a bare
+`boolean` result is), a `string`, a typed array or a host handle. An `E` that
+is itself a `Result` or a `T | null` keeps the export out of the loader. So do
+`string | null` and `Result<string, E>` as parameters, and a `Result` held by
+pointer whose value is not a `string`.
+
+A `string[]` and a class that holds a string are left out of the `.d.ts` and
+the loader in either position, each with its reason.
+
+Text can also cross through module storage, with no allocation:
+the page writes it into a `u8[]` with `encodeInto`, and the module reads
 it back with `textRead` (`tests/run.js`, section `host-import-text`).
-Going the other way, `textRead(buf, n)` answers `null` for an `n` that is
+`textRead(buf, n)` answers `null` for an `n` that is
 negative or past the buffer, and each writer (`textWrite`, `textWriteInt`,
 `textWriteF64`) takes the offset to write at and answers the offset after
 what it wrote, so writes chain. **Text that does not fit writes nothing and
@@ -485,36 +530,39 @@ A **ranged parameter** (`integer<Lo, Hi>`, [Types](types.md)) crosses as the
 `i32` it is, and is checked where every call passes through
 ([wp31-ranged-integers.md](https://github.com/amritk/nish/blob/main/docs/wp31-ranged-integers.md) §9):
 
-- **Where the check lives is the linkage condition.** A function that
-  `--strict-exports` makes `internal` has every caller in view, so each call
-  site checks its argument, where the facts that can prove it free are. Any
-  other function (exported, or every function under `--no-strict-exports`)
-  can be called by a host with any `int32_t`, so it checks its ranged
-  parameters in its own prologue, before anything else it does, and its
-  callers in the program pass theirs unchecked (`tests/cases/interop_rng_param`),
-  so a loop that passes one is given no performance warning for it: no guard
-  at the call would remove the callee's check (`interop_rng_loop`).
-  Leaving the range there is the same panic as at any other entry, which is
-  what a C host sees (`interop_rng_host`, driven by `interop_rng_host.c`).
-- **The bridges throw first.** The N-API shim reads a ranged argument with
-  `napi_get_value_double`, and the wasm loader judges the number it was
-  given, so a value that is not an integer in `[Lo, Hi]` throws
-  ``RangeError: pick: argument 2 (day) must be an integer in [1, 7]`` before the
-  call, rather than ending the process. The value is read as a double because
-  ToInt32 would wrap `4294967301` to `5`, which is in range; `RangeError` is
-  what JavaScript throws for `new Uint8Array(-1)`. `--emit-napi-async`
-  rejects with the same error.
-- **The sidecars say the range.** `--emit-header` spells the parameter
-  `int32_t` and gives the source signature above the prototype, with
-  `day: panics outside [1, 7]`; `--emit-dts` spells it `number` and adds
-  `Throws a RangeError unless day is an integer in [1, 7].` A ranged result
-  and a ranged field are `int32_t` / `number` with the range in the comment,
-  since a value the program produced is already inside it.
-- **A range inside data is not described.** An `integer<0, 9>[]` parameter, a
-  record with a ranged field, or a `Result` over a range is memory a host
-  writes and nothing checks on entry, so the header gives the function its
-  existing line, `not declared; no C spelling for one of its types`, and the
-  `.d.ts`, the loader and the N-API shim leave it out with their own
-  (`tests/run.js`, the `interop_rng` block, which builds every sidecar of
-  `interop_rng_host.ts`, compiles the header under `-pedantic` and calls the
-  addon and the wasm build from Node).
+**Where the check lives is the linkage condition.** A function that
+`--strict-exports` makes `internal` has every caller in view, so each call
+site checks its argument, where the facts that can prove it free are. Any
+other function (exported, or every function under `--no-strict-exports`)
+can be called by a host with any `int32_t`, so it checks its ranged
+parameters in its own prologue, before anything else it does, and its
+callers in the program pass theirs unchecked (`tests/cases/interop_rng_param`),
+so a loop that passes one is given no performance warning for it: no guard
+at the call would remove the callee's check (`interop_rng_loop`).
+Leaving the range there is the same panic as at any other entry, which is
+what a C host sees (`interop_rng_host`, driven by `interop_rng_host.c`).
+
+**The bridges throw first.** The N-API shim reads a ranged argument with
+`napi_get_value_double`, and the wasm loader judges the number it was
+given, so a value that is not an integer in `[Lo, Hi]` throws
+``RangeError: pick: argument 2 (day) must be an integer in [1, 7]`` before the
+call, rather than ending the process. The value is read as a double because
+ToInt32 would wrap `4294967301` to `5`, which is in range; `RangeError` is
+what JavaScript throws for `new Uint8Array(-1)`. `--emit-napi-async`
+rejects with the same error.
+
+**The sidecars say the range.** `--emit-header` spells the parameter
+`int32_t` and gives the source signature above the prototype, with
+`day: panics outside [1, 7]`; `--emit-dts` spells it `number` and adds
+`Throws a RangeError unless day is an integer in [1, 7].` A ranged result
+and a ranged field are `int32_t` / `number` with the range in the comment,
+since a value the program produced is already inside it.
+
+**A range inside data is not described.** An `integer<0, 9>[]` parameter, a
+record with a ranged field, or a `Result` over a range is memory a host
+writes and nothing checks on entry, so the header gives the function its
+existing line, `not declared; no C spelling for one of its types`, and the
+`.d.ts`, the loader and the N-API shim leave it out with their own
+(`tests/run.js`, the `interop_rng` block, which builds every sidecar of
+`interop_rng_host.ts`, compiles the header under `-pedantic` and calls the
+addon and the wasm build from Node).

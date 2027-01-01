@@ -14,6 +14,7 @@ import {
   GFX_MAX_SPRITES,
   GFX_MAX_TEXTURES,
   GFX_RUNS,
+  GFX_SPRITES_USED,
   GFX_TEXTURE_WHITE,
   Sprite,
   SpriteBatch,
@@ -266,6 +267,16 @@ The textures a game has at most, `GFX_TEXTURE_WHITE` among them.
 `GFX_RUNS: Int32Array<ArrayBuffer>`
 
 The frame's draws: slot 0 the count, then each run's texture, first instance and instance count.
+
+</scalar-card>
+
+<scalar-card title="GFX_​SPRITES_​USED" icon="phosphor/regular/hash">
+
+`GFX_SPRITES_USED: Int32Array<ArrayBuffer>`
+
+One word, 1 once the program has made a `SpriteBatch`. The page reads it to
+fetch its sprite half before the first sprite is drawn, and never for a
+program that draws none.
 
 </scalar-card>
 

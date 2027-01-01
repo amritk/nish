@@ -1,0 +1,59 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 151,
+      "reason": "Equivalent: a label is UTF-8, so a character outside ASCII is two or more adjacent bytes above 0x7f, and a scan that starts at the second byte or takes every other one still meets one. A string that is not UTF-8 is refused by tests/link/net_tls12_prf's \"a label with a high byte first\" and \"second\"."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 152,
+      "reason": "Not equivalent, and out of a vector's reach: only a label holding U+007F tells the two apart, and a vector's string holds no control character. tests/link/net_tls12_prf's \"a label ending in the last ASCII character\" kills it."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 180,
+      "reason": "Equivalent: the line before has refused every hash length but 32 and 48. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 181,
+      "reason": "Equivalent: the lines before have refused every hash length but 32 and 48. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 192,
+      "reason": "Equivalent: labelSeed is labelLength + seedLength bytes long, so k < labelLength ends the loop first. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 202,
+      "reason": "Equivalent: at starts at 0 and is a multiple of 32 or 48, and length is at most 1024, so at < length decides alone. A round past the end writes nothing: tryCopyBytes copies no byte for a count of 0 and refuses a negative one."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 204,
+      "reason": "The wipe clears the previous link of the chain, which no output reads. tests/wipes/tls.js counts it in the optimised code: TLS12-1 in docs/security/tls12.md."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 209,
+      "reason": "Equivalent: when left is hashLength the two arms are the same number."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 210,
+      "reason": "The wipe clears the block, copied into the output by then, which no output reads. tests/wipes/tls.js counts it in the optimised code: TLS12-1 in docs/security/tls12.md."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 212,
+      "reason": "The wipe clears the last link of the chain, which no output reads. tests/wipes/tls.js counts it in the optimised code: TLS12-1 in docs/security/tls12.md."
+    },
+    {
+      "file": "std/net/tls/prf12.ts",
+      "line": 213,
+      "reason": "The wipe clears the HMAC's input, which no output reads. tests/wipes/tls.js counts it in the optimised code: TLS12-1 in docs/security/tls12.md."
+    }
+  ]
+}

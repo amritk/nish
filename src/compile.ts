@@ -32,8 +32,10 @@
 // fixes their diagnostics carry, round after round (`src/diagnostics/fix.ts`), and then
 // reports what is left as this driver reports any compile, less the IR.
 //
-// `--emit-header`, `--emit-dts` and `--emit-napi` write the WP8 sidecars
-// beside the IR, spelled and placed exactly as stage0 spells and places them
+// `--emit-cargo` writes the module a cargo build script calls, and builds
+// nothing itself. `--emit-header`, `--emit-hpp`, `--emit-rust`, `--emit-dts`
+// and `--emit-napi` write the WP8 sidecars beside the IR, spelled and placed
+// exactly as stage0 spells and places them
 // (`tests/self/interop_oracle.js` compares every byte), each into a directory
 // made the way the IR's is. `--emit-capabilities` writes the WP35 report the
 // same way (`src/capabilities/report.ts`), and `--capabilities` prints its one
@@ -62,7 +64,8 @@ import { realPath, writeTextFile } from "./driver/files"
 import { astText } from "./syntax/ast-text"
 import { playBreak } from "./break/break"
 import { capabilitySummary, writeCapabilityReport } from "./capabilities/report"
-import { CLI, PACKAGE_CONDITION, VERSION } from "./driver/branding"
+import { CLI, PACKAGE_CONDITION, STD_PREFIX, VERSION } from "./driver/branding"
+import { isStdModuleName, stdModuleNames, stdModulePath } from "./checker/std-modules"
 import { agentDriven, Style, styleFor } from "../std/cli"
 import { helpHint, helpText } from "./driver/cli-style"
 import {
@@ -72,41 +75,53 @@ import {
   optInCapabilities,
 } from "./capabilities/capabilities"
 import { compatFeatureNames, compatHasFeature, compatKnownText } from "./features/compat/compat"
-import { Compilation, EmittedModule } from "./driver/compilation"
+import { addOnce, beneathAny, Compilation, EmittedModule } from "./driver/compilation"
 import { NUMBER_MODE_F64, NUMBER_MODE_I32 } from "./checker/context"
 import { checkedText } from "./dump/dump"
-import { acceptsSidecars, ExternalFunction, externalFunctions, refuseCompactSidecars } from "./interop/abi"
+import {
+  acceptsSidecars,
+  ExternalFunction,
+  externalFunctions,
+  pushAll,
+  refuseCompactSidecars,
+} from "./interop/abi"
 import { generateDts } from "./interop/dts"
-import { generateHeader } from "./interop/header"
+import { generateHeader, headerSymbols } from "./interop/header"
+import { cargoDirectives, cargoName, generateCargo } from "./interop/cargo"
+import { acceptsHpp, generateHpp } from "./interop/hpp"
 import { generateNapiShim, napiBridges } from "./interop/napi"
+import { generateRust } from "./interop/rust"
 import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
+import { buildsPageModule, isFreestandingWasmBuild, linksPageModule } from "./checker/visibility"
 import {
   LINK_ENTRY,
   LINK_SHAPE,
   LINK_UNGRANTED,
   LinkManifest,
   LinkRequest,
-  ManifestList,
+  linkKeys,
   manifestLink,
+  manifestLinkOutside,
+  manifestLinkSuffixes,
   manifestNish,
 } from "./driver/manifest"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG, Options } from "./driver/options"
-import { packageDirOf, packageNameOf } from "./driver/packages"
-import { basenameWithout, dirname, joinPath } from "./support/paths"
+import { packageDirOf } from "./driver/packages"
+import { basename, basenameWithout, dirname, joinPath, relativePath } from "./support/paths"
 import { hexOfI64, jsonQuote, splitByte } from "./support/strings"
 import { codeFor, TOOLCHAIN } from "./diagnostics/codes"
 import { Diagnostic, docFor, formatList, SourceFile } from "./diagnostics/diagnostics"
 import { EmittedProgram, emitTypeScript } from "./emit-ts/emit-ts"
 import { emitFaultEvals } from "./contracts/fault-eval"
-import { fixProgram, loadRoots } from "./diagnostics/fix"
+import { fixProgram } from "./diagnostics/fix"
 import {
   internalErrorFor,
   simulatedInternalError,
   simulatedStatelessInstance,
   simulatedUnlabelledBuiltin,
 } from "./support/ice"
-import { resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./codegen/target"
+import { isAndroidTriple, resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./codegen/target"
 import { cImport } from "./tools/c-import/c-import"
 import { protoCommand } from "./tools/proto/cli"
 import { schemaCommand } from "./tools/schema/cli"
@@ -117,10 +132,13 @@ import {
   startNoticeCheck,
   updateNotice,
 } from "./driver/upgrade"
-import { WATCH_SUPERVISOR_SOURCE, watchState } from "./driver/watch"
+import { isObjectFile, isStaticLibrary, pkgConfigFlags } from "./driver/link-inputs"
+import { WATCH_SUPERVISOR_SOURCE, watchedModules, watchState } from "./driver/watch"
 import { moduleCacheKey, moduleCacheRoot } from "./driver/build-cache"
 import {
   anyCallsSqlite,
+  anyReadsTrustStore,
+  libraryFileNames,
   LinkSet,
   linkSetLines,
   makeRulePaths,
@@ -171,13 +189,23 @@ const isProfile = (name: string): boolean =>
   name === "speed" || name === "size" || name === "debug" || name === "wasi"
 
 /**
- * The one CPU level `--cpu` accepts (docs/LANGUAGE.md, "The CPU level"): the
- * link compiles the program and the runtime for it, and the constant-time
+ * The one x86-64 level `--cpu` accepts (docs/LANGUAGE.md, "The CPU level"):
+ * the link compiles the program and the runtime for it, and the constant-time
  * check reads its assembly (CT-16). Every other level is refused rather than
  * passed to clang unread. `native` is refused for a measured reason, which
  * `NATIVE_REFUSED` gives: the check does not pass at every CPU it names.
  */
 const CPU_LEVEL: string = "x86-64-v3"
+
+/**
+ * The wasm32 level: `scripts/build.sh --cpu simd128` compiles a page's C and
+ * the runtime with it, and the `.ll` has to say so on each function, or LLVM
+ * inlines no such C function into Nish.
+ */
+const CPU_SIMD128: string = "simd128"
+
+/** The levels a refusal of `--cpu` names. */
+const CPU_LEVELS: string = "x86-64-v3, or simd128 for a page"
 
 /**
  * Why `--cpu native` is refused (docs/security/ct-verification.md, CT-16):
@@ -411,8 +439,9 @@ const reportPortability = (compilation: Compilation, json: boolean, style: Warni
 /**
  * The deprecation warnings, printed the way the other two classes are and
  * ahead of both. There is no flag to silence them and `nish run` prints them
- * too: a deprecated call is one a later breaking release refuses, and the
- * program's author is the reader who has to hear it.
+ * too: each names a form a later release takes away, or one kept only for
+ * ported code (a bare `number`), and the program's author is the reader who
+ * has to hear it.
  */
 const reportDeprecations = (compilation: Compilation, json: boolean, style: WarningStyle): void => {
   reportWarnings(compilation.sink.deprecations, "deprecation", json, style)
@@ -647,6 +676,38 @@ const pgoProblem = (
   return ""
 }
 
+/**
+ * Why a `--lib` line is refused, without the `compile: ` prefix, or `""` (WP99
+ * S14). `--lib` says what `--link` writes, and a library is native code that a
+ * C program links, so what builds no native link, or shapes a process's own
+ * `main`, does not go with it. The header is required because the checks on
+ * what C can call (`acceptsSidecars`, `src/interop/abi.ts`) run for the file
+ * that declares it; the line that lacks only that is told so last.
+ */
+const libraryProblem = (link: string, profile: string, opts: Options, pgo: boolean): string => {
+  if (opts.emitTs.length > 0) {
+    return "`--lib` cannot be used with --emit-ts, which writes the program as TypeScript and links nothing"
+  }
+  if (link.length === 0) {
+    return "--lib needs --link <file>, the library it writes"
+  }
+  if (profile === "wasi" || opts.target.startsWith("wasm")) {
+    return "--lib writes a native library; a wasm module already is one a host loads"
+  }
+  if (opts.target === WINDOWS_TRIPLE || isAndroidTriple(opts.target)) {
+    return `--lib does not write a library for ${opts.target} yet`
+  }
+  if (opts.sandbox !== 0) {
+    return "`--sandbox` cannot be used with --lib: a library has no `main`, and the process that loads it is not the compiler's to confine"
+  }
+  if (pgo) {
+    return "`--lib` cannot be used with --pgo-generate or --pgo-use, which train a program"
+  }
+  return opts.emitHeader.length === 0
+    ? "--lib needs --emit-header <file.h>, which declares the functions the library exports"
+    : ""
+}
+
 /** The byte that separates the names of one `--allow` or `--deny` value. */
 const COMMA: i32 = 44
 
@@ -763,7 +824,7 @@ const selfPath = (): string =>
  * `nish break`; anything with `--json`, whose stderr a tool reads; and a usage
  * error or a crash, whose stderr should say only what went wrong.
  */
-const noticeSuppressed = (status: number): boolean => {
+const noticeSuppressed = (status: i32): boolean => {
   if (status !== 0 && status !== 1) {
     return true
   }
@@ -784,7 +845,7 @@ const noticeSuppressed = (status: number): boolean => {
  * without the network, then builds the release helper and runs it from a
  * scratch directory beside it, removed afterwards.
  */
-const upgrade = (): number => {
+const upgrade = (): i32 => {
   const self = selfPath()
   const real = self.length === 0 ? "" : realPath(self)
   const plan = planUpgrade(process.argv, 2, real ?? self)
@@ -810,7 +871,7 @@ const upgrade = (): number => {
   return status
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const status = commandMain()
   if (updateNotice(noticeSuppressed(status))) {
     startNoticeCheck(selfPath())
@@ -818,7 +879,7 @@ export const main = (): number => {
   return status
 }
 
-const commandMain = (): number => {
+const commandMain = (): i32 => {
   if (process.argv.length < 2) {
     console.error(usageText(2))
     return 2
@@ -901,6 +962,7 @@ const commandMain = (): number => {
   // driver-level, like the warnings: they change no byte of the IR.
   let capabilitiesFile = ""
   let capabilitiesLine = false
+  let emitCargo = ""
   // WP36: the first policy flag seen, for the refusals that name it, and what
   // the `--allow`s granted between them (an allowlist is their union).
   let policyFlag = ""
@@ -949,6 +1011,18 @@ const commandMain = (): number => {
         return 2
       }
       link = process.argv[arg]
+    } else if (value === "--lib") {
+      productFlag = productFlag.length === 0 ? value : productFlag
+      arg = arg + 1
+      if (arg >= process.argv.length) {
+        console.error("compile: --lib needs `static` or `shared`")
+        return 2
+      }
+      opts.lib = process.argv[arg]
+      if (opts.lib !== "static" && opts.lib !== "shared") {
+        console.error(`compile: unknown library kind \`${opts.lib}\` (static or shared)`)
+        return 2
+      }
     } else if (value === "--profile") {
       arg = arg + 1
       if (arg >= process.argv.length) {
@@ -965,16 +1039,18 @@ const commandMain = (): number => {
     } else if (value === "--cpu") {
       arg = arg + 1
       if (arg >= process.argv.length) {
-        console.error(`compile: --cpu needs a level; the one accepted is ${CPU_LEVEL}`)
+        console.error(`compile: --cpu needs a level; the ones accepted are ${CPU_LEVELS}`)
         return 2
       }
       cpu = process.argv[arg]
       if (cpu === "native") {
-        console.error(`compile: --cpu native is refused: ${NATIVE_REFUSED}; the one accepted is ${CPU_LEVEL}`)
+        console.error(
+          `compile: --cpu native is refused: ${NATIVE_REFUSED}; the ones accepted are ${CPU_LEVELS}`
+        )
         return 2
       }
-      if (cpu !== CPU_LEVEL) {
-        console.error(`compile: unknown cpu level \`${cpu}\`; the one accepted is ${CPU_LEVEL}`)
+      if (cpu !== CPU_LEVEL && cpu !== CPU_SIMD128) {
+        console.error(`compile: unknown cpu level \`${cpu}\`; the ones accepted are ${CPU_LEVELS}`)
         return 2
       }
     } else if (value === "--pgo-generate") {
@@ -1020,6 +1096,30 @@ const commandMain = (): number => {
         return 2
       }
       opts.emitHeader = process.argv[arg]
+    } else if (value === "--emit-hpp") {
+      productFlag = productFlag.length === 0 ? value : productFlag
+      arg = arg + 1
+      if (arg >= process.argv.length) {
+        console.error("compile: --emit-hpp needs a file")
+        return 2
+      }
+      opts.emitHpp = process.argv[arg]
+    } else if (value === "--emit-rust") {
+      productFlag = productFlag.length === 0 ? value : productFlag
+      arg = arg + 1
+      if (arg >= process.argv.length || process.argv[arg].length === 0) {
+        console.error("compile: --emit-rust needs a file")
+        return 2
+      }
+      opts.emitRust = process.argv[arg]
+    } else if (value === "--emit-cargo") {
+      notForRun = notForRun.length === 0 ? value : notForRun
+      arg = arg + 1
+      if (arg >= process.argv.length || process.argv[arg].length === 0) {
+        console.error("compile: --emit-cargo needs a file")
+        return 2
+      }
+      emitCargo = process.argv[arg]
     } else if (value === "--emit-dts") {
       productFlag = productFlag.length === 0 ? value : productFlag
       arg = arg + 1
@@ -1028,6 +1128,14 @@ const commandMain = (): number => {
         return 2
       }
       opts.emitDts = process.argv[arg]
+    } else if (value === "--emit-link") {
+      productFlag = productFlag.length === 0 ? value : productFlag
+      arg = arg + 1
+      if (arg >= process.argv.length || process.argv[arg].length === 0) {
+        console.error("compile: --emit-link needs a file")
+        return 2
+      }
+      opts.emitLink = process.argv[arg]
     } else if (value === "--host") {
       arg = arg + 1
       if (arg >= process.argv.length || process.argv[arg].length === 0) {
@@ -1217,6 +1325,17 @@ const commandMain = (): number => {
     } else if (value === "--threads") {
       irFlag = irFlag.length === 0 ? value : irFlag
       opts.threads = true
+    } else if (value === "--memories") {
+      // WP59 S3: the wasm memories a page module links with, NISH_WASM_MEMORIES
+      // as a flag; scripts/build.sh takes the same --memories, and refuses IR
+      // marked `; nish.memories 2` linked with one.
+      arg = arg + 1
+      const count: string = arg < process.argv.length ? process.argv[arg] : ""
+      if (count !== "1" && count !== "2") {
+        console.error("compile: --memories takes 1 (one memory, the Safari fallback) or 2")
+        return 2
+      }
+      opts.memories = count === "2" ? 2 : 1
     } else if (value === "--no-warn-performance") {
       warnPerformance = false
     } else if (value === "--warn-portability") {
@@ -1314,6 +1433,35 @@ const commandMain = (): number => {
     console.error(usageText(2))
     return 2
   }
+  // WP99 S16. Everything the build script will name itself is refused, and then
+  // stood in for, so the checks below and the program are read as its build
+  // reads them. Nothing is written under a name set here.
+  if (emitCargo.length > 0 && !runMode) {
+    let refused = ""
+    if (productFlag.length > 0) {
+      refused = productFlag
+    } else if (opts.target.length > 0) {
+      refused = "--target"
+    } else if (json) {
+      refused = "--json"
+    } else if (fix) {
+      refused = "--fix"
+    } else if (capabilitiesLine) {
+      refused = "--capabilities"
+    } else if (opts.updateCapabilityLock) {
+      refused = "--update-capability-lock"
+    }
+    if (refused.length > 0) {
+      console.error(
+        `compile: \`${refused}\` cannot be used with --emit-cargo, whose module builds the library itself: cargo gives it the target and the directory, and it names the files`
+      )
+      return 2
+    }
+    opts.lib = "static"
+    opts.emitHeader = "library.h"
+    opts.emitRust = "library.rs"
+    link = "library.a"
+  }
   // The debug arena is a runtime, so it needs a link; it maps pages and
   // catches SIGSEGV, which wasm has neither of.
   if (debugArena) {
@@ -1334,7 +1482,22 @@ const commandMain = (): number => {
   // The level is an x86-64 one, so a module for another machine, or for
   // wasm32 under `--profile wasi`, is refused rather than handed to a clang
   // that would fail on it.
-  if (cpu.length > 0) {
+  if (cpu === CPU_SIMD128) {
+    if (profile === "wasi" || !isFreestandingWasmBuild(opts)) {
+      const what = profile === "wasi" ? "--profile wasi" : "any other target"
+      console.error(
+        `compile: --cpu ${cpu} is for a page's module, so it needs --target wasm32 and cannot be used with ${what}`
+      )
+      return 2
+    }
+    if (link.length > 0) {
+      console.error(
+        `compile: --cpu ${cpu} is for a page's module, which scripts/build.sh links, so it cannot be used with --link`
+      )
+      return 2
+    }
+    opts.simd128 = true
+  } else if (cpu.length > 0) {
     if (profile === "wasi") {
       console.error(`compile: --cpu ${cpu} is an x86-64 level, so it cannot be used with --profile wasi`)
       return 2
@@ -1367,8 +1530,14 @@ const commandMain = (): number => {
       clash = "--emit-checked"
     } else if (opts.emitHeader.length > 0) {
       clash = "--emit-header"
+    } else if (opts.emitHpp.length > 0) {
+      clash = "--emit-hpp"
+    } else if (opts.emitRust.length > 0) {
+      clash = "--emit-rust"
     } else if (opts.emitDts.length > 0) {
       clash = "--emit-dts"
+    } else if (opts.emitLink.length > 0) {
+      clash = "--emit-link"
     } else if (opts.emitNapi.length > 0) {
       clash = "--emit-napi"
     } else if (opts.emitNapiAsync.length > 0) {
@@ -1381,6 +1550,23 @@ const commandMain = (): number => {
       return 2
     }
     opts.warnPortability = true
+  }
+  // The file is what a page's build links, and `--link` and `--profile wasi`
+  // read the entries themselves. A dump stops before there is anything to
+  // link, so its file would never be written.
+  if (opts.emitLink.length > 0 && !runMode) {
+    let problem = ""
+    if (emitAst || emitChecked) {
+      problem = `cannot be used with ${emitAst ? "--emit-ast" : "--emit-checked"}, which emits no IR to link`
+    } else if (link.length > 0) {
+      problem = "cannot be used with --link, which links what `nish.link` names itself"
+    } else if (profile === "wasi" || !buildsPageModule(opts)) {
+      problem = "is for a page's module, so it needs --target wasm32 or --emit-dts"
+    }
+    if (problem.length > 0) {
+      console.error(`compile: \`--emit-link\` ${problem}`)
+      return 2
+    }
   }
   if (runMode) {
     if (notForRun.length > 0 || productFlag.length > 0) {
@@ -1432,6 +1618,79 @@ const commandMain = (): number => {
     )
     return 2
   }
+  // WP99 S14. After the `run` and `--fix` refusals, which cover `--lib` too.
+  if (opts.lib.length > 0) {
+    const problem = libraryProblem(link, profile, opts, pgoFlags.length > 0)
+    if (problem.length > 0) {
+      console.error(`compile: ${problem}`)
+      return 2
+    }
+  }
+  // WP99 S18. After `--emit-ts`, whose refusal says more about the line.
+  if (opts.emitHpp.length > 0) {
+    let problem = ""
+    if (opts.emitHeader.length === 0) {
+      problem = "--emit-hpp needs --emit-header <file.h>, the C header it includes"
+    } else if (outputPlace(opts.emitHpp) === outputPlace(opts.emitHeader)) {
+      problem = "--emit-hpp and --emit-header name one file; give the C++ header its own"
+    }
+    if (problem.length > 0) {
+      console.error(`compile: ${problem}`)
+      return 2
+    }
+  }
+  // WP99 S16. The header is asked for because it alone says what `ffi` holds in C.
+  if (opts.emitRust.length > 0) {
+    if (opts.emitHeader.length === 0) {
+      console.error("compile: --emit-rust needs --emit-header <file.h>, the C header it declares in Rust")
+      return 2
+    }
+    const flags: string[] = [
+      "--emit-header",
+      "--emit-hpp",
+      "--emit-dts",
+      "--emit-napi",
+      "--emit-napi-async",
+      "--emit-panics",
+      "--emit-arena",
+      "--emit-capabilities",
+      "--emit-link",
+      "--link",
+    ]
+    const files: string[] = [
+      opts.emitHeader,
+      opts.emitHpp,
+      opts.emitDts,
+      opts.emitNapi,
+      opts.emitNapiAsync,
+      opts.emitPanics,
+      opts.emitArena,
+      capabilitiesFile,
+      opts.emitLink,
+      link,
+    ]
+    const place = outputPlace(opts.emitRust)
+    let at = 0
+    while (at < flags.length && at < files.length) {
+      const flag = flags[at]
+      const file = files[at]
+      if (file.length > 0 && outputPlace(file) === place) {
+        console.error(`compile: --emit-rust and ${flag} name one file; give the Rust file its own`)
+        return 2
+      }
+      at = at + 1
+    }
+    const unnamed: string[] = []
+    if (opts.emitDts.length > 0) {
+      unnamed.push(wasmLoaderPath(opts.emitDts))
+    }
+    if (opts.lib.length > 0 && link.length > 0) {
+      unnamed.push(libExportsPath(link))
+    }
+    if (rustOverOutput(opts.emitRust, unnamed)) {
+      return 2
+    }
+  }
   // WP37 §2: the sandbox is installed by the entry wrapper, so a line that
   // writes no wrapper, or a module whose `main` is not the one that runs,
   // would drop it without a word.
@@ -1470,6 +1729,16 @@ const commandMain = (): number => {
       if (triple.indexOf("-apple-darwin") >= 0 || triple === WINDOWS_TRIPLE) {
         reportRootFailure(
           `--sandbox confines a Linux process; ${triple} has no Landlock and no seccomp, so build without --sandbox`,
+          json
+        )
+        return 2
+      }
+      // Android's kernel is Linux, but its own rules already confine an app
+      // and decide which of these calls it may make, so nothing here says the
+      // sandbox would hold.
+      if (isAndroidTriple(triple)) {
+        reportRootFailure(
+          `--sandbox confines a Linux process and is not supported on ${triple}, where Android confines each app itself, so build without --sandbox`,
           json
         )
         return 2
@@ -1568,7 +1837,10 @@ const commandMain = (): number => {
   // is only ever started by the run, so it is a closed build too. The path is
   // not known until the IR is, because the IR is what names the cache entry,
   // and the checker only asks whether there is one.
-  opts.link = runMode ? `${CLI} run` : link
+  // A library is linked here and called from a host this build never sees, so
+  // it is an open build (WP99 S14).
+  const linkText = runMode ? `${CLI} run` : link
+  opts.link = opts.lib.length > 0 ? "" : linkText
   opts.profile = profile
   // WP24 A1: an asynchronous export allocates on a libuv worker while the JS
   // thread keeps going, so the arena has to be thread-local on both sides --
@@ -1583,9 +1855,10 @@ const commandMain = (): number => {
     return 2
   }
 
-  // WP78 S1: a `--link` for another machine is a cross link, and only one
-  // kind is built: Linux to the other Linux architecture, with lld and a
-  // sysroot (docs/guide/using-nish/cross-compiling.md). The rest are refused
+  // WP78: a `--link` for another machine is a cross link: Linux to the other
+  // Linux architecture or to Windows, with lld and a sysroot, or to Android,
+  // with its NDK (WP120 S1), and macOS to the other macOS architecture, against
+  // the SDK (docs/guide/using-nish/cross-compiling.md). The rest are refused
   // here, before anything compiles, naming what is missing; `--target` alone
   // still writes the IR for any triple.
   const cross = crossLinkFor(link, profile, opts.target)
@@ -1609,7 +1882,8 @@ const commandMain = (): number => {
   // `run` asks the same question only when it has a link to do
   // (`buildIntoCache`): a cached binary needs no C compiler, and the probe is
   // most of what a run that finds one costs.
-  if (link.length > 0) {
+  // An Android link runs the NDK's own compiler, which `crossLinkFor` found.
+  if (link.length > 0 && !isAndroidTriple(cross.triple)) {
     const problem = missingToolchain("--link")
     if (problem.length > 0) {
       reportToolchainFailure(problem, json)
@@ -1658,6 +1932,25 @@ const commandMain = (): number => {
     return 3
   }
   opts.packageRoot = pkg.library
+  // `nish run nish/<module>` runs a program of the standard library. A path
+  // that is there is still a path, so no program that ran before is hidden.
+  let stdProgram = ""
+  if (
+    runMode &&
+    roots[0].startsWith(STD_PREFIX) &&
+    !roots[0].endsWith(".ts") &&
+    realPath(roots[0]) === null
+  ) {
+    stdProgram = roots[0]
+    const program = stdModulePath(pkg.library, stdProgram)
+    if (!isStdModuleName(stdProgram.substring(STD_PREFIX.length)) || realPath(program) === null) {
+      console.error(
+        `run: \`${stdProgram}\` is not a file here or a module of the standard library (it has: ${stdModuleNames()})`
+      )
+      return 2
+    }
+    roots[0] = program
+  }
   if (watch) {
     return runWatch(pkg, roots[0], runArgsFrom, json)
   }
@@ -1694,7 +1987,7 @@ const commandMain = (): number => {
   // The tree is printed from what parsed and validated, so pass 1's refusals
   // do not stop the load — stage0 records them and reaches its dump first.
   compilation.dumpOnly = emitAst
-  const loaded = loadRoots(compilation, roots, false)
+  const loaded = compilation.loadAll(roots, false)
   // A watch needs the modules even of a build that fails, so that fixing an
   // imported one rebuilds; the build that succeeds writes its binary over this.
   if (runMode && watchStateFile.length > 0) {
@@ -1709,10 +2002,10 @@ const commandMain = (): number => {
   // stage0 answers it from. The tree is this compiler's own, not a mirror of
   // stage0's (`ast-text.ts` says why), so the two goldens differ by design.
   //
-  // *Validated*, though, is the half that used to be missing: `load` reported
+  // *Validated*, though, is the half that used to be missing: loading reported
   // a Phase 0 refusal into the sink and answered true anyway, so a program
   // with `any` in it dumped a tree and exited 0 here while stage0 printed the
-  // refusal, dumped nothing and exited 1. `load` answers false for that now,
+  // refusal, dumped nothing and exited 1. `loadAll` answers false for that now,
   // so the failure is reported above and this is only ever reached with a
   // validated program — a dump flag does not turn a refused program into a
   // compiling one (WP19 §A3, `tests/cases/dump_ast_reject`).
@@ -1747,9 +2040,13 @@ const commandMain = (): number => {
   // and needs no entry, as it never has.
   if (
     !emitChecked &&
-    (link.length > 0 || runMode || opts.emitTs.length > 0) &&
+    (opts.link.length > 0 || opts.emitTs.length > 0) &&
     compilation.entry().checker.program.entryMain === null
   ) {
+    if (stdProgram.length > 0) {
+      console.error(`run: \`${stdProgram}\` is a library module to import, not a program: it has no \`main\``)
+      return 1
+    }
     let asker = "--link"
     if (runMode) {
       asker = "run"
@@ -1757,7 +2054,7 @@ const commandMain = (): number => {
       asker = "--emit-ts"
     }
     console.error(
-      `${asker}: the entry module ${compilation.entry().name} must declare \`export const main = (): number => ...\` (or \`(): void\`)`
+      `${asker}: the entry module ${compilation.entry().name} must declare \`export const main = (): i32 => ...\` (or \`(): void\`)`
     )
     return 1
   }
@@ -1773,6 +2070,9 @@ const commandMain = (): number => {
   // WP40: computed by the check, which has passed every policy by here, so
   // a refused build writes no lockfile.
   if (opts.updateCapabilityLock && compilation.capabilityLockText.length > 0) {
+    if (rustOverOutput(opts.emitRust, [compilation.capabilityLockPath])) {
+      return 2
+    }
     writeTextFile(compilation.capabilityLockPath, compilation.capabilityLockText)
     console.error(`wrote ${compilation.capabilityLockPath}`)
   }
@@ -1890,6 +2190,10 @@ const commandMain = (): number => {
     report(compilation, json)
     return 1
   }
+  if (opts.emitHpp.length > 0 && !acceptsHpp(compilation, fns)) {
+    report(compilation, json)
+    return 1
+  }
   // WP48: `--emit-dts` alone describes types to `tsc`, which never reads a link,
   // and `--emit-header` hands a C host compact classes as opaque handles. Only
   // an N-API addon is refused, also beside `--emit-header`: it runs in Node's
@@ -1911,9 +2215,84 @@ const commandMain = (): number => {
   // Read on every compile, not only one that links: a link a package may not
   // have is refused by a compile to IR and by `--json` too, so a check that
   // never links still sees it.
-  if (!readLinkSet(compilation, links)) {
+  const linksHere = runMode || link.length > 0
+  const page = !linksHere && linksPageModule(opts)
+  if (!readLinkSet(compilation, linkPlace(opts.target, profile, linksHere, page), links)) {
     report(compilation, json)
     return 1
+  }
+  // A page is linked by `scripts/build.sh`, which this compile does not start,
+  // so what it needs is written for it, and never left out without a word.
+  const pageLink: string[] = page ? linkArguments(links) : []
+  opts.linksC = pageLink.length > 0
+  if (opts.linksC && opts.emitLink.length === 0) {
+    console.error(
+      "compile: this page links what `nish.link` names, and nothing would tell its build: pass `--emit-link <file>`, and `--link-file <file>` to scripts/build.sh"
+    )
+    return 2
+  }
+  for (const argument of pageLink) {
+    if (argument.indexOf("\n") >= 0 || argument.indexOf("\r") >= 0) {
+      console.error(
+        "compile: --emit-link writes one argument a line, and a path `nish.link` names holds a line break"
+      )
+      return 2
+    }
+  }
+  if (writesOverModule(compilation, "--emit-cargo", emitCargo)) {
+    return 2
+  }
+  if (writesOverModule(compilation, "--emit-rust", opts.emitRust)) {
+    return 2
+  }
+  if (emitCargo.length > 0) {
+    if (headerSymbols(compilation, fns).length === 0) {
+      console.error(NO_EXPORTS)
+      return 1
+    }
+    if (!makeDirectoryFor(emitCargo)) {
+      return 1
+    }
+    const name = cargoName(basenameWithout(roots[0], ".ts"))
+    writeTextFile(emitCargo, generateCargo(compilation, name, argumentsWithout("--emit-cargo")))
+    console.error(`wrote ${emitCargo}`)
+    return 0
+  }
+  // A cargo build script reads these from the bindings, one a line.
+  let directives: string[] = []
+  if (opts.emitRust.length > 0 && opts.lib === "static") {
+    if (links.sources.length > 0) {
+      if (!makeDirectoryFor(opts.emitRust)) {
+        return 1
+      }
+      readLinkIncludes(
+        links,
+        pkg.root,
+        dirname(opts.emitRust),
+        profile,
+        cpu,
+        opts.debugInfo,
+        opts.threads,
+        debugArena,
+        arenaRange,
+        cross
+      )
+    }
+    const darwin = linkPlace(opts.target, profile, true, false).darwin
+    directives = cargoDirectives(
+      linkedFiles(compilation, links, isCheckout(pkg)),
+      links,
+      darwin,
+      darwin && anyReadsTrustStore(emitted)
+    )
+    for (const directive of directives) {
+      if (directive.indexOf("\n") >= 0 || directive.indexOf("\r") >= 0) {
+        console.error(
+          "compile: --emit-rust writes one path a line for cargo, and one this library is built from holds a line break"
+        )
+        return 2
+      }
+    }
   }
   if (runMode && watchStateFile.length > 0) {
     const cached = cachedBinary(
@@ -1962,6 +2341,9 @@ const commandMain = (): number => {
   if (outputs.length === 0) {
     return 1
   }
+  if (rustOverOutput(opts.emitRust, outputs)) {
+    return 2
+  }
 
   // `planOutputs` answers one path per stem, so the two lengths agree; the
   // loop names both so `src/analysis/bounds.ts` proves each index.
@@ -1977,8 +2359,15 @@ const commandMain = (): number => {
     console.error(`wrote ${file}`)
     i = i + 1
   }
-  if (anySidecar && !writeSidecars(compilation, fns)) {
+  if (anySidecar && !writeSidecars(compilation, fns, directives)) {
     return 1
+  }
+  if (opts.emitLink.length > 0) {
+    if (!makeDirectoryFor(opts.emitLink)) {
+      return 1
+    }
+    writeTextFile(opts.emitLink, pageLink.length === 0 ? "" : `${pageLink.join("\n")}\n`)
+    console.error(`wrote ${opts.emitLink}`)
   }
   if (link.length === 0) {
     return 0
@@ -1992,7 +2381,22 @@ const commandMain = (): number => {
   for (const module of emitted) {
     irs.push(module.ir)
   }
-  return linkProgram(
+  // build.sh cannot tell an export from a dependency module's function, which
+  // is external in the IR too, so it is handed the names the header declares.
+  let libExports = ""
+  if (opts.lib.length > 0) {
+    const symbols = headerSymbols(compilation, fns)
+    if (symbols.length === 0) {
+      console.error(NO_EXPORTS)
+      return 1
+    }
+    if (!makeDirectoryFor(link)) {
+      return 1
+    }
+    libExports = libExportsPath(link)
+    writeTextFile(libExports, `${symbols.join("\n")}\n`)
+  }
+  const status = linkProgram(
     outputs,
     irs,
     pkg,
@@ -2007,9 +2411,98 @@ const commandMain = (): number => {
     links,
     "",
     pgoFlags,
+    opts.memories,
+    opts.lib,
+    libExports,
     json,
     false
   )
+  if (libExports.length > 0) {
+    const clean: string[] = ["rm", "-f", "--", libExports]
+    spawnSync(clean)
+  }
+  return status
+}
+
+/** The list of exports a library is linked from, which is removed once it is. */
+const libExportsPath = (link: string): string => `${link}.exports`
+
+/** What a library with nothing a C host can call is told. */
+const NO_EXPORTS: string = "compile: --lib: the program exports no function a C host can call"
+
+/** This command line's arguments less `flag` and the value after it. */
+const argumentsWithout = (flag: string): string[] => {
+  const out: string[] = []
+  let i = 1
+  while (i < process.argv.length) {
+    if (process.argv[i] === flag) {
+      i = i + 1
+    } else {
+      out.push(process.argv[i])
+    }
+    i = i + 1
+  }
+  return out
+}
+
+/**
+ * Adds the file of each library of `links` that a library directory from `at`
+ * on holds. One that is not there is the system's, and naming it would have
+ * cargo build every time.
+ */
+const addLibraryFiles = (out: string[], links: LinkSet, names: string[], at: i32): void => {
+  if (at < 0 || at >= links.libraryDirs.length) {
+    return
+  }
+  const dir = links.libraryDirs[at]
+  const read = readdirSync(dir)
+  if (read.isOk()) {
+    const held = read.value.filter((name) => names.indexOf(name) >= 0)
+    pushAll(
+      out,
+      held.map((name): string => `${dir}/${name}`)
+    )
+  }
+  addLibraryFiles(out, links, names, at + 1)
+}
+
+/**
+ * What a library is built from, for a build that watches it: the program's
+ * modules, manifests and capability lock, and what `links` compiles and links.
+ * An installed compiler's own library changes only with its `package.json`. A
+ * list of headers that could not be had becomes a path that never exists, which
+ * cargo takes as always changed.
+ */
+const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean): string[] => {
+  const root = compilation.libraryRoot()
+  const out = watchedModules(compilation, checkout)
+  const compiler = `${root}/package.json`
+  if (readFileSync(compiler).isOk()) {
+    out.push(compiler)
+  }
+  const manifest = compilation.rootManifest()
+  if (manifest !== null) {
+    out.push(manifest.path)
+  }
+  const lock = compilation.capabilityLockPath
+  if (lock.length > 0 && readFileSync(lock).isOk()) {
+    out.push(lock)
+  }
+  pushAll(
+    out,
+    linkPackages(compilation).map((dependency): string => joinPath([dependency.dir, "package.json"]))
+  )
+  pushAll(
+    out,
+    links.sources.map((source): string => source.path)
+  )
+  pushAll(out, links.includes)
+  pushAll(out, links.prebuilt)
+  addLibraryFiles(out, links, libraryFileNames(links), 0)
+  if (links.includesUnlisted) {
+    out.push(`${root}/unlisted-includes`)
+  }
+  return out
 }
 
 /** `:`, the byte `$PATH` is cut on. */
@@ -2148,6 +2641,63 @@ const distrustOf = (dir: string, rootMayOwn: boolean, groupMayNotWrite: boolean)
     return "can be written by every user"
   }
   return "could not be checked (the /bin/sh and /bin/ls probe of its owner and mode failed)"
+}
+
+/**
+ * Where a file about to be written goes, the same for every spelling of it. It
+ * and its directories need not exist: the ones that do are what is resolved.
+ */
+const outputPlace = (path: string): string => {
+  const real = realPath(path)
+  if (real !== null) {
+    return real
+  }
+  const dir = dirname(path)
+  return dir === path ? path : joinPath([outputPlace(dir), basename(path)])
+}
+
+/**
+ * Whether `rust`, the file `--emit-rust` names or "", is one of `files`, which
+ * this command writes without a flag that names them. It says so when it is.
+ */
+const rustOverOutput = (rust: string, files: string[]): boolean => {
+  if (rust.length === 0) {
+    return false
+  }
+  const place = outputPlace(rust)
+  const at = files.map(outputPlace).indexOf(place)
+  if (at < 0 || at >= files.length) {
+    return false
+  }
+  console.error(
+    `compile: --emit-rust would write over ${files[at]}, which this command writes too; give the Rust file its own`
+  )
+  return true
+}
+
+/**
+ * Whether `path`, the file `flag` names or "", is a module the program read:
+ * writing it would destroy the source. It says so when it is.
+ */
+const writesOverModule = (compilation: Compilation, flag: string, path: string): boolean => {
+  if (path.length === 0) {
+    return false
+  }
+  // Every module was read from a file that exists, so a new file is none of them.
+  const place = realPath(path)
+  if (place === null) {
+    return false
+  }
+  for (const unit of compilation.modules) {
+    const source = realPath(unit.path)
+    if (source !== null && source === place) {
+      console.error(
+        `compile: ${flag} would write over ${unit.path}, a module of the program; write it to another file`
+      )
+      return true
+    }
+  }
+  return false
 }
 
 /**
@@ -2366,11 +2916,14 @@ class LinkPackage {
  * The root package's link is its own to ask for. A dependency's takes effect
  * only where the root's `nish.link.dependencies` grants that package that
  * library or source (WP40's rule), and anything else it asks for is NL3061.
- * A dependency is every package the program loaded a module of, by the
- * resolver's record (`packageCopies`) and by path for one reached by a
- * relative import, so none is missed by the way it was reached.
+ * That package is a directory, the one the root resolves the name to
+ * (`rootPackageDirFor`), under whichever name the root has for it: another
+ * package of the name is granted nothing. A dependency is every package the
+ * program loaded a module of, by the resolver's record (`packageCopies`) and
+ * by each module's own (`ModuleUnit.packageDir`) for one reached by a relative
+ * import, so none is missed by the way it was reached.
  */
-const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
+const readLinkSet = (compilation: Compilation, place: LinkPlace, links: LinkSet): boolean => {
   const root = compilation.rootManifest()
   let granted = new LinkManifest()
   const skip: string[] = []
@@ -2389,11 +2942,13 @@ const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
     const nish = manifestNish(root.text, PACKAGE_CONDITION)
     if (nish.problem.length === 0) {
       granted = manifestLink(root.text, nish.linkAt, nish.linkEnd, true)
+      granted.granteeDirs = granted.grantees.map((grantee) => compilation.rootPackageDirFor(grantee))
       reportLinkProblems(compilation, root, granted)
-      addLinkRequest(compilation, root, rootDir, realRoot, granted.own, granted.own, links)
+      const site = new LinkSite(compilation, root, rootDir, realRoot, place)
+      addLinkRequest(site, granted.own, granted.own, links)
     }
   }
-  readDependencyLinks(compilation, linkPackages(compilation), 0, granted, skip, links)
+  readDependencyLinks(compilation, place, linkPackages(compilation), 0, granted, skip, links)
   return !compilation.sink.hasErrors()
 }
 
@@ -2405,6 +2960,7 @@ const readLinkSet = (compilation: Compilation, links: LinkSet): boolean => {
  */
 const readDependencyLinks = (
   compilation: Compilation,
+  place: LinkPlace,
   packages: LinkPackage[],
   at: i32,
   granted: LinkManifest,
@@ -2431,48 +2987,71 @@ const readDependencyLinks = (
     } else if (nish.linkAt >= 0) {
       const asked = manifestLink(text, nish.linkAt, nish.linkEnd, false)
       reportLinkProblems(compilation, source, asked)
-      const grant = granted.grantFor(dependency.name)
-      refuseUngranted(
-        compilation,
-        source,
-        dependency.name,
-        "links the C library",
-        asked.own.libraries,
-        grant.libraries
-      )
-      refuseUngranted(
-        compilation,
-        source,
-        dependency.name,
-        "compiles the C source",
-        asked.own.sources,
-        grant.sources
-      )
-      addLinkRequest(compilation, source, dependency.dir, real, asked.own, grant, links)
+      const grant = granted.grantFor(dependency.name, real)
+      const label = compilation.dependencyLabel(dependency.name, real)
+      for (const kind of linkKeys()) {
+        refuseUngranted(compilation, source, label, kind, asked.own, grant)
+      }
+      const site = new LinkSite(compilation, source, dependency.dir, real, place)
+      addLinkRequest(site, asked.own, grant, links)
     }
   }
-  readDependencyLinks(compilation, packages, at + 1, granted, skip, links)
+  readDependencyLinks(compilation, place, packages, at + 1, granted, skip, links)
 }
 
-/** The packages other than the root that the program loaded a module of. */
+/**
+ * The packages other than the root that the program loaded a module of, and
+ * those a module was reached under, each directory once. A manifest is read at
+ * the package's own directory: a file linked into it is spelled under another
+ * package, by whichever import came first.
+ */
 const linkPackages = (compilation: Compilation): LinkPackage[] => {
   const out: LinkPackage[] = []
-  const names: string[] = []
+  const dirs: string[] = []
   for (const copy of compilation.packageCopies) {
-    if (names.indexOf(copy.name) < 0) {
-      names.push(copy.name)
-      out.push(new LinkPackage(copy.name, copy.dir))
-    }
+    addLinkPackage(compilation, copy.name, copy.dir, copy.realDir, dirs, out)
   }
   for (const unit of compilation.modules) {
-    const dir = packageDirOf(unit.path)
-    const name = packageNameOf(unit.path)
-    if (dir.length > 0 && dir !== compilation.rootPackageDir && names.indexOf(name) < 0) {
-      names.push(name)
-      out.push(new LinkPackage(name, dir))
+    if (unit.packageDir.length > 0 && dirs.indexOf(unit.packageDir) < 0) {
+      const spelled = packageDirOf(unit.path)
+      const own = spelled.length > 0 && compilation.identityOf(spelled) === unit.packageDir
+      addLinkPackage(
+        compilation,
+        unit.packageName,
+        own ? spelled : spellDir(compilation, unit.packageDir),
+        unit.packageDir,
+        dirs,
+        out
+      )
     }
   }
+  for (const place of compilation.packagePlaces) {
+    addLinkPackage(compilation, place.name, spellDir(compilation, place.dir), place.dir, dirs, out)
+  }
   return out
+}
+
+/** The real directory `dir` as a message spells it: relative when the entry is. */
+const spellDir = (compilation: Compilation, dir: string): string =>
+  compilation.entry().path.startsWith("/") ? dir : relativePath(compilation.workingDir, dir)
+
+/**
+ * Add the package at the real directory `real`, spelled `dir`, unless `dirs`
+ * has it: under the one name the program knows the directory by, or `name`.
+ */
+const addLinkPackage = (
+  compilation: Compilation,
+  name: string,
+  dir: string,
+  real: string,
+  dirs: string[],
+  out: LinkPackage[]
+): void => {
+  if (dirs.indexOf(real) < 0) {
+    dirs.push(real)
+    const known = compilation.dependencyAt(real)
+    out.push(new LinkPackage(known === null ? name : known.name, dir))
+  }
 }
 
 /** Each refusal `manifestLink` made of `source`'s `nish.link`, reported where it is written. */
@@ -2482,24 +3061,63 @@ const reportLinkProblems = (compilation: Compilation, source: SourceFile, link: 
   }
 }
 
-/** NL3061 for each of `asked` (a dependency's `nish.link` list) that `grant` does not name. */
+/** What a dependency does with an entry of its list `kind`, as NL3061 says it. */
+const linkVerb = (kind: string, entry: string): string => {
+  if (kind === "libraries") {
+    return "links the C library"
+  }
+  if (kind === "sources") {
+    return entry.endsWith(".cpp") || entry.endsWith(".cc")
+      ? "compiles the C++ source"
+      : "compiles the C source"
+  }
+  if (kind === "libraryDirs") {
+    return "looks for libraries in"
+  }
+  if (kind === "includeDirs") {
+    return "looks for headers in"
+  }
+  if (kind === "defines") {
+    return "compiles its C with the define"
+  }
+  if (kind === "pkgConfig") {
+    return "takes its flags from the pkg-config package"
+  }
+  if (kind === "staticLibraries") {
+    return "links the static library"
+  }
+  if (kind === "objects") {
+    return "links the object file"
+  }
+  if (kind === "frameworks") {
+    return "links the framework"
+  }
+  return kind === "rpath" ? "sets the run path" : "asks its `nish.link` for"
+}
+
+/** NL3061 for each entry of `asked`'s list `kind` (the `nish.link` of the dependency `label` names) that `grant`'s does not name. */
 const refuseUngranted = (
   compilation: Compilation,
   source: SourceFile,
-  name: string,
-  verb: string,
-  asked: ManifestList,
-  grant: ManifestList
+  label: string,
+  kind: string,
+  asked: LinkRequest,
+  grant: LinkRequest
 ): void => {
+  const list = asked.list(kind)
+  const granted = grant.list(kind)
+  if (list === null || granted === null) {
+    return
+  }
   let i = 0
-  while (i < asked.entries.length && i < asked.offsets.length && i < asked.ends.length) {
-    const entry = asked.entries[i]
-    if (grant.entries.indexOf(entry) < 0) {
+  while (i < list.entries.length && i < list.offsets.length && i < list.ends.length) {
+    const entry = list.entries[i]
+    if (granted.entries.indexOf(entry) < 0) {
       compilation.sink.report(
         source,
-        asked.offsets[i],
-        asked.ends[i],
-        `the dependency \`${name}\` ${verb} \`${entry}\`${LINK_UNGRANTED}`
+        list.offsets[i],
+        list.ends[i],
+        `the dependency ${label} ${linkVerb(kind, entry)} \`${entry}\`${LINK_UNGRANTED}`
       )
     }
     i = i + 1
@@ -2507,48 +3125,323 @@ const refuseUngranted = (
 }
 
 /**
- * Into `links`, what `asked` names that `grant` names too (for the root,
- * `grant` is `asked`): each library as written, and each source as its real
- * path, refused (NL3060) unless that path is a file inside `realDir`, the
- * package's real directory (null when it has none), so a symbolic link cannot
- * carry a source out of the package. What each source's compile reads then
- * keys the run cache (`readLinkIncludes`).
+ * What the packages' `nish.link` asked for and the root granted, as the
+ * arguments `scripts/build.sh` takes: a link passes them (WP66 S7) and
+ * `--emit-link` writes them, one a line. `readLinkSet` checked each name and
+ * path; build.sh checks the names again, since it is a script anyone may call.
  */
-const addLinkRequest = (
-  compilation: Compilation,
-  source: SourceFile,
-  dir: string,
-  realDir: string | null,
-  asked: LinkRequest,
-  grant: LinkRequest,
-  links: LinkSet
-): void => {
-  for (const name of asked.libraries.entries) {
-    if (grant.libraries.entries.indexOf(name) >= 0) {
-      links.addLibrary(name)
-    }
+const linkArguments = (links: LinkSet): string[] => {
+  const argv: string[] = []
+  pushFlagValues(argv, "--link-lib", links.libraries)
+  pushFlagValues(argv, "--link-dir", links.libraryDirs)
+  for (const source of links.sources) {
+    pushFlagValue(argv, "--link-source", source.path)
+    pushAll(argv, source.flags)
   }
-  let i = 0
-  while (
-    i < asked.sources.entries.length &&
-    i < asked.sources.offsets.length &&
-    i < asked.sources.ends.length
+  pushFlagValues(argv, "--link-prebuilt", links.prebuilt)
+  pushFlagValues(argv, "--link-framework", links.frameworks)
+  pushFlagValues(argv, "--link-rpath", links.rpaths)
+  return argv
+}
+
+/** Where a compile's link would run, which decides what of a `nish.link` it can take. */
+class LinkPlace {
+  /** Whether this compile links at all: `--link` or `run`. */
+  links: boolean
+  /** Whether it is a page's module, which `scripts/build.sh` links from the file `--emit-link` writes. */
+  page: boolean
+  wasm: boolean
+  darwin: boolean
+  windows: boolean
+  android: boolean
+  /** The private directory a `pkg-config` answer is written in: null until the first asks for it, `""` when there is none. */
+  scratchRoot: string | null
+
+  constructor(links: boolean, page: boolean, wasm: boolean, triple: string) {
+    this.links = links
+    this.page = page
+    this.wasm = wasm
+    this.darwin = triple.indexOf("-apple-") >= 0
+    this.windows = triple === WINDOWS_TRIPLE
+    this.android = isAndroidTriple(triple)
+    this.scratchRoot = null
+  }
+}
+
+/** The place of a compile for `target`, or for this host when it is `""`. */
+const linkPlace = (target: string, profile: string, links: boolean, page: boolean): LinkPlace => {
+  const triple = target.length === 0 ? "host" : target
+  const resolved = resolveTarget(triple)
+  return new LinkPlace(
+    links,
+    page,
+    profile === "wasi" || target.startsWith("wasm"),
+    resolved === null ? triple : resolved.triple
+  )
+}
+
+/** The package a `nish.link` is read for: its manifest, its directory as spelled and as it really is, and the place. */
+class LinkSite {
+  compilation: Compilation
+  source: SourceFile
+  dir: string
+  realDir: string | null
+  place: LinkPlace
+
+  constructor(
+    compilation: Compilation,
+    source: SourceFile,
+    dir: string,
+    realDir: string | null,
+    place: LinkPlace
   ) {
-    const entry = asked.sources.entries[i]
-    if (grant.sources.entries.indexOf(entry) >= 0) {
-      const real = realPath(joinPath([dir, entry]))
-      if (realDir === null || real === null || !real.startsWith(`${realDir}/`) || !real.endsWith(".c")) {
-        compilation.sink.report(
-          source,
-          asked.sources.offsets[i],
-          asked.sources.ends[i],
-          `\`${entry}\` is no file inside the package${LINK_ENTRY}`
-        )
-      } else {
-        links.addSource(real)
+    this.compilation = compilation
+    this.source = source
+    this.dir = dir
+    this.realDir = realDir
+    this.place = place
+  }
+}
+
+/**
+ * Into `links`, what `asked` names that `grant` names too (for the root,
+ * `grant` is `asked`), each entry by `linkEntry` and refused (NL3060) in its
+ * words. What each source's compile reads then keys the run cache
+ * (`readLinkIncludes`).
+ */
+const addLinkRequest = (site: LinkSite, asked: LinkRequest, grant: LinkRequest, links: LinkSet): void => {
+  const flags: string[] = []
+  for (const kind of linkKeys()) {
+    const list = asked.list(kind)
+    const granted = grant.list(kind)
+    if (list !== null && granted !== null) {
+      let i = 0
+      while (i < list.entries.length && i < list.offsets.length && i < list.ends.length) {
+        const entry = list.entries[i]
+        if (granted.entries.indexOf(entry) >= 0) {
+          const problem = linkEntry(site, kind, entry, flags, links)
+          if (problem.length > 0) {
+            site.compilation.sink.report(
+              site.source,
+              list.offsets[i],
+              list.ends[i],
+              `${problem}${LINK_ENTRY}`
+            )
+          }
+        }
+        i = i + 1
       }
     }
-    i = i + 1
+  }
+}
+
+/**
+ * Whether a page's module can use `entry` of the list `kind`. The system's
+ * libraries are native code, but C written for them names `m`, `c` and
+ * `pthread` out of habit, and `scripts/build.sh` answers those three.
+ */
+const pageTakes = (kind: string, entry: string): boolean => {
+  if (kind === "libraries") {
+    return entry === "m" || entry === "c" || entry === "pthread"
+  }
+  return (
+    kind === "sources" ||
+    kind === "includeDirs" ||
+    kind === "defines" ||
+    kind === "objects" ||
+    kind === "staticLibraries"
+  )
+}
+
+/**
+ * One granted entry of the list `kind` into `links`, or into `flags`, what the
+ * package's own sources are compiled with; the answer is why it cannot be, or
+ * `""`. Everything a link in this place cannot use is refused here rather than
+ * left out of it: a WASI module links no native code, a page's takes C as
+ * source or built for wasm32 and no library by name (`pageTakes`), only
+ * macOS has frameworks, and a Windows binary has no run path. Any other
+ * compile that does not link takes them all, so a macOS package can be
+ * checked on Linux.
+ */
+const linkEntry = (site: LinkSite, kind: string, entry: string, flags: string[], links: LinkSet): string => {
+  if (site.place.wasm && site.place.links) {
+    return `\`${entry}\` in \`${kind}\` is native code's, and this link is a wasm module`
+  }
+  if (site.place.page && !pageTakes(kind, entry)) {
+    return `\`${entry}\` in \`${kind}\` is native code's, and a page is a wasm module: name the library's C files in \`sources\``
+  }
+  if (kind === "libraries") {
+    addOnce(links.libraries, entry)
+    return ""
+  }
+  if (kind === "defines") {
+    pushFlagValue(flags, "--link-define", entry)
+    return ""
+  }
+  if (kind === "pkgConfig") {
+    return site.place.links ? addPkgConfig(site.place, entry, flags, links) : ""
+  }
+  if (kind === "frameworks") {
+    if (site.place.links && !site.place.darwin) {
+      return `\`${entry}\` is a framework, which only a macOS link takes`
+    }
+    addOnce(links.frameworks, entry)
+    return ""
+  }
+  if (kind === "rpath") {
+    if (site.place.links && site.place.windows) {
+      return `\`${entry}\` is a run path, which a Windows binary does not have`
+    }
+    if (site.place.links && site.place.android) {
+      return `\`${entry}\` is a run path, which a static Android binary does not have`
+    }
+    addOnce(links.rpaths, entry)
+    return ""
+  }
+  if (kind === "includeDirs" || kind === "libraryDirs") {
+    const real = linkDirectory(site, entry)
+    if (real === null) {
+      return `\`${entry}\` is no directory, or a symbolic link carries it out of the package`
+    }
+    if (kind === "libraryDirs") {
+      addOnce(links.libraryDirs, real)
+    } else {
+      pushFlagValue(flags, "--link-include", real)
+    }
+    return ""
+  }
+  return addLinkFile(site, kind, entry, flags, links)
+}
+
+/**
+ * The real path of the `includeDirs` or `libraryDirs` entry `entry`, or null
+ * when it is refused. An entry that says it is outside the package was asked
+ * for as that, so it goes where it says; one that reads as inside has to be,
+ * by its real path, or a symbolic link would hide what the grant is for.
+ */
+const linkDirectory = (site: LinkSite, entry: string): string | null => {
+  const real = realPath(entry.startsWith("/") ? entry : joinPath([site.dir, entry]))
+  const base = site.realDir
+  if (real === null || base === null || !isDirectorySync(real)) {
+    return null
+  }
+  return manifestLinkOutside(entry) || beneathAny(real, [base]) ? real : null
+}
+
+/**
+ * The file `entry` of `sources`, `staticLibraries` or `objects` into `links`
+ * as its real path, or why it is refused: that path has to be a file inside
+ * the package, so a symbolic link cannot carry it out, and a prebuilt one has
+ * to be what its name says (`isStaticLibrary`).
+ */
+const addLinkFile = (
+  site: LinkSite,
+  kind: string,
+  entry: string,
+  flags: string[],
+  links: LinkSet
+): string => {
+  const real = realPath(joinPath([site.dir, entry]))
+  const base = site.realDir
+  if (
+    base === null ||
+    real === null ||
+    !real.startsWith(`${base}/`) ||
+    !manifestLinkSuffixes(kind).some((suffix) => entry.endsWith(suffix) && real.endsWith(suffix))
+  ) {
+    return `\`${entry}\` is no file inside the package`
+  }
+  if (kind === "sources") {
+    return links.addSource(real, flags)
+      ? ""
+      : `\`${entry}\` is compiled for another package's \`nish.link\` with other \`defines\` or \`includeDirs\`, and one link holds it once`
+  }
+  const read = readFileSync(real)
+  if (read.isErr()) {
+    return `\`${entry}\` cannot be read`
+  }
+  if (kind === "staticLibraries" && !isStaticLibrary(read.value)) {
+    return `\`${entry}\` is no static library: it is not an \`ar\` archive that holds its members`
+  }
+  if (kind === "objects" && !isObjectFile(read.value, site.place.page)) {
+    return site.place.page
+      ? `\`${entry}\` is no object file for wasm32, which is what a page links`
+      : `\`${entry}\` is no object file`
+  }
+  addOnce(links.prebuilt, real)
+  return ""
+}
+
+/**
+ * What `pkg-config --cflags --libs <name>` answers, its include directories
+ * and defines into `flags` and the rest into `links`, or why it is refused:
+ * every word it prints is checked as an entry of the manifest is
+ * (`pkgConfigFlags`), and one that fails takes the whole answer with it. The
+ * tool is the one on `$PATH`, and it runs only for a compile that links. A
+ * directory that does not exist is left out, as a C compiler ignores one: a
+ * `.pc` file often names one its library never made.
+ */
+const addPkgConfig = (place: LinkPlace, name: string, flags: string[], links: LinkSet): string => {
+  const root = pkgConfigRoot(place)
+  const scratch = root.length === 0 ? "" : makeScratchFile(root, ".pc")
+  if (scratch.length === 0) {
+    return `pkg-config was not asked for \`${name}\`: there is no private directory for its answer (set HOME or XDG_CACHE_HOME)`
+  }
+  const ask: string[] = ["pkg-config", "--cflags", "--libs", name]
+  const status = spawnSyncTo(ask, scratch, "")
+  const read = readFileSync(scratch)
+  const forget: string[] = ["rm", "-f", "--", scratch]
+  spawnSync(forget)
+  if (status < 0 || status === 127) {
+    return `pkg-config could not be started for \`${name}\`; install it`
+  }
+  if (status !== 0 || read.isErr()) {
+    return `\`pkg-config --cflags --libs ${name}\` failed (exit ${status})`
+  }
+  const answer = pkgConfigFlags(read.value)
+  if (answer.problem.length > 0) {
+    return `pkg-config answers \`${name}\` with ${answer.problem}`
+  }
+  for (const dir of answer.includeDirs) {
+    if (isDirectorySync(dir)) {
+      pushFlagValue(flags, "--link-include", dir)
+    }
+  }
+  pushFlagValues(flags, "--link-define", answer.defines)
+  for (const dir of answer.libraryDirs) {
+    if (isDirectorySync(dir)) {
+      addOnce(links.libraryDirs, dir)
+    }
+  }
+  for (const library of answer.libraries) {
+    addOnce(links.libraries, library)
+  }
+  return ""
+}
+
+/** The run cache's root, made private as a miss makes it and checked once a compile, or `""` when it cannot be. */
+const pkgConfigRoot = (place: LinkPlace): string => {
+  const known = place.scratchRoot
+  if (known !== null) {
+    return known
+  }
+  const root = runCacheRoot()
+  const usable = root.length > 0 && distrustOf(root, false, true).length === 0 && quietPrivateRoot(root)
+  const made = usable ? root : ""
+  place.scratchRoot = made
+  return made
+}
+
+/** Push `flag` and its value onto `argv`. */
+const pushFlagValue = (argv: string[], flag: string, value: string): void => {
+  argv.push(flag)
+  argv.push(value)
+}
+
+/** Push `flag` and a value onto `argv` for each of `values`. */
+const pushFlagValues = (argv: string[], flag: string, values: string[]): void => {
+  for (const value of values) {
+    pushFlagValue(argv, flag, value)
   }
 }
 
@@ -2581,7 +3474,7 @@ const runProgram = (
   links: LinkSet,
   json: boolean,
   argsFrom: i32
-): number => {
+): i32 => {
   const cached = cachedBinary(
     emitted,
     pkg,
@@ -2634,15 +3527,16 @@ const readLinkIncludes = (
   debugInfo: boolean,
   threads: boolean,
   debugArena: boolean,
-  arenaRange: boolean
+  arenaRange: boolean,
+  cross: CrossLink
 ): void => {
-  const native = nativeLink()
   for (const source of links.sources) {
     const scratch = makeScratchFile(cacheRoot, ".d")
     let paths: string[] | null = null
     if (scratch.length > 0) {
-      const argv: string[] = ["bash", `${root}/scripts/build.sh`, "--link-depends", source]
-      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, native)
+      const argv: string[] = ["bash", `${root}/scripts/build.sh`, "--link-depends", source.path]
+      pushAll(argv, source.flags)
+      pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
       const status = spawnSyncTo(argv, scratch, "/dev/null")
       const read = readFileSync(scratch)
       if (status === 0 && read.isOk()) {
@@ -2705,7 +3599,18 @@ const cachedBinary = (
     return cached
   }
   const file = runBinaryName(name)
-  readLinkIncludes(links, pkg.root, cacheRoot, profile, cpu, debugInfo, threads, debugArena, arenaRange)
+  readLinkIncludes(
+    links,
+    pkg.root,
+    cacheRoot,
+    profile,
+    cpu,
+    debugInfo,
+    threads,
+    debugArena,
+    arenaRange,
+    nativeLink()
+  )
   // Hashed once, for this key and for the SQLite entry's below it.
   const sqliteLines = links.sqlite ? sqliteFingerprint(pkg.root, sqliteCflags()) : ""
   const key = runCacheKey(
@@ -2829,7 +3734,7 @@ const cachedTool = (
   // no panic, and a user could not change it if it were refused.
   opts.denyPanics = false
   const compilation = new Compilation(opts)
-  if (!loadRoots(compilation, [file], false) || !compilation.check()) {
+  if (!compilation.loadAll([file], false) || !compilation.check()) {
     report(compilation, json)
     tool.status = internalErrorFor(`${what} did not compile`, json)
     return tool
@@ -2869,7 +3774,7 @@ const cachedTool = (
  * Ctrl-C reaches both, but a hangup or a kill of this one alone has to stop
  * the program it started too.
  */
-const runWatch = (pkg: PackageSearch, entry: string, argsFrom: i32, json: boolean): number => {
+const runWatch = (pkg: PackageSearch, entry: string, argsFrom: i32, json: boolean): i32 => {
   const self = selfPath()
   if (self.length === 0) {
     reportToolchainFailure(`run: cannot find the compiler (${process.argv[0]}) to rebuild with`, json)
@@ -2967,6 +3872,21 @@ const makePrivateRoot = (cacheRoot: string, json: boolean): boolean => {
 }
 
 /**
+ * `makePrivateRoot` for a caller that does without the directory when it
+ * cannot be had, so nothing is reported. `chmod` succeeds for root on any
+ * directory, so the owner is asked after it as the run cache asks it (CLI-7):
+ * a root another user made, or a link at its path, is not this user's, and
+ * nothing in it is used.
+ */
+const quietPrivateRoot = (root: string): boolean => {
+  if (!makeDirectory(root)) {
+    return false
+  }
+  const chmod: string[] = ["chmod", "700", root]
+  return spawnSyncTo(chmod, "/dev/null", "/dev/null") === 0 && distrustOf(root, false, true).length === 0
+}
+
+/**
  * One cache miss: the IR written and linked in a scratch directory of the
  * entry's own, and the binary moved into place with `mv`, which is one
  * `rename` inside a directory. Two runs that miss on the same program at once
@@ -3007,7 +3927,7 @@ const buildIntoCache = (
   links: LinkSet,
   sqliteLines: string,
   json: boolean
-): number => {
+): i32 => {
   const problem = missingToolchain("run")
   if (problem.length > 0) {
     reportToolchainFailure(problem, json)
@@ -3045,6 +3965,9 @@ const buildIntoCache = (
     links,
     sqliteLines,
     [],
+    0,
+    "",
+    "",
     json,
     true
   )
@@ -3080,6 +4003,10 @@ const buildIntoCache = (
  * see `stageModules`.
  * `pgo` is `--pgo-generate`, or `--pgo-use` and the profile's real path, for
  * build.sh, or empty; `nish run` refuses both flags, so it passes none.
+ * `memories` is the compile's `--memories` (1 or 2), or 0 for none: build.sh
+ * then picks the profile's default.
+ * `lib` is the `--lib` kind and `libExports` the file naming what it exports,
+ * or both empty for an executable.
  */
 const linkProgram = (
   outputs: string[],
@@ -3096,9 +4023,12 @@ const linkProgram = (
   links: LinkSet,
   sqliteLines: string,
   pgo: string[],
+  memories: i32,
+  lib: string,
+  libExports: string,
   json: boolean,
   quiet: boolean
-): number => {
+): i32 => {
   const root = pkg.root
   if (root.length === 0) {
     reportToolchainFailure(
@@ -3116,9 +4046,11 @@ const linkProgram = (
   // keyed without the profile, so an instrumented object would be handed to
   // a plain link, and build.sh refuses `--pgo-*` beside cached objects. Every
   // unit is compiled for this link alone, profile and all. The module cache
-  // is the debug recipe's, which takes no profile.
+  // is the debug recipe's, which takes no profile. A library's units are
+  // position-independent and joined into one object, so none of them is a
+  // cached one either.
   const cached =
-    pgo.length > 0
+    pgo.length > 0 || lib.length > 0
       ? new CachedObjects("", "", "")
       : cachedRuntime(
           root,
@@ -3171,22 +4103,24 @@ const linkProgram = (
     argv.push("--sqlite-from")
     argv.push(cached.sqlite)
   }
-  // WP66 S7: what the packages' `nish.link` asked for and the root granted,
-  // each name and path already checked by `readLinkSet`; build.sh checks the
-  // names again, since it is a script anyone may call.
-  for (const name of links.libraries) {
-    argv.push("--link-lib")
-    argv.push(name)
-  }
-  for (const path of links.sources) {
-    argv.push("--link-source")
-    argv.push(path)
-  }
+  pushAll(argv, linkArguments(links))
   argv.push("-o")
   argv.push(link)
   pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
+  // WP59 S3: a `--memories` the compile took goes to the link too, so a
+  // one-shot `--link` lays the module out as its IR was emitted for.
+  if (memories > 0) {
+    argv.push("--memories")
+    argv.push(`${memories}`)
+  }
   for (const flag of pgo) {
     argv.push(flag)
+  }
+  if (lib.length > 0) {
+    argv.push("--lib")
+    argv.push(lib)
+    argv.push("--lib-exports")
+    argv.push(libExports)
   }
   const status = spawnSync(argv)
   // The objects build.sh compiled go into their entries, and the staging
@@ -3234,8 +4168,10 @@ const hasCompactClass = (compilation: Compilation): boolean => compilation.opts.
 
 /**
  * What a `--link` is built for, beyond the profile: the triple and sysroot
- * `scripts/build.sh` takes for a cross link (WP78 S1), both empty for a link
- * for this machine, and the refusal when the link cannot be built here.
+ * `scripts/build.sh` takes for a cross link (WP78), both empty for a link
+ * for this machine, and the refusal when the link cannot be built here. A
+ * macOS triple has no sysroot: build.sh asks `xcrun` for the SDK. An Android
+ * one's is the NDK, which holds its compiler as well as its libc.
  */
 class CrossLink {
   triple: string
@@ -3252,18 +4188,58 @@ class CrossLink {
 /** Where Debian's and Ubuntu's mingw-w64 keeps its headers, under the `/usr` root. */
 const MINGW_HEADERS: string = "/usr/x86_64-w64-mingw32/include"
 
+/** Where an NDK for Linux keeps its clang, under the NDK's directory. */
+const NDK_CLANG: string = "toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+
+/** The C compiler a link for `cross` runs: the NDK's own for Android, `cCompiler`'s otherwise. */
+const crossCompiler = (cross: CrossLink): string =>
+  isAndroidTriple(cross.triple) ? `${cross.sysroot}/${NDK_CLANG}` : cCompiler()
+
+/**
+ * The link `--link --target` asks for on Android (WP120 S1): against the NDK
+ * `ANDROID_NDK_HOME` names, or else the one `scripts/fetch-android.sh` put in
+ * the package's `build/android/ndk`. The NDK brings its own clang and lld, so
+ * neither is asked for on PATH.
+ */
+const androidLink = (target: string): CrossLink => {
+  let place = getenv("ANDROID_NDK_HOME") ?? ""
+  let why = ""
+  if (place.length === 0) {
+    const pkg = findPackage()
+    if (pkg.root.length > 0) {
+      place = `${pkg.root}/build/android/ndk`
+    } else {
+      why = `ANDROID_NDK_HOME is not set, and there is no package root to look for a fetched one in (${pkg.where()})`
+    }
+  }
+  if (why.length === 0) {
+    why = `${place} holds no ${NDK_CLANG}`
+  }
+  // Absolute, as every sysroot is: build.sh compiles from inside `runtime/`.
+  const ndk = realPath(place)
+  if (ndk === null || realPath(`${ndk}/${NDK_CLANG}`) === null) {
+    return new CrossLink(
+      "",
+      "",
+      `--link --target ${target} needs the Android NDK: set ANDROID_NDK_HOME to its directory, or, in a checkout of nish, fetch it with \`sh scripts/fetch-android.sh --accept-licenses\`, which accepts Google's licence; ${why}`
+    )
+  }
+  return new CrossLink(target, ndk, "")
+}
+
 /** A link for this machine: no triple, no sysroot, nothing refused. */
 const nativeLink = (): CrossLink => new CrossLink("", "", "")
 
 /**
  * The cross link `--link` with `--target` asks for. A link for this machine,
  * for wasm32, or under `--profile wasi` is native: none of them takes a
- * sysroot. A macOS binary is linked on macOS against its SDK, never from
- * Linux; a Linux one is not yet linked from macOS; Linux to the other Linux
- * architecture needs `NISH_SYSROOT` and `ld.lld`, and is refused without
- * either rather than left to fail in build.sh after the IR is written. A
- * Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
- * names another root (WP79 S2).
+ * sysroot. A macOS binary, for either architecture (WP78 S2), is linked on
+ * macOS against its SDK, never from Linux; a Linux one is not yet linked from
+ * macOS. Linux to the other Linux architecture needs `NISH_SYSROOT` and
+ * `ld.lld`, and is refused without either rather than left to fail in build.sh.
+ * A Windows one links on Linux against mingw-w64, `/usr` unless `NISH_SYSROOT`
+ * names another root (WP79 S2). An Android one links on Linux with the NDK
+ * (`androidLink`).
  */
 const crossLinkFor = (link: string, profile: string, target: string): CrossLink => {
   const host = resolveTarget("host")
@@ -3276,24 +4252,31 @@ const crossLinkFor = (link: string, profile: string, target: string): CrossLink 
   }
   if (target.indexOf("-apple-darwin") >= 0) {
     if (hostTriple.indexOf("-apple-darwin") >= 0) {
-      return nativeLink()
+      return new CrossLink(target, "", "")
     }
     return new CrossLink(
       "",
       "",
-      `--link --target ${target}: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR`
+      `--link --target ${target}: a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR. A GitHub Actions macOS runner can build it: https://nishlang.com/using-nish/releasing-binaries`
     )
   }
   const windows = target === WINDOWS_TRIPLE
+  const android = isAndroidTriple(target)
   if (hostTriple.indexOf("-linux-") < 0) {
-    const what = windows
-      ? "a Windows binary is linked on Linux, with mingw-w64"
-      : "a Linux binary is not yet linked on this host"
+    let what = "a Linux binary is not yet linked on this host"
+    if (windows) {
+      what = "a Windows binary is linked on Linux, with mingw-w64"
+    } else if (android) {
+      what = "an Android binary is linked on Linux, with the NDK"
+    }
     return new CrossLink(
       "",
       "",
       `--link --target ${target}: ${what}; build it on Linux, or drop --link to write only the IR`
     )
+  }
+  if (android) {
+    return androidLink(target)
   }
   // WP79 S2: a Windows binary links against mingw-w64, whose root on Debian
   // and Ubuntu is \`/usr\`; that is the default when it holds mingw-w64's
@@ -3375,8 +4358,10 @@ const pushRecipeFlags = (
   if (cross.triple.length > 0) {
     argv.push("--target")
     argv.push(cross.triple)
-    argv.push("--sysroot")
-    argv.push(cross.sysroot)
+    if (cross.sysroot.length > 0) {
+      argv.push("--sysroot")
+      argv.push(cross.sysroot)
+    }
   }
 }
 
@@ -3431,9 +4416,9 @@ const sqliteCflags = (): string => {
  *
  * A hit is the stored key equal to this one, byte for byte (CLI-8). A miss
  * compiles into a scratch directory of the entry's own, empties the entry's
- * key, moves the nineteen objects in with one `mv` -- a `rename` each, inside one
+ * key, moves the twenty objects in with one `mv` -- a `rename` each, inside one
  * directory -- and writes the key last, so a key on disk always stands beside
- * nineteen whole objects of its own recipe (CLI-5). Two misses at once each compile
+ * twenty whole objects of its own recipe (CLI-5). Two misses at once each compile
  * their own and move them over the other's; both sets are the same recipe's,
  * and an object is only ever replaced whole, so a link that reads one while
  * another lands reads a whole object either way.
@@ -3457,20 +4442,10 @@ const cachedRuntime = (
   if (!(profile === "debug" || profile === "speed" || profile === "size") || cacheRoot.length === 0) {
     return none
   }
-  if (!makeDirectory(cacheRoot)) {
+  if (!quietPrivateRoot(cacheRoot)) {
     return none
   }
-  const privateRoot: string[] = ["chmod", "700", cacheRoot]
-  if (spawnSyncTo(privateRoot, "/dev/null", "/dev/null") !== 0) {
-    return none
-  }
-  // `chmod` succeeds for root on any directory, so the owner is asked as the
-  // run cache asks it (CLI-7): a root another user made, or a link at its
-  // path, is not this user's, and its objects are not linked.
-  if (distrustOf(cacheRoot, false, true).length > 0) {
-    return none
-  }
-  const cc = cCompiler()
+  const cc = crossCompiler(cross)
   const probe = makeScratchFile(cacheRoot, ".cc")
   if (probe.length === 0) {
     return none
@@ -3630,14 +4605,7 @@ const stageModule = (
  */
 const stageModules = (outputs: string[], irs: string[], recipe: string): StagedModules | null => {
   const cacheRoot = moduleCacheRoot()
-  if (recipe.length === 0 || cacheRoot.length === 0 || !makeDirectory(cacheRoot)) {
-    return null
-  }
-  const privateRoot: string[] = ["chmod", "700", cacheRoot]
-  if (spawnSyncTo(privateRoot, "/dev/null", "/dev/null") !== 0) {
-    return null
-  }
-  if (distrustOf(cacheRoot, false, true).length > 0) {
+  if (recipe.length === 0 || cacheRoot.length === 0 || !quietPrivateRoot(cacheRoot)) {
     return null
   }
   const dir = makeScratchDirectory(cacheRoot)
@@ -3808,13 +4776,14 @@ const cDeclared = (compilation: Compilation, fns: ExternalFunction[]): ExternalF
  * reads the same signatures the IR was emitted from, and the one whole-program
  * fixpoint they share is run once, by the caller, rather than once per
  * generator: the caller needs the list first, to ask whether it can be
- * described at all. Only called when at least one sidecar was asked for.
+ * described at all. `directives` are the lines the Rust bindings end in. Only
+ * called when at least one sidecar was asked for.
  *
  * The `wrote` lines go to stderr, as stage0's do, because a single-module
  * compile that named no output has the IR itself on stdout. Each sidecar's
  * directory is made the way the IR's is; false when one could not be.
  */
-const writeSidecars = (compilation: Compilation, fns: ExternalFunction[]): boolean => {
+const writeSidecars = (compilation: Compilation, fns: ExternalFunction[], directives: string[]): boolean => {
   const opts = compilation.opts
   if (opts.emitHeader.length > 0) {
     if (!makeDirectoryFor(opts.emitHeader)) {
@@ -3822,6 +4791,20 @@ const writeSidecars = (compilation: Compilation, fns: ExternalFunction[]): boole
     }
     writeTextFile(opts.emitHeader, generateHeader(compilation, fns, opts.emitHeader))
     console.error(`wrote ${opts.emitHeader}`)
+  }
+  if (opts.emitHpp.length > 0) {
+    if (!makeDirectoryFor(opts.emitHpp)) {
+      return false
+    }
+    writeTextFile(opts.emitHpp, generateHpp(compilation, fns, opts.emitHpp))
+    console.error(`wrote ${opts.emitHpp}`)
+  }
+  if (opts.emitRust.length > 0) {
+    if (!makeDirectoryFor(opts.emitRust)) {
+      return false
+    }
+    writeTextFile(opts.emitRust, generateRust(compilation, fns, directives))
+    console.error(`wrote ${opts.emitRust}`)
   }
   if (opts.emitDts.length > 0) {
     if (!makeDirectoryFor(opts.emitDts)) {

@@ -1,0 +1,68 @@
+PASS  a binding sets the value at once
+PASS  writing what is there marks nothing
+PASS  an i32 length
+PASS  reaches each node
+PASS  a colour
+PASS  reaches both
+PASS  an opacity
+PASS  reaches the node
+PASS  a boolean
+PASS  reaches both looks
+PASS  an edit of a text
+PASS  shows it
+PASS  and the node keeps its bytes after the text is gone
+PASS  a second binding of one property wins
+PASS  the first one is gone
+PASS  the second follows, and so does another property
+PASS  a value set by hand holds
+PASS  until what it follows changes
+PASS  disposing the signal marks nothing
+PASS  and the value stays
+PASS  a third binding ends the second
+PASS  a bound value past an end that counts as the present one marks nothing
+PASS  and asks for no frame
+PASS  a length ends at 0
+PASS  a size at -1 and an opacity at 1
+PASS  and at 0
+PASS  a font size ends at 0
+PASS  binding the length that is there marks nothing
+PASS  nor does the colour or the opacity
+PASS  nor does the look
+PASS  and no frame is asked for
+PASS  a binding of each kind is made
+PASS  and so is a second
+PASS  in the place of the first
+PASS  the first i32 is not followed
+PASS  nor the first f64
+PASS  nor the first boolean, for either look
+PASS  nor the first text
+PASS  the second of each is
+PASS  and for both looks
+PASS  the last one made is first
+PASS  one in the middle that ran goes first
+PASS  and so does one further on
+PASS  and none is lost
+PASS  each graph still has its one Ui
+PASS  setting by hand the text a binding shows marks nothing
+PASS  another one is shown
+PASS  and marks
+PASS  until the text changes
+PASS  a ref of another graph is refused, and the chain goes on
+PASS  and sets nothing
+PASS  so is one of an f64
+PASS  of a boolean
+PASS  and of a text
+PASS  a disposed ref is refused
+PASS  the first reason is the one kept
+PASS  and no refusal leaves a graph node
+PASS  the binding there was goes on
+PASS  the computed answers
+PASS  and the binding made in it is refused
+PASS  while the one before goes on
+PASS  a computed text is shown
+PASS  and stays when it is disposed in the batch that changes it
+PASS  a closed graph binds nothing, and constants still work
+PASS  disposing the scope
+PASS  ends its bindings
+PASS  and the last values stay
+ui_bind_refs: 67 passed, 0 failed, 0 skipped

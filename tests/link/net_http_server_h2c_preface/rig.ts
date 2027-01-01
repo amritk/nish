@@ -83,7 +83,11 @@ export class Preface {
     if (!this.h.ready()) {
       panic("no request")
     }
-    return this.h.take()
+    const r: HttpServerRequest | null = this.h.take()
+    if (r === null) {
+      panic("no request")
+    }
+    return r
   }
 
   /** Turns the server and reads the client until it holds `want` bytes, or the server's end, or `turns` turns pass. */

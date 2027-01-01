@@ -13,15 +13,26 @@
 //     --avx2             adds the `nish (avx2)` column, under NISH_SHA256=avx2:
 //                        the runtime's AVX2 and BMI2 body, which a CPU with
 //                        those and no SHA-NI runs by default (README.md)
+//     --multibuffer      adds the `openssl 8 lanes` column to the block cases,
+//                        OpenSSL's 8-lane AVX2 body on eight messages at once
+//                        (multibuffer.c), and prints after each how many of the
+//                        lanes must be full before it beats each other column;
+//                        needs AVX2 and a static libcrypto (libssl-dev's)
 //     --validate         builds, runs every column once on every case and
 //                        holds it to the case's checksum, and times nothing
+//     --instructions     prints instructions an iteration and a block, from
+//                        cachegrind with --cache-sim=no, NISH_SIMD=base and
+//                        glibc's string functions pinned, and times nothing.
+//                        One run a count, so --rounds does nothing. Columns
+//                        whose body Valgrind's CPU cannot run (cpuid.c), the
+//                        SHA-NI ones today, are named and not counted
 //     --binary [name=]<path>
 //                        another build of main.ts as a column (repeatable),
 //                        run under NISH_SHA256=soft: the old Nish body, such
 //                        as main.ts built from `main`'s std/ (README.md)
 //     --variant <spec>   main.ts against a rewrite of sha256Compress as a
 //                        column (repeatable), under NISH_SHA256=soft: parts
-//                        from variants.mjs joined by `+`, as locals+maj+nested
+//                        from variants.mjs joined by `+`, as oldmaj+oldsigma
 //
 // The compiler reads `std/` from beside its own binary, so the columns time
 // that compiler's library: the seed's bundled std/ under
@@ -87,6 +98,16 @@ const CASES = [
   { label: "hs256 sign+verify", kernel: "hs256", size: 0, known: "e1ecf09b", blocks: null, openssl: false },
   { label: "pbkdf2 1000", kernel: "pbkdf2", size: 1000, known: "8695dfb7", blocks: null, openssl: false },
 ]
+/** N by case label: --instructions counts a run of N iterations and one of 2N. */
+const COUNT_N = {
+  "block 16 KiB": 20,
+  "block 64 B": 500,
+  "hmac-sha256 64 B": 500,
+  "hs256 sign+verify": 200,
+  "pbkdf2 1000": 5,
+}
+/** How many messages the --multibuffer column hashes in one call. */
+const LANES = 8
 /** The nanoseconds a calibrated run of the slowest Nish column aims at. */
 const TARGET_NS = 200e6
 
@@ -100,6 +121,8 @@ const soft = { NISH_SHA256: "soft" }
 let rounds = 11
 let validate = false
 let avx2 = false
+let multibuffer = false
+let instructions = false
 const cpuFlags = []
 const binaries = []
 const variants = []
@@ -125,6 +148,10 @@ for (let i = 2; i < argv.length; i++) {
     cpuFlags.push("--cpu", name)
   } else if (argv[i] === "--avx2") {
     avx2 = true
+  } else if (argv[i] === "--multibuffer") {
+    multibuffer = true
+  } else if (argv[i] === "--instructions") {
+    instructions = true
   } else if (argv[i] === "--validate") {
     validate = true
   } else if (argv[i] === "--variant") {
@@ -140,6 +167,13 @@ for (const b of binaries) {
   if (!fs.existsSync(b.bin)) {
     fail(`--binary ${b.bin}: no such file`)
   }
+}
+
+const VALGRIND = "valgrind"
+// --validate counts nothing, whichever other mode it is given with.
+const counting = instructions && !validate
+if (counting && spawnSync(VALGRIND, ["--version"]).status !== 0) {
+  fail("--instructions needs valgrind on PATH")
 }
 
 const rel = (p) => path.relative(root, p)
@@ -211,6 +245,11 @@ const realCompiler = (file) => {
 
 const cpuinfo = fs.readFileSync("/proc/cpuinfo", "utf8")
 const cpuHas = new Set((/^flags\s*:\s*(.*)$/m.exec(cpuinfo)?.[1] ?? "").split(/\s+/))
+
+// Without AVX2 sha256_multi_block runs four lanes at a time, under the same checksums.
+if (multibuffer && !cpuHas.has("avx2")) {
+  fail("--multibuffer: this CPU lacks avx2, so sha256_multi_block would run its 4-lane body")
+}
 
 // A runtime from before the AVX2 body reads only NISH_SHA256=soft, and any
 // runtime gives the Nish body on a CPU without AVX2 and BMI: either way the
@@ -327,6 +366,14 @@ run(
   ["-O2", "-I", "bench/crypto/lib", "bench/sha256-block/openssl.c", "-lcrypto", "-o", rel(ossl)],
   "building openssl.c"
 )
+const lanes = path.join(outDir, "multibuffer")
+if (multibuffer) {
+  run(
+    "clang",
+    ["-O2", "-I", "bench/crypto/lib", "bench/sha256-block/multibuffer.c", "-l:libcrypto.a", "-o", rel(lanes)],
+    "building multibuffer.c, which needs a static libcrypto"
+  )
+}
 const tsc = path.join(outDir, "tsc")
 run("clang", ["-O2", "bench/sha256-block/tsc.c", "-o", rel(tsc)], "building tsc.c")
 const tscHz = Number(/^tsc_hz (\d+)$/m.exec(run(tsc, [], "tsc"))?.[1])
@@ -337,17 +384,32 @@ if (!(tscHz > 0)) {
 /**
  * The columns, each `{ id, bin, env, nish }`: the Nish body and its copy
  * first, then the AVX2 body when asked for, the SHA-NI default, the old builds, and OpenSSL's three bodies.
+ * `needs` is the body, in cpuid.c's words, a CPU must offer for the column to
+ * run what its name says.
  */
 const columns = [
   { id: "nish-soft", bin: exe, env: soft, nish: true },
   { id: "nish-soft-copy", bin: `${exe}-copy`, env: soft, nish: true },
-  ...(avx2 ? [{ id: "nish (avx2)", bin: exe, env: { NISH_SHA256: "avx2" }, nish: true }] : []),
-  { id: "nish (sha-ni)", bin: exe, env: {}, nish: true },
+  ...(avx2 ? [{ id: "nish (avx2)", bin: exe, env: { NISH_SHA256: "avx2" }, nish: true, needs: "avx2" }] : []),
+  { id: "nish (sha-ni)", bin: exe, env: {}, nish: true, needs: "sha-ni" },
   ...binaries,
   ...built.map((b) => ({ id: `variant ${b.name}`, bin: b.exe, env: soft, nish: true })),
   { id: "openssl scalar", bin: ossl, env: { [IA32CAP]: MASK.scalar }, nish: false },
-  { id: "openssl avx2", bin: ossl, env: { [IA32CAP]: MASK.avx2 }, nish: false },
-  { id: "openssl (sha-ni)", bin: ossl, env: {}, nish: false },
+  { id: "openssl avx2", bin: ossl, env: { [IA32CAP]: MASK.avx2 }, nish: false, needs: "avx2" },
+  { id: "openssl (sha-ni)", bin: ossl, env: {}, nish: false, needs: "sha-ni" },
+  // `lanes`: its ns a block are ns for a block of all eight lanes.
+  ...(multibuffer
+    ? [
+        {
+          id: "openssl 8 lanes",
+          bin: lanes,
+          env: { [IA32CAP]: MASK.avx2 },
+          nish: false,
+          needs: "avx2",
+          lanes: true,
+        },
+      ]
+    : []),
 ]
 
 /** One run under bench/crypto/README.md's contract: `{ checksum, ns }`. */
@@ -406,7 +468,7 @@ console.log(
  * ns a block: the run's seconds over its count, over size / 64 + 1 blocks.
  * Each operation is a whole EVP digest, so short messages carry its setup.
  */
-if (!validate) {
+if (!validate && !counting) {
   console.log("\nopenssl speed -evp sha256, ns a block (one 1 s run each):")
   console.log(`${"mask".padEnd(18)} ${"64 B".padStart(10)} ${"8 KiB".padStart(10)}`)
   for (const [id, mask] of [
@@ -440,7 +502,7 @@ if (!validate) {
   console.log("")
 }
 
-const columnsOf = (c) => columns.filter((col) => col.nish || c.openssl)
+const columnsOf = (c) => columns.filter((col) => (col.lanes ? c.kernel === "block" : col.nish || c.openssl))
 for (const c of CASES) {
   for (const col of columnsOf(c)) {
     const r = runOnce(col, c, 1)
@@ -454,8 +516,100 @@ if (validate) {
   process.exit(0)
 }
 
+/** A table's line printer: the first two columns pad right, the rest left. */
+const lineOf = (widths) => (cells) =>
+  cells.map((c, i) => (i < 2 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join(" ")
+
+/**
+ * bench/http1-request/run.mjs's PINNED_LIBC and NISH_SIMD: glibc's baseline
+ * string functions and Nish's base vector bodies, so a count does not move
+ * with the host. Neither one picks a SHA-256 body.
+ */
+const PINNED_ENV = {
+  GLIBC_TUNABLES: [
+    "glibc.cpu.hwcaps=-AVX_Fast_Unaligned_Load,-AVX2,-AVX512F,-AVX512VL,-ERMS,-FSRM,-SSSE3",
+    "glibc.cpu.x86_non_temporal_threshold=0x0fffffffffffffff",
+    "glibc.cpu.x86_rep_movsb_threshold=0x0fffffffffffffff",
+    "glibc.cpu.x86_rep_stosb_threshold=0x0fffffffffffffff",
+  ].join(":"),
+  NISH_SIMD: "base",
+}
+
+/** One run of `bin` under cachegrind: `{ stdout, count }`. */
+const countRun = (bin, args, env, what) => {
+  const file = path.join(outDir, `cachegrind.${process.pid}`)
+  const r = spawnSync(
+    VALGRIND,
+    ["--tool=cachegrind", "--cache-sim=no", `--cachegrind-out-file=${file}`, bin, ...args],
+    { cwd: root, env: { ...PINNED_ENV, ...env }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+  )
+  if (r.error !== undefined || r.status !== 0) {
+    fail(`cachegrind of ${what}: ${r.error?.message ?? `exit ${r.status}`}\n${r.stdout}${r.stderr}`)
+  }
+  const m = /^summary: (\d+)$/m.exec(fs.readFileSync(file, "utf8"))
+  fs.rmSync(file)
+  if (m === null) {
+    fail(`cachegrind of ${what} wrote no summary line`)
+  }
+  return { stdout: r.stdout, count: Number(m[1]) }
+}
+
+if (counting) {
+  const probe = path.join(outDir, "cpuid")
+  run("clang", ["-O2", "bench/sha256-block/cpuid.c", "-o", rel(probe)], "building cpuid.c")
+  const offers = countRun(probe, [], {}, "cpuid").stdout.split("\n")
+  const runs = (col) => col.needs === undefined || offers.includes(col.needs)
+  // The copy is the timing's noise band; a count of the same bytes has none.
+  const counted = columns.filter((col) => col.id !== "nish-soft-copy" && runs(col))
+  console.log(
+    `\ninstructions: cachegrind --cache-sim=no, NISH_SIMD=${PINNED_ENV.NISH_SIMD}, glibc pinned; ` +
+      "one iteration is a run of 2N iterations less a run of N, over N, the bench's own loop included"
+  )
+  console.log(`counted: ${counted.map((col) => col.id).join(", ")}`)
+  for (const col of columns.filter((x) => !runs(x))) {
+    console.log(`not counted: ${col.id}; valgrind's CPU has no ${col.needs}, so another body would run`)
+  }
+  if (counted.some((col) => col.lanes)) {
+    console.log(`openssl 8 lanes: an iteration is ${LANES} messages and a block is one in each lane`)
+  }
+  const W = [18, 36, 14, 12, 9]
+  const row = lineOf(W)
+  console.log(row(["case", "column", "an iteration", "a block", "vs soft"]))
+  for (const c of CASES) {
+    const n = COUNT_N[c.label]
+    let base = 0
+    let checksum = null
+    for (const col of columnsOf(c).filter((x) => counted.includes(x))) {
+      const what = `${col.id} ${c.label}`
+      const [short, long] = [n, 2 * n].map((k) =>
+        countRun(col.bin, [c.kernel, String(c.size), String(k)], col.env, what)
+      )
+      const sum = short.stdout + long.stdout
+      if (checksum !== null && sum !== checksum) {
+        fail(`${what} printed ${sum}, not ${checksum}`)
+      }
+      checksum = sum
+      const each = (long.count - short.count) / n
+      if (col.id === "nish-soft") {
+        base = each
+      }
+      console.log(
+        row([
+          c.label,
+          col.id,
+          each.toFixed(1),
+          c.blocks === null ? "" : (each / c.blocks).toFixed(1),
+          col.id === "nish-soft" || col.lanes ? "" : pct(base, each),
+        ])
+      )
+    }
+    console.log(`${"".padEnd(W[0])} N ${n}${c.blocks === null ? "" : `, ${c.blocks} blocks an iteration`}`)
+  }
+  process.exit(0)
+}
+
 const WIDTHS = [18, 36, 10, 10, 8, 10, 10, 10]
-const line = (cells) => cells.map((c, i) => (i < 2 ? c.padEnd(WIDTHS[i]) : c.padStart(WIDTHS[i]))).join(" ")
+const line = lineOf(WIDTHS)
 console.log(line(["case", "column", "min ns", "median ns", "spread", "min cyc", "median cyc", "vs soft"]))
 
 for (const c of CASES) {
@@ -491,7 +645,7 @@ for (const c of CASES) {
         spread,
         cyc(lo),
         cyc(m),
-        col.id === "nish-soft" ? "" : pct(base, m),
+        col.id === "nish-soft" || col.lanes ? "" : pct(base, m),
       ])
     )
   }
@@ -501,6 +655,23 @@ for (const c of CASES) {
         Math.abs(median(times.get("nish-soft-copy")) / base - 1) * 100
       ).toFixed(1)}%`
   )
+  if (multibuffer && c.kernel === "block") {
+    // Eight lanes cost one call however many are full: k ready messages win
+    // once k of the other body's blocks take longer than that call's.
+    const call = times.get(cols.find((col) => col.lanes).id)
+    const need = (ratio) => Math.floor(ratio) + 1
+    console.log(`${"".padEnd(WIDTHS[0])} messages ready before 8 lanes win (medians; range over the rounds):`)
+    for (const col of cols.filter((x) => !x.lanes)) {
+      const ts = times.get(col.id)
+      const ratios = ts.map((t, i) => call[i] / t)
+      const each = ratios.map(need)
+      const k = need(median(call) / median(ts))
+      console.log(
+        `${"".padEnd(WIDTHS[0])} ${col.id.padEnd(WIDTHS[1])} ${k}${k > LANES ? `, more than the ${LANES} lanes` : ""} (${Math.min(...each)} to ${Math.max(...each)}); ` +
+          `a call is ${median(ratios).toFixed(2)} of its blocks`
+      )
+    }
+  }
 }
 console.log(
   `\nspread is (max - min) / median over the rounds; the band is nish-soft-copy's median against nish-soft's,` +

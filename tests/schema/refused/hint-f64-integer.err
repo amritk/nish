@@ -1,0 +1,1 @@
+schema: refused/hint-f64-integer.json: #/properties/a/x-nish/type: `f64` holds a fraction, which an `integer` schema refuses; use an integer type

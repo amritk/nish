@@ -14,9 +14,14 @@ PASS  §2.3.2 block function
 PASS  §2.4.2 encryption
 PASS  §2.4.2 decryption is the same function
 PASS  §2.5.2 Poly1305
+PASS  §2.5.2 Poly1305, on the ct_asm fixture's copies
+PASS  §2.5.2 Poly1305, on the fixture's 64-bit limbs
 PASS  §2.6.2 Poly1305 key generation
 PASS  §2.8.2 seal: the ciphertext and then the tag
 PASS  §2.8.2 open
+PASS  §2.8.2 the tag's own input
+PASS  §2.8.2 the tag's own input, on the ct_asm fixture's copies
+PASS  §2.8.2 the tag's own input, on the fixture's 64-bit limbs
 PASS  A.1 test vector #1
 PASS  A.1 test vector #2
 PASS  A.1 test vector #3
@@ -27,26 +32,56 @@ PASS  A.2 test vector #2
 PASS  A.2 test vector #3
 PASS  A.3 test vector #1
 PASS  A.3 test vector #1, on the ct_asm fixture's copies
+PASS  A.3 test vector #1, on the fixture's 64-bit limbs
 PASS  A.3 test vector #2
 PASS  A.3 test vector #2, on the ct_asm fixture's copies
+PASS  A.3 test vector #2, on the fixture's 64-bit limbs
 PASS  A.3 test vector #3
 PASS  A.3 test vector #3, on the ct_asm fixture's copies
+PASS  A.3 test vector #3, on the fixture's 64-bit limbs
 PASS  A.3 test vector #4
 PASS  A.3 test vector #4, on the ct_asm fixture's copies
+PASS  A.3 test vector #4, on the fixture's 64-bit limbs
 PASS  A.3 test vector #5: the partially reduced result is not fully reduced
 PASS  A.3 test vector #5: the partially reduced result is not fully reduced, on the ct_asm fixture's copies
+PASS  A.3 test vector #5: the partially reduced result is not fully reduced, on the fixture's 64-bit limbs
 PASS  A.3 test vector #6: adding s overflows modulo 2^128
 PASS  A.3 test vector #6: adding s overflows modulo 2^128, on the ct_asm fixture's copies
+PASS  A.3 test vector #6: adding s overflows modulo 2^128, on the fixture's 64-bit limbs
 PASS  A.3 test vector #7: a data limb of all ones with a carry from the limb below
 PASS  A.3 test vector #7: a data limb of all ones with a carry from the limb below, on the ct_asm fixture's copies
+PASS  A.3 test vector #7: a data limb of all ones with a carry from the limb below, on the fixture's 64-bit limbs
 PASS  A.3 test vector #8: the polynomial part is exactly 2^130 - 5
 PASS  A.3 test vector #8: the polynomial part is exactly 2^130 - 5, on the ct_asm fixture's copies
+PASS  A.3 test vector #8: the polynomial part is exactly 2^130 - 5, on the fixture's 64-bit limbs
 PASS  A.3 test vector #9: the polynomial part is exactly 2^130 - 6
 PASS  A.3 test vector #9: the polynomial part is exactly 2^130 - 6, on the ct_asm fixture's copies
+PASS  A.3 test vector #9: the polynomial part is exactly 2^130 - 6, on the fixture's 64-bit limbs
 PASS  A.3 test vector #10: 5*H+L reduction makes a 131-bit intermediate
 PASS  A.3 test vector #10: 5*H+L reduction makes a 131-bit intermediate, on the ct_asm fixture's copies
+PASS  A.3 test vector #10: 5*H+L reduction makes a 131-bit intermediate, on the fixture's 64-bit limbs
 PASS  A.3 test vector #11: 5*H+L reduction makes a 131-bit final result
 PASS  A.3 test vector #11: 5*H+L reduction makes a 131-bit final result, on the ct_asm fixture's copies
+PASS  A.3 test vector #11: 5*H+L reduction makes a 131-bit final result, on the fixture's 64-bit limbs
+PASS  word carries: a carry out of a full middle word is one, not two
+PASS  word carries: a carry out of a full middle word is one, not two, on the ct_asm fixture's copies
+PASS  word carries: a carry out of a full middle word is one, not two, on the fixture's 64-bit limbs
+PASS  word carries: the fold's carry runs through a full middle word
+PASS  word carries: the fold's carry runs through a full middle word, on the ct_asm fixture's copies
+PASS  word carries: the fold's carry runs through a full middle word, on the fixture's 64-bit limbs
+PASS  word carries: the low word is 0 and the high word all ones, below 2^130 - 5
+PASS  word carries: the low word is 0 and the high word all ones, below 2^130 - 5, on the ct_asm fixture's copies
+PASS  word carries: the low word is 0 and the high word all ones, below 2^130 - 5, on the fixture's 64-bit limbs
+PASS  word carries: the polynomial part is exactly 2^130 - 1
+PASS  word carries: the polynomial part is exactly 2^130 - 1, on the ct_asm fixture's copies
+PASS  word carries: the polynomial part is exactly 2^130 - 1, on the fixture's 64-bit limbs
+PASS  word carries: the polynomial part is exactly 3 * 2^128 - 1
+PASS  word carries: the polynomial part is exactly 3 * 2^128 - 1, on the ct_asm fixture's copies
+PASS  word carries: the polynomial part is exactly 3 * 2^128 - 1, on the fixture's 64-bit limbs
+PASS  word carries: the polynomial part is exactly 3 * 2^128
+PASS  word carries: the polynomial part is exactly 3 * 2^128, on the ct_asm fixture's copies
+PASS  word carries: the polynomial part is exactly 3 * 2^128, on the fixture's 64-bit limbs
+PASS  the 26-bit and the 64-bit limbs differ on none of 324 messages
 PASS  A.4 test vector #1
 PASS  A.4 test vector #2
 PASS  A.4 test vector #3
@@ -89,6 +124,7 @@ PASS  counter 2^32 - 1 encrypts one block
 PASS  a 65th byte at counter 2^32 - 1 would wrap the counter, and answers null
 PASS  nothing to encrypt at counter 2^32 - 1 is an empty answer
 PASS  Wycheproof chacha20_poly1305_test.json: 325 of 325 cases ran (256 valid, 69 invalid), 0 failed
+PASS  Wycheproof chacha20_counter_test.json: 14 of 42 cases ran (11 valid, 3 invalid refused), 0 failed, 28 skipped as XChaCha20, which std does not have
 PASS  the fixture's tag compare matches the §2.8.2 tag in place
 PASS  the fixture's tag compare refuses a flipped bit in each of the sixteen bytes
-chacha20poly1305: 93 passed, 0 failed, 0 skipped
+chacha20poly1305: 129 passed, 0 failed, 0 skipped

@@ -2,7 +2,7 @@
 
 # nish/net/qpack
 
-QPACK, the field compression of HTTP/3, as RFC 9204 defines it with a dynamic table of capacity 0: the Appendix A static table, the §4.1.1 prefixed integer up to 62 bits, the §4.1.2 string literal with an N-bit prefix, the §4.5 field-line representations under a Required Insert Count of 0, and what the encoder and decoder streams of §4.2 may carry when neither side ever inserts.
+QPACK, the field compression of HTTP/3, as RFC 9204 defines it for an endpoint whose decoder has a dynamic table of capacity 0 and whose encoder keeps one field in the peer's: the Appendix A static table, the §4.1.1 prefixed integer up to 62 bits, the §4.1.2 string literal with an N-bit prefix, the §4.5 field-line representations, and what the encoder and decoder streams of §4.2 carry.
 
 ```ts
 import {
@@ -75,22 +75,34 @@ One HTTP/3 connection's receiving side: the field sections the peer's encoder se
 
 <scalar-card title="Qpack​Encoder" icon="phosphor/regular/cube" href="#qpackencoder">
 
-One HTTP/3 connection's sending side: field sections that reference the static table alone, and the peer's decoder stream.
+One HTTP/3 connection's sending side: field sections that reference the static table and, for the server's date, a dynamic table of at most `QPACK_DATE_ROWS` dates; and the peer's decoder stream, which says which of those dates it holds and which sections still need them.
 
 </scalar-card>
 
 </scalar-grid>
 
-<scalar-detail title="Capacity 0 is the whole dynamic table">
+<scalar-detail title="The decoder has no dynamic table">
 
 This endpoint advertises
 SETTINGS_QPACK_MAX_TABLE_CAPACITY 0 (the default, §5), so a peer's encoder
 may never insert, every field section it sends has a Required Insert Count
-of 0, and nothing in it may name the dynamic table. Its own encoder never
-inserts either, whatever the peer allows, so the field sections it writes
-begin `00 00` and reference the static table alone. That is what lets a
-stream be decoded the moment its HEADERS frame is whole: there is nothing to
-block on (§2.1.2) and nothing to acknowledge (§4.4.1).
+of 0, and nothing in it may name the dynamic table. That is what lets a stream be
+decoded the moment its HEADERS frame is whole: there is nothing to block on
+(§2.1.2) and nothing to acknowledge (§4.4.1).
+
+</scalar-detail>
+
+<scalar-detail title="The encoder inserts the server's `date` and nothing else">
+
+A date is the
+same 29 bytes on every response of a second, so a client that allows a table
+(`allowCapacity`) is given each date once (`insertDate`), and a response then
+names it with one byte in place of about 24. No field a program or a request
+chose ever enters the table, so its hits and misses tell nobody anything
+about another field (§7.1). A section names only a date the client has
+already acknowledged, so no stream can block on it (§2.1.2), and every
+section with no date from the table begins `00 00`. A client that allows no
+table, or acknowledges nothing, gets the date as a literal.
 
 </scalar-detail>
 
@@ -107,9 +119,9 @@ and Huffman padding that is not EOS's prefix or an EOS inside a string.
 Table Capacity above 0 (§4.3.1), any Insert (§3.2.2: every entry is larger
 than the table) and any Duplicate (§2.2.3: there is nothing to duplicate).
 The encoder's `receiveDecoderStream` answers QPACK_DECODER_STREAM_ERROR for a
-Section Acknowledgment (§4.4.1: no section it sent needs one), any Insert
-Count Increment (§4.4.3: it has inserted nothing) and a stream ID past
-2^62 - 1. Each of those is a connection error, so each is sticky: the same answer
+Section Acknowledgment of a stream with no section waiting for one (§4.4.1),
+an Insert Count Increment of 0 or past what was inserted (§4.4.3) and an
+integer past 2^62 - 1. Each of those is a connection error, so each is sticky: the same answer
 comes back from every later call without reading anything, and `reason` says
 which rule it was (`QPACK_REASON_*`).
 
@@ -118,10 +130,11 @@ which rule it was (`QPACK_REASON_*`).
 <scalar-detail title="What is accepted">
 
 A Set Dynamic Table Capacity of 0 on the encoder
-stream, and a Stream Cancellation on the decoder stream, read a byte at a
-time so that an instruction may be split across STREAM frames anywhere. The
-only instruction this endpoint may want to send is a Stream Cancellation on
-its own decoder stream, which §4.2 lets a decoder of capacity 0 omit; it is
+stream, and on the decoder stream any Stream Cancellation and the
+acknowledgments of what the encoder did send, read a byte at a time so that
+an instruction may be split across STREAM frames anywhere. The
+only instruction this endpoint's decoder may want to send is a Stream
+Cancellation on its own decoder stream, which §4.2 lets a decoder of capacity 0 omit; it is
 `qpackPushStreamCancellation`. Opening the two streams (types
 `QPACK_ENCODER_STREAM` and `QPACK_DECODER_STREAM`) and refusing a second one
 of either are HTTP/3's.
@@ -224,11 +237,12 @@ class QpackDecoder
 ### QpackEncoder
 
 One HTTP/3 connection's sending side: field sections that reference the
-static table alone, and the peer's decoder stream.
+static table and, for the server's date, a dynamic table of at most
+`QPACK_DATE_ROWS` dates; and the peer's decoder stream, which says which of
+those dates it holds and which sections still need them.
 
-It never inserts, so it needs no state for the peer's table capacity or its
-blocked-streams limit, whatever the peer's SETTINGS allow, and it never sends
-anything on its own encoder stream once the stream type is written.
+The table stays off until `allowCapacity` is told the peer allows one. Its
+bookkeeping is a fixed size, set when the encoder is made.
 
 ```ts
 class QpackEncoder
@@ -239,11 +253,19 @@ class QpackEncoder
 | `new QpackEncoder()` | Makes an encoder whose decoder stream has carried nothing yet. |
 | `cancellations: i32` | How many Stream Cancellations the decoder stream carried, saturating at 2^31 - 1. |
 | `lastCancelled: i64` | The stream ID the last Stream Cancellation named; -1 until one arrives. |
-| `reason: i32` | Which rule the decoder stream broke, a `QPACK_REASON_*`; `QPACK_REASON_NONE` until `receiveDecoderStream` answers QPACK_DECODER_STREAM_ERROR. Reset by `http3.ts`'s `restart`. |
-| `beginSection(out: u8[]): void` | Appends the prefix every field section of this encoder begins with: a Required Insert Count of 0 and a Base of 0, the bytes `00 00`. |
+| `reason: i32` | Which rule the decoder stream broke, a `QPACK_REASON_*`; `QPACK_REASON_NONE` until `receiveDecoderStream` answers QPACK_DECODER_STREAM_ERROR. |
+| `allowCapacity(capacity: i64): void` | Turns the dynamic table on, as large as the peer's SETTINGS_QPACK_MAX_TABLE_CAPACITY allows up to `QPACK_DATE_ROWS` dates. A capacity too small for one date leaves it off. Call it once, when the peer's SETTINGS arrive. |
+| `beginDatedSection(out: u8[]): void` | Appends the prefix of a section that names the table's newest date (§4.5.1): the Required Insert Count that date needs, and a Base equal to it. Call it, in place of `beginSection`, only when `holdsDate` answered true. |
+| `beginSection(out: u8[]): void` | Appends the prefix of a field section that names the static table alone: a Required Insert Count of 0 and a Base of 0, the bytes `00 00`. |
 | `encodeField(out: u8[], name: u8[], nameOff: i32, nameLen: i32, value: u8[], valueOff: i32, valueLen: i32, neverIndexed: boolean, huffman: boolean): i64` | Appends one field line, `name[nameOff, + nameLen)` and `value[valueOff, + valueLen)`, to the section in `out`. A field the static table holds whole is one Indexed Field Line; otherwise it is a literal, with its name by static index when the table has the name, the lowest index first, and each of its strings Huffman-coded when `huffman` is true and the code is the shorter spelling.<br><br>A field marked `neverIndexed` is always a literal with the N bit set, even when the static table holds it, so that an intermediary re-encoding it keeps it out of every dynamic table downstream (§4.5.4, §7.1.3).<br><br>A window outside its buffer answers `QPACK_BAD_WINDOW` and writes nothing. |
+| `encodeHeldDate(out: u8[]): void` | Appends the date to a section `beginDatedSection` began: an Indexed Field Line of the dynamic table's newest entry (§4.5.2), one byte. |
 | `encodeWholeField(out: u8[], name: u8[], value: u8[], neverIndexed: boolean, huffman: boolean): void` | `encodeField` for a field whose name and value are each a whole array, which has no window to check and so cannot answer `QPACK_BAD_WINDOW`. |
-| `receiveDecoderStream(buf: u8[], off: i32, len: i32): i64` | Reads the decoder stream's next bytes, `buf[off, off + len)`, and answers `QPACK_OK` or QPACK_DECODER_STREAM_ERROR. A Stream Cancellation is accepted and counted, its stream ID read across calls when the bytes split it. A Section Acknowledgment and an Insert Count Increment are refused on their first byte: this encoder sent no section that needs acknowledging and inserted nothing to count. |
+| `holdsDate(date: u8[], streamId: i64): boolean` | Whether the section for `streamId` can name `date` in the table: it is the newest entry, the peer acknowledged it, and the stream's place among the sections waiting for an acknowledgment is free. |
+| `insertDate(out: u8[]): void` | Appends to `out` the encoder stream instructions that put the date `wantsDate` last met into the peer's table: an Insert with Name Reference (§4.3.2), after the Set Dynamic Table Capacity the first one needs (§4.3.1). They are at most 34 bytes and must all reach the encoder stream. Call it only when `wantsDate` answered true. |
+| `receiveDecoderStream(buf: u8[], off: i32, len: i32): i64` | Reads the decoder stream's next bytes, `buf[off, off + len)`, and answers `QPACK_OK` or QPACK_DECODER_STREAM_ERROR. A Stream Cancellation is accepted and counted; a Section Acknowledgment must name a stream with a section waiting for it, and an Insert Count Increment must count dates that were inserted. An instruction's integer is read across calls when the bytes split it. Until the first insert, the last two are refused on their first byte: there is nothing they could acknowledge. |
+| `reset(): void` | Puts the encoder back as the constructor left it, for a connection's next peer. It allocates nothing. |
+| `sentDatedSection(streamId: i64): void` | Records that a section `beginDatedSection` began was sent on `streamId`, which keeps the date it names in the table until the peer acknowledges it. |
+| `wantsDate(date: u8[]): boolean` | Whether `insertDate` should be called with `date` now: the table is on, lacks it, and has room for it once the entry it would drop is no longer named by any section the peer has yet to acknowledge (§2.1.1).<br><br>It answers false the first time it meets a date. An insert costs as much as a literal, so it pays only from the second response of a second. |
 
 ## Constants
 

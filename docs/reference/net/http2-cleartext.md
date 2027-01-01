@@ -94,8 +94,8 @@ input it passed to `endInput`, rather than reading the `@internal`
 <scalar-callout type="warning">
 
 **Slots, a cap; buffers, borrowed.** As `Http2TlsServer`: slot 0's
-connection is made by the constructor, so a bad `Http2Config` panics there
-with its own words; every other slot's by the first `accept` into it, and
+connection is made by the constructor, so a bad `Http2Config` shows there
+in `whyRefused`; every other slot's by the first `accept` into it, and
 kept. Each connection borrows its frame buffers from the shared `pools`
 and gives them back once empty and when the slot closes. Every final
 response carries the pool's `date`, formatted at most once a second.
@@ -117,7 +117,7 @@ class Http2CleartextServer
 
 | Member | |
 | --- | --- |
-| `new Http2CleartextServer(config: Http2Config, listener: i32, size: i32, prefaceTimeout: i32)` | A pool of `size` slots serving HTTP/2 under `config` on `listener`. Only slot 0's connection is made here, so a config it refuses panics now, with its words; every other slot's is made by the first `accept` into it and kept, with the slot's 24-byte preface array. |
+| `new Http2CleartextServer(config: Http2Config, listener: i32, size: i32, prefaceTimeout: i32)` | A pool of `size` slots serving HTTP/2 under `config` on `listener`. Only slot 0's connection is made here; every other slot's is made by the first `accept` into it and kept, with the slot's 24-byte preface array. A size, a timeout or a config it does not allow makes a refused server, which has no slots: `size` answers 0, `accept` closes every connection it takes, and `whyRefused` says why. |
 | `connections: Http2Connection[]` | The connections made so far, slot `k`'s at `k`: slot 0's, made by the constructor, and one for each slot accepted into since. |
 | `date: HttpDate` | The `date` every slot's responses carry, formatted once a second for all of them: each slot's `Http2Connection.date` is its bytes, refreshed by `connection` and `next`. `date.pin` fixes its clock. |
 | `readonly pools: Http2Pools` | The frame buffers every slot's connection borrows: one of each per slot at most, none made up front. |
@@ -130,11 +130,12 @@ class Http2CleartextServer
 | `fd(slot: i32): i32` | The descriptor of `slot`, for `pollAdd`. |
 | `flush(slot: i32): i32` | Writes what `slot`'s connection holds to the socket, as far as the socket takes it, and answers the interest. Nothing is written while the preface is not whole. A socket that fails ends the connection. |
 | `holds(slot: i32): boolean` | Whether `slot` holds a connection. |
-| `next(slot: i32): i32` | Reads `slot`'s socket into its connection, as far as the connection has room, and answers the connection's next event. A slot whose preface is not whole reads that first and answers `H2_NEED_MORE` while it waits. |
+| `next(slot: i32): i32` | Reads `slot`'s socket into its connection, as far as the connection has room, and answers the connection's next event. A slot whose preface is not whole reads that first and answers `H2_NEED_MORE` while it waits. Once a read comes back shorter than its room, no call reads again until one has answered `H2_NEED_MORE` or `readable` is called: call until then, and what came meanwhile is reported by the next `pollWait`. |
 | `prefaced(slot: i32): boolean` | Whether `slot` has read its whole connection preface, so its connection is running. |
 | `readable(slot: i32): i32` | The socket of `slot` is readable: while the preface is not whole, reads it (and closes the slot at a byte that differs); then sends what HTTP/2 has to send. Once the preface is whole, `next` reads the socket. |
 | `rest(slot: i32): void` | Gives back the buffers `slot`'s connection holds and has emptied, so an idle slot holds none. |
 | `size(): i32` | How many slots the pool has, made or not. |
+| `whyRefused(): string` | Why the server accepts nobody: what is wrong with what the constructor was given. |
 | `writable(slot: i32): i32` | The socket of `slot` is writable: what HTTP/2 holds goes out. |
 
 ## Constants

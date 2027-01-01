@@ -8,6 +8,8 @@
 
 declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare void @nish_panic_index(i64 noundef, i64 noundef) #5
 declare extern_weak void @nish_panic_overflow(i32 noundef) #5
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
@@ -143,84 +145,86 @@ if.end:
 define noundef i32 @test() #0 {
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
+  %arr.hdr = alloca %struct.nish_array, align 8
+  %arr.data = alloca [3 x i32], align 8
   %box.addr = alloca %struct.Box$i32*, align 8
-  %0 = call i8* @nish_alloc_struct(i64 24)
-  %1 = bitcast i8* %0 to %struct.nish_array*
-  %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
-  store i64 3, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 1
-  store i64 3, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !17
-  %4 = call i8* @nish_alloc_struct(i64 12)
-  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 2
-  store i8* %4, i8** %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %6 = bitcast i8* %4 to i32*
-  %7 = getelementptr inbounds i32, i32* %6, i64 0
-  store i32 4, i32* %7, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  %8 = getelementptr inbounds i32, i32* %6, i64 1
-  store i32 5, i32* %8, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  %9 = getelementptr inbounds i32, i32* %6, i64 2
-  store i32 6, i32* %9, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  store %struct.nish_array* %1, %struct.nish_array** %xs.addr, align 8
-  %10 = call i8* @nish_alloc_struct(i64 4)
-  %11 = bitcast i8* %10 to %struct.Box$i32*
-  call void @Box$i32.constructor(%struct.Box$i32* %11, i32 20)
-  %12 = call %struct.Box$i32* @identity$$Box$i32(%struct.Box$i32* %11)
-  store %struct.Box$i32* %12, %struct.Box$i32** %box.addr, align 8
-  %13 = call i32 @identity$i32(i32 1)
-  %14 = call i8* @identity$str(i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
-  %15 = bitcast i8* %14 to i64*
-  %16 = load i64, i64* %15, align 8
-  %17 = trunc i64 %16 to i32
-  %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %13, i32 %17)
-  %19 = extractvalue { i32, i1 } %18, 0
-  %20 = extractvalue { i32, i1 } %18, 1
-  br i1 %20, label %ovf.fail, label %ovf.ok
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 3, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 3, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !17
+  %2 = bitcast [3 x i32]* %arr.data to i8*
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %2, i8** %3, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %4 = bitcast i8* %2 to i32*
+  %5 = getelementptr inbounds i32, i32* %4, i64 0
+  store i32 4, i32* %5, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %6 = getelementptr inbounds i32, i32* %4, i64 1
+  store i32 5, i32* %6, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %7 = getelementptr inbounds i32, i32* %4, i64 2
+  store i32 6, i32* %7, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  store %struct.nish_array* %arr.hdr, %struct.nish_array** %xs.addr, align 8
+  %8 = call i8* @nish_alloc_struct(i64 4)
+  %9 = bitcast i8* %8 to %struct.Box$i32*
+  call void @Box$i32.constructor(%struct.Box$i32* %9, i32 20)
+  %10 = call %struct.Box$i32* @identity$$Box$i32(%struct.Box$i32* %9)
+  store %struct.Box$i32* %10, %struct.Box$i32** %box.addr, align 8
+  %11 = call i32 @identity$i32(i32 1)
+  %12 = call i8* @identity$str(i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
+  %13 = bitcast i8* %12 to i64*
+  %14 = load i64, i64* %13, align 8
+  %15 = trunc i64 %14 to i32
+  %16 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %11, i32 %15)
+  %17 = extractvalue { i32, i1 } %16, 0
+  %18 = extractvalue { i32, i1 } %16, 1
+  br i1 %18, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %21 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
-  %22 = call %struct.nish_array* @identity$arr.i32(%struct.nish_array* %21)
-  %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 0
-  %24 = load i64, i64* %23, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %25 = trunc i64 %24 to i32
-  %26 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %19, i32 %25)
-  %27 = extractvalue { i32, i1 } %26, 0
-  %28 = extractvalue { i32, i1 } %26, 1
-  br i1 %28, label %ovf.fail, label %ovf.ok.1
+  %19 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
+  %20 = call %struct.nish_array* @identity$arr.i32(%struct.nish_array* %19)
+  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
+  %22 = load i64, i64* %21, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %23 = trunc i64 %22 to i32
+  %24 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %17, i32 %23)
+  %25 = extractvalue { i32, i1 } %24, 0
+  %26 = extractvalue { i32, i1 } %24, 1
+  br i1 %26, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %29 = load %struct.Box$i32*, %struct.Box$i32** %box.addr, align 8
-  %30 = call i32 @Box$i32.get(%struct.Box$i32* %29)
-  %31 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %27, i32 %30)
-  %32 = extractvalue { i32, i1 } %31, 0
-  %33 = extractvalue { i32, i1 } %31, 1
-  br i1 %33, label %ovf.fail, label %ovf.ok.2
+  %27 = load %struct.Box$i32*, %struct.Box$i32** %box.addr, align 8
+  %28 = call i32 @Box$i32.get(%struct.Box$i32* %27)
+  %29 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %25, i32 %28)
+  %30 = extractvalue { i32, i1 } %29, 0
+  %31 = extractvalue { i32, i1 } %29, 1
+  br i1 %31, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  %34 = load %struct.Box$i32*, %struct.Box$i32** %box.addr, align 8
-  %35 = call i32 @orZero(%struct.Box$i32* %34)
-  %36 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %32, i32 %35)
-  %37 = extractvalue { i32, i1 } %36, 0
-  %38 = extractvalue { i32, i1 } %36, 1
-  br i1 %38, label %ovf.fail, label %ovf.ok.3
+  %32 = load %struct.Box$i32*, %struct.Box$i32** %box.addr, align 8
+  %33 = call i32 @orZero(%struct.Box$i32* %32)
+  %34 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %30, i32 %33)
+  %35 = extractvalue { i32, i1 } %34, 0
+  %36 = extractvalue { i32, i1 } %34, 1
+  br i1 %36, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
-  %39 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
-  %40 = call i32 @firstOf(%struct.nish_array* %39)
-  %41 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %37, i32 %40)
-  %42 = extractvalue { i32, i1 } %41, 0
-  %43 = extractvalue { i32, i1 } %41, 1
-  br i1 %43, label %ovf.fail, label %ovf.ok.4
+  %37 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
+  %38 = call i32 @firstOf(%struct.nish_array* %37)
+  %39 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %35, i32 %38)
+  %40 = extractvalue { i32, i1 } %39, 0
+  %41 = extractvalue { i32, i1 } %39, 1
+  br i1 %41, label %ovf.fail, label %ovf.ok.4
 
 ovf.ok.4:
-  %44 = insertvalue { i1, i32, i32 } { i1 true, i32 undef, i32 undef }, i32 3, 1
-  %45 = call i32 @okOr({ i1, i32, i32 } %44, i32 0)
-  %46 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %42, i32 %45)
-  %47 = extractvalue { i32, i1 } %46, 0
-  %48 = extractvalue { i32, i1 } %46, 1
-  br i1 %48, label %ovf.fail, label %ovf.ok.5
+  %42 = insertvalue { i1, i32, i32 } { i1 true, i32 undef, i32 undef }, i32 3, 1
+  %43 = call i32 @okOr({ i1, i32, i32 } %42, i32 0)
+  %44 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %40, i32 %43)
+  %45 = extractvalue { i32, i1 } %44, 0
+  %46 = extractvalue { i32, i1 } %44, 1
+  br i1 %46, label %ovf.fail, label %ovf.ok.5
 
 ovf.ok.5:
-  ret i32 %47
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %45
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)

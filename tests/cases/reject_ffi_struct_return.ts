@@ -1,4 +1,5 @@
-// WP27 S4.1: C lends a struct to the program by pointer, never returns one by value.
+// WP27 S4.1: a bare class result would be a pointer to memory C keeps, so it is
+// refused; WP99 S5 spells a struct C returns by value `ByValue<Point>`.
 declare class Point {
   x: i32
 }

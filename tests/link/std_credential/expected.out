@@ -1,0 +1,179 @@
+PASS  no store yet: get
+PASS  no store yet: delete
+PASS  no store yet: accounts
+PASS  no store yet: accounts is not an error
+PASS  no store yet: breakLock
+PASS  reading makes no directory
+PASS  set
+PASS  get
+PASS  get in another process
+PASS  the base directory's mode
+PASS  the directory's mode
+PASS  the secret's mode
+PASS  the index's mode
+PASS  a second set replaces it
+PASS  and is what is read
+PASS  an empty secret
+PASS  an account name that is no file name
+PASS  reads back
+PASS  accounts, in the order they came
+PASS  the index
+PASS  another account is not found
+PASS  deleting it neither
+PASS  delete
+PASS  then get
+PASS  then the file
+PASS  then the index
+PASS  the others stay
+PASS  no call left a lock
+PASS  a service of its own
+credential: what is stored is what is read: 29 passed, 0 failed, 0 skipped
+PASS  no account name
+PASS  an account name one byte too long
+PASS  the longest account name
+PASS  a secret one byte too long
+PASS  why
+PASS  nothing of it is stored
+PASS  the largest secret
+PASS  reads back whole
+PASS  a file over the largest is not read
+PASS  why
+credential: limits: 10 passed, 0 failed, 0 skipped
+PASS  XDG_CONFIG_HOME
+PASS  is where it is
+PASS  a relative XDG_CONFIG_HOME
+PASS  is HOME/.config
+PASS  and HOME/.config is made private
+PASS  neither set
+PASS  both empty
+PASS  both relative
+PASS  a base whose parent is missing
+PASS  the service ""
+PASS  the service "."
+PASS  the service ".."
+PASS  the service "a..b"
+PASS  the service "a/b"
+PASS  the service "../up"
+PASS  the service "a\nb"
+PASS  the service "a\x7f"
+PASS  a backend there is not
+credential: where a store is: 18 passed, 0 failed, 0 skipped
+PASS  link made
+PASS  a link to a private directory
+PASS  nothing is written through it
+PASS  breakLock there
+PASS  removes no lock
+PASS  mode 750
+PASS  mode 750: why
+PASS  mode 750: the secret is as it was
+PASS  mode 705
+PASS  mode 705: why
+PASS  mode 705: the secret is as it was
+PASS  mode 701
+PASS  mode 701: why
+PASS  mode 701: the secret is as it was
+PASS  mode 720
+PASS  mode 720: why
+PASS  mode 720: the secret is as it was
+PASS  a plain file
+PASS  a base that is a plain file
+PASS  another user's
+credential: a directory others can reach: 20 passed, 0 failed, 0 skipped
+PASS  an account that is a link
+PASS  why
+PASS  its target is as it was
+PASS  a listed account with no file
+PASS  is not in accounts
+PASS  and can be stored again
+PASS  a file the index does not list
+PASS  an account of mode 640
+PASS  an account of mode 604
+PASS  an account of mode 620
+PASS  an account that is a directory
+PASS  an account that is a pipe: set
+PASS  an account that is a pipe: get
+PASS  an index that is a link
+PASS  its target is as it was
+PASS  an index others can read
+PASS  a lock that is a link: set
+PASS  a lock that is a link: delete
+PASS  reading needs no lock
+PASS  breakLock removes the link
+PASS  and not its target
+PASS  a lock that is a directory
+credential: a file others can reach: 22 passed, 0 failed, 0 skipped
+PASS  empty
+PASS  the last byte gone
+PASS  the count line gone
+PASS  another header
+PASS  no header
+PASS  a count too high
+PASS  a count too low
+PASS  a name gone
+PASS  text after the end
+PASS  an empty line after the end
+PASS  a backend unknown here
+PASS  an odd name
+PASS  a name in capitals
+PASS  an empty name
+PASS  a name too long
+PASS  another word before a name
+PASS  a name that climbs
+PASS  a name twice
+PASS  why
+PASS  it is left for a person to look at
+PASS  random bytes, 50 times
+PASS  an index over 1 MiB
+PASS  no room for another name
+PASS  the index put back
+credential: a damaged index: 24 passed, 0 failed, 0 skipped
+PASS  held: set
+PASS  its age, from the time in it
+PASS  held: delete
+PASS  held: get needs no lock
+PASS  held since 1970: still held
+PASS  held, with nothing in it
+PASS  its age, from its mtime
+PASS  held, with no time in it
+PASS  its age, from its mtime
+PASS  held, with a time with a letter in it
+PASS  its age, from its mtime
+PASS  held, with a time past any clock in it
+PASS  its age, from its mtime
+PASS  held, with a third word in it
+PASS  its age, from its mtime
+PASS  a lock from the future has no age
+PASS  a locked call removes nothing
+PASS  breakLock
+PASS  removes the lock and its holder's files only
+PASS  set removes them too
+PASS  and delete
+PASS  a writer stopped with the lock
+PASS  killed: the lock stays
+PASS  killed: breakLock
+PASS  killed: then set
+PASS  the lock's mode
+PASS  a writer gives back only its own lock
+credential: the lock: 27 passed, 0 failed, 0 skipped
+PASS  the lock
+PASS  the lock: nothing is left
+PASS  a secret
+PASS  a secret: the old one is whole
+PASS  a secret: nothing is left
+PASS  a first secret
+PASS  a first secret: nothing is left
+PASS  a first secret: the account has none
+PASS  a first secret: delete takes its name back
+PASS  the index
+PASS  the index: nothing is left
+PASS  the index: every name is there
+PASS  delete, the index
+PASS  delete, the index: the secret is gone
+PASS  delete, the index: nothing else is
+PASS  delete, the index: the name stays, unlisted
+PASS  delete, the index: again
+credential: a write that fails: 17 passed, 0 failed, 0 skipped
+PASS  every writer finished
+PASS  every account is there
+PASS  with its own secret
+credential: writers at once: 3 passed, 0 failed, 0 skipped

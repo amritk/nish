@@ -1,0 +1,2 @@
+`readCBytes` is a `nish:unsafe` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add `import { readCBytes } from "nish:unsafe"`
+`writeCBytes` is a `nish:unsafe` function and is called only through an import of it, so that each module that gives up a check or defines a wrap says so at its top: add `import { writeCBytes } from "nish:unsafe"`

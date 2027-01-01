@@ -13,7 +13,7 @@ const countOnes = (xs: i32[], idx: i32[]): i32 => {
   return count
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   console.log(`${countOnes([1, 2, 1], [0, 1, 2])}`)
   return 0
 }

@@ -392,10 +392,10 @@ const collectInstances = (modules: LayoutModule[], into: StructInfo[], homes: i3
   let m = 0
   while (m < modules.length) {
     for (const info of modules[m].program.structList) {
-      if (info.instance === null || !reportable(info) || seen.has(info.name)) {
+      if (info.instance === null || !reportable(info) || seen.has(info.symbol)) {
         continue
       }
-      seen.set(info.name, 1)
+      seen.set(info.symbol, 1)
       let home = m
       let h = 0
       while (h < modules.length) {

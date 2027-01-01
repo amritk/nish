@@ -49,6 +49,7 @@ import {
   PgBatcher,
   PgConfig,
   PgConnection,
+  pgLifecycle,
 } from "nish/net/postgres";
 import { connectResult, netAddress, netClose, netRead, netWrite, pollAdd, pollCreate, pollModify, pollWait, tcpConnect } from "nish:net";
 import { secret, wipe } from "nish:secret";
@@ -98,8 +99,12 @@ export const main = (): i32 => {
   if (crypto.getRandomValues(nonce).isErr()) {
     return 1; // no random bytes to give
   }
+  const lifecycle = pgLifecycle(); // one serves every connection
+  if (!lifecycle.ok) {
+    return 1;
+  }
   const password = secret(bytesOf("app password"));
-  const conn = new PgConnection(config, password, nonce);
+  const conn = new PgConnection(config, password, nonce, lifecycle.value);
   wipe(password);
 
   const batch = new PgBatchConfig();
@@ -191,6 +196,17 @@ export const main = (): i32 => {
 A real program keeps one loop for all its sockets, asks for writability only
 while output is queued, and gives up on a connection that stays silent; the
 shape stays the same.
+
+## One lifecycle for every connection
+
+`pgLifecycle()` builds the table of rules a connection follows from its
+startup message to its end. The table keeps nothing about any connection, so
+build it once and pass its value to every `PgConnection`; building one per
+connection works too, and only repeats the work. It answers a
+[`Result`](../language/errors.md) because
+[`nish/fsm`](standard-library.md#nishfsm) checks rules as it builds them. No setting or
+server changes the answer. A pool builds its own, so a program that uses
+[`PgPool`](#a-pool) or the async pool never calls it.
 
 ## Events
 
@@ -418,6 +434,10 @@ Binary pays wherever the array is long. On PostgreSQL 18, with seven runs of
 The encode rows time the whole parameter both ways: a Bind holding the
 array, cancelled, less a Bind holding one NULL.
 
+The run also timed arrays of 10, 100 and 10,000 elements: the
+[pull request that added these builders](https://github.com/amritk/nish/pull/1150)
+has the whole table.
+
 At ten elements the server's cost is the same either way; where the
 statement's own work dominates, as an index probe per element in
 `id = any($1)` does, the format barely shows. Use binary for long `unnest`
@@ -458,34 +478,43 @@ export const main = (): i32 => {
 };
 ```
 
-- A host starting with `/` is the socket's **directory**: the socket is
-  `<host>/.s.PGSQL.<port>`, the name the server gives it. A path to the socket
-  file itself is taken as a directory too, as `libpq` takes it, and names a
-  socket that does not exist.
-- A host starting with `@` is a Linux abstract socket, `@<name>/.s.PGSQL.<port>`.
-- Any other host is TCP, and the target's `host` is it, unchanged.
-  `pgTarget` does not percent-decode: `%2Ftmp` is a TCP host there.
-- In a URL, the host, the port and the query are percent-decoded, once, so a
-  directory is written `%2Fvar%2Frun%2Fpostgresql`, or given as
-  `?host=/var/run/postgresql`. A `host` or `port` in the query overrides the
-  one before the path; other keys are ignored. No port means 5432. An IPv6
-  address is bracketed, `postgres://[::1]:5433/app`, and its `host` comes
-  without the brackets.
-- The user and password end at the first `@`, as in `libpq`. Write an `@` in
-  a password as `%40`: a second raw `@` before the path is refused rather
-  than read as part of the host.
-- Refused, with `failure` saying why: another scheme or a query key with no
-  `=` (`PG_TARGET_BAD_URL`); a `%` without two hex digits after it, `%00`, or
-  escapes that decode to bytes that are not UTF-8, anywhere in the URL
-  (`PG_TARGET_BAD_ESCAPE`); no host, more than one (a `,`), an unclosed `[`
-  or text after its `]` other than `:port`, a raw `@` after the first or
-  after a `?`, or a NUL byte anywhere (`PG_TARGET_BAD_HOST`); a port that is
-  not 1 to 65535 (`PG_TARGET_BAD_PORT`); and a socket path longer than the
-  107 bytes Linux holds, counted in bytes and never cut short
-  (`PG_TARGET_TOO_LONG`). macOS holds 103: there `unixConnect` returns `-36`
-  for a path between the two.
-- An empty port, `?port=` or `?host=` is refused, where `libpq` takes an
-  empty value as unset: leave the key out instead.
+A host starting with `/` is the socket's **directory**: the socket is
+`<host>/.s.PGSQL.<port>`, the name the server gives it. A path to the socket
+file itself is taken as a directory too, as `libpq` takes it, and names a
+socket that does not exist.
+
+A host starting with `@` is a Linux abstract socket, `@<name>/.s.PGSQL.<port>`.
+
+Any other host is TCP, and the target's `host` is it, unchanged.
+`pgTarget` does not percent-decode: `%2Ftmp` is a TCP host there.
+
+In a URL, the host, the port and the query are percent-decoded, once, so a
+directory is written `%2Fvar%2Frun%2Fpostgresql`, or given as
+`?host=/var/run/postgresql`. A `host` or `port` in the query overrides the
+one before the path, and `sslmode` sets the least TLS the target takes
+([Over TLS](#over-tls)). Other keys, `ssl` among them, are ignored: write
+`sslmode=require`, not `ssl=true`. No port means 5432. An IPv6 address is
+bracketed, `postgres://[::1]:5433/app`, and its `host` comes without the
+brackets.
+
+The user and password end at the first `@`, as in `libpq`. Write an `@` in
+a password as `%40`: a second raw `@` before the path is refused rather
+than read as part of the host.
+
+Refused, with `failure` saying why: another scheme or a query key with no
+`=` (`PG_TARGET_BAD_URL`); a `%` without two hex digits after it, `%00`, or
+escapes that decode to bytes that are not UTF-8, anywhere in the URL
+(`PG_TARGET_BAD_ESCAPE`); no host, more than one (a `,`), an unclosed `[`
+or text after its `]` other than `:port`, a raw `@` after the first or
+after a `?`, or a NUL byte anywhere (`PG_TARGET_BAD_HOST`); a port that is
+not 1 to 65535 (`PG_TARGET_BAD_PORT`); an `sslmode` that is empty
+or not one of `libpq`'s six (`PG_TARGET_BAD_SSLMODE`); and a socket path
+longer than the 107 bytes Linux holds, counted in bytes and never cut short
+(`PG_TARGET_TOO_LONG`). macOS holds 103: there `unixConnect` returns `-36`
+for a path between the two.
+
+An empty port, `?port=` or `?host=` is refused, where `libpq` takes an
+empty value as unset: leave the key out instead.
 
 Over a socket the server can authenticate by `peer`, the operating system's
 word for which user is connecting, or `trust`; either way it sends
@@ -575,45 +604,50 @@ for (let slot: i32 = pool.wanted(); slot >= 0; slot = pool.wanted()) {
 // its events as for one connection, with pool.next(s) and pool.ticket.
 ```
 
-- **Requests.** `request()` queues a request and answers its ticket.
-  `dispatch()` hands the oldest one to the ready connection with the fewest
-  groups in flight, never more than `PgConfig.maxInFlight` on one. With
-  `PgConfig.pack` set it hands it instead to the first ready connection with
-  room, filling one to `maxInFlight` before using the next: fewer, fuller
-  writes, which pays on a lossy link to the server. Build its
-  group on `connection(slot)` and end it with `send()`. Until it is sent,
-  `dispatch()` answers `PG_POOL_NONE`: a request handed out and never sent
-  holds the pool.
+**Requests.** `request()` queues a request and answers its ticket.
+`dispatch()` hands the oldest one to the ready connection with the fewest
+groups in flight, never more than `PgConfig.maxInFlight` on one. With
+`PgConfig.pack` set it hands it instead to the first ready connection with
+room, filling one to `maxInFlight` before using the next: fewer, fuller
+writes, which pays on a lossy link to the server. Build its
+group on `connection(slot)` and end it with `send()`. Until it is sent,
+`dispatch()` answers `PG_POOL_NONE`: a request handed out and never sent
+holds the pool.
 
-  `send()` answers `false` when nothing was handed out, when
-  a bind is still open (finish it and call again), and when no message of the
-  group was written. Then a live connection drops the request, and a failed
-  one keeps it and reports it `PG_LOST` with the rest. A connection is made only when
-  the waiting requests outgrow the ones there are, one for every
-  `maxInFlight` of them, up to `size`; each `dispatch()` that finds no room
-  wants at most one more.
-- **Statements.** A statement given to `register` is prepared on each
-  connection in the same write as its first request, so a request binds it by
-  name at once. Register them all before the first `connect`; after it,
-  `register` answers `false`, as it does for a name or SQL holding a NUL and
-  past 256 statements.
-- **Events.** `next(slot)` answers what `PgConnection.next()` does, with
-  `ticket` naming the request. An error fails only its own request's group:
-  the other requests on the connection are answered.
-- **Failures.** When a connection fails, `next(slot)` answers `PG_LOST` for
-  each request it took with it, oldest first, then `PG_FAILED`: close the
-  socket. After it, `next(slot)` answers `PG_NEED_MORE` until the slot is
-  connected again, when a request next needs it. A connection that fails
-  before it is ready, while no other is, takes the oldest waiting request
-  with it, so a server that cannot be reached empties the queue rather than
-  holds it. When a socket's connect fails, its read answers 0 or an error
-  other than -11, or its write fails, call `connection(slot).closed()`.
-- **Sockets.** The sockets are the program's: it closes one on `PG_FAILED`,
-  and at the end. `dispose()` neither sends `Terminate` nor closes a socket;
-  call `terminate()` on each connection, flush it and close its socket
-  first.
-- **The password.** `dispose()` wipes the pool's copy and every
-  connection's; `passwordWiped()` says whether it is gone.
+`send()` answers `false` when nothing was handed out, when
+a bind is still open (finish it and call again), and when no message of the
+group was written. Then a live connection drops the request, and a failed
+one keeps it and reports it `PG_LOST` with the rest. A connection is made only when
+the waiting requests outgrow the ones there are, one for every
+`maxInFlight` of them, up to `size`; each `dispatch()` that finds no room
+wants at most one more.
+
+**Statements.** A statement given to `register` is prepared on each
+connection in the same write as its first request, so a request binds it by
+name at once. Register them all before the first `connect`; after it,
+`register` answers `false`, as it does for a name or SQL holding a NUL and
+past 256 statements.
+
+**Events.** `next(slot)` answers what `PgConnection.next()` does, with
+`ticket` naming the request. An error fails only its own request's group:
+the other requests on the connection are answered.
+
+**Failures.** When a connection fails, `next(slot)` answers `PG_LOST` for
+each request it took with it, oldest first, then `PG_FAILED`: close the
+socket. After it, `next(slot)` answers `PG_NEED_MORE` until the slot is
+connected again, when a request next needs it. A connection that fails
+before it is ready, while no other is, takes the oldest waiting request
+with it, so a server that cannot be reached empties the queue rather than
+holds it. When a socket's connect fails, its read answers 0 or an error
+other than -11, or its write fails, call `connection(slot).closed()`.
+
+**Sockets.** The sockets are the program's: it closes one on `PG_FAILED`,
+and at the end. `dispose()` neither sends `Terminate` nor closes a socket;
+call `terminate()` on each connection, flush it and close its socket
+first.
+
+**The password.** `dispose()` wipes the pool's copy and every
+connection's; `passwordWiped()` says whether it is gone.
 
 The constructor panics on a `size` outside 1 to 1024, on a `queueSize`
 outside 1 to 2^20, and on a `maxInFlight` over 1024, as well as on what
@@ -641,9 +675,8 @@ select t.*, q.ord from unnest($1::int8[]) with ordinality as q(key, ord)
 goes.) Each distinct key is
 bound once however many requests ask for it, and each row goes back to every
 one of them. The one exception is keys chosen to collide in the batcher's
-table: past 1024 slots of probing a key is bound again rather than found,
-and each copy is answered the same. Such keys also cost more per request;
-see "Large batches" below.
+table: past 32 occupied slots a key is bound again rather than found, and
+each copy is answered the same.
 
 `PG_BATCH_INT` keys are bound as a text `int8[]`, one `arrayInt` each. The
 statement's `$1::int8[]` would take the [binary builder](#binary-integer-array-parameters)
@@ -734,54 +767,58 @@ stays. To drop every sort, leave `orderBy` empty and order a key's rows
 yourself, as they arrive. The live suite's `explain` scenario
 (`tests/postgres/live`) checks that the plan has no Sort node.
 
-- **Caps.** `maxRequests` (32, at most 65536) bounds the requests one execution answers;
-  `maxBytes` (32 KiB) the key array's text; `queueSize` (1024) the requests
-  waiting, and `queueBytes` (64 KiB) their text keys; `runs` (16) the
-  executions in flight at once. A cap out of range, an empty `name` or
-  `select`, or a NUL in them or in `orderBy` panics in the constructor.
-- **Large batches.** For ordinary keys, a take's cost per request stays
-  flat as `maxRequests` grows: memory grows with the largest take so far,
-  not with the cap, and finding a key's duplicate stops after 1024 probes,
-  past which the key is simply bound again. Int keys built to share one
-  table hash are the exception: each still costs at most 1024 probes, but
-  from 1,024 to 65,536 such keys the measured time per key rose 2.3×
-  (2.8 µs to 6.4 µs, against a 35% noise band), where spread keys stayed
-  within noise. For a take of thousands of requests, raise the other
-  caps with it: `queueSize` to at least `maxRequests`, `maxBytes` to fit
-  every key's text (about 20 bytes an int8 key), the connection's `maxOutput`
-  above `maxBytes`, and `maxMessage` if a single row is large.
-- **Taking fewer.** `take` binds the oldest requests first and stops at the
-  first whose key would pass `maxBytes`, or that the connection refuses for
-  room under `maxOutput`; the rest stay queued for the next take. It answers
-  -1 and writes nothing when nothing waits, every run is in flight, or the
-  connection has no room even for the first key.
+**Caps.** `maxRequests` (32, at most 65536) bounds the requests one execution answers;
+`maxBytes` (32 KiB) the key array's text; `queueSize` (1024) the requests
+waiting, and `queueBytes` (64 KiB) their text keys; `runs` (16) the
+executions in flight at once. A cap out of range, an empty `name` or
+`select`, or a NUL in them or in `orderBy` panics in the constructor.
 
-  `addText` refuses a key
-  whose escaped text could never fit `maxBytes`, but one past what a
-  connection could ever hold stays at the head of the queue. A take that
-  fills `maxBytes` always fits a connection with nothing else unsent when
-  `maxBytes + name.length + 32` is at most its `maxOutput`; leave more for
-  whatever else the group queues.
-- **Handles.** `take` answers a handle for the run, not a reused number: a
-  run is free again once all its events are answered after `end` or `fail`,
-  and its next take answers a new handle. A handle that is spent — its run
-  answered, or taken again — makes `row`, `end` and `fail` do nothing and
-  `next` answer `PG_BATCH_NONE`, and counts the call in `stray`; so a server
-  that answers twice, or a connection lost after its answer, cannot touch the
-  run's next batch.
+**Large batches.** The CPU time your program spends per request stays
+flat as `maxRequests` grows, whatever the keys: finding a key's
+duplicate stops after 32 occupied slots, past which the key is simply
+bound again. The arrays `take` works in grow with the requests a take
+binds, not with the cap or the requests waiting. They never shrink.
 
-  Only a caller's mistake panics: `row`, `end` or `fail`
-  before `next(run)` answered `PG_BATCH_NONE`, a negative handle or one no
-  take could answer, `addInt` on a text batcher, and `addText` on an int8 one
-  or with a window outside its array.
-- **Ordinals.** Rows are routed by the ordinal in their last column, which
-  comes from the server. `row` refuses one that is NULL, not an integer, past
-  the keys, or before the key the last row was for: it answers `false`,
-  counts it in `refused`, and fails the run, so a confused server cannot hand
-  one request's rows to another.
-- **One key, one column.** A key is one `int8` or one `text`. A composite key
-  — two columns — is out of its scope: encode it into one text key, or use
-  `paramTextArray` and your own statement.
+For a take of thousands of requests, raise the other caps with it:
+`queueSize` to at least `maxRequests`, `maxBytes` to fit every key's text
+(about 20 bytes an int8 key), the connection's `maxOutput` above `maxBytes`,
+and `maxMessage` if a single row is large.
+
+**Taking fewer.** `take` binds the oldest requests first and stops at the
+first whose key would pass `maxBytes`, or that the connection refuses for
+room under `maxOutput`; the rest stay queued for the next take. It answers
+-1 and writes nothing when nothing waits, every run is in flight, or the
+connection has no room even for the first key.
+
+`addText` refuses a key
+whose escaped text could never fit `maxBytes`, but one past what a
+connection could ever hold stays at the head of the queue. A take that
+fills `maxBytes` always fits a connection with nothing else unsent when
+`maxBytes + name.length + 32` is at most its `maxOutput`; leave more for
+whatever else the group queues.
+
+**Handles.** `take` answers a handle for the run, not a reused number: a
+run is free again once all its events are answered after `end` or `fail`,
+and its next take answers a new handle. A handle that is spent — its run
+answered, or taken again — makes `row`, `end` and `fail` do nothing and
+`next` answer `PG_BATCH_NONE`, and counts the call in `stray`; so a server
+that answers twice, or a connection lost after its answer, cannot touch the
+run's next batch.
+
+Only a caller's mistake panics: `row`, `end` or `fail`
+before `next(run)` answered `PG_BATCH_NONE`, a negative handle or one no
+take could answer, `addInt` on a text batcher, and `addText` on an int8 one
+or with a window outside its array.
+
+**Ordinals.** Rows are routed by the ordinal in their last column, which
+comes from the server. `row` refuses one that is NULL, not an integer, past
+the keys, or before the key the last row was for: it answers `false`,
+counts it in `refused`, and fails the run, so a confused server cannot hand
+one request's rows to another.
+
+**One key, one column.** A key is one `int8` or one `text`. A composite key
+— two columns — is out of its scope: encode it into one text key, or use
+`paramTextArray` and your own statement.
 
 The batcher reads no clock. It takes what waits whenever it is asked, so a
 loop that calls `take` as soon as a connection is free sends small batches
@@ -936,39 +973,44 @@ while (running) {
 carrier.close()
 ```
 
-- **`run(req, tag)`** queues a plain query and answers its number at once,
-  or `PG_CARRIER_FULL` when the carrier holds `queries` already. When a
-  connection takes it, `next()` answers `PG_CARRIER_BUILD`: bind the
-  statement on `connection()` and call `send()` before the next `next()`.
-- **`runInt` and `runText`** queue a key for a batcher `attach` gave you
-  (at most 8, attached before the pool connects). The carrier takes a batch
-  whenever a connection is free and answers each key's rows to its own
-  request; a key with no row is `PG_CARRIER_MISSING`.
-- **Events.** A query's final event comes whether or not it had rows, so
-  answer the request once: on its first row, or on the final event when no
-  row came. Each query gets its rows (`PG_CARRIER_ROW`, read on
-  `connection()` before the next call), then exactly one of
-  `PG_CARRIER_DONE`, `PG_CARRIER_MISSING` and `PG_CARRIER_FAILED`. On each,
-  `query` is the number `run` answered, `tag` what you passed, and
-  `request()` the request to answer; they hold until the following `next()`,
-  which frees the query.
-- **Failures.** A connection that is refused, reset, closed or not
-  authenticated within `connectTimeoutMs` (5000 by default) fails every query
-  on it with `PG_CARRIER_FAILED`: `failure` is the connection's `PG_ERR_*`
-  (9, closed, for a socket that failed) and `socketError` the socket's error,
-  `-110` for the timeout. The next query makes a new connection. While no
-  connection is up, each failed connect also fails the oldest waiting query,
-  one per slot per turn, so give `wait` a timeout: a server that cannot be
-  reached empties the queue over the following turns. A query the
-  server refuses fails with `failure` 0 and its error on
-  `connection().lastError`, after `PG_CARRIER_ERROR`.
-- **Caps.** `PgCarrierLimits` sets `queries` (256) and `executions` (64), each
-  at most 65536, before the carrier starts; nothing grows after, and once the
-  connections are up nothing is allocated per query. `watch` is the id the
-  carrier is watched under on the handler (0 to 15), if your program watches
-  other descriptors.
-- **The target** is a Unix socket or a numeric address: the carrier resolves
-  no names.
+**`run(req, tag)`** queues a plain query and answers its number at once,
+or `PG_CARRIER_FULL` when the carrier holds `queries` already. When a
+connection takes it, `next()` answers `PG_CARRIER_BUILD`: bind the
+statement on `connection()` and call `send()` before the next `next()`.
+
+**`runInt` and `runText`** queue a key for a batcher `attach` gave you
+(at most 8, attached before the pool connects). The carrier takes a batch
+whenever a connection is free and answers each key's rows to its own
+request; a key with no row is `PG_CARRIER_MISSING`.
+
+**Events.** A query's final event comes whether or not it had rows, so
+answer the request once: on its first row, or on the final event when no
+row came. Each query gets its rows (`PG_CARRIER_ROW`, read on
+`connection()` before the next call), then exactly one of
+`PG_CARRIER_DONE`, `PG_CARRIER_MISSING` and `PG_CARRIER_FAILED`. On each,
+`query` is the number `run` answered, `tag` what you passed, and
+`request()` the request to answer; they hold until the following `next()`,
+which frees the query.
+
+**Failures.** A connection that is refused, reset, closed or not
+authenticated within `connectTimeoutMs` (5000 by default) fails every query
+on it with `PG_CARRIER_FAILED`: `failure` is the connection's `PG_ERR_*`
+(9, closed, for a socket that failed) and `socketError` the socket's error,
+`-110` for the timeout. The next query makes a new connection. While no
+connection is up, each failed connect also fails the oldest waiting query,
+one per slot per turn, so give `wait` a timeout: a server that cannot be
+reached empties the queue over the following turns. A query the
+server refuses fails with `failure` 0 and its error on
+`connection().lastError`, after `PG_CARRIER_ERROR`.
+
+**Caps.** `PgCarrierLimits` sets `queries` (256) and `executions` (64), each
+at most 65536, before the carrier starts; nothing grows after, and once the
+connections are up nothing is allocated per query. `watch` is the id the
+carrier is watched under on the handler (0 to 15), if your program watches
+other descriptors.
+
+**The target** is a Unix socket or a numeric address: the carrier resolves
+no names.
 
 There is no deadline on a query once its connection is up: bound a slow
 statement with the server's `statement_timeout`. `close()` closes the
@@ -978,8 +1020,8 @@ yourself. After it, `run`, `runInt` and `runText` answer `PG_CARRIER_FULL`
 and `next()` answers `PG_CARRIER_NONE`, and a second `close()` does nothing.
 
 The constructor panics on a cap or `watch` id out of range, a target that failed or a host
-name, TLS on a Unix socket, `PG_TLS_VERIFY_FULL` with no root certificate to read, or a
-poll set the system would not create; `openPgCarrier(limits, pool, target, handler)`
+name, TLS on a Unix socket, a `PgConfig.tls` below the target's `tls`,
+`PG_TLS_VERIFY_FULL` with no root certificate to read, or a poll set the system would not create; `openPgCarrier(limits, pool, target, handler)`
 takes the same arguments and answers each of those as an `Err` instead. These panic too: `attach` past 8 batchers, after the pool connected, on a NUL in the
 batcher's name or SQL, or past 256 statements; `runInt` and
 `runText` on an id `attach` never gave; `request()` for a query run with no
@@ -987,7 +1029,11 @@ request; `connection()` before an event named one; `send()` with no build
 open; and `next()` with one still open.
 
 [`tests/postgres/carrier.ts`](https://github.com/amritk/nish/blob/main/tests/postgres/carrier.ts) is a whole
-program that serves HTTP while a query sleeps on a live server.
+program that serves HTTP while a query sleeps on a live server. For an article
+list through a pool, read the `conduit` scenario of
+[`tests/postgres/live/live.ts`](https://github.com/amritk/nish/blob/main/tests/postgres/live/live.ts):
+it signs in with SCRAM, prepares one statement, pipelines its executions and
+prints the rows.
 
 ### Over TLS
 
@@ -1019,6 +1065,19 @@ a Unix socket target is a panic. Since the carrier resolves no names, a
 target is an address: set `tlsServerName` to the name on the server's
 certificate when it does not carry the address.
 
+A URL's `sslmode` is the least TLS its target takes. `pgTargetUrl` puts it on
+`target.tls`, and the carrier refuses a pool whose `PgConfig.tls` is less:
+
+| `sslmode` | `target.tls` |
+| --- | --- |
+| none, `disable`, `allow`, `prefer` | `PG_TLS_DISABLE` |
+| `require` | `PG_TLS_REQUIRE` |
+| `verify-ca`, `verify-full` | `PG_TLS_VERIFY_FULL` |
+
+Any other value fails the target with `PG_TARGET_BAD_SSLMODE`. The carrier
+does not set `PgConfig.tls` for you: set it to `target.tls`, or higher. On a
+Unix socket `target.tls` is always `PG_TLS_DISABLE`.
+
 The carrier sends PostgreSQL's SSLRequest, and a server that answers no
 fails each query with `PG_ERR_TLS` and `carrier.socketError` 0. A handshake
 that fails is `PG_ERR_TLS` too, with `socketError` the TLS alert the
@@ -1032,7 +1091,8 @@ and a `PgPool` you drive yourself do not, and neither does a client
 certificate. Rather than connect in the clear, they refuse a `PgConfig` that
 asks for TLS: the `PgConnection` constructor, `pgAsyncConnect` and
 `PgPool.connect` on a pool no carrier drives panic on a `tls` other than
-`PG_TLS_DISABLE`.
+`PG_TLS_DISABLE`. They do not read `target.tls`: when it is not
+`PG_TLS_DISABLE`, use the carrier.
 
 ## Awaiting a query from a task
 
@@ -1082,7 +1142,8 @@ export const main = async (): Promise<i32> => {
 - **Run each query in a spawned task.** The task's memory, and every buffer,
   row and string its query built, is freed when the task ends, so a server
   that runs thousands of queries stays the same size. A query awaited in
-  `main` keeps about 9 KB until `main` returns.
+  `main` keeps about 9 KB until `main` returns. `pgAsyncConnect` keeps
+  nothing, connected or not, so a loop in `main` may call it to reconnect.
 - **Claim, query, release, once each.** A ticket names one connection and one
   claim of it. Give it to `pgAsyncRelease` exactly once, with the result's
   `reusable`: a second release, or a ticket from before `close()`, panics, so
@@ -1109,7 +1170,9 @@ export const main = async (): Promise<i32> => {
   task inherits another's session. `pgAsyncConnect` fills the slots that
   have no connection; call it again when `live()` falls.
 - **The target** is a Unix socket or a numeric address: the pool resolves no
-  names. Parameters go in text, never spliced into the SQL.
+  names. It does not read `target.tls` either, so a URL that asks for TLS
+  needs the [carrier](#over-tls). Parameters go in text, never spliced into
+  the SQL.
 
 `pgAsyncConnect` gives each connection `connectWaitMs` (10000 by default) to
 connect and finish its startup, and leaves a slot empty past it; `connects`
@@ -1222,7 +1285,8 @@ again.
 A target names one host: there is no list of hosts to try in turn, and no
 default socket directory for a URL with no host, which `libpq` would use.
 The user, password and database in a URL are not read by `pgTargetUrl`; set
-them on the `PgConfig`.
+them on the `PgConfig`. Of the query it reads `host`, `port` and
+[`sslmode`](#over-tls).
 
 It does not insist on authentication: a server that answers
 `AuthenticationOk` without asking for a password is believed, as

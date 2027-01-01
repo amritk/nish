@@ -1,0 +1,1 @@
+schema: refused/min-properties-class.json: #/properties/a/minProperties: `minProperties` on an `object` schema with named properties has no typed-JSON form

@@ -1,0 +1,6 @@
+PASS  an unchanged value marks nothing
+PASS  a changed one marks its label and the row, not the score
+PASS  and is shown
+PASS  and one frame redoes them
+PASS  the arena has not moved
+ui_scenario_hud: 5 passed, 0 failed, 0 skipped

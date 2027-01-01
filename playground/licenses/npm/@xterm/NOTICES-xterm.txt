@@ -1,0 +1,120 @@
+Notices kept in the source files that @xterm/xterm is bundled from, beside
+its LICENSE. Each is copied whole, under the names of the files that carry it.
+
+==============================================================================
+src/common/services/InstantiationService.ts
+src/common/services/ServiceRegistry.ts
+==============================================================================
+
+/**
+ * Copyright (c) 2019 The xterm.js authors. All rights reserved.
+ * @license MIT
+ *
+ * This was heavily inspired from microsoft/vscode's dependency injection system (MIT).
+ */
+
+==============================================================================
+src/browser/decorations/BufferDecorationRenderer.ts
+src/browser/decorations/ColorZoneStore.ts
+src/browser/decorations/OverviewRulerRenderer.ts
+src/common/services/InstantiationService.ts
+src/common/services/ServiceRegistry.ts
+src/vs/base/browser/browser.ts
+src/vs/base/browser/canIUse.ts
+src/vs/base/browser/dom.ts
+src/vs/base/browser/fastDomNode.ts
+src/vs/base/browser/globalPointerMoveMonitor.ts
+src/vs/base/browser/iframe.ts
+src/vs/base/browser/keyboardEvent.ts
+src/vs/base/browser/mouseEvent.ts
+src/vs/base/browser/touch.ts
+src/vs/base/browser/ui/scrollbar/abstractScrollbar.ts
+src/vs/base/browser/ui/scrollbar/horizontalScrollbar.ts
+src/vs/base/browser/ui/scrollbar/scrollableElement.ts
+src/vs/base/browser/ui/scrollbar/scrollbarArrow.ts
+src/vs/base/browser/ui/scrollbar/scrollbarState.ts
+src/vs/base/browser/ui/scrollbar/scrollbarVisibilityController.ts
+src/vs/base/browser/ui/scrollbar/verticalScrollbar.ts
+src/vs/base/browser/ui/widget.ts
+src/vs/base/browser/window.ts
+src/vs/base/common/arrays.ts
+src/vs/base/common/arraysFind.ts
+src/vs/base/common/async.ts
+src/vs/base/common/cancellation.ts
+src/vs/base/common/collections.ts
+src/vs/base/common/decorators.ts
+src/vs/base/common/errors.ts
+src/vs/base/common/event.ts
+src/vs/base/common/functional.ts
+src/vs/base/common/hash.ts
+src/vs/base/common/iterator.ts
+src/vs/base/common/keyCodes.ts
+src/vs/base/common/keybindings.ts
+src/vs/base/common/lifecycle.ts
+src/vs/base/common/linkedList.ts
+src/vs/base/common/map.ts
+src/vs/base/common/platform.ts
+src/vs/base/common/scrollable.ts
+src/vs/base/common/stopwatch.ts
+src/vs/base/common/strings.ts
+src/vs/base/common/symbols.ts
+==============================================================================
+
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+==============================================================================
+src/common/CoreTerminal.ts
+==============================================================================
+
+/**
+ * Copyright (c) 2014-2020 The xterm.js authors. All rights reserved.
+ * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)
+ * @license MIT
+ *
+ * Originally forked from (with the author's permission):
+ *   Fabrice Bellard's javascript vt100 for jslinux:
+ *   http://bellard.org/jslinux/
+ *   Copyright (c) 2011 Fabrice Bellard
+ *   The original design remains. The terminal itself
+ *   has been extended to include xterm CSI codes, among
+ *   other features.
+ *
+ * Terminal Emulation References:
+ *   http://vt100.net/
+ *   http://invisible-island.net/xterm/ctlseqs/ctlseqs.txt
+ *   http://invisible-island.net/xterm/ctlseqs/ctlseqs.html
+ *   http://invisible-island.net/vttest/
+ *   http://www.inwap.com/pdp10/ansicode.txt
+ *   http://linux.die.net/man/4/console_codes
+ *   http://linux.die.net/man/7/urxvt
+ */
+
+==============================================================================
+src/browser/CoreBrowserTerminal.ts
+==============================================================================
+
+/**
+ * Copyright (c) 2014 The xterm.js authors. All rights reserved.
+ * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)
+ * @license MIT
+ *
+ * Originally forked from (with the author's permission):
+ *   Fabrice Bellard's javascript vt100 for jslinux:
+ *   http://bellard.org/jslinux/
+ *   Copyright (c) 2011 Fabrice Bellard
+ *   The original design remains. The terminal itself
+ *   has been extended to include xterm CSI codes, among
+ *   other features.
+ *
+ * Terminal Emulation References:
+ *   http://vt100.net/
+ *   http://invisible-island.net/xterm/ctlseqs/ctlseqs.txt
+ *   http://invisible-island.net/xterm/ctlseqs/ctlseqs.html
+ *   http://invisible-island.net/vttest/
+ *   http://www.inwap.com/pdp10/ansicode.txt
+ *   http://linux.die.net/man/4/console_codes
+ *   http://linux.die.net/man/7/urxvt
+ */

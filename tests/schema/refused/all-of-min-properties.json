@@ -1,0 +1,1 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Doc", "type": "object", "properties": {"a": {"title": "El", "allOf": [{"type": "object", "properties": {"x": {"type": "string"}}}], "minProperties": 1}}}

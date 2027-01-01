@@ -40,15 +40,15 @@
 // --update-baseline is the one way to drop one, and it runs only on the pinned
 // set, so what it keeps is a subset of what was pinned. A citation is an implementation unless a line lists it, so a new module
 // that implements an RFC fails until its spec lands. A covered or no longer
-// cited pair fails while it is still listed. CLAUDE.md, "Definition of done",
+// cited pair fails while it is still listed. `.claude/architecture.md`
 // has the rule; contracts/README.md has the spec-first walk.
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 
 /** How many lines of scripts/rfc-unspecified.txt predate the rule, and their preRuleDigest. */
-const PRE_RULE_LINES = 220
-const PRE_RULE_SHA256 = "e04b2b5692daec139acdcff5fce4b90589232c987d9050c1afb1d17c7b390f48"
+const PRE_RULE_LINES = 195
+const PRE_RULE_SHA256 = "d141f81dcfe21e064393d54af6e0779356e0cda7a3cc37f1f01e5e795f1b98c7"
 
 const usage = "the flags are --update-baseline, --grow-baseline, and --root D [--pin H]"
 const fail = (message) => {

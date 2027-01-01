@@ -1,0 +1,7 @@
+{"functions":[
+{"name":"counted","symbol":"counted","module":"tests/cases/panics_ffi_read_c_bytes_count.ts","line":10,"panics":[{"kind":"array-length","line":10,"column":41,"proven":false},{"kind":"oom","line":10,"column":41,"allowed":true}]},
+{"name":"guarded","symbol":"guarded","module":"tests/cases/panics_ffi_read_c_bytes_count.ts","line":12,"panics":[{"kind":"array-length","line":16,"column":10,"proven":true},{"kind":"oom","line":16,"column":10,"allowed":true}]},
+{"name":"literal","symbol":"literal","module":"tests/cases/panics_ffi_read_c_bytes_count.ts","line":19,"panics":[{"kind":"oom","line":19,"column":35,"allowed":true}]},
+{"name":"stored","symbol":"stored","module":"tests/cases/panics_ffi_read_c_bytes_count.ts","line":21,"panics":[]},
+{"name":"run","symbol":"run","module":"tests/cases/panics_ffi_read_c_bytes_count.ts","line":26,"panics":[]}
+]}

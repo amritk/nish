@@ -108,8 +108,8 @@ export const tweak = (bytes: u8[], at: i32, base: u8[], i: i32): void => {
 /** Every byte of `bytes` folded into `sum`, in order. */
 export const fold = (sum: u32, bytes: u8[]): u32 => {
   let h: u32 = sum
-  for (let i: i32 = 0; i < toI32(bytes.length); i++) {
-    h = step(h, bytes[i])
+  for (const x of bytes) {
+    h = step(h, x)
   }
   return h
 }

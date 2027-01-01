@@ -19,7 +19,7 @@ function others(x: f64): void -> @others
   callee +0:18 shown -> @shown
   callee +0:44 shown -> @shown
   callee +0:69 shown -> @shown
-function test(): i32 -> @test [exported]
+function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via round$
   calls: others round$

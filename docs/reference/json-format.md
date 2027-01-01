@@ -80,7 +80,7 @@ Whether `s` is an RFC 3339 Appendix A `duration`, `P3Y6M4DT12H30M5S`.
 
 <scalar-card title="is​Email" icon="phosphor/regular/function" href="#isemail">
 
-Whether `s` is an RFC 5321 mailbox, `joe.bloggs@example.com`.
+Whether `s` is an RFC 5321 mailbox, `joe@example.com`, any domain name in it a `hostname`, except that its last label may be all digits (`joe@a.1`).
 
 </scalar-card>
 
@@ -184,12 +184,16 @@ specification names, applied to the whole string:
   month), a `T` before any hour, minute or second and at least one after
   it, and weeks alone.
 - `email` is RFC 5321's `Mailbox`: a dot-string or a quoted string of at
-  most 64 octets, then a domain of at most 255 that is a `hostname` or an
-  address literal (`[127.0.0.1]`, `[IPv6:::1]`, or a tag and its content).
+  most 64 octets, then a domain of at most 255 that is a `hostname`, whose
+  last label may here be all digits, or an address literal (`[127.0.0.1]`,
+  `[IPv6:::1]`, or a tag and its content).
 - `hostname` is RFC 1123: labels of 1 to 63 letters, digits and hyphens
-  with no hyphen at either end, 253 octets in all, and no trailing dot. An
-  A-label (`xn--`) is checked as letters and digits; its Punycode is not
-  decoded.
+  with no hyphen at either end, 253 octets in all, and no trailing dot. The
+  last label is not all digits, so `1.2.3.4` is no host name. A label that
+  starts with `xn--`, in either case, has two characters or more after its
+  last hyphen (`xn--x` is invalid, though DNS can hold it). The Punycode is
+  not decoded, so a label malformed or refused by IDNA can pass. A label with
+  `--` third and fourth and another start (`ab--cd`) has no rule of its own.
 - `ipv4` is RFC 2673's dotted quad: four decimal parts of 0 to 255, with no
   leading zero. `ipv6` is RFC 4291 §2.2: at most one `::`, groups of 1 to 4
   hex digits, an IPv4 tail counted as two, and no zone or prefix length.
@@ -320,7 +324,8 @@ true when `s` is a duration, false otherwise.
 
 ### isEmail
 
-Whether `s` is an RFC 5321 mailbox, `joe.bloggs@example.com`.
+Whether `s` is an RFC 5321 mailbox, `joe@example.com`, any domain name in it
+a `hostname`, except that its last label may be all digits (`joe@a.1`).
 
 ```ts
 const isEmail: (s: string) => boolean
@@ -328,8 +333,7 @@ const isEmail: (s: string) => boolean
 
 <scalar-field name="s" type="string" required>
 
-the text to check, whole: nothing before or after the mailbox is
-  allowed.
+the text to check, whole: nothing around the mailbox is allowed.
 
 </scalar-field>
 
@@ -342,6 +346,12 @@ true when `s` is a mailbox, false otherwise.
 ### isHostname
 
 Whether `s` is a host name, `www.example.com`.
+
+A label that starts with `xn--` has two characters or more after its last
+hyphen, so `xn--a.example` is refused. The Punycode is not decoded, so a
+malformed label or a name IDNA refuses can still be answered true.
+A last label of digits alone is refused, as in `1.2.3.4`, `a.1` and `123`;
+`411.example` and `example9` are host names.
 
 ```ts
 const isHostname: (s: string) => boolean

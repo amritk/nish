@@ -67,8 +67,8 @@
  * `inputEnded`.
  *
  * **Slots, a cap; buffers, borrowed.** As `Http2TlsServer`: slot 0's
- * connection is made by the constructor, so a bad `Http2Config` panics there
- * with its own words; every other slot's by the first `accept` into it, and
+ * connection is made by the constructor, so a bad `Http2Config` shows there
+ * in `whyRefused`; every other slot's by the first `accept` into it, and
  * kept. Each connection borrows its frame buffers from the shared `pools`
  * and gives them back once empty and when the slot closes. Every final
  * response carries the pool's `date`, formatted at most once a second.
@@ -77,7 +77,15 @@
  */
 import { netClose, netRead, netWrite, tcpAccept } from "nish:net"
 import { HttpDate } from "nish/net/http1-server"
-import { H2_ERROR, H2_NEED_MORE, Http2Config, Http2Connection, Http2Pools } from "nish/net/http2"
+import {
+  H2_ERROR,
+  H2_INVALID,
+  H2_NEED_MORE,
+  Http2Config,
+  http2ConfigFault,
+  Http2Connection,
+  Http2Pools,
+} from "nish/net/http2"
 
 /** A typed zero: a bare literal is an `f64` under `--number-mode f64`. */
 const H2C_ZERO: i32 = 0
@@ -124,11 +132,21 @@ class H2cSlot {
   got: i32 = 0
   /** Whether the slot's socket has ended and `endInput` was called for it. */
   ended: boolean = false
+  /** Whether the last read left the socket empty: `next` asks it for nothing more until it has answered `H2_NEED_MORE` or `readable` is called. */
+  drained: boolean = false
 
   constructor(at: i32, conn: Http2Connection) {
     this.at = at
     this.conn = conn
     this.preface = new Array<u8>(H2C_PREFACE_SIZE)
+  }
+
+  /** Starts the slot on a new connection that has read `got` of its preface. */
+  begin(got: i32): void {
+    this.got = got
+    this.since = monotonicNanos()
+    this.ended = false
+    this.drained = false
   }
 }
 
@@ -158,7 +176,9 @@ export class Http2CleartextServer {
   private free: H2cSlot[]
   /** The last accepted peer's address, in `nish:net`'s 18-byte form. */
   private peer: u8[]
-  /** How many slots the pool may hold. */
+  /** Why the server is refused, "" when it is not. */
+  private fault: string = ""
+  /** How many slots the pool may hold, 0 for a refused server. */
   private slots: i32 = 1
   /** The listening socket, which the program made with `tcpListen` and still owns. */
   private listener: i32 = -1
@@ -173,26 +193,29 @@ export class Http2CleartextServer {
 
   /**
    * A pool of `size` slots serving HTTP/2 under `config` on `listener`. Only
-   * slot 0's connection is made here, so a config it refuses panics now, with
-   * its words; every other slot's is made by the first `accept` into it and
-   * kept, with the slot's 24-byte preface array.
+   * slot 0's connection is made here; every other slot's is made by the first
+   * `accept` into it and kept, with the slot's 24-byte preface array. A size, a
+   * timeout or a config it does not allow makes a refused server, which has no
+   * slots: `size` answers 0, `accept` closes every connection it takes, and
+   * `whyRefused` says why.
    *
    * @param config The caps every slot's connection is made under; kept, and shared by every slot.
    * @param listener The listening socket from `tcpListen`; the program still owns it and closes it.
-   * @param size How many connections may be open at once, at least 1; anything less panics.
+   * @param size How many connections may be open at once, at least 1.
    * @param prefaceTimeout Milliseconds a peer has, from `accept`, to send its whole 24-byte preface before
    *   `expire` closes the slot; at least 1.
    */
   constructor(config: Http2Config, listener: i32, size: i32, prefaceTimeout: i32) {
+    let fault: string = http2ConfigFault(config)
     if (size < 1) {
-      panic(`Http2CleartextServer: slots is ${size}; at least 1 is needed`)
+      fault = `Http2CleartextServer: slots is ${size}; at least 1 is needed`
+    } else if (prefaceTimeout < 1) {
+      fault = `Http2CleartextServer: prefaceTimeout is ${prefaceTimeout} ms; at least 1 is needed`
     }
-    if (prefaceTimeout < 1) {
-      panic(`Http2CleartextServer: prefaceTimeout is ${prefaceTimeout} ms; at least 1 is needed`)
-    }
+    this.fault = fault
     this.config = config
     this.listener = listener
-    this.slots = size
+    this.slots = fault.length > 0 ? 0 : size
     this.prefaceNanos = toI64(prefaceTimeout) * H2C_NANOS_PER_MS
     this.connections = []
     this.held = []
@@ -203,9 +226,18 @@ export class Http2CleartextServer {
     const first: Http2Connection = new Http2Connection(config)
     first.date = this.date.current()
     this.connections.push(first)
-    // After slot 0's connection, so a config it refuses panics with its words.
     this.pools = new Http2Pools("Http2CleartextServer", config, size)
     first.pools = this.pools
+  }
+
+  /**
+   * Why the server accepts nobody: what is wrong with what the constructor was given.
+   *
+   * @returns The slot count, the timeout or the cap of the config that is out of range, in words; "" for a
+   *   server that serves.
+   */
+  whyRefused(): string {
+    return this.fault
   }
 
   /** Makes the next slot's connection, on this pool's buffers and `date`, and answers it. */
@@ -237,7 +269,7 @@ export class Http2CleartextServer {
   /**
    * How many slots the pool has, made or not.
    *
-   * @returns The slot count the constructor was given, at least 1.
+   * @returns The slot count the constructor was given; 0 for a refused server.
    */
   size(): i32 {
     return this.slots
@@ -318,8 +350,8 @@ export class Http2CleartextServer {
    * into it. A slot closed before is taken first, then the next never used.
    *
    * @returns The slot, 0 or more, that now holds the connection; or, taking none, -11 when no connection is
-   *   waiting, `tcpAccept`'s own failure, or `H2C_POOL_FULL` when every slot is busy (the connection it
-   *   took is closed with nothing sent).
+   *   waiting, `tcpAccept`'s own failure, or `H2C_POOL_FULL` when every slot is busy or the server is
+   *   refused (the connection it took is closed with nothing sent).
    */
   accept(): i32 {
     const fd: i32 = tcpAccept(this.listener, this.peer)
@@ -334,9 +366,7 @@ export class Http2CleartextServer {
     // `restart` gives back every buffer; the preface is read before any is borrowed.
     s.conn.restart()
     s.fd = fd
-    s.got = H2C_ZERO
-    s.since = monotonicNanos()
-    s.ended = false
+    s.begin(H2C_ZERO)
     this.waiting += 1
     return s.at
   }
@@ -349,11 +379,16 @@ export class Http2CleartextServer {
    * check, which refuses any other 24 as a bad preface (RFC 9113 §3.4).
    *
    * @param fd The socket, which is this pool's from now on, whatever it answers.
-   * @param preface The 24 bytes read from `fd`, in order; a shorter array panics, as `feed` does.
+   * @param preface The 24 bytes read from `fd`, in order.
    * @returns The slot, 0 or more, that now holds the connection; or `H2C_POOL_FULL` when every slot is busy
-   *   (the socket is closed with nothing sent).
+   *   or the server is refused, or `H2_INVALID` when `preface` holds fewer than 24 bytes (either way the
+   *   socket is closed with nothing sent).
    */
   adopt(fd: i32, preface: u8[]): i32 {
+    if (toI32(preface.length) < H2C_PREFACE_SIZE) {
+      netClose(fd)
+      return H2_INVALID
+    }
     const s: H2cSlot | null = this.take()
     if (s === null) {
       netClose(fd)
@@ -361,9 +396,7 @@ export class Http2CleartextServer {
     }
     s.conn.restart()
     s.fd = fd
-    s.got = H2C_PREFACE_SIZE
-    s.since = monotonicNanos()
-    s.ended = false
+    s.begin(H2C_PREFACE_SIZE)
     s.conn.feed(preface, H2C_ZERO, H2C_PREFACE_SIZE)
     return s.at
   }
@@ -464,6 +497,10 @@ export class Http2CleartextServer {
    * @returns The slot's interest, as `flush` answers it; `H2C_DONE` for a free slot or one this call closed.
    */
   readable(slot: i32): i32 {
+    const s: H2cSlot | null = this.open(slot)
+    if (s !== null) {
+      s.drained = false
+    }
     this.admit(slot)
     const wants: i32 = this.flush(slot)
     this.rest(slot)
@@ -486,6 +523,9 @@ export class Http2CleartextServer {
    * Reads `slot`'s socket into its connection, as far as the connection has
    * room, and answers the connection's next event. A slot whose preface is
    * not whole reads that first and answers `H2_NEED_MORE` while it waits.
+   * Once a read comes back shorter than its room, no call reads again until
+   * one has answered `H2_NEED_MORE` or `readable` is called: call until then,
+   * and what came meanwhile is reported by the next `pollWait`.
    *
    * @param slot The slot to read, as `accept` answered it.
    * @returns The connection's next event, `H2_REQUEST` to `H2_GOAWAY` of `nish/net/http2`, read from
@@ -505,7 +545,7 @@ export class Http2CleartextServer {
     const conn: Http2Connection = s.conn
     // The socket is read straight into the connection's input, so a byte is
     // copied once on its way in.
-    while (!s.ended) {
+    while (!s.ended && !s.drained) {
       // `inputTail` compacts the input and answers the room past its end:
       // `input.length - end`, spelled here after the call so the prover
       // holds the read's window inside the input.
@@ -514,10 +554,11 @@ export class Http2CleartextServer {
       }
       const input: u8[] = conn.input
       const end: i32 = conn.inputEnd
-      if (end < 0 || end >= toI32(input.length)) {
+      const size: i32 = toI32(input.length)
+      if (end < 0 || end >= size) {
         break
       }
-      const n: i32 = netRead(s.fd, input, end, toI32(input.length) - end)
+      const n: i32 = netRead(s.fd, input, end, size - end)
       if (n === H2C_AGAIN) {
         break
       }
@@ -527,10 +568,20 @@ export class Http2CleartextServer {
         conn.endInput()
         break
       }
-      conn.received(n)
+      if (!conn.received(n)) {
+        // A count its own read could not have given: the connection is over, as after a failed read.
+        s.ended = true
+        conn.endInput()
+        break
+      }
+      // A read shorter than its room took all there was. Asking again would
+      // answer "nothing yet"; what arrives later, the peer's end included,
+      // makes the socket readable again.
+      s.drained = n < toI32(input.length) - end
     }
     const event: i32 = conn.next()
     if (event === H2_NEED_MORE || event === H2_ERROR) {
+      s.drained = false
       this.flush(slot)
       this.rest(slot)
     }

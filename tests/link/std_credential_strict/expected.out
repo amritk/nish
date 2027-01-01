@@ -1,0 +1,1 @@
+usage: weather login <account> <file> | show <account> | logout <account>

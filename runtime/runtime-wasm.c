@@ -80,9 +80,10 @@ NISH_TLS struct nish_arena nish_arena;
    this flag rather than storing `off` itself (src/codegen/emit.ts `releasePass`). */
 static uint64_t nish_arena_peak;
 #define NISH_ARENA_KEEP_PEAK() (nish_arena_peak = nish_arena.off > nish_arena_peak ? nish_arena.off : nish_arena_peak)
-static void nish_lent_drop(uint64_t to);
+/* One function, not a macro: each lowering site calls it (WP59 S3's size budget). */
+static void nish_arena_lower(uint64_t to);
 __attribute__((noreturn)) static void nish_refuse(void);
-#define NISH_ARENA_LOWER(to) (NISH_ARENA_KEEP_PEAK(), nish_lent_drop(to), nish_arena.off = (to))
+#define NISH_ARENA_LOWER(to) nish_arena_lower(to)
 #else
 #define NISH_ARENA_LOWER(to) (nish_arena.off = (to))
 #endif
@@ -468,8 +469,9 @@ uint64_t nish_arena_mark(void) { return nish_arena.buf ? (uint64_t)(uintptr_t)(n
 static uint64_t nish_mark_at(uint64_t mark) {
   if (!mark) return 0;
 #if defined(NISH_WASM_MEMORIES) && NISH_WASM_MEMORIES == 2
-  if (!nish_arena.buf || mark < (uintptr_t)nish_arena.buf || mark - (uintptr_t)nish_arena.buf > nish_arena.off)
-    nish_refuse();
+  /* A mark below the buffer wraps past any offset, and with no buffer the
+     offset is 0, so the one compare refuses both. */
+  if (mark - (uintptr_t)nish_arena.buf > nish_arena.off) nish_refuse();
 #endif
   return mark - (uintptr_t)nish_arena.buf;
 }
@@ -1107,42 +1109,55 @@ static uint32_t nish_x_base(void) { return ((uint32_t)(uintptr_t)&__data_end + 7
    and nothing else, each once, so a page that names any other address of
    memory 0 is refused before a byte is read. */
 #define NISH_LENT_ARGS 64u
-static const void *nish_lent_result;
+/* The result's record first, then the arguments', so one loop drops them. */
+static const void *nish_lends[1 + NISH_LENT_ARGS];
+#define nish_lent_result nish_lends[0]
+#define nish_lent_arg (nish_lends + 1)
 static uint64_t nish_lent_elem;
-static const void *nish_lent_arg[NISH_LENT_ARGS];
 static uint64_t nish_lent_arg_elem[NISH_LENT_ARGS];
 static uint32_t nish_lent_args;
-/* Drops each lend record naming a block at or above arena offset `to`: once
-   the top is lowered there, the block may be reused, and a record left
-   naming it would let the page copy out whatever is written there next. */
-static void nish_lent_drop(uint64_t to) {
+/* Lowers the arena's top to offset `to`, keeping the peak first, and drops
+   each lend record naming a block at or above it: once the top is lowered
+   there, the block may be reused, and a record left naming it would let the
+   page copy out whatever is written there next. */
+static void nish_arena_lower(uint64_t to) {
+  NISH_ARENA_KEEP_PEAK();
   const char *top = nish_arena.buf + to;
-  if ((const char *)nish_lent_result >= top) nish_lent_result = 0;
-  for (uint32_t i = 0; i < nish_lent_args; i++)
-    if ((const char *)nish_lent_arg[i] >= top) nish_lent_arg[i] = 0;
+  for (uint32_t i = 0; i <= nish_lent_args; i++)
+    if ((const char *)nish_lends[i] >= top) nish_lends[i] = 0;
+  nish_arena.off = to;
 }
 /** A block of `bytes` in the exchange area: its memory-1 address, 8-aligned. */
 uint32_t nish_exchange(uint64_t bytes) {
   static const char full[] = "exchange area full";
   (void)full;
   uint32_t base = nish_x_base();
-  if (nish_x_off < base) nish_x_off = base;
-  uint64_t need = (uint64_t)nish_x_off + ((bytes + 7) & ~(uint64_t)7);
-  if (bytes > 0xffffffffu || need + NISH_PANIC_RESERVE > 0xffffffffu)
-    NISH_DIE(NISH_PANIC_MESSAGE, -1, full, sizeof full - 1, 0, 0);
+  uint32_t at = nish_x_off < base ? base : nish_x_off;
+  /* In 32 bits: `at` is 8-aligned and at most 4 GiB less the reserve, so
+     `room` cannot wrap, and a block that fits leaves the panic text's 4 KiB
+     (`top`) below 4 GiB. */
+  uint32_t room = 0xffffffffu - NISH_PANIC_RESERVE - 7 - at;
+  uint32_t need = at + (((uint32_t)bytes + 7) & ~7u);
+  uint64_t top = (uint64_t)need + NISH_PANIC_RESERVE;
   uint64_t have = nish_page_bytes();
-  if (need + NISH_PANIC_RESERVE > have) {
-    uint64_t pages = (need + NISH_PANIC_RESERVE - have + NISH_PAGE - 1) / NISH_PAGE;
-    if (__builtin_wasm_memory_grow(1, (uintptr_t)pages) == (uintptr_t)-1)
-      NISH_DIE(NISH_PANIC_MESSAGE, -1, full, sizeof full - 1, 0, 0);
-  }
-  uint32_t at = nish_x_off;
-  nish_x_off = (uint32_t)need;
+  if (bytes > room ||
+      (top > have && __builtin_wasm_memory_grow(1, (uintptr_t)((top - have + NISH_PAGE - 1) / NISH_PAGE)) == (uintptr_t)-1))
+    NISH_DIE(NISH_PANIC_MESSAGE, -1, full, sizeof full - 1, 0, 0);
+  nish_x_off = need;
   if (nish_x_off - base > nish_x_high) nish_x_high = nish_x_off - base;
   return at;
 }
-/** Releases every exchange block: the loader calls it when an export call ends. */
+static void nish_mirror(_Bool out);
+#ifdef NISH_WASM_HULLS
+static void nish_hulls_empty(void);
+#endif
+/** Ends an export call's crossing: copies the program's storage out to the
+    page's mirror of it, empties the hulls, then releases every exchange block. */
 void nish_exchange_reset(void) {
+  nish_mirror(1);
+#ifdef NISH_WASM_HULLS
+  nish_hulls_empty();
+#endif
   nish_x_off = nish_x_base();
   nish_lent_result = 0;
   nish_lent_args = 0;
@@ -1156,7 +1171,7 @@ void nish_lend_result(const void *p, uint64_t elem) {
   nish_lent_elem = elem;
 }
 __attribute__((noreturn)) static void nish_refuse(void) {
-  static const char forged[] = "a value crossing to the page is not the program's";
+  static const char forged[] = "not lent to the page";
   (void)forged;
   NISH_DIE(NISH_PANIC_MESSAGE, -1, forged, sizeof forged - 1, 0, 0);
 }
@@ -1172,6 +1187,20 @@ nish_array *nish_alloc_array_from(uint32_t at, uint64_t elem, uint64_t n) {
   nish_lent_arg[nish_lent_args] = a;
   nish_lent_arg_elem[nish_lent_args++] = elem;
   return a;
+}
+/** A fresh arena string of the `n` bytes at `at`, the exchange block the page
+    encoded a string argument into. The block is given back here, so a call's
+    string arguments share one block's room rather than each keeping three
+    bytes for every UTF-16 unit. */
+unsigned char *nish_string_from(uint32_t at, uint32_t n) {
+  if (at < nish_x_base() || at > nish_x_off || n > nish_x_off - at) nish_refuse();
+  if (n > NISH_ARRAY_MAX) NISH_DIE(NISH_PANIC_MEMORY, -1, 0, 0, 0, 0); /* a string's cap, runtime-text.c's */
+  unsigned char *s = (unsigned char *)nish_alloc_struct(8 + (uint64_t)n + 1);
+  *(uint64_t *)s = n;
+  nish_mem_in(s + 8, at, n);
+  s[8 + n] = 0;
+  nish_x_off = at & ~7u;
+  return s;
 }
 /* Copies `n` bytes at `p` out behind their count: [u64 len][bytes], one block. */
 static uint32_t nish_counted_out(const void *p, uint64_t len, uint64_t n) {
@@ -1201,25 +1230,118 @@ uint32_t nish_string_out(const unsigned char *s) {
   return nish_counted_out(s + 8, n, n);
 }
 
+/* ---- A `Result<string, E>` an export answers. It is held by pointer, and on
+ * wasm32 is `{ ok at 0, value at 4, error at 8 }`, at most 16 bytes. The arm
+ * that is not live is never written, so it holds whatever the arena held
+ * before: only the live arm may reach the page. It is copied here as the
+ * export returns, so `nish_arms_out` reads nothing of memory 0 the page names,
+ * and a stale answer cannot show a block reused since. */
+static struct { uint32_t ok, value; uint64_t error; } nish_arms;
+static const unsigned char *nish_arms_of;
+/** Keeps the live arm of the `Result` at `r`, and lends the string or array it holds.
+    `shape` is the error's: 0 for a string, an array's element size, or 256 + a scalar's width. */
+void nish_lend_arms(const unsigned char *r, uint32_t shape) {
+  const void *held = 0;
+  nish_arms_of = r;
+  nish_arms.ok = r[0];
+  nish_arms.value = 0;
+  nish_arms.error = 0;
+  nish_lent_elem = 0;
+  if (r[0]) {
+    held = *(const void *const *)(r + 4);
+    nish_arms.value = (uint32_t)(uintptr_t)held;
+  } else if (shape < 256) {
+    held = *(const void *const *)(r + 8);
+    nish_arms.error = (uint32_t)(uintptr_t)held;
+    nish_lent_elem = shape;
+  } else {
+    for (uint32_t i = shape - 256; i-- > 0;) nish_arms.error = nish_arms.error << 8 | r[8 + i];
+  }
+  nish_lent_result = held;
+}
+/** The returned `Result`'s live arm copied to the exchange area, laid out as the `Result` is, once. */
+uint32_t nish_arms_out(const unsigned char *r) {
+  if (!r || r != nish_arms_of) nish_refuse();
+  nish_arms_of = 0;
+  uint32_t at = nish_exchange(sizeof nish_arms);
+  nish_mem_out(at, &nish_arms, sizeof nish_arms);
+  return at;
+}
+
 /* ---- The storage mirror (§3, S2): exported storage lives in memory 0, and a
  * copy at the same offset in memory 1 is what the page reads and writes. The
  * copy is synced at the edges of a call: in when an export starts and after
  * each host import returns, out when an export ends or traps and before each
  * host import runs. scripts/build.sh writes the table, one row per exported
- * `<name>.data`, from the program's IR. */
-struct nish_mirror_region { unsigned char *at; uint32_t bytes; };
+ * `<name>.data`, from the program's IR.
+ *
+ * Four of the arrays std/gfx records a pass in have a hull (§4.1):
+ * `[hull[0], hull[1])`, the bytes of the array that this call has brought into
+ * memory 0. Only those are synced, so a call pays nothing for one that no
+ * function it runs names. The program brings bytes in with `nish_touch` before
+ * it uses them (src/features/module-storage/mirror.ts); the end of the call
+ * empties the hull. A row with no hull is copied whole, and scripts/build.sh defines
+ * NISH_WASM_HULLS only for a program that has one, so any other page carries
+ * none of this code. */
+struct nish_mirror_region {
+  unsigned char *at;
+  uint32_t bytes;
+#ifdef NISH_WASM_HULLS
+  uint32_t *hull;
+#endif
+};
 extern const struct nish_mirror_region nish_mirror_regions[];
 extern const uint32_t nish_mirror_count;
-/** Copies the page's storage writes into the program's storage. */
-void nish_mirror_in(void) {
-  for (uint32_t i = 0; i < nish_mirror_count; i++)
-    nish_mem_in(nish_mirror_regions[i].at, (uint32_t)(uintptr_t)nish_mirror_regions[i].at, nish_mirror_regions[i].bytes);
+/* Both directions in one loop: in for `nish_mirror_in`, out for
+   `nish_exchange_reset` and a host import's start. */
+static void nish_mirror(_Bool out) {
+  for (uint32_t i = 0; i < nish_mirror_count; i++) {
+    unsigned char *at = nish_mirror_regions[i].at;
+    uint32_t n = nish_mirror_regions[i].bytes;
+#ifdef NISH_WASM_HULLS
+    const uint32_t *hull = nish_mirror_regions[i].hull;
+    if (hull) {
+      at += hull[0];
+      n = hull[1] - hull[0];
+    }
+#endif
+    if (out)
+      nish_mem_out((uint32_t)(uintptr_t)at, at, n);
+    else
+      nish_mem_in(at, (uint32_t)(uintptr_t)at, n);
+  }
 }
-/** Copies the program's storage out to the page's mirror of it. */
-void nish_mirror_out(void) {
-  for (uint32_t i = 0; i < nish_mirror_count; i++)
-    nish_mem_out((uint32_t)(uintptr_t)nish_mirror_regions[i].at, nish_mirror_regions[i].at, nish_mirror_regions[i].bytes);
+/** Copies the page's storage writes into the program's storage. The
+    bracket's `nish_exchange_reset` empties the hulls, so in a bracketed call
+    only a host import's end brings one in. A raw export called again with no
+    reset between keeps its hulls, and brings them in here. */
+void nish_mirror_in(void) { nish_mirror(0); }
+#ifdef NISH_WASM_HULLS
+static void nish_hulls_empty(void) {
+  for (uint32_t i = 0; i < nish_mirror_count; i++) {
+    uint32_t *hull = nish_mirror_regions[i].hull;
+    if (hull) hull[0] = hull[1] = 0;
+  }
 }
+/** Widens the hull of the storage at `at` to cover `[lo, hi)`, a range of it
+    with `lo < hi`, copying in only the bytes the hull did not hold: those it
+    held may be newer here than on the page. The new edges are rounded outward to
+    4 KiB, so a walk copies once a step. They stay inside the storage because its
+    size is a whole number of 4 KiB (`isHulled`, mirror.ts): what a hull covers
+    is copied out to the page, which must never read a neighbour. */
+void nish_touch(uint32_t *hull, unsigned char *at, uint32_t lo, uint32_t hi) {
+  uint32_t was_lo = hull[0], was_hi = hull[1];
+  if (was_lo == was_hi) was_lo = was_hi = lo;
+  if (lo > was_lo) lo = was_lo;
+  if (hi < was_hi) hi = was_hi;
+  lo &= ~4095u;
+  hi = (hi + 4095) & ~4095u;
+  hull[0] = lo;
+  hull[1] = hi;
+  nish_mem_in(at + lo, (uint32_t)(uintptr_t)(at + lo), was_lo - lo);
+  nish_mem_in(at + was_hi, (uint32_t)(uintptr_t)(at + was_hi), hi - was_hi);
+}
+#endif
 
 /* ---- A host import's crossing (§5.3, §5.5): the compiler wraps each host
  * import, and the linker sends every call through the wrapper
@@ -1240,7 +1362,7 @@ uint32_t nish_import_begin(void) {
   uint32_t base = nish_x_base();
   if (nish_x_off < base) nish_x_off = base;
   nish_lent_count = 0;
-  nish_mirror_out();
+  nish_mirror(1);
   return nish_x_off;
 }
 /** A string argument's `n` bytes at `p`, copied into the exchange area. */

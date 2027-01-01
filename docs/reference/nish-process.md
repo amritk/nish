@@ -178,9 +178,9 @@ A `wasm32` target has no processes and no host to ask, so the checker
 refuses `spawn`, `spawnWithFds`, `kill`, `waitPid`, `availableParallelism`,
 `totalMemory`, the scheduling calls, `signalFd` and `readSignal` there;
 a WASI build answers `-1` from `spawnSync`,
-`spawnSyncTo` and `spawnPiped`. `spawn`, `kill`, `waitPid` and the scheduling
-calls write state outside the program, so a scope's task or a parallel body
-that calls one is refused as any shared write is.
+`spawnSyncTo` and `spawnPiped`. `spawn`, `spawnWithFds`, `kill`, `waitPid` and
+the scheduling calls write state outside the program, so a scope's task or a
+parallel body that calls one is refused as any shared write is.
 
 <scalar-detail title="A supervisor polls">
 
@@ -766,7 +766,7 @@ The command line; `argv[0]` is the program path, as in C. Read-only.
 
 `platform: string`
 
-The operating system the program runs on: `"linux"`, `"darwin"`, or `"unknown"`.
+The operating system the program runs on: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"`.
 
 </scalar-card>
 

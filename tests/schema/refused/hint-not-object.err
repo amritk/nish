@@ -1,0 +1,1 @@
+schema: refused/hint-not-object.json: #/properties/a/x-nish: `x-nish` is not an object of hints

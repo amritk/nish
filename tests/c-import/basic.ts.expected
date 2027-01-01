@@ -19,8 +19,17 @@ declare class point {
   cb: CPtr | null
 }
 
+declare class bits {
+  a: CBits<i32, 3>
+}
+
 declare class arr {
   a: Record<integer<0, 3>, i32>
+}
+
+declare class u {
+  a: CAt<i32, 0>
+  b: CAt<f32, 0>
 }
 
 export const RED: i32 = 0
@@ -36,15 +45,13 @@ export const KU: u32 = 3000000000
 
 declare function f1(s: string, buf: CPtr, n: u64, out: OutI32, pp: OutPtr, p: point, c: i32, e: i32): u64
 export declare function f2(): string | null
+export declare function f3(arg0: i32, ...args: CVarArg[]): i32
+declare function f5(cb: (arg0: i32) => void, b: ByValue<bits>): i32
 export declare function f6(): i64
 
 /* Not bound:
  *   struct opaque: stays a `CPtr`: `f1` takes a pointer to a pointer to it, which only a `CPtr` can stand for
- *   struct bits: field `a` is a bitfield
- *   union u: a union, which has no Nish type
- *   f3: variadic
  *   f4: returns a function pointer
- *   f5: parameter `cb` is a function pointer
  *   KF: a floating-point constant
  *   FN: a function-like macro
  *   _PRIV: a name starting with `_`, which C reserves

@@ -1,0 +1,1 @@
+schema: refused/element-minimum.json: #/properties/a/items/minimum: `minimum` on an array's element has no typed-JSON form

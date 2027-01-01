@@ -1,0 +1,6 @@
+PASS  fuzz: every body answers OK and re-encodes to a body strict accepts
+PASS  differential: every body strict accepts decodes the same under coerce
+PASS  differential: strict accepts at least 600 bodies
+PASS  differential: at least 20 of them have an infinite f
+PASS  fuzz: at least 800 bodies are mutated
+json_coerce_differential: 5 passed, 0 failed, 0 skipped

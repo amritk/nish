@@ -77,7 +77,7 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
-import { tryCopyBytes } from "nish/bytes"
+import { putDecimalI64, tryCopyBytes } from "nish/bytes"
 import {
   HTTP1_BODY,
   HTTP1_CLOSED,
@@ -189,25 +189,6 @@ const http1ClientWindowEnd = (bytes: u8[], off: i32, len: i32): i32 => {
   let end: i32 = -1
   if (gap >= 0) {
     end = size - gap
-  }
-  return end
-}
-
-/** Writes the decimal digits of `n`, which is not negative, at `out[at ..)`, which holds them, and answers where they end. */
-const http1ClientPutDecimal = (out: u8[], at: i32, n: i64): i32 => {
-  // An `i64` has 1 to 19 digits, and the caller counted room for them at
-  // `at`, inside an array, so `at` is far below 2^31 - 20. The tests restate
-  // both for the bounds proof; a call outside them writes nothing.
-  const digits: i32 = http1ClientDigits(n)
-  if (digits < 1 || digits > 19 || at < 0 || at > 2147483628) {
-    return at
-  }
-  const end: i32 = at + digits
-  let v: i64 = n
-  for (let k: i32 = end - 1; k >= at && k >= 0 && k < toI32(out.length); k -= 1) {
-    // `v % 10` is a digit, 0 to 9, so adding '0' cannot wrap.
-    out[k] = toU8(toU32(toI32(v % toI64(10))) + toU32(48))
-    v = v / toI64(10)
   }
   return end
 }
@@ -444,8 +425,8 @@ const http1ClientPutField = (out: u8[], at: i32, names: string[], values: string
  * here; a `Connection` that lists `upgrade`, which only
  * `http1UpgradeRequestHead` may write; and a `bodyLength` below -2.
  *
- * Answers `HTTP1_NO_ROOM` when it is well formed but does not fit. Either way
- * `out` is untouched.
+ * Answers `HTTP1_NO_ROOM` when it is well formed but does not fit. Both are
+ * decided before the first byte is written.
  *
  * @param out The buffer the head is written into; nothing outside the head's bytes changes.
  * @param at The index in `out` the request line starts at; a negative one answers `HTTP1_NO_ROOM`.
@@ -503,8 +484,12 @@ const http1ClientPutHead = (
   }
   if (bodyLength >= toI64(0)) {
     end = http1PutText(out, end, "Content-Length: ")
-    end = http1ClientPutDecimal(out, end, bodyLength)
-    end = http1PutText(out, end, "\r\n")
+    // `http1ClientRequestNeed` counted the digits, so they fit: this return is unreachable, and would leave a partial head.
+    const digitsEnd: i32 = putDecimalI64(out, end, bodyLength)
+    if (digitsEnd < 0) {
+      return HTTP1_NO_ROOM
+    }
+    end = http1PutText(out, digitsEnd, "\r\n")
   } else if (bodyLength === toI64(-1)) {
     end = http1PutText(out, end, "Transfer-Encoding: chunked\r\n")
   }
@@ -594,18 +579,20 @@ const http1ClientZeros = (n: i32): u8[] => {
 // --- The parser -------------------------------------------------------------
 
 // The parser's states, one per kind of thing it is waiting for.
-const HTTP1_CLIENT_S_STATUS_LINE: i32 = 0
-const HTTP1_CLIENT_S_FIELDS: i32 = 1
-const HTTP1_CLIENT_S_LENGTH_BODY: i32 = 2
-const HTTP1_CLIENT_S_CLOSE_BODY: i32 = 3
-const HTTP1_CLIENT_S_CHUNK_SIZE: i32 = 4
-const HTTP1_CLIENT_S_CHUNK_DATA: i32 = 5
-const HTTP1_CLIENT_S_CHUNK_CRLF: i32 = 6
-const HTTP1_CLIENT_S_TRAILERS: i32 = 7
-const HTTP1_CLIENT_S_MESSAGE_END: i32 = 8
-const HTTP1_CLIENT_S_TUNNEL: i32 = 9
-const HTTP1_CLIENT_S_CLOSED: i32 = 10
-const HTTP1_CLIENT_S_ERROR: i32 = 11
+enum Http1ClientState {
+  StatusLine = 0,
+  Fields = 1,
+  LengthBody = 2,
+  CloseBody = 3,
+  ChunkSize = 4,
+  ChunkData = 5,
+  ChunkCrlf = 6,
+  Trailers = 7,
+  MessageEnd = 8,
+  Tunnel = 9,
+  Closed = 10,
+  Error = 11,
+}
 
 /** `http1ClientTakeLine`'s answer when a whole line is ready; never an event. */
 const HTTP1_CLIENT_LINE: i32 = -1
@@ -694,7 +681,7 @@ export class Http1ResponseParser {
   /** Where the search for the next LF resumes, so a line fed a byte at a time is scanned once. @internal */
   scan: i32 = 0
   /** @internal Parser state the module's `http1Client` helpers read and write. */
-  state: i32 = 0
+  state: Http1ClientState = Http1ClientState.StatusLine
   /** Bytes of the header or trailer section so far, against its limit. @internal */
   sectionBytes: i32 = 0
   /** Field lines of the response so far, its trailers included, against `maxHeaders`. @internal */
@@ -775,7 +762,7 @@ export class Http1ResponseParser {
    * and an error or a close is forgotten.
    */
   reset(): void {
-    this.state = HTTP1_CLIENT_S_STATUS_LINE
+    this.state = Http1ClientState.StatusLine
     this.start = 0
     this.end = 0
     this.scan = 0
@@ -804,7 +791,7 @@ export class Http1ResponseParser {
    * @param wasConnect Whether the request was a CONNECT, so a 2xx opens a tunnel.
    */
   expect(methodWasHead: boolean, wasConnect: boolean): void {
-    if (this.state === HTTP1_CLIENT_S_STATUS_LINE && this.informational === 0) {
+    if (this.state === Http1ClientState.StatusLine && this.informational === 0) {
       this.wasHead = methodWasHead
       this.wasConnect = wasConnect
       this.wasUpgrade = false
@@ -823,7 +810,7 @@ export class Http1ResponseParser {
    * client never asked.
    */
   expectUpgrade(): void {
-    if (this.state === HTTP1_CLIENT_S_STATUS_LINE && this.informational === 0) {
+    if (this.state === Http1ClientState.StatusLine && this.informational === 0) {
       this.wasUpgrade = true
     }
   }
@@ -843,12 +830,12 @@ export class Http1ResponseParser {
   feed(data: u8[], off: i32, len: i32): void {
     const size: i32 = toI32(data.length)
     if (off < 0 || len < 0 || off > size || len > size - off) {
-      if (this.state !== HTTP1_CLIENT_S_ERROR) {
+      if (this.state !== Http1ClientState.Error) {
         http1ClientFail(this, HTTP1_E_WINDOW, "a feed window outside its buffer")
       }
       return
     }
-    if (this.closed || this.state === HTTP1_CLIENT_S_CLOSED || this.state === HTTP1_CLIENT_S_ERROR) {
+    if (this.closed || this.state === Http1ClientState.Closed || this.state === Http1ClientState.Error) {
       return
     }
     if (!http1ClientReserve(this, len) || !tryCopyBytes(this.buf, this.end, data, off, len)) {
@@ -883,11 +870,11 @@ export class Http1ResponseParser {
     if (event !== HTTP1_NEED_MORE || !this.closed) {
       return event
     }
-    if (this.state === HTTP1_CLIENT_S_CLOSE_BODY) {
-      this.state = HTTP1_CLIENT_S_MESSAGE_END
+    if (this.state === Http1ClientState.CloseBody) {
+      this.state = Http1ClientState.MessageEnd
       return http1ClientNext(this)
     }
-    if (this.state === HTTP1_CLIENT_S_STATUS_LINE && this.informational === 0 && this.end === this.start) {
+    if (this.state === Http1ClientState.StatusLine && this.informational === 0 && this.end === this.start) {
       return HTTP1_CLOSED
     }
     return http1ClientFail(this, HTTP1_E_TRUNCATED, "the connection closed before the response ended")
@@ -993,7 +980,7 @@ export class Http1ResponseParser {
     const from: i32 = this.start
     const to: i32 = this.end
     // The parser keeps `0 <= start <= end <= buf.length`, so this is every unread byte.
-    if (this.state !== HTTP1_CLIENT_S_TUNNEL || from < 0 || to <= from || to > toI32(this.buf.length)) {
+    if (this.state !== Http1ClientState.Tunnel || from < 0 || to <= from || to > toI32(this.buf.length)) {
       return []
     }
     const count: i32 = to - from
@@ -1070,7 +1057,7 @@ const http1ClientSpanAt = (p: Http1ResponseParser, i: i32): i32 => {
  * refusal is read. Answers `HTTP1_ERROR`, so a caller can `return` it.
  */
 const http1ClientFail = (p: Http1ResponseParser, code: i32, text: string): i32 => {
-  p.state = HTTP1_CLIENT_S_ERROR
+  p.state = Http1ClientState.Error
   p.start = p.end
   p.error = code
   p.errorText = text
@@ -1218,7 +1205,7 @@ const http1ClientStatusLine = (p: Http1ResponseParser): i32 => {
       p.reason = http1Text(buf, reasonFrom, b, false)
     }
   }
-  p.state = HTTP1_CLIENT_S_FIELDS
+  p.state = Http1ClientState.Fields
   return HTTP1_NEED_MORE
 }
 
@@ -1604,7 +1591,7 @@ const http1ClientEndOfHead = (p: Http1ResponseParser): i32 => {
     }
     // RFC 9110 §15.2.2: the connection switches right after the 101's empty
     // line, so what follows the head is the new protocol's.
-    p.state = HTTP1_CLIENT_S_MESSAGE_END
+    p.state = Http1ClientState.MessageEnd
     return HTTP1_HEAD
   }
   if (status < 200) {
@@ -1614,13 +1601,13 @@ const http1ClientEndOfHead = (p: Http1ResponseParser): i32 => {
     }
     // The 1xx's status and fields stay readable until the next status line.
     p.informational = interim + 1
-    p.state = HTTP1_CLIENT_S_STATUS_LINE
+    p.state = Http1ClientState.StatusLine
     return HTTP1_INFORMATIONAL
   }
   if (p.wasConnect && status < 300) {
     // RFC 9110 §9.3.6: a 2xx to CONNECT has no content, and its framing
     // fields are ignored; what follows the head is the tunnel's.
-    p.state = HTTP1_CLIENT_S_MESSAGE_END
+    p.state = Http1ClientState.MessageEnd
     return HTTP1_HEAD
   }
   let codings: boolean = false
@@ -1673,22 +1660,22 @@ const http1ClientEndOfHead = (p: Http1ResponseParser): i32 => {
   if (p.wasHead || status === 204 || status === 304) {
     // RFC 9112 §6.3 rules 1 and 2: no content, whatever the fields say,
     // and their syntax has been checked so that a smuggled one still fails.
-    p.state = HTTP1_CLIENT_S_MESSAGE_END
+    p.state = Http1ClientState.MessageEnd
     return HTTP1_HEAD
   }
   if (codings) {
     p.chunked = true
-    p.state = HTTP1_CLIENT_S_CHUNK_SIZE
+    p.state = Http1ClientState.ChunkSize
   } else if (length >= toI64(0)) {
     if (length > p.maxBody) {
       return http1ClientFail(p, HTTP1_E_BODY_LIMIT, "a Content-Length over the limit")
     }
     p.contentLength = length
     p.left = length
-    p.state = length > toI64(0) ? HTTP1_CLIENT_S_LENGTH_BODY : HTTP1_CLIENT_S_MESSAGE_END
+    p.state = length > toI64(0) ? Http1ClientState.LengthBody : Http1ClientState.MessageEnd
   } else {
     p.persistent = false
-    p.state = HTTP1_CLIENT_S_CLOSE_BODY
+    p.state = Http1ClientState.CloseBody
   }
   return HTTP1_HEAD
 }
@@ -1754,7 +1741,7 @@ const http1ClientChunkSize = (p: Http1ResponseParser): i32 => {
     return http1ClientFail(p, HTTP1_E_BODY_LIMIT, "a chunked body over the limit")
   }
   p.left = toI64(size)
-  p.state = size === toU64(0) ? HTTP1_CLIENT_S_TRAILERS : HTTP1_CLIENT_S_CHUNK_DATA
+  p.state = size === toU64(0) ? Http1ClientState.Trailers : Http1ClientState.ChunkData
   p.sectionBytes = 0
   return HTTP1_NEED_MORE
 }
@@ -1763,7 +1750,7 @@ const http1ClientChunkSize = (p: Http1ResponseParser): i32 => {
  * Hands the caller up to `p.left` of the buffered body bytes, and moves to
  * `after` once the last of them is handed out.
  */
-const http1ClientBodyWindow = (p: Http1ResponseParser, after: i32): i32 => {
+const http1ClientBodyWindow = (p: Http1ResponseParser, after: Http1ClientState): i32 => {
   const start: i32 = p.start
   const end: i32 = p.end
   // Both are offsets into `buf`, so neither is below 0; asked so the
@@ -1835,14 +1822,14 @@ const http1ClientCloseBody = (p: Http1ResponseParser): i32 => {
   }
   // `left` is the room, and the state stays: only the close ends this body.
   p.left = room
-  return http1ClientBodyWindow(p, HTTP1_CLIENT_S_CLOSE_BODY)
+  return http1ClientBodyWindow(p, Http1ClientState.CloseBody)
 }
 
 /** The state machine behind `next()`. */
 const http1ClientNext = (p: Http1ResponseParser): i32 => {
   while (true) {
     switch (p.state) {
-      case HTTP1_CLIENT_S_STATUS_LINE: {
+      case Http1ClientState.StatusLine: {
         const got: i32 = http1ClientTakeLine(
           p,
           p.maxStatusLine,
@@ -1858,9 +1845,9 @@ const http1ClientNext = (p: Http1ResponseParser): i32 => {
         }
         break
       }
-      case HTTP1_CLIENT_S_FIELDS:
-      case HTTP1_CLIENT_S_TRAILERS: {
-        const trailer: boolean = p.state === HTTP1_CLIENT_S_TRAILERS
+      case Http1ClientState.Fields:
+      case Http1ClientState.Trailers: {
+        const trailer: boolean = p.state === Http1ClientState.Trailers
         const limit: i32 = trailer ? p.maxTrailerBytes : p.maxHeaderBytes
         const code: i32 = trailer ? HTTP1_E_TRAILER_LIMIT : HTTP1_E_HEADER_LIMIT
         const text: string = trailer ? "a trailer section over the limit" : "a header section over the limit"
@@ -1878,7 +1865,7 @@ const http1ClientNext = (p: Http1ResponseParser): i32 => {
         p.sectionBytes = toI32(used)
         if (p.lineEnd === p.lineStart) {
           if (trailer) {
-            p.state = HTTP1_CLIENT_S_MESSAGE_END
+            p.state = Http1ClientState.MessageEnd
             break
           }
           return http1ClientEndOfHead(p)
@@ -1888,11 +1875,11 @@ const http1ClientNext = (p: Http1ResponseParser): i32 => {
         }
         break
       }
-      case HTTP1_CLIENT_S_LENGTH_BODY:
-        return http1ClientBodyWindow(p, HTTP1_CLIENT_S_MESSAGE_END)
-      case HTTP1_CLIENT_S_CLOSE_BODY:
+      case Http1ClientState.LengthBody:
+        return http1ClientBodyWindow(p, Http1ClientState.MessageEnd)
+      case Http1ClientState.CloseBody:
         return http1ClientCloseBody(p)
-      case HTTP1_CLIENT_S_CHUNK_SIZE: {
+      case Http1ClientState.ChunkSize: {
         const got: i32 = http1ClientTakeLine(
           p,
           HTTP1_MAX_CHUNK_LINE,
@@ -1907,26 +1894,26 @@ const http1ClientNext = (p: Http1ResponseParser): i32 => {
         }
         break
       }
-      case HTTP1_CLIENT_S_CHUNK_DATA:
-        return http1ClientBodyWindow(p, HTTP1_CLIENT_S_CHUNK_CRLF)
-      case HTTP1_CLIENT_S_CHUNK_CRLF: {
+      case Http1ClientState.ChunkData:
+        return http1ClientBodyWindow(p, Http1ClientState.ChunkCrlf)
+      case Http1ClientState.ChunkCrlf: {
         // The CRLF after chunk data is an empty line, so a limit of zero
         // refuses anything else in its place.
         const got: i32 = http1ClientTakeLine(p, 0, HTTP1_E_CHUNK, "chunk data not followed by CRLF")
         if (got !== HTTP1_CLIENT_LINE) {
           return got
         }
-        p.state = HTTP1_CLIENT_S_CHUNK_SIZE
+        p.state = Http1ClientState.ChunkSize
         break
       }
-      case HTTP1_CLIENT_S_MESSAGE_END: {
+      case Http1ClientState.MessageEnd: {
         if ((p.wasConnect && p.status < 300) || (p.wasUpgrade && p.status === 101)) {
-          p.state = HTTP1_CLIENT_S_TUNNEL
+          p.state = Http1ClientState.Tunnel
         } else if (!p.persistent) {
-          p.state = HTTP1_CLIENT_S_CLOSED
+          p.state = Http1ClientState.Closed
         } else {
           // The fields stay readable until the next status line arrives.
-          p.state = HTTP1_CLIENT_S_STATUS_LINE
+          p.state = Http1ClientState.StatusLine
           p.informational = 0
           p.wasHead = false
           p.wasConnect = false
@@ -1934,9 +1921,9 @@ const http1ClientNext = (p: Http1ResponseParser): i32 => {
         }
         return HTTP1_END
       }
-      case HTTP1_CLIENT_S_TUNNEL:
+      case Http1ClientState.Tunnel:
         return HTTP1_UPGRADE
-      case HTTP1_CLIENT_S_CLOSED:
+      case Http1ClientState.Closed:
         return HTTP1_CLOSED
       default:
         return HTTP1_ERROR

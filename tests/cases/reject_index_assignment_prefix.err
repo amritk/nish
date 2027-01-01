@@ -1,0 +1,1 @@
+reject_index_assignment_prefix.ts:5:13: error: `--k` is a statement, not a value: write it on the line above, then read `k`

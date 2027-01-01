@@ -101,6 +101,15 @@ Node's built-in `node:wasi` runs the module (argv, stdout, exit code and the
 working directory behave as natively); `npm test` prints
 `skipped: no WASI sysroot` and moves on when none is installed.
 
+#### C in a page
+
+A `wasm` or `wasm-host` page that links C (`scripts/build.sh --link-source`,
+`--link-prebuilt`, `--link-lib` or `--link-file`) needs the same sysroot and
+builtins, found the same way: the C is compiled with the sysroot's headers and
+linked with its `libc.a`. It needs `node` on the `PATH` too, to check what the
+linked page imports. The page itself needs no WASI host, and a page with no C
+needs none of this.
+
 ### Windows
 
 Windows is not supported natively yet: `scripts/build.sh` is a bash script
@@ -142,13 +151,15 @@ does build — the npm route covers exactly the same four and no more.
 **Upgrade with `nish upgrade`.** It asks GitHub for the latest release and,
 when it is newer than the compiler you are running, fetches that release's own
 `install.sh` (from its tag, never `main`) into a private file and runs it over
-your install's directory. `nish upgrade 0.4.0` installs a version you name, and
-says so when it is older; `nish upgrade --check` only prints the version you
-have and the latest. A compiler installed with npm is upgraded with npm:
-`nish upgrade` prints the `npm install -g nish@<version>` line to run and
-changes nothing. Running the install script again does the same job: it
-installs over an existing install, says `upgrading nish 0.3.0 to 0.4.0`, and
-says `nothing to do` when the version already matches.
+your install's directory.
+
+`nish upgrade 0.4.0` installs a version you name, and says so when it is older;
+`nish upgrade --check` only prints the version you have and the latest. A
+compiler installed with npm is upgraded with npm: `nish upgrade` prints the
+`npm install -g nish@<version>` line to run and changes nothing. Running the
+install script again does the same job: it installs over an existing install,
+says `upgrading nish 0.3.0 to 0.4.0`, and says `nothing to do` when the version
+already matches.
 
 Once a day at most, a command on a terminal that exits 0 or 1 (a compile,
 `nish --version`, `nish --help` and the like) checks for a
@@ -168,12 +179,17 @@ sh install.sh --help              # all of the above
 ```
 
 The script puts the install's `bin/` on your `PATH` in the startup file of the
-shell `$SHELL` names: `~/.zshrc` for zsh (under `$ZDOTDIR` when that is set),
-`~/.bashrc` for bash on Linux, for bash on macOS whichever of
-`~/.bash_profile`, `~/.bash_login` and `~/.profile` a login bash already reads
-(`~/.bash_profile` when there is none), `conf.d/nish.fish` in fish's
-configuration directory for fish, and `~/.profile` for any other shell. The
-line sits between `# >>> nish >>>` and `# <<< nish <<<` and is added once:
+shell `$SHELL` names:
+
+- **zsh:** `~/.zshrc` (under `$ZDOTDIR` when that is set).
+- **bash on Linux:** `~/.bashrc`.
+- **bash on macOS:** whichever of `~/.bash_profile`, `~/.bash_login` and
+  `~/.profile` a login bash already reads (`~/.bash_profile` when there is
+  none).
+- **fish:** `conf.d/nish.fish` in fish's configuration directory.
+- **any other shell:** `~/.profile`.
+
+The line sits between `# >>> nish >>>` and `# <<< nish <<<` and is added once:
 running the script again, or `nish upgrade`, leaves it as it is, and
 `--uninstall` takes it out of every file it may have gone into. Nothing is
 written when the directory is already on `PATH`, or when its path holds a
@@ -197,12 +213,15 @@ options below.
 The attestation is a Sigstore-signed statement, made by
 `actions/attest-build-provenance` in the release workflow, that every file in
 `SHA256SUMS` was built by `.github/workflows/release.yml` at the release's tag
-on a GitHub-hosted runner. A failed verification refuses the install; with no
+on a GitHub-hosted runner.
+
+A failed verification refuses the install; with no
 `gh`, a signed-out one or one too old for those options, the check is skipped
 with a note saying so, and the SHA-256 still applies. A `gh` that has a token
 but whose `gh auth status` fails (it asks GitHub's API) is tried three times,
-a second or two apart, before it counts as unusable, and the note quotes it. Set
-`NISH_REQUIRE_ATTESTATION=1` to refuse instead of skipping: the install then
+a second or two apart, before it counts as unusable, and the note quotes it.
+
+Set `NISH_REQUIRE_ATTESTATION=1` to refuse instead of skipping: the install then
 fails unless `gh` verifies the attestation, and refuses a release of 0.21.0 or
 older, which carries none. The same command by hand, on a tarball you
 downloaded:
@@ -281,33 +300,35 @@ nish: no prebuilt compiler for freebsd/x64
 compiler.** What is left for them is building one from source, and that needs
 one thing this page cannot hand you: a compiler that already runs on the
 machine. It does not have to be built *for* the machine, only to run *on* it,
-so the practical routes are
+so there are three practical routes.
 
-- a glibc container or host to build in, when the target is musl. Build
-  `build/nish` there with `NISH_BOOTSTRAP=<released nish> scripts/bootstrap.sh`
-  ([building from source](https://github.com/amritk/nish/blob/main/CONTRIBUTING.md#building-the-compiler-from-source)),
-  and then **emit the IR in the container and link it on the musl host**:
+**Build in a glibc container or host**, when the target is musl. Build
+`build/nish` there with `NISH_BOOTSTRAP=<released nish> scripts/bootstrap.sh`
+([building from source](https://github.com/amritk/nish/blob/main/CONTRIBUTING.md#building-the-compiler-from-source)),
+and then **emit the IR in the container and link it on the musl host**:
 
-  ```bash
-  # in the glibc container, where build/nish runs
-  build/nish app.ts -o app.ll
-  # on the musl host, with its own clang and the runtime from this repository
-  clang app.ll runtime/runtime.c runtime/runtime-text.c runtime/runtime-os.c runtime/runtime-parallel.c \
-    runtime/runtime-cross.c runtime/runtime-host.c runtime/runtime-net.c runtime/runtime-uring.c \
-    runtime/runtime-simd.c runtime/runtime-aes.c runtime/runtime-sha256.c runtime/runtime-chacha20.c \
-    runtime/runtime-term.c runtime/runtime-bytes.c runtime/runtime-checksum.c runtime/runtime-sandbox.c \
-    runtime/runtime-shm.c runtime/runtime-region.c -ffp-contract=off -lm -o app
-  ```
+```bash
+# in the glibc container, where build/nish runs
+build/nish app.ts -o app.ll
+# on the musl host, with its own clang and the runtime from this repository
+clang app.ll runtime/runtime.c runtime/runtime-text.c runtime/runtime-os.c runtime/runtime-parallel.c \
+  runtime/runtime-cross.c runtime/runtime-host.c runtime/runtime-net.c runtime/runtime-uring.c \
+  runtime/runtime-simd.c runtime/runtime-aes.c runtime/runtime-sha256.c runtime/runtime-chacha20.c \
+  runtime/runtime-term.c runtime/runtime-bytes.c runtime/runtime-checksum.c runtime/runtime-sandbox.c \
+  runtime/runtime-shm.c runtime/runtime-region.c -ffp-contract=off -lm -o app
+```
 
-  `--link`ing inside the container is the mistake to avoid: it shells out to the
-  container's `clang` and hands you a glibc binary, which is the one thing the
-  musl host cannot run. The split works because the compiler's output is
-  target-neutral text — the C toolchain that compiles `runtime.c` and links is
-  what decides the libc, not the compiler that wrote the IR;
-- `--profile wasi`, which compiles the compiler itself into a single WASI module
-  that runs anywhere Node does (`web/compile.mjs` drives one). This is not a
-  shipped artefact and there is no supported install path for it;
-- a target this project does build, if one will do.
+`--link`ing inside the container is the mistake to avoid: it shells out to the
+container's `clang` and hands you a glibc binary, which is the one thing the
+musl host cannot run. The split works because the compiler's output is
+target-neutral text — the C toolchain that compiles `runtime.c` and links is
+what decides the libc, not the compiler that wrote the IR.
+
+**Compile the compiler to WASI** with `--profile wasi`, a single module that
+runs anywhere Node does (`web/compile.mjs` drives one). This is not a
+shipped artefact and there is no supported install path for it.
+
+**Use a target this project does build**, if one will do.
 
 If you need one of these to be a first-class install, that is the conversation
 to have on the issue tracker rather than a workaround to discover here.
@@ -384,8 +405,8 @@ no assets behind it.
 Unpack it and run `bin/nish` from wherever you like; put that on `PATH` if you
 want it there. Keep the directory intact rather than moving the binary out of
 it: `--link` runs `scripts/build.sh` and compiles the C runtime
-(`runtime/runtime.c`, `runtime/runtime-text.c`, the strings and number
-formatting, `runtime/runtime-os.c`, the system-call half, and the rest), and the
+(`runtime/runtime.c`, `runtime/runtime-text.c`, the strings, number
+formatting and string builders, `runtime/runtime-os.c`, the system-call half, and the rest), and the
 compiler finds all of them relative to its own location — `bin/nish` alone in a
 directory can still emit IR with `-o`, but `--link` will tell you it cannot
 find `scripts/build.sh`.
@@ -427,37 +448,43 @@ clang app.ll runtime/runtime.c runtime/runtime-text.c runtime/runtime-os.c runti
 ```
 
 `runtime.c` is the part every program touches — the arena, arrays, the
-panics — `runtime-text.c` holds strings and number formatting, and
-`runtime-os.c` wraps the system calls: files, directories, subprocesses,
+panics — `runtime-text.c` holds strings, number formatting and
+string builders, and `runtime-os.c` wraps the system calls: files, directories, subprocesses,
 `getenv`, the monotonic clock.
 
 `-ffp-contract=off` keeps clang from fusing a C `a*b+c` into one rounding
 where the CPU has a fused multiply-add (every arm64, x86-64 at v3): the runtime
 then prints the same float on every target, as `scripts/build.sh` compiles it.
 
-`runtime-parallel.c` divides work across threads for `nish/threads` (a program
-built with `--threads`, as every importer of `nish/threads` is, also needs
-`-DNISH_THREADS=1 -pthread` on the line), `runtime-cross.c` copies the strings
-and arrays a task answers, a channel sends or a `Mutex` keeps out of the arena
-they were made in, `runtime-host.c` holds the wall clock, entropy, file times
-and signals, `runtime-net.c` the sockets of `nish:net`, `runtime-simd.c` and
-`runtime-aes.c` the vector text search and AES-GCM, `runtime-sha256.c` the
-SHA-256 block kernel `nish/crypto/sha256` hands its blocks to on a CPU with the
-SHA instructions, or with AVX2 and BMI2 (`NISH_SHA256=soft` keeps the portable
-path),
-`runtime-chacha20.c` the ChaCha20 keystream `nish/crypto/chacha20poly1305`
-hands a message of 256 bytes or more to on a CPU with AVX2 or NEON
-(`NISH_CHACHA20=soft` keeps the portable path), `runtime-term.c` the stdin
-reads and terminal calls of `nish:term`, `runtime-bytes.c` the byte-class runs
-of `nish/bytes`, which `nish/json` steps over, `runtime-checksum.c` the CRC-32
-kernels of `nish/compress/checksum`, `runtime-sandbox.c` the confinement a
-`--sandbox` build applies, and `runtime-shm.c` the shared-memory regions of
-`nish/sync/shm`. They are separate so that each carries its own measured size
-ceiling; the core is three files that call each other — `runtime-os.c` builds strings
-with `runtime-text.c`'s `nish_str_new` — and calls into none of the others, so a
-line that names only `runtime.c`, `runtime-text.c` and `runtime-os.c` links a
-program that uses none of the other fifteen. Leave out `runtime-text.c` and it
-does not link at all: `nish_str_new` is undefined.
+These runtime files each cover one area:
+
+- `runtime-parallel.c` divides work across threads for `nish/threads`. A
+  program built with `--threads`, as every importer of `nish/threads` is, also
+  needs `-DNISH_THREADS=1 -pthread` on the line.
+- `runtime-cross.c` copies the strings and arrays a task answers, a channel
+  sends or a `Mutex` keeps out of the arena they were made in.
+- `runtime-host.c` holds the wall clock, entropy, file times and signals.
+- `runtime-net.c` holds the sockets of `nish:net`.
+- `runtime-simd.c` and `runtime-aes.c` hold the vector text search and AES-GCM.
+- `runtime-sha256.c` holds the SHA-256 block kernel `nish/crypto/sha256` hands
+  its blocks to on a CPU with the SHA instructions, or with AVX2 and BMI2
+  (`NISH_SHA256=soft` keeps the portable path).
+- `runtime-chacha20.c` holds the ChaCha20 keystream
+  `nish/crypto/chacha20poly1305` hands a message of 256 bytes or more to on a
+  CPU with AVX2 or NEON (`NISH_CHACHA20=soft` keeps the portable path).
+- `runtime-term.c` holds the stdin reads and terminal calls of `nish:term`.
+- `runtime-bytes.c` holds the byte-class runs of `nish/bytes`, which
+  `nish/json` steps over.
+- `runtime-checksum.c` holds the CRC-32 kernels of `nish/compress/checksum`.
+- `runtime-sandbox.c` holds the confinement a `--sandbox` build applies.
+- `runtime-shm.c` holds the shared-memory regions of `nish/sync/shm`.
+
+They are separate so that each carries its own measured size ceiling. The core
+is three files that call each other (`runtime-os.c` builds strings with
+`runtime-text.c`'s `nish_str_new`) and calls into none of the others, so a line
+that names only `runtime.c`, `runtime-text.c` and `runtime-os.c` links a program
+that uses none of the other fifteen. Leave out `runtime-text.c` and it does not
+link at all: `nish_str_new` is undefined.
 
 `scripts/build.sh` compiles the other
 seventeen (and `runtime-async.c`, when the IR spawns or waits) beside any
@@ -475,7 +502,7 @@ beside `-DNISH_THREADS=1`).
 Create `hello.ts`:
 
 ```ts
-export const main = (): number => {
+export const main = (): i32 => {
   console.log("hello from Nish");
   return 0;
 };
@@ -525,9 +552,10 @@ alike, keeps the compiled C runtime in `$XDG_CACHE_HOME/nish/runtime` (or
 the version that compiler reports, made `0700` the same way. The first link
 compiles the runtime's files at once into it, and every later link compiles
 only the program's modules, also at once, and links against the entry: a
-`hello.ts` debug link goes from about half a second to about a tenth. `--link`
-with no absolute `HOME` or `XDG_CACHE_HOME`, or with a root it cannot make
-private, compiles the runtime itself as it always did; the wasi profile and
+`hello.ts` debug link goes from about half a second to about a tenth.
+
+`--link` with no absolute `HOME` or `XDG_CACHE_HOME`, or with a root it cannot
+make private, compiles the runtime itself as it always did; the wasi profile and
 `scripts/build.sh` called directly never use the cache. Removing the directory
 is always safe.
 
@@ -552,6 +580,6 @@ is always safe.
   IR is target-neutral and clang fills in the host triple.
 - `the wasm profile needs wasm-ld` -- install `lld` (`lld-18` on Debian,
   bundled with Homebrew `llvm@18`).
-- `the wasi profile needs a WASI sysroot` / `needs compiler-rt's wasm32
-  builtins` -- install them as in the WASI section above, or point
+- `the wasi profile needs a WASI sysroot`, `a page that links C needs a WASI
+  sysroot` / `needs compiler-rt's wasm32 builtins` -- install them as in the WASI section above, or point
   `WASI_SYSROOT` (a directory) and `WASI_BUILTINS` (the `.a` file) at them.

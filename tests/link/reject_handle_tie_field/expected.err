@@ -1,0 +1,1 @@
+main.ts:32:16: error: A `Buf` opened from `dev` cannot outlive it, and here it would: fields close in the reverse of their declaration order, so `dev` on line 30 closes first. Open both in one block, borrow the lender as a parameter, or move both into one handle class that declares the lender's field first

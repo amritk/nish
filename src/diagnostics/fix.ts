@@ -49,36 +49,10 @@ export class FixOutcome {
   }
 }
 
-/**
- * Load the roots named on the command line, in order, and answer whether all
- * of them loaded. A root is named by the path it was given, but its identity
- * is `identityOf` that path, so a root the entry already imports under another
- * spelling is found in `byPath` rather than loaded twice.
- *
- * `keepGoing` false is the plain run, which stops at the first root that fails
- * — its report names that root and nothing after it. `--fix` collects with
- * `keepGoing` true, because a Phase 0 refusal is exactly what a fix answers, so
- * every named file is loaded each round and each one's fixes are collected in
- * it; and it reports from a plain load, so what it prints is what `nish` alone
- * would print about the files it leaves behind.
- */
-export const loadRoots = (compilation: Compilation, roots: string[], keepGoing: boolean): boolean => {
-  let loaded = true
-  for (const root of roots) {
-    if (!compilation.load(root, root, "")) {
-      loaded = false
-      if (!keepGoing) {
-        return false
-      }
-    }
-  }
-  return loaded
-}
-
-/** Load the roots, as `loadRoots` does, and check the program if they all loaded. */
+/** Load the roots and check the program if they all loaded. */
 const compileRoots = (opts: Options, roots: string[], keepGoing: boolean): FixOutcome => {
   const compilation = new Compilation(opts)
-  const loaded = loadRoots(compilation, roots, keepGoing)
+  const loaded = compilation.loadAll(roots, keepGoing)
   return new FixOutcome(compilation, loaded, loaded && compilation.check())
 }
 

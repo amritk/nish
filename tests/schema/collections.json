@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Collections",
+  "description": "Counts on arrays and maps, and distinct scalar elements.",
+  "required": ["pair", "some", "maybe"],
+  "properties": {
+    "tags": {"type": "array", "items": {"type": "string"}, "minItems": 0, "maxItems": 3, "uniqueItems": true},
+    "pair": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+    "loose": {"type": "array", "items": {"type": "number"}, "uniqueItems": false},
+    "flags": {"type": "array", "items": {"type": "boolean"}, "uniqueItems": true},
+    "labels": {"type": "object", "additionalProperties": {"type": "string"}, "maxProperties": 4},
+    "some": {"type": "object", "additionalProperties": {"type": "integer"}, "minProperties": 1},
+    "maybe": {"type": ["array", "null"], "items": {"type": "string"}, "minItems": 1}
+  }
+}

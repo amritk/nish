@@ -1,0 +1,1 @@
+schema: refused/strict-reaches-coerce.json: #: strict class `Order` reaches coerce class `Marked` (#/$defs/Marked) through `lines.address`; mark `Order` `"x-nish": { "coerce": true }` too, or mark every class with --coerce

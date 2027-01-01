@@ -2,9 +2,11 @@
 // call. It loads the module from its URL, draws GAME_FRAME through
 // nish/page/frame's presenter at the display's rate, feeds key, pointer and
 // touch input into GAME_INPUT, and plays the ids the game queues on
-// GAME_SOUNDS through WebAudio, and pumps a WebSocket for a game that imports
-// nish/host/socket. Plain ECMAScript importing only its three siblings, so a
-// page serves the four files as they are.
+// GAME_SOUNDS through WebAudio. What else a game's imports need of the page (a
+// WebSocket for nish/host/socket, WebTransport for nish/host/datagram, an HTTP
+// request for nish/host/fetch) is a part page-parts.mjs loads for a game that
+// has its storage. Plain ECMAScript importing only its siblings, so a page
+// serves the files as they are.
 //
 // Every browser object (`fetch`, `WebAssembly`, `AudioContext`,
 // `ResizeObserver`, `matchMedia`, `devicePixelRatio`, `addEventListener`) is read from
@@ -13,7 +15,7 @@
 
 import { createPresenter, runFixedStep } from "./page-frame.mjs";
 import { ringOver } from "./page.mjs";
-import { attachSocket } from "./page-socket.mjs";
+import { loadParts } from "./page-parts.mjs";
 
 // nish/term's constants (std/term.ts), which a game's StepInput reads.
 const EVENT_KEY = 1;
@@ -128,9 +130,7 @@ const validate = (url, options) => {
     maxStepsPerFrame === undefined || (Number.isInteger(maxStepsPerFrame) && maxStepsPerFrame >= 1),
     `maxStepsPerFrame is a whole number of at least 1, not ${maxStepsPerFrame}`
   );
-  for (const name of ["onError", "onFallback"]) {
-    expect(options[name] === undefined || typeof options[name] === "function", `${name} is a function`);
-  }
+  expect(options.onError === undefined || typeof options.onError === "function", "onError is a function");
   expect(
     options.seed === undefined || (Number.isInteger(options.seed) && Math.abs(options.seed) <= 0x7fffffff),
     `seed is a whole number that fits in an i32, not ${options.seed}`
@@ -142,10 +142,6 @@ const validate = (url, options) => {
         typeof options.sound === "object" &&
         (options.sound.muted === undefined || typeof options.sound.muted === "boolean")),
     "sound is false or { muted }"
-  );
-  expect(
-    options.prefer === undefined || ["webgpu", "webgl2", "canvas2d"].includes(options.prefer),
-    `prefer is "webgpu", "webgl2" or "canvas2d", not ${JSON.stringify(options.prefer)}`
   );
   expect(
     options.signal === undefined || typeof options.signal?.addEventListener === "function",
@@ -198,69 +194,18 @@ const resolve = (wasmUrl) => {
 };
 
 /**
- * Loads a game built over `nish/host/game` and runs it on `canvas`.
- *
- * The module at `wasmUrl` is compiled with `WebAssembly.compileStreaming` and
- * instantiated by its generated loader: `options.loader`, the module at
- * `options.loaderUrl`, or the `.mjs` beside the `.wasm` (`game.wasm` →
- * `game.mjs`). It must export
- * `init(seed)`, `step(nowMs)` and `draw(alpha, frameMs)` and keep
- * `nish/host/game`'s storage; `sound(id)` and `resize(width, height)` are
- * optional. `init` runs once; `sound` runs for ids 0, 1, ... until it answers
- * 0, and each answer's samples become an `AudioBuffer`; then `step` runs
- * `stepsPerSecond` times a second and `draw` once per display frame, after
- * which `GAME_FRAME` is presented in place at `GAME_INFO`'s width and height.
- * A throw from the module (a panic) or from presenting its frame stops the
- * game, as `stop()` does, and reaches `options.onError`.
- *
- * @param canvas - the canvas to draw on; a fallback may replace it, see `presenter.canvas`
- * @param wasmUrl - the module's URL, read against the page's base URL
- * @param options - the seed, the keys and touch zones the game reads, the sound, the tier, the loader
- * @returns the running game, once the module is loaded and its first frame is scheduled
+ * Runs the loaded `game` with its `parts` on `canvas`: its `init` and sounds,
+ * then the presenter, the input and the loop. A throw from here leaves the
+ * parts for startGame to close.
  */
-export const startGame = async (canvas, wasmUrl, options = {}) => {
-  const url = resolve(wasmUrl);
-  validate(url, options);
+const runGame = async (canvas, game, rings, parts, options) => {
   const keys = new Set((options.keys ?? DEFAULT_KEYS).map(keyName));
   const touch = options.touch === false ? null : (options.touch ?? DEFAULT_TOUCH);
   const stepsPerSecond = options.stepsPerSecond ?? 60;
   const soundOn = options.sound !== false;
   const signal = options.signal;
   let muted = options.sound?.muted === true;
-  const checkAbort = () => {
-    if (signal?.aborted) {
-      throw aborted(signal);
-    }
-  };
-  checkAbort();
-
-  const loaderHref =
-    options.loaderUrl === undefined ? url.href.replace(/\.wasm(?=$|[?#])/, ".mjs") : resolve(options.loaderUrl).href;
-  const [loader, compiled] = await Promise.all([
-    options.loader ?? import(loaderHref),
-    compileFrom(url.href, signal),
-  ]);
-  checkAbort();
-  if (typeof loader?.load !== "function") {
-    throw new TypeError("nish/page/game: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
-  }
-  const game = await loader.load(compiled, options.imports);
-  checkAbort();
-  for (const name of ["init", "step", "draw"]) {
-    if (typeof game[name] !== "function") {
-      throw missing(`export \`${name}\``);
-    }
-  }
-  for (const name of STORAGE) {
-    if (game.layout?.[name] === undefined) {
-      throw missing(`storage \`${name}\``);
-    }
-  }
-  const input = ringOver(game.memory, game.layout.GAME_INPUT);
-  const queue = ringOver(game.memory, game.layout.GAME_SOUNDS);
-  // A game that imports nish/host/socket has its storage: the page pumps one
-  // WebSocket for it around each step.
-  const socket = game.layout.SOCKET_CTRL === undefined ? null : attachSocket(game, options.socket);
+  const { input, queue } = rings;
   const storage = () => game.views().storage;
 
   game.init(options.seed ?? (Date.now() & 0x7fffffff));
@@ -354,7 +299,7 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
 
   /** The frame pixel under a pointer, through the presenter's letterbox. */
   const framePoint = (e) => {
-    const box = presenter.canvas.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
     const info = storage().GAME_INFO;
     const w = info[0];
     const h = info[1];
@@ -367,7 +312,7 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     return [Math.min(Math.max(fx, 0), w - 1), Math.min(Math.max(fy, 0), h - 1)];
   };
   const zoneAt = (e) => {
-    const box = presenter.canvas.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
     const u = (e.clientX - box.left) / box.width;
     const v = (e.clientY - box.top) / box.height;
     return touch.zones.find((z) => u >= z.x && u < z.x + z.width && v >= z.y && v < z.y + z.height);
@@ -462,7 +407,7 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
       return;
     }
     unlock();
-    presenter.canvas.focus?.({ preventScroll: true });
+    canvas.focus?.({ preventScroll: true });
     if (e.pointerType === "touch") {
       if (touch === null) {
         return;
@@ -478,7 +423,7 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     }
     // Captured, so a release off the canvas still reaches it.
     try {
-      presenter.canvas.setPointerCapture?.(e.pointerId);
+      canvas.setPointerCapture?.(e.pointerId);
     } catch {
       // A pointer the browser no longer tracks; its release comes as a cancel.
     }
@@ -543,7 +488,7 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     // Hidden is a blur; shown again, the game hears its focus back if the canvas kept it.
     if (globalThis.document?.visibilityState === "hidden") {
       onBlur();
-    } else if (globalThis.document?.activeElement === presenter.canvas) {
+    } else if (globalThis.document?.activeElement === canvas) {
       onFocus();
     }
   };
@@ -578,31 +523,20 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     ["blur", onBlur],
     ["focus", onFocus],
   ];
-  let bound = null;
   let observer = null;
-  const bind = (target) => {
-    if (bound !== null) {
-      for (const [type, listener] of canvasListeners) {
-        bound.removeEventListener(type, listener);
-      }
-      observer?.disconnect();
-    }
-    bound = target;
-    if (target === null) {
-      return;
-    }
+  const bind = () => {
     for (const [type, listener] of canvasListeners) {
-      target.addEventListener(type, listener);
+      canvas.addEventListener(type, listener);
     }
-    if (!target.hasAttribute?.("tabindex")) {
-      target.setAttribute?.("tabindex", "0");
+    if (!canvas.hasAttribute?.("tabindex")) {
+      canvas.setAttribute?.("tabindex", "0");
     }
-    if (target.style !== undefined && touch !== null) {
-      target.style.touchAction = "none";
+    if (canvas.style !== undefined && touch !== null) {
+      canvas.style.touchAction = "none";
     }
     if (typeof globalThis.ResizeObserver === "function") {
       observer = new globalThis.ResizeObserver(() => fit());
-      observer.observe(target);
+      observer.observe(canvas);
     }
   };
 
@@ -618,14 +552,16 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     stopped = true;
     running = false;
     loop?.stop();
-    bind(null);
+    for (const [type, listener] of canvasListeners) {
+      canvas.removeEventListener(type, listener);
+    }
     observer?.disconnect();
     ratioQuery?.removeEventListener?.("change", onRatio);
     ratioQuery = null;
     globalThis.document?.removeEventListener?.("visibilitychange", onVisibility);
     globalThis.removeEventListener?.("resize", onWindowResize);
     signal?.removeEventListener?.("abort", teardown);
-    socket?.close();
+    parts.close();
     held.clear();
     unreleased.clear();
     touches.clear();
@@ -636,7 +572,7 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     }
     presenter?.destroy();
   };
-  /** Stops the game on a throw from the module or the presenter, and reports it. */
+  /** Stops the game on a throw from the module or the presenter, or a lost GPU, and reports it. */
   const fail = (error) => {
     teardown();
     if (options.onError === undefined) {
@@ -645,25 +581,32 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     options.onError(error);
   };
 
-  presenter = await createPresenter(canvas, {
-    prefer: options.prefer,
-    onFallback: (from, to, reason, fresh) => {
-      // A fallback hands over a fresh canvas: the listeners move to it.
-      if (bound !== null && fresh !== bound) {
-        bind(fresh);
-        fit();
-        fresh.focus?.({ preventScroll: true });
+  // A GPU lost in the moment before the presenter is here ends the start
+  // instead: there is no running game yet for `fail` to stop.
+  let lost = null;
+  const opened = await createPresenter(canvas, {
+    onLost: (error) => {
+      if (presenter === null) {
+        lost = error;
+      } else {
+        fail(error);
       }
-      options.onFallback?.(from, to, reason, fresh);
     },
+  }).catch((error) => {
+    // A page that cancelled the start hears that, not that the GPU was refused.
+    throw signal?.aborted ? aborted(signal) : error;
   });
   if (signal?.aborted) {
-    presenter.destroy();
+    opened.destroy();
     throw aborted(signal);
   }
+  if (lost !== null) {
+    throw lost;
+  }
+  presenter = opened;
 
   const fit = () => {
-    const box = presenter.canvas.getBoundingClientRect();
+    const box = canvas.getBoundingClientRect();
     presenter.resize(box.width, box.height, globalThis.devicePixelRatio || 1);
     if (typeof game.resize === "function") {
       game.resize(Math.round(box.width), Math.round(box.height));
@@ -673,13 +616,13 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
   let steps = 0;
   try {
     running = true;
-    bind(presenter.canvas);
+    bind();
     globalThis.document?.addEventListener?.("visibilitychange", onVisibility);
     globalThis.addEventListener?.("resize", onWindowResize);
     signal?.addEventListener?.("abort", teardown);
     watchRatio();
     fit();
-    presenter.canvas.focus?.({ preventScroll: true });
+    canvas.focus?.({ preventScroll: true });
 
     loop = runFixedStep({
       stepsPerSecond,
@@ -692,10 +635,10 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
             pendingMove = null;
             push(EVENT_MOUSE, MOUSE_NONE, 0, mods, ACTION_MOVE, x, y);
           }
-          socket?.beforeStep();
+          parts.beforeStep();
           game.step((steps * 1000) / stepsPerSecond);
           steps++;
-          socket?.afterStep();
+          parts.afterStep();
           while (queue.size() > 0) {
             play(queue.shift());
           }
@@ -743,4 +686,74 @@ export const startGame = async (canvas, wasmUrl, options = {}) => {
     },
     stop: teardown,
   };
+};
+
+/**
+ * Loads a game built over `nish/host/game` and runs it on `canvas`.
+ *
+ * The module at `wasmUrl` is compiled with `WebAssembly.compileStreaming` and
+ * instantiated by its generated loader: `options.loader`, the module at
+ * `options.loaderUrl`, or the `.mjs` beside the `.wasm` (`game.wasm` →
+ * `game.mjs`). It must export
+ * `init(seed)`, `step(nowMs)` and `draw(alpha, frameMs)` and keep
+ * `nish/host/game`'s storage; `sound(id)` and `resize(width, height)` are
+ * optional. `init` runs once; `sound` runs for ids 0, 1, ... until it answers
+ * 0, and each answer's samples become an `AudioBuffer`; then `step` runs
+ * `stepsPerSecond` times a second and `draw` once per display frame, after
+ * which `GAME_FRAME` is presented in place at `GAME_INFO`'s width and height.
+ * A throw from the module (a panic) or from presenting its frame stops the
+ * game, as `stop()` does, and reaches `options.onError`; so does a GPU lost
+ * while the game runs.
+ *
+ * @param canvas - the canvas to draw on
+ * @param wasmUrl - the module's URL, read against the page's base URL
+ * @param options - the seed, the keys and touch zones the game reads, the sound, the loader
+ * @returns the running game, once the module is loaded and its first frame is scheduled; where the browser offers
+ *   no WebGPU it rejects with the error `createPresenter` does, whose `reason` `showGfxHelp` takes
+ */
+export const startGame = async (canvas, wasmUrl, options = {}) => {
+  const url = resolve(wasmUrl);
+  validate(url, options);
+  const signal = options.signal;
+  const checkAbort = () => {
+    if (signal?.aborted) {
+      throw aborted(signal);
+    }
+  };
+  checkAbort();
+
+  const loaderHref =
+    options.loaderUrl === undefined ? url.href.replace(/\.wasm(?=$|[?#])/, ".mjs") : resolve(options.loaderUrl).href;
+  const [loader, compiled] = await Promise.all([
+    options.loader ?? import(loaderHref),
+    compileFrom(url.href, signal),
+  ]);
+  checkAbort();
+  if (typeof loader?.load !== "function") {
+    throw new TypeError("nish/page/game: the loader has no load(source) export; pass the module's generated .mjs as options.loader");
+  }
+  const game = await loader.load(compiled, options.imports);
+  checkAbort();
+  for (const name of ["init", "step", "draw"]) {
+    if (typeof game[name] !== "function") {
+      throw missing(`export \`${name}\``);
+    }
+  }
+  for (const name of STORAGE) {
+    if (game.layout?.[name] === undefined) {
+      throw missing(`storage \`${name}\``);
+    }
+  }
+  const rings = {
+    input: ringOver(game.memory, game.layout.GAME_INPUT),
+    queue: ringOver(game.memory, game.layout.GAME_SOUNDS),
+  };
+  const parts = await loadParts(game, options);
+  try {
+    checkAbort();
+    return await runGame(canvas, game, rings, parts, options);
+  } catch (e) {
+    parts.close();
+    throw e;
+  }
 };

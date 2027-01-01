@@ -10,10 +10,9 @@
 //   scene   the sky, the floor, the blocks and walls (one instanced draw),
 //           the runners (one), the trails (one), into HDR at the window's
 //           size with depth
-//   down    five 13-tap downsamples, to a half, a quarter, ... a 32nd of the
-//           window; the first keeps only what is brighter than THRESHOLD
-//   up      four tent upsamples, each added to the level above
-//   final   the HDR scene plus the bloom, through the ACES curve, sRGB
+//   bloom   nish/gfx/bloom's nine draws, from a half of the window down to a
+//           32nd and back; it takes only what is brighter than THRESHOLD
+//   final   the HDR scene plus the bloom, through the filmic curve, sRGB
 //           encoded once: by the scene target when its format is sRGB, by
 //           the shader when it is not
 //
@@ -29,6 +28,7 @@
 // row and the frame's uniform. Every buffer, target and shader is made in
 // `trailsDrawSetup`; a frame makes none.
 import { GFX_DEVICE_PAD, GFX_DEVICE_TOUCH } from "nish/gfx/actions"
+import { gfxBloom, gfxBloomSetup } from "nish/gfx/bloom"
 import { mat4LookAt, mat4Multiply, mat4Perspective } from "nish/gfx/mat4"
 import {
   GFX_BLEND_ADD,
@@ -40,7 +40,6 @@ import {
   GFX_FORMAT_RGBA8_SRGB,
   GFX_FORMAT_SCENE,
   GFX_LOAD_CLEAR,
-  GFX_LOAD_KEEP,
   GFX_PASS_STATE,
   GFX_TARGET_SCENE,
   gfxBind,
@@ -54,11 +53,11 @@ import {
   gfxStorage,
   gfxStorageBind,
   gfxStorageWrite,
-  gfxTargetScaled,
   gfxTargetScaledDepth,
   gfxUniform,
 } from "nish/gfx/pass"
 import { Sprite, SpriteBatch } from "nish/gfx/sprite"
+import { WGSL_SRGB, WGSL_TONE } from "nish/gfx/wgsl"
 import {
   CAM,
   CAM_PREV,
@@ -140,19 +139,16 @@ const FONT_UNKNOWN: i32 = 63
 
 // IDS: what setup made, -1 before it.
 const ID_HDR: i32 = 0
-const ID_BLOOM: i32 = 1 // and the four after it
-const ID_SKY: i32 = 6
-const ID_FLOOR: i32 = 7
-const ID_BOXES: i32 = 8
-const ID_RUNNERS: i32 = 9
-const ID_TRAILS: i32 = 10
-const ID_DOWN: i32 = 11
-const ID_UP: i32 = 12
-const ID_FINAL: i32 = 13
-const ID_INSTANCES: i32 = 14
-const ID_SEGMENTS: i32 = 15
-const ID_FONT: i32 = 16
-const IDS = new Int32Array(17)
+const ID_SKY: i32 = 1
+const ID_FLOOR: i32 = 2
+const ID_BOXES: i32 = 3
+const ID_RUNNERS: i32 = 4
+const ID_TRAILS: i32 = 5
+const ID_FINAL: i32 = 6
+const ID_INSTANCES: i32 = 7
+const ID_SEGMENTS: i32 = 8
+const ID_FONT: i32 = 9
+const IDS = new Int32Array(10)
 
 // DRAW: [EPOCH_SENT] the round whose blocks the instance buffer holds,
 // [GREY_ON] 1 while the scene is the flat grey, then the last frame's counts.
@@ -470,65 +466,11 @@ struct Out {
 }
 `
 
-// A full-screen triangle with its texture coordinate, for the bloom's passes.
-const SCREEN: string = `
-@group(0) @binding(4) var<uniform> u: array<vec4<f32>, 8>;
-@group(0) @binding(0) var linear: sampler;
-@group(0) @binding(1) var src: texture_2d<f32>;
-struct Out {
-  @builtin(position) pos: vec4<f32>,
-  @location(0) uv: vec2<f32>,
-};
-@vertex fn vs(@builtin(vertex_index) i: u32) -> Out {
-  let x = f32((i << 1u) & 2u);
-  let y = f32(i & 2u);
-  var out: Out;
-  out.pos = vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
-  out.uv = vec2<f32>(x, y);
-  return out;
-}
-fn tap(uv: vec2<f32>) -> vec3<f32> {
-  return textureSampleLevel(src, linear, uv, 0.0).rgb;
-}
-`
-
-// A downsample to half the size: 13 taps, a centre box of four and four
-// boxes round it, so a bright pixel never flickers between the levels. What
-// is left after u[5].w of luminance is taken off: the threshold on the first
-// level, 0 on the rest.
-const DOWN: string = `
-@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
-  let t = 1.0 / vec2<f32>(textureDimensions(src));
-  let uv = in.uv;
-  var c = tap(uv) * 0.125;
-  c += (tap(uv + t * vec2<f32>(-1.0, -1.0)) + tap(uv + t * vec2<f32>(1.0, -1.0))
-    + tap(uv + t * vec2<f32>(-1.0, 1.0)) + tap(uv + t * vec2<f32>(1.0, 1.0))) * 0.125;
-  c += (tap(uv + t * vec2<f32>(-2.0, -2.0)) + tap(uv + t * vec2<f32>(2.0, -2.0))
-    + tap(uv + t * vec2<f32>(-2.0, 2.0)) + tap(uv + t * vec2<f32>(2.0, 2.0))) * 0.03125;
-  c += (tap(uv + t * vec2<f32>(0.0, -2.0)) + tap(uv + t * vec2<f32>(-2.0, 0.0))
-    + tap(uv + t * vec2<f32>(2.0, 0.0)) + tap(uv + t * vec2<f32>(0.0, 2.0))) * 0.0625;
-  let luma = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
-  return vec4<f32>(c * max(luma - u[5].w, 0.0) / max(luma, 0.0001), 1.0);
-}
-`
-
-// An upsample: a 3 by 3 tent of the level below, added to this one.
-const UP: string = `
-@fragment fn fs(in: Out) -> @location(0) vec4<f32> {
-  let t = 1.0 / vec2<f32>(textureDimensions(src));
-  let uv = in.uv;
-  var c = tap(uv) * 0.25;
-  c += (tap(uv + t * vec2<f32>(-1.0, 0.0)) + tap(uv + t * vec2<f32>(1.0, 0.0))
-    + tap(uv + t * vec2<f32>(0.0, -1.0)) + tap(uv + t * vec2<f32>(0.0, 1.0))) * 0.125;
-  c += (tap(uv + t * vec2<f32>(-1.0, -1.0)) + tap(uv + t * vec2<f32>(1.0, -1.0))
-    + tap(uv + t * vec2<f32>(-1.0, 1.0)) + tap(uv + t * vec2<f32>(1.0, 1.0))) * 0.0625;
-  return vec4<f32>(c, 1.0);
-}
-`
-
-// The final pass: the HDR scene and the bloom's top level, summed, with the
-// crash's flash, through the ACES curve (Narkowicz's fit), then `encode`.
-const FINAL: string = `
+// The final pass: the HDR scene and the bloom's glow, summed, with the
+// crash's flash, through the filmic curve, then `encode`.
+const FINAL: string =
+  WGSL_TONE +
+  `
 @group(0) @binding(4) var<uniform> u: array<vec4<f32>, 8>;
 @group(0) @binding(0) var linear: sampler;
 @group(0) @binding(1) var scene: texture_2d<f32>;
@@ -538,15 +480,12 @@ const FINAL: string = `
   let y = f32(i & 2u);
   return vec4<f32>(x * 2.0 - 1.0, 1.0 - y * 2.0, 0.0, 1.0);
 }
-fn aces(x: vec3<f32>) -> vec3<f32> {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
-}
 @fragment fn fs(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
   let uv = p.xy / u[7].xy;
   var c = textureSampleLevel(scene, linear, uv, 0.0).rgb;
   c += textureSampleLevel(bloom, linear, uv, 0.0).rgb * 0.16;
   c += vec3<f32>(0.5, 0.55, 0.7) * u[5].z * 0.35;
-  return vec4<f32>(encode(aces(c)), 1.0);
+  return vec4<f32>(encode(gfxToneAces(c)), 1.0);
 }
 `
 
@@ -558,11 +497,11 @@ fn encode(c: vec3<f32>) -> vec3<f32> {
 `
 
 // `encode` for a scene target that stores what it is given: the sRGB curve, here.
-const ENCODE_HERE: string = `
+const ENCODE_HERE: string =
+  WGSL_SRGB +
+  `
 fn encode(c: vec3<f32>) -> vec3<f32> {
-  let low = c * 12.92;
-  let high = 1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055;
-  return select(high, low, c <= vec3<f32>(0.0031308));
+  return gfxToSrgb(c);
 }
 `
 
@@ -586,11 +525,7 @@ const id = (at: i32): i32 => (at >= 0 && at < IDS.length ? IDS[at] : -1)
 export const trailsDrawSetup = (font: i32): void => {
   keep(ID_FONT, font)
   keep(ID_HDR, gfxTargetScaledDepth(1, GFX_FORMAT_RGBA16F))
-  keep(ID_BLOOM, gfxTargetScaled(2, GFX_FORMAT_RGBA16F))
-  keep(ID_BLOOM + 1, gfxTargetScaled(4, GFX_FORMAT_RGBA16F))
-  keep(ID_BLOOM + 2, gfxTargetScaled(8, GFX_FORMAT_RGBA16F))
-  keep(ID_BLOOM + 3, gfxTargetScaled(16, GFX_FORMAT_RGBA16F))
-  keep(ID_BLOOM + 4, gfxTargetScaled(32, GFX_FORMAT_RGBA16F))
+  gfxBloomSetup(LEVELS)
   keep(ID_SKY, gfxShaderDepth(COMMON + SKY, GFX_FORMAT_RGBA16F, GFX_BLEND_NONE, GFX_DEPTH_OFF))
   keep(ID_FLOOR, gfxShaderDepth(COMMON + FLOOR, GFX_FORMAT_RGBA16F, GFX_BLEND_NONE, GFX_DEPTH_TEST_WRITE))
   keep(
@@ -602,8 +537,6 @@ export const trailsDrawSetup = (font: i32): void => {
     gfxShaderDepth(COMMON + RUNNERS_WGSL, GFX_FORMAT_RGBA16F, GFX_BLEND_NONE, GFX_DEPTH_TEST_WRITE)
   )
   keep(ID_TRAILS, gfxShaderDepth(COMMON + TRAILS_WGSL, GFX_FORMAT_RGBA16F, GFX_BLEND_ADD, GFX_DEPTH_TEST))
-  keep(ID_DOWN, gfxShaderBlend(SCREEN + DOWN, GFX_FORMAT_RGBA16F, GFX_BLEND_NONE))
-  keep(ID_UP, gfxShaderBlend(SCREEN + UP, GFX_FORMAT_RGBA16F, GFX_BLEND_ADD))
   // sRGB is encoded once: by the scene target when its format does it, here when not.
   const encoded: boolean =
     SCENE_FORMAT_AT < GFX_PASS_STATE.length &&
@@ -782,8 +715,8 @@ const send = (a: f64): void => {
 }
 
 // Sets the frame's uniform: the view-projection in floats 0 to 15, the
-// camera's place and the time in 16 to 19, the round, the fog, the flash and
-// the threshold in 20 to 23, each runner's crash step in 24 to 27, then the
+// camera's place and the time in 16 to 19, the round, the fog, the flash
+// in 20 to 22, each runner's crash step in 24 to 27, then the
 // camera's pitch and the tangent of half its field of view in 30 and 31.
 // Floats 28 and 29, the pass's size, are set by trailsScene in the scene
 // pass and again before the final one.
@@ -820,7 +753,6 @@ const uniforms = (a: f64, width: f64, height: f64): void => {
   gfxUniform(20, EPOCH[0])
   gfxUniform(21, FOG)
   gfxUniform(22, RUN[RUN_FLASH] > 0.0 ? Math.max(1.0 - (time - RUN[RUN_FLASH]) / FLASH_STEPS, 0.0) : 0.0)
-  gfxUniform(23, THRESHOLD)
   for (let r: i32 = 0; r < TRAILS_RUNNERS; r++) {
     const from: i32 = r * RUNNER_WORDS
     if (from + R_DEAD < RUNNERS.length) {
@@ -847,7 +779,6 @@ export const trailsScene = (alpha: f64, fixed: boolean, width: f64, height: f64)
   const hdr: i32 = id(ID_HDR)
   if (DRAW[D_GREY_ON] === 1.0) {
     gfxPass(hdr, GFX_LOAD_CLEAR, GREY, GREY, GREY, 1.0)
-    gfxUniform(23, THRESHOLD)
   } else {
     gfxPass(hdr, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
     uniforms(a, width, height)
@@ -861,25 +792,10 @@ export const trailsScene = (alpha: f64, fixed: boolean, width: f64, height: f64)
     gfxStorageBind(id(ID_SEGMENTS))
     gfxDrawInstanced(id(ID_TRAILS), 36, TRAIL_ROWS)
   }
-  // Down: each level from the one above, the first from the scene and past the threshold.
-  let from: i32 = hdr
-  for (let i: i32 = 0; i < LEVELS; i++) {
-    const level: i32 = id(ID_BLOOM + i)
-    gfxPass(level, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
-    gfxBind(1, from)
-    gfxDraw(id(ID_DOWN), 3)
-    gfxUniform(23, 0.0)
-    from = level
-  }
-  // Up: each level added to the one above it.
-  for (let i: i32 = LEVELS - 1; i > 0; i--) {
-    gfxPass(id(ID_BLOOM + i - 1), GFX_LOAD_KEEP, 0.0, 0.0, 0.0, 1.0)
-    gfxBind(1, id(ID_BLOOM + i))
-    gfxDraw(id(ID_UP), 3)
-  }
+  const glow: i32 = gfxBloom(hdr, THRESHOLD)
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   gfxBind(1, hdr)
-  gfxBind(2, id(ID_BLOOM))
+  gfxBind(2, glow)
   gfxUniform(28, toF64(gfxPassWidth()))
   gfxUniform(29, toF64(gfxPassHeight()))
   gfxDraw(id(ID_FINAL), 3)

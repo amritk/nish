@@ -1,0 +1,1 @@
+schema: refused/multiple-of-integer-step.json: #/properties/a/multipleOf: the integer multiples of 1.23456789012345678901234567890123456789 are those of an integer past the digits nish schema reads

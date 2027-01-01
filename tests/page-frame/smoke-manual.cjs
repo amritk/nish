@@ -4,14 +4,13 @@
 //   node tests/page-frame/smoke-manual.cjs
 //
 // It needs Playwright and a Chromium it can launch (it installs neither). It
-// presents an 8x4 test pattern on a 64x48 canvas once per tier (WebGPU when
-// the browser offers it, WebGL 2 with `navigator.gpu` hidden, Canvas 2D with
-// both GPU contexts refused), reads the canvas back, and prints the pixels it
-// expected and found at the centre of each pattern cell, plus the letterbox,
-// read from a screenshot of the canvas. A WebGPU whose queue never completes
-// work (some headless builds) is reported, its pixels not checked, and a
-// browser with no WebGPU at all has that run reported as skipped.
-// A last run loses the WebGL 2 context and checks the fall to Canvas 2D.
+// presents an 8x4 test pattern on a 64x48 canvas, reads the frame WebGPU drew
+// back from the texture of offscreen.mjs, and prints the pixels it expected
+// and found at the centre of each pattern cell, plus the letterbox. What it
+// does not see is the browser putting that texture on the screen. The run then
+// destroys its device, checks that `onLost` hears of it, and starts again on the
+// same canvas. A second run hides `navigator.gpu` and checks that the start is
+// refused with a reason.
 
 const http = require("node:http");
 const fs = require("node:fs");
@@ -35,82 +34,54 @@ const colours = [
 ];
 const pixels = Int32Array.from(colours);
 
-// The pixels come from a screenshot of the canvas, decoded here: what was
-// composited on screen, whichever tier drew it.
-window.decode = async (base64) => {
-  const blob = await (await fetch("data:image/png;base64," + base64)).blob();
-  const bitmap = await createImageBitmap(blob);
-  const copy = document.createElement("canvas");
-  copy.width = bitmap.width;
-  copy.height = bitmap.height;
-  const ctx = copy.getContext("2d");
-  ctx.drawImage(bitmap, 0, 0);
-  const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
-  const at = (x, y) => (y * bitmap.width + x) * 4;
+// The pixels of the last frame: what WebGPU drew.
+window.read = async () => {
+  const data = Uint8Array.from(atob(await globalThis.picture()), (c) => c.charCodeAt(0));
+  const blueFirst = navigator.gpu.getPreferredCanvasFormat().startsWith("bgra");
+  const at = (x, y) => {
+    const [a, g, b] = data.subarray(y * 256 + x * 4);
+    return blueFirst ? (b << 16) | (g << 8) | a : (a << 16) | (g << 8) | b;
+  };
   // 64x48 holding 8x4 at scale 8: 64x32, with 8 rows of black above and below.
   const cells = [];
   for (let y = 0; y < 4; y++) {
     for (let x = 0; x < 8; x++) {
-      const i = at(x * 8 + 4, 8 + y * 8 + 4);
-      cells.push((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+      cells.push(at(x * 8 + 4, 8 + y * 8 + 4));
     }
   }
-  const border = [at(0, 0), at(30, 3), at(63, 47)].map((i) => [data[i], data[i + 1], data[i + 2], data[i + 3]]);
-  return { size: bitmap.width + "x" + bitmap.height, cells, border };
+  return { cells, border: [at(0, 0), at(30, 3), at(63, 47)] };
 };
+
+// The presenter's own device, kept so a run can lose it.
+let device = null;
+if (navigator.gpu) {
+  const requestDevice = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (descriptor) {
+    device = await requestDevice.call(this, descriptor);
+    return device;
+  };
+}
 
 let presenter = null;
-const falls = [];
+const losses = [];
 
-// Whether this browser's WebGPU finishes queued work at all: some headless
-// builds hand out a device whose queue never completes, and then no pixel
-// WebGPU draws can be read. Answers null when it does, else why not.
-window.gpuQueueBroken = async () => {
-  if (!navigator.gpu) {
-    return null;
-  }
+window.start = async () => {
   try {
-    const adapter = await navigator.gpu.requestAdapter();
-    const device = await adapter.requestDevice();
-    const context = document.createElement("canvas").getContext("webgpu");
-    context.configure({ device, format: navigator.gpu.getPreferredCanvasFormat(), alphaMode: "opaque" });
-    const encoder = device.createCommandEncoder();
-    encoder
-      .beginRenderPass({
-        colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store" }],
-      })
-      .end();
-    device.queue.submit([encoder.finish()]);
-    await device.queue.onSubmittedWorkDone();
-    device.destroy();
-    return null;
+    presenter = await createPresenter(document.getElementById("screen"), {
+      onLost: (error) => losses.push(error.message),
+    });
   } catch (error) {
-    return String(error && error.message ? error.message : error);
+    return { refused: { code: error.code, reason: error.reason, message: error.message } };
   }
-};
-
-window.start = async (prefer) => {
-  presenter = await createPresenter(document.getElementById("screen"), {
-    prefer,
-    onFallback: (from, to, reason) => falls.push(from + " -> " + to + ": " + reason),
-  });
   presenter.present(pixels, 8, 4);
-  return {
-    backend: presenter.backend,
-    attempts: presenter.attempts.map((a) => a.backend + ": " + a.reason),
-    expected: colours,
-  };
+  return { expected: colours };
 };
 
-window.loseWebGl = async () => {
-  presenter.canvas.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext();
+window.loseDevice = async () => {
+  device.destroy();
   await new Promise((r) => setTimeout(r, 50));
   presenter.present(pixels, 8, 4);
-  return {
-    backend: presenter.backend,
-    falls: falls.slice(),
-    canvasKept: presenter.canvas.id === "screen" && presenter.canvas.className === "frame",
-  };
+  return losses.slice();
 };
 
 window.runLoop = async () => {
@@ -127,28 +98,22 @@ window.runLoop = async () => {
   await new Promise((r) => setTimeout(r, 1500));
   loop.stop();
   const result = { renders, steps, refreshHz: Math.round(loop.refreshHz), fps: Math.round(loop.fps) };
-  presenter.destroy();
   return result;
 };
 window.ready = true;
 </script></body></html>`;
 
 const HIDE_GPU = `Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined });`;
-const REFUSE_GPU_CONTEXTS = `${HIDE_GPU}
-const getContext = HTMLCanvasElement.prototype.getContext;
-HTMLCanvasElement.prototype.getContext = function (type, options) {
-  return type === "webgpu" || type === "webgl2" ? null : getContext.call(this, type, options);
-};`;
-
-const runs = [
-  { name: "WebGPU", init: "", prefer: "webgpu", needs: "webgpu" },
-  { name: "navigator.gpu hidden (WebGL 2, then its context lost)", init: HIDE_GPU, prefer: "webgpu" },
-  { name: "both GPU contexts refused (Canvas 2D)", init: REFUSE_GPU_CONTEXTS, prefer: "webgpu" },
-];
 
 const hex = (n) => n.toString(16).padStart(6, "0");
 
 const main = async () => {
+  const { WEBGPU_FLAGS } = await import("../gfx/chromium.js");
+  const { offscreenCanvas } = await import("./offscreen.mjs");
+  const runs = [
+    { name: "WebGPU", init: offscreenCanvas, hidden: false },
+    { name: "navigator.gpu hidden", init: HIDE_GPU, hidden: true },
+  ];
   const server = http.createServer((req, res) => {
     if (req.url === "/") {
       res.writeHead(200, { "content-type": "text/html" });
@@ -165,65 +130,43 @@ const main = async () => {
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({
-    args: ["--enable-unsafe-webgpu", "--use-angle=swiftshader", "--enable-features=Vulkan", "--enable-unsafe-swiftshader"],
-  });
+  const browser = await chromium.launch({ args: WEBGPU_FLAGS });
   let failed = false;
   for (const run of runs) {
     const page = await browser.newPage();
     const logs = [];
     page.on("console", (m) => logs.push(m.text()));
     page.on("pageerror", (e) => logs.push(String(e)));
-    if (run.init !== "") {
-      await page.addInitScript(run.init);
-    }
+    await page.addInitScript(run.init);
     await page.goto(url);
     await page.waitForFunction(() => window.ready === true);
-    const broken = await page.evaluate(() => window.gpuQueueBroken());
-    const started = await page.evaluate((prefer) => window.start(prefer), run.prefer);
-    // A browser without the tier this run is for has nothing of it to check:
-    // the tier it fell to is the other runs' to check.
-    if (run.needs !== undefined && started.backend !== run.needs) {
-      console.log(`## ${run.name}`);
-      console.log(`skipped: no ${run.name} in this browser (it presented with ${started.backend})`);
-      console.log(`attempts: ${started.attempts.join(" | ")}`);
+    const started = await page.evaluate(() => window.start());
+    console.log(`## ${run.name}`);
+    if (started.refused !== undefined) {
+      const { code, reason, message } = started.refused;
+      console.log(`refused: ${code}, ${reason}: ${message}`);
+      failed = failed || code !== "no-adapter" || reason === undefined || (run.hidden && reason !== "no-webgpu");
       console.log("");
       await page.close();
       continue;
     }
-    const read = async () => {
-      // Two animation frames, so the frame presented is the one composited.
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-      const png = await page.locator("#screen").screenshot();
-      return page.evaluate((b64) => window.decode(b64), png.toString("base64"));
-    };
-    const shot = await read();
+    failed = failed || run.hidden;
+    const shot = await page.evaluate(() => window.read());
     const mismatched = shot.cells.filter((c, i) => c !== started.expected[i]).length;
-    const borderBlack = shot.border.every((p) => p[0] === 0 && p[1] === 0 && p[2] === 0 && p[3] === 255);
-    console.log(`## ${run.name}`);
-    console.log(`backend: ${started.backend}`);
-    console.log(`attempts: ${started.attempts.length === 0 ? "(none)" : started.attempts.join(" | ")}`);
-    console.log(`screenshot ${shot.size}: ${32 - mismatched}/32 cells match; letterbox black: ${borderBlack}`);
+    const borderBlack = shot.border.every((p) => p === 0);
+    console.log(`frame: ${32 - mismatched}/32 cells match; letterbox black: ${borderBlack}`);
     console.log(`  expected ${started.expected.map(hex).join(" ")}`);
     console.log(`  read     ${shot.cells.map(hex).join(" ")}`);
-    if (started.backend === "webgpu" && broken !== null) {
-      console.log(`  not checked: this browser's WebGPU queue never completes work (${broken})`);
-    } else {
-      failed = failed || mismatched !== 0 || !borderBlack;
-    }
-    if (started.backend === "webgl2") {
-      const lost = await page.evaluate(() => window.loseWebGl());
-      const after = await read();
-      const lossMismatched = after.cells.filter((c, i) => c !== started.expected[i]).length;
-      console.log(
-        `after loseContext(): backend ${lost.backend}, ${32 - lossMismatched}/32 cells match, ` +
-          `fresh canvas keeps id and class: ${lost.canvasKept}`
-      );
-      console.log(`  onFallback: ${lost.falls.join(" | ")}`);
-      failed = failed || lossMismatched !== 0 || lost.backend !== "canvas2d" || !lost.canvasKept;
-    }
+    failed = failed || mismatched !== 0 || !borderBlack;
     const loop = await page.evaluate(() => window.runLoop());
     console.log(`loop over 1.5 s: ${loop.renders} renders, ${loop.steps} steps, refreshHz ${loop.refreshHz}, fps ${loop.fps}`);
+    const lost = await page.evaluate(() => window.loseDevice());
+    console.log(`after the device is destroyed, onLost: ${lost.join(" | ")}`);
+    failed = failed || lost.length !== 1;
+    await page.evaluate(() => window.start());
+    const again = (await page.evaluate(() => window.read())).cells.filter((c, i) => c === started.expected[i]).length;
+    console.log(`started again on the same canvas: ${again}/32 cells match`);
+    failed = failed || again !== 32;
     if (logs.length > 0) {
       console.log(`console: ${logs.join(" | ")}`);
     }

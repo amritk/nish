@@ -1,0 +1,13 @@
+# An absent key is written with its initial value: the schema's `default`, but for
+# `changedFilePatterns` (schema.warn) and `prereleaseTemplate`, which has none.
+valid {} => {"baseBranch":"main","changedFilePatterns":[],"ignore":[],"stagedPublishing":false,"bumpVersionsWithWorkspaceProtocolOnly":false,"snapshot":{"useCalculatedVersion":false,"prereleaseTemplate":"a"},"___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH":{"onlyUpdatePeerDependentsWhenOutOfRange":false}}
+valid {"baseBranch":"next","ignore":["@scope/docs","example-*"],"stagedPublishing":true} => {"baseBranch":"next","changedFilePatterns":[],"ignore":["@scope/docs","example-*"],"stagedPublishing":true,"bumpVersionsWithWorkspaceProtocolOnly":false,"snapshot":{"useCalculatedVersion":false,"prereleaseTemplate":"a"},"___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH":{"onlyUpdatePeerDependentsWhenOutOfRange":false}}
+valid {"snapshot":{"useCalculatedVersion":true,"prereleaseTemplate":"{tag}-{commit}"}} => {"baseBranch":"main","changedFilePatterns":[],"ignore":[],"stagedPublishing":false,"bumpVersionsWithWorkspaceProtocolOnly":false,"snapshot":{"useCalculatedVersion":true,"prereleaseTemplate":"{tag}-{commit}"},"___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH":{"onlyUpdatePeerDependentsWhenOutOfRange":false}}
+# The schema says nothing of other keys, so one is stepped over, and so is an omitted one of any value.
+valid {"$schema":"https://unpkg.com/@changesets/config/schema.json","access":7} => {"baseBranch":"main","changedFilePatterns":[],"ignore":[],"stagedPublishing":false,"bumpVersionsWithWorkspaceProtocolOnly":false,"snapshot":{"useCalculatedVersion":false,"prereleaseTemplate":"a"},"___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH":{"onlyUpdatePeerDependentsWhenOutOfRange":false}}
+minLength 34 {"snapshot":{"prereleaseTemplate":""}}
+type 14 {"baseBranch":7}
+type 15 {"ignore":["a",false]}
+type 20 {"stagedPublishing":"yes"}
+type 12 {"snapshot":[]}
+type 95 {"___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH":{"onlyUpdatePeerDependentsWhenOutOfRange":0}}

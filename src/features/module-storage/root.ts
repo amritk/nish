@@ -73,7 +73,7 @@ const holdsPointer = (emitter: Emitter, type: i32): boolean => {
 
 /** The struct `type` names, from the module's scope. */
 const rootStructOf = (emitter: Emitter, type: i32): StructInfo => {
-  const info = emitter.program.struct(emitter.table.nameOf(type))
+  const info = emitter.program.structByType(type)
   if (info !== null) {
     return info
   }

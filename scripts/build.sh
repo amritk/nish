@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build an Nish .ll module (plus optional C sources) into a native binary.
 #
-#   scripts/build.sh <module.ll> [more .ll/.c files...] -o <out> [--profile debug|speed|size|wasm|wasm-host|wasi|napi]
+#   scripts/build.sh <module.ll> [more .ll/.c files...] -o <out> [--profile debug|speed|size|wasm|wasm-host|wasi|napi] [--lib static|shared]
 #
 # The C runtime is eighteen translation units and is named as one: an input
 # <dir>/runtime.c also compiles <dir>/runtime-text.c, the strings and the digits
@@ -25,7 +25,8 @@
 # <dir>/runtime-shm.c, the shared-memory regions of `nish/sync/shm`, and
 # <dir>/runtime-region.c, the arenas a program makes and frees one at a time, and,
 # only for a program whose IR declares one of its functions,
-# <dir>/runtime-async.c, the executor `spawn` and `nish:async`'s waits park tasks on. Each of those
+# <dir>/runtime-async.c, the executor `spawn` and `nish:async`'s waits park tasks on, and
+# <dir>/runtime-keychain.c, the macOS trust settings of `nish/crypto/pki-roots`. Each of those
 # files says why they are compiled and measured apart.
 #
 # Profiles:
@@ -34,14 +35,18 @@
 #          lld, LTO code generation runs on every core.
 #   size   -Oz + LTO + section GC + strip + no unwind tables. Rust
 #          `opt-level="z"`, `panic="abort"`, `strip=true` equivalent.
-#   wasm   wasm32 freestanding module exporting every non-internal function;
+#   wasm   wasm32 freestanding module exporting every non-internal function
+#          (when the program asks its host for the hash key of a Map or Set,
+#          the runtime's are the five that wasm-host exports);
 #          load it from Node. Add runtime/runtime-wasm.c to the inputs when a
 #          function uses arrays (the arena and the array cold paths, no libc);
 #          strings and I/O still need a WASI runtime and are not available.
 #   wasm-host  the wasm profile's module for a page (WP50 stage 1): the same
 #          inputs, linked with an explicit export list instead of exporting
-#          everything -- the program's exported functions, `memory`, and,
-#          when runtime-wasm.c is linked, the arena entry points the
+#          everything -- the program's own exported functions, never those of
+#          a package or `nish/` module it imports, `memory`, and,
+#          when runtime-wasm.c is linked or an input carries a
+#          `; nish.arena` line, the arena entry points the
 #          `--emit-dts` loader calls (nish_arena_mark, nish_arena_release,
 #          nish_alloc_array, nish_reset_arena, nish_free_arena). The stack is
 #          a fixed 64 KiB (-z stack-size=65536). Runs `wasm-opt -Oz
@@ -50,7 +55,7 @@
 #          it ran. NISH_WASM_OPT=0
 #          links without it even when it is installed (clang's own wasm-opt
 #          call too): the module a machine without binaryen builds, which
-#          the size guard measures. Two flags take this profile alone, and
+#          the size guard measures. Three flags take this profile alone, and
 #          any other refuses them with exit 2:
 #            --memory <MiB>       memory fixed at <MiB> MiB (1 to 4096), the
 #                                 initial size and the maximum both, so it
@@ -60,6 +65,19 @@
 #                                 default) the memory starts at what the
 #                                 module needs and grows on demand, as under
 #                                 the wasm profile.
+#            --memories 1|2       the module's memories (WP59). 2 keeps the
+#                                 arena in memory 0, which the page never
+#                                 sees, and exports memory 1 as `memory`; 1
+#                                 is the one exported memory, for Safari.
+#                                 Without it, NISH_WASM_MEMORIES; with
+#                                 neither, 2 under wasm-host without
+#                                 --threads and 1 otherwise, as nish
+#                                 compiles a wasm32 module by default.
+#                                 Compile with the same count.
+#            --exchange <MiB>     the exchange area of memory 1 (1 to 4095,
+#                                 default 1 MiB): the page's window that
+#                                 strings, arrays and results cross through.
+#                                 Takes a two-memory link alone (WP59).
 #            --inline <file.mjs>  also write <file.mjs>, an ES module whose
 #                                 `export const bytes = new Uint8Array([...])`
 #                                 holds the .wasm's bytes, so a page loads the
@@ -87,6 +105,21 @@
 # The instrumented link needs the compiler-rt profile runtime (Ubuntu:
 # libclang-rt-<ver>-dev; it ships with Apple clang and Homebrew llvm).
 # docs/wp9-optimisation.md reports what PGO buys on the benchmark suite.
+#
+# Library (WP99 S14): `--lib static` writes <out> as an archive (.a) and `--lib
+# shared` as a shared object (.so, or a .dylib on macOS), for a C program to
+# link. Every input is compiled to native position-independent code, joined
+# into one object, and every symbol is made local except the program's exports
+# and the nish_* names runtime/nish.h declares, so nothing else of the runtime,
+# a package or a --link-source file can clash with the host's own names.
+#   --lib-exports <file>   the exports, one symbol a line; `nish --link --lib`
+#                          writes it. Without it, every external function of
+#                          the .ll inputs is an export.
+# Native speed, size and debug profiles only, not Windows, with runtime.c among
+# the inputs. There is no LTO: the host's linker need not be LLVM's. A static
+# library's host links -lm, -pthread, each --link-lib and, for a C++
+# --link-source, the C++ standard library itself
+# (docs/guide/using-nish/building-a-library.md).
 #
 # Threads (WP20 T0): `--threads` compiles every input with -DNISH_THREADS, which
 # makes the arena and the RNG seed in runtime/runtime.c thread-local. Pass it
@@ -138,7 +171,8 @@
 #                   own), instead of -Oz without LTO; wasm-host's wasm-opt
 #                   pass runs at -O2. Larger and faster
 #                   (bench/wasm-host-json/run.mjs times both and prints the
-#                   sizes). SQLite, under wasi,
+#                   sizes). A page's own C takes LTO too, so a short
+#                   function inlines into its Nish caller. SQLite, under wasi,
 #                   compiles at -O2 without LTO. `--opt size` is the default,
 #                   spelled out.
 #   --cpu simd128   compile every C input with -msimd128, so the runtime's
@@ -153,7 +187,7 @@
 # Cross linking (WP78 S1, WP79 S2): `--target <triple> --sysroot <dir>` builds
 # from a Linux host for the other Linux architecture (x86_64-unknown-linux-gnu
 # or aarch64-unknown-linux-gnu) or for Windows x86-64 (x86_64-w64-windows-gnu,
-# whose sysroot is mingw-w64's; see the windows notes below), nothing else. Every compile and the link take
+# whose sysroot is mingw-w64's; see the windows notes below). Every compile and the link take
 # --target=<triple> and --sysroot=<dir>, so the module, the runtime, SQLite and
 # a package's own C are all that triple's code, and the link is lld's
 # (-fuse-ld=lld), which links every triple; GNU ld links only its own, so no
@@ -164,6 +198,18 @@
 # architecture. Only the debug, speed and size profiles take it, never
 # --pgo-*, and --cpu x86-64-v3 only for x86_64. `nish --link --target` passes
 # it with the sysroot from NISH_SYSROOT (docs/guide/using-nish/cross-compiling.md).
+#
+# For Android (WP120 S1), `--target aarch64-linux-android` (phones) or
+# x86_64-linux-android (the emulator) takes the NDK's directory as --sysroot:
+# the NDK holds its own clang, lld, headers and static libc, so CC and an
+# ld.lld on PATH are not read. The binary is static, for Android 10 (API 29,
+# `android_api` below) and later. `nish --link --target` passes the NDK of
+# ANDROID_NDK_HOME, or the one scripts/fetch-android.sh fetched.
+#
+# From a macOS host (WP78 S2), `--target x86_64-apple-darwin` or
+# aarch64-apple-darwin builds for that macOS architecture. One SDK holds both,
+# so every compile and the ld64 link take --target=<triple> and -isysroot with
+# the SDK `xcrun --show-sdk-path` names; it takes no --sysroot and needs no lld.
 #
 # SQLite: an input .ll that declares an `sqlite3_*` or `nishsqlite_*` function
 # also compiles and links runtime/sqlite/nish-sqlite.c, the adapter, which
@@ -183,8 +229,8 @@
 #
 # The runtime compiled once (the debug, speed and size profiles only; `nish
 # --link` and `nish run` use these through their runtime cache, src/compile.ts):
-#   --runtime-objects <dir>  compile the runtime.c input, its halves and runtime-async.c (seventeen and
-#                            the executor; thirteen and the executor for x86_64-w64-windows-gnu),
+#   --runtime-objects <dir>  compile the runtime.c input, its halves, runtime-async.c and
+#                            runtime-keychain.c (seventeen halves; thirteen for x86_64-w64-windows-gnu),
 #                            one $CC -c each and all at once, into
 #                            <dir>/<unit>.o with the profile's compile flags,
 #                            and link nothing. speed and size store LTO bitcode,
@@ -207,19 +253,60 @@
 #                            not, so the caller keeps every object it compiled
 #                            (`nish run`'s module cache, src/driver/build-cache.ts).
 #                            The inputs' file names must differ.
-#   --link-lib <name>        debug, speed and size only: link the C library
+# The --link-* flags take the debug, speed and size profiles, and a page's, wasm
+# and wasm-host, as "C in a page" below says. Any other refuses them, exit 2.
+#   --link-file <file>       read --link-* flags from <file>, one argument a line,
+#                            in the same order and under the same checks. An empty
+#                            file is a program with no C.
+#   --link-lib <name>        link the C library
 #                            <name> (-l<name>, after the inputs and before -lm);
 #                            <name> is [A-Za-z0-9_][A-Za-z0-9_.+-]*, so it is
 #                            never a flag. A package's `nish.link.libraries`
 #                            (WP66 S7, docs/security/package-link.md).
-#   --link-source <file.c>   debug, speed and size only: compile the C file, an
+#   --link-source <file>     compile the C file (.c) or C++ file (.cpp, .cc), an
 #                            absolute path, with the profile's flags and link
-#                            it with the program. A package's `nish.link.sources`.
-#   --link-depends <file.c>  debug, speed and size only: print, as a make rule
+#                            it with the program. A C++ file is compiled by
+#                            clang++, which is `$CC --driver-mode=g++`, and
+#                            links the C++ standard library that names for the
+#                            target. A page has none, so it takes C alone.
+#                            A package's `nish.link.sources`.
+#   --link-depends <file>    print, as a make rule
 #                            (clang -M), the files it lists for the compile of
 #                            that source with this profile's flags, and link
 #                            nothing.
 #                            `nish run` keys its cache on them.
+#   --link-include <dir>     after a --link-source or --link-depends: compile
+#                            that one source, and no other, with -I<dir>, an
+#                            absolute path (`nish.link.includeDirs`, WP99 S11).
+#   --link-define <define>   after the same two: compile that one source with
+#                            -D<define>, NAME or NAME=VALUE (`nish.link.defines`).
+#   --link-dir <dir>         no page: look for every
+#                            --link-lib in <dir>, an absolute path, first
+#                            (-L<dir>). `nish.link.libraryDirs`.
+#   --link-prebuilt <file>   link the .a or .o file,
+#                            an absolute path, as it is, after the sources.
+#                            `nish.link.staticLibraries` and `objects`.
+#   --link-framework <name>  a macOS link only: -framework <name>.
+#                            `nish.link.frameworks`.
+#   --link-rpath <path>      no page, and no Windows target:
+#                            a run path of the binary, $ORIGIN, a path under
+#                            $ORIGIN/ or an absolute one; macOS is given
+#                            @loader_path for $ORIGIN. `nish.link.rpath`.
+#
+# C in a page (WP115): the wasm and wasm-host profiles compile each
+# --link-source against a WASI sysroot's headers and link it with
+# runtime/page-libc.c and that sysroot's libc.a, found as the wasi profile finds
+# them; a --link-prebuilt is a wasm32 .o or .a, and --link-lib takes m, c and
+# pthread, which name what is already there. The page still imports nothing for
+# its C: printf writes to the console's stand-in, and C that reaches a file, a
+# socket or anything else a page has not is refused by name, exit 2
+# (runtime/page-libc/check.mjs). The stack is 1 MiB, below everything else, so
+# an overflow traps. A page with C exports what its .ll defines, under wasm too,
+# and `_initialize` when its C has constructors, for the loader to call first.
+# --threads takes no C.
+#   --c-heap <MiB>           what malloc has, 1 to 1024 and 16 by default. It is
+#                            part of the page's memory from the start, so a
+#                            --memory has to hold it.
 #
 # Works on Linux (clang + lld preferred, GNU ld tolerated) and macOS (Apple ld64
 # or Homebrew llvm). Set CC to pick a compiler (default: clang on PATH).
@@ -241,14 +328,29 @@ sqlite_to=""                           # --sqlite-objects <dir>: compile runtime
 sqlite_from=""                         # --sqlite-from <dir>: link runtime/sqlite/ compiled there
 modules_at=""                          # --module-objects <dir>: each X.ll's object is <dir>/X.o
 memory_mib=""                          # --memory <MiB>: wasm-host's fixed memory (WP50 stage 1)
+exchange_mib=""                        # --exchange <MiB>: memory 1's exchange area (WP59 S3)
+memories_flag=""                       # --memories 1|2: the wasm-host memories (WP59 S3)
 wasm_opt=""                            # what the build line says of wasm-opt; set only by wasm-host
 inline_to=""                           # --inline <file.mjs>: wasm-host's bytes as an ES module
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
-link_sources=()                        # --link-source <file.c>: a package's own C, compiled into the link
-link_depends=""                        # --link-depends <file.c>: print what its compile reads, then stop
-cross_target=""                        # --target <triple>: the other Linux architecture (WP78 S1)
+link_sources=()                        # --link-source <file>: a package's own C or C++, compiled into the link
+link_flags=()                          # --link-include, --link-define: the -I and -D of one source ...
+link_flag_of=()                        # ... and which it is, counted from 1 (0: --link-depends)
+link_dirs=()                           # --link-dir <dir>: -L<dir>, before every link_libs
+link_prebuilt=()                       # --link-prebuilt <file>: a .a or .o a package ships
+link_frameworks=()                     # --link-framework <name>
+link_rpaths=()                         # --link-rpath <path>
+c_heap_mib=""                          # --c-heap <MiB>: malloc's memory in a page that links C (WP115)
+link_depends=""                        # --link-depends <file>: print what its compile reads, then stop
+cross_target=""                        # --target <triple>: another machine to build for (WP78, WP79)
 cross_sysroot=""                       # --sysroot <dir>: that triple's glibc and headers
+lib=""                                 # --lib static|shared: a library for a C host (WP99 S14)
+lib_exports=""                         # --lib-exports <file>: the library's exports, one symbol a line
 windows=0                              # 1 for --target x86_64-w64-windows-gnu (WP79 S2)
+darwin=0                               # 1 for --target <arch>-apple-darwin (WP78 S2)
+android=0                              # 1 for --target <arch>-linux-android (WP120 S1)
+android_api=29                         # the oldest Android a binary runs on: 29 is Android 10
+cross_flags=()                         # what --target adds to every compile and the link
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
@@ -269,6 +371,15 @@ while [ $# -gt 0 ]; do
     --sysroot)
       [ -n "${2-}" ] || { echo "error: --sysroot needs a directory" >&2; exit 2; }
       cross_sysroot="$2"; shift 2 ;;
+    --lib)
+      case "${2-}" in
+        static|shared) ;;
+        *) echo "error: --lib takes static or shared, not '${2-}'" >&2; exit 2 ;;
+      esac
+      lib="$2"; shift 2 ;;
+    --lib-exports)
+      [ -f "${2-}" ] || { echo "error: --lib-exports: '${2-}' is not a file" >&2; exit 2; }
+      lib_exports="$2"; shift 2 ;;
     --runtime-objects) objects_to="$2"; shift 2 ;;
     --runtime-from) objects_from="$2"; shift 2 ;;
     --sqlite-objects) sqlite_to="$2"; shift 2 ;;
@@ -277,24 +388,86 @@ while [ $# -gt 0 ]; do
     --memory)
       [ -n "${2-}" ] || { echo "error: --memory needs a size in MiB" >&2; exit 2; }
       memory_mib="$2"; shift 2 ;;
+    --exchange)
+      [ -n "${2-}" ] || { echo "error: --exchange needs a size in MiB" >&2; exit 2; }
+      exchange_mib="$2"; shift 2 ;;
+    --memories)
+      case "${2-}" in
+        1|2) memories_flag="$2"; shift 2 ;;
+        *) echo "error: --memories takes 1 (one memory, the Safari fallback) or 2, not '${2-}'" >&2; exit 2 ;;
+      esac ;;
     --inline)
       [ -n "${2-}" ] || { echo "error: --inline needs a file to write" >&2; exit 2; }
       inline_to="$2"; shift 2 ;;
+    --c-heap)
+      [ -n "${2-}" ] || { echo "error: --c-heap needs a size in MiB" >&2; exit 2; }
+      c_heap_mib="$2"; shift 2 ;;
+    --link-file)
+      # Its arguments take the place of the flag, so each meets the checks below.
+      # Only the --link-* flags, which all take one value: a file of them is
+      # what a package's `nish.link` became, and says nothing of the build.
+      [ -f "${2-}" ] || { echo "error: --link-file: '${2-}' is not a file" >&2; exit 2; }
+      link_file="$2"; shift 2
+      file_args=()
+      while IFS= read -r flag || [ -n "$flag" ]; do
+        case "$flag" in
+          --link-lib|--link-source|--link-depends|--link-include|--link-define|--link-dir|--link-prebuilt|--link-framework|--link-rpath) ;;
+          *) echo "error: --link-file: $link_file has '$flag' where a --link- flag belongs" >&2; exit 2 ;;
+        esac
+        IFS= read -r value || [ -n "$value" ] || { echo "error: --link-file: $link_file ends after $flag, which takes a value" >&2; exit 2; }
+        file_args+=("$flag" "$value")
+      done < "$link_file"
+      set -- ${file_args[@]+"${file_args[@]}"} "$@" ;;
     --link-lib)
       [[ "${2-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.+-]*$ ]] || { echo "error: --link-lib takes a library name of letters, digits, _ . + and -, not '${2-}'" >&2; exit 2; }
       link_libs+=("-l$2"); shift 2 ;;
     --link-source)
       case "${2-}" in
-        /*.c) [ -f "$2" ] || { echo "error: --link-source: $2 is not a file" >&2; exit 2; } ;;
-        *) echo "error: --link-source takes the absolute path of a .c file, not '${2-}'" >&2; exit 2 ;;
+        /*.c|/*.cpp|/*.cc) [ -f "$2" ] || { echo "error: --link-source: $2 is not a file" >&2; exit 2; } ;;
+        *) echo "error: --link-source takes the absolute path of a .c, .cpp or .cc file, not '${2-}'" >&2; exit 2 ;;
       esac
       link_sources+=("$2"); shift 2 ;;
     --link-depends)
       case "${2-}" in
-        /*.c) [ -f "$2" ] || { echo "error: --link-depends: $2 is not a file" >&2; exit 2; } ;;
-        *) echo "error: --link-depends takes the absolute path of a .c file, not '${2-}'" >&2; exit 2 ;;
+        /*.c|/*.cpp|/*.cc) [ -f "$2" ] || { echo "error: --link-depends: $2 is not a file" >&2; exit 2; } ;;
+        *) echo "error: --link-depends takes the absolute path of a .c, .cpp or .cc file, not '${2-}'" >&2; exit 2 ;;
       esac
       link_depends="$2"; shift 2 ;;
+    --link-include|--link-define)
+      [ ${#link_sources[@]} -gt 0 ] || [ -n "$link_depends" ] || { echo "error: $1 follows the --link-source or --link-depends it is for" >&2; exit 2; }
+      if [ "$1" = --link-include ]; then
+        case "${2-}" in
+          /*) [ -d "$2" ] || { echo "error: --link-include: $2 is not a directory" >&2; exit 2; } ;;
+          *) echo "error: --link-include takes the absolute path of a directory, not '${2-}'" >&2; exit 2 ;;
+        esac
+        link_flags+=("-I$2")
+      else
+        [[ "${2-}" =~ ^[A-Za-z_][A-Za-z0-9_]*(=.*)?$ ]] || { echo "error: --link-define takes NAME or NAME=VALUE, not '${2-}'" >&2; exit 2; }
+        link_flags+=("-D$2")
+      fi
+      link_flag_of+=(${#link_sources[@]}); shift 2 ;;
+    --link-dir)
+      case "${2-}" in
+        /*) [ -d "$2" ] || { echo "error: --link-dir: $2 is not a directory" >&2; exit 2; } ;;
+        *) echo "error: --link-dir takes the absolute path of a directory, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_dirs+=("-L$2"); shift 2 ;;
+    --link-prebuilt)
+      case "${2-}" in
+        /*.a|/*.o) [ -f "$2" ] || { echo "error: --link-prebuilt: $2 is not a file" >&2; exit 2; } ;;
+        *) echo "error: --link-prebuilt takes the absolute path of a .a or .o file, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_prebuilt+=("$2"); shift 2 ;;
+    --link-framework)
+      [[ "${2-}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.+-]*$ ]] || { echo "error: --link-framework takes a framework name of letters, digits, _ . + and -, not '${2-}'" >&2; exit 2; }
+      link_frameworks+=(-framework "$2"); shift 2 ;;
+    --link-rpath)
+      # shellcheck disable=SC2016 # $ORIGIN is the loader's word, not the shell's
+      case "${2-}" in
+        /*|'$ORIGIN'|'$ORIGIN/'*) ;;
+        *) echo "error: --link-rpath takes \$ORIGIN, a path under \$ORIGIN/ or an absolute path, not '${2-}'" >&2; exit 2 ;;
+      esac
+      link_rpaths+=("$2"); shift 2 ;;
     --pgo-generate) pgo=(-fprofile-generate); shift ;;
     --pgo-use)
       [ -f "$2" ] || { echo "error: --pgo-use: profile '$2' not found (run the instrumented binary, then llvm-profdata merge)" >&2; exit 2; }
@@ -328,18 +501,21 @@ if [ -n "$opt" ]; then
 fi
 if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
   [ -n "$cross_target" ] || { echo "error: --sysroot takes --target" >&2; exit 2; }
+  cross_host=Linux; cross_host_name=Linux
   case "$cross_target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu) ;;
     x86_64-w64-windows-gnu) windows=1 ;;
-    *) echo "error: --target takes x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu or x86_64-w64-windows-gnu, not '$cross_target'" >&2; exit 2 ;;
+    aarch64-linux-android|x86_64-linux-android) android=1 ;;
+    x86_64-apple-darwin|aarch64-apple-darwin) darwin=1; cross_host=Darwin; cross_host_name=macOS ;;
+    *) echo "error: --target takes x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, aarch64-linux-android, x86_64-linux-android, x86_64-w64-windows-gnu, x86_64-apple-darwin or aarch64-apple-darwin, not '$cross_target'" >&2; exit 2 ;;
   esac
-  [ "$(uname -s)" = Linux ] || { echo "error: --target $cross_target links on a Linux host, not $(uname -s)" >&2; exit 2; }
+  [ "$(uname -s)" = "$cross_host" ] || { echo "error: --target $cross_target links on a $cross_host_name host, not $(uname -s)" >&2; exit 2; }
   case "$profile" in
     debug|speed|size) ;;
     *) echo "error: --target takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
   esac
   [ ${#pgo[@]} -eq 0 ] || { echo "error: --target does not take --pgo-*: the instrumented binary would run on another machine" >&2; exit 2; }
-  [ -z "$cpu" ] || [ "$cross_target" != aarch64-unknown-linux-gnu ] || { echo "error: --cpu x86-64-v3 is an x86-64 level, so --target $cross_target does not take it" >&2; exit 2; }
+  [ -z "$cpu" ] || [ "${cross_target#aarch64-}" = "$cross_target" ] || { echo "error: --cpu x86-64-v3 is an x86-64 level, so --target $cross_target does not take it" >&2; exit 2; }
   if [ "$windows" = 1 ]; then
     # Windows (WP79 S2): the sysroot is mingw-w64's, `/usr` on Debian and
     # Ubuntu with gcc-mingw-w64-x86-64 installed (its headers and import
@@ -349,12 +525,31 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
     [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, mingw-w64's root (/usr with gcc-mingw-w64-x86-64 installed)" >&2; exit 2; }
     [ "$debug_arena" = 0 ] || { echo "error: --debug-arena is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2; exit 2; }
   fi
-  [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
-  [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
-  # The runtime and SQLite compile from inside runtime/, so a relative sysroot
-  # is made absolute here, before any cd.
-  cross_sysroot="$(cd "$cross_sysroot" && pwd)"
-  command -v ld.lld >/dev/null 2>&1 || { echo "error: --target $cross_target links with lld, and ld.lld is not on PATH; install lld" >&2; exit 2; }
+  if [ "$darwin" = 1 ]; then
+    # macOS (WP78 S2): the SDK is the installed one, never a directory the
+    # caller names, and ld64 links both architectures.
+    [ -z "$cross_sysroot" ] || { echo "error: --target $cross_target takes no --sysroot: its SDK is the one xcrun --show-sdk-path names" >&2; exit 2; }
+    darwin_sdk="$(xcrun --show-sdk-path 2>/dev/null)" || darwin_sdk=""
+    [ -d "$darwin_sdk" ] || { echo "error: --target $cross_target needs the macOS SDK, and xcrun --show-sdk-path names none; run xcode-select --install" >&2; exit 2; }
+    cross_flags=("--target=$cross_target" -isysroot "$darwin_sdk")
+  elif [ "$android" = 1 ]; then
+    # Android (WP120 S1): the NDK's clang finds its own sysroot and its own lld
+    # from where it stands, so the triple with the API level is all it is told.
+    [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, the Android NDK's directory" >&2; exit 2; }
+    [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
+    cross_sysroot="$(cd "$cross_sysroot" && pwd)"
+    CC="$cross_sysroot/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+    [ -x "$CC" ] || { echo "error: --sysroot: $cross_sysroot is not an Android NDK: $CC is not there" >&2; exit 2; }
+    cross_flags=("--target=$cross_target$android_api")
+  else
+    [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
+    [ -d "$cross_sysroot" ] || { echo "error: --sysroot: $cross_sysroot is not a directory" >&2; exit 2; }
+    # The runtime and SQLite compile from inside runtime/, so a relative sysroot
+    # is made absolute here, before any cd.
+    cross_sysroot="$(cd "$cross_sysroot" && pwd)"
+    command -v ld.lld >/dev/null 2>&1 || { echo "error: --target $cross_target links with lld, and ld.lld is not on PATH; install lld" >&2; exit 2; }
+    cross_flags=("--target=$cross_target" "--sysroot=$cross_sysroot")
+  fi
 fi
 if [ "$debug_arena" = 1 ]; then
   case "$profile" in
@@ -376,14 +571,101 @@ if [ -n "$memory_mib" ]; then
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
 fi
-# NISH_WASM_MEMORIES (WP59 S1) is read under --profile wasm-host alone, below;
-# every profile checks it here, so a 2 under another profile, which would link
-# one memory under a flag that asked for two, is refused instead.
-case "${NISH_WASM_MEMORIES:-1}" in
+# Whether a --link-source is C++, by the names --link-source takes.
+is_cxx() {                             # <file>
+  case "$1" in *.cpp|*.cc) return 0 ;; *) return 1 ;; esac
+}
+# C in a page (WP115). `page_c` is 1 for a page that links any: a package's
+# source, a library it ships built, or the C library by one of its names.
+page_c=0
+case "$profile" in
+  wasm|wasm-host)
+    for i in ${link_sources[@]+"${link_sources[@]}"} ${link_depends:+"$link_depends"}; do
+      if is_cxx "$i"; then
+        echo "error: $i is C++, and a page has no C++ standard library to link: a page's sources are .c files" >&2
+        exit 2
+      fi
+    done
+    if [ $((${#link_dirs[@]} + ${#link_frameworks[@]} + ${#link_rpaths[@]})) -gt 0 ]; then
+      echo "error: --link-dir, --link-framework and --link-rpath find a library the system has, and a page has none: name the library's sources with --link-source instead" >&2
+      exit 2
+    fi
+    for i in ${link_libs[@]+"${link_libs[@]}"}; do
+      case "$i" in
+        -lm|-lc|-lpthread) ;;
+        *) echo "error: --link-lib ${i#-l}: a page has no system libraries to link: name the library's sources with --link-source instead" >&2; exit 2 ;;
+      esac
+    done
+    if [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_prebuilt[@]})) -gt 0 ]; then page_c=1; fi
+    if [ "$page_c" = 1 ] && [ "$threads" = 1 ]; then
+      echo "error: a --threads page cannot link C: its C library has one thread" >&2
+      exit 2
+    fi ;;
+esac
+if [ -n "$c_heap_mib" ]; then
+  [ "$page_c" = 1 ] || { echo "error: --c-heap is malloc's memory in a page that links C (--profile wasm or wasm-host, with a --link-source, --link-prebuilt or --link-lib), and this links none" >&2; exit 2; }
+  case "$c_heap_mib" in
+    *[!0-9]*|0*) heap_ok=0 ;;
+    *) if [ "${#c_heap_mib}" -le 4 ] && [ "$c_heap_mib" -le 1024 ]; then heap_ok=1; else heap_ok=0; fi ;;
+  esac
+  [ "$heap_ok" = 1 ] || { echo "error: --c-heap takes a whole number of MiB from 1 to 1024, not '$c_heap_mib'" >&2; exit 2; }
+fi
+# The memories (WP59): --memories, else NISH_WASM_MEMORIES, else the default
+# (S3): two under wasm-host without --threads, the module `nish --target
+# wasm32` compiles by default, unless the IR was compiled for one (below),
+# and one everywhere else (a threaded page's
+# memory is shared and imported, which the rewrite does not take). A 2 under
+# a profile other than wasm-host,
+# which would link one memory under a flag that asked for two, is refused; the
+# check at the link below holds the compile and the link to one answer.
+one_memory_ir=""
+if [ -n "$memories_flag" ]; then
+  wasm_memories="$memories_flag"
+  memories_named="--memories $memories_flag"
+elif [ -n "${NISH_WASM_MEMORIES-}" ]; then
+  wasm_memories="$NISH_WASM_MEMORIES"
+  memories_named="NISH_WASM_MEMORIES=$wasm_memories"
+elif [ "$profile" = wasm-host ] && [ "$threads" = 0 ]; then
+  # With neither, the link follows the IR, so the compile's default and the
+  # link's agree: IR with code and no `; nish.memories 2` mark, such as a
+  # host `--emit-dts` compile's (whose IR is also the native build's, which
+  # has no second memory), links one memory; anything else links two.
+  wasm_memories=2
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in
+      *.ll)
+        if ! grep -q '^; nish\.memories 2$' "$i" && grep -q '^define ' "$i"; then
+          wasm_memories=1
+          one_memory_ir="$i"
+          break
+        fi ;;
+    esac
+  done
+else
+  wasm_memories=1
+fi
+case "$wasm_memories" in
   1) ;;
-  2) [ "$profile" = wasm-host ] || { echo "error: NISH_WASM_MEMORIES=2 links only --profile wasm-host, not '$profile'" >&2; exit 2; } ;;
+  2) [ "$profile" = wasm-host ] || { echo "error: $memories_named links only --profile wasm-host, not '$profile'" >&2; exit 2; } ;;
   *) echo "error: NISH_WASM_MEMORIES must be 1 or 2, not '$NISH_WASM_MEMORIES'" >&2; exit 2 ;;
 esac
+# --exchange sizes the exchange area of memory 1, which only a two-memory
+# wasm-host link has; a one-memory link would ignore it, so it is refused.
+# 4095 MiB is the most: memory 1 also holds the storage mirror and its
+# static data, so 4096 MiB of exchange would pass wasm32's 4 GiB.
+if [ -n "$exchange_mib" ]; then
+  [ "$profile" = wasm-host ] || { echo "error: --exchange takes the wasm-host profile, not '$profile'" >&2; exit 2; }
+  if [ -n "$one_memory_ir" ]; then
+    echo "error: --exchange sizes memory 1, which only a two-memory link has, and $one_memory_ir was compiled for one memory: compile it with --target wasm32 and without --threads, --memories 1 or NISH_WASM_MEMORIES=1" >&2
+    exit 2
+  fi
+  [ "$wasm_memories" = 2 ] || { echo "error: --exchange sizes memory 1, which only a two-memory link has: drop --threads, --memories 1 or NISH_WASM_MEMORIES=1" >&2; exit 2; }
+  case "$exchange_mib" in
+    *[!0-9]*|0*) exchange_ok=0 ;;
+    *) if [ "${#exchange_mib}" -le 4 ] && [ "$exchange_mib" -le 4095 ]; then exchange_ok=1; else exchange_ok=0; fi ;;
+  esac
+  [ "$exchange_ok" = 1 ] || { echo "error: --exchange takes a whole number of MiB from 1 to 4095, not '$exchange_mib'" >&2; exit 2; }
+fi
 # wasm-ld exports a wasm module's linear memory as `memory`, so under the wasm
 # profile's `--export-all` a function of that name makes a module Node refuses
 # to compile ("Duplicate export name 'memory'", #643). The wasi module exports
@@ -439,6 +721,23 @@ if [ -n "$sqlite_to" ] || [ -n "$sqlite_from" ]; then
   [ -z "$sqlite_to" ] || [ -z "$sqlite_from" ] || { echo "error: --sqlite-objects and --sqlite-from are two different builds" >&2; exit 2; }
   [ -z "$sqlite_to" ] || [ -z "$objects_to$objects_from" ] || { echo "error: --sqlite-objects compiles runtime/sqlite/ alone, without --runtime-objects or --runtime-from" >&2; exit 2; }
 fi
+[ -z "$lib_exports" ] || [ -n "$lib" ] || { echo "error: --lib-exports takes --lib" >&2; exit 2; }
+if [ -n "$lib" ]; then
+  case "$profile" in
+    debug|speed|size) ;;
+    *) echo "error: --lib takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+  esac
+  [ "$windows" = 0 ] || { echo "error: --lib does not take --target $cross_target: a Windows library is not supported" >&2; exit 2; }
+  [ "$android" = 0 ] || { echo "error: --lib does not take --target $cross_target: an Android library is not supported" >&2; exit 2; }
+  [ ${#pgo[@]} -eq 0 ] || { echo "error: --lib does not take --pgo-*" >&2; exit 2; }
+  [ -z "$objects_to$objects_from$modules_at$sqlite_to$sqlite_from" ] || { echo "error: --lib compiles its own objects, without --runtime-objects, --runtime-from, --module-objects, --sqlite-objects or --sqlite-from" >&2; exit 2; }
+  # The nish_* names a library exports are read from the nish.h beside it.
+  lib_runtime=""
+  for i in "${inputs[@]}"; do
+    case "$i" in */runtime.c|runtime.c) lib_runtime="$(dirname -- "$i")" ;; esac
+  done
+  [ -n "$lib_runtime" ] || { echo "error: --lib needs runtime/runtime.c among its inputs" >&2; exit 2; }
+fi
 [ -n "$out" ] || [ -n "$objects_to" ] || [ -n "$sqlite_to" ] || [ -n "$link_depends" ] || { echo "error: -o <out> is required" >&2; exit 2; }
 
 # The runtime is eighteen translation units, and a caller names one: whoever passes
@@ -471,6 +770,13 @@ halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-h
 # Winsock branch (S4).
 if [ "$windows" = 1 ]; then
   halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-net.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-bytes.c runtime-region.c"
+fi
+# Android leaves out the sandbox and shared-memory halves: the compiler refuses
+# --sandbox and nish/sync/shm there, so no module calls into either.
+# One rule with `runtimeEntryUnits` in src/driver/run-cache.ts; change both.
+if [ "$android" = 1 ]; then
+  halves="${halves/ runtime-sandbox.c/}"
+  halves="${halves/ runtime-shm.c/}"
 fi
 for i in ${inputs[@]+"${inputs[@]}"}; do
   case "$i" in
@@ -520,6 +826,22 @@ for i in ${inputs[@]+"${inputs[@]}"}; do
     *.c) if [ -n "$sqlite_dir" ] && [ "$(cd "$(dirname -- "$i")" && pwd -P)" = "$sqlite_dir" ]; then sqlite_wanted=0; break; fi ;;
   esac
 done
+# Adds the runtime unit $1 beside runtime.c, unless --runtime-from supplies its
+# object. Fails, adding nothing, when the caller named the unit itself.
+side_unit() {
+  local i side
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in */"$1"|"$1") return 1 ;; esac
+  done
+  if [ -n "$objects_from" ]; then return 0; fi
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in
+      */runtime.c|runtime.c)
+        side="${i%runtime.c}$1"
+        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
+    esac
+  done
+}
 # The async executor (runtime-async.c) is selected by the IR the same way: a
 # module that declares one of its `nish_async_*` functions -- every program
 # that spawns, awaits a kernel wait or runs an async main does -- gets it
@@ -532,22 +854,21 @@ async_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nish_async_' "${lls[@]}"; then
   async_wanted=1
 fi
-if [ "$async_wanted" = 1 ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime-async.c|runtime-async.c) async_wanted=0 ;;
-    esac
-  done
+if [ "$async_wanted" = 1 ] && ! side_unit runtime-async.c; then async_wanted=0; fi
+# The reader of the macOS trust settings (runtime-keychain.c) is selected by the
+# IR as the executor is: only a macOS build of a program that reaches
+# std/crypto/pki-roots-host, itself or through an import, declares
+# `nishpki_trust_read`, so only its link names the two Apple frameworks that
+# unit calls. The host that links a `--lib static` archive names them itself.
+keychain_wanted=0
+keychain_libs=()
+if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishpki_trust_read\(' "${lls[@]}"; then
+  keychain_wanted=1
+  if [ "$darwin" = 1 ] || { [ -z "$cross_target" ] && [ "$(uname -s)" = Darwin ]; }; then
+    keychain_libs=(-framework Security -framework CoreFoundation)
+  fi
 fi
-if [ "$async_wanted" = 1 ] && [ -z "$objects_from" ]; then
-  for i in ${inputs[@]+"${inputs[@]}"}; do
-    case "$i" in
-      */runtime.c|runtime.c)
-        side="${i%runtime.c}runtime-async.c"
-        if [ -f "$side" ]; then inputs+=("$side"); fi ;;
-    esac
-  done
-fi
+if [ "$keychain_wanted" = 1 ] && ! side_unit runtime-keychain.c; then keychain_wanted=0; fi
 # The graphics shim (runtime/gfx/) is selected by the IR the same way: a module
 # that declares one of its `nishgfx_*` functions gets runtime/gfx/'s units
 # compiled and linked against SDL3 and wgpu-native (`gfx_objects`). Any other
@@ -563,6 +884,8 @@ fi
 gfx_dir=""
 gfx_prefix=""
 if [ "$gfx_wanted" = 1 ]; then
+  [ -z "$lib" ] || { echo "error: the module calls runtime/gfx/, which --lib cannot put in a library" >&2; exit 2; }
+  [ "$android" = 0 ] || { echo "error: the module calls runtime/gfx/, which --target $cross_target cannot link yet: a program with a window is not supported on Android" >&2; exit 2; }
   case "$profile" in
     debug|speed|size) ;;
     *) echo "error: the module calls runtime/gfx/, which the $profile profile cannot link: SDL3 and wgpu-native are native libraries; use the debug, speed or size profile" >&2
@@ -574,20 +897,24 @@ if [ "$gfx_wanted" = 1 ]; then
     exit 2
   fi
   # The platform is the target's: the host's own, or Windows for
-  # --target x86_64-w64-windows-gnu (WP89 S10). A Linux --target links
-  # against the host's install, as it always has.
+  # --target x86_64-w64-windows-gnu (WP89 S10), or the other architecture for
+  # a macOS --target (WP78 S2). A Linux --target links against the host's
+  # install, as it always has.
   gfx_fetch="scripts/fetch-gfx.sh"
   if [ "$windows" = 1 ]; then gfx_fetch="scripts/fetch-gfx.sh --target $cross_target"; fi
+  if [ "$darwin" = 1 ]; then gfx_fetch="scripts/fetch-gfx.sh on a Mac of that architecture"; fi
   if [ -n "${NISH_GFX_PREFIX:-}" ]; then
     gfx_prefix=$NISH_GFX_PREFIX
   elif [ "$windows" = 1 ]; then
     gfx_prefix="$(cd "$(dirname "$0")/.." && pwd -P)/build/gfx/windows-x86_64"
   else
-    case "$(uname -s)-$(uname -m)" in
+    gfx_arch="$(uname -m)"
+    if [ "$darwin" = 1 ]; then gfx_arch="${cross_target%%-*}"; fi
+    case "$(uname -s)-$gfx_arch" in
       Linux-x86_64) gfx_platform=linux-x86_64 ;;
       Linux-aarch64|Linux-arm64) gfx_platform=linux-aarch64 ;;
       Darwin-x86_64) gfx_platform=macos-x86_64 ;;
-      Darwin-arm64) gfx_platform=macos-aarch64 ;;
+      Darwin-arm64|Darwin-aarch64) gfx_platform=macos-aarch64 ;;
       *) echo "error: the module calls runtime/gfx/, and scripts/fetch-gfx.sh pins no SDL3 or wgpu-native for $(uname -s)-$(uname -m); set NISH_GFX_PREFIX to an install of both" >&2
          exit 2 ;;
     esac
@@ -657,11 +984,13 @@ case "$(uname -s)" in
     # shellcheck disable=SC2054
     common+=(-Wl,--build-id=sha1)
     # GNU ld needs the gold plugin for LTO; prefer lld when clang can find it.
-    if command -v ld.lld >/dev/null 2>&1; then common+=(-fuse-ld=lld); lld=1; fi ;;
+    # The NDK's clang finds the ld.lld beside it.
+    if [ "$android" = 1 ] || command -v ld.lld >/dev/null 2>&1; then common+=(-fuse-ld=lld); lld=1; fi ;;
 esac
 # --target: every compile and the link are the other triple's, against its
-# sysroot; ld.lld was required above, so the link is lld's.
-if [ -n "$cross_target" ]; then common+=("--target=$cross_target" "--sysroot=$cross_sysroot"); fi
+# sysroot; ld.lld was required above, so the link is lld's. A macOS triple's
+# are against the SDK, and the link stays ld64's.
+common+=(${cross_flags[@]+"${cross_flags[@]}"})
 # Windows links a PE through lld's mingw driver: --gc-sections and -s are all
 # it shares with the ELF line above (no --as-needed, -O2, -fno-plt or build-id
 # note, which are ELF's). The runtime's entropy comes from bcrypt.dll and the
@@ -685,6 +1014,10 @@ if [ "$windows" = 1 ]; then
   common=("${kept[@]}" -static)
   syslibs=(-lws2_32 -lcrypt32 -liphlpapi -lbcrypt -ladvapi32 -lm)
 fi
+
+# Android links static: the binary then names no loader, so it runs from
+# `adb shell` and under qemu-aarch64 alike. An app's library is WP120 S2's.
+if [ "$android" = 1 ]; then common+=(-static); fi
 
 # -g: compile everything with debug info and never strip, whatever the profile,
 # so the line table nish emitted survives into the binary.
@@ -741,6 +1074,11 @@ if [ "$cpu" = x86-64-v3 ]; then common+=(-march=x86-64-v3); fi
 # distribution clang may already define it at another level.
 case "${cross_target:-$("$CC" -dumpmachine 2>/dev/null)}" in
   x86_64*|amd64*) common+=(-fcf-protection=full); landing=1 ;;
+  # The NDK's clang 21 writes a landing pad only in a function that carries the
+  # attribute, and not for the module flag Nish's IR has. A binary marked BTI
+  # with a function that lacks one stops at its first indirect call, so on
+  # Android the C units sign returns only, and the linker leaves the mark off.
+  aarch64-linux-android) common+=(-mbranch-protection=pac-ret); landing=1 ;;
   aarch64*|arm64*) common+=(-mbranch-protection=standard); landing=1 ;;
   *) landing=0 ;;
 esac
@@ -828,10 +1166,14 @@ esac
 # not list a file an assembler `.incbin` reads, nor a header that would shadow
 # a listed one if it appeared later (docs/security/package-link.md, PL-6, PL-10).
 if [ -n "$link_depends" ]; then
+  depends_cc=("$CC")
+  if is_cxx "$link_depends"; then depends_cc+=(--driver-mode=g++); fi
+  depends=(${link_flags[@]+"${link_flags[@]}"} -Wno-unused-command-line-argument -M "$link_depends")
   case "$profile" in
-    debug) exec "$CC" "${common[@]}" -Wno-unused-command-line-argument -M "$link_depends" ;;
-    speed|size) exec "$CC" "${common[@]}" "${optimise[@]}" -Wno-unused-command-line-argument -M "$link_depends" ;;
-    *) echo "error: --link-depends takes the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+    debug) exec "${depends_cc[@]}" "${common[@]}" "${depends[@]}" ;;
+    speed|size) exec "${depends_cc[@]}" "${common[@]}" "${optimise[@]}" "${depends[@]}" ;;
+    wasm|wasm-host) ;;                 # below, where a page's flags are known
+    *) echo "error: --link-depends takes the debug, speed, size, wasm and wasm-host profiles, not '$profile'" >&2; exit 2 ;;
   esac
 fi
 
@@ -959,6 +1301,55 @@ wasm_lto=()
 if [ "$opt" = speed ]; then wasm_level=(-O2 -flto); wasm_sqlite_level=(-O2); wasm_lto=("-Wl,--lto-O2"); fi
 wasm_simd=()
 if [ "$cpu" = simd128 ]; then wasm_simd=(-msimd128); fi
+# The WASI sysroot and compiler-rt's builtins, for the two links that stand on
+# wasi-libc. <who> opens the message when one is missing.
+find_wasi_sysroot() {                  # <who>: sets `sysroot`
+  local d
+  sysroot=${WASI_SYSROOT:-}
+  for d in /usr/lib/wasi-sysroot /opt/wasi-sdk/share/wasi-sysroot /usr/share/wasi-sysroot; do
+    [ -n "$sysroot" ] || { [ -d "$d" ] && sysroot=$d; }
+  done
+  if [ -z "$sysroot" ] || [ ! -d "$sysroot/lib" ]; then
+    echo "error: $1 needs a WASI sysroot (wasi-libc headers and libc.a) and none was found." >&2
+    echo "       Install wasi-sdk's sysroot (https://github.com/WebAssembly/wasi-sdk/releases: wasi-sysroot-<ver>.tar.gz," >&2
+    echo "       or apt install wasi-libc) and set WASI_SYSROOT=<dir> if it is not in one of the default locations" >&2
+    echo "       (/usr/lib/wasi-sysroot, /opt/wasi-sdk/share/wasi-sysroot, /usr/share/wasi-sysroot). See docs/INSTALL.md." >&2
+    exit 2
+  fi
+}
+find_wasi_builtins() {                 # <who>: sets `builtins`, the archive, and `libs`, empty when clang finds it itself
+  local f
+  # clang links compiler-rt's wasm32 builtins from its resource dir (wasi-sdk and Debian's
+  # libclang-rt-<ver>-dev-wasm32 put it there); wasi-libc's strtoll needs its __multi3.
+  # Otherwise look for wasi-sdk's separate libclang_rt.builtins-wasm32-wasi-<ver>.tar.gz
+  # unpacked next to the sysroot, or WASI_BUILTINS=<file>, and name libc explicitly
+  # (wasi-libc's libc.a includes libm) so clang stops looking for the archive itself.
+  libs=()
+  builtins="$("$CC" -print-resource-dir)/lib/wasi/libclang_rt.builtins-wasm32.a"
+  if [ ! -f "$builtins" ]; then
+    for f in "${WASI_BUILTINS:-}" "$sysroot/lib/wasm32-wasi/libclang_rt.builtins-wasm32.a" \
+             "$sysroot/lib/libclang_rt.builtins-wasm32.a" "$sysroot"/../libclang_rt.builtins-wasm32*/libclang_rt.builtins-wasm32.a; do
+      if [ -n "$f" ] && [ -f "$f" ]; then builtins=$f; libs=(-nodefaultlibs -lc "$f"); break; fi
+    done
+    if [ ${#libs[@]} -eq 0 ]; then
+      echo "error: $1 needs compiler-rt's wasm32 builtins (libclang_rt.builtins-wasm32.a) and clang has none." >&2
+      echo "       Install libclang-rt-<ver>-dev-wasm32, or unpack wasi-sdk's libclang_rt.builtins-wasm32-wasi-<ver>.tar.gz" >&2
+      echo "       into $sysroot/lib/wasm32-wasi/ or point WASI_BUILTINS at the .a file. See docs/INSTALL.md." >&2
+      exit 2
+    fi
+  fi
+}
+# What a package's C compiles with for a page.
+if [ "$page_c" = 1 ] || { [ -n "$link_depends" ] && [[ "$profile" = wasm* ]]; }; then
+  find_wasi_sysroot "a page that links C"
+  page_libc="$(cd "$(dirname "$0")/../runtime" && pwd)/page-libc"
+  page_compile=(--target=wasm32-wasi --sysroot="$sysroot" -isystem "$page_libc" -mbulk-memory -ffp-contract=off -ffunction-sections -fdata-sections)
+  if [ "$debug" = 1 ]; then page_compile+=(-g); fi
+  # An object, never LTO bitcode, whose triple would be the sysroot's: a page's
+  # own sources take page_source instead.
+  source_compile=("${page_compile[@]}" "${wasm_sqlite_level[@]}" ${wasm_simd[@]+"${wasm_simd[@]}"})
+  if [ -n "$link_depends" ]; then exec "$CC" "${source_compile[@]}" "${depends[@]}"; fi
+fi
 # A CC named by a relative path is named from here, not from a unit's directory.
 case "$CC" in /*) ;; */*) CC="$(pwd)/$CC" ;; esac
 
@@ -983,19 +1374,22 @@ fi
 
 # SQLite's compile-time options (https://sqlite.org/compile.html): the set the
 # SQLite project recommends for a program that needs none of the legacy
-# behaviours, less two of it. SQLITE_OMIT_DECLTYPE is left out because it
+# behaviours, less three of it. SQLITE_OMIT_DECLTYPE is left out because it
 # removes sqlite3_column_decltype, which a binding reads to tell a column's
 # declared type. SQLITE_OMIT_AUTOINIT is left out because it makes a call
 # before sqlite3_initialize() undefined behaviour, and the check it saves is
 # a branch in a few entry points. Double-quoted strings are identifiers only. There are no memory
 # statistics, no progress callback, no shared cache and no loadable extensions.
-# Expression depth is bounded by the stack, not a counter. A program has one
-# thread unless it was built with --threads. SQLite takes no mutex for one
-# thread (THREADSAFE=0). Under --threads it is multi-thread mode (=2): no mutex
-# guards a connection, so a program must not share one across threads. wasi
-# has no threads, so it gets 0 whatever the module says. NISH_SQLITE_CFLAGS is
-# appended: `read` takes its first line and splits it on whitespace, so a
-# word cannot hold a space and a quote is an ordinary character. A relative
+# SQLITE_MAX_EXPR_DEPTH is 100 where that set has 0, which is no limit, because
+# SQLite walks an expression by recursion. SQLite's own default is 1000, which
+# takes about 490 KiB of stack at -O3: a macOS thread has 512 KiB, and a wasi
+# module 64 KiB (docs/security/sqlite.md, "Compile options").
+# A program has one thread unless it was built with --threads. SQLite takes no
+# mutex for one thread (THREADSAFE=0). Under --threads it is multi-thread mode
+# (=2): no mutex guards a connection, so a program must not share one across
+# threads. wasi has no threads, so it gets 0 whatever the module says.
+# NISH_SQLITE_CFLAGS is appended: `read` takes its first line and splits it on
+# whitespace, so a word cannot hold a space and a quote is an ordinary character. A relative
 # path in it (-Iinclude) resolves against runtime/sqlite/, the directory every
 # unit is compiled from. A -D or -U in it for one of these names replaces the
 # default, so the compile does not warn about a macro defined twice.
@@ -1013,7 +1407,7 @@ sqlite_extra=()
 read -r -a sqlite_extra <<< "${NISH_SQLITE_CFLAGS:-}"
 sqlite_defs=()
 for d in -DSQLITE_DQS=0 -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 \
-         -DSQLITE_LIKE_DOESNT_MATCH_BLOBS -DSQLITE_MAX_EXPR_DEPTH=0 -DSQLITE_OMIT_DEPRECATED \
+         -DSQLITE_LIKE_DOESNT_MATCH_BLOBS -DSQLITE_MAX_EXPR_DEPTH=100 -DSQLITE_OMIT_DEPRECATED \
          -DSQLITE_OMIT_PROGRESS_CALLBACK -DSQLITE_OMIT_SHARED_CACHE -DSQLITE_USE_ALLOCA \
          -DSQLITE_OMIT_LOAD_EXTENSION "-DSQLITE_THREADSAFE=$sqlite_threadsafe"; do
   name=${d#-D}; name=${name%%=*}
@@ -1159,7 +1553,7 @@ if [ -n "$objects_to" ]; then
   # the file `runtime.c` in the runtime's own directory, whichever directory
   # the first link that compiled it was run in.
   runtime_dir=$(dirname -- "$runtime")
-  for unit in runtime.c $halves runtime-async.c; do
+  for unit in runtime.c $halves runtime-async.c runtime-keychain.c; do
     (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
     pids+=("$!")
   done
@@ -1197,10 +1591,13 @@ if [ -n "$objects_from" ]; then
   for unit in runtime.c $halves; do
     objects+=("$objects_from/${unit%.c}.o")
   done
-  if [ "$async_wanted" = 1 ]; then
-    [ -f "$objects_from/runtime-async.o" ] || { echo "error: --runtime-from: $objects_from/runtime-async.o is missing" >&2; exit 2; }
-    objects+=("$objects_from/runtime-async.o")
-  fi
+  wanted_units=""
+  if [ "$async_wanted" = 1 ]; then wanted_units="runtime-async"; fi
+  if [ "$keychain_wanted" = 1 ]; then wanted_units="$wanted_units runtime-keychain"; fi
+  for unit in $wanted_units; do
+    [ -f "$objects_from/$unit.o" ] || { echo "error: --runtime-from: $objects_from/$unit.o is missing" >&2; exit 2; }
+    objects+=("$objects_from/$unit.o")
+  done
   inputs=("${objects[@]}")
   # clang runs dsymutil itself when one command compiles and links with -g on
   # macOS; a link of objects does not, so it is run here, while the program's
@@ -1213,18 +1610,259 @@ fi
 # under `set -u` is a fatal "unbound variable" -- bash 4.4 made it legal, which is
 # why Linux never noticed. `pgo`, `elf`, `strip_flag` and `libs` are all empty on
 # ordinary builds, so please do not simplify these back.
+if [ -n "$lib" ]; then
+  # A native object in place of LTO bitcode, which a host's linker may not
+  # read, and default visibility: what is not listed below is made local.
+  native_compile=(-fPIC)
+  for flag in "${compile[@]}"; do
+    case "$flag" in -flto|-fvisibility=hidden) ;; *) native_compile+=("$flag") ;; esac
+  done
+fi
 case "$profile" in debug|speed|size) sqlite_objects "${native_compile[@]}"; gfx_objects "${native_compile[@]}" ;; esac
 # A package's own C sources join the inputs here, after the runtime's halves
 # and SQLite were decided from the IR alone, so a source can neither stand in
 # for runtime.c nor be taken for one of its siblings. clang compiles each by
-# its .c name on the one link line, with the profile's flags.
-if [ ${#link_libs[@]} -gt 0 ] || [ ${#link_sources[@]} -gt 0 ]; then
+# its .c name on the one link line, with the profile's flags, unless it has a
+# --link-include or --link-define: those are one package's, and a flag on the
+# link line is every input's, so such a source is compiled here on its own. So
+# is each C++ source: `clang++` on the link line would read the C there as C++.
+# The files a package ships built follow, then where to look and what for.
+own_flags() {                          # <n>: sets `own`, the -I and -D of link_sources[n]
+  local i
+  own=()
+  for ((i = 0; i < ${#link_flags[@]}; i++)); do
+    if [ "${link_flag_of[$i]}" = $(($1 + 1)) ]; then own+=("${link_flags[$i]}"); fi
+  done
+}
+if [ "$page_c" = 0 ] && [ $((${#link_libs[@]} + ${#link_sources[@]} + ${#link_dirs[@]} + ${#link_prebuilt[@]} + ${#link_frameworks[@]} + ${#link_rpaths[@]})) -gt 0 ]; then
   case "$profile" in
-    debug|speed|size) inputs+=(${link_sources[@]+"${link_sources[@]}"}) ;;
-    *) echo "error: --link-lib and --link-source take the debug, speed and size profiles, not '$profile'" >&2; exit 2 ;;
+    debug|speed|size) ;;
+    *) echo "error: --link-lib, --link-source, --link-dir, --link-prebuilt, --link-framework and --link-rpath take the debug, speed, size, wasm and wasm-host profiles, not '$profile'" >&2; exit 2 ;;
   esac
+  link_darwin="$darwin"
+  if [ -z "$cross_target" ] && [ "$(uname -s)" = Darwin ]; then link_darwin=1; fi
+  if [ ${#link_frameworks[@]} -gt 0 ] && [ "$link_darwin" = 0 ]; then
+    echo "error: --link-framework takes a macOS link" >&2; exit 2
+  fi
+  if [ ${#link_rpaths[@]} -gt 0 ] && [ "$windows" = 1 ]; then
+    echo "error: --link-rpath: a Windows binary has no run path" >&2; exit 2
+  fi
+  if [ ${#link_rpaths[@]} -gt 0 ] && [ "$android" = 1 ]; then
+    echo "error: --link-rpath: a static Android binary has no run path" >&2; exit 2
+  fi
+  source_compile=("${compile[@]}")
+  if [ -n "$lib" ]; then source_compile=("${native_compile[@]}"); fi
+  cxx=0
+  for ((n = 0; n < ${#link_sources[@]}; n++)); do
+    own_flags "$n"
+    source_cc=("$CC")
+    if is_cxx "${link_sources[$n]}"; then
+      source_cc+=(--driver-mode=g++)
+      cxx=1
+    elif [ ${#own[@]} = 0 ]; then
+      inputs+=("${link_sources[$n]}"); continue
+    fi
+    make_work
+    "${source_cc[@]}" "${source_compile[@]}" ${own[@]+"${own[@]}"} -c "${link_sources[$n]}" -o "$work/link$n.o" &
+    pids+=("$!")
+    inputs+=("$work/link$n.o")
+    # As for the runtime's objects above: clang does not run dsymutil for these.
+    # A static library is no linked image, and a shared one asks for its own.
+    if [ "$debug" = 1 ] && [ -z "$lib" ] && [ "$(uname -s)" = Darwin ]; then dsym=1; fi
+  done
+  join_jobs || { echo "error: a --link-source did not compile" >&2; exit 1; }
+  # Every object goes before every archive: GNU ld takes from an archive only
+  # what an input before it asked for.
+  for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
+    case "$i" in *.a) ;; *) inputs+=("$i") ;; esac
+  done
+  for i in ${link_prebuilt[@]+"${link_prebuilt[@]}"}; do
+    case "$i" in *.a) inputs+=("$i") ;; esac
+  done
+  # The C++ standard library, by the name clang++ gives it for this target,
+  # after the libraries that may ask for it. -### prints the link and runs none.
+  cxx_lib=()
+  if [ "$cxx" = 1 ]; then
+    cxx_name=$("$CC" --driver-mode=g++ ${cross_flags[@]+"${cross_flags[@]}"} -### /dev/null 2>&1 | grep -Eo '"-l(std)?c[+][+]"' | head -n 1 || true)
+    if [ -z "$cxx_name" ]; then
+      echo "error: a --link-source is C++, and $CC names no C++ standard library for this target" >&2; exit 2
+    fi
+    cxx_name="${cxx_name#\"}"
+    cxx_lib=("${cxx_name%\"}")
+  fi
+  link_libs=(${link_dirs[@]+"${link_dirs[@]}"} ${link_libs[@]+"${link_libs[@]}"} ${cxx_lib[@]+"${cxx_lib[@]}"} ${link_frameworks[@]+"${link_frameworks[@]}"})
+  for i in ${link_rpaths[@]+"${link_rpaths[@]}"}; do
+    # shellcheck disable=SC2016 # $ORIGIN is the loader's word, not the shell's
+    if [ "$link_darwin" = 1 ]; then i="${i/#'$ORIGIN'/@loader_path}"; fi
+    link_libs+=(-Xlinker -rpath -Xlinker "$i")
+  done
 fi
-case "$profile" in
+link_libs+=(${keychain_libs[@]+"${keychain_libs[@]}"})
+# Compiles link_sources[<n>] for a page, with its `own` flags, to link<n>.o.
+# Under --opt speed that is LTO bitcode, so a short C function inlines into the
+# Nish that calls it. Clang writes the source's IR against the sysroot first,
+# then compiles that IR for the page's own target, as it does the compiler's
+# .ll: the linker warns of bitcode whose target is not the page's. LLVM inlines
+# only into a caller with every wasm feature of the callee, and the compiler's
+# .ll names simd128 at most, so the C asks for no other. The link gives the
+# whole module the features of any one function, the runtime's among them.
+page_source() {                        # <n>
+  local compile=("$CC" "${source_compile[@]}" ${own[@]+"${own[@]}"} -c "${link_sources[$1]}")
+  if [ "$opt" != speed ]; then "${compile[@]}" -o "$work/link$1.o"; return; fi
+  "${compile[@]}" -mcpu=mvp -mno-bulk-memory -emit-llvm -Xclang -disable-llvm-passes -o "$work/link$1.bc" &&
+    "$CC" "${wasm_compile[@]}" -c "$work/link$1.bc" -o "$work/link$1.o"
+}
+# Runs `page_link`, the link of a page with C, and says of a refusal what the
+# page can do about it.
+run_page_link() {
+  local name undefined status=0
+  "${page_link[@]}" "$@" 2> "$work/page.err" || status=$?
+  if [ "$status" = 0 ]; then
+    cat "$work/page.err" >&2
+    # The linker only warns of this, and puts a trap where the call was.
+    if grep -q 'function signature mismatch' "$work/page.err"; then
+      rm -f "$out"
+      echo "error: a declare function and its C function do not take or answer the same types: a page's size_t, long and pointer are 32 bits" >&2
+      exit 2
+    fi
+    return
+  fi
+  # An object of another target stops the link; in an archive it is only passed
+  # over, and what it defines is then undefined.
+  if grep -Eq 'unknown file type|neither Wasm object file nor LLVM bitcode' "$work/page.err"; then
+    cat "$work/page.err" >&2
+    echo "error: a page links wasm: build that --link-prebuilt with --target=wasm32-wasi" >&2
+    exit 2
+  fi
+  undefined=$(sed -nE 's/.*undefined symbol: (.*)$/\1/p' "$work/page.err" | sort -u)
+  if [ -n "$undefined" ]; then
+    while IFS= read -r name; do
+      echo "error: nothing in the page defines $name: the source that does belongs in the package's nish.link sources, and a page's C library has no other" >&2
+    done <<< "$undefined"
+    exit 2
+  fi
+  cat "$work/page.err" >&2
+  if grep -q 'initial memory too small' "$work/page.err"; then
+    echo "error: a page with C has a 1 MiB stack and, where the C allocates, a heap of ${c_heap_mib:-16} MiB, which do not fit its --memory $memory_mib: name a larger --memory or a smaller --c-heap" >&2
+    exit 2
+  fi
+  exit 1
+}
+# A page whose C has constructors exports `_initialize` (runtime/page-libc.c),
+# which runs them once. The link map lists `__wasm_call_ctors` only when there
+# is a constructor for it to call, so a page with none exports nothing of C's. A
+# --link-prebuilt always has it, so what a library holds is not guessed at.
+link_page_c() {
+  join_jobs || { echo "error: a --link-source did not compile" >&2; exit 1; }
+  if [ ${#link_prebuilt[@]} = 0 ]; then
+    run_page_link "-Wl,-Map=$work/page.map"
+    if ! grep -q '(__wasm_call_ctors)' "$work/page.map"; then return; fi
+  fi
+  run_page_link -Wl,--export=_initialize
+}
+# Refuses a page that still imports what its C asked for.
+check_page_c() {
+  local i lls=()
+  for i in "${inputs[@]}"; do
+    case "$i" in *.ll) lls+=("$i") ;; esac
+  done
+  if ! "${NODE:-node}" "$page_libc/check.mjs" "$out" ${lls[@]+"${lls[@]}"}; then
+    rm -f "$out"
+    exit 2
+  fi
+}
+# --lib: one object holding every input, with nothing global but the names on
+# `$work/keep`, then an archive of it or a shared object linked from it.
+llvm_tool() {                          # <name>: LLVM's, beside $CC or on PATH, else the system's
+  local tool
+  tool=$("$CC" "-print-prog-name=llvm-$1")
+  if command -v "$tool" >/dev/null 2>&1; then echo "$tool"; return; fi
+  command -v "$1" || { echo "error: --lib needs llvm-$1 or $1" >&2; return 1; }
+}
+build_library() {
+  local i n=0 darwin=0 objects=() joined=() flags=(${cross_flags[@]+"${cross_flags[@]}"}) defines=() name threaded nm ar objcopy
+  case "$(uname -s)" in Darwin) darwin=1 ;; esac
+  nm=$(llvm_tool nm)
+  if [ "$lib" = static ]; then ar=$(llvm_tool ar); fi
+  if [ "$darwin" = 0 ]; then objcopy=$(llvm_tool objcopy); fi
+  # Joining objects does not compare a thread-local `nish_arena` with a plain
+  # one, which the ordinary link refuses, so a half-threaded build stops here.
+  for i in ${lls[@]+"${lls[@]}"}; do
+    if grep -q '^@nish_arena = external thread_local' "$i"; then threaded=1; else threaded=0; fi
+    if [ "$threaded" != "$threads" ] && grep -q '^@nish_arena = external ' "$i"; then
+      echo "error: $i and the runtime differ on --threads: pass it to both nish and build.sh, or to neither" >&2
+      exit 2
+    fi
+  done
+  make_work
+  for i in "${inputs[@]}"; do
+    case "$i" in *.o|*.a) objects+=("$i"); continue ;; esac
+    n=$((n + 1))
+    objects+=("$work/lib$n.o")
+    # clang warns of the C-only flags `native_compile` holds on a .ll.
+    "$CC" "${native_compile[@]}" -Wno-unused-command-line-argument -c "$i" -o "$work/lib$n.o" &
+    pids+=("$!")
+  done
+  join_jobs || { echo "error: a module did not compile" >&2; exit 1; }
+
+  if [ -n "$lib_exports" ]; then
+    cat -- "$lib_exports" > "$work/exports"
+  else
+    # An external definition has no linkage or visibility word after `define`.
+    for i in ${lls[@]+"${lls[@]}"}; do
+      { grep -E '^define ' "$i" || true; } |
+        { grep -Ev '^define (dso_local )?(internal|private|linkonce|linkonce_odr|weak|weak_odr|available_externally|hidden|protected) ' || true; } |
+        sed -nE 's/^[^@]*@"?([^"(]+)"?\(.*/\1/p'
+    done > "$work/exports"
+  fi
+  # The preprocessor drops nish.h's comments, which name functions a host
+  # cannot call.
+  if [ "$threads" = 1 ]; then defines=(-DNISH_THREADS=1); fi
+  "$CC" -E -P ${defines[@]+"${defines[@]}"} ${flags[@]+"${flags[@]}"} "$lib_runtime/nish.h" > "$work/nish.i" || exit 1
+  grep -oE 'nish_[A-Za-z0-9_]+' "$work/nish.i" > "$work/entries"
+
+  if [ "$lld" = 1 ]; then flags+=(-fuse-ld=lld); fi
+  "$CC" ${flags[@]+"${flags[@]}"} -r -nostdlib "${objects[@]}" -o "$work/all.o" || exit 1
+  # Mach-O spells a C name with a leading underscore, and ld64 fails on a
+  # listed name nothing defines, so the list is cut to what is defined.
+  "$nm" -g --defined-only "$work/all.o" | sed -nE 's/^[0-9a-fA-F]* *[A-Za-z] //p' > "$work/defined"
+  if [ "$darwin" = 1 ]; then sed 's/^_//' "$work/defined" > "$work/plain"; mv "$work/plain" "$work/defined"; fi
+  name=$(grep -vxFf "$work/defined" "$work/exports" | head -n 1 || true)
+  [ -z "$name" ] || { echo "error: --lib-exports names '$name', which no input defines" >&2; exit 1; }
+  # Not a pipe: grep reads none of its input when `$work/defined` is empty, and
+  # pipefail would then fail the build on the SIGPIPE that stops sort.
+  sort -u "$work/exports" "$work/entries" > "$work/names"
+  grep -xFf "$work/defined" "$work/names" > "$work/keep" || true
+  if [ "$darwin" = 1 ]; then
+    sed 's/^/_/' "$work/keep" > "$work/plain"; mv "$work/plain" "$work/keep"
+    "$CC" ${flags[@]+"${flags[@]}"} -r -nostdlib "-Wl,-exported_symbols_list,$work/keep" "$work/all.o" -o "$work/library.o" || exit 1
+  else
+    "$objcopy" "--keep-global-symbols=$work/keep" "$work/all.o" "$work/library.o" || exit 1
+  fi
+
+  if [ "$lib" = static ]; then
+    # `ar` adds to an archive that exists, so it writes a new one.
+    "$ar" rcs "$work/library.a" "$work/library.o" || exit 1
+    mv -f -- "$work/library.a" "$out"
+    return
+  fi
+  if [ "$darwin" = 1 ]; then
+    joined=(-dynamiclib -Xlinker -install_name -Xlinker "@rpath/${out##*/}" "-Wl,-exported_symbols_list,$work/keep")
+    if [ "$debug" = 1 ]; then dsym=1; fi
+  else
+    # A call from one function of the library to another stays inside it, so two
+    # Nish libraries in one process do not run each other's runtime. Data is
+    # left out of the rule: the host reads `nish_arena` through nish.h, and a
+    # host built without -fPIC holds the one copy both sides must use.
+    # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+    joined=(-shared -Xlinker -soname -Xlinker "${out##*/}" -Wl,-Bsymbolic-functions -Wl,-z,defs)
+  fi
+  if [ "$profile" != debug ]; then joined+=("${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"}); fi
+  "$CC" "${common[@]}" -Wno-unused-command-line-argument "${joined[@]}" "$work/library.o" \
+    ${link_libs[@]+"${link_libs[@]}"} "${syslibs[@]}" -o "$out"
+}
+case "$profile${lib:+ library}" in
+  *" library") build_library ;;
   debug)
     "$CC" "${common[@]}" "${inputs[@]}" ${link_libs[@]+"${link_libs[@]}"} ${gfx_libs[@]+"${gfx_libs[@]}"} "${syslibs[@]}" -o "$out" ;;
   speed|size)
@@ -1260,19 +1898,21 @@ case "$profile" in
     # runtime-chacha20.c's and runtime-checksum.c's wasm32 builds answer 0 there,
     # so the Nish code runs, and
     # each is added only for such IR: every other module links the bytes it always did.
-    # Each pair is a unit and the kernel its probe names; checksum has two, and
-    # its second pair sees the unit the first added, so it is added once.
+    # runtime-chacha20.c also holds `nish_dit_enter`, which std/crypto/ct.ts
+    # calls for every module that uses its pair, and which does nothing on wasm32.
+    # Each pair is a unit and a symbol that asks for it; chacha20 and checksum have
+    # two, and the second pair sees the unit the first added, so it is added once.
     # A caller that names the unit itself is left alone, as `halves` leaves it:
     # one object named twice is a duplicate-symbol error.
-    for pair in aes:aes sha256:sha256 chacha20:chacha20 checksum:crc32 checksum:adler32; do
+    for pair in aes:aes_hw sha256:sha256_hw chacha20:chacha20_hw chacha20:dit_enter checksum:crc32_hw checksum:adler32_hw; do
       unit=${pair%%:*}
-      kernel=${pair#*:}
+      symbol=${pair#*:}
       named=0
       wanted=0
       for i in ${inputs[@]+"${inputs[@]}"}; do
         case "$i" in
           */runtime-"$unit".c|runtime-"$unit".c) named=1 ;;
-          *.ll) if grep -q "@nish_${kernel}_hw(" "$i"; then wanted=1; fi ;;
+          *.ll) if grep -q "@nish_${symbol}(" "$i"; then wanted=1; fi ;;
         esac
       done
       if [ "$wanted" = 1 ] && [ "$named" = 0 ]; then
@@ -1288,7 +1928,7 @@ case "$profile" in
     for i in ${inputs[@]+"${inputs[@]}"}; do
       case "$i" in
         */runtime-bytes.c|runtime-bytes.c) bytes_named=1 ;;
-        *.ll) if grep -q '@nish_bytes_skip_' "$i"; then bytes_wanted=1; fi ;;
+        *.ll) if grep -qE '@nish_(bytes_skip_|json_put_string\()' "$i"; then bytes_wanted=1; fi ;;
       esac
     done
     if [ "$bytes_wanted" = 1 ] && [ "$bytes_named" = 0 ]; then
@@ -1392,42 +2032,58 @@ case "$profile" in
         *.ll) if grep -qE '@nish_(parallel_range|scope_|cross_)' "$i"; then par_wanted=1; fi ;;
       esac
     done
-    # Two memories (WP59 S1, docs/wp59-wasm-arena-memory.md §3): under
-    # NISH_WASM_MEMORIES=2 a wasm-host module keeps its own memory 0 to itself
+    # Two memories (WP59 S1, docs/wp59-wasm-arena-memory.md §3): linked with
+    # two (resolved above) a wasm-host module keeps its own memory 0 to itself
     # and exports a second, memory 1, as `memory`, which only runtime-wasm.c's
     # nish_page_* helpers reach (LLVM loads and stores memory 0 alone). The
     # helpers are compiled with -mmultimemory and the runtime is linked for
     # them; the memory itself is added after wasm-ld, which declares one, by
     # runtime/wasm-memories.mjs. A threaded page's memory is shared and
-    # imported, which the rewrite does not take. Unset, or 1, links what it
+    # imported, which the rewrite does not take. One memory links what it
     # always did.
-    wasm_memories="${NISH_WASM_MEMORIES:-1}"
+    # A runtime linked only for the page helpers exports none of the arena's
+    # entry points (WP59 S3, §5.8), unless the module's loader calls them,
+    # which the compiler marks `; nish.arena` (src/codegen/emit.ts).
+    page_only_runtime=0
     if [ "$wasm_memories" = 2 ]; then
       if [ "$threads" = 1 ]; then
-        echo "error: NISH_WASM_MEMORIES=2 cannot link --threads: a threaded page's memory is shared and imported" >&2
+        echo "error: $memories_named cannot link --threads: a threaded page's memory is shared and imported" >&2
         exit 2
+      fi
+      if [ "$round_wanted" = 0 ] && [ "$wasm_named" = 0 ]; then
+        page_only_runtime=1
+        for i in ${inputs[@]+"${inputs[@]}"}; do
+          case "$i" in
+            *.ll) if grep -q '^; nish\.arena$' "$i"; then page_only_runtime=0; break; fi ;;
+          esac
+        done
       fi
       round_wanted=1
     fi
-    # The compile and the link must agree (WP59 S2): a module compiled under
-    # NISH_WASM_MEMORIES=2 marks its IR `; nish.memories 2` (src/codegen/emit.ts), and
-    # its loader and exports copy every value through memory 1. Linked without
-    # the flag, its exports would lend into a memory the page does not read, so
+    # The compile and the link must agree (WP59 S2): a module compiled for two
+    # memories (by default under --target wasm32, or --memories 2 or
+    # NISH_WASM_MEMORIES=2) marks its IR
+    # `; nish.memories 2` (src/codegen/emit.ts), and its loader and exports copy
+    # every value through memory 1. Linked with one, its exports would lend
+    # into a memory the page does not read, so
     # the link refuses. A module compiled without the flag and linked with it
-    # is warned about, not refused: its loader was written for one memory and
-    # reads a returned value's address in memory 1, so the page gets wrong
-    # bytes but still cannot reach memory 0, and a module whose exports return
-    # no array or string links and runs as before.
+    # is warned about, not refused: its loader was written for one memory, so
+    # it reads memory 1 for every value the module keeps in memory 0 (a returned
+    # array or string, one handed to a host import, module storage), and it
+    # writes an array argument there for an export that reads memory 0 (or
+    # throws, where the link left out the arena it calls). The page gets wrong
+    # answers but still cannot reach memory 0. Numbers and booleans cross as
+    # before.
     for i in ${inputs[@]+"${inputs[@]}"}; do
       case "$i" in
         *.ll)
           if grep -q '^; nish\.memories 2$' "$i"; then
             if [ "$wasm_memories" != 2 ]; then
-              echo "error: $i was compiled with NISH_WASM_MEMORIES=2 but is linked without it: compile and link it with the same setting" >&2
+              echo "error: $i was compiled for two memories (the default for --target wasm32, --memories 2 or NISH_WASM_MEMORIES=2) but is linked with one: compile it with --memories 1, or link it with --profile wasm-host and the same setting (for a --threads page, compile it with --threads)" >&2
               exit 2
             fi
           elif [ "$wasm_memories" = 2 ] && grep -q '^define ' "$i"; then
-            echo "warning: $i was compiled without NISH_WASM_MEMORIES=2 but is linked with it: the values its exports return will not cross to the page" >&2
+            echo "warning: $i was compiled for one memory but is linked with two: no array, string or module storage will cross between it and the page, only numbers and booleans; compile it with --target wasm32 (or --memories 2), or link it with --memories 1" >&2
           fi ;;
       esac
     done
@@ -1461,6 +2117,26 @@ case "$profile" in
     # -mbulk-memory lowers llvm.memset/memcpy (`new Array<T>(n)`, `push` growth) to the
     # memory.fill/memory.copy instructions instead of libc calls the freestanding link lacks.
     wasm_compile=(-Wno-override-module --target=wasm32-unknown-unknown "${wasm_level[@]}" -nostdlib -mbulk-memory -ffp-contract=off)
+    # The runtime's entry points a loader calls.
+    arena_exports=(nish_arena_mark nish_arena_release nish_alloc_array nish_reset_arena nish_free_arena)
+    # The wasm profile exports everything. --export-all exports the linker's own
+    # __wasm_call_ctors too, and wasm-ld then takes the host to be the one that
+    # runs the constructors: a Map's random hash key would stay all zeros
+    # behind a host that does not. A program that asks for a key, which names
+    # @nish_entropy (seedFromHost in src/features/collections/emit.ts) whether
+    # it is handed over as IR, bitcode, an object or an archive, links
+    # --export-dynamic, which exports what the inputs define with default
+    # visibility and leaves wasm-ld to run the constructors before each export,
+    # as it does under wasm-host. The runtime's functions are hidden, so the
+    # ones a loader calls are named.
+    wasm_exports=("-Wl,--export-all")
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      if LC_ALL=C grep -qa 'nish_entropy' "$i"; then
+        wasm_exports=("-Wl,--export-dynamic")
+        for name in "${arena_exports[@]}"; do wasm_exports+=("-Wl,--export-if-defined=$name"); done
+        break
+      fi
+    done
     if [ "$roots_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_ROOTS); fi
     if [ "$libc_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_LIBC); fi
     if [ "$parse_wanted" = 1 ]; then wasm_compile+=(-DNISH_WASM_PARSE_NUMBER); fi
@@ -1481,18 +2157,44 @@ case "$profile" in
     # program that defines its own keeps it.
     make_work
     "$CC" "${wasm_compile[@]}" -DNISH_WASM_MULTI3_ONLY -c "$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-wasm.c" -o "$work/multi3.o"
-    multi3_lib=("-Wl,--start-lib,$work/multi3.o,--end-lib")
-    if [ "$profile" = wasm ] && [ "$debug" = 1 ]; then
-      wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
-      "$CC" --target=wasm32-unknown-unknown -nostdlib \
-        -Wl,--no-entry -Wl,--export-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-        "${objects[@]}" "${multi3_lib[@]}" -o "$out"
-    elif [ "$profile" = wasm ]; then
-      "$CC" "${wasm_compile[@]}" \
-        ${tls[@]+"${tls[@]}"} \
-        -Wl,--no-entry -Wl,--export-all -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-        "${inputs[@]}" "${multi3_lib[@]}" -o "$out"
-    else
+    # runtime-simd.c's two searches, `nish/text`'s `indexOfAny` and the scan
+    # `nish/regex` starts its matches with, are linked the same way: each an
+    # object of its own, so a module that calls one does not carry the other.
+    # They are compiled only for IR that names one, since most names neither.
+    lazy_objects=("$work/multi3.o")
+    for kernel in str_index_of_any:ANY regex_scan:SCAN; do
+      for i in ${inputs[@]+"${inputs[@]}"}; do
+        case "$i" in
+          *.ll) if grep -q "@nish_${kernel%%:*}(" "$i"; then
+            "$CC" "${wasm_compile[@]}" "-DNISH_SIMD_ONLY_${kernel#*:}" -c "$(cd "$(dirname "$0")/../runtime" && pwd)/runtime-simd.c" -o "$work/simd-${kernel#*:}.o"
+            lazy_objects+=("$work/simd-${kernel#*:}.o")
+            break
+          fi ;;
+        esac
+      done
+    done
+    lazy_lib=("-Wl,--start-lib" "${lazy_objects[@]}" "-Wl,--end-lib")
+    # A page's C: runtime/page-libc.c, each source, and what ships built, all
+    # objects before the C library that answers them. page-libc.c is never LTO
+    # bitcode, so the code generator's own calls find its malloc.
+    page_objects=()
+    if [ "$page_c" = 1 ]; then
+      find_wasi_builtins "a page that links C"
+      "$CC" "${source_compile[@]}" "-DNISH_C_HEAP_BYTES=$((${c_heap_mib:-16} * 1048576))" -c "$page_libc.c" -o "$work/page-libc.o" &
+      pids+=("$!")
+      page_objects=("$work/page-libc.o")
+      for ((n = 0; n < ${#link_sources[@]}; n++)); do
+        own_flags "$n"
+        page_source "$n" &
+        pids+=("$!")
+        page_objects+=("$work/link$n.o")
+      done
+      # link_page_c waits for them, while the Nish side compiles.
+      page_objects+=(${link_prebuilt[@]+"${link_prebuilt[@]}"}
+        "$("$CC" --target=wasm32-wasi --sysroot="$sysroot" -print-file-name=libc.a)" "$builtins")
+    fi
+    # A page with C has the wasm-host export list under either profile.
+    if [ "$profile" = wasm-host ] || [ "$page_c" = 1 ]; then
       # Panic sites (WP50 stage 3). For a program whose loader guards panics
       # the compiler tags each call of a runtime panic `!nish.site !{i32 N}`
       # and lists the sites at the end of the module as
@@ -1570,30 +2272,38 @@ case "$profile" in
           printf ']\n'
         } > "$out.sites.json"
       fi
-      # The export list. A module's exported functions are its `define` lines
-      # with external linkage and default visibility: the compiler gives
-      # everything else `internal` or `private`, and the other linkages are
-      # listed for IR it did not write. wasm-ld exports `memory` itself.
+      # The export list. IR compiled for a page names the functions the page may
+      # call on its `; nish.exports` line (src/codegen/emit.ts, `pageExports`):
+      # those the generated loader and `.d.ts` list, so the root package's, and
+      # none in a dependency package's module. An export is a root
+      # `--gc-sections` keeps, so exporting a dependency's functions would ship
+      # every one the program never calls. wasm-ld exports `memory` itself.
       #
-      # A standard library function is not exported: its symbol carries the
-      # package prefix `nish.` (src/driver/packages.ts, `packageSymbolPrefix`), the
-      # loader names only the root package's functions (src/interop/abi.ts,
-      # `externalFunctions`), and an export is a root `--gc-sections` keeps,
-      # so exporting them would ship every function of each std module the
-      # program imports. The one root-package symbol spelled that way is a
-      # method of a class named `nish`, which takes `this` and no page calls.
+      # IR without the line (compiled for the host with no loader, or not by
+      # nish) exports its `define` lines with external linkage and default
+      # visibility: the compiler gives everything else `internal` or `private`,
+      # and the other linkages are listed for IR it did not write. There only a
+      # standard library function is told apart, by its `nish.` prefix
+      # (src/driver/packages.ts, `packageSymbolPrefix`): any other package's
+      # reads like a class's method.
       exports=()
       runtime_linked=0
       for i in "${inputs[@]}"; do
         case "$i" in
           */runtime-wasm.c|runtime-wasm.c) runtime_linked=1 ;;
           *.ll)
-            while IFS= read -r name; do
-              case "$name" in nish.*) continue ;; esac
-              exports+=("-Wl,--export=$name")
-            done < <(grep -E '^define ' "$i" \
-              | grep -Ev '^define (internal|private|linkonce|linkonce_odr|weak|weak_odr|available_externally|extern_weak|common|hidden|protected) ' \
-              | sed -nE 's/^[^@]*@"?([^"(]+)"?\(.*/\1/p')
+            if grep -q '^; nish\.exports' "$i"; then
+              while IFS= read -r name; do
+                exports+=("-Wl,--export=$name")
+              done < <(sed -nE 's/^; nish\.exports //p' "$i" | tr ' ' '\n')
+            else
+              while IFS= read -r name; do
+                case "$name" in nish.*) continue ;; esac
+                exports+=("-Wl,--export=$name")
+              done < <(grep -E '^define ' "$i" \
+                | grep -Ev '^define (internal|private|linkonce|linkonce_odr|weak|weak_odr|available_externally|extern_weak|common|hidden|protected) ' \
+                | sed -nE 's/^[^@]*@"?([^"(]+)"?\(.*/\1/p')
+            fi
             # Module storage (WP50 stage 3): each `@<name>.data` global is
             # exported, and wasm-ld exports a data symbol as a global holding
             # its address, which the loader reads into `layout.<name>.at`.
@@ -1602,47 +2312,92 @@ case "$profile" in
             done < <(sed -nE 's/^@"?([^" =]+\.data)"? = global .*/\1/p' "$i") ;;
         esac
       done
-      if [ "$runtime_linked" = 1 ]; then
-        for name in nish_arena_mark nish_arena_release nish_alloc_array nish_reset_arena nish_free_arena; do
+      if [ "$runtime_linked" = 1 ] && [ "$page_only_runtime" = 0 ]; then
+        for name in "${arena_exports[@]}"; do
           exports+=("-Wl,--export=$name")
         done
       fi
+      # Root storage's keep, which the loader calls after each call in place of
+      # nish_arena_release. The IR defines it (`rootTable`), for no source function.
+      if [ "$roots_wanted" = 1 ]; then exports+=("-Wl,--export=nish_root_keep"); fi
       if [ "$wasm_memories" = 2 ]; then
-        for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow \
-                    nish_exchange nish_exchange_reset nish_exchange_high nish_alloc_array_from \
-                    nish_export_out nish_string_out nish_mirror_in nish_mirror_out; do
+        for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow; do
           exports+=("-Wl,--export=$name")
+        done
+        # The exchange area and the mirror's sync are exported only for a
+        # module that crosses a value or mirrors storage: the loader reads
+        # their presence (`typeof raw.nish_exchange`) as "this call crosses",
+        # and a module of numbers alone has nothing to cross.
+        crosses_values=0
+        for i in "${host_inputs[@]}"; do
+          case "$i" in
+            *.ll) if grep -qE '^; nish\.(crossing|mirror) ' "$i"; then crosses_values=1; fi ;;
+          esac
+        done
+        if [ "$crosses_values" = 1 ]; then
+          for name in nish_exchange nish_exchange_reset nish_mirror_in; do
+            exports+=("-Wl,--export=$name")
+          done
+        fi
+        # The helpers that copy a typed array or a string across are
+        # exported only where the compiler marks `; nish.crossing <name>`
+        # (src/codegen/emit.ts, `crossingHelpers`): a module whose exports
+        # take and return numbers links none of their code (WP59 S3, §5.8).
+        for i in "${host_inputs[@]}"; do
+          case "$i" in
+            *.ll)
+              while read -r name; do
+                case "$name" in
+                  nish_alloc_array_from|nish_export_out|nish_string_from|nish_string_out|nish_arms_out|nish_exchange_high) exports+=("-Wl,--export=$name") ;;
+                  *) echo "error: '$name' is not a crossing helper the runtime defines" >&2; exit 2 ;;
+                esac
+              done < <(sed -nE 's/^; nish\.crossing (.*)$/\1/p' "$i" | sort -u) ;;
+          esac
         done
         # The storage mirror (WP59 S2, docs/wp59-wasm-arena-memory.md §5.3):
         # each block the compiler marks `; nish.mirror <symbol> <bytes>` is
         # copied to the same offset of memory 1 at a crossing's edge, and the
         # runtime walks this table of them. It always has a last, empty row,
-        # so a program with no storage compiles an array of one.
+        # so a program with no storage compiles an array of one. A third field
+        # names the storage's hull, the bytes a call has touched, which is all
+        # the runtime then copies; a row without one is copied whole. Only a
+        # program with a hull compiles the code for them (NISH_WASM_HULLS).
         make_work
         mirror_c="$work/mirror.c"
         mirror_rows=""
         mirror_count=0
+        hull_field=""
         {
-          printf 'struct nish_mirror_region { unsigned char *at; unsigned int bytes; };\n'
           for i in "${host_inputs[@]}"; do
             case "$i" in
               *.ll)
-                while read -r symbol bytes; do
+                while read -r symbol bytes hull; do
                   case "$symbol" in *[!A-Za-z0-9_.]*|'') echo "error: storage symbol '$symbol' cannot be mirrored" >&2; exit 2 ;; esac
                   case "$bytes" in *[!0-9]*|'') echo "error: storage '$symbol' has no size to mirror" >&2; exit 2 ;; esac
+                  case "$hull" in *[!A-Za-z0-9_.]*) echo "error: hull symbol '$hull' cannot be mirrored" >&2; exit 2 ;; esac
                   if [ "${#bytes}" -gt 10 ] || [ "$bytes" -gt 4294967295 ]; then
                     echo "error: storage '$symbol' is larger than memory 1 can mirror" >&2
                     exit 2
                   fi
                   printf 'extern unsigned char nish_m%d[] __asm__("%s");\n' "$mirror_count" "$symbol"
-                  mirror_rows="$mirror_rows{nish_m$mirror_count, ${bytes}u}, "
+                  hull_ref=""
+                  if [ -n "$hull" ]; then
+                    printf 'extern unsigned int nish_h%d[] __asm__("%s");\n' "$mirror_count" "$hull"
+                    hull_ref=", nish_h$mirror_count"
+                    hull_field=" unsigned int *hull;"
+                  fi
+                  mirror_rows="$mirror_rows{nish_m$mirror_count, ${bytes}u$hull_ref}, "
                   mirror_count=$((mirror_count + 1))
-                done < <(sed -nE 's/^; nish\.mirror ([^ ]+) ([0-9]+)$/\1 \2/p' "$i") ;;
+                done < <(sed -nE 's/^; nish\.mirror ([^ ]+) ([0-9]+)( [^ ]+)?$/\1 \2\3/p' "$i") ;;
             esac
           done
+          printf 'struct nish_mirror_region { unsigned char *at; unsigned int bytes;%s };\n' "$hull_field"
           printf 'const struct nish_mirror_region nish_mirror_regions[] = { %s{0, 0u} };\n' "$mirror_rows"
           printf 'const unsigned int nish_mirror_count = %du;\n' "$mirror_count"
         } > "$mirror_c"
+        if [ -n "$hull_field" ]; then
+          host_define+=(-DNISH_WASM_HULLS)
+        fi
         host_inputs+=("$mirror_c")
         # Each host import the compiler marks `; nish.cross <name>` is called
         # through its `__wrap_<name>`, which copies its strings and windows
@@ -1668,6 +2423,10 @@ case "$profile" in
       fi
       # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
       memory=(-Wl,-z,stack-size=65536)
+      # C keeps its arrays on the stack; below everything, an overflow leaves
+      # memory and traps, where it would otherwise write over the data.
+      # shellcheck disable=SC2054 # as above
+      if [ "$page_c" = 1 ]; then memory=(-Wl,-z,stack-size=1048576 -Wl,--stack-first); fi
       if [ -n "$memory_mib" ]; then
         bytes=$((memory_mib * 1048576))
         memory+=("-Wl,--initial-memory=$bytes" "-Wl,--max-memory=$bytes")
@@ -1701,18 +2460,22 @@ case "$profile" in
       # memory 1 (under LTO neither the objects nor the map list data
       # symbols); the rewrite drops that export, and wasm-opt, below, runs on
       # the rewritten module.
-      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ] || [ "$wasm_memories" = 2 ]; then
+      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ] || [ "$wasm_memories" = 2 ] || [ "$page_c" = 1 ]; then
         wasm_objects "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} ${tls[@]+"${tls[@]}"} -- "${host_inputs[@]}"
         data_end=()
         if [ "$wasm_memories" = 2 ]; then data_end=("-Wl,--export=__data_end"); fi
-        "$CC" --target=wasm32-unknown-unknown -nostdlib \
-          -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-          ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+        # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
+        page_link=("$CC" --target=wasm32-unknown-unknown -nostdlib
+          -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"}
+          ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${lazy_lib[@]}" ${page_objects[@]+"${page_objects[@]}"} -o "$out")
+        if [ "$page_c" = 1 ]; then link_page_c; check_page_c; else "${page_link[@]}"; fi
         if [ "$wasm_memories" = 2 ]; then
           # A --memory build's memory 1 is fixed as memory 0 is: it never
           # grows, so the page's views of it are never detached.
           fixed=()
           if [ -n "$memory_mib" ]; then fixed=(--fixed); fi
+          # Without --exchange the rewrite keeps its own default, 1 MiB.
+          if [ -n "$exchange_mib" ]; then fixed+=(--exchange "$((exchange_mib * 1048576))"); fi
           "${NODE:-node}" "$(cd "$(dirname "$0")/../runtime" && pwd)/wasm-memories.mjs" "$out" "$out" \
             ${fixed[@]+"${fixed[@]}"}
         fi
@@ -1720,9 +2483,11 @@ case "$profile" in
         "$CC" "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} \
           ${tls[@]+"${tls[@]}"} \
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-          "${host_inputs[@]}" "${multi3_lib[@]}" -o "$out"
+          "${host_inputs[@]}" "${lazy_lib[@]}" -o "$out"
       fi
-      if [ "${NISH_WASM_OPT:-1}" = 0 ]; then
+      if [ "$profile" = wasm ]; then
+        :                              # as without C: no pass of its own
+      elif [ "${NISH_WASM_OPT:-1}" = 0 ]; then
         wasm_opt="no wasm-opt, NISH_WASM_OPT=0"
       elif command -v wasm-opt >/dev/null 2>&1; then
         # --opt speed runs wasm-opt at -O2, as the compile (-O3 and -O4 timed
@@ -1752,42 +2517,25 @@ case "$profile" in
           printf ']);\n'
         } > "$inline_to"
       fi
+    elif [ "$debug" = 1 ]; then
+      wasm_objects "${wasm_compile[@]}" ${tls[@]+"${tls[@]}"} -- "${inputs[@]}"
+      "$CC" --target=wasm32-unknown-unknown -nostdlib \
+        -Wl,--no-entry "${wasm_exports[@]}" -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        "${objects[@]}" "${lazy_lib[@]}" -o "$out"
+    else
+      "$CC" "${wasm_compile[@]}" \
+        ${tls[@]+"${tls[@]}"} \
+        -Wl,--no-entry "${wasm_exports[@]}" -Wl,--strip-all -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
+        "${inputs[@]}" "${lazy_lib[@]}" -o "$out"
     fi ;;
   wasi)
-    sysroot=${WASI_SYSROOT:-}
-    for d in /usr/lib/wasi-sysroot /opt/wasi-sdk/share/wasi-sysroot /usr/share/wasi-sysroot; do
-      [ -n "$sysroot" ] || { [ -d "$d" ] && sysroot=$d; }
-    done
-    if [ -z "$sysroot" ] || [ ! -d "$sysroot/lib" ]; then
-      echo "error: the wasi profile needs a WASI sysroot (wasi-libc headers and libc.a) and none was found." >&2
-      echo "       Install wasi-sdk's sysroot (https://github.com/WebAssembly/wasi-sdk/releases: wasi-sysroot-<ver>.tar.gz," >&2
-      echo "       or apt install wasi-libc) and set WASI_SYSROOT=<dir> if it is not in one of the default locations" >&2
-      echo "       (/usr/lib/wasi-sysroot, /opt/wasi-sdk/share/wasi-sysroot, /usr/share/wasi-sysroot). See docs/INSTALL.md." >&2
-      exit 2
-    fi
+    find_wasi_sysroot "the wasi profile"
     wasm_ld=$("$CC" -print-prog-name=wasm-ld)
     if [ ! -x "$wasm_ld" ]; then
       echo "error: the wasi profile needs wasm-ld (install lld; on macOS: brew install llvm@18)" >&2
       exit 2
     fi
-    # clang links compiler-rt's wasm32 builtins from its resource dir (wasi-sdk and Debian's
-    # libclang-rt-<ver>-dev-wasm32 put it there); wasi-libc's strtoll needs its __multi3.
-    # Otherwise look for wasi-sdk's separate libclang_rt.builtins-wasm32-wasi-<ver>.tar.gz
-    # unpacked next to the sysroot, or WASI_BUILTINS=<file>, and name libc explicitly
-    # (wasi-libc's libc.a includes libm) so clang stops looking for the archive itself.
-    libs=()
-    if [ ! -f "$("$CC" -print-resource-dir)/lib/wasi/libclang_rt.builtins-wasm32.a" ]; then
-      for f in "${WASI_BUILTINS:-}" "$sysroot/lib/wasm32-wasi/libclang_rt.builtins-wasm32.a" \
-               "$sysroot/lib/libclang_rt.builtins-wasm32.a" "$sysroot"/../libclang_rt.builtins-wasm32*/libclang_rt.builtins-wasm32.a; do
-        if [ -n "$f" ] && [ -f "$f" ]; then libs=(-nodefaultlibs -lc "$f"); break; fi
-      done
-      if [ ${#libs[@]} -eq 0 ]; then
-        echo "error: the wasi profile needs compiler-rt's wasm32 builtins (libclang_rt.builtins-wasm32.a) and clang has none." >&2
-        echo "       Install libclang-rt-<ver>-dev-wasm32, or unpack wasi-sdk's libclang_rt.builtins-wasm32-wasi-<ver>.tar.gz" >&2
-        echo "       into $sysroot/lib/wasm32-wasi/ or point WASI_BUILTINS at the .a file. See docs/INSTALL.md." >&2
-        exit 2
-      fi
-    fi
+    find_wasi_builtins "the wasi profile"
     # SQLite builds on wasi-libc as it is: the amalgamation sees __wasi__ and
     # takes dot-file locking, no mmap and no WAL shared memory.
     sqlite_objects --target=wasm32-wasi --sysroot="$sysroot" "${wasm_sqlite_level[@]}" -DNDEBUG -ffp-contract=off \
@@ -1830,7 +2578,8 @@ case "$profile" in
     # run another version with other options.
     sqlite_objects "${native_compile[@]}" -fPIC -fvisibility=hidden
     "$CC" "${common[@]}" "${optimise[@]}" -I"$node_inc" -I"$runtime_inc" \
-      "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" -lm -o "$out" ;;
+      "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" \
+      ${keychain_libs[@]+"${keychain_libs[@]}"} -lm -o "$out" ;;
   *) echo "error: unknown profile '$profile'" >&2; exit 2 ;;
 esac
 

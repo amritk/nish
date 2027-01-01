@@ -1,0 +1,67 @@
+# The Release PR's approve button and its lock (docs/wp12-release.md, "Release
+# procedure"; the decisions are in scripts/release-lock.mjs).
+#
+# release-pr.yml pushes `release/next` with GITHUB_TOKEN, so GitHub holds this
+# run until a maintainer clicks "Approve and run". Running at all is therefore
+# the approval: the job labels the pull request `release: locked`, which makes
+# release-pr.yml leave it alone, and starts ci.yml, pr-title.yml and interop.yml
+# on the commit that was approved.
+#
+# A person's own events are not held, and do this:
+#   adding the label        locks it by hand
+#   removing the label      unlocks it, and release-pr.yml rebuilds it from main
+#   a push to a locked PR   keeps the lock and tests the new commit
+#   a push to an unlocked   nothing
+#
+# GitHub runs no `pull_request` workflow on a pull request that conflicts with
+# main. Removing the label from one still unlocks it, but the rebuild then waits
+# for the next merge to main or a hand-started release-pr.yml. The trigger that
+# would cover it, `pull_request_target`, is one no workflow here may use
+# (docs/security/supply-chain.md).
+name: Release lock
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    # Only the Release PR writes a release's notes, so no other pull request
+    # starts this workflow; the job's `if:` is what decides.
+    paths: ["changelog/*.json"]
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    name: approve and lock the release
+    if: github.event.pull_request.state == 'open' && github.head_ref == 'release/next' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # The label and the comment.
+      pull-requests: write
+      # Dispatch the checks (or release-pr.yml), and delete runs that wait.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            scripts/release-lock.mjs
+            scripts/ci-verdict.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+
+      - name: Lock or unlock the Release PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_SENDER: ${{ github.event.sender.login }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          LABEL_NAME: ${{ github.event.label.name }}
+        run: node scripts/release-lock.mjs event

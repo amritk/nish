@@ -10,9 +10,10 @@ export const sendAll = (
   lens: readonly i32[],
   addrs: readonly u8[],
   addrOffs: readonly i32[],
-  segs: readonly i32[]
+  segs: readonly i32[],
+  ecns: readonly i32[]
 ): i32 => {
-  const r = udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, offs.length)
+  const r = udpSendBatch(fd, buf, offs, lens, addrs, addrOffs, segs, ecns, offs.length)
   return r.ok ? r.value : -1
 }
 

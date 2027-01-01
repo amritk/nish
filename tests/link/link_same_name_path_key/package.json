@@ -1,0 +1,15 @@
+{
+  "name": "link-same-name-path-key",
+  "private": true,
+  "nish": {
+    "link": {
+      "dependencies": {
+        "pkg_app/node_modules/pkg_mul": {
+          "sources": [
+            "c/mul.c"
+          ]
+        }
+      }
+    }
+  }
+}

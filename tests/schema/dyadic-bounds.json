@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "DyadicBounds",
+  "description": "The compiler reads a bound of at most 22 decimal places as an f64.",
+  "required": ["places22", "places23"],
+  "properties": {
+    "places22": {"type": "number", "minimum": 2384185791015625e-22},
+    "places23": {"type": "number", "minimum": 1.1920928955078125e-7}
+  }
+}

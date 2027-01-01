@@ -1,0 +1,2621 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc9000-quic-varint",
+  "source": {
+    "title": "nish/net/quic-packet — QUIC Variable-Length Integers and Packet Numbers",
+    "main": "rfc9000-quic-varint",
+    "sha256": "b564b9afb2691ab6099fcff88e0b468758f47fe82e012386ee2e42c3844f6931"
+  },
+  "sources": [
+    {
+      "id": "rfc9000-quic-varint",
+      "path": "../specs/rfc9000-quic-varint.xml"
+    },
+    {
+      "id": "rfc9000",
+      "rfc": 9000,
+      "path": "../rfcs/rfc9000.txt",
+      "file": "rfcs/rfc9000.txt",
+      "sha256": "f88aae47f8b18e102024916e975e919201d8dde689cba79b01079eaedd402e22"
+    }
+  ],
+  "target": {
+    "module": "nish/net/quic-packet"
+  },
+  "requirements": [
+    {
+      "id": "R-PREFIX",
+      "source": "rfc9000",
+      "section": "16",
+      "level": "DEFINITION",
+      "quote": "The QUIC variable-length integer encoding reserves the two most significant bits of the first byte to encode the base-2 logarithm of the integer encoding length in bytes. The integer value is encoded on the remaining bits, in network byte order."
+    },
+    {
+      "id": "R-WIDTHS",
+      "source": "rfc9000",
+      "section": "16",
+      "level": "DEFINITION",
+      "quote": "This means that integers are encoded on 1, 2, 4, or 8 bytes and can encode 6-, 14-, 30-, or 62-bit values, respectively."
+    },
+    {
+      "id": "R-LONGER",
+      "source": "rfc9000",
+      "section": "16",
+      "level": "DEFINITION",
+      "quote": "Values do not need to be encoded on the minimum number of bytes necessary, with the sole exception of the Frame Type field"
+    },
+    {
+      "id": "R-READ",
+      "section": "3",
+      "level": "MUST",
+      "quote": "quicVarintRead MUST return the value of the integer whose first byte is at offset at, reading no byte at or after offset end."
+    },
+    {
+      "id": "R-SIZE",
+      "section": "3",
+      "level": "MUST",
+      "quote": "quicVarintSize MUST return the fewest bytes, of 1, 2, 4 and 8, that encode the value."
+    },
+    {
+      "id": "R-PUT",
+      "section": "3",
+      "level": "MUST",
+      "quote": "quicVarintPut MUST write the value in exactly size bytes, whether or not fewer would hold it."
+    },
+    {
+      "id": "R-READ-REFUSED",
+      "section": "4",
+      "level": "MUST",
+      "quote": "quicVarintRead MUST return -1 when at is outside the array, when end is past the end of the array, and when the integer runs past end."
+    },
+    {
+      "id": "R-SIZE-REFUSED",
+      "section": "4",
+      "level": "MUST",
+      "quote": "quicVarintSize MUST return 0 for a value that no length encodes, one below 0 or above 2^62-1."
+    },
+    {
+      "id": "R-PUT-REFUSED",
+      "section": "4",
+      "level": "MUST",
+      "quote": "quicVarintPut MUST return null when size is a length other than 1, 2, 4 and 8, when the value needs more than size bytes, and when the value is below 0 or above 2^62-1."
+    },
+    {
+      "id": "R-CLOSEST",
+      "source": "rfc9000",
+      "section": "17.1",
+      "level": "DEFINITION",
+      "quote": "Once header protection is removed, the packet number is decoded by finding the packet number value that is closest to the next expected packet. The next expected packet is the highest received packet number plus one."
+    },
+    {
+      "id": "R-PN-RANGE",
+      "source": "rfc9000",
+      "section": "17.1",
+      "level": "DEFINITION",
+      "quote": "Packet numbers are integers in the range 0 to 2^62-1"
+    },
+    {
+      "id": "R-DECODE",
+      "section": "5",
+      "level": "MUST",
+      "quote": "quicPacketNumberDecode MUST return the packet number that ends in the truncated one and is closest to the one after largestPn, which is -1 before any packet has been received."
+    },
+    {
+      "id": "R-DECODE-TIE",
+      "section": "5",
+      "level": "DEFINITION",
+      "quote": "Of two packet numbers equally close to the expected one, the answer is the higher, as in RFC 9000's Figure 47."
+    },
+    {
+      "id": "R-DECODE-LAST",
+      "section": "5",
+      "level": "DEFINITION",
+      "quote": "The packet number after 2^62-1 is 2^62, which no packet carries. When largestPn is 2^62-1, a truncated number from 0 to half the window therefore decodes one window lower. RFC 9000's Figure 47 answers 2^62 plus the truncated number there."
+    },
+    {
+      "id": "R-DECODE-REFUSED",
+      "section": "6",
+      "level": "MUST",
+      "quote": "quicPacketNumberDecode MUST return -1 when pnLength is outside 1 to 4, when largestPn is below -1 or above 2^62-1, and when truncatedPn is negative or does not fit in pnLength bytes."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "quicVarintSize",
+      "params": [
+        {
+          "name": "value",
+          "type": "i64"
+        }
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "quicVarintPut",
+      "params": [
+        {
+          "name": "value",
+          "type": "i64"
+        },
+        {
+          "name": "size",
+          "type": "i32"
+        }
+      ],
+      "returns": "bytes?",
+      "out": {
+        "at": 0,
+        "capacity": "8"
+      }
+    },
+    {
+      "name": "quicVarintRead",
+      "params": [
+        {
+          "name": "bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "at",
+          "type": "i32"
+        },
+        {
+          "name": "end",
+          "type": "i32"
+        }
+      ],
+      "returns": "i64"
+    },
+    {
+      "name": "quicPacketNumberDecode",
+      "params": [
+        {
+          "name": "largestPn",
+          "type": "i64"
+        },
+        {
+          "name": "truncatedPn",
+          "type": "i64"
+        },
+        {
+          "name": "pnLength",
+          "type": "i32"
+        }
+      ],
+      "returns": "i64"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "READ-A1-8",
+      "title": "RFC 9000 §A.1: the eight-byte sample",
+      "covers": ["R-PREFIX", "R-WIDTHS", "R-READ"],
+      "source": {
+        "command": "python3 -c 'b = bytes.fromhex(\"c2197c5eff14e88c\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
+      },
+      "section": "8",
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "c2197c5eff14e88c"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "int": "151288809941952652"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-A1-4",
+      "title": "RFC 9000 §A.1: the four-byte sample",
+      "covers": ["R-PREFIX", "R-WIDTHS", "R-READ"],
+      "source": {
+        "command": "python3 -c 'b = bytes.fromhex(\"9d7f3e7d\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
+      },
+      "section": "8",
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "9d7f3e7d"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "int": 494878333
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-A1-2",
+      "title": "RFC 9000 §A.1: the two-byte sample",
+      "covers": ["R-PREFIX", "R-WIDTHS", "R-READ"],
+      "source": {
+        "command": "python3 -c 'b = bytes.fromhex(\"7bbd\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
+      },
+      "section": "8",
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "7bbd"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "int": 15293
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-A1-1",
+      "title": "RFC 9000 §A.1: the one-byte sample",
+      "covers": ["R-PREFIX", "R-WIDTHS", "R-READ"],
+      "source": {
+        "command": "python3 -c 'b = bytes.fromhex(\"25\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
+      },
+      "section": "8",
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "25"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 37
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-A1-LONGER",
+      "title": "RFC 9000 §A.1: 37 in two bytes",
+      "covers": ["R-LONGER", "R-READ"],
+      "source": {
+        "command": "python3 -c 'b = bytes.fromhex(\"4025\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
+      },
+      "section": "8",
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "4025",
+          "label": "the two-byte sequence"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "int": 37
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-OFFSET",
+      "title": "an integer that starts at offset 2",
+      "covers": ["R-READ"],
+      "source": {
+        "command": "python3 -c 'b = bytes.fromhex(\"7bbd\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
+      },
+      "section": "8",
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "ffff7bbd"
+        },
+        {
+          "int": 2
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "int": 15293
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-NEXT-BYTES",
+      "title": "the bytes after the integer are not read",
+      "covers": ["R-READ"],
+      "source": {
+        "command": "python3 -c 'b = bytes.fromhex(\"25\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
+      },
+      "section": "8",
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "25ffff"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 3
+        }
+      ],
+      "expect": {
+        "int": 37
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-MAX",
+      "title": "the largest integer, 2^62-1",
+      "covers": ["R-WIDTHS", "R-READ"],
+      "source": {
+        "command": "python3 -c 'b = bytes.fromhex(\"ffffffffffffffff\"); print(int.from_bytes(b, \"big\") % 2**(8 * len(b) - 2))'"
+      },
+      "section": "8",
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "ffffffffffffffff"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "int": "4611686018427387903"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-A1-8",
+      "title": "RFC 9000 §A.1: the eight-byte sample, written",
+      "covers": ["R-PREFIX", "R-WIDTHS", "R-PUT"],
+      "source": {
+        "command": "python3 -c 'v, n = 151288809941952652, 8; print((v + (n.bit_length() - 1) * 2**(8 * n - 2)).to_bytes(n, \"big\").hex())'"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": "151288809941952652"
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "hex": "c2197c5eff14e88c"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-A1-4",
+      "title": "RFC 9000 §A.1: the four-byte sample, written",
+      "covers": ["R-PREFIX", "R-WIDTHS", "R-PUT"],
+      "source": {
+        "cite": {
+          "source": "rfc9000",
+          "section": "A.1"
+        }
+      },
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 494878333
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "hex": "9d7f3e7d"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-A1-2",
+      "title": "RFC 9000 §A.1: the two-byte sample, written",
+      "covers": ["R-PREFIX", "R-WIDTHS", "R-PUT"],
+      "source": {
+        "command": "python3 -c 'v, n = 15293, 2; print((v + (n.bit_length() - 1) * 2**(8 * n - 2)).to_bytes(n, \"big\").hex())'"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 15293
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "hex": "7bbd"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-A1-1",
+      "title": "RFC 9000 §A.1: the one-byte sample, written",
+      "covers": ["R-PREFIX", "R-WIDTHS", "R-PUT"],
+      "source": {
+        "command": "python3 -c 'v, n = 37, 1; print((v + (n.bit_length() - 1) * 2**(8 * n - 2)).to_bytes(n, \"big\").hex())'"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 37
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "hex": "25"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-A1-LONGER",
+      "title": "RFC 9000 §A.1: 37 in two bytes, written",
+      "covers": ["R-LONGER", "R-PUT"],
+      "source": {
+        "cite": {
+          "source": "rfc9000",
+          "section": "A.1"
+        }
+      },
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 37
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "hex": "4025",
+        "label": "the two-byte sequence"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-MAX",
+      "title": "the largest integer, 2^62-1",
+      "covers": ["R-WIDTHS", "R-PUT"],
+      "source": {
+        "command": "python3 -c 'v, n = 4611686018427387903, 8; print((v + (n.bit_length() - 1) * 2**(8 * n - 2)).to_bytes(n, \"big\").hex())'"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": "4611686018427387903"
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "hex": "ffffffffffffffff"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-FULL-1",
+      "title": "the largest integer of length 1",
+      "covers": ["R-WIDTHS", "R-PUT"],
+      "source": {
+        "command": "python3 -c 'v, n = 63, 1; print((v + (n.bit_length() - 1) * 2**(8 * n - 2)).to_bytes(n, \"big\").hex())'"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 63
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "hex": "3f"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-FULL-2",
+      "title": "the largest integer of length 2",
+      "covers": ["R-WIDTHS", "R-PUT"],
+      "source": {
+        "command": "python3 -c 'v, n = 16383, 2; print((v + (n.bit_length() - 1) * 2**(8 * n - 2)).to_bytes(n, \"big\").hex())'"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 16383
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "hex": "7fff"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-FULL-4",
+      "title": "the largest integer of length 4",
+      "covers": ["R-WIDTHS", "R-PUT"],
+      "source": {
+        "command": "python3 -c 'v, n = 1073741823, 4; print((v + (n.bit_length() - 1) * 2**(8 * n - 2)).to_bytes(n, \"big\").hex())'"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 1073741823
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "hex": "bfffffff"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-A1-8",
+      "title": "RFC 9000 §A.1: the value of the eight-byte sample",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 151288809941952652 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": "151288809941952652"
+        }
+      ],
+      "expect": {
+        "int": 8
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-A1-4",
+      "title": "RFC 9000 §A.1: the value of the four-byte sample",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 494878333 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 494878333
+        }
+      ],
+      "expect": {
+        "int": 4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-A1-2",
+      "title": "RFC 9000 §A.1: the value of the two-byte sample",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 15293 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 15293
+        }
+      ],
+      "expect": {
+        "int": 2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-A1-1",
+      "title": "RFC 9000 §A.1: the value of the one-byte sample",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 37 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 37
+        }
+      ],
+      "expect": {
+        "int": 1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-LEAST-1",
+      "title": "the least value of length 1",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 0 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": 1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-GREATEST-1",
+      "title": "the greatest value of length 1",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 63 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 63
+        }
+      ],
+      "expect": {
+        "int": 1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-LEAST-2",
+      "title": "the least value of length 2",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 64 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 64
+        }
+      ],
+      "expect": {
+        "int": 2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-GREATEST-2",
+      "title": "the greatest value of length 2",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 16383 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 16383
+        }
+      ],
+      "expect": {
+        "int": 2
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-LEAST-4",
+      "title": "the least value of length 4",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 16384 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 16384
+        }
+      ],
+      "expect": {
+        "int": 4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-GREATEST-4",
+      "title": "the greatest value of length 4",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 1073741823 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 1073741823
+        }
+      ],
+      "expect": {
+        "int": 4
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-LEAST-8",
+      "title": "the least value of length 8",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 2**30 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": 1073741824
+        }
+      ],
+      "expect": {
+        "int": 8
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-GREATEST-8",
+      "title": "the greatest value of length 8",
+      "covers": ["R-WIDTHS", "R-SIZE"],
+      "source": {
+        "command": "python3 -c 'print(next(n for n in (1, 2, 4, 8) if 4611686018427387903 < 2**(8 * n - 2)))'"
+      },
+      "section": "8",
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": "4611686018427387903"
+        }
+      ],
+      "expect": {
+        "int": 8
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-CUT-8",
+      "title": "an eight-byte integer cut at seven",
+      "covers": ["R-READ-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "c2197c5eff14e8",
+          "label": "cut"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 7
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-CUT-4",
+      "title": "a four-byte integer with end one short of it",
+      "covers": ["R-READ-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "9d7f3e7d",
+          "label": "four"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 3
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-AT-END",
+      "title": "at is the length of the array",
+      "covers": ["R-READ-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "25",
+          "label": "one"
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-EMPTY",
+      "title": "an empty array",
+      "covers": ["R-READ-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": ""
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-AT-NEGATIVE",
+      "title": "at is below 0",
+      "covers": ["R-READ-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "25",
+          "label": "one"
+        },
+        {
+          "int": -1
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-END-PAST",
+      "title": "end is one past the array",
+      "covers": ["R-READ-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "25",
+          "label": "one"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "READ-END-BEFORE",
+      "title": "at is in the array and equal to end",
+      "covers": ["R-READ-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintRead",
+      "args": [
+        {
+          "hex": "2525",
+          "label": "two"
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-NEGATIVE",
+      "title": "a value below 0",
+      "covers": ["R-SIZE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": -1
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SIZE-PAST-MAX",
+      "title": "2^62, one past the largest integer",
+      "covers": ["R-SIZE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "4"
+        }
+      },
+      "call": "quicVarintSize",
+      "args": [
+        {
+          "int": "4611686018427387904"
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-NEGATIVE",
+      "title": "a value below 0",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": -1
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-PAST-MAX",
+      "title": "2^62, one past the largest integer",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": "4611686018427387904"
+        },
+        {
+          "int": 8
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-SHORT-6-BITS",
+      "title": "a six-bit length is too short by one",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 64
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-SHORT-14-BITS",
+      "title": "a 14-bit length is too short by one",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 16384
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-SHORT-30-BITS",
+      "title": "a 30-bit length is too short by one",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 1073741824
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-SIZE-0",
+      "title": "no integer has no bytes",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-SIZE-3",
+      "title": "no integer has three bytes",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 37
+        },
+        {
+          "int": 3
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-SIZE-5",
+      "title": "no integer has five bytes",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 37
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "PUT-SIZE-16",
+      "title": "no integer has sixteen bytes",
+      "covers": ["R-PUT-REFUSED"],
+      "source": {
+        "spec": "4"
+      },
+      "section": "8",
+      "call": "quicVarintPut",
+      "args": [
+        {
+          "int": 37
+        },
+        {
+          "int": 16
+        }
+      ],
+      "expect": {
+        "null": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-A3",
+      "title": "RFC 9000 §A.3: 0x9b32 after 0xa82f30ea is 0xa82f9b32",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 2821665002, 39730, 256**2; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 2821665002
+        },
+        {
+          "int": 39730
+        },
+        {
+          "int": 2
+        }
+      ],
+      "expect": {
+        "int": 2821692210
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-FIRST",
+      "title": "the first packet of a connection",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = -1, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": -1
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-NEXT",
+      "title": "the expected packet, in a new window",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 255, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 255
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 256
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-UP",
+      "title": "one past the expected packet, a window up",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 254, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 254
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 256
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-UP-EDGE",
+      "title": "127 past the expected packet, a window up",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 384, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 384
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 512
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-UP-TIE",
+      "title": "256 and 512 are equally close to 384",
+      "covers": ["R-DECODE", "R-DECODE-TIE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 383, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 383
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 512
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-SAME-EDGE",
+      "title": "127 before the expected packet, in the same window",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 382, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 382
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 256
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-SAME-TIE",
+      "title": "128 and 384 are equally close to 256",
+      "covers": ["R-DECODE", "R-DECODE-TIE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 255, 128, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 255
+        },
+        {
+          "int": 128
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 384
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-DOWN-EDGE",
+      "title": "127 before the expected packet, a window down",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 255, 129, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 255
+        },
+        {
+          "int": 129
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 129
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-DOWN",
+      "title": "two before the expected packet, a window down",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 256, 255, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 256
+        },
+        {
+          "int": 255
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 255
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-LOW",
+      "title": "far past the expected packet, with no window below",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 0, 255, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "int": 255
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": 255
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-LENGTH-3",
+      "title": "three bytes, a window up",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 16777214, 1, 256**3; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 16777214
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 3
+        }
+      ],
+      "expect": {
+        "int": 16777217
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-LENGTH-4",
+      "title": "four bytes, a window up",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 4294967294, 1, 256**4; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 4294967294
+        },
+        {
+          "int": 1
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "int": 4294967297
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-LENGTH-4-DOWN",
+      "title": "four bytes, a window down",
+      "covers": ["R-CLOSEST", "R-DECODE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 4294967296, 4294967295, 256**4; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 4294967296
+        },
+        {
+          "int": 4294967295
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "int": 4294967295
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-TOP",
+      "title": "the last packet number",
+      "covers": ["R-CLOSEST", "R-DECODE", "R-PN-RANGE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 4611686018427387902, 255, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": "4611686018427387902"
+        },
+        {
+          "int": 255
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": "4611686018427387903"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-TOP-NO-WRAP",
+      "title": "no window above 2^62-1",
+      "covers": ["R-DECODE", "R-PN-RANGE"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 4611686018427387902, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": "4611686018427387902"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": "4611686018427387648"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-AFTER-LAST",
+      "title": "after the last packet number, a window down",
+      "covers": ["R-PN-RANGE", "R-DECODE-LAST"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 4611686018427387903, 0, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": "4611686018427387903"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": "4611686018427387648"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-AFTER-LAST-HALF",
+      "title": "after the last packet number, half a window past it, a window down",
+      "covers": ["R-PN-RANGE", "R-DECODE-LAST"],
+      "source": {
+        "command": "python3 -c 'L, t, w = 4611686018427387903, 128, 256**1; e = L + 1; c = e - e % w + t; print(min((x for x in (c - w, c, c + w) if 0 <= x < 2**62), key=lambda x: (abs(x - e), -x)))'"
+      },
+      "section": "8",
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": "4611686018427387903"
+        },
+        {
+          "int": 128
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": "4611686018427387776"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-REFUSED-LENGTH-0",
+      "title": "pnLength is 0",
+      "covers": ["R-DECODE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-REFUSED-LENGTH-5",
+      "title": "pnLength is 5",
+      "covers": ["R-DECODE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 5
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-REFUSED-LARGEST-LOW",
+      "title": "largestPn is below -1",
+      "covers": ["R-DECODE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": -2
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-REFUSED-LARGEST-HIGH",
+      "title": "largestPn is 2^62",
+      "covers": ["R-DECODE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": "4611686018427387904"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-REFUSED-NEGATIVE",
+      "title": "truncatedPn is below 0",
+      "covers": ["R-DECODE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "int": -1
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-REFUSED-WIDE-1",
+      "title": "256 does not fit in one byte",
+      "covers": ["R-DECODE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "int": 256
+        },
+        {
+          "int": 1
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "DECODE-REFUSED-WIDE-4",
+      "title": "2^32 does not fit in four bytes",
+      "covers": ["R-DECODE-REFUSED"],
+      "source": {
+        "cite": {
+          "section": "6"
+        }
+      },
+      "call": "quicPacketNumberDecode",
+      "args": [
+        {
+          "int": 0
+        },
+        {
+          "int": 4294967296
+        },
+        {
+          "int": 4
+        }
+      ],
+      "expect": {
+        "int": -1
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-READ-RANGE",
+      "title": "any bytes read as -1 or as a value of at most 62 bits",
+      "covers": ["R-WIDTHS", "R-READ-REFUSED"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 12
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "v",
+            "value": {
+              "call": "quicVarintRead",
+              "args": [
+                {
+                  "var": "b"
+                },
+                {
+                  "int": 0
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "b"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": ">=",
+              "args": [
+                {
+                  "var": "v"
+                },
+                {
+                  "int": -1
+                }
+              ]
+            },
+            {
+              "op": "<=",
+              "args": [
+                {
+                  "var": "v"
+                },
+                {
+                  "int": "4611686018427387903"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ROUND-TRIP",
+      "title": "a value put in the bytes it needs reads back",
+      "covers": ["R-PREFIX", "R-SIZE", "R-PUT", "R-READ"],
+      "forall": [
+        {
+          "name": "v",
+          "type": "i64",
+          "min": 0,
+          "max": "4611686018427387903"
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "op": "unwrap",
+              "args": [
+                {
+                  "call": "quicVarintPut",
+                  "args": [
+                    {
+                      "var": "v"
+                    },
+                    {
+                      "call": "quicVarintSize",
+                      "args": [
+                        {
+                          "var": "v"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                },
+                {
+                  "call": "quicVarintSize",
+                  "args": [
+                    {
+                      "var": "v"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "quicVarintRead",
+                  "args": [
+                    {
+                      "var": "e"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "v"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-WIDER",
+      "title": "a value of at most 6 bits reads back from all four lengths",
+      "covers": ["R-LONGER", "R-PUT", "R-READ"],
+      "forall": [
+        {
+          "name": "v",
+          "type": "i64",
+          "min": 0,
+          "max": 63
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "quicVarintRead",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "quicVarintPut",
+                        "args": [
+                          {
+                            "var": "v"
+                          },
+                          {
+                            "int": 1
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "int": 1
+                  }
+                ]
+              },
+              {
+                "var": "v"
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "quicVarintRead",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "quicVarintPut",
+                        "args": [
+                          {
+                            "var": "v"
+                          },
+                          {
+                            "int": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "int": 2
+                  }
+                ]
+              },
+              {
+                "var": "v"
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "quicVarintRead",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "quicVarintPut",
+                        "args": [
+                          {
+                            "var": "v"
+                          },
+                          {
+                            "int": 4
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "int": 4
+                  }
+                ]
+              },
+              {
+                "var": "v"
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "quicVarintRead",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "quicVarintPut",
+                        "args": [
+                          {
+                            "var": "v"
+                          },
+                          {
+                            "int": 8
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "int": 8
+                  }
+                ]
+              },
+              {
+                "var": "v"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-TRUNCATED",
+      "title": "an 8-byte integer cut anywhere is refused",
+      "covers": ["R-READ-REFUSED"],
+      "forall": [
+        {
+          "name": "v",
+          "type": "i64",
+          "min": 1073741824,
+          "max": "4611686018427387903"
+        },
+        {
+          "name": "n",
+          "type": "i32",
+          "min": 0,
+          "max": 7
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "quicVarintRead",
+            "args": [
+              {
+                "op": "slice",
+                "args": [
+                  {
+                    "op": "unwrap",
+                    "args": [
+                      {
+                        "call": "quicVarintPut",
+                        "args": [
+                          {
+                            "var": "v"
+                          },
+                          {
+                            "int": 8
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "var": "n"
+                  }
+                ]
+              },
+              {
+                "int": 0
+              },
+              {
+                "var": "n"
+              }
+            ]
+          },
+          {
+            "int": -1
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-DECODE",
+      "title": "every packet number up to 127 past the largest comes back from its low byte",
+      "covers": ["R-CLOSEST", "R-DECODE", "R-PN-RANGE"],
+      "forall": [
+        {
+          "name": "l",
+          "type": "i64",
+          "min": 0,
+          "max": "4611686018427387776"
+        },
+        {
+          "name": "d",
+          "type": "i64",
+          "min": 1,
+          "max": 127
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "quicPacketNumberDecode",
+            "args": [
+              {
+                "var": "l"
+              },
+              {
+                "op": "%",
+                "args": [
+                  {
+                    "op": "+",
+                    "args": [
+                      {
+                        "var": "l"
+                      },
+                      {
+                        "var": "d"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 256
+                  }
+                ]
+              },
+              {
+                "int": 1
+              }
+            ]
+          },
+          {
+            "op": "+",
+            "args": [
+              {
+                "var": "l"
+              },
+              {
+                "var": "d"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-DECODE-RANGE",
+      "title": "near the last packet number, the answer stays in range and keeps its low byte",
+      "covers": ["R-PN-RANGE", "R-DECODE-LAST"],
+      "forall": [
+        {
+          "name": "l",
+          "type": "i64",
+          "min": "4611686018427387392",
+          "max": "4611686018427387903"
+        },
+        {
+          "name": "t",
+          "type": "i64",
+          "min": 0,
+          "max": 255
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "pn",
+            "value": {
+              "call": "quicPacketNumberDecode",
+              "args": [
+                {
+                  "var": "l"
+                },
+                {
+                  "var": "t"
+                },
+                {
+                  "int": 1
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": ">=",
+              "args": [
+                {
+                  "var": "pn"
+                },
+                {
+                  "int": 0
+                }
+              ]
+            },
+            {
+              "op": "<=",
+              "args": [
+                {
+                  "var": "pn"
+                },
+                {
+                  "int": "4611686018427387903"
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "op": "%",
+                  "args": [
+                    {
+                      "var": "pn"
+                    },
+                    {
+                      "int": 256
+                    }
+                  ]
+                },
+                {
+                  "var": "t"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "QuicHeader",
+      "reason": "a class the packet functions fill, not an integer codec; its fields are a parsed header"
+    },
+    {
+      "name": "QuicKeys",
+      "reason": "a class the packet functions fill, not an integer codec; it holds what RFC 9001's packet protection needs or answers"
+    },
+    {
+      "name": "QuicInitialSecrets",
+      "reason": "a class the packet functions fill, not an integer codec; it holds what RFC 9001's packet protection needs or answers"
+    },
+    {
+      "name": "QuicPacket",
+      "reason": "a class the packet functions fill, not an integer codec; it holds what RFC 9001's packet protection needs or answers"
+    },
+    {
+      "name": "quicPacketGrow",
+      "reason": "a helper that grows an output array and encodes nothing"
+    },
+    {
+      "name": "quicVarintPushSized",
+      "reason": "quicVarintPut on an array grown to fit, whose answer is the array itself"
+    },
+    {
+      "name": "quicVarintPush",
+      "reason": "quicVarintPushSized at the length quicVarintSize gives"
+    },
+    {
+      "name": "quicVarintLength",
+      "reason": "the length a first byte gives, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicPacketNumberLength",
+      "reason": "RFC 9000 Appendix A.2's choice of a length to send, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicPacketCopy",
+      "reason": "a helper that copies bytes and encodes nothing"
+    },
+    {
+      "name": "quicLongHeaderSize",
+      "reason": "part of reading or writing a packet header, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicPutLongHeader",
+      "reason": "part of reading or writing a packet header, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicLongHeader",
+      "reason": "part of reading or writing a packet header, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicPutShortHeader",
+      "reason": "part of reading or writing a packet header, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicShortHeader",
+      "reason": "part of reading or writing a packet header, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicParseHeaderInto",
+      "reason": "part of reading or writing a packet header, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicParseHeader",
+      "reason": "part of reading or writing a packet header, held by tests/link/net_quic_packet"
+    },
+    {
+      "name": "quicInitialSecrets",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicKeys",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicKeyUpdateSecret",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicKeysUpdate",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicKeysWipe",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "QuicKeysSlot",
+      "reason": "a class the packet functions fill, not an integer codec; it holds what RFC 9001's packet protection needs or answers"
+    },
+    {
+      "name": "quicKeysInto",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicKeysUpdateInto",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicKeyUpdateSecretInto",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicKeysHeldInto",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicKeyUpdateSecretHeldInto",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicInitialSecretsInto",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicSealInPlace",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicSealPacket",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicUnprotectHeader",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicRemoveHeaderProtection",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicDecryptPayload",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicDecryptPacket",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicOpenPacket",
+      "reason": "packet protection, which is RFC 9001's"
+    },
+    {
+      "name": "quicRetryIntegrityTag",
+      "reason": "the Retry packet and its integrity tag, which is RFC 9001's"
+    },
+    {
+      "name": "quicRetryPacket",
+      "reason": "the Retry packet and its integrity tag, which is RFC 9001's"
+    },
+    {
+      "name": "quicRetryVerify",
+      "reason": "the Retry packet and its integrity tag, which is RFC 9001's"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 467,
+      "reason": "Equivalent at 9: the size test below refuses 9 as well. The rest are unreachable through the contract: its /* out */ form always writes at offset 5 of a buffer with room to spare. tests/link/net_quic_packet pins offset 0, an exact fit and a buffer without the room. Nothing pins the refusal of a negative offset, which the -1 bound and the && after `size > 8` change."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 468,
+      "reason": "Unreachable through the contract: it reads every negative answer as `null`, so -2 looks like -1. tests/link/net_quic_packet pins the -1."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 479,
+      "reason": "Unreachable through the contract: it reads every negative answer as `null`, so -2 looks like -1. tests/link/net_quic_packet pins the -1."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 490,
+      "reason": "Equivalent, but for the two mutants that skip index 0: the first check put every `j` inside `buf`, so the guard never skips a byte. Index 0 is unreachable through the contract, whose /* out */ form writes at offset 5; tests/link/net_quic_packet pins a write at 0."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 580,
+      "reason": "Equivalent: `stop` is at most `end`, which is at most the length, so `j < stop` ends the loop first."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 633,
+      "reason": "Equivalent: -1 as a `u64` is 2^64 - 1, which the window test beside it refuses."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 649,
+      "reason": "Equivalent: the two differ only where `candidate + window` is 2^62 - 1. The candidate is then the last number of `expected`'s window, so it is not below `expected` and the first test already failed."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 652,
+      "reason": "Equivalent: the two differ only where the candidate equals `window`. It is then the first number of `expected`'s window, so it is neither above `expected` nor above the limit, and the test before the && already failed."
+    }
+  ]
+}

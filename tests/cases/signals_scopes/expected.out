@@ -1,0 +1,11 @@
+PASS  an entered scope can be disposed
+PASS  its node is reused by the next
+PASS  and leaving it then answers false
+PASS  without leaving the next one
+PASS  leaving into a disposed owner leaves no owner
+PASS  an effect may dispose itself
+PASS  what it makes after that is its owner’s
+PASS  and goes with it
+PASS  1000 scopes use the nodes of one
+PASS  and the links of one
+signals_scopes: 10 passed, 0 failed, 0 skipped

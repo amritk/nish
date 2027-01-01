@@ -23,7 +23,8 @@
  * profile and its extensions), RFC 7468 (PEM's textual encoding), RFC 5915 and
  * RFC 5208/5958 (the SEC1 and PKCS#8 private-key structures), RFC 5480 (the
  * elliptic-curve key identifiers), RFC 5758 (ECDSA with SHA-2), RFC 4055 (RSA
- * PKCS#1 v1.5 and RSASSA-PSS identifiers) and RFC 8410 (Ed25519).
+ * PKCS#1 v1.5 and RSASSA-PSS identifiers), RFC 8410 (Ed25519) and RFC 9881
+ * (ML-DSA, of which only the ML-DSA-65 parameter set is named here).
  *
  * **DER is read strictly.** X.690 §10 leaves one encoding per value, and a
  * reader that accepts a second spelling gives a certificate two identities
@@ -112,6 +113,7 @@
  */
 import { Secret, secret, wipe } from "nish:secret"
 import { base64StdPadDecode, base64StdPadEncode } from "nish/crypto/base64url"
+import { mldsa65Verify } from "nish/crypto/mldsa"
 import { p256PublicKey, p256SignSha256, p256VerifySha256 } from "nish/crypto/p256"
 import { rsaParsePrivateKey } from "nish/crypto/rsa-sign"
 import { sha256 } from "nish/crypto/sha256"
@@ -143,6 +145,8 @@ export const X509_SIG_RSA_PSS: i32 = 6
 export const X509_SIG_ED25519: i32 = 7
 /** sha1WithRSAEncryption, parameters NULL: recognised so that a verifier can refuse it by name. */
 export const X509_SIG_RSA_PKCS1_SHA1: i32 = 8
+/** id-ml-dsa-65, parameters absent (RFC 9881 §3): pure ML-DSA-65, not HashML-DSA. */
+export const X509_SIG_ML_DSA_65: i32 = 9
 
 /** `X509Certificate.keyType`: a key algorithm this module does not name. */
 export const X509_KEY_UNKNOWN: i32 = 0
@@ -154,6 +158,8 @@ export const X509_KEY_P384: i32 = 2
 export const X509_KEY_RSA: i32 = 3
 /** id-Ed25519 with parameters absent (RFC 8410 §3). */
 export const X509_KEY_ED25519: i32 = 4
+/** id-ml-dsa-65 with parameters absent (RFC 9881 §4); `publicKey` is the raw key, of whatever length the certificate carries. */
+export const X509_KEY_ML_DSA_65: i32 = 5
 
 /** `X509Certificate.pssHash`: SHA-256. */
 export const X509_HASH_SHA256: i32 = 1
@@ -177,6 +183,11 @@ export const X509_KU_DIGITAL_SIGNATURE: i32 = 1
 export const X509_KU_KEY_CERT_SIGN: i32 = 32
 /** cRLSign, bit 6. */
 export const X509_KU_CRL_SIGN: i32 = 64
+
+/** The keyUsage bits an ML-DSA key needs one of (RFC 9881 §5): digitalSignature, nonRepudiation, keyCertSign and cRLSign. */
+const X509_KU_ML_DSA_SIGNS: i32 = 99
+/** The keyUsage bits an ML-DSA key may not have (RFC 9881 §5): keyEncipherment, dataEncipherment, keyAgreement, encipherOnly and decipherOnly. */
+const X509_KU_ML_DSA_FORBIDS: i32 = 412
 
 /** The longest common name minted, in bytes (RFC 5280 Appendix A's `ub-common-name`). */
 const X509_MAX_COMMON_NAME: i32 = 64
@@ -750,8 +761,7 @@ const x509DerTime = (der: u8[], e: X509DerElement): i64 => {
  */
 const x509DerOidContents = (subids: i32[]): u8[] => {
   const out: u8[] = []
-  for (let i: i32 = 0; i < toI32(subids.length); i++) {
-    const arc: i32 = subids[i]
+  for (const arc of subids) {
     let shift: i32 = 28
     while (shift > 0 && arc >> shift === 0) {
       shift = shift - 7
@@ -789,6 +799,9 @@ const x509OidPkcs1 = (n: i32): u8[] => x509DerOidContents([42, 840, 113549, 1, 1
 /** id-Ed25519, 1.3.101.112 (RFC 8410 §3). */
 const x509OidEd25519 = (): u8[] => x509DerOidContents([43, 101, 112])
 
+/** id-ml-dsa-65, 2.16.840.1.101.3.4.3.18 (RFC 9881 §2). */
+const oidMlDsa65 = (): u8[] => x509DerOidContents([96, 840, 1, 101, 3, 4, 3, 18])
+
 /** The NIST hash arc 2.16.840.1.101.3.4.2.`n` (RFC 4055 §2.1): 1 SHA-256, 2 SHA-384, 3 SHA-512. */
 const x509OidNistHash = (n: i32): u8[] => x509DerOidContents([96, 840, 1, 101, 3, 4, 2, n])
 
@@ -803,9 +816,11 @@ const X509_CE_EXT_KEY_USAGE: i32 = 37
 const X509_CE_POLICY_CONSTRAINTS: i32 = 36
 
 /** What `x509ReadExtension` answers: an extension it does not decode, one it decoded, one that is malformed. */
-const X509_EXT_UNKNOWN: i32 = 0
-const X509_EXT_SOUND: i32 = 1
-const X509_EXT_MALFORMED: i32 = 2
+enum X509Ext {
+  Unknown = 0,
+  Sound = 1,
+  Malformed = 2,
+}
 
 /** id-pe-authorityInfoAccess, 1.3.6.1.5.5.7.1.1 (RFC 5280 §4.2.2.1). */
 const x509OidAuthorityInfoAccess = (): u8[] => x509DerOidContents([43, 6, 1, 5, 5, 7, 1, 1])
@@ -972,7 +987,7 @@ const x509PssParams = (der: u8[], start: i32, end: i32): X509SigAlg => {
   return out
 }
 
-/** The signature algorithm an AlgorithmIdentifier names, with the parameters RFC 5758, RFC 4055 and RFC 8410 give each. */
+/** The signature algorithm an AlgorithmIdentifier names, with the parameters RFC 5758, RFC 4055, RFC 8410 and RFC 9881 give each. */
 const x509SignatureAlgorithm = (der: u8[], alg: X509DerElement): X509SigAlg => {
   const out = new X509SigAlg()
   if (x509DerIsAlgorithm(der, alg, x509OidEcdsaSha256(), [])) {
@@ -989,6 +1004,8 @@ const x509SignatureAlgorithm = (der: u8[], alg: X509DerElement): X509SigAlg => {
     out.alg = X509_SIG_RSA_PKCS1_SHA1
   } else if (x509DerIsAlgorithm(der, alg, x509OidEd25519(), [])) {
     out.alg = X509_SIG_ED25519
+  } else if (x509DerIsAlgorithm(der, alg, oidMlDsa65(), [])) {
+    out.alg = X509_SIG_ML_DSA_65
   } else {
     const id: X509DerElement | null = x509DerExpect(der, alg.start, alg.end, X509_TAG_OID)
     if (id !== null && x509DerContentsAre(der, id, x509OidPkcs1(10))) {
@@ -1015,6 +1032,9 @@ const x509KeyType = (der: u8[], alg: X509DerElement): i32 => {
   }
   if (x509DerIsAlgorithm(der, alg, x509OidEd25519(), [])) {
     return X509_KEY_ED25519
+  }
+  if (x509DerIsAlgorithm(der, alg, oidMlDsa65(), [])) {
+    return X509_KEY_ML_DSA_65
   }
   return X509_KEY_UNKNOWN
 }
@@ -1127,8 +1147,8 @@ const x509DerTlv = (tag: i32, contents: u8[]): u8[] => {
     }
     out.push(toU8(n & 0xff))
   }
-  for (let k: i32 = 0; k < toI32(contents.length); k++) {
-    out.push(contents[k])
+  for (const content of contents) {
+    out.push(content)
   }
   return out
 }
@@ -1137,8 +1157,8 @@ const x509DerTlv = (tag: i32, contents: u8[]): u8[] => {
 const x509DerConcat = (parts: u8[][]): u8[] => {
   const out: u8[] = []
   for (const part of parts) {
-    for (let k: i32 = 0; k < toI32(part.length); k++) {
-      out.push(part[k])
+    for (const x of part) {
+      out.push(x)
     }
   }
   return out
@@ -1154,8 +1174,8 @@ const x509DerWrap = (tag: i32, parts: u8[][]): u8[] => x509DerTlv(tag, x509DerCo
  */
 const x509DerUnsignedInteger = (magnitude: u8[]): u8[] => {
   const contents: u8[] = []
-  for (let k: i32 = 0; k < toI32(magnitude.length); k++) {
-    const octet: i32 = toI32(magnitude[k])
+  for (const x of magnitude) {
+    const octet: i32 = toI32(x)
     // The first significant octet: a sign octet in front of it if its top bit is set.
     if (toI32(contents.length) === 0 && octet >= 0x80) {
       contents.push(0)
@@ -1173,8 +1193,8 @@ const x509DerUnsignedInteger = (magnitude: u8[]): u8[] => {
 /** A BIT STRING of whole `octets`: the unused-bits count 0, then the octets. */
 const x509DerBitString = (octets: u8[]): u8[] => {
   const contents: u8[] = [0]
-  for (let k: i32 = 0; k < toI32(octets.length); k++) {
-    contents.push(octets[k])
+  for (const octet of octets) {
+    contents.push(octet)
   }
   return x509DerTlv(X509_TAG_BIT_STRING, contents)
 }
@@ -2029,8 +2049,8 @@ const x509ReadExtKeyUsage = (der: u8[], start: i32, end: i32, out: X509Certifica
 /** Whether `mask` is ones and then zeros, as an iPAddress constraint's mask must be (RFC 5280 §4.2.1.10). */
 const x509MaskContiguous = (mask: u8[]): boolean => {
   let zeroSeen: boolean = false
-  for (let k: i32 = 0; k < toI32(mask.length); k++) {
-    const octet: i32 = toI32(mask[k])
+  for (const x of mask) {
+    const octet: i32 = toI32(x)
     for (let b: i32 = 7; b >= 0; b--) {
       const one: boolean = ((octet >> b) & 1) === 1
       if (one && zeroSeen) {
@@ -2289,12 +2309,12 @@ const x509NoteCritical = (ce: i32, out: X509Certificate): void => {
 
 /**
  * One extension's value, the contents of its extnValue OCTET STRING, decoded
- * into `out` by the arc `ce` it has under 2.5.29: `X509_EXT_SOUND`, or
- * `X509_EXT_MALFORMED`. An extension this module does not decode answers
- * `X509_EXT_UNKNOWN` with `out` untouched, and `ce` is -1 for one outside the
+ * into `out` by the arc `ce` it has under 2.5.29: `X509Ext.Sound`, or
+ * `X509Ext.Malformed`. An extension this module does not decode answers
+ * `X509Ext.Unknown` with `out` untouched, and `ce` is -1 for one outside the
  * arc.
  */
-const x509ReadExtension = (der: u8[], ce: i32, start: i32, end: i32, out: X509Certificate): i32 => {
+const x509ReadExtension = (der: u8[], ce: i32, start: i32, end: i32, out: X509Certificate): X509Ext => {
   let sound: boolean = false
   if (ce === X509_CE_SUBJECT_ALT_NAME) {
     sound = x509ReadSubjectAltName(der, start, end, out)
@@ -2311,9 +2331,9 @@ const x509ReadExtension = (der: u8[], ce: i32, start: i32, end: i32, out: X509Ce
   } else if (ce === X509_CE_AUTHORITY_KEY_ID) {
     sound = x509ReadAuthorityKeyId(der, start, end, out)
   } else {
-    return X509_EXT_UNKNOWN
+    return X509Ext.Unknown
   }
-  return sound ? X509_EXT_SOUND : X509_EXT_MALFORMED
+  return sound ? X509Ext.Sound : X509Ext.Malformed
 }
 
 /** The arc under 2.5.29 an extnID names, 1 to 127 (one octet), or -1 for an OID outside it. */
@@ -2383,8 +2403,8 @@ const x509ReadExtensions = (der: u8[], e: X509DerElement, out: X509Certificate):
       return false
     }
     const ce: i32 = x509ExtensionArc(der, id)
-    const read: i32 = x509ReadExtension(der, ce, value.start, value.end, out)
-    if (read === X509_EXT_MALFORMED) {
+    const read: X509Ext = x509ReadExtension(der, ce, value.start, value.end, out)
+    if (read === X509Ext.Malformed) {
       return false
     }
     if (x509DerContentsAre(der, id, aia) && !x509AuthorityInfoAccessSound(der, value.start, value.end)) {
@@ -2396,7 +2416,7 @@ const x509ReadExtensions = (der: u8[], e: X509DerElement, out: X509Certificate):
     if (critical) {
       x509NoteCritical(ce, out)
     }
-    if (read === X509_EXT_UNKNOWN) {
+    if (read === X509Ext.Unknown) {
       out.unknownCritical = out.unknownCritical || critical
     }
     at = ext.end
@@ -2625,6 +2645,38 @@ export const x509VerifySignature = (cert: X509Certificate, issuer: X509Certifica
 }
 
 /**
+ * Whether `cert`'s signature is a valid ML-DSA-65 signature of its TBS bytes,
+ * under the empty context string, by `issuer`'s ML-DSA-65 key (RFC 9881 §3) —
+ * a self-signed certificate passes itself as both. `false` for any other
+ * algorithm or key, HashML-DSA and the other ML-DSA parameter sets included,
+ * and for a key or a signature of the wrong length. Only the signature, as in
+ * `x509VerifySignature`: a `true` here is not path validation.
+ *
+ * @param cert The certificate whose signature is checked.
+ * @param issuer The certificate whose key is meant to have made it; `cert` itself for a self-signed one.
+ * @returns Whether the signature verifies.
+ */
+export const x509VerifyMlDsa65 = (cert: X509Certificate, issuer: X509Certificate): boolean =>
+  cert.sigAlg === X509_SIG_ML_DSA_65 &&
+  issuer.keyType === X509_KEY_ML_DSA_65 &&
+  mldsa65Verify(issuer.publicKey, cert.tbs, [], cert.signature)
+
+/**
+ * Whether `cert`'s keyUsage is one RFC 9881 §5 allows an ML-DSA-65 key: at
+ * least one of digitalSignature, nonRepudiation, keyCertSign and cRLSign, and
+ * none of keyEncipherment, dataEncipherment, keyAgreement, encipherOnly and
+ * decipherOnly, because the key can only sign. `true` when the certificate has
+ * no keyUsage, and for a key of any other type, which this rule does not cover.
+ *
+ * @param cert The certificate whose own key and keyUsage are compared.
+ * @returns Whether the two agree.
+ */
+export const x509MlDsaKeyUsageSound = (cert: X509Certificate): boolean =>
+  cert.keyType !== X509_KEY_ML_DSA_65 ||
+  cert.keyUsage < 0 ||
+  ((cert.keyUsage & X509_KU_ML_DSA_SIGNS) !== 0 && (cert.keyUsage & X509_KU_ML_DSA_FORBIDS) === 0)
+
+/**
  * The minted certificate's `[3] extensions`, whole, in DER. They do not depend
  * on the key, the name or the time, so they are one constant block rather
  * than a tree of `x509DerWrap` calls (`tests/link/crypto_x509` pins each
@@ -2704,8 +2756,8 @@ export const x509MintSelfSigned = (
   const serialDer: u8[] = x509DerUnsignedInteger(serial)
   // Tag, length, and at most twenty content octets, of which at least one is not zero.
   let nonzero: i32 = 0
-  for (let k: i32 = 0; k < toI32(serial.length); k++) {
-    nonzero = nonzero | toI32(serial[k])
+  for (const x of serial) {
+    nonzero = nonzero | toI32(x)
   }
   if (nonzero === 0 || toI32(serialDer.length) - 2 > X509_MAX_SERIAL) {
     return null

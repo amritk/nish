@@ -50,7 +50,8 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 75 programs executes
+//     --instructions    count the instructions each of the 122 programs, and the
+//                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -58,8 +59,9 @@
 //                       refuses a count above its baseline by more than the
 //                       tolerance unless --raise names the row). --runs N
 //                       repeats each run (default 1). Here --only also takes
-//                       `std`, `gfx` and `json`, which name the std/ programs,
-//                       the nish/gfx program and the JSON field-mix writer
+//                       `std`, `gfx`, `json`, `ui` and `sound`, which name the std/ programs,
+//                       the nish/gfx program, the JSON field-mix writer, the token importer
+//                       and the measured ear table
 //     --entries         print the counted programs' entry files as JSON
 //                       ([{ name, entry, args }], in bench/instructions.json's order,
 //                       args the compiler flags the counted run builds it with)
@@ -320,6 +322,7 @@ const EXTRA_ARGS = {
   "std-crypto-bcrypt": ["--allow-panics"],
   "std-net-dns-config": ["--allow-panics"],
   "std-net-multipart": ["--allow-panics"],
+  "std-net-multipart-random": ["--allow-panics"],
   "std-net-protobuf": ["--allow-panics"],
   "std-net-qpack": ["--allow-panics"],
 }
@@ -1007,6 +1010,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-tls13", family: "handshake", kernel: "tls13" },
   { name: "crypto-x509-parse", family: "x509", kernel: "x509-parse" },
   { name: "crypto-mlkem768-decaps", family: "kem", kernel: "mlkem768-decaps" },
+  { name: "crypto-mldsa65-verify", family: "mldsa", kernel: "mldsa65-verify" },
   { name: "crypto-jwt-verify", family: "jwt-verify", kernel: "verify", main: "jwt-verify/main.ts" },
 ]
 
@@ -1030,6 +1034,51 @@ const FIXED_KEY = "fixed-key.so"
  */
 const PINNED_THREADS = "1"
 
+/** The font bench/std-font.ts and bench/std-ui-text.ts read, placed in `dir`, where the program runs. */
+const fontFile = (dir) => {
+  fs.copyFileSync(path.join(root, "tests", "fonts", "roboto-subset.ttf"), path.join(dir, "font.ttf"))
+  return {}
+}
+
+/** The pictures bench/std-png.ts reads, placed in `dir`, where the program runs. */
+const pngFiles = (dir) => {
+  for (const name of ["rgb.png", "indexed.png", "deep.png"]) {
+    fs.copyFileSync(path.join(root, "bench", `std-png.${name}`), path.join(dir, name))
+  }
+  return {}
+}
+
+/**
+ * The store bench/std-credential.ts reads, planted in `dir` as
+ * std/credential.ts lays one out, and the environment that names it. The
+ * program only reads: a write draws a random token, whose count would differ
+ * from run to run. The modes are set here because git keeps neither 0700 nor
+ * 0600, and the path is `/proc/self/cwd` so that the count holds no part of the
+ * checkout's.
+ */
+const credentialStore = (dir) => {
+  const store = path.join(dir, "credential-store")
+  fs.rmSync(store, { recursive: true, force: true })
+  fs.mkdirSync(store, { mode: 0o700 })
+  const write = (name, bytes) => fs.writeFileSync(path.join(store, name), bytes, { flag: "wx", mode: 0o600 })
+  const names = []
+  for (const [account, length] of [
+    ["alice@example.com", 40],
+    ["bob@example.com", 2048],
+    ["ci", 4096],
+    ["empty", 0],
+  ]) {
+    const name = Buffer.from(account).toString("hex")
+    names.push(name)
+    write(name, Buffer.alloc(length, `${account}:`))
+  }
+  write(
+    "credentials.index",
+    `nish-credential 1\n${names.map((name) => `file ${name}\n`).join("")}end ${names.length}\n`
+  )
+  return { XDG_CONFIG_HOME: "/proc/self/cwd" }
+}
+
 /**
  * The std/ modules whose panic sites the std-panics ratchet counts and a fix
  * would touch, each under a program of its own: `bench/<name>.ts`, built from
@@ -1042,14 +1091,32 @@ const STD_COUNTED = [
   { name: "std-threads", what: "scope spawns into proven slots, and parallelMapInto" },
   { name: "std-json-typed", what: "jsonDecode of a nested document into fresh objects" },
   { name: "std-json-constraints", what: "jsonDecode checking each constraints keyword, pass and fail" },
+  { name: "std-json-coerce", what: "jsonDecodeCoerce of clean, string-spelled and incomplete records" },
   { name: "std-cli-args", what: "Cli.parse of three command lines over one tree" },
   { name: "std-http1", what: "Http1Parser requests, written responses and an Http1Connection round trip" },
   { name: "std-router", what: "Router.match of twelve targets over a table of forty routes" },
   { name: "std-ring", what: "SpscRing and MpscRing pushes and pops in one process" },
+  {
+    name: "builder-loop",
+    what: "string builders a loop's callees make and let go, and scopes that make none",
+  },
   { name: "std-net-quic-packet", what: "QUIC headers written and parsed, varints and packet numbers" },
   { name: "std-net-tls-record", what: "TLS 1.3 records sealed and opened under AES-128-GCM" },
+  {
+    name: "std-net-tls12",
+    what: "TLS 1.2 key derivation, and records sealed and opened under its three AEADs",
+  },
   { name: "std-net-dns-message", what: "DNS queries built and captured replies parsed" },
   { name: "std-net-http2-frame", what: "HTTP/2 frames parsed and their HPACK header blocks decoded" },
+  {
+    name: "std-net-http2-client",
+    what: "HTTP/2 requests sent on a client connection and their responses read",
+  },
+  { name: "std-net-static", what: "StaticFiles answering a cached file, as its .br and as itself" },
+  {
+    name: "std-net-quic-streams",
+    what: "QUIC packets filled from 100 open streams with one of them sending",
+  },
   {
     name: "pg-codec",
     what: "PgConnection Bind/Execute build and binary/text DataRow decode on canned bytes",
@@ -1061,6 +1128,10 @@ const STD_COUNTED = [
   {
     name: "std-compress-gzip",
     what: "gzip and zlib round trips, one-shot and through GzipWriter and GzipReader",
+  },
+  {
+    name: "std-compress-inflate-reader",
+    what: "InflateReader over gzip, zlib and bare DEFLATE streams fed 1500 bytes at a time",
   },
   {
     name: "std-term-frame",
@@ -1075,6 +1146,35 @@ const STD_COUNTED = [
     what: "synthSilence and synthTone buffers through gameWriteSamples, the sound ring and host text",
   },
   {
+    name: "sound-foley",
+    what: "footsteps, impacts, scrapes, breaks and named effects, every surface and material",
+  },
+  {
+    name: "sound-guns",
+    what: "gunshots near, far, indoors and suppressed, handling, grenades, a bomb, bullets and a shot in the world",
+  },
+  {
+    name: "sound-ambience",
+    what: "a second of each bed of nish/sound/ambience at full strength, and of a battle in a mixed world",
+  },
+  { name: "sound-parts", what: "every part of nish/sound/parts over blocks of 128 samples, settings moving" },
+  {
+    name: "sound-mixer",
+    what: "nish/sound/mixer: 80 moving sounds, 64 heard, a tune, a live voice, walls and a duck, 60 blocks",
+  },
+  {
+    name: "sound-room",
+    what: "nish/sound/room: 62 moving sounds and 2 notes in rooms that change, echoes off five walls, 60 blocks",
+  },
+  {
+    name: "sound-music",
+    what: "nish/sound/music: seven instruments made, then 1500 blocks of a song of seven tracks in four layers",
+  },
+  {
+    name: "sound-compose",
+    what: "nish/sound/compose: 4000 bars written in six moods while the tension goes up and down",
+  },
+  {
     name: "std-temporal-arith",
     what: "PlainDate, PlainDateTime, Duration and Instant add, until and since over 256 values",
   },
@@ -1084,6 +1184,7 @@ const STD_COUNTED = [
     what: "the five *FromOrNull readers over 256 strings each, one in eight refused",
   },
   { name: "std-base64-encode", what: "base64Encode of 4 KiB whole, and base64EncodeInto in pieces" },
+  { name: "std-fsm-step", what: "Machine.step over a connection lifecycle of six states and six events" },
   {
     name: "std-math-kernel",
     what: "sin, cos, tan, atan2, hypot, exp, log, pow and fmod, and the exact decimal readers",
@@ -1104,7 +1205,14 @@ const STD_COUNTED = [
     name: "std-yaml-json-load",
     what: "parseYaml and YamlJsonLoader.load of 1 MiB of merged YAML, fresh each time",
   },
+  { name: "std-collate", what: "collateCompare over ASCII, accented, out-of-order and contracted names" },
+  { name: "std-case", what: "toUpperCase and toLowerCase of ASCII, mapped, growing and sigma-ending words" },
   { name: "std-regex", what: "regexCompile, test and findAll of a prefixed and an unprefixed pattern" },
+  { name: "std-glob", what: "globCompile, minimatchCompile and matches of four patterns over 200 paths" },
+  {
+    name: "std-property",
+    what: "checkProperty over 20,000 cases that hold, each drawing ints, a bool and bytes",
+  },
   { name: "std-text", what: "splitLines, trim and indexOfAny over 1 MiB of padded lines" },
   {
     name: "std-failure",
@@ -1143,6 +1251,18 @@ const STD_COUNTED = [
     what: "jsonPointerEscape, jsonPointerParse and jsonPointerResolve over a schema document",
   },
   {
+    name: "std-json-recover",
+    what: "parseTextRanged refusing 4,000 members with mistakes, and JsonRecoverReader.read of them",
+  },
+  {
+    name: "std-json-schema",
+    what: "SchemaCompiler.compile of a 2020-12 schema and Schema.validate of 64 orders, a quarter of them invalid",
+  },
+  {
+    name: "std-json-schema-file",
+    what: "SchemaFileLoader.compileFile of a schema split over five files, three YAML and two JSON, under a root",
+  },
+  {
     name: "std-release",
     what: "release base and tag checks, the update cache's parse and freshness, and version compares",
   },
@@ -1153,6 +1273,14 @@ const STD_COUNTED = [
   {
     name: "std-net-multipart",
     what: "a MultipartReader over a three-part upload form, and the part count and field lookups",
+  },
+  {
+    name: "std-net-multipart-random",
+    what: "a MultipartWriter over two fields and a file, on boundaries multipart-random draws",
+  },
+  {
+    name: "std-net-sse",
+    what: "an SseParser over a stream of 32 events, fed 1400 bytes at a time",
   },
   {
     name: "std-net-dns-config",
@@ -1179,8 +1307,80 @@ const STD_COUNTED = [
     what: "the gfx resolution controller's side and observe calls a frame, under a frame time that swings past budget",
   },
   {
+    name: "std-gfx-math",
+    what: "a 3D frame's arithmetic: an eased camera, 64 turned things placed and culled, and a click's ray against those in view",
+  },
+  {
+    name: "std-gfx-noise",
+    what: "nish/gfx/noise at each place of a stretch of ground: its height in five octaves, a gust of wind and the stones on it",
+  },
+  {
+    name: "std-signals",
+    what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
+  },
+  {
+    name: "std-signals-list",
+    what: "a list signal of 10,000 items: one retain that drops about 4,000, as many pushes, 64 writes, and an insert and a remove near the end a round",
+  },
+  {
+    name: "std-ui-node",
+    what: "a page of 64 bound rows over nish/ui/node: a row's text, a theme colour and a frame a round, and the page's gap and the opacity one round in 16",
+  },
+  {
+    name: "std-ui-layout",
+    what: "a wrapping page of 24 cards over nish/ui/layout: a title of another width and a frame a round, and the window's width one round in 16",
+  },
+  {
+    name: "std-ui-app",
+    what: "a column of 16 bound rows drawn by nish/ui/app: one dirty frame and three clean ones a round, and a key press one round in 16",
+  },
+  {
+    name: "std-ui-paint",
+    what: "a panel of 8 bordered rows over nish/ui/paint and nish/ui/paint-cpu: one row recoloured and its rectangle redrawn a round, a text one round in 8 and the panel's gap one in 64",
+  },
+  {
+    name: "std-ui-controls",
+    what: "a page of 8 rows of controls over nish/ui/controls, nish/ui/events and nish/ui/focus: a checkbox clicked, a slider dragged, a Tab, a Space and two frames a round",
+  },
+  {
+    name: "std-ui-scroll",
+    what: "a list of 1,000,000 rows over nish/ui/scroll and nish/ui/virtual-list, and a measured one of 4,096: a wheel turn over each, a Page Down one round in 8, a jump one in 64 and a frame a round",
+  },
+  {
+    name: "std-ui-tokens",
+    what: "a design token file of 8 groups over nish/ui/tokens and nish/ui/theme: read, made into a theme and one token looked up in it a round",
+  },
+  {
+    name: "std-font",
+    what: "nish/font/ttf and nish/font/raster over a Roboto subset: a line measured with its kerning and a glyph drawn a round, and the font read again one round in 32",
+    fixture: fontFile,
+  },
+  {
+    name: "std-png",
+    what: "nish/png over three small pictures, one a round: 8-bit RGB, an interlaced 4-bit palette and 16-bit RGBA, each with all five filters",
+    fixture: pngFiles,
+  },
+  {
+    name: "std-ui-text",
+    what: "a column of 8 texts in a font over nish/ui/text and nish/ui/atlas: a text changed, broken into lines and redrawn a round, the width one round in 32 and a font size one in 64",
+    fixture: fontFile,
+  },
+  {
+    name: "std-ui-editor-text",
+    what: "50,000 lines over nish/ui/editor: characters typed, one erased, a line commented and all of it undone, at the first line, the middle one and the last in turn",
+  },
+  {
+    name: "std-ui-editor-tokens",
+    what: "2,000 lines over nish/ui/editor/tokens, expand and complete: a word begun and its line lexed, 40 lines coloured, a brace's partner and the names that go on found, the selection grown and the word erased a round",
+  },
+  {
     name: "await-all-nowait",
     what: "awaitAll of two calls that can wait and never do, so neither takes a region",
+  },
+  {
+    name: "std-credential",
+    what: "CredentialStore over a store of four accounts: its accounts listed and each read into a Secret, one of them missing",
+    fixture: credentialStore,
   },
 ]
 
@@ -1191,7 +1391,8 @@ const STD_COUNTED = [
  * `args` built from the `n` bench/instructions.json names. The count takes in
  * the program's set-up and the process's start, a small part of it.
  * `--only <group>` names every row of that group: `gfx` the nish/gfx program
- * counted with nothing drawn, `json` the JSON field-mix writer.
+ * counted with nothing drawn, `json` the JSON field-mix writer, `ui` the
+ * design token importer, `sound` the measured ear table.
  */
 const ENTRY_COUNTED = [
   {
@@ -1206,6 +1407,23 @@ const ENTRY_COUNTED = [
     group: "json",
     entry: "bench/json-fields/main.ts",
     what: "n feeds of twenty posts, each body, timestamp and author through jsonPutString and each key through copyBytes",
+    args: (n) => [String(n)],
+  },
+  {
+    // A program of the standard library, so no other program can import it.
+    name: "std-ui-import-tokens",
+    group: "ui",
+    entry: "std/ui/import-tokens.ts",
+    what: "one design token file of 8 groups written as a theme module",
+    fixture: "bench/std-ui-tokens.json",
+    args: () => ["std-ui-tokens.json"],
+  },
+  {
+    // The module is a table and the mixer does not read it, so it has a program of its own.
+    name: "sound-ears-measured",
+    group: "sound",
+    entry: "tests/link/sound_mixer/measured.ts",
+    what: "the measured ear table of nish/sound/ears-measured made n times",
     args: (n) => [String(n)],
   },
 ]
@@ -1262,7 +1480,7 @@ const underValgrind = async (
   exe,
   args,
   name,
-  { cwd = path.dirname(exe), outDir: at = cwd } = {}
+  { cwd = path.dirname(exe), outDir: at = cwd, env = {} } = {}
 ) => {
   const out = path.join(at, `${name}.${tool}`)
   const preload = path.relative(cwd, path.join(at, FIXED_KEY))
@@ -1279,6 +1497,7 @@ const underValgrind = async (
       ...PINNED_CHECKSUM,
       NISH_NUM_THREADS: PINNED_THREADS,
       LD_PRELOAD: `./${preload}`,
+      ...env,
     },
     encoding: "utf8",
   })
@@ -1324,7 +1543,7 @@ const textBytes = (exe) => {
  * binary on a host without libc's debug symbols. They are about 120 thousand
  * of a count in the hundreds of millions. What varies with the host is pinned
  * instead: the child's environment is `PINNED_LIBC`, `PINNED_SIMD`,
- * `PINNED_CRYPTO`, `PINNED_CHECKSUM`, `PINNED_THREADS`, `FIXED_KEY` and nothing else, and its argv[0] is relative (`./fib`, run from its own directory), so neither the
+ * `PINNED_CRYPTO`, `PINNED_CHECKSUM`, `PINNED_THREADS`, `FIXED_KEY`, what a row's `fixture` adds and nothing else, and its argv[0] is relative (`./fib`, run from its own directory), so neither the
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
@@ -1376,7 +1595,7 @@ const runInstructions = async () => {
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
   // --instructions; `std` names the std/ programs and each ENTRY_COUNTED
-  // group (`gfx`, `json`) its rows, which only this mode counts.
+  // group (`gfx`, `json`, `ui`) its rows, which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
     if (
@@ -1460,7 +1679,13 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
       args: [rel(ts), ...sourceArgs(b.name), "--link", rel(exe), "--profile", "speed"],
       what: `${b.name}/instructions`,
     })
-    jobs.push({ name: b.name, size: `n=${n}`, exe, args: [] })
+    jobs.push({
+      name: b.name,
+      size: `n=${n}`,
+      exe,
+      args: [],
+      at: b.fixture ? { env: b.fixture(dir) } : undefined,
+    })
   }
   const awfy = AWFY.filter((b) => wanted(b.name, "awfy"))
   if (awfy.length > 0) {
@@ -1514,6 +1739,9 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
       ],
       what: `${b.name}/instructions`,
     })
+    if (b.fixture !== undefined) {
+      fs.copyFileSync(path.join(root, b.fixture), path.join(dir, path.basename(b.fixture)))
+    }
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
   }
   if (wanted(SELF_COMPILE, "self")) {

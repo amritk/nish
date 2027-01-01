@@ -837,9 +837,7 @@ static void nish_par_oom(void) {
 #ifdef NISH_PAR_WASM
   nish_wasm_oom();
 #else
-  nish_panic_claim();
-  (void)!write(2, "nish: out of memory\n", 20);
-  nish_fatal_exit();
+  nish_oom();
 #endif
 }
 
@@ -931,9 +929,9 @@ int32_t nish_scope_try_join(void *scope) {
 void nish_scope_join(void *scope) { (void)nish_scope_try_join(scope); }
 
 /* The wasm threads configuration (NISH_PAR_WASM) defines neither a lock's
- * contended path nor a channel: a program that uses either fails at the
- * page's link, which names the symbol (docs/wp89-gfx.md, section 21, "Left
- * out"). Both would wait, and the page's main thread may not. */
+ * contended path nor a channel, and the compiler refuses a program's import of
+ * either (NL2959; docs/wp89-gfx.md, section 21, "Left out"). Both would wait,
+ * and the page's main thread may not. */
 #ifndef NISH_PAR_WASM
 
 /* ---- A lock's contended path (wp29 P3) ----

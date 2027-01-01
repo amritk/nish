@@ -1,0 +1,1 @@
+schema: refused/pattern-lookahead.json: #/properties/a/pattern: `nish/regex` refuses the pattern: regex: lookahead is not supported at byte 1

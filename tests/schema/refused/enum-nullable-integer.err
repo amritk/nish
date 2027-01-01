@@ -1,0 +1,1 @@
+schema: refused/enum-nullable-integer.json: #/properties/a/enum: `enum` on a nullable integer has no typed-JSON form

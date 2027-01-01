@@ -31,15 +31,16 @@ The module parses and resolves whole URLs too; this profile holds only
 urlDecode with flags 0. The flags URL_DECODE_FORM, URL_DECODE_LENIENT and
 URL_DECODE_ALLOW_NUL widen what it accepts, and are not tested here.
 
-The module has no percent-encoder. Decoding what an encoder writes gives its
-input back, so the vectors below whose source runs Python's
+Decoding what an encoder writes gives its input back, so the vectors below whose source runs Python's
 `urllib.parse.quote` check that by hand: each one's input is what quote
 writes for the expected string, and its source asserts that before it prints
 the string. The other Python vectors print what `urllib.parse.unquote` makes
 of their input. Those rows stand in for a round-trip property because a
 property cannot write the encoding itself: vector's property language has no
 operation that turns a character or an octet into its two hex digits, and the
-module has no encoder for one to call.
+module's own encoder, percentEncode, works on byte arrays where urlDecode
+takes a string. The repository's `tests/link/net_url_encode` runs that round
+trip on every octet instead.
 Several of those strings are not ASCII, so they check the UTF-8 decoding of
 Section 2.5 as well. Python's `unquote` copies a malformed escape as it
 stands rather than refusing it, so the vectors that expect null cite this
@@ -201,6 +202,12 @@ U+10FFFF.
 
 This contract tests urlDecode at flags 0; every other function and class
 of nish/net/url is declared out of scope below.
+
+Out of scope: percentEncodedLength, how many bytes percentEncode writes; encoding, not decoding
+
+Out of scope: percentEncode, encodes a window of bytes into a caller's buffer, with the WHATWG URL Standard's encode sets
+
+Out of scope: FormWriter, a class that writes name and value pairs as an application/x-www-form-urlencoded body
 
 Out of scope: urlQueryStart, where the query of a request target starts, the syntax of RFC 3986 Section 3.4, not its decoding
 

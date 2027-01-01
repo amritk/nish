@@ -1,0 +1,50 @@
+// <thread> for a C++ library in a page, where there is one thread.
+//
+// A thread cannot be started here, so `thread` has no constructor that takes a
+// function: a library that starts one fails to compile, at the line that does
+// it. `sleep_for` returns at once, because a page may not block and there is no
+// other thread to give way to.
+#ifndef JOLT_PAGE_THREAD
+#define JOLT_PAGE_THREAD
+
+#include <chrono>
+
+namespace std {
+
+class thread {
+public:
+    class id {
+    public:
+        constexpr id() noexcept = default;
+        constexpr explicit id(int number) noexcept : number_(number) {}
+
+        friend constexpr bool operator==(id a, id b) noexcept { return a.number_ == b.number_; }
+        friend constexpr bool operator!=(id a, id b) noexcept { return a.number_ != b.number_; }
+
+    private:
+        // 0 is "no thread", as a default `id` is in the standard.
+        int number_ = 0;
+    };
+
+    thread() noexcept = default;
+
+    bool joinable() const noexcept { return false; }
+    void join() { __builtin_trap(); }
+
+    static unsigned hardware_concurrency() noexcept { return 1; }
+};
+
+namespace this_thread {
+
+inline thread::id get_id() noexcept { return thread::id(1); }
+
+inline void yield() noexcept {}
+
+template <class Rep, class Period>
+void sleep_for(const chrono::duration<Rep, Period> &) {}
+
+} // namespace this_thread
+
+} // namespace std
+
+#endif

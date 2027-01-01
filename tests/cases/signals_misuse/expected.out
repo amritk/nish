@@ -1,0 +1,41 @@
+PASS  a queued effect may be replaced in its slot
+PASS  and its place in the queue does not run the new one
+PASS  a write, a dispose or a close inside a computed answers false
+PASS  and the signal keeps its value
+PASS  a computed cannot close a batch, so no effect runs inside it
+PASS  and the batch is still open after it
+PASS  until its own end
+PASS  nor can a computed open one
+PASS  a computed fires no handler and edits no text
+PASS  so the text keeps its bytes
+PASS  a signal made inside a computed is dead
+PASS  also when a freed node waits for one
+PASS  a signal made after the close is dead
+PASS  and so is a scope, of which none was freed
+PASS  a computed is disposed once
+PASS  its node is reused
+PASS  the old handle never reads the new text
+PASS  its checked read is an error
+PASS  and it cannot re-point or free the new node
+PASS  a disposed signal keeps its last value
+PASS  and takes no write
+PASS  nor a second dispose
+PASS  an effect that reads it does not follow its node
+PASS  re-pointing to the same text runs no reader
+PASS  and to another text runs it once
+PASS  the first context is no longer read
+PASS  a computed read before its store is placed gives zero
+PASS  and an effect made then does not run
+PASS  placing the store afterwards wakes neither
+PASS  while what is made afterwards works
+PASS  a computed that reads itself sees its last value
+PASS  and runs once for a write
+PASS  a store refuses another runtime’s handle
+PASS  a foreign read is right, and is not tracked
+PASS  and a read after the write sees it
+PASS  closing answers true, then false
+PASS  and every handle of it is stale
+PASS  while the other runtime goes on
+PASS  a store the runtime does not know makes a dead handle
+PASS  and one past the last does too
+signals_misuse: 40 passed, 0 failed, 0 skipped

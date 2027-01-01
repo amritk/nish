@@ -11,6 +11,7 @@ import {
   ZLIB_ERR_HEADER,
   ZlibCompressor,
   ZlibDecompressor,
+  zlibCheckHeader,
   zlibCompress,
   zlibDecompress,
 } from "nish/compress/zlib";
@@ -30,6 +31,12 @@ const got: i32 = new ZlibDecompressor().decompress(out, 0, end, back, 0, n); // 
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="zlib​Check​Header" icon="phosphor/regular/function" href="#zlibcheckheader">
+
+What a zlib stream's two header bytes say of it.
+
+</scalar-card>
 
 <scalar-card title="zlib​Compress" icon="phosphor/regular/function" href="#zlibcompress">
 
@@ -78,6 +85,37 @@ after the trailer are `DEFLATE_ERR_TRAILING`.
 Written from RFC 1950.
 
 ## Functions
+
+### zlibCheckHeader
+
+What a zlib stream's two header bytes say of it. It serves std's own
+readers, `ZlibDecompressor` and `nish/compress/inflate-reader`'s
+`InflateReader`, which a program uses instead.
+
+```ts
+const zlibCheckHeader: (cmf: i32, flg: i32) => i32
+```
+
+<scalar-field name="cmf" type="i32" required>
+
+The first byte: the compression method and window size.
+
+</scalar-field>
+
+<scalar-field name="flg" type="i32" required>
+
+The second byte: the check bits, the dictionary bit and the
+  level.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0 for a stream these readers can read, `ZLIB_ERR_HEADER` when the
+  bytes are not a zlib header, or `ZLIB_ERR_DICTIONARY` when they are one
+  that asks for a preset dictionary.
+
+</scalar-field>
 
 ### zlibCompress
 

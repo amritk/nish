@@ -1,0 +1,68 @@
+PASS  h1 burst: the first of 16 pipelined requests is held
+PASS  h1 burst: 15 answers in, nothing has left
+PASS  h1 burst: the 16th answer sends them all, with no turn between
+PASS  h2c burst: the client's 16 streams are held
+PASS  h2c burst: 15 answers in, nothing has left
+PASS  h2c burst: the 16th answer sends them all, with no turn between
+PASS  h2c parked: the client's 4 streams are held
+PASS  h2c parked: with one stream unanswered, the other three wait
+PASS  h2c parked: and leave with the next wait
+PASS  h2c parked: the kept one leaves as it is answered
+PASS  h1 parked: the first of 2 pipelined requests is held
+PASS  h1 parked: its answer waits behind the second request
+PASS  h1 parked: and leaves with the next wait
+PASS  h1 parked: the second leaves as it is answered
+PASS  h1 alone: the request is held
+PASS  h1 alone: its answer leaves with no turn
+PASS  h2c alone: the client's 1 streams are held
+PASS  h2c alone: its answer leaves with no turn
+PASS  h1 stream: the request is held
+PASS  h1 stream: a chunk of an answer not ended waits
+PASS  h1 stream: and leaves with the next wait
+PASS  h1 stream: the rest leaves as it ends
+PASS  h2c stream: the client's 1 streams are held
+PASS  h2c stream: a chunk of an answer not ended waits
+PASS  h2c stream: and leaves with the next wait
+PASS  h2c stream: the rest leaves as it ends
+PASS  h2c full: the client's 3 streams are held
+PASS  h2c full: an answer past half the output leaves at once
+PASS  h2c full: a small one after it waits
+PASS  h2c full: a head that does not fit behind it is sent
+PASS  h2c full: and all three arrive
+PASS  h2c many: the client's 40 streams are held
+PASS  h2c many: 40 answers, six times the output, are all sent
+PASS  h2c many: and all arrive
+PASS  h1 full: the first of 4 pipelined requests is held
+PASS  h1 full: an answer past half the output leaves at once
+PASS  h1 full: a small one after it waits
+PASS  h1 full: a head that does not fit behind it is sent
+PASS  h1 full: and all four arrive
+PASS  h1 waiting: the first of 2 pipelined requests is held
+PASS  h1 waiting: a head that does not fit behind its answer is sent
+PASS  h1 waiting: both heads arrive
+PASS  h1 waiting: with the response left open, ten waits sleep
+PASS  h1 waiting: and the rest of it leaves as it ends
+PASS  h1 refused: a GET is held, with a malformed upload behind it
+PASS  h1 refused: its answer leaves with no turn
+PASS  h1 refused: and so does the refusal
+PASS  h1 close: the first of 3 pipelined requests is held
+PASS  h1 close: the third ends the connection
+PASS  h1 close: the two answers held before it arrive
+PASS  h2c reset: the client's 3 streams are held
+PASS  h2c reset: the second stream is reset
+PASS  h2c reset: both answers arrive
+PASS  h2c reset: with one reset
+PASS  h1 drain: the first of 2 pipelined requests is held
+PASS  h2c drain: the client's 3 streams are held
+PASS  h2c drain: the two answers held when it began arrive with no turn
+PASS  h1 drain: an answer held when the drain began arrives with the next wait
+PASS  h1 drain: and the last one, before the close
+PASS  h2c drain: and the last one
+PASS  h2c crowded: 51 connections reset a stream behind a full output
+PASS  h2c crowded: and each sends the reset and both answers
+PASS  h2c reused: the first connection's request is held
+PASS  h2c reused: first, 16 MB is taken
+PASS  h2c reused: the second connection's request is held
+PASS  h2c reused: second, 16 MB is taken
+PASS  h2c reused: all of it arrives on the second
+net_http_server_flush: 67 passed, 0 failed, 0 skipped

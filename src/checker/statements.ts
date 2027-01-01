@@ -46,16 +46,18 @@ import {
   WANT_MAYBE,
 } from "./expressions"
 import { isMaybeAnnotation } from "./validator"
+import { foreignRest } from "./variadic"
 import { syntaxKindName } from "./checker"
 import { awaitPatternMessage, checkAwaitAllDeclaration, isAwaitAllShape } from "../features/async/check"
 import { CheckContext, LOOP_BLOCK, LOOP_ITERATION, LOOP_SWITCH, SwitchFrame } from "./context"
 import { ASYNC_RETURN_MESSAGE, refuseTypeForm, resolveType } from "./annotations"
-import { declaredOrigin, elementOrigin, isCollectionStruct, isMapOwner } from "./generics"
+import { declaredOrigin, elementOrigin, isCollectionStruct, isMapOwner, reduceStartHint } from "./generics"
 import { structOf, walkReaderOf } from "./members"
+import { plainSignature, staticNamedFirst } from "./structs"
 import { isChannelClass, isIteratorMethod } from "../features/parallel/parallel"
 import { FunctionSig, SWITCH_COVERED, SWITCH_OPEN, StructInfo } from "./program"
 import { recordGuardFusion } from "../features/collections/fusion"
-import { isOptionalChain, unwrapParens } from "../codegen/util"
+import { isOptionalChain, isStore, unwrapParens } from "../codegen/util"
 import { terminatesControlFlow } from "./builtins"
 import { checkKeptCause, rejectDiscardedResult } from "./result"
 import { handsOkThrough } from "../features/failure/failure"
@@ -357,7 +359,7 @@ export const checkReturnValue = (ctx: CheckContext, value: Node, scope: Scope): 
   ) {
     ctx.error(
       value,
-      `Return type mismatch: function returns ${ctx.table.typeName(want)} but expression is ${ctx.table.typeName(got)}`
+      `Return type mismatch: function returns ${ctx.table.typeName(want)} but expression is ${ctx.table.typeName(got)}${reduceStartHint(ctx, got, want)}`
     )
     return
   }
@@ -374,7 +376,9 @@ export const checkReturnValue = (ctx: CheckContext, value: Node, scope: Scope): 
  * its body may answer nothing else.
  */
 export const checkVoidConciseBody = (ctx: CheckContext, body: Node, scope: Scope, written: boolean): void => {
-  ctx.statementExpression = body
+  // A store is refused even here, where its value is dropped: the rule reads
+  // the arrow as written, not the type its context gives it.
+  ctx.statementExpression = isStore(unwrapParens(body)) ? null : body
   const got = checkExpression(ctx, body, scope, -1)
   ctx.statementExpression = null
   rejectDiscardedResult(ctx, body, got, scope)
@@ -629,7 +633,7 @@ const declareSlots = (
 }
 
 /**
- * WP49: `const [a, b] = await awaitAll(f(x), g(y))`, the one pattern a
+ * WP49: `const [a, b] = await awaitAll(f(x), g(y))`, or `raceAll`'s, the one pattern a
  * declaration takes (the sweep refused every other). Each name is a `const`
  * of its call's answer type; a refused declarator still declares them, as
  * `T_ERROR`, so later uses stay silent (#275).
@@ -850,6 +854,17 @@ const checkDo = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): bo
   return stmt.children[1].kind === NodeKind.True && !broke
 }
 
+/**
+ * A `for` header's initializer or incrementor, whose value nothing reads. Only
+ * a store is marked as the statement it is: a call there keeps the answer it
+ * has as an expression.
+ */
+const checkHeaderExpression = (ctx: CheckContext, expr: Node, scope: Scope): void => {
+  ctx.statementExpression = isStore(unwrapParens(expr)) ? expr : null
+  checkExpression(ctx, expr, scope, -1)
+  ctx.statementExpression = null
+}
+
 const checkFor = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): boolean => {
   const flow = flowBegin(ctx, stmt, scope, "for")
   const held = heldAcross(ctx, stmt, scope)
@@ -863,8 +878,9 @@ const checkFor = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): b
     checkVariableList(ctx, initializer, outer)
     keySteadyVariables(ctx, initializer.children[0], [stmt.children[1], stmt.children[2], stmt.children[3]])
   } else if (initializer.kind !== NodeKind.Empty) {
-    checkExpression(ctx, initializer, outer, -1)
+    checkHeaderExpression(ctx, initializer, outer)
   }
+  const initializerErrored = ctx.errored
   flowHead(ctx, flow, scope, outer)
   const condition = stmt.children[1]
   if (condition.kind !== NodeKind.Empty) {
@@ -882,16 +898,19 @@ const checkFor = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): b
     flowNoteBack(ctx, body)
   }
   const broke = ctx.popLoop()
-  ctx.errored = headErrored
+  // A refused initializer declared nothing the update could miss, so the
+  // update is still judged; `let i = <refused>` did, and silences it.
+  ctx.errored = headErrored && (!initializerErrored || initializer.kind === NodeKind.Var)
   // The update runs after the body, on what its end and its continues leave,
   // so a store there reaches the next iteration's head, not this body.
   const update = stmt.children[2]
   if (update.kind !== NodeKind.Empty) {
     const tail = outer.child()
     flowForUpdate(ctx, flow, tail)
-    checkExpression(ctx, update, tail, -1)
+    checkHeaderExpression(ctx, update, tail)
     flowUpdated(ctx, flow, tail)
   }
+  ctx.errored = ctx.errored || headErrored
   scope.adopt(held)
   flowEnd(ctx, flow, scope)
   return condition.kind === NodeKind.Empty && !broke
@@ -1079,7 +1098,7 @@ const sweepForms = (ctx: CheckContext, node: Node, owner: Node | null): void => 
       refuseAtChild(ctx, node, i, owner)
       if (isMemberList(node, i)) {
         refuseMembers(ctx, node, node.children[i])
-      } else if ((node.kind === NodeKind.ModuleConst || node.kind === NodeKind.Var) && i === 0) {
+      } else if (i === 0 && isDeclaratorList(node)) {
         for (const decl of node.children[0].children) {
           refuseDeclarator(ctx, node, decl)
           sweepNested(ctx, decl)
@@ -1105,6 +1124,9 @@ const sweepForms = (ctx: CheckContext, node: Node, owner: Node | null): void => 
  * NL2192, NL2233).
  */
 const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
+  if (node.kind === NodeKind.FunctionDecl) {
+    ctx.variadicParam = foreignRest(node)
+  }
   if (node.kind === NodeKind.FunctionDecl && node.children[0].kind === NodeKind.Empty) {
     ctx.error(node, "Functions must be named")
   } else if (node.kind === NodeKind.FunctionDecl && (node.flags & FLAG_DEFAULT) !== 0) {
@@ -1127,7 +1149,7 @@ const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
         node,
         "Parameter properties (`constructor(public x: number)`) are not supported; declare the field and assign it"
       )
-    } else if ((node.flags & (FLAG_REST | FLAG_SIGNATURE)) === FLAG_REST) {
+    } else if ((node.flags & (FLAG_REST | FLAG_SIGNATURE)) === FLAG_REST && node.id !== ctx.variadicParam) {
       ctx.error(node, parameterFormHereMessage(true))
     } else if (node.children[0].kind === NodeKind.BindingPattern) {
       ctx.error(node, "Destructured parameters are not supported")
@@ -1159,7 +1181,7 @@ const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
  * in a class that is not a template it is left to be the one diagnostic.
  */
 const refuseAtChild = (ctx: CheckContext, node: Node, i: i32, owner: Node | null): void => {
-  if (owner !== null && owner.kind === NodeKind.Class) {
+  if (owner !== null && (owner.kind === NodeKind.Class || owner.kind === NodeKind.Interface)) {
     refuseMemberAtChild(ctx, node, i, owner)
     return
   }
@@ -1208,12 +1230,19 @@ const refuseMemberAtChild = (ctx: CheckContext, node: Node, i: i32, owner: Node)
     return
   }
   const cls = owner.children[0].text
+  const kind = owner.kind === NodeKind.Class ? "class" : "interface"
   if (node.kind === NodeKind.Method && i === 2 && node.children[2].kind === NodeKind.Empty) {
     ctx.error(
       node.children[0],
-      `Method \`${node.children[0].text}\` of class \`${cls}\` needs an explicit return type annotation`
+      `Method \`${node.children[0].text}\` of ${kind} \`${cls}\` needs an explicit return type annotation`
     )
-  } else if (node.kind === NodeKind.Method && i === 3 && node.children[3].kind === NodeKind.Empty) {
+    return
+  }
+  if (owner.kind === NodeKind.Interface) {
+    // A signature has no body, and an interface has no constructor.
+    return
+  }
+  if (node.kind === NodeKind.Method && i === 3 && node.children[3].kind === NodeKind.Empty) {
     bodyMissing(ctx, node, `Method \`${node.children[0].text}\` of class \`${cls}\` must have a body`)
   } else if (node.kind === NodeKind.Constructor && i === 1 && node.children.length > 2) {
     ctx.error(node.children[2], "Constructors cannot declare a return type")
@@ -1270,11 +1299,11 @@ const refuseStructHeader = (ctx: CheckContext, node: Node): void => {
  * (NL2273).
  */
 const refuseDeclarator = (ctx: CheckContext, owner: Node, decl: Node): void => {
-  // WP49: `const [a, b] = await awaitAll(...)` is the checker's to decide.
+  // WP49: `const [a, b] = await awaitAll(...)`, or `raceAll`'s, is the checker's to decide.
   const awaitAll = owner.kind === NodeKind.Var && (owner.flags & FLAG_CONST) !== 0 && isAwaitAllShape(decl)
   const pattern = patternOf(decl)
   if (pattern !== null && !awaitAll) {
-    if (owner.kind === NodeKind.ModuleConst) {
+    if (owner.kind === NodeKind.ModuleConst || owner.kind === NodeKind.DeclareVar) {
       ctx.error(decl, "Destructured constants are not supported")
     } else if (awaitsInitializer(decl)) {
       ctx.error(decl, awaitPatternMessage(ctx, decl, pattern))
@@ -1324,15 +1353,40 @@ const refusePattern = (ctx: CheckContext, pattern: Node): void => {
   }
 }
 
+/** Whether `node`'s first child is a LIST of VAR_DECL. */
+const isDeclaratorList = (node: Node): boolean =>
+  node.kind === NodeKind.ModuleConst || node.kind === NodeKind.Var || node.kind === NodeKind.DeclareVar
+
 /** Whether child `i` of `node` is a class's or an interface's member LIST. */
 const isMemberList = (node: Node, i: i32): boolean =>
   (node.kind === NodeKind.Class && i === 3) || (node.kind === NodeKind.Interface && i === 1)
 
 /**
+ * NL2904: an interface method that is not a plain signature. One named
+ * `constructor` is named as such. A `static` or
+ * `readonly` one is named by its modifier, the first written when both are,
+ * as `rejectMemberModifiers` orders a class member's.
+ */
+const interfaceMethodMessage = (owner: string, member: Node): string => {
+  const method = member.children[0].text
+  let what = `\`${method}\` that way:`
+  let shape = method
+  if (method === "constructor") {
+    what = "`constructor`: no class method has that name, so no class could implement it;"
+    shape = "m"
+  } else if (staticNamedFirst(member)) {
+    what = `\`${method}\` as \`static\`:`
+  } else if ((member.flags & FLAG_READONLY) !== 0) {
+    what = `\`${method}\` as \`readonly\`:`
+  }
+  return `Interface \`${owner}\` cannot declare ${what} an interface method is a plain signature, \`${shape}(params): R;\`, with no accessor, \`static\`, \`readonly\`, \`?\` or type parameters`
+}
+
+/**
  * A class's or an interface's members, each refused by the rule that names
- * its owner — a getter or setter (NL2209), a method in an interface (NL2048),
- * a method's missing return type (NL2096, `refuseAtChild`) — where it is
- * written.
+ * its owner — a getter or setter (NL2209), an interface method that is not a
+ * plain signature (NL2904), a method's missing return type (NL2096,
+ * `refuseAtChild`) — where it is written.
  */
 const refuseMembers = (ctx: CheckContext, owner: Node, members: Node): void => {
   const name = owner.children[0].text
@@ -1364,8 +1418,12 @@ const refuseMembers = (ctx: CheckContext, owner: Node, members: Node): void => {
     } else if (member.kind === NodeKind.Method && member.children[0].kind === NodeKind.Empty) {
       const signature = (member.flags & FLAG_CONSTRUCT) !== 0 ? "ConstructSignature" : "CallSignature"
       ctx.error(member, `Unsupported interface member in \`${name}\`: ${signature}`)
-    } else if (member.kind === NodeKind.Method && owner.kind === NodeKind.Interface) {
-      ctx.error(member, `Interface \`${name}\` cannot declare methods (interfaces describe layout only)`)
+    } else if (
+      member.kind === NodeKind.Method &&
+      owner.kind === NodeKind.Interface &&
+      !plainSignature(member)
+    ) {
+      ctx.error(member, interfaceMethodMessage(name, member))
     } else if (member.kind === NodeKind.Method && (member.flags & FLAG_ACCESSOR) !== 0) {
       ctx.error(member, `Getters and setters are not supported in class \`${name}\` (use a method)`)
     } else if (
@@ -1424,9 +1482,9 @@ const typeParameterSlot = (node: Node): i32 => {
 /**
  * WP32: `for (const x of s)` over the global `Set` walks it as `s.values()`
  * does, and records the reader, `keyAt`, on the loop (docs/wp32-map.md §6.3).
- * The same loop over a `Map` is refused: JavaScript walks its `entries()`,
- * `[key, value]` pairs that need destructuring. Answers whether `iterable` was
- * one of the two, having reported the second.
+ * The same loop over a `Map` is refused: its walks are `keys()`, `values()`
+ * and `forEach`. Answers whether `iterable` was one of the two, having
+ * reported the second.
  */
 /**
  * WP29 P3: `for (const x of ch)` over a `Channel` from `nish/threads`, which
@@ -1460,7 +1518,7 @@ const checkCollectionWalk = (ctx: CheckContext, stmt: Node, iterable: i32): bool
   if (isMapOwner(info)) {
     ctx.error(
       stmt.children[1],
-      `\`for...of\` over \`${ctx.table.typeName(iterable)}\` needs \`entries()\`, whose \`[key, value]\` pairs are two-type tuples, which this version does not have: walk \`keys()\` or \`values()\` instead, as in \`for (const k of ${ctx.textOf(unwrapParens(stmt.children[1]))}.keys())\``
+      `\`for...of\` over \`${ctx.table.typeName(iterable)}\` is refused: walk \`keys()\` or \`values()\`, as in \`for (const k of ${ctx.textOf(unwrapParens(stmt.children[1]))}.keys())\`, or call \`forEach((value, key) => ...)\`, which visits each key with its value`
     )
     return true
   }
@@ -1477,10 +1535,10 @@ const checkCollectionWalk = (ctx: CheckContext, stmt: Node, iterable: i32): bool
  * `nish_str_eq` calls wearing a switch's clothes, and `if`/`else` says that
  * honestly (docs/wp14-selfhost.md §5).
  *
- * A clause that does not end in `break`, `return`, `continue` or
- * `process.exit` falls through into the next clause's body, as in
- * TypeScript; an empty one is how `case 1: case 2:` gives a group of labels
- * one body.
+ * A clause with statements that can reach its own end, with another clause
+ * after it, is refused: what it would run into is nearly always a forgotten
+ * `break`. An empty one is how `case 1: case 2:` gives a group of labels one
+ * body.
  */
 const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string): boolean => {
   const discriminant = checkExpression(ctx, stmt.children[0], scope, -1)
@@ -1531,20 +1589,14 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
     }
   }
   let hasDefault = false
-  let lastTerminates = false
   let broke = false
-  // The labels of the run of empty clauses that falls into the next body.
+  // The labels of the run of empty clauses that share the next body.
   let group: i32[] = []
   let groupDefault = false
   // What reaches the statement after the `switch`: the labels of each body
   // that breaks or falls out of the bottom, and whether a `default` does.
   const reaching: i32[] = []
   let defaultReaches = false
-  // A body that falls out of its bottom runs on into the next one, so that
-  // one is entered by the labels of both groups, and with what the bodies
-  // before it assigned dropped to its declared type.
-  let fell = false
-  let fallen: Local[] = []
   let i = 0
   while (i < clauses.length) {
     const clause = clauses[i]
@@ -1573,43 +1625,46 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
         )
       }
     }
-    let terminates = false
     if (body.children.length > 0 || i === clauses.length - 1) {
       captureNarrowings(kept, before, scope)
-      if (fell) {
-        for (const local of fallen) {
-          scope.clearNarrowing(local)
-        }
-      }
       const clauseScope = scope.child()
-      const steers =
-        (tagged !== null && fallen.indexOf(tagged) < 0) || (held !== null && fallen.indexOf(held) < 0)
-      if (steers) {
+      if (tagged !== null || held !== null) {
         narrowClause(ctx, clauseScope, tagged, held, clauses, group, groupDefault)
       }
       ctx.pushLoop(LOOP_SWITCH, label)
-      terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
+      const errors = ctx.sink.count()
+      const terminates = body.children.length > 0 ? checkStatements(ctx, body.children, clauseScope) : false
       const clauseBroke = ctx.popLoop()
-      broke = broke || clauseBroke
-      if (i === clauses.length - 1 && !terminates) {
+      // The last body falls out of the bottom. Any other that runs on is
+      // refused below, and counts as the `break` it lacks, so that what is
+      // read after the `switch` is judged as it will be once that is written.
+      if (!terminates) {
         snapshotExit(ctx, switchFrame, clauseScope)
       }
-      if (clauseBroke || (i === clauses.length - 1 && !terminates)) {
+      if (clauseBroke || (!terminates && i === clauses.length - 1)) {
+        broke = true
+      }
+      if (clauseBroke || !terminates) {
         for (const member of group) {
           reaching.push(member)
         }
         defaultReaches = defaultReaches || groupDefault
       }
-      fell = !terminates
-      if (fell) {
-        localsAssignedIn(ctx, body, scope, fallen)
-      } else {
-        group = []
-        groupDefault = false
-        fallen = []
+      // A statement already refused ends no path, so a body that reported
+      // something may leave by it and is not said to run on as well. The
+      // refusal costs this clause alone: the flag is cleared so that the
+      // clauses after it are still checked, as `checkStatements` clears it
+      // between statements. A `switch` whose head was refused keeps it.
+      // Only a clause refused here is known to lack a `break`: one that
+      // reported something else may end in a `return` all the same.
+      if (!terminates && i < clauses.length - 1 && !ctx.errored && ctx.sink.count() === errors) {
+        refuseFallthrough(ctx, clause, clauses[i + 1])
+        ctx.errored = false
+        broke = true
       }
+      group = []
+      groupDefault = false
     }
-    lastTerminates = terminates
     i = i + 1
   }
   // A value no label names falls past every clause, as it was before the
@@ -1652,8 +1707,22 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   // a `default` catches it, or the discriminant is a union's tag and the
   // labels name every tag it can hold; a `break` or a last clause that falls
   // out of the bottom reaches it too.
-  return (hasDefault || covered) && !broke && lastTerminates
+  return (hasDefault || covered) && !broke && clauses.length > 0
 }
+
+/** `clause` has statements, can reach its own end, and `next` is the clause it would run into. */
+const refuseFallthrough = (ctx: CheckContext, clause: Node, next: Node): void => {
+  const from = clauseLabel(ctx, clause)
+  const into = clauseLabel(ctx, next)
+  ctx.error(
+    clause,
+    `\`${from}\` runs into \`${into}\`: end it with \`break\` or \`return\`; if both labels should do the same work, write them together (\`${from}: ${into}:\`); if one does extra work first, put the shared part in a function both call`
+  )
+}
+
+/** A clause's label as the program spells it: `case 1`, or `default`. */
+const clauseLabel = (ctx: CheckContext, clause: Node): string =>
+  clause.kind === NodeKind.Default ? "default" : `case ${ctx.textOf(clause.children[0])}`
 
 /**
  * A `switch` over a union's tag or an enum, with no `default`, whose labels

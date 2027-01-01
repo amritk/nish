@@ -1,0 +1,27 @@
+{
+  "$defs": {
+    "A": {
+      "type": "object",
+      "required": [
+        "n"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "x-nish": {
+        "name": "this"
+      }
+    }
+  },
+  "type": "object",
+  "required": [
+    "a"
+  ],
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/A"
+    }
+  }
+}

@@ -436,45 +436,85 @@ stripped binary size. Goose is not vendored; its
 [README](goose/README.md) says how to clone and build it, and lists the
 results and the cause of each gap.
 
+## Blood
+
+`bench/blood/` holds Nish ports of the five Benchmarks Game programs in the
+suite of [Blood](https://blood-lang.org): nbody, spectral-norm, fannkuch-redux,
+mandelbrot and binary-trees. `bench/blood/run.mjs` builds each one in Nish,
+Blood and C, checks that all three print the same bytes, and compares wall
+time, peak RSS and stripped binary size. Blood is not vendored; its
+[README](blood/README.md) says how to get it, and has the results.
+
 ## Instruction counts
 
 Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the eighty programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 122 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`) and forty-one programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `std-ui-import-tokens` (`std/ui/import-tokens.ts` itself, over `bench/std-ui-tokens.json`), `sound-ears-measured` (`tests/link/sound_mixer/measured.ts`, the table of `nish/sound/ears-measured`), `builder-loop` and eighty programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
+`std-json-coerce` for `jsonDecodeCoerce` over clean, string-spelled and incomplete records,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
-`std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
+`std-net-tls12`, `std-net-dns-message`, `std-net-http2-frame`, `std-net-http2-client`, `std-net-static`,
+`std-net-quic-streams`, `pg-codec` and `pg-carrier`
 for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
-`std-compress-checksum` and `std-compress-gzip` for `nish/compress`, which all
+`std-compress-checksum`, `std-compress-gzip` and `std-compress-inflate-reader` for `nish/compress`, which all
 read the same 64 KiB of generated text, and `std-term-frame`, `std-raster` and `std-synth` for
 the terminal's `Screen`, `nish/raster`, `nish/synth` and the `nish/host` modules
-a browser game draws and plays through, `std-temporal-arith`, `std-temporal-format` and
+a browser game draws and plays through, `sound-foley` for every kind of sound
+`nish/sound/foley` and `nish/sound/effects` make, `sound-guns` for every kind of sound
+`nish/sound/guns` makes and a shot in the world, `sound-ambience` for a second of
+each bed of `nish/sound/ambience`, `sound-parts` for every part of `nish/sound/parts` over
+blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
+(`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `sound-music` for a whole song of `nish/sound/music`
+played by every instrument of `nish/sound/instruments`, `sound-compose` for the bars `nish/sound/compose` writes, `sound-room` for `nish/sound/room` with
+eight voices that echo off five walls in rooms that change, `std-temporal-arith`, `std-temporal-format` and
 `std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
-`nish/base64`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
+`nish/base64`, `std-fsm-step` for a `nish/fsm` machine's `step`, `next` and `effect`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
 `nish/yaml`'s parser, `std-yaml-json` for `nish/yaml-json`, `nish/yaml-write` and `nish/yaml-lines`, and
 `std-json-equal` for `nish/json-equal` over `nish/json-value`, `std-json-value-parse`,
 `std-json-value-reuse` and `std-json-value-read` for a `nish/json-value` document grown from
 empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `YamlJsonLoader` filling a fresh document from anchored and merged YAML, `std-regex` for
-`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
+`nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, `std-glob` for
+`nish/glob`'s compile and match in both dialects, `std-property` for `nish/property`'s `checkProperty` over 20,000 cases that hold, reported through a `nish/testing` suite, `std-collate` for
+`nish/collate`'s `collateCompare` over ASCII, accented, out-of-order and contracted names, `std-case` for
+`nish/case` behind `toUpperCase` and `toLowerCase` of ASCII, Greek and Cyrillic, characters that become several and words that end in a sigma, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
 from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
 class record's array fields written as JSON through a byte buffer held in a field, `std-bytes-index-of-byte` for
 `indexOfByte`, `std-json-lines` for `jsonLineSpans` and `jsonLinesCheck`, and `std-date` for `nish/date`'s
-`dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `await-all-nowait` for an `awaitAll` whose members never wait; `--only std` names them, and the pool is pinned to one thread
+`dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `std-net-multipart-random` for a `MultipartWriter` on boundaries drawn at random, `std-signals` for `nish/signals` under a 64-row list, `std-ui-node` for `nish/ui/node` and `nish/ui/dirty` under a page of 64 bound rows,
+`std-ui-layout` for `nish/ui/layout` under a wrapping page of 24 cards,
+`std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
+`std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
+`std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
+`std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
+`std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
+`std-ui-scroll` for `nish/ui/scroll` and `nish/ui/virtual-list` under a list of 1,000,000 rows and a measured one of 4,096,
+`std-ui-tokens` for `nish/ui/tokens` and `nish/ui/theme` over a design token file of 8 groups,
+`std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
+`std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,
+`std-ui-text` for `nish/ui/text` and `nish/ui/atlas` under a column of 8 texts in that font,
+`std-ui-editor-text` for `nish/ui/editor/buffer`, `nish/ui/editor/commands` and `nish/ui/editor/moves` over 50,000 lines (run by itself with `start`, `middle` or `end`, it times one edit there),
+`std-ui-editor-tokens` for `nish/ui/editor/tokens`, `nish/ui/editor/expand` and `nish/ui/editor/complete` over 2,000 lines (run by itself with `update`, `view`, `complete`, `miss` or `expand`, it times that alone, and over 33,000 lines with `large` after it),
+`await-all-nowait` for an `awaitAll` whose members never wait, `std-credential` for `nish/credential`'s `accounts` and `get` over a store of four accounts, `std-json-recover` for `nish/json-recover`'s `read` of 4,000 members the strict parser refused, `std-json-schema` for `nish/json-schema`'s `compile` and `validate` over 64 orders of which 16 are invalid, `std-json-schema-file` for `nish/json-schema-file`'s `compileFile` of a schema split over three YAML and two JSON files under a root, and `std-net-sse` for an `SseParser` over a stream of 32 events, fed 1400 bytes at a time; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
+
+`std-credential` reads files the harness makes: its row's
+`fixture` in `run.mjs` plants the store in the run's directory and adds
+`XDG_CONFIG_HOME=/proc/self/cwd` to the pinned environment. It counts reads
+only, because `set` and `delete` draw a random token.
 
 **The compiler's own speed is a row.** `self-compile` counts the compiler under
 test (`--compiler`, `build/nish` by default; `node tests/run.js instructions`
@@ -1150,6 +1190,8 @@ seven rounds, against +2.2% and −3.7% for a byte-identical copy) and up
 12.7% at 4,096 (copy +2.6%), where the slots no longer touch 4,096 cold
 buffers. `net_http1_server` runs its whole plain section on one buffer.
 
+**Behind Vite.** [`vite-route/`](vite-route/README.md) times a server route answered by a Nish addon against the same route in JavaScript.
+
 **Against other servers.** [`http-twins/`](http-twins/README.md) holds ten
 servers that answer what this one answers, byte for byte, on other runtimes:
 `node:http`, uWebSockets.js, `Bun.serve`, Elysia and Hono on Bun, Go's
@@ -1355,18 +1397,20 @@ change to `serve` or `Router` that the TechEmpower entries in
 
 ```
 bash bench/serve-plain/run.sh --base <checkout of the base>/build/nish
-bash bench/serve-plain/run.sh --base build/nish          # the A-vs-A band
 ```
 
-Each round runs base and then head on each path, with a fresh server each
-time pinned to CPU 0 and wrk (64 connections, 5 s after a 1 s warm-up) on
-the other CPUs. Peak RSS is `VmHWM` once wrk stops. After the rounds, each
-side runs once under callgrind while wrk runs for 10 s, and its instructions
-are divided by the responses wrk counted.
+Each round runs the base, the base again and the head on each path, starting
+one side later each round, with a fresh server each time pinned to CPU 0 and
+wrk (64 connections, 5 s after a 1 s warm-up) on the other CPUs. The band is
+the gap between the base's two medians, taken in the same rounds as the
+head's. Peak RSS is `VmHWM` once wrk stops. After the rounds, the base and
+the head each run once under callgrind while wrk runs for 10 s, and each side's
+instructions are divided by the responses wrk counted.
 
 WP49 stage 6, on an Intel Xeon Processor @ 2.10GHz with 4 CPUs, 5 rounds.
 Base is `main` at e0a77ddde; head is the branch commit 3052c8194 of the PR
-that adds this section, whose `bench/serve-plain/run.sh` printed both tables.
+that adds this section, whose `bench/serve-plain/run.sh` printed both tables:
+it ran no second base then, so its A-vs-A column is a run of its own.
 That commit is on the PR's branch, which a squash merge drops: the squash
 commit `main` reaches also carries the `main` commits the branch merged
 after e0a77ddde, so it is not the tree measured, and the measured change is
@@ -1436,6 +1480,23 @@ per-function counts need, and `-g` moves the code (16 bytes of `.text` on
 checkout was at (`-dirty` when it had edits), or "no git checkout". A program
 whose name contains `db` gets its own throwaway Postgres, pinned as run.sh
 pins it. The script's header lists every option.
+
+`--costs` adds where a request's time goes, for each side:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns 1024 --callgrind-rounds 1 --costs
+```
+
+- **user, kernel and softirq µs a request**: the server's `utime` and
+  `stime` from `/proc/<pid>/stat`, and its CPU's softirq time, over each
+  timed round's wrk window, divided by the responses wrk counted;
+- **I1, D1 and L2 misses a request**: callgrind's cache simulation with this
+  machine's L1 and L2 sizes, over the requests handled. It models user space
+  only, with no prefetcher and no kernel evicting lines, so read it as one
+  side against the other, not as this CPU's own count. It needs
+  `--callgrind-rounds`; `<side>-c<n>.misses` lists the functions with the
+  most D1 misses.
 
 ## The HTTP/1.1 request parser
 
@@ -2584,7 +2645,10 @@ statement prepared once. Text is copied into one reused buffer, with
 | --- | --- | --- |
 | `lookup` | 200,000 | Reads one post by a random id, with its author and its like count. |
 | `feed` | 10,000 | Reads the 20 newest posts: 20 rows of five columns. |
-| `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Nish only. |
+| `feed-cursor-walk` | 10,000 | Reads the same 20 posts, authors and like counts through four cursors opened once, before the timed loop. Its C twin is `twin-cursor.c`. |
+| `feed-cursor-count` | 10,000 | Does the same walk as `feed-cursor-walk`, but counts the 20 posts' likes with one `Cursor.countRange` over their id span. Nish only. |
+| `feed-cursor-row` | 10,000 | Does the same walk as `feed-cursor-walk`, but reads each post's and each author's columns with one `Cursor.readRow` call. `selectRow` runs once per cursor, before the timed loop. Nish only. |
+| `feed-cursor-record` | 10,000 | Reads the same rows by whole records: the 20 newest posts from the end of `posts` with `previousRowid`, one `Cursor.countRange` for their likes, and each author on a cursor of its own. Its 22 cursors are opened once, before the timed loop. Nish only. |
 | `feed-cursor` | 10,000 | Does the same walk, but opens the read transaction and the four cursors on every call. Nish only. |
 | `walk-next`, `walk-next-rowid`, `walk-previous`, `walk-previous-rowid`, `walk-seek-up`, `walk-seek-down` | 20,000 | Reads 20 consecutive posts by rowid through one cursor, six ways (below). Nish only. |
 | the same six with `-wide` | 200 | Reads 5,000 consecutive posts the same six ways. Nish only. |
@@ -2598,19 +2662,25 @@ checksum inside the timed loop on both sides, so the optimiser cannot drop a
 read. Each side's fold keeps its sum in a local variable across a column's
 bytes.
 
-**`feed-cursor-walk` and `feed-cursor`** read `feed`'s rows through the
+**The `feed-cursor` workloads** read `feed`'s rows through the
 [cursor API](../docs/sqlite-cursor.md) instead of a statement.
 `feed-cursor-walk` takes one read transaction with `beginRead` and opens the
 four cursors before the timed loop, and calls `endRead` after it, so a call is
 the seeks and steps alone. `feed-cursor` is the shape of a request: each call
 takes a read transaction and opens the four cursors, each checking its schema,
-and `endRead` closes them. Both walk `posts_created_at_id_idx` newest first.
-For each post they seek `posts` and `users` by rowid, then count the post's
-entries in `likes_post_id_idx`. They fold each row in `POST_SQL`'s order, so
-each must print `feed`'s row count and checksum, and `--validate` checks that.
-Neither twin has a cursor path, so `run.mjs` runs both on the build and its
-copy only. Its report sets each against
-`feed`'s build times from the same rounds, not against C. Its figures are in
+and `endRead` closes them. `feed-cursor-count`, `feed-cursor-row` and
+`feed-cursor-record` open their cursors once, as `feed-cursor-walk` does.
+`feed-cursor-record` walks `posts` itself back from its last row, since the 20
+newest posts have the 20 highest ids in this database; the other four walk
+`posts_created_at_id_idx` newest first and seek `posts` by rowid for each
+entry. All five seek `users` by rowid, and count the entries in
+`likes_post_id_idx`: `feed-cursor-count` and `feed-cursor-record` for all 20
+posts in one call, the others post by post. They fold each row in `POST_SQL`'s
+order, so each must print `feed`'s row count and checksum, and `--validate`
+checks that.
+`feed-cursor-walk` has a C twin, `twin-cursor.c`; the others run on the build
+and its copy only. The report sets each against `feed`'s build times from the
+same rounds. Their figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#the-feed-through-cursors-against-sql).
 
 **The `walk-*` workloads** read N consecutive rowids of `posts` (N is 20, or
@@ -2687,13 +2757,20 @@ database with the same flags and PRAGMAs.
 **The protocol.**
 
 - A warm-up round runs first and is not counted. Then come `--rounds` rounds,
-  rounded up to a multiple of 6.
-- Each round runs every workload on the build, its copy and the C twin (and
-  the THREADSAFE=2 group's three binaries when it runs). The order rotates by
-  round, so over a multiple of the number of binaries each goes first equally
-  often. `feed-cursor-walk` and `feed-cursor` run on the build and its copy
-  only, and they alternate, which balances only over an even count: hence the
-  multiple of 6, a multiple of 3, 6 and 2.
+  rounded up to a multiple of every rotation's length (below): over all the
+  workloads that is 6, 30 with the THREADSAFE=2 group, or 12 with a Nish
+  `--variant` or `--base`.
+- Each round runs every workload that `twin.c` has on the build, its copy and
+  the C twin (and the THREADSAFE=2 group's three binaries when it runs). The
+  order rotates by round, so over a multiple of the number of binaries each
+  goes first equally often.
+- `feed-cursor-walk` and `walk-seek-random` run on the build, its copy and
+  `twin-cursor.c` (and, with the THREADSAFE=2 group, the `--threads` build and
+  its cursor twin). The workloads with no twin, `feed-cursor` and the other
+  `feed-cursor-*` among them, run on the build and its copy, which alternate;
+  the `walk-next` to `walk-seek-down` ones also run on the `--threads` build
+  when the THREADSAFE=2 group runs. A Nish `--variant` or `--base` runs every
+  workload.
 - A run times its own loop. Every run of a workload must print the same row
   count and checksum.
 - The report is ns per call: min, median and interquartile range over the
@@ -3050,7 +3127,8 @@ The calls one query makes, on each side:
   connection, and `nish:net`'s `tcpConnect` does not. `main.ts` sets it with
   `setsockopt` after the connect, so the kernel does the same work for both.
   With Nagle on, the Nish side's CPU per `pk` query measured 44.9 % under the
-  twin's, from the kernel's time rather than the module's (below).
+  twin's in the earlier run (below), from the kernel's time rather than the
+  module's.
   `tcpConnect`'s default is outside this benchmark; it is
   [#942](https://github.com/amritk/nish/issues/942).
 - **Plain TCP on both.** The twin sets `sslmode=disable` and
@@ -3065,7 +3143,7 @@ The calls one query makes, on each side:
   (`-O3 -DNDEBUG`, `-fno-plt`, the section and unwind flags) less `-flto`,
   since libpq is a shared library and the twin has nothing for LTO to inline,
   and linked with the link's flags on Linux: `--gc-sections`, `--as-needed`,
-  `-O2`, no build id, stripped, and `lld` when there is one.
+  `-O2`, a SHA-1 build id, stripped, and `lld` when there is one.
 - **Hardening, the same on both.** The twin takes the hardening
   `scripts/build.sh` gives every object of a native build. `run.mjs` reads it
   from that script's own block (through `bench/compiler.mjs`), run for the
@@ -3081,24 +3159,26 @@ The calls one query makes, on each side:
   non-executable stack, and the x86 feature note naming IBT and SHSTK. It
   needs `llvm-readelf` or `readelf` to read the twin, and stops without one.
 - **libpq** is the system's, 17 or later, found through `pg_config`. Here it
-  is the PostgreSQL project's Ubuntu package (18.6-1.pgdg24.04+2), as its
-  packagers built it: its code carries that build's flags, not the speed
-  profile's, and its own feature note names IBT and SHSTK too.
+  is the PostgreSQL project's Ubuntu package (19.0-2.pgdg24.04+1, beside an
+  18.7 server), as its packagers built it: its code carries that build's
+  flags, not the speed profile's, and its own feature note names IBT and SHSTK
+  too.
 
 **The protocol.**
 
 - A warm-up round runs first and is not counted. Then come `--rounds` rounds,
-  rounded up to a multiple of 3.
-- Each round runs every workload on the build, its copy and the C twin, in an
-  order that rotates by round, so over a multiple of 3 rounds each binary goes
-  first, second and third equally often.
+  rounded up to a multiple of the number of sides: 4 with the
+  [Rust twin](#against-tokio-postgres), 3 without it.
+- Each round runs every workload on every side, in an order that rotates by
+  round, so each binary takes each place in the order equally often.
 - A run connects, runs one batch untimed (the connect, SCRAM and the prepares
   fall in it), then times its own loop. Every run of a workload must print the
   same row count and checksum.
 - The report is the client's CPU time per query, user and system, from
   `getrusage` of the client process only, with the system part's median
-  beside it, and queries per second: min, median and interquartile range over
-  the rounds. The server's time is in qps, not in the CPU figure.
+  beside it, and queries per second: min (for qps, max), median and
+  interquartile range over the rounds. The server's time is in qps, not in the
+  CPU figure.
 - Nish − C is the build less the twin, given beside the copy less the twin:
   the two Nish binaries are the same bytes, so the module's difference is the
   range between them. The noise band is the build against its copy.
@@ -3108,17 +3188,50 @@ The calls one query makes, on each side:
   this machine cannot see. A result where Nish is faster is unexplained until a
   measurement says why. The min is reported but is not judged.
 
-**The figures.** Twelve rounds on a four-core virtual machine whose CPU
-reports itself as an Intel Xeon of family 6, model 173 (Granite Rapids), at
-2.7 GHz, with
-Ubuntu clang 18.1.3 and PostgreSQL and libpq 18.6, the server on the same
-machine. CPU is µs per query of the client; qps is the median.
+**The figures.** One run of `node bench/postgres/run.mjs --rounds 12` at commit
+`6ddecf12`, all four sides in one rotation, on a four-core virtual machine
+whose CPU reports itself as `Intel(R) Xeon(R) Processor @ 2.30GHz` (family 6,
+model 207), with Ubuntu clang 18.1.3, PostgreSQL 18.7 and libpq 19.0, the
+server on the same machine. That run's own header says libpq 18.7, which is
+what `pg_config --version` answers there; `PQlibVersion()` in the library the
+twin loads answers 19.0, and `run.mjs` now prints that. The Rust side of the
+run is [below](#against-tokio-postgres). CPU is µs per query of the client.
 
-| Workload | Nish min / median (IQR) | Copy min / median (IQR) | C min / median (IQR) | Nish − C, median, build / copy | Noise band, median | System, median, Nish / C | qps Nish / C |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `pk` | 6.52 / 7.09 (0.44) | 6.61 / 6.94 (0.19) | 7.82 / 8.35 (0.24) | −1.26 / −1.42 (−15.1 % / −17.0 %) | 0.15 | 6.30 / 5.83 | 44,460 / 43,508 |
-| `list` | 30.61 / 34.12 (2.47) | 29.22 / 34.24 (3.53) | 40.03 / 43.51 (1.92) | −9.39 / −9.28 (−21.6 % / −21.3 %) | 0.12 | 17.87 / 20.33 | 595 / 599 |
-| `insert` | 15.76 / 16.11 (0.54) | 15.38 / 15.92 (0.34) | 15.74 / 17.37 (1.67) | −1.26 / −1.45 (−7.2 % / −8.3 %) | 0.19 | 14.96 / 16.37 | 5,060 / 4,942 |
+| Workload | Nish min / median (IQR) | Copy min / median (IQR) | C min / median (IQR) | Nish − C, median, build / copy | Noise band, median | System, median, Nish / Copy / C |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pk` | 5.87 / 6.11 (0.14) | 5.84 / 6.08 (0.31) | 7.33 / 7.51 (0.26) | −1.40 / −1.43 (−18.6 % / −19.0 %) | 0.03 | 5.23 / 5.12 / 5.11 |
+| `list` | 27.83 / 39.18 (5.63) | 32.62 / 39.09 (2.00) | 41.84 / 53.13 (3.03) | −13.95 / −14.04 (−26.3 % / −26.4 %) | 0.09 | 15.32 / 17.25 / 15.81 |
+| `insert` | 13.09 / 14.24 (1.13) | 13.18 / 13.84 (0.80) | 13.92 / 14.82 (1.19) | −0.59 / −0.99 (−4.0 % / −6.7 %) | 0.40 | 13.34 / 12.65 / 12.79 |
+
+Queries per second in the same run, median (IQR). The noise band is the build
+against its copy:
+
+| Workload | Nish | Copy | C | Rust | Nish − C, median | Noise band, median |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pk` | 44,663 (2,827) | 45,051 (2,089) | 44,671 (555) | 44,789 (3,471) | −0.0 % | 0.9 % |
+| `list` | 452 (50) | 461 (16) | 455 (10) | 464 (10) | −0.5 % | 2.0 % |
+| `insert` | 8,170 (831) | 8,732 (1,093) | 8,595 (465) | 8,110 (926) | −4.9 % | 6.9 % |
+
+On every workload the qps band is wider than the difference between Nish and
+C, so this machine sees no throughput difference between them.
+
+**The server sets the qps figure, not the client.** On one connection the
+module saves client CPU, not throughput. The client's median CPU per query
+times its median qps is the share of the loop it spends on a CPU: for Nish
+about 27 % on `pk`, 2 % on `list` and 12 % on `insert`, and for libpq 34 %,
+2 % and 13 %. The rest of the time it waits for answers.
+
+- Measured: `pk`, Nish against libpq: 44,663 qps (IQR 2,827) against 44,671
+  (IQR 555), −0.0 %, inside the 0.9 % noise band; client CPU 6.11 µs a query
+  (IQR 0.14) against 7.51 (IQR 0.26), −18.6 %, outside the 0.03 µs band and
+  both IQRs.
+- Measured: `list`, Nish against libpq: 452 qps (IQR 50) against 455 (IQR 10),
+  −0.5 %, inside the 2.0 % noise band; client CPU 39.18 µs a query (IQR 5.63)
+  against 53.13 (IQR 3.03), −26.3 %, outside the 0.09 µs band and both IQRs.
+- Measured: `insert`, Nish against libpq: 8,170 qps (IQR 831) against 8,595
+  (IQR 465), −4.9 %, inside the 6.9 % noise band; client CPU 14.24 µs a query
+  (IQR 1.13) against 14.82 (IQR 1.19), −4.0 %, outside the 0.40 µs band but
+  inside both IQRs, so not claimed.
 
 **System calls.** `strace -f -c` over one run of each side, against the same
 server, counts the calls each makes; `strace -f -e
@@ -3143,10 +3256,17 @@ reading its shared libraries, come before the timed loop.
 
 **What the figures say.** The module's client CPU per query is under libpq's
 in `pk` and `list`, by more than the noise band and both IQRs, for the build
-and the copy alike; in `insert` it is under by less than the twin's IQR, so no
-difference is claimed there. qps is the server's figure more than the client's,
-and its differences are within a few per cent. The user and system figures
-below are each part's own median, so they do not add up to the total's.
+and the copy alike; in `insert` it is under by less than either side's IQR, so
+no difference is claimed there.
+
+**Where the CPU goes, from an earlier run.** The bullets below, and the two
+paragraphs on the module's fixes and on Nagle, quote an earlier run of the same
+protocol, not the table above. It was twelve rounds without the Rust side, on a
+four-core virtual machine whose CPU reports itself as an Intel Xeon of family 6,
+model 173 (Granite Rapids), at 2.7 GHz, with PostgreSQL 18.6. Its client CPU
+medians were 7.09 µs for Nish against 8.35 for the twin on `pk`, 34.12 against
+43.51 on `list` and 16.11 against 17.37 on `insert`. The user and system
+figures are each part's own median, so they do not add up to the total's.
 
 - **`pk`:** −1.26 µs (−1.42 µs for the copy). The system times, 6.30 µs
   against 5.83, are as far apart as the build's and its copy's (5.95), so the
@@ -3191,16 +3311,16 @@ below are each part's own median, so they do not add up to the total's.
   18.6's `fe-protocol3.c` (519 to 689, inlined into `pqParseInput3`), calls
   from them included, with libpq's debug symbols (`libpq5-dbgsym`) installed.
 
-**Before the module's fixes.** The same protocol on the module before this
-measurement's changes, in the same session as the figures above, put `list` at
+**Before the module's fixes.** The same protocol on the module before that
+measurement's changes, in the same session as the earlier run, put `list` at
 35.47 µs median (IQR 1.69) and `pk` at 6.80 µs (IQR 0.15), against 34.12 and
 7.09 after. Neither difference is outside both IQRs, so the clock cannot see
 the change. Callgrind can: `list` went from 133,970 instructions per query to
 114,920 (−14 %) and `pk` from 4,120 to 3,930; `insert`, 2,690 before, counts
 2,640 after, a difference inside how much the count moves between runs (how
 many messages one read brings). The "before" binary is
-`main.ts` built the same way with `std/net/postgres.ts` as it was before this
-PR's change to it. The changes, with no
+`main.ts` built the same way with `std/net/postgres.ts` as it was before
+those changes. The changes, with no
 change in what the module accepts or answers:
 
 - **`readRow`** decoded each column's length with a call to `getI32BE`, a fifth
@@ -3217,9 +3337,9 @@ allocation per row and no string per column. Binary `int8` results were not
 tried: the module reads results as text only, and a binary format would change
 its API.
 
-**Nagle.** With the `TCP_NODELAY` call taken out of `main.ts`, the same
-protocol put the module's `pk` CPU at 4.60 µs median (IQR 0.36) against the
-twin's 8.35 µs (−44.9 %). The difference is the kernel's: the module's system
+**Nagle.** With the `TCP_NODELAY` call taken out of `main.ts`, the
+earlier run's protocol put the module's `pk` CPU at 4.60 µs median (IQR 0.36)
+against the twin's 8.35 µs (−44.9 %). The difference is the kernel's: the module's system
 time drops to 3.68 µs, from 6.30 with Nagle off, while its user time stays
 near 0.9 µs. Its qps is 3.2 % under the twin's. The benchmark keeps Nagle off
 on both sides, as libpq does.
@@ -3253,23 +3373,15 @@ cargo it is left out with a note.
   LTO, `panic=abort`, stripped. Its glue is not built with the C twin's
   hardening flags.
 
-**The figures.** Twelve rounds of the bench code at commit `5aee9afb`, on a
-four-core Intel Xeon virtual machine that reports 2.10 GHz (not the machine of
-the table above), with Ubuntu clang 18.1.3, rustc 1.97.0 and PostgreSQL and
-libpq 18.7, the server on the same machine. CPU is µs per query of the client,
-min / median (IQR); qps is the median.
+**The figures.** The same run as [the PostgreSQL tables](#postgresql) above,
+with rustc 1.100.1. CPU is µs per query of the client; the other sides, the
+noise band and queries per second are in the tables there.
 
-| Workload | Nish | C (libpq) | Rust (tokio-postgres) | Noise band | System, median, Nish / C / Rust | qps Nish / C / Rust |
-| --- | --- | --- | --- | --- | --- | --- |
-| `pk` | 5.84 / 6.26 (0.13) | 7.60 / 7.80 (0.32) | 8.55 / 8.79 (0.30) | 0.16 | 5.12 / 5.06 / 5.18 | 44,582 / 42,938 / 44,708 |
-| `list` | 42.86 / 46.58 (3.28) | 53.77 / 59.04 (3.77) | 52.01 / 58.08 (2.18) | 0.42 | 24.27 / 23.48 / 21.90 | 431 / 427 / 434 |
-| `insert` | 14.08 / 15.86 (1.22) | 14.93 / 16.85 (1.52) | 17.94 / 19.19 (1.43) | 0.34 | 14.79 / 15.29 / 14.86 | 4,946 / 5,317 / 5,011 |
-
-| Workload | Nish − C | Rust − C | Nish − Rust |
-| --- | --- | --- | --- |
-| `pk` | −1.53 (−19.7 %), seen | +1.00 (+12.8 %), seen | −2.53 (−28.8 %), seen |
-| `list` | −12.47 (−21.1 %), seen | −0.96 (−1.6 %), inside the noise | −11.51 (−19.8 %), seen |
-| `insert` | −1.00 (−5.9 %), inside the noise | +2.33 (+13.8 %), seen | −3.33 (−17.4 %), seen |
+| Workload | Rust min / median (IQR) | Rust system, median | Rust − C, median | Nish − Rust, median |
+| --- | --- | --- | --- | --- |
+| `pk` | 8.18 / 8.51 (0.23) | 4.49 | +1.00 (+13.3 %), seen | −2.40 (−28.2 %), seen |
+| `list` | 49.40 / 52.40 (2.27) | 14.32 | −0.72 (−1.4 %), inside the noise | −13.22 (−25.2 %), seen |
+| `insert` | 15.74 / 16.93 (1.85) | 13.20 | +2.11 (+14.2 %), seen | −2.70 (−15.9 %), seen |
 
 "Seen" is the rule above: the median difference is larger than the noise band
 and than the IQR of both sides. On this run:
@@ -3277,15 +3389,17 @@ and than the IQR of both sides. On this run:
 - The module costs the client less CPU than tokio-postgres on every workload.
 - tokio-postgres costs more than libpq on `pk` and `insert`, and the same as
   libpq on `list`, as far as this machine can see.
-- The system time is within 0.5 µs across the three sides on `pk` and
-  `insert` and within 2.4 µs on `list`, where the differences are 11 to 12 µs.
-  So the differences come from user time.
+- The system medians of the three sides are within 0.74 µs on `pk`, 0.55 µs on
+  `insert` and 1.49 µs on `list`, less than every difference marked seen on
+  the same row. So the system time alone does not explain those differences.
 
-Why tokio-postgres's user time is higher was not measured. Its requests pass
+Why tokio-postgres costs more was not measured. Its requests pass
 through a channel to the connection task, and each query allocates its
-`Vec<Row>`. A profile would say how much each costs. qps is within 7.0 % on
-every row. The server answers in about the same time for every client, so
-client CPU barely moves throughput at these depths.
+`Vec<Row>`. A profile would say how much each costs.
+
+No qps difference is seen on any row by the same rule. Two on `list` are just
+past the 2.0 % band, Rust over C by 2.1 % and Nish under Rust by 2.5 %, but
+each is inside the IQR of at least one of its sides.
 
 ### Over the Unix socket (`--unix`)
 
@@ -3388,6 +3502,7 @@ licence. Nothing is vendored, and @amritk/yaml is not in `package.json`.
 ```bash
 npm run build
 node bench/yaml-compare/run.mjs                     # 15 rounds at least, 32 MB of input per run
+node bench/yaml-compare/run.mjs --base <nish>       # and against another compiler's std/yaml.ts
 node bench/yaml-compare/run.mjs --record            # and rewrite the table below
 node tests/run.js yaml-compare                      # main.ts on sample.yaml, no network
 ```
@@ -3406,166 +3521,177 @@ them.
 
 The rounds are interleaved in json-compare's `rounds.mjs` order. Nish runs
 beside a byte-identical copy of its binary: the gap between their medians is
-the noise band. Each figure is ms per stream, timed by the program around its
-own loop. The "/ Nish" columns divide that runtime's median by Nish's median:
+the noise band. With `--base` the copy is of the base's binary instead, so the
+band is the base against itself. Each figure is ms per stream, timed by the
+program around its own loop. The "/ Nish" columns divide that runtime's median by Nish's median:
 above 1.00x, Nish is faster.
 
-**The baseline, before any tuning of nish/yaml**, on main's parser. Every
-fixture's checksums agree between the two parsers. The recorded section below
-names the commit, the machine and the toolchains.
+The recorded section is nish/yaml with its vector scans (#1946) against `main`
+at `118895ce6`, the parser before them, which is its Base column. The commit in
+its header is on the branch the scans were written on, so look for them in the
+squash commit that added this table. Every fixture's checksums agree between
+the three parsers. [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#yaml-what-the-vector-scans-of-nishyaml-gain)
+sets the medians beside their spreads and says which row misses the target of
+twice the speed of @amritk/yaml.
 
 <!-- yaml-compare:begin -->
 | | |
 | --- | --- |
-| Date | 2026-10-23 |
-| nish | nish 0.20.0 (commit 35ca64a0) |
-| CPU | Intel(R) Xeon(R) Processor, 4 logical cores |
-| OS | linux 6.18.44-fc-v153 (x64) |
-| Toolchains | Nish: nish 0.20.0; Node v22.22.0; Bun 1.4.4 |
-| Command | `npm run build && node bench/yaml-compare/run.mjs --rounds 15 --mb 32 --record` |
-| Runs | 16 interleaved rounds, 32 MB of input per run; ms per stream, min and median over the rounds |
+| Date | 2026-12-31 |
+| nish | nish 0.78.0 (commit ad53d670) |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores |
+| OS | linux 6.18.44-fc-v5796 (x64) |
+| Toolchains | Nish: nish 0.78.0; Node v22.24.0; Bun 1.4.5 |
+| Command | `npm run build && node bench/yaml-compare/run.mjs --rounds 20 --mb 32 --base <nish> --record` |
+| Runs | 20 interleaved rounds, 32 MB of input per run; ms per stream, min and median over the rounds |
+| Base | commit 118895ce |
 
-| Fixture | Workload | Nish median | Node median | Bun median | Node / Nish | Bun / Nish | Noise band |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| openapi.yaml | parse | 70.1 ms | 179.0 ms | 105.2 ms | 2.55x | 1.50x | 0.6% |
-| openapi.yaml | walk | 87.1 ms | 190.4 ms | 122.8 ms | 2.19x | 1.41x | 1.0% |
-| cert-manager.yaml | parse | 3.525 ms | 5.369 ms | 5.401 ms | 1.52x | 1.53x | 0.8% |
-| cert-manager.yaml | walk | 4.923 ms | 5.989 ms | 5.917 ms | 1.22x | 1.20x | 0.2% |
-| citm_catalog.json | parse | 7.892 ms | 20.3 ms | 12.3 ms | 2.57x | 1.55x | 0.5% |
-| citm_catalog.json | walk | 9.062 ms | 22.0 ms | 13.4 ms | 2.43x | 1.48x | 0.0% |
-| deno-ci.yml | parse | 1.673 ms | 2.948 ms | 3.038 ms | 1.76x | 1.82x | 1.6% |
-| deno-ci.yml | walk | 2.581 ms | 3.301 ms | 3.337 ms | 1.28x | 1.29x | 1.6% |
-| airflow-compose.yaml | parse | 0.059 ms | 0.078 ms | 0.109 ms | 1.32x | 1.85x | 2.5% |
-| airflow-compose.yaml | walk | 0.074 ms | 0.082 ms | 0.112 ms | 1.11x | 1.52x | 0.1% |
+| Fixture | Workload | Nish median | Base median | Base / Nish | Node median | Bun median | Node / Nish | Bun / Nish | Noise band |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| openapi.yaml | parse | 43.9 ms | 74.9 ms | 1.71x | 202.7 ms | 134.0 ms | 4.62x | 3.06x | 1.5% |
+| openapi.yaml | walk | 57.6 ms | 95.5 ms | 1.66x | 220.2 ms | 154.1 ms | 3.82x | 2.67x | 0.2% |
+| cert-manager.yaml | parse | 2.335 ms | 3.538 ms | 1.52x | 6.753 ms | 7.436 ms | 2.89x | 3.18x | 3.2% |
+| cert-manager.yaml | walk | 3.116 ms | 5.404 ms | 1.73x | 7.725 ms | 7.826 ms | 2.48x | 2.51x | 6.6% |
+| citm_catalog.json | parse | 5.259 ms | 8.897 ms | 1.69x | 26.4 ms | 15.7 ms | 5.01x | 2.99x | 0.9% |
+| citm_catalog.json | walk | 6.179 ms | 10.6 ms | 1.72x | 29.4 ms | 17.9 ms | 4.76x | 2.90x | 6.7% |
+| deno-ci.yml | parse | 1.147 ms | 1.688 ms | 1.47x | 3.609 ms | 4.115 ms | 3.15x | 3.59x | 2.2% |
+| deno-ci.yml | walk | 1.802 ms | 2.692 ms | 1.49x | 4.319 ms | 4.373 ms | 2.40x | 2.43x | 4.5% |
+| airflow-compose.yaml | parse | 0.041 ms | 0.062 ms | 1.52x | 0.094 ms | 0.156 ms | 2.29x | 3.82x | 2.7% |
+| airflow-compose.yaml | walk | 0.051 ms | 0.079 ms | 1.54x | 0.098 ms | 0.156 ms | 1.91x | 3.06x | 0.6% |
 
 ### parse, openapi.yaml (10,309,289 bytes, 3 per run)
 
 Checksum `parse 1 395136 80793 11553 0 223204 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 66.8 | 70.1 | 147 |
-| Nish (byte-identical copy) | 67.6 | 70.5 | 146 |
-| @amritk/yaml 0.8.0, Node | 164.0 | 179.0 | 58 |
-| @amritk/yaml 0.8.0, Bun | 97.9 | 105.2 | 98 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 42.2 | 43.9 | 4.9% | 235 |
+| Base (nish/yaml) | 72.7 | 74.9 | 22.3% | 138 |
+| Base (nish/yaml), byte-identical copy | 73.9 | 76.1 | 5.7% | 136 |
+| @amritk/yaml 0.8.0, Node | 187.0 | 202.7 | 6.5% | 51 |
+| @amritk/yaml 0.8.0, Bun | 122.7 | 134.0 | 8.4% | 77 |
 
 ### walk, openapi.yaml (10,309,289 bytes, 3 per run)
 
 Checksum `walk 1 395136 80793 11553 0 223204 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 84.5 | 87.1 | 118 |
-| Nish (byte-identical copy) | 84.1 | 86.2 | 120 |
-| @amritk/yaml 0.8.0, Node | 177.7 | 190.4 | 54 |
-| @amritk/yaml 0.8.0, Bun | 115.0 | 122.8 | 84 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 56.1 | 57.6 | 16.1% | 179 |
+| Base (nish/yaml) | 91.6 | 95.5 | 15.7% | 108 |
+| Base (nish/yaml), byte-identical copy | 91.6 | 95.7 | 36.5% | 108 |
+| @amritk/yaml 0.8.0, Node | 211.9 | 220.2 | 7.2% | 47 |
+| @amritk/yaml 0.8.0, Bun | 143.9 | 154.1 | 8.4% | 67 |
 
 ### parse, cert-manager.yaml (986,843 bytes, 34 per run)
 
 Checksum `parse 55 13380 2694 576 0 7773 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 3.311 | 3.525 | 280 |
-| Nish (byte-identical copy) | 3.339 | 3.553 | 278 |
-| @amritk/yaml 0.8.0, Node | 5.186 | 5.369 | 184 |
-| @amritk/yaml 0.8.0, Bun | 5.062 | 5.401 | 183 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 2.208 | 2.335 | 10.5% | 423 |
+| Base (nish/yaml) | 3.368 | 3.538 | 34.3% | 279 |
+| Base (nish/yaml), byte-identical copy | 3.333 | 3.427 | 17.8% | 288 |
+| @amritk/yaml 0.8.0, Node | 6.249 | 6.753 | 10.9% | 146 |
+| @amritk/yaml 0.8.0, Bun | 6.678 | 7.436 | 9.0% | 133 |
 
 ### walk, cert-manager.yaml (986,843 bytes, 34 per run)
 
 Checksum `walk 55 13380 2694 576 0 7773 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 4.662 | 4.923 | 200 |
-| Nish (byte-identical copy) | 4.710 | 4.934 | 200 |
-| @amritk/yaml 0.8.0, Node | 5.762 | 5.989 | 165 |
-| @amritk/yaml 0.8.0, Bun | 5.480 | 5.917 | 167 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 2.981 | 3.116 | 5.9% | 317 |
+| Base (nish/yaml) | 4.899 | 5.404 | 26.7% | 183 |
+| Base (nish/yaml), byte-identical copy | 4.841 | 5.071 | 4.8% | 195 |
+| @amritk/yaml 0.8.0, Node | 7.265 | 7.725 | 11.3% | 128 |
+| @amritk/yaml 0.8.0, Bun | 7.389 | 7.826 | 6.4% | 126 |
 
 ### parse, citm_catalog.json (1,727,204 bytes, 19 per run)
 
 Checksum `parse 1 42259 10937 10451 0 25869 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 7.638 | 7.892 | 219 |
-| Nish (byte-identical copy) | 7.605 | 7.929 | 218 |
-| @amritk/yaml 0.8.0, Node | 19.1 | 20.3 | 85 |
-| @amritk/yaml 0.8.0, Bun | 11.5 | 12.3 | 141 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 5.121 | 5.259 | 3.3% | 328 |
+| Base (nish/yaml) | 8.583 | 8.897 | 12.4% | 194 |
+| Base (nish/yaml), byte-identical copy | 8.528 | 8.822 | 18.5% | 196 |
+| @amritk/yaml 0.8.0, Node | 24.3 | 26.4 | 6.0% | 66 |
+| @amritk/yaml 0.8.0, Bun | 14.8 | 15.7 | 7.3% | 110 |
 
 ### walk, citm_catalog.json (1,727,204 bytes, 19 per run)
 
 Checksum `walk 1 42259 10937 10451 0 25869 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 8.642 | 9.062 | 191 |
-| Nish (byte-identical copy) | 8.674 | 9.065 | 191 |
-| @amritk/yaml 0.8.0, Node | 20.4 | 22.0 | 79 |
-| @amritk/yaml 0.8.0, Bun | 12.6 | 13.4 | 129 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 5.945 | 6.179 | 13.2% | 280 |
+| Base (nish/yaml) | 9.721 | 10.6 | 44.8% | 163 |
+| Base (nish/yaml), byte-identical copy | 9.734 | 9.954 | 2.6% | 174 |
+| @amritk/yaml 0.8.0, Node | 26.5 | 29.4 | 10.1% | 59 |
+| @amritk/yaml 0.8.0, Bun | 16.8 | 17.9 | 8.6% | 96 |
 
 ### parse, deno-ci.yml (424,426 bytes, 79 per run)
 
 Checksum `parse 1 8326 1421 87 0 4460 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 1.591 | 1.673 | 254 |
-| Nish (byte-identical copy) | 1.573 | 1.646 | 258 |
-| @amritk/yaml 0.8.0, Node | 2.760 | 2.948 | 144 |
-| @amritk/yaml 0.8.0, Bun | 2.901 | 3.038 | 140 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 1.071 | 1.147 | 5.3% | 370 |
+| Base (nish/yaml) | 1.550 | 1.688 | 40.0% | 252 |
+| Base (nish/yaml), byte-identical copy | 1.556 | 1.651 | 13.3% | 257 |
+| @amritk/yaml 0.8.0, Node | 3.360 | 3.609 | 5.8% | 118 |
+| @amritk/yaml 0.8.0, Bun | 3.691 | 4.115 | 7.2% | 103 |
 
 ### walk, deno-ci.yml (424,426 bytes, 79 per run)
 
 Checksum `walk 1 8326 1421 87 0 4460 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 2.496 | 2.581 | 164 |
-| Nish (byte-identical copy) | 2.507 | 2.622 | 162 |
-| @amritk/yaml 0.8.0, Node | 3.136 | 3.301 | 129 |
-| @amritk/yaml 0.8.0, Bun | 3.022 | 3.337 | 127 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 1.726 | 1.802 | 6.1% | 235 |
+| Base (nish/yaml) | 2.529 | 2.692 | 20.8% | 158 |
+| Base (nish/yaml), byte-identical copy | 2.520 | 2.577 | 7.1% | 165 |
+| @amritk/yaml 0.8.0, Node | 4.019 | 4.319 | 8.4% | 98 |
+| @amritk/yaml 0.8.0, Bun | 4.017 | 4.373 | 7.9% | 97 |
 
 ### parse, airflow-compose.yaml (13,045 bytes, 2572 per run)
 
 Checksum `parse 1 287 44 18 18 164 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 0.057 | 0.059 | 221 |
-| Nish (byte-identical copy) | 0.056 | 0.057 | 227 |
-| @amritk/yaml 0.8.0, Node | 0.074 | 0.078 | 168 |
-| @amritk/yaml 0.8.0, Bun | 0.097 | 0.109 | 120 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 0.039 | 0.041 | 5.1% | 320 |
+| Base (nish/yaml) | 0.060 | 0.062 | 32.2% | 210 |
+| Base (nish/yaml), byte-identical copy | 0.059 | 0.064 | 9.6% | 205 |
+| @amritk/yaml 0.8.0, Node | 0.088 | 0.094 | 7.8% | 139 |
+| @amritk/yaml 0.8.0, Bun | 0.130 | 0.156 | 12.0% | 84 |
 
 ### walk, airflow-compose.yaml (13,045 bytes, 2572 per run)
 
 Checksum `walk 1 287 44 18 18 164 0`, the same from every implementation.
 
-| Implementation | ms min | ms median | MB/s (median) |
-| --- | ---: | ---: | ---: |
-| Nish (nish/yaml) | 0.072 | 0.074 | 176 |
-| Nish (byte-identical copy) | 0.073 | 0.074 | 176 |
-| @amritk/yaml 0.8.0, Node | 0.079 | 0.082 | 159 |
-| @amritk/yaml 0.8.0, Bun | 0.103 | 0.112 | 116 |
+| Implementation | ms min | ms median | IQR | MB/s (median) |
+| --- | ---: | ---: | ---: | ---: |
+| Nish (nish/yaml) | 0.049 | 0.051 | 14.1% | 255 |
+| Base (nish/yaml) | 0.076 | 0.079 | 20.1% | 165 |
+| Base (nish/yaml), byte-identical copy | 0.076 | 0.079 | 12.2% | 164 |
+| @amritk/yaml 0.8.0, Node | 0.094 | 0.098 | 2.1% | 133 |
+| @amritk/yaml 0.8.0, Bun | 0.144 | 0.156 | 9.6% | 83 |
 <!-- yaml-compare:end -->
 
-Which of the parser's run scans already lower to `nish_str_index_of_any` in
-the built benchmark's IR (`build/yaml-compare/yaml.ll`), recorded for the
-tuning stage. The kernel has one call site, in nish/text's `indexOfAny`
-(`text.ll`). Three functions of the parser call `indexOfAny`:
+Five scans of `std/yaml.ts` read the text 16 bytes at a time with `nish:simd`,
+and one byte at a time once fewer than 16 are left:
 
-- `yamlLineEnd`, the search for a line break. It serves `nextLineStart`, so
-  it covers skipping a comment, the lines of a block scalar and a plain
-  scalar's continuation lines.
-- `YamlParser.scanQuoted`, the run to a quote, a backslash or a break.
-- `YamlParser.flowPlainLineEnd`, a plain scalar inside a flow collection.
+- `skipSpaces`, to the first byte that is not a space.
+- `breakAt`, to a line break.
+- `plainStop`, to where a line of a plain scalar in block context ends: a break,
+  the `:` after a key, or a comment's `#`.
+- `quoteStop`, to a quote, a break, or the second byte its caller names.
+- `flowStop`, to a `:`, a `#`, a flow indicator or a break.
 
-These scans still step one byte at a time:
-
-- `plainLineEnd`, the first line of a plain scalar in block context. It stops
-  at a break or at a ` #`.
-- `plainColonAt`, the search for an implicit key's `: `.
-- `skipInlineSpaces` and the indentation counts.
+Each loop tests that 16 bytes are left in its own condition, which is what
+proves its load in range, so none of them holds a bounds check that can fail.
 
 ## Regular expressions
 
@@ -3825,6 +3951,10 @@ suite.
   seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
   (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
   `requestRedraw()` to frame 0.57 to 1.15 ms.
+- `realtime/`: the budgets a realtime 3D page and its server are held to, one
+  row each, timed together with a noise band
+  (`node bench/realtime/run.mjs [--only <group or row>] [--gpu]`). Rows and
+  results in [realtime/README.md](realtime/README.md).
 - `gfx-raytrace/`: the ray tracer demo's samples (WP101 S4,
   `examples/gfx/demos/raytrace-kernel.ts`) traced into the bench's own
   accumulator with nothing presented, so no GPU is needed, at 640x360,
@@ -3978,6 +4108,10 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+- `wasm-simd128.mjs`: the committed kernels as WASI modules with and without
+  `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
+  sides' sizes. It needs `WASI_SYSROOT`. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
 
 ## The interleaved verdict table
 

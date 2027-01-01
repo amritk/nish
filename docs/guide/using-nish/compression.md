@@ -3,7 +3,8 @@
 `nish/compress/gzip`, `nish/compress/zlib` and `nish/compress/deflate`
 compress and decompress the three formats the web and most file formats use:
 gzip (RFC 1952), zlib (RFC 1950) and the raw DEFLATE stream (RFC 1951) inside
-both. `nish/compress/checksum` holds their checksums, CRC-32 and Adler-32.
+both. `nish/compress/inflate-reader` decompresses all three as they arrive.
+`nish/compress/checksum` holds their checksums, CRC-32 and Adler-32.
 `nish/net/http-compress` puts gzip on an HTTP response. They are written in
 Nish and imported like any other library module
 ([`export` and `import`](../../reference/language/declarations.md#export-and-import)); what they
@@ -12,7 +13,8 @@ read.
 
 ## Compressing a buffer
 
-The examples on this page build with
+The examples on this page, but for the one of
+[`InflateReader`](#a-reader-that-never-panics), build with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do):
 `nish/compress/gzip` and `nish/compress/deflate` keep only the panics of their
 contract (a level outside 0 to 9, a negative `limit`, a `commit` of more than
@@ -37,7 +39,7 @@ ends. Build the compressor once and keep it — it holds its tables, about
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate";
 import { GzipCompressor, GzipDecompressor } from "nish/compress/gzip";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const text: string = '{"items":[{"id":1,"title":"one"},{"id":2,"title":"two"},{"id":3,"title":"three"}]}';
   const body: u8[] = [];
   for (let k: i32 = 0; k < 40; k++) {
@@ -106,7 +108,7 @@ negative error code and never panics:
 | `DEFLATE_ERR_TRAILING` | bytes follow a zlib or raw stream |
 | `DEFLATE_ERR_WINDOW` | from `decompressRange`, `Inflater.decompress`, `Inflater.inflate`, `deflateDecompress`, `Inflater.inflateAll`, `deflateCompress`, `Deflater.compress` and `FixedDeflater.compress` only: a window outside its array, or a negative `limit`. The zlib decoder's `decompress` panics on both instead; the gzip classes answer `GZIP_ERR_WINDOW` for the window and panic on the `limit` |
 | `DEFLATE_ERR_LEVEL` | from `deflateCompress` only: a level outside 0 to 9, which `new Deflater(level)` panics on instead |
-| `GZIP_ERR_WINDOW` | from every gzip class's `compress`, `decompress`, `write`, `flush`, `finish`, `feed` and `read`: a window outside its array, with nothing read or written and no state changed, so the call may be made again with one that fits |
+| `GZIP_ERR_WINDOW` | from `InflateReader`'s `feed` and `read`, and every gzip class's `compress`, `decompress`, `write`, `flush`, `finish`, `feed` and `read`: a window outside its array, with nothing read or written and no state changed, so the call may be made again with one that fits |
 | `GZIP_ERR_HEADER`, `GZIP_ERR_CRC`, `GZIP_ERR_SIZE` | gzip's header, CRC-32 or length is wrong, or something other than another gzip member follows one |
 | `ZLIB_ERR_HEADER`, `ZLIB_ERR_ADLER`, `ZLIB_ERR_DICTIONARY` | zlib's header or Adler-32 is wrong, or the stream needs a preset dictionary |
 
@@ -116,7 +118,7 @@ negative error code and never panics:
 import { DEFLATE_ERR_OUTPUT_LIMIT, DEFLATE_FAST } from "nish/compress/deflate";
 import { GzipCompressor, GzipDecompressor } from "nish/compress/gzip";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const zeros: u8[] = new Array<u8>(1000000);
   zeros.fill(0);
   const packed: u8[] = new Array<u8>(1100000);
@@ -152,7 +154,7 @@ another body.
 ```ts
 import { GzipReader, GzipWriter, GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const w = new GzipWriter(6);
   const stream: u8[] = [];
   const room: i32 = w.bound(1000);
@@ -215,6 +217,70 @@ socket straight into it, and `feed` copies a window in. `read` answers bytes
 decoded, `GZIP_NEED_INPUT`, `GZIP_END`, or an error code, which it answers
 again from then on.
 
+### A reader that never panics
+
+`InflateReader`, in `nish/compress/inflate-reader`, reads the same way but has
+no panic, so a program or package that calls it needs no `--allow-panics`. It
+is what `fetch` and `fetchSync` decode a response body with. Use it for:
+
+- **gzip**: `startGzip()`, one member or several.
+- **zlib**: `startZlib()`, which also reads a DEFLATE stream sent with no zlib
+  header, as some servers send for HTTP's `deflate`.
+
+Call one of them before each body; the same reader serves them all.
+
+<!-- nish:ok -->
+```ts
+import { GZIP_END, GZIP_NEED_INPUT } from "nish/compress/gzip";
+import { InflateReader } from "nish/compress/inflate-reader";
+
+export const main = (): i32 => {
+  // printf 'one two one two one two one two' | gzip -n
+  const body: u8[] = [
+    31, 139, 8, 0, 0, 0, 0, 0, 0, 3, 203, 207, 75, 85, 40, 41,
+    207, 87, 200, 199, 78, 3, 0, 71, 128, 102, 230, 31, 0, 0, 0,
+  ];
+  const reader = new InflateReader(toI64(1048576)); // at most 1 MiB decoded
+  const out: u8[] = new Array<u8>(4096);
+  const parts: string[] = [];
+  let used: i32 = 0;
+  reader.startGzip();
+  let n: i32 = reader.read(out, 0, 4096);
+  while (n === GZIP_NEED_INPUT || n > 0) {
+    if (n > 0) {
+      for (let i: i32 = 0; i < n && i < out.length; i++) {
+        parts.push(String.fromCharCode(out[i]));
+      }
+    } else if (used >= 0 && used < toI32(body.length)) {
+      // Ten bytes at a time, as a slow connection might deliver them.
+      const took: i32 = reader.feed(body, used, Math.min(10, toI32(body.length) - used));
+      // The bounds prove to the compiler that `used + took` cannot overflow.
+      if (took < 0 || took > 10 || used > 1048576) {
+        return 1;
+      }
+      used = used + took;
+    } else {
+      reader.endInput();
+    }
+    n = reader.read(out, 0, 4096);
+  }
+  console.log(n === GZIP_END ? parts.join("") : `error ${n}`);
+  return 0;
+};
+```
+
+`feed` takes as many bytes as the reader has room for and answers how many;
+`room()` says how many that is. What `GzipReader` panics on is answered here:
+
+- `GZIP_ERR_WINDOW` for a window outside its array, or a `read` of fewer than
+  one byte. Nothing changes, so the call may be made again.
+- `GZIP_ERR_FINISHED` for a call before a body is started, or a `feed` after
+  `endInput`.
+- `DEFLATE_ERR_OUTPUT_LIMIT` for a body with any output when the limit is
+  negative, as for one longer than any other limit.
+
+An error in the body is final: `read` answers it again until the next start.
+
 ## Compressing HTTP responses
 
 `nish/net/http-compress` reads a request's `Accept-Encoding` and compresses a
@@ -257,7 +323,7 @@ const ascii = (s: string): u8[] => {
   return out;
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const accept: u8[] = ascii("gzip, deflate, br, zstd");
   const coding: i32 = httpAcceptEncoding(accept, 0, toI32(accept.length), HTTP_OFFER_GZIP);
   console.log(coding === HTTP_CODING_GZIP ? "gzip" : "identity");
@@ -313,25 +379,27 @@ Compressing costs CPU on every response, and a body that already fits in one
 TCP segment arrives no sooner gzipped. An `HttpCompressor` sends the
 compressed form only when it is worth it:
 
-- `minLength`: shorter bodies are sent as they are, uncompressed.
-- `minSaving` and `minSavingPercent`: the compressed body must be at least
-  that many bytes, and that percentage, smaller. By default any saving counts.
-- `segmentMode`: `respondEncoded` sends the compressed response only when,
-  head included, it takes fewer TCP segments than the plain one. Segments
-  are this many bytes, the first of these that is set: the connection's own
-  `mss`, if you set it after accepting it; the compressor's `mss`, if you
-  set it (it starts at 0, unset; a value you set, even 1448, wins over the
-  socket's); the MSS
-  `Http1Server` read from the connection's socket when it accepted it,
-  where the platform reports one (`TCP_INFO` on Linux, `TCP_MAXSEG` on
-  macOS; `Http1TlsServer` reads none); otherwise `HTTP_DEFAULT_MSS` (1448,
-  an Ethernet path's). `segmentMss(enc)` on the connection answers which.
+`minLength`: shorter bodies are sent as they are, uncompressed.
 
-  Each accept starts a connection with neither its own `mss` nor its socket's
-  MSS set, so one peer's MSS never reaches the next. A response that already
-  fits in one segment as it is, head and body, is sent as it is without running
-  the encoder at all, and carries no `Vary`: gzip could not make it arrive any
-  sooner. Larger responses are compressed first and then compared.
+`minSaving` and `minSavingPercent`: the compressed body must be at least
+that many bytes, and that percentage, smaller. By default any saving counts.
+
+`segmentMode`: `respondEncoded` sends the compressed response only when,
+head included, it takes fewer TCP segments than the plain one. Segments
+are this many bytes, the first of these that is set: the connection's own
+`mss`, if you set it after accepting it; the compressor's `mss`, if you
+set it (it starts at 0, unset; a value you set, even 1448, wins over the
+socket's); the MSS
+`Http1Server` read from the connection's socket when it accepted it,
+where the platform reports one (`TCP_INFO` on Linux, `TCP_MAXSEG` on
+macOS; `Http1TlsServer` reads none); otherwise `HTTP_DEFAULT_MSS` (1448,
+an Ethernet path's). `segmentMss(enc)` on the connection answers which.
+
+Each accept starts a connection with neither its own `mss` nor its socket's
+MSS set, so one peer's MSS never reaches the next. A response that already
+fits in one segment as it is, head and body, is sent as it is without running
+the encoder at all, and carries no `Vary`: gzip could not make it arrive any
+sooner. Larger responses are compressed first and then compared.
 
 When a body does not pay, it goes out as it is and the compressed bytes are
 dropped. After each call, `decision` says what happened and why:
@@ -343,9 +411,16 @@ does for your traffic.
 Bodies up to `fixedLimit` (16 KB) go through a small-body encoder: one
 fixed-Huffman block with a 32 KB window, whose output depends on the body
 alone. On 0.5 to 16 KB of JSON it runs 2.5 to 5.5 times faster than
-`DEFLATE_FAST`, and its output is about a third larger. Larger bodies use the level you gave. To force one
-encoder for every size, set `encoder` to `HTTP_ENCODER_FIXED` or
-`HTTP_ENCODER_LEVEL`.
+`DEFLATE_FAST`, and its output is about a third larger. Larger bodies use the
+level you gave. To force one encoder for every size, set `encoder`:
+
+- `HTTP_ENCODER_FIXED`: the small-body encoder above, for the least CPU time.
+- `HTTP_ENCODER_SMALL`: `compressSmall`, which gives each body its own Huffman
+  codes. On a few kilobytes of JSON its output is about the size of
+  `DEFLATE_FAST`'s in less time, but it is slower than the fixed codes.
+  Choose it when bytes on the wire cost you more than CPU time. The level
+  makes no difference to it, except for bytes past the first GiB of an array.
+- `HTTP_ENCODER_LEVEL`: the level you gave.
 
 <!-- allow-panics: calls `std/net/http-compress.ts` code that keeps or reaches panic sites (in `std/compress/gzip.ts`, `std/compress/deflate.ts` and `std/compress/checksum.ts`) no proof removes yet -->
 <!-- nish:ok --allow-panics -->
@@ -358,7 +433,7 @@ import {
   HttpCompressor,
 } from "nish/net/http-compress";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const enc = new HttpCompressor(DEFLATE_FAST, 0, 65536);
   enc.minSavingPercent = 20;
   const item = '{"id":1,"ok":true},';
@@ -411,11 +486,18 @@ outside its array); send the body as it is then. `gzipFixedBound(n)` bytes
 always hold the member. Module storage is one copy per process, so a
 `parallelMap` body or a spawned task that calls it is refused.
 
+For a smaller member, keep a `GzipCompressor` and call
+`compressSmall(src, off, len, out, at, room)`. It writes the member into at most
+`room` bytes of `out` from `at` and returns where the member ends, or
+`DEFLATE_NO_ROOM` when it does not fit. Per block it picks whichever of its
+own codes, the fixed ones or no compression is smallest. `compressBound(n)`
+bytes always hold the member.
+
 <!-- nish:ok -->
 ```ts
 import { gzipFixedBound, gzipInto } from "nish/compress/gzip";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const text: string = '{"id":7,"name":"seven","tags":["a","b","c"]},';
   const body: u8[] = [];
   for (let k: i32 = 0; k < 20; k++) {
@@ -537,4 +619,6 @@ loop always runs.
 
 These modules read and write arrays through `nish:unsafe`'s unchecked access
 in their inner loops (each site is justified in the record), so a program
-built with `--deny unsafe` cannot import them.
+built with `--deny unsafe` cannot import them. Importing an unchecked function
+of `nish:unsafe` warns in your own package only, so importing these modules
+prints nothing.

@@ -134,8 +134,8 @@ const mintLoop = (a: Args): i32 => {
   const stopped: i64 = now()
   wipe(priv)
   let sum: u32 = foldStart()
-  for (let i: i32 = 0; i < toI32(certs.length); i++) {
-    const cert: X509Certificate | null = x509ParseCertificate(certs[i])
+  for (const x of certs) {
+    const cert: X509Certificate | null = x509ParseCertificate(x)
     const cn: u8[] | null = cert === null ? null : commonNameOf(cert.subject)
     if (cert === null || cn === null) {
       writeError("x509: a minted certificate did not parse back\n")

@@ -93,9 +93,12 @@ export const main = (): i32 => {
 };
 ```
 
-This prints `14`. The walk must be over an array; a `Map`'s entries are
-`[key, value]` pairs of two types, which Nish does not have, so walk `keys()`
-and call `get` instead ([Maps and sets](maps-and-sets.md)).
+This prints `14`. The walk must be over an array. For a `Map`, call
+`m.forEach((value, key) => ...)`, which visits each key with its value; a walk
+that has to stop early, or to assign a local, walks `keys()` and calls `get`,
+because a `forEach` callback cannot `break`, `return` from the function around it, assign
+that function's locals or read its `let`s
+([Maps and sets](maps-and-sets.md)).
 
 ## What is not supported
 
@@ -114,9 +117,10 @@ to write it instead:
 - **A `Map`, a `Set` or a `string`**: read a `Map` with `get`, a `Set` with
   `has` or a `for...of`, a `string` by index.
 - **A method**, `{ norm }`: a pattern reads fields; call the method.
-- **A pattern over `awaitAll`** that is not one plain name per call: an
-  object pattern, a hole or a default. Name each answer, `_b` for one you do
-  not read ([Async functions](async.md)).
+- **A pattern over `awaitAll` or `raceAll`** that is not all plain names: an
+  object pattern, a hole or a default. Name each answer, and the position a
+  `raceAll` binds first, with `_b` for one you do not read
+  ([Async functions](async.md)).
 - **Parameters and module constants**: destructure inside the function body.
   A module constant is a compile-time value the compiler folds into each
   use, so there is no receiver at run time for a pattern to read.

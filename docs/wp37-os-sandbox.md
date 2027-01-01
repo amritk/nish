@@ -425,13 +425,13 @@ move whether or not a case is added, and are regenerated (§9).
 
 **The runtime half is a new unit, `runtime/runtime-sandbox.c`**, always
 compiled and paired in `scripts/build.sh`'s `halves` (`:152`) and
-`src/driver/run-cache.ts`'s `runtimeUnits()` (`:74-83`) in one commit, as CLAUDE.md
-requires. On Linux it holds `nish_sandbox`; on every other platform the same
+`src/driver/run-cache.ts`'s `runtimeUnits()` (`:74-83`) in one commit, as `.claude/selfhost.md`'s
+"Changing the runtime" requires. On Linux it holds `nish_sandbox`; on every other platform the same
 symbol prints `nish: --sandbox: this platform has no sandbox` and calls
 `_exit(126)`, so a target-neutral `.ll` linked on macOS fails closed rather
 than running unconfined.
 
-**The freestanding `--profile wasm` route never links the unit** (CLAUDE.md's
+**The freestanding `--profile wasm` route never links the unit** (`.claude/selfhost.md`'s "Changing the runtime"
 rule on wasm32 lowerings). That branch links with `-nostdlib` and without
 `runtime.c` (`scripts/build.sh:394-397`), and `halves` are added only beside
 `runtime.c` (`:152-163`), so IR built for the host with `--sandbox` and linked
@@ -811,7 +811,7 @@ runtime-budget` gates it. Splitting `nish_cpu_prime` out of
 comment's figure re-measured.
 
 **The CI grep step.** The fs checks pass on a kernel with Landlock and skip on
-one without, so a runner that lost Landlock would stay green. CLAUDE.md's rule
+one without, so a runner that lost Landlock would stay green. `.claude/selfhost.md`'s "Changing the runtime" rule
 for checks gated on `/proc/cpuinfo` applies: `.github/workflows/ci.yml` gets a
 step beside "The lowered AES program ran the kernels"
 (`.github/workflows/ci.yml:316-319`) that greps

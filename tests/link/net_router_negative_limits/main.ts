@@ -1,20 +1,31 @@
-// A `RouterLimits` no table could work with is a programming error, not a
-// request to refuse: the `Router` constructor panics naming the field.
-//
-// It panics, on stderr, with
-//
-//     RouterLimits.maxSegments: 0 is outside 1 to 256
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
-import { Router, RouterLimits } from "nish/net/router";
+// A `RouterLimits` no table could work with is a mistake in the program: the
+// table is refused, `whyRefused` names the field and the range it must lie in,
+// and nothing panics. A refused table takes no route and matches none, whatever
+// the limit was.
+import { httpFieldBytes } from "nish/net/http-fields";
+import { ROUTER_FULL, ROUTER_NOT_FOUND, Router, RouterLimits } from "nish/net/router";
+
+const show = (what: string, limits: RouterLimits): void => {
+  const router = new Router(limits);
+  const method: u8[] = httpFieldBytes("GET");
+  const target: u8[] = httpFieldBytes("/a");
+  const params: i32[] = [];
+  const added: i32 = router.add("GET", "/a");
+  const found: i32 = router.match(method, 0, toI32(method.length), target, 0, toI32(target.length), params);
+  console.log(`${what}: "${router.whyRefused()}"`);
+  console.log(`  full ${added === ROUTER_FULL}, not found ${found === ROUTER_NOT_FOUND}, routes ${router.routes()}`);
+};
 
 export const main = (): i32 => {
-  const limits = new RouterLimits();
-  const fine = new Router(limits);
-  console.log(`the defaults make a table of ${fine.nodeCount()} node`);
-  limits.maxSegments = 0;
-  const broken = new Router(limits);
-  console.log(`unreachable: a table of ${broken.nodeCount()} node`);
+  show("the defaults", new RouterLimits());
+  const segments = new RouterLimits();
+  segments.maxSegments = 0;
+  show("no segment", segments);
+  const routes = new RouterLimits();
+  routes.maxRoutes = -1;
+  show("a negative count of routes", routes);
+  const params = new RouterLimits();
+  params.maxParams = 2147483647;
+  show("too many parameters", params);
   return 0;
 };

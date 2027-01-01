@@ -5,7 +5,8 @@
 - Nish's own body (`NISH_SHA256=soft`);
 - the SHA-NI kernel the compiler puts in front of it (the default);
 - OpenSSL's `sha256_block_data_order`, with `OPENSSL_ia32cap` picking its
-  scalar, AVX2 and SHA-NI bodies.
+  scalar, AVX2 and SHA-NI bodies;
+- with `--multibuffer`, OpenSSL's 8-lane AVX2 body.
 
 It then times HMAC-SHA256, HS256 sign+verify and PBKDF2 under both
 `NISH_SHA256` settings. Those last three show by timing that the seam is
@@ -15,14 +16,31 @@ proves the same thing by counting calls.
 ```bash
 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish        # 11+ interleaved rounds
 node bench/sha256-block/run.mjs --binary old=<path to an older build of main.ts>
-node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --variant locals+maj+nested --variant v3
+node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --variant oldmaj+oldsigma --variant v3
 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --cpu x86-64-v3  # main.ts and variants at v3
 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --validate       # checksums only, no timing
+node bench/sha256-block/run.mjs --compiler build/nish --avx2 --instructions     # counts, no timing
 ```
 
 `--avx2` adds a `nish (avx2)` column, the AVX2 body forced with
 `NISH_SHA256=avx2` ("The AVX2 body" below). It refuses a CPU without AVX2 and
-BMI2.
+BMI2. `--multibuffer` adds OpenSSL's 8-lane body and the number of ready
+messages at which it beats each one-message column ("Multibuffer" below). It
+needs AVX2 and a static `libcrypto.a`, because the shared library does not
+export that function.
+
+`--instructions` counts instead of timing: cachegrind's instructions for a run
+of 2N iterations less a run of N, over N, so the start of the program is out of
+the figure. It needs `valgrind` on `PATH`. Glibc's string functions are pinned
+and `NISH_SIMD=base`, as `bench/http1-request/run.mjs --instructions` pins them.
+Each count is one run, so `--rounds` does nothing; the other options add their
+columns as they do to a timed run, and `--validate` wins over it.
+
+**It counts only a body that ran.** Valgrind's CPU has AVX2 and BMI2 but no
+SHA-NI, and there `NISH_SHA256` unset falls back to the AVX2 body. So the mode
+asks that CPU what it offers (`cpuid.c`, run under cachegrind), prints the
+columns it counted, and names `nish (sha-ni)` and `openssl (sha-ni)` as not
+counted. "The AVX2 body" below has SHA-NI counts a call, taken with `ptrace`.
 
 The `old=` comparator is `main.ts` built the way `run.mjs` builds it, by a
 compiler whose `std/` has the old body (a release from before the change):
@@ -36,7 +54,9 @@ tree's. They are the same file until a release changes it.
 | --- | --- |
 | `main.ts` | Runs `main <kernel> <size> <iterations>` under `bench/crypto/README.md`'s contract. The kernels are `block` (`sha256` of a `size`-byte message), `hmac` (`hmacSha256` under a 32-byte key), `hs256` (`jwtSignString` then `JwtVerifier.verifyString`) and `pbkdf2` (`pbkdf2HmacSha256` with `size` iterations, 32 bytes out). |
 | `openssl.c` | `block` and `hmac` against libcrypto, built with `clang -O2`. Its `hmac` is the one-shot `HMAC(EVP_sha256(), …)`, which fetches the digest and keys a context on every call. |
-| `variants.mjs` | The rewrites of `sha256Compress` that "Trying to close the gap" times, as edits to `sha256.ts` that refuse a file of another shape. |
+| `variants.mjs` | The rewrites of `sha256Compress` that "Trying to close the gap" times, and the parts of the old body (`oldmaj`, `oldsigma`), as edits to `sha256.ts` that refuse a file of another shape. |
+| `multibuffer.c` | One call of OpenSSL's `sha256_multi_block` with 8 lanes of `size` bytes each, checked against `SHA256()` before it is timed. |
+| `cpuid.c` | Which of the SHA-NI and AVX2 bodies the CPU it runs on can take, for `--instructions`. |
 | `tsc.c` | The TSC's rate: rdtsc around a 500 ms `CLOCK_MONOTONIC` wait, best of five. |
 
 ## The OpenSSL masks
@@ -118,6 +138,12 @@ or its Σ and σ helpers changed. `variants.mjs` makes each one from the file
 the compiler reads, and `run.mjs --variant <part>+<part>` builds and times it
 beside the base. Every variant prints the base's checksums.
 
+### The first pass, at 96a38347
+
+These tables are from before Maj and Σ were rewritten. `maj` here is a wider
+form than the one that shipped, and `nested` is now the shipped Σ, so
+`variants.mjs` has no `nested` part any more: its `oldsigma` part undoes it.
+
 | Variant | What changed |
 | --- | --- |
 | base | `main` at 96a38347 |
@@ -154,7 +180,9 @@ build below has an indexed stack operand, so the counts are the same either way.
 The base body is fully unrolled, with K as immediates: 10.8 KB of code, 576
 `rol` (no `ror`, no `rorx` at the baseline), 96 `shr`, 15 `bswap`, 64 stores
 of the schedule to the heap and a 0xf8-byte frame. Its only bounds checks are
-the guard's six branches at entry; no round has one.
+the guard's six branches at entry; no round has one. That is the body at
+96a38347: the shipped one's guard has four, and they are its only conditional
+jumps.
 
 Times are median ns a block on the 16 KiB message, `NISH_SHA256=soft`, pinned
 to one core with `taskset -c 3`. Runs A and B are 21 interleaved rounds of
@@ -174,17 +202,151 @@ whole output is reproduced by the commands under "Rerunning on target B":
 | v3 | — | 190.7 | 191.2 | -8.2% |
 | v3 + locals + maj + nested | — | 195.1 | 196.2 | -5.8% |
 
-Spreads were 12% to 84%. The best variant is 8% to 9.5% faster on the median
-in every run, under the 10% bar and inside the spread, and the build flag
-alone gives as much. On the 64 B message every variant is within 2% of the
-base. So `sha256Compress` is unchanged.
+Spreads were 12% to 84%. The best variant was 8% to 9.5% faster on the median
+in every run, under this page's 10% bar for a rewrite and inside the spread, so
+that pass changed nothing.
 
-What would move it is a compiler change, not a source one: module-level
-constant arrays. With a `u32[]` K table, rounds 16 to 63 could be a loop and
-the body would shrink from 10.8 KB toward the size of the µop cache. Today
-`const K: u32[] = [...]` at module level is refused ("Module constant must be
-a number, boolean, or string, not u32[]"), and `w` cannot carry the table,
-because HMAC wipes the schedule.
+### What shipped
+
+`sha256Compress` now has two of those ideas, each one expression in a helper:
+
+- Maj is `y ^ ((x ^ y) & (y ^ z))`, where it was `(x & y) ^ (z & (x ^ y))`.
+- Σ0 is `rotr(rotr(rotr(x, 9) ^ x, 11) ^ x, 2)` and Σ1 is
+  `rotr(rotr(rotr(x, 14) ^ x, 5) ^ x, 6)`, where each was three rotates of `x`.
+
+Both are the same functions on every input, with no branch and no memory index.
+
+The build is the default x86-64, `NISH_SHA256=soft`. `shipped` is the base and
+`oldmaj+oldsigma` is the body it replaced. Counts of `sha256Compress`:
+
+| Variant | Instructions | Stack stores | Stack loads | Register moves |
+| --- | --- | --- | --- | --- |
+| oldmaj + oldsigma (before) | 3392 | 124 | 124 | 888 |
+| oldmaj | 3156 | 123 | 129 | 646 |
+| oldsigma | 3322 | 147 | 156 | 827 |
+| **shipped** | 3066 | 142 | 153 | 576 |
+| ring | 3000 | 136 | 129 | 572 |
+| ring + ktable | 1479 | 61 | 114 | 229 |
+
+`ring` keeps the schedule in the first 16 words of `w`. `ktable` then runs
+rounds 16 to 63 as a loop of sixteen over a module-level
+`const K: readonly u32[]`.
+
+Times are ns a block on the 16 KiB message: 26 interleaved rounds on an Intel(R)
+Xeon(R) Processor @ 2.10GHz (avx2, bmi2, sha_ni, avx512f), OpenSSL 3.0.13. The
+A-vs-A band is ±0.7%. The host moved between two speeds during the run, which is
+what the spread shows; the columns are interleaved, so each one saw both. The
+bench code and `std/` of every table here and under "Multibuffer" are those of
+the commit "narrow the SHA-256 scalar gap to OpenSSL" on `main`, and every run
+was pinned to CPU 3 with `taskset -c 3`.
+
+| Column | min | median | spread | median against shipped |
+| --- | --- | --- | --- | --- |
+| oldmaj + oldsigma (before) | 158.5 | 197.9 | 27.5% | +8.3% |
+| oldmaj | 149.8 | 189.5 | 25.5% | +3.7% |
+| oldsigma | 152.3 | 190.9 | 26.0% | +4.5% |
+| **shipped** | 144.8 | 182.7 | 24.3% | — |
+| shipped, byte copy | 144.4 | 181.5 | 23.9% | −0.7% |
+| ring | 143.1 | 179.4 | 23.1% | −1.8% |
+| ring + ktable | 152.5 | 190.5 | 26.1% | +4.3% |
+| openssl scalar | 135.6 | 172.2 | 28.6% | −5.7% |
+
+So the soft body went from 14.9% behind OpenSSL's scalar body to 6.1% behind it
+on the median (16.9% to 6.8% on the minimum), inside the 10 percent of it that
+the stage asked for. The rewrite itself takes 7.7% off the median (8.6% off the
+minimum), which is under this page's 10% bar for a rewrite. It ships because
+that bar protects the source from a rewrite that costs more to read than it
+returns, and this one changes three expressions.
+
+The same run on the other cases, `min / median (spread)`:
+
+| Case | before | shipped | median, before to shipped | band | rounds |
+| --- | --- | --- | --- | --- | --- |
+| block 64 B, ns a block | 245.5 / 302.3 (21.9%) | 236.6 / 268.9 (25.6%) | −11.1% | ±8.1% | 26 |
+| hmac-sha256 64 B, ns | 1173.4 / 1286.0 (28.9%) | 1117.2 / 1252.2 (24.2%) | −2.6% | ±6.6% | 24 |
+| hs256 sign+verify, ns | 3437.7 / 4235.2 (22.0%) | 3353.7 / 4034.4 (23.5%) | −4.7% | ±0.5% | 18 |
+| pbkdf2 1000, µs | 339.7 / 425.8 (38.5%) | 314.6 / 402.9 (37.7%) | −5.4% | ±1.9% | 18 |
+
+The HMAC row is inside its band.
+
+**At `--cpu x86-64-v3` the rewrite is a small loss.** The same machine and pin
+(`taskset -c 3`), `--cpu x86-64-v3 --avx2 --variant oldmaj+oldsigma`, `min / median (spread)`:
+
+| Case | before | shipped | median, before to shipped | band | rounds |
+| --- | --- | --- | --- | --- | --- |
+| block 16 KiB, ns a block | 145.4 / 179.9 (22.7%) | 149.2 / 185.8 (22.8%) | +3.3% | ±0.7% | 16 |
+| block 64 B, ns a block | 237.9 / 275.5 (22.2%) | 239.3 / 293.7 (20.9%) | +6.6% | ±1.5% | 16 |
+| hmac-sha256 64 B, ns | 1146.2 / 1391.2 (22.5%) | 1163.5 / 1425.7 (28.4%) | +2.5% | ±1.3% | 16 |
+| hs256 sign+verify, ns | 3370.5 / 3899.4 (20.0%) | 3401.8 / 3915.6 (19.2%) | +0.4% | ±0.6% | 20 |
+| pbkdf2 1000, µs | 347.6 / 438.4 (22.6%) | 355.0 / 444.5 (27.5%) | +1.4% | ±0.1% | 20 |
+
+The cause is the nested Σ. A second run split the two changes (18 rounds on the
+16 KiB message, band ±2.0%). The host changed speed inside it, so its medians
+do not order the columns and the minima are the figure to read:
+
+| Column at v3 | Instructions | min | median | spread |
+| --- | --- | --- | --- | --- |
+| oldmaj + oldsigma (before) | 2841 | 145.5 | 147.3 | 28.1% |
+| oldmaj (new Σ only) | 2841 | 152.5 | 168.6 | 25.2% |
+| oldsigma (new Maj only) | 2767 | 143.7 | 169.6 | 23.9% |
+| **shipped** | 2769 | 149.4 | 155.8 | 26.6% |
+
+Cachegrind (valgrind 3.22.0, `NISH_SHA256=soft`) on the same two builds gives, for
+one iteration of each case, the difference between a short and a long run over the
+iterations between them (20 and 120 for the 16 KiB block, for instance):
+
+```bash
+node bench/sha256-block/run.mjs --compiler build/nish --cpu x86-64-v3 --avx2 --variant oldmaj+oldsigma --validate
+for n in 20 120; do
+  NISH_SHA256=soft valgrind --tool=cachegrind --cache-sim=yes --cachegrind-out-file=/dev/null \
+    build/bench/sha256-block/sha256-block block 16384 $n   # variant-oldmaj+oldsigma/sha256-block for before
+done
+```
+
+| Case, before → shipped | Instructions | Data references | L1 data misses |
+| --- | --- | --- | --- |
+| block 16 KiB | 737,009 → 713,108 | 96,329 → 106,866 | 7.5 → 7.5 |
+| block 64 B | 6,179 → 5,993 | 958 → 1,040 | 7.1 → 7.1 |
+| hmac-sha256 64 B | 15,861 → 15,396 | 2,522 → 2,727 | 15.5 → 15.5 |
+| hs256 sign+verify | 51,545 → 50,987 | 12,815 → 13,061 | 22.4 → 22.5 |
+| pbkdf2 1000 | 6,949,051 → 6,762,864 | 1,180,375 → 1,262,456 | 22.8 → 22.6 |
+
+L1 instruction misses are 0.04 or fewer an iteration on both sides, but for
+hs256's 31. So the slower rows run fewer instructions and miss no more: neither
+more work nor more cache misses explains them. The 41 more data references a
+block are stack spills, 299 `rsp` loads and stores in the body against 257. They
+come with the new Maj, whose build alone has 299 as well and the lowest minimum
+of the four. The new Σ alone has 246 and the highest.
+
+What cachegrind does not count is latency. The nested Σ is one chain of three
+rotates and two XORs, five cycles deep, where three rotates of `x` side by side
+are three deep. On the default build the nesting pays for that by saving register
+copies, because `rol` overwrites its operand. At v3 `rorx` does not, so the
+nesting saves nothing: one Σ1 and the move that feeds it back is 6 instructions
+in either form, and llvm-mca 18 gives 100 of them 403 cycles before and 603
+after:
+
+```bash
+printf 'rorxl $6,%%edi,%%eax\nrorxl $11,%%edi,%%ecx\nxorl %%eax,%%ecx\nrorxl $25,%%edi,%%eax\nxorl %%ecx,%%eax\nmovl %%eax,%%edi\n' \
+  | llvm-mca -mcpu=icelake-server | grep 'Total Cycles'   # three rotates of x
+printf 'rorxl $14,%%edi,%%eax\nxorl %%edi,%%eax\nrorxl $5,%%eax,%%eax\nxorl %%edi,%%eax\nrorxl $6,%%eax,%%eax\nmovl %%eax,%%edi\n' \
+  | llvm-mca -mcpu=icelake-server | grep 'Total Cycles'   # nested
+```
+
+It ships as it is because that build does not run this body unless told to.
+`--cpu x86-64-v3` needs a CPU with AVX2 and BMI2, and such a CPU runs the AVX2 or
+the SHA-NI kernel. Only `NISH_SHA256=soft` puts the Nish body there.
+
+### What is left, and the K table
+
+The first pass blamed the compiler: `const K: u32[] = [...]` at module level was
+refused. A `readonly u32[]` one compiles now, and it does not help. With the
+table the body is half the size (1479 instructions against 3000) and 6.2% slower
+on the median than the same body without it. Each of the 48 looped rounds loads
+its constant, where the unrolled body has it as an immediate.
+
+The 16-word schedule on its own (`ring`) is 1.8% faster. That is too little to
+change how the schedule is written, so it stays a variant.
 
 ## The dispatch, counted
 
@@ -201,6 +363,10 @@ on this CPU:
 | pbkdf2 | 10 `pbkdf2HmacSha256` runs (`hmacCopySha256` per U_j) | 8774 | 0 |
 
 ## The AVX2 body
+
+This section's soft figures (157.5 ns and 3414 instructions a block) are from
+before "What shipped" above. The kernel has not changed; the body it is compared
+with is now 7.7% faster on the default build.
 
 The question: does a C body pay on a CPU with AVX2 and BMI2 and no SHA-NI
 (Skylake-SP to Cascade Lake servers, the Xeon Platinum 8260 among them)? Those
@@ -280,9 +446,12 @@ change against `nish-soft`'s minimum (run 1 / run 2). The band is
 The bands of the last three rows are their `vs soft` column's own copy
 (±0.2% or less on every row). OpenSSL on the same runs, as 16 KiB / 64 B
 minimum ns a block: scalar 134.9 / 157.5, AVX2 114.2 / 141.2, SHA-NI 31.9 /
-57.6. The Nish AVX2 body is level with OpenSSL's scalar body (which already
-uses `rorx` on this CPU) on 16 KiB, and 14% behind its AVX2 body, which
-schedules two blocks at once in ymm registers.
+57.6. The Nish AVX2 body is level with OpenSSL's scalar body on 16 KiB,
+and 14% behind its AVX2 body, which schedules two blocks at once in ymm
+registers. OpenSSL's scalar body rotates with `ror`, not `rorx`:
+`objdump -d --disassemble=sha256_block_data_order` on 3.0.13's `libcrypto.a`
+shows 256 of the first and none of the second. The shared library has no symbols
+to find it by.
 
 Per call, for `bench/crypto/hash`'s program at the default build, with
 `NISH_SHA256` set to `soft`, to `avx2`, and left unset (SHA-NI) on one
@@ -349,41 +518,166 @@ AVX2 body, since that is the best the CPU has. There the row to read is
 
 ## Multibuffer
 
-A 4- or 8-lane AVX2 body hashes one block of each of 4 or 8 messages at
-once. It pays only when that many messages are ready together. A server sees
-about 3 requests per epoll wake, so an 8-lane body would run at most 3 lanes
-full. On this CPU the default path is already the SHA-NI kernel at 47 ns a
-block, against OpenSSL's one-lane AVX2 body at 148. An 8-lane body would have
-to finish 8 blocks in 376 ns to match SHA-NI, with all 8 lanes full. It is
-not built. It is worth measuring only on a CPU without SHA-NI (target B).
+An 8-lane AVX2 body hashes one block of each of 8 messages at once. A call costs
+the same however many lanes hold a message, so it pays once enough messages are
+ready together. `--multibuffer` measures how many, with OpenSSL's own 8-lane
+body (`sha256_multi_block`, which TLS uses) standing in for one Nish does not
+have:
+
+```bash
+taskset -c 3 node bench/sha256-block/run.mjs --compiler build/nish --avx2 --multibuffer
+```
+
+One 8-lane step, a block in each lane, took 289.4 ns at the minimum and 362.8 ns
+on the median (spread 30.1%, 26 rounds, in the 16 KiB run under "What shipped").
+`k` is the smallest number of equal messages for which that call is quicker than
+hashing them one after another; the range is the smallest and largest `k` of any
+round.
+
+The third column is not the ratio of the medians beside it. It is the median of
+the rounds' own ratios, each an 8-lane call over the one-message time of the same
+round, so a change of clock speed between rounds cancels: 362.8 over 146.0 is
+2.48, where the rounds' median is 2.52. `k` itself is computed from the two
+medians, and its range from the rounds' ratios.
+
+| One-message body | median ns a block | 8-lane step, in its blocks | messages needed (range) |
+| --- | --- | --- | --- |
+| Nish soft | 182.7 | 1.99 | 2 (2–3) |
+| Nish AVX2 kernel | 164.4 | 2.21 | 3 (2–3) |
+| OpenSSL scalar | 172.2 | 2.12 | 3 (2–3) |
+| OpenSSL AVX2 | 146.0 | 2.52 | 3 (2–4) |
+| Nish SHA-NI kernel | 46.8 | 7.70 | 8 (7–10) |
+| OpenSSL SHA-NI | 39.8 | 9.01 | 10 (8–12), more than the 8 lanes there are |
+
+So on a CPU without SHA-NI, **3 messages must be ready** for 8 lanes to beat the
+AVX2 body a Nish program runs there, and 2 to 3 to beat the soft body, whose
+median sits on the edge of 2. With SHA-NI there is next to nothing to gain:
+the median needs all 8 lanes full against the Nish kernel, more than 8 in some
+rounds, and more than 8 on the median against OpenSSL's.
+
+What this figure rests on:
+
+- **The 8-lane body was seen to run.** Under the `openssl avx2` mask, a gdb
+  breakpoint on each `sha256_multi_block*` symbol of the `multibuffer` binary
+  stops in `sha256_multi_block_avx2` on every one of the 8 calls of a
+  3-iteration run, and never in `sha256_multi_block_shaext`. Without the mask
+  all 8 stop in `_shaext`, two lanes at a time. That was a check by hand:
+  `run.mjs` sets the mask and requires AVX2, and does not look at the body.
+- **The CPU has SHA-NI.** No CPU without it was available, so the one-message
+  bodies were forced with `NISH_SHA256` and `OPENSSL_ia32cap`. All of them and
+  the 8-lane body ran on the same core in the same rounds. Skylake-SP and Cascade
+  Lake may give another ratio, and may lower the clock under AVX2; "Rerunning on
+  target B" is the check.
+- **It counts the block function alone.** Collecting the messages, laying their
+  schedules out across lanes and splitting the digests back out are extra. On
+  64 B messages the run gives 2 (2–2) for both Nish bodies, but those columns
+  include `sha256()`'s own work around its two blocks and the 8-lane one does
+  not, so the 16 KiB row is the one to use.
+- **The 8-lane body reads more memory.** Its call streams 8 messages of 16 KiB,
+  128 KiB in all, which does not fit a level 1 cache; the others stream one of
+  16 KiB. That can only slow the 8 lanes, so it can only raise the number of
+  messages needed.
+- **The messages are equal in length.** With unequal ones, lanes go idle when the
+  short messages finish.
+
+A server sees about 3 requests per epoll wake, which is the smallest number that
+wins here. On the block function alone 8 lanes would then take 2.21 blocks' time
+where the AVX2 kernel takes 3. That is before the collecting and laying out that
+this figure leaves out, and only when the 3 messages are equal in length and
+hashed together. A wake with 2 loses on the median. It is not built.
+
+## What is left, ranked
+
+Ranked by what the code costs its caller today, as a share of that case. A cut
+saves part of that cost, not all of it. None of these was built. Rows 1, 2, 4
+and 5 are instruction counts, not timings, and an instruction saved is not time
+saved ("The AVX2 body" above ran 37% fewer in 17% less time). They leave the
+bench's own loop out of both the cost and the case ("What the shares are of"
+below).
+
+| # | Candidate | Where the fix lives | Cost today | Who gains |
+| --- | --- | --- | --- | --- |
+| 1 | `base64urlEncode` writing a `u8[]` and ending in one `String.fromBytes`, instead of a `string` a character and a `join`. Candidate 1 of [`bench/runtime-copies`](../runtime-copies/README.md#what-is-left-ranked). The character byte must stay stored, never used as an address | `std/crypto/base64url.ts` | 25.6% of `hs256`: 11,718 of 45,800 instructions an iteration, with what it calls | whoever signs a JWT or encodes base64url; a verify does not call it |
+| 2 | The AVX2 body scheduling two blocks at once in ymm registers, as OpenSSL's does | `runtime/runtime-sha256.c`, inside its `.text` budget | 296 of the body's 2,085 instructions a block, 14%, are over OpenSSL's 1,789; in time the 16 KiB case is 14% behind ("The AVX2 body") | messages of two blocks or more on a CPU with AVX2 and no SHA-NI |
+| 3 | The SHA-NI kernel's distance from OpenSSL's | `runtime/runtime-sha256.c` | 36.1 against 31.9 ns a block at the minimum, 12% of the 16 KiB case's time ("The AVX2 body"). What the 4 ns are is not measured, and `--instructions` cannot count this body | every hash on a CPU with SHA-NI |
+| 4 | The work around the compressions of a short message: the constructor, padding, `sha256Absorb` and the digest | `std/crypto/sha256.ts` | 333 of 4,567 instructions, 7% of a 64 B `sha256` on the AVX2 body. The runtime's `nish_sha256_compress`, which picks the body, is 60 more and not in this row | short hashes, and more so under SHA-NI, where the blocks are cheaper |
+| 5 | `nish_array_grow` outside `base64urlEncode`: the JWT code inlined into the bench's `main` grows arrays 23 times an iteration. Part of candidate 3 of `bench/runtime-copies` | `std/crypto/jwt.ts` | 2.6% of `hs256`: 1,177 of 45,800 instructions an iteration; one allocation an array stays | JWT signing |
+
+The 8-lane body is not in the list: "Multibuffer" above says when it would pay
+and that it is not built.
+
+Whole iterations, the bench's loop included, from `--avx2 --instructions` with
+`build/nish` at d920e4c6b (Intel Xeon @ 2.60GHz, valgrind 3.22.0, OpenSSL
+3.0.13, default `--cpu`). Each is the median of five runs, and no count moved by
+more than 0.7 instructions an iteration between them. The unit is a block for
+the first row and an iteration for the rest:
+
+| Case | nish-soft | nish (avx2) | openssl scalar | openssl avx2 |
+| --- | ---: | ---: | ---: | ---: |
+| block 16 KiB, a block | 3,080.8 | 2,136.8 | 2,799.9 | 1,790.7 |
+| block 64 B | 6,613.6 | 4,725.6 | 6,090.0 | 4,472.0 |
+| hmac-sha256 64 B | 16,745.4 | 12,025.5 | 27,701.1 | 23,656.0 |
+| hs256 sign+verify | 52,572.9 | 46,908.9 | — | — |
+| pbkdf2 1000 | 6,889,811.6 | 4,999,923.6 | — | — |
+
+### What the shares are of
+
+The table above cannot say which code an instruction belongs to, so rows 1, 2, 4
+and 5 are callgrind's `Ir` of a `-g` build of the same tree, under the same
+settings, a run of 2N iterations less a run of N. Five runs of each differed by
+at most 0.3 instructions an iteration:
+
+| Instructions an iteration | block 16 KiB | block 64 B | hs256 |
+| --- | ---: | ---: | ---: |
+| all | 549,146.8 | 4,725.7 | 46,809.1 |
+| the bench's own loop | 159 | 159 | 1,009 |
+| the case, all less the loop | 548,988 | 4,567 | 45,800 |
+| of it, the AVX2 body | 535,845 | 4,170 | 12,510 |
+
+- **The bench's loop** is `tweak` and the checksum's `fold` in the block cases.
+  In `hs256` it is `foldText` over the token and the claims' two numbers made
+  into text. Joining the claims template is still in the case: the profile does
+  not part it from the joins `jwtSignString` inlines, and the two together are
+  at most 458 instructions, 1%.
+- **Row 2** is the two bodies alone, over the 16 KiB case's 257 blocks: 535,845
+  instructions against 459,818 in OpenSSL's block function under the `openssl
+  avx2` mask. The first table's 2,136.8 a block also holds `sha256Absorb` and
+  `nish_sha256_compress`, which a wider body would not change.
+- **Row 4** is the self `Ir` of `sha256`, the `Sha256` constructor,
+  `sha256Absorb` and `digestInto`.
+- **Rows 1 and 5** are inclusive. All 23 of row 5's calls come from lines of
+  `std/crypto/jwt.ts`, none from the bench.
 
 ## Rerunning on target B (Cascade Lake)
 
 Prerequisites: clang, GNU binutils' `objdump` (2.32 or later, for
 `--disassemble=SYM`), `taskset` (util-linux), the libcrypto headers
-(`libssl-dev`), the `openssl` CLI, and a seed whose compiler has the SHA-NI kernel and reads
-`NISH_SHA256` (0.33.0 or later; `fetch-seed.sh` takes the last release).
+(`libssl-dev`, whose `libcrypto.a` the 8 lanes link), the `openssl` CLI, and the
+seed that builds the compiler.
 
 ```bash
 set -o pipefail
 git checkout main && npm ci
-bash scripts/fetch-seed.sh --force
+bash scripts/fetch-seed.sh --force && npm run build
 grep -o 'sha_ni\|avx2\|bmi2' /proc/cpuinfo | sort -u   # Cascade Lake has no sha_ni
-taskset -c 3 node bench/sha256-block/run.mjs --compiler build/seed/bin/nish --rounds 15 \
-  --variant locals --variant maj --variant nested --variant locals+maj+nested \
-  --variant locals+maj+nested+snested --variant v3 --variant v3+locals+maj+nested \
+taskset -c 3 node bench/sha256-block/run.mjs --compiler build/nish --rounds 15 \
+  --avx2 --multibuffer --variant oldmaj+oldsigma --variant oldmaj --variant oldsigma \
+  --variant ring --variant ring+ktable --variant v3 \
   | tee build/sha256-block-B.txt
 ```
 
-`--compiler build/seed/bin/nish` times the seed's bundled `std/`, so a
-`sha256.ts` change on `main` that has not been released is not in it.
+`--compiler build/nish` times the checkout's `std/`. `--compiler
+build/seed/bin/nish` would time the last release's, where a `sha256.ts` change
+that has not been released is missing.
 
-Cascade Lake has no SHA extension, so its default column takes the Nish body.
+Cascade Lake has no SHA extension, so its default column takes the AVX2 body.
 The `nish (sha-ni)` and `openssl (sha-ni)` columns then time the same bodies
-as `nish-soft` and `openssl avx2`. On target B, read:
+as `nish (avx2)` and `openssl avx2`. On target B, read:
 
 - whether the gap is real there: `nish-soft` against `openssl scalar` and
   `openssl avx2` on the 16 KiB row, with the `openssl speed` table as a check
   on the OpenSSL columns;
 - whether a rewrite clears the bar: each `variant` row's "vs soft" on the
-  16 KiB row, against 10% and against the band the copy row gives.
+  16 KiB row, against 10% and against the band the copy row gives;
+- how many messages an 8-lane body needs: the multibuffer table's `nish (avx2)`
+  row for 16 KiB, which is 3 here.

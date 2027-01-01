@@ -1,0 +1,1 @@
+schema: refused/format-unknown.json: #/properties/a/format: no check for the format "phone"; --formats-as-tags keeps every format as a tag

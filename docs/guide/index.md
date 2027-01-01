@@ -139,6 +139,11 @@ and the language specification.
 
 To see Nish draw, the [gfx demos](https://demos.nishlang.com/) run Nish
 programs compiled to WebAssembly in the browser, on WebGPU.
+To try a program of your own without installing anything, open
+[the playground](using-nish/playground.md).
+To see a page run a C library, look at
+[the Box3D example](https://github.com/amritk/nish/tree/main/examples/box3d-page):
+a physics engine bound by [`nish c-import`](using-nish/c-import.md).
 
 ## Every page
 
@@ -149,6 +154,7 @@ programs compiled to WebAssembly in the browser, on WebGPU.
   [functions](language/functions.md), [control flow](language/control-flow.md),
   [arrays and strings](language/arrays-and-strings.md),
   [classes and interfaces](language/classes-and-interfaces.md),
+  [dynamic dispatch](language/dynamic-dispatch.md),
   [destructuring](language/destructuring.md),
   [discriminated unions](language/unions.md),
   [errors and `Result`](language/errors.md),
@@ -162,13 +168,24 @@ programs compiled to WebAssembly in the browser, on WebGPU.
 - **Using Nish** — [the command-line interface](using-nish/cli.md),
   [the compatibility dialect](using-nish/compat.md),
   [the standard library](using-nish/standard-library.md),
+  [typed JSON](using-nish/typed-json.md),
+  [validating with a JSON Schema](using-nish/json-schema.md),
   [calling Nish from other languages](using-nish/interop.md),
+  [C in a page](using-nish/c-in-a-page.md),
+  [the Nish store, for sharing state with a page](using-nish/store.md),
   [threads](using-nish/threads.md),
   [shared memory between processes](using-nish/shared-memory.md),
   [SQLite](using-nish/sqlite.md),
+  [stored credentials](using-nish/credentials.md),
+  [state machines](using-nish/state-machines.md),
+  [signals](using-nish/signals.md),
+  [native UI](using-nish/ui.md),
+  [text in your own font](using-nish/ui-text.md),
+  [themes and design tokens](using-nish/ui-theming.md),
   [drawing with the GPU](using-nish/gpu.md),
   [terminal programs](using-nish/terminal.md),
   [the sandbox](using-nish/sandbox.md),
+  [the playground](using-nish/playground.md),
   [compression](using-nish/compression.md) and
   [going back to TypeScript](using-nish/to-typescript.md).
 - **Networking** — [sockets](using-nish/networking.md),

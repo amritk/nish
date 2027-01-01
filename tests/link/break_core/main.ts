@@ -44,7 +44,6 @@ import {
 /** The clock every key event is applied at: held keys never time out. */
 const NOW: f64 = 0.0
 const WHOLE: f64 = 1.0
-const HELP: string = "nish: a compiler\n\nusage: nish <file>\n"
 /** A second, in the nanoseconds `adaptBreakResolution` reads. */
 const SECOND: i64 = 1000000000
 
@@ -94,7 +93,7 @@ const freshInput = (): StepInput => {
 
 /** F3 to F9 on a terminal's director, each stepping its setting, saying so and asking for the settings to be kept. */
 const checkHotkeys = (t: Suite): void => {
-  const d = new BreakDirector(7, new BreakSettings(), HELP, true)
+  const d = new BreakDirector(7, new BreakSettings(), true)
   const input = freshInput()
   t.ok("F3 steps on", press(d, input, KEY_F3))
   t.eqBool("F3 turns the stats on", d.settings.stats, true)
@@ -163,7 +162,7 @@ const checkHotkeys = (t: Suite): void => {
 
 /** An override of the sound, as NISH_BREAK_SOUND makes, is never kept; the player's own choice is. */
 const checkKept = (t: Suite): void => {
-  const d = new BreakDirector(7, new BreakSettings(), HELP, true)
+  const d = new BreakDirector(7, new BreakSettings(), true)
   const input = freshInput()
   d.settings.sound = true
   tap(d, input, KEY_F7)
@@ -182,7 +181,7 @@ const checkKept = (t: Suite): void => {
 const checkAdapt = (t: Suite): void => {
   const settings = new BreakSettings()
   settings.resolution = 0
-  const d = new BreakDirector(7, settings, HELP, true)
+  const d = new BreakDirector(7, settings, true)
   adaptBreakResolution(d, 30, 1.0, 1080, at(10))
   t.eqI32("a slow frame alone changes nothing", d.autoLines, 1080)
   adaptBreakResolution(d, 30, 1.0, 1080, at(11))
@@ -209,7 +208,7 @@ const checkAdapt = (t: Suite): void => {
 
 /** A room too small holds the scene still, and q still quits. */
 const checkSmall = (t: Suite): void => {
-  const d = new BreakDirector(7, new BreakSettings(), HELP, true)
+  const d = new BreakDirector(7, new BreakSettings(), true)
   const input = freshInput()
   d.small = true
   t.ok("a small room keeps going", tap(d, input, KEY_SPACE))
@@ -262,7 +261,7 @@ const checkClock = (t: Suite): void => {
 
 /** A negative room leaves the frame as it was; a room of 0 sizes it to 0 × 0. */
 const checkSizing = (t: Suite): void => {
-  const d = new BreakDirector(7, new BreakSettings(), HELP, true)
+  const d = new BreakDirector(7, new BreakSettings(), true)
   const fb = tryFramebuffer(3, 2).unwrapOr(new Framebuffer())
   sizeBreakFramebuffer(d, fb, -1, 360)
   t.ok("a negative width keeps the frame", fb.pixelWidth() === 3 && fb.pixelHeight() === 2)
@@ -276,7 +275,7 @@ const checkSizing = (t: Suite): void => {
 
 /** A host with no terminal: F4 and F6 do nothing, and Settings leaves their rows out. */
 const checkNoTerminal = (t: Suite): void => {
-  const d = new BreakDirector(7, new BreakSettings(), HELP, false)
+  const d = new BreakDirector(7, new BreakSettings(), false)
   const input = freshInput()
   const fps: i32 = d.settings.fps
   const graphics: i32 = d.settings.graphics
@@ -309,7 +308,7 @@ const checkNoTerminal = (t: Suite): void => {
 
   d.settings.stats = true
   t.ok("the stats name no backend or frame rate with no terminal", statsHash(d, GRAPHICS_KITTY, 0) === statsHash(d, GRAPHICS_HALFBLOCK, 2))
-  const shell = new BreakDirector(7, new BreakSettings(), HELP, true)
+  const shell = new BreakDirector(7, new BreakSettings(), true)
   shell.settings.stats = true
   t.ok("a terminal's stats name the backend", statsHash(shell, GRAPHICS_KITTY, 0) !== statsHash(shell, GRAPHICS_HALFBLOCK, 0))
 }
@@ -362,7 +361,7 @@ export const main = (): number => {
   const settings = new BreakSettings()
   // 270 lines, the smallest resolution choice.
   settings.resolution = 1
-  const d = new BreakDirector(7, settings, HELP, true)
+  const d = new BreakDirector(7, settings, true)
   const input = freshInput()
   const fb = tryFramebuffer(1, 1).unwrapOr(new Framebuffer())
   const stats = new TermStats()

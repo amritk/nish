@@ -104,11 +104,22 @@ forall (salt: u8[] /* 0..150 */, ikm: u8[] /* 0..150 */) => hkdfExtractSha256(sa
 
 # Expand
 
+> PRK a pseudorandom key of at least HashLen octets (usually, the output from the extract step)
+> {{Section 2.3 of RFC5869}}
+{: #R-PRK-MIN gi="blockquote"}
+
+Note: The RFC states the least length; refusing a shorter PRK with null is how nish/crypto/hkdf honours it.
+
+~~~ ts-property
+// P-SHORT-PRK covers R-PRK-MIN — Expand and its Secret form refuse a PRK shorter than HashLen with null
+forall (prk: u8[] /* 0..31 */, info: u8[] /* 0..40 */, n: i32 /* 0..300 */) => hkdfExpandSha256(prk, info, n) === null && hkdfExpandSha256Secret(prk, info, n) === null
+~~~
+
 > L length of output keying material in octets (<= 255*HashLen)
 > {{Section 2.3 of RFC5869}}
 {: #R-L gi="blockquote"}
 
-Note: The RFC states the bound; refusing a longer L with null is how nish/crypto/hkdf honours it.
+Note: The RFC states the bound; refusing a longer L with null is how nish/crypto/hkdf honours it. L counts octets, so it is never negative in the RFC; null for a negative `i32` is the module's own answer.
 
 > info optional context and application specific information (can be a zero-length string)
 > {{Section 2.3 of RFC5869}}
@@ -123,6 +134,11 @@ Note: The RFC states the bound; refusing a longer L with null is how nish/crypto
 forall (prk: u8[] /* 32..64 */, info: u8[] /* 0..40 */, n: i32 /* 0..8300 */) =>
   implies(n <= 255 * 32, hkdfExpandSha256(prk, info, n) !== null && unwrap(hkdfExpandSha256(prk, info, n)).length === n) &&
   implies(n > 255 * 32, hkdfExpandSha256(prk, info, n) === null)
+~~~
+
+~~~ ts-property
+// P-NEGATIVE-L covers R-L — Expand refuses a negative L with null
+forall (prk: u8[] /* 32..64 */, info: u8[] /* 0..40 */, n: i32 /* -1000..-1 */) => hkdfExpandSha256(prk, info, n) === null
 ~~~
 
 > OKM = first L octets of T
@@ -183,6 +199,16 @@ forall (prk: u8[] /* 48..64 */, info: u8[] /* 0..40 */, n: i32 /* 0..12400 */) =
 ~~~
 
 ~~~ ts-property
+// P-NEGATIVE-L-384 covers R-L — over SHA-384, Expand refuses a negative L with null
+forall (prk: u8[] /* 48..64 */, info: u8[] /* 0..40 */, n: i32 /* -1000..-1 */) => hkdfExpandSha384(prk, info, n) === null
+~~~
+
+~~~ ts-property
+// P-SHORT-PRK-384 covers R-PRK-MIN — over SHA-384, Expand and its Secret form refuse a PRK shorter than HashLen with null
+forall (prk: u8[] /* 0..47 */, info: u8[] /* 0..40 */, n: i32 /* 0..300 */) => hkdfExpandSha384(prk, info, n) === null && hkdfExpandSha384Secret(prk, info, n) === null
+~~~
+
+~~~ ts-property
 // P-SECRET-EXTRACT covers R-EXTRACT — hkdfExtractSha256Secret and hkdfExtractSha384Secret, given the IKM as a Secret, give the PRK their plain twins give
 forall (salt: u8[] /* 0..150 */, ikm: u8[] /* 0..150 */) =>
   hkdfExtractSha256Secret(salt, ikm) === hkdfExtractSha256(salt, ikm) &&
@@ -191,16 +217,16 @@ forall (salt: u8[] /* 0..150 */, ikm: u8[] /* 0..150 */) =>
 
 ~~~ ts-property
 // P-SECRET-EXPAND-256 covers R-L, R-OKM-FIRST — hkdfExpandSha256Secret, given the PRK as a Secret, gives the OKM hkdfExpandSha256 gives and refuses the L it refuses
-forall (prk: u8[] /* 32..64 */, info: u8[] /* 0..40 */, n: i32 /* 0..8300 */) =>
-  implies(n <= 255 * 32, unwrap(hkdfExpandSha256Secret(prk, info, n)) === unwrap(hkdfExpandSha256(prk, info, n))) &&
-  implies(n > 255 * 32, hkdfExpandSha256Secret(prk, info, n) === null)
+forall (prk: u8[] /* 32..64 */, info: u8[] /* 0..40 */, n: i32 /* -300..8300 */) =>
+  implies(n >= 0 && n <= 255 * 32, unwrap(hkdfExpandSha256Secret(prk, info, n)) === unwrap(hkdfExpandSha256(prk, info, n))) &&
+  implies(n < 0 || n > 255 * 32, hkdfExpandSha256Secret(prk, info, n) === null)
 ~~~
 
 ~~~ ts-property
 // P-SECRET-EXPAND-384 covers R-L, R-OKM-FIRST — hkdfExpandSha384Secret, given the PRK as a Secret, gives the OKM hkdfExpandSha384 gives and refuses the L it refuses
-forall (prk: u8[] /* 48..64 */, info: u8[] /* 0..40 */, n: i32 /* 0..12400 */) =>
-  implies(n <= 255 * 48, unwrap(hkdfExpandSha384Secret(prk, info, n)) === unwrap(hkdfExpandSha384(prk, info, n))) &&
-  implies(n > 255 * 48, hkdfExpandSha384Secret(prk, info, n) === null)
+forall (prk: u8[] /* 48..64 */, info: u8[] /* 0..40 */, n: i32 /* -300..12400 */) =>
+  implies(n >= 0 && n <= 255 * 48, unwrap(hkdfExpandSha384Secret(prk, info, n)) === unwrap(hkdfExpandSha384(prk, info, n))) &&
+  implies(n < 0 || n > 255 * 48, hkdfExpandSha384Secret(prk, info, n) === null)
 ~~~
 
 ~~~ ts-property
@@ -224,11 +250,11 @@ Out of scope: hkdfExpandLabelSha256Secret, TLS 1.3's HKDF-Expand-Label (RFC 8446
 
 Out of scope: hkdfExpandLabelSha384Secret, TLS 1.3's HKDF-Expand-Label (RFC 8446 Section 7.1), not a construction of RFC 5869
 
-Out of scope: hkdfExtractInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its (out, at) is an `/* out hashLength */` write, but its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block ("`HkdfScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and it returns void where an `/* out CAP */` write returns the end offset
+Out of scope: hkdfExtractInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a `/* make new HkdfScratch() */`, but its second parameter is the enum HkdfHash, which vector 0.8.1 reads as a class with no make ("`hkdfExtractInto(hash)` is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) */ or /* make new HkdfHash(key: u8[]) */"); an enum has none (amritk/vector#305), and an `i32` in its place fails the signatures gate
 
-Out of scope: hkdfExpandInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block ("`HkdfScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), and its (out, at) is followed by the length and answers a boolean where an `/* out CAP */` write returns the end offset
+Out of scope: hkdfExpandInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)
 
-Out of scope: hkdfExpandLabelInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its context is a `/* window */`, but its first parameter is the class HkdfScratch, which vector 0.7.0 refuses in a ts-interface block ("`HkdfScratch` is not a ts-interface type; use u8[], string, boolean, i8, i16, i32, i64, u8, u16, u32, u64, f64, Secret<u8[]>, u16[], u32[], u64[], each optionally `| null`"), it returns void where an `/* out CAP */` write returns the end offset, and it is RFC 8446's Expand-Label, not a construction of RFC 5869
+Out of scope: hkdfExpandLabelInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305), and it is RFC 8446's Expand-Label, not a construction of RFC 5869
 
 Out of scope: hkdfExpandLabelSha256Held, Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869
 
@@ -236,7 +262,21 @@ Out of scope: hkdfExpandLabelSha384Held, Expand-Label of a held Secret PRK, writ
 
 Out of scope: hkdfExpandLabelHeldInto, Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869
 
-Out of scope: HkdfScratch, a class holding reusable buffers, not a function; the profile declares functions only
+Out of scope: tryHkdfExtractInto, hkdfExtractInto under its older name, giving the same answer, and refused for the same reason
+
+Out of scope: tryHkdfExpandLabelInto, hkdfExpandLabelInto under its older name, giving the same answer; likewise RFC 8446, not RFC 5869
+
+Out of scope: tryHkdfExpandLabelSha256Held, hkdfExpandLabelSha256Held under its older name, giving the same answer; likewise RFC 8446, not RFC 5869
+
+Out of scope: tryHkdfExpandLabelSha384Held, hkdfExpandLabelSha384Held under its older name, giving the same answer; likewise RFC 8446, not RFC 5869
+
+Out of scope: tryHkdfExpandLabelHeldInto, hkdfExpandLabelHeldInto under its older name, giving the same answer; likewise RFC 8446, not RFC 5869
+
+Out of scope: hkdfHashLength, the HashLen of a hash named by the enum HkdfHash, its one parameter, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)
+
+Out of scope: HkdfHash, the enum that names the hash, not a function
+
+Out of scope: HkdfScratch, a class holding reusable buffers, not a construction of RFC 5869: a caller makes one to pass to the Into functions above, and vector 0.8.1 declares none of them
 
 # Test Vectors
 

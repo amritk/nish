@@ -18,7 +18,8 @@ Nish names the width of a number. The ones you reach for every day are:
 | `number` | `i32` by default, or `f64` when compiled with `--number-mode f64` |
 
 There are also `u8`, `u16`, `u32` and `u64` (unsigned, and they wrap on
-overflow — handy for bytes and hashes) and `f32`. Write the explicit width when
+overflow — handy for bytes and hashes), `f32`, and `i8` and `i16`, the small
+signed integers C calls `signed char` and `short`. Write the explicit width when
 you mean one: `i32` reads the same in either number mode, `number` does not.
 
 <!-- nish:ok -->
@@ -49,8 +50,8 @@ const total = (a: i32, b: u32): i64 => {
 };
 ```
 
-Convert explicitly with `toI32`, `toI64`, `toF64` (and `toU8`, `toU16`,
-`toU32`, `toU64`, `toF32`). Converting both operands to a type wide enough
+Convert explicitly with `toI32`, `toI64`, `toF64` (and `toI8`, `toI16`, `toU8`,
+`toU16`, `toU32`, `toU64`, `toF32`). Converting both operands to a type wide enough
 for the answer is also what proves it fits: two 32-bit values add up to less
 than an `i64` can hold.
 
@@ -70,11 +71,13 @@ export const main = (): i32 => {
 
 A numeric literal is an `i32` (or `f64` in f64 mode) unless the place it is
 written asks for another type: an annotated declaration, a `return`, an
-argument to a function, a method or a constructor, or the other side of an
-operator whose type is known. That is why `const big: i64 = 9000000000` above
-compiles, and why `p.set(0.25)` compiles in the default mode when `set` takes
-an `f64`. Floats go
-further: a literal beside any `f64` or `f32` operand takes its type, and a
+argument to a function, a method or a constructor, a field of an object
+literal, an element of an array literal, a value pushed to an array, or the
+other side of an operator, `Math.min` or `Math.max` whose type is known. That is
+why `const big: i64 = 9000000000` above compiles, and why `p.set(0.25)`
+compiles in the default mode when `set` takes an `f64`.
+
+Floats go further: a literal beside any `f64` or `f32` operand takes its type, and a
 float declaration reaches through arithmetic on literals alone, so in the
 default mode `6.28 * rng.next()`, `500 + 9000 * u` with `u: f64` and
 `const f: f64 = 0.1 + 0.2` are all float arithmetic, while
@@ -91,6 +94,32 @@ Integer arithmetic is checked: what happens when a value overflows is on the
 Sixteen bytes of numbers held as one value — four `i32` lanes, sixteen `u8`
 lanes — are the `nish:simd` vector types, on the [Vectors (SIMD)](simd.md)
 page.
+
+### Small signed integers
+
+`i8` holds -128 to 127 and `i16` holds -32768 to 32767. Reach for them to store
+many small signed values, or to call C that takes them. They behave as `i32`
+does, one size down: arithmetic that overflows is an error, not a wrap. The
+compiler never proves that `i8` or `i16` arithmetic fits, so convert to a wider
+type, compute there, and convert back:
+
+<!-- nish:ok -->
+```ts
+const scale = (sample: i16, percent: i32): i16 =>
+  toI16(toF64(sample) * toF64(percent) / 100.0);
+
+export const main = (): i32 => {
+  const samples: i16[] = [-300, 120, 32000];
+  for (const s of samples) {
+    console.log(scale(s, 50));   // -150, 60, 16000
+  }
+  return 0;
+};
+```
+
+`toI8` and `toI16` keep the low bits of an integer that does not fit, so
+`toI8(200)` is `-56`; a float that does not fit gives the nearest end of the
+range instead.
 
 ### Constants of every width
 
@@ -116,6 +145,41 @@ export const main = (): i32 => {
 
 A constant that would panic at run time is refused instead: a signed
 overflow, a division by zero, or a literal that does not fit its type.
+
+A constant reads only constants declared above it. Node runs a file from the
+top, so an initializer that names a constant further down would throw as the
+module loads, and Nish refuses it:
+
+<!-- nish:err NL2657 -->
+```ts
+const COUNT: i32 = LAST + 1;   // `LAST` is declared below the module constant `COUNT`
+const LAST: i32 = 7;
+
+export const main = (): i32 => {
+  console.log(`${COUNT}`);
+  return 0;
+};
+```
+
+Move the constant that is read up:
+
+<!-- nish:ok -->
+```ts
+const LAST: i32 = 7;
+const COUNT: i32 = LAST + 1;
+
+export const main = (): i32 => {
+  console.log(`${COUNT}`);   // 8
+  return 0;
+};
+```
+
+The body of a function may read a constant declared further down the file. In a
+file with top-level code, declare constants above the first statement.
+
+A constant imported from another module is not checked for order: when modules
+import each other in a cycle, reading one too early still fails under Node. Keep
+shared constants in a module that imports nothing.
 
 An `i64` or `u64` literal inside a function is read exactly too, in any radix,
 so the extremes are written as they are:
@@ -185,8 +249,17 @@ export const main = (): i32 => {
 
 `f64ToBits(x)` and `f32ToBits(x)` give a float's raw IEEE-754 bits, as an
 `i64` and an `i32`, and `bitsToF64(b)` and `bitsToF32(b)` turn them back:
-`bitsToF32(0x3FC00000)` is `1.5`. The whole list of builtins is in the
-reference's [Math table](../../reference/language/builtins.md).
+`bitsToF32(0x3FC00000)` is `1.5`.
+
+The whole list of builtins is in the reference's [Math table](../../reference/language/builtins.md).
+
+### Reading a number from a string
+
+`parseInt(s)` and `parseFloat(s)` read a number from the front of a string.
+`parseInt` is base 10 and always answers an `i32`, so it has no `NaN` to give:
+a string with no digits, `parseInt("abc")`, is `0`, and a number too large for
+an `i32` is the nearest one that fits. Check the text yourself when `0` and
+"not a number" must differ.
 
 ## Booleans
 
@@ -212,8 +285,10 @@ export const main = (): i32 => {
 `string` is an immutable sequence of bytes, usually UTF-8 text; the bytes are
 not validated. Strings compare by content with `===`, concatenate with `+`, and
 are how you print a number, through a template literal: `` `${n}` ``. `String(n)` and `n.toString()` do
-not exist. The [Arrays and strings](arrays-and-strings.md#strings) page covers what you
-can do with one.
+not exist. `<` and `>` do not take strings: to put text in order, use
+[`collateCompare`](../using-nish/standard-library.md#nishcollate). The
+[Arrays and strings](arrays-and-strings.md#strings) page covers what you can do
+with one.
 
 <!-- nish:ok -->
 ```ts
@@ -484,6 +559,52 @@ const label = (r: Role): string => {
   return s;
 };
 ```
+
+### Use an enum as a table index
+
+`enumOrdinal(k)` is the position of `k` in its enum, counting from `0` in
+declaration order, and `enumCount(k)` is how many values the enum has. Both
+are global and work on numeric and string enums, whatever the members' values
+are:
+
+<!-- nish:ok -->
+```ts
+enum Level {
+  Low = 10,
+  Mid = 20,
+  High = 40,
+}
+
+const weight = (level: Level): i32 => {
+  const weights: i32[] = [1, 5, 25];
+  return weights[enumOrdinal(level)];
+};
+
+export const main = (): i32 => {
+  console.log(enumOrdinal(Level.High));    // 2
+  console.log(enumCount(Level.Low));       // 3
+  console.log(weight(Level.Mid));          // 5
+  return 0;
+};
+```
+
+The compiler knows an ordinal is less than the count, so the index above has
+no bounds check. Make a table with `new Array<i32>(enumCount(k))` and it
+follows the enum when you add a member. The compiler does not always know that
+such a table has the enum's length. Where it doesn't, it asks you to guard the
+index. Members that share a value share an ordinal and count once.
+
+`enumCount` needs a value only to know which enum you mean; any member will
+do. In a [generic](generics.md) function, pass a value of the type parameter,
+and each call answers for its own enum. A value of any other type is refused:
+
+<!-- nish:err NL2940 -->
+```ts
+const at = (n: i32): i32 => enumOrdinal(n);
+```
+
+A plain Node run of the source can't tell which enum a value belongs to, so
+both builtins throw there.
 
 An enum can't be `| null`; keep a `boolean` beside it, or give the enum a
 member for "none". The reference's

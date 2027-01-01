@@ -1,0 +1,90 @@
+PASS  unary: answered
+PASS  unary: 10000 calls answered
+PASS  unary: at most 96 KiB more at 10000 calls than at 1000
+PASS  client streaming: answered
+PASS  client streaming: 10000 calls answered
+PASS  client streaming: at most 96 KiB more at 10000 calls than at 1000
+PASS  server streaming: answered
+PASS  server streaming: 10000 calls answered
+PASS  server streaming: at most 96 KiB more at 10000 calls than at 1000
+PASS  two-way streaming: answered
+PASS  two-way streaming: 10000 calls answered
+PASS  two-way streaming: at most 96 KiB more at 10000 calls than at 1000
+PASS  a stream of no messages: answered
+PASS  a stream of no messages: 10000 calls answered
+PASS  a stream of no messages: at most 96 KiB more at 10000 calls than at 1000
+PASS  an unknown method: answered
+PASS  an unknown method: 10000 calls answered
+PASS  an unknown method: at most 96 KiB more at 10000 calls than at 1000
+PASS  a malformed message: answered
+PASS  a malformed message: 10000 calls answered
+PASS  a malformed message: at most 96 KiB more at 10000 calls than at 1000
+PASS  a malformed message, streamed: answered
+PASS  a malformed message, streamed: 10000 calls answered
+PASS  a malformed message, streamed: at most 96 KiB more at 10000 calls than at 1000
+PASS  a malformed message after a reply: answered
+PASS  a malformed message after a reply: 10000 calls answered
+PASS  a malformed message after a reply: at most 96 KiB more at 10000 calls than at 1000
+PASS  a stream that ends inside a message: answered
+PASS  a stream that ends inside a message: 10000 calls answered
+PASS  a stream that ends inside a message: at most 96 KiB more at 10000 calls than at 1000
+PASS  a compressed message: answered
+PASS  a compressed message: 10000 calls answered
+PASS  a compressed message: at most 96 KiB more at 10000 calls than at 1000
+PASS  a compressed message, streamed: answered
+PASS  a compressed message, streamed: 10000 calls answered
+PASS  a compressed message, streamed: at most 96 KiB more at 10000 calls than at 1000
+PASS  a message over the limit: answered
+PASS  a message over the limit: 10000 calls answered
+PASS  a message over the limit: at most 96 KiB more at 10000 calls than at 1000
+PASS  a message over the limit, streamed: answered
+PASS  a message over the limit, streamed: 10000 calls answered
+PASS  a message over the limit, streamed: at most 96 KiB more at 10000 calls than at 1000
+PASS  a malformed timeout: answered
+PASS  a malformed timeout: 10000 calls answered
+PASS  a malformed timeout: at most 96 KiB more at 10000 calls than at 1000
+PASS  a deadline passed on arrival: answered
+PASS  a deadline passed on arrival: 10000 calls answered
+PASS  a deadline passed on arrival: at most 96 KiB more at 10000 calls than at 1000
+PASS  a deadline passed before the reply: answered
+PASS  a deadline passed before the reply: 10000 calls answered
+PASS  a deadline passed before the reply: the program held them
+PASS  a deadline passed before the reply: at most 96 KiB more at 10000 calls than at 1000
+PASS  a deadline passed before the first message: answered
+PASS  a deadline passed before the first message: 10000 calls answered
+PASS  a deadline passed before the first message: the program held them
+PASS  a deadline passed before the first message: at most 96 KiB more at 10000 calls than at 1000
+PASS  a status: answered
+PASS  a status: 10000 calls answered
+PASS  a status: at most 96 KiB more at 10000 calls than at 1000
+PASS  a status with a message: answered
+PASS  a status with a message: 10000 calls answered
+PASS  a status with a message: at most 96 KiB more at 10000 calls than at 1000
+PASS  a status with a long, escaped message: answered
+PASS  a status with a long, escaped message: 10000 calls answered
+PASS  a status with a long, escaped message: at most 96 KiB more at 10000 calls than at 1000
+PASS  a status with a message after a reply: answered
+PASS  a status with a message after a reply: 10000 calls answered
+PASS  a status with a message after a reply: at most 96 KiB more at 10000 calls than at 1000
+PASS  a failure after a reply: answered
+PASS  a failure after a reply: 10000 calls answered
+PASS  a failure after a reply: at most 96 KiB more at 10000 calls than at 1000
+PASS  another content type: answered
+PASS  another content type: 10000 calls answered
+PASS  another content type: at most 96 KiB more at 10000 calls than at 1000
+PASS  another content type, streamed: answered
+PASS  another content type, streamed: 10000 calls answered
+PASS  another content type, streamed: at most 96 KiB more at 10000 calls than at 1000
+PASS  a deadline passed in a stream: answered
+PASS  a deadline passed in a stream: 10000 calls answered
+PASS  a deadline passed in a stream: the program held them
+PASS  a deadline passed in a stream: at most 96 KiB more at 10000 calls than at 1000
+PASS  a cancelled call: answered
+PASS  a cancelled call: 10000 calls answered
+PASS  a cancelled call: the program held them
+PASS  a cancelled call: at most 96 KiB more at 10000 calls than at 1000
+PASS  a cancelled stream: answered
+PASS  a cancelled stream: 10000 calls answered
+PASS  a cancelled stream: the program held them
+PASS  a cancelled stream: at most 96 KiB more at 10000 calls than at 1000
+grpc memory: 89 passed, 0 failed, 0 skipped

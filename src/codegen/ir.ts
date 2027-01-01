@@ -115,6 +115,13 @@ export class IRBlock {
     this.instructions = []
   }
 
+  /** Adds each of `instructions` to the end of the block. */
+  addAll(instructions: string[]): void {
+    for (const instr of instructions) {
+      this.instructions.push(instr)
+    }
+  }
+
   /**
    * Whether a terminator has been emitted. stage0's `src/` asks this with the regular
    * expression `^(ret|br|switch|unreachable)\b`; the language has no regular
@@ -221,6 +228,12 @@ export class IRFunction {
   nextTemp: i32
   /** Instructions hoisted into the entry block before everything else (allocas). */
   entryPrelude: string[]
+  /**
+   * Calls that run at the function's entry, after its allocas: the touches of
+   * the module storage it names (`src/features/module-storage/mirror.ts`). A
+   * list of its own because an alloca may join `entryPrelude` after one.
+   */
+  entryTouches: string[]
   /** How many times each block base name has been handed out (`if.then`, `if.then.1`, ...). */
   labelCounts: StringMap
   /** The same for alloca names (`x.addr`, `x.addr.1`, ...). */
@@ -272,6 +285,7 @@ export class IRFunction {
     this.blocks = [this.current]
     this.nextTemp = 0
     this.entryPrelude = []
+    this.entryTouches = []
     this.labelCounts = new StringMap()
     this.allocaCounts = new StringMap()
     this.attrGroup = ""
@@ -434,6 +448,13 @@ export class IRFunction {
     return slot
   }
 
+  /** Adds `text`, a call with no result, to the function's entry, once. */
+  addEntryTouch(text: string): void {
+    if (this.entryTouches.indexOf(text) < 0) {
+      this.entryTouches.push(text)
+    }
+  }
+
   currentBlock(): IRBlock {
     return this.current
   }
@@ -489,14 +510,11 @@ export class IRFunction {
         out.add("\n\n")
       }
       const block = this.blocks[i]
-      if (i === 0 && this.entryPrelude.length > 0) {
+      if (i === 0 && this.entryPrelude.length + this.entryTouches.length > 0) {
         const withPrelude = new IRBlock(block.label)
-        for (const instr of this.entryPrelude) {
-          withPrelude.instructions.push(instr)
-        }
-        for (const instr of block.instructions) {
-          withPrelude.instructions.push(instr)
-        }
+        withPrelude.addAll(this.entryPrelude)
+        withPrelude.addAll(this.entryTouches)
+        withPrelude.addAll(block.instructions)
         out.add(withPrelude.toText())
       } else {
         out.add(block.toText())
@@ -547,6 +565,11 @@ export class IRModule {
    * on a definition that has none. Empty leaves the module as it was.
    */
   definitionAttrs: string
+  /**
+   * Function attributes for the definitions given as text, `rawDefinitions`
+   * and those among `declarations`, which `definitionAttrs` does not reach.
+   */
+  rawAttrs: string
 
   constructor(sourceFileName: string) {
     this.sourceFileName = sourceFileName
@@ -563,6 +586,7 @@ export class IRModule {
     this.namedMetadata = []
     this.moduleFlags = []
     this.definitionAttrs = ""
+    this.rawAttrs = ""
   }
 
   /** Intern a metadata node and answer its reference (`!N`). */
@@ -689,10 +713,10 @@ export class IRModule {
       sections.push(this.globals.join("\n"))
     }
     if (this.declarations.length > 0) {
-      sections.push(this.declarations.join("\n"))
+      sections.push(withRawAttrs(this.declarations.join("\n"), this.rawAttrs))
     }
     if (this.rawDefinitions.length > 0) {
-      sections.push(this.rawDefinitions.join("\n\n"))
+      sections.push(withRawAttrs(this.rawDefinitions.join("\n\n"), this.rawAttrs))
     }
     if (this.functions.length > 0) {
       const bodies: string[] = []
@@ -727,6 +751,24 @@ export class IRModule {
     }
     return `${sections.join("\n\n")}\n`
   }
+}
+
+/** `text` with `attrs` on each `define` line that does not carry them already. */
+const withRawAttrs = (text: string, attrs: string): string => {
+  if (attrs.length === 0) {
+    return text
+  }
+  const parts: string[] = []
+  let start = 0
+  while (start < text.length) {
+    const newline = text.indexOf("\n", start)
+    const end = newline < 0 ? text.length : newline
+    const line = text.slice(start, end)
+    const definition = line.startsWith("define ") && line.endsWith(" {") && line.indexOf(attrs) < 0
+    parts.push(definition ? `${line.slice(0, line.length - 2)} ${attrs} {` : line)
+    start = end + 1
+  }
+  return parts.join("\n")
 }
 
 /**

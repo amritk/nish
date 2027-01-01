@@ -19,14 +19,15 @@
 // The lowerings are those of stage0's `src/codegen/emit/arrays.ts`: literals
 // and `new Array` allocate a header and a block (or two entry-block allocas
 // when the escape analysis proved the array does not outlive the function),
-// `a[i]` bounds-checks and indexes, and `indexOf` and `join` are emitted
-// inline rather than added to `runtime.c`, which has a budget.
+// `a[i]` bounds-checks and indexes, and `indexOf`, `includes` and `join` are
+// emitted inline rather than added to `runtime.c`, which has a budget.
 //
 // The bounds check is `icmp ult i64 %idx, %len` and a branch to a cold block
 // that calls `nish_panic_index` and never returns. Comparing *unsigned* makes a
 // negative index fail too.
 
 import { isSortInstance } from "../checker/arrays"
+import { Instantiation } from "../checker/program"
 import { ARRAY_HEADER_BYTES, HoistedHeader, isResizeCall } from "../analysis/attributes"
 import {
   NO_RECORD,
@@ -38,7 +39,7 @@ import {
   recordStoreType,
 } from "../analysis/bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "../checker/constants"
-import { crossesMemories, Emitter, LoopTarget } from "./emit"
+import { Emitter, LoopTarget } from "./emit"
 import { emitPanicTail, emitRangedStore } from "./builtins"
 import {
   emitFloatArithmetic,
@@ -50,16 +51,21 @@ import {
   isBitwiseAssignment,
 } from "./ops"
 import { cArrayField, isAssignmentOperator, isOptionalChain, isUncheckedAccess, unwrapParens } from "./util"
+import { accessSuffix, byteFieldPointer } from "./c-fields"
+import { placeAlign } from "../checker/c-layout"
 import { emitWalk } from "../features/collections/emit"
+import { declareMirror, elementTouched, storageNamed, touchElement } from "../features/module-storage/mirror"
 import { RootTraces, rootTable } from "../features/module-storage/root"
 import { emitChannelWalk } from "../features/parallel/emit"
 import { isAtomicArrayConstructor, isChannelReader, isGuardedAccess } from "../features/parallel/parallel"
 import { emitSliceCheck, emitStringWalk, guardKeep } from "./strings"
 import { NUMBER_MODE_I32 } from "../checker/context"
 import { internalErrorFor } from "../support/ice"
-import { IRBlock } from "./ir"
+import { IRBlock, paramValue } from "./ir"
+import { fillIsOverwritten } from "../analysis/fill-dead"
+import { isArrayModule } from "../checker/std-modules"
 import {
-  BYTES_WALK_COPY,
+  BytesWalk,
   bytesKernelOf,
   JSON_PUT_F64_KERNEL,
   JSON_PUT_STRING_KERNEL,
@@ -84,6 +90,8 @@ import {
   intBits,
   isFloat,
   isInteger,
+  isNarrowSigned,
+  isNumeric,
   isUnsigned,
   T_BOOL,
   T_F64,
@@ -376,7 +384,7 @@ const pathOf = (emitter: Emitter, expr: Node): ArrayPath => {
   if (below.root === null || !emitter.table.isStruct(below.type)) {
     return NO_PATH()
   }
-  const info = emitter.program.struct(emitter.table.nameOf(below.type))
+  const info = emitter.program.structByType(below.type)
   if (info === null) {
     return NO_PATH()
   }
@@ -422,6 +430,14 @@ const emitArrayBase = (emitter: Emitter, expr: Node): ArrayBase => {
   return new ArrayBase(emitter.emitExpression(expr), null)
 }
 
+/**
+ * `emitArrayBase` for a use that does not touch the whole of `storage`, the
+ * module storage `expr` names, or `null` for any other array: its `.length`,
+ * which is in the header, and an element the caller touches itself.
+ */
+const emitTouchedBase = (emitter: Emitter, expr: Node, storage: ConstInfo | null): ArrayBase =>
+  storage === null ? emitArrayBase(emitter, expr) : new ArrayBase(storageHeader(emitter, storage), null)
+
 // ---- Inline array fields ----------------------------------------------------------
 
 /**
@@ -445,7 +461,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
   if (!emitter.table.isStruct(receiver)) {
     return null
   }
-  const info = emitter.program.struct(emitter.table.nameOf(receiver))
+  const info = emitter.program.structByType(receiver)
   if (info === null) {
     return null
   }
@@ -455,7 +471,7 @@ const inlineField = (emitter: Emitter, expr: Node): FieldInfo | null => {
 
 /** The `%struct.<symbol>` a struct-typed expression points at. */
 const inlineOwnerOf = (emitter: Emitter, expr: Node): StructInfo => {
-  const info = emitter.program.struct(emitter.table.nameOf(emitter.table.stripNull(emitter.typeOf(expr))))
+  const info = emitter.program.structByType(emitter.table.stripNull(emitter.typeOf(expr)))
   if (info === null) {
     process.exit(internalErrorFor("emitter: an inline array field with no class", emitter.opts.json))
   }
@@ -1447,6 +1463,122 @@ const storeData = (emitter: Emitter, arr: string, data: string): void => {
 
 // ---- Construction -------------------------------------------------------------------
 
+/**
+ * Whether `instance` is `std/array.ts`'s `withCapacity`, whose one `[]` is
+ * given room for its second argument's count of elements or its first
+ * argument's length, the larger. Capacity is not a thing a program can read,
+ * so the source says `[]` and the copy loop after it, and only the number of
+ * times a later `push` moves the storage changes.
+ */
+const isWithCapacityInstance = (instance: Instantiation | null): boolean =>
+  isArrayInstance(instance, "withCapacity")
+
+/**
+ * Whether `instance` is an instance of `std/array.ts`'s top-level function
+ * `name`: the function itself, matched by its module and its own name, so a
+ * program's function of the same name is never taken for it.
+ */
+const isArrayInstance = (instance: Instantiation | null, name: string): boolean => {
+  if (instance === null) {
+    return false
+  }
+  const template = instance.template
+  return (
+    template !== null &&
+    template.owner === null &&
+    template.sourceName === name &&
+    isArrayModule(template.home.program.packageName, template.home.program.source.path)
+  )
+}
+
+/**
+ * `grow`'s `new Array<T>(k)`, where `k` is `n - xs.length` and above 0: the
+ * `k` zeroed slots go straight onto the end of `xs` and the array the source
+ * names is empty, so its copy loop runs no times. A `xs` too short for
+ * `len + k` moves once to a block of exactly that many slots, its `len`
+ * elements copied once, where the copy loop's pushes would double the block
+ * and copy them at every step. Only the new slots are filled. `k` is above 0
+ * and `len + k` is `n`, an `i32`, so neither the sum nor the byte counts
+ * overflow.
+ */
+const emitGrowInPlace = (emitter: Emitter, expr: Node, elem: i32, size: i32, k: string): string => {
+  const fn = emitter.fn
+  const xs = paramAt(emitter, 0)
+  const len = loadLength(emitter, xs)
+  const need = fn.emitValue(`add nsw i64 ${len}, ${k}`)
+  const cap = loadHeaderField(emitter, xs, 1, "i64")
+  const short = fn.emitValue(`icmp ult i64 ${cap}, ${need}`)
+  const move = fn.newBlock("grow.move")
+  const fill = fn.newBlock("grow.fill")
+  fn.emit(`br i1 ${short}, label %${move.label}, label %${fill.label}`)
+
+  fn.placeBlock(move)
+  const total = size === 1 ? need : fn.emitValue(`mul nuw nsw i64 ${need}, ${size}`)
+  const moved = fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${total})`)
+  const kept = size === 1 ? len : fn.emitValue(`mul nuw nsw i64 ${len}, ${size}`)
+  const old = loadHeaderField(emitter, xs, 2, "i8*")
+  emitter.declare(
+    `declare void @${MEMCPY}(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)`
+  )
+  fn.emit(`call void @${MEMCPY}(i8* ${moved}, i8* ${old}, i64 ${kept}, i1 false)${elementAccess(emitter)}`)
+  storeHeaderField(emitter, xs, 2, moved, "i8*")
+  storeHeaderField(emitter, xs, 1, need, "i64")
+  fn.emit(`br label %${fill.label}`)
+
+  fn.placeBlock(fill)
+  const tail = elementBytes(emitter, xs, elem, len)
+  const bytes = size === 1 ? k : fn.emitValue(`mul nuw nsw i64 ${k}, ${size}`)
+  emitter.declare(`declare void @${MEMSET}(i8* nocapture writeonly, i8, i64, i1 immarg)`)
+  fn.emit(`call void @${MEMSET}(i8* ${tail}, i8 0, i64 ${bytes}, i1 false)${elementAccess(emitter)}`)
+  storeHeaderField(emitter, xs, 0, need, "i64")
+  const arr = emitHeader(emitter, "0", expr)
+  storeData(emitter, arr, "null")
+  return arr
+}
+
+/**
+ * The IR value of the current function's parameter at `index`, by position,
+ * so `grow` and `withCapacity` may rename theirs: both take the array first
+ * and the count second.
+ */
+const paramAt = (emitter: Emitter, index: i32): string => {
+  const sig = emitter.currentSig
+  if (sig === null || index < 0 || index >= toI32(sig.paramNames.length)) {
+    process.exit(
+      internalErrorFor(`emitter: no parameter ${index} in a std/array.ts function`, emitter.opts.json)
+    )
+  }
+  return paramValue(sig.paramNames[index])
+}
+
+/**
+ * `withCapacity`'s storage: room for its count or its array's length,
+ * whichever is larger, elements, its
+ * `cap`, and nothing filled, since no slot at or past the length can be
+ * read before a `push` writes it. A room of 0 stays `null`, as `[]` is.
+ * The header's `len` is already 0.
+ */
+const emitReservedData = (emitter: Emitter, arr: string, elem: i32): string => {
+  const fn = emitter.fn
+  const asked = fn.emitValue(`sext i32 ${paramAt(emitter, 1)} to i64`)
+  const held = loadLength(emitter, paramAt(emitter, 0))
+  const more = fn.emitValue(`icmp sgt i64 ${asked}, ${held}`)
+  const room = fn.emitValue(`select i1 ${more}, i64 ${asked}, i64 ${held}`)
+  const none = fn.emitValue(`icmp eq i64 ${room}, 0`)
+  const size = elementSize(emitter, elem)
+  const bytes = size === 1 ? room : fn.emitValue(`mul nuw nsw i64 ${room}, ${size}`)
+  const alloc = fn.newBlock("reserve.alloc")
+  const done = fn.newBlock("reserve.done")
+  const from = fn.currentBlock().label
+  fn.emit(`br i1 ${none}, label %${done.label}, label %${alloc.label}`)
+  fn.placeBlock(alloc)
+  const raw = fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${bytes})`)
+  storeHeaderField(emitter, arr, 1, room, "i64")
+  fn.emit(`br label %${done.label}`)
+  fn.placeBlock(done)
+  return fn.emitValue(`phi i8* [ null, %${from} ], [ ${raw}, %${alloc.label} ]`)
+}
+
 /** `[a, b, c]`: elements are evaluated first (left to right), then stored into fresh storage. */
 export const emitArrayLiteral = (emitter: Emitter, expr: Node): string => {
   const elem = emitter.table.refOf(emitter.typeOf(expr))
@@ -1457,6 +1589,10 @@ export const emitArrayLiteral = (emitter: Emitter, expr: Node): string => {
   }
   const n = values.length
   const arr = emitHeader(emitter, `${n}`, expr)
+  if (n === 0 && !emitter.isStackSite(expr) && isWithCapacityInstance(emitter.program.activeInstance)) {
+    storeData(emitter, arr, emitReservedData(emitter, arr, elem))
+    return arr
+  }
   const data = n === 0 ? "null" : emitData(emitter, expr, elem, n, `${n * elementSize(emitter, elem)}`)
   storeData(emitter, arr, data)
   if (n > 0) {
@@ -1522,6 +1658,7 @@ export const newArrayLengthChecked = (
   return (
     isFloat(type) ||
     intBits(type) === 64 ||
+    isNarrowSigned(type) ||
     type === T_I32 ||
     (type === T_U32 && numberMode === NUMBER_MODE_I32)
   )
@@ -1591,6 +1728,12 @@ const emitNewArrayLength = (emitter: Emitter, expr: Node, size: i32): string => 
   return fn.emitValue(`fptosi double ${value} to i64`)
 }
 
+/** Whether the zero fill of `expr` is stored over before any read: number and boolean elements only. */
+const fillIsDead = (emitter: Emitter, expr: Node, elem: i32): boolean => {
+  const sig = emitter.currentSig
+  return sig !== null && (isNumeric(elem) || elem === T_BOOL) && fillIsOverwritten(sig.decl, expr)
+}
+
 /**
  * `new Array<T>(n)`: `n` zeroed elements, after the check
  * `newArrayLengthChecked` asks for, a negative `i32` `n` included
@@ -1602,6 +1745,9 @@ export const emitNewArray = (emitter: Emitter, expr: Node): string => {
   const elem = emitter.table.refOf(emitter.typeOf(expr))
   const size = elementSize(emitter, elem)
   const n = emitNewArrayLength(emitter, expr, size)
+  if (!emitter.isStackSite(expr) && isArrayInstance(emitter.program.activeInstance, "grow")) {
+    return emitGrowInPlace(emitter, expr, elem, size, n)
+  }
   const arr = emitHeader(emitter, n, expr)
   const bytes = size === 1 ? n : emitter.fn.emitValue(`mul i64 ${n}, ${size}`)
   // The slot's type spells the length out, so it has to come from the literal
@@ -1618,8 +1764,11 @@ export const emitNewArray = (emitter: Emitter, expr: Node): string => {
     ? emitLineData(emitter, bytes)
     : emitData(emitter, expr, elem, count, bytes)
   // `sortWith`'s scratch is copied over whole before it is read, and no
-  // optimizer pass drops a fill the copy loop then overwrites.
-  if (!isSortInstance(emitter.program.activeInstance)) {
+  // optimizer pass drops a fill the copy loop then overwrites. A counted loop
+  // right after the declaration that stores every slot does the same
+  // (`fillIsOverwritten`); an element that is a pointer or a struct keeps its
+  // fill, so no slot ever holds a stale reference.
+  if (!isSortInstance(emitter.program.activeInstance) && !fillIsDead(emitter, expr, elem)) {
     emitter.declare(`declare void @${MEMSET}(i8* nocapture writeonly, i8, i64, i1 immarg)`)
     const dataArg = emitter.opts.optimizeAttributes ? `i8* align 8 ${data}` : `i8* ${data}`
     // The zero fill is element traffic like any other store, and saying so keeps
@@ -1650,7 +1799,7 @@ const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   }
   const member = unwrapParens(receiver)
   const holder = emitter.table.stripNull(emitter.typeOf(member.children[0]))
-  const info = emitter.program.struct(emitter.table.nameOf(holder))
+  const info = emitter.program.structByType(holder)
   if (info === null) {
     process.exit(internalErrorFor(`emitter: no struct behind \`${member.text}\``, emitter.opts.json))
   }
@@ -1659,9 +1808,31 @@ const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   if (!emitter.program.nodeProvenIndex[site.id]) {
     emitRangeCheck(emitter, idx, `${field.cLength}`)
   }
+  if (info.byteBody) {
+    const elem = emitter.llvm(emitter.typeOf(site))
+    const first = byteFieldPointer(emitter, info, object, field)
+    return emitter.fn.emitValue(`getelementptr inbounds ${elem}, ${elem}* ${first}, i64 ${idx}`)
+  }
   const ty = `%struct.${info.symbol}`
   return emitter.fn.emitValue(
     `getelementptr inbounds ${ty}, ${ty}* ${object}, i32 0, i32 ${field.index}, i64 ${idx}`
+  )
+}
+
+/** The `, align N` of the element `site` of such a field (`accessSuffix`). */
+const cArrayElementAlign = (emitter: Emitter, site: Node, elem: i32): string => {
+  const member = unwrapParens(site.children[0])
+  const info = emitter.program.structByType(emitter.table.stripNull(emitter.typeOf(member.children[0])))
+  const field = cArrayField(emitter.program, emitter.table, site.children[0])
+  if (info === null || field === null) {
+    return emitter.alignSuffix(elem)
+  }
+  return accessSuffix(
+    emitter,
+    info,
+    field,
+    placeAlign(emitter.program, emitter.table, member.children[0], info),
+    elem
   )
 }
 
@@ -1670,12 +1841,14 @@ export const emitElementAccess = (emitter: Emitter, expr: Node): string => {
   const field = cArrayElementPointer(emitter, expr)
   if (field !== null) {
     const ty = emitter.llvm(elem)
-    return emitter.fn.emitValue(`load ${ty}, ${ty}* ${field}${emitter.alignSuffix(elem)}`)
+    return emitter.fn.emitValue(`load ${ty}, ${ty}* ${field}${cArrayElementAlign(emitter, expr, elem)}`)
   }
   emitter.declareType(ARRAY_TYPE)
-  const base = emitArrayBase(emitter, expr.children[0])
+  const touched = elementTouched(emitter, expr.children[0])
+  const base = emitTouchedBase(emitter, expr.children[0], touched)
   const idx = emitIndex(emitter, expr.children[1])
   emitBoundsCheck(emitter, base, idx, expr)
+  touchElement(emitter, touched, idx)
   return loadElement(emitter, base, elem, idx)
 }
 
@@ -1783,11 +1956,13 @@ export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
     return emitCArrayAssignment(emitter, expr, elem, field)
   }
   emitter.declareType(ARRAY_TYPE)
-  const base = emitArrayBase(emitter, target.children[0])
+  const touched = elementTouched(emitter, target.children[0])
+  const base = emitTouchedBase(emitter, target.children[0], touched)
   const idx = emitIndex(emitter, target.children[1])
   if (expr.text === "=") {
     const value = emitter.emitExpression(expr.children[1])
     emitBoundsCheck(emitter, base, idx, target)
+    touchElement(emitter, touched, idx)
     const at = elementPointer(emitter, base, elem, idx)
     if (
       emitter.table.stripNull(elem) === T_STRING &&
@@ -1804,6 +1979,7 @@ export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
   // happen once here, and the load and the store share the address. That is
   // what keeps `xs[next()] |= 1` to one call and one bounds check.
   emitBoundsCheck(emitter, base, idx, target)
+  touchElement(emitter, touched, idx)
   const slot = elementPointer(emitter, base, elem, idx)
   const old = loadSlot(emitter, slot, elem, valueSlotAccess(emitter, elem))
   let value = ""
@@ -1836,7 +2012,7 @@ export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
  */
 const emitCArrayAssignment = (emitter: Emitter, expr: Node, elem: i32, slot: string): string => {
   const ty = emitter.llvm(elem)
-  const align = emitter.alignSuffix(elem)
+  const align = cArrayElementAlign(emitter, expr.children[0], elem)
   if (expr.text === "=") {
     const value = emitter.emitExpression(expr.children[1])
     emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${slot}${align}`)
@@ -1978,7 +2154,7 @@ export const finishReceiver = (emitter: Emitter, receiver: StoreReceiver): void 
 /** `a.length`, in the `number` width the checker recorded. */
 export const emitArrayLength = (emitter: Emitter, expr: Node): string => {
   emitter.declareType(ARRAY_TYPE)
-  const base = emitArrayBase(emitter, expr.children[0])
+  const base = emitTouchedBase(emitter, expr.children[0], storageNamed(emitter, expr.children[0]))
   return emitNumberFromI64(emitter, baseLength(emitter, base), expr)
 }
 
@@ -1989,7 +2165,8 @@ const stringLength = (emitter: Emitter, str: string): string => {
 }
 
 /**
- * `===` for an element type: strings compare by content, floats with
+ * `===` for an element type: strings compare by content, and so do the two of
+ * a `string | null` once neither is `null`; floats compare with
  * `fcmp oeq` (so a `NaN` element is never found, as in JavaScript), and
  * everything else — integers, booleans, and the pointers of classes,
  * interfaces and arrays — with `icmp eq`.
@@ -1998,8 +2175,41 @@ const emitElementEquals = (emitter: Emitter, elem: i32, a: string, b: string): s
   if (elem === T_STRING) {
     return emitter.fn.emitValue(`call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${a}, i8* ${b})`)
   }
+  if (emitter.table.stripNull(elem) === T_STRING) {
+    return emitNullableStringEquals(emitter, a, b)
+  }
   const opcode = isFloat(elem) ? "fcmp oeq" : "icmp eq"
   return emitter.fn.emitValue(`${opcode} ${emitter.llvm(elem)} ${a}, ${b}`)
+}
+
+/**
+ * Whether two `string | null` values are the same text or both `null`.
+ * `nish_str_eq` reads both headers, so it is asked only once neither is `null`.
+ * Leaves the emitter in a new block.
+ */
+const emitNullableStringEquals = (emitter: Emitter, a: string, b: string): string => {
+  const fn = emitter.fn
+  const same = fn.emitValue(`icmp eq i8* ${a}, ${b}`)
+  const entry = fn.currentBlock()
+  const nullBlock = fn.newBlock("eq.null")
+  const textBlock = fn.newBlock("eq.text")
+  const endBlock = fn.newBlock("eq.end")
+  fn.emit(`br i1 ${same}, label %${endBlock.label}, label %${nullBlock.label}`)
+
+  fn.placeBlock(nullBlock)
+  const aNull = fn.emitValue(`icmp eq i8* ${a}, null`)
+  const bNull = fn.emitValue(`icmp eq i8* ${b}, null`)
+  const oneNull = fn.emitValue(`or i1 ${aNull}, ${bNull}`)
+  fn.emit(`br i1 ${oneNull}, label %${endBlock.label}, label %${textBlock.label}`)
+
+  fn.placeBlock(textBlock)
+  const text = fn.emitValue(`call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${a}, i8* ${b})`)
+  fn.emit(`br label %${endBlock.label}`)
+
+  fn.placeBlock(endBlock)
+  return fn.emitValue(
+    `phi i1 [ true, %${entry.label} ], [ false, %${nullBlock.label} ], [ ${text}, %${textBlock.label} ]`
+  )
 }
 
 /** `a.push(v)`: grow when full, store at `len`, and answer the new length. */
@@ -2090,14 +2300,22 @@ const emitPop = (emitter: Emitter, expr: Node, arr: string, elem: i32): string =
 }
 
 /**
- * `a.indexOf(v)`: the first index whose element is `=== v`, or -1. The scan is
- * emitted here rather than in `runtime.c`, which has a budget and would need
- * one search per element type anyway. The loop counts up to `len` and
- * terminates on its own, which is what keeps `willreturn` sound.
+ * `a.indexOf(v)`: the first index whose element is `=== v`, or -1, and
+ * `a.includes(v)`: whether there is one, by SameValueZero, so that a `NaN` is
+ * found where `indexOf` never finds it (`fcmp ueq` would not do: it also holds
+ * where only one side is `NaN`). The probe's own test for `NaN` is made once,
+ * before the loop.
+ *
+ * The scan is emitted here rather than in `runtime.c`, which has a budget and
+ * would need one search per element type anyway. The loop counts up to `len`
+ * and terminates on its own, which is what keeps `willreturn` sound.
  */
-const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
+const emitArraySearch = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
   const fn = emitter.fn
+  const includes = expr.children[0].text === "includes"
   const value = emitter.emitExpression(expr.children[1].children[0])
+  const probeNaN =
+    includes && isFloat(elem) ? fn.emitValue(`fcmp uno ${emitter.llvm(elem)} ${value}, ${value}`) : ""
   const len = loadLength(emitter, arr)
   const slot = fn.emitAlloca("idx.at", "i64", 8)
   fn.emit(`store i64 0, i64* ${slot}, align 8`)
@@ -2118,7 +2336,14 @@ const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32):
   // still asks what it always asked: is this the same object? Identity is now
   // "the same slot", which is the only identity a contiguous array has.
   const element = loadElement(emitter, new ArrayBase(arr, null), elem, at)
-  const hit = emitElementEquals(emitter, elem, element, value)
+  let hit = emitElementEquals(emitter, elem, element, value)
+  if (probeNaN !== "") {
+    const elementNaN = fn.emitValue(`fcmp uno ${emitter.llvm(elem)} ${element}, ${element}`)
+    const bothNaN = fn.emitValue(`and i1 ${elementNaN}, ${probeNaN}`)
+    hit = fn.emitValue(`or i1 ${hit}, ${bothNaN}`)
+  }
+  // The comparison may have opened blocks of its own.
+  const hitBlock = fn.currentBlock()
   fn.emit(`br i1 ${hit}, label %${endBlock.label}, label %${nextBlock.label}`)
 
   fn.placeBlock(nextBlock)
@@ -2130,7 +2355,10 @@ const emitArrayIndexOf = (emitter: Emitter, expr: Node, arr: string, elem: i32):
   fn.emit(`br label %${endBlock.label}`)
 
   fn.placeBlock(endBlock)
-  const found = fn.emitValue(`phi i64 [ ${at}, %${testBlock.label} ], [ -1, %${missBlock.label} ]`)
+  if (includes) {
+    return fn.emitValue(`phi i1 [ true, %${hitBlock.label} ], [ false, %${missBlock.label} ]`)
+  }
+  const found = fn.emitValue(`phi i64 [ ${at}, %${hitBlock.label} ], [ -1, %${missBlock.label} ]`)
   return emitNumberFromI64(emitter, found, expr)
 }
 
@@ -3016,8 +3244,8 @@ export const emitArrayMethodCall = (emitter: Emitter, expr: Node, receiver: i32)
   if (name === "pop") {
     return emitPop(emitter, expr, arr, elem)
   }
-  if (name === "indexOf") {
-    return emitArrayIndexOf(emitter, expr, arr, elem)
+  if (name === "indexOf" || name === "includes") {
+    return emitArraySearch(emitter, expr, arr, elem)
   }
   if (name === "set") {
     return emitSet(emitter, expr, arr, elem)
@@ -3111,9 +3339,9 @@ export const emitForOf = (emitter: Emitter, stmt: Node): void => {
  * `0 <= from <= to <= length`, and the kernel's `i64` answer lies in that
  * range, so truncating it to the walker's `i32` loses nothing.
  */
-export const emitBytesKernel = (emitter: Emitter, walk: i32, values: string[]): string => {
+export const emitBytesKernel = (emitter: Emitter, walk: BytesWalk, values: string[]): string => {
   const fn = emitter.fn
-  if (walk === BYTES_WALK_COPY) {
+  if (walk === BytesWalk.Copy) {
     const to = bytePointer(emitter, values[0], values[1])
     const from = bytePointer(emitter, values[2], values[3])
     const count = fn.emitValue(`sext i32 ${values[4]} to i64`)
@@ -3201,14 +3429,7 @@ export const storageGlobals = (emitter: Emitter, info: ConstInfo, traces: RootTr
   if (kept) {
     rootTable(emitter, traces, info, data)
   }
-  // WP59 S2: a two-memory build mirrors each block a page reads at the same
-  // offset of memory 1 (`docs/wp59-wasm-arena-memory.md` §5.3), and needs its
-  // size in bytes, which the `[N x %struct.P]` spelling does not say to
-  // `scripts/build.sh`. A comment: code generation drops it.
-  if (!info.root && emitter.panicSites !== null && crossesMemories()) {
-    const bytes = info.intValue * toI64(elementSize(emitter, info.storageElem))
-    emitter.declareGlobal(`; nish.mirror ${info.storageSymbol}.data ${bytes}`)
-  }
+  declareMirror(emitter, info)
   emitter.declareGlobal(
     `@${info.storageSymbol} = ${info.exported ? "" : "internal "}global ${ARRAY_STRUCT} { i64 ${info.intValue}, i64 ${info.intValue}, i8* bitcast (${data}* @${info.storageSymbol}.data to i8*) }, align 8`
   )
@@ -3268,8 +3489,11 @@ export const tableDeclaration = (emitter: Emitter, info: ConstInfo): void => {
   emitter.declareGlobal(`@${info.storageSymbol} = external constant ${ARRAY_STRUCT}, align 8`)
 }
 
-/** The storage another module declares, as this module reaches it: by its header. */
-export const storageDeclaration = (emitter: Emitter, info: ConstInfo): void => {
-  emitter.declareType(ARRAY_TYPE)
-  emitter.declareGlobal(`@${info.storageSymbol} = external global ${ARRAY_STRUCT}, align 8`)
+/** Module storage as a function reaches it: its header, declared where another module's. */
+export const storageHeader = (emitter: Emitter, info: ConstInfo): string => {
+  if (info.origin !== emitter.program.source) {
+    emitter.declareType(ARRAY_TYPE)
+    emitter.declareGlobal(`@${info.storageSymbol} = external global ${ARRAY_STRUCT}, align 8`)
+  }
+  return `@${info.storageSymbol}`
 }

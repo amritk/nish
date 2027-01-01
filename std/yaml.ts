@@ -47,7 +47,9 @@
  * it), and YAML 1.1's booleans (`yes`, `on`) are strings, as 1.2 says.
  */
 
-import { indexOfAny } from "nish/text"
+import { hexCodeValue } from "nish/atoms/hex"
+import { tryCopyBytes } from "nish/bytes"
+import { bitmask, eq, loadU8x16, or, splatU8x16, u8x16 } from "nish:simd"
 import { wrappingAdd, wrappingMul, wrappingSub } from "nish:unsafe"
 
 // ---- Node kinds, styles and types -------------------------------------------
@@ -166,6 +168,8 @@ export const YAML_ERR_UNSUPPORTED_YAML_VERSION: i32 = 27
 export const YAML_ERR_UNTERMINATED_FLOW: i32 = 28
 /** A quoted scalar with no closing quote. */
 export const YAML_ERR_UNTERMINATED_QUOTE: i32 = 29
+/** The aliases in map keys and the `%TAG` prefixes of a text spell out far more bytes than the text holds. */
+export const YAML_ERR_EXPANSION_LIMIT: i32 = 30
 
 /**
  * The name of a diagnostic code, for a message or a log line.
@@ -205,6 +209,7 @@ export const yamlErrorName = (code: i32): string => {
     "UNSUPPORTED_YAML_VERSION",
     "UNTERMINATED_FLOW",
     "UNTERMINATED_QUOTE",
+    "EXPANSION_LIMIT",
   ]
   return code >= 1 && code < toI32(names.length) ? names[code] : ""
 }
@@ -234,19 +239,16 @@ const YAML_LT: i32 = 60
 const YAML_GT: i32 = 62
 const YAML_QUESTION: i32 = 63
 const YAML_AT: i32 = 64
+const YAML_UPPER_N: i32 = 78
 const YAML_LBRACKET: i32 = 91
 const YAML_BACKSLASH: i32 = 92
 const YAML_RBRACKET: i32 = 93
 const YAML_BACKTICK: i32 = 96
+const YAML_LOWER_N: i32 = 110
 const YAML_LBRACE: i32 = 123
 const YAML_PIPE: i32 = 124
 const YAML_RBRACE: i32 = 125
-
-/** The byte sets the scanners hand `indexOfAny`. */
-const YAML_PLAIN_FLOW_STOPS: string = ":#,[]{}\n\r"
-const YAML_DOUBLE_STOPS: string = '"\\\n\r'
-const YAML_SINGLE_STOPS: string = "'\n\r"
-const YAML_BREAKS: string = "\n\r"
+const YAML_TILDE: i32 = 126
 
 /** The most bytes an implicit key may run before its `:` (YAML 1.2 §7.4.2). */
 const YAML_MAX_KEY_LENGTH: i32 = 1024
@@ -260,6 +262,14 @@ const YAML_MAX_DEPTH: i32 = 1000
 const YAML_MAX_BLOCK_INDENT: i32 = 268435455
 /** Past this many pairs a map's duplicate check hashes instead of comparing every pair with every other. */
 const YAML_PAIRWISE_KEYS: i32 = 16
+/** The most keys a key set handed back to the pool may hold and keep its table: clearing one costs its capacity. */
+const YAML_POOLED_KEYS: i32 = 64
+/** What `YamlParser.expansionLeft` starts at for an empty text, and what each byte of text adds to it. */
+const YAML_EXPANSION_BASE: i32 = 4194304
+const YAML_EXPANSION_PER_BYTE: i32 = 16
+/** A text this long or longer gets the largest `expansionLeft` there is, where the sum would pass an `i32`. */
+const YAML_EXPANSION_LONG_TEXT: i32 = 67108864
+const YAML_EXPANSION_MOST: i32 = 2147483647
 /** No node, no slot, no offset: what every lookup answers outside its array. */
 const YAML_NONE: i32 = -1
 /** What `type` holds for a scalar it has not resolved yet. */
@@ -317,6 +327,11 @@ export class YamlOptions {
 export class YamlStream {
   /** The text the stream was parsed from; every offset is into it. */
   source: string
+  /**
+   * The bytes of `source`, which a vector load can read and a string's cannot.
+   * @internal Used by `yamlDecode` and `YamlParser`.
+   */
+  bytes: u8[]
   /** Per node: the first byte of its source, and one past its last. */
   private starts: i32[]
   private ends: i32[]
@@ -362,8 +377,6 @@ export class YamlStream {
   propStarts: i32[]
   /** @internal Used by `YamlParser`. */
   propEnds: i32[]
-  /** @internal Used by `YamlParser`. */
-  propEntries: i32[]
   /**
    * Per property slot: the resolved tag, with `tag:yaml.org,2002:` stripped, or `""`.
    * @internal Used by `YamlParser`.
@@ -459,6 +472,7 @@ export class YamlStream {
    */
   constructor(text: string) {
     this.source = text
+    this.bytes = bytesOf(text)
     const room: i32 = toI32(text.length) / 8 + 16
     this.cap = room
     this.starts = new Array<i32>(room)
@@ -477,7 +491,6 @@ export class YamlStream {
     this.propTagEnds = []
     this.propStarts = []
     this.propEnds = []
-    this.propEntries = []
     this.propTags = []
     this.diagCodes = []
     this.diagStarts = []
@@ -946,8 +959,7 @@ export class YamlStream {
     yamlPut(this.starts, n, start)
     yamlPut(this.ends, n, end)
     yamlPut(this.firsts, n, -1)
-    yamlPut(this.counts, n, 0)
-    yamlPut(this.extras, n, 0)
+    // Its count and extras are still the zeros every array starts and grows with.
     yamlPut(this.props, n, -1)
     yamlPutU8(this.kinds, n, kind)
     yamlPutU8(this.styles, n, style)
@@ -1029,7 +1041,6 @@ export class YamlStream {
     this.propTagEnds.push(YAML_NONE)
     this.propStarts.push(YAML_NONE)
     this.propEnds.push(YAML_NONE)
-    this.propEntries.push(YAML_NONE)
     this.propTags.push("")
     return slot
   }
@@ -1203,19 +1214,6 @@ const yamlIsFlowIndicator = (code: i32): boolean =>
   code === YAML_LBRACE ||
   code === YAML_RBRACE
 const yamlIsDigit = (code: i32): boolean => code >= YAML_ZERO && code <= YAML_NINE
-const yamlHexValue = (code: i32): i32 => {
-  const zero: i32 = 48
-  if (code >= zero && code <= 57) {
-    return code - zero
-  }
-  if (code >= 97 && code <= 102) {
-    return code - 87
-  }
-  if (code >= 65 && code <= 70) {
-    return code - 55
-  }
-  return -1
-}
 
 /** Past `text[i]`, a break: one byte, or two for CR LF; past the text's last byte, its end. */
 const yamlAfterBreak = (text: string, i: i32): i32 => {
@@ -1226,21 +1224,169 @@ const yamlAfterBreak = (text: string, i: i32): i32 => {
   return yamlByte(text, i) === YAML_CR && yamlByte(text, i + 1) === YAML_LF ? i + 2 : i + 1
 }
 
-/**
- * The first break in `text[from, to)`, or `to`. Short of the end of the text
- * the search reads only `[from, to)`, so a caller testing a short range on a
- * long line pays for the range, not the line.
- */
-const yamlLineEnd = (text: string, from: i32, to: i32): i32 => {
-  if (to < toI32(text.length)) {
-    let i: i32 = from
-    while (i < to && !yamlIsBreak(yamlByte(text, i))) {
-      i += 1
-    }
-    return i
+// ---- Vector scans ----------------------------------------------------------------
+//
+// Each reads 16 bytes at a time while 16 are left in the text, then one at a
+// time. The test that 16 are left is written in each loop's condition because
+// it is what proves the load, so a scan holds no bounds check that can fail.
+
+/** The bytes of `text`. */
+const bytesOf = (text: string): u8[] => {
+  const bytes: u8[] = new Array<u8>(toI32(text.length))
+  for (let i: i32 = 0; i < toI32(bytes.length) && i < toI32(text.length); i += 1) {
+    bytes[i] = toU8(toI32(text.charCodeAt(i)))
   }
-  const at: i32 = indexOfAny(text, YAML_BREAKS, from)
-  return at < 0 || at > to ? to : at
+  return bytes
+}
+
+/** The byte of `b` at `i`, or `-1` outside it. */
+const byteOf = (b: u8[], i: i32): i32 => (i >= 0 && i < toI32(b.length) ? toI32(b[i]) : -1)
+
+/** How many bytes `[from, to)` holds: 0 when it is empty, reversed or starts outside the text. */
+const distance = (from: i32, to: i32): i32 => (from >= 0 && to > from ? to - from : 0)
+
+/** Past the spaces at `from`: the first other byte, or the end; `from` itself when it is outside `b`. */
+const skipSpaces = (b: u8[], from: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(b.length) - 16) {
+    const others: i32 = 65535 ^ bitmask(eq(loadU8x16(b, i), splatU8x16(toU8(YAML_SPACE))))
+    if (others !== 0) {
+      return i + (Math.ctz32(others) & 15)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < toI32(b.length) && toI32(b[i]) === YAML_SPACE) {
+    i += 1
+  }
+  return i
+}
+
+/** The first break in `b[from, to)`, or `to`. */
+const breakAt = (b: u8[], from: i32, to: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i < to && i <= toI32(b.length) - 16) {
+    const x: u8x16 = loadU8x16(b, i)
+    const breaks: i32 = bitmask(or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))))
+    if (breaks !== 0) {
+      const at: i32 = i + (Math.ctz32(breaks) & 15)
+      return at < to ? at : to
+    }
+    i += 16
+  }
+  while (i >= 0 && i < to && i < toI32(b.length)) {
+    if (yamlIsBreak(toI32(b[i]))) {
+      return i
+    }
+    i += 1
+  }
+  return to
+}
+
+/**
+ * Whether the byte at `at`, one of a break, `:` and `#`, ends the text of a
+ * block-context line that starts at `start`: a `:` before a blank or a break,
+ * a `#` after a blank.
+ */
+const endsPlain = (b: u8[], at: i32, start: i32): boolean => {
+  const c: i32 = byteOf(b, at)
+  if (c === YAML_COLON) {
+    return at < toI32(b.length) && yamlIsWs(byteOf(b, at + 1))
+  }
+  return c !== YAML_HASH || (at > start && at > 0 && yamlIsBlank(byteOf(b, at - 1)))
+}
+
+/**
+ * Where the text of the block-context line that starts at `start` stops, read
+ * from `from`: at its break, a `:` that ends a key, the `#` of a comment, or
+ * the end of the text.
+ */
+const plainStop = (b: u8[], from: i32, start: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(b.length) - 16) {
+    const x: u8x16 = loadU8x16(b, i)
+    let stops: i32 = bitmask(
+      or(
+        or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))),
+        or(eq(x, splatU8x16(toU8(YAML_COLON))), eq(x, splatU8x16(toU8(YAML_HASH))))
+      )
+    )
+    while (stops > 0) {
+      const at: i32 = i + (Math.ctz32(stops) & 15)
+      if (endsPlain(b, at, start)) {
+        return at
+      }
+      stops = stops & (stops - 1)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < toI32(b.length)) {
+    const c: i32 = toI32(b[i])
+    if ((yamlIsBreak(c) || c === YAML_COLON || c === YAML_HASH) && endsPlain(b, i, start)) {
+      return i
+    }
+    i += 1
+  }
+  return i
+}
+
+/** The first `quote`, `other` or break in `b` from `from`, or its end. */
+const quoteStop = (b: u8[], from: i32, quote: i32, other: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(b.length) - 16) {
+    const x: u8x16 = loadU8x16(b, i)
+    const stops: i32 = bitmask(
+      or(
+        or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))),
+        or(eq(x, splatU8x16(toU8(quote))), eq(x, splatU8x16(toU8(other))))
+      )
+    )
+    if (stops !== 0) {
+      return i + (Math.ctz32(stops) & 15)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < toI32(b.length)) {
+    const c: i32 = toI32(b[i])
+    if (c === quote || c === other || yamlIsBreak(c)) {
+      return i
+    }
+    i += 1
+  }
+  return i
+}
+
+/** The first `:`, `#`, flow indicator or break in `b` from `from`, or its end. */
+const flowStop = (b: u8[], from: i32): i32 => {
+  let i: i32 = from
+  while (i >= 0 && i <= toI32(b.length) - 16) {
+    const x: u8x16 = loadU8x16(b, i)
+    // Bit 5 is all that tells `[` from `{` and `]` from `}`, and no other byte folds onto them.
+    const folded: u8x16 = or(x, splatU8x16(toU8(YAML_SPACE)))
+    const stops: i32 = bitmask(
+      or(
+        or(
+          or(eq(x, splatU8x16(toU8(YAML_LF))), eq(x, splatU8x16(toU8(YAML_CR)))),
+          or(eq(x, splatU8x16(toU8(YAML_COLON))), eq(x, splatU8x16(toU8(YAML_HASH))))
+        ),
+        or(
+          eq(x, splatU8x16(toU8(YAML_COMMA))),
+          or(eq(folded, splatU8x16(toU8(YAML_LBRACE))), eq(folded, splatU8x16(toU8(YAML_RBRACE))))
+        )
+      )
+    )
+    if (stops !== 0) {
+      return i + (Math.ctz32(stops) & 15)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < toI32(b.length)) {
+    const c: i32 = toI32(b[i])
+    if (yamlIsBreak(c) || c === YAML_COLON || c === YAML_HASH || yamlIsFlowIndicator(c)) {
+      return i
+    }
+    i += 1
+  }
+  return i
 }
 
 // ---- Decoding ------------------------------------------------------------------
@@ -1287,7 +1433,7 @@ class YamlBuffer {
 
   /**
    * Appends `count` copies of `code`.
-   * @internal Called by `yamlDecodeFlow` and `yamlDecodeBlock`.
+   * @internal Called by `yamlDecodeFlow`, `yamlDecodeBlock` and `YamlFlowWriter`.
    */
   repeat(code: i32, count: i32): void {
     let i: i32 = 0
@@ -1299,7 +1445,7 @@ class YamlBuffer {
 
   /**
    * Appends `text[from, to)`.
-   * @internal Called by `yamlDecodeFlow` and `yamlDecodeBlock`.
+   * @internal Called by `yamlDecodeFlow`, `yamlDecodeBlock` and `YamlFlowWriter`.
    */
   copy(text: string, from: i32, to: i32): void {
     let i: i32 = from
@@ -1307,6 +1453,24 @@ class YamlBuffer {
       this.push(yamlByte(text, i))
       i += 1
     }
+  }
+
+  /**
+   * Appends `text[from, to)`, whose bytes are `bytes[from, to)`, in one copy
+   * when the buffer has the room for it.
+   * @internal Called by `yamlDecodeBlock`.
+   */
+  copyLine(text: string, bytes: u8[], from: i32, to: i32): void {
+    const count: i32 = this.count
+    const size: i32 = distance(from, to)
+    if (size > 0 && count >= 0) {
+      if (size <= toI32(this.bytes.length) - count && tryCopyBytes(this.bytes, count, bytes, from, size)) {
+        // The buffer holds both, so the sum fits an `i32`.
+        this.count = toI32(toI64(count) + toI64(size))
+        return
+      }
+    }
+    this.copy(text, from, to)
   }
 
   /**
@@ -1358,7 +1522,7 @@ class YamlBuffer {
 
   /**
    * The bytes as a string.
-   * @internal Called by `yamlDecodeFlow` and `yamlDecodeBlock`.
+   * @internal Called by `yamlDecodeFlow`, `yamlDecodeBlock` and `YamlFlowWriter`.
    */
   text(): string {
     const bytes: u8[] = this.bytes
@@ -1381,7 +1545,10 @@ const yamlDecode = (stream: YamlStream, n: i32): string => {
     return ""
   }
   if (style === YAML_LITERAL || style === YAML_FOLDED) {
-    return yamlDecodeBlock(stream.source, from, to, yamlAt(stream.extras, n), style === YAML_FOLDED)
+    return yamlDecodeBlock(stream, from, to, yamlAt(stream.extras, n), style === YAML_FOLDED)
+  }
+  if (yamlAt(stream.extras, n) === YAML_VERBATIM) {
+    return stream.source.substring(from, to)
   }
   return yamlDecodeFlow(stream.source, from, to, style)
 }
@@ -1408,7 +1575,7 @@ const yamlDecodeFlow = (text: string, from: i32, to: i32, style: i32): string =>
   if (i >= to) {
     return text.substring(from, to)
   }
-  const out: YamlBuffer = new YamlBuffer(from >= 0 && to > from ? to - from : 0)
+  const out: YamlBuffer = new YamlBuffer(distance(from, to))
   out.copy(text, from, i)
   // Blanks the source spelled as escapes are content, and a fold never trims them.
   let floor: i32 = 0
@@ -1489,7 +1656,7 @@ const yamlLowSurrogateAt = (text: string, at: i32, to: i32): i32 => {
     if (j >= to) {
       return -1
     }
-    const v: i32 = yamlHexValue(yamlByte(text, j))
+    const v: i32 = hexCodeValue(yamlByte(text, j))
     if (v < 0) {
       return -1
     }
@@ -1527,7 +1694,7 @@ const yamlDecodeEscape = (text: string, at: i32, to: i32, out: YamlBuffer): i32 
     let cp: i32 = 0
     let k: i32 = 0
     while (k < digits && j < to) {
-      const v: i32 = yamlHexValue(yamlByte(text, j))
+      const v: i32 = hexCodeValue(yamlByte(text, j))
       if (v < 0 || cp > 0x10ffff) {
         break
       }
@@ -1616,34 +1783,32 @@ const yamlEscapeValue = (e: i32): i32 => {
  * A block scalar's lines decoded: the content indent dropped from each, a
  * folded scalar's lines joined, and the trailing breaks chomped.
  */
-const yamlDecodeBlock = (text: string, from: i32, to: i32, extras: i32, folded: boolean): string => {
+const yamlDecodeBlock = (stream: YamlStream, from: i32, to: i32, extras: i32, folded: boolean): string => {
+  const { source: text, bytes } = stream
   const indent: i32 = (extras >> 3) - 1
   const explicit: boolean = (extras & 4) !== 0
   const chomp: i32 = extras & 3
-  const out: YamlBuffer = new YamlBuffer(from >= 0 && to > from ? to - from : 0)
+  const out: YamlBuffer = new YamlBuffer(distance(from, to))
   let i: i32 = from
   let seenContent: boolean = false
   let previousMore: boolean = false
   // Breaks since the last content line's text, its own included.
   let pending: i32 = 0
   while (i < to) {
-    let j: i32 = i
-    let column: i32 = 0
-    while (j < to && column < indent && yamlByte(text, j) === YAML_SPACE) {
-      j += 1
-      column += 1
-    }
-    const e: i32 = yamlLineEnd(text, j, to)
+    const past: i32 = skipSpaces(bytes, i)
+    const spaces: i32 = past < to ? past : to
+    const width: i32 = distance(i, spaces)
+    const short: boolean = width < indent
+    // The spaces past the indent are content, so the line's text starts at the first of them.
+    const extra: i32 = indent > 0 ? distance(indent, width) : width
+    const j: i32 = short ? spaces : distance(extra, spaces)
+    const e: i32 = breakAt(bytes, spaces, to)
     const hasBreak: boolean = e < to
     let empty: boolean = j === e
-    if (!empty && (column < indent || (!seenContent && !explicit))) {
+    if (!empty && (short || (!seenContent && !explicit))) {
       // Short of the indent, or before the indent was found: empty when only
       // spaces, as the scanner counts it; a tab makes the first content line.
-      let k: i32 = j
-      while (k < e && yamlByte(text, k) === YAML_SPACE) {
-        k += 1
-      }
-      empty = k === e
+      empty = spaces === e
     }
     if (empty) {
       // Each break counted is a byte of `[from, to)`, so `pending` stays below
@@ -1664,7 +1829,7 @@ const yamlDecodeBlock = (text: string, from: i32, to: i32, extras: i32, folded: 
       } else {
         out.repeat(YAML_LF, pending)
       }
-      out.copy(text, j, e)
+      out.copyLine(text, bytes, j, e)
       seenContent = true
       previousMore = more
       pending = hasBreak ? 1 : 0
@@ -1791,7 +1956,7 @@ const yamlIntBase = (text: string, from: i32, to: i32): i32 => {
     return 0
   }
   while (i < to) {
-    const v: i32 = yamlHexValue(yamlByte(text, i))
+    const v: i32 = hexCodeValue(yamlByte(text, i))
     if (v < 0 || v >= base) {
       return 0
     }
@@ -1881,7 +2046,7 @@ const yamlParseInt = (text: string, from: i32, to: i32): i64 => {
   }
   const wide: i64 = toI64(base)
   while (i < to) {
-    value = wrappingAdd(wrappingMul(value, wide), toI64(yamlHexValue(yamlByte(text, i))))
+    value = wrappingAdd(wrappingMul(value, wide), toI64(hexCodeValue(yamlByte(text, i))))
     i += 1
   }
   return sign === YAML_DASH ? wrappingSub(toI64(0), value) : value
@@ -1931,7 +2096,7 @@ const yamlIsHandleChar = (code: i32): boolean =>
   yamlIsDigit(code) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === YAML_DASH
 
 /** The bytes of a UTF-8 character that starts with `lead`. */
-const yamlCharWidth = (lead: i32): i32 => {
+const leadCharWidth = (lead: i32): i32 => {
   if (lead >= 240) {
     return 4
   }
@@ -1977,20 +2142,22 @@ class YamlParser {
   /** @internal Used by `parseYamlWith`. */
   stream: YamlStream
   private text: string
-  /** The anchors defined so far in this document: each name's range and its node, searched from the end. */
-  private anchorStarts: i32[]
-  private anchorEnds: i32[]
-  private anchorNodes: i32[]
-  /** The anchors whose node is still being read, so an alias to one is recursive. */
-  private pendingStarts: i32[]
-  private pendingEnds: i32[]
-  /** The `%TAG` handles this document declared, and their prefixes. */
-  private handleNames: string[]
-  private handlePrefixes: string[]
+  /** The bytes of `text`, for the vector scans. */
+  private bytes: u8[]
+  /** The start of the last line `lineStop` read, and where its text stopped. */
+  private stopFrom: i32 = -1
+  private stopAt: i32 = -1
+  /**
+   * The latest node each anchor name of this document was given to, or
+   * `YAML_NONE` while its first is still being read, so an alias to it is recursive.
+   */
+  private anchors: Map<string, i32>
+  /** The latest prefix each `%TAG` handle of this document was declared with. */
+  private tagPrefixes: Map<string, string>
   /** The children of every collection still open, innermost last. */
   private scratch: i32[]
-  /** Hash sets for the duplicate check of maps past YAML_PAIRWISE_KEYS pairs, reused as maps nest and end. */
-  private keySets: YamlKeySet[]
+  /** The key sets `trackKey` hands out, reused as maps nest and end. */
+  private keySets: Set<string>[]
   /**
    * Per sequence node an alias merge has named: `0` not yet checked, `1`
    * every item merges a map, `2` one does not, so a shared sequence is read once.
@@ -1999,18 +2166,20 @@ class YamlParser {
   private pos: i32 = 0
   private len: i32 = 0
   private depth: i32 = 0
-  /** Whether `DEPTH_LIMIT` cut the text short, so the collections it left open are not reported. */
-  private depthHit: boolean = false
   private maxDepth: i32 = 1000
   private doc: i32 = 0
   /** The indent a flow collection's continuation lines must pass. */
   private flowIndent: i32 = -1
   private tabReportedAt: i32 = -1
   private commentWatermark: i32 = 0
-  private anchorTop: i32 = 0
-  private pendingTop: i32 = 0
   private scratchTop: i32 = 0
   private keySetTop: i32 = 0
+  /**
+   * How many more bytes the aliases in map keys and the `%TAG` prefixes may
+   * spell out, over the whole stream. The text names those bytes once and can
+   * use them on every line, so nothing else bounds them by its length.
+   */
+  private expansionLeft: i32 = 0
   /** The last error's range, so one mistake is not reported twice. */
   private lastErrStart: i32 = -1
   private lastErrEnd: i32 = -1
@@ -2019,6 +2188,10 @@ class YamlParser {
   private lineContent: i32 = 0
   /** Where the current document's `---` is, or `-1` when it has none. */
   private markerAt: i32 = -1
+  /** Whether `DEPTH_LIMIT` cut the text short, so the collections it left open are not reported. */
+  private depthHit: boolean = false
+  /** Whether the current document already has its `EXPANSION_LIMIT`. */
+  private expansionReported: boolean = false
   private flowIndentReported: boolean = false
   private uniqueKeys: boolean = true
   private keepComments: boolean = false
@@ -2033,17 +2206,18 @@ class YamlParser {
   constructor(text: string, options: YamlOptions) {
     this.stream = new YamlStream(text)
     this.text = text
-    this.anchorStarts = []
-    this.anchorEnds = []
-    this.anchorNodes = []
-    this.pendingStarts = []
-    this.pendingEnds = []
-    this.handleNames = []
-    this.handlePrefixes = []
+    this.bytes = this.stream.bytes
+    this.anchors = new Map<string, i32>()
+    this.tagPrefixes = new Map<string, string>()
     this.scratch = []
     this.keySets = []
     this.mergeVerdicts = []
-    this.len = toI32(text.length)
+    const length: i32 = toI32(text.length)
+    this.len = length
+    this.expansionLeft =
+      length < YAML_EXPANSION_LONG_TEXT
+        ? YAML_EXPANSION_BASE + length * YAML_EXPANSION_PER_BYTE
+        : YAML_EXPANSION_MOST
     this.maxDepth = options.maxDepth
     this.uniqueKeys = options.uniqueKeys
     this.stream.merge = options.merge
@@ -2064,6 +2238,26 @@ class YamlParser {
   /** Records a warning over `[start, end)`. */
   private warn(code: i32, message: string, start: i32, end: i32): void {
     this.stream.report(code, true, message, start, end, this.doc)
+  }
+
+  /**
+   * Reports, once per document, that the node or tag at `[start, end)` needs
+   * more than `expansionLeft`, and leaves none, so that whatever expands next
+   * is refused before any work.
+   */
+  private refuseExpansion(start: i32, end: i32): void {
+    this.expansionLeft = 0
+    // A key that was not spelled out was not compared either.
+    this.stream.uniqueKeys = false
+    if (!this.expansionReported) {
+      this.expansionReported = true
+      this.error(
+        YAML_ERR_EXPANSION_LIMIT,
+        "The aliases in map keys and the %TAG prefixes expand to too much text",
+        start,
+        end
+      )
+    }
   }
 
   /** The byte at `i`, or `-1` outside the text. */
@@ -2088,12 +2282,12 @@ class YamlParser {
 
   /** Whether `[from, to)` holds a line break. */
   private crossesLine(from: i32, to: i32): boolean {
-    return from < to && yamlLineEnd(this.text, from, to) < to
+    return from < to && breakAt(this.bytes, from, to) < to
   }
 
   /** The start of the line after the one `from` is on, or the end of the text. */
   private nextLineStart(from: i32): i32 {
-    const e: i32 = yamlLineEnd(this.text, from, this.len)
+    const e: i32 = breakAt(this.bytes, from, this.len)
     return e >= this.len ? this.len : yamlAfterBreak(this.text, e)
   }
 
@@ -2185,10 +2379,7 @@ class YamlParser {
     let p: i32 = this.pos
     // A negative `p` reads -1, which ends the scan as the end of the text does.
     while (p >= 0 && p < this.len) {
-      let i: i32 = p
-      while (i < this.len && this.at(i) === YAML_SPACE) {
-        i += 1
-      }
+      const i: i32 = skipSpaces(this.bytes, p)
       const c: i32 = this.at(i)
       if (c < 0) {
         break
@@ -2213,14 +2404,14 @@ class YamlParser {
           p = this.nextLineStart(j)
           continue
         }
-        if (i - p < minIndent && this.tabReportedAt !== p) {
+        if (distance(p, i) < minIndent && this.tabReportedAt !== p) {
           this.error(YAML_ERR_TAB_INDENT, "Tabs cannot be used for indentation", i, j)
           this.tabReportedAt = p
         }
-        this.setLine(p, j - p, j)
+        this.setLine(p, distance(p, j), j)
         return
       }
-      this.setLine(p, i - p, i)
+      this.setLine(p, distance(p, i), i)
       return
     }
     this.pos = this.len
@@ -2248,10 +2439,7 @@ class YamlParser {
 
   /** Steps past the spaces after an indicator, reporting a tab that indents a compact node. */
   private skipIndicatorSeparation(): void {
-    let p: i32 = this.pos
-    while (p < this.len && this.at(p) === YAML_SPACE) {
-      p += 1
-    }
+    const p: i32 = skipSpaces(this.bytes, this.pos)
     this.pos = p
     if (this.at(p) !== YAML_TAB) {
       return
@@ -2276,7 +2464,7 @@ class YamlParser {
     if (!this.keepComments || hash < this.commentWatermark) {
       return
     }
-    const end: i32 = yamlLineEnd(this.text, hash, this.len)
+    const end: i32 = breakAt(this.bytes, hash, this.len)
     this.commentWatermark = end
     this.stream.commentStarts.push(hash)
     this.stream.commentEnds.push(end)
@@ -2419,14 +2607,17 @@ class YamlParser {
     }
     const handle: string = this.text.substring(start, handleEnd)
     const suffix: string = this.text.substring(handleEnd, end)
-    const prefixes: string[] = this.handlePrefixes
-    let i: i32 = toI32(this.handleNames.length) - 1
-    while (i >= 0) {
-      // The two lists grow together, so the prefix is always there.
-      if (this.handleNames[i] === handle && i < toI32(prefixes.length)) {
-        return yamlShortenTag(prefixes[i] + suffix)
+    const prefix: string | undefined = this.tagPrefixes.get(handle)
+    if (prefix !== undefined) {
+      const spelled: i32 = toI32(prefix.length)
+      const left: i32 = this.expansionLeft
+      // Neither is ever below 0: the tests are what prove the subtraction.
+      if (spelled < 0 || left < 0 || spelled > left) {
+        this.refuseExpansion(start, end)
+        return written
       }
-      i -= 1
+      this.expansionLeft = left - spelled
+      return yamlShortenTag(prefix + suffix)
     }
     if (handle === "!!") {
       return suffix
@@ -2534,13 +2725,12 @@ class YamlParser {
       yamlPut(this.stream.propEnds, slot, end)
       this.pos = end
     }
-    if (slot >= 0 && yamlAt(this.stream.propAnchorStarts, slot) >= 0) {
-      yamlStackPush(this.pendingEnds, this.pendingTop, yamlAt(this.stream.propAnchorEnds, slot))
-      this.pendingTop = yamlStackPush(
-        this.pendingStarts,
-        this.pendingTop,
-        yamlAt(this.stream.propAnchorStarts, slot)
-      )
+    const anchorFrom: i32 = slot >= 0 ? yamlAt(this.stream.propAnchorStarts, slot) : YAML_NONE
+    if (anchorFrom >= 0) {
+      const name: string = this.text.substring(anchorFrom, yamlAt(this.stream.propAnchorEnds, slot))
+      if (!this.anchors.has(name)) {
+        this.anchors.set(name, YAML_NONE)
+      }
     }
     return slot
   }
@@ -2561,44 +2751,9 @@ class YamlParser {
     }
   }
 
-  /** The entry of the anchor named `[from, to)` among those defined so far, or `-1`. */
-  private findAnchor(from: i32, to: i32): i32 {
-    let i: i32 = this.anchorTop
-    while (i > 0) {
-      i -= 1
-      if (yamlSameBytes(this.text, yamlAt(this.anchorStarts, i), yamlAt(this.anchorEnds, i), from, to)) {
-        return i
-      }
-    }
-    return -1
-  }
-
-  /** Defines the anchor `[from, to)` as naming `node`, and ends it being pending. */
-  private defineAnchor(from: i32, to: i32, node: i32, slot: i32): void {
-    yamlStackPush(this.anchorStarts, this.anchorTop, from)
-    yamlStackPush(this.anchorEnds, this.anchorTop, to)
-    yamlPut(this.stream.propEntries, slot, this.anchorTop)
-    this.anchorTop = yamlStackPush(this.anchorNodes, this.anchorTop, node)
-    const top: i32 = this.pendingTop
-    let i: i32 = top
-    while (i > 0) {
-      i -= 1
-      if (yamlSameBytes(this.text, yamlAt(this.pendingStarts, i), yamlAt(this.pendingEnds, i), from, to)) {
-        // Close the gap: what was pending after it moves down one.
-        let gap: i32 = i
-        while (gap < top) {
-          const j: i32 = gap + 1
-          if (j >= top) {
-            break
-          }
-          yamlPut(this.pendingStarts, gap, yamlAt(this.pendingStarts, j))
-          yamlPut(this.pendingEnds, gap, yamlAt(this.pendingEnds, j))
-          gap = j
-        }
-        this.pendingTop = gap
-        return
-      }
-    }
+  /** Defines the anchor `[from, to)` as naming `node` from here on. */
+  private defineAnchor(from: i32, to: i32, node: i32): void {
+    this.anchors.set(this.text.substring(from, to), node)
   }
 
   /** Gives `node` the properties in `slot`, and answers `node`. */
@@ -2618,15 +2773,13 @@ class YamlParser {
       )
       if (anchorFrom >= 0) {
         yamlPut(stream.props, node, slot)
-        this.defineAnchor(anchorFrom, anchorTo, node, slot)
+        this.defineAnchor(anchorFrom, anchorTo, node)
       }
       return node
     }
     const own: i32 = yamlAt(stream.props, node)
-    let into: i32 = slot
     if (own >= 0) {
       // The node read its own properties on a later line: these join them.
-      into = own
       if (anchorFrom >= 0) {
         if (yamlAt(stream.propAnchorStarts, own) >= 0) {
           this.error(
@@ -2652,7 +2805,7 @@ class YamlParser {
       yamlPut(stream.props, node, slot)
     }
     if (anchorFrom >= 0) {
-      this.defineAnchor(anchorFrom, anchorTo, node, into)
+      this.defineAnchor(anchorFrom, anchorTo, node)
     }
     if (yamlAt(stream.propTagStarts, slot) >= 0) {
       yamlPutU8(stream.types, node, YAML_UNRESOLVED)
@@ -2687,7 +2840,7 @@ class YamlParser {
       let tooBig: boolean = false
       while (count < digits && end < this.len) {
         // A hex digit is worth 0 to 15, so the upper test never fires.
-        const h: i32 = yamlHexValue(this.at(end))
+        const h: i32 = hexCodeValue(this.at(end))
         if (h < 0 || h > 15) {
           break
         }
@@ -2711,7 +2864,7 @@ class YamlParser {
     }
     // The escaped character is one to four UTF-8 bytes; step over them one at
     // a time so a character cut short by the end of the text stops there.
-    const width: i32 = yamlCharWidth(e)
+    const width: i32 = leadCharWidth(e)
     const len: i32 = this.len
     let stop: i32 = open
     let k: i32 = 0
@@ -2729,12 +2882,9 @@ class YamlParser {
     if (lineStart < 0) {
       return false
     }
-    let i: i32 = lineStart
-    while (i < this.len && this.at(i) === YAML_SPACE) {
-      i += 1
-    }
+    const i: i32 = skipSpaces(this.bytes, lineStart)
     const c: i32 = this.at(i)
-    if (c < 0 || yamlIsBreak(c) || i - lineStart > parentIndent) {
+    if (c < 0 || yamlIsBreak(c) || distance(lineStart, i) > parentIndent) {
       return false
     }
     this.flowIndentReported = true
@@ -2760,9 +2910,8 @@ class YamlParser {
     // No break, escape or doubled quote met: the span is the body.
     let verbatim: boolean = true
     while (i < this.len) {
-      const at: i32 = toI32(indexOfAny(this.text, single ? YAML_SINGLE_STOPS : YAML_DOUBLE_STOPS, i))
-      // A byte found is inside the text, so the second test never fires.
-      if (at < 0 || at >= this.len) {
+      const at: i32 = quoteStop(this.bytes, i, quote, single ? YAML_SQUOTE : YAML_BACKSLASH)
+      if (at >= this.len) {
         i = this.len
         break
       }
@@ -2855,24 +3004,20 @@ class YamlParser {
       this.reportBadAnchorName("Alias", start, i)
       return node
     }
-    const entry: i32 = this.findAnchor(open, i)
-    if (entry >= 0) {
-      yamlPut(this.stream.firsts, node, yamlAt(this.anchorNodes, entry))
-      return node
-    }
     const name: string = this.text.substring(open, i)
-    let p: i32 = this.pendingTop
-    while (p > 0) {
-      p -= 1
-      if (yamlSameBytes(this.text, yamlAt(this.pendingStarts, p), yamlAt(this.pendingEnds, p), open, i)) {
-        this.error(
-          YAML_ERR_RECURSIVE_ALIAS,
-          `Alias "*${name}" refers to the node that contains it; recursive structures are not supported`,
-          start,
-          i
-        )
+    const named: i32 | undefined = this.anchors.get(name)
+    if (named !== undefined) {
+      if (named >= 0) {
+        yamlPut(this.stream.firsts, node, named)
         return node
       }
+      this.error(
+        YAML_ERR_RECURSIVE_ALIAS,
+        `Alias "*${name}" refers to the node that contains it; recursive structures are not supported`,
+        start,
+        i
+      )
+      return node
     }
     this.error(YAML_ERR_UNRESOLVED_ALIAS, `Alias "*${name}" has no matching anchor`, start, i)
     return node
@@ -2969,18 +3114,6 @@ class YamlParser {
     )
   }
 
-  /** The first `:` in `[from, end)` that a blank or the end follows, or `-1`. */
-  private plainColonAt(from: i32, end: i32): i32 {
-    let i: i32 = from
-    while (i < end) {
-      if (this.at(i) === YAML_COLON && (i + 1 >= end || yamlIsBlank(this.at(i + 1)))) {
-        return i
-      }
-      i += 1
-    }
-    return -1
-  }
-
   /** Reports the `: ` at `at` inside a plain scalar. */
   private reportPlainColon(at: i32): void {
     // Callers found the `:` at `at`, so it is inside the text and this never returns.
@@ -3007,22 +3140,19 @@ class YamlParser {
   /** Reads a block-context plain scalar at the cursor, with its continuation lines. */
   private scanPlainScalar(parentIndent: i32): i32 {
     const start: i32 = this.pos
-    let valueEnd: i32 = this.plainLineEnd(start)
-    // The first line's end: a scalar that stops there has no break in its span.
-    const firstEnd: i32 = valueEnd
+    let stop: i32 = this.lineStop(start)
     let colonReported: boolean = false
-    const firstColon: i32 = this.plainColonAt(start, valueEnd)
-    if (firstColon >= 0) {
-      this.reportPlainColon(firstColon)
+    if (this.at(stop) === YAML_COLON) {
+      this.reportPlainColon(stop)
       colonReported = true
     }
-    let scan: i32 = this.nextLineStart(valueEnd)
+    let valueEnd: i32 = colonReported ? this.plainLineEnd(start) : this.trimEnd(start, stop)
+    // The first line's end: a scalar that stops there has no break in its span.
+    const firstEnd: i32 = valueEnd
+    let scan: i32 = this.nextLineStart(stop)
     // A negative `scan` reads -1, which ends the scalar as the end of the text does.
     while (scan >= 0 && scan < this.len) {
-      let i: i32 = scan
-      while (i < this.len && this.at(i) === YAML_SPACE) {
-        i += 1
-      }
+      const i: i32 = skipSpaces(this.bytes, scan)
       const c: i32 = this.at(i)
       // A line of blanks is an empty line, tabs included, though a tab cannot indent.
       let blank: i32 = i
@@ -3036,7 +3166,7 @@ class YamlParser {
       if (this.at(blank) < 0) {
         break
       }
-      const indent: i32 = i - scan
+      const indent: i32 = distance(scan, i)
       if (indent <= parentIndent || c === YAML_HASH) {
         break
       }
@@ -3046,25 +3176,20 @@ class YamlParser {
       if (indent === 0 && this.isDocMarker(i)) {
         break
       }
-      const lineEnd: i32 = this.plainLineEnd(i)
-      if (!colonReported) {
-        const colon: i32 = this.plainColonAt(i, lineEnd)
-        if (colon >= 0) {
-          this.reportPlainColon(colon)
+      stop = plainStop(this.bytes, i, i)
+      if (this.at(stop) === YAML_COLON) {
+        if (!colonReported) {
+          this.reportPlainColon(stop)
           colonReported = true
         }
+        valueEnd = this.plainLineEnd(i)
+      } else {
+        valueEnd = this.trimEnd(i, stop)
       }
-      valueEnd = lineEnd
-      scan = this.nextLineStart(lineEnd)
+      scan = this.nextLineStart(stop)
     }
     this.pos = valueEnd
-    const node: i32 = this.stream.newNode(YAML_SCALAR, YAML_PLAIN, start, valueEnd)
-    yamlPut(this.stream.firsts, node, start)
-    yamlPut(this.stream.counts, node, valueEnd)
-    if (valueEnd === firstEnd) {
-      yamlPut(this.stream.extras, node, YAML_VERBATIM)
-    }
-    return node
+    return this.plainNode(start, valueEnd, valueEnd === firstEnd)
   }
 
   /** Reports anything but a comment after a block scalar's header. */
@@ -3140,12 +3265,9 @@ class YamlParser {
       if (lineStart < 0) {
         break
       }
-      let i: i32 = lineStart
-      while (i < this.len && this.at(i) === YAML_SPACE) {
-        i += 1
-      }
+      const i: i32 = skipSpaces(this.bytes, lineStart)
       const c: i32 = this.at(i)
-      const indent: i32 = i - lineStart
+      const indent: i32 = distance(lineStart, i)
       // A tab read is inside the text.
       if (
         c === YAML_TAB &&
@@ -3182,7 +3304,7 @@ class YamlParser {
         break
       }
       // The bytes from the content's indent to `i` are spaces, so the line ends where it would from there.
-      const lineEnd: i32 = yamlLineEnd(this.text, i, this.len)
+      const lineEnd: i32 = breakAt(this.bytes, i, this.len)
       valueEnd = lineEnd
       this.pos = this.nextLineStart(lineEnd)
     }
@@ -3235,22 +3357,15 @@ class YamlParser {
           return
         }
         const handle: string = this.text.substring(i, firstEnd)
-        const names: string[] = this.handleNames
-        let k: i32 = 0
-        while (k < toI32(names.length)) {
-          if (names[k] === handle) {
-            this.warn(
-              YAML_ERR_DUPLICATE_DIRECTIVE,
-              `Tag handle "${handle}" is declared more than once`,
-              at,
-              prefixEnd
-            )
-            break
-          }
-          k += 1
+        if (this.tagPrefixes.has(handle)) {
+          this.warn(
+            YAML_ERR_DUPLICATE_DIRECTIVE,
+            `Tag handle "${handle}" is declared more than once`,
+            at,
+            prefixEnd
+          )
         }
-        this.handleNames.push(handle)
-        this.handlePrefixes.push(this.text.substring(j, prefixEnd))
+        this.tagPrefixes.set(handle, this.text.substring(j, prefixEnd))
         return
       }
       this.readYamlVersion(at, i, firstEnd)
@@ -3316,9 +3431,14 @@ class YamlParser {
    */
   private quotedKeyEnd(from: i32, stopAtBreak: boolean): i32 {
     const quote: i32 = this.at(from)
-    // The callers found the quote at `from`, so `open` is always `from + 1`.
+    // The callers found the quote at `from`, so `i` starts at `from + 1`.
     let i: i32 = from < this.len ? from + 1 : from
+    const partner: i32 = quote === YAML_DQUOTE ? YAML_BACKSLASH : quote
     while (i < this.len) {
+      i = quoteStop(this.bytes, i, quote, partner)
+      if (i >= this.len) {
+        break
+      }
       const q: i32 = this.at(i)
       if (stopAtBreak && yamlIsBreak(q)) {
         return -1
@@ -3331,7 +3451,7 @@ class YamlParser {
           return next
         }
       } else {
-        i = quote === YAML_DQUOTE && q === YAML_BACKSLASH && next < this.len ? next + 1 : next
+        i = q === YAML_BACKSLASH && next < this.len ? next + 1 : next
       }
     }
     return this.len
@@ -3383,20 +3503,20 @@ class YamlParser {
     } else if (first === YAML_SQUOTE || first === YAML_DQUOTE) {
       i = this.quotedKeyEnd(from, false)
     }
-    while (i < this.len) {
-      const c: i32 = this.at(i)
-      if (yamlIsBreak(c)) {
-        return -1
-      }
-      if (c === YAML_HASH && i > from && yamlIsBlank(this.before(i))) {
-        return -1
-      }
-      if (c === YAML_COLON && yamlIsWs(this.at(i + 1))) {
-        return i
-      }
-      i += 1
+    const stop: i32 = i === from ? this.lineStop(from) : plainStop(this.bytes, i, from)
+    return this.at(stop) === YAML_COLON ? stop : -1
+  }
+
+  /**
+   * `plainStop` for the line that starts at `from`, kept so that a line
+   * `findKeyColon` finds no key on is not read again as a plain scalar.
+   */
+  private lineStop(from: i32): i32 {
+    if (this.stopFrom !== from) {
+      this.stopFrom = from
+      this.stopAt = plainStop(this.bytes, from, from)
     }
-    return -1
+    return this.stopAt
   }
 
   /** Whether the rest of the line from `from` is blank or a comment. */
@@ -3437,10 +3557,7 @@ class YamlParser {
     if (lineStart < 0) {
       return
     }
-    let i: i32 = lineStart
-    while (i < this.len && this.at(i) === YAML_SPACE) {
-      i += 1
-    }
+    const i: i32 = skipSpaces(this.bytes, lineStart)
     let c: i32 = this.at(i)
     if (c === YAML_TAB) {
       let j: i32 = i
@@ -3455,7 +3572,7 @@ class YamlParser {
     if (c < 0 || yamlIsBreak(c) || c === YAML_HASH) {
       return
     }
-    const indent: i32 = i - lineStart
+    const indent: i32 = distance(lineStart, i)
     if (indent > this.flowIndent) {
       return
     }
@@ -3474,23 +3591,29 @@ class YamlParser {
   /** Skips blanks, breaks and comments inside a flow collection. */
   private skipFlowWs(): void {
     let p: i32 = this.pos
+    const first: i32 = this.at(p)
+    if (first > YAML_SPACE && first !== YAML_HASH) {
+      return
+    }
     while (p < this.len) {
       const c: i32 = this.at(p)
       if (yamlIsBlank(c)) {
         p += 1
       } else if (yamlIsBreak(c)) {
         p = yamlAfterBreak(this.text, p)
-        const d: i32 = this.at(p)
-        if ((d === YAML_DASH || d === YAML_DOT) && this.isDocMarker(p)) {
+        // An indented line holds no marker, so only one with no spaces is asked.
+        const text: i32 = skipSpaces(this.bytes, p)
+        if (text === p && this.isDocMarker(p)) {
           this.error(
             YAML_ERR_UNEXPECTED_CONTENT,
             "A document marker cannot appear inside a flow collection",
             p,
             this.markerEnd(p)
           )
-        } else if (!this.flowIndentReported) {
+        } else if (!this.flowIndentReported && p >= 0 && text >= p && text - p <= this.flowIndent) {
           this.checkFlowIndent(p)
         }
+        p = text
       } else if (c === YAML_HASH) {
         if (p > 0 && !yamlIsWs(this.at(p - 1))) {
           this.error(
@@ -3502,7 +3625,7 @@ class YamlParser {
         } else {
           this.recordComment(p)
         }
-        p = yamlLineEnd(this.text, p, this.len)
+        p = breakAt(this.bytes, p, this.len)
       } else {
         break
       }
@@ -3520,9 +3643,8 @@ class YamlParser {
   private flowPlainLineEnd(from: i32, lineStart: i32): i32 {
     let i: i32 = from
     while (i < this.len) {
-      const hit: i32 = toI32(indexOfAny(this.text, YAML_PLAIN_FLOW_STOPS, i))
-      // `indexOfAny` answers a byte inside the text or -1, so `hit >= this.len` never holds.
-      if (hit < 0 || hit >= this.len) {
+      const hit: i32 = flowStop(this.bytes, i)
+      if (hit >= this.len) {
         return this.len
       }
       const c: i32 = this.at(hit)
@@ -3531,7 +3653,7 @@ class YamlParser {
           return hit
         }
       } else if (c === YAML_HASH) {
-        if (hit > lineStart && yamlIsBlank(this.at(hit - 1))) {
+        if (hit > lineStart && yamlIsBlank(this.before(hit))) {
           return hit
         }
       } else {
@@ -3547,11 +3669,10 @@ class YamlParser {
     const start: i32 = this.pos
     const i: i32 = this.flowPlainLineEnd(start, start)
     let valueEnd: i32 = this.trimEnd(start, i)
+    const firstEnd: i32 = valueEnd
     if (!yamlIsBreak(this.at(i))) {
       this.pos = i
-      const one: i32 = this.plainNode(start, valueEnd)
-      yamlPut(this.stream.extras, one, YAML_VERBATIM)
-      return one
+      return this.plainNode(start, valueEnd, true)
     }
     let scan: i32 = yamlAfterBreak(this.text, i)
     while (true) {
@@ -3583,20 +3704,23 @@ class YamlParser {
       valueEnd = this.trimEnd(j, lineEnd)
       if (!yamlIsBreak(this.at(lineEnd))) {
         this.pos = lineEnd
-        return this.plainNode(start, valueEnd)
+        return this.plainNode(start, valueEnd, valueEnd === firstEnd)
       }
       scan = yamlAfterBreak(this.text, lineEnd)
     }
     this.pos = valueEnd
-    return this.plainNode(start, valueEnd)
+    return this.plainNode(start, valueEnd, valueEnd === firstEnd)
   }
 
-  /** A plain scalar node over `[start, end)`. */
-  private plainNode(start: i32, end: i32): i32 {
+  /** A plain scalar node over `[start, end)`, which is its text as it stands when it is `oneLine`. */
+  private plainNode(start: i32, end: i32, oneLine: boolean): i32 {
     const stream: YamlStream = this.stream
     const node: i32 = stream.newNode(YAML_SCALAR, YAML_PLAIN, start, end)
     yamlPut(stream.firsts, node, start)
     yamlPut(stream.counts, node, end)
+    if (oneLine) {
+      yamlPut(stream.extras, node, YAML_VERBATIM)
+    }
     return node
   }
 
@@ -3796,10 +3920,10 @@ class YamlParser {
           this.checkImplicitKeyLine(afterItem)
         }
         const value: i32 = this.parseFlowValue(YAML_RBRACKET)
-        item = this.singlePairMap(this.makePair(item, value))
+        item = this.singlePairMap(item, value)
         this.skipFlowWs()
       } else if (explicit) {
-        item = this.singlePairMap(this.makePair(item, YAML_NONE))
+        item = this.singlePairMap(item, YAML_NONE)
       }
       this.scratchTop = yamlStackPush(this.scratch, this.scratchTop, item)
       if (!this.flowSeparator(YAML_RBRACKET, start)) {
@@ -3812,8 +3936,11 @@ class YamlParser {
   }
 
   /** The flow map of the one pair a `k: v` entry of a flow sequence makes. */
-  private singlePairMap(pair: i32): i32 {
+  private singlePairMap(key: i32, value: i32): i32 {
     const stream: YamlStream = this.stream
+    // There is no other key to compare it with, but what it spells out still counts.
+    this.releaseKeySet(this.trackKey(this.scratchTop, key, -1))
+    const pair: i32 = this.makePair(key, value)
     const node: i32 = stream.newNode(YAML_MAP, YAML_FLOW, stream.start(pair), stream.end(pair))
     yamlPut(stream.firsts, node, stream.pushKid(pair))
     yamlPut(stream.counts, node, 1)
@@ -3905,7 +4032,8 @@ class YamlParser {
     const pair: i32 = stream.newNode(YAML_PAIR, YAML_PLAIN, stream.start(key), end)
     yamlPut(stream.firsts, pair, key)
     yamlPut(stream.counts, pair, value)
-    if (this.isMergeKey(key)) {
+    // The byte is asked first because every pair comes here and few are merges.
+    if (this.at(stream.start(key)) === YAML_LT && this.isMergeKey(key)) {
       this.checkMerge(key, value)
     }
     return pair
@@ -4033,13 +4161,76 @@ class YamlParser {
   }
 
   /**
-   * Reports `key` when an earlier pair of the map whose pairs start
-   * at scratch slot `base` has an equal key. Up to YAML_PAIRWISE_KEYS pairs the
-   * keys are compared pairwise, by bytes first; past that the map takes a hash
-   * set from the pool, whose index it returns (`set` is the one it holds, or `-1`).
+   * Whether `node` is a scalar without an anchor or a tag whose body is its
+   * source span. A block scalar's `extras` can hold the same number, so its
+   * style is asked too.
+   */
+  private isSpan(node: i32): boolean {
+    const stream: YamlStream = this.stream
+    return (
+      yamlAt(stream.extras, node) === YAML_VERBATIM &&
+      yamlAt(stream.props, node) < 0 &&
+      stream.kind(node) === YAML_SCALAR &&
+      stream.style(node) < YAML_LITERAL
+    )
+  }
+
+  /**
+   * Whether `key` is an `isSpan` whose text is that span, and so equals no
+   * other span's text unless their bytes are the same. Leaves out a key that is
+   * empty, or as short as `~`, `null` and `<<` and starts as they do: a null's
+   * text is `""`, and a merge key is compared with nothing.
+   */
+  private isSpanKey(key: i32): boolean {
+    if (!this.isSpan(key)) {
+      return false
+    }
+    const from: i32 = yamlAt(this.stream.firsts, key)
+    const size: i32 = distance(from, yamlAt(this.stream.counts, key))
+    if (size > 4) {
+      return true
+    }
+    const c: i32 = this.at(from)
+    return size > 0 && c !== YAML_TILDE && c !== YAML_LT && c !== YAML_UPPER_N && c !== YAML_LOWER_N
+  }
+
+  /** Whether the bodies of `a` and `b` are the same bytes. */
+  private sameKeySpans(a: i32, b: i32): boolean {
+    const stream: YamlStream = this.stream
+    return yamlSameBytes(
+      this.text,
+      yamlAt(stream.firsts, a),
+      yamlAt(stream.counts, a),
+      yamlAt(stream.firsts, b),
+      yamlAt(stream.counts, b)
+    )
+  }
+
+  /** Whether the text of `key` is not its own source: an alias or a collection. */
+  private isSpelledKey(key: i32): boolean {
+    const kind: i32 = this.stream.kind(key)
+    return kind === YAML_ALIAS || kind === YAML_MAP || kind === YAML_SEQ
+  }
+
+  /**
+   * Whether `key`, an earlier key of a map that holds no set yet, is compared
+   * with a later one. An alias or a collection that was spelled out gave its map
+   * a set, so one in a map without a set was refused, and must not be spelled now.
+   */
+  private isUnheldKey(key: i32): boolean {
+    return !this.isMergeKey(key) && !this.isSpelledKey(key)
+  }
+
+  /**
+   * Reports `key` when an earlier pair of the map whose pairs start at scratch
+   * slot `base` has an equal key. Up to YAML_PAIRWISE_KEYS pairs of scalar keys
+   * are compared pairwise, by bytes first; past that, and from its first
+   * collection or alias key on, the map takes a hash set from the pool, whose
+   * index it returns (`set` is the one it holds, or `-1`). So a key whose text
+   * is not its own source is spelled out once, not once per comparison.
    */
   private trackKey(base: i32, key: i32, set: i32): i32 {
-    if (!this.uniqueKeys || this.isMergeKey(key)) {
+    if (this.isMergeKey(key)) {
       return set
     }
     const stream: YamlStream = this.stream
@@ -4048,14 +4239,31 @@ class YamlParser {
     if (base < 0 || base > top) {
       return set
     }
-    if (set < 0 && top - base < YAML_PAIRWISE_KEYS) {
-      let text: string = ""
+    const spelled: boolean = this.isSpelledKey(key)
+    let text: string = ""
+    if (spelled) {
+      // Charged even when nothing compares keys here: a reader of the stream
+      // spells the same keys, and relies on their total being bounded.
+      const writer: YamlFlowWriter = new YamlFlowWriter(stream, this.expansionLeft)
+      text = writer.key(key)
+      this.expansionLeft = writer.allowance
+      if (writer.spent) {
+        this.refuseExpansion(stream.start(key), stream.end(key))
+        return set
+      }
+    }
+    if (!this.uniqueKeys) {
+      return set
+    }
+    if (set < 0 && !spelled && top - base < YAML_PAIRWISE_KEYS) {
       let decoded: boolean = false
+      const span: boolean = this.isSpanKey(key)
       let i: i32 = base
       while (i < this.scratchTop) {
         const other: i32 = stream.key(yamlAt(this.scratch, i))
-        let same: boolean = this.sameKeyBytes(other, key)
-        if (!same && !this.isMergeKey(other)) {
+        const spans: boolean = span && this.isSpan(other)
+        let same: boolean = spans ? this.sameKeySpans(other, key) : this.sameKeyBytes(other, key)
+        if (!same && !spans && this.isUnheldKey(other)) {
           if (!decoded) {
             text = yamlKeyText(stream, key)
             decoded = true
@@ -4063,7 +4271,7 @@ class YamlParser {
           same = yamlKeyText(stream, other) === text
         }
         if (same) {
-          this.reportDuplicateKey(key)
+          this.reportDuplicateKey(key, decoded ? text : yamlKeyText(stream, key))
           return set
         }
         i += 1
@@ -4074,50 +4282,63 @@ class YamlParser {
     if (held < 0) {
       held = this.keySetTop
       if (held >= toI32(this.keySets.length)) {
-        this.keySets.push(new YamlKeySet())
+        this.keySets.push(new Set<string>())
       }
     }
-    const sets: YamlKeySet[] = this.keySets
+    const sets: Set<string>[] = this.keySets
     // `keySetTop` never passes the pool's length and a held set came from the pool, so this never returns.
     if (held < 0 || held >= toI32(sets.length)) {
       return set
     }
-    const keys: YamlKeySet = sets[held]
+    const keys: Set<string> = sets[held]
     if (set < 0) {
       this.keySetTop = held + 1
       let i: i32 = base
       while (i < this.scratchTop) {
         const other: i32 = stream.key(yamlAt(this.scratch, i))
-        if (!this.isMergeKey(other)) {
+        if (this.isUnheldKey(other)) {
           keys.add(yamlKeyText(stream, other))
         }
         i += 1
       }
     }
-    if (!keys.add(yamlKeyText(stream, key))) {
-      this.reportDuplicateKey(key)
+    if (!spelled) {
+      text = yamlKeyText(stream, key)
+    }
+    const before: i32 = toI32(keys.size)
+    keys.add(text)
+    if (toI32(keys.size) === before) {
+      this.reportDuplicateKey(key, text)
     }
     return held
   }
 
-  /** Hands the key set a finished map held back to the pool. */
+  /** Hands the key set a finished map held back to the pool, without its table once that is large. */
   private releaseKeySet(set: i32): void {
-    const sets: YamlKeySet[] = this.keySets
+    const sets: Set<string>[] = this.keySets
     // `trackKey` hands out only sets inside the pool, so `set` is below its length.
     if (set >= 0 && set < toI32(sets.length)) {
-      sets[set].clear()
+      const keys: Set<string> = sets[set]
       this.keySetTop = set
+      if (toI32(keys.size) <= YAML_POOLED_KEYS) {
+        keys.clear()
+        return
+      }
+      const empty: Set<string> = new Set<string>()
+      // Asked again because the prover forgets the length across the allocation.
+      if (set < toI32(sets.length)) {
+        sets[set] = empty
+      }
     }
   }
 
-  /** Reports `key` as a repeat of an earlier key in its map. */
-  private reportDuplicateKey(key: i32): void {
-    const stream: YamlStream = this.stream
+  /** Reports `key`, whose text is `text`, as a repeat of an earlier key in its map. */
+  private reportDuplicateKey(key: i32, text: string): void {
     this.error(
       YAML_ERR_DUPLICATE_KEY,
-      `Map key "${yamlKeyText(stream, key)}" is duplicated`,
-      stream.start(key),
-      stream.end(key)
+      `Map key "${text}" is duplicated`,
+      this.stream.start(key),
+      this.stream.end(key)
     )
   }
 
@@ -4462,10 +4683,14 @@ class YamlParser {
       }
       this.pushDocument(root, footerEnd)
       closed = footerEnd >= 0
-      this.anchorTop = 0
-      this.pendingTop = 0
-      this.handleNames = []
-      this.handlePrefixes = []
+      // A new map, since clearing one costs the capacity its largest document gave it.
+      if (this.anchors.size > 0) {
+        this.anchors = new Map<string, i32>()
+      }
+      if (this.tagPrefixes.size > 0) {
+        this.tagPrefixes = new Map<string, string>()
+      }
+      this.expansionReported = false
       this.yamlDirective = false
       // Each pass pushes one document, so the count is `this.doc + 1` with no sum to bound.
       this.doc = toI32(this.stream.docRoots.length)
@@ -4797,7 +5022,7 @@ class YamlParser {
       if (this.plainStartClass(c) !== 0) {
         this.reportBadPlainStart(from, false)
       }
-      return this.plainNode(from, this.trimEnd(from, colon))
+      return this.plainNode(from, this.trimEnd(from, colon), true)
     }
     if (this.pos < colon) {
       this.checkKeyGap(colon)
@@ -4967,132 +5192,7 @@ class YamlParser {
   }
 }
 
-// ---- Key sets ---------------------------------------------------------------------
-
-const YAML_FNV_OFFSET: i32 = -2128831035
-const YAML_FNV_PRIME: i32 = 16777619
-const YAML_KEY_SET_SLOTS: i32 = 64
-
-/** FNV-1a over the characters of `text`. */
-const yamlKeyHash = (text: string): i32 => {
-  let hash: i32 = YAML_FNV_OFFSET
-  const length: i32 = toI32(text.length)
-  let i: i32 = 0
-  while (i < length) {
-    hash = wrappingMul(hash ^ toI32(text.charCodeAt(i)), YAML_FNV_PRIME)
-    i += 1
-  }
-  return hash
-}
-
-/**
- * The keys of one large map, for the duplicate check: open addressing over
- * a power-of-two table, kept at most half full. `filled` lists the used
- * slots, so a set handed back to the pool clears only those.
- */
-class YamlKeySet {
-  private texts: string[]
-  private used: boolean[]
-  private filled: i32[]
-
-  constructor() {
-    this.texts = []
-    this.used = []
-    this.filled = []
-    this.resize(YAML_KEY_SET_SLOTS)
-  }
-
-  /**
-   * Adds `text`; false when it was already there.
-   * @internal Called by `YamlParser`.
-   */
-  add(text: string): boolean {
-    const slots: i32 = toI32(this.used.length)
-    if (slots < 1073741824 && toI32(this.filled.length) >= slots / 2) {
-      this.grow()
-    }
-    const used: boolean[] = this.used
-    const texts: string[] = this.texts
-    const size: i32 = toI32(used.length)
-    // `size` is a power of two, so the mask keeps every probe inside the table.
-    const mask: i32 = size - 1
-    let slot: i32 = yamlKeyHash(text) & mask
-    // A probe visits each slot at most once: past that, `text` is in none of them.
-    let probes: i32 = 0
-    while (probes < size && slot >= 0 && slot < size && slot < toI32(texts.length) && used[slot]) {
-      if (texts[slot] === text) {
-        return false
-      }
-      slot = (slot + 1) & mask
-      probes += 1
-    }
-    if (probes < size && slot >= 0 && slot < size && slot < toI32(texts.length)) {
-      used[slot] = true
-      texts[slot] = text
-      this.filled.push(slot)
-    }
-    return true
-  }
-
-  /**
-   * Empties the set, keeping its table.
-   * @internal Called by `YamlParser`.
-   */
-  clear(): void {
-    const filled: i32[] = this.filled
-    const used: boolean[] = this.used
-    const texts: string[] = this.texts
-    let i: i32 = 0
-    while (i < toI32(filled.length)) {
-      const slot: i32 = filled[i]
-      if (slot >= 0 && slot < toI32(used.length) && slot < toI32(texts.length)) {
-        used[slot] = false
-        texts[slot] = ""
-      }
-      i += 1
-    }
-    this.filled = []
-  }
-
-  /**
-   * Doubles the table and puts every key back. `add` stops growing it at
-   * 2^30 slots, which is more keys than a text can spell: each takes a byte
-   * and a separator, and a text is shorter than 2^31 bytes.
-   */
-  private grow(): void {
-    const texts: string[] = []
-    const filled: i32[] = this.filled
-    const old: string[] = this.texts
-    let i: i32 = 0
-    while (i < toI32(filled.length)) {
-      const slot: i32 = filled[i]
-      texts.push(slot >= 0 && slot < toI32(old.length) ? old[slot] : "")
-      i += 1
-    }
-    const slots: i32 = toI32(this.used.length)
-    this.resize(slots >= 0 && slots < 1073741824 ? slots + slots : slots)
-    let j: i32 = 0
-    while (j < toI32(texts.length)) {
-      this.add(texts[j])
-      j += 1
-    }
-  }
-
-  /** An empty table of `slots` slots. */
-  private resize(slots: i32): void {
-    const texts: string[] = []
-    const used: boolean[] = []
-    let i: i32 = 0
-    while (i < slots) {
-      texts.push("")
-      used.push(false)
-      i += 1
-    }
-    this.texts = texts
-    this.used = used
-    this.filled = []
-  }
-}
+// ---- Merge keys -------------------------------------------------------------------
 
 /** Whether map key `key` of `stream` is a merge key: a plain `<<`, untagged or `!!merge`, while the stream merges. */
 const yamlIsMergeKey = (stream: YamlStream, key: i32): boolean => {
@@ -5120,62 +5220,134 @@ const YAML_KEY_TEXT_DEPTH: i32 = 64
 /** How many aliases in a row a path step follows before it stops. */
 const YAML_ALIAS_HOPS: i32 = 100
 
-/** Writes a collection key as one line of flow text, within `YAML_KEY_TEXT_BUDGET` bytes. */
+/**
+ * Spells a map key as `keyText` says: a collection as one line of flow text,
+ * within `YAML_KEY_TEXT_BUDGET` bytes. What it reaches through an alias it
+ * charges to `allowance`, and it stops as soon as that runs out.
+ */
 class YamlFlowWriter {
   private stream: YamlStream
-  /** @internal Used by `yamlKeyText`. */
-  out: string
+  private out: YamlBuffer
   private left: i32 = 0
   private cut: boolean = false
+  /** Whether what is being written was reached through an alias. */
+  private aliased: boolean = false
+  /**
+   * How many more bytes aliases may expand to.
+   * @internal Used by `YamlParser`.
+   */
+  allowance: i32 = 0
+  /**
+   * Whether an alias needed more than `allowance`, so the text is not the key's.
+   * @internal Used by `YamlParser`.
+   */
+  spent: boolean = false
 
-  constructor(stream: YamlStream) {
+  constructor(stream: YamlStream, allowance: i32) {
     this.stream = stream
-    this.out = ""
+    this.out = new YamlBuffer(toI32(0))
     this.left = YAML_KEY_TEXT_BUDGET
+    this.allowance = allowance
+  }
+
+  /**
+   * The text of map key `node`, a new writer's one call.
+   * @internal Called by `yamlKeyText` and `YamlParser`.
+   */
+  key(node: i32): string {
+    const stream: YamlStream = this.stream
+    const at: i32 = stream.resolved(node)
+    this.aliased = stream.kind(node) === YAML_ALIAS
+    if (this.aliased && at < 0) {
+      return stream.source.substring(stream.start(node), stream.end(node))
+    }
+    if (stream.kind(at) === YAML_SCALAR) {
+      return this.charge(bodySize(stream, at)) ? yamlScalarKeyText(stream, at) : ""
+    }
+    this.write(at, toI32(0))
+    return this.out.text()
+  }
+
+  /** Takes `bytes` from the allowance when an alias led here; false, and the text ends, when that is too many. */
+  private charge(bytes: i32): boolean {
+    if (!this.aliased) {
+      return true
+    }
+    const allowance: i32 = this.allowance
+    // Neither is ever below 0: the tests are what prove the subtraction.
+    if (bytes < 0 || allowance < 0 || bytes > allowance) {
+      this.spent = true
+      this.cut = true
+      return false
+    }
+    this.allowance = allowance - bytes
+    return true
   }
 
   /** Appends `s`, or as much of it as the budget allows and then `…`. */
   private append(s: string): void {
-    if (this.cut) {
-      return
-    }
     const length: i32 = toI32(s.length)
     const left: i32 = this.left
+    if (this.cut || !this.charge(length < left ? length : left)) {
+      return
+    }
     if (length > left) {
       // Back up to the start of a character, so the cut never splits one's bytes.
       let keep: i32 = left
       while (keep > 0 && (yamlByte(s, keep) & 0xc0) === 0x80) {
         keep -= 1
       }
-      this.out = this.out + s.substring(0, keep) + "…"
-      this.cut = true
+      this.out.copy(s, toI32(0), keep)
+      this.stop()
       return
     }
-    this.out = this.out + s
+    this.out.copy(s, toI32(0), length)
     this.left = left - length
   }
 
-  /**
-   * Appends node `n` (`-1` for a missing value), nested `depth` deep.
-   * @internal Called by `yamlKeyText`.
-   */
-  write(n: i32, depth: i32): void {
+  /** Ends the text with `…`, unless it has ended already. */
+  private stop(): void {
+    if (this.cut) {
+      return
+    }
+    const mark: string = "…"
+    this.out.copy(mark, toI32(0), toI32(mark.length))
+    this.cut = true
+  }
+
+  /** Appends node `n` (`-1` for a missing value), nested `depth` deep. */
+  private write(n: i32, depth: i32): void {
+    const outer: boolean = this.aliased
+    this.aliased = outer || this.stream.kind(n) === YAML_ALIAS
+    this.writeNode(n, depth)
+    this.aliased = outer
+  }
+
+  /** `write`, once `aliased` says how `n` was reached. */
+  private writeNode(n: i32, depth: i32): void {
     const stream: YamlStream = this.stream
     if (depth > YAML_KEY_TEXT_DEPTH) {
-      this.append("…")
-      this.cut = true
+      this.stop()
       return
     }
     // `depth` is at most the limit, so the step never passes the limit and one.
     const deeper: i32 = depth < YAML_KEY_TEXT_DEPTH ? depth + 1 : YAML_KEY_TEXT_DEPTH + 1
     const at: i32 = n >= 0 ? stream.resolved(n) : -1
     if (at < 0) {
-      this.append(n >= 0 ? yamlKeyText(stream, n) : "null")
+      if (n < 0) {
+        this.append("null")
+      } else if (this.charge(yamlSpan(stream, n))) {
+        this.append(stream.source.substring(stream.start(n), stream.end(n)))
+      }
       return
     }
     const kind: i32 = stream.kind(at)
     if (kind === YAML_SCALAR) {
-      this.append(stream.type(at) === YAML_NULL ? "null" : stream.text(at))
+      // Charged by its body before it is decoded: however little of it the
+      // budget then keeps, all of it is read.
+      if (this.charge(bodySize(stream, at))) {
+        this.append(stream.type(at) === YAML_NULL ? "null" : stream.text(at))
+      }
       return
     }
     const count: i32 = stream.count(at)
@@ -5204,26 +5376,33 @@ class YamlFlowWriter {
   }
 }
 
-/**
- * The text a map key is matched and reported by: a scalar's decoded text (its
- * source text for a number or a boolean, `""` for a null), an alias's target's
- * text (`*name` when it names no anchor), and a collection written as one line
- * of flow text, `{ a: 1 }` or `[ a, b ]`, cut to `…` past 4096 bytes, at a
- * character's start.
- */
-const yamlKeyText = (stream: YamlStream, node: i32): string => {
-  const kind: i32 = stream.kind(node)
-  if (kind === YAML_ALIAS && stream.target(node) < 0) {
-    return stream.source.substring(stream.start(node), stream.end(node))
-  }
-  const at: i32 = stream.resolved(node)
-  if (stream.kind(at) === YAML_SCALAR) {
-    return stream.type(at) === YAML_NULL ? "" : stream.text(at)
-  }
-  const writer: YamlFlowWriter = new YamlFlowWriter(stream)
-  writer.write(at, toI32(0))
-  return writer.out
+/** How many bytes of source node `n` spans. */
+const yamlSpan = (stream: YamlStream, n: i32): i32 => {
+  const start: i32 = stream.start(n)
+  const end: i32 = stream.end(n)
+  return start >= 0 && end > start ? end - start : 0
 }
+
+/**
+ * How many bytes `yamlDecode` reads for scalar `n`. Not its span: a block
+ * scalar's range ends at its last content line, and its body holds the blank
+ * lines after that too.
+ */
+const bodySize = (stream: YamlStream, n: i32): i32 => {
+  const from: i32 = yamlAt(stream.firsts, n)
+  const to: i32 = yamlAt(stream.counts, n)
+  return from >= 0 && to > from ? to - from : 0
+}
+
+/** The text of a scalar map key. */
+const yamlScalarKeyText = (stream: YamlStream, n: i32): string =>
+  stream.type(n) === YAML_NULL ? "" : stream.text(n)
+
+/** `keyText`, for the parser and the path walker: exact, however far its aliases expand. */
+const yamlKeyText = (stream: YamlStream, node: i32): string =>
+  stream.kind(node) === YAML_SCALAR
+    ? yamlScalarKeyText(stream, node)
+    : new YamlFlowWriter(stream, YAML_EXPANSION_MOST).key(node)
 
 /**
  * The text a map key is matched by in a path and named by in a diagnostic.
@@ -5290,7 +5469,7 @@ class YamlPathWalker {
       stream.kind(key) === YAML_SCALAR &&
       stream.style(key) === YAML_PLAIN &&
       stream.tag(key) === "" &&
-      yamlLineEnd(stream.source, start, end) === end &&
+      breakAt(stream.bytes, start, end) === end &&
       stream.type(key) !== YAML_NULL
     ) {
       return yamlIsWord(stream.source, start, end, step)

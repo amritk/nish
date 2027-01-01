@@ -149,8 +149,8 @@ class BackendConn {
   }
 
   text(s: u8[]): void {
-    for (let k: i32 = 0; k < toI32(s.length); k++) {
-      this.byte(toI32(s[k]))
+    for (const x of s) {
+      this.byte(toI32(x))
     }
   }
 
@@ -212,8 +212,7 @@ class Backend {
       }
       fd = tcpAccept(this.listener, this.peer)
     }
-    for (let k: i32 = 0; k < toI32(this.conns.length); k++) {
-      const c: BackendConn = this.conns[k]
+    for (const c of this.conns) {
       if (c.fd < 0) {
         continue
       }

@@ -1,7 +1,8 @@
 // `nish/net/prefork`'s `pin` and supervisor-held listeners, end to end. With
 // no arguments this program is the driver; it runs itself again as a
-// supervisor (`serve <udp> <pid>`), which runs it once more per worker, and as
-// a client (`client <port> <cpu>`). The driver checks, in order:
+// supervisor (`serve <udp> <pid>`, or `unsteered <udp> <pid>` with `steer`
+// off), which runs it once more per worker, and as a client (`client <port>
+// <cpu>`, or `many <port> <count>`). The driver checks, in order:
 //
 //   1. `setCpuAffinity` refuses a CPU below 0 or past the kernel's set with
 //      -22 and no change (Linux), and is -95 on Darwin; `tcpListenFlags`
@@ -17,7 +18,11 @@
 //   5. (Linux, with a CPU past the workers) a client pinned to CPU `count`,
 //      past the group, is still answered: the kernel's hash takes over;
 //   6. SIGTERM stops it all, and the port then refuses a connection: the
-//      supervisor closed the listeners it held.
+//      supervisor closed the listeners it held;
+//   7. with `steer` off, steps 3 and 6 again, and (Linux) of `MANY`
+//      connections from a client pinned to CPU 0 every worker answers some:
+//      the kernel's hash picks the listener. It misses one of two workers once
+//      in 2^63 runs.
 //
 // Workers are min(2, CPUs), so a one-CPU runner still runs every step. Each
 // wait is bounded, and a worker that finds the driver gone sends its
@@ -45,6 +50,7 @@ import { PreforkConfig, preforkArgs, preforkListener, preforkWith } from "nish/n
 
 const WOULD_BLOCK: i32 = -11;
 const REFUSED: i32 = -111;
+const MANY: i32 = 64;
 
 /** Two workers, or one on a one-CPU machine, so that `pin` never refuses. */
 const workers = (): i32 => (availableParallelism() > 1 ? 2 : 1);
@@ -149,6 +155,9 @@ const supervise = (udp: i32): number => {
   config.tickMs = 10;
   config.graceMs = 2000;
   config.pin = true;
+  if (process.argv.length > 1 && process.argv[1] === "unsteered") {
+    config.steer = false;
+  }
   config.listenPort = 0;
   config.listenHost = "127.0.0.1";
   config.listenBacklog = 64;
@@ -208,6 +217,24 @@ const client = (port: i32, cpu: i32): number => {
   return answer === "" || answer === "refused" ? 3 : 10 + parseInt(answer);
 };
 
+/** A client on CPU 0: `MANY` connections one after the other; 0 when all `count` workers answered some. */
+const many = (port: i32, count: i32): number => {
+  if (setCpuAffinity(0) !== 0) {
+    return 2;
+  }
+  const heard: string[] = [];
+  for (let k: i32 = 0; k < MANY; k++) {
+    const answer = request(port);
+    if (answer === "" || answer === "refused") {
+      return 3;
+    }
+    if (heard.indexOf(answer) < 0) {
+      heard.push(answer);
+    }
+  }
+  return toI32(heard.length) === count ? 0 : 1;
+};
+
 /**
  * Child `pid`'s exit code within `ms`, -1 when it did not exit: a WNOHANG
  * loop, never on a pid that is not positive, and SIGKILL past the deadline.
@@ -245,12 +272,19 @@ const helpers = (): void => {
   console.log(preforkArgs(["a", "b", "--nish-prefork-listener=5", "--nish-prefork-channels=3", worker]).length === 2);
 };
 
-/** Steps 3 to 5. */
-const served = (): void => {
+/** Step 6. */
+const stopped = (sup: i32, port: i32): void => {
+  console.log(signal(sup, 15));
+  console.log(exitCode(sup, 10000) === 0);
+  console.log(request(port) === "refused");
+};
+
+/** Steps 3 to 6, or step 7 with `steer` false. */
+const served = (steer: boolean): void => {
   const udp = udpBind("127.0.0.1", 0, 0);
   const loop = pollCreate();
   pollAdd(loop, udp, 1, 0);
-  const sup = spawn([selfPath(), "serve", `${netLocalPort(udp)}`, `${selfPid()}`]);
+  const sup = spawn([selfPath(), steer ? "serve" : "unsteered", `${netLocalPort(udp)}`, `${selfPid()}`]);
   const count = workers();
   const pins: string[] = [];
   for (let k: i32 = 0; k < count; k++) {
@@ -304,6 +338,18 @@ const served = (): void => {
   }
   console.log(answered);
 
+  if (!steer) {
+    const code = platform === "linux" ? exitCode(spawn([selfPath(), "many", `${port}`, `${count}`]), 20000) : 0;
+    if (code !== 0) {
+      console.log(`unsteered, the client on CPU 0 exited ${code}`);
+    }
+    console.log(code === 0);
+    stopped(sup, port);
+    netClose(loop);
+    netClose(udp);
+    return;
+  }
+
   let steered = true;
   for (let round: i32 = 0; round < 4 && platform === "linux"; round++) {
     for (let cpu: i32 = 0; cpu < count; cpu++) {
@@ -328,9 +374,7 @@ const served = (): void => {
   }
   console.log(fallback);
 
-  console.log(signal(sup, 15));
-  console.log(exitCode(sup, 10000) === 0);
-  console.log(request(port) === "refused");
+  stopped(sup, port);
   netClose(loop);
   netClose(udp);
 };
@@ -340,10 +384,14 @@ export const main = (): number => {
   if (args.length > 3 && args[1] === "client") {
     return client(parseInt(args[2]), parseInt(args[3]));
   }
-  if (args.length > 2 && args[1] === "serve") {
+  if (args.length > 3 && args[1] === "many") {
+    return many(parseInt(args[2]), parseInt(args[3]));
+  }
+  if (args.length > 2 && (args[1] === "serve" || args[1] === "unsteered")) {
     return supervise(parseInt(args[2]));
   }
   helpers();
-  served();
+  served(true);
+  served(false);
   return 0;
 };

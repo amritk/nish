@@ -1,0 +1,21 @@
+an empty text: line0 0, utf16Column0 0, utf16Column 1
+the start: line0 0, utf16Column0 0, utf16Column 1
+the end: line0 0, utf16Column0 3, utf16Column 4
+after ASCII: line0 0, utf16Column0 3, utf16Column 4
+after two-byte characters: line0 0, utf16Column0 2, utf16Column 3
+after characters from U+0080 to U+00BF: line0 0, utf16Column0 3, utf16Column 4
+after a three-byte character: line0 0, utf16Column0 1, utf16Column 2
+after U+FFFD, the last three-byte lead: line0 0, utf16Column0 1, utf16Column 2
+after an astral character: line0 0, utf16Column0 2, utf16Column 3
+after U+10FFFF: line0 0, utf16Column0 2, utf16Column 3
+a mixed prefix: line0 0, utf16Column0 6, utf16Column 7
+after LF: line0 1, utf16Column0 3, utf16Column 4
+after CR LF: line0 1, utf16Column0 3, utf16Column 4
+after a lone CR: line0 1, utf16Column0 3, utf16Column 4
+between CR and LF: line0 0, utf16Column0 3, utf16Column 4
+on an empty last line: line0 3, utf16Column0 0, utf16Column 1
+line0 clamps: 0, 3
+utf16Column0 below: offset -1 is outside the text, whose offsets run from 0 to 9
+utf16Column0 past: offset 10 is outside the text, whose offsets run from 0 to 9
+utf16Column below: offset -1 is outside the text, whose offsets run from 0 to 9
+utf16Column past: offset 10 is outside the text, whose offsets run from 0 to 9

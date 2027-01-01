@@ -10,7 +10,7 @@
 @.str.5 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"c\00" }, align 8
 @.str.6 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"p\00" }, align 8
 @.str.7 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"-\00" }, align 8
-@.str.8 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"!\00" }, align 8
+@.str.8 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"!.\00" }, align 8
 @.str.9 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c".\00" }, align 8
 @.str.10 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"x\00" }, align 8
 @nish_hash_key = external global [2 x i64], align 8
@@ -383,7 +383,7 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef nonnull align 8 i8* @fallMix(i32 noundef %n) #0 {
+define internal noundef nonnull align 8 i8* @switchMix(i32 noundef %n) #0 {
 entry:
   %s.addr = alloca i8*, align 8
   %i.addr = alloca i32, align 4
@@ -415,9 +415,6 @@ sw.case:
   %8 = load i8*, i8** %piece.addr, align 8
   %9 = call i8* @nish_str_concat(i8* %7, i8* %8)
   store i8* %9, i8** %s.addr, align 8
-  br label %sw.case.1
-
-sw.case.1:
   %10 = load i32, i32* %i.addr, align 4
   %11 = icmp sgt i32 %10, 4
   br i1 %11, label %if.then, label %if.end
@@ -431,30 +428,44 @@ if.end:
   store i8* %13, i8** %s.addr, align 8
   br label %sw.end
 
+sw.case.1:
+  %14 = load i32, i32* %i.addr, align 4
+  %15 = icmp sgt i32 %14, 4
+  br i1 %15, label %if.then.1, label %if.end.1
+
+if.then.1:
+  br label %sw.end
+
+if.end.1:
+  %16 = load i8*, i8** %s.addr, align 8
+  %17 = call i8* @nish_str_concat(i8* %16, i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
+  store i8* %17, i8** %s.addr, align 8
+  br label %sw.end
+
 sw.case.2:
-  %14 = load i8*, i8** %s.addr, align 8
-  %15 = call i8* @nish_str_concat(i8* %14, i8* bitcast ({ i64, [2 x i8] }* @.str.8 to i8*))
-  store i8* %15, i8** %s.addr, align 8
-  br label %sw.default
+  %18 = load i8*, i8** %s.addr, align 8
+  %19 = call i8* @nish_str_concat(i8* %18, i8* bitcast ({ i64, [3 x i8] }* @.str.8 to i8*))
+  store i8* %19, i8** %s.addr, align 8
+  br label %sw.end
 
 sw.default:
-  %16 = load i8*, i8** %s.addr, align 8
-  %17 = call i8* @nish_str_concat(i8* %16, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*))
-  store i8* %17, i8** %s.addr, align 8
+  %20 = load i8*, i8** %s.addr, align 8
+  %21 = call i8* @nish_str_concat(i8* %20, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*))
+  store i8* %21, i8** %s.addr, align 8
   br label %sw.end
 
 sw.end:
   br label %for.inc
 
 for.inc:
-  %18 = load i32, i32* %i.addr, align 4
-  %19 = add nsw i32 %18, 1
-  store i32 %19, i32* %i.addr, align 4
+  %22 = load i32, i32* %i.addr, align 4
+  %23 = add nsw i32 %22, 1
+  store i32 %23, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %20 = load i8*, i8** %s.addr, align 8
-  ret i8* %20
+  %24 = load i8*, i8** %s.addr, align 8
+  ret i8* %24
 }
 
 define internal noundef i32 @labelledPasses() #0 {
@@ -630,7 +641,7 @@ entry:
   %2 = call i8* @nish_str_from_i32(i32 %1)
   call void @nish_print(i8* %2)
   %3 = call i64 @nish_arena_mark()
-  %4 = call i8* @fallMix(i32 9)
+  %4 = call i8* @switchMix(i32 9)
   %5 = call i8* @nish_arena_keep(i64 %3, i8* %4)
   call void @nish_print(i8* %5)
   %6 = call i32 @labelledPasses()
@@ -2314,6 +2325,7 @@ attributes #6 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline
 attributes #7 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #8 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
+!nish.compat = !{!36}
 !llvm.module.flags = !{!31, !32, !33, !34, !35}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
@@ -2351,3 +2363,4 @@ attributes #8 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !33 = !{i32 8, !"branch-target-enforcement", i32 1}
 !34 = !{i32 8, !"sign-return-address", i32 1}
 !35 = !{i32 4, !"probe-stack", !"inline-asm"}
+!36 = !{!"i32", !"labels"}

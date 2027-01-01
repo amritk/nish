@@ -1,6 +1,6 @@
 ---
 name: writing-nish
-description: Write a program in Nish, the strictly static subset of TypeScript that compiles ahead of time to native code through LLVM, and get it accepted by the `nish` compiler. Use when asked to write, port, fix or explain a `.ts` program meant for `nish`, when `nish` rejects a program with an `NL` diagnostic code, or when a TypeScript habit (truthiness, `throw`, `any`, casts, `reduce`, callbacks in variables) needs its Nish replacement.
+description: Write a program in Nish, the strictly static subset of TypeScript that compiles ahead of time to native code through LLVM, and get it accepted by the `nish` compiler. Use when asked to write, port, fix or explain a `.ts` program meant for `nish`, when `nish` rejects a program with an `NL` diagnostic code, or when a TypeScript habit (truthiness, `throw`, `any`, casts, `reduce`, closures over a `let`) needs its Nish replacement.
 ---
 
 # Writing Nish
@@ -41,7 +41,9 @@ nish --help                       # every flag
   compiler cannot prove it will not: an index, a sum, a division. Add the guard
   the message names. Never reach for `--allow-panics`, a `nish:unsafe` import
   or a guard that proves nothing (one whose `else` returns a made-up value the
-  caller cannot tell from a real one) to make the error go away.
+  caller cannot tell from a real one) to make the error go away. Importing a
+  `nish:unsafe` function that can break memory, such as `uncheckedGet`, warns
+  in the root package (NL9032): report the warning, do not silence it.
 - When it compiles, check the native build against the TypeScript reading:
   `nish program.ts --emit-ts out/` then `node out/entry.ts`; Node needs the
   `nish` package resolvable from `out/` (`npm install --no-save
@@ -72,7 +74,9 @@ export const main = (): i32 => {
 Top-level `const` arrows, an exported `main` returning the exit code, explicit
 types everywhere, a template literal instead of `String(n)`. A module holds only
 declarations at the top level: functions, `class`, `interface`, module `const`s,
-`type` aliases, `enum`s (numeric or string) and `import`s.
+`type` aliases, `enum`s (numeric or string) and `import`s. The one exception is
+an entry module with no `main`: its top-level statements, below the
+declarations they use, run in order as the program.
 
 ## Failure is a `Result`
 
@@ -110,17 +114,18 @@ export const main = (): i32 => {
 | `throw`, `try` / `catch` | `return Err(m)`, `isErr()`, or `panic(m)` |
 | `any`, `unknown`, `undefined` | name the real type; `T \| null` for absence |
 | `x as T`, `x!`, `typeof`, `instanceof` | there are no casts and no runtime types |
-| `xs.reduce`, `.find` | a `for` loop, or `findIndex`; `map`, `filter`, `forEach`, `some`, `every`, `findIndex`, `slice` work |
-| `s.split()`, `s.trim()`, `s.toUpperCase()` | index bytes with `charCodeAt` / `substring` |
+| `xs.concat(ys)`, `.flat()` | a `for...of` loop that pushes |
+| `xs.reduce(f)`, `let x = xs.find(f)` | `xs.reduce(f, 0)`, which folds into a number or a boolean only; `xs.find(f) ?? d`, or `const x = xs.find(f)` then `if (x !== undefined)`; `includes`, `map`, `filter`, `forEach`, `some`, `every`, `findIndex`, `slice` work |
+| `s.split()`, `s.trim()` | `split(s, sep)`, `trim(s)` from `nish/text` |
 | `String(n)`, `n.toString()` | `` `${n}` `` |
-| a closure (an arrow that captures a local) in a variable or field | a function value names a capture-free top-level function; pass a capturing arrow straight to a function-typed parameter |
+| a closure over a `let` or `this` | bind it to a `const` first: an arrow that reads up to four `const` locals or parameters can be passed, stored in a variable or field, or returned; generic code may only pass it, to an array method, `Map` or `Set` `forEach`, or a parameter with its function type written out |
 | `class B extends A`, `static`, getters | repeat the fields and `implements` an interface; module `const`s and plain methods |
 | `A \| B` of anything but tagged variants | a discriminated union, a tag field first in each variant |
-| top-level `let`, top-level code | a module `const`, or a local inside `main` |
+| top-level `let` or statements beside a `main` or in an imported module | a module `const`, or a local inside `main` |
 | destructured parameters, nested or defaulted destructuring, optional parameters, spread arguments | one name per parameter (a local may destructure: `const { x, y } = p`); `n: i32 = 1` for a default |
 | `import fs from "fs"`, `export default` | `readFileSync` is a global (or `nish:fs`); a named `export const` |
 | `let v = m.get(k)` on a `Map` | `m.get(k) ?? 0`, or narrow with `!== undefined` first |
-| `JSON.parse`, `RegExp`, `Promise`, `new Date()` | `nish/json-typed`, `nish/regex`, `await` at the call, `Date.now()` |
+| `JSON.parse`, `RegExp`, `Promise`, `new Date()` | `nish/json-typed`, `nish/regex`, `await` at the call, `Date.now()` or `nish/temporal` |
 
 The most common rejection, NL2188:
 

@@ -1,0 +1,3 @@
+valid {"when":"yesterday","note":"a"}
+# note
+maxLength 27 {"when":"yesterday","note":"abc"}

@@ -356,8 +356,8 @@ function chacha20Poly1305Open(key: u8[], nonce: u8[], aad: u8[], sealed: u8[]): 
   calls: chacha20CounterFits chacha20Poly1305Setup chacha20Poly1305Tag chacha20Poly1305TagMatch chacha20State chacha20XorInto nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer key: size=0 writesThrough=false captured=false passedTo=chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=chacha20State#2
-  pointer aad: size=0 writesThrough=false captured=false passedTo=chacha20Poly1305Tag#1
-  pointer sealed: size=0 writesThrough=false captured=false passedTo=chacha20Poly1305Tag#2 chacha20Poly1305TagMatch#1 chacha20XorInto#1
+  pointer aad: size=0 writesThrough=false captured=false passedTo=chacha20Poly1305Tag#1 chacha20Poly1305TagMatch#0 nish.wipe$arr.u8#0
+  pointer sealed: size=0 writesThrough=false captured=false passedTo=chacha20Poly1305Tag#2 chacha20Poly1305TagMatch#0 nish.wipe$arr.u8#0 chacha20Poly1305TagMatch#1 chacha20XorInto#1
   stackSites=0 stackLocals=0
   local +0:9 total: i32 (const)
   local +8:9 len: i32 (const)

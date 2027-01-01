@@ -1,0 +1,1 @@
+{"file":"tests/link/builder_reject_std_name/main.ts","line":2,"column":25,"endLine":2,"endColumn":38,"severity":"error","code":"NL2917","doc":"docs/reference/diagnostics/nl2xxx.md#nl2917","message":"`nish/string` is the builtin module `nish:string`: import `Builder` and `builder` from `nish:string`"}

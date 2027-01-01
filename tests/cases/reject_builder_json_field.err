@@ -1,0 +1,2 @@
+`jsonEncode` cannot handle a `Builder`, whose fields are the address and size of its bytes
+read or write the `string` its `toString()` answers

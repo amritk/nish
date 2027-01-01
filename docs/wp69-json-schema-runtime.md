@@ -1,7 +1,9 @@
 # WP69: JSON Schema validation at run time, with external references
 
-**Status: proposed, design only; nothing in `runtime/`, `src/` or `std/` is
-built.** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
+**Status: every stage of [§7](#7-stages) is built: `nish/json-schema` for
+draft-04 to 2020-12 (S1, S2, S6, S7), external references and
+`nish/json-schema-file` (S3), the HTTP loader `nish/json-schema-http` (S4), and
+the comparison with ajv (S5).** [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors in this
 repository are at `d0f446d1`. The upstream anchors are Spectral at
 `16aae2b6f444` (`stoplightio/spectral`) and vacuum at `0c02c44f17cd`
 (`daveshanley/vacuum`).
@@ -49,7 +51,7 @@ Neither could be stretched to cover this:
   `unevaluated*` keywords, because a class has no place for them.
 - **`jsonDecode` reads text, not a tree.** The linter validates a node of a
   document it has already parsed, often many nodes of one document.
-- **`jsonDecode` keeps one error** (`std/json-typed.ts:1189`, `fail` records
+- **`jsonDecode` keeps one error** (`std/json-typed.ts:1138`, `fail` records
   only the first). That is Spectral's default too (§3), but Spectral can report
   every error, and the linter must be able to.
 
@@ -127,6 +129,25 @@ default is Spectral's (§3), and stopping is cheaper. With all errors, the
 order is the one ajv reports in, so the linter's findings come out in
 Spectral's order.
 
+ajv does not follow the order of the schema's text. It groups the keywords by
+the type they apply to, and each group has an order of its own:
+
+1. any type: `$dynamicRef`, `$recursiveRef`, `$ref`, `const`, `enum`, `not`,
+   `anyOf`, `oneOf`, `allOf`, `if`;
+2. numbers: `maximum`, `minimum`, `exclusiveMaximum`, `exclusiveMinimum`,
+   `multipleOf`, `format`;
+3. strings: `maxLength`, `minLength`, `pattern`, `format`;
+4. arrays: `maxItems`, `minItems`, `additionalItems`, `prefixItems`, `items`,
+   `contains`, `uniqueItems`, `maxContains`, `minContains`, `unevaluatedItems`;
+5. objects: `maxProperties`, `minProperties`, `required`, `propertyNames`,
+   `additionalProperties`, `dependencies`, `properties`, `patternProperties`,
+   `dependentRequired`, `dependentSchemas`, `unevaluatedProperties`.
+
+`type` comes before all of them, with one exception: when it names a single
+type and the schema has a keyword of that type's group, it comes at the start
+of that group, after the first one. The guide page lists where this module
+still differs from ajv.
+
 ### 4.4 Formats when asked
 
 `format` is an annotation unless the caller asks for it to be asserted, as
@@ -151,8 +172,8 @@ Spectral compiles a schema's `pattern` without the `u` flag (§3), so a
 pattern such as `{}` (a literal brace) is valid there and refused by
 `nish/regex`. The validator takes an optional function reference,
 `(source: string) => string`, applied to each `pattern` and
-`patternProperties` key before `regexCompile`; it is a capture-free top-level
-function, which Nish can hold (LANGUAGE.md, "Function references"). The
+`patternProperties` key before `regexCompile`; it is a top-level function
+or an arrow, which Nish can hold (LANGUAGE.md, "Function references"). The
 linter passes the normaliser it already uses for ruleset patterns
 ([WP70 §7](wp70-linter-surface.md#7-regex-lookaround-backreferences-and-annex-b-not-planned)).
 `nish/regex` itself does not change: a pattern it refuses — lookaround,
@@ -166,7 +187,9 @@ A schema can name resources it does not hold: `$ref: "./common.yaml#/Pet"`,
 does no I/O of its own:
 
 1. Compiling a schema answers the absolute URIs (resolved against each
-   `$id`'s base) that it references and does not hold.
+   `$id`'s base) that it references and does not hold: `compile` is an `Err`,
+   and `missing()` lists them. `setBaseUri(uri)` is the base of a schema that
+   has no `$id`.
 2. The caller loads each one, by any means, and adds it with
    `addResource(uri, document, root)`.
 3. Compiling again answers what the added resources reference in turn, until
@@ -179,8 +202,8 @@ capability:
 
 - **`nish/json-schema-file`** (`fs.read`): resolves a `file:` URI or a
   relative reference against the referring resource's base and reads it.
-  `.yaml`/`.yml` is YAML, `.json` is JSON, and anything else is tried as JSON
-  and then as YAML. An optional root refuses a resolved path outside it,
+  `.json` is JSON, and anything else, `.yaml` and `.yml` included, is tried as
+  JSON and then as YAML. An optional root refuses a resolved path outside it,
   after `realpathSync`.
 - **`nish/json-schema-http`** (`net`, through `nish/net/fetch`): off unless
   the caller enables it. It takes the three options a linter's resolver has
@@ -240,7 +263,8 @@ time, in one pass over text. Nothing here blocks or replaces them, and their
 import { JsonDocument, JsonValue } from "nish/json-value";
 import { SchemaCompiler, SchemaResult, SCHEMA_DIALECT_AUTO } from "nish/json-schema";
 
-const compiler = new SchemaCompiler(SCHEMA_DIALECT_AUTO);
+const compiler = new SchemaCompiler();
+compiler.setDialect(SCHEMA_DIALECT_AUTO);
 compiler.setAllErrors(false);
 compiler.setAssertFormats(true);
 compiler.setPatternSource(toStrictPattern); // a top-level (source: string) => string
@@ -258,7 +282,7 @@ states) is the decision.
 ## 6. How it is tested
 
 - **JSON-Schema-Test-Suite** for draft-04, draft-06, draft-07, 2019-09 and
-  2020-12, `optional/format` included; parts are already vendored under
+  2020-12, `optional/format` included, all vendored under
   `tests/json-schema-suite` and `tests/json-schema-suite-format`. A skipped
   file is listed with its reason.
 - **A differential against ajv 8 configured as Spectral configures it** (§3),
@@ -269,13 +293,23 @@ states) is the decision.
   (`.claude/licensing.md`, `THIRD_PARTY_NOTICES.md`). ajv's answers are
   generated once by a script run by hand and committed beside the corpus,
   with the ajv versions that wrote them; the test reads only those, so ajv
-  is not a dependency of this repository (§7).
+  is not a dependency of this repository (§7). They are in
+  [`tests/json-schema-ajv`](../tests/json-schema-ajv/README.md), and
+  `tests/link/std_json_schema_ajv` compares 1,167 cases with them. `keyword`
+  and `instancePath` are compared as they are. For `schemaPath` the comparison
+  is with the absolute place of ajv's keyword, because ajv's own text starts
+  again at `#` in a schema it compiles apart. In 105 cases of OpenAPI 3.1 ajv
+  resolves a `$dynamicRef` to the wrong schema, and the draft's answer is the
+  one held; the README names the suite's tests that decide it.
 - **The limits of §4.9**, each with a case that passes it.
 - **The loaders** against a local file tree and a local HTTP server: relative
   and absolute references, `$id` bases, the root fence, a private address
   refused, a redirect to one refused, each cap.
 
 ## 7. Stages
+
+Built in the order S1, S6, S7, S2, S3, S4, S5. S6 and S7 came out of S1's
+review, so they are numbered last and built before S2.
 
 - **S1: the core validator, 2020-12.** In-memory `$ref`, `$defs`, `$id`,
   `$anchor`, `$dynamicRef`; every applicator and assertion keyword; the first
@@ -295,6 +329,16 @@ states) is the decision.
   how the differential gets ajv's answers: generated once by a script run by
   hand with ajv outside the repository, and committed beside the corpus with
   a `--check` mode, rather than ajv as a dev dependency run by the test.
+- **S6: every `format` test of the suite.** `tests/json-schema-suite-format`
+  is packed at the commit `tests/json-schema-suite` is pinned to, and every
+  case runs with the suite's own verdict. The cases answered differently are
+  listed by name with their reason: `hostname` ones that need Punycode decoding
+  or IDNA's tables, and those of `idn-hostname` and `idn-email`, which are not
+  implemented. An unlisted one, and a listed one that has come to agree, fail
+  the test.
+- **S7: the name-length limit.** The guide page names the refusal "a
+  member's name is too long to check", and a test fails when the limit is
+  removed.
 
 ## 8. Not planned
 

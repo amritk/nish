@@ -12,25 +12,37 @@ import { refuseTopLevelForm, skipBlanks } from "./checker"
 import { CheckContext } from "./context"
 import { Edit } from "../diagnostics/diagnostics"
 import { Lexer } from "../syntax/lexer"
-import { isNishSpecifier, nishModuleNames } from "./nish-modules"
+import { DYN_SPECIFIER, isNishSpecifier, nishModuleNames, unsafeModule } from "./nish-modules"
 import { STD_PREFIX } from "../driver/branding"
 import { parseBareSpecifier } from "../driver/packages"
 import { rejectStoredMask } from "../features/simd/simd"
 import { hostTypeProblem } from "../features/module-storage/host"
 import {
   ASYNC_RETURN_MESSAGE,
+  byValueArguments,
   promiseArgument,
   deferExportedLayout,
+  deferForeignLayout,
   rejectForeignPointer,
+  resolveByValue,
   resolveType,
 } from "./annotations"
 import { annotationSpelling } from "./arrays"
+import {
+  collectFormat,
+  collectVariadic,
+  formatArguments,
+  lastRest,
+  refuseFixedVariadic,
+  settleVariadic,
+} from "./variadic"
 import { functionTypeHereMessage, isContextualLiteral, isFunctionParameter } from "./generics"
 import { isScalarArgument } from "../analysis/escape"
 import { isThreadsSource } from "../features/parallel/parallel"
 import { isSqliteSource } from "../features/shm-window/window"
 import {
   FLAG_COMPUTED,
+  FLAG_CONST,
   FLAG_DEFAULT,
   FLAG_EXPORTED,
   FLAG_GATHERED,
@@ -41,9 +53,10 @@ import {
   Node,
   NodeKind,
 } from "../syntax/nodes"
-import { FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION, ROLE_METHOD } from "./program"
+import { CGlobalInfo, FieldInfo, FunctionSig, ImportBinding, ROLE_FUNCTION, ROLE_METHOD } from "./program"
 import { checkLiteralInitializer, foreignCountWidth, layoutClass, rejectOpaque } from "./structs"
 import {
+  CADDRESS_NAME,
   isForeignBuffer,
   isHostWindow,
   isForeignType,
@@ -87,7 +100,14 @@ export const collectParams = (
     sig.paramNames.push("this")
     sig.paramTypes.push(owner)
   }
+  // WP99 S7: only the last parameter of a function C defines is C's `...`; the
+  // form sweep has refused every other rest.
+  const variadic = foreign ? lastRest(list) : -1
   for (const param of list.children) {
+    if (param.id === variadic) {
+      collectVariadic(ctx, sig, param)
+      continue
+    }
     const name = param.children[0].text
     // WP29: a function-typed parameter is resolved at each call rather than
     // here — it names a callee, not a type — so it takes its position and no
@@ -158,7 +178,16 @@ export const collectParams = (
         }
       }
     }
-    const type = untypedDefault || annotation.text === COUNTED_BY ? T_ERROR : resolveType(annotation, ctx)
+    const lent: Node | null = foreign && !ctx.source.host ? byValueArguments(annotation, ctx) : null
+    const format: Node | null = foreign ? formatArguments(annotation, ctx) : null
+    let type = T_ERROR
+    if (format !== null) {
+      type = collectFormat(ctx, sig, format, annotation)
+    } else if (lent !== null) {
+      type = resolveByValue(lent, annotation, ctx)
+    } else if (!untypedDefault && annotation.text !== COUNTED_BY) {
+      type = resolveType(annotation, ctx)
+    }
     if (counted !== "" && type !== T_ERROR && !isForeignBuffer(ctx.table, type)) {
       ctx.error(annotation, COUNTED_BY_FORM_MESSAGE)
     }
@@ -195,7 +224,14 @@ export const collectParams = (
     if (sig.exported && !(foreign && ctx.table.isOpaque(ctx.table.stripNull(type)))) {
       const where =
         owner >= 0 ? "a parameter of an exported class's method" : "a parameter of an exported function"
-      deferExportedLayout(ctx, type, where, param.children[1])
+      if (foreign) {
+        deferForeignLayout(ctx, type, where, param.children[1])
+      } else {
+        deferExportedLayout(ctx, type, where, param.children[1])
+      }
+    }
+    if (lent !== null) {
+      sig.byValueParams.push(sig.paramNames.length)
     }
     if (isCompatOptional(ctx, param)) {
       collectOptional(ctx, sig, param, type)
@@ -213,6 +249,7 @@ export const collectParams = (
       nameLiftedFeature(ctx, param, before)
     }
   }
+  settleVariadic(ctx, sig, list)
   refuseMixedForms(ctx, sig, list)
 }
 
@@ -477,6 +514,13 @@ export const fitArguments = (
 ): boolean => {
   const written = sig.writtenArity() - skip
   const got = args.children.length
+  if (sig.variadic) {
+    if (got < written) {
+      ctx.error(call, `\`${shown}\` expects at least ${written} argument(s), got ${got}`)
+      return false
+    }
+    return true
+  }
   if (sig.restIndex >= 0) {
     const fixed = sig.restIndex - skip
     if (got < fixed) {
@@ -591,7 +635,7 @@ export const optionalParameterMessage = (ctx: CheckContext, param: Node): string
 /** A default or `...` where the parameter list is not a declaration's own (NL2233, NL2235). */
 export const parameterFormHereMessage = (rest: boolean): string =>
   rest
-    ? "Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a `declare function`"
+    ? "Rest parameters are not supported here: only a function, a method with a body or a constructor ends in one, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a host's function; a `declare function` of a variadic C function ends in `...args: CVarArg[]`"
     : "Optional/default parameters are not supported here: only a function, a method with a body or a constructor gives a parameter a default, not an arrow passed as an argument, a function type, an interface or object method, an accessor or a `declare function`"
 
 /**
@@ -624,20 +668,14 @@ export const collectFunctionSignature = (ctx: CheckContext, decl: Node): Functio
       sig.returnSpelling = annotationSpelling(ctx, true, answer)
     }
   } else {
-    sig.returnType = resolveType(returnAnnotation, ctx)
+    const copied: Node | null = foreign && !ctx.source.host ? byValueArguments(returnAnnotation, ctx) : null
+    sig.byValueResult = copied !== null
+    sig.returnType =
+      copied !== null ? resolveByValue(copied, returnAnnotation, ctx) : resolveType(returnAnnotation, ctx)
     sig.returnSpelling = annotationSpelling(ctx, true, returnAnnotation)
   }
   if (foreign && ctx.source.host) {
     checkHostSignature(ctx, sig, decl, name)
-  } else if (foreign && ctx.pageModule) {
-    // A module a page loads links no C, so the declaration would name an
-    // import nothing on the page provides: the browser refuses it at
-    // instantiation, long after the build said yes (WP50 §3). An `--emit-dts`
-    // compile is one too, linked by `scripts/build.sh --profile wasm-host`.
-    ctx.error(
-      decl.children[0],
-      `\`declare function ${name}\` declares a C function, and a wasm module a page loads links no C: export \`${name}\` from a host module the page provides (\`--host\`) and import it from there`
-    )
   } else if (foreign) {
     checkForeignSignature(ctx, sig, decl, name)
   } else {
@@ -719,6 +757,125 @@ const isCallbackSignature = (table: TypeTable, type: i32): boolean => {
 }
 
 /**
+ * One declarator of a `declare const` or `declare let` (WP99 S8), or `null`
+ * when it is refused. The type is what one load of C's symbol answers, so the
+ * list is `checkForeignSignature`'s less what only a call can give: a `string`
+ * is copied out as a call returns, and a buffer is lent for one.
+ */
+export const checkCGlobal = (ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | null => {
+  const nameNode = decl.children[0]
+  const name = nameNode.text
+  const constant = (stmt.flags & FLAG_CONST) !== 0
+  const spelled = `declare ${constant ? "const" : "let"} ${name}`
+  if (ctx.pageModule || ctx.wasm) {
+    ctx.error(
+      nameNode,
+      `\`${spelled}\` declares a C variable, and a wasm32 module links no C variable: a host module or a page gives values through functions, so declare one that returns it`
+    )
+    return null
+  }
+  if (name.startsWith("nish_")) {
+    ctx.error(nameNode, "Names starting with `nish_` are reserved for the runtime")
+    return null
+  }
+  if (name === "errno") {
+    ctx.error(
+      nameNode,
+      `\`${spelled}\` is refused: C's \`errno\` is a macro over a thread-local, not a variable to link against, so read it with \`cErrno()\` from \`nish:unsafe\``
+    )
+    return null
+  }
+  // `Point & CPtr` is the struct at C's address: the class names the layout and
+  // the `CPtr` is what the name reads as, so `readStruct` takes it under `tsc` too.
+  const annotation = decl.children[1]
+  const joined = annotation.kind === NodeKind.TypeIntersection
+  const first = joined ? annotation.children[0] : annotation
+  if (first.kind === NodeKind.Empty) {
+    ctx.error(nameNode, `\`${spelled}\` needs a type annotation: nothing here says what C declared it as`)
+    return null
+  }
+  if (decl.children[2].kind !== NodeKind.Empty) {
+    ctx.error(
+      decl.children[2],
+      `\`${spelled}\` has an initialiser, and C defines the variable and its first value`
+    )
+    return null
+  }
+  // An array has no value to load, so `CAddress` names its address. Anywhere
+  // but the whole type of a `declare const` it falls to `resolveType`'s refusal.
+  if (
+    constant &&
+    !joined &&
+    first.kind === NodeKind.TypeRef &&
+    first.text === CADDRESS_NAME &&
+    first.children[0].children.length === 0
+  ) {
+    const array = new CGlobalInfo(name, T_CPTR, false, decl, ctx.source)
+    array.address = true
+    return array
+  }
+  const type = resolveType(first, ctx)
+  const info = new CGlobalInfo(name, type, !constant, decl, ctx.source)
+  const bare = ctx.table.stripNull(type)
+  const layout = layoutClass(ctx.program, ctx.table, bare)
+  // An opaque class has a layout, of no fields, so `&` has nothing to join there.
+  const opaque = ctx.table.isOpaque(bare)
+  if (joined && (layout === null || opaque)) {
+    ctx.error(
+      annotation,
+      `\`${spelled}\` is an intersection of types, and a C variable is a scalar, a \`CPtr\`, a \`CAddress\` or a \`declare class\`: only a class with fields is joined, as \`Point & CPtr\``
+    )
+    return null
+  }
+  if (opaque) {
+    return info
+  }
+  if (layout !== null) {
+    const struct =
+      joined && annotation.children.length === 2 && resolveType(annotation.children[1], ctx) === T_CPTR
+    if (!struct || bare !== type || !constant) {
+      ctx.error(
+        decl.children[1],
+        `\`${spelled}\` is the C struct \`${ctx.table.typeName(bare)}\` itself, which is never null and is not written whole: declare it \`declare const ${name}: ${ctx.table.typeName(bare)} & CPtr\` and copy it out with \`readStruct(${name})\``
+      )
+      return null
+    }
+    if (isExported(stmt)) {
+      ctx.error(
+        nameNode,
+        `\`${spelled}\` cannot be exported: it is the C struct \`${ctx.table.typeName(bare)}\` itself, whose layout is read only in the module that declares it, so export a function that copies it out with \`readStruct(${name})\``
+      )
+      return null
+    }
+    info.layout = layout
+    info.type = T_CPTR
+    return info
+  }
+  if (bare === T_STRING) {
+    ctx.error(
+      decl.children[1],
+      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a \`char *\` variable is a \`CPtr\`: C may move or free the text between two reads`
+    )
+    return null
+  }
+  if (ctx.table.isRanged(type)) {
+    ctx.error(
+      decl.children[1],
+      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a range is a promise the C side never made: declare it \`i32\``
+    )
+    return null
+  }
+  if (type === T_VOID || !isForeignType(ctx.table, type)) {
+    ctx.error(
+      decl.children[1],
+      `\`${spelled}\` is ${ctx.table.typeName(type)}, and a C variable is a scalar, a \`CPtr\`, a \`CAddress\` or a \`declare class\``
+    )
+    return null
+  }
+  return info
+}
+
+/**
  * The rules a `declare function` adds (WP27 S1, widened by S2, S3.1 and S3.2):
  * no body, a scalar or a `CPtr` in every position, and a `string` or
  * `string | null` as a parameter or as the result. WP89 S3b lets one be
@@ -747,6 +904,7 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
       "`declare function syscall` is refused: `syscall` is variadic in C and bypasses libc, so declare the libc function that wraps the system call instead"
     )
   }
+  refuseFixedVariadic(ctx, sig, decl, name)
   // The buffers of the run not yet closed by a count, the last one's name,
   // which the refusal of a run left open names, and the first one's element,
   // which every later buffer of the run must share: one count in elements
@@ -811,11 +969,12 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
       // WP66 S6: a C function pointer, given the C entry of a top-level
       // function named at each call (`checkCallbackArgument` in
       // `src/features/fnrefs/fnrefs.ts`). C passes and takes its values as machine words, so
-      // the signature holds what one register carries; a null is C's to pass
-      // and never this program's, so the type is not nullable.
-      if (bare !== sig.paramTypes[i] || !isCallbackSignature(ctx.table, bare)) {
+      // the signature holds what one register carries. `F | null` passes
+      // `NULL` (WP99 S25), held at the call to the literal: a null callback is
+      // a request the C function documents, never a value the program computes.
+      if (!isCallbackSignature(ctx.table, bare)) {
         rule =
-          "a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls"
+          "the parameters of a callback a declared C function takes are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls"
       }
     } else if (!isForeignType(ctx.table, sig.paramTypes[i])) {
       // S3.3: `CPtr | null` passes, because the call site is where a null is
@@ -852,12 +1011,21 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
     // and `Name | null` answers `null` for `NULL` the way `CPtr | null` does.
     return
   }
+  if (sig.byValueResult) {
+    // The importing module would copy fields it has no layout for (WP89 S3b),
+    // as it would for a parameter of the class.
+    if (sig.exported) {
+      deferForeignLayout(ctx, sig.returnType, "the return type of an exported function", decl.children[2])
+    }
+    return
+  }
   if (layoutClass(ctx.program, ctx.table, ctx.table.stripNull(sig.returnType)) !== null) {
-    // S4.1: C returning a struct by value, or a pointer into memory it owns,
-    // has no owner on this side; S4.2's `readStruct` copies one out of a `CPtr`.
+    // S4.1: the bare class is a pointer into memory C owns, which has no owner
+    // on this side; S4.2's `readStruct` copies one out of a `CPtr`, and WP99
+    // S5's `ByValue<T>` names a struct C returns by value.
     ctx.error(
       decl.children[2],
-      `\`declare function ${name}\` returns the \`declare class\` ${ctx.table.typeName(sig.returnType)}, and a C struct is only lent to C by pointer: take a \`${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}\` parameter for C to fill`
+      `\`declare function ${name}\` returns the \`declare class\` ${ctx.table.typeName(sig.returnType)}, and C keeps the memory behind a pointer it returns: write \`ByValue<${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}>\` for a C function that returns the struct itself, or take a \`${ctx.table.typeName(ctx.table.stripNull(sig.returnType))}\` parameter for C to fill`
     )
   } else if (ctx.table.isRanged(sig.returnType)) {
     refuseForeignRange(ctx, decl.children[2], name, "returns", sig.returnType)
@@ -1122,8 +1290,19 @@ export const collectImports = (ctx: CheckContext, decl: Node): void => {
       return
     }
   }
+  if (specifier === DYN_SPECIFIER) {
+    ctx.program.importsDyn = true
+    ctx.table.hasDyn = true
+  }
+  const pageOffWasm = ctx.pageModule && !ctx.wasmFreestanding && specifier === unsafeModule()
   for (const spec of specs.children) {
     const importedName = spec.children[0].text
+    // A call is refused where the target is wasm32. An `--emit-dts` compile
+    // with no `--target` emits for the host, so only its import says it here,
+    // before `scripts/build.sh` meets a slot no page's runtime defines.
+    if (pageOffWasm && importedName === "cErrno") {
+      ctx.error(spec, "`cErrno` reaches the operating system, and a wasm32 build has none to reach")
+    }
     ctx.program.imports.push(new ImportBinding(specifier, importedName, spec.text, spec, decl))
     // An imported name may be written as a type before pass 1b can say what
     // it is; `resolveType` resolves it provisionally and binding rejects the
@@ -1140,8 +1319,9 @@ const refuseDefaultImport = (ctx: CheckContext, at: Node, name: string, specifie
 /**
  * Refuses the `CPtr` parameters `collectParams` held back, on every function
  * of the module being checked that no call of a `declare function` registered
- * as a C callback (WP66 S6). A function is registered only where it is named,
- * which is its own module, since an exported one keeps the refusal.
+ * as a C callback (WP66 S6). It runs once every instantiation is checked,
+ * because a function given to a function parameter is registered by the
+ * instantiation that passes it on, which another module may declare.
  */
 export const reportCPtrParams = (ctx: CheckContext): void => {
   const sigs = ctx.program.cptrParamSigs

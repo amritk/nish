@@ -1,0 +1,1 @@
+Field `size` of class `Pair`: its initializer reads `this`, whose fields are not all stored when it runs (assign the field in the constructor)

@@ -1,0 +1,1 @@
+schema: refused/properties-contradict.json: #/properties/a/minProperties: `minProperties` is above `maxProperties`, so no value is valid

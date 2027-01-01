@@ -1,0 +1,22 @@
+PASS  a rule of two labels
+PASS  a rule of three labels
+PASS  not a name below a rule
+PASS  not a sibling of a rule
+PASS  not the end of a rule's label
+PASS  not the start of a rule's label
+PASS  a top-level domain
+PASS  one the list does not have
+PASS  a label under a wildcard rule
+PASS  not an exception to it
+PASS  not two labels under it
+PASS  not a wildcard rule's own parent
+PASS  a rule in punycode
+PASS  without case
+PASS  with a trailing dot
+PASS  not with two
+PASS  not with a leading dot
+PASS  not the empty name
+PASS  not a dot
+PASS  not a name of the PRIVATE section
+PASS  not the table's own separators
+public suffix: 21 passed, 0 failed, 0 skipped

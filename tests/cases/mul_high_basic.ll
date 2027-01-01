@@ -103,6 +103,7 @@ entry:
   %k32.addr = alloca i64, align 8
   %top.addr = alloca i64, align 8
   %all.addr = alloca i64, align 8
+  %ones33.addr = alloca i64, align 8
   %x.addr = alloca i64, align 8
   %fold.addr = alloca i64, align 8
   %wrong.addr = alloca i32, align 4
@@ -163,120 +164,146 @@ entry:
   %36 = load i64, i64* %all.addr, align 8
   %37 = load i64, i64* %all.addr, align 8
   call void @show(i64 %36, i64 %37)
-  %38 = sext i32 20529 to i64
-  %39 = sext i32 42 to i64
+  %38 = load i64, i64* %one.addr, align 8
+  %39 = sext i32 33 to i64
   %40 = and i64 %39, 63
   %41 = shl i64 %38, %40
-  %42 = sext i32 1234567 to i64
-  %43 = or i64 %41, %42
-  store i64 %43, i64* %x.addr, align 8
-  %44 = load i64, i64* %zero.addr, align 8
-  store i64 %44, i64* %fold.addr, align 8
+  %42 = load i64, i64* %one.addr, align 8
+  %43 = sub i64 %41, %42
+  store i64 %43, i64* %ones33.addr, align 8
+  %44 = load i64, i64* %k32.addr, align 8
+  %45 = load i64, i64* %one.addr, align 8
+  %46 = sub i64 %44, %45
+  %47 = load i64, i64* %all.addr, align 8
+  call void @show(i64 %46, i64 %47)
+  %48 = load i64, i64* %all.addr, align 8
+  %49 = load i64, i64* %k32.addr, align 8
+  %50 = load i64, i64* %one.addr, align 8
+  %51 = sub i64 %49, %50
+  call void @show(i64 %48, i64 %51)
+  %52 = load i64, i64* %ones33.addr, align 8
+  %53 = load i64, i64* %all.addr, align 8
+  call void @show(i64 %52, i64 %53)
+  %54 = load i64, i64* %all.addr, align 8
+  %55 = load i64, i64* %ones33.addr, align 8
+  call void @show(i64 %54, i64 %55)
+  %56 = load i64, i64* %ones33.addr, align 8
+  %57 = load i64, i64* %ones33.addr, align 8
+  call void @show(i64 %56, i64 %57)
+  %58 = sext i32 20529 to i64
+  %59 = sext i32 42 to i64
+  %60 = and i64 %59, 63
+  %61 = shl i64 %58, %60
+  %62 = sext i32 1234567 to i64
+  %63 = or i64 %61, %62
+  store i64 %63, i64* %x.addr, align 8
+  %64 = load i64, i64* %zero.addr, align 8
+  store i64 %64, i64* %fold.addr, align 8
   store i32 0, i32* %wrong.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
 
 for.cond:
-  %45 = load i32, i32* %i.addr, align 4
-  %46 = icmp slt i32 %45, 1000000
-  br i1 %46, label %for.body, label %for.end
+  %65 = load i32, i32* %i.addr, align 4
+  %66 = icmp slt i32 %65, 1000000
+  br i1 %66, label %for.body, label %for.end
 
 for.body:
-  %47 = load i64, i64* %x.addr, align 8
-  %48 = load i64, i64* %x.addr, align 8
-  %49 = sext i32 13 to i64
-  %50 = and i64 %49, 63
-  %51 = shl i64 %48, %50
-  %52 = xor i64 %47, %51
-  store i64 %52, i64* %x.addr, align 8
-  %53 = load i64, i64* %x.addr, align 8
-  %54 = load i64, i64* %x.addr, align 8
-  %55 = sext i32 7 to i64
-  %56 = and i64 %55, 63
-  %57 = lshr i64 %54, %56
-  %58 = xor i64 %53, %57
-  store i64 %58, i64* %x.addr, align 8
-  %59 = load i64, i64* %x.addr, align 8
-  %60 = load i64, i64* %x.addr, align 8
-  %61 = sext i32 17 to i64
-  %62 = and i64 %61, 63
-  %63 = shl i64 %60, %62
-  %64 = xor i64 %59, %63
-  store i64 %64, i64* %x.addr, align 8
-  %65 = load i64, i64* %x.addr, align 8
-  store i64 %65, i64* %a.addr, align 8
-  %66 = load i64, i64* %x.addr, align 8
   %67 = load i64, i64* %x.addr, align 8
-  %68 = sext i32 13 to i64
-  %69 = and i64 %68, 63
-  %70 = shl i64 %67, %69
-  %71 = xor i64 %66, %70
-  store i64 %71, i64* %x.addr, align 8
-  %72 = load i64, i64* %x.addr, align 8
+  %68 = load i64, i64* %x.addr, align 8
+  %69 = sext i32 13 to i64
+  %70 = and i64 %69, 63
+  %71 = shl i64 %68, %70
+  %72 = xor i64 %67, %71
+  store i64 %72, i64* %x.addr, align 8
   %73 = load i64, i64* %x.addr, align 8
-  %74 = sext i32 7 to i64
-  %75 = and i64 %74, 63
-  %76 = lshr i64 %73, %75
-  %77 = xor i64 %72, %76
-  store i64 %77, i64* %x.addr, align 8
-  %78 = load i64, i64* %x.addr, align 8
+  %74 = load i64, i64* %x.addr, align 8
+  %75 = sext i32 7 to i64
+  %76 = and i64 %75, 63
+  %77 = lshr i64 %74, %76
+  %78 = xor i64 %73, %77
+  store i64 %78, i64* %x.addr, align 8
   %79 = load i64, i64* %x.addr, align 8
-  %80 = sext i32 17 to i64
-  %81 = and i64 %80, 63
-  %82 = shl i64 %79, %81
-  %83 = xor i64 %78, %82
-  store i64 %83, i64* %x.addr, align 8
-  %84 = load i64, i64* %a.addr, align 8
+  %80 = load i64, i64* %x.addr, align 8
+  %81 = sext i32 17 to i64
+  %82 = and i64 %81, 63
+  %83 = shl i64 %80, %82
+  %84 = xor i64 %79, %83
+  store i64 %84, i64* %x.addr, align 8
   %85 = load i64, i64* %x.addr, align 8
-  %86 = zext i64 %84 to i128
-  %87 = zext i64 %85 to i128
-  %88 = mul i128 %86, %87
-  %89 = lshr i128 %88, 64
-  %90 = trunc i128 %89 to i64
-  store i64 %90, i64* %h.addr, align 8
-  %91 = load i64, i64* %h.addr, align 8
-  %92 = load i64, i64* %a.addr, align 8
+  store i64 %85, i64* %a.addr, align 8
+  %86 = load i64, i64* %x.addr, align 8
+  %87 = load i64, i64* %x.addr, align 8
+  %88 = sext i32 13 to i64
+  %89 = and i64 %88, 63
+  %90 = shl i64 %87, %89
+  %91 = xor i64 %86, %90
+  store i64 %91, i64* %x.addr, align 8
+  %92 = load i64, i64* %x.addr, align 8
   %93 = load i64, i64* %x.addr, align 8
-  %94 = call i64 @reference(i64 %92, i64 %93)
-  %95 = icmp ne i64 %91, %94
-  br i1 %95, label %if.then, label %if.end
+  %94 = sext i32 7 to i64
+  %95 = and i64 %94, 63
+  %96 = lshr i64 %93, %95
+  %97 = xor i64 %92, %96
+  store i64 %97, i64* %x.addr, align 8
+  %98 = load i64, i64* %x.addr, align 8
+  %99 = load i64, i64* %x.addr, align 8
+  %100 = sext i32 17 to i64
+  %101 = and i64 %100, 63
+  %102 = shl i64 %99, %101
+  %103 = xor i64 %98, %102
+  store i64 %103, i64* %x.addr, align 8
+  %104 = load i64, i64* %a.addr, align 8
+  %105 = load i64, i64* %x.addr, align 8
+  %106 = zext i64 %104 to i128
+  %107 = zext i64 %105 to i128
+  %108 = mul i128 %106, %107
+  %109 = lshr i128 %108, 64
+  %110 = trunc i128 %109 to i64
+  store i64 %110, i64* %h.addr, align 8
+  %111 = load i64, i64* %h.addr, align 8
+  %112 = load i64, i64* %a.addr, align 8
+  %113 = load i64, i64* %x.addr, align 8
+  %114 = call i64 @reference(i64 %112, i64 %113)
+  %115 = icmp ne i64 %111, %114
+  br i1 %115, label %if.then, label %if.end
 
 if.then:
-  %96 = load i32, i32* %wrong.addr, align 4
-  %97 = add nsw i32 %96, 1
-  store i32 %97, i32* %wrong.addr, align 4
+  %116 = load i32, i32* %wrong.addr, align 4
+  %117 = add nsw i32 %116, 1
+  store i32 %117, i32* %wrong.addr, align 4
   br label %if.end
 
 if.end:
-  %98 = load i64, i64* %fold.addr, align 8
-  %99 = load i64, i64* %one.addr, align 8
-  %100 = and i64 %99, 63
-  %101 = shl i64 %98, %100
-  %102 = load i64, i64* %fold.addr, align 8
-  %103 = sext i32 63 to i64
-  %104 = and i64 %103, 63
-  %105 = lshr i64 %102, %104
-  %106 = or i64 %101, %105
-  %107 = load i64, i64* %h.addr, align 8
-  %108 = xor i64 %106, %107
-  store i64 %108, i64* %fold.addr, align 8
+  %118 = load i64, i64* %fold.addr, align 8
+  %119 = load i64, i64* %one.addr, align 8
+  %120 = and i64 %119, 63
+  %121 = shl i64 %118, %120
+  %122 = load i64, i64* %fold.addr, align 8
+  %123 = sext i32 63 to i64
+  %124 = and i64 %123, 63
+  %125 = lshr i64 %122, %124
+  %126 = or i64 %121, %125
+  %127 = load i64, i64* %h.addr, align 8
+  %128 = xor i64 %126, %127
+  store i64 %128, i64* %fold.addr, align 8
   br label %for.inc
 
 for.inc:
-  %109 = load i32, i32* %i.addr, align 4
-  %110 = add nsw i32 %109, 1
-  store i32 %110, i32* %i.addr, align 4
+  %129 = load i32, i32* %i.addr, align 4
+  %130 = add nsw i32 %129, 1
+  store i32 %130, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %111 = load i32, i32* %wrong.addr, align 4
-  %112 = call i8* @nish_str_from_i32(i32 %111)
-  %113 = call i8* @nish_str_concat(i8* bitcast ({ i64, [21 x i8] }* @.str.2 to i8*), i8* %112)
-  %114 = call i8* @nish_str_concat(i8* %113, i8* bitcast ({ i64, [7 x i8] }* @.str.3 to i8*))
-  %115 = load i64, i64* %fold.addr, align 8
-  %116 = call i8* @nish_str_from_u64(i64 %115)
-  %117 = call i8* @nish_str_concat(i8* %114, i8* %116)
-  call void @nish_print(i8* %117)
+  %131 = load i32, i32* %wrong.addr, align 4
+  %132 = call i8* @nish_str_from_i32(i32 %131)
+  %133 = call i8* @nish_str_concat(i8* bitcast ({ i64, [21 x i8] }* @.str.2 to i8*), i8* %132)
+  %134 = call i8* @nish_str_concat(i8* %133, i8* bitcast ({ i64, [7 x i8] }* @.str.3 to i8*))
+  %135 = load i64, i64* %fold.addr, align 8
+  %136 = call i8* @nish_str_from_u64(i64 %135)
+  %137 = call i8* @nish_str_concat(i8* %134, i8* %136)
+  call void @nish_print(i8* %137)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

@@ -42,7 +42,13 @@
 import { Emitter, LoopTarget } from "../../codegen/emit"
 import { FactsTable } from "../../analysis/attributes"
 import { internalErrorFor } from "../../support/ice"
-import { coalescesMaybe, intrinsicType, isOptionalChain, unwrapParens } from "../../codegen/util"
+import {
+  chainReceiver,
+  coalescesMaybe,
+  intrinsicType,
+  isOptionalChain,
+  unwrapParens,
+} from "../../codegen/util"
 import { StringSet } from "../../support/map"
 import { FLAG_OPTIONAL, Node, NodeKind } from "../../syntax/nodes"
 import {
@@ -53,19 +59,18 @@ import {
   FUSE_USE,
   FUSE_WRITE_FOUND,
   FunctionSig,
-  MAP_GET_OR_INSERT,
-  MAP_HASH_KEY,
-  MAP_NONE,
-  MAP_RESERVE,
+  MapCall,
   StructInfo,
 } from "../../checker/program"
-import { packResultObject, unpackReturnedResult } from "../../codegen/result"
+import { declareResultTypes, loadSlot, packResultObject, unpackReturnedResult } from "../../codegen/result"
+import { resultLayout } from "../../checker/result"
+import { isFindCall } from "../../checker/arrays"
 import { referenceTag } from "../fnrefs/emit"
 import { isMapOwner } from "../../checker/generics"
 import { Local, STORAGE_PARAM } from "../../checker/symbols"
 import { isUndefined } from "../../checker/validator"
 import { HASH_KEY_GLOBAL } from "../../codegen/runtime"
-import { isWasmBuild } from "../../checker/visibility"
+import { isFreestandingWasmBuild, isWasmBuild } from "../../checker/visibility"
 import {
   intBits,
   isFloat,
@@ -78,10 +83,10 @@ import {
   TypeTable,
 } from "../../checker/types"
 
-/** The `MAP_*` role of `sig`, or `MAP_NONE` when it is not an instantiation of one of the two intrinsics. */
-export const mapIntrinsicOf = (sig: FunctionSig): i32 => {
+/** The `MapCall` role of `sig`, or `MapCall.None` when it is not an instantiation of one of the two intrinsics. */
+export const mapIntrinsicOf = (sig: FunctionSig): MapCall => {
   const instance = sig.instance
-  return instance === null ? MAP_NONE : instance.mapIntrinsic
+  return instance === null ? MapCall.None : instance.mapIntrinsic
 }
 
 /**
@@ -91,7 +96,7 @@ export const mapIntrinsicOf = (sig: FunctionSig): i32 => {
  */
 export const seedsHashKey = (table: TypeTable, sig: FunctionSig): boolean => {
   const instance = sig.instance
-  if (instance === null || instance.mapIntrinsic !== MAP_HASH_KEY || instance.typeArgs.length !== 1) {
+  if (instance === null || instance.mapIntrinsic !== MapCall.HashKey || instance.typeArgs.length !== 1) {
     return false
   }
   const key = instance.typeArgs[0]
@@ -111,7 +116,7 @@ export const emitMapIntrinsic = (emitter: Emitter, sig: FunctionSig, values: str
     process.exit(internalErrorFor(`emitter: \`${sig.name}\` is not a key intrinsic`, emitter.opts.json))
   }
   const key = instance.typeArgs[0]
-  if (instance.mapIntrinsic === MAP_HASH_KEY) {
+  if (instance.mapIntrinsic === MapCall.HashKey) {
     return nonZero(emitter, hashOf(emitter, key, values[0]))
   }
   if (values.length !== 2) {
@@ -270,6 +275,13 @@ const INT_HASH_KEY_GLOBAL: string =
   "@nish_int_hash_key = linkonce_odr global [2 x i64] zeroinitializer, align 8"
 /** SipHash's key, `HASH_KEY_GLOBAL`, which only strings use; the runtime defines it. */
 const STRING_HASH_KEY: string = "@nish_hash_key"
+/**
+ * The same key in a freestanding wasm build, whose runtime
+ * (`runtime/runtime-wasm.c`) defines none: each module that hashes a string
+ * does, as `INT_HASH_KEY_GLOBAL` does for integers.
+ */
+const HASH_KEY_GLOBAL_FREESTANDING: string =
+  "@nish_hash_key = linkonce_odr global [2 x i64] zeroinitializer, align 8"
 
 /** One SipHash compression of the word `m`: `v3 ^= m`, `rounds` rounds, `v0 ^= m`. */
 const compress = (emitter: Emitter, slots: string[], m: string, rounds: i32): void => {
@@ -326,9 +338,14 @@ const rotl = (emitter: Emitter, x: string, by: i32): string => {
  * ordinary constructor may take, so a host's own constructor that fills a
  * table finds the key in place. There is no weaker source to fall back to when
  * `getentropy` fails, so it panics before `main` instead. `size_t` is 32 bits
- * on wasm32, which reaches `getentropy` through WASI's `random_get`.
+ * on wasm32, which reaches `getentropy` through WASI's `random_get`; a wasm
+ * build with no WASI under it asks its host instead (`seedFromHost`).
  */
 const seedHashKey = (emitter: Emitter, key: string): void => {
+  if (isFreestandingWasmBuild(emitter.opts)) {
+    seedFromHost(emitter, key)
+    return
+  }
   const integer = key === INT_HASH_KEY
   emitter.declareGlobal(integer ? INT_HASH_KEY_GLOBAL : HASH_KEY_GLOBAL)
   const size = isWasmBuild(emitter.opts) ? "i32" : "i64"
@@ -359,6 +376,54 @@ done:
   ret void
 }`)
 }
+
+/**
+ * `seedHashKey` for a page's module, which has no `getentropy`: the
+ * constructor asks the host for four random words through the import
+ * `nish.entropy`, which the generated loader answers from
+ * `crypto.getRandomValues` (`seedsHashKeys` in `src/interop/wasm.ts`). The
+ * import is declared here and not in `runtime/runtime-wasm.c`, so only a
+ * module that hashes a key asks for it, and it takes no pointer, because the
+ * page cannot write memory 0 of a two-memory module. A host that withholds it
+ * cannot instantiate the module, and one whose source throws unwinds the call
+ * before anything is stored, so the key is random or the module does not run.
+ * `scripts/build.sh` holds up the other half: every link runs the constructor.
+ */
+const seedFromHost = (emitter: Emitter, key: string): void => {
+  const integer = key === INT_HASH_KEY
+  emitter.declareGlobal(integer ? INT_HASH_KEY_GLOBAL : HASH_KEY_GLOBAL_FREESTANDING)
+  const group = emitter.module.attrGroupFor([`"wasm-import-module"="nish"`, `"wasm-import-name"="entropy"`])
+  emitter.declare(`declare i32 @nish_entropy() ${group}`)
+  const word0 = hashKeyWord(0, key)
+  const ctor = integer ? "@nish.int.hash.seed" : "@nish.hash.seed"
+  emitter.addConstructor(ctor)
+  emitter.module.addRawDefinition(`define internal void ${ctor}() nounwind {
+entry:
+  %k = load i64, i64* ${word0}, align 8
+  %filled = icmp ne i64 %k, 0
+  br i1 %filled, label %done, label %fill
+fill:
+  %e0 = call i32 @nish_entropy()
+  %e1 = call i32 @nish_entropy()
+  %e2 = call i32 @nish_entropy()
+  %e3 = call i32 @nish_entropy()
+${pairWords(0, "%e0", "%e1", key)}${pairWords(1, "%e2", "%e3", key)}${integer ? spreadIntKey(key) : ""}  %w = load i64, i64* ${word0}, align 8
+  %set = or i64 %w, 1
+  store i64 %set, i64* ${word0}, align 8
+  br label %done
+done:
+  ret void
+}`)
+}
+
+/** `seedFromHost`'s lines that store the 32-bit words `low` and `high` as word `i` of `key`. */
+const pairWords = (i: i32, low: string, high: string, key: string): string =>
+  `  %l${i} = zext i32 ${low} to i64
+  %h${i} = zext i32 ${high} to i64
+  %u${i} = shl i64 %h${i}, 32
+  %p${i} = or i64 %u${i}, %l${i}
+  store i64 %p${i}, i64* ${hashKeyWord(i, key)}, align 8
+`
 
 /**
  * The constructor lines that pass each word of the integer key through
@@ -511,7 +576,7 @@ export const libraryReach = (emitter: Emitter, library: CheckedProgram): Functio
   }
   const out: FunctionSig[] = []
   for (const sig of library.functions) {
-    if (reached.has(sig.name) && mapIntrinsicOf(sig) === MAP_NONE) {
+    if (reached.has(sig.name) && mapIntrinsicOf(sig) === MapCall.None) {
       out.push(sig)
     }
   }
@@ -579,7 +644,7 @@ export const emitLibraryCopies = (emitter: Emitter, library: CheckedProgram, sig
   emitter.program = own
 }
 
-// ---- `m.get(k)`: a maybe, as two SSA values --------------------------------------
+// ---- `m.get(k)` and `xs.find(f)`: a maybe, as two SSA values ---------------------
 
 /**
  * A maybe as the emitter holds it: two SSA values, the probe's found bit and
@@ -587,7 +652,8 @@ export const emitLibraryCopies = (emitter: Emitter, library: CheckedProgram, sig
  * (`loadMaybeValue`), which is emitted only where the found bit is set, since
  * `valueAt` of an absent probe's index is not an entry; it keeps the map, the
  * packed answer and `valueAt` for that. A `const` bound to a `get` has read
- * its value already, under its own found test, and has no `read`.
+ * its value already, under its own found test, and has no `read`; nor has a
+ * `find`, whose template answers the element with the found bit.
  */
 export class MaybeParts {
   found: string
@@ -617,9 +683,62 @@ export const valueReaderOf = (probe: FunctionSig): FunctionSig | null => {
 }
 
 /**
- * Lower a maybe: `m.get(k)`, or a `const` bound to one, in parentheses or
- * not. A `get` is one call of the instance's `probe`, whose packed answer is
- * `>= 0` exactly when the key is there.
+ * `xs.find(f)`: a call of its template, whose answer is read as a maybe with
+ * no branch. An element held by reference comes back as a pointer, null for
+ * "none", since the checker refuses an element that may itself be null. A
+ * scalar comes back as a `Result`: two registers or one word where the ABI has
+ * them (`passesResultByValue`), and otherwise the object, whose value slot is
+ * there to load on either arm.
+ */
+const emitFind = (emitter: Emitter, call: Node): MaybeParts => {
+  const fn = emitter.fn
+  const answer = emitter.emitExpression(call)
+  const table = emitter.table
+  const elem = table.refOf(emitter.program.nodeTypes[call.id])
+  const callee = emitter.program.nodeCallees[call.id]
+  if (callee === null) {
+    process.exit(internalErrorFor("emitter: a `find` with no template", emitter.opts.json))
+  }
+  if (table.isPointer(elem)) {
+    const present = fn.emitValue(`icmp ne ${emitter.llvm(elem)} ${answer}, null`)
+    return new MaybeParts(present, answer, "", "", null)
+  }
+  const type = callee.returnType
+  const abi = callee.resultAbi(table)
+  if (table.travelsAsArms(type, abi)) {
+    const slot = table.resultByValue(type) ? "i32" : "i64"
+    const arms = emitter.llvmAbi(type, abi)
+    const ok = fn.emitValue(`extractvalue ${arms} ${answer}, 0`)
+    const bits = fn.emitValue(`extractvalue ${arms} ${answer}, 1`)
+    return new MaybeParts(ok, payloadOf(emitter, elem, bits, slot), "", "", null)
+  }
+  if (table.passesResultByValue(type, abi)) {
+    const ok = fn.emitValue(`trunc i64 ${answer} to i1`)
+    const high = fn.emitValue(`lshr i64 ${answer}, 32`)
+    return new MaybeParts(ok, payloadOf(emitter, elem, high, "i64"), "", "", null)
+  }
+  declareResultTypes(emitter, type)
+  const layout = resultLayout(table, type, emitter.pointerBytes())
+  const ok = loadSlot(emitter, layout, answer, layout.okIndex, T_BOOL)
+  const value = loadSlot(emitter, layout, answer, layout.valueIndex, elem)
+  return new MaybeParts(ok, value, "", "", null)
+}
+
+/** The scalar of type `type` held in the low bits of `bits`, an integer of LLVM type `slot`. */
+const payloadOf = (emitter: Emitter, type: i32, bits: string, slot: string): string => {
+  const llvm = emitter.llvm(type)
+  let to = llvm
+  if (isFloat(type)) {
+    to = llvm === "float" ? "i32" : "i64"
+  }
+  const low = to === slot ? bits : emitter.fn.emitValue(`trunc ${slot} ${bits} to ${to}`)
+  return isFloat(type) ? emitter.fn.emitValue(`bitcast ${to} ${low} to ${llvm}`) : low
+}
+
+/**
+ * Lower a maybe: `m.get(k)`, `xs.find(f)`, or a `const` bound to one, in
+ * parentheses or not. A `get` is one call of the instance's `probe`, whose
+ * packed answer is `>= 0` exactly when the key is there.
  */
 const emitMaybe = (emitter: Emitter, maybe: Node): MaybeParts => {
   const expr = unwrapParens(maybe)
@@ -639,9 +758,14 @@ const emitMaybe = (emitter: Emitter, maybe: Node): MaybeParts => {
       tableMethod(emitter, probe.owner, "valueAt")
     )
   }
+  if (isFindCall(expr)) {
+    return emitFind(emitter, expr)
+  }
   const probe = emitter.program.nodeCallees[expr.id]
   if (expr.kind !== NodeKind.Call || probe === null) {
-    process.exit(internalErrorFor("emitter: a maybe that is neither `get` nor a `const`", emitter.opts.json))
+    process.exit(
+      internalErrorFor("emitter: a maybe that is neither `get`, `find` nor a `const`", emitter.opts.json)
+    )
   }
   const receiver = emitter.emitExpression(expr.children[0].children[0])
   const key = emitter.emitExpression(expr.children[1].children[0])
@@ -934,15 +1058,19 @@ export const emitChainStatement = (emitter: Emitter, chain: Node): void => {
   fn.placeBlock(end)
 }
 
-/** How many `?.` links `chain` has, each of which tests its receiver once. */
+/**
+ * How many `?.` links `chain` has, each of which tests its receiver once. A
+ * call is one only where the checker rewrote a string method into it
+ * (`checkCaseMethod`): Phase 0 refuses a `?.(` of the program's own.
+ */
 const optionalLinks = (chain: Node): i32 => {
   let count = 0
   let node = chain
   while (node.kind === NodeKind.Member || node.kind === NodeKind.Call || node.kind === NodeKind.Index) {
-    if (node.kind !== NodeKind.Call && (node.flags & FLAG_OPTIONAL) !== 0) {
+    if ((node.flags & FLAG_OPTIONAL) !== 0) {
       count = count + 1
     }
-    node = node.children[0]
+    node = chainReceiver(node)
   }
   return count
 }
@@ -1311,7 +1439,7 @@ const emitMapRoute = (emitter: Emitter, sig: FunctionSig, values: string[]): str
   }
   const fn = emitter.fn
   const table = `${emitter.llvm(sig.paramTypes[0])} ${values[0]}`
-  if (mapIntrinsicOf(sig) === MAP_RESERVE) {
+  if (mapIntrinsicOf(sig) === MapCall.Reserve) {
     const reserve = tableMethod(emitter, owner, "reserveSlots")
     fn.emit(`call void @${reserve.name}(${table}, ${emitter.llvm(reserve.paramTypes[1])} ${values[1]})`)
     return "void"
@@ -1360,7 +1488,7 @@ const routeOwnerOf = (table: TypeTable, sig: FunctionSig): StructInfo | null => 
     return null
   }
   const template = instance.template
-  return template?.home.program.struct(table.nameOf(sig.paramTypes[0])) ?? null
+  return template?.home.program.structByType(sig.paramTypes[0]) ?? null
 }
 
 /**
@@ -1408,14 +1536,14 @@ export const fusedCalleesOf = (
 /** Whether `sig` is an instance of `nish/map`'s `reserve` or `getOrInsert`, lowered at every call. */
 export const isMapRoute = (sig: FunctionSig): boolean => {
   const route = mapIntrinsicOf(sig)
-  return route === MAP_RESERVE || route === MAP_GET_OR_INSERT
+  return route === MapCall.Reserve || route === MapCall.GetOrInsert
 }
 
 /** The table functions a call of the `nish/map` instance `sig` is lowered to (`emitMapRoute`). */
 export const routeCalleesOf = (table: TypeTable, sig: FunctionSig): FunctionSig[] =>
   methodsNamed(
     routeOwnerOf(table, sig),
-    mapIntrinsicOf(sig) === MAP_RESERVE ? ["reserveSlots"] : ["probe", "valueAt", "insertAt"]
+    mapIntrinsicOf(sig) === MapCall.Reserve ? ["reserveSlots"] : ["probe", "valueAt", "insertAt"]
   )
 
 /** The methods of `owner` called `names`, those it has. */

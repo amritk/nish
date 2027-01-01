@@ -1,0 +1,1 @@
+schema: refused/count-negative.json: #/properties/a/minLength: `minLength` is not an integer from 0 to 2147483647

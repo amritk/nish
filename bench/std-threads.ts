@@ -28,11 +28,11 @@ export const main = (): i32 => {
     }
     const mapped = new Array<i32>(toI32(src.length))
     parallelMapInto(src, mapped, twice)
-    for (let i: i32 = 0; i < toI32(slots.length); i++) {
-      sum += toI64(slots[i])
+    for (const slot of slots) {
+      sum += toI64(slot)
     }
-    for (let i: i32 = 0; i < toI32(mapped.length); i++) {
-      sum += toI64(mapped[i])
+    for (const x of mapped) {
+      sum += toI64(x)
     }
   }
   console.log(`${sum}`)

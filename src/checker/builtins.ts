@@ -18,7 +18,7 @@ import { readonlyWriteMessage, typedArraySpelling } from "./arrays"
 import { DATE_UTC_LOCAL } from "../features/compat/date"
 import { CheckContext } from "./context"
 import { fitArguments } from "./declarations"
-import { checkExpression, literalOperand } from "./expressions"
+import { checkExpression, literalArithmetic, literalOperand } from "./expressions"
 import { internalErrorFor } from "../support/ice"
 import { bitCountTop, checkIndexArgument } from "./members"
 import {
@@ -37,7 +37,7 @@ import {
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
-import { FunctionSig } from "./program"
+import { callsLocal, EnumInfo, FunctionSig } from "./program"
 import { checkSimdCall } from "../features/simd/simd"
 import { opaqueReferenceMessage } from "../features/fnrefs/fnrefs"
 import { routedBuiltinLocal } from "./std-modules"
@@ -54,6 +54,8 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_I16,
+  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -159,6 +161,12 @@ export const conversionTarget = (name: string): i32 => {
   }
   if (name === "toI64") {
     return T_I64
+  }
+  if (name === "toI8") {
+    return T_I8
+  }
+  if (name === "toI16") {
+    return T_I16
   }
   if (name === "toU8") {
     return T_U8
@@ -335,6 +343,8 @@ export const isBuiltinFunction = (name: string): boolean => {
     isTermExport(name) ||
     isNetExport(name) ||
     isUnsafeExport(name) ||
+    name === "enumOrdinal" ||
+    name === "enumCount" ||
     name === "misuse"
   )
 }
@@ -445,6 +455,56 @@ const checkMulHighOperand = (ctx: CheckContext, arg: Node, scope: Scope, name: s
 }
 
 /**
+ * The enum whose type is `type`, wherever the program declares it: a generic
+ * body is checked in its own module, which need not import the enum it is
+ * instantiated over. `null` for a type that is no enum.
+ */
+const enumOfType = (ctx: CheckContext, type: i32): EnumInfo | null => {
+  const base = ctx.table.enumBase(type)
+  if (base < 0) {
+    return null
+  }
+  for (const info of ctx.program.enumList) {
+    if (info.type === base) {
+      return info
+    }
+  }
+  for (const peer of ctx.peers) {
+    for (const info of peer.program.enumList) {
+      if (info.type === base) {
+        return info
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * `enumOrdinal(k)`, the index of `k` among its enum's distinct values, and
+ * `enumCount(k)`, how many there are. The ordinal's type is the range it lands
+ * in. The count is recorded on either call for the prover, since an index or an
+ * operand is recorded at its base type and says nothing of its range, and for
+ * the emitter.
+ */
+const checkEnumBuiltin = (ctx: CheckContext, call: Node, scope: Scope, name: string, args: Node): i32 => {
+  if (!checkBuiltinArity(ctx, call, name, args, 1)) {
+    return T_ERROR
+  }
+  const arg = args.children[0]
+  const got = checkExpression(ctx, arg, scope, -1)
+  if (got === T_ERROR) {
+    return T_ERROR
+  }
+  const info = enumOfType(ctx, got)
+  if (info === null) {
+    return ctx.errorType(arg, `\`${name}\` takes a value of an enum, got ${ctx.table.typeName(got)}`)
+  }
+  const count = info.distinctValues().length
+  ctx.program.nodeCaseValues[call.id] = toI64(count)
+  return name === "enumCount" ? T_I32 : ctx.table.rangedOf(0, count - 1)
+}
+
+/**
  * `wrappingAdd(a, b)`, `wrappingSub(a, b)` and `wrappingMul(a, b)`, from
  * `nish:unsafe`: both operands one type, and that type `i32` or `i64`, which
  * is also the answer. Only the signed words, because they are the ones whose
@@ -549,7 +609,7 @@ const checkUncheckedAccess = (ctx: CheckContext, call: Node, scope: Scope, name:
     if (!ctx.table.isArray(array) || !isNumeric(ctx.table.refOf(array))) {
       ctx.error(
         receiver,
-        `\`${name}\` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or f64), got ${ctx.table.typeName(array)}`
+        `\`${name}\` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or f64), got ${ctx.table.typeName(array)}`
       )
     } else if (store && ctx.table.isReadonlyArray(array)) {
       ctx.error(receiver, readonlyWriteMessage(ctx, array, `\`${name}\` through`))
@@ -571,7 +631,7 @@ const checkUncheckedAccess = (ctx: CheckContext, call: Node, scope: Scope, name:
 }
 
 /**
- * A `nish:unsafe` function called by its global name. The eight are declared
+ * A `nish:unsafe` function called by its global name. The ten are declared
  * as globals in `runtime/nish.d.ts`, as every `nish:` export is, but a
  * program reaches them only through the import: an unchecked index and a
  * defined wrap are each a decision about one site, and the import is what
@@ -886,8 +946,15 @@ const checkMath = (
     if (!checkBuiltinArity(ctx, call, name, args, 2)) {
       return T_ERROR
     }
-    const a = checkExpression(ctx, args.children[0], scope, -1)
-    const b = checkExpression(ctx, args.children[1], scope, a)
+    // A literal takes the other operand's type whichever side it is on (#4504),
+    // so a literal on the left waits for the right. Two literals agree in the
+    // mode's type and are read in order.
+    const [first, second] = args.children
+    const swap = literalArithmetic(first) && !literalArithmetic(second)
+    const known = checkExpression(ctx, swap ? second : first, scope, -1)
+    const other = checkExpression(ctx, swap ? first : second, scope, known)
+    const a = swap ? other : known
+    const b = swap ? known : other
     if (a === T_ERROR || b === T_ERROR) {
       return T_ERROR
     }
@@ -1105,6 +1172,37 @@ const checkReadCString = (ctx: CheckContext, call: Node, scope: Scope, args: Nod
 }
 
 /**
+ * `readCBytes(p, n)`, from `nish:unsafe` (WP99 S3): the `n` bytes at `p`,
+ * copied into a new `u8[]`. The count is an `i32` because it is the array's
+ * length, checked as `new Array`'s is, so a negative one panics with
+ * `array-length`; a `u64` count from C is narrowed with `toI32` where the
+ * program can see it. `p` is not tested for `NULL`: C pairs a `NULL` with a
+ * count of 0, which copies nothing and answers an empty array.
+ */
+const checkReadCBytes = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
+  if (checkBuiltinArity(ctx, call, "readCBytes", args, 2)) {
+    checkArgumentType(ctx, args.children[0], scope, "readCBytes", T_CPTR)
+    checkArgumentType(ctx, args.children[1], scope, "readCBytes", T_I32)
+  }
+  return ctx.table.arrayOf(T_U8)
+}
+
+/**
+ * `writeCBytes(p, src)`, from `nish:unsafe` (WP99 S3): every byte of `src`,
+ * copied to `p`. The array brings its own length, so there is no count to get
+ * wrong, and nothing here can panic. It only reads `src`, so a `readonly
+ * u8[]` is taken as it is.
+ */
+const checkWriteCBytes = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
+  if (checkBuiltinArity(ctx, call, "writeCBytes", args, 2)) {
+    checkArgumentType(ctx, args.children[0], scope, "writeCBytes", T_CPTR)
+    checkBuffer(ctx, args.children[1], scope, "writeCBytes", T_U8, false)
+  }
+  requireStatementPosition(ctx, call, "writeCBytes")
+  return T_VOID
+}
+
+/**
  * `readStruct(p)`, from `nish:unsafe` (WP27 S4.2, `docs/wp27-ffi.md` §9h): the
  * struct at `p`, copied into a fresh instance of the `declare class` layout
  * the call's context names. A type argument is never written at a call site
@@ -1192,7 +1290,7 @@ export const checkBuiltinFunctionNamed = (
       if (got !== T_ERROR && !isNumeric(got)) {
         ctx.error(
           args.children[0],
-          `\`${name}\` expects a number (i32, i64, u8, u16, u32, u64, f32, or f64), got ${ctx.table.typeName(got)}`
+          `\`${name}\` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got ${ctx.table.typeName(got)}`
         )
       }
     }
@@ -1232,6 +1330,9 @@ export const checkBuiltinFunctionNamed = (
     checkBuiltinArity(ctx, call, name, args, 0)
     return T_BOOL
   }
+  if (name === "enumOrdinal" || name === "enumCount") {
+    return checkEnumBuiltin(ctx, call, scope, name, args)
+  }
   // Reached only through a `nish:unsafe` import (`checkBuiltinFunction`), so
   // every call here is a site the module chose; each is recorded for the
   // `--emit-checked` dump, whatever its arguments turn out to be.
@@ -1245,6 +1346,12 @@ export const checkBuiltinFunctionNamed = (
     }
     if (name === "cErrno") {
       return checkCErrno(ctx, call, args)
+    }
+    if (name === "readCBytes") {
+      return checkReadCBytes(ctx, call, scope, args)
+    }
+    if (name === "writeCBytes") {
+      return checkWriteCBytes(ctx, call, scope, args)
     }
     return name === "uncheckedGet" || name === "uncheckedSet"
       ? checkUncheckedAccess(ctx, call, scope, name, args)
@@ -1761,16 +1868,22 @@ const checkBuffer = (
  * function end with one.
  *
  * Only the builtins count, and the call is asked how the checker resolved
- * it rather than how it is spelled: `nodeCallees` is `null` only for a
- * builtin, so `process.exit(3)` on a parameter `process: Proc`, or `panic(3)`
- * through a function parameter called `panic`, is the user call it is and
- * falls through. The bounds proof drops a check behind a path this answers
+ * it rather than how it is spelled: `process.exit(3)` on a parameter
+ * `process: Proc`, or `panic(3)` through a function parameter called `panic`,
+ * has a callee, and a call of a local arrow called `panic`, or of one that
+ * shadows an imported `exit`, is a `callsLocal`. Each is the user call it is
+ * and falls through. The bounds proof drops a check behind a path this answers
  * `true` for, so a spelling match here would be an out-of-bounds read
- * (`tests/cases/bounds_guard_shadowed_exit`, `bounds_guard_shadowed_panic`).
+ * (`tests/cases/bounds_guard_shadowed_exit`, `bounds_guard_shadowed_panic`,
+ * `bounds_guard_local_panic`, `bounds_guard_local_exit`).
  * Every caller asks after the expression has been checked.
  */
 export const terminatesControlFlow = (ctx: CheckContext, expr: Node): boolean => {
-  if (expr.kind !== NodeKind.Call || ctx.program.nodeCallees[expr.id] !== null) {
+  if (
+    expr.kind !== NodeKind.Call ||
+    ctx.program.nodeCallees[expr.id] !== null ||
+    callsLocal(ctx.program, expr)
+  ) {
     return false
   }
   const callee = expr.children[0]
@@ -1791,7 +1904,11 @@ export const terminatesControlFlow = (ctx: CheckContext, expr: Node): boolean =>
   if (callee.kind !== NodeKind.Member || callee.children[0].kind !== NodeKind.Ident) {
     return false
   }
-  return callee.children[0].text === "process" && callee.text === "exit"
+  return (
+    callee.children[0].text === "process" &&
+    callee.text === "exit" &&
+    ctx.program.nodeLocals[callee.children[0].id] === null
+  )
 }
 
 /**

@@ -497,10 +497,11 @@ same world, pools and instance list.
    a string or array that the loader decodes or copies *inside* the bracket
    (§7). An import receives windows that are lent for the call only.
 
-The rules keep the module's own stores from reaching the arena. The page still
-can: it holds the one memory, arena included.
-[WP59](wp59-wasm-arena-memory.md) proposes a second memory, not exported, for
-the arena.
+The rules keep the module's own stores from reaching the arena.
+[WP59](wp59-wasm-arena-memory.md) keeps the page's out too: the arena is in a
+memory the module does not export. In a one-memory build (`--memories 1`,
+`--threads` and the others [the security record](security/wasm-host.md) lists)
+the page still holds the one memory, arena included.
 
 Together the two rules mean the arena's mark is the same at the end of every
 call as at its start. That is a property of the types, not of the program's
@@ -571,7 +572,7 @@ nish: { panic(kind: number, site: number, msg: number, len: number, a: number, b
 - **Cost:** none to a program without module storage or a host module. To
   one with them, an `i32` argument per panic call, in wasm builds only. The
   import exists only under `--profile wasm-host`. A module built with
-  `--profile wasm` imports nothing, as hand-written hosts that pass `{}`
+  `--profile wasm` does not import it, as hand-written hosts that pass `{}`
   expect: each panic is a bare trap with no message or site. For a program
   with module storage or a host module the generated loader still marks the
   module dead on that trap; any other program's loader is unchanged.
@@ -589,6 +590,10 @@ promises (a `fetch`, a datagram read, `requestAdapter`) and calls an export
 with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
 
 ## 7. W3. Strings out and in
+
+> Since this was written an export also answers `string | null` and
+> `Result<string, E>`: [LANGUAGE.md](LANGUAGE.md) has the rule and
+> [wp59](wp59-wasm-arena-memory.md) how a second memory carries the arms.
 
 - **Out, to an import.** A `string` parameter of a host import crosses as the
   pointer to its bytes and its length, `(i32, i32)`. The adapter decodes them
@@ -613,7 +618,8 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
   `encoder.encodeInto(text, inboxView)`. `inboxView` is a view made once over
   `layout.textIn`. The page then calls an export with the byte count, and the
   module makes the string with `String.fromBytes(textIn, 0, n)`, which exists
-  today.
+  today. Since WP97 S10 an export also takes a `string` directly, for an
+  allocation and a copy a call ("Built (WP97 S10)" below).
 - **The runtime.** The shader text is built with templates, concatenation and
   number formatting, and that code lives in `runtime.c` (`nish_str_concat`,
   the shortest-digits formatter) beside code that needs libc (`malloc` at
@@ -645,15 +651,22 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
 - **Built (stage 4).** The adapter is `text(p, n)`, a `new Uint8Array` over the
   memory decoded by a `TextDecoder` made once per load (the export guard and
   the import adapters each make one), and an export's result is
-  `stringOut`, read inside `guarded` or `scoped`. An export that takes a
-  `string` is left out of the bridge, and its `.d.ts` line tells the page to
-  write module storage instead. `nish/host/text` is the module's half: `textRead`
+  `stringOut`, read inside `guarded` or `scoped`. At this stage an export that
+  took a `string` was left out of the bridge. `nish/host/text` is the module's half: `textRead`
   is `String.fromBytes` behind a count check, and `textWrite`,
   `textWriteInt` and `textWriteF64` chain into a storage `u8[]` and answer -1
   when the text does not fit. A storage `u8[]` may be passed to a `u8[]`
   parameter that only indexes it, so these take the storage itself. The
   security record is `docs/security/wasm-host.md` ("A string crosses as bytes
   inside memory") and `docs/security/runtime.md` (`runtime-text.c`).
+- **Built (WP97 S10).** A `string` argument crosses too. The loader's `stringIn`
+  asks for three bytes for each UTF-16 unit, encodes into that room, and passes
+  one pointer to a string made in the arena after the call's mark. Over two
+  memories the room is a block of the exchange area, which `nish_string_from`
+  copies out of and gives back, so the arguments of one call share it. With one
+  memory the string is encoded where it stands. A `--threads` build encodes
+  apart and copies in, because a browser's `encodeInto` refuses a view of shared
+  memory. A loader whose exports take no string is byte for byte what it was.
 
 ## 8. W6. Loading with no fetch
 
@@ -807,11 +820,16 @@ The second figures in the explicit column are examples-strict S3's (#2385), meas
 So `--export-all` costs 68% of the hello world and 26% of a module with arrays.
 `--profile wasm-host` exports the program's exported functions, its exported
 module storage, and the runtime entry points the loader calls (the arena mark,
-release and allocation), and nothing else. A standard library function is not
-in the list (WP102 S2): its symbol carries the `nish.` package prefix, the loader
-names only the program's own functions, and an export is a root `--gc-sections`
-keeps, so listing them shipped every function of each `nish/` module the program
-imports. Leaving them out took `examples/wasm-arena`'s module from 13,061 bytes
+release and allocation), and nothing else. A function of another package, the
+standard library's included, is not in the list: the loader names only the
+program's own functions, and an export is a root `--gc-sections` keeps, so
+listing them shipped every function of each module the program imports. The
+compiler writes the list on each page module's `; nish.exports` line, by the
+test the sidecars list functions by (`handedToHost` in `src/interop/abi.ts`),
+because a symbol does not tell a package's function (`fmtlib.widen`) from a
+method of the program's (`Point.shifted`). The standard library's went first
+(WP102 S2, by its `nish.` prefix).
+Leaving them out took `examples/wasm-arena`'s module from 13,061 bytes
 (gzip 6,238, brotli 5,641) to 10,995 (5,355, 4,956) with the byte ring in
 `nish/host/ring`; `node tests/run.js wasm-host-exports` fails when one comes
 back. `--gc-sections` is already applied.
@@ -860,7 +878,7 @@ container has no `brotli` command.
 
 **Built (stage 6).** The example is `sim.ts` (256 bodies, 64 shots and a ship
 in module storage, stepped at 60 Hz), `client.ts` (the input ring, the
-instance list, and the WGSL and GLSL generated with templates), `host.ts`,
+instance list, and the WGSL generated with templates), `host.ts`,
 `page.ts`, `index.html`, `replay.ts` (the native replay) and `build.mjs`, which
 writes the page and the replay into one directory. `tests/run.js`'s
 `wasm-arena` section runs the page under Node for 3,000 frames
@@ -869,7 +887,7 @@ writes the page and the replay into one directory. `tests/run.js`'s
 for ten minutes against the band `tests/interop/chrome-arena.py` states (256
 KiB of used heap after GC between minute one and minute ten, and 1 KiB
 sampled per frame), and writes its figures to the job summary: the browser's
-version and user agent, the renderer and adapter, the datagram and both
+version and user agent, the WebGPU adapter, the datagram and both
 `loadSync` results.
 
 Measured in CI's pinned Chromium 141.0.7390.37 (Playwright 1.56, headless,
@@ -902,12 +920,11 @@ deterministic build of the same file.
 141.0.7390.37 and, locally, Chromium 153 both gave the adapter
 `google / swiftshader` on `http://127.0.0.1`. On a `data:` URL, not a
 secure context, `navigator.gpu` is `undefined`, so the soak serves the page
-from localhost. The page keeps the WebGL 2 `bufferSubData` path the owner
-allowed (Q8) for a browser with no adapter. The soak fails when the page draws
-with any renderer but the one its `--expect` names, which is `webgpu` in the
-job, or on an adapter whose string lacks its `--adapter` substring,
-`swiftshader` in the job, so a silent fall back to WebGL 2 or another adapter
-turns the job red rather than soaking a path this section does not claim.
+from localhost. The page throws in a browser with no adapter: the WebGL 2
+`bufferSubData` path it once kept (Q8) was removed on 2027-01-01. The soak
+fails on an adapter whose string lacks its `--adapter` substring,
+`swiftshader` in the job, so another adapter turns the job red rather than
+soaking a path this section does not claim.
 CI's ten-minute figures are under "Built (stage 6)" above. Measured locally
 only, in Chromium 153, over 120 s on WebGPU: memory 4,194,304 bytes and the
 arena mark 89,616 throughout, used heap +1,984 bytes between the two GCs,
@@ -984,7 +1001,7 @@ module, and `--gc-sections` drops whatever a program does not use.
 | **Q5** | A new `--profile wasm-host` (explicit exports, fixed memory, the panic import, `--inline`), or change `--profile wasm` in place. In place, explicit exports would shrink every module by 26–68%, but break hosts that call runtime exports by hand, as `web/bytes-worker.mjs` calls `nish_alloc_array`. Also: for growable memory, buffer identity as the generation counter, or a counter word in memory? | **A new profile, and buffer identity.** `--profile wasm` can adopt the export list later as its own change |
 | **Q6** | Host handles as values only (§4), or also handle classes over a `HostHandle` field, for a resource scoped to a block? | **Values only now.** Add the class form when a program has a block-scoped host resource |
 | **Q7** | `--deterministic` as §9 has it: the capability policy plus `std/math.ts` transcendentals on every target and canonical NaN bits. Separately, should `std/math.ts` be the lowering of `sin`, `cos`, `exp`, `log`, `pow` and `%` on freestanding wasm even without the flag? | **Yes to both.** The second fixes a link that fails today and costs nothing that works today |
-| **Q8** | CI for the claims: an `ubuntu-24.04-arm` runner for the aarch64 column of the float corpus, and WebGPU in headless Chromium (`--enable-unsafe-webgpu` on SwiftShader). If WebGPU proves unavailable on the runner, may W9 fall back to WebGL 2 `bufferSubData`? | **The arm runner, yes.** WebGPU is required. If SwiftShader cannot provide it, stage 6 stops and asks rather than switching APIs. Revised at stage 6: the page falls back to WebGL 2 `bufferSubData` where no adapter answers. SwiftShader provides WebGPU on a localhost page (§10): CI's pinned Chromium 141.0.7390.37 drew the ten-minute soak with WebGPU on `google / swiftshader`, so the fallback is for browsers, and the soak asserts the renderer and adapter it ran |
+| **Q8** | CI for the claims: an `ubuntu-24.04-arm` runner for the aarch64 column of the float corpus, and WebGPU in headless Chromium (`--enable-unsafe-webgpu` on SwiftShader). If WebGPU proves unavailable on the runner, may W9 fall back to WebGL 2 `bufferSubData`? | **The arm runner, yes.** WebGPU is required. If SwiftShader cannot provide it, stage 6 stops and asks rather than switching APIs. Revised at stage 6: the page falls back to WebGL 2 `bufferSubData` where no adapter answers. SwiftShader provides WebGPU on a localhost page (§10): CI's pinned Chromium 141.0.7390.37 drew the ten-minute soak with WebGPU on `google / swiftshader`, and the soak asserts the adapter it ran. Revised on 2027-01-01: the WebGL 2 path is removed, and a browser with no adapter gets an error |
 | **Q9** | A panic's site: a number plus an `x.sites.json` sidecar, or `path:line:col` strings inside the module? | **The number.** File names cost bytes in every download and help only a developer, who has the sidecar |
 | **Q10** | Inline bytes: the decimal array literal (smallest of the inline forms after compression, +25% over the separate file under brotli), opt-in through `--inline` | **Yes**, opt-in. The program decides per build whether a separate fetch is worth the bytes |
 | **Q11** | The ten-minute soak runs in the `interop` workflow beside the QUIC and TLS jobs, not in `npm test` | **Yes.** It needs a browser and ten minutes, and `npm test`'s shards should not wait on either |

@@ -1,0 +1,82 @@
+### Profiles of the tls group
+
+- `unary-grpc`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `json-tls` | requests/s | none | none | none | none | not measured |
+| `8gbit` | latency score of 100 | none | none | none | none | every run failed |
+| `baseline-h2` | requests/s | none | none | none | none | not measured |
+| `static-h2` | requests/s | none | none | none | none | not measured |
+| `baseline-h2c` | requests/s | none | none | none | none | not measured |
+| `json-h2c` | requests/s | none | none | none | none | not measured |
+| `baseline-h3` | requests/s | none | none | none | none | not measured |
+| `static-h3` | requests/s | none | none | none | none | not measured |
+| `unary-grpc` | requests/s | 1,000 | 1,200 (libuvcpp) | 0.83 | 4.0% | 2 of 4, tied with rama (a side has 3 of 5 rounds) |
+| `unary-grpc-tls` | requests/s | none | none | none | none | not measured |
+
+**`json-tls`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`8gbit`** (latency score of 100): every run failed
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+- nish: round 1, attempt 1 failed: no end after 15 minutes
+- rama: round 1, attempt 1 failed: no end after 15 minutes
+
+**`baseline-h2`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`static-h2`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`baseline-h2c`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`json-h2c`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`baseline-h3`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`static-h3`** (requests/s): not measured
+
+- nish, rama, libuvcpp, nish-again, genhttp-ioxide, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+**`unary-grpc`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| libuvcpp | standard | 3 | 1,200 | 1,190 to 1,210 |
+| rama | standard | 3 | 1,030 | 1,020 to 1,040 |
+| nish | standard | 3 | 1,000 | 985 to 1,010 |
+| nish-again | standard | 3 | 1,000 | 1,000 to 1,040 |
+| proa | tuned | 3 | 900 | 895 to 905 |
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+- nish, rama, libuvcpp, nish-again, proa: good rounds: 3 of 5: no reason in GAPS.md
+- nish: round 2, attempt 1 failed: exit 1, 0 results: the server did not start
+
+**`unary-grpc-tls`** (requests/s): not measured
+
+- genhttp-ioxide: its own meta.json does not list this profile.
+- nish, rama, libuvcpp, nish-again, proa: good rounds: 0 of 5: no reason in GAPS.md
+
+Not complete:
+tls: 8gbit / nish: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / rama: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / nish-again: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / proa: 0 good samples of 5, and no line in GAPS.md
+tls: unary-grpc / nish: 3 good samples of 5, and no line in GAPS.md
+tls: unary-grpc / rama: 3 good samples of 5, and no line in GAPS.md
+tls: unary-grpc / libuvcpp: 3 good samples of 5, and no line in GAPS.md
+tls: unary-grpc / nish-again: 3 good samples of 5, and no line in GAPS.md
+tls: unary-grpc / proa: 3 good samples of 5, and no line in GAPS.md

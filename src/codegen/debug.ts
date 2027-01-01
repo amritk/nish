@@ -65,8 +65,9 @@ import { internalErrorFor } from "../support/ice"
 import { IRFunction, IRModule, paramSuffix } from "./ir"
 import { StringMap } from "../support/map"
 import { Node } from "../syntax/nodes"
-import { CheckedProgram, EnumInfo, FunctionSig, StructInfo } from "../checker/program"
+import { CheckedProgram, EnumInfo, FieldInfo, FunctionSig, StructInfo } from "../checker/program"
 import { ResultLayout, resultLayout } from "../checker/result"
+import { fieldWidth } from "../checker/structs"
 import { StringBuilder } from "../support/strings"
 import { Local } from "../checker/symbols"
 import {
@@ -78,6 +79,8 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_I16,
+  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -101,6 +104,10 @@ const basicType = (type: i32, json: boolean): string => {
       return '!DIBasicType(name: "int", size: 32, encoding: DW_ATE_signed)'
     case T_I64:
       return '!DIBasicType(name: "long", size: 64, encoding: DW_ATE_signed)'
+    case T_I8:
+      return '!DIBasicType(name: "signed char", size: 8, encoding: DW_ATE_signed_char)'
+    case T_I16:
+      return '!DIBasicType(name: "short", size: 16, encoding: DW_ATE_signed)'
     case T_U8:
       return '!DIBasicType(name: "unsigned char", size: 8, encoding: DW_ATE_unsigned_char)'
     case T_U16:
@@ -303,7 +310,7 @@ export class DebugInfo {
     } else if (this.table.isArray(type)) {
       ref = this.pointerTo(this.arrayHeader(this.table.refOf(type), this.table.typeName(type)))
     } else if (this.table.isStruct(type)) {
-      const info = this.program.struct(this.table.nameOf(type))
+      const info = this.program.structByType(type)
       if (info === null) {
         process.exit(
           internalErrorFor(`debug: no struct recorded for \`${this.table.nameOf(type)}\``, this.table.json)
@@ -356,6 +363,8 @@ export class DebugInfo {
       // WP51 §5.3: a function reference is an `i32` tag naming one function
       // of its signature, so a debugger prints `h = twice` rather than `2`.
       ref = this.referenceEnumeration(type, type)
+    } else if (this.table.isDyn(type)) {
+      ref = this.dynValue(type)
     } else if (this.table.isVector(type)) {
       // A `nish:simd` vector is a value, so DWARF's vector type: an array of
       // its lanes flagged `DIFlagVector`, which a debugger prints as `{1, 2, 3, 4}`.
@@ -376,6 +385,37 @@ export class DebugInfo {
       ref = this.module.addMetadata(basicType(type, this.table.json))
     }
     this.setTypeRef(key, ref)
+    return ref
+  }
+
+  /**
+   * WP60 §5.3: a `Dyn<I>` over one class is that class's own pointer; over
+   * several it is `{ tag, object }`, the object typed by the interface, so a
+   * debugger shows what every member shares.
+   */
+  dynValue(type: i32): string {
+    const iface = this.table.dynInterface(type)
+    const sole = this.table.dynSole(iface)
+    if (sole >= 0) {
+      // A module that is only handed the value may never name the class, whose
+      // layout is then not recorded here: DWARF's forward declaration, as the
+      // IR's own `type opaque`.
+      return this.program.structByType(sole) !== null
+        ? this.typeRef(sole)
+        : this.pointerTo(
+            this.module.addMetadata(
+              `!DICompositeType(tag: DW_TAG_structure_type, name: ${quote(this.table.typeName(sole))}, file: ${this.file}, flags: DIFlagFwdDecl)`
+            )
+          )
+    }
+    const ref = this.module.reserveMetadata()
+    const tag = this.member("tag", ref, this.typeRef(T_I32), 32, 0, "", 0)
+    const object = this.member("object", ref, this.typeRef(iface), this.pointerBits, this.pointerBits, "", 0)
+    const elements = this.module.addMetadata(`!{${tag}, ${object}}`)
+    this.module.setMetadata(
+      ref,
+      `distinct !DICompositeType(tag: DW_TAG_structure_type, name: ${quote(this.table.typeName(type))}, file: ${this.file}, size: ${2 * this.pointerBits}, elements: ${elements})`
+    )
     return ref
   }
 
@@ -414,6 +454,14 @@ export class DebugInfo {
   pointerTo(base: string): string {
     return this.module.addMetadata(
       `!DIDerivedType(tag: DW_TAG_pointer_type, baseType: ${base}, size: ${this.pointerBits})`
+    )
+  }
+
+  /** The member of a C bitfield, whose size and offset are in bits of the struct (`CBits`). */
+  bitMember(name: string, scope: string, type: string, field: FieldInfo, file: string, line: i32): string {
+    const offset = field.offset * 8 + field.bitOffset
+    return this.module.addMetadata(
+      `!DIDerivedType(tag: DW_TAG_member, name: ${quote(name)}, scope: ${scope}, file: ${file}, line: ${line}, baseType: ${type}, size: ${field.bitWidth}, offset: ${offset}, flags: DIFlagBitField)`
     )
   }
 
@@ -468,6 +516,12 @@ export class DebugInfo {
         )
         continue
       }
+      if (f.tagged.length > 0) {
+        // WP99 S6: C's union, whose members all start where it does.
+        const bits = fieldWidth(this.table, f, this.pointerBits / 8) * 8
+        members.push(this.member(f.name, ref, this.cUnionType(f, bits, file), bits, f.offset * 8, file, line))
+        continue
+      }
       if (f.cLength >= 0) {
         // WP66 S4: C's `T name[N]` inline, where `f.type` is the element `T`.
         const bits = bitsOfIn(this.table, f.type) * f.cLength
@@ -485,6 +539,10 @@ export class DebugInfo {
         continue
       }
       const base = this.typeRef(f.type)
+      if (f.bitWidth >= 0) {
+        members.push(this.bitMember(f.name, ref, base, f, file, line))
+        continue
+      }
       members.push(this.member(f.name, ref, base, this.memberBits(f.type), f.offset * 8, file, line))
     }
     const elements = this.module.addMetadata(`!{${members.join(", ")}}`)
@@ -593,6 +651,28 @@ export class DebugInfo {
     this.module.setMetadata(
       ref,
       `distinct !DICompositeType(tag: DW_TAG_structure_type, name: ${quote(name)}, file: ${this.file}, size: 192, align: 64, elements: ${elements})`
+    )
+    return ref
+  }
+
+  /**
+   * The union of a C tagged union's members, each of which starts at its first
+   * bit. They are C's own members, which the debugger reads in place, and not
+   * the Nish objects a read copies them into.
+   */
+  cUnionType(field: FieldInfo, bits: i32, file: string): string {
+    const ref = this.module.reserveMetadata()
+    const members: string[] = []
+    for (const payload of field.tagged) {
+      const nested = payload.nested
+      const width = nested !== null ? nested.size * 8 : this.memberBits(payload.type)
+      const type = nested !== null ? this.byValue(nested) : this.typeRef(payload.type)
+      members.push(this.member(payload.name, ref, type, width, 0, file, 0))
+    }
+    const elements = this.module.addMetadata(`!{${members.join(", ")}}`)
+    this.module.setMetadata(
+      ref,
+      `distinct !DICompositeType(tag: DW_TAG_union_type, name: ${quote(field.name)}, file: ${file}, size: ${bits}, elements: ${elements})`
     )
     return ref
   }
@@ -805,8 +885,8 @@ export class DebugInfo {
     // WP51 §5.3: a reference's dispatcher is shared by every call whose set is
     // the same, so it has no source line of its own: it is artificial, and its
     // code carries line 0 in its own scope, the convention for generated code.
-    this.synthetic = sig.dispatcher
-    const line = sig.dispatcher ? 0 : this.lineOf(this.source, sig.decl)
+    this.synthetic = sig.isDispatcher()
+    const line = this.synthetic ? 0 : this.lineOf(this.source, sig.decl)
     const types: string[] = []
     if (artificial) {
       types.push(this.typeRef(T_I32))
@@ -826,7 +906,8 @@ export class DebugInfo {
     )
     // A method's `sourceName` already reads `Owner.method`.
     const printed = name.length > 0 ? name : sig.sourceName
-    const flags = artificial || sig.dispatcher ? "DIFlagPrototyped | DIFlagArtificial" : "DIFlagPrototyped"
+    const flags =
+      artificial || sig.isDispatcher() ? "DIFlagPrototyped | DIFlagArtificial" : "DIFlagPrototyped"
     const spFlags =
       fn.linkage === "internal" ? "DISPFlagDefinition | DISPFlagLocalToUnit" : "DISPFlagDefinition"
     this.subprogram = this.module.addMetadata(

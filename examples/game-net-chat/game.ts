@@ -200,8 +200,7 @@ const readInput = (me: Int32Array, draft: u8[], nowMs: f64): void => {
   let done: boolean = me[7] === 1
   const input = new StepInput(new KeyState())
   gameReadInput(input, nowMs)
-  for (let i: i32 = 0; i < toI32(input.events.length); i++) {
-    const e = input.events[i]
+  for (const e of input.events) {
     if (e.type === EVENT_MOUSE) {
       x = Math.min(Math.max(e.px, 0), WIDTH - 1)
       y = Math.min(Math.max(e.py, 0), HEIGHT - 1)

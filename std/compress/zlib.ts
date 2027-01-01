@@ -23,6 +23,7 @@
  *
  * Written from RFC 1950.
  */
+import { getU32BE } from "nish/bytes"
 import { adler32, adler32Range } from "nish/compress/checksum"
 import {
   DEFLATE_ERR_OUTPUT_LIMIT,
@@ -50,6 +51,25 @@ const zlibWindow = (what: string, buf: u8[], off: i32, len: i32): void => {
   if (off < 0 || len < 0 || off > toI32(buf.length) - len) {
     panic(`${what}: the window [${off}, ${off} + ${len}) is outside a buffer of ${toI32(buf.length)} bytes`)
   }
+}
+
+/**
+ * What a zlib stream's two header bytes say of it. It serves std's own
+ * readers, `ZlibDecompressor` and `nish/compress/inflate-reader`'s
+ * `InflateReader`, which a program uses instead.
+ *
+ * @param cmf The first byte: the compression method and window size.
+ * @param flg The second byte: the check bits, the dictionary bit and the
+ *   level.
+ * @returns 0 for a stream these readers can read, `ZLIB_ERR_HEADER` when the
+ *   bytes are not a zlib header, or `ZLIB_ERR_DICTIONARY` when they are one
+ *   that asks for a preset dictionary.
+ */
+export const zlibCheckHeader = (cmf: i32, flg: i32): i32 => {
+  if ((cmf & 15) !== 8 || cmf >> 4 > 7 || ((cmf << 8) | flg) % 31 !== 0) {
+    return ZLIB_ERR_HEADER
+  }
+  return (flg & 0x20) !== 0 ? ZLIB_ERR_DICTIONARY : 0
 }
 
 /** A zlib compressor at one level, allocated once. Not shared between threads. */
@@ -192,7 +212,7 @@ export class ZlibDecompressor {
    * nothing read or written. `nish/net/http-compress`'s decoder calls this
    * one, so a body it decodes reaches no panic.
    *
-   * @internal Called by std/net/http-compress.ts's body decoder.
+   * @internal Called by std/net/http-compress.ts's body decoder and std/png.ts.
    * @param src The array that holds the zlib stream.
    * @param off Where in `src` the stream starts.
    * @param end One past the stream's last byte.
@@ -214,13 +234,9 @@ export class ZlibDecompressor {
     if (end - off < 2 || off >= n || second < 0 || second >= n) {
       return DEFLATE_ERR_TRUNCATED
     }
-    const cmf: i32 = toI32(src[off])
-    const flg: i32 = toI32(src[second])
-    if ((cmf & 15) !== 8 || cmf >> 4 > 7 || (cmf * 256 + flg) % 31 !== 0) {
-      return ZLIB_ERR_HEADER
-    }
-    if ((flg & 0x20) !== 0) {
-      return ZLIB_ERR_DICTIONARY
+    const code: i32 = zlibCheckHeader(toI32(src[off]), toI32(src[second]))
+    if (code < 0) {
+      return code
     }
     let outEnd: i32 = toI32(out.length)
     if (toI64(limit) < toI64(outEnd) - toI64(at)) {
@@ -236,23 +252,10 @@ export class ZlibDecompressor {
       return r
     }
     const q: i32 = inf.inPos
-    const q1: i32 = toI32(toI64(q) + 1)
-    const q2: i32 = toI32(toI64(q) + 2)
-    const q3: i32 = toI32(toI64(q) + 3)
-    if (
-      toI64(end) - toI64(q) < 4 ||
-      q < 0 ||
-      q >= n ||
-      q1 < 0 ||
-      q1 >= n ||
-      q2 < 0 ||
-      q2 >= n ||
-      q3 < 0 ||
-      q3 >= n
-    ) {
+    if (toI64(end) - toI64(q) < 4 || q < 0 || q > toI32(src.length) - 4) {
       return DEFLATE_ERR_TRUNCATED
     }
-    const want: u32 = (toU32(src[q]) << 24) | (toU32(src[q1]) << 16) | (toU32(src[q2]) << 8) | toU32(src[q3])
+    const want: u32 = getU32BE(src, q)
     const outPos: i32 = inf.outPos
     // `inflateAll` wrote `out[at .. outPos)`, so `adler32Range` answers no -1.
     const got: i64 = adler32Range(out, at, outPos)

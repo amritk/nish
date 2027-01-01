@@ -17,6 +17,7 @@
 // class — is a reference to the object rather than an index, because an index
 // would be into the wrong module's list. Everything local is an index.
 
+import { isBuilderModule } from "../features/builder/builder"
 import { isRegionModule } from "../features/region/region"
 import { CheckContext } from "./context"
 import { SourceFile } from "../diagnostics/diagnostics"
@@ -26,6 +27,7 @@ import { FLAG_ASYNC, FLAG_FOREIGN, Node, NodeKind } from "../syntax/nodes"
 import { packageSymbolPrefix } from "../driver/packages"
 import { PanicSite } from "../analysis/panics"
 import {
+  isAsyncModule,
   isCollectionsModule,
   isFailureModule,
   isJsonTypedModule,
@@ -160,7 +162,18 @@ export class FunctionSig {
    * line of the program is its own.
    */
   dispatcher: boolean
-  /** WP51: a dispatcher's members, in tag order: the arm for tag `members[k].refTag`. */
+  /**
+   * WP60: a `Dyn<I>` dispatcher, `$dyn.<module>.<I>.<method>.<n>`, which
+   * switches on the value's tag to its members' methods. Like `dispatcher` it
+   * is artificial, and only its body may read `.$tag` or narrow a `Dyn<I>`.
+   */
+  dynDispatcher: boolean
+  /** WP60: the tags of a `Dyn<I>` dispatcher's members, beside `refMembers`, which holds their methods. */
+  dynTags: i32[]
+  /**
+   * WP51: a dispatcher's members, in tag order: the arm for tag
+   * `members[k].refTag`, or `dynTags[k]` in a `Dyn<I>` dispatcher.
+   */
   refMembers: FunctionSig[]
   /** WP51: this function's number among the places of `src/features/fnrefs/places.ts`, or -1 before it has one. */
   refPlace: i32
@@ -247,6 +260,24 @@ export class FunctionSig {
    */
   countedBuffers: i32[]
   countedNames: string[]
+  /**
+   * WP99 S5: the positions of a `declare function`'s parameters written
+   * `ByValue<T>`, and whether its result is. `paramTypes` and `returnType` keep
+   * the plain `T`, so a caller is checked as if C took the pointer; only what
+   * crosses the call differs (`src/codegen/c-abi.ts`).
+   */
+  byValueParams: i32[]
+  byValueResult: boolean
+  /**
+   * WP99 S7: a `declare function` that ends in `...args: CVarArg[]`, C's own
+   * `...`. The rest parameter has no entry in `paramTypes`, so an argument
+   * from `paramTypes.length` on is a variable one: C's default promotions
+   * apply to it, and the call is emitted through a `(…, ...)` function type.
+   */
+  variadic: boolean
+  /** The parameter that is the format string of a variadic function's arguments, or -1, and its `FORMAT_*`. */
+  formatIndex: i32
+  formatKind: i32
   /**
    * The position of a final rest parameter `...xs: T[]`, or -1. A call
    * gathers the arguments from there on into one array literal
@@ -394,6 +425,21 @@ export class FunctionSig {
     return (this.decl.flags & FLAG_FOREIGN) !== 0
   }
 
+  /** Whether the struct argument at `index` crosses by value (WP99 S5). */
+  passesByValue(index: i32): boolean {
+    return this.byValueParams.indexOf(index) !== -1
+  }
+
+  /** Whether a struct crosses the call by value in either direction (WP99 S5). */
+  crossesByValue(): boolean {
+    return this.byValueResult || this.byValueParams.length > 0
+  }
+
+  /** Whether the compiler wrote this to switch over a set: a reference's dispatcher (WP51) or a `Dyn<I>`'s (WP60). */
+  isDispatcher(): boolean {
+    return this.dispatcher || this.dynDispatcher
+  }
+
   /**
    * WP49: `async function` or `async (...) =>` — a function a call reaches
    * only through `await`, `spawn` or `awaitAll` (`src/features/async/check.ts`).
@@ -446,6 +492,8 @@ export class FunctionSig {
     this.refHidden = false
     this.callback = false
     this.dispatcher = false
+    this.dynDispatcher = false
+    this.dynTags = []
     this.refMembers = []
     this.refPlace = -1
     this.refSlotType = -1
@@ -462,6 +510,11 @@ export class FunctionSig {
     this.defaults = []
     this.countedBuffers = []
     this.countedNames = []
+    this.byValueParams = []
+    this.byValueResult = false
+    this.variadic = false
+    this.formatIndex = -1
+    this.formatKind = 0
     this.restIndex = -1
     this.window = []
     this.windowCount = -1
@@ -508,21 +561,24 @@ export const PAR_MAP_NEW: i32 = 6
 /** `parallelFrom` from `nish/threads`: its call to `fromRange` becomes a region. */
 export const PAR_FROM: i32 = 7
 
-// WP32: what an instantiation is to the emitter's `Map` lowering
-// (`mapIntrinsicRole` in `src/checker/generics.ts` decides, `src/features/collections/emit.ts` reads).
-
-/** An ordinary instantiation. */
-export const MAP_NONE: i32 = 0
-/** `hashKey<K>` from `std/collections.ts`: every call is the key's hash, lowered in place. */
-export const MAP_HASH_KEY: i32 = 1
-/** `sameKey<K>`: every call is SameValueZero on two keys, lowered in place. */
-export const MAP_SAME_KEY: i32 = 2
-/** `reserve` from `nish/map`: every call is the table's `reserveSlots`. */
-export const MAP_RESERVE: i32 = 3
-/** `getOrInsert` from `nish/map`: every call is one `probe` and a write or a read through its answer. */
-export const MAP_GET_OR_INSERT: i32 = 4
-/** `storedKey<K>` from `std/collections.ts`: every call is the key an entry stores, lowered in place. */
-export const MAP_STORED_KEY: i32 = 5
+/**
+ * WP32: what an instantiation is to the emitter's `Map` lowering
+ * (`mapIntrinsicRole` in `src/checker/generics.ts` decides, `src/features/collections/emit.ts` reads).
+ */
+export enum MapCall {
+  /** An ordinary instantiation. */
+  None = 0,
+  /** `hashKey<K>` from `std/collections.ts`: every call is the key's hash, lowered in place. */
+  HashKey = 1,
+  /** `sameKey<K>`: every call is SameValueZero on two keys, lowered in place. */
+  SameKey = 2,
+  /** `reserve` from `nish/map`: every call is the table's `reserveSlots`. */
+  Reserve = 3,
+  /** `getOrInsert` from `nish/map`: every call is one `probe` and a write or a read through its answer. */
+  GetOrInsert = 4,
+  /** `storedKey<K>` from `std/collections.ts`: every call is the key an entry stores, lowered in place. */
+  StoredKey = 5,
+}
 
 // Typed JSON: what an instantiation of `nish/json-typed`'s two templates is to
 // the emitter (`jsonRouteRole` in `src/features/json/typed.ts` decides, and
@@ -661,6 +717,23 @@ export const capturedReads = (program: CheckedProgram, node: Node, out: Node[]):
   for (const child of node.children) {
     capturedReads(program, child, out)
   }
+}
+
+/**
+ * Whether `call` calls the value a local holds: `f(x)`, where `f` is a `const`
+ * arrow, a parameter or a capture. Such a call gets its callee only once every
+ * body has checked (`resolveReferences`), so until then it looks like a builtin
+ * called by its own name, and a test that matches a builtin by its spelling
+ * asks this first: a local may be called `panic` or `uncheckedGet`, and taking
+ * it for the builtin drops a bounds check the program needs
+ * (`tests/cases/bounds_guard_local_panic`, `bounds_local_unchecked`).
+ */
+export const callsLocal = (program: CheckedProgram, call: Node): boolean => {
+  let callee = call.children[0]
+  while (callee.kind === NodeKind.Paren) {
+    callee = callee.children[0]
+  }
+  return callee.kind === NodeKind.Ident && program.nodeLocals[callee.id] !== null
 }
 
 /**
@@ -840,6 +913,13 @@ export class TemplateInfo {
 export class StructTemplateInfo {
   /** The identifier as written; what every diagnostic about the template names. */
   sourceName: string
+  /**
+   * What an instantiation's symbol is built on (WP57 S3d): `sourceName`, or
+   * `a$.Box` for a private template whose name another module also declares.
+   */
+  symbol: string
+  /** Whether another module declares a class or interface of this name (WP57 S3d). */
+  clashes: boolean
   /** `STRUCT_CLASS` or `STRUCT_INTERFACE`; an instantiation inherits it. */
   kind: i32
   /** `<T, U>` in declaration order; an instantiation's tuple has the same order. */
@@ -865,6 +945,8 @@ export class StructTemplateInfo {
 
   constructor(sourceName: string, kind: i32, decl: Node, origin: SourceFile, home: CheckContext) {
     this.sourceName = sourceName
+    this.symbol = sourceName
+    this.clashes = false
     this.kind = kind
     this.typeParams = []
     this.constraints = new ConstraintList()
@@ -874,6 +956,11 @@ export class StructTemplateInfo {
     this.count = 0
     this.home = home
     this.implemented = false
+  }
+
+  /** Whether `symbol` carries the module's path (WP57 S3d). */
+  qualified(): boolean {
+    return this.symbol !== this.sourceName
   }
 }
 
@@ -1004,8 +1091,8 @@ export class Instantiation {
   functionBindings: FunctionBindings
   /** WP29 P1: one of the `PAR_*` roles; `PAR_NONE` for everything but `nish/threads`'s four templates. */
   parallel: i32
-  /** WP32: one of the `MAP_*` roles; `MAP_NONE` for everything but `std/collections.ts`'s two intrinsics. */
-  mapIntrinsic: i32
+  /** WP32: the `MapCall` role; `MapCall.None` for everything but `std/collections.ts`'s two intrinsics. */
+  mapIntrinsic: MapCall
   /** One of the `JSON_*` roles; `JSON_NONE` for everything but `nish/json-typed`'s two templates. */
   jsonRoute: i32
   /**
@@ -1042,7 +1129,7 @@ export class Instantiation {
     this.functionArgs = []
     this.functionBindings = new FunctionBindings()
     this.parallel = PAR_NONE
-    this.mapIntrinsic = MAP_NONE
+    this.mapIntrinsic = MapCall.None
     this.jsonRoute = JSON_NONE
     this.channelSenders = []
     this.refSlots = []
@@ -1274,6 +1361,11 @@ export class FieldInfo {
    */
   jsonRef: boolean
   /**
+   * Whether the field's type is spelled with `number`, whose width
+   * `--number-mode` chooses, so that it is no member of a C union.
+   */
+  viaNumber: boolean
+  /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
    * for any other field. `type` is then the element's type: the LLVM member
@@ -1281,6 +1373,32 @@ export class FieldInfo {
    * (`cArrayField`), so every pass that sizes or walks fields sees a scalar.
    */
   cLength: i32
+  /**
+   * WP99 S6: the byte offset a `CAt<T, Offset>` or a `CBits<T, N, At>` field
+   * of a layout class states, or -1 where the field follows the one before.
+   */
+  cOffset: i32
+  /**
+   * WP99 S6: the bits a `CBits<T, N>` field of a layout class holds, or -1 for
+   * a field that is whole bytes. `type` is the bitfield's declared C type.
+   */
+  bitWidth: i32
+  /**
+   * The first bit of a bitfield inside the byte at `offset`, 0 to 7 from the
+   * least significant; 0 for any other field.
+   */
+  bitOffset: i32
+  /**
+   * WP99 S6: on a C tagged union, a `declare class` field whose type is a
+   * union of interfaces, the payload each variant holds in the union's bytes:
+   * in `TypeTable.variantsOf`'s order, one field at offset 0 with the
+   * variant's second field's name and type. Empty on every other field.
+   */
+  tagged: FieldInfo[]
+  /** The value of `tagBy` that selects each entry of `tagged`. */
+  tagValues: i32[]
+  /** The field of the same class whose value says which of `tagged` is there, or `null`. */
+  tagBy: FieldInfo | null
   /**
    * The class a `new` initializer constructs (`child: Leaf = new Leaf(0)`),
    * set once every constructor's signature is known
@@ -1312,6 +1430,13 @@ export class FieldInfo {
     this.nested = null
     this.link = false
     this.cLength = -1
+    this.cOffset = -1
+    this.bitWidth = -1
+    this.bitOffset = 0
+    this.tagged = []
+    this.tagValues = []
+    this.tagBy = null
+    this.viaNumber = false
     this.type = type
     this.index = 0
     this.offset = 0
@@ -1376,15 +1501,25 @@ export class OwnedField {
 
 /** A class or interface: one `%struct.<symbol>` LLVM type with fixed fields. */
 export class StructInfo {
-  /** The source name: what a module looks it up by and what a message prints. */
+  /**
+   * The source name: what a module looks a declared struct up by and what a
+   * message prints. An instantiation's is its mangled name over source names
+   * (`Box$i32`). Two structs of one program may share it, so it is never an
+   * identity: compare `symbol` or `type`.
+   */
   name: string
   /**
    * The symbol (WP57 S3a): the struct's identity across modules, the name its
-   * `TypeTable` id is interned under. Equal to `name` until S3d qualifies a
-   * private class or interface that would clash; an instantiation's is its
-   * mangled name (`Box$i32`), which `name` also holds.
+   * `TypeTable` id is interned under. Equal to `name`, except for a private
+   * class or interface whose name another module also declares (S3d,
+   * `a$.Node`) and an instantiation of or over one (`a$.Box$i32`).
    */
   symbol: string
+  /**
+   * Whether `symbol` starts with the module's package prefix and qualifier
+   * (WP57 S3d), so a member named after it takes no second prefix.
+   */
+  qualified: boolean
   kind: i32
   /** The `TypeTable` id of `%struct.<symbol>*`. */
   type: i32
@@ -1405,18 +1540,20 @@ export class StructInfo {
    */
   methodTemplates: StringMap
   methodTemplateList: TemplateInfo[]
+  /**
+   * WP60: an interface's method signatures, in declaration order, each with
+   * `this` first as a method's. They are a list of their own and never in
+   * `methodSigs` or the program's functions, so nothing emits them: a call
+   * through `T extends I` binds a class and calls its method.
+   */
+  signatures: FunctionSig[]
   /** The explicit constructor; without one, `new` stores the field initializers inline. */
   ctor: FunctionSig | null
   /**
-   * Interfaces named in `implements`. Each one's fields are the *first* fields
-   * of this struct — same order, same types, same offsets — so a
-   * `%struct.<name>*` may be `bitcast` to the interface's with no adjustment.
-   */
-  implementsNames: string[]
-  /**
-   * WP67: the interfaces `implementsNames` names, by record, for the one
-   * imported interface a class may implement, `std/failure.ts`'s `Error`
-   * (`implementsDeclaration`).
+   * Interfaces named in `implements`, by record: two modules may each declare
+   * an interface of one name. Each one's fields are the *first* fields of this
+   * struct — same order, same types, same offsets — so a `%struct.<symbol>*`
+   * may be `bitcast` to the interface's with no adjustment.
    */
   implementsInfos: StructInfo[]
   /**
@@ -1446,6 +1583,8 @@ export class StructInfo {
   jsonRaw: boolean
   /** `nish/threads`'s `AtomicI32` or `AtomicI64`, whose methods the emitter writes (`markAtomicClass`). */
   atomic: boolean
+  /** `nish:string`'s `Builder`, which its scope's exit frees and no task may hold (`markBuilderClass`). */
+  builder: boolean
   /**
    * The (template, type-argument tuple) this layout was monomorphised from, or
    * `null` for a class or interface somebody declared (WP18 G5).
@@ -1509,6 +1648,13 @@ export class StructInfo {
    */
   handle: boolean
   /**
+   * WP99 S15. A `--emit-header` header offers this handle class to a C host,
+   * so its module defines `<name>_free`, which runs the class's close. Set by
+   * `acceptsSidecars` (`src/interop/abi.ts`), after checking and before
+   * emission. Always false for a class that is no handle.
+   */
+  offersFree: boolean
+  /**
    * The fields a handle class owns, in declaration order: each `CPtr`,
    * opaque `declare class`, `HostHandle` and handle-class field. Every exit
    * of a `using` block closes them in the reverse of this order. Empty for
@@ -1524,6 +1670,19 @@ export class StructInfo {
   layout: boolean
   /** Pass 1b is collecting this layout's fields, so a nesting cycle is caught. */
   laying: boolean
+  /** WP99 S6: the layout class writes `implements CPacked`: its fields take no padding. */
+  cPacked: boolean
+  /** WP99 S6: the alignment `implements CAligned<N>` raises a layout class to, or 0. */
+  cAlign: i32
+  /** WP99 S6: the bytes `implements CSized<N>` states for a layout class, or 0. */
+  cSize: i32
+  /**
+   * WP99 S6: a layout class whose bytes an LLVM struct type cannot state (a
+   * marker, a bitfield, a stated offset, or a nested class that is one). Its
+   * body is `{ [size x i8] }`, and every access goes to `FieldInfo.offset`
+   * with the alignment that offset has (`src/codegen/c-fields.ts`).
+   */
+  byteBody: boolean
   /**
    * WP48: the class writes `implements Compact` (`nish:compact`), so a field
    * typed exactly this class or this class `| null`, in any class, is a 32-bit
@@ -1545,6 +1704,10 @@ export class StructInfo {
     this.symbol = name
     this.layout = false
     this.laying = false
+    this.cPacked = false
+    this.cAlign = 0
+    this.cSize = 0
+    this.byteBody = false
     this.compact = false
     this.wide = false
     this.kind = kind
@@ -1559,11 +1722,12 @@ export class StructInfo {
     this.methodSigs = []
     this.methodTemplates = new StringMap()
     this.methodTemplateList = []
+    this.signatures = []
     this.ctor = null
-    this.implementsNames = []
     this.implementsInfos = []
     this.implemented = false
     this.compactImplementer = false
+    this.qualified = false
     this.decl = decl
     this.exported = false
     this.poisoned = false
@@ -1578,7 +1742,9 @@ export class StructInfo {
     this.jsonNumber = false
     this.jsonRaw = false
     this.atomic = false
+    this.builder = false
     this.handle = false
+    this.offersFree = false
     this.owned = []
   }
 
@@ -1620,10 +1786,75 @@ export class StructInfo {
     return this.fieldIndex.has(name) || this.methodIndex.has(name) || this.methodTemplates.has(name)
   }
 
+  /**
+   * The interface's method signature called `name` (WP60), or `null` when
+   * there is none. A scan, not an index: only an interface has signatures, a
+   * handful each, and a map on every struct would be allocated for nothing.
+   */
+  signature(name: string): FunctionSig | null {
+    for (const sig of this.signatures) {
+      if (sig.decl.children[0].text === name) {
+        return sig
+      }
+    }
+    return null
+  }
+
   /** The generic method called `name` (WP18 G8), or `null` when there is none. */
   methodTemplate(name: string): TemplateInfo | null {
     const at = this.methodTemplates.get(name, -1)
     return at < 0 ? null : this.methodTemplateList[at]
+  }
+}
+
+/**
+ * WP99 S8: a C extern variable, `declare const environ: CPtr` or
+ * `declare let optind: i32` at the top level. It is storage C owns, so it is
+ * never folded and never narrowed: each read is a fresh load of `@name`, and
+ * two reads may differ. Kept apart from `ConstInfo`, whose readers may treat
+ * the name as the value it folded to.
+ */
+export class CGlobalInfo {
+  name: string
+  /** What the name reads as: the declared type, or `CPtr` where `layout` or `address` is set. */
+  type: i32
+  /** `declare let`: the program may write it. */
+  mutable: boolean
+  exported: boolean
+  /** `declare const x: CAddress` (WP99 S25): C's variable is an array, and the name reads as its address. */
+  address: boolean
+  /** The declarator, whose first child is the name a diagnostic points at. */
+  decl: Node
+  origin: SourceFile
+  /**
+   * The `declare class` a struct variable is declared with, or `null`. C holds
+   * the struct itself under the name, not a pointer to it, so the name reads
+   * as its address and `readStruct` copies it out.
+   */
+  layout: StructInfo | null
+
+  constructor(name: string, type: i32, mutable: boolean, decl: Node, origin: SourceFile) {
+    this.name = name
+    this.type = type
+    this.mutable = mutable
+    this.exported = false
+    this.address = false
+    this.decl = decl
+    this.origin = origin
+    this.layout = null
+  }
+}
+
+/** One write of a `declare let` variable, which a build with threads refuses once every module is loaded. */
+export class CGlobalWrite {
+  info: CGlobalInfo
+  source: SourceFile
+  at: Node
+
+  constructor(info: CGlobalInfo, source: SourceFile, at: Node) {
+    this.info = info
+    this.source = source
+    this.at = at
   }
 }
 
@@ -1654,6 +1885,8 @@ export class ConstInfo {
   /** Memoised fold, and the in-progress mark that catches a cycle. */
   folded: boolean
   folding: boolean
+  /** The first constant above this one that reads it, or null (`noteLateRead`, `src/checker/constants.ts`). */
+  lateReader: ConstInfo | null
   /**
    * WP50 S3: module storage, `const sim = new Array<Sim>(4)` at the top level
    * (`src/features/module-storage/storage.ts`). It is not folded to a value: it names a global
@@ -1703,6 +1936,7 @@ export class ConstInfo {
     this.scope = null
     this.folded = false
     this.folding = false
+    this.lateReader = null
   }
 
   /** Whether `intValue` is the number itself: false for a `u64` past `i64`'s top, held as its bits. */
@@ -1842,6 +2076,28 @@ export class EnumInfo {
     }
     return ""
   }
+
+  /**
+   * The values an enum value can hold, each once, in declaration order: a
+   * value's index here is its ordinal (`enumOrdinal`), and the length is
+   * `enumCount`. Never empty, because an enum with no members is refused.
+   */
+  distinctValues(): i32[] {
+    const seen = new StringSet()
+    return this.memberValues.filter((value) => seen.add(`${value}`))
+  }
+
+  /** Whether each value is its own ordinal: the distinct values are 0, 1, ... in order. */
+  isDense(): boolean {
+    let next = 0
+    for (const value of this.distinctValues()) {
+      if (value !== next) {
+        return false
+      }
+      next = next + 1
+    }
+    return true
+  }
 }
 
 /**
@@ -1888,6 +2144,24 @@ export class DeferredConstraint {
   }
 }
 
+/**
+ * One exported use of a C struct layout that a C header can describe
+ * (`checkExportedLayouts` in `src/checker/annotations.ts`). `message` is the
+ * refusal an N-API build reports at `node`, since the checker does not know
+ * which sidecars the build writes.
+ */
+export class ExportedLayout {
+  type: i32
+  node: Node
+  message: string
+
+  constructor(type: i32, node: Node, message: string) {
+    this.type = type
+    this.node = node
+    this.message = message
+  }
+}
+
 /** One name brought in by `import { f, g as h } from "./m"`. */
 export class ImportBinding {
   /** Module specifier text: a relative path (`./math`) or a builtin module (`nish:fs`). */
@@ -1908,14 +2182,16 @@ export class ImportBinding {
   sig: FunctionSig | null
   struct: StructInfo | null
   constant: ConstInfo | null
+  /** Or the C variable an `export declare const` or `export declare let` names (WP99 S8). */
+  cGlobal: CGlobalInfo | null
   /**
-   * Set instead of the three above when the specifier is a `nish:` module: the
+   * Set instead of the four above when the specifier is a `nish:` module: the
    * import names a builtin, so there is no signature to bind and no symbol to
    * declare, only the canonical spelling the builtin checkers are keyed by.
    */
   builtin: BuiltinExport | null
   /**
-   * Set instead of the four above when the imported name is an exported generic
+   * Set instead of the five above when the imported name is an exported generic
    * function (WP18 G7). There is no one signature to bind: the import names a
    * template, and each type-argument tuple a call site here picks becomes a
    * symbol of its own, defined by the module that declares it and listed in
@@ -1924,6 +2200,13 @@ export class ImportBinding {
   template: TemplateInfo | null
   /** The same, one level up: an exported generic class or interface (WP18 G7). */
   structTemplate: StructTemplateInfo | null
+  /**
+   * Whether a call of a string method became a call of this import
+   * (`checkCaseMethod`). Read only for an import `importCaseMethods` made,
+   * before any receiver has a type: one no call took is dropped after checking
+   * (`Compilation.dropUnusedCase`).
+   */
+  called: boolean
 
   constructor(specifier: string, importedName: string, localName: string, node: Node, decl: Node) {
     this.specifier = specifier
@@ -1934,9 +2217,11 @@ export class ImportBinding {
     this.sig = null
     this.struct = null
     this.constant = null
+    this.cGlobal = null
     this.builtin = null
     this.template = null
     this.structTemplate = null
+    this.called = false
   }
 }
 
@@ -1962,41 +2247,68 @@ export class UnsafeCall {
 }
 
 /**
- * Every class and interface declared anywhere in the program, by name.
+ * Every class and interface declared anywhere in the program, by type.
  *
- * A struct name is already a program-wide symbol (`%struct.<name>` and
- * `@<name>.method`), so a collision is a broken program either way and the
- * first declaration wins here, as it does in stage0's `src/compilation.ts`.
+ * Two modules may each keep a private struct of one name (WP57 S3d), so a name
+ * finds nothing here. Two structs of one type share a symbol, which is refused,
+ * and the first declaration wins.
  */
 export class StructRegistry {
-  index: StringMap
-  /** Type id (decimal) -> index into `list` (WP57 S3a), for a walk that carries types. */
+  /** Type id (decimal) -> index into `list` (WP57 S3a). */
   typeIndex: StringMap
   list: StructInfo[]
 
   constructor() {
-    this.index = new StringMap()
     this.typeIndex = new StringMap()
     this.list = []
   }
 
   add(info: StructInfo): void {
-    if (!this.index.has(info.name)) {
-      this.index.set(info.name, this.list.length)
+    if (!this.typeIndex.has(`${info.type}`)) {
       this.typeIndex.set(`${info.type}`, this.list.length)
       this.list.push(info)
     }
-  }
-
-  get(name: string): StructInfo | null {
-    const at = this.index.get(name, -1)
-    return at < 0 ? null : this.list[at]
   }
 
   /** The struct whose `TypeTable` id is `type`, or `null`. */
   byType(type: i32): StructInfo | null {
     const at = this.typeIndex.get(`${type}`, -1)
     return at < 0 ? null : this.list[at]
+  }
+}
+
+/** An argument a `long`, `size_t` or `ptrdiff_t` conversion reads, judged once the target is known (`src/checker/variadic.ts`). */
+export class FormatUse {
+  arg: Node
+  /** Its position in the call, from 1. */
+  position: i32
+  type: i32
+  conversion: string
+  callee: string
+  /** The types of the nodes in `arg`: the module's, or those of the instantiation it was checked in. */
+  nodeTypes: i32[]
+
+  constructor(arg: Node, position: i32, type: i32, conversion: string, callee: string, nodeTypes: i32[]) {
+    this.arg = arg
+    this.position = position
+    this.type = type
+    this.conversion = conversion
+    this.callee = callee
+    this.nodeTypes = nodeTypes
+  }
+}
+
+/** An argument of a `declare function` that may be a struct nested in another (`checkNestedLoan`). */
+export class NestedLoan {
+  arg: Node
+  type: i32
+  /** The types of the nodes in `arg`: the module's, or those of the instantiation it was checked in. */
+  nodeTypes: i32[]
+
+  constructor(arg: Node, type: i32, nodeTypes: i32[]) {
+    this.arg = arg
+    this.type = type
+    this.nodeTypes = nodeTypes
   }
 }
 
@@ -2028,9 +2340,11 @@ export class CheckedProgram {
   hiddenReceivers: StringMap
   hiddenReceiverTexts: string[]
   /**
-   * A call checked in this module gathered a rest parameter's arguments into
-   * a new array node (`gatherRest` in `src/checker/declarations.ts`), so the
-   * module's parent links are taken again after checking.
+   * Checking moved nodes of this module: a call gathered a rest parameter's
+   * arguments into a new array node (`gatherRest` in
+   * `src/checker/declarations.ts`), or a field initializer became a store in
+   * the constructor (`lowerFieldInitializers` in `src/checker/structs.ts`).
+   * The module's parent links are taken again after checking.
    */
   gathered: boolean
   /**
@@ -2047,6 +2361,10 @@ export class CheckedProgram {
    * (`newNode`), and the compilation takes the count back after checking.
    */
   nodeCount: i32
+  /** WP99 S6: the members this module passes to a `declare function`, which a build for Windows judges again. */
+  nestedLoans: NestedLoan[]
+  /** WP99 S7: the arguments this module formats with a conversion whose width is the target's (`%ld`). */
+  formatUses: FormatUse[]
   /**
    * The package this module belongs to (WP21 S1, `src/driver/packages.ts`). `""` is
    * the root package — the program being compiled — which is where every
@@ -2066,6 +2384,14 @@ export class CheckedProgram {
   functions: FunctionSig[]
   /** Source name -> index into `functions`, for every `export function`. */
   exports: StringMap
+  /** Every exported signature and field that names or holds a `declare class` with fields. */
+  exportedLayouts: ExportedLayout[]
+  /**
+   * The build hands the entry's exports to a JavaScript host: a page module
+   * or a WebAssembly one. No JavaScript host closes a handle, so an entry
+   * export that names one is refused there (`handleFindings`).
+   */
+  javaScriptHost: boolean
   imports: ImportBinding[]
 
   /**
@@ -2075,11 +2401,13 @@ export class CheckedProgram {
    */
   structs: StringMap
   /**
-   * Type id (decimal) -> index into `structList` (WP57 S3a): the same structs
-   * as `structs`, found by the type a value carries rather than by a name, so
-   * a walk across modules reaches a struct by its identity.
+   * Index into `structList` by type id, -1 for an id that is no struct known
+   * here (WP57 S3a): the same structs as `structs`, found by the type a value
+   * carries rather than by a name, so a walk across modules reaches a struct
+   * by its identity. It ends at the highest id recorded; read it with
+   * `structTypeAt`.
    */
-  structTypes: StringMap
+  structTypes: i32[]
   structList: StructInfo[]
   /**
    * WP93 S4: each `===` or `!==` between two function references, neither
@@ -2117,10 +2445,23 @@ export class CheckedProgram {
    * the ones that turn out to be functions or constants.
    */
   importsUsedAsTypes: StringSet
+  /**
+   * `Dyn<I>` annotations whose `I` was an import not yet bound: pass 1 cannot
+   * tell yet whether it is an interface that declares a method, so
+   * `Checker.bindImports` asks once every import is bound.
+   */
+  deferredDyn: Node[]
+  /** The `I` written in each `deferredDyn` annotation, at the same index. */
+  deferredDynArgs: Node[]
 
   /** Name -> index into `constantList`, for the constants visible here. */
   constants: StringMap
   constantList: ConstInfo[]
+  /** Name -> index into `cGlobalList`, for the C extern variables visible here (WP99 S8). */
+  cGlobals: StringMap
+  cGlobalList: CGlobalInfo[]
+  /** Every checked write of one, once per instance of a generic body that holds it. */
+  cGlobalWrites: CGlobalWrite[]
   /** Local name -> index into `builtinImportList`, for the `nish:` imports. */
   builtinImports: StringMap
   builtinImportList: BuiltinExport[]
@@ -2219,9 +2560,10 @@ export class CheckedProgram {
   /**
    * The `nish:unsafe` imports of this module, in source order, and every call
    * of one of its functions, in the order the checker met them (each once,
-   * however many instantiations check the body it is in). Nothing in the
-   * compiler reads them yet: they are the facts `--emit-checked` prints, so a
-   * report of where a program opts out of a check only has to print them.
+   * however many instantiations check the body it is in). They are the
+   * facts `--emit-checked` prints, so a report of where a program opts out of a
+   * check only has to print them, and the driver warns at the imports that take
+   * a memory function (`Compilation.warnUnsafeImports`).
    */
   unsafeImports: ImportBinding[]
   unsafeCalls: UnsafeCall[]
@@ -2240,6 +2582,10 @@ export class CheckedProgram {
    * by the region rules once the facts are in (`Compilation.checkRegions`).
    */
   asyncSpawns: ParallelCall[]
+  /** Every call `awaitAll` starts, which runs interleaved with the others (`src/features/builder/check.ts`). */
+  awaitedLanes: ParallelCall[]
+  /** Every call `raceAll` starts, kept apart from `awaitedLanes` so that a refusal names the join it is in. */
+  racedLanes: ParallelCall[]
   /** `nish:region`: every `Channel.send`, whose value may not hold a `Region` (`Compilation.checkRegions`). */
   channelSends: ParallelCall[]
   /** `nish:secret`: what each `secret(v)` asks of the whole-program facts (`Compilation.checkSecrets`). */
@@ -2324,6 +2670,8 @@ export class CheckedProgram {
   secretLibrary: boolean
   /** `isRegionLibrary()`, decided once, as `collectionsLibrary` is. */
   regionLibrary: boolean
+  /** `isBuilderLibrary()`, decided once, as `collectionsLibrary` is. */
+  builderLibrary: boolean
   /** `isMapExtras()`, decided once, as `collectionsLibrary` is. */
   mapExtrasLibrary: boolean
   /** `isJsonTyped()`, decided once, as `collectionsLibrary` is. */
@@ -2332,6 +2680,8 @@ export class CheckedProgram {
   mathLibrary: boolean
   /** `isFailure()`, decided once, as `collectionsLibrary` is. */
   failureLibrary: boolean
+  /** Whether this module is `std/async.ts`, the source of `nish:async`'s `WaitOutcome`, decided once, as `collectionsLibrary` is. */
+  asyncLibrary: boolean
   /**
    * The local `Checker.importFailure` bound `std/failure.ts`'s `FailureCode`
    * by: its own name, or `FAILURE_CODE_LOCAL` where the module has a
@@ -2350,6 +2700,13 @@ export class CheckedProgram {
   nodeLocals: (Local | null)[]
   /** Identifier node id -> the module constant it names, when it is not a variable. */
   nodeConstants: (ConstInfo | null)[]
+  /**
+   * Identifier node id -> the C extern variable it reads or writes (WP99 S8),
+   * read through `cGlobalAt`: it is only as long as the last such use needs, so
+   * a module that names none pays nothing. One table serves every generic
+   * instance, because a name binds to the same variable in each.
+   */
+  nodeCGlobals: (CGlobalInfo | null)[]
   /** Call node id -> the callee, free functions and methods alike. */
   nodeCallees: (FunctionSig | null)[]
   /**
@@ -2369,15 +2726,37 @@ export class CheckedProgram {
   /**
    * WP66 S6: every argument this module's calls give a `declare function` as
    * a callback, the top-level function named there, and beside it the function
-   * it names. The emitter passes that function's C entry for it.
+   * it names. The emitter passes that function's C entry for it. A function
+   * parameter passed on names a different function in each instantiation, so
+   * beside both is the `nodeCallees` table installed when it was checked, as
+   * `refCallTables` is beside `refCalls`.
    */
   callbackArgs: Node[]
   callbackFns: FunctionSig[]
+  callbackTables: (FunctionSig | null)[][]
   /** `CPtr` parameters refused unless their function is a C callback (WP66 S6). */
   cptrParamSigs: FunctionSig[]
   cptrParamNodes: Node[]
   /** WP51: beside each of `refCalls`, the reference type it calls through. */
   refCallTypes: i32[]
+  /**
+   * WP60: every method call on a `Dyn<I>`, beside the `nodeCallees` table it
+   * was checked into and its receiver's type, so the dispatcher pass can point
+   * each one at its `$dyn.` dispatcher.
+   */
+  dynCalls: Node[]
+  dynCallTables: (FunctionSig | null)[][]
+  dynCallTypes: i32[]
+  /**
+   * WP60: every conversion of a class to a `Dyn<I>`, with the class and the
+   * interface, so a call's escape-join refusal can name where a member came
+   * into its set.
+   */
+  dynConversions: Node[]
+  dynConversionClasses: i32[]
+  dynConversionIfaces: i32[]
+  /** Whether the module imports `nish:dyn`, so that a type's name is looked up as `Dyn` only where it can be one. */
+  importsDyn: boolean
   /**
    * WP51: every call through a reference once it has its dispatcher, with the
    * callee as written and, beside each of the dispatcher's members, where it
@@ -2412,7 +2791,12 @@ export class CheckedProgram {
    * into one `bitcast`.
    */
   nodeCoercions: i32[]
-  /** `NodeKind.Case` node id -> the folded label, which a `switch` needs as a constant. */
+  /**
+   * `NodeKind.Case` node id -> the folded label, which a `switch` needs as a
+   * constant; and an `enumOrdinal(k)` or `enumCount(k)` call's node id -> the
+   * enum's count. Both are kept per generic instance, where `k`'s enum, and so
+   * the count, may differ.
+   */
   nodeCaseValues: i64[]
   /**
    * `NodeKind.Member` node id -> the integer an enum member stands for (WP23). There
@@ -2537,11 +2921,15 @@ export class CheckedProgram {
     this.symbolPrefix = packageSymbolPrefix(packageName)
     this.functions = []
     this.exports = new StringMap()
+    this.exportedLayouts = []
+    this.javaScriptHost = false
     this.imports = []
     this.gathered = false
     this.indexReceiver = -1
+    this.nestedLoans = []
+    this.formatUses = []
     this.structs = new StringMap()
-    this.structTypes = new StringMap()
+    this.structTypes = []
     this.structList = []
     this.referenceCompares = []
     this.referenceCompareTypes = []
@@ -2551,8 +2939,13 @@ export class CheckedProgram {
     this.deferredInstances = []
     this.typeNames = new StringSet()
     this.importsUsedAsTypes = new StringSet()
+    this.deferredDyn = []
+    this.deferredDynArgs = []
     this.constants = new StringMap()
     this.constantList = []
+    this.cGlobals = new StringMap()
+    this.cGlobalList = []
+    this.cGlobalWrites = []
     this.aliases = new StringMap()
     this.aliasList = []
     this.templates = new StringMap()
@@ -2592,6 +2985,8 @@ export class CheckedProgram {
     this.exposeCalls = []
     this.regionCalls = []
     this.asyncSpawns = []
+    this.awaitedLanes = []
+    this.racedLanes = []
     this.channelSends = []
     this.secretNeeds = []
     this.spawnCalls = []
@@ -2602,11 +2997,13 @@ export class CheckedProgram {
     this.newTypeArguments = []
     this.collectionsLibrary = isCollectionsModule(packageName, source.path)
     this.failureLibrary = isFailureModule(packageName, source.path)
+    this.asyncLibrary = isAsyncModule(packageName, source.path)
     this.failureCodeLocal = "FailureCode"
     this.mapExtrasLibrary = isMapExtrasModule(packageName, source.path)
     this.jsonTypedLibrary = isJsonTypedModule(packageName, source.path)
     this.secretLibrary = isSecretModule(packageName, source.path)
     this.regionLibrary = isRegionModule(packageName, source.path)
+    this.builderLibrary = isBuilderModule(packageName, source.path)
     // `std/sort.ts` and `std/array.ts` are copied the same way: their only code
     // is their templates' instantiations, one per callback, which belong in the
     // module that calls them.
@@ -2623,15 +3020,24 @@ export class CheckedProgram {
     this.nodeTypes = new Array<i32>(nodeCount)
     this.nodeLocals = new Array<Local | null>(nodeCount)
     this.nodeConstants = new Array<ConstInfo | null>(nodeCount)
+    this.nodeCGlobals = []
     this.nodeCallees = new Array<FunctionSig | null>(nodeCount)
     this.nodeFnRefs = new Array<FunctionSig | null>(nodeCount)
     this.refCalls = []
     this.callbackArgs = []
     this.callbackFns = []
+    this.callbackTables = []
     this.cptrParamSigs = []
     this.cptrParamNodes = []
     this.refCallTables = []
     this.refCallTypes = []
+    this.dynCalls = []
+    this.dynCallTables = []
+    this.dynCallTypes = []
+    this.dynConversions = []
+    this.dynConversionClasses = []
+    this.dynConversionIfaces = []
+    this.importsDyn = false
     this.refSites = []
     this.refSiteCallees = []
     this.refSiteDispatchers = []
@@ -2792,9 +3198,11 @@ export class CheckedProgram {
 
   /**
    * Whether this module writes no `.ll` of its own: `std/collections.ts`, `std/math.ts`,
-   * `std/sort.ts`, `std/array.ts`, `std/secret.ts` and `std/failure.ts`, whose code is copied into each module that uses it, and
-   * `std/map.ts`, whose every call is lowered in place at the call
-   * (docs/wp32-map.md §4.1, §9.2).
+   * `std/sort.ts`, `std/array.ts`, `std/secret.ts`, `std/region.ts`,
+   * `std/failure.ts` and `nish:string`'s source, whose code is copied into each
+   * module that uses it, `std/map.ts`, whose every call is lowered in place
+   * at the call (docs/wp32-map.md §4.1, §9.2), and `std/async.ts`, which is one
+   * enum and has no code.
    */
   writesNoOutput(): boolean {
     return (
@@ -2802,8 +3210,10 @@ export class CheckedProgram {
       this.mapExtrasLibrary ||
       this.secretLibrary ||
       this.regionLibrary ||
+      this.builderLibrary ||
       this.mathLibrary ||
-      this.failureLibrary
+      this.failureLibrary ||
+      this.asyncLibrary
     )
   }
 
@@ -2815,6 +3225,11 @@ export class CheckedProgram {
   /** Whether this module is `std/region.ts`, the source behind `nish:region`, copied like `std/collections.ts`. */
   isRegionLibrary(): boolean {
     return this.regionLibrary
+  }
+
+  /** Whether this module is the source behind `nish:string`, copied like `std/collections.ts`. */
+  isBuilderLibrary(): boolean {
+    return this.builderLibrary
   }
 
   /**
@@ -2868,25 +3283,67 @@ export class CheckedProgram {
     return at < 0 ? null : this.structList[at]
   }
 
+  /** The index in `structList` recorded for the type id `type`, or -1. */
+  structTypeAt(type: i32): i32 {
+    return type >= 0 && type < this.structTypes.length ? this.structTypes[type] : -1
+  }
+
+  /** Record `at` as the index in `structList` of the type id `type`. */
+  setStructType(type: i32, at: i32): void {
+    while (this.structTypes.length <= type) {
+      this.structTypes.push(-1)
+    }
+    if (type >= 0 && type < this.structTypes.length) {
+      this.structTypes[type] = at
+    }
+  }
+
   /** The struct whose `TypeTable` id is `type` (WP57 S3a), or `null`. */
   structByType(type: i32): StructInfo | null {
-    const at = this.structTypes.get(`${type}`, -1)
+    const at = this.structTypeAt(type)
     return at < 0 ? null : this.structList[at]
   }
 
   /** Index of `info` in `structList` (WP57 S3a), or -1 when it is not registered here. */
   structIndex(info: StructInfo): i32 {
-    const at = this.structTypes.get(`${info.type}`, -1)
+    const at = this.structTypeAt(info.type)
     return at >= 0 && this.structList[at] === info ? at : -1
   }
 
   /** Register `info` under `name`; the caller has already checked for a clash. */
   addStruct(name: string, info: StructInfo): void {
-    if (!this.structTypes.has(`${info.type}`)) {
-      this.structTypes.set(`${info.type}`, this.structList.length)
+    if (this.structTypeAt(info.type) < 0) {
+      this.setStructType(info.type, this.structList.length)
     }
     this.structs.set(name, this.structList.length)
     this.structList.push(info)
+  }
+
+  /**
+   * Register a struct this module reaches without naming it. It is found by
+   * type; its symbol becomes a name here only when nothing has that name, so
+   * another module's exported `Node` never replaces this module's own private
+   * one (WP57 S3d).
+   */
+  addReachedStruct(info: StructInfo): void {
+    const own = this.structs.get(info.symbol, -1)
+    this.addStruct(info.symbol, info)
+    if (own >= 0) {
+      this.structs.set(info.symbol, own)
+    }
+  }
+
+  /**
+   * Move a declared struct to the type id its qualified symbol interns (WP57
+   * S3d). Called before any annotation is resolved, so nothing holds the old id.
+   * The old id then answers for no struct here, until this module reaches
+   * another module's exported struct of the name, whose id it is.
+   */
+  requalifyStruct(info: StructInfo, type: i32): void {
+    const at = this.structTypeAt(info.type)
+    this.setStructType(info.type, -1)
+    info.type = type
+    this.setStructType(type, at)
   }
 
   constant(name: string): ConstInfo | null {
@@ -2897,6 +3354,39 @@ export class CheckedProgram {
   addConstant(info: ConstInfo): void {
     this.constants.set(info.name, this.constantList.length)
     this.constantList.push(info)
+  }
+
+  /** The C extern variable called `name` in this module, or `null`. */
+  cGlobal(name: string): CGlobalInfo | null {
+    if (this.cGlobalList.length === 0) {
+      return null // asked of every name in the program, and most declare none
+    }
+    const at = this.cGlobals.get(name, -1)
+    return at < 0 ? null : this.cGlobalList[at]
+  }
+
+  /** `name` is the local one, which an import may have renamed; `info.name` stays C's. */
+  addCGlobal(name: string, info: CGlobalInfo): void {
+    this.cGlobals.set(name, this.cGlobalList.length)
+    this.cGlobalList.push(info)
+  }
+
+  /** Record that identifier node `id` names the C variable `info`. */
+  bindCGlobal(id: i32, info: CGlobalInfo): void {
+    const none: CGlobalInfo | null = null
+    while (this.nodeCGlobals.length < id) {
+      this.nodeCGlobals.push(none)
+    }
+    if (id < this.nodeCGlobals.length) {
+      this.nodeCGlobals[id] = info
+    } else {
+      this.nodeCGlobals.push(info)
+    }
+  }
+
+  /** The C variable identifier node `id` names, or `null`. */
+  cGlobalAt(id: i32): CGlobalInfo | null {
+    return id < this.nodeCGlobals.length ? this.nodeCGlobals[id] : null
   }
 
   /** The `type` alias called `name` in this module, or `null`. */
@@ -3018,6 +3508,16 @@ export class CheckedProgram {
     return at < 0 ? null : this.structTemplateList[at]
   }
 
+  /** Whether the class or interface `name` this module declares, generic or not, has a module-qualified symbol. */
+  qualifiesStruct(name: string): boolean {
+    const template = this.structTemplate(name)
+    if (template !== null && template.origin === this.source) {
+      return template.qualified()
+    }
+    const info = this.struct(name)
+    return info !== null && info.origin === this.source && info.qualified
+  }
+
   addStructTemplate(info: StructTemplateInfo): void {
     this.addStructTemplateAs(info.sourceName, info)
   }
@@ -3044,7 +3544,7 @@ export class CheckedProgram {
   }
 
   /**
-   * The arguments a mangled struct name was instantiated at, wherever the
+   * The arguments the struct id `type` was instantiated at, wherever the
    * layout came from (WP18 G7).
    *
    * Answered off the *layout* rather than off this module's request log, so
@@ -3054,8 +3554,8 @@ export class CheckedProgram {
    * — while `structInstance` above must not, because "has this module already
    * registered one?" is what tells two modules declaring one template apart.
    */
-  structArguments(name: string): StructInstantiation | null {
-    const info = this.struct(name)
+  structArguments(type: i32): StructInstantiation | null {
+    const info = this.structByType(type)
     return info === null ? null : info.instance
   }
 
@@ -3227,7 +3727,7 @@ export const inlineElementStruct = (
   if (!table.isStruct(elem)) {
     return null
   }
-  const info = program.struct(table.nameOf(elem))
+  const info = program.structByType(elem)
   if (info === null || info.kind !== STRUCT_INTERFACE || info.implemented) {
     return null
   }

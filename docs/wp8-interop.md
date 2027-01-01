@@ -15,12 +15,12 @@ living reference is [LANGUAGE.md "Interop"](LANGUAGE.md#interop). This note
 keeps the ABI, the boundary rules and the measurements behind them.
 
 Nish never embeds a JavaScript engine. A compiled module is *called from* C,
-from Node through a native addon, or from JavaScript as WebAssembly. All three
+from Rust, from Node through a native addon, or from JavaScript as WebAssembly. All four
 sets of host declarations are generated from the same checked program the IR
 came from:
 
 ```
-nish x.ts -o x.ll --emit-header x.h --emit-dts x.d.ts --emit-napi x_napi.c
+nish x.ts -o x.ll --emit-header x.h --emit-hpp x.hpp --emit-rust x.rs --emit-dts x.d.ts --emit-napi x_napi.c
 ```
 
 ## The C ABI
@@ -43,6 +43,7 @@ runtime prototype and `NISH_SYMBOL`, and is C11- and C++-clean under
 | `string` | `const nish_str *` in, `nish_str *` out | `string`, copied both ways | not available (no runtime strings in freestanding wasm) |
 | `i32[]`, `f32[]`, `f64[]`, `i64[]`, and since WP30 `u8[]`, `u16[]`, `u32[]`, `u64[]` | `const nish_array *` if never written through, else `nish_array *` | the matching typed array, borrowed in, copied out | the matching typed array, copied in and out |
 | a by-value `Result` over scalars | a one-word struct (WP17) | `{ ok, value }` / `{ ok, error }` | the same union |
+| a `Result` with a string or array arm | a pointer to its struct | out only, as the same object, copied | out only, as `Result<string, E>` |
 | classes, `T \| null`, `string[]`, `boolean[]`, nested arrays, `Map` | `struct X *` / `nish_array *` in the header | not bridged | not exported |
 
 A default parameter and a rest parameter are a Nish call site's work
@@ -79,6 +80,85 @@ header, `nish_array a = { n, n, (char *)buf };`. Otherwise
 - **Comments.** Every prototype carries its source signature and its array
   element types in a comment. A ranged parameter's comment also says it
   panics outside its range (WP31).
+
+### `--emit-hpp <file.hpp>`
+
+`src/interop/hpp.ts` (WP99 S18) writes a C++17 header that includes the C one,
+which is why it needs `--emit-header`. Each wrapper is an `inline` function over
+the C prototype, so the library's binary is the same with or without it.
+
+- **One list of functions.** It walks what `--emit-header` walks, and what
+  `cPrototype` cannot spell gets the same "not declared" comment.
+- **Types.** A handle class is a move-only class over `<name>_free`. A
+  `string` parameter is a `std::string_view` that `nish_str_new` copies by
+  length. A numeric array is a span, lent through a `nish_array` header the
+  wrapper allocates in the arena, because the library may keep the array. A
+  returned `Result` is `nish::result`. Structs, `Result` parameters and arrays
+  of anything but numbers stay the C types.
+- **The standard library's types where it has them**, chosen on
+  `__cpp_lib_expected` and `__cpp_lib_span`. Each choice has its own inline
+  namespace (`NISH_HPP_ABI`), so objects built for C++17 and C++23 link into
+  one program without two definitions of one inline function.
+- **Names.** The namespace is the file's stem, made an identifier. NL4023
+  refuses what no spelling saves: a C global with the namespace's name or with
+  one of the C library's that `src/interop/hpp.ts` lists, and a handle class
+  named like a wrapper's member. A method that clashes with a member gets a `_`. The list
+  is not complete. It leaves out what POSIX or one platform adds (`getline`,
+  `random`) and what ISO C declares in a header the generated one does not
+  include (`setjmp`, `SIGINT`). Such an export is accepted, and is a C++ compile
+  error wherever that header is in the same file with another declaration of
+  the name.
+
+`tests/hpp/` holds the libraries and their hosts. `node tests/run.js hpp`
+builds each host with clang++ under both standards and with g++, without
+exceptions for one and with `std::expected` for the other.
+
+### `--emit-rust <file.rs>`
+
+`src/interop/rust.ts` (WP99 S16) writes the C header's functions as an
+`extern "C"` block and wraps each that a host can call without `unsafe`. The
+contract is that **safe Rust cannot cause undefined behaviour through it**.
+What the C header names as not declared, this file names too.
+
+- **One `Nish` value holds the arena.** `Nish::init()` panics while another
+  lives, and the value is neither `Send` nor `Sync`, so nothing calls the
+  library from two threads. The token that says so is an unmangled symbol, so
+  a program with two copies of the file does not link. `reset` takes
+  `&mut self`, so it cannot run while anything borrowed from the arena lives.
+- **What a call returns is copied or borrows.** Text is a `Text` that owns its
+  bytes, because a Nish string may not be UTF-8. A numeric array is a `Vec`.
+  An object is a view that borrows the `Nish`.
+- **A handle** is a type whose `Drop` calls `<name>_free`. It borrows the
+  `Nish` and each handle it was opened from, and has no `Clone`.
+- **A numeric enum** comes back as an `i32` and is matched against the
+  members. A value with none is a Rust panic, never an invalid Rust enum.
+- **A panic in Nish** ends the process, after the hook. A call made from
+  inside another one, as a host function that Nish called might do, is a Rust
+  panic: it could free what the outer call holds. A handle dropped there is
+  left open, for the same reason.
+- **Only in `ffi`,** with a comment that says why: constructors, `declare
+  class` structs, a `Result` parameter, an array of anything but numbers, a
+  parameter whose type is one member of an enum, and an address. So is a call
+  that could leave a handle's pointer in an object that outlives the handle.
+  The object is one that reaches a `declare class` struct, where C may keep a
+  pointer, and the call has it beside a handle, beside a second such object,
+  or with a handle to answer. An interface, `Error` included, reaches one when
+  any class in the program that implements it does. What C keeps inside a handle
+  it was given is a matter of the C contract: the bindings cannot see it.
+- **Names.** A Rust keyword, or a name the file uses itself, takes a `_`.
+
+`--emit-cargo <file.rs>` (`src/interop/cargo.ts`) writes the build script's
+half, with no crate to depend on. It holds the flags of the command that wrote
+it, and runs that compile under cargo with `--lib static`, cargo's target and
+`OUT_DIR`. It prints the line that links that library and a
+`rerun-if-env-changed` for each variable the compile reads. Every other link
+line and each `rerun-if-changed` are the `// cargo:` comments that
+`--emit-rust` ends its file with, so the compiler alone knows what a library
+was built from.
+
+`tests/rust/` holds the hosts. `tests/rust/refused/` holds the ones the borrow
+checker must refuse, each with the line and the error. `node tests/run.js rust`
+builds them where Rust is installed, and one CI job requires it to be.
 
 ## `--emit-dts <file.d.ts>`: typings and a loader for the wasm build
 
@@ -194,7 +274,8 @@ dropped under a message that named no type.
 
 ### Arrays and strings across the boundary
 
-**A typed-array argument is borrowed, not copied.** The shim checks the
+**A typed-array argument is borrowed, not copied**, by the synchronous wrapper.
+The shim checks the
 element kind and builds the `nish_array` header on the C stack over the typed
 array's own bytes. A million-element `Float64Array` therefore crosses in the
 time it takes to read one pointer, and `fill(xs, 7)` writes into the buffer
@@ -215,13 +296,13 @@ bridged calls.
 ### `--emit-napi-async <shim.c>`: the same exports, off the event loop
 
 The synchronous shim runs on Node's main thread, so a 200 ms function blocks
-the event loop for 200 ms. That is the defect
-[wp24-async.md](wp24-async.md) §5.1 names A1. `--emit-napi-async` writes the
-same shim **plus** a promise-returning `<name>Async` for every export whose
-arguments and result are scalars. It uses `napi_create_async_work` on libuv's
-pool. There is no language surface: all of the asynchrony is generated C.
-Measured with `examples/node-addon-async.mjs`, the worst loop stall during a
-220 ms call fell from 218 ms to 0.36 ms.
+the event loop for 200 ms. That is the defect [wp24-async.md](wp24-async.md)
+§5.1 names A1. `--emit-napi-async` writes the same shim **plus** a
+promise-returning `<name>Async` for every export it bridges, unless the module
+already exports that name. It uses `napi_create_async_work` on libuv's pool.
+There is no language surface: all of the asynchrony is generated C. Measured
+with `examples/node-addon-async.mjs`, the worst loop stall during a 220 ms call
+fell from 218 ms to 0.36 ms.
 
 - **`--threads` is required on both halves.** The worker allocates, so both
   the shim and the module's IR need the thread-local arena. The shim
@@ -229,11 +310,18 @@ Measured with `examples/node-addon-async.mjs`, the worst loop stall during a
   `--threads` (exit 2), because a non-TLS reference would link silently.
 - **`<name>Async` rejects; it never throws.** The promise is created before the
   arguments are read.
-- **Scalars only.** A string result lives in the worker's arena. A typed array
-  is borrowed only for the duration of the callback that read it, which an
-  asynchronous call outlives. A by-value `Result` parameter crosses, but a
-  `Result` result does not yet. Marshalling through a `malloc`ed copy would
-  lift these restrictions, and was left out deliberately.
+- **Strings and arrays cross by a `malloc`ed copy** (WP97 S3). A string result
+  lives in the worker's arena, and a typed array is borrowed only for the
+  callback that read it, which an asynchronous call outlives. So each string or
+  array argument is one `malloc` and one copy on the JS thread, and a result is
+  one more on the worker. An export over scalars pays nothing for it. A write
+  to an array parameter stays in the copy.
+- **A `Result` resolves**, with the object the synchronous wrapper returns, on
+  either arm. The promise rejects for a bad argument or a call that could not
+  be made.
+
+Which thread owns each buffer, and what frees it on each path, is
+[security/napi.md](https://github.com/amritk/nish/blob/main/docs/security/napi.md).
 
 Without the flag, `--emit-napi` writes a byte-identical shim.
 

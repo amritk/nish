@@ -92,8 +92,7 @@ import { internalErrorFor } from "../../support/ice"
 import { IRBlock, IRFunction, IRParam } from "../../codegen/ir"
 import { NodeKind } from "../../syntax/nodes"
 import {
-  JSON_UNKNOWN_DECODER,
-  JSON_UNKNOWN_IGNORE,
+  JsonUnknown,
   JSON_FIELD_ARRAY,
   JSON_FIELD_CLASS,
   JSON_FIELD_CLASS_ARRAY,
@@ -130,6 +129,9 @@ import {
   JSON_KEYWORD_MULTIPLE_OF,
   JSON_KEYWORD_PATTERN,
   JSON_KEYWORD_UNIQUE_ITEMS,
+  JSON_COERCE_DECODER,
+  JSON_HELD_PATTERNS_KEEP,
+  JSON_HELD_PATTERNS_READ,
 } from "./typed"
 import {
   CheckedProgram,
@@ -138,7 +140,7 @@ import {
   JSON_DECODE,
   JsonConstraint,
   JSON_DECODE_UNION,
-  MAP_NONE,
+  MapCall,
   StructInfo,
   TemplateInfo,
 } from "../../checker/program"
@@ -276,12 +278,15 @@ const jsonQueuePart = (
   name: string,
   tag: string
 ): string => {
-  if (emitter.jsonPartNames.add(name)) {
-    const part = new JsonPart(kind, info, value, from.receiver, from.home, name)
+  // An enum's or a union's part may be reached by a strict decode and a
+  // coerced one in one module, and each reads through its own decoder.
+  const symbol = from.receiver.name === JSON_COERCE_DECODER ? `${name}.coerce` : name
+  if (emitter.jsonPartNames.add(symbol)) {
+    const part = new JsonPart(kind, info, value, from.receiver, from.home, symbol)
     part.tag = tag
     emitter.jsonParts.push(part)
   }
-  return name
+  return symbol
 }
 
 /** The symbol of the variant `info`'s fields read after its tag, the field `tag`, queued the first time. */
@@ -303,6 +308,25 @@ const jsonFail = (emitter: Emitter, message: string): void => {
 /** `%struct.<symbol>*`, the type an object of `info` is passed as. */
 const jsonObjectType = (info: StructInfo): string => `%struct.${info.symbol}*`
 
+/** The `JsonDecoder` field `d` of `JsonCoerceDecoder`, and that decoder's class. */
+class JsonInner {
+  field: FieldInfo
+  info: StructInfo
+  constructor(field: FieldInfo, info: StructInfo) {
+    this.field = field
+    this.info = info
+  }
+}
+
+/** The decoder `receiver` reads through, when it is `JsonCoerceDecoder`, or `null`. */
+const jsonInnerDecoder = (emitter: Emitter, receiver: StructInfo): JsonInner | null => {
+  if (receiver.name !== JSON_COERCE_DECODER) {
+    return null
+  }
+  const field = receiver.field("d")
+  return field === null ? null : new JsonInner(field, structInfoOf(emitter, field.type))
+}
+
 /**
  * A call of the method `name` of `receiver` on `self` with `args` already
  * typed (`<type> <value>`), answering its value, or `"void"`. A method that
@@ -318,6 +342,11 @@ const jsonCallMethod = (
 ): string => {
   const sig = receiver.method(name)
   if (sig === null) {
+    // `JsonCoerceDecoder` reads through the `JsonDecoder` it holds as `d`.
+    const inner = jsonInnerDecoder(emitter, receiver)
+    if (inner !== null) {
+      return jsonCallMethod(emitter, inner.info, name, loadField(emitter, receiver, self, inner.field), args)
+    }
     jsonFail(emitter, `\`${receiver.name}\` has no method \`${name}\``)
     return "void"
   }
@@ -430,12 +459,19 @@ const jsonEnumValues = (emitter: Emitter, f: JsonField): i32[] => {
 
 /** Whether the decoder has not failed: one load of its `failed`, compared with `0`. */
 const jsonDecoderOk = (emitter: Emitter, part: JsonPart): string => {
-  const code = part.receiver.field("failed")
+  let receiver = part.receiver
+  let self = "%r"
+  const inner = jsonInnerDecoder(emitter, receiver)
+  if (inner !== null) {
+    self = loadField(emitter, receiver, self, inner.field)
+    receiver = inner.info
+  }
+  const code = receiver.field("failed")
   if (code === null) {
-    jsonFail(emitter, `\`${part.receiver.name}\` has no \`failed\``)
+    jsonFail(emitter, `\`${receiver.name}\` has no \`failed\``)
     return "true"
   }
-  const failed = loadField(emitter, part.receiver, "%r", code)
+  const failed = loadField(emitter, receiver, self, code)
   return emitter.fn.emitValue(`icmp eq ${emitter.llvm(code.type)} ${failed}, 0`)
 }
 
@@ -724,7 +760,7 @@ const jsonLibraryReach = (emitter: Emitter, library: CheckedProgram): FunctionSi
   }
   const out: FunctionSig[] = []
   for (const sig of library.functions) {
-    if (reached.has(sig.name) && !copied.has(sig.name) && mapIntrinsicOf(sig) === MAP_NONE) {
+    if (reached.has(sig.name) && !copied.has(sig.name) && mapIntrinsicOf(sig) === MapCall.None) {
       out.push(sig)
     }
   }
@@ -1187,12 +1223,12 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
     // An unknown key is dropped, whatever the class's `unknown` option.
     jsonCallMethod(emitter, part.receiver, "unknownFieldAs", "%r", ["i1 true"])
     fn.emit(`br label %${loop.label}`)
-  } else if (policy === JSON_UNKNOWN_DECODER) {
+  } else if (policy === JsonUnknown.Decoder) {
     jsonCallMethod(emitter, part.receiver, "unknownField", "%r", [])
     fn.emit(`br label %${loop.label}`)
   } else {
     // The class's `unknown` option decides, whatever the decoder was told.
-    const ignore = policy === JSON_UNKNOWN_IGNORE ? "true" : "false"
+    const ignore = policy === JsonUnknown.Ignore ? "true" : "false"
     jsonCallMethod(emitter, part.receiver, "unknownFieldAs", "%r", [`i1 ${ignore}`])
     fn.emit(`br label %${loop.label}`)
   }
@@ -1405,7 +1441,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
         )
       }
     } else if (kw === JSON_KEYWORD_PATTERN) {
-      jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i8* ${emitter.stringConstant(c.text)}`])
+      emitJsonCheckPattern(emitter, part, value, c)
     } else if (kw === JSON_KEYWORD_FORMAT) {
       jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i32 ${c.value}`])
     } else if (kw === JSON_KEYWORD_UNIQUE_ITEMS) {
@@ -1474,17 +1510,55 @@ const jsonBoundBroken = (keyword: i32): string => {
  * on the decoder, with `args` after it. The checks live there, not on the
  * decoder, so a program whose classes declare no `constraints` links none.
  */
-const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args: string[]): void => {
+const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args: string[]): string => {
   const sig = c.check
   if (sig === null) {
     jsonFail(emitter, `keyword ${c.keyword} has no \`nish/json-constraints\` check`)
-    return
+    return "void"
   }
-  const operands: string[] = [`${jsonObjectType(part.receiver)} %r`]
+  // A check takes the `JsonDecoder` a coerced decode reads through.
+  const inner = jsonInnerDecoder(emitter, part.receiver)
+  const operand =
+    inner === null
+      ? `${jsonObjectType(part.receiver)} %r`
+      : `${jsonObjectType(inner.info)} ${loadField(emitter, part.receiver, "%r", inner.field)}`
+  const operands: string[] = [operand]
   for (const arg of args) {
     operands.push(arg)
   }
-  jsonCallSig(emitter, sig, operands)
+  return jsonCallSig(emitter, sig, operands)
+}
+
+/**
+ * `pattern`'s check, given the patterns the decoder has compiled and giving
+ * back the ones it has after, so each is compiled once. The decoder holds them
+ * as `JsonHeldPatterns`, a pointer it never reads through, because their own
+ * type is in the module that links `nish/regex`.
+ */
+const emitJsonCheckPattern = (emitter: Emitter, part: JsonPart, value: string, c: JsonConstraint): void => {
+  const fn = emitter.fn
+  const inner = jsonInnerDecoder(emitter, part.receiver)
+  const keep = (inner === null ? part.receiver : inner.info).method(JSON_HELD_PATTERNS_KEEP)
+  const sig = c.check
+  if (sig === null || sig.paramTypes.length !== 4 || keep === null || keep.paramTypes.length === 0) {
+    jsonFail(emitter, "`pattern` has no `nish/json-constraints` check")
+    return
+  }
+  const own = emitter.llvm(sig.paramTypes[3])
+  // A module that only decodes does not declare this class, which `declare`
+  // of the check names; one that imports it defines it already.
+  if (!emitter.program.structList.some((s) => `%struct.${s.symbol}*` === own)) {
+    emitter.declareType(`${own.slice(0, own.length - 1)} = type opaque`)
+  }
+  const opaque = emitter.llvm(keep.paramTypes[keep.paramTypes.length - 1])
+  const held = jsonCallMethod(emitter, part.receiver, JSON_HELD_PATTERNS_READ, "%r", [])
+  const all = jsonCallCheck(emitter, part, c, [
+    `i8* ${value}`,
+    `i8* ${emitter.stringConstant(c.text)}`,
+    `${own} ${fn.emitValue(`bitcast ${opaque} ${held} to ${own}`)}`,
+  ])
+  const kept = fn.emitValue(`bitcast ${own} ${all} to ${opaque}`)
+  jsonCallMethod(emitter, part.receiver, JSON_HELD_PATTERNS_KEEP, "%r", [`${opaque} ${kept}`])
 }
 
 /** A map's `size` as an `i32`. */

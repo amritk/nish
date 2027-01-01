@@ -1,18 +1,30 @@
-// The caps of an `Http2Connection` are the program's, fixed at start-up, so a
-// cap RFC 9113 does not allow is the program's mistake and panics when the
-// connection is made — here a SETTINGS_MAX_FRAME_SIZE below the 16,384 every
-// endpoint must accept (§6.5.2). It panics, on stderr, with
-//
-//     Http2Connection: maxFrameSize of 1024, outside 16384 to 16777215
-//
-// and exits 1. The link harness compares stdout and the exit code only, so
-// the message is named here rather than pinned.
-import { Http2Config, Http2Connection } from "nish/net/http2";
+// The caps of an `Http2Connection` are the program's, fixed at start-up. A cap
+// RFC 9113 does not allow, here a SETTINGS_MAX_FRAME_SIZE below the 16,384
+// every endpoint must accept (§6.5.2), makes a refused connection: `whyRefused`
+// names the cap, and the connection has failed with INTERNAL_ERROR (2) before
+// its first byte, sends nothing, and stays so through `feed` and `restart`.
+import { H2_ERROR, H2_NEED_MORE, Http2Config, Http2Connection } from "nish/net/http2";
+import { httpFieldBytes } from "nish/net/http-fields";
+
+/** What a connection says for itself: why it is refused, the last event, its error code and what it holds. */
+const report = (what: string, conn: Http2Connection): void => {
+  const event = conn.next();
+  const word = event === H2_ERROR ? "H2_ERROR" : event === H2_NEED_MORE ? "H2_NEED_MORE" : "another event";
+  console.log(`${what}: [${conn.whyRefused()}] next ${word}, error ${conn.errorCode}, output ${conn.outputEnd}, streams ${conn.streams.length}`);
+};
 
 export const main = (): i32 => {
+  const preface = httpFieldBytes("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n");
+  const good = new Http2Connection(new Http2Config());
+  console.log(`the defaults make a connection: [${good.whyRefused()}] wants to write ${good.wantsWrite()}`);
+
   const config = new Http2Config();
-  console.log(`the defaults make a connection: ${new Http2Connection(config).wantsWrite()}`);
   config.maxFrameSize = 1024;
-  console.log(`unreachable: ${new Http2Connection(config).outputEnd}`);
+  const bad = new Http2Connection(config);
+  report("made", bad);
+  console.log(`takes ${bad.feed(preface, 0, 24)} bytes, room ${bad.inputTail()}, wants to write ${bad.wantsWrite()}, done ${bad.isDone()}`);
+  report("fed", bad);
+  bad.restart();
+  report("restarted", bad);
   return 0;
 };

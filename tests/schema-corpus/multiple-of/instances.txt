@@ -1,0 +1,20 @@
+valid {"even":4,"steps":3,"half":0.5,"big":3000000000,"maybe":null}
+# even
+valid {"even":0,"steps":3,"half":0.5,"big":3000000000,"maybe":null}
+valid {"even":-2,"steps":3,"half":0.5,"big":3000000000,"maybe":null}
+multipleOf 8 {"even":3,"steps":3,"half":0.5,"big":3000000000,"maybe":null}
+multipleOf 8 {"even":-1,"steps":3,"half":0.5,"big":3000000000,"maybe":null}
+# steps
+valid {"even":4,"steps":0,"half":0.5,"big":3000000000,"maybe":null}
+valid {"even":4,"steps":-6,"half":0.5,"big":3000000000,"maybe":null}
+multipleOf 18 {"even":4,"steps":2,"half":0.5,"big":3000000000,"maybe":null}
+# half
+valid {"even":4,"steps":3,"half":-1.5,"big":3000000000,"maybe":null}
+valid {"even":4,"steps":3,"half":1000000.5,"big":3000000000,"maybe":null}
+multipleOf 27 {"even":4,"steps":3,"half":0.75,"big":3000000000,"maybe":null}
+# big
+valid {"even":4,"steps":3,"half":0.5,"big":9000000000,"maybe":null}
+multipleOf 37 {"even":4,"steps":3,"half":0.5,"big":3000000001,"maybe":null}
+# maybe
+valid {"even":4,"steps":3,"half":0.5,"big":3000000000,"maybe":14}
+multipleOf 56 {"even":4,"steps":3,"half":0.5,"big":3000000000,"maybe":15}

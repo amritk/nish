@@ -552,4 +552,4 @@ function main(): i32 -> @nish_main [exported entry]
   local +21:11 made: Result<u32[], string> (const)
   callee +21:18 round -> @round$
   local +26:11 bins: u32[] (const)
-  local +27:14 b: i32 (let)
+  local +27:16 bin: u32 (const)

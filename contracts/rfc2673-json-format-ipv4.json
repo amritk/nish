@@ -1,0 +1,1285 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc2673-json-format-ipv4",
+  "source": {
+    "title": "Dotted-Quad IPv4 Addresses for nish/json-format",
+    "main": "rfc2673-json-format-ipv4",
+    "sha256": "25833979057e0e0a32c4bba0d41d156713e9e5f1e794cffdd1cfc6b2a504bcd7"
+  },
+  "sources": [
+    {
+      "id": "rfc2673-json-format-ipv4",
+      "path": "../specs/rfc2673-json-format-ipv4.xml"
+    },
+    {
+      "id": "rfc2673",
+      "rfc": 2673,
+      "path": "../rfcs/rfc2673.txt",
+      "file": "rfcs/rfc2673.txt",
+      "sha256": "ea4ab38d66d44b29b43e1e9fd4e60e2e9f257ab2fdfe1c16d7b386a60f20c47f"
+    }
+  ],
+  "target": {
+    "module": "nish/json-format"
+  },
+  "requirements": [
+    {
+      "id": "R-QUAD",
+      "source": "rfc2673",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "dotted-quad = decbyte \".\" decbyte \".\" decbyte \".\" decbyte"
+    },
+    {
+      "id": "R-DECBYTE",
+      "source": "rfc2673",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "decbyte = 1*3DIGIT"
+    },
+    {
+      "id": "R-RANGE",
+      "source": "rfc2673",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "Each number represented by a <decbyte> must be between 0 and 255, inclusive."
+    },
+    {
+      "id": "R-FOUR",
+      "source": "rfc2673",
+      "section": "3.2",
+      "level": "DEFINITION",
+      "quote": "A <dotted-quad> always has all four parts"
+    },
+    {
+      "id": "R-ANSWER",
+      "section": "3",
+      "level": "MUST",
+      "quote": "isIpv4 MUST answer true when the whole string is a dotted-quad with every part in range and no leading zero, and false for every other string."
+    },
+    {
+      "id": "R-LEADING-ZERO",
+      "section": "4",
+      "level": "MUST",
+      "quote": "isIpv4 MUST answer false when a part of more than one digit starts with 0."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "isIpv4",
+      "params": [
+        {
+          "name": "s",
+          "type": "string"
+        }
+      ],
+      "returns": "bool"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "Q-DOC",
+      "title": "four parts",
+      "covers": ["R-QUAD", "R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"192.168.0.1\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "192.168.0.1"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-ZEROS",
+      "title": "every part at its least value",
+      "covers": ["R-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"0.0.0.0\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "0.0.0.0"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-ONES",
+      "title": "every part at its greatest value",
+      "covers": ["R-RANGE", "R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"255.255.255.255\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "255.255.255.255"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-WIDTHS",
+      "title": "parts of one, two and three digits",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.20.199.249\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.20.199.249"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-TENS",
+      "title": "a zero that is not the first digit",
+      "covers": ["R-DECBYTE", "R-LEADING-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"10.90.100.109\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "10.90.100.109"
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-256-FIRST",
+      "title": "256 in the first part",
+      "covers": ["R-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"256.0.0.1\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "256.0.0.1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-256-LAST",
+      "title": "256 in the last part",
+      "covers": ["R-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.0.0.256\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.0.0.256"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-999",
+      "title": "three nines",
+      "covers": ["R-RANGE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.999.0.1\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.999.0.1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-FOUR-DIGITS",
+      "title": "a part of four digits",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.1000.0.1\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.1000.0.1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-FOUR-LAST",
+      "title": "a last part of four digits",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.0.0.1000\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.0.0.1000"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-WRAP",
+      "title": "a part that is 1 in 32 bits",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.4294967297.0.1\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.4294967297.0.1"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-LEAD-FIRST",
+      "title": "a leading zero in the first part",
+      "covers": ["R-LEADING-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"01.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "01.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-LEAD-LAST",
+      "title": "a leading zero in the last part",
+      "covers": ["R-LEADING-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.2.3.04\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.2.3.04"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-LEAD-THREE",
+      "title": "a leading zero before two digits",
+      "covers": ["R-LEADING-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.2.034.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.2.034.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-ZERO-ZERO",
+      "title": "two zeros",
+      "covers": ["R-LEADING-ZERO"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.00.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.00.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-THREE",
+      "title": "three parts",
+      "covers": ["R-FOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.2.3\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.2.3"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-FIVE",
+      "title": "five parts",
+      "covers": ["R-FOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.2.3.4.5\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.2.3.4.5"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-ONE",
+      "title": "one number",
+      "covers": ["R-FOUR"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"16909060\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "16909060"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-EMPTY",
+      "title": "the empty string",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": ""
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-DOT-FIRST",
+      "title": "an empty first part",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\".1.2.3\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": ".1.2.3"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-DOT-TWICE",
+      "title": "an empty second part",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1..2.3\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1..2.3"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-DOT-LAST",
+      "title": "an empty last part",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.2.3.\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.2.3."
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-DOT-AFTER",
+      "title": "a dot after the fourth part",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.2.3.4.\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.2.3.4."
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-COMMA",
+      "title": "commas for the dots",
+      "covers": ["R-QUAD"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1,2,3,4\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1,2,3,4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-SLASH",
+      "title": "the character before 0",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.2.3./\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.2.3./"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-COLON",
+      "title": "the character after 9",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"1.2.3.:\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "1.2.3.:"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-HEX",
+      "title": "a hexadecimal part",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"0x1.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "0x1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-SIGN",
+      "title": "a sign",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"+1.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "+1.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-PREFIX",
+      "title": "a prefix length after",
+      "covers": ["R-ANSWER"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"10.0.0.0/8\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "10.0.0.0/8"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "Q-FULLWIDTH",
+      "title": "a fullwidth digit one, which is no digit of the grammar",
+      "covers": ["R-DECBYTE"],
+      "source": {
+        "command": "python3 -I ../specs/rfc2673-json-format-ipv4.ref.py ipv4 '\"１.2.3.4\"'"
+      },
+      "section": "5",
+      "call": "isIpv4",
+      "args": [
+        {
+          "str": "１.2.3.4"
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-QUAD",
+      "title": "four parts without a leading zero are an address up to 255 each",
+      "covers": ["R-QUAD", "R-RANGE", "R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 0,
+          "maxLen": 1,
+          "alphabet": ["digit"]
+        },
+        {
+          "name": "c",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["0", "1"]
+        },
+        {
+          "name": "d",
+          "type": "string",
+          "minLen": 2,
+          "maxLen": 2,
+          "alphabet": ["digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "call": "isIpv4",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "op": "strConcat",
+                                    "args": [
+                                      {
+                                        "var": "a"
+                                      },
+                                      {
+                                        "var": "b"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "str": ".0."
+                                  }
+                                ]
+                              },
+                              {
+                                "str": "1"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "str": "."
+                      }
+                    ]
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isIpv4",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "1.2.3."
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "b"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "call": "isIpv4",
+            "args": [
+              {
+                "op": "strConcat",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "op": "strConcat",
+                                "args": [
+                                  {
+                                    "op": "strConcat",
+                                    "args": [
+                                      {
+                                        "op": "strConcat",
+                                        "args": [
+                                          {
+                                            "var": "a"
+                                          },
+                                          {
+                                            "str": "."
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "var": "a"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "var": "b"
+                                  }
+                                ]
+                              },
+                              {
+                                "str": ".1"
+                              }
+                            ]
+                          },
+                          {
+                            "var": "d"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ".25"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "c"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-ZERO",
+      "title": "a zero before one or two digits is refused in any part",
+      "covers": ["R-LEADING-ZERO"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 2,
+          "alphabet": ["digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv4",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "0"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ".2.3.4"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv4",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "1.0"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ".3.4"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv4",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "1.2.0"
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ".4"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv4",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "1.2.3.0"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-OVER",
+      "title": "three digits from 300 up are refused",
+      "covers": ["R-RANGE"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 1,
+          "alphabet": ["3", "4", "5", "6", "7", "8", "9"]
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "minLen": 2,
+          "maxLen": 2,
+          "alphabet": ["digit"]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv4",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "var": "b"
+                          }
+                        ]
+                      },
+                      {
+                        "str": ".2.3.4"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv4",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "str": "1.2.3."
+                          },
+                          {
+                            "var": "a"
+                          }
+                        ]
+                      },
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-AROUND",
+      "title": "a character that is no digit, before or after an address, is refused",
+      "covers": ["R-ANSWER"],
+      "forall": [
+        {
+          "name": "a",
+          "type": "string",
+          "minLen": 1,
+          "maxLen": 4,
+          "alphabet": [
+            " ",
+            ".",
+            "-",
+            "+",
+            ":",
+            "/",
+            ";",
+            "@",
+            "a",
+            "A",
+            "x",
+            "X",
+            "%"
+          ]
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv4",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "var": "a"
+                      },
+                      {
+                        "str": "1.2.3.4"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "not",
+            "args": [
+              {
+                "call": "isIpv4",
+                "args": [
+                  {
+                    "op": "strConcat",
+                    "args": [
+                      {
+                        "str": "1.2.3.4"
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outOfScope": [
+    {
+      "name": "isDateTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDate",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isTime",
+      "reason": "an RFC 3339 format; see specs/rfc3339-json-format-date-time.md."
+    },
+    {
+      "name": "isDuration",
+      "reason": "the grammar of RFC 3339's informational Appendix A, which no spec covers yet."
+    },
+    {
+      "name": "isIpv6",
+      "reason": "an RFC 4291 format; see specs/rfc4291-json-format-ipv6.md."
+    },
+    {
+      "name": "isHostname",
+      "reason": "an RFC 1123 format; see specs/rfc1123-json-format-hostname.md."
+    },
+    {
+      "name": "isEmail",
+      "reason": "an RFC 5321 and RFC 5322 format; see specs/rfc5321-json-format-email.md and specs/rfc5322-json-format-email.md."
+    },
+    {
+      "name": "isUuid",
+      "reason": "an RFC 4122 format; see specs/rfc4122-json-format-uuid.md."
+    },
+    {
+      "name": "isRegex",
+      "reason": "nish/regex's own grammar."
+    },
+    {
+      "name": "isUri",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isUriReference",
+      "reason": "an RFC 3986 format; see specs/rfc3986-json-format-uri.md."
+    },
+    {
+      "name": "isIri",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isIriReference",
+      "reason": "an RFC 3987 format; see specs/rfc3987-json-format-iri.md."
+    },
+    {
+      "name": "isUriTemplate",
+      "reason": "an RFC 6570 format; see specs/rfc6570-json-format-uri-template.md."
+    },
+    {
+      "name": "jsonFormatId",
+      "reason": "the dispatcher's name lookup, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatCheck",
+      "reason": "the dispatcher over these predicates, which is this module's own interface."
+    },
+    {
+      "name": "jsonFormatValidate",
+      "reason": "the two dispatcher calls in one."
+    },
+    {
+      "name": "JSON_FORMAT_VALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_INVALID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UNKNOWN",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_TIME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_DURATION",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_EMAIL",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_HOSTNAME",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV4",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IPV6",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_UUID",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_IRI_REFERENCE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_URI_TEMPLATE",
+      "reason": "a constant the dispatcher answers or takes."
+    },
+    {
+      "name": "JSON_FORMAT_REGEX",
+      "reason": "a constant the dispatcher answers or takes."
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/json-format.ts",
+      "line": 134,
+      "reason": "Equivalent: every index asked for is at least 0 and below the end of `s`, so neither bound nor the answer outside `s` is used."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 379,
+      "reason": "Equivalent: the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    },
+    {
+      "file": "std/json-format.ts",
+      "line": 388,
+      "reason": "Equivalent: a fourth digit makes a number past 255 or one with a leading zero, both refused, and the unit at `to` is the delimiter that ended the range, or -1 at the end of the text, and is never the unit asked for."
+    }
+  ]
+}

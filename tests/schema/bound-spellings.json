@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "BoundSpellings",
+  "description": "A bound is read by its value, however the schema spells it.",
+  "$defs": {"Maybe": {"type": ["string", "null"], "enum": ["a", "b"]}},
+  "properties": {
+    "halfUp": {"type": "integer", "minimum": 5e-1},
+    "thousand": {"type": "integer", "minimum": 1e+3},
+    "zero": {"type": "integer", "maximum": 0},
+    "underHalf": {"type": "integer", "exclusiveMaximum": 0.5},
+    "tiny": {"type": "integer", "maximum": 0.05},
+    "overNines": {"type": "integer", "exclusiveMinimum": 99.5},
+    "strictLow": {"type": "integer", "exclusiveMinimum": 1.5},
+    "strictHigh": {"type": "integer", "exclusiveMaximum": 10.5},
+    "lowStrictWins": {"type": "integer", "minimum": 1.5, "exclusiveMinimum": 3},
+    "lowPlainWins": {"type": "integer", "minimum": 5.5, "exclusiveMinimum": 3},
+    "highStrictWins": {"type": "integer", "maximum": 9.5, "exclusiveMaximum": 8},
+    "highPlainWins": {"type": "integer", "maximum": 7.5, "exclusiveMaximum": 9},
+    "lowBoth": {"type": "integer", "minimum": 7, "exclusiveMinimum": 3},
+    "highBoth": {"type": "integer", "maximum": 9, "exclusiveMaximum": 8},
+    "hundreds": {"type": "integer", "multipleOf": 100},
+    "quarters": {"type": "number", "multipleOf": 25e-2},
+    "below": {"type": "number", "maximum": -5, "default": -6},
+    "above": {"type": "number", "minimum": -5},
+    "maybeNumber": {"oneOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+    "constOverNull": {"type": ["string", "null"], "const": "a"},
+    "refOverNull": {"$ref": "#/$defs/Maybe"}
+  }
+}

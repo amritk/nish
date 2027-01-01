@@ -111,18 +111,18 @@ const fieldScalar = (emitter: Emitter, field: FieldInfo): string =>
 
 /**
  * `!{!"Body", <double>, i64 0, <double>, i64 8, ...}`: the whole layout, in
- * offset order. Remembered by name for the `StructInfo` it was built from:
- * another layout under the same name is built afresh rather than trusted.
+ * offset order. Remembered by symbol for the `StructInfo` it was built from:
+ * another layout under the same symbol is built afresh rather than trusted.
  */
 const structNode = (emitter: Emitter, info: StructInfo): string => {
   const cache = emitter.tbaa
-  const at = cache.structIndex.get(info.name, -1)
+  const at = cache.structIndex.get(info.symbol, -1)
   if (at >= 0 && cache.structs[at] === info) {
     return cache.structNodes[at]
   }
   const node = buildStructNode(emitter, info)
   if (at < 0) {
-    cache.structIndex.set(info.name, cache.structs.length)
+    cache.structIndex.set(info.symbol, cache.structs.length)
     cache.structs.push(info)
     cache.structNodes.push(node)
   }
@@ -145,7 +145,7 @@ const buildStructNode = (emitter: Emitter, info: StructInfo): string => {
     }
     i = i + 1
   }
-  return emitter.metadata(`!{!"${info.name}"${members}}`)
+  return emitter.metadata(`!{!"${info.symbol}"${members}}`)
 }
 
 /**
@@ -161,7 +161,7 @@ export const fieldTbaa = (emitter: Emitter, info: StructInfo, field: FieldInfo):
   // A layout class (WP27 S4.1) is C's memory as much as ours: foreign code
   // writes it through a pointer, and a nested layout's fields are reached
   // through the inner class's path, so its accesses carry no tag.
-  if (info.kind === STRUCT_INTERFACE || info.implementsNames.length > 0 || info.layout) {
+  if (info.kind === STRUCT_INTERFACE || info.implementsInfos.length > 0 || info.layout) {
     return ""
   }
   const base = structNode(emitter, info)

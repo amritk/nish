@@ -1,0 +1,2 @@
+@.json.decode.P :: call i64 @nish_arena_mark()
+@.json.decode.P :: call i8* @nish_arena_keep(

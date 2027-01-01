@@ -726,7 +726,7 @@ export class Parser {
       return this.exportable(declaration, exported)
     }
     if (this.at(TOK_CONST) || this.at(TOK_LET) || this.varAhead()) {
-      return this.exportable(this.parseModuleConst(start), exported)
+      return this.exportable(this.parseModuleConst(start, false), exported)
     }
     // `type` and `enum` are contextual keywords, ordinary identifiers
     // everywhere else, so they are matched by text here exactly as `from` and
@@ -743,6 +743,19 @@ export class Parser {
     }
     if (this.declaredTypeAhead()) {
       return this.exportable(this.parseDeclaredType(start), exported)
+    }
+    // WP99 S8: `declare const x: i32` is a C extern variable. It follows
+    // `declaredTypeAhead`, which takes `declare const enum`.
+    if (
+      this.at(TOK_IDENT) &&
+      this.value === "declare" &&
+      this.aheadOnSameLine() &&
+      (this.peek() === TOK_CONST || this.peek() === TOK_LET)
+    ) {
+      this.advance() // `declare`
+      const variable = this.flagged(this.parseModuleConst(start, true), FLAG_FOREIGN)
+      variable.kind = NodeKind.DeclareVar
+      return this.exportable(variable, exported)
     }
     if (this.namespaceAhead()) {
       return this.exportable(this.parseNamespace(start, 0), exported)
@@ -2123,7 +2136,7 @@ export class Parser {
     // `const f = (): i32 => 1, g = 2`: the names after the first, a sixth
     // child only when written, for the checker to refuse (NL2274).
     if (this.eat(TOK_COMMA)) {
-      node.children.push(this.parseVariableDeclarations(false))
+      node.children.push(this.parseVariableDeclarations(false, false))
     }
     this.expectSemicolon()
     node.end = this.previousEnd
@@ -3100,11 +3113,12 @@ export class Parser {
   }
 
   /**
-   * One member of an interface. A field is what the language has; a method or
-   * an accessor signature (NL2048), an index signature (NL2214), a call or
-   * construct signature (NL2257) and a member named by a string or a number
-   * (NL2092) are read for the checker to refuse, and a computed name (NL1041)
-   * for Phase 0.
+   * One member of an interface: a field or a method signature (WP60). An
+   * accessor signature or a method signature with a modifier, `?` or type
+   * parameters (NL2904), an index signature (NL2214), a call or construct
+   * signature (NL2257) and a member named by a string or a number (NL2092)
+   * are read for the checker to refuse, and a computed name (NL1041) for
+   * Phase 0.
    */
   parseInterfaceMember(): Node {
     const start = this.start
@@ -3152,8 +3166,9 @@ export class Parser {
     } else if (!this.atMemberName()) {
       return this.fail("an interface holds only annotated fields")
     }
-    // `m(): T;`, a method signature, for the checker to refuse (NL2048):
-    // a method with no body, among the fields. An accessor is one too.
+    // `m(): T;`, a method signature: a method with no body, among the
+    // fields. An accessor is read the same way, for the checker to refuse
+    // (NL2904).
     if (
       accessor ||
       (computed === null
@@ -3180,12 +3195,14 @@ export class Parser {
   }
 
   /**
-   * An interface's `m<T>(x: T): R;`, shaped as a class's method is, with an
-   * EMPTY body: the checker refuses it before anything reads it (NL2048), so
-   * a parameter needs no annotation to get there. A call signature
-   * `(x: i32): T` is the same with an EMPTY name (`named` false), and a
-   * construct signature `new (): T` that with FLAG_CONSTRUCT (NL2257). A
-   * computed name the caller has read already is `computed`.
+   * An interface's `m(x: T): R;`, shaped as a class's method is, with an
+   * EMPTY body. A plain named one is a signature the checker records (WP60),
+   * so each parameter needs its annotation, as a class method's does; an
+   * accessor, a computed name and a call signature `(x: i32): T` (an EMPTY
+   * name, `named` false) are refused before anything reads a parameter, so
+   * theirs need none. A construct signature `new (): T` is a call signature
+   * with FLAG_CONSTRUCT (NL2257). A computed name the caller has read already
+   * is `computed`.
    */
   parseMethodSignature(start: i32, modifiers: i32, named: boolean, computed: Node | null): Node {
     const method = this.node(NodeKind.Method, start, this.end)
@@ -3196,7 +3213,8 @@ export class Parser {
     }
     method.flags = named ? modifiers | this.parseMemberMarker() : modifiers
     const typeParams = this.parseTypeParameters()
-    method.children.push(this.parseParameters(false, false))
+    const typed = named && computed === null && (modifiers & FLAG_ACCESSOR) === 0
+    method.children.push(this.parseParameters(typed, false))
     method.children.push(this.parseReturnType())
     method.children.push(this.empty())
     if (typeParams.children.length > 0) {
@@ -3282,7 +3300,7 @@ export class Parser {
     return member
   }
 
-  parseModuleConst(start: i32): Node {
+  parseModuleConst(start: i32, foreign: boolean): Node {
     const node = this.node(NodeKind.ModuleConst, start, this.end)
     if (this.at(TOK_CONST)) {
       node.flags = node.flags | FLAG_CONST
@@ -3292,7 +3310,7 @@ export class Parser {
     // Otherwise a top-level `let`, which the checker refuses (NL2084), or
     // (NL2272) when it binds an arrow: the arrow is its initialiser.
     this.advance()
-    node.children.push(this.parseVariableDeclarations(false))
+    node.children.push(this.parseVariableDeclarations(false, foreign))
     this.expectSemicolon()
     node.end = this.previousEnd
     return node
@@ -3304,14 +3322,15 @@ export class Parser {
    * (`lowerPattern`). A module constant's is not lowered, for the checker
    * to refuse whole (NL2191).
    */
-  parseVariableDeclarations(lower: boolean): Node {
+  parseVariableDeclarations(lower: boolean, foreign: boolean): Node {
     const list = this.list()
     let end = this.start
     while (true) {
       const start = this.start
       const declaration = this.node(NodeKind.VarDecl, start, this.end)
       declaration.children.push(this.parseBindingName())
-      declaration.children.push(this.at(TOK_COLON) ? this.parseTypeAnnotation() : this.empty())
+      const annotation = this.at(TOK_COLON) ? this.parseTypeAnnotation() : this.empty()
+      declaration.children.push(foreign && this.at(TOK_AMP) ? this.parseIntersection(annotation) : annotation)
       declaration.children.push(this.eat(TOK_ASSIGN) ? this.parseExpression() : this.empty())
       declaration.end = this.previousEnd
       if (lower && declaration.children[0].kind === NodeKind.BindingPattern) {
@@ -3345,6 +3364,21 @@ export class Parser {
     }
     union.end = this.previousEnd
     return union
+  }
+
+  /**
+   * The rest of `Point & CPtr` after `first`: the type of a C variable that is a
+   * struct (WP99 S8), and the only place `&` joins types. A member is a whole
+   * type, so `Point & CPtr | null` reaches the checker, which says why not.
+   */
+  parseIntersection(first: Node): Node {
+    const intersection = this.node(NodeKind.TypeIntersection, first.start, first.end)
+    intersection.children.push(first)
+    while (this.eat(TOK_AMP)) {
+      intersection.children.push(this.parseType())
+    }
+    intersection.end = this.previousEnd
+    return intersection
   }
 
   parsePostfixType(): Node {
@@ -3707,7 +3741,7 @@ export class Parser {
       }
     }
     this.advance()
-    node.children.push(this.parseVariableDeclarations(true))
+    node.children.push(this.parseVariableDeclarations(true, false))
     this.expectSemicolon()
     node.end = this.previousEnd
     return node
@@ -3904,7 +3938,7 @@ export class Parser {
         declaration.flags = declaration.flags | FLAG_VAR
       }
       this.advance()
-      declaration.children.push(this.parseVariableDeclarations(true))
+      declaration.children.push(this.parseVariableDeclarations(true, false))
       declaration.end = this.previousEnd
       this.noIn = outerNoIn
       if (this.atForOfKeyword()) {

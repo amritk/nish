@@ -44,19 +44,19 @@ stages:
     todos:
       - id: poly-baseline
         content: Measure ChaCha20-Poly1305 seal and open natively and on wasm32 at the base SHA, with the noise band of a byte-identical copy — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
       - id: poly-block
         content: Write the 44-bit and the full 64-bit radix Poly1305 block and finalize in std/crypto/chacha20poly1305.ts on mulHigh, measure both and keep the faster one that clears the bar, selected by mulHighIsNative — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
       - id: poly-ct
         content: Point the chacha20poly1305 constant-time disassembly fixture at the new block function and confirm tests/ct-asm.js reads it as constant time — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
       - id: poly-tests
         content: Run the RFC 8439 vectors and the existing AEAD tests on both block functions natively, on wasm32 and under Node — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
       - id: poly-docs
         content: Record the measurement in docs/BENCHMARKS.md, docs/crypto-performance.md and the Poly1305 note in docs/wp38-simd.md, update crypto-aead.md, crypto-chacha20-hw.md and the S3 state in docs/wp41-mul-high.md — see WP41 S3 — Poly1305 on 64-bit limbs where the wide multiply is native
-        status: pending
+        status: completed
   - id: wasm-mul-high-lowering
     title: WP41 S4 — a cheaper wasm32 lowering for mulHigh, with one middle-column product left unmasked
     goal: The wasm32 lowering of mulHigh in src/codegen/builtins.ts adds one cross product to the middle column unmasked, as jsonTokMulHigh did, which is proven exact for every u64 pair and recovers the wasm32 instructions jsonTokEiselLemire gained in PR 1808
@@ -83,13 +83,13 @@ stages:
     todos:
       - id: ct-p256-swap
         content: Replace p256FiatMulxU64Hi in tests/cases/ct_asm_p256.ts with mulHigh at every call, delete the helper and its ct-check line, and reword the header comment — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
       - id: ct-p256-check
         content: Regenerate ct_asm_p256.ll and the goldens, confirm tests/ct-asm.js still holds every remaining ct-check function on x86-64 and aarch64 with the mul, mulx or umulh inline, and that ct_asm_p256.out is unchanged — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
       - id: ct-p256-docs
         content: Update the P-256 fixture's description in docs/security/ct-verification.md and docs/security/crypto-ecc.md where they name the helper — see WP41 S5 — the P-256 constant-time fixture on mulHigh instead of its own four-product helper
-        status: pending
+        status: completed
 ---
 
 # WP41: a 64×64→128 high product with a wasm fallback
@@ -281,4 +281,4 @@ Where `docs/security/ct-verification.md` or `docs/security/crypto-ecc.md` names 
 
 ## Verification
 
-Each stage's `verification` line, plus: `node tests/self/goldens.js --update` with the diff read; `node tests/differential/goldens.js --update` for new positive cases; `std/` line pins regenerated (`grep std/<file>.ts:[0-9]` across `tests/link/*/expected.caps.json`, `tests/wordings/*.err` and `docs/reference/diagnostics/`); narrow `DECLARED` entries in `tests/nish-cmp.js` for any corpus program whose IR moves; `npm run lint:dead` and `node docs/check-links.mjs`; CI's nine `test` shards, `lint`, `bootstrap` and `nish-cmp` green on the head. Each bar is measured with the repo's interleaved method and stated in a `Measured:` trailer.
+Each stage's `verification` line, plus: `node tests/self/goldens.js --update` with the diff read; `node tests/differential/goldens.js --update` for new positive cases; `std/` line pins regenerated (`grep std/<file>.ts:[0-9]` across `tests/link/*/expected.caps.json`, `tests/wordings/*.err` and `docs/reference/diagnostics/`); narrow `DECLARED` entries in a file of its own under `tests/nish-cmp/` for any corpus program whose IR moves; `npm run lint:dead` and `node docs/check-links.mjs`; CI's nine `test` shards, `lint`, `bootstrap` and `nish-cmp` green on the head. Each bar is measured with the repo's interleaved method and stated in a `Measured:` trailer.

@@ -15,6 +15,7 @@ import { closeHeaderScope, emitAddGuards, emitAppendRange, openHeaderScope, rele
 import { Emitter, LoopTarget } from "./emit"
 import { emitScopeJoins } from "../features/parallel/emit"
 import { emitRangedStore } from "./builtins"
+import { releaseBlockBuilders } from "../features/builder/emit"
 import {
   emitFloatArithmetic,
   withoutEquals,
@@ -27,7 +28,7 @@ import {
 import { unwrapParens } from "./util"
 import { internalErrorFor } from "../support/ice"
 import { IRBlock } from "./ir"
-import { FLAG_POSTFIX, Node, NodeKind } from "../syntax/nodes"
+import { Node, NodeKind } from "../syntax/nodes"
 import { SWITCH_COVERED } from "../checker/program"
 import { isFloat, T_STRING } from "../checker/types"
 
@@ -211,9 +212,9 @@ export const emitFor = (emitter: Emitter, stmt: Node): void => {
  * comparison chain depending on how dense the labels are.
  *
  * A clause with no statements has no block of its own — its label points at
- * the next clause that has one, which is exactly the fallthrough of
- * `case 1: case 2: body`. A body that does not end in a terminator branches
- * to the next body, or out into `sw.end` from the last.
+ * the next clause that has one, which is how `case 1: case 2: body` shares
+ * one. Only the last body can lack a terminator, and it branches to `sw.end`:
+ * the checker refuses any other that reaches its own end.
  */
 export const emitSwitch = (emitter: Emitter, stmt: Node): void => {
   const fn = emitter.fn
@@ -279,8 +280,7 @@ export const emitSwitch = (emitter: Emitter, stmt: Node): void => {
       for (const statement of clauseBody(clauses[i]).children) {
         emitter.emitStatement(statement)
       }
-      const next = targetOf(bodies, endBlock, i + 1)
-      if (fallThrough(emitter, next) && next === endBlock) {
+      if (fallThrough(emitter, endBlock)) {
         reachesEnd = true
       }
     }
@@ -403,6 +403,13 @@ const labelled = (emitter: Emitter, label: string): i32 => {
  * passes' memory too.
  */
 const leaveTo = (emitter: Emitter, at: i32): void => {
+  if (emitter.current.makesBuilders) {
+    let opened = 0
+    while (opened < emitter.openScopeLoops.length && emitter.openScopeLoops[opened] <= at) {
+      opened = opened + 1
+    }
+    releaseBlockBuilders(emitter, opened) // WP56
+  }
   emitScopeJoins(emitter, at + 1, true)
   let i = emitter.loops.length - 1
   while (i > at) {
@@ -527,7 +534,7 @@ export const emitLogical = (emitter: Emitter, expr: Node): string => {
   return fn.emitValue(`phi i1 [ ${isAnd ? "false" : "true"}, %${lhsEdge} ], [ ${rhs}, %${rhsEdge} ]`)
 }
 
-/** `x op= e`: JS reads `x` before evaluating `e`; the expression's value is the stored result. */
+/** `x op= e`: JS reads `x` before evaluating `e`. */
 export const emitCompoundAssignment = (emitter: Emitter, expr: Node): string => {
   const local = targetLocal(emitter, expr.children[0])
   const old = loadLocal(emitter, local)
@@ -540,7 +547,7 @@ export const emitCompoundAssignment = (emitter: Emitter, expr: Node): string => 
   return value
 }
 
-/** `++x`/`x++`/`--x`/`x--`: postfix yields the old value, prefix the new one. */
+/** `++x`, `x++`, `--x` and `x--`. Each stands as a statement, so prefix and postfix are one step. */
 export const emitIncDec = (emitter: Emitter, expr: Node): string => {
   const local = targetLocal(emitter, expr.children[0])
   const increment = expr.text === "++"
@@ -553,5 +560,5 @@ export const emitIncDec = (emitter: Emitter, expr: Node): string => {
     : emitIntBinary(emitter, increment ? "add" : "sub", local.type, old, "1", expr)
   emitRangedStore(emitter, expr, value)
   storeLocal(emitter, local, value)
-  return expr.flags === FLAG_POSTFIX ? old : value
+  return value
 }

@@ -264,7 +264,7 @@ declare function strerror(errnum: i32): string;
 | --- | --- | --- | --- |
 | parameter `string` | `const char *` | `s->data`: the address 8 bytes into the `nish_str`, no copy | the program; C borrows them for the length of the call |
 | parameter `string \| null` | `const char *` | as above, or `NULL` | as above |
-| return `string` | `const char *` | copied into the arena with `nish_str_new(p, strlen(p))`; a `NULL` panics | C, untouched; the program holds its own copy |
+| return `string` | `const char *` | copied into the arena, up to its NUL (§8d); a `NULL` panics | C, untouched; the program holds its own copy |
 | return `string \| null` | `const char *` | as above, and `NULL` is `null` | as above |
 
 Two facts about the existing layout make the parameter direction free.
@@ -378,21 +378,21 @@ message prints without §8c's `panic: ` prefix, as every runtime panic does
 **As measured (WP66 S9), the test is a private helper, and more strings are
 proved.** Natively the check is now `call i1 @nish.ffi.nul(data, len)`, one
 private function per module, where it was a call to `nish_str_index_of` with a
-one-byte needle. Under 32 bytes the helper reads the string as 64-bit words,
-two overlapping ones from 8 to 16 bytes and four from 17 to 31, with no loop,
-and tests each for a zero byte with the borrow trick
-(`(w - 0x01…01) & ~w & 0x80…80`); under 8 it reads a byte at a time. From 32
+one-byte needle. From 16 to 32 bytes the helper compares two overlapping
+16-byte vectors with zero, and from 8 to 15 it tests two overlapping 64-bit
+words with the borrow trick (`(w - 0x01…01) & ~w & 0x80…80`), with no loop in
+either; under 8 it reads a byte at a time. From 33
 bytes on it calls `strchr(data, 0)`, which an optimised build turns into `strlen`, and
 compares the answer with `data + len`: the string's own terminator is where a
-string with no NUL inside it stops. It never reads at or past `len` under 32
-bytes, nor past the terminator from 32 on. wasm32 and wasi builds emit
+string with no NUL inside it stops. It never reads at or past `len` up to 32
+bytes, nor past the terminator from 33 on. wasm32 and wasi builds emit
 neither path (`isWasmBuild` in `src/codegen/strings.ts`): they keep
 `nish_str_index_of`, whose glue the page runtime already carries. A program that declares `strchr` itself has its own
 declaration reused, as long as it is C's. "ffi_string: `@nish.ffi.nul` finds a
 NUL at every place in strings of 0 to 80 bytes, none where there is none, and
-reads no byte at or past `n` under 32" in `tests/ffi-string.js` runs the helper
+reads no byte at or past `n` to 32" in `tests/ffi-string.js` runs the helper
 against a C driver that ends each short string at an unmapped page; a wrong
-word offset, a dropped word, a wrong mask or a byte loop that reads one byte
+word or vector offset, a dropped word, a wrong mask or a byte loop that reads one byte
 too far each fail it. The prover (`judgeForeignStrings`, `src/analysis/bounds.ts`) now
 also proves a `+` or template whose parts are each NUL-free (a NUL-free
 literal, a number or boolean hole, a proved local), and a string local
@@ -417,8 +417,40 @@ counts before rounding, so a cell can differ by 0.1 from the rounded columns
 beside it (the 16-byte string's 31.0 less 11.1 prints 20.0).
 
 The search is 9 instructions a call cheaper at 16 bytes and 135 at
-1,024. What is left over C is the search itself, and stays wherever nothing
-proves the string NUL-free.
+1,024. What is left over C is the search itself.
+
+**As built since, a loop searches a string once.** A string's bytes never
+change, so in `for (...) { cFunction(s) }` one passed search answers for every
+later pass. Each string local that a loop hands to C, and that nothing in the
+loop declares or assigns, gets an `i1` slot in the function's entry block
+(`openCheckedStrings`, `src/codegen/checked-strings.ts`): cleared before the
+loop, set when a search passes, and read ahead of the next one, which it
+skips. The first pass that reaches the call still searches, so a string with a
+NUL panics where it did, and a loop that never reaches the call never searches.
+An inner loop uses the outer loop's slot. A `string | null` local and an
+argument that is not a bare local have none, and neither has a build without
+optimised attributes. `tests/cases/panics_ffi_nul_loop` runs a kept local, one
+moved inside the loop, a `for...of` name and a nested loop into a NUL, and
+`ffi_string_async_loop` keeps a slot across an `await`. Outside a loop, a call
+that returned proves its own string: a second call handed the same local, with
+nothing assigned between, has no search and no panic site
+(`judgeForeignStrings`). Together with the vectors above, in instructions a
+call:
+
+| argument | C | before | after | after over C |
+| --- | --- | --- | --- | --- |
+| the same unproved 16-byte string, in a loop | 11.1 | 30.0 | 11.0 | 0.0 |
+| the same unproved 1,024-byte string, in a loop | 11.0 | 213.0 | 11.0 | 0.0 |
+| another 16-byte string each call | 14.0 | 34.0 | 26.0 | 12.0 |
+| another 1,024-byte string each call | 14.0 | 217.0 | 219.0 | 205.0 |
+
+Counted by `node bench/ffi-crossing/run.mjs --rounds 5 --check --base <main's
+build/nish>` with `main` at `e9fec918` as before: 5 rounds, median shown, a spread
+of 0.0 on each side and between the two compilers on the rows this cannot reach,
+on an `Intel(R) Xeon(R) Processor @ 2.30GHz`.
+
+A long string that differs on every call costs 2 more than it did: the helper
+now tests its length once more before it reaches `strchr`.
 
 ### 8d. Returns: copied, and `NULL` is the type's business
 
@@ -489,13 +521,11 @@ build turns the `strchr` into `strlen`. A program that declares `strchr`
 itself has that declaration reused (it is C's `strchr`, or the program would
 not link). wasm32 and wasi builds never emit `strchr` (`isWasmBuild`) and keep
 the byte loop.
-`readCString` shares the same helper (`emitCStringCopy`). The `NULL` test and
-the arena copy are unchanged, so the copy is still two passes over the bytes, a
-count and a `memcpy`; one pass would need a new runtime function, which this
-stage leaves for later. "ffi_owned_string: a literal `null` for a `CPtr | null`
+`readCString` shares the same helper (`emitCStringCopy`).
+"ffi_owned_string: a literal `null` for a `CPtr | null`
 parameter is `i8* null`, and the copy is `@nish.ffi.str` behind a `NULL` test:
-one `@strchr` for the terminator and `@nish_str_new`" in `tests/ffi-string.js`
-pins the native body. In instructions a call, for a 16-byte answer, against a
+one `@strchr` for the terminator and arena memory it fills itself" in
+`tests/ffi-string.js` pins the native body as it is now, below. In instructions a call, for a 16-byte answer, against a
 C caller that takes the answer's `strlen` and does not copy it:
 
 | result | C | before | after | after over C |
@@ -508,8 +538,28 @@ counts before rounding, so a cell can differ by 0.1 from the rounded columns
 beside it (the `string` result's 98.0 less 49.1 prints 49.0).
 
 That is 16 instructions a call less for `string` and 15 for
-`string | null`. What is left over C is the arena copy, `nish_str_new`'s
-allocation and `memcpy`, which C's caller does not make.
+`string | null`.
+
+**As built since, the native helper fills the string itself.** It takes
+`n + 9` bytes from `nish_alloc_struct`, stores the length, and copies the
+bytes with the NUL C's string already ends in: two overlapping words from 8 to
+16 bytes counted with that NUL, two overlapping vectors from 17 to 32, and a
+`memcpy` outside those. `nish_str_new` was a call made only to reach a
+`memcpy` call. Nothing past C's NUL is read and nothing past the copy is
+written: "ffi_string: `@nish.ffi.str` copies C strings of 0 to 80 bytes with
+their length and NUL, reads nothing past the NUL and writes nothing past its
+copy" runs the helper against a string that ends at an unmapped page. wasm32
+and wasi keep the byte loop and `nish_str_new`.
+
+| result | C | before | after | after over C |
+| --- | --- | --- | --- | --- |
+| `string` | 49.1 | 97.0 | 76.0 | 27.0 |
+| `string \| null` | 50.1 | 98.0 | 90.0 | 39.9 |
+
+The same run as §8c's table: 5 rounds, median shown, spread 0.0.
+
+What is left over C is the allocation and the copy, which C's caller does not
+make.
 
 ### 8e. `readCString`, in `nish:unsafe`
 
@@ -547,8 +597,8 @@ refuses a call in its scope (RT-16). The copy is a fresh allocation of the
 calling function (`isAllocatingBuiltin` in `src/analysis/escape.ts`)
 (`tests/cases/ffi_owned_string`, `reject_ffi_owned_string_arena`). On wasm32
 the helper and the test are the same IR, and need only `nish_str_new` and
-`nish_panic`. Since WP66 S9 the native helper counts with libc's `strchr` in
-place of the byte loop (§8d); wasm32 keeps the loop.
+`nish_panic`. The native helper counts with libc's `strchr` since WP66 S9, and
+now fills the string itself (§8d); wasm32 keeps the loop and `nish_str_new`.
 
 **As built (S3.3), the literal-`null` rule is a call-site rule.** The nullable
 branch of `checkForeignSignature` is gone, so the declaration accepts
@@ -596,8 +646,9 @@ Still refused, each by name, each with a `reject_*` case:
   call lowering on most targets, and the TypeScript spelling (`...args`) is
   already refused in every signature (`Rest parameters are not supported`).
   *Status:* a Nish function, method or constructor now ends in a rest
-  parameter; a `declare function` still may not, so a variadic C function
-  stays out of reach.
+  parameter, and a `declare function` ends in `...args: CVarArg[]` where C's
+  prototype ends in `...` (built by WP99 S7,
+  [LANGUAGE.md](LANGUAGE.md#a-variadic-c-function)).
 - Any other `CPtr` widening from §7a: no field, no element, no program
   parameter or return.
 
@@ -728,7 +779,9 @@ A `declare function` parameter typed as a layout class, or `Name | null` under
 S3.3's rule (the literal `null` or a narrowed value), lowers to a pointer to the
 struct. A struct never crosses by value, in either direction: the C ABI for
 struct arguments and results differs per target (registers, a hidden pointer,
-split across classes) and LLVM leaves that lowering to the front end. A layout
+split across classes) and LLVM leaves that lowering to the front end. (WP99 S5
+lifted this: `ByValue<T>` crosses by value, lowered per target,
+[LANGUAGE.md](LANGUAGE.md#structs-by-value).) A layout
 class as a `declare function` result is refused (`reject_ffi_struct_return`);
 S4.2's `readStruct` is how a C-owned struct comes back, by copy (§9h).
 
@@ -751,9 +804,11 @@ The `ffi` capability still names every foreign call and `--deny ffi` refuses
 the program; FFI programs stay outside the differential oracle (§5);
 `--emit-header`, `--emit-dts` and `--emit-napi` never see a layout class
 (§9g); `--emit-ts` refuses a layout class as it
-refuses a `declare function`. Out of scope: structs by value, unions,
-bit-fields, packing, fixed inline array fields, writing C-owned memory,
-callbacks and variadics.
+refuses a `declare function`. Out of scope: structs by value (built since, by WP99 S5), unions,
+bit-fields and packing (built since, by WP99 S6: the layouts are in
+[LANGUAGE.md](LANGUAGE.md#c-struct-layouts), and a tagged union whose tag
+names no member panics with kind `ffi-tag`), fixed inline array fields, writing C-owned memory,
+callbacks and variadics (both built since, the variadics by WP99 S7).
 
 ### 9f. Steps
 
@@ -811,12 +866,15 @@ lending parameter claims are read from the IR, `llc` lays the IR's own struct
 type out for the triple, and clang must give the same C struct those
 `offsetof`s and that `sizeof`.
 
-A page module — freestanding wasm, or any build that writes `--emit-dts` — is
-compiled once for the host and its IR recompiled for wasm32 later, so a size
-fixed at check time would be the wrong target's; and nothing on a page links C
-to lend a struct to. A `declare class` there is refused (NL2757,
-`tests/wordings/nl2757_declare_class_emit_dts`). A `--profile wasi` build knows
-it is wasm32 from the start and is sized for it. Debug info still describes a pointer member as 64 bits wide on
+A page module takes a `declare class` since WP115 S2, whose pages link C
+(NL2757, the refusal until then, is no longer given). `--target wasm32` knows
+the module is wasm32 from the start and sizes a layout for it, as a `--profile
+wasi` build does (`tests/ffi-struct.js`, `tests/page-c/calls`). A build that
+writes `--emit-dts` and names no target is compiled once for the host and its
+IR recompiled for wasm32 later. Every scalar has one size on both, so such a
+layout is right there too, but a pointer field would have the host's: that
+field is refused, naming the flag (NL2952,
+`tests/link/ffi_layout_page_pointer`). Debug info still describes a pointer member as 64 bits wide on
 wasm32, as it does for every pointer the compiler emits; the offsets it gives
 are the layout's.
 
@@ -904,7 +962,7 @@ C should fill is lent to it by §9d.
 
 ```ts
 import { cErrno } from "nish:unsafe";
-declare function open(path: string, flags: i32): i32;
+declare function open(path: string, flags: i32, ...args: CVarArg[]): i32;
 
 if (open("/nonexistent/x", 0) < 0) console.log(`${cErrno()}`); // 2
 ```
@@ -994,9 +1052,11 @@ and reads its own.
 - **A `using` handle's close** (WP53) runs C's close function at scope exit
   and is not captured: the close is the compiler's call, not the program's,
   and a program that wants the close's errno calls the close function itself.
-- **wasm32.** A freestanding wasm build has no operating system, and a
-  `declare function` there is already refused, so `cErrno` is refused too,
-  with the wasm32 message every OS builtin gives (`reject_ffi_errno_wasm`).
+- **wasm32.** A freestanding wasm build has no operating system, so `cErrno`
+  is refused there, with the wasm32 message every OS builtin gives
+  (`reject_ffi_errno_wasm`), and with `--emit-dts` and no `--target`
+  (`tests/link/ffi_errno_page`). Its C has WP115's page library, whose errno
+  the runtime's slot does not read.
   `--profile wasi` links `runtime.c` against wasi-libc, whose `errno` is a
   plain global, and keeps it.
 - **No setter, no `strerror`.** A program that wants the text declares

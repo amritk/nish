@@ -38,6 +38,17 @@
  * sent. A larger file is read from disk for each request, a chunk at a time.
  * Nothing is cached by URL, and no response is cached.
  *
+ * **Bodies waiting to be sent are bounded.** The server keeps what a client
+ * has not taken yet, so each file response counts its whole body until it
+ * ends, however it ends. A request whose body would take the count past
+ * `StaticLimits.maxWaitingBytes` is answered 503 with no body, and its file
+ * is not read. With nothing counted any file is sent, whatever its size, so
+ * the bound is the larger of the limit and one body. The count belongs to the
+ * `HttpServer` or `HttpHandler`: every `StaticFiles` it serves adds to it.
+ *
+ * The bytes wait in 16 KiB blocks, at least one for each body that waits. The
+ * server keeps its blocks for later responses, never returning them to the system.
+ *
  * **A precompressed sibling is sent when it is asked for.** With
  * `precompressed` on, a request whose `Accept-Encoding` offers `br` or `gzip`
  * is sent `name.br` or `name.gz` when that file exists beside `name`, with a
@@ -71,12 +82,15 @@ import { tryPercentDecode } from "nish/net/url"
 /** What `serve` answers when it sent nothing: the file is missing or not a regular file, or the path was refused (`refused`). */
 export const STATIC_NOT_FOUND: i32 = -30
 
-/** The coding of the file as it is on disk. */
-const STATIC_IDENTITY: i32 = 0
-/** The `name.br` sibling. */
-const STATIC_BR: i32 = 1
-/** The `name.gz` sibling. */
-const STATIC_GZIP: i32 = 2
+/** The coding a file is sent in. */
+enum StaticCoding {
+  /** The coding of the file as it is on disk. */
+  Identity = 0,
+  /** The `name.br` sibling. */
+  Br = 1,
+  /** The `name.gz` sibling. */
+  Gzip = 2,
+}
 
 /** The largest file `serve` answers: a body length is an `i32`. */
 const STATIC_MAX_FILE: i64 = 2147483647
@@ -101,6 +115,13 @@ export class StaticLimits {
   precompressed: boolean = true
   /** Whether an empty path, or one that ends in `/`, serves `index.html` there. */
   index: boolean = true
+  /**
+   * The most body bytes of files, whole or ranges, that the server's
+   * responses may hold at once; a request past it is answered 503. A body
+   * larger than this is sent when no other is held, so 0 sends one at a time.
+   * Bodies the program writes itself are not counted.
+   */
+  maxWaitingBytes: i64 = 268435456
 }
 
 /**
@@ -575,8 +596,8 @@ export class StaticFiles {
   chunk: u8[]
   /** The open file the plan chose, or -1. @internal */
   fd: i32 = -1
-  /** Its coding, a `STATIC_*` value. @internal */
-  coding: i32 = 0
+  /** Its coding. @internal */
+  coding: StaticCoding = StaticCoding.Identity
   /** Its size. @internal */
   size: i64 = 0
   /** Its modification time in milliseconds. @internal */
@@ -585,6 +606,8 @@ export class StaticFiles {
   from: i64 = 0
   /** @internal */
   to: i64 = 0
+  /** The body bytes the server's responses hold already. @internal Copied by each wrapper. */
+  waiting: i64 = 0
   /** The cache slot holding the bytes, or -1 to stream from `fd`. @internal */
   slot: i32 = -1
   /** The q-values `Accept-Encoding` gave `br`, `gzip` and the file as it is, in thousandths. @internal */
@@ -620,7 +643,7 @@ export class StaticFiles {
   /** How many bytes of each key are used, -1 for an empty slot. @internal */
   keyLength: i32[]
   /** Each key's coding. @internal */
-  keyCoding: i32[]
+  keyCoding: StaticCoding[]
   /** Each slot's bytes, `bytes[k][0 .. sizes[k])`. @internal */
   bytes: u8[][]
   /** @internal */
@@ -632,9 +655,9 @@ export class StaticFiles {
 
   /**
    * A server of the files under `root`, which is resolved once, now. Limits
-   * out of range (`maxEntries` or `maxPath` outside 1 to 4096, or a
-   * `maxCachedBytes` outside 0 to 2^30) leave the root empty, so every GET or
-   * HEAD is not found.
+   * out of range (`maxEntries` or `maxPath` outside 1 to 4096, a
+   * `maxCachedBytes` outside 0 to 2^30, or a negative `maxWaitingBytes`)
+   * leave the root empty, so every GET or HEAD is not found.
    * @param root the directory to serve
    * @param limits the cache and path limits
    */
@@ -645,12 +668,14 @@ export class StaticFiles {
       limits.maxPath >= 1 &&
       limits.maxPath <= STATIC_MAX_PATH &&
       limits.maxCachedBytes >= 0 &&
-      limits.maxCachedBytes <= 1073741824
+      limits.maxCachedBytes <= 1073741824 &&
+      limits.maxWaitingBytes >= 0
     this.root = ok ? realpathSync(root).unwrapOr("") : ""
     this.under = this.root.endsWith("/") ? this.root : this.root + "/"
     // A copy, so a program that changes its limits later cannot outgrow the arrays sized here.
     const own = new StaticLimits()
     own.maxCachedBytes = ok ? limits.maxCachedBytes : 0
+    own.maxWaitingBytes = limits.maxWaitingBytes
     own.precompressed = limits.precompressed
     own.index = limits.index
     this.limits = own
@@ -671,7 +696,7 @@ export class StaticFiles {
     this.path = new Array<u8>(width)
     this.etag = new Array<u8>(48)
     this.chunk = new Array<u8>(STATIC_CHUNK)
-    this.keyCoding = new Array<i32>(count)
+    this.keyCoding = new Array<StaticCoding>(count)
     this.sizes = new Array<i64>(count)
     this.mtimes = new Array<f64>(count)
     const lengths: i32[] = []
@@ -694,7 +719,7 @@ export class StaticFiles {
    * @param r a request taken and not yet answered
    * @param pathStart where the path starts in `r.head`
    * @param pathEnd one past its last byte
-   * @returns `HANDLER_SENT`, `HANDLER_DROPPED`, or `STATIC_NOT_FOUND` with nothing sent
+   * @returns `HANDLER_SENT`, `HANDLER_DROPPED`, `STATIC_NOT_FOUND` with nothing sent, or `HANDLER_REFUSED`, leaving `r` as it was, when its answer had started or `server` did not hand it out
    */
   serve(server: HttpServer, r: HttpServerRequest, pathStart: i32, pathEnd: i32): i32 {
     const ae: i32 = r.header("accept-encoding")
@@ -713,6 +738,7 @@ export class StaticFiles {
     this.ifRangeStart = ir < 0 ? -1 : r.valueStart(ir)
     this.ifRangeEnd = ir < 0 ? -1 : r.valueEnd(ir)
     const head: boolean = r.methodIs("HEAD")
+    this.waiting = server.heldBytes()
     const status: i32 = this.staticPlan(r.head, pathStart, pathEnd, head || r.methodIs("GET"), head)
     if (status === STATIC_NOT_FOUND) {
       return STATIC_NOT_FOUND
@@ -720,8 +746,15 @@ export class StaticFiles {
     const names: u8[][] = []
     const values: u8[][] = []
     this.staticFields(status, names, values)
+    const before: i32 = r.state
     let sent: i32 = server.start(r, status, names, values, toI32(this.staticBodyLength(status)))
+    if (sent !== HANDLER_SENT && r.state === before) {
+      // The server declined: `r`'s answer is the program's own, to end itself.
+      this.staticClose()
+      return sent
+    }
     if (sent === HANDLER_SENT && !head && this.staticBodyLength(status) > 0) {
+      server.holdBody(r, toI32(this.staticBodyLength(status)))
       let pos: i64 = this.from
       while (sent === HANDLER_SENT && pos < this.to) {
         const n: i32 = this.staticFill(pos)
@@ -737,7 +770,8 @@ export class StaticFiles {
       }
     }
     this.staticClose()
-    return sent === HANDLER_SENT ? server.end(r) : sent
+    // Also after `HANDLER_DROPPED`: `end` is what hands a dropped `r` back.
+    return server.end(r)
   }
 
   /**
@@ -776,6 +810,7 @@ export class StaticFiles {
    */
   tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string> {
     const head: boolean = r.methodIs("HEAD")
+    this.waiting = h.heldBytes()
     const status: i32 = this.staticRequest(r, pathStart, pathEnd).orReturn()
     if (status === STATIC_NOT_FOUND) {
       return Ok(STATIC_NOT_FOUND)
@@ -796,6 +831,7 @@ export class StaticFiles {
     }
     let sent: i32 = started.value
     if (sent === HANDLER_SENT && !head && this.staticBodyLength(status) > 0) {
+      h.holdBody(r, toI32(this.staticBodyLength(status)))
       let pos: i64 = this.from
       while (sent === HANDLER_SENT && pos < this.to) {
         const n: i32 = this.staticFill(pos)
@@ -853,8 +889,9 @@ export class StaticFiles {
 
   /**
    * Decides the answer to a request whose fields the wrapper copied: 405 for
-   * a method other than GET and HEAD, `STATIC_NOT_FOUND`, or 200, 206, 304 or
-   * 416 with the file open on `fd` and its bytes in a slot when they fit.
+   * a method other than GET and HEAD, `STATIC_NOT_FOUND`, 503 with the file
+   * closed unread when its body would pass `maxWaitingBytes`, or 200, 206, 304
+   * or 416 with the file open on `fd` and its bytes in a slot when they fit.
    * @internal Called by `serve` and `serveHandler`.
    */
   staticPlan(head: u8[], pathStart: i32, pathEnd: i32, allowed: boolean, quiet: boolean): i32 {
@@ -892,6 +929,17 @@ export class StaticFiles {
       status = this.staticRange(head)
     }
     if (status === 200 || status === 206) {
+      const waiting: i64 = this.waiting
+      // Both sides are at least 0, so the difference cannot wrap; HEAD holds no body.
+      if (
+        !quiet &&
+        waiting > 0 &&
+        this.staticBodyLength(status) > staticSub64(this.limits.maxWaitingBytes, waiting)
+      ) {
+        this.staticClose()
+        this.status = 503
+        return 503
+      }
       this.staticLoad()
     }
     this.status = status
@@ -976,42 +1024,59 @@ export class StaticFiles {
     }
     this.pathLength = m
     const base: string = this.under + String.fromBytes(path, 0, m)
-    const real: string = realpathSync(base).unwrapOr("")
-    if (real.length === 0) {
-      return STATIC_NOT_FOUND
-    }
-    if (!real.startsWith(this.under)) {
-      this.refused = true
-      return STATIC_NOT_FOUND
-    }
-    // Each time is read before its file is opened: a file renamed over it in
-    // between is then served once under the older time, and the next request
-    // sees the newer one and reads it again, never the reverse.
-    let mtime: f64 = statMtimeSync(real).unwrapOr(toF64(0))
-    let fd: i32 = fileOpen(real).unwrapOr(toI32(-1))
-    if (fd < 0) {
-      return STATIC_NOT_FOUND
-    }
-    this.coding = STATIC_IDENTITY
+    let mtime: f64 = 0
+    let fd: i32 = -1
+    this.coding = StaticCoding.Identity
     if (this.limits.precompressed && this.acceptStart >= 0) {
       this.staticAccept(head)
       const brFirst: boolean = this.qBr >= this.qGzip
       for (let pass: i32 = 0; pass < 2; pass++) {
-        const coding: i32 = (pass === 0) === brFirst ? STATIC_BR : STATIC_GZIP
-        const q: i32 = coding === STATIC_BR ? this.qBr : this.qGzip
-        if (this.coding === STATIC_IDENTITY && q > 0 && q >= this.qIdentity) {
-          const sibling: string = realpathSync(base + (coding === STATIC_BR ? ".br" : ".gz")).unwrapOr("")
+        const coding: StaticCoding = (pass === 0) === brFirst ? StaticCoding.Br : StaticCoding.Gzip
+        const q: i32 = coding === StaticCoding.Br ? this.qBr : this.qGzip
+        if (this.coding === StaticCoding.Identity && q > 0 && q >= this.qIdentity) {
+          const sibling: string = realpathSync(base + (coding === StaticCoding.Br ? ".br" : ".gz")).unwrapOr(
+            ""
+          )
           if (sibling.length > 0 && sibling.startsWith(this.under)) {
             const otherTime: f64 = statMtimeSync(sibling).unwrapOr(toF64(0))
             const other: i32 = fileOpen(sibling).unwrapOr(toI32(-1))
             if (other >= 0) {
-              fileClose(fd).isOk()
               fd = other
               mtime = otherTime
               this.coding = coding
             }
           }
         }
+      }
+    }
+    // The file is resolved after its siblings, so that no work on them comes
+    // between the check of its path and the open.
+    const real: string = realpathSync(base).unwrapOr("")
+    const inside: boolean = real.startsWith(this.under)
+    if (fd >= 0) {
+      // A sibling only stands in for a file that could be sent itself: not for
+      // one that leads out of the root, is a directory, or cannot be opened.
+      const own: i32 = inside ? fileOpen(real).unwrapOr(toI32(-1)) : -1
+      if (own < 0) {
+        fileClose(fd).isOk()
+        fd = -1
+        this.coding = StaticCoding.Identity
+      } else {
+        fileClose(own).isOk()
+      }
+    }
+    if (!inside) {
+      this.refused = real.length > 0
+      return STATIC_NOT_FOUND
+    }
+    if (fd < 0) {
+      // The time is read before the file is opened, as for a sibling above: a
+      // file renamed over it in between is then served once under the older
+      // time, and the next request sees the newer one, never the reverse.
+      mtime = statMtimeSync(real).unwrapOr(toF64(0))
+      fd = fileOpen(real).unwrapOr(toI32(-1))
+      if (fd < 0) {
+        return STATIC_NOT_FOUND
       }
     }
     this.fd = fd
@@ -1126,10 +1191,10 @@ export class StaticFiles {
     at = staticDigits(out, at, this.size, 16)
     at = staticPut(out, at, 45)
     at = staticDigits(out, at, this.mtime > 0 ? toI64(this.mtime * 1000) : 0, 16)
-    if (this.coding !== STATIC_IDENTITY) {
+    if (this.coding !== StaticCoding.Identity) {
       at = staticPut(out, at, 45)
-      at = staticPut(out, at, this.coding === STATIC_BR ? 98 : 103)
-      at = staticPut(out, at, this.coding === STATIC_BR ? 114 : 122)
+      at = staticPut(out, at, this.coding === StaticCoding.Br ? 98 : 103)
+      at = staticPut(out, at, this.coding === StaticCoding.Br ? 114 : 122)
     }
     at = staticPut(out, at, 34)
     this.etagLength = at < 0 ? 0 : at
@@ -1287,7 +1352,7 @@ export class StaticFiles {
     const m: i32 = this.pathLength
     const path: u8[] = this.path
     const keyLength: i32[] = this.keyLength
-    const keyCoding: i32[] = this.keyCoding
+    const keyCoding: StaticCoding[] = this.keyCoding
     const keys: u8[][] = this.keys
     const entries: i32 = this.limits.maxEntries
     let hit: i32 = -1
@@ -1414,22 +1479,23 @@ export class StaticFiles {
    * @internal Called by `serve` and `serveHandler`.
    */
   staticFields(status: i32, names: u8[][], values: u8[][]): void {
-    if (status === 405) {
-      names.push(httpFieldBytes("allow"))
-      values.push(httpFieldBytes("GET, HEAD"))
-      return
-    }
-    const scratch: u8[] = new Array<u8>(64)
-    if (status === 416) {
-      // A size below 2^31 (`STATIC_MAX_FILE`) has 10 digits, which
-      // `scratch` holds; -1 would send the 416 without the field, which
-      // RFC 9110 §15.5.17 only recommends.
-      const at: i32 = tryCopyBytes(scratch, 0, httpFieldBytes("bytes */"), 0, 8)
-        ? staticDigits(scratch, 8, this.size, 10)
-        : -1
-      if (at >= 0) {
-        names.push(httpFieldBytes("content-range"))
-        values.push(staticCut(scratch, at))
+    // The errors: a 503 has no field of its own.
+    if (status > 304) {
+      if (status === 405) {
+        names.push(httpFieldBytes("allow"))
+        values.push(httpFieldBytes("GET, HEAD"))
+      } else if (status === 416) {
+        // A size below 2^31 (`STATIC_MAX_FILE`) has 10 digits, which
+        // `scratch` holds; -1 would send the 416 without the field, which
+        // RFC 9110 §15.5.17 only recommends.
+        const scratch: u8[] = new Array<u8>(64)
+        const at: i32 = tryCopyBytes(scratch, 0, httpFieldBytes("bytes */"), 0, 8)
+          ? staticDigits(scratch, 8, this.size, 10)
+          : -1
+        if (at >= 0) {
+          names.push(httpFieldBytes("content-range"))
+          values.push(staticCut(scratch, at))
+        }
       }
       return
     }
@@ -1462,11 +1528,12 @@ export class StaticFiles {
     values.push(httpFieldBytes("bytes"))
     names.push(httpFieldBytes("x-content-type-options"))
     values.push(httpFieldBytes("nosniff"))
-    if (this.coding !== STATIC_IDENTITY) {
+    if (this.coding !== StaticCoding.Identity) {
       names.push(httpFieldBytes("content-encoding"))
-      values.push(httpFieldBytes(this.coding === STATIC_BR ? "br" : "gzip"))
+      values.push(httpFieldBytes(this.coding === StaticCoding.Br ? "br" : "gzip"))
     }
     if (status === 206) {
+      const scratch: u8[] = new Array<u8>(64)
       // Three numbers below 2^31 (`STATIC_MAX_FILE`) and the words around
       // them, 38 bytes at most, fit `scratch`'s 64, so the field is never
       // dropped: a 206 without it would break RFC 9110 §15.3.7.

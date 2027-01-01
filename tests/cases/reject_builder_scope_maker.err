@@ -1,0 +1,1 @@
+`task` makes a builder, and `spawn` runs it on another thread, whose builders no scope of the caller frees: return the text as a `string` and append it to a builder of the caller

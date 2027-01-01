@@ -1,0 +1,1 @@
+schema: refused/xml-not-object.json: #/properties/p/xml: `xml` is not an object

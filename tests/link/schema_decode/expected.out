@@ -15,4 +15,5 @@ PASS  ignoreUnknown on: the root still refuses an unknown key
 PASS  ignoreUnknown on: the address still steps over one
 PASS  ignoreUnknown on: the geo inside the address still refuses one
 PASS  required: a missing key is refused
-schema_decode: 17 passed, 0 failed, 0 skipped
+PASS  type: a string for the integer is refused
+schema_decode: 18 passed, 0 failed, 0 skipped

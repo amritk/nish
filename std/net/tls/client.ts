@@ -1,7 +1,8 @@
 /**
  * `nish/net/tls/client` — the client side of a TLS 1.3 handshake (RFC 8446),
  * from its ClientHello to its Finished, carrier-agnostic and sans-IO: the
- * mirror of `nish/net/tls`'s `TlsServer`.
+ * mirror of `nish/net/tls`'s `TlsServer`. A configuration can also allow
+ * TLS 1.2, whose handshake `nish/net/tls/client12` runs.
  *
  *     import { TlsClient, TlsClientConfig } from "nish/net/tls/client";
  *
@@ -19,7 +20,8 @@
  * **Carrier-agnostic.** As the server does, the client reads and writes
  * handshake *messages* tagged with their level — the ClientHello and the
  * ServerHello at Initial, the rest of the server's flight and the client's
- * Finished at Handshake — and its secrets are readable as they become known.
+ * Finished, with its Certificate and CertificateVerify before it when the
+ * server asked for one, at Handshake — and its secrets are readable as they become known.
  * `nish/net/tls/record-client` puts it on a byte stream.
  *
  * **Sans-IO.** The client random, the x25519 and P-256 private keys and the
@@ -37,18 +39,39 @@
  * either, and nothing proves the peer is who `serverName` says until then
  * (`docs/security/tls.md`, "The client").
  *
- * **What is offered.** TLS 1.3 only, with a 32-byte `legacy_session_id` for
- * middlebox compatibility (§D.4). The suites, groups and first key share are
- * the configuration's: by default the three suites this tree negotiates, the
- * groups X25519MLKEM768, x25519 and secp256r1 in that order, and a first share
- * of X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation
- * key then an x25519 key, 1216 bytes, whose shared secret is the ML-KEM
- * secret then the x25519 one, 64 bytes. A HelloRetryRequest may pick either
- * classical group instead. `signature_algorithms` lists ECDSA
- * P-256 and P-384 and RSA-PSS; `server_name` is sent unless the name is an
- * IP literal (RFC 6066 §3); ALPN is the configuration's. One
- * HelloRetryRequest is answered (§4.1.4); resumption, 0-RTT and client
- * certificates are not here, and a NewSessionTicket is read and dropped.
+ * **TLS 1.2.** With `allowTls12` set the ClientHello also offers the TLS 1.2
+ * profile of `docs/wp75-tls-client-reach.md`, and a server that picks it is
+ * taken through the same states: its flight arrives at the Initial level and
+ * ends at `TLS_CLIENT_STATE_WAIT_AUTH`, and only its Finished is at the
+ * Handshake level, under keys `tls12` holds and not `secrets()`. The caller
+ * still judges the chain; `authenticate(true)` itself checks the
+ * ServerKeyExchange signature and the key kind the suite names. A
+ * ServerHello with the downgrade sentinel (RFC 8446 §4.1.3) is refused
+ * whether TLS 1.2 is allowed or not.
+ *
+ * **What is offered.** TLS 1.3, and nothing older unless `allowTls12` is set,
+ * with a 32-byte `legacy_session_id` for middlebox compatibility (§D.4).
+ *
+ * The suites, groups and first key share are the configuration's: by default
+ * the three suites this tree negotiates, the groups X25519MLKEM768, x25519 and
+ * secp256r1 in that order, and a first share of X25519MLKEM768
+ * (draft-ietf-tls-ecdhe-mlkem): an ML-KEM-768 encapsulation key then an x25519
+ * key, 1216 bytes, whose shared secret is the ML-KEM secret then the x25519
+ * one, 64 bytes. A HelloRetryRequest may pick either classical group instead.
+ * `signature_algorithms` lists ECDSA P-256 and P-384 and RSA-PSS, and the
+ * three PKCS#1 v1.5 schemes after them when `allowTls12` is set;
+ * `server_name` is sent unless the name is an IP literal (RFC 6066 §3); ALPN
+ * is the configuration's. One HelloRetryRequest is answered (§4.1.4);
+ * resumption and 0-RTT are not here, and a NewSessionTicket is read and
+ * dropped.
+ *
+ * **Client certificates.** Under TLS 1.3 a server's CertificateRequest (§4.3.2) is answered
+ * with the configuration's chain and an `ecdsa_secp256r1_sha256`
+ * CertificateVerify, and with an empty Certificate when there is no chain or
+ * the server does not list that scheme (§4.4.2). Whether an empty answer is
+ * enough is the server's choice, which reaches the client as an alert after
+ * its own handshake is done. Under TLS 1.2 the answer is always an empty
+ * Certificate, whatever chain is configured.
  *
  * **Refusals are alerts.** `receive`, `authenticate` and `reject` answer 0 or
  * a TLS alert description (`TLS_ALERT_*` in `nish/net/tls/codec`); after one
@@ -62,7 +85,9 @@
  * ML-KEM decapsulation key lives only inside the exchange and is wiped there.
  * The ECDHE secret (the 64-byte hybrid secret under X25519MLKEM768) is a `Secret`
  * wiped on every path; the handshake, traffic and exporter secrets are the
- * fields of two `TlsSecretPool`s. `fail` and `wipe` zero them all.
+ * fields of two `TlsSecretPool`s. `fail` and `wipe` zero them all. The key a
+ * client certificate is signed with stays in the configuration's
+ * `TlsClientCertificate`: it is borrowed for one signature, and its owner wipes it.
  *
  * The state is a class and a `switch`, with no closures. Written from RFC
  * 8446, RFC 7301 and RFC 6066, not ported from another implementation.
@@ -81,6 +106,7 @@ import {
   mlkem768DecapsulationKey,
   mlkem768EncapsulationKey,
 } from "nish/crypto/mlkem"
+import { Tls12ClientHandshake, tls12OfferedSuites } from "nish/net/tls/client12"
 import {
   TLS_ALERT_BAD_CERTIFICATE,
   TLS_ALERT_DECODE_ERROR,
@@ -95,23 +121,29 @@ import {
   TLS_GROUP_X25519,
   TLS_GROUP_X25519MLKEM768,
   TLS_HANDSHAKE_CERTIFICATE,
+  TLS_HANDSHAKE_CERTIFICATE_REQUEST,
   TLS_HANDSHAKE_CERTIFICATE_VERIFY,
   TLS_HANDSHAKE_ENCRYPTED_EXTENSIONS,
   TLS_HANDSHAKE_FINISHED,
   TLS_HANDSHAKE_NEW_SESSION_TICKET,
   TLS_HANDSHAKE_SERVER_HELLO,
+  TLS_HANDSHAKE_SERVER_HELLO_DONE,
   TLS_LEGACY_VERSION,
   TLS_P256_SHARE_SIZE,
   TLS_RANDOM_SIZE,
+  TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
   TLS_VERSION_13,
   TLS_X25519_SHARE_SIZE,
   TLS_X25519MLKEM768_CLIENT_SHARE_SIZE,
   TLS_X25519MLKEM768_SERVER_SHARE_SIZE,
   TlsServerFlightView,
+  tls12WriteClientHello,
   tlsCertificateVerifyContent,
+  tlsClientCertificateVerifyContent,
   tlsClientOffersScheme,
   tlsCopyCertificates,
   tlsReadCertificate,
+  tlsReadCertificateRequest,
   tlsReadCertificateVerify,
   tlsReadEncryptedExtensions,
   tlsReadNewSessionTicket,
@@ -119,7 +151,8 @@ import {
   tlsServerHelloDowngrade,
   tlsCopyWindow,
   tlsWindowString,
-  tlsWriteClientHello,
+  tlsWriteCertificateVerify,
+  tlsWriteCertificate,
   tlsWriteFinished,
 } from "nish/net/tls/codec"
 import {
@@ -146,8 +179,10 @@ import {
   TLS_SECRET_SERVER_APPLICATION,
   TLS_SECRET_SERVER_HANDSHAKE,
   TlsSecretPool,
+  tlsHeldClone,
   tlsHeldCopyIn,
   tlsIsZeroSecret,
+  tlsSignEcdsaP256,
   tlsZeroHeld,
 } from "nish/net/tls"
 
@@ -158,8 +193,8 @@ export const TLS_CLIENT_STATE_WAIT_SERVER_HELLO: i32 = 1
 /** The handshake secrets are known; EncryptedExtensions comes next, at the Handshake level. */
 export const TLS_CLIENT_STATE_WAIT_ENCRYPTED_EXTENSIONS: i32 = 2
 /**
- * EncryptedExtensions is read; the server's Certificate comes next, at the Handshake level. A
- * CertificateRequest here is `unexpected_message`: this client does not authenticate itself.
+ * EncryptedExtensions is read; the server's Certificate comes next, at the Handshake level, with at
+ * most one CertificateRequest before it.
  */
 export const TLS_CLIENT_STATE_WAIT_CERTIFICATE: i32 = 3
 /** The server's chain is read; its CertificateVerify comes next, at the Handshake level. */
@@ -189,8 +224,68 @@ const TLS_CLIENT_HYBRID_SECRET_SIZE: i32 = 64
 /** The client's longest Finished: its header (4) and a SHA-384 verify_data. */
 const TLS_CLIENT_FINISHED_MAX: i32 = 4 + SHA384_SIZE
 
+/** The longest CertificateVerify the client writes: its header (4), scheme (2), length (2) and a P-256 signature's DER (72). */
+const TLS_CLIENT_CERTIFICATE_VERIFY_MAX: i32 = 80
+
 /** The longest `server_name` a ClientHello carries: a DNS name's 253 characters, under the extension's own bound. */
 const TLS_CLIENT_SERVER_NAME_MAX: i32 = 253
+
+/** How many bytes `key` holds, for `expose` to run on it. */
+const keyLength = (key: u8[]): i32 => toI32(key.length)
+
+/**
+ * The certificate a client proves itself with: its chain and the P-256 key
+ * of the leaf. `nish/net/tls/client-auth` reads one from PEM. It holds a
+ * copy of the key, so one certificate serves any number of connections; its
+ * owner calls `wipe` after the last.
+ */
+export class TlsClientCertificate {
+  /** The DER certificates, leaf first, as they are sent; kept, not copied. */
+  chain: u8[][]
+  /** The leaf's P-256 private key, 32 bytes big-endian. */
+  readonly key: Secret<u8[]>
+
+  /**
+   * A certificate to send. Nothing is checked here: `sendable` says whether
+   * `TlsClient` takes it, and a key that is not the leaf's is left for the
+   * server to refuse.
+   *
+   * @param chain The DER certificates, leaf first.
+   * @param key The leaf's P-256 private key; copied, so the caller still wipes its own.
+   */
+  constructor(chain: u8[][], key: Secret<u8[]>) {
+    this.chain = chain
+    this.key = secret(expose(key, tlsHeldClone))
+  }
+
+  /**
+   * Whether a client can send it, which `TlsClient` requires of its
+   * configuration.
+   *
+   * @returns False when the chain is empty or has an empty certificate, when its Certificate message
+   *   would be longer than the 65,536 bytes a handshake message holds here, or when the key is not 32 bytes.
+   */
+  sendable(): boolean {
+    for (const certificate of this.chain) {
+      if (toI32(certificate.length) === 0) {
+        return false
+      }
+    }
+    const none: u8[] = []
+    const end: i32 = tlsWriteCertificate(none, TLS_CLIENT_FROM, this.chain)
+    return (
+      toI32(this.chain.length) > 0 &&
+      end > 0 &&
+      end <= TLS_MAX_HANDSHAKE_MESSAGE + 4 &&
+      expose(this.key, keyLength) === P256_SCALAR_SIZE
+    )
+  }
+
+  /** Zeroes the key. A handshake that has yet to sign with it then fails. */
+  wipe(): void {
+    wipe(this.key)
+  }
+}
 
 /**
  * What a client is configured with, the same for every connection. The
@@ -206,12 +301,26 @@ export class TlsClientConfig {
   suites: i32[]
   /** The groups offered in `supported_groups`, most preferred first: a non-empty subset of X25519MLKEM768, x25519 and secp256r1. */
   groups: i32[]
+  /**
+   * What a server that asks for a client certificate is answered with; `null`,
+   * the default, sends an empty Certificate, as TLS 1.2 always does. It is borrowed: a `TlsClient`
+   * never wipes it, so its owner does, once no handshake under this
+   * configuration is running.
+   */
+  clientCertificate: TlsClientCertificate | null
   /** The group of the one key share the first ClientHello carries; one of `groups`. */
   shareGroup: i32
+  /**
+   * Whether a server may pick TLS 1.2; false by default. When true the
+   * ClientHello also offers TLS 1.2 with six ECDHE suites, and `groups` must
+   * hold x25519 or secp256r1, the groups that version uses. The first suite
+   * list, `suites`, stays TLS 1.3's alone.
+   */
+  allowTls12: boolean
 
   /**
    * A configuration for `serverName` offering `alpn`, with every suite this tree negotiates, the groups
-   * X25519MLKEM768, x25519 and secp256r1, and an X25519MLKEM768 share. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration.
+   * X25519MLKEM768, x25519 and secp256r1, an X25519MLKEM768 share, no client certificate and TLS 1.3 only. Nothing is checked here: `TlsClient`'s constructor checks the whole configuration.
    *
    * @param serverName The host to reach: at most 253 ASCII bytes, sent as `server_name` unless it is an
    *   IP literal, and the name the caller authenticates the certificate against.
@@ -224,6 +333,8 @@ export class TlsClientConfig {
     this.suites = [TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256]
     this.groups = [TLS_GROUP_X25519MLKEM768, TLS_GROUP_X25519, TLS_GROUP_SECP256R1]
     this.shareGroup = TLS_GROUP_X25519MLKEM768
+    this.clientCertificate = null
+    this.allowTls12 = false
   }
 }
 
@@ -305,8 +416,9 @@ const tlsClientIsAscii = (text: string): boolean => {
 
 /**
  * Whether `config` can be offered: suites and groups non-empty and known, the
- * share's group among the groups, every ALPN protocol 1 to 255 bytes, and a
- * server name of at most 253 bytes.
+ * share's group among the groups, a group TLS 1.2 can use if that version is
+ * allowed, every ALPN protocol 1 to 255 bytes, a
+ * server name of at most 253 bytes, and a client certificate that can be sent.
  */
 const tlsClientConfigFits = (config: TlsClientConfig): boolean => {
   if (toI32(config.suites.length) === 0 || toI32(config.groups.length) === 0) {
@@ -325,12 +437,36 @@ const tlsClientConfigFits = (config: TlsClientConfig): boolean => {
   if (config.groups.indexOf(config.shareGroup) < 0) {
     return false
   }
+  if (
+    config.allowTls12 &&
+    config.groups.indexOf(TLS_GROUP_X25519) < 0 &&
+    config.groups.indexOf(TLS_GROUP_SECP256R1) < 0
+  ) {
+    return false
+  }
   for (const protocol of config.alpn) {
     if (toI32(protocol.length) < 1 || toI32(protocol.length) > 255 || !tlsClientIsAscii(protocol)) {
       return false
     }
   }
-  return toI32(config.serverName.length) <= TLS_CLIENT_SERVER_NAME_MAX && tlsClientIsAscii(config.serverName)
+  const own: TlsClientCertificate | null = config.clientCertificate
+  return (
+    toI32(config.serverName.length) <= TLS_CLIENT_SERVER_NAME_MAX &&
+    tlsClientIsAscii(config.serverName) &&
+    (own === null || own.sendable())
+  )
+}
+
+/** `old` when it holds `need` bytes; otherwise a fresh array of `need` bytes that starts with `old`'s first `held` and is zero after. */
+const grow = (old: u8[], held: i32, need: i32): u8[] => {
+  if (need <= toI32(old.length)) {
+    return old
+  }
+  const grown: u8[] = []
+  for (let k: i32 = 0; k < need; k++) {
+    grown.push(k < held && k < toI32(old.length) ? old[k] : 0)
+  }
+  return grown
 }
 
 /**
@@ -367,7 +503,7 @@ export class TlsClient {
    */
   outputInitial: u8[]
   /**
-   * What the client has written at the Handshake level and not handed on: its Finished.
+   * What the client has written at the Handshake level and not handed on: its Finished, after any Certificate and CertificateVerify.
    *
    * @internal Read by `net/tls/record-client.ts`.
    */
@@ -412,6 +548,16 @@ export class TlsClient {
   retried: boolean = false
   /** Whether `server_name` was sent, so that only then may the server acknowledge it. */
   sentServerName: boolean = false
+  /** Whether the server sent a CertificateRequest, so the client answers with a Certificate and refuses a second. */
+  private requested: boolean = false
+  /** Whether that request lists `ecdsa_secp256r1_sha256`. */
+  private requestAcceptsP256: boolean = false
+  /**
+   * The TLS 1.2 handshake, once a ServerHello has picked that version; `null` under TLS 1.3.
+   *
+   * @internal Read by `net/tls/record-client.ts`.
+   */
+  tls12: Tls12ClientHandshake | null = null
 
   /**
    * A client for one connection under `config`, with the 32-byte client
@@ -529,9 +675,10 @@ export class TlsClient {
     }
     const serverName: string = tlsClientIsIpLiteral(this.config.serverName) ? "" : this.config.serverName
     this.sentServerName = toI32(serverName.length) > 0
+    const suites12: i32[] = this.config.allowTls12 ? tls12OfferedSuites() : []
     const none: u8[] = []
     const at: i32 = this.outputInitialLength
-    const length: i32 = tlsWriteClientHello(
+    const length: i32 = tls12WriteClientHello(
       none,
       TLS_CLIENT_FROM,
       this.clientRandom,
@@ -542,7 +689,8 @@ export class TlsClient {
       share,
       serverName,
       this.config.alpn,
-      this.cookie
+      this.cookie,
+      suites12
     )
     // The writer answers -1 past 2^30 - 1, and the Initial output never grows past it.
     if (length < 0 || length > 1073741823 || at < 0 || at > 1073741823) {
@@ -551,12 +699,13 @@ export class TlsClient {
     const before: i64 =
       toI64(TLS_CLIENT_HELLO_FIXED) +
       toI64(toI32(this.sessionId.length)) +
-      toI64(2) * toI64(toI32(this.config.suites.length))
+      toI64(2) * toI64(toI32(this.config.suites.length)) +
+      toI64(2) * toI64(toI32(suites12.length))
     if (toI64(length) - before > toI64(65535)) {
       return -1
     }
     this.reserveOutput(at + length)
-    const end: i32 = tlsWriteClientHello(
+    const end: i32 = tls12WriteClientHello(
       this.outputInitial,
       at,
       this.clientRandom,
@@ -567,7 +716,8 @@ export class TlsClient {
       share,
       serverName,
       this.config.alpn,
-      this.cookie
+      this.cookie,
+      suites12
     )
     if (end < 0 || !this.sent(TLS_LEVEL_INITIAL, at, end)) {
       return -1
@@ -669,6 +819,10 @@ export class TlsClient {
     wipe(this.mlkemSeed)
     this.secrets256.wipe()
     this.secrets384.wipe()
+    const tls12: Tls12ClientHandshake | null = this.tls12
+    if (tls12 !== null) {
+      tls12.wipe()
+    }
     this.state = TLS_CLIENT_STATE_FAILED
     if (this.alert === 0) {
       this.alert = TLS_ALERT_INTERNAL_ERROR
@@ -677,6 +831,9 @@ export class TlsClient {
 
   /** The level the server's next bytes must arrive at, or -1 when the state expects none. */
   private expectedLevel(): i32 {
+    if (this.tls12 !== null) {
+      return this.expectedLevel12()
+    }
     switch (this.state) {
       case TLS_CLIENT_STATE_WAIT_SERVER_HELLO:
         return TLS_LEVEL_INITIAL
@@ -684,6 +841,24 @@ export class TlsClient {
       case TLS_CLIENT_STATE_WAIT_CERTIFICATE:
       case TLS_CLIENT_STATE_WAIT_CERTIFICATE_VERIFY:
       case TLS_CLIENT_STATE_WAIT_AUTH:
+      case TLS_CLIENT_STATE_WAIT_FINISHED:
+        return TLS_LEVEL_HANDSHAKE
+      case TLS_CLIENT_STATE_CONNECTED:
+        return TLS_LEVEL_APPLICATION
+      default:
+        return -1
+    }
+  }
+
+  /**
+   * `expectedLevel` under TLS 1.2: the server's flight is in the clear, and
+   * only its Finished is under the handshake's keys. Nothing may follow the
+   * ServerHelloDone before the client has answered it.
+   */
+  private expectedLevel12(): i32 {
+    switch (this.state) {
+      case TLS_CLIENT_STATE_WAIT_CERTIFICATE:
+        return TLS_LEVEL_INITIAL
       case TLS_CLIENT_STATE_WAIT_FINISHED:
         return TLS_LEVEL_HANDSHAKE
       case TLS_CLIENT_STATE_CONNECTED:
@@ -717,17 +892,12 @@ export class TlsClient {
 
   /** Makes the Initial output hold at least `need` bytes, keeping the ones it holds. */
   private reserveOutput(need: i32): void {
-    const capacity: i32 = toI32(this.outputInitial.length)
-    if (need <= capacity) {
-      return
-    }
-    const old: u8[] = this.outputInitial
-    const held: i32 = this.outputInitialLength
-    const grown: u8[] = []
-    for (let k: i32 = 0; k < need; k++) {
-      grown.push(k < held && k < toI32(old.length) ? old[k] : 0)
-    }
-    this.outputInitial = grown
+    this.outputInitial = grow(this.outputInitial, this.outputInitialLength, need)
+  }
+
+  /** Makes the Handshake output hold at least `need` bytes, keeping the ones it holds. */
+  private reserveHandshake(need: i32): void {
+    this.outputHandshake = grow(this.outputHandshake, this.outputHandshakeLength, need)
   }
 
   /**
@@ -743,6 +913,12 @@ export class TlsClient {
    * until `authenticate`. Once connected, the Application level takes
    * NewSessionTickets, which are checked and dropped; anything else there is
    * `unexpected_message`, KeyUpdate being the record layer's.
+   *
+   * Under TLS 1.2 the flight that ends at the Initial level ends with the
+   * ServerHelloDone, not the ServerHello, and nothing is held at
+   * `TLS_CLIENT_STATE_WAIT_AUTH`: a byte there is `unexpected_message`. Once
+   * connected, a HelloRequest is ignored and any other message is
+   * `unexpected_message`, so a connection has one handshake.
    *
    * @param level The level the bytes arrived at: `TLS_LEVEL_INITIAL`, `TLS_LEVEL_HANDSHAKE` or
    *   `TLS_LEVEL_APPLICATION`, from `nish/net/tls`.
@@ -838,7 +1014,10 @@ export class TlsClient {
       if (!this.consume(whole)) {
         return TLS_ALERT_INTERNAL_ERROR
       }
-      const endsFlight: boolean = type === TLS_HANDSHAKE_SERVER_HELLO || type === TLS_HANDSHAKE_FINISHED
+      // Under TLS 1.2 the keys change after the ServerHelloDone, not the ServerHello.
+      const endsFlight: boolean =
+        type === TLS_HANDSHAKE_FINISHED ||
+        type === (this.tls12 === null ? TLS_HANDSHAKE_SERVER_HELLO : TLS_HANDSHAKE_SERVER_HELLO_DONE)
       if (endsFlight && this.inputLength > 0) {
         return TLS_ALERT_UNEXPECTED_MESSAGE
       }
@@ -877,6 +1056,10 @@ export class TlsClient {
 
   /** Dispatches one whole message, `input[0 .. 4 + length)`, of type `type`, by state. */
   private handleMessage(type: i32, length: i32): i32 {
+    const tls12: Tls12ClientHandshake | null = this.tls12
+    if (tls12 !== null) {
+      return this.handleTls12(tls12, type, length)
+    }
     switch (this.state) {
       case TLS_CLIENT_STATE_WAIT_SERVER_HELLO:
         return type === TLS_HANDSHAKE_SERVER_HELLO
@@ -887,6 +1070,9 @@ export class TlsClient {
           ? this.handleEncryptedExtensions(length)
           : TLS_ALERT_UNEXPECTED_MESSAGE
       case TLS_CLIENT_STATE_WAIT_CERTIFICATE:
+        if (type === TLS_HANDSHAKE_CERTIFICATE_REQUEST && !this.requested) {
+          return this.handleCertificateRequest(length)
+        }
         return type === TLS_HANDSHAKE_CERTIFICATE
           ? this.handleCertificate(length)
           : TLS_ALERT_UNEXPECTED_MESSAGE
@@ -903,6 +1089,68 @@ export class TlsClient {
       default:
         return TLS_ALERT_UNEXPECTED_MESSAGE
     }
+  }
+
+  /** One whole TLS 1.2 message after the ServerHello, `input[0 .. 4 + length)`, of type `type`. */
+  private handleTls12(tls12: Tls12ClientHandshake, type: i32, length: i32): i32 {
+    const alert: i32 = tls12.receive(type, this.input, length)
+    if (alert !== 0) {
+      return alert
+    }
+    if (tls12.awaitsAuth()) {
+      this.certificates = tls12.certificates
+      this.scheme = tls12.scheme
+      this.content = tls12.content
+      this.signature = tls12.signature
+      this.state = TLS_CLIENT_STATE_WAIT_AUTH
+    } else if (tls12.isDone()) {
+      this.state = TLS_CLIENT_STATE_CONNECTED
+    }
+    return 0
+  }
+
+  /**
+   * Whether the ServerHello in `view` picks TLS 1.2 and this client allows
+   * it: no `supported_versions`, `legacy_version` 0x0303 and no downgrade
+   * sentinel. `checkHello` names the refusal of any other.
+   */
+  private picksTls12(view: TlsServerFlightView): boolean {
+    return (
+      this.config.allowTls12 &&
+      view.alert === 0 &&
+      !view.hasSupportedVersions &&
+      !view.isRetry &&
+      view.legacyVersion === TLS_LEGACY_VERSION &&
+      !tlsServerHelloDowngrade(view)
+    )
+  }
+
+  /** A ServerHello that picks TLS 1.2, `input[0 .. 4 + length)`: the rest of the handshake is `tls12`'s. */
+  private startTls12(length: i32): i32 {
+    if (this.retried) {
+      // The HelloRetryRequest before it already picked TLS 1.3.
+      return TLS_ALERT_ILLEGAL_PARAMETER
+    }
+    const tls12: Tls12ClientHandshake = new Tls12ClientHandshake(this.clientRandom, this.config.groups)
+    const alert: i32 = tls12.serverHello(
+      this.input,
+      length,
+      this.firstHello,
+      this.sessionId,
+      this.sentServerName,
+      this.config.alpn
+    )
+    if (alert !== 0) {
+      return alert
+    }
+    // TLS 1.2 has no hybrid exchange; which of the two other keys it needs is the ServerKeyExchange's to say.
+    exposeWith(this.mlkemSeed, TLS_CLIENT_FROM, tlsZeroHeld)
+    this.firstHello = []
+    this.suite = tls12.suite
+    this.alpnChosen = tls12.alpnChosen
+    this.tls12 = tls12
+    this.state = TLS_CLIENT_STATE_WAIT_CERTIFICATE
+    return 0
   }
 
   /**
@@ -969,6 +1217,9 @@ export class TlsClient {
     if (view.isRetry && this.retried) {
       // §4.1.4: a second HelloRetryRequest.
       return TLS_ALERT_UNEXPECTED_MESSAGE
+    }
+    if (this.picksTls12(view)) {
+      return this.startTls12(length)
     }
     const checked: i32 = this.checkHello(view)
     if (checked !== 0) {
@@ -1226,6 +1477,24 @@ export class TlsClient {
     return 0
   }
 
+  /** A CertificateRequest (§4.3.2): its context must be empty. What the answer needs is kept until the server's Finished, after which it is sent. */
+  private handleCertificateRequest(length: i32): i32 {
+    const view: TlsServerFlightView = this.view
+    tlsReadCertificateRequest(view, this.input, 4, length)
+    if (view.alert !== 0) {
+      return view.alert
+    }
+    if (view.extensionAlert !== 0) {
+      return view.extensionAlert
+    }
+    if (view.contextLength !== 0) {
+      return TLS_ALERT_ILLEGAL_PARAMETER
+    }
+    this.requested = true
+    this.requestAcceptsP256 = view.acceptsP256
+    return this.hashMessage(length) ? 0 : TLS_ALERT_INTERNAL_ERROR
+  }
+
   /** The server's Certificate (§4.4.2): its request context must be empty. The chain is copied out, and what CertificateVerify signs computed. */
   private handleCertificate(length: i32): i32 {
     const view: TlsServerFlightView = this.view
@@ -1268,10 +1537,52 @@ export class TlsClient {
   }
 
   /**
+   * Answers the CertificateRequest: a Certificate (§4.4.2), and a
+   * CertificateVerify (§4.4.3) over the transcript through it.
+   * The Certificate is empty, with no CertificateVerify, when the
+   * configuration has no chain or the server does not take the one scheme
+   * the client signs with. False when the key does not sign.
+   */
+  private writeCertificate(): boolean {
+    const own: TlsClientCertificate | null = this.requestAcceptsP256 ? this.config.clientCertificate : null
+    const chain: u8[][] = own === null ? [] : own.chain
+    const none: u8[] = []
+    const at: i32 = this.outputHandshakeLength
+    const certificateEnd: i32 = tlsWriteCertificate(none, at, chain)
+    // The configuration's check keeps this near one handshake message's 65,540 bytes.
+    if (certificateEnd < 0 || certificateEnd > 1073741823) {
+      return false
+    }
+    this.reserveHandshake(certificateEnd + TLS_CLIENT_CERTIFICATE_VERIFY_MAX + TLS_CLIENT_FINISHED_MAX)
+    tlsWriteCertificate(this.outputHandshake, at, chain)
+    if (!this.sent(TLS_LEVEL_HANDSHAKE, at, certificateEnd)) {
+      return false
+    }
+    if (own === null) {
+      return true
+    }
+    const signature: u8[] | null = tlsSignEcdsaP256(
+      own.key,
+      tlsClientCertificateVerifyContent(this.transcript.hash())
+    )
+    if (signature === null) {
+      return false
+    }
+    const end: i32 = tlsWriteCertificateVerify(
+      this.outputHandshake,
+      certificateEnd,
+      TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
+      signature
+    )
+    return this.sent(TLS_LEVEL_HANDSHAKE, certificateEnd, end)
+  }
+
+  /**
    * The server's Finished (§4.4.4), checked with `timingSafeEqualAt` against the one
    * its handshake secret gives (`decrypt_error` if it differs). Then the
    * master secret, the application and exporter secrets, and the client's
-   * Finished at the Handshake level; the handshake secret is wiped.
+   * own flight at the Handshake level: the Certificate and CertificateVerify
+   * a CertificateRequest asked for, and its Finished. The handshake secret is wiped.
    */
   private handleFinished(length: i32): i32 {
     const h: i32 = this.hashLength
@@ -1323,6 +1634,12 @@ export class TlsClient {
       return TLS_ALERT_INTERNAL_ERROR
     }
     pool.zero(TLS_SECRET_HANDSHAKE)
+    if (this.requested) {
+      if (!this.writeCertificate()) {
+        return TLS_ALERT_INTERNAL_ERROR
+      }
+      this.transcript.hashInto(this.hashes, TLS_CLIENT_FROM)
+    }
     const verifyData: u8[] | null = tlsFinishedVerifyDataHeld(
       h,
       pool.clientHandshake,
@@ -1364,7 +1681,8 @@ export class TlsClient {
   }
 
   /**
-   * The CertificateVerify scheme (`TLS_SIGNATURE_*`); 0 before it is read.
+   * The CertificateVerify scheme (`TLS_SIGNATURE_*`), or the ServerKeyExchange's under TLS 1.2; 0
+   * before it is read.
    *
    * @returns The signature scheme code point the server signed with, or 0.
    */
@@ -1374,18 +1692,21 @@ export class TlsClient {
 
   /**
    * What the CertificateVerify signature is over (§4.4.3): 64 spaces, the server's context string, a
-   * zero byte and the transcript hash.
+   * zero byte and the transcript hash. Under TLS 1.2, what the ServerKeyExchange signature is over:
+   * the two randoms and the server's key exchange parameters.
    *
-   * @returns The client's own bytes, not a copy; empty before the server's Certificate is read.
+   * @returns The client's own bytes, not a copy; empty before the server's Certificate is read, or
+   *   under TLS 1.2 before its ServerKeyExchange is.
    */
   verifyContent(): u8[] {
     return this.content
   }
 
   /**
-   * The CertificateVerify signature as sent: DER for ECDSA, raw for RSA-PSS.
+   * The CertificateVerify signature as sent, or the ServerKeyExchange's under TLS 1.2: DER for ECDSA,
+   * raw for RSA-PSS and for the RSA PKCS#1 v1.5 only TLS 1.2 allows.
    *
-   * @returns The client's own bytes, not a copy; empty before the CertificateVerify is read.
+   * @returns The client's own bytes, not a copy; empty before the message that carries it is read.
    */
   verifySignature(): u8[] {
     return this.signature
@@ -1401,11 +1722,28 @@ export class TlsClient {
   }
 
   /**
+   * The version the server's ServerHello picked.
+   *
+   * @returns 0x0304 for TLS 1.3, 0x0303 for TLS 1.2, or 0 before a ServerHello is accepted.
+   */
+  version(): i32 {
+    if (this.tls12 !== null) {
+      return TLS_LEGACY_VERSION
+    }
+    return this.known(TLS_SECRET_SERVER_HANDSHAKE) ? TLS_VERSION_13 : 0
+  }
+
+  /**
    * The caller's verdict on the server's chain and signature, at
    * `TLS_CLIENT_STATE_WAIT_AUTH`: `true` goes on to the server's Finished,
    * reading what was held meanwhile; `false` is `reject(bad_certificate)`.
    * Answers 0 or the alert; in any other state the client fails with
    * `internal_error`.
+   *
+   * Under TLS 1.2 `true` is a verdict on the chain alone: the client checks
+   * the ServerKeyExchange signature under the leaf's key here, answers
+   * `decrypt_error` or `bad_certificate` when it does not hold, and only then
+   * writes its ClientKeyExchange and Finished.
    *
    * @param ok True when the caller has checked the chain against its trust and the signature over
    *   `verifyContent()`, and accepts the server.
@@ -1421,11 +1759,44 @@ export class TlsClient {
     if (this.state !== TLS_CLIENT_STATE_WAIT_AUTH) {
       return this.fail(TLS_ALERT_INTERNAL_ERROR)
     }
+    const tls12: Tls12ClientHandshake | null = this.tls12
+    if (tls12 !== null) {
+      const refused: i32 = this.answerTls12(tls12)
+      return refused === 0 ? 0 : this.fail(refused)
+    }
     this.state = TLS_CLIENT_STATE_WAIT_FINISHED
     const alert: i32 = this.drain()
     if (alert !== 0) {
       return this.fail(alert)
     }
+    return 0
+  }
+
+  /**
+   * The client's TLS 1.2 flight, once the caller has accepted the chain: its
+   * cleartext messages go on the Initial output and its Finished, which the
+   * record layer seals under the new keys, on the Handshake output.
+   */
+  private answerTls12(tls12: Tls12ClientHandshake): i32 {
+    const signed: i32 = tls12.checkSignature()
+    if (signed !== 0) {
+      return signed
+    }
+    const flight: u8[] = []
+    const alert: i32 = tls12.secondFlight(this.x25519Key, this.p256Key, flight)
+    this.wipeKeys()
+    if (alert !== 0) {
+      return alert
+    }
+    const finished: u8[] = tls12.clientFinished()
+    if (toI32(finished.length) === 0) {
+      return TLS_ALERT_INTERNAL_ERROR
+    }
+    this.outputInitial = flight
+    this.outputInitialLength = toI32(flight.length)
+    this.outputHandshake = finished
+    this.outputHandshakeLength = toI32(finished.length)
+    this.state = TLS_CLIENT_STATE_WAIT_FINISHED
     return 0
   }
 
@@ -1476,7 +1847,8 @@ export class TlsClient {
   /**
    * The handshake bytes written at `level` since the last call, in a fresh array, and forgets them.
    *
-   * @param level `TLS_LEVEL_INITIAL` for ClientHellos or `TLS_LEVEL_HANDSHAKE` for the Finished.
+   * @param level `TLS_LEVEL_INITIAL` for ClientHellos or `TLS_LEVEL_HANDSHAKE` for the client's Finished and
+   *   what goes before it.
    * @returns A copy the caller owns, empty when nothing waits or for any other level.
    */
   takeOutput(level: i32): u8[] {

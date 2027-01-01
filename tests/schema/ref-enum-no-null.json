@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Root",
+  "type": "object",
+  "required": ["a", "b", "c", "d"],
+  "properties": {
+    "a": { "$ref": "#/$defs/Side" },
+    "b": { "$ref": "#/$defs/Side" },
+    "c": { "$ref": "#/$defs/Level" },
+    "d": { "$ref": "#/$defs/Level" }
+  },
+  "$defs": {
+    "Side": { "type": ["string", "null"], "enum": ["x", "y"] },
+    "Level": { "type": ["integer", "null"], "enum": [1, 2] }
+  }
+}

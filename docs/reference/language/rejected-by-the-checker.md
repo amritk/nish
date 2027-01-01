@@ -158,6 +158,9 @@ messages are exact for the cases cited; other entries quote the checker
 - **constant initialiser that is not constant**:
   `A module constant's initialiser must be a literal, another constant, or arithmetic over them`
   (`reject_const_not_constant`)
+- **a constant that reads one declared below it**:
+  `` `LAST` is declared below the module constant `COUNT` on line 4 that reaches it: under Node a top-level statement runs where it stands, before the declarations after it exist, so declare it above that line ``
+  (`reject_const_declared_below`, `_table`, `_storage`, `_skipped`)
 - **constant cycle**: `` Module constant `A` is defined in terms of itself ``
   (`reject_const_cycle`)
 - **assignment to a module constant**:
@@ -174,11 +177,11 @@ messages are exact for the cases cited; other entries quote the checker
 - **`export default function ()`**: `Functions must be named`
   (`reject_fn_anonymous`)
 - **a destructuring pattern as a parameter or a module constant, over
-  `await` but for `const [a, b] = await awaitAll(…)`, or with a default, a
-  rest, a nested pattern or a computed key**:
+  `await` but for `const [a, b] = await awaitAll(…)` and
+  `const [i, a, b] = await raceAll(…)`, or with a default, a rest, a nested pattern or a computed key**:
   `Destructured constants are not supported` /
   `Destructured parameters are not supported` /
-  ``A pattern may destructure an `await` only of `awaitAll(...)` …`` /
+  ``A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)` …`` /
   NL2773 to NL2785
   (`reject_const_destructured`, `reject_param_destructured`,
   `reject_destructure_*`; [Destructuring declarations](statements.md#destructuring-declarations))
@@ -195,9 +198,9 @@ messages are exact for the cases cited; other entries quote the checker
   `` Function `f` takes its signature from the arrow; drop the annotation on `f` ``
   / `A function declaration binds one name` (`reject_arrow_let`,
   `reject_arrow_annotated`, `reject_fn_two_names`)
-- **a getter or setter; a method in an interface**:
+- **a getter or setter; an interface method that is not a plain signature**:
   `` Getters and setters are not supported in class `Box` (use a method) `` /
-  `` Interface `Shape` cannot declare methods (interfaces describe layout only) ``
+  `` Interface `Shape` cannot declare `area` that way: an interface method is a plain signature, `area(params): R;`, with no accessor, `static`, `readonly`, `?` or type parameters ``
   (`reject_cls_accessor`, `reject_iface_method`, `reject_iface_accessor`)
 - **more than one function or binding form in one declaration**: the first in
   source order, alone (`reject_fn_sweep_together`)
@@ -302,7 +305,7 @@ messages are exact for the cases cited; other entries quote the checker
   `reject_cf_compound_widths`)
 - **object literal field of the wrong type**:
   `` Field `code` of `IoError` expects a value of type i32, got f64 ``
-  (`reject_struct_field_f64`, `reject_struct_field_u8`)
+  (`reject_struct_field_type`)
 - **a dotted call that is not a builtin**:
   `` Unknown builtin `foo.bar` (supported: console.log, console.error, String.fromCharCode, String.fromBytes, Math.sqrt, ...) ``
   — the callee is named, not its receiver, whether the receiver is a namespace
@@ -370,7 +373,7 @@ messages are exact for the cases cited; other entries quote the checker
   `` `Math.sqrt` requires an f64 argument, got i32 (use --number-mode f64 or toF64(x)) ``
   (`reject_math_i32`)
 - **conversion of a non-number**:
-  `` `toI32` expects a number (i32, i64, or f64), got string ``
+  `` `toI32` expects a number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``
   (`reject_toi32_string`)
 - **I/O with the wrong type**:
   `` `readFileSync` expects an argument of type string, got i32 ``

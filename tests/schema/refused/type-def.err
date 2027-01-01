@@ -1,0 +1,1 @@
+schema: refused/type-def.json: #/$defs/CPtr: class `CPtr` is a name the language keeps for itself; --name #/$defs/CPtr=<Name> settles it

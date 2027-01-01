@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Titled",
+  "x-nish": {
+    "name": "Hinted"
+  },
+  "type": "object",
+  "properties": {
+    "small": {
+      "type": "integer",
+      "x-nish": {
+        "type": "i32"
+      }
+    },
+    "id": {
+      "type": "integer",
+      "minimum": 0,
+      "x-nish": {
+        "type": "u64"
+      }
+    },
+    "wider": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "x-nish": {
+        "type": "i64"
+      }
+    },
+    "level": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ],
+      "x-nish": {
+        "type": "i64"
+      }
+    },
+    "big": {
+      "type": "integer",
+      "x-nish": {
+        "type": "JsonNumber"
+      }
+    },
+    "price": {
+      "type": "number",
+      "x-nish": {
+        "type": "JsonNumber"
+      }
+    },
+    "maybe": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "x-nish": {
+        "type": "JsonNumber"
+      }
+    },
+    "counts": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "x-nish": {
+          "type": "i32"
+        }
+      }
+    },
+    "sizes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "x-nish": {
+          "type": "u32"
+        }
+      }
+    },
+    "first-name": {
+      "type": "string",
+      "x-mjst": {
+        "a": 1
+      },
+      "x-nish": {
+        "name": "given"
+      }
+    },
+    "home": {
+      "title": "Address",
+      "x-nish": {
+        "name": "Place"
+      },
+      "type": "object",
+      "properties": {
+        "street": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "street"
+      ]
+    },
+    "work": {
+      "$ref": "#/$defs/Office",
+      "x-nish": {
+        "name": "office"
+      }
+    },
+    "off": {
+      "$ref": "#/$defs/Strict"
+    }
+  },
+  "required": [
+    "small",
+    "id",
+    "wider",
+    "level",
+    "big",
+    "price",
+    "maybe",
+    "counts",
+    "sizes",
+    "first-name",
+    "home",
+    "work",
+    "off"
+  ],
+  "$defs": {
+    "Office": {
+      "x-nish": {
+        "name": "Desk"
+      },
+      "type": "object",
+      "properties": {
+        "floor": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "floor"
+      ]
+    },
+    "Strict": {
+      "x-nish": {
+        "coerce": false
+      },
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "n"
+      ]
+    }
+  }
+}

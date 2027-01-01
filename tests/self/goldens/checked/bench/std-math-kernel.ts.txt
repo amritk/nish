@@ -653,6 +653,6 @@ function main(): i32 -> @nish_main [exported entry]
   callee +17:32 logF64 -> @nish.logF64
   callee +18:14 powF64 -> @nish.powF64
   callee +18:45 fmodF64 -> @nish.fmodF64
-  local +20:14 i: i32 (let)
+  local +20:16 text: string (const)
   callee +21:14 numberExact -> @nish.numberExact
-  callee +21:46 parseFloatExact -> @nish.parseFloatExact
+  callee +21:42 parseFloatExact -> @nish.parseFloatExact

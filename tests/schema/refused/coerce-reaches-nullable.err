@@ -1,0 +1,1 @@
+schema: refused/coerce-reaches-nullable.json: #: coerce class `Order` reaches strict class `Address` (#/$defs/Address) through `ship`; mark it `"x-nish": { "coerce": true }` too, or mark every class with --coerce

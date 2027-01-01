@@ -7,7 +7,7 @@
 //
 // Each path segment is split on `.` and every part must be lowercase letters and
 // digits joined by single hyphens, so `no-attribution.test.mjs`, `nish.d.ts` and
-// `changelog/0.10.0.json` pass and `emit-arrays.ts` and `emitArrays.ts` do not.
+// `changelog/0.10.0.json` pass and `emit_arrays.ts` and `emitArrays.ts` do not.
 // A leading dot (`.github`, `.gitignore`) and a leading `@` (an npm scope) are
 // dropped before the check.
 //
@@ -93,7 +93,7 @@ const main = (argv) => {
   const lines = violations.map((file) => `  ${file}  (${offendingSegments(file).join(", ")})\n`)
   process.stderr.write(
     `${violations.length} path(s) are not kebab-case:\n${lines.join("")}` +
-      "\nRename to kebab-case (`emit-arrays.ts` -> `emit-arrays.ts`); see .claude/linting.md.\n"
+      "\nRename to kebab-case (`emit_arrays.ts` -> `emit-arrays.ts`); see .claude/linting.md.\n"
   )
   return advisory ? 0 : 1
 }

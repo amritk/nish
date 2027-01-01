@@ -13,7 +13,7 @@ is `main` at `882857d`.
 | `std/crypto/hmac.ts` | `HmacSha256` (`digest`, `digestInto`), `HmacSha384`, `hmacSha256`, `hmacSha384`, `hmacSha256Verify`, `hmacSha384Verify`, `hmacPadBlock`; added since (#868): `pbkdf2HmacSha256` and the private `pbkdf2HmacSha256Exposed` and `pbkdf2Finish`, see "Addendum: PBKDF2-HMAC-SHA256 (#868)" |
 | `std/crypto/hkdf.ts` | `hkdfExtractSha256/384`, `hkdfExpandSha256/384`, `hkdfSalt`, `hkdfAppend`; added since (#668): `hkdfExpandLabelSha256Held/384Held` and `hkdfExpandLabelHeldInto`, which read a held PRK only inside `exposeWith`, derive into a fresh plain buffer, copy it into the held `dst` (or the caller's plain window) and `wipe` it, counted after `opt -O2` by `tests/wipes/crypto.js` ("crypto: the wipes survive opt -O2 (the plain output of each derivation into a held Secret in HKDF, the TLS schedule and record layer, and QUIC)"); test `crypto_held_derive`; changed since (KDF S2, #2517): the windowed forms take the `HkdfHash` enum where they took an `i32` hash length, and every form answers `null` (the one-shot and `Secret` Expand-Label forms) or `false` (the `*Into` and `*Held` forms) where it panicked, with the `try` names kept as aliases, see "Addendum: HKDF takes an enum hash and answers its refusals (KDF S2, #2517)" |
 | `std/crypto/ct.ts` | `timingSafeEqual`, `timingSafeEqualAt` |
-| `std/crypto/base64url.ts` | `base64urlEncode`, `base64urlDecode`, and the maps `base64urlRangeMask`, `base64urlCharOf`, `base64urlSextetOf`; the padded standard alphabet that PEM and SCRAM use, `base64StdPadEncode` and `base64StdPadDecode`, the buffer forms `base64StdPadEncodeInto` and `base64StdPadDecodedLength`, and its maps `base64StdPadCharOf`, `base64StdPadSextetOf` (moved here from `std/crypto/x509.ts`) |
+| `std/crypto/base64url.ts` | `base64urlEncode`, `base64urlDecode`, and the maps `base64urlRangeMask`, `base64urlCharOf`, `base64urlSextetOf`; the padded standard alphabet that PEM and SCRAM use, `base64StdPadEncode` and `base64StdPadDecode`, the buffer forms `base64StdPadEncodeInto`, `base64StdPadDecodedLength`, `base64StdPadEncodeRange` and `base64StdPadDecodeRange`, and its maps `base64StdPadCharOf`, `base64StdPadSextetOf` (moved here from `std/crypto/x509.ts`) |
 
 Callers outside this stage (`std/crypto/p256.ts`, `std/crypto/x509.ts`) were
 read only to see which entry points they reach. They use `sha256()`,
@@ -94,6 +94,8 @@ process. The goals considered are:
 | K1-8 | Low | `docs/security/ct-verification.md` ("Functions still held by discipline only"); `std/crypto/hmac.ts:1200`–`:1317`, lines read at WP83 S7 (#2781) | That list says it names every secret-handling function no constant-time fixture reads, but its `hmac.ts` entry left out PBKDF2 (`pbkdf2HmacSha256`, `pbkdf2HmacSha256Exposed`, `pbkdf2Finish`), the key and pad helpers PBKDF2 reaches, the `*Secret` and SHA-512 forms, and the scratch classes. Reading the code finds no password-dependent branch, index or latency; the gap is that the list claimed more than it held. Found by the PBKDF2 audit (#871). | Fixed: the list names them. They stay held by review: a loop is a branch to the assembly check, so a fixture could only read copies of PBKDF2's XOR step and a SHA-256 round, which pins the copies and not `hmac.ts` |
 | K1-9 | Low | PBKDF2 addendum | The addendum anchored to `66dc885`, a commit not in `main`'s history (the code came in at `8be6b8b`, #871); two of its lines were off by three (`:784`, `:791` for `:787`, `:794`); and it said the `std/net/postgres` client would cap the iteration count, a module that does not exist. Nothing calls `pbkdf2HmacSha256` at `804120e`, so the cap is a promise no code keeps. Found by the PBKDF2 audit (#871). | Fixed: anchors at `8be6b8b`, the lines corrected, and the cap stated as the first caller's obligation, pinned by that caller's record |
 | K1-10 | Low | `std/crypto/hkdf.ts:444` (`hkdfLabelOrNull`), `:830` (`hkdfLabelInto`), lines read with the fix | HKDF-Expand-Label wrote the label one UTF-16 code unit at a time through `toU8`, which keeps the low byte. A code unit above 0xFF lost its high byte, so `"\u0161"` and `"a"` built one `HkdfLabel` and derived one key with no error, a silent key collision between two distinct labels; 0x80 to 0xFF were written as Latin-1 bytes, not the UTF-8 a caller passing a JS string would expect; and the 249 bound counted code units where RFC 8446 §7.1 counts bytes. Misuse rather than a break, K1-4 and K1-5's class: every caller in `std/net/tls` and `std/net/quic*` passes an ASCII literal, so no peer reaches it; a user program passing a non-ASCII label does. Measured on base: `"\u0161"` derives the 16 bytes `"a"` does. Found by #2520. | Fixed: every Expand-Label form (the one-shot, `Secret`, `Held`, `HeldInto` and `Into` forms and their `try` aliases) refuses a label holding a code unit above 0x7F, answering `null` or `false` and writing nothing: it refuses before deriving (`hkdfLabelAscii`, `std/crypto/hkdf.ts:427`, called by `hkdfLabelOrNull` at `:451` and `hkdfExpandLabelInto` at `:908`). An accepted label holds only code units at or below 0x7F. Tests, each failing with the check removed: `crypto_hkdf_expand_label_ascii` (U+0161, U+0080 and a U+0161 after ASCII refused, U+007F derives), `crypto_hkdf_expand_label_secret_ascii`, `crypto_hkdf_held_ascii` (`dst` and `out` untouched), `crypto_hkdf_scratch_label_ascii` (`out` untouched) |
+| K1-11 | Low | `std/crypto/hkdf.ts` (`hkdfExtractInto`, `hkdfExpandWindow`) | Under `--number-mode f64` a salt or PRK longer than 2^31 − 1 bytes is keyed as its first 2^31 − 1 bytes: K1-4's truncation, on the key side. | Open, untested: no `tests/link` case provokes it. Described under [WP83 S1's addendum](#addendum-panic-sites-wp83-s1-2147). |
+| K1-12 | Low | `std/crypto/hmac.ts` (`hmacWipeSha256`) | A `digest` of a wiped `Sha256` answers 32 bytes of zero state where it used to panic. They are not a MAC of anything and hold no key material. | Open: described under [WP83 S1's addendum](#addendum-panic-sites-wp83-s1-2147). |
 
 No finding was made in the length counters, the padding, HMAC's key handling,
 the digest-ends-computation rule, the window checks, HKDF's L bound, or the
@@ -243,7 +245,7 @@ the code is the same and sits further down the file.
 | --- | --- | --- |
 | The password goes in and the key comes out as a `Secret<u8[]>`; the password is read only inside `exposeWith` | `std/crypto/hmac.ts:1305`, `:1312` | `std_pbkdf2`, `std_pbkdf2_f64` |
 | Bad input answers `null` and never panics: fewer than 1 iteration, a `dkLen` below 1, a password or salt longer than 2^31 − 1 bytes, compared as a `number` before any `toI32` (K1-1's reasoning) | `std/crypto/hmac.ts:1218`, `:1221` | `std_pbkdf2` ("0 iterations answers null", "-1 iterations answers null", "dkLen=0 answers null", "dkLen=-1 answers null") |
-| The answer: RFC 7914 §11's two PBKDF2-HMAC-SHA256 vectors (c = 1 and c = 80000, dkLen 64), a 20-byte prefix, a 100-byte password past the block at c = 2 and dkLen 33 (a partial second block), an empty salt, and dkLen 100 at c = 2 (four blocks, a partial fourth), the last three checked against Python's `hashlib.pbkdf2_hmac` and the four-block key also against OpenSSL | `std/crypto/hmac.ts:1236`–`:1269` | `std_pbkdf2`, `std_pbkdf2_f64` |
+| The answer: RFC 7914 §11's two PBKDF2-HMAC-SHA256 vectors (c = 1 and c = 80000, dkLen 64), a 20-byte prefix, a 100-byte password past the block at c = 2 and dkLen 33 (a partial second block), an empty salt, and dkLen 100 at c = 2 (four blocks, a partial fourth), the last three checked against Python's `hashlib.pbkdf2_hmac` and the four-block key also against OpenSSL; and all 60 cases of Wycheproof's `pbkdf2_hmacsha256_test.json` at `3fa63dd`, every one valid (`tests/link/crypto_wycheproof/pbkdf2.ts`) | `std/crypto/hmac.ts:1236`–`:1269` | `std_pbkdf2`, `std_pbkdf2_f64` |
 | Every U_j, every T_i, the inner digest and tag of each HMAC, the working hasher and both keyed hashers are wiped before the key is answered | `std/crypto/hmac.ts:1204`, `:1209`, `:1270`–`:1274` | `tests/wipes/crypto.js` ("crypto_pbkdf2: the wipes survive opt -O2 (PBKDF2's U_j, T_i, digests and keyed hashers)", run by `runWipeChecks` in `tests/run.js`, not among the "nish:secret: …" checks): exact counts from `pbkdf2Finish` (2) and `pbkdf2HmacSha256` (21), so deleting any one wipe, or making it an ordinary store, fails it; `wipe(t)` made `t.fill(0)` was tried and fails it with 20 of 21 |
 | No branch, index or variable-latency operation depends on the password's bytes: branches and loop counts read only lengths, the iteration count and dkLen. Held by review, like the rest of `hmac.ts` and `sha256.ts`: no constant-time fixture reads these functions ([ct-verification.md](ct-verification.md#functions-still-held-by-discipline-only), K1-8) | `std/crypto/hmac.ts:1200`–`:1317` | review only |
 | The digests of each HMAC die with the call that made them, so the arena does not grow with the count | `std/crypto/hmac.ts:1200` | `std_pbkdf2` ("c=1000 keeps no more arena than c=1") |
@@ -457,13 +459,13 @@ before. `crypto_ct_k1_copies` and `crypto_base64url_k1_copies` pass.
 
 Open, recorded and not fixed by this stage:
 
-- **Low: HKDF's salt and PRK lengths saturate under `--number-mode f64`.**
+- **K1-11 (Low, open): HKDF's salt and PRK lengths saturate under `--number-mode f64`.**
   `hkdfExtractInto` begins its MAC with `toI32(salt.length)`, and the expand
   side with `toI32(prk.length)` (`std/crypto/hkdf.ts`, in `hkdfExtractInto`
   and `hkdfExpandWindow`, under `hkdfExpandInto`). A salt or PRK longer than 2^31 − 1 bytes is keyed
   as its first 2^31 − 1 bytes: K1-4's truncation shape, on the key side. It
   predates this stage. Untested: no `tests/link` case provokes it.
-- **Low: a wiped `Sha256` answers a zero digest.** `hmacWipeSha256` zeroes a
+- **K1-12 (Low, open): a wiped `Sha256` answers a zero digest.** `hmacWipeSha256` zeroes a
   hasher's state and marks it finished, and a `digest` of it now answers 32
   bytes of that zero state where it used to panic. `HmacSha256` reaches it
   only on a second digest, which answers an empty tag since the
@@ -619,3 +621,24 @@ caller, is gone from `std/crypto/sha256.ts`. `Sha512.absorbWindow`
 | HMAC-SHA-256's tag | RFC 4231's vectors | the same bytes | `test/spec/rfc4231-hmac-sha2.ts` (vector `check` on `contracts/rfc4231-hmac-sha2.json`, exit 0), `tests/link/crypto_hkdf_sha256_default` |
 | Instructions | crypto-sha256 124,050,829, crypto-hmac-sha256 278,352,227, crypto-hkdf-sha256 273,949,794, crypto-tls13 75,645,015 | the same counts | `node tests/run.js instructions` against `bench/instructions.json` |
 | Panic sites | none counted in `sha256.ts` or `hmac.ts` | none counted | `tests/link/crypto_sha256_update_proven/expected.panics`, `tests/link/crypto_hkdf_sha256_default/expected.panics` |
+
+## Addendum: base64 over ranges of byte arrays (WP77 S2, #2083)
+
+`base64StdPadEncodeRange` and `base64StdPadDecodeRange` (`std/crypto/base64url.ts`)
+encode and decode a range of one byte array into another, for a caller that
+keeps a secret out of every string. They answer -1 for a range outside its
+array, for output that does not fit and, from the decoder, for text that is not
+canonical. They reach no panic site.
+`base64StdPadEncodeInto` now encodes through the first, and panics as before.
+
+They map characters through `base64StdPadCharOf` and `base64StdPadSextetOf`,
+judge the text once after its last character, and branch on lengths, offsets
+and the `=`s at the end of the text, which the length of the bytes gives away. No
+machine-code fixture reads their loops, as none reads `base64StdPadEncode`'s:
+`tests/cases/ct_asm_k1_base64url` reads the unpadded alphabet's maps and groups.
+
+| What | Pinned by |
+| --- | --- |
+| Round trips, canonical text only, and -1 for every bad range | `test/spec/rfc4648-base64.ts` (the properties `P-STD-ENCODE-RANGE`, `P-STD-DECODE-RANGE`, `P-STD-RANGE-FIT`, `P-STD-RANGE-NEGATIVE`, `P-STD-RANGE-NEAR` and `P-STD-RANGE-EMPTY`), `tests/link/crypto_base64url_range` |
+| An array longer than 2^31 - 1 bytes is refused | `tests/link/crypto_base64url_range_long_f64` |
+| No panic site | `tests/link/crypto_base64url_range` compiles without `--allow-panics` (its `strict` marker) |

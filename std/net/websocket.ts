@@ -74,7 +74,7 @@
  *
  * Written from RFC 6455, not ported from another implementation.
  */
-import { base64StdPadDecodedLength, base64StdPadEncode, base64StdPadEncodeInto } from "nish/crypto/base64url"
+import { base64StdPadDecodedLength, base64StdPadEncodeRange } from "nish/crypto/base64url"
 import { SHA1_SIZE, Sha1 } from "nish/crypto/sha1"
 import { tryCopyBytes } from "nish/bytes"
 import {
@@ -144,9 +144,11 @@ export const WS_CLOSE: i32 = 4
 export const WS_ERROR: i32 = 5
 
 // The decoder's states.
-const WS_S_FRAMES: i32 = 0
-const WS_S_CLOSED: i32 = 1
-const WS_S_ERROR: i32 = 2
+enum WsState {
+  Frames = 0,
+  Closed = 1,
+  Error = 2,
+}
 
 /**
  * Where a UTF-8 check stands between two runs of bytes: the continuation
@@ -376,7 +378,7 @@ export class WsDecoder {
   /** @internal The end of the unread bytes; `nish/net/http1-server` reads it with `start`. */
   end: i32 = 0
   /** @internal Decoder state the module's `websocket` helpers read and write. */
-  state: i32 = 0
+  state: WsState = WsState.Frames
   /** The opcode of the message whose fragments are arriving, or 0 between messages. @internal */
   messageOpcode: i32 = 0
   /** @internal Decoder state the module's `websocket` helpers read and write. */
@@ -416,7 +418,7 @@ export class WsDecoder {
    * @param len How many bytes to append; negative, or past `data.length` from `off`, fails the decoder.
    */
   feed(data: u8[], off: i32, len: i32): void {
-    if (this.state !== WS_S_FRAMES) {
+    if (this.state !== WsState.Frames) {
       return
     }
     // A window outside `data` is the caller's mistake, answered rather than
@@ -447,7 +449,7 @@ export class WsDecoder {
    * allocates nothing to start over.
    */
   reset(): void {
-    this.state = WS_S_FRAMES
+    this.state = WsState.Frames
     this.start = 0
     this.end = 0
     this.dataLen = 0
@@ -509,7 +511,7 @@ const websocketReserve = (d: WsDecoder, len: i32): boolean => {
 
 /** Refuses the input; the connection is to be closed with `code`. Answers `WS_ERROR`. */
 const websocketFail = (d: WsDecoder, code: i32, reason: string): i32 => {
-  d.state = WS_S_ERROR
+  d.state = WsState.Error
   d.closeCode = code
   d.closeReason = reason
   d.dataLen = 0
@@ -598,7 +600,7 @@ const websocketReadClose = (d: WsDecoder, len: i32): i32 => {
   if (len === 0) {
     d.closeCode = WS_CLOSE_NO_STATUS
     d.closeReason = ""
-    d.state = WS_S_CLOSED
+    d.state = WsState.Closed
     return WS_CLOSE
   }
   if (len === 1) {
@@ -624,7 +626,7 @@ const websocketReadClose = (d: WsDecoder, len: i32): i32 => {
   }
   d.closeCode = code
   d.closeReason = parts.join("")
-  d.state = WS_S_CLOSED
+  d.state = WsState.Closed
   return WS_CLOSE
 }
 
@@ -823,13 +825,13 @@ const websocketFrameEvent = (d: WsDecoder): i32 => {
 
 /** The loop behind `next()`: frames until one has an event or the input runs out. */
 const websocketNext = (d: WsDecoder): i32 => {
-  while (d.state === WS_S_FRAMES) {
+  while (d.state === WsState.Frames) {
     const event: i32 = websocketFrameEvent(d)
     if (event !== WS_CONTINUE) {
       return event
     }
   }
-  return d.state === WS_S_CLOSED ? WS_CLOSE : WS_ERROR
+  return d.state === WsState.Closed ? WS_CLOSE : WS_ERROR
 }
 
 // --- The encoder -------------------------------------------------------------
@@ -1049,10 +1051,12 @@ const websocketBytesOf = (text: string): u8[] => {
   return out
 }
 
-/** The length of a valid `Sec-WebSocket-Key`: 16 bytes in padded base64. */
 /** Zero as an `i32`, for offsets under `--number-mode f64`. */
 const WS_ZERO: i32 = 0
 
+/** The length of the nonce a `Sec-WebSocket-Key` encodes. */
+const WS_NONCE_LENGTH: i32 = 16
+/** The length of a valid `Sec-WebSocket-Key`: 16 bytes in padded base64. */
 const WS_KEY_LENGTH: i32 = 24
 /** The length of `Sec-WebSocket-Accept`: 20 bytes of SHA-1 in padded base64. */
 const WS_ACCEPT_LENGTH: i32 = 28
@@ -1127,8 +1131,7 @@ export class WsAcceptKey {
       return false
     }
     this.hasher.digestInto(input, WS_ZERO, toI32(input.length), this.digest, WS_ZERO)
-    base64StdPadEncodeInto(this.digest, WS_ZERO, SHA1_SIZE, this.value, WS_ZERO)
-    return true
+    return base64StdPadEncodeRange(this.digest, WS_ZERO, SHA1_SIZE, this.value, WS_ZERO) === WS_ACCEPT_LENGTH
   }
 }
 
@@ -1144,7 +1147,7 @@ export const websocketAcceptKey = (key: string): string => {
   const digest: u8[] = new Array<u8>(SHA1_SIZE)
   new Sha1().digestInto(input, WS_ZERO, toI32(input.length), digest, WS_ZERO)
   const text: u8[] = new Array<u8>(WS_ACCEPT_LENGTH)
-  base64StdPadEncodeInto(digest, WS_ZERO, SHA1_SIZE, text, WS_ZERO)
+  base64StdPadEncodeRange(digest, WS_ZERO, SHA1_SIZE, text, WS_ZERO)
   return http1Text(text, 0, WS_ACCEPT_LENGTH, false)
 }
 
@@ -1342,8 +1345,8 @@ export const websocketOfferedProtocols = (p: Http1Parser): string[] | null => {
       websocketListInto(head, valueStart, valueEnd, out)
     }
   }
-  for (let k: i32 = 0; k < toI32(out.length); k += 1) {
-    if (!http1IsToken(out[k])) {
+  for (const x of out) {
+    if (!http1IsToken(x)) {
       return null
     }
   }
@@ -1389,8 +1392,8 @@ export const websocketOriginAllowed = (p: Http1Parser, allowed: string[]): boole
   if (found < 0 || found >= toI32(spans.length) - 3) {
     return false
   }
-  for (let k: i32 = 0; k < toI32(allowed.length); k += 1) {
-    if (websocketSpanFolds(head, spans[found + 2], spans[found + 3], allowed[k])) {
+  for (const x of allowed) {
+    if (websocketSpanFolds(head, spans[found + 2], spans[found + 3], x)) {
       return true
     }
   }
@@ -1534,10 +1537,12 @@ const websocketElementIs = (value: string, a: i32, b: i32, word: string): boolea
  * @returns The 24-character key, or null when `nonce` is not 16 bytes.
  */
 export const websocketClientKey = (nonce: u8[]): string | null => {
-  if (toI32(nonce.length) !== 16) {
+  if (toI32(nonce.length) !== WS_NONCE_LENGTH) {
     return null
   }
-  return base64StdPadEncode(nonce)
+  const text: u8[] = new Array<u8>(WS_KEY_LENGTH)
+  base64StdPadEncodeRange(nonce, WS_ZERO, WS_NONCE_LENGTH, text, WS_ZERO)
+  return http1Text(text, 0, WS_KEY_LENGTH, false)
 }
 
 /**
@@ -1712,8 +1717,8 @@ export const websocketCheckResponse = (
   if (protocols > 1 || !http1IsToken(protocol)) {
     return new WsHandshake(WS_HS_PROTOCOL, "")
   }
-  for (let i: i32 = 0; i < toI32(offered.length); i += 1) {
-    if (offered[i] === protocol) {
+  for (const x of offered) {
+    if (x === protocol) {
       return new WsHandshake(WS_HS_OK, protocol)
     }
   }

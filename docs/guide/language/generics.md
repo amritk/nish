@@ -188,6 +188,12 @@ export const main = (): i32 => {
 This prints `16 6`. Each copy reads `area` straight out of `Square` or `Rect`;
 there is no lookup at run time.
 
+When the interface declares a [method signature](classes-and-interfaces.md#method-signatures),
+`area(): i64;`, a `T` can call it the same way, and each copy calls
+`Square.area` or `Rect.area` directly. Such an interface is then never `T`
+itself: a call through `T` needs a class to run, so the argument is always a
+class that implements it.
+
 A constraint is a class or an interface. `T extends i32`, `T extends string`
 and a constraint that mentions another type parameter are refused, and so are
 several bounds at once (`T extends A & B`).

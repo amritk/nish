@@ -1,0 +1,1 @@
+schema: refused/const-null-not-in-enum.json: #/properties/a/const: `const` is not one of `enum`, so no value is valid

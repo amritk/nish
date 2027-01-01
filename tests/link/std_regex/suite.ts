@@ -55,7 +55,7 @@ const refuses = (t: Suite, name: string, pattern: string, expected: string): voi
 }
 
 /** `unit`, `n` times over. */
-const rep = (unit: string, n: i32): string => {
+export const rep = (unit: string, n: i32): string => {
   const parts: string[] = []
   let i: i32 = 0
   while (i < n) {
@@ -78,7 +78,7 @@ const coin = (n: i32): string => {
   return parts.join("")
 }
 
-const compile = (pattern: string, flags: string): Regex => {
+export const compile = (pattern: string, flags: string): Regex => {
   const c = regexCompile(pattern, flags)
   if (c.isErr()) {
     panic(c.error)

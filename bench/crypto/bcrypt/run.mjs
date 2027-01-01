@@ -45,8 +45,12 @@ import {
   fastest,
   blocksPerHash,
   buildNish,
+  buildSingleC,
+  cSetting,
+  have,
   intArg,
   median,
+  nishLoop,
   nishLoopN,
   root,
   run,
@@ -75,48 +79,7 @@ if (!Number.isFinite(ghz) || ghz < 0) {
   console.error("--ghz must be a clock in GHz")
   process.exit(1)
 }
-const setting = `$2b$${String(cost).padStart(2, "0")}$${".".repeat(22)}`
-
-/** The openbsd/src commit the OpenBSD files are fetched at. */
-const OPENBSD_COMMIT = "65a9769f762528944cb8c228592381427b188551"
-
-/** The OpenBSD files, at `OPENBSD_COMMIT`; each file's `$OpenBSD$` line is printed with the report. */
-const OPENBSD = {
-  "bcrypt.c": "lib/libc/crypt/bcrypt.c",
-  "blowfish.c": "lib/libc/crypt/blowfish.c",
-  "blf.h": "include/blf.h",
-}
-
-/** What OpenBSD's libc gives the two files and a Linux libc does not. */
-const OPENBSD_SHIM = `#include <stdint.h>
-#include <string.h>
-#include <sys/types.h>
-#include <time.h>
-#define DEF_WEAK(x)
-#define __BEGIN_DECLS
-#define __END_DECLS
-#define __bounded__(...)
-#define _PASSWORD_LEN 128
-#define WRAP(x) x
-static inline int timingsafe_bcmp(const void *a, const void *b, size_t n) {
-  const unsigned char *x = a, *y = b;
-  unsigned char d = 0;
-  while (n--) d |= *x++ ^ *y++;
-  return d != 0;
-}
-static inline void arc4random_buf(void *p, size_t n) { memset(p, 0, n); }
-`
-
-const C_LOOP = (call) => `#include <stdio.h>
-${call.decl}
-int main(void) {
-  const char *h = 0;
-  ${call.setup}
-  for (int i = 0; i < ${hashes}; i++) h = ${call.expr};
-  puts(h ? h : "*");
-  return 0;
-}
-`
+const setting = cSetting(cost)
 
 /** The arjaythedev/multicore-server-challenge commit tigokraft's files are fetched at. */
 const TIGOKRAFT_COMMIT = "c3012257f2ee3dd2ccc72ada2eeba2b0d1278e8e"
@@ -146,26 +109,6 @@ int main(void) {
   for (int i = 0; i < ${hashes}; i++) bc_hash_n(${lanes}, pw, setting, out);
   for (int k = 0; k < ${lanes}; k++) puts(out[k]);
   return 0;
-}
-`
-
-const NISH_LOOP = `import { bcryptHash } from "nish/crypto/bcrypt"
-import { Secret, secret, wipe } from "nish:secret"
-
-export const main = (): i32 => {
-  const raw: u8[] = [85, 42, 85]
-  const pw: Secret<u8[]> = secret(raw)
-  const salt: u8[] = new Array<u8>(16)
-  let last: string = "*"
-  for (let i: i32 = 0; i < ${hashes}; i++) {
-    const h: Result<string, string> = bcryptHash(pw, salt, ${cost})
-    if (h.isOk()) {
-      last = h.value
-    }
-  }
-  wipe(pw)
-  console.log(last)
-  return 0
 }
 `
 
@@ -201,7 +144,6 @@ export const main = (): i32 => {
 `
 
 const notes = []
-const have = (cmd) => run(cmd, ["--version"]).status === 0
 
 fs.mkdirSync(dir, { recursive: true })
 const programs = []
@@ -226,7 +168,7 @@ const builds = cpuBoth
     ]
   : [["", []]]
 for (const [name, source, exe, per, flags] of [
-  ["Nish (`nish/crypto/bcrypt`)", NISH_LOOP, "nish", 1, []],
+  ["Nish (`nish/crypto/bcrypt`)", nishLoop(hashes, cost), "nish", 1, []],
   ["Nish `bcryptHash4`, four lanes", NISH_LOOP4, "nish4", 4, []],
   ...builds.flatMap(([tag, cpuFlags]) =>
     widths.map((w) => [
@@ -241,85 +183,9 @@ for (const [name, source, exe, per, flags] of [
   programs.push({ name, exe: buildNish(compiler, dir, exe, source, flags), per })
 }
 
-const cc = process.env.CC || "cc"
-if (have(cc)) {
-  fs.writeFileSync(
-    path.join(dir, "xcrypt.c"),
-    C_LOOP({
-      decl: "#include <crypt.h>",
-      setup: "struct crypt_data d = {0};",
-      expr: `crypt_r("U*U", "${setting}", &d)`,
-    })
-  )
-  const built = run(cc, ["-O2", "-o", path.join(dir, "xcrypt"), path.join(dir, "xcrypt.c"), "-lcrypt"])
-  if (built.status === 0) {
-    programs.push({ name: "libxcrypt `crypt_r`, `$2b$`", exe: path.join(dir, "xcrypt") })
-  } else {
-    notes.push(`libxcrypt left out: ${built.stderr.split("\n")[0]}`)
-  }
-} else {
-  notes.push(`libxcrypt left out: no C compiler (${cc})`)
-}
-
-const openbsd = path.join(dir, `openbsd-${OPENBSD_COMMIT.slice(0, 12)}`)
-fs.mkdirSync(openbsd, { recursive: true })
-for (const [file, from] of Object.entries(OPENBSD)) {
-  const to = path.join(openbsd, file)
-  if (!fs.existsSync(to)) {
-    const got = run("curl", [
-      "-fsSL",
-      "-o",
-      to,
-      `https://raw.githubusercontent.com/openbsd/src/${OPENBSD_COMMIT}/${from}`,
-    ])
-    if (got.status !== 0) {
-      fs.rmSync(to, { force: true })
-    }
-  }
-}
-const fetched = Object.keys(OPENBSD).every((file) => fs.existsSync(path.join(openbsd, file)))
-if (fetched) {
-  fs.writeFileSync(path.join(openbsd, "shim.h"), OPENBSD_SHIM)
-  fs.writeFileSync(
-    path.join(openbsd, "main.c"),
-    C_LOOP({
-      decl: "char *bcrypt(const char *, const char *);",
-      setup: "",
-      expr: `bcrypt("U*U", "${setting}")`,
-    })
-  )
-  for (const c of ["gcc", "clang"]) {
-    if (!have(c)) {
-      notes.push(`OpenBSD with ${c} left out: no ${c}`)
-      continue
-    }
-    const exe = path.join(dir, `openbsd-${c}`)
-    const sources = ["bcrypt.c", "blowfish.c", "main.c"].map((f) => path.join(openbsd, f))
-    const built = run(c, [
-      "-O2",
-      "-w",
-      "-include",
-      path.join(openbsd, "shim.h"),
-      `-I${openbsd}`,
-      ...sources,
-      "-o",
-      exe,
-    ])
-    if (built.status === 0) {
-      programs.push({ name: `OpenBSD \`bcrypt.c\`, \`${c} -O2\``, exe })
-    } else {
-      notes.push(
-        `OpenBSD with ${c} left out: ${built.stderr.split("\n").find((l) => l.includes("error")) ?? built.stderr}`
-      )
-    }
-  }
-  for (const file of Object.keys(OPENBSD)) {
-    const id = fs.readFileSync(path.join(openbsd, file), "utf8").match(/\$OpenBSD: [^$]*\$/)
-    notes.push(`OpenBSD ${file}: ${id ? id[0] : "no $OpenBSD$ line"}`)
-  }
-} else {
-  notes.push("OpenBSD left out: the files could not be fetched from raw.githubusercontent.com")
-}
+const cSides = buildSingleC(dir, hashes, cost)
+programs.push(...cSides.programs)
+notes.push(...cSides.notes)
 
 const tigokraft = path.join(dir, `tigokraft-${TIGOKRAFT_COMMIT.slice(0, 12)}`)
 fs.mkdirSync(tigokraft, { recursive: true })

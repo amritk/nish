@@ -1,0 +1,17 @@
+Refused:
+plain/baseline: samples differ in machine, so they do not compare
+tls/baseline-h2: samples differ in nish image, so they do not compare
+
+Not complete:
+plain: baseline / nish: 2 good samples of 5, and no line in GAPS.md
+plain: baseline / rama: 2 good samples of 5, and no line in GAPS.md
+plain: baseline / libuvcpp: 2 good samples of 5, and no line in GAPS.md
+plain: baseline / nish-again: 2 good samples of 5, and no line in GAPS.md
+plain: baseline / genhttp-ioxide: 2 good samples of 5, and no line in GAPS.md
+plain: baseline / proa: 2 good samples of 5, and no line in GAPS.md
+tls: baseline-h2 / nish: 1 good samples of 5, and no line in GAPS.md
+tls: baseline-h2 / rama: 1 good samples of 5, and no line in GAPS.md
+tls: baseline-h2 / libuvcpp: 1 good samples of 5, and no line in GAPS.md
+tls: baseline-h2 / nish-again: 1 good samples of 5, and no line in GAPS.md
+tls: baseline-h2 / genhttp-ioxide: 1 good samples of 5, and no line in GAPS.md
+tls: baseline-h2 / proa: 1 good samples of 5, and no line in GAPS.md

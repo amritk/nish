@@ -364,4 +364,4 @@ function main(): i32 -> @nish_main [exported entry]
   callee +8:19 scramble -> @scramble$
   local +14:11 at: i32 (const)
   local +20:7 sum: i32 (let)
-  local +21:12 i: i32 (let)
+  local +21:14 x: i32 (const)

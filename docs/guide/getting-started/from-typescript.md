@@ -74,10 +74,11 @@ interfaces, classes with fields and methods, enums, object and array
 literals, `for...of`, `switch` and template literals. The `if` tests in `add`
 and `manhattan` are what let the compiler prove each sum fits an `i32`
 ([below](#number-is-an-integer)).
-Some come with limits: `for...of` walks an array (or a `Map` or `Set`), a
-`switch` is on an integer or an enum (a clause without `break` falls through
-into the next, as in TypeScript; see
-[`switch`](../language/control-flow.md#switch)), and an enum value can only be
+
+Some come with limits. `for...of` walks an array (or a `Map` or `Set`). A
+`switch` is on an integer or an enum, and a clause that would run into the next
+one is refused, so a forgotten `break` is a compile error (see
+[`switch`](../language/control-flow.md#switch)). An enum value can only be
 compared with `===` and `!==`. An enum may be numeric or string; a string
 enum's value is not a `string`, so `String(r)` gives its text
 ([Enums](../language/types.md#enums)). The [language
@@ -123,6 +124,11 @@ const ratio: number = 0.5;
 ```ts
 const ratio: f64 = 0.5;
 ```
+
+Because the two readings differ, a file of yours that writes `number` compiles
+with one warning ([`NL7003`](../../reference/diagnostics/nl7xxx.md#nl7003)),
+and [`nish --fix`](../using-nish/cli.md#--fix) writes `i32` in its place in the
+files you name. Check for the values that need `f64` first.
 
 The widths are written in the type, and there is one for each machine type:
 `i32` and `i64` for signed integers, `u8`, `u16`, `u32` and `u64` for unsigned
@@ -358,8 +364,11 @@ export const main = (): i32 => {
 };
 ```
 
-An interface holds fields only, never methods: behaviour that several classes
-share is a top-level function that takes the interface, like `greet` above.
+An interface holds fields, and may list method signatures that each class
+defines. Behaviour that several classes share is a top-level function that
+takes the interface, like `greet` above; to call a signature, the function is
+generic, `<T extends Animal>(a: T)`, and is compiled once per class, so there
+is no vtable. A signature cannot be called on a plain `Animal`.
 There is also no `abstract`, no `static`, and no getters or setters. See
 [Classes and interfaces](../language/classes-and-interfaces.md) and the
 reference's [Classes](../../reference/language/declarations.md#classes).
@@ -372,10 +381,14 @@ These come up often enough to know before you meet them:
 | --- | --- | --- |
 | `if (xs.length)` | `NL2188`: a condition must be a `boolean` | `if (xs.length !== 0)` |
 | `a == b` | `NL1047`: loose equality | `a === b` |
-| `xs.reduce(f)` | `NL2249`: unknown method | a `for...of` loop; `map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` work ([Arrays and strings](../language/arrays-and-strings.md)) |
-| `xs.find(f)` | `NL2697`: `find` answers `T \| undefined` | `const i = xs.findIndex(f)`, then `xs[i]` when `i >= 0` |
+| `xs.concat(ys)`, `rows.flat()` | `NL2956`, `NL2954`: it would build a new array | a `for...of` loop that pushes |
+| `xs.shift()` | `NL2249`: unknown method | a loop from the index you want; the methods there are, are in [Arrays and strings](../language/arrays-and-strings.md) |
+| `xs.reduce(f)` | `NL2950`: no first value | `xs.reduce(f, 0)` |
+| `xs.reduce(f, [])`, `xs.reduce(f, "")` | `NL2945`: the accumulator is a number or a `boolean` | a `for...of` loop that pushes, or `join` |
+| `xs.reduceRight(f, 0)`, `xs.findLast(f)` | `NL2946`: it walks from the last element | a `for` loop that counts down |
+| `let x = xs.find(f)` | `NL2361`: a `T \| undefined` in a `let` | `const x = xs.find(f)`, tested against `undefined`, or `xs.find(f) ?? d` |
 | `String(n)`, `n.toString()` | `NL2247`: unknown function, `NL2249`: unknown method | `` `${n}` `` |
-| `promise.then(f)`, `Promise.all`, a promise in a variable | `NL2650`, `NL2649`, `NL2654`: a promise is never a value | `await` each call where it is made, or `awaitAll` ([Async functions](../language/async.md)) |
+| `promise.then(f)`, `Promise.all`, `Promise.race`, a promise in a variable | `NL2650`, `NL2649` (`NL2643` under an `await`), `NL2654`: a promise is never a value | `await` each call where it is made, or `awaitAll` or `raceAll` ([Async functions](../language/async.md)) |
 
 `nish --fix` rewrites `if (xs.length)`, `==` and `String(n)` / `n.toString()`
 for you, as

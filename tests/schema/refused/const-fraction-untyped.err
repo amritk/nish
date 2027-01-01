@@ -1,0 +1,1 @@
+schema: refused/const-fraction-untyped.json: #/properties/x/const: `const` on a `number` schema has no typed-JSON form; write `type: integer` when every value is one

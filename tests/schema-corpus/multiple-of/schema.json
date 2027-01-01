@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MultipleOf",
+  "description": "multipleOf on integers and doubles.",
+  "type": "object",
+  "required": ["even", "steps", "half", "big", "maybe"],
+  "properties": {
+    "even": {"type": "integer", "multipleOf": 2},
+    "steps": {"type": "integer", "multipleOf": 1.5},
+    "half": {"type": "number", "multipleOf": 0.5},
+    "big": {"type": "integer", "multipleOf": 1000000000, "maximum": 9000000000},
+    "maybe": {"type": ["integer", "null"], "multipleOf": 7}
+  }
+}

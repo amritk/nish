@@ -1,6 +1,6 @@
 // nish/gfx's per-frame and per-game caps (WP89 S12b), native only: what
 // tests/gfx/checks/passes.js reads for each. Setup declares 8 targets and
-// 16 shaders, then a 9th and a 17th, which must each answer -1. Frame 0's
+// 32 shaders, then a 9th and a 33rd, which must each answer -1. Frame 0's
 // scene hook records 257 passes, one past `GFX_MAX_COMMANDS`; frame 1's
 // records a pass and 65 draws, one past `GFX_MAX_DRAWS`; frame 2's records
 // a pass and a draw. The first two frames must be marked not ready, the
@@ -30,7 +30,7 @@ const FULL: f64 = 1.0
 // check instead of moving the test with it: `GFX_MAX_TARGETS`,
 // `GFX_MAX_SHADERS`, `GFX_MAX_COMMANDS` and `GFX_MAX_DRAWS`.
 const TARGETS: i32 = 8
-const SHADERS: i32 = 16
+const SHADERS: i32 = 32
 const COMMANDS: i32 = 256
 const DRAWS: i32 = 64
 
@@ -47,17 +47,17 @@ const BLACK_WGSL: string = `
 `
 
 // [0] the first target, [1] the first shader, [2] what the 9th target
-// answered, [3] what the 17th shader answered.
+// answered, [3] what the 33rd shader answered.
 const IDS = new Int32Array(4)
 // [0] the frames begun, [1..3] whether frames 0 to 2 were ready (1) or not
 // (0), [4] the passes frame 0 recorded, [5] the draws frame 1 recorded,
 // [6] the targets the first 8 declares answered at 0 or more, [7] the
-// shaders the first 16 did.
+// shaders the first 32 did.
 const STATE = new Float64Array(8)
 // [0] what runApp answered.
 const STATUS = new Int32Array(1)
 
-/** Declares the game's 8 targets and 16 shaders, then one past each cap. */
+/** Declares the game's 8 targets and 32 shaders, then one past each cap. */
 export const setup = (): void => {
   for (let i: i32 = 0; i < TARGETS; i++) {
     const id = gfxTargetScaled(1, GFX_FORMAT_SCENE)

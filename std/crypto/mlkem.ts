@@ -48,6 +48,7 @@
  * Written from FIPS 203, not ported from another implementation.
  */
 
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 import { Shake128, sha3_256, sha3_512, shake256 } from "nish/crypto/sha3"
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
 
@@ -573,8 +574,12 @@ const mlkemEncapsulationKeyExposed = (seed: u8[]): u8[] | null => {
  * @returns The encapsulation key, 1184 bytes, or `null` for a seed that is
  *   not 64 bytes.
  */
-export const mlkem768EncapsulationKey = (seed: Secret<u8[]>): u8[] | null =>
-  expose(seed, mlkemEncapsulationKeyExposed)
+export const mlkem768EncapsulationKey = (seed: Secret<u8[]>): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const ek: u8[] | null = expose(seed, mlkemEncapsulationKeyExposed)
+  ditLeave(entered)
+  return ek
+}
 
 /**
  * ML-KEM-768 key generation's decapsulation key (FIPS 203 Algorithm 16): the
@@ -587,7 +592,9 @@ export const mlkem768EncapsulationKey = (seed: Secret<u8[]>): u8[] | null =>
  *   64 bytes.
  */
 export const mlkem768DecapsulationKey = (seed: Secret<u8[]>): Secret<u8[]> | null => {
+  const entered: boolean = ditEnter()
   const dk: u8[] | null = expose(seed, mlkemKeyGen)
+  ditLeave(entered)
   if (dk === null) {
     return null
   }
@@ -658,8 +665,12 @@ const mlkemEncapsSharedSecretExposed = (m: u8[], ek: u8[]): u8[] | null => {
  * @returns The ciphertext, 1088 bytes, or `null` for an `ek` that is not 1184
  *   bytes or fails the modulus check, or an `m` that is not 32 bytes.
  */
-export const mlkem768EncapsCiphertext = (ek: u8[], m: Secret<u8[]>): u8[] | null =>
-  exposeWith(m, ek, mlkemEncapsCiphertextExposed)
+export const mlkem768EncapsCiphertext = (ek: u8[], m: Secret<u8[]>): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const ct: u8[] | null = exposeWith(m, ek, mlkemEncapsCiphertextExposed)
+  ditLeave(entered)
+  return ct
+}
 
 /**
  * ML-KEM-768 encapsulation's shared secret (FIPS 203 Algorithm 17): K of
@@ -672,7 +683,9 @@ export const mlkem768EncapsCiphertext = (ek: u8[], m: Secret<u8[]>): u8[] | null
  *   bytes or fails the modulus check, or an `m` that is not 32 bytes.
  */
 export const mlkem768EncapsSharedSecret = (ek: u8[], m: Secret<u8[]>): Secret<u8[]> | null => {
+  const entered: boolean = ditEnter()
   const key: u8[] | null = exposeWith(m, ek, mlkemEncapsSharedSecretExposed)
+  ditLeave(entered)
   if (key === null) {
     return null
   }
@@ -735,6 +748,14 @@ const mlkemEncapsIntoHeld = (key: u8[], io: u8[]): u8[] | null => {
  *   that is not 32 bytes, or a `ct` that is not 1088 bytes.
  */
 export const mlkem768EncapsInto = (ek: u8[], m: Secret<u8[]>, ct: u8[], key: Secret<u8[]>): boolean => {
+  const entered: boolean = ditEnter()
+  const out: boolean = encapsIntoBody(ek, m, ct, key)
+  ditLeave(entered)
+  return out
+}
+
+/** `mlkem768EncapsInto`, for it to run with data-independent timing on. */
+const encapsIntoBody = (ek: u8[], m: Secret<u8[]>, ct: u8[], key: Secret<u8[]>): boolean => {
   const m32: u8[] = expose(m, mlkemHeldCopy)
   if (
     toI32(ek.length) !== MLKEM768_EK_SIZE ||
@@ -844,7 +865,9 @@ const mlkemDecapsExposed = (dk: u8[], ct: u8[]): u8[] | null => {
  *   bytes or fails the hash check, or a `ct` that is not 1088 bytes.
  */
 export const mlkem768Decaps = (dk: Secret<u8[]>, ct: u8[]): Secret<u8[]> | null => {
+  const entered: boolean = ditEnter()
   const key: u8[] | null = exposeWith(dk, ct, mlkemDecapsExposed)
+  ditLeave(entered)
   if (key === null) {
     return null
   }

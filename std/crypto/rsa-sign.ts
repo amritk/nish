@@ -64,8 +64,10 @@
  * over every nibble of its limbs, leading zeros included: four Montgomery
  * squarings, a read of the whole 16-entry table that keeps one entry under an
  * `ctEq` mask, and one Montgomery multiplication, for every nibble. The
- * Montgomery multiplication (CIOS, as in `nish/crypto/rsa`) ends in a
- * subtraction whose result is kept or dropped by `ctSelect`, never a branch.
+ * Montgomery multiplication (CIOS, as in `nish/crypto/rsa`, or by columns of
+ * 64-bit digits where `mulHighIsNative()`) carries by shifts, never a compare,
+ * and ends in a subtraction whose result is kept or dropped by `ctSelect`,
+ * never a branch.
  * Recombining the halves (Garner's `h = (s1 - s2) qInv mod p`, then
  * `s = s2 + q h`) is masked arithmetic of the same fixed shape. So the
  * sequence of operations and the addresses read depend on the modulus's
@@ -96,6 +98,7 @@
  */
 
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
+import { ditEnter, ditLeave } from "nish/crypto/ct"
 import { hmacCopySha256 } from "nish/crypto/hmac"
 import { Sha256 } from "nish/crypto/sha256"
 
@@ -309,6 +312,14 @@ const rsaSignPlace = (out: u8[], at: i32, width: i32, der: u8[], span: RsaSignSp
  * @returns The key as a fresh `Secret` the caller wipes, or `null`.
  */
 export const rsaParsePrivateKey = (der: u8[], start: i32, end: i32): Secret<u8[]> | null => {
+  const entered: boolean = ditEnter()
+  const out: Secret<u8[]> | null = parsePrivateKeyBody(der, start, end)
+  ditLeave(entered)
+  return out
+}
+
+/** `rsaParsePrivateKey`, for it to run with data-independent timing on. */
+const parsePrivateKeyBody = (der: u8[], start: i32, end: i32): Secret<u8[]> | null => {
   const seq: RsaSignSpan | null = rsaSignDer(der, start, end, 0x30)
   if (seq === null || seq.end !== end || end > 4096) {
     return null
@@ -405,7 +416,12 @@ export const rsaParsePrivateKey = (der: u8[], start: i32, end: i32): Secret<u8[]
  * @param priv The key.
  * @returns The modulus's bit length, which is public.
  */
-export const rsaPrivateKeyBits = (priv: Secret<u8[]>): i32 => expose(priv, rsaSignKeyBits)
+export const rsaPrivateKeyBits = (priv: Secret<u8[]>): i32 => {
+  const entered: boolean = ditEnter()
+  const bits: i32 = expose(priv, rsaSignKeyBits)
+  ditLeave(entered)
+  return bits
+}
 
 /**
  * The modulus of a key from `rsaParsePrivateKey`, as `k` big-endian bytes, to
@@ -415,7 +431,12 @@ export const rsaPrivateKeyBits = (priv: Secret<u8[]>): i32 => expose(priv, rsaSi
  * @param priv The key.
  * @returns A fresh copy of the modulus, which is public.
  */
-export const rsaPrivateKeyModulus = (priv: Secret<u8[]>): u8[] => expose(priv, rsaSignKeyModulus)
+export const rsaPrivateKeyModulus = (priv: Secret<u8[]>): u8[] => {
+  const entered: boolean = ditEnter()
+  const n: u8[] = expose(priv, rsaSignKeyModulus)
+  ditLeave(entered)
+  return n
+}
 
 /**
  * The public exponent of a key from `rsaParsePrivateKey`, as `k` big-endian
@@ -424,7 +445,12 @@ export const rsaPrivateKeyModulus = (priv: Secret<u8[]>): u8[] => expose(priv, r
  * @param priv The key.
  * @returns A fresh copy of the public exponent.
  */
-export const rsaPrivateKeyExponent = (priv: Secret<u8[]>): u8[] => expose(priv, rsaSignKeyExponent)
+export const rsaPrivateKeyExponent = (priv: Secret<u8[]>): u8[] => {
+  const entered: boolean = ditEnter()
+  const e: u8[] = expose(priv, rsaSignKeyExponent)
+  ditLeave(entered)
+  return e
+}
 
 /**
  * RSASP1 (RFC 8017 §5.2.1) alone: `m^d mod n` for the `k`-byte big-endian
@@ -439,7 +465,12 @@ export const rsaPrivateKeyExponent = (priv: Secret<u8[]>): u8[] => expose(priv, 
  * @param m The message representative, `k` bytes.
  * @returns The signature representative, `k` bytes, or `null`.
  */
-export const rsaSignRaw = (priv: Secret<u8[]>, m: u8[]): u8[] | null => exposeWith(priv, m, rsaSignPrivateOp)
+export const rsaSignRaw = (priv: Secret<u8[]>, m: u8[]): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const signature: u8[] | null = exposeWith(priv, m, rsaSignPrivateOp)
+  ditLeave(entered)
+  return signature
+}
 
 /**
  * The hashers `rsaSignPssSha256SaltedInto` hashes with, made once and reused, so a
@@ -475,6 +506,14 @@ export class RsaSignScratch {
    *   for the digest.
    */
   hashInto(data: u8[], off: i32, len: i32, counter: i32, out: u8[], at: i32): boolean {
+    const entered: boolean = ditEnter()
+    const written: boolean = this.hashBody(data, off, len, counter, out, at)
+    ditLeave(entered)
+    return written
+  }
+
+  /** `hashInto`, for it to run with data-independent timing on. */
+  private hashBody(data: u8[], off: i32, len: i32, counter: i32, out: u8[], at: i32): boolean {
     hmacCopySha256(this.fresh, this.work)
     if (!this.work.update(data, off, len)) {
       return false
@@ -501,6 +540,7 @@ export class RsaSignScratch {
     if (toI32(mHash.length) !== 32 || toI32(salt.length) !== 32) {
       return false
     }
+    const entered: boolean = ditEnter()
     const label: u8[] = [
       110, 105, 115, 104, 32, 114, 115, 97, 45, 112, 115, 115, 45, 115, 104, 97, 50, 53, 54, 32, 115, 97, 108,
       116,
@@ -515,6 +555,7 @@ export class RsaSignScratch {
     wipe(this.work.schedule)
     this.work.fill = 0
     this.work.total = 0
+    ditLeave(entered)
     return ok
   }
 }
@@ -534,6 +575,14 @@ export class RsaSignScratch {
  * @returns The `k`-byte signature, or `null`.
  */
 export const rsaSignPssSha256Salted = (priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const out: u8[] | null = signSaltedBody(priv, msg, salt)
+  ditLeave(entered)
+  return out
+}
+
+/** `rsaSignPssSha256Salted`, for it to run with data-independent timing on. */
+const signSaltedBody = (priv: Secret<u8[]>, msg: u8[], salt: u8[]): u8[] | null => {
   const em: u8[] | null = rsaSignPssEncode(
     new RsaSignScratch(),
     msg,
@@ -568,6 +617,23 @@ export const rsaSignPssSha256Salted = (priv: Secret<u8[]>, msg: u8[], salt: u8[]
  * @returns Whether a signature was written.
  */
 export const rsaSignPssSha256SaltedInto = (
+  sc: RsaSignScratch,
+  priv: Secret<u8[]>,
+  msg: u8[],
+  off: i32,
+  len: i32,
+  salt: u8[],
+  out: u8[],
+  at: i32
+): boolean => {
+  const entered: boolean = ditEnter()
+  const written: boolean = signSaltedIntoBody(sc, priv, msg, off, len, salt, out, at)
+  ditLeave(entered)
+  return written
+}
+
+/** `rsaSignPssSha256SaltedInto`, for it to run with data-independent timing on. */
+const signSaltedIntoBody = (
   sc: RsaSignScratch,
   priv: Secret<u8[]>,
   msg: u8[],
@@ -616,6 +682,14 @@ export const rsaSignPssSha256SaltedInto = (
  * @returns The `k`-byte signature, or `null`.
  */
 export const rsaSignPssSha256 = (priv: Secret<u8[]>, msg: u8[]): u8[] | null => {
+  const entered: boolean = ditEnter()
+  const out: u8[] | null = signPssBody(priv, msg)
+  ditLeave(entered)
+  return out
+}
+
+/** `rsaSignPssSha256`, for it to run with data-independent timing on. */
+const signPssBody = (priv: Secret<u8[]>, msg: u8[]): u8[] | null => {
   const sc: RsaSignScratch = new RsaSignScratch()
   const mHash: u8[] = new Array<u8>(32)
   if (!sc.hashInto(msg, toI32(0), toI32(msg.length), toI32(-1), mHash, toI32(0))) {
@@ -648,6 +722,22 @@ export const rsaSignPssSha256 = (priv: Secret<u8[]>, msg: u8[]): u8[] | null => 
  * @returns Whether a signature was written.
  */
 export const rsaSignPssSha256Into = (
+  sc: RsaSignScratch,
+  priv: Secret<u8[]>,
+  msg: u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+  at: i32
+): boolean => {
+  const entered: boolean = ditEnter()
+  const written: boolean = signPssIntoBody(sc, priv, msg, off, len, out, at)
+  ditLeave(entered)
+  return written
+}
+
+/** `rsaSignPssSha256Into`, for it to run with data-independent timing on. */
+const signPssIntoBody = (
   sc: RsaSignScratch,
   priv: Secret<u8[]>,
   msg: u8[],
@@ -957,9 +1047,262 @@ const rsaSignReduce = (out: u32[], t: u32[], top: u32, n: u32[], count: i32): vo
 }
 
 /**
+ * `-n^-1 mod 2^64` from `n0`, the low 64 bits of `n`, and `rsaSignMontInverse`'s
+ * answer modulo 2^32: one more step of Newton's iteration.
+ */
+const montInverse64 = (n0: u64, n0inv: u32): u64 => {
+  const x: u64 = toU64(n0inv)
+  return x * (n0 * x + 2)
+}
+
+/**
+ * The carry out of a column of 64-bit terms, from the wrapped sum of the terms
+ * and the sum of their high halves: the low halves sum to `sum - (highs << 32)`,
+ * which is exact below 2^32 terms. No sum is compared with a term.
+ */
+const columnCarry = (sum: u64, highs: u64): u64 => {
+  const high: u64 = highs + ((sum - (highs << 32)) >> 32)
+  return high >> 32
+}
+
+/**
+ * `rsaSignMontMul` for an even `count`, over 64-bit digits, each a pair of
+ * limbs: a quarter of the products, for a target where `mulHigh` is one
+ * instruction. R is the same, so the answer is too, bit for bit.
+ *
+ * It sums by columns, lowest first. A column adds the low half of each product
+ * into `lo` and its high half into `hi`, the next column's `lo`, both wrapping,
+ * and the top 32 bits of each half into `loTop` and `hiTop`, from which
+ * `columnCarry` takes the column's carry. `t` holds the reduction's
+ * multipliers, then the answer over the ones no later column reads. Each
+ * `& 63` changes no index: it is there for the prover.
+ */
+const montMul64 = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void => {
+  if (
+    toI32(out.length) < 128 ||
+    toI32(b.length) < 128 ||
+    count > 128 ||
+    count < 2 ||
+    toI32(t.length) < 130 ||
+    toI32(a.length) < 128 ||
+    toI32(n.length) < 128
+  ) {
+    return
+  }
+  const digits: i64 = toI64(count >> 1)
+  const n0: u64 = toU64(n[0]) | (toU64(n[1]) << 32)
+  const inv: u64 = montInverse64(n0, n0inv)
+  let lo: u64 = 0
+  let loTop: u64 = 0
+  for (let k: i64 = 0; k < digits; k++) {
+    let hi: u64 = 0
+    let hiTop: u64 = 0
+    for (let i: i64 = 0; i <= k; i++) {
+      const j: i64 = (k - i) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const y: u64 = toU64(b[2 * j]) | (toU64(b[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    for (let i: i64 = 0; i < k; i++) {
+      const j: i64 = (k - i) & 63
+      const x: u64 = toU64(t[2 * i]) | (toU64(t[2 * i + 1]) << 32)
+      const y: u64 = toU64(n[2 * j]) | (toU64(n[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    const m: u64 = lo * inv
+    t[2 * k] = toU32(m)
+    t[2 * k + 1] = toU32(m >> 32)
+    const q: u64 = m * n0
+    const high: u64 = mulHigh(m, n0)
+    lo += q
+    loTop += q >> 32
+    hi += high
+    hiTop += high >> 32
+    const carry: u64 = columnCarry(lo, loTop)
+    lo = hi + carry
+    loTop = hiTop
+  }
+  for (let k: i64 = 0; k < digits; k++) {
+    let hi: u64 = 0
+    let hiTop: u64 = 0
+    for (let i: i64 = k + 1; i < digits; i++) {
+      const j: i64 = (digits + k - i) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const y: u64 = toU64(b[2 * j]) | (toU64(b[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    for (let i: i64 = k + 1; i < digits; i++) {
+      const j: i64 = (digits + k - i) & 63
+      const x: u64 = toU64(t[2 * i]) | (toU64(t[2 * i + 1]) << 32)
+      const y: u64 = toU64(n[2 * j]) | (toU64(n[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    t[2 * k] = toU32(lo)
+    t[2 * k + 1] = toU32(lo >> 32)
+    const carry: u64 = columnCarry(lo, loTop)
+    lo = hi + carry
+    loTop = hiTop
+  }
+  rsaSignReduce(out, t, toU32(lo), n, count)
+}
+
+/**
+ * `montMul64(out, a, a, …)` in about three quarters of the products: a
+ * column sums each product of two different digits once and doubles the sums,
+ * then adds the digit it squares, if it has one.
+ */
+const montSqr64 = (out: u32[], a: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void => {
+  if (
+    toI32(out.length) < 128 ||
+    count > 128 ||
+    count < 2 ||
+    toI32(t.length) < 130 ||
+    toI32(a.length) < 128 ||
+    toI32(n.length) < 128
+  ) {
+    return
+  }
+  const digits: i64 = toI64(count >> 1)
+  const n0: u64 = toU64(n[0]) | (toU64(n[1]) << 32)
+  const inv: u64 = montInverse64(n0, n0inv)
+  let lo: u64 = 0
+  let loTop: u64 = 0
+  for (let k: i64 = 0; k < digits; k++) {
+    let hi: u64 = 0
+    let hiTop: u64 = 0
+    let crossLo: u64 = 0
+    let crossLoTop: u64 = 0
+    let crossHi: u64 = 0
+    let crossHiTop: u64 = 0
+    const pairs: i64 = (k + 1) >> 1
+    for (let i: i64 = 0; i < pairs; i++) {
+      const j: i64 = (k - i) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const y: u64 = toU64(a[2 * j]) | (toU64(a[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      crossLo += p
+      crossLoTop += p >> 32
+      crossHi += high
+      crossHiTop += high >> 32
+    }
+    lo += crossLo << 1
+    loTop += crossLoTop << 1
+    hi += crossHi << 1
+    hiTop += crossHiTop << 1
+    if ((k & 1) === 0) {
+      const i: i64 = (k >> 1) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const p: u64 = x * x
+      const high: u64 = mulHigh(x, x)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    for (let i: i64 = 0; i < k; i++) {
+      const j: i64 = (k - i) & 63
+      const x: u64 = toU64(t[2 * i]) | (toU64(t[2 * i + 1]) << 32)
+      const y: u64 = toU64(n[2 * j]) | (toU64(n[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    const m: u64 = lo * inv
+    t[2 * k] = toU32(m)
+    t[2 * k + 1] = toU32(m >> 32)
+    const q: u64 = m * n0
+    const high: u64 = mulHigh(m, n0)
+    lo += q
+    loTop += q >> 32
+    hi += high
+    hiTop += high >> 32
+    const carry: u64 = columnCarry(lo, loTop)
+    lo = hi + carry
+    loTop = hiTop
+  }
+  for (let k: i64 = 0; k < digits; k++) {
+    let hi: u64 = 0
+    let hiTop: u64 = 0
+    let crossLo: u64 = 0
+    let crossLoTop: u64 = 0
+    let crossHi: u64 = 0
+    let crossHiTop: u64 = 0
+    const pairs: i64 = (digits + k + 1) >> 1
+    for (let i: i64 = k + 1; i < pairs; i++) {
+      const j: i64 = (digits + k - i) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const y: u64 = toU64(a[2 * j]) | (toU64(a[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      crossLo += p
+      crossLoTop += p >> 32
+      crossHi += high
+      crossHiTop += high >> 32
+    }
+    lo += crossLo << 1
+    loTop += crossLoTop << 1
+    hi += crossHi << 1
+    hiTop += crossHiTop << 1
+    if ((k & 1) === (digits & 1)) {
+      const i: i64 = ((digits + k) >> 1) & 63
+      const x: u64 = toU64(a[2 * i]) | (toU64(a[2 * i + 1]) << 32)
+      const p: u64 = x * x
+      const high: u64 = mulHigh(x, x)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    for (let i: i64 = k + 1; i < digits; i++) {
+      const j: i64 = (digits + k - i) & 63
+      const x: u64 = toU64(t[2 * i]) | (toU64(t[2 * i + 1]) << 32)
+      const y: u64 = toU64(n[2 * j]) | (toU64(n[2 * j + 1]) << 32)
+      const p: u64 = x * y
+      const high: u64 = mulHigh(x, y)
+      lo += p
+      loTop += p >> 32
+      hi += high
+      hiTop += high >> 32
+    }
+    t[2 * k] = toU32(lo)
+    t[2 * k + 1] = toU32(lo >> 32)
+    const carry: u64 = columnCarry(lo, loTop)
+    lo = hi + carry
+    loTop = hiTop
+  }
+  rsaSignReduce(out, t, toU32(lo), n, count)
+}
+
+/**
  * `out = a b R^-1 mod n`, R = 2^(32 count), for `a` and `b` below `n`: CIOS,
  * with `t` as scratch and the final subtraction by mask. `out` may be `a` or
- * `b`. Every sum is at most (2^32 - 1) + (2^32 - 1)^2 + (2^32 - 1) = 2^64 - 1.
+ * `b`. `montMul64` does the work where it can: a build constant and the
+ * public `count` choose. Here every sum is at most
+ * (2^32 - 1) + (2^32 - 1)^2 + (2^32 - 1) = 2^64 - 1.
  */
 const rsaSignMontMul = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void => {
   if (
@@ -971,6 +1314,10 @@ const rsaSignMontMul = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t:
     toI32(a.length) < 128 ||
     toI32(n.length) < 128
   ) {
+    return
+  }
+  if (mulHighIsNative() && (count & 1) === 0) {
+    montMul64(out, a, b, n, n0inv, t, count)
     return
   }
   for (let i: i32 = 0; i < count; i++) {
@@ -1001,6 +1348,15 @@ const rsaSignMontMul = (out: u32[], a: u32[], b: u32[], n: u32[], n0inv: u32, t:
   rsaSignReduce(out, t, t[count], n, count)
 }
 
+/** `rsaSignMontMul(out, a, a, …)`, by `montSqr64` where that is the faster. */
+const montSqr = (out: u32[], a: u32[], n: u32[], n0inv: u32, t: u32[], count: i32): void => {
+  if (mulHighIsNative() && (count & 1) === 0) {
+    montSqr64(out, a, n, n0inv, t, count)
+    return
+  }
+  rsaSignMontMul(out, a, a, n, n0inv, t, count)
+}
+
 /**
  * One step of the fixed window: `acc = acc^16 table[nibble] R^-1 mod n`. Four
  * squarings, then every entry of the 16-entry `table` (entry `j` at `j count`)
@@ -1021,7 +1377,7 @@ const rsaSignWindowStep = (
     return
   }
   for (let s: i32 = 0; s < 4; s++) {
-    rsaSignMontMul(acc, acc, acc, n, n0inv, t, count)
+    montSqr(acc, acc, n, n0inv, t, count)
   }
   for (let l: i32 = 0; l < count; l++) {
     sel[l] = 0
@@ -1187,7 +1543,7 @@ const rsaSignPrecompute = (key: u8[]): void => {
   for (let half: i32 = 0; half < 2; half++) {
     rsaSignLimbs(x, key, 3 * k + half * w, w, c)
     rsaSignR2(r2, x, t, c)
-    rsaSignMontMul(r3, r2, r2, x, rsaSignMontInverse(x[0]), t, c)
+    montSqr(r3, r2, x, rsaSignMontInverse(x[0]), t, c)
     rsaSignStore(key, 3 * k + (2 * half + 5) * w, w, r2)
     rsaSignStore(key, 3 * k + (2 * half + 6) * w, w, r3)
   }
@@ -1389,7 +1745,7 @@ const rsaSignOpens = (
   for (let bit: i32 = 32 * count - 1; bit >= 0; bit--) {
     const set: u32 = (el[toI32(bit / 32)] >> toU32(bit & 31)) & 1
     if (started) {
-      rsaSignMontMul(entry, entry, entry, n, n0inv, t, count)
+      montSqr(entry, entry, n, n0inv, t, count)
       if (set === 1) {
         rsaSignMontMul(entry, entry, mm, n, n0inv, t, count)
       }

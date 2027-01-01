@@ -52,12 +52,14 @@
  * INITIAL_WINDOW_SIZE past 2^31 − 1 is FLOW_CONTROL_ERROR.
  *
  * **The writers** answer the offset after the frame, or -1 when it would not
- * fit in the buffer, which is then unchanged; a window outside its source
- * buffer, a stream identifier outside 0 to 2^31 − 1 and padding past 255 are
- * the program's mistakes and panic. The writers of a frame type write none
- * the reader refuses, so a program cannot send what its peer must close for,
- * save a payload past the peer's SETTINGS_MAX_FRAME_SIZE, which they cannot
- * know: they stop at 2^24 − 1. `http2WriteHeader` checks no type's rules.
+ * fit in the buffer, which is then unchanged. The program's own mistakes are
+ * answered the same way, never with a panic: a window outside its source
+ * buffer, a stream identifier outside 0 to 2^31 − 1, padding past 255, and
+ * every other argument a writer's comment gives a range. The writers of a
+ * frame type write none the reader refuses, so a program cannot send what its
+ * peer must close for, save a payload past the peer's
+ * SETTINGS_MAX_FRAME_SIZE, which they cannot know: they stop at 2^24 − 1.
+ * `http2WriteHeader` checks no type's rules.
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
@@ -156,7 +158,7 @@ export const H2_MAX_WINDOW: i32 = 2147483647
 
 /** SETTINGS_MAX_FRAME_SIZE's initial value, which is also its least: 2^14 bytes (§6.5.2). */
 export const H2_DEFAULT_MAX_FRAME: i32 = 16384
-/** SETTINGS_MAX_FRAME_SIZE's greatest value, 2^24 − 1 bytes; a writer panics past it (§6.5.2). */
+/** SETTINGS_MAX_FRAME_SIZE's greatest value, 2^24 − 1 bytes; a writer answers -1 past it (§6.5.2). */
 export const H2_MAX_FRAME_LIMIT: i32 = 16777215
 
 /** The size of one setting: a 16-bit identifier and a 32-bit value. */
@@ -244,19 +246,16 @@ export class Http2Frame {
   }
 }
 
-/** Panics unless `[off, off + len)` lies inside `buf`: a window outside it is the program's mistake. */
-const http2FrameCheckWindow = (what: string, buf: u8[], off: i32, len: i64): void => {
-  if (off < 0 || len < toI64(0) || len > toI64(buf.length) - toI64(off)) {
-    panic(`${what}: the window [${off}, ${off} + ${len}) is outside a buffer of ${buf.length} bytes`)
-  }
-}
-
-/** Panics unless `id` is a stream identifier, 0 to 2^31 − 1. */
-const http2FrameCheckStream = (what: string, id: i32): void => {
-  if (id < 0) {
-    panic(`${what}: a stream identifier of ${id}`)
-  }
-}
+/**
+ * Whether `[off, off + len)` lies inside `buf`; a writer asks before it writes, so a refusal changes nothing.
+ *
+ * @param buf the bytes the window is over
+ * @param off where the window starts; any number, a negative one answers false
+ * @param len how many bytes it covers; any number, a negative one answers false
+ * @returns true when every byte of the window is inside `buf`
+ */
+export const http2FrameHolds = (buf: u8[], off: i32, len: i64): boolean =>
+  off >= 0 && len >= toI64(0) && len <= toI64(toI32(buf.length)) - toI64(off)
 
 /**
  * The big-endian 32-bit value at `buf[at]`, or -1 when the four bytes are not
@@ -282,11 +281,15 @@ const http2FrameU31 = (buf: u8[], at: i32): i32 => {
 }
 
 /**
- * Writes `value`'s low 32 bits big-endian at `out[at]` and answers true, or
- * answers false and writes nothing when the four bytes are not all inside
- * `out`; every caller has checked they are.
+ * Writes `value`'s low 32 bits big-endian at `out[at]`: the 32-bit field of a
+ * SETTINGS, RST_STREAM, GOAWAY or WINDOW_UPDATE payload. It cannot panic.
+ *
+ * @param out The buffer the four bytes are written into.
+ * @param at Where the first byte goes in `out`.
+ * @param value The value; only its low 32 bits are written.
+ * @returns True when the bytes were written; false, with `out` unchanged, when the four are not all inside `out`.
  */
-const http2FramePut32 = (out: u8[], at: i32, value: i64): boolean => {
+export const http2TryPut32 = (out: u8[], at: i32, value: i64): boolean => {
   // `at` is below `length - 3`, so `at + 3` is inside `out` and cannot wrap.
   if (at < 0 || at >= toI32(out.length) - 3) {
     return false
@@ -317,15 +320,19 @@ const http2FrameAdd = (a: i32, b: i32): i32 => toI32(toI64(a) + toI64(b))
  *   when the header is not all there.
  * @param buf The bytes received, read and not kept.
  * @param off Where the header starts in `buf`.
- * @param len How many bytes from `off` have arrived; `[off, off + len)` outside `buf` panics.
- * @returns True when nine bytes were there and the header was read; false when fewer were, with `frame`
- *   untouched, so the reader waits for more.
+ * @param len How many bytes from `off` have arrived; `[off, off + len)` must lie inside `buf`.
+ * @returns True when nine bytes were there and the header was read; false, with `frame` untouched, when
+ *   fewer were, so the reader waits for more, or when the window is not inside `buf`.
  */
 export const http2ReadHeader = (frame: Http2Frame, buf: u8[], off: i32, len: i32): boolean => {
-  http2FrameCheckWindow("http2ReadHeader", buf, off, toI64(len))
-  // The window is inside `buf`, so with nine bytes in it `off` is below
-  // `length - 8`: every byte read is inside `buf` and `off + 9` cannot wrap.
-  if (len < H2_FRAME_HEADER_SIZE || off < 0 || off >= toI32(buf.length) - 8) {
+  // With `off` below `length - 8`, every byte read is inside `buf` and
+  // `off + 9` cannot wrap.
+  if (
+    len < H2_FRAME_HEADER_SIZE ||
+    off < 0 ||
+    off >= toI32(buf.length) - 8 ||
+    toI64(len) > toI64(toI32(buf.length)) - toI64(off)
+  ) {
     return false
   }
   frame.length = (toI32(buf[off]) << 16) | (toI32(buf[off + 1]) << 8) | toI32(buf[off + 2])
@@ -339,6 +346,18 @@ export const http2ReadHeader = (frame: Http2Frame, buf: u8[], off: i32, len: i32
   frame.payload = off + H2_FRAME_HEADER_SIZE
   return true
 }
+
+/**
+ * The same as `http2ReadHeader`, which cannot panic either.
+ *
+ * @param frame The frame the header's fields are written into; left as it was on false.
+ * @param buf The bytes received, read and not kept.
+ * @param off Where the header starts in `buf`.
+ * @param len How many bytes from `off` have arrived; `[off, off + len)` must lie inside `buf`.
+ * @returns What `http2ReadHeader` answers.
+ */
+export const http2TryReadHeader = (frame: Http2Frame, buf: u8[], off: i32, len: i32): boolean =>
+  http2ReadHeader(frame, buf, off, len)
 
 /**
  * Takes the Pad Length field off the front of a padded frame's payload, when
@@ -413,19 +432,23 @@ const http2FramePriority = (frame: Http2Frame, buf: u8[], at: i32): i32 => {
  * @param frame The frame `http2ReadHeader` filled from the same `buf` and `off`; its content window,
  *   padding, priority fields, `streamError` and the parsed type's own fields are set.
  * @param buf The bytes received; the content window points into it, so it must stay as it is while the
- *   content is read. `[off, off + 9 + frame.length)` outside `buf` panics.
+ *   content is read.
  * @param off Where the frame's header starts in `buf`.
  * @param maxFrameSize This side's SETTINGS_MAX_FRAME_SIZE in bytes; a longer payload is refused.
  * @returns 0 (`H2_NO_ERROR`) when the frame is accepted, `streamError` then holding 0 or the stream error
  *   to reset with (`H2_FRAME_SIZE_ERROR` or `H2_PROTOCOL_ERROR`); otherwise the connection error to close
- *   with, `H2_FRAME_SIZE_ERROR` or `H2_PROTOCOL_ERROR`.
+ *   with, `H2_FRAME_SIZE_ERROR` or `H2_PROTOCOL_ERROR`. A frame that is not all inside `buf`, at
+ *   `[off, off + 9 + frame.length)`, is `H2_FRAME_SIZE_ERROR` with `frame` unchanged.
  */
 export const http2ParseFrame = (frame: Http2Frame, buf: u8[], off: i32, maxFrameSize: i32): i32 => {
-  http2FrameCheckWindow("http2ParseFrame", buf, off, toI64(H2_FRAME_HEADER_SIZE) + toI64(frame.length))
-  // The window holds the nine header bytes unless `frame.length` is negative,
-  // which no header `http2ReadHeader` read can give; with `off` below
-  // `length - 8`, `off + 9` cannot wrap.
-  if (frame.length < 0 || off < 0 || off >= toI32(buf.length) - 8) {
+  // With `off` below `length - 8`, `off + 9` cannot wrap; the sum is widened
+  // so it cannot either.
+  if (
+    frame.length < 0 ||
+    off < 0 ||
+    off >= toI32(buf.length) - 8 ||
+    toI64(off) + toI64(H2_FRAME_HEADER_SIZE) + toI64(frame.length) > toI64(buf.length)
+  ) {
     return H2_FRAME_SIZE_ERROR
   }
   frame.payload = off + H2_FRAME_HEADER_SIZE
@@ -540,6 +563,18 @@ export const http2ParseFrame = (frame: Http2Frame, buf: u8[], off: i32, maxFrame
 }
 
 /**
+ * The same as `http2ParseFrame`, which cannot panic either.
+ *
+ * @param frame The frame `http2ReadHeader` filled from the same `buf` and `off`.
+ * @param buf The bytes received; the content window points into it.
+ * @param off Where the frame's header starts in `buf`.
+ * @param maxFrameSize This side's SETTINGS_MAX_FRAME_SIZE in bytes; a longer payload is refused.
+ * @returns What `http2ParseFrame` answers.
+ */
+export const http2TryParseFrame = (frame: Http2Frame, buf: u8[], off: i32, maxFrameSize: i32): i32 =>
+  http2ParseFrame(frame, buf, off, maxFrameSize)
+
+/**
  * How many settings a SETTINGS frame `http2ParseFrame` accepted carries.
  *
  * @param frame The SETTINGS frame just parsed.
@@ -558,7 +593,7 @@ const http2SettingAt = (frame: Http2Frame, buf: u8[], k: i32): i32 => {
   }
   // `k` is below the count, so the widened product and sum cannot wrap.
   const at: i64 = toI64(frame.payload) + toI64(k) * toI64(H2_SETTING_SIZE)
-  if (at < toI64(0) || at > toI64(buf.length) - toI64(H2_SETTING_SIZE)) {
+  if (at < toI64(0) || at > toI64(toI32(buf.length)) - toI64(H2_SETTING_SIZE)) {
     return -1
   }
   return toI32(at)
@@ -630,13 +665,13 @@ export const http2SettingError = (id: i32, value: i64): i32 => {
  * not both fit. It checks no type's rules: the payload is the caller's to write.
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param length The payload's length in bytes, 0 to 2^24 − 1; outside that panics.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param length The payload's length in bytes, 0 to 2^24 − 1.
  * @param type The frame type byte, an `H2_FRAME_*` or another 0 to 255; only its low 8 bits are written.
  * @param flags The flags byte, unchecked; only its low 8 bits are written.
- * @param streamId The stream identifier, 0 for the connection, to 2^31 − 1; a negative one panics.
- * @returns `at + 9`, where the payload goes, or -1 when `out` has no room for the header and `length`
- *   bytes after it, `out` then unchanged.
+ * @param streamId The stream identifier, 0 for the connection, to 2^31 − 1.
+ * @returns `at + 9`, where the payload goes, or -1, with `out` unchanged, when `out` has no room for the
+ *   header and `length` bytes after it, or when `at`, `length` or `streamId` is out of its range.
  */
 export const http2WriteHeader = (
   out: u8[],
@@ -646,13 +681,13 @@ export const http2WriteHeader = (
   flags: i32,
   streamId: i32
 ): i32 => {
-  http2FrameCheckStream("http2WriteHeader", streamId)
-  if (at < 0 || length < 0 || length > H2_MAX_FRAME_LIMIT) {
-    panic(`http2WriteHeader: a frame of ${length} bytes at ${at}`)
-  }
   // With room for the header, `at` is below `length - 8`: the nine bytes are
   // inside `out` and `at + 9` cannot wrap.
   if (
+    at < 0 ||
+    length < 0 ||
+    length > H2_MAX_FRAME_LIMIT ||
+    streamId < 0 ||
     toI64(at) + toI64(H2_FRAME_HEADER_SIZE) + toI64(length) > toI64(out.length) ||
     at >= toI32(out.length) - 8
   ) {
@@ -671,10 +706,30 @@ export const http2WriteHeader = (
 }
 
 /**
+ * The same as `http2WriteHeader`, which cannot panic either.
+ *
+ * @param out The buffer the frame is written into.
+ * @param at Where the frame starts in `out`.
+ * @param length The payload's length in bytes, 0 to 2^24 − 1.
+ * @param type The frame type byte; only its low 8 bits are written.
+ * @param flags The flags byte, unchecked; only its low 8 bits are written.
+ * @param streamId The stream identifier, 0 for the connection, to 2^31 − 1.
+ * @returns What `http2WriteHeader` answers.
+ */
+export const http2TryWriteHeader = (
+  out: u8[],
+  at: i32,
+  length: i32,
+  type: i32,
+  flags: i32,
+  streamId: i32
+): i32 => http2WriteHeader(out, at, length, type, flags, streamId)
+
+/**
  * The shared shape of DATA, HEADERS, PUSH_PROMISE and CONTINUATION: the
  * header, the Pad Length when `pad` is 0 to 255 (-1 for none), `fixed` bytes
  * the caller fills just before the content, the content and
- * the padding. Answers the offset after the frame, or -1.
+ * the padding. Answers the offset after the frame, or -1 with `out` unchanged.
  */
 const http2FrameWritePadded = (
   out: u8[],
@@ -688,9 +743,9 @@ const http2FrameWritePadded = (
   len: i32,
   pad: i32
 ): i32 => {
-  http2FrameCheckWindow("http2Write", src, off, toI64(len))
-  if (pad > 255) {
-    panic(`http2Write: ${pad} bytes of padding, past 255`)
+  // Asked before the header is written, so a refusal leaves `out` as it was.
+  if (pad > 255 || !http2FrameHolds(src, off, toI64(len))) {
+    return -1
   }
   const padded: boolean = pad >= 0
   // `fixed` is 0 or 4, `pad` -1 to 255 and `len` 0 to 2^31 − 1, so the widened sums cannot wrap.
@@ -730,16 +785,17 @@ const http2FrameWritePadded = (
  * padding, -1 for none (§6.1).
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param streamId The stream the data belongs to, 1 to 2^31 − 1; 0 or a negative identifier panics.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param streamId The stream the data belongs to, 1 to 2^31 − 1.
  * @param src The buffer holding the data; copied, not kept.
  * @param off Where the data starts in `src`.
- * @param len The data's length in bytes; `[off, off + len)` outside `src` panics, and so does a
- *   payload past 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
+ * @param len The data's length in bytes; `[off, off + len)` must lie inside `src`, and the payload
+ *   within 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
  * @param flags `H2_FLAG_END_STREAM` or 0; any other bit is dropped.
- * @param pad Bytes of zero padding, 0 to 255, or -1 (any negative) for none; past 255 panics. PADDED is
+ * @param pad Bytes of zero padding, 0 to 255, or -1 (any negative) for none. PADDED is
  *   set from it, never from `flags`.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WriteData = (
   out: u8[],
@@ -752,7 +808,7 @@ export const http2WriteData = (
   pad: i32
 ): i32 => {
   if (streamId === 0) {
-    panic("http2WriteData: DATA on stream 0")
+    return -1
   }
   return http2FrameWritePadded(
     out,
@@ -775,18 +831,18 @@ export const http2WriteData = (
  * 9113 deprecates.
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param streamId The stream the headers open or belong to, 1 to 2^31 − 1; 0 or a negative identifier
- *   panics.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param streamId The stream the headers open or belong to, 1 to 2^31 − 1.
  * @param src The buffer holding the fragment; copied, not kept.
  * @param off Where the fragment starts in `src`.
- * @param len The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so does a
- *   payload past 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
+ * @param len The fragment's length in bytes; `[off, off + len)` must lie inside `src`, and the payload
+ *   within 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
  * @param flags `H2_FLAG_END_STREAM` and `H2_FLAG_END_HEADERS`, either or both or neither; any other bit
  *   is dropped.
- * @param pad Bytes of zero padding, 0 to 255, or -1 (any negative) for none; past 255 panics. PADDED is
+ * @param pad Bytes of zero padding, 0 to 255, or -1 (any negative) for none. PADDED is
  *   set from it, never from `flags`.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WriteHeaders = (
   out: u8[],
@@ -799,7 +855,7 @@ export const http2WriteHeaders = (
   pad: i32
 ): i32 => {
   if (streamId === 0) {
-    panic("http2WriteHeaders: HEADERS on stream 0")
+    return -1
   }
   const allowed: i32 = H2_FLAG_END_STREAM | H2_FLAG_END_HEADERS
   return http2FrameWritePadded(
@@ -821,12 +877,13 @@ export const http2WriteHeaders = (
  * (§6.3).
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param streamId The stream whose priority this sets, 1 to 2^31 − 1; 0 or a negative identifier panics.
- * @param dependency The stream it depends on, 0 to 2^31 − 1; negative, or `streamId` itself, panics.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param streamId The stream whose priority this sets, 1 to 2^31 − 1.
+ * @param dependency The stream it depends on, 0 to 2^31 − 1, and not `streamId` itself.
  * @param exclusive Whether the dependency is exclusive (§5.3.1).
- * @param weight The weight, 1 to 256, sent as one less; outside that panics.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @param weight The weight, 1 to 256, sent as one less.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WritePriority = (
   out: u8[],
@@ -836,16 +893,15 @@ export const http2WritePriority = (
   exclusive: boolean,
   weight: i32
 ): i32 => {
-  http2FrameCheckStream("http2WritePriority", dependency)
-  if (streamId === 0 || streamId === dependency || weight < 1 || weight > 256) {
-    panic(`http2WritePriority: stream ${streamId} on ${dependency} with weight ${weight}`)
+  if (streamId === 0 || dependency < 0 || streamId === dependency || weight < 1 || weight > 256) {
+    return -1
   }
   const body: i32 = http2WriteHeader(out, at, 5, H2_FRAME_PRIORITY, H2_FRAME_ZERO, streamId)
   // With room for the 5 bytes, `body` is below `length - 4`, so `body + 5` cannot wrap.
   if (body < 0 || body >= toI32(out.length) - 4) {
     return -1
   }
-  http2FramePut32(out, body, toI64(dependency) | (exclusive ? H2_FRAME_EXCLUSIVE : toI64(0)))
+  http2TryPut32(out, body, toI64(dependency) | (exclusive ? H2_FRAME_EXCLUSIVE : toI64(0)))
   // The check above put `weight` at 1 to 256.
   out[body + 4] = toU8(toU32(weight) - toU32(1))
   return body + 5
@@ -855,18 +911,19 @@ export const http2WritePriority = (
  * Writes a RST_STREAM frame closing `streamId` with `code` (§6.4).
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param streamId The stream to close, 1 to 2^31 − 1; 0 or a negative identifier panics.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param streamId The stream to close, 1 to 2^31 − 1.
  * @param code The error code, an `H2_*` of §7 or another 32-bit value; only its low 32 bits are sent.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WriteRstStream = (out: u8[], at: i32, streamId: i32, code: i64): i32 => {
   if (streamId === 0) {
-    panic("http2WriteRstStream: RST_STREAM on stream 0")
+    return -1
   }
   const body: i32 = http2WriteHeader(out, at, 4, H2_FRAME_RST_STREAM, H2_FRAME_ZERO, streamId)
   // With room for the 4 bytes, `body` is below `length - 3`, so `body + 4` cannot wrap.
-  if (body < 0 || !http2FramePut32(out, body, code) || body >= toI32(out.length) - 3) {
+  if (body < 0 || !http2TryPut32(out, body, code) || body >= toI32(out.length) - 3) {
     return -1
   }
   return body + 4
@@ -874,19 +931,20 @@ export const http2WriteRstStream = (out: u8[], at: i32, streamId: i32, code: i64
 
 /**
  * Writes a SETTINGS frame of the settings `ids[k]` = `values[k]` (§6.5).
- * A value `http2SettingError` refuses panics, as two lists of different
- * lengths do.
+ * A value `http2SettingError` refuses is not written, nor are two lists of
+ * different lengths.
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
+ * @param at Where the frame starts in `out`, 0 or more.
  * @param ids The settings' identifiers, each 0 to 65,535, in the order sent; read, not kept.
  * @param values The settings' values, `values[k]` for `ids[k]`, each 0 to 2^32 − 1; read, not kept.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WriteSettings = (out: u8[], at: i32, ids: i32[], values: i64[]): i32 => {
   const n: i32 = toI32(ids.length)
   if (n !== toI32(values.length)) {
-    panic(`http2WriteSettings: ${n} identifiers for ${values.length} values`)
+    return -1
   }
   for (let k: i32 = 0; k < n && k < toI32(ids.length) && k < toI32(values.length); k++) {
     if (
@@ -896,7 +954,7 @@ export const http2WriteSettings = (out: u8[], at: i32, ids: i32[], values: i64[]
       values[k] > H2_FRAME_U32_MAX ||
       http2SettingError(ids[k], values[k]) !== H2_NO_ERROR
     ) {
-      panic(`http2WriteSettings: setting ${ids[k]} = ${values[k]}`)
+      return -1
     }
   }
   // Summed in `i64`, where `n` settings cannot wrap.
@@ -921,7 +979,7 @@ export const http2WriteSettings = (out: u8[], at: i32, ids: i32[], values: i64[]
     }
     out[at2] = toU8((ids[k] >> 8) & 255)
     out[at2 + 1] = toU8(ids[k] & 255)
-    if (!http2FramePut32(out, at2 + 2, values[k])) {
+    if (!http2TryPut32(out, at2 + 2, values[k])) {
       return -1
     }
   }
@@ -932,8 +990,9 @@ export const http2WriteSettings = (out: u8[], at: i32, ids: i32[], values: i64[]
  * Writes the empty SETTINGS frame with ACK that acknowledges the peer's (§6.5.3).
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WriteSettingsAck = (out: u8[], at: i32): i32 =>
   http2WriteHeader(out, at, H2_FRAME_ZERO, H2_FRAME_SETTINGS, H2_FLAG_ACK, H2_FRAME_ZERO)
@@ -944,18 +1003,18 @@ export const http2WriteSettingsAck = (out: u8[], at: i32): i32 =>
  * (END_HEADERS) and `pad` bytes of padding, -1 for none (§6.6).
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param streamId The stream of the request the promise answers, 1 to 2^31 − 1; 0 or a negative
- *   identifier panics.
- * @param promisedId The stream reserved for the push, 1 to 2^31 − 1; 0 or a negative identifier panics.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param streamId The stream of the request the promise answers, 1 to 2^31 − 1.
+ * @param promisedId The stream reserved for the push, 1 to 2^31 − 1.
  * @param src The buffer holding the fragment; copied, not kept.
  * @param off Where the fragment starts in `src`.
- * @param len The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so does a
- *   payload past 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
+ * @param len The fragment's length in bytes; `[off, off + len)` must lie inside `src`, and the payload
+ *   within 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
  * @param flags `H2_FLAG_END_HEADERS` or 0; any other bit is dropped.
- * @param pad Bytes of zero padding, 0 to 255, or -1 (any negative) for none; past 255 panics. PADDED is
+ * @param pad Bytes of zero padding, 0 to 255, or -1 (any negative) for none. PADDED is
  *   set from it, never from `flags`.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WritePushPromise = (
   out: u8[],
@@ -968,9 +1027,8 @@ export const http2WritePushPromise = (
   flags: i32,
   pad: i32
 ): i32 => {
-  http2FrameCheckStream("http2WritePushPromise", promisedId)
-  if (streamId === 0 || promisedId === 0) {
-    panic(`http2WritePushPromise: stream ${streamId} promising ${promisedId}`)
+  if (streamId === 0 || promisedId < 1) {
+    return -1
   }
   const end: i32 = http2FrameWritePadded(
     out,
@@ -986,7 +1044,7 @@ export const http2WritePushPromise = (
   )
   // The frame was written from `at`, so the field's offset is inside `out` and fits an `i32`.
   const field: i64 = toI64(at) + toI64(H2_FRAME_HEADER_SIZE) + toI64(pad >= 0 ? H2_FRAME_ONE : H2_FRAME_ZERO)
-  if (end < 0 || !http2FramePut32(out, toI32(field), toI64(promisedId))) {
+  if (end < 0 || !http2TryPut32(out, toI32(field), toI64(promisedId))) {
     return -1
   }
   return end
@@ -996,14 +1054,17 @@ export const http2WritePushPromise = (
  * Writes a PING frame of the eight bytes `opaque[off, off + 8)`, an ACK when `ack` (§6.7).
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
+ * @param at Where the frame starts in `out`, 0 or more.
  * @param opaque The buffer holding the eight bytes; copied, not kept.
- * @param off Where the eight bytes start in `opaque`; `[off, off + 8)` outside it panics.
+ * @param off Where the eight bytes start in `opaque`; `[off, off + 8)` must lie inside it.
  * @param ack Whether this answers the peer's PING, its bytes echoed, rather than asking.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WritePing = (out: u8[], at: i32, opaque: u8[], off: i32, ack: boolean): i32 => {
-  http2FrameCheckWindow("http2WritePing", opaque, off, toI64(8))
+  if (!http2FrameHolds(opaque, off, toI64(8))) {
+    return -1
+  }
   const body: i32 = http2WriteHeader(out, at, 8, H2_FRAME_PING, ack ? H2_FLAG_ACK : 0, H2_FRAME_ZERO)
   // With room for the 8 bytes, `body` is below `length - 7`, so `body + 8` cannot wrap.
   if (body < 0 || body >= toI32(out.length) - 7 || !tryCopyBytes(out, body, opaque, off, 8)) {
@@ -1017,15 +1078,15 @@ export const http2WritePing = (out: u8[], at: i32, opaque: u8[], off: i32, ack: 
  * (§6.8).
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param lastStreamId The highest peer-opened stream this side may have processed, 0 to 2^31 − 1; a
- *   negative one panics.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param lastStreamId The highest peer-opened stream this side may have processed, 0 to 2^31 − 1.
  * @param code The error code, an `H2_*` of §7 or another 32-bit value; only its low 32 bits are sent.
  * @param debug The buffer holding the debug data; copied, not kept.
  * @param off Where the debug data starts in `debug`.
- * @param len The debug data's length in bytes, 0 for none; `[off, off + len)` outside `debug` panics,
- *   and so does a payload past 2^24 − 1 bytes.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @param len The debug data's length in bytes, 0 for none; `[off, off + len)` must lie inside
+ *   `debug`, and the payload within 2^24 − 1 bytes.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WriteGoaway = (
   out: u8[],
@@ -1036,8 +1097,9 @@ export const http2WriteGoaway = (
   off: i32,
   len: i32
 ): i32 => {
-  http2FrameCheckStream("http2WriteGoaway", lastStreamId)
-  http2FrameCheckWindow("http2WriteGoaway", debug, off, toI64(len))
+  if (lastStreamId < 0 || !http2FrameHolds(debug, off, toI64(len))) {
+    return -1
+  }
   // `len` is 0 to 2^31 − 1, so the sum fits an `i64`.
   const total: i64 = toI64(8) + toI64(len)
   const body: i32 = http2WriteHeader(
@@ -1053,8 +1115,8 @@ export const http2WriteGoaway = (
   if (
     body < 0 ||
     body >= toI32(out.length) - 7 ||
-    !http2FramePut32(out, body, toI64(lastStreamId)) ||
-    !http2FramePut32(out, body + 4, code) ||
+    !http2TryPut32(out, body, toI64(lastStreamId)) ||
+    !http2TryPut32(out, body + 4, code) ||
     !tryCopyBytes(out, body + 8, debug, off, len)
   ) {
     return -1
@@ -1067,18 +1129,19 @@ export const http2WriteGoaway = (
  * connection's for 0 (§6.9).
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param streamId The stream whose window widens, or 0 for the connection's; a negative one panics.
- * @param increment The bytes added to the window, 1 to 2^31 − 1; below 1 panics.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param streamId The stream whose window widens, or 0 for the connection's.
+ * @param increment The bytes added to the window, 1 to 2^31 − 1.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WriteWindowUpdate = (out: u8[], at: i32, streamId: i32, increment: i32): i32 => {
   if (increment < 1) {
-    panic(`http2WriteWindowUpdate: an increment of ${increment}`)
+    return -1
   }
   const body: i32 = http2WriteHeader(out, at, 4, H2_FRAME_WINDOW_UPDATE, H2_FRAME_ZERO, streamId)
   // With room for the 4 bytes, `body` is below `length - 3`, so `body + 4` cannot wrap.
-  if (body < 0 || body >= toI32(out.length) - 3 || !http2FramePut32(out, body, toI64(increment))) {
+  if (body < 0 || body >= toI32(out.length) - 3 || !http2TryPut32(out, body, toI64(increment))) {
     return -1
   }
   return body + 4
@@ -1089,15 +1152,15 @@ export const http2WriteWindowUpdate = (out: u8[], at: i32, streamId: i32, increm
  * (END_HEADERS) (§6.10). It is never padded.
  *
  * @param out The buffer the frame is written into.
- * @param at Where the frame starts in `out`; a negative offset panics.
- * @param streamId The stream whose header block this continues, 1 to 2^31 − 1; 0 or a negative
- *   identifier panics.
+ * @param at Where the frame starts in `out`, 0 or more.
+ * @param streamId The stream whose header block this continues, 1 to 2^31 − 1.
  * @param src The buffer holding the fragment; copied, not kept.
  * @param off Where the fragment starts in `src`.
- * @param len The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so does a
- *   payload past 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
+ * @param len The fragment's length in bytes; `[off, off + len)` must lie inside `src`, and the payload
+ *   within 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
  * @param flags `H2_FLAG_END_HEADERS` or 0; any other bit is dropped.
- * @returns The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+ * @returns The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+ *   argument is out of its range.
  */
 export const http2WriteContinuation = (
   out: u8[],
@@ -1109,7 +1172,7 @@ export const http2WriteContinuation = (
   flags: i32
 ): i32 => {
   if (streamId === 0) {
-    panic("http2WriteContinuation: CONTINUATION on stream 0")
+    return -1
   }
   return http2FrameWritePadded(
     out,

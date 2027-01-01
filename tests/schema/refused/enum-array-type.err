@@ -1,0 +1,1 @@
+schema: refused/enum-array-type.json: #/properties/a/enum: `enum` on an `array` schema has no typed-JSON form

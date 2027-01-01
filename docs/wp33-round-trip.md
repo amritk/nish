@@ -554,7 +554,7 @@ and the stages in §9 build it.
 | **R3** | The runtime split by host (§4.3) | `--emit-ts` imports from it, and Bun and the browser need it anyway. |
 | **R4** | `--emit-ts` (§4), with the live differential (§4.5) | The exit door, and the oracle §5.3 step 6 leans on. |
 | **R5** | `fix` in `--json` and `nish fix` (§5.1); the AI.md section | The agent loop, once the compiler can say where the risks are. |
-| **R6** | wp28's compat mode, on wp28's own staging. In progress: its spikes are measured ([wp28](wp28-compatibility-mode.md) §7.4 to §7.9), C0 and C1's constructs are built (wp28 §7), and C-lib to C7 are open | The way in widens once there is a safe way back out. |
+| **R6** | wp28's compat mode, on wp28's own staging. In progress: its spikes are measured ([wp28](wp28-compatibility-mode.md) §7.4 to §7.9), C0 and C1's constructs are built (wp28 §7), C-lib and C4 are open, and C2b, C3 and C5 to C7 are cancelled | The way in widens once there is a safe way back out. |
 
 **R1's portability half is built.** `--warn-portability` runs the pass
 (`src/portability/portability.ts`), the band is NL8xxx with every row's code registered

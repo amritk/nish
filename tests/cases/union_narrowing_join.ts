@@ -77,17 +77,19 @@ const rank = (l: Level): i32 => {
 // Mixed `===` and `!==`: the true side leaves `l` anything but `Mid`.
 const lift = (l: Level): i32 => (l === Level.Low || l !== Level.Mid ? (l === Level.Max ? 9 : 5) : 0);
 
-// A test reads through an assignment: `(t = pick(n)).kind` tests the `t` just written, in a
-// `switch` and in an `if` alike.
+// A test after an assignment narrows the `t` just written, in a `switch` and in
+// an `if` alike.
 const fresh = (n: i32): i32 => {
   let t: Shape = pick(n);
-  switch ((t = pick(n + 1)).kind) {
+  t = pick(n + 1);
+  switch (t.kind) {
     case Kind.Circle:
       return t.r;
     default:
       break;
   }
-  if ((t = pick(n + 3)).kind !== Kind.Square) {
+  t = pick(n + 3);
+  if (t.kind !== Kind.Square) {
     return 0;
   }
   return t.side;

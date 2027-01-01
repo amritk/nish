@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "title": "ConstInEnum",
+  "required": ["nullable", "plain"],
+  "properties": {
+    "nullable": { "type": ["string", "null"], "const": "a", "enum": ["a", null] },
+    "plain": { "type": "string", "const": "a", "enum": ["a", null] }
+  }
+}

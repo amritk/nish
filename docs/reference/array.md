@@ -10,17 +10,25 @@ import {
   everyIndexed,
   filter,
   filterIndexed,
+  find,
   findIndex,
   findIndexIndexed,
+  findIndexed,
+  findScalar,
+  findScalarIndexed,
   forEach,
   forEachIndexed,
+  grow,
   map,
   mapIndexed,
+  reduce,
+  reduceIndexed,
   slice,
   sliceAll,
   sliceFrom,
   some,
   someIndexed,
+  withCapacity,
 } from "nish/array";
 ```
 
@@ -63,6 +71,12 @@ The elements of `xs` for which `pred` answers `true`, given each element and its
 
 </scalar-card>
 
+<scalar-card title="find" icon="phosphor/regular/function" href="#find">
+
+The first element of `xs` for which `pred` answers `true`: what `xs.find(pred)` compiles to when `pred` takes one parameter and an element is held by reference (a string, an array, a class, a record).
+
+</scalar-card>
+
 <scalar-card title="find​Index" icon="phosphor/regular/function" href="#findindex">
 
 The index of the first element of `xs` for which `pred` answers `true`: what `xs.findIndex(pred)` compiles to when `pred` takes one parameter.
@@ -72,6 +86,24 @@ The index of the first element of `xs` for which `pred` answers `true`: what `xs
 <scalar-card title="find​Index​Indexed" icon="phosphor/regular/function" href="#findindexindexed">
 
 The index of the first element of `xs` for which `pred` answers `true`, given each element and its index: what `xs.findIndex(pred)` compiles to when `pred` takes two parameters.
+
+</scalar-card>
+
+<scalar-card title="find​Indexed" icon="phosphor/regular/function" href="#findindexed">
+
+`find` for a callback that takes the index too: what `xs.find(pred)` compiles to when `pred` takes two parameters and an element is held by reference.
+
+</scalar-card>
+
+<scalar-card title="find​Scalar" icon="phosphor/regular/function" href="#findscalar">
+
+`find` for an array of numbers, booleans or enum members: what `xs.find(pred)` compiles to when `pred` takes one parameter and an element is a scalar, which has no `null` to answer with.
+
+</scalar-card>
+
+<scalar-card title="find​Scalar​Indexed" icon="phosphor/regular/function" href="#findscalarindexed">
+
+`findScalar` for a callback that takes the index too: what `xs.find(pred)` compiles to when `pred` takes two parameters and an element is a scalar.
 
 </scalar-card>
 
@@ -87,6 +119,12 @@ Calls `f` with each element of `xs` and its index, in order: what `xs.forEach(f)
 
 </scalar-card>
 
+<scalar-card title="grow" icon="phosphor/regular/function" href="#grow">
+
+`xs` with its length raised to at least `n`: the old elements keep their places and each new slot holds the zero value of `T`, so no slot reads memory a program never wrote.
+
+</scalar-card>
+
 <scalar-card title="map" icon="phosphor/regular/function" href="#map">
 
 The elements of `xs`, each passed through `f`, in a new array of the same length: what `xs.map(f)` compiles to when `f` takes one parameter.
@@ -96,6 +134,18 @@ The elements of `xs`, each passed through `f`, in a new array of the same length
 <scalar-card title="map​Indexed" icon="phosphor/regular/function" href="#mapindexed">
 
 The elements of `xs`, each passed through `f` with its index: what `xs.map(f)` compiles to when `f` takes two parameters.
+
+</scalar-card>
+
+<scalar-card title="reduce" icon="phosphor/regular/function" href="#reduce">
+
+One value made from every element of `xs`: what `xs.reduce(f, init)` compiles to when `f` takes the accumulator and the element.
+
+</scalar-card>
+
+<scalar-card title="reduce​Indexed" icon="phosphor/regular/function" href="#reduceindexed">
+
+`reduce` for a callback that takes the index too: what `xs.reduce(f, init)` compiles to when `f` takes three parameters.
 
 </scalar-card>
 
@@ -129,21 +179,27 @@ Whether `pred` answers `true` for at least one element of `xs`, given each eleme
 
 </scalar-card>
 
+<scalar-card title="with​Capacity" icon="phosphor/regular/function" href="#withcapacity">
+
+A copy of `xs` with room for at least `_n` elements: pushing until the length reaches `_n` never moves the storage.
+
+</scalar-card>
+
 </scalar-grid>
 
 <scalar-detail title="A program does not need to import this module">
 
 A `.map(...)`,
-`.filter(...)`, `.some(...)`, `.every(...)`, `.findIndex(...)`,
-`.forEach(...)` or `.slice(...)` call on an array is what loads it (the checker's
+`.filter(...)`, `.some(...)`, `.every(...)`, `.find(...)`, `.findIndex(...)`,
+`.forEach(...)`, `.reduce(...)` or `.slice(...)` call on an array is what loads it (the checker's
 `importArrayMethods`), and the checker routes the call to the template here
 that matches it: `xs.map(f)` is `map(xs, f)` when `f` takes one parameter
 and `mapIndexed(xs, f)` when it takes two. `f` is a compile-time function
 parameter, so each callback is an instantiation of its own whose body calls
 it directly — there is no function pointer, and importing a template here
 by name and calling it gives the same code as the method. Under Node,
-`--emit-ts` leaves `map`, `filter`, `some`, `every`, `findIndex` and
-`forEach` as the
+`--emit-ts` leaves `map`, `filter`, `some`, `every`, `find`,
+`findIndex`, `forEach` and `reduce` as the
 platform's own `Array.prototype` methods, writes `slice` as the runtime's
 checked `sliceArray`, and copies an answer that holds records inline with
 `copyRecords`, so nothing here runs there.
@@ -154,10 +210,10 @@ checked `sliceArray`, and copies an answer that holds records inline with
 
 Each walks the array from index 0 upward and
 calls the callback once per element, in order, until the length it had when
-the call began, as `Array.prototype` does; `some`, `every` and `findIndex`
-stop at the first element that decides the answer. A callback that shrinks
-the array ends the walk at the new length, where JavaScript goes on and
-skips the missing indices.
+the call began, as `Array.prototype` does; `some`, `every`, `find` and
+`findIndex` stop at the first element that decides the answer. A callback that shrinks
+the array ends the walk at the new length. JavaScript goes on: `find` and
+`findIndex` call it with `undefined` there, the others skip those indices.
 
 </scalar-detail>
 
@@ -286,6 +342,42 @@ a new array of the elements kept.
 
 </scalar-field>
 
+### find
+
+The first element of `xs` for which `pred` answers `true`: what
+`xs.find(pred)` compiles to when `pred` takes one parameter and an element
+is held by reference (a string, an array, a class, a record). The element is
+read once, before `pred` runs, and that same value is the answer, so what
+`pred` stores in the array afterwards is not what comes back.
+
+The method answers `T | undefined`, as JavaScript's does. Called by name,
+this answers `T | null`.
+
+```ts
+const find: <T>(
+  xs: readonly T[],
+  pred: (x: T) => boolean,
+) => T | null
+```
+
+<scalar-field name="xs" type="readonly T[]" required>
+
+the array read; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="pred" type="(x: T) =&gt; boolean" required>
+
+called in order until it answers `true`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="T | null">
+
+the first such element, or `null` when there is none.
+
+</scalar-field>
+
 ### findIndex
 
 The index of the first element of `xs` for which `pred` answers `true`:
@@ -347,6 +439,98 @@ the first such index, or `-1` when there is none.
 
 </scalar-field>
 
+### findIndexed
+
+`find` for a callback that takes the index too: what `xs.find(pred)`
+compiles to when `pred` takes two parameters and an element is held by
+reference.
+
+```ts
+const findIndexed: <T>(
+  xs: readonly T[],
+  pred: (x: T, i: number) => boolean,
+) => T | null
+```
+
+<scalar-field name="xs" type="readonly T[]" required>
+
+the array read; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="pred" type="(x: T, i: number) =&gt; boolean" required>
+
+called in order, with the element and its index, until it answers `true`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="T | null">
+
+the first such element, or `null` when there is none.
+
+</scalar-field>
+
+### findScalar
+
+`find` for an array of numbers, booleans or enum members: what
+`xs.find(pred)` compiles to when `pred` takes one parameter and an element
+is a scalar, which has no `null` to answer with.
+
+```ts
+const findScalar: <T>(
+  xs: readonly T[],
+  pred: (x: T) => boolean,
+) => Result<T, boolean>
+```
+
+<scalar-field name="xs" type="readonly T[]" required>
+
+the array read; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="pred" type="(x: T) =&gt; boolean" required>
+
+called in order until it answers `true`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;T, boolean&gt;">
+
+`Ok` of the first such element, or `Err(false)` when there is none.
+
+</scalar-field>
+
+### findScalarIndexed
+
+`findScalar` for a callback that takes the index too: what `xs.find(pred)`
+compiles to when `pred` takes two parameters and an element is a scalar.
+
+```ts
+const findScalarIndexed: <T>(
+  xs: readonly T[],
+  pred: (x: T, i: number) => boolean,
+) => Result<T, boolean>
+```
+
+<scalar-field name="xs" type="readonly T[]" required>
+
+the array read; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="pred" type="(x: T, i: number) =&gt; boolean" required>
+
+called in order, with the element and its index, until it answers `true`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;T, boolean&gt;">
+
+`Ok` of the first such element, or `Err(false)` when there is none.
+
+</scalar-field>
+
 ### forEach
 
 Calls `f` with each element of `xs`, in order: what `xs.forEach(f)`
@@ -396,6 +580,42 @@ the array read; the callback may change it.
 <scalar-field name="f" type="(x: T, i: number) =&gt; void" required>
 
 called once per element, in order, with the element and its index.
+
+</scalar-field>
+
+### grow
+
+`xs` with its length raised to at least `n`: the old elements keep their
+places and each new slot holds the zero value of `T`, so no slot reads
+memory a program never wrote. The new slots are filled once and the old
+ones copied at most once, where pushing one zero at a time would copy them
+at every doubling. A `T` that `new Array<T>(n)` refuses is refused here
+for the same reason: it has no zero to fill with.
+
+Call it once with the final length, not once per element: a block that is
+too short is replaced by one of exactly `n` slots, so raising the length a
+little at a time copies every element, and leaves the old block in the
+arena, on every call. `push` doubles its room and does not.
+
+```ts
+const grow: <T>(xs: T[], n: i32) => T[]
+```
+
+<scalar-field name="xs" type="T[]" required>
+
+the array grown, in place.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+the length wanted; at or below `xs.length` nothing changes.
+
+</scalar-field>
+
+<scalar-field name="returns" type="T[]">
+
+`xs`.
 
 </scalar-field>
 
@@ -453,6 +673,86 @@ called once per element, in order, with the element and its index.
 <scalar-field name="returns" type="U[]">
 
 a new array whose element `i` is `f(xs[i], i)`.
+
+</scalar-field>
+
+### reduce
+
+One value made from every element of `xs`: what `xs.reduce(f, init)`
+compiles to when `f` takes the accumulator and the element. An `xs` with no
+elements answers `init`.
+
+The accumulator is a number or a boolean, of the type `init` has, and any
+other type is refused. The sum is not checked here: an overflow is whatever
+the arithmetic inside `f` does, so a sum that may not fit an `i32`
+folds from an `f64` or `i64` first value.
+
+```ts
+const reduce: <T, A>(
+  xs: readonly T[],
+  f: (acc: A, x: T) => A,
+  init: A,
+) => A
+```
+
+<scalar-field name="xs" type="readonly T[]" required>
+
+the array read; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="f" type="(acc: A, x: T) =&gt; A" required>
+
+called once per element, in order, with what the call before it answered.
+
+</scalar-field>
+
+<scalar-field name="init" type="A" required>
+
+the accumulator of the first call.
+
+</scalar-field>
+
+<scalar-field name="returns" type="A">
+
+what the last call of `f` answered.
+
+</scalar-field>
+
+### reduceIndexed
+
+`reduce` for a callback that takes the index too: what `xs.reduce(f, init)`
+compiles to when `f` takes three parameters.
+
+```ts
+const reduceIndexed: <T, A>(
+  xs: readonly T[],
+  f: (acc: A, x: T, i: number) => A,
+  init: A,
+) => A
+```
+
+<scalar-field name="xs" type="readonly T[]" required>
+
+the array read; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="f" type="(acc: A, x: T, i: number) =&gt; A" required>
+
+called once per element, in order, with what the call before it answered, the element and its index.
+
+</scalar-field>
+
+<scalar-field name="init" type="A" required>
+
+the accumulator of the first call.
+
+</scalar-field>
+
+<scalar-field name="returns" type="A">
+
+what the last call of `f` answered.
 
 </scalar-field>
 
@@ -606,5 +906,37 @@ called in order, with the element and its index, until it answers `true`.
 <scalar-field name="returns" type="boolean">
 
 `true` when some element satisfies `pred`.
+
+</scalar-field>
+
+### withCapacity
+
+A copy of `xs` with room for at least `_n` elements: pushing until the
+length reaches `_n` never moves the storage. `withCapacity([] as i32[], n)`
+is an empty array with room for `n`. Nothing past the copied elements is
+filled, because no slot past the length can be read. The room is the
+compiler's (`src/codegen/arrays.ts`, `isWithCapacityInstance`): under Node,
+where a program cannot see capacity, this is `xs.slice()`.
+
+```ts
+const withCapacity: <T>(xs: readonly T[], n: i32) => T[]
+```
+
+<scalar-field name="xs" type="readonly T[]" required>
+
+the elements copied; it is not changed.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+the number of elements reserved; at or below `xs.length` this is a plain copy. The
+  name is unused in the source because only the compiled storage reads it.
+
+</scalar-field>
+
+<scalar-field name="returns" type="T[]">
+
+a new array with the same elements.
 
 </scalar-field>

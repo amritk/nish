@@ -49,12 +49,17 @@ import {
   H2_SETTING_SIZE,
   H2_STREAM_CLOSED,
   Http2Frame,
+  http2FrameHolds,
   http2ParseFrame,
   http2ReadHeader,
   http2SettingCount,
   http2SettingError,
   http2SettingId,
   http2SettingValue,
+  http2TryParseFrame,
+  http2TryPut32,
+  http2TryReadHeader,
+  http2TryWriteHeader,
   http2WriteContinuation,
   http2WriteData,
   http2WriteGoaway,
@@ -97,6 +102,12 @@ const send = (out: u8[], at: i32, streamId: i32, body: u8[], n: i32): void => {
 
 <scalar-grid cols="2">
 
+<scalar-card title="http2​Frame​Holds" icon="phosphor/regular/function" href="#http2frameholds">
+
+Whether `[off, off + len)` lies inside `buf`; a writer asks before it writes, so a refusal changes nothing.
+
+</scalar-card>
+
 <scalar-card title="http2​Parse​Frame" icon="phosphor/regular/function" href="#http2parseframe">
 
 Parses the frame whose header `http2ReadHeader` read from `buf[off]`; its whole payload must be in `buf`.
@@ -130,6 +141,30 @@ The identifier of setting `k` of the SETTINGS frame in `buf`.
 <scalar-card title="http2​Setting​Value" icon="phosphor/regular/function" href="#http2settingvalue">
 
 The value of setting `k` of the SETTINGS frame in `buf`.
+
+</scalar-card>
+
+<scalar-card title="http2​Try​Parse​Frame" icon="phosphor/regular/function" href="#http2tryparseframe">
+
+The same as `http2ParseFrame`, which cannot panic either.
+
+</scalar-card>
+
+<scalar-card title="http2​Try​Put32" icon="phosphor/regular/function" href="#http2tryput32">
+
+Writes `value`'s low 32 bits big-endian at `out[at]`: the 32-bit field of a SETTINGS, RST_STREAM, GOAWAY or WINDOW_UPDATE payload.
+
+</scalar-card>
+
+<scalar-card title="http2​Try​Read​Header" icon="phosphor/regular/function" href="#http2tryreadheader">
+
+The same as `http2ReadHeader`, which cannot panic either.
+
+</scalar-card>
+
+<scalar-card title="http2​Try​Write​Header" icon="phosphor/regular/function" href="#http2trywriteheader">
+
+The same as `http2WriteHeader`, which cannot panic either.
 
 </scalar-card>
 
@@ -253,12 +288,14 @@ INITIAL_WINDOW_SIZE past 2^31 − 1 is FLOW_CONTROL_ERROR.
 <scalar-detail title="The writers">
 
 **The writers** answer the offset after the frame, or -1 when it would not
-fit in the buffer, which is then unchanged; a window outside its source
-buffer, a stream identifier outside 0 to 2^31 − 1 and padding past 255 are
-the program's mistakes and panic. The writers of a frame type write none
-the reader refuses, so a program cannot send what its peer must close for,
-save a payload past the peer's SETTINGS_MAX_FRAME_SIZE, which they cannot
-know: they stop at 2^24 − 1. `http2WriteHeader` checks no type's rules.
+fit in the buffer, which is then unchanged. The program's own mistakes are
+answered the same way, never with a panic: a window outside its source
+buffer, a stream identifier outside 0 to 2^31 − 1, padding past 255, and
+every other argument a writer's comment gives a range. The writers of a
+frame type write none the reader refuses, so a program cannot send what its
+peer must close for, save a payload past the peer's
+SETTINGS_MAX_FRAME_SIZE, which they cannot know: they stop at 2^24 − 1.
+`http2WriteHeader` checks no type's rules.
 
 </scalar-detail>
 
@@ -268,6 +305,42 @@ Private helpers share the importing program's flat symbol namespace
 Written from RFC 9113, not ported from another implementation.
 
 ## Functions
+
+### http2FrameHolds
+
+Whether `[off, off + len)` lies inside `buf`; a writer asks before it writes, so a refusal changes nothing.
+
+```ts
+const http2FrameHolds: (
+  buf: u8[],
+  off: i32,
+  len: i64,
+) => boolean
+```
+
+<scalar-field name="buf" type="u8[]" required>
+
+the bytes the window is over
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+where the window starts; any number, a negative one answers false
+
+</scalar-field>
+
+<scalar-field name="len" type="i64" required>
+
+how many bytes it covers; any number, a negative one answers false
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+true when every byte of the window is inside `buf`
+
+</scalar-field>
 
 ### http2ParseFrame
 
@@ -296,7 +369,7 @@ The frame `http2ReadHeader` filled from the same `buf` and `off`; its content wi
 <scalar-field name="buf" type="u8[]" required>
 
 The bytes received; the content window points into it, so it must stay as it is while the
-  content is read. `[off, off + 9 + frame.length)` outside `buf` panics.
+  content is read.
 
 </scalar-field>
 
@@ -316,7 +389,8 @@ This side's SETTINGS_MAX_FRAME_SIZE in bytes; a longer payload is refused.
 
 0 (`H2_NO_ERROR`) when the frame is accepted, `streamError` then holding 0 or the stream error
   to reset with (`H2_FRAME_SIZE_ERROR` or `H2_PROTOCOL_ERROR`); otherwise the connection error to close
-  with, `H2_FRAME_SIZE_ERROR` or `H2_PROTOCOL_ERROR`.
+  with, `H2_FRAME_SIZE_ERROR` or `H2_PROTOCOL_ERROR`. A frame that is not all inside `buf`, at
+  `[off, off + 9 + frame.length)`, is `H2_FRAME_SIZE_ERROR` with `frame` unchanged.
 
 </scalar-field>
 
@@ -357,14 +431,14 @@ Where the header starts in `buf`.
 
 <scalar-field name="len" type="i32" required>
 
-How many bytes from `off` have arrived; `[off, off + len)` outside `buf` panics.
+How many bytes from `off` have arrived; `[off, off + len)` must lie inside `buf`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="boolean">
 
-True when nine bytes were there and the header was read; false when fewer were, with `frame`
-  untouched, so the reader waits for more.
+True when nine bytes were there and the header was read; false, with `frame` untouched, when
+  fewer were, so the reader waits for more, or when the window is not inside `buf`.
 
 </scalar-field>
 
@@ -492,6 +566,186 @@ The value as sent, 0 to 2^32 − 1, not yet checked: `http2SettingError` checks 
 
 </scalar-field>
 
+### http2TryParseFrame
+
+The same as `http2ParseFrame`, which cannot panic either.
+
+```ts
+const http2TryParseFrame: (
+  frame: Http2Frame,
+  buf: u8[],
+  off: i32,
+  maxFrameSize: i32,
+) => i32
+```
+
+<scalar-field name="frame" type="Http2Frame" required>
+
+The frame `http2ReadHeader` filled from the same `buf` and `off`.
+
+</scalar-field>
+
+<scalar-field name="buf" type="u8[]" required>
+
+The bytes received; the content window points into it.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the frame's header starts in `buf`.
+
+</scalar-field>
+
+<scalar-field name="maxFrameSize" type="i32" required>
+
+This side's SETTINGS_MAX_FRAME_SIZE in bytes; a longer payload is refused.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+What `http2ParseFrame` answers.
+
+</scalar-field>
+
+### http2TryPut32
+
+Writes `value`'s low 32 bits big-endian at `out[at]`: the 32-bit field of a
+SETTINGS, RST_STREAM, GOAWAY or WINDOW_UPDATE payload. It cannot panic.
+
+```ts
+const http2TryPut32: (
+  out: u8[],
+  at: i32,
+  value: i64,
+) => boolean
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+The buffer the four bytes are written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the first byte goes in `out`.
+
+</scalar-field>
+
+<scalar-field name="value" type="i64" required>
+
+The value; only its low 32 bits are written.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+True when the bytes were written; false, with `out` unchanged, when the four are not all inside `out`.
+
+</scalar-field>
+
+### http2TryReadHeader
+
+The same as `http2ReadHeader`, which cannot panic either.
+
+```ts
+const http2TryReadHeader: (
+  frame: Http2Frame,
+  buf: u8[],
+  off: i32,
+  len: i32,
+) => boolean
+```
+
+<scalar-field name="frame" type="Http2Frame" required>
+
+The frame the header's fields are written into; left as it was on false.
+
+</scalar-field>
+
+<scalar-field name="buf" type="u8[]" required>
+
+The bytes received, read and not kept.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the header starts in `buf`.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes from `off` have arrived; `[off, off + len)` must lie inside `buf`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+What `http2ReadHeader` answers.
+
+</scalar-field>
+
+### http2TryWriteHeader
+
+The same as `http2WriteHeader`, which cannot panic either.
+
+```ts
+const http2TryWriteHeader: (
+  out: u8[],
+  at: i32,
+  length: i32,
+  type: i32,
+  flags: i32,
+  streamId: i32,
+) => i32
+```
+
+<scalar-field name="out" type="u8[]" required>
+
+The buffer the frame is written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+Where the frame starts in `out`.
+
+</scalar-field>
+
+<scalar-field name="length" type="i32" required>
+
+The payload's length in bytes, 0 to 2^24 − 1.
+
+</scalar-field>
+
+<scalar-field name="type" type="i32" required>
+
+The frame type byte; only its low 8 bits are written.
+
+</scalar-field>
+
+<scalar-field name="flags" type="i32" required>
+
+The flags byte, unchecked; only its low 8 bits are written.
+
+</scalar-field>
+
+<scalar-field name="streamId" type="i32" required>
+
+The stream identifier, 0 for the connection, to 2^31 − 1.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+What `http2WriteHeader` answers.
+
+</scalar-field>
+
 ### http2WriteContinuation
 
 Writes a CONTINUATION frame of the header block fragment `src[off, off + len)`, with `flags`
@@ -517,14 +771,13 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="streamId" type="i32" required>
 
-The stream whose header block this continues, 1 to 2^31 − 1; 0 or a negative
-  identifier panics.
+The stream whose header block this continues, 1 to 2^31 − 1.
 
 </scalar-field>
 
@@ -542,8 +795,8 @@ Where the fragment starts in `src`.
 
 <scalar-field name="len" type="i32" required>
 
-The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so does a
-  payload past 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
+The fragment's length in bytes; `[off, off + len)` must lie inside `src`, and the payload
+  within 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
 
 </scalar-field>
 
@@ -555,7 +808,8 @@ The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so 
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -585,13 +839,13 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="streamId" type="i32" required>
 
-The stream the data belongs to, 1 to 2^31 − 1; 0 or a negative identifier panics.
+The stream the data belongs to, 1 to 2^31 − 1.
 
 </scalar-field>
 
@@ -609,8 +863,8 @@ Where the data starts in `src`.
 
 <scalar-field name="len" type="i32" required>
 
-The data's length in bytes; `[off, off + len)` outside `src` panics, and so does a
-  payload past 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
+The data's length in bytes; `[off, off + len)` must lie inside `src`, and the payload
+  within 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
 
 </scalar-field>
 
@@ -622,14 +876,15 @@ The data's length in bytes; `[off, off + len)` outside `src` panics, and so does
 
 <scalar-field name="pad" type="i32" required>
 
-Bytes of zero padding, 0 to 255, or -1 (any negative) for none; past 255 panics. PADDED is
+Bytes of zero padding, 0 to 255, or -1 (any negative) for none. PADDED is
   set from it, never from `flags`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -658,14 +913,13 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="lastStreamId" type="i32" required>
 
-The highest peer-opened stream this side may have processed, 0 to 2^31 − 1; a
-  negative one panics.
+The highest peer-opened stream this side may have processed, 0 to 2^31 − 1.
 
 </scalar-field>
 
@@ -689,14 +943,15 @@ Where the debug data starts in `debug`.
 
 <scalar-field name="len" type="i32" required>
 
-The debug data's length in bytes, 0 for none; `[off, off + len)` outside `debug` panics,
-  and so does a payload past 2^24 − 1 bytes.
+The debug data's length in bytes, 0 for none; `[off, off + len)` must lie inside
+  `debug`, and the payload within 2^24 − 1 bytes.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -725,13 +980,13 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="length" type="i32" required>
 
-The payload's length in bytes, 0 to 2^24 − 1; outside that panics.
+The payload's length in bytes, 0 to 2^24 − 1.
 
 </scalar-field>
 
@@ -749,14 +1004,14 @@ The flags byte, unchecked; only its low 8 bits are written.
 
 <scalar-field name="streamId" type="i32" required>
 
-The stream identifier, 0 for the connection, to 2^31 − 1; a negative one panics.
+The stream identifier, 0 for the connection, to 2^31 − 1.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-`at + 9`, where the payload goes, or -1 when `out` has no room for the header and `length`
-  bytes after it, `out` then unchanged.
+`at + 9`, where the payload goes, or -1, with `out` unchanged, when `out` has no room for the
+  header and `length` bytes after it, or when `at`, `length` or `streamId` is out of its range.
 
 </scalar-field>
 
@@ -788,14 +1043,13 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="streamId" type="i32" required>
 
-The stream the headers open or belong to, 1 to 2^31 − 1; 0 or a negative identifier
-  panics.
+The stream the headers open or belong to, 1 to 2^31 − 1.
 
 </scalar-field>
 
@@ -813,8 +1067,8 @@ Where the fragment starts in `src`.
 
 <scalar-field name="len" type="i32" required>
 
-The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so does a
-  payload past 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
+The fragment's length in bytes; `[off, off + len)` must lie inside `src`, and the payload
+  within 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
 
 </scalar-field>
 
@@ -827,14 +1081,15 @@ The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so 
 
 <scalar-field name="pad" type="i32" required>
 
-Bytes of zero padding, 0 to 255, or -1 (any negative) for none; past 255 panics. PADDED is
+Bytes of zero padding, 0 to 255, or -1 (any negative) for none. PADDED is
   set from it, never from `flags`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -860,7 +1115,7 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
@@ -872,7 +1127,7 @@ The buffer holding the eight bytes; copied, not kept.
 
 <scalar-field name="off" type="i32" required>
 
-Where the eight bytes start in `opaque`; `[off, off + 8)` outside it panics.
+Where the eight bytes start in `opaque`; `[off, off + 8)` must lie inside it.
 
 </scalar-field>
 
@@ -884,7 +1139,8 @@ Whether this answers the peer's PING, its bytes echoed, rather than asking.
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -912,19 +1168,19 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="streamId" type="i32" required>
 
-The stream whose priority this sets, 1 to 2^31 − 1; 0 or a negative identifier panics.
+The stream whose priority this sets, 1 to 2^31 − 1.
 
 </scalar-field>
 
 <scalar-field name="dependency" type="i32" required>
 
-The stream it depends on, 0 to 2^31 − 1; negative, or `streamId` itself, panics.
+The stream it depends on, 0 to 2^31 − 1, and not `streamId` itself.
 
 </scalar-field>
 
@@ -936,13 +1192,14 @@ Whether the dependency is exclusive (§5.3.1).
 
 <scalar-field name="weight" type="i32" required>
 
-The weight, 1 to 256, sent as one less; outside that panics.
+The weight, 1 to 256, sent as one less.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -974,20 +1231,19 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="streamId" type="i32" required>
 
-The stream of the request the promise answers, 1 to 2^31 − 1; 0 or a negative
-  identifier panics.
+The stream of the request the promise answers, 1 to 2^31 − 1.
 
 </scalar-field>
 
 <scalar-field name="promisedId" type="i32" required>
 
-The stream reserved for the push, 1 to 2^31 − 1; 0 or a negative identifier panics.
+The stream reserved for the push, 1 to 2^31 − 1.
 
 </scalar-field>
 
@@ -1005,8 +1261,8 @@ Where the fragment starts in `src`.
 
 <scalar-field name="len" type="i32" required>
 
-The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so does a
-  payload past 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
+The fragment's length in bytes; `[off, off + len)` must lie inside `src`, and the payload
+  within 2^24 − 1 bytes. Keeping it within the peer's SETTINGS_MAX_FRAME_SIZE is the caller's.
 
 </scalar-field>
 
@@ -1018,14 +1274,15 @@ The fragment's length in bytes; `[off, off + len)` outside `src` panics, and so 
 
 <scalar-field name="pad" type="i32" required>
 
-Bytes of zero padding, 0 to 255, or -1 (any negative) for none; past 255 panics. PADDED is
+Bytes of zero padding, 0 to 255, or -1 (any negative) for none. PADDED is
   set from it, never from `flags`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -1050,13 +1307,13 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="streamId" type="i32" required>
 
-The stream to close, 1 to 2^31 − 1; 0 or a negative identifier panics.
+The stream to close, 1 to 2^31 − 1.
 
 </scalar-field>
 
@@ -1068,15 +1325,16 @@ The error code, an `H2_*` of §7 or another 32-bit value; only its low 32 bits a
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
 ### http2WriteSettings
 
 Writes a SETTINGS frame of the settings `ids[k]` = `values[k]` (§6.5).
-A value `http2SettingError` refuses panics, as two lists of different
-lengths do.
+A value `http2SettingError` refuses is not written, nor are two lists of
+different lengths.
 
 ```ts
 const http2WriteSettings: (
@@ -1095,7 +1353,7 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
@@ -1113,7 +1371,8 @@ The settings' values, `values[k]` for `ids[k]`, each 0 to 2^32 − 1; read, not 
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -1133,13 +1392,14 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -1165,25 +1425,26 @@ The buffer the frame is written into.
 
 <scalar-field name="at" type="i32" required>
 
-Where the frame starts in `out`; a negative offset panics.
+Where the frame starts in `out`, 0 or more.
 
 </scalar-field>
 
 <scalar-field name="streamId" type="i32" required>
 
-The stream whose window widens, or 0 for the connection's; a negative one panics.
+The stream whose window widens, or 0 for the connection's.
 
 </scalar-field>
 
 <scalar-field name="increment" type="i32" required>
 
-The bytes added to the window, 1 to 2^31 − 1; below 1 panics.
+The bytes added to the window, 1 to 2^31 − 1.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-The offset just past the frame in `out`, or -1 when it would not fit, `out` then unchanged.
+The offset just past the frame in `out`, or -1, `out` then unchanged, when it would not fit or an
+  argument is out of its range.
 
 </scalar-field>
 
@@ -1458,7 +1719,7 @@ INTERNAL_ERROR (0x2): the sender hit an unexpected internal error (§7).
 
 `H2_MAX_FRAME_LIMIT: i32`
 
-SETTINGS_MAX_FRAME_SIZE's greatest value, 2^24 − 1 bytes; a writer panics past it (§6.5.2).
+SETTINGS_MAX_FRAME_SIZE's greatest value, 2^24 − 1 bytes; a writer answers -1 past it (§6.5.2).
 
 </scalar-card>
 

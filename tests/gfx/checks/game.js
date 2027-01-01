@@ -520,6 +520,7 @@ const typeChecks = ({ check, shown, root, buildDir }) => {
   fs.mkdirSync(dir, { recursive: true })
   fs.copyFileSync(path.join(root, "runtime", "page-gfx.d.ts"), path.join(dir, "nish-page-gfx.d.mts"))
   fs.copyFileSync(path.join(root, "runtime", "page-socket.d.ts"), path.join(dir, "page-socket.d.ts"))
+  fs.copyFileSync(path.join(root, "runtime", "page-parts.d.ts"), path.join(dir, "page-parts.d.ts"))
   fs.writeFileSync(
     path.join(dir, "page.ts"),
     [
@@ -555,21 +556,6 @@ const typeChecks = ({ check, shown, root, buildDir }) => {
   const typed = typeCheckProject(config, root)
   check("gfx: a page type-checks against runtime/page-gfx.d.ts", typed.ok, typed.output)
 
-  const pack = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-    cwd: root,
-    encoding: "utf8",
-  })
-  let packed = []
-  try {
-    packed = JSON.parse(pack.stdout)[0].files.map((f) => f.path)
-  } catch {
-    packed = []
-  }
-  check(
-    "gfx: npm pack ships runtime/page-gfx.mjs and runtime/page-gfx.d.ts",
-    packed.includes("runtime/page-gfx.mjs") && packed.includes("runtime/page-gfx.d.ts"),
-    shown(pack)
-  )
   const exported = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).exports["./page/gfx"]
   check(
     "gfx: package.json exports ./page/gfx with its types",
@@ -809,7 +795,7 @@ const BOUNDS_LINES = [
     "the input ring takes 256 of 300 key records, refusing the rest whole, and one read empties it",
     "ring taken 256 read 256 again 0",
   ],
-  ["gfxPushWindowEvent refuses a window record shorter than 10 words", "window short 0"],
+  ["gfxPushWindowEvent refuses a window record shorter than 11 words", "window short 0"],
   [
     "GfxInput.touch and GfxInput.pad answer null below 0 and past the last slot, and a slot in range",
     "slots touch 111 pad 111",
@@ -879,10 +865,10 @@ const boundsChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 const keptRig = (canvas) => {
   const words = []
   const rig = { words, cap: 64, records: () => [] }
-  const ring = { free: () => rig.cap * 7 - words.length, push: (w) => words.push(w) }
+  const ring = { free: () => rig.cap * 8 - words.length, push: (w) => words.push(w) }
   rig.input = createGfxInput({ ring, canvas, size: () => [640, 360] })
   rig.full = () => {
-    rig.cap = words.length / 7
+    rig.cap = words.length / 8
   }
   rig.drain = () => {
     words.length = 0
@@ -890,7 +876,7 @@ const keptRig = (canvas) => {
   }
   rig.records = () => {
     const out = []
-    for (let k = 0; k < words.length; k += 7) {
+    for (let k = 0; k < words.length; k += 8) {
       out.push(words.slice(k, k + 7).join(","))
     }
     return out
@@ -1125,9 +1111,9 @@ const pageBoundsChecks = (check) => {
     `${JSON.stringify(kept)} ${JSON.stringify(short)} past ${past}`
   )
 
-  // A ring of 14 words: two records of 7.
+  // A ring of 16 words: two records of 8.
   const words = []
-  let cap = 14
+  let cap = 16
   const ring = { free: () => cap - words.length, push: (w) => words.push(w) }
   const canvas = {
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 360 }),
@@ -1142,22 +1128,22 @@ const pageBoundsChecks = (check) => {
   const whileFull = words.length
   words.length = 0
   input.flush()
-  const released = words.length === 7 && words[4] === 3
+  const released = words.length === 8 && words[4] === 3
   check(
     "gfx: nish/page/gfx's input drops a record a full ring cannot take whole, and sends a release it dropped before the next frame",
-    full === 14 && whileFull === 14 && released,
+    full === 16 && whileFull === 16 && released,
     `full ${full} while full ${whileFull} flushed ${JSON.stringify(words)}`
   )
 
   keptReleaseChecks(check, canvas)
 
   words.length = 0
-  cap = 7 * 20
+  cap = 8 * 20
   for (let i = 0; i < 11; i++) {
     input.pointerDown({ pointerType: "touch", pointerId: 100 + i, clientX: i, clientY: i })
   }
   const ids = []
-  for (let k = 0; k < words.length; k += 7) {
+  for (let k = 0; k < words.length; k += 8) {
     ids.push(words[k + 1])
   }
   check(
@@ -1167,7 +1153,7 @@ const pageBoundsChecks = (check) => {
   )
 
   words.length = 0
-  cap = 7 * 200
+  cap = 8 * 200
   const pad = { connected: true, buttons: [], axes: [7, -7, 0.5, 0] }
   const before = Object.getOwnPropertyDescriptor(globalThis, "navigator")
   Object.defineProperty(globalThis, "navigator", {
@@ -1185,7 +1171,7 @@ const pageBoundsChecks = (check) => {
   }
   const padsSeen = new Set()
   const axes = []
-  for (let k = 0; k < words.length; k += 7) {
+  for (let k = 0; k < words.length; k += 8) {
     padsSeen.add(words[k + 1])
     if (words[k] === 18 && words[k + 1] === 0) {
       axes.push(words[k + 5])

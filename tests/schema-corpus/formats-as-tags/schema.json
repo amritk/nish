@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FormatsAsTags",
+  "description": "--formats-as-tags keeps a format as a tag and checks everything else.",
+  "type": "object",
+  "required": ["when", "note"],
+  "properties": {
+    "when": {"type": "string", "format": "date"},
+    "note": {"type": "string", "maxLength": 2}
+  }
+}

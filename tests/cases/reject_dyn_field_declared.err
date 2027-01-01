@@ -1,0 +1,1 @@
+a `Dyn<Shape>` has no field `sides` to read: call one of its interface's methods instead

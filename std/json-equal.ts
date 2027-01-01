@@ -19,7 +19,9 @@
  * in whatever order the members are written. `null` equals only `null`, and
  * `true` is not `1`. A number whose exponent is past
  * `JSON_NUMBER_MAX_EXPONENT` cannot be read exactly, and equals only a number
- * written with the same text.
+ * written with the same text. Of the numbers `nish/yaml-json`'s `nonFinite`
+ * option loads, an infinity equals itself and NaN equals nothing, itself
+ * included, so no value that holds a NaN equals any value.
  *
  * **No depth limit.** Every walk keeps its own stack in an array, so a tree
  * built with `push` and `set` deeper than any parser allows compares as well
@@ -34,9 +36,9 @@
  * keys the same way. `jsonEqualHash` is FNV-1a of that text's units: its bytes
  * natively, its code units under Node.
  *
- *  Every order and length below is in those units too. `jsonEqualFirstDuplicate`
- *  makes the canonical text of every element up to the first repeat and keeps
- *  them in a `Map`.
+ * Every order and length below is in those units too.
+ * `jsonEqualFirstDuplicate` makes the canonical text of every element up to
+ * the first repeat and keeps them in a `Map`.
  *
  * **The hash is not keyed.** FNV-1a (public domain) is the same in every
  * process, so an attacker can make many values that share a hash, and a
@@ -45,7 +47,7 @@
  * canonical text, which the `Map`'s own keyed hash spreads.
  */
 
-import { jsonNumberCanonical, jsonNumberCompare } from "nish/json-number"
+import { JSON_NUMBER_ERR_NAN, jsonNumberCanonical, jsonNumberCompare } from "nish/json-number"
 import {
   JSON_VALUE_ARRAY,
   JSON_VALUE_BOOLEAN,
@@ -142,10 +144,10 @@ const jsonEqualSortedMembers = (keys: string[]): i32[] => {
   return order
 }
 
-/** Whether two number texts are equal by value, or by text when either is past the exponent bound. */
+/** Whether two number texts are equal by value, or by text when either is past the exponent bound; never for `.nan`. */
 const jsonEqualNumbers = (a: string, b: string): boolean => {
   const c: i32 = jsonNumberCompare(a, b)
-  return c < -1 ? a === b : c === 0
+  return c < -1 ? c !== JSON_NUMBER_ERR_NAN && a === b : c === 0
 }
 
 /** Handles `x` and `y` as one `i64`: `x` in the high half, `y`'s 32 bits in the low. */
@@ -238,10 +240,11 @@ const jsonEqualPutText = (out: string[], s: string): void => {
 }
 
 /**
- * Appends number `x`'s canonical form. Past the exponent bound a number is its
- * own text, tagged apart so that it never meets a canonical one, which is
- * `jsonEqual`'s fallback too. A function of its own so that the texts it makes
- * are released when it returns rather than at the end of the walk.
+ * Appends number `x`'s canonical form. Past the exponent bound, and for an
+ * infinity or NaN, a number is its own text, tagged apart so that it never
+ * meets a canonical one, which is `jsonEqual`'s fallback too. A function of
+ * its own so that the texts it makes are released when it returns rather than
+ * at the end of the walk.
  */
 const jsonEqualPutNumber = (out: string[], doc: JsonDocument, x: i32): void => {
   const text: string = doc.numberText(x)
@@ -310,7 +313,8 @@ const jsonEqualCanonicalText = (doc: JsonDocument, v: i32): string => {
 
 /**
  * The canonical text of value `v`: the same text for exactly the values
- * `jsonEqual` calls equal, so it is a key for a `Map` or `Set` of values. It
+ * `jsonEqual` calls equal, so it is a key for a `Map` or `Set` of values,
+ * except that two NaNs share a text though they are not equal. It
  * is not JSON: each value is a tag and what it holds, `z`, `t` and `f` for
  * null, true and false, `n` and a `jsonNumberCanonical` text and `;` for a
  * number, `s`, a length, `:` and the string itself, `a` and a count and `:`
@@ -321,8 +325,8 @@ const jsonEqualCanonicalText = (doc: JsonDocument, v: i32): string => {
  *
  * @param doc - the document that holds `v`.
  * @param v - the value to write out.
- * @returns the canonical text, which two values share exactly when `jsonEqual`
- *   calls them equal.
+ * @returns the canonical text, which two values without a NaN share exactly
+ *   when `jsonEqual` calls them equal.
  */
 export const jsonEqualCanonical = (doc: JsonDocument, v: i32): string => jsonEqualCanonicalText(doc, v)
 
@@ -376,10 +380,12 @@ export const jsonEqualFirstDuplicate = (doc: JsonDocument, v: i32): i32 => {
   const n: i32 = doc.length(v)
   for (let i: i32 = 0; i < n; i++) {
     const text: string = jsonEqualCanonical(doc, doc.at(v, i))
-    if (seen.has(text)) {
+    // Two values with one text are equal unless they hold a NaN, which equals nothing.
+    if (!seen.has(text)) {
+      seen.set(text, i)
+    } else if (jsonEqual(doc, doc.at(v, i), doc, doc.at(v, i))) {
       return i
     }
-    seen.set(text, i)
   }
   return -1
 }

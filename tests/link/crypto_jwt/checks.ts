@@ -7,7 +7,8 @@
 // tokens are each MACed under the A.1 key, so that a refusal is the header's
 // or the claims', never the signature's; all of those were computed with
 // `node:crypto` (`createHmac`, and `sign` for Ed25519) over the header and
-// claims their name describes.
+// claims their name describes. The ML-DSA-65 and RSA-8192 tokens are in
+// `outside_signer.ts`, with the command that made them.
 import { Suite } from "nish/testing";
 import { base64urlDecode, base64urlEncode } from "nish/crypto/base64url";
 import { Sha256 } from "nish/crypto/sha256";
@@ -19,6 +20,7 @@ import {
   JWT_ALG_HS256,
   JWT_ALG_HS384,
   JWT_ALG_HS512,
+  JWT_ALG_ML_DSA_65,
   JWT_ALG_RS256,
   JWT_ALG_RS384,
   JWT_ERR_ALG,
@@ -44,6 +46,7 @@ import {
   jwtEd25519SigningKey,
   jwtEs256SigningKey,
   jwtHmacKey,
+  jwtMlDsa65Key,
   jwtRsaKey,
   jwtRsaKeyParts,
   jwtSign,
@@ -51,6 +54,7 @@ import {
   jwtSignString,
 } from "nish/crypto/jwt";
 import { Secret, secret, wipe } from "nish:secret";
+import { MLDSA65_PUB, MLDSA65_TOKEN, RSA8192_N, RSA8192_TOKEN } from "./outside_signer";
 
 /** The bytes a base64url literal spells; every literal here is well formed. */
 const b64 = (text: string): u8[] => {
@@ -342,11 +346,34 @@ const hmacKeyedChecks = (t: Suite): void => {
   t.ok("HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit", refuses);
 };
 
+/** Tokens from a signer that is not this repository, through one `configured()` verifier. */
+const mlDsa65Checks = (t: Suite, c: JwtVerifier): void => {
+  const pq: JwtKey | null = jwtMlDsa65Key(b64(MLDSA65_PUB));
+  const big: JwtKey | null = jwtRsaKeyParts(JWT_ALG_RS256, b64(RSA8192_N), b64("AQAB"));
+  if (pq === null || big === null) {
+    t.fail("an ML-DSA-65 and an RSA-8192 public key load", "null");
+    return;
+  }
+  t.eqStr("ML-DSA-65: a JWT signed by jose verifies, its claims checked", codeOf(c.verifyString(pq, MLDSA65_TOKEN, NOW)), codeOf(JWT_OK));
+  t.ok("ML-DSA-65: exp is read", c.hasExp && c.exp === toI64(2000000000));
+  t.eqStr("ML-DSA-65: at exp it has expired", codeOf(c.verifyString(pq, MLDSA65_TOKEN, toI64(2000000000))), codeOf(JWT_ERR_EXPIRED));
+  t.ok(
+    "ML-DSA-65: the key signs nothing",
+    !pq.canSign && jwtSign(pq, bytesOf("{}")) === null && jwtSignString(pq, "{}") === null && jwtSignKid(pq, "k1", bytesOf("{}")) === null,
+  );
+  const v = new JwtVerifier(JWT_MAX_TOKEN);
+  t.eqStr("RS256: a token under an 8192-bit key still verifies", codeOf(v.verifyString(big, RSA8192_TOKEN, NOW)), codeOf(JWT_OK));
+  t.eqStr("a verifier that checked an ML-DSA-65 token checks another algorithm's", codeOf(c.verifyString(big, RSA8192_TOKEN, NOW)), codeOf(JWT_ERR_ISSUER));
+  pq.wipe();
+  t.eqStr("a wiped ML-DSA-65 key verifies nothing", codeOf(c.verifyString(pq, MLDSA65_TOKEN, NOW)), codeOf(JWT_ERR_SIGNATURE));
+};
+
 export const jwtChecks = (): i32 => {
   const t = new Suite("nish/crypto/jwt");
   hmacKeyedChecks(t);
 
   t.eqStr("jwtAlgName names RFC 7518's algorithms", jwtAlgName(JWT_ALG_HS256) + jwtAlgName(JWT_ALG_RS384) + jwtAlgName(JWT_ALG_ES256) + jwtAlgName(JWT_ALG_EDDSA), "HS256RS384ES256EdDSA");
+  t.eqStr("jwtAlgName names RFC 9964's ML-DSA-65", jwtAlgName(JWT_ALG_ML_DSA_65), "ML-DSA-65");
 
   const hsSecret: Secret<u8[]> = secret(b64(RFC_HS256_KEY));
   const hsKeyOrNull: JwtKey | null = jwtHmacKey(JWT_ALG_HS256, hsSecret);
@@ -542,6 +569,10 @@ export const jwtChecks = (): i32 => {
   t.ok("jwtRsaKey: DER that does not parse is refused", jwtRsaKey(JWT_ALG_RS256, [toU8(0x30), toU8(0)]) === null);
   t.ok("jwtEcKey: a P-256 point under ES384 is refused", jwtEcKey(JWT_ALG_ES384, point) === null);
   t.ok("jwtEd25519Key: 31 bytes are refused", jwtEd25519Key(seq(31)) === null);
+
+  t.ok("jwtMlDsa65Key: one byte short and one byte long are refused", jwtMlDsa65Key(seq(1951)) === null && jwtMlDsa65Key(seq(1953)) === null);
+
+  mlDsa65Checks(t, c);
 
   // One verifier, many tokens.
   let all: boolean = true;

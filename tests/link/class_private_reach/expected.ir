@@ -1,0 +1,4 @@
+%struct.Node = type {
+%struct.main$.Node = type { i32 }
+@Node.get(
+@main$.Node.get(

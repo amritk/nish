@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "a": {
+      "type": "integer",
+      "enum": [
+        1,
+        3000000000
+      ],
+      "x-nish": {
+        "type": "i32"
+      }
+    }
+  },
+  "required": [
+    "a"
+  ]
+}

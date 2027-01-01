@@ -496,8 +496,7 @@ const control = (input: GfxInput): void => {
   // The mouse: a held button for the next step's map, a move or press to aim
   // by it, and a press in the speaker box to mute.
   let muteClick = false
-  for (let i: i32 = 0; i < toI32(input.step.events.length); i++) {
-    const e = input.step.events[i]
+  for (const e of input.step.events) {
     if (e.type === EVENT_MOUSE) {
       if (e.button === MOUSE_LEFT && e.action === ACTION_PRESS) {
         // A press in the speaker box mutes and is not held for the next
@@ -521,8 +520,7 @@ const control = (input: GfxInput): void => {
   }
   // A touch's first step in the speaker box mutes too.
   let touchMute = false
-  for (let i: i32 = 0; i < toI32(input.touches.length); i++) {
-    const t = input.touches[i]
+  for (const t of input.touches) {
     if (t.down && inMute(toF64(t.x), toF64(t.y))) {
       touchMute = true
     }

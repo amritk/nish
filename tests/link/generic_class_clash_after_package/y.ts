@@ -1,4 +1,4 @@
-// The root package's second `Box<T>`: refused against `x.ts`'s.
+// The root package's second `Box<T>`: `%struct.y$.Box$i32`.
 class Box<T> {
   v: T;
   tail: i32;

@@ -1,7 +1,9 @@
 /**
  * `nish/net/multipart` — a `multipart/form-data` body read part by part, as
  * an HTML form with a file input sends it (RFC 7578, framed by RFC 2046
- * §5.1.1). It reads a body the program already holds, such as
+ * §5.1.1), and one written for `fetch` to send (`MultipartWriter`, below).
+ *
+ * The reader takes a body the program already holds, such as
  * `HttpServerRequest.body`, and copies no part's data: each part answers
  * where its data sits in that body.
  *
@@ -61,14 +63,37 @@
  * holds at most 16 parameters. So a body of `n` octets and a boundary of
  * `b` costs about `n * (b + 6)` comparisons at most, however it is shaped.
  *
+ * **Writing a body.** `MultipartWriter` gathers text fields and files and
+ * `finish` answers the whole body:
+ *
+ *     import { MultipartWriter } from "nish/net/multipart";
+ *
+ *     const form = new MultipartWriter("a-boundary-no-part-holds");
+ *     form.field("title", "Holiday");
+ *     form.file("photo", "beach.jpg", "image/jpeg", bytes);
+ *     const body = form.finish();   // Ok(u8[]), or Err(MULTIPART_ERR_...)
+ *     const type = form.contentType(); // the request's Content-Type
+ *
+ * This module draws no boundary, because a wasm32 program has no entropy to
+ * draw one from. A native program takes a random one from
+ * `nish/net/multipart-random` instead, which also draws again when a part
+ * turns out to hold it.
+ *
+ * In names and filenames `"` is written `%22`, CR `%0D` and LF `%0A`, and `\`
+ * is left alone, as a browser does. So neither ends its header line, nor its
+ * quoted string for a reader that takes `\` as an octet, as this one does. A
+ * content type has no such escape: one that holds a CR or LF is refused.
+ *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  *
  * Written from RFC 7578, RFC 2046 §5.1 and the HTML form submission
  * algorithm, not ported from another implementation.
  */
+import { tryCopyBytes } from "nish/bytes"
 import {
   formDataDispositionParse,
+  httpFieldBytes,
   httpFieldIs,
   httpFieldNameValid,
   httpFieldValueValid,
@@ -589,4 +614,294 @@ export const multipartFieldFilename = (body: u8[], boundary: string, name: strin
     }
   }
   return null
+}
+
+/** `MultipartWriter.file`: the content type holds a CR or LF, and no part was added. */
+export const MULTIPART_ERR_CONTENT_TYPE: i32 = -8
+
+/** `MultipartWriter.finish`: a part's data holds `--` and the boundary, so a reader could end the part there. */
+export const MULTIPART_ERR_COLLISION: i32 = -9
+
+/** `MultipartWriter.finish`: the body would be longer than an array can be, 2^31 - 1 octets. */
+export const MULTIPART_ERR_SIZE: i32 = -10
+
+/** The most octets one body may hold: the longest array there is. */
+const MULTIPART_BODY_MAX: u64 = 2147483647
+
+/** Whether `boundary` is one RFC 2046 §5.1.1 allows: 1 to 70 `bchars`, the last not a space. */
+const boundaryValid = (boundary: string): boolean => {
+  const n: i32 = toI32(boundary.length)
+  if (n < 1 || n > MULTIPART_BOUNDARY_MAX || boundary.charCodeAt(n - 1) === 32) {
+    return false
+  }
+  for (let k: i32 = 0; k < n; k++) {
+    if (!multipartBchar(toI32(boundary.charCodeAt(k)))) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * `text` as it stands between the quotes of a `name` or `filename`
+ * parameter: a `"`, CR or LF would end the string or the header line, so each
+ * is written as `%22`, `%0D` or `%0A`. A `%` is left alone, as browsers leave
+ * it, so a receiver cannot tell an escaped quote from a literal `%22`.
+ */
+const formEscape = (text: string): string => {
+  const out: string[] = []
+  const n: i32 = toI32(text.length)
+  for (let k: i32 = 0; k < n; k++) {
+    const c: i32 = toI32(text.charCodeAt(k))
+    switch (c) {
+      case 34:
+        out.push("%22")
+        break
+      case 13:
+        out.push("%0D")
+        break
+      case 10:
+        out.push("%0A")
+        break
+      default:
+        out.push(String.fromCharCode(c))
+    }
+  }
+  return out.join("")
+}
+
+/**
+ * Whether `data` holds `delimiter` anywhere. RFC 2046 ends a part only at a
+ * delimiter that follows a CR LF, but the CR LF may be the one that ends the
+ * part's header lines, and some readers take a bare LF, so what comes before
+ * the match is not looked at. It costs at most `delimiter.length` comparisons
+ * for each octet of `data`.
+ */
+const dataHolds = (data: readonly u8[], delimiter: readonly u8[]): boolean => {
+  const width: i32 = toI32(delimiter.length)
+  const n: i32 = toI32(data.length)
+  for (let from: i32 = 0; from < n; from++) {
+    let at: i32 = from
+    let k: i32 = 0
+    while (k < width && at < n && data[at] === delimiter[k]) {
+      at = at + 1
+      k = k + 1
+    }
+    if (k === width) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Writes all of `src` into `body` at `at` and answers where it ends. `finish`
+ * sized `body` from the same arrays, so there is always room; were there not,
+ * `tryCopyBytes` would write nothing rather than panic.
+ */
+const putBytes = (body: u8[], at: i32, src: readonly u8[]): i32 => {
+  const n: i32 = toI32(src.length)
+  const end: i64 = toI64(at) + toI64(n)
+  return tryCopyBytes(body, at, src, 0, n) ? toI32(end) : at
+}
+
+/** One part a `MultipartWriter` was given. */
+class MultipartPart {
+  /** The part's header lines and the empty line after them. */
+  head: u8[] = []
+  /** The part's data: the caller's own array for a file, not a copy. */
+  data: readonly u8[] = []
+
+  constructor(head: string, data: readonly u8[]) {
+    this.head = httpFieldBytes(head)
+    this.data = data
+  }
+}
+
+/**
+ * The `Content-Type` a `multipart/form-data` body framed with `boundary` is
+ * sent with, which `MultipartWriter.contentType` answers for its own.
+ *
+ * @param boundary the boundary the body is framed with
+ * @returns `multipart/form-data; boundary=` and the boundary, as a quoted
+ *   string when it holds a character a bare parameter value may not, such as
+ *   a space, `:` or `=`; or `""` when RFC 2046 §5.1.1 does not allow it
+ */
+export const multipartContentType = (boundary: string): string => {
+  if (!boundaryValid(boundary)) {
+    return ""
+  }
+  let quote: string = ""
+  const n: i32 = toI32(boundary.length)
+  for (let k: i32 = 0; k < n; k++) {
+    // The bchars that are not token characters: space ( ) , / : = ?
+    switch (toI32(boundary.charCodeAt(k))) {
+      case 32:
+      case 40:
+      case 41:
+      case 44:
+      case 47:
+      case 58:
+      case 61:
+      case 63:
+        quote = '"'
+        break
+      default:
+        break
+    }
+  }
+  return `multipart/form-data; boundary=${quote}${boundary}${quote}`
+}
+
+/**
+ * Writes a `multipart/form-data` body of text fields and files, in the order
+ * they are added. `finish` checks the boundary and every part against it, so
+ * the boundary may be changed at any time before it.
+ */
+export class MultipartWriter {
+  /**
+   * What the body is framed with. `finish` refuses one RFC 2046 does not
+   * allow, or that a part's data holds, and never picks another.
+   */
+  boundary: string = ""
+  /** @internal The parts added, in order. */
+  parts: MultipartPart[] = []
+
+  /**
+   * Starts a body with no parts.
+   *
+   * @param boundary the boundary to frame the body with: 1 to 70 letters,
+   *   digits and `'()+_,-./:=?` or spaces, not ending in a space, that no
+   *   part holds; `finish` checks it
+   */
+  constructor(boundary: string) {
+    this.boundary = boundary
+  }
+
+  /**
+   * Adds a text field.
+   *
+   * @param name the field's name; a `"`, CR or LF in it is written `%22`,
+   *   `%0D` or `%0A`, and every other octet, a NUL included, as it is, though
+   *   a reader may refuse a header line that holds a control character, as
+   *   `MultipartReader` does
+   * @param value the field's value, sent octet for octet: a line ending in it
+   *   is not changed to CR LF, as a browser would
+   */
+  field(name: string, value: string): void {
+    const head: string = `Content-Disposition: form-data; name="${formEscape(name)}"\r\n\r\n`
+    this.parts.push(new MultipartPart(head, httpFieldBytes(value)))
+  }
+
+  /**
+   * Adds a file.
+   *
+   * @param name the field's name, escaped as `field` escapes it
+   * @param filename the file's name, escaped the same way; a receiver must not
+   *   trust it as a path
+   * @param contentType the file's media type, or `""` for
+   *   `application/octet-stream`; nothing but a CR or LF in it is checked
+   * @param data the file's octets, sent as they are; the array is not copied,
+   *   so it must not change before `finish`
+   * @returns 0, or `MULTIPART_ERR_CONTENT_TYPE` when `contentType` holds a CR
+   *   or LF, which would start a header line of its own; no part is added then
+   */
+  file(name: string, filename: string, contentType: string, data: readonly u8[]): i32 {
+    if (contentType.indexOf("\r") >= 0 || contentType.indexOf("\n") >= 0) {
+      return MULTIPART_ERR_CONTENT_TYPE
+    }
+    const type: string = contentType === "" ? "application/octet-stream" : contentType
+    const names: string = `name="${formEscape(name)}"; filename="${formEscape(filename)}"`
+    const head: string = `Content-Disposition: form-data; ${names}\r\nContent-Type: ${type}\r\n\r\n`
+    this.parts.push(new MultipartPart(head, data))
+    return 0
+  }
+
+  /**
+   * The whole body, close delimiter included. It is sized first and written
+   * once into one array, and the writer keeps its parts, so it can be finished
+   * again with another boundary.
+   *
+   * @returns the body, or an error with nothing written:
+   *   `MULTIPART_ERR_BOUNDARY` for a boundary RFC 2046 does not allow,
+   *   `MULTIPART_ERR_SIZE` for a body longer than an array can be, and
+   *   `MULTIPART_ERR_COLLISION` when a part's data holds `--` and the boundary
+   */
+  finish(): Result<u8[], i32> {
+    if (!boundaryValid(this.boundary)) {
+      return Err(MULTIPART_ERR_BOUNDARY)
+    }
+    const delimiter: u8[] = httpFieldBytes(`--${this.boundary}`)
+    // The close delimiter is the delimiter, `--` and CR LF; each part is the
+    // delimiter, CR LF, its head, its data and CR LF.
+    const frame: u64 = toU64(delimiter.length) + 4
+    // An array holds fewer than 2^31 parts of fewer than 2^33 octets each, so
+    // this sum cannot pass 2^64.
+    let size: u64 = frame
+    for (const part of this.parts) {
+      size += frame + toU64(part.head.length) + toU64(part.data.length)
+    }
+    const total: i32 = size > MULTIPART_BODY_MAX ? -1 : toI32(size)
+    if (total < 0) {
+      return Err(MULTIPART_ERR_SIZE)
+    }
+    for (const part of this.parts) {
+      if (dataHolds(part.data, delimiter)) {
+        return Err(MULTIPART_ERR_COLLISION)
+      }
+    }
+    const line: u8[] = [13, 10]
+    const close: u8[] = [45, 45, 13, 10]
+    const body: u8[] = new Array<u8>(total)
+    let at: i32 = 0
+    for (const part of this.parts) {
+      at = putBytes(body, at, delimiter)
+      at = putBytes(body, at, line)
+      at = putBytes(body, at, part.head)
+      at = putBytes(body, at, part.data)
+      at = putBytes(body, at, line)
+    }
+    at = putBytes(body, at, delimiter)
+    putBytes(body, at, close)
+    return Ok(body)
+  }
+
+  /**
+   * The `Content-Type` to send the body with. Read it after `finish`, or again
+   * after `multipartFinish`, which may change the boundary.
+   *
+   * @returns what `multipartContentType` answers for `boundary`: `""` when it
+   *   is not a valid one
+   */
+  contentType(): string {
+    return multipartContentType(this.boundary)
+  }
+}
+
+/**
+ * The whole body of a form with one file and nothing else, in one call.
+ *
+ * @param boundary the boundary to frame the body with, as `MultipartWriter`
+ *   takes it
+ * @param name the field's name, escaped as `MultipartWriter.file` escapes it
+ * @param filename the file's name, escaped the same way
+ * @param contentType the file's media type, or `""` for
+ *   `application/octet-stream`
+ * @param data the file's octets
+ * @returns the body, or null when the boundary is not allowed, `contentType`
+ *   holds a CR or LF, or `data` holds `--` and the boundary
+ */
+export const multipartFileBody = (
+  boundary: string,
+  name: string,
+  filename: string,
+  contentType: string,
+  data: u8[]
+): u8[] | null => {
+  const writer: MultipartWriter = new MultipartWriter(boundary)
+  if (writer.file(name, filename, contentType, data) !== 0) {
+    return null
+  }
+  const body: Result<u8[], i32> = writer.finish()
+  return body.isErr() ? null : body.value
 }

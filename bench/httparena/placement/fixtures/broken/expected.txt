@@ -1,0 +1,17 @@
+Refused:
+plain/baseline: line 2 is not a sample
+plain/json-comp: line 2 is not a sample
+
+Not complete:
+plain: baseline / nish: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / rama: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / nish-again: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / proa: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / nish: 1 good samples of 5, and no line in GAPS.md
+plain: json-comp / rama: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / nish-again: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / proa: 0 good samples of 5, and no line in GAPS.md

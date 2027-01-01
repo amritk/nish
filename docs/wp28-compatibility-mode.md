@@ -158,7 +158,7 @@ stops being able to prove, which is what the `performance` warning will say.
 | `?.`, and `??` on a nullable | wp23 §9: a second spelling of a narrowing (strict accepts `??` on a `Map.get` result only) | the narrowing it already compiles to | nothing |
 | string `switch` | wp23 §8 | a chain of content comparisons, or a length-bucketed tree | nothing the `if` chain does not cost |
 | `for...of` over a string | wp23 §7 | the byte loop, with the UTF-8 rule stated | nothing |
-| ~~labelled `break` / `continue`~~ | no rule; nobody asked | **Built in strict**: a branch to a named block (docs/LANGUAGE.md, "Labels") | nothing |
+| labelled `break` / `continue` | WP110: a second spelling of a `return` from a function | a branch to a named block, `labels` (docs/LANGUAGE.md, "`labels`") | nothing |
 | overload signatures | one signature per name | monomorphised per implementation | nothing at run time |
 | `try` / `catch` / `throw` | WP16: a failure is a `Result`, and nothing unwinds | landing pads, or a desugaring to `Result` with implicit propagation | **large** — `nounwind` comes off every function in the module; §7.1 S6 must choose the lowering by measurement |
 | **function values and closures** (the remainder: see the status below) | a function is never a value: the fixpoint cannot see through an unknown callee | an indirect call, and closures as a captured-environment struct with fixed layout | **the big one** — up to 8.76x per object the call makes unprovable (§7.4) |
@@ -173,7 +173,8 @@ stops being able to prove, which is what the `performance` warning will say.
 > that is not generic and not a method of a generic class (an `async`
 > function's body counts) and is not itself `async` may read `const` locals and
 > parameters and be stored (WP93 S4); neither allocates, and both are
-> specified in [LANGUAGE.md](LANGUAGE.md#closures). What C2b keeps is the
+> specified in [LANGUAGE.md](LANGUAGE.md#closures). What C2b kept, until the
+> owner cancelled it on 2026-12-22 (§7), is the
 > closure strict refuses, each with its own code: one that reads a `let`
 > (NL2889), assigns to a capture (NL2890) or reads `this` (NL2891); one in a
 > generic function or method, an `async` arrow, or an arrow at module level
@@ -222,6 +223,12 @@ stops being able to prove, which is what the `performance` warning will say.
 > each call to them (NL2801), and lifts them before Phase 0, so the IR is the
 > implementation's alone; a header, N-API or `.d.ts` emit of one is NL2802.
 > A strict refusal of either names its feature.
+
+> **Status:** the label row was built in strict first and moved behind the
+> compat feature `labels` by WP110 S3. The lowering did not change: a build that
+> allows the feature emits the branches strict emitted. Strict refuses a label on
+> a loop, a block or a `switch` with NL1069, which names the feature; a label on
+> any other statement is refused in both dialects.
 
 A callee the checker can name — an arrow written at the call, or a top-level
 function passed by name — is no longer on this list: strict accepts it as a
@@ -573,16 +580,16 @@ and §10 leaves with the owner.
 | | Stage | Contents | Size |
 | ---: | --- | --- | --- |
 | **C0** | the machinery, zero features | `--compat`, the allow-list, `nish.compat`, `!nish.compat` in the IR, the `--help` regrouping of §5.2, the compat half of the `performance` class, and S3 as its acceptance test | S. Provably a no-op; every later stage becomes an entry rather than a redesign. **Built** |
-| **C1** | the free tier | optional parameters and non-constant defaults (constant defaults are in strict mode), `?.`, `??` on nullables, string `switch`, `for...of` over a string, overload signatures — each a wp23 refusal reversed *in compat only*, and each a candidate for a `--fix` rewrite instead wherever one keeps the meaning | M. **Built**: `?.` and `??` (`optional-chaining`, `nullish`), string `switch` and `for...of` over a string (`string-switch`, `for-of-string`), optional parameters and non-constant defaults (`optional-params`), and overload signatures (`overloads`); §2.1 |
+| **C1** | the free tier | optional parameters and non-constant defaults (constant defaults are in strict mode), `?.`, `??` on nullables, string `switch`, `for...of` over a string, overload signatures — each a wp23 refusal reversed *in compat only*, and each a candidate for a `--fix` rewrite instead wherever one keeps the meaning | M. **Built**: `?.` and `??` (`optional-chaining`, `nullish`), string `switch` and `for...of` over a string (`string-switch`, `for-of-string`), optional parameters and non-constant defaults (`optional-params`), overload signatures (`overloads`), and labels (`labels`); §2.1 |
 | **C-lib** | the library tier | `Date` objects, `JSON`, `RegExp`, `Buffer`, under WP26's rules. `Map` and `Set` are strict already | L, and per §4.1 it outranks most of what follows. **Partly built**: a UTC `Date` object (`date`, `std/date.ts`); `JSON`, `RegExp` and `Buffer` remain |
-| ~~C1, labels~~ | labelled `break`/`continue`, once a C1 entry | **Built in strict**, as direct branches with no flag; it left C1 | — |
+| **C1, labels** | labelled `break`/`continue` | **Built** as the compat feature `labels`, direct branches with no flag. Strict accepted them until WP110 S3 moved them here | — |
 | ~~C2a~~ | callbacks whose callee is statically known | **Built in strict**, as function-typed parameters: free at run time, as §7.4 predicted | — |
-| **C2b** | the function values strict still refuses | a closure over a `let`, `this` or a written capture, an arrow in a generic function or method of a generic class, an arrow that is itself `async`, or one at module level, a scope, lock, guard or channel capture (NL2892), and one over more than four captures or a non-slot capture (reference and `const`-capture closures are in strict, WP51 and WP93 S4): the indirect call, the captured-environment struct, and the escape proof it forfeits | L, and the expensive one — 1.26x for the call and up to 8.76x for what it does to WP6 (§7.4) |
-| **C3** | `async`/`await`, `--async-model sync` | §6.3's two rules, the erasure, §6.4's admission, and the unmodified-Node cases that hold it | M. Whether S2 retires it in favour of C4 alone is open (§7.5, §10) |
+| ~~C2b~~ | the function values strict still refuses | **Cancelled by the owner on 2026-12-22** and refused in both dialects; was: a closure over a `let`, `this` or a written capture, an arrow in a generic function or method of a generic class, an arrow that is itself `async`, or one at module level, a scope, lock, guard or channel capture (NL2892), and one over more than four captures or a non-slot capture (reference and `const`-capture closures are in strict, WP51 and WP93 S4): the indirect call, the captured-environment struct, and the escape proof it forfeits | L, and the expensive one — 1.26x for the call and up to 8.76x for what it does to WP6 (§7.4) |
+| ~~C3~~ | `async`/`await`, `--async-model sync` | §6.3's two rules, the erasure, §6.4's admission, and the unmodified-Node cases that hold it | M. **Cancelled by the owner on 2026-12-21**: strict's `async` is the only one (§7.5, §10) |
 | **C4** | `--async-model threads` | §6.5, on `scope()`, which is built | M. The stage the ladder is for. S4 priced its fork (§7.7) |
-| **C5** | exceptions | the lowering S6 measured (§7.9); the spike recommends the `Result` desugaring and the choice is open (§10) | L |
-| **C6** | generators as iterators | wp24 §3b's shape | M |
-| **C7** | `extends` with virtual dispatch | wp25 reversed in compat only; it costs what the C2b remainder costs and lands behind it | M |
+| ~~C5~~ | exceptions | **Cancelled by the owner on 2026-12-22** and refused in both dialects; was: the lowering S6 measured (§7.9); the spike recommends the `Result` desugaring and the choice is open (§10) | L |
+| ~~C6~~ | generators as iterators | **Cancelled by the owner on 2026-12-22** and refused in both dialects; was: wp24 §3b's shape | M |
+| ~~C7~~ | `extends` with virtual dispatch | **Cancelled by the owner on 2026-12-22** and refused in both dialects; was: wp25 reversed in compat only; it costs what the C2b remainder costs and lands behind it | M |
 
 C0 is worth doing on its own even if C1 never is: it makes the flag surface
 coherent, puts the dialect in the artifact, and turns every future "should we
@@ -659,7 +666,8 @@ reference (WP51) and an arrow that reads only `const` locals and parameters,
 stored as an inline-environment closure (WP93 S4,
 [wp93-closures.md](wp93-closures.md); the rule is in
 [LANGUAGE.md](LANGUAGE.md)). C2b itself, a function value whose target the
-checker cannot name, stays proposed, design only.
+checker cannot name, was proposed, design only, until the owner cancelled it on
+2026-12-22; both dialects refuse it.
 
 ### 7.5 S2, measured: `async` by contagion
 
@@ -876,13 +884,17 @@ programs show it (the `Result` ABI and the inliner's view of it). Frames with
 cleanups (`finally`, a region released on the way out), a large binary,
 AArch64 and macOS timings were not measured.
 
+**What came of it.** The owner took the `Result` desugaring on 2026-11-21, then
+cancelled C5 on 2026-12-22: neither dialect gets exceptions.
+
 ## 8. Declined, with the rule each one breaks
 
 - **Tier 3 in any dialect** (§2.2). A tagged value needs a collector.
 - **A user-storable `Promise<T>`** — wp24 §9.3, and §6.3's rule 2 is the
   checker's version of it.
 - **`p.then(cb)` in strict** — wp24 §9.3 and [wp16-results.md](wp16-results.md):
-  `Result` has no `map` for the same reason. In compat it follows from C2b.
+  `Result` has no `map` for the same reason. In compat it would have followed
+  from C2b, which is cancelled.
 - **A third, middle dialect** — two dialects plus a per-feature ratchet already
   is the gradient.
 - **Running npm packages** (§4.1).
@@ -898,8 +910,9 @@ AArch64 and macOS timings were not measured.
 ## 9. Risks
 
 - **It is the largest package proposed here.** C0 and C1 are small; C2b onward
-  is not, and the staging exists so that stopping after any stage leaves
-  something coherent.
+  was not, and the staging exists so that stopping after any stage leaves
+  something coherent. The owner used that on 2026-12-22 and cancelled C2b, C5,
+  C6 and C7.
 - **Two dialects and nobody writes strict.** Strict is the default, compat
   prints its bill on every build, the benchmark table is strict-only, `src/`
   may not use it, and the compat reference is a migration document.
@@ -919,10 +932,10 @@ AArch64 and macOS timings were not measured.
 - ~~**The flag's name.**~~ **Decided: `--compat`**, bare for every built
   feature and `--compat=<list>` for exactly those. Strict is the absence of the
   flag, so a strict build's command line and IR do not change.
-- **Whether `async` belongs in compat at all**, or only as `--async-model
-  threads`: that is, whether S2 retires C3. This note said a negative S2
-  would argue for dropping C3 and keeping C4. S2 is measured (§7.5) and the
-  owner has not decided. The figure: 53.6% to 64.7% of 2364 `async` functions
+- ~~**Whether `async` belongs in compat at all**~~, or only as `--async-model
+  threads`: that is, whether S2 retires C3. **Decided on 2026-12-21: C3 is
+  retired.** The argument it was decided on: this note said a negative S2
+  would argue for dropping C3 and keeping C4. S2 is measured (§7.5). The figure: 53.6% to 64.7% of 2364 `async` functions
   are `async` by contagion, above half in each of four applications and by
   less than a point in two. The two readings:
   - *It is not the negative result, and C3 has a case.* Contagion is the
@@ -949,11 +962,9 @@ AArch64 and macOS timings were not measured.
   built the implication as §5.3 has it, with an explicit `--number-mode i32`
   beside `--compat` kept and priced by the performance warning NL9020; whether it stays once
   C1 admits programs that mix the two is what is open.
-- **Which lowering C5 uses.** S6 (§7.9) recommends the `Result` desugaring,
-  for the owner to accept. The recommendation rests on WASI and the
-  freestanding profiles having no unwinder; a throw costs about 770 ns
-  against 2 ns; and one row, the inlined parser that never throws, goes the
-  other way at 0.67x.
+- ~~**Which lowering C5 uses.**~~ **Closed: none.** The owner cancelled C5 on
+  2026-12-22. S6's measurements (§7.9) stand as the record of what it would
+  have cost.
 - **How C4 decides which `Promise.all` to fork.** S4 (§7.7) found the
   break-even at about 15.9 µs a task on one machine and left the rule
   unanswered: a fork on every non-interfering `Promise.all` loses on the

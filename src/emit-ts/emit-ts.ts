@@ -6,7 +6,8 @@
 // `nish/` beside them, so a `nish/x` import becomes a relative one and the
 // output needs nothing installed but the runtime. A `nish:` builtin import
 // becomes `nish/runtime`, the one package the output names, and so does
-// `nish:secret`, whose `std/secret.ts` is not written. Last comes
+// `nish:secret`, whose `std/secret.ts` is not written, and `nish:string`, whose
+// source is no file at all. Last comes
 // `entry.ts`, the launcher: it installs the Node host, calls `main` and exits
 // with what it answered, which a module cannot do for itself because Nish's
 // `main` is called, not run at load. An entry written as top-level code is
@@ -30,8 +31,10 @@ import { shapeReferenceCalls } from "../features/fnrefs/places"
 import { internalErrorFor } from "../support/ice"
 import {
   applyModuleEdits,
+  CANCEL_REFUSAL,
   emitModule,
   HOST_HANDLE_ALIAS,
+  narrowAliases,
   REGION_REFUSAL,
   SIGNAL_REFUSAL,
   usesTemporalGlobal,
@@ -42,12 +45,19 @@ import { storageLayouts } from "../interop/wasm"
 import { StringSet } from "../support/map"
 import { Lexer } from "../syntax/lexer"
 import { scriptMain } from "../checker/script"
-import { isBuiltinSpecifier, REGION_SPECIFIER, SECRET_SPECIFIER } from "../checker/nish-modules"
+import {
+  ASYNC_SPECIFIER,
+  isBuiltinSpecifier,
+  REGION_SPECIFIER,
+  SECRET_SPECIFIER,
+  STRING_SPECIFIER,
+} from "../checker/nish-modules"
 import { FLAG_ASYNC, FLAG_EXPORTED, FLAG_SCRIPT, Node, NodeKind } from "../syntax/nodes"
 import { ROOT_PACKAGE } from "../driver/packages"
 import { CheckedProgram } from "../checker/program"
 import { dirname, joinPath, normalizePath, relativePath, resolvePath } from "../support/paths"
-import { isFailureModule, isMathModule } from "../checker/std-modules"
+import { isBuilderModule } from "../features/builder/builder"
+import { isAsyncModule, isFailureModule, isMathModule } from "../checker/std-modules"
 import { StringBuilder } from "../support/strings"
 import { TEMPORAL_GLOBAL, TEMPORAL_SPECIFIER } from "../features/temporal/global"
 
@@ -60,10 +70,9 @@ const ENTRY_FILE: string = "entry.ts"
 /** The specifier the corpus refuses whole (NL4011). */
 const NET_SPECIFIER: string = "nish:net"
 /**
- * `nish:async` and the file the output reads it from: not `nish/runtime`,
- * where `spawn` is `nish:process`'s (`runtime/async.mjs`).
+ * The file the output reads `nish:async` from: not `nish/runtime`, where
+ * `spawn` is `nish:process`'s (`runtime/async.mjs`).
  */
-const ASYNC_SPECIFIER: string = "nish:async"
 const ASYNC_RUNTIME: string = "nish/runtime/async.mjs"
 
 /** One file `--emit-ts` writes: a path relative to the output directory, and its text. */
@@ -146,11 +155,29 @@ const outputPathOf = (unit: ModuleUnit, base: string): string => {
   if (unit.packageName === CLI && unit.name === "std/secret.ts") {
     return ""
   }
+  // `std/async.ts` is `nish:async`'s `WaitOutcome`, which only the refused
+  // waits answer, so no written module reads it.
+  if (isAsyncModule(unit.packageName, unit.name)) {
+    return ""
+  }
+  // `nish:string`'s bodies are intrinsics over the native builder; the
+  // runtime's `Builder` answers the import instead.
+  if (isBuilderModule(unit.packageName, unit.name)) {
+    return ""
+  }
   if (unit.packageName === CLI && unit.name.startsWith("std/")) {
     return `nish/${unit.name.substring(4)}`
   }
   return ""
 }
+
+/** Whether a node is the import specifier of `WaitOutcome`, renamed or not. */
+const namesWaitOutcome = (spec: Node): boolean =>
+  spec.kind === NodeKind.ImportSpec && spec.children[0].text === "WaitOutcome"
+
+/** Whether an import statement of `nish:async` names `WaitOutcome`. */
+const importsWaitOutcome = (stmt: Node): boolean =>
+  stmt.children.some((list) => list.children.some(namesWaitOutcome))
 
 /** Whether `list` holds `text`. */
 const holds = (list: string[], text: string): boolean => {
@@ -418,7 +445,9 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
   let anyAsync = false
   for (const unit of modules) {
     // `std/array.ts` loaded by a string's `slice` and used by nothing.
-    const out = compilation.isUnusedArrayModule(unit) ? "" : outputPathOf(unit, base)
+    // `std/case.ts`, where only the string methods call it: the host has both.
+    const unused = compilation.isUnusedArrayModule(unit) || compilation.isMethodOnlyCaseModule(unit)
+    const out = unused ? "" : outputPathOf(unit, base)
     if (out === ".." || out.startsWith("../") || out.startsWith("/")) {
       result.unwritable = `--emit-ts cannot place ${unit.path}, which lies above the directory of the program's other modules`
       return result
@@ -439,7 +468,10 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
     if (out.length === 0) {
       continue
     }
-    const walk = new Walk(unit.checker.program, unit.checker.ctx.table, unit.source, unit.nodeCount)
+    // The program's count, not the unit's: the checker numbers a constructor it
+    // made for field initializers after the parser's nodes.
+    const program = unit.checker.program
+    const walk = new Walk(program, unit.checker.ctx.table, unit.source, program.nodeCount)
     walk.defaultWrappers = unit.checker.ctx.defaultWrappers
     walk.warnStubs = unit.packageName === ROOT_PACKAGE
     walk.failureModule = isFailureModule(unit.packageName, unit.name)
@@ -475,6 +507,12 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
         walk.refuse(stmt, REGION_REFUSAL)
         continue
       }
+      // Before the check for a specifier already seen: a second import of
+      // `nish:async` may be the one that names it.
+      if (stmt.text === ASYNC_SPECIFIER && importsWaitOutcome(stmt)) {
+        walk.refuse(stmt, CANCEL_REFUSAL)
+        continue
+      }
       // A second import of one specifier: its rewrite is already listed, and
       // listing it twice would edit each import twice.
       if (holds(walk.specifierFrom, stmt.text)) {
@@ -485,9 +523,9 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
         walk.specifierTo.push(ASYNC_RUNTIME)
         continue
       }
-      // `nish:secret` has source behind it, but it is answered by the runtime
-      // like every other builtin module (`outputPathOf`).
-      if (isBuiltinSpecifier(stmt.text) || stmt.text === SECRET_SPECIFIER) {
+      // `nish:secret` and `nish:string` have source behind them, but the runtime
+      // answers them like every other builtin module (`outputPathOf`).
+      if (isBuiltinSpecifier(stmt.text) || stmt.text === SECRET_SPECIFIER || stmt.text === STRING_SPECIFIER) {
         walk.specifierFrom.push(stmt.text)
         walk.specifierTo.push(RUNTIME)
         continue
@@ -539,7 +577,7 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
       r = r + 1
     }
     // A file with no import or export is a script to tsc, whose alias would be
-    // global and meet the page's own `HostHandle`: `export {}` keeps it the file's.
+    // global and meet the page's own `HostHandle` or `i8`: `export {}` keeps it the file's.
     const scriptFile =
       walk.helpers.size() === 0 &&
       walk.widths.size() === 0 &&
@@ -554,7 +592,8 @@ const emitModules = (compilation: Compilation): EmittedProgram => {
       stdImport(out, outputs, modules, walk.failureNames, true, compilation.opts.json) +
       temporalImport(out, outputs, unit, walk.program, compilation.opts.json) +
       (walk.hostHandle ? HOST_HANDLE_ALIAS : "") +
-      (walk.hostHandle && scriptFile ? "export {}\n" : "") +
+      narrowAliases(walk.narrows) +
+      ((walk.hostHandle || walk.narrows.size() > 0) && scriptFile ? "export {}\n" : "") +
       (walk.usesStorage ? walk.storageImport : "")
     if (header.length > 0) {
       const at = importOffset(unit.source.text)

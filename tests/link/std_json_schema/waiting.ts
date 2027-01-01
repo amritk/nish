@@ -1,0 +1,68 @@
+// What the validator does not answer as JSON-Schema-Test-Suite does, a pack
+// at a time; tests/json-schema-suite/README.md gives the reason for each.
+import { SCHEMA_DRAFT_04, SCHEMA_DRAFT_06, SCHEMA_DRAFT_07, SCHEMA_DRAFT_2019_09, SCHEMA_DRAFT_2020_12 } from "nish/json-schema";
+
+/** One pack of tests/json-schema-suite, the dialect its groups are compiled under, and what is listed for it. */
+export class JsuPack {
+  /** What its checks are called. */
+  name: string;
+  path: string;
+  dialect: i32;
+  /** The groups whose `$schema` names a meta-schema of its own `$vocabulary`, each with the number of its tests that differ for want of it. */
+  needsVocabulary: string[];
+  /** The tests listed one by one: each gets the other answer. */
+  apart: string[];
+  /** How many tests agree. */
+  ran: i32;
+  /** How many tests the format corpus lists. */
+  formats: i32;
+
+  constructor(name: string, file: string, dialect: i32, ran: i32, formats: i32) {
+    this.name = name;
+    this.path = `tests/json-schema-suite/${file}`;
+    this.dialect = dialect;
+    this.needsVocabulary = [];
+    this.apart = [];
+    this.ran = ran;
+    this.formats = formats;
+  }
+}
+
+/** The group of 2019-09 and 2020-12 whose meta-schema leaves the validation vocabulary out. */
+const jsuVocabulary = (): string[] => ["vocabulary: schema that uses custom metaschema with with no validation vocabulary: 1"];
+
+/** The tests whose regular expression ECMA-262 has and `nish/regex`, which matches in linear time, does not: `format` refuses each. */
+const jsuRegexes = (): string[] => [
+  "optional/format/ecmascript-regex: ECMA 262 named groups and backreferences are valid: an ECMA 262 named backreference \\k<name>",
+  "optional/format/ecmascript-regex: ECMA 262 lookbehind is valid, including variable width: a variable-width lookbehind (ES2018)",
+];
+
+/** `first` with `more` after it. */
+const jsuBoth = (first: string[], more: string[]): string[] => {
+  for (const line of more) {
+    first.push(line);
+  }
+  return first;
+};
+
+/** The tests that assert `contentEncoding` and `contentMediaType`, which draft-07 lets a validator leave unasserted and every later draft makes annotations. */
+const jsuContent = (): string[] => [
+  "optional/content: validation of string-encoded content based on media type: an invalid JSON document",
+  "optional/content: validation of binary string-encoding: an invalid base64 string (% is not a valid character)",
+  "optional/content: validation of binary-encoded media type documents: a validly-encoded invalid JSON document",
+  "optional/content: validation of binary-encoded media type documents: an invalid base64 string that is valid JSON",
+];
+
+export const jsuPacks = (): JsuPack[] => {
+  const draft4 = new JsuPack("draft4", "cases-draft4.txt", SCHEMA_DRAFT_04, 1012, 0);
+  const draft6 = new JsuPack("draft6", "cases-draft6.txt", SCHEMA_DRAFT_06, 1364, 0);
+  const draft7 = new JsuPack("draft7", "cases-draft7.txt", SCHEMA_DRAFT_07, 1768, 88);
+  draft7.apart = jsuBoth(jsuRegexes(), jsuContent());
+  const draft2019 = new JsuPack("draft2019-09", "cases-draft2019-09.txt", SCHEMA_DRAFT_2019_09, 2222, 88);
+  draft2019.needsVocabulary = jsuVocabulary();
+  draft2019.apart = jsuRegexes();
+  const draft2020 = new JsuPack("suite", "cases.txt", SCHEMA_DRAFT_2020_12, 1537, 0);
+  draft2020.needsVocabulary = jsuVocabulary();
+  draft2020.apart = jsuRegexes();
+  return [draft4, draft6, draft7, draft2019, draft2020];
+};

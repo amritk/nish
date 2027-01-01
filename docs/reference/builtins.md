@@ -78,6 +78,18 @@ All-ones of the operands' type when `a === b`, zero otherwise, without a branch;
 
 </scalar-card>
 
+<scalar-card title="enum​Count" icon="phosphor/regular/function" href="#enumcount">
+
+How many distinct values the enum of `value` has, as a constant: the length of a table indexed by `enumOrdinal`.
+
+</scalar-card>
+
+<scalar-card title="enum​Ordinal" icon="phosphor/regular/function" href="#enumordinal">
+
+The 0-based index of `value` among its enum's distinct values, in declaration order.
+
+</scalar-card>
+
 <scalar-card title="error​Chain" icon="phosphor/regular/function" href="#errorchain">
 
 `e`'s cause chain, one rendered line per link, head first: a `Failure` as `CODE: message (location)`, any other error as `name: message`, a string or an enum error as its text.
@@ -342,9 +354,15 @@ The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte, a b
 
 </scalar-card>
 
+<scalar-card title="read​CBytes" icon="phosphor/regular/function" href="#readcbytes">
+
+Unsafe: copies the `n` bytes at `p`, which must all be live.
+
+</scalar-card>
+
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
-The `NUL`-terminated bytes at `p`, copied into a new string of the program's own: undefined behaviour unless `p` is a live C string, since nothing proves the bytes end (a dangling or freed pointer, or a buffer with no `NUL`).
+Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
 
 </scalar-card>
 
@@ -368,7 +386,7 @@ Up to `len` bytes of stdin into `buf[off, off + len)`, never blocking. stdin is 
 
 <scalar-card title="read​Struct" icon="phosphor/regular/function" href="#readstruct">
 
-A copy of the C struct at `p`, in a new instance of the `declare class` the call's context names: `const lc: Lconv = readStruct(localeconv())`.
+Unsafe: copies the C struct at `p`, which must be live and one the class describes.
 
 </scalar-card>
 
@@ -528,6 +546,12 @@ The size of the terminal on stdout, else stderr, as a fresh array: read it again
 
 </scalar-card>
 
+<scalar-card title="to​I16" icon="phosphor/regular/function" href="#toi16">
+
+`x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into `-32768 .. 32767`.
+
+</scalar-card>
+
 <scalar-card title="to​I32" icon="phosphor/regular/function" href="#toi32">
 
 `x` as an `i32`.
@@ -537,6 +561,12 @@ The size of the terminal on stdout, else stderr, as a fresh array: read it again
 <scalar-card title="to​I64" icon="phosphor/regular/function" href="#toi64">
 
 `x` as an `i64`: a signed source is sign-extended, an unsigned one zero-extended, and a float saturates (NaN is 0, out of range clamps).
+
+</scalar-card>
+
+<scalar-card title="to​I8" icon="phosphor/regular/function" href="#toi8">
+
+`x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so `toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127` (NaN is 0).
 
 </scalar-card>
 
@@ -602,13 +632,13 @@ Up to `n` datagrams in as few system calls as the kernel allows: message `i` is 
 
 <scalar-card title="unchecked​Get" icon="phosphor/regular/function" href="#uncheckedget">
 
-`xs[i]` with no bounds check: undefined behaviour when `i` is out of range, which is the whole of the trade.
+Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to but not including `xs.length`.
 
 </scalar-card>
 
 <scalar-card title="unchecked​Set" icon="phosphor/regular/function" href="#uncheckedset">
 
-`xs[i] = v` with no bounds check: undefined behaviour when `i` is out of range.
+Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up to but not including `xs.length`.
 
 </scalar-card>
 
@@ -696,6 +726,12 @@ Wait for stdin to be readable, or `timeoutMs` milliseconds to pass: the frame cl
 
 </scalar-card>
 
+<scalar-card title="write​CBytes" icon="phosphor/regular/function" href="#writecbytes">
+
+Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the program may write.
+
+</scalar-card>
+
 <scalar-card title="write​Error" icon="phosphor/regular/function" href="#writeerror">
 
 `s` to stderr, likewise: no trailing newline, no conversion, statement position, the same byte-for-byte rule for a string.
@@ -732,9 +768,33 @@ An array.
 
 </scalar-card>
 
+<scalar-card title="CAddress" icon="phosphor/regular/cube" href="#caddress">
+
+`CAddress`: the type of a `declare const` whose C variable is an array.
+
+</scalar-card>
+
+<scalar-card title="CAligned" icon="phosphor/regular/cube" href="#caligned">
+
+`CAligned<N>`: raises the alignment of a `declare class` to `N` bytes, as C's `__attribute__((aligned(N)))` does, and rounds its size up to match (docs/LANGUAGE.md -> C struct layouts).
+
+</scalar-card>
+
+<scalar-card title="CPacked" icon="phosphor/regular/cube" href="#cpacked">
+
+`CPacked`: lays a `declare class` out as C's `__attribute__((packed))` (docs/LANGUAGE.md -> C struct layouts).
+
+</scalar-card>
+
 <scalar-card title="CPtr" icon="phosphor/regular/cube" href="#cptr">
 
 `CPtr`: the address a `declare function` hands back, opaque and eight bytes wide (`i8*` in the IR).
+
+</scalar-card>
+
+<scalar-card title="CSized" icon="phosphor/regular/cube" href="#csized">
+
+`CSized<N>`: states the size of a `declare class` in bytes, for a C struct or union that is larger than the fields it lists (docs/LANGUAGE.md -> C struct layouts).
 
 </scalar-card>
 
@@ -872,10 +932,11 @@ for a call that needs none.
 `lib.es2022`'s**, which a program is checked against: a second declaration
 would clash with it, so the interfaces at the foot of this file merge into
 lib's, adding Nish's documentation and no signature narrower than lib's.
-`nish`'s surface is lib's less what it defers — no `entries`, no `for...of`
-over a `Map` itself — with `keys()` and `values()` admitted
-only as the iterable of a `for...of`, and `get`'s `V | undefined` only as a
-`const`'s initialiser, the left of `??` or an operand of `=== undefined`,
+`nish`'s surface is lib's less what it refuses — no `entries`, no `for...of`
+over a `Map` itself, since `forEach((value, key) => ...)` walks keys with
+values — with `keys()` and `values()` admitted
+only as the iterable of a `for...of`, and the `T | undefined` of `get` and of
+an array's `find` only as a `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
 none of which `tsc` can know (docs/LANGUAGE.md -> `Map` and `Set`).
 
 `nish/map`'s `reserve` and `getOrInsert` are not declared here: they are
@@ -1004,6 +1065,19 @@ it allocated. It nests with `scope()` and `lock()` on the same stack,
 innermost first. A `return g(n)` whose arguments are all numbers is a tail
 call with the release moved ahead of it, unless `g` reads the arena. A panic
 ends the process. Capability: none.
+
+<scalar-code-group>
+
+```ts example.ts
+let longest = 0;
+for (const row of rows) {
+  using a = arena(); // the mark
+  const line = `${row}: ${row.length}`;
+  longest = Math.max(longest, line.length); // a number leaves the block, the string does not
+} // released here, and on every other exit
+```
+
+</scalar-code-group>
 
 ```ts
 const arena: () => Disposable
@@ -1221,7 +1295,7 @@ never turned into a branch: `a` for an all-ones mask, `b` for zero. Every
 operand is one type, `u32` or `u64`. Both are `number` here, so one generic
 declaration stands for the two. Any other type is refused, as `` `ctEq` takes
 u32 or u64 operands (convert with toU32 or toU64), got i64 `` (NL2399):
-`i32`, `i64`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
+`i32`, `i64`, `i8`, `i16`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
 included, and a boolean mask in particular.
 
 Operands of two types are `` `ctSelect` needs every operand of one type, got
@@ -1269,6 +1343,83 @@ the value a zero mask selects.
 <scalar-field name="returns" type="T">
 
 `a` or `b`, chosen without a branch.
+
+</scalar-field>
+
+### enumCount
+
+How many distinct values the enum of `value` has, as a constant: the length
+of a table indexed by `enumOrdinal`. Members that share a value count once.
+
+It takes a value because a call has no explicit type arguments, and only the
+type of `value` decides the answer: `enumCount(Level.Low)` and
+`enumCount(level)` are the same constant. The argument is still evaluated,
+so a call written there runs.
+
+Written in an array's size, `new Array<i32>(enumCount(level))`, it tells the
+compiler no more about the length than the number itself would there, and a
+count put in a variable first tells it nothing. It cannot initialize a
+module-level constant.
+
+It takes the same types as `enumOrdinal`, and refuses any other as
+`` `enumCount` takes a value of an enum, got i32 `` (NL2940). `--emit-ts` and
+Node are as for `enumOrdinal`. Capability: none.
+
+```ts
+const enumCount: <K>(value: K) => i32
+```
+
+<scalar-field name="value" type="K" required>
+
+any value of the enum.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the number of distinct values.
+
+</scalar-field>
+
+### enumOrdinal
+
+The 0-based index of `value` among its enum's distinct values, in declaration
+order. It turns an enum into a table index:
+`weights[enumOrdinal(level)]`. Members that share a value share an index, so
+the answers are `0` to `enumCount(value) - 1`. The one exception is a native
+build whose C host put a number that is no member of the enum in an array or
+an object: take an `i32` from a host and `switch` it into the enum.
+
+The result is typed `integer<0, N-1>` for an enum of `N` distinct values, so
+it indexes an array known to hold `N` elements with no bounds check. An enum
+whose values are `0` to `N-1` in order holds its index already, as every
+string enum does, and the call costs nothing, or one comparison in a wasm
+module, whose page can pass any number. Any other enum is a `switch`,
+and a member named in the call is a constant.
+
+`value` may be of any enum, numeric or string, or of a type parameter that
+each call of the generic binds to an enum. Any other type is refused as
+`` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940). The call takes
+exactly one argument, and like every function it is not a value.
+
+`--emit-ts` writes the lookup out in place, and refuses a generic whose calls
+would each need a different lookup (NL4013). Run under Node without it, the call
+throws: a JavaScript value does not say which enum it belongs to.
+Capability: none.
+
+```ts
+const enumOrdinal: <K>(value: K) => i32
+```
+
+<scalar-field name="value" type="K" required>
+
+a value of an enum.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+its index, `0` for the first member.
 
 </scalar-field>
 
@@ -2783,7 +2934,57 @@ the file to read.
 
 </scalar-field>
 
+### readCBytes
+
+Unsafe: copies the `n` bytes at `p`, which must all be live.
+
+The `n` bytes at `p`, copied into a new `u8[]` of the program's own:
+undefined behaviour unless `n` readable bytes are there, since nothing
+proves the pointer or the count. It is for the bytes C hands back as a
+pointer and a length, which no `NUL` ends; a C string is `readCString`'s.
+
+`n` is an `i32`, the type of an array's length, and is checked as `new
+Array`'s is: a negative count panics with `array-length` (`array length out
+of range`, exit 1), and a literal, or a count under a guard (`if (n >= 0)`),
+is proved and has no check. That is its only panic. A `u64` count from C is
+narrowed with `toI32` first, which keeps the low 32 bits, so compare it with
+the most the program expects before that.
+
+`p` is not tested for `NULL`, as `readCString` tests its own: C pairs a
+`NULL` with a count of 0, which copies nothing and answers an empty array. A
+`NULL` with any other count is undefined behaviour. An unnarrowed `CPtr |
+null` is refused, so `if (p !== null)` comes first.
+
+The copy is the calling function's allocation, and C's buffer is not held
+past the call, so `free(p)` straight after it is safe. It has no Node form,
+as a `CPtr` comes only from a `declare function`, which Node cannot call.
+Capability: unsafe.
+
+```ts
+const readCBytes: (p: CPtr, n: i32) => u8[]
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+the address a `declare function` handed back.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+how many bytes to copy; a negative count panics.
+
+</scalar-field>
+
+<scalar-field name="returns" type="u8[]">
+
+a new array of the `n` bytes.
+
+</scalar-field>
+
 ### readCString
+
+Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
 
 The `NUL`-terminated bytes at `p`, copied into a new string of the program's
 own: undefined behaviour unless `p` is a live C string, since nothing proves
@@ -2892,7 +3093,7 @@ it throws; refused at compile time on a freestanding wasm32 target. Capability: 
 ```ts
 import { readStdin, setRawMode, waitStdin } from "nish:term";
 
-export const main = (): number => {
+export const main = (): i32 => {
   setRawMode(true);
   const keys: u8[] = new Array<u8>(16);
   let running = true;
@@ -2944,6 +3145,9 @@ the count, 0 at end of stream, or -11 when nothing is waiting.
 </scalar-field>
 
 ### readStruct
+
+Unsafe: copies the C struct at `p`, which must be live and one the class
+describes.
 
 A copy of the C struct at `p`, in a new instance of the `declare class` the
 call's context names: `const lc: Lconv = readStruct(localeconv())`. A type
@@ -4040,6 +4244,27 @@ the value to convert.
 
 </scalar-field>
 
+### toI16
+
+`x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into
+`-32768 .. 32767`. Capability: none.
+
+```ts
+const toI16: (x: number | boolean) => i16
+```
+
+<scalar-field name="x" type="number | boolean" required>
+
+the value to convert.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i16">
+
+`x` in 16 signed bits.
+
+</scalar-field>
+
 ### toI32
 
 `x` as an `i32`. An integer of 32 bits or more wraps to its low 32 bits, a
@@ -4054,7 +4279,8 @@ The result of a `u8`, a `u16` or a ranged integer lies in the declared range
 of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
 `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
 Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
-number (i32, i64, or f64), got string ``. Capability: none.
+number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``.
+Capability: none.
 
 ```ts
 const toI32: (x: number | boolean) => i32
@@ -4091,6 +4317,28 @@ the value to convert.
 <scalar-field name="returns" type="i64">
 
 `x` in 64 signed bits.
+
+</scalar-field>
+
+### toI8
+
+`x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so
+`toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127`
+(NaN is 0). Capability: none.
+
+```ts
+const toI8: (x: number | boolean) => i8
+```
+
+<scalar-field name="x" type="number | boolean" required>
+
+the value to convert.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i8">
+
+`x` in 8 signed bits.
 
 </scalar-field>
 
@@ -4398,8 +4646,9 @@ Up to `n` datagrams in as few system calls as the kernel allows: message `i` is
 `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
 messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
 `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
-own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
-messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+own `sendmsg`, and any `segs[i]` or `ecns[i]` above 0 is Err(95) before anything is sent. At
+most 1,024 messages a call: a larger `n` is clamped to 1,024, and the count answered says how
+many went.
 `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
 refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
 `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
@@ -4414,6 +4663,7 @@ const udpSendBatch: (
   addrs: readonly u8[],
   addrOffs: readonly i32[],
   segs: readonly i32[],
+  ecns: readonly i32[],
   n: i32,
 ) => Result<i32, i32>
 ```
@@ -4461,6 +4711,13 @@ at least `n` slots: where message `i`'s 18-byte address starts in `addrs`, so
 
 at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
   outside 0..65535 is Err(22). May be `readonly`.
+
+</scalar-field>
+
+<scalar-field name="ecns" type="readonly i32[]" required>
+
+at least `n` slots: the ECN bits of message `i`, 0..3, on every datagram it is cut
+  into; anything else is Err(22). May be `readonly`.
 
 </scalar-field>
 
@@ -4556,10 +4813,13 @@ the bytes sent, or a negative errno: -11 when the send buffer is full; -22 also 
 
 ### uncheckedGet
 
+Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+but not including `xs.length`.
+
 `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
-which is the whole of the trade. The array holds numbers (`i32`, `i64`, `u8`,
-`u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
-`uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or
+which is the whole of the trade. The array holds numbers (`i32`, `i64`, `i8`,
+`i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
+`uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or
 f64), got string[] `` (NL2455). The index is an `i32`, so an `f64` one is ``
 `uncheckedGet` expects an argument of type i32, got f64 ``. A `readonly`
 array may be read.
@@ -4595,6 +4855,9 @@ the element at `i`.
 </scalar-field>
 
 ### uncheckedSet
+
+Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+to but not including `xs.length`.
 
 `xs[i] = v` with no bounds check: undefined behaviour when `i` is out of
 range. A statement. The array holds numbers, as for `uncheckedGet` (NL2455),
@@ -5104,6 +5367,38 @@ how many bytes; `0 <= len` and `off + len <= bytes.length`.
 
 </scalar-field>
 
+### writeCBytes
+
+Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+program may write.
+
+Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless
+`src.length` writable bytes are there, since nothing proves the pointer or
+its size. The array brings the count, so the call has no panic; an empty
+array writes nothing.
+
+It only reads `src`, so a `readonly u8[]` is taken as it is, and `p` may
+point into `src` itself: the copy is made as if through a buffer in between.
+An unnarrowed `CPtr | null` is refused, so `if (p !== null)` comes first. It
+is a statement, with no value. It has no Node form, as a `CPtr` comes only
+from a `declare function`, which Node cannot call. Capability: unsafe.
+
+```ts
+const writeCBytes: (p: CPtr, src: readonly u8[]) => void
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+the address to write at, from a `declare function`.
+
+</scalar-field>
+
+<scalar-field name="src" type="readonly u8[]" required>
+
+the bytes to write.
+
+</scalar-field>
+
 ### writeError
 
 `s` to stderr, likewise: no trailing newline, no conversion, statement
@@ -5332,10 +5627,11 @@ with a name; and a ternary or `??` either of whose operands carries it.
 
 A member of a generic class instantiated at one of the names does not carry
 it, and a typed array that flows into a binding spelled `T[]` may be pushed
-there. A numeric literal argument to `push`, `indexOf` or `fill` takes the
-element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
+there. A numeric literal argument to `push`, `indexOf`, `includes` or `fill`
+takes the element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
 unknown method is refused with the supported list: "Unknown method `shift` on
-i32[]"; there is no `shift`, `find` or `toString` on an array.
+i32[]"; there is no `shift` or `toString` on an array. `concat` (NL2956),
+`flat` and `flatMap` (NL2954) are refused for a loop that pushes.
 
 ```ts
 interface Array<T>
@@ -5347,17 +5643,98 @@ interface Array<T>
 | `every(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for every element, stopping at the first that does not, as `Array.prototype.every` does; an empty array answers `true`. The callback rules are `map`'s. Capability: none. |
 | `fill(value: T, start?: number, end?: number): this` | Store `value` into every slot of `[start, end)`, each end relative (a negative one counts back from the length) and then clamped into `[0, a.length]`, as `TypedArray.prototype.fill`'s are, so no range is out of range, a reversed range fills nothing, and `fill` never panics. Arrays of numbers only, of any width and ranged integers included (a ranged element checks `value` once, before the fill); on any other array it is refused: "`set` copies bytes, so it needs an array whose elements are numbers (`u8[]`, `i32[]`, `f64[]`, ...), got string[]" (NL2395).<br><br>`value` is the element type ("`fill` expects u8 (the element type of u8[]), got string"), one to three arguments are taken (NL2398), and each end is a number. It is a statement: its answer cannot be used as a value, and JavaScript's answer is the array the program already holds.<br><br>A float end converts as JavaScript's `ToIntegerOrInfinity` does: `NaN` is `0`, a fraction truncates toward zero (`2.7` is `2`, `-0.5` is `0`), and an infinity or a value past the `i64` range saturates, then clamps, so in f64 mode `a.fill(v, 0, 1 / 0)` fills all of it. An unsigned end is never negative, whatever its width: a `u64` of 2^63 or more as a start fills nothing and as an end fills to the length. Natively a `u8[]` fill is one `memset`.<br><br>Under Node it is `Array.prototype.fill`, which has `TypedArray.prototype.fill`'s meaning for every argument Nish admits, except that an `i64` or `u64` end is a `bigint` there and throws a `TypeError`, as all 64-bit arithmetic does. A `readonly T[]` refuses it: "Cannot `fill` through readonly u8[] (declare it u8[] to write through it)". Capability: none. |
 | `filter(predicate: (value: T, index: number) => boolean): T[]` | A new array of the elements for which `predicate` answers `true`, in order, as `Array.prototype.filter` gives. The predicate answers a `boolean` and takes the element, or the element and its index, under the callback rules of `map`. Capability: none. |
-| `findIndex(predicate: (value: T, index: number) => boolean): number` | The index of the first element for which `predicate` answers `true`, or `-1`, as `Array.prototype.findIndex` gives. The callback rules are `map`'s. There is no `find`: TypeScript types its answer `T \| undefined` and Nish has no `undefined`, so `xs.find(...)` is refused (NL2697) and points here. Capability: none. |
+| `find(predicate: (value: T, index: number) => boolean): T \| undefined` | The first element for which `predicate` answers `true`, or `undefined`, as `Array.prototype.find` gives. The `T \| undefined` is a maybe, admitted where the answer of a `Map`'s `get` is: a `const` initialiser, the left of `??`, or an operand of `=== undefined` or `!== undefined`. The element is read once, before the predicate sees it. Over an array of `interface` records the answer is a reference into the array, so it may not be held across a `push` or `pop`, and the predicate is an arrow written in the call that may not reach a write of such an array (NL2949). Elements that may be `null` are refused (NL2948): use `findIndex`. The callback rules are `map`'s. Capability: none. |
+| `findIndex(predicate: (value: T, index: number) => boolean): number` | The index of the first element for which `predicate` answers `true`, or `-1`, as `Array.prototype.findIndex` gives. The callback rules are `map`'s. Capability: none. |
 | `forEach(callbackfn: (value: T, index: number) => void): void` | Call `callbackfn` with each element in order, as `Array.prototype.forEach` does, up to the length the array had when the call began: an element the callback pushes is not visited, and one that shrinks the array ends the walk at its new length. The call answers `void`, and so does the callback; what a concise arrow body computes is dropped. The callback takes the element, or the element and its index; one that declares a third parameter, JavaScript's array, is refused (NL2698). It is `map`'s callback otherwise: a top-level function or an arrow written at the call, which may not assign a name of the function around it (NL2586), so a running total is a `for...of` loop. The call compiles to a counted loop with the callback inlined (`std/array`'s `forEach`, or `forEachIndexed` for a two-parameter callback). Capability: none. |
+| `includes(searchElement: T, fromIndex?: number): boolean` | Whether an element is `searchElement`: compared as `indexOf` compares, and a `NaN` finds a `NaN`, as in JavaScript. An array of an interface no class implements holds copies of its records, so a record pushed onto one is not found there (a generic interface counts per instantiation). One argument (NL2955). It allocates nothing, but it searches from the first element: asked of a local array or a parameter on every pass of a loop, it can be a performance warning (NL9033), which a `Set` built before the loop answers. Capability: none. |
 | `indexOf(searchElement: T, fromIndex?: number): number` | The first index whose element is `=== searchElement`: strings by content, classes, interfaces and arrays by identity, floats by `==` on the number (so a `NaN` element is never found, as in JavaScript). One argument; an argument of another type than the element is refused. Capability: none. |
 | `join(separator?: string): string` | The elements joined by `separator`. `string[]` only: "`join` requires string[], got i32[]", because converting an element would allocate once per element. One pass sums the lengths, then one allocation holds the result. Like a concatenation, the result is held to 2^31 − 1 bytes: a longer one fails as an allocation does, `nish: out of memory` and exit 1, before anything is allocated. Capability: none. |
 | `map<U>(callbackfn: (value: T, index: number) => U): U[]` | A new array of `callbackfn(element)` for each element, in order, as `Array.prototype.map` gives. The callback takes the element, or the element and its index; a third parameter (JavaScript's array argument) is refused (NL2698), as is a second argument to `map` itself. It is a top-level function or an arrow reading only `const` locals and parameters, and the call compiles to a loop that calls it directly (`std/array`'s `map`). Capability: none. |
 | `pop(): T \| undefined` | Remove the last element. An empty array panics and exits 1 (`index out of range: 0 >= 0`): there is no `undefined` to return, so the answer is `T` in Nish. Behind a test that the array holds an element, such as `if (a.length > 0)`, the check is proven away. The capacity is untouched, so the next `push` reuses the storage. Takes no argument. Capability: none. |
 | `push(...items: T[]): number` | Append one element, growing the capacity by doubling (4 from an empty array). An array never grows past 2^31 − 1 elements, in either number mode: the push that would fails as an allocation does, `nish: out of memory` and exit 1. An element of the wrong type is refused: "Cannot push string onto i32[]". A `readonly T[]` refuses it under its own name. Capability: none. |
+| `reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U` | Fold the elements, in order, into one number or `boolean`, as `Array.prototype.reduce` does: the accumulator starts at `initialValue`, and each callback answer replaces it. The accumulator has the type of `initialValue`, which is required (NL2950); an array, object or string is refused (NL2945). A bare literal takes the element type of an `f64[]`, an `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback is `map`'s with the accumulator before the element; a fourth parameter, JavaScript's array, is refused (NL2947). Overflow is the callback's own `+`. Capability: none. |
 | `set(source: readonly T[], offset?: number): void` | Copy every element of `source` into this array from `offset` on, with `TypedArray.prototype.set`'s meaning. Arrays of numbers only, of any width and ranged integers included, and `source` has this array's element type (a `readonly` array may be the source, since it is only read); another element type is refused: "`set` copies from an array of the receiver's element type, so it expects u8[], got i32[]" (NL2396), and a non-number receiver as for `fill` (NL2395). One or two arguments (NL2397). It is a statement: "`set` returns void and can only be used as a statement".<br><br>The range written is checked: `0 <= offset` and `offset + source.length <= a.length`, or the program panics with `slice out of range: [offset, offset + src.length) of length a.length` and exits 1, the message `s.slice` gives; a range that ends exactly at `a.length`, and an empty `source` at `a.length`, are in range, where JavaScript throws a `RangeError` for exactly these offsets. An overlapping `source` (`a.set(a)`, or two headers over one buffer from a C host) is copied as if it were read first.<br><br>A float offset converts as for `fill`'s ends (`NaN` is `0`, a fraction truncates, an infinity or a value past the `i64` range saturates), and a saturated offset fails the range check with the saturated value in the message, for example `slice out of range: [9223372036854775807, -9223372036854775808) of length 4` for `1e300`. An unsigned offset is never negative: a `u64` of 2^63 or more panics, printed signed. A `readonly T[]` refuses it: "Cannot `set` through readonly u8[] (declare it u8[] to write through it)".<br><br>Under Node, `runtime/nish.mjs` adds `set` to `Array.prototype` with the copy-first semantics and the native panic; a TypeScript host without it has no `set` on a plain array, and an `i64` or `u64` offset is a `bigint` there and throws a `TypeError`. Capability: none. |
 | `slice(start?: number, end?: number): T[]` | A copy of the elements from `start` up to `end`, in a new array, with string `slice`'s rule: the range must satisfy `0 <= start <= end <= length`, and anything else panics with `slice out of range: [start, end) of length n` and exits 1, where JavaScript counts a negative index back from the length and clamps the rest. `start` is `0` and `end` the length by default; a third argument is refused (NL2699). Under Node the prelude's `sliceArray` applies the same check. Capability: none. |
 | `some(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for some element, stopping at the first that does, as `Array.prototype.some` does; an empty array answers `false`. The callback rules are `map`'s. Capability: none. |
 | `sort(compareFn?: (a: T, b: T) => number): this` | Sort in place, stably, as `Array.prototype.sort` does: element for element Node's order for any consistent comparator. The comparator is required (NL2620: `a.sort()` compares as strings in JavaScript and is refused, "`sort` needs a comparator: write `xs.sort((a, b) => a - b)`") and is the one argument (NL2619: "`sort` takes one comparator"); only "positive or not" is read of its answer, so `-0` and `NaN` count as zero. A `readonly T[]` ("Cannot `sort` through readonly") and `process.argv` ("`process.argv` is read-only") are refused.<br><br>The comparator is a compile-time function argument: a top-level function, or an arrow reading only the `const` locals and parameters of the function it is written in; an arrow reading a `let` is refused. The sort costs one scratch array of `n` elements, released before it returns. `(a, b) => a - b` is checked arithmetic on `i32` elements: two a full range apart (`[2147483647, -1]`) panic with `attempt to subtract with overflow`, where `(a, b) => (a > b ? 1 : a < b ? -1 : 0)` cannot overflow.<br><br>Where JavaScript leaves the order to the implementation, so does Nish: an array holding `NaN` under `(a, b) => a - b`, or a comparator that is not a consistent order, comes out a permutation of its elements but not necessarily Node's permutation; give `NaN` a place of its own in the comparator to agree. Under Node and `--emit-ts` the call is the platform's own `Array.prototype.sort`. Capability: none. |
+
+### CAddress
+
+`CAddress`: the type of a `declare const` whose C variable is an array. The
+name reads as the array's address, a `CPtr` that is never null, and reading
+it loads nothing. `readCString` still tests its argument for `null`, so the
+example is built with `--allow-panics`.
+
+```ts
+import { readCString } from "nish:unsafe";
+
+declare const sqlite3_version: CAddress; // extern const char sqlite3_version[];
+
+export function main(): i32 {
+  console.log(readCString(sqlite3_version));
+  return 0;
+}
+```
+
+The declaration says nothing about the array's length or its elements, so
+the program reads them as C documents them: `readCString` for text that ends
+in a NUL, `readCBytes(name, n)` for `n` bytes. Declaring a pointer variable
+(`extern char *p`) as `CAddress` reads the pointer's own bytes instead of
+what it points to; that one is a `CPtr`.
+
+It is written nowhere else: a local, a parameter or a field that holds the
+address is a `CPtr` (`` `CAddress` is only the whole type of a `declare
+const` ``). The name is never assigned to; `writeCBytes` writes the bytes of
+an array C left writable. A wasm32 build refuses it, as it does every C
+variable.
+
+```ts
+interface CAddress
+```
+
+| Member | |
+| --- | --- |
+| `readonly __nishForeignPointer: unique symbol` | The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. |
+
+### CAligned
+
+`CAligned<N>`: raises the alignment of a `declare class` to `N` bytes, as
+C's `__attribute__((aligned(N)))` does, and rounds its size up to match
+(docs/LANGUAGE.md -> C struct layouts). `N` is a power of two up to 4096.
+
+```ts
+declare class Lane implements CAligned<16> {
+  x: f32;
+}
+```
+
+It never lowers an alignment: write `CPacked` beside it for that. An object
+`new Lane()` makes is aligned to `N` too.
+
+```ts
+interface CAligned<N extends number>
+```
+
+### CPacked
+
+`CPacked`: lays a `declare class` out as C's `__attribute__((packed))`
+(docs/LANGUAGE.md -> C struct layouts). Every field starts at the next byte,
+with no padding between fields or after the last one.
+
+```ts
+declare class Header implements CPacked {
+  tag: u8;
+  length: u32; // at byte 1
+}
+```
+
+It is written only after `implements` on a `declare class`. A field that is
+not aligned for its type is read and written byte-wise where the processor
+needs that.
+
+```ts
+interface CPacked
+```
 
 ### CPtr
 
@@ -5375,7 +5752,8 @@ function` signature or on a local bound to one ``). There is no arithmetic
 (`p + 1`), no index (`` Cannot index a value of type CPtr ``), no dereference
 and no member. A `CPtr | null` reaches C only as the literal `null` or a
 pointer narrowed with `!== null` (NL2539). `readCString` from `nish:unsafe`
-copies the string at one.
+copies the string at one, `readCBytes` the bytes, and `writeCBytes` writes
+to one.
 
 An empty interface with a private brand rather than `unknown` or a type
 alias: `tsc` has to refuse the arithmetic and the dereference `nish` refuses,
@@ -5390,6 +5768,24 @@ interface CPtr
 | Member | |
 | --- | --- |
 | `readonly __nishForeignPointer: unique symbol` | The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. |
+
+### CSized
+
+`CSized<N>`: states the size of a `declare class` in bytes, for a C struct
+or union that is larger than the fields it lists (docs/LANGUAGE.md -> C
+struct layouts). `nish c-import` writes it when a member is left out.
+
+```ts
+declare class Event implements CAligned<8>, CSized<128> {
+  type: CAt<i32, 0>;
+}
+```
+
+`N` must hold every field and be a multiple of the class's alignment.
+
+```ts
+interface CSized<N extends number>
+```
 
 ### Console
 
@@ -5457,15 +5853,19 @@ value type of `Map<string, Point>`".
 arguments in this version"); the type arguments are written out, except that
 a `const` or `let` annotated with the type takes them from the annotation,
 and a bare `new Map()` is refused: "`Map` is generic: it must be written with
-its type arguments". The members are JavaScript's, less `entries` (there
-is no destructuring); `forEach(f)` is the `for...of` walk with `f`, an arrow
+its type arguments". The members are JavaScript's, less `entries`;
+`forEach(f)` is the `for...of` walk with `f`, an arrow
 or a top-level function of the value and optionally the key, inlined;
 anything else is refused as if it did not exist. `set` answers the receiver,
 so calls chain.
 
 `keys()` and `values()` are iterators, admitted only as the iterable of a
 `for...of`: stored, passed, returned or dropped, they are refused (NL2372,
-NL2373, NL2374, NL2358), and `for (const e of m)` needs `entries()` (NL2375).
+NL2373, NL2374, NL2358), and `for (const e of m)` over a `Map` is refused (NL2375):
+`forEach((value, key) => ...)` visits each key with its value, and a walk
+that has to stop early, or to assign a local, walks `keys()` and calls `get`,
+since a `forEach` callback cannot `break`, `return` from the function around it,
+assign that function's locals or read its `let`s.
 The walk visits entries in insertion order, skips a deleted key not yet
 reached, visits a key set during the walk later in the same walk, and keeps a
 re-set key in its place, as JavaScript's does.
@@ -5480,12 +5880,33 @@ multiply-add-shift; if the entropy source fails the program panics before
 
 A float key and a class instance key are not keyed, so a program keying a
 table by floats a peer chose converts them to a string or a scaled integer
-first. On wasm32 the key comes from WASI's `random_get`, and a reactor module
-is keyed only once its host calls `_initialize`. A pair of `i32`s is one
+first. A WASI build's key comes from `random_get`, and a reactor module is
+keyed only once its host calls `_initialize`; a `--target wasm32` module asks
+its page for one through the import `nish.entropy`, which the generated loader
+answers. A pair of `i32`s is one
 `i64` key: `(toI64(hi) << toI64(32)) | toI64(toU32(lo))`. `nish/map` adds
 `reserve(m, n)` and `getOrInsert(m, k, v)`, which JavaScript's `Map` has no
 call for. A module that declares or imports its own `Map` gets no implicit
 import.
+
+<scalar-code-group>
+
+```ts example.ts
+const counts = new Map<string, f64>(); // an `i32` count needs a guard: its `+` can overflow
+for (const w of ["a", "b", "a"]) {
+  counts.set(w, (counts.get(w) ?? 0) + 1); // a default
+}
+const a = counts.get("a"); // a `const`, tested
+if (a !== undefined) {
+  console.log(`${a}`); // 2: `a` is an f64 here
+}
+counts.delete("b");
+for (const w of counts.keys()) {
+  console.log(w); // a
+}
+```
+
+</scalar-code-group>
 
 ```ts
 interface Map<K, V>
@@ -5557,7 +5978,8 @@ A string is parsed with JavaScript's `Number(s)` rules: ASCII whitespace
 (` \t\n\v\f\r`, not the Unicode spaces JavaScript also trims) is trimmed
 on both sides, then the whole string must be one literal, so `Number("")`
 and `Number("   ")` are `0`, `Number("  7.5  ")` is `7.5`, and
-`Number("12px")`, `Number("1e")` and `Number("nan")` are `NaN`.
+`Number("12px")`, `Number("1e")`, `Number("nan")`, `Number("inf")` and
+`Number("Infinityx")` are `NaN`.
 `Number("0x1A")` is `26`, as in JavaScript, and a hex float such as `0x1p3`
 is also accepted, which JavaScript rejects; the `0b` and `0o` prefixes are
 `NaN`, which JavaScript reads. Under `--deterministic` a `0x` string reads
@@ -5606,7 +6028,7 @@ interface Process
 | --- | --- |
 | `readonly arch: string` | The architecture: `"x64"`, `"arm64"`, or `"unknown"`. Like `platform`, it names the target of the build, cannot be assigned to and is not callable. Capability: none. |
 | `readonly argv: string[]` | The command line; `argv[0]` is the program path, as in C — one index earlier than Node's, which puts `node` first. Each argument is the bytes the operating system passed, as a UTF-8 string. Read-only: an assignment to it or an element, `op=`, `++`, `--` and `push` are refused. It is an ordinary `string[]` (`length`, `a[i]`, `for...of`, passing it on) built once before the program runs and living outside the arena, and it needs a `main` entry point: a program without one, such as a wasm or N-API library, refuses every use with `` `process.argv` requires a `main` entry point ``. Under the `wasi` profile the WASI host supplies the arguments. Capability: none. |
-| `readonly platform: string` | The operating system the program runs on, spelled as Node spells it: `"linux"`, `"darwin"`, or `"unknown"` for anything the compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a cross build reports the target, and it cannot be assigned to. It carries no entry-point rule, so a wasm or N-API library may read it. Capability: none. |
+| `readonly platform: string` | The operating system the program runs on, spelled as Node spells it: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"` for anything the compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a cross build reports the target, and it cannot be assigned to. It carries no entry-point rule, so a wasm or N-API library may read it. Capability: none. |
 | `exit(code: i32): never` | Ends the program with `code`, through libc's `exit(code)`, which flushes stdio; the arena is abandoned to the operating system. Statement position, and a terminator: `never` is how TypeScript spells that, so a function ending in `process.exit(c)` satisfies its return type in `tsc` as it does in `nish`, and code after it is `Unreachable code after process.exit`. A numeric literal `code` is an `i32` in either number mode. In a parallel body it is refused, as output is. Capability: exit. |
 
 ### ReadonlyArray
@@ -5617,9 +6039,9 @@ pointer and the same layout as `T[]`; the annotation is a promise the checker
 keeps, and a `--emit-header` prototype spells such a parameter `const
 nish_array *`.
 
-Everything that reads works (`length`, `a[i]`, `for...of`, `indexOf`, `join`,
-`map`, `filter`, `some`, `every`, `findIndex`, `forEach`, `slice`, passing it on to
-another `readonly T[]`); every write is refused under its own name, an
+Everything that reads works (`length`, `a[i]`, `for...of`, `indexOf`, `includes`,
+`join`, `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`, `reduce`, `slice`,
+passing it on to another `readonly T[]`); every write is refused under its own name, an
 element store ("Cannot assign to an element of readonly i32[]
 (declare it i32[] to write through it)"), `push`, `pop`, `set`, `fill` and
 `sort` included. A `T[]` widens into a `readonly T[]`, and never back:
@@ -5640,11 +6062,14 @@ interface ReadonlyArray<T>
 | `readonly length: number` | Gets the length of the array. This is a number one higher than the highest element defined in an array. |
 | `every(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for every element, stopping at the first that does not, as `Array.prototype.every` does; an empty array answers `true`. The callback rules are `map`'s. Capability: none. |
 | `filter(predicate: (value: T, index: number) => boolean): T[]` | A new array of the elements for which `predicate` answers `true`, in order, as `Array.prototype.filter` gives. The predicate answers a `boolean` and takes the element, or the element and its index, under the callback rules of `map`. Capability: none. |
-| `findIndex(predicate: (value: T, index: number) => boolean): number` | The index of the first element for which `predicate` answers `true`, or `-1`, as `Array.prototype.findIndex` gives. The callback rules are `map`'s. There is no `find`: TypeScript types its answer `T \| undefined` and Nish has no `undefined`, so `xs.find(...)` is refused (NL2697) and points here. Capability: none. |
+| `find(predicate: (value: T, index: number) => boolean): T \| undefined` | The first element for which `predicate` answers `true`, or `undefined`, as `Array.prototype.find` gives. The `T \| undefined` is a maybe, admitted where the answer of a `Map`'s `get` is: a `const` initialiser, the left of `??`, or an operand of `=== undefined` or `!== undefined`. The element is read once, before the predicate sees it. Over an array of `interface` records the answer is a reference into the array, so it may not be held across a `push` or `pop`, and the predicate is an arrow written in the call that may not reach a write of such an array (NL2949). Elements that may be `null` are refused (NL2948): use `findIndex`. The callback rules are `map`'s. Capability: none. |
+| `findIndex(predicate: (value: T, index: number) => boolean): number` | The index of the first element for which `predicate` answers `true`, or `-1`, as `Array.prototype.findIndex` gives. The callback rules are `map`'s. Capability: none. |
 | `forEach(callbackfn: (value: T, index: number) => void): void` | Call `callbackfn` with each element in order, as `Array.prototype.forEach` does, up to the length the array had when the call began: an element the callback pushes is not visited, and one that shrinks the array ends the walk at its new length. The call answers `void`, and so does the callback; what a concise arrow body computes is dropped. The callback takes the element, or the element and its index; one that declares a third parameter, JavaScript's array, is refused (NL2698). It is `map`'s callback otherwise: a top-level function or an arrow written at the call, which may not assign a name of the function around it (NL2586), so a running total is a `for...of` loop. The call compiles to a counted loop with the callback inlined (`std/array`'s `forEach`, or `forEachIndexed` for a two-parameter callback). Capability: none. |
+| `includes(searchElement: T, fromIndex?: number): boolean` | Whether an element is `searchElement`, as on `T[]`: one argument, and a `NaN` finds a `NaN`. Capability: none. |
 | `indexOf(searchElement: T, fromIndex?: number): number` | The first index whose element is `=== searchElement`, as on `T[]`: one argument, strings by content, classes, interfaces and arrays by identity, and a `NaN` element is never found. Capability: none. |
 | `join(separator?: string): string` | The elements joined by `separator`, as on `string[]`: `string[]` only, and the result is held to 2^31 − 1 bytes. Capability: none. |
 | `map<U>(callbackfn: (value: T, index: number) => U): U[]` | A new array of `callbackfn(element)` for each element, in order, as `Array.prototype.map` gives. The callback takes the element, or the element and its index; a third parameter (JavaScript's array argument) is refused (NL2698), as is a second argument to `map` itself. It is a top-level function or an arrow reading only `const` locals and parameters, and the call compiles to a loop that calls it directly (`std/array`'s `map`). Capability: none. |
+| `reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U` | Fold the elements, in order, into one number or `boolean`, as `Array.prototype.reduce` does: the accumulator starts at `initialValue`, and each callback answer replaces it. The accumulator has the type of `initialValue`, which is required (NL2950); an array, object or string is refused (NL2945). A bare literal takes the element type of an `f64[]`, an `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback is `map`'s with the accumulator before the element; a fourth parameter, JavaScript's array, is refused (NL2947). Overflow is the callback's own `+`. Capability: none. |
 | `slice(start?: number, end?: number): T[]` | A copy of the elements from `start` up to `end`, in a new array, with string `slice`'s rule: the range must satisfy `0 <= start <= end <= length`, and anything else panics with `slice out of range: [start, end) of length n` and exits 1, where JavaScript counts a negative index back from the length and clamps the rest. `start` is `0` and `end` the length by default; a third argument is refused (NL2699). Under Node the prelude's `sliceArray` applies the same check. Capability: none. |
 | `some(predicate: (value: T, index: number) => boolean): boolean` | Whether `predicate` answers `true` for some element, stopping at the first that does, as `Array.prototype.some` does; an empty array answers `false`. The callback rules are `map`'s. Capability: none. |
 
@@ -5684,6 +6109,17 @@ rules are `Map`'s. `add` and `has` are one probe each, and `if (!s.has(x)) {
 s.add(x); ... }` with the `add` first in the branch asks about the member
 once.
 
+<scalar-code-group>
+
+```ts example.ts
+const seen = new Set<string>();
+seen.add("a").add("b").add("a");
+seen.delete("b"); // true
+console.log(`${seen.size}`); // 1
+```
+
+</scalar-code-group>
+
 ```ts
 interface Set<T>
 ```
@@ -5705,7 +6141,7 @@ are not a valid string. Under Node a string is UTF-16, so an offset, a
 length or a code unit of text that is not ASCII differs there (NL8001
 warns wherever such a number meets a fact not counted in bytes). An unknown
 method is refused with the supported list: "Unknown method `codePointAt` on
-string"; there is no `charAt`, `toUpperCase` or `toString`.
+string"; there is no `charAt`, `split` or `toString`.
 
 ```ts
 interface String
@@ -5716,10 +6152,13 @@ interface String
 | `readonly length: number` | Returns the length of a String object. |
 | `charCodeAt(index: number): number` | The byte at `index`, bounds-checked as `a[i]` is: out of range panics and exits 1, where JavaScript answers `NaN`, which `number` cannot hold. One argument. Under Node it is a UTF-16 code unit, so a byte above 127 differs (NL8001). Capability: none. |
 | `endsWith(searchString: string, endPosition?: number): boolean` | Whether `searchString`'s bytes are a suffix; one longer than the string is `false`. One argument. Capability: none. |
+| `includes(searchString: string, position?: number): boolean` | Whether `searchString`'s bytes occur in the string; every string includes `""`. One argument (NL2955): `s.indexOf(sub, from) >= 0` is the search from a byte offset. It allocates nothing. Capability: none. |
 | `indexOf(searchString: string, position?: number): number` | The first byte offset at or after `position` at which `searchString` occurs. `position` is clamped into `[0, s.length]` first, as in JavaScript: a negative start searches from `0`, a start past the end finds nothing, and the empty needle answers the clamped start, so `s.indexOf("")` is `0`, `s.indexOf("", 3)` is `3` and `s.indexOf("", 99)` is `s.length`. A float start converts as JavaScript's `ToIntegerOrInfinity` does (a fraction truncates and `NaN` is `0`), and an unsigned one is clamped from above only, so a `u64` past 2^63 is past the end.<br><br>The search allocates nothing, so a loop `at = s.indexOf(sub, at + sub.length)` copies nothing. Under Node it is the same call to `String.prototype.indexOf`, whose answers differ only where every offset does, on text that is not ASCII (NL8001). Capability: none. |
 | `slice(start?: number, end?: number): string` | The same bytes, without the clamp: anything outside `0 <= start <= end <= s.length` panics with `slice out of range: [start, end) of length len` and exits 1, where JavaScript counts a negative offset from the end and answers `""` for a reversed pair. An in-range non-negative pair gives exactly what JavaScript's `String.prototype.slice` gives. A bound that is a negative literal, or that no proof places inside `[0, length]`, is reported by NL8002. Capability: none. |
 | `startsWith(searchString: string, position?: number): boolean` | Whether `searchString`'s bytes are a prefix. One argument. Capability: none. |
 | `substring(start: number, end?: number): string` | The bytes of `[start, end)`. Both ends are clamped into `[0, s.length]` and then swapped into order, as in JavaScript, so `s.substring(5, 0)` is `s.substring(0, 5)` and a negative offset is `0`. In a loop, a bound the compiler cannot place in `[0, s.length]` keeps the clamp and is reported by a performance warning; a test that reaches the call (`if (a >= 0 && a <= s.length)`) removes it, and `slice` has no clamp at all. Capability: none. |
+| `toLowerCase(): string` | The string with every character made lower case by Unicode 17.0.0's default mapping, a sigma that ends a word included: `"ΟΔΟΣ"` is `"οδος"`. The answer is this string itself, and nothing is allocated, when nothing changes. No argument and no locale: `toLocaleLowerCase` is refused. Bytes that are not UTF-8 are copied. Under Node the mapping is that Node's Unicode version. Capability: none. |
+| `toUpperCase(): string` | The string with every character made upper case by Unicode 17.0.0's default mapping, so `"ß"` is `"SS"`. The answer is this string itself, and nothing is allocated, when nothing changes. No argument and no locale: `toLocaleUpperCase` is refused. Bytes that are not UTF-8 are copied. Under Node the mapping is that Node's Unicode version. Capability: none. |
 
 ### StringConstructor
 
@@ -5804,6 +6243,116 @@ const crypto: { ... }
 
 ## Types
 
+### ByValue
+
+`ByValue<T>`: a C struct a `declare function` takes or returns by value
+(docs/LANGUAGE.md -> Structs by value). `T` is a `declare class` with fields.
+It is written only as the whole type of a parameter or of the result, and a
+plain `T` there stays C's `struct T *`.
+
+```ts
+declare class Point {
+  x: f64;
+  y: f64;
+}
+declare function midpoint(a: ByValue<Point>, b: ByValue<Point>): ByValue<Point>;
+```
+
+The call copies the fields both ways. C gets its own copy of an argument, so
+nothing it writes reaches the caller, and a result is a new object the
+program owns. The compiler passes the copy the way the target's C compiler
+does, in registers or on the stack.
+
+```ts
+type ByValue<T> = T
+```
+
+### CAt
+
+`CAt<T, Offset>`: a field of a `declare class` that starts at byte `Offset`
+of the C struct (docs/LANGUAGE.md -> C struct layouts). The field is a plain
+`T` in every other way.
+
+```ts
+declare class Value implements CSized<8> {
+  whole: CAt<i64, 0>; // `union { int64_t whole; double real; }`
+  real: CAt<f64, 0>;
+}
+```
+
+Fields may overlap, which is how the members of a C union are written. A
+field that holds a pointer may not, since nothing in the struct says which
+member C wrote last. A union whose tag says so is one field instead, typed
+as a discriminated union of the members. An offset holds for the target whose
+header it was read from: a struct with a pointer or a `long` in it has others
+on other targets.
+
+```ts
+type CAt<T, Offset extends number> = T
+```
+
+### CBits
+
+`CBits<T, N>`: a C bitfield of `N` bits, `T name : N` (docs/LANGUAGE.md -> C
+struct layouts). `T` is an integer type from `i8` to `u64`.
+
+```ts
+declare class Flags {
+  ready: CBits<u32, 1>;
+  mode: CBits<u32, 3>;
+}
+```
+
+A read gives the field's bits as a `T`, sign-extended for a signed `T`. A
+write keeps the low `N` bits of the value, as C does, and leaves the
+neighbours alone. Bitfields are packed the way the target's C compiler packs
+them. `CBits<T, N, At>` states the field's first bit instead, counted from
+the start of the struct.
+
+```ts
+type CBits<T, N extends number, At extends number = 0> = T
+```
+
+### CFormat
+
+`CFormat<K>`: the format string of a variadic C function that reads its other
+arguments as `printf` or `scanf` does. `nish c-import` writes it from the
+header's `__attribute__((format(...)))`. It is a `string`, and it is written
+only on one parameter of a `declare function` that ends in
+`...args: CVarArg[]`.
+
+```ts
+declare function log_line(level: i32, format: CFormat<"printf">, ...args: CVarArg[]): void;
+log_line(2, "%d of %d", 3, 4);
+```
+
+After a `"printf"` format, which is a string literal, every argument is
+checked against its conversion. After a `"scanf"` format every argument is a
+`CPtr`, because C writes through it.
+
+```ts
+type CFormat<K extends "printf" | "scanf"> = string
+```
+
+### CVarArg
+
+`CVarArg`: what C's `...` takes (docs/LANGUAGE.md -> A variadic C function).
+It is written only as the element of the rest parameter `...args: CVarArg[]`
+that ends a `declare function`, and `args` there is no array: each argument is
+passed on its own, the way C passes one after `...`.
+
+```ts
+declare function printf(format: string, ...args: CVarArg[]): i32;
+printf("%s is %d\n", "nish", 4);
+```
+
+A `boolean`, `i8`, `u8`, `i16` or `u16` argument is widened to C's `int`. An
+`f32` is refused, because C reads a double there: write `toF64(x)`.
+
+```ts
+type CVarArg = boolean | i32 | i64 | u32 | u64 | f64 | string | CPtr
+```
+
 ### HostHandle
 
 `HostHandle<"kind">`: an object the page holds (a canvas, a GPU buffer, a
@@ -5871,6 +6420,14 @@ available in both number modes.
 type f64 = number
 ```
 
+### i16
+
+A 16-bit signed integer, C's `short`. Its overflow panics; `toI16` converts to it.
+
+```ts
+type i16 = number
+```
+
 ### i32
 
 A 32-bit signed integer: `number` in i32 mode, and the type of an array index.
@@ -5889,6 +6446,16 @@ overflow panics, and it crosses to JavaScript as a `bigint`.
 
 ```ts
 type i64 = number
+```
+
+### i8
+
+An 8-bit signed integer, C's `signed char`. It never mixes with another width
+without a conversion, and signed overflow panics, as an `i32`'s does; `toI8`
+converts to it.
+
+```ts
+type i8 = number
 ```
 
 ### integer

@@ -5,18 +5,25 @@ where a program's root certificates come from, what the loader does with a
 file it cannot use, and what it bounds (PKI-R1 to PKI-R12). `nish/crypto/pki`:
 whether the chain a TLS server sent leads to one of those roots and names the
 host dialled, and what one call may cost ([Path validation](#path-validation-nishcryptopki),
-PKI-1 to PKI-33). Both are written with the code rather than after an audit,
-so that the audit starts from evidence; the path validator is then run
-against x509-limbo's server-authentication cases, which found PKI-18 and
+PKI-1 to PKI-34), with `nish/crypto/public-suffix`, the suffix list its
+hostname match asks (PKI-28). They are written with the code rather than after
+an audit, so that the audit starts from evidence; the path validator is then
+run against x509-limbo's server-authentication cases, which found PKI-18 and
 PKI-21 to PKI-24.
 
 Anchors are function names: in `std/crypto/pki-roots.ts` on the head that
 merged its half, whose base is `2cdef4fa`, and in `std/crypto/pki.ts` on the
 head that merges the path validator, whose base is `351a9a8f`, except PKI-18
 and PKI-21 to PKI-32, on the head that merges the x509-limbo run, whose base
-is `50af350c`, PKI-26 and PKI-27 as they stand since #1028, on the head
-that merges it, whose base is `8dd49b6b`, and PKI-33 on the change that
-fixes it, whose base is `187336a6`.
+is `50af350c`, PKI-27 as it stands since #1028's first change, on the head
+that merges it, whose base is `8dd49b6b`, PKI-33 on the change that fixes
+it, whose base is `187336a6`, and PKI-26 on the change that fixes it, whose
+base is `b4820e77`. PKI-34 is on the change that fixes it, whose base is
+`e3e45814`. PKI-28 is on the change that fixes it, whose base is
+PKI-26's.
+
+What this record says of ML-DSA-65 is on the change that adds it, whose base
+is `d34466df`.
 
 **Result.** The loader reads the roots `SSL_CERT_FILE` and `SSL_CERT_DIR`
 name, or else the first system bundle and `/etc/ssl/certs`, and gives them
@@ -31,8 +38,11 @@ would have no file system to answer (PKI-R4). Nothing was found to fix.
 Accepted and not counted:
 
 - the size cap is checked after the read, and there is a window between the
-  file-type check and the open (PKI-R6);
-- the macOS Keychain gap (PKI-R7).
+  file-type check and the open (PKI-R6).
+
+On macOS the defaults are the system's bundle and the Keychain's trust
+settings. Fixed: the settings were not read, so a root an administrator
+trusted was refused and one they denied was trusted (PKI-R7).
 
 Fixed: the `skipped` count's overflow check, the module's last panic site,
 is gone; the count stops at `PKI_ROOTS_MAX_SKIPPED` (PKI-R8).
@@ -40,31 +50,37 @@ is gone; the count stops at `PKI_ROOTS_MAX_SKIPPED` (PKI-R8).
 On Windows (WP79 S4) the defaults are the machine's ROOT store alone, read
 through crypt32, and a set variable still keeps it out (PKI-R9). Fixed: the
 defaults also read the POSIX bundles and `/etc/ssl/certs`, which on Windows
-are `C:\etc\ssl\...`, a directory any user can create (PKI-R12). Open: the store
-reader's bounds and the twin's separator and file-type rule have no check
-that fails without them (PKI-R10). Accepted and not counted: the store's
+are `C:\etc\ssl\...`, a directory any user can create (PKI-R12). Open: the bounds of
+both hosts' store readers and the Windows twin's separator and file-type rule
+have no check that fails without them (PKI-R10). Accepted and not counted: the store's
 trust settings are not consulted (PKI-R11).
 
 ## Scope
 
 | File | Functions |
 | --- | --- |
-| `std/crypto/pki.ts` | `pkiVerifyServer`, `pkiMatchHostname`, `pkiVerifySignature`, `pkiTrustStore`, `pkiDistrustSpki`, `pkiReason`, `PkiTrustStore`, `PkiResult`, and every private helper: `PkiSearch`, `pkiExtend`, `pkiCandidate`, `pkiIsDistrusted`, `pkiNote`, `pkiLeafCode`, `pkiLeafProfileCode`, `pkiSubscriberKeyCode`, `pkiSerialSound`, `pkiSanDnsSound`, `pkiIssuerCode`, `pkiKeyIdsCode`, `pkiCriticalitySound`, `pkiTimeCode`, `pkiConstraintsCode`, `pkiSelfIssued`, `pkiDirAllowed`, `pkiIpAllowed`, `pkiIpWithin`, `pkiIpMappedPrefix`, `pkiIpV4Within`, `pkiIpExcludedBy`, `pkiDnsAllowed`, `pkiSubtreeRoot`, `pkiDnsWithin`, `pkiCheckSignature`, `pkiSignatureCode`, `pkiEcdsaCode`, `pkiRsaCode`, `pkiRsaKeyCode`, `pkiHostDns`, `pkiDnsMatch`, `pkiParseIp`, `pkiParseIpv6`, `pkiParseIpv4`, `pkiHexDigit`, `pkiDigit`, `pkiLabelCount`, `pkiValidDns`, `pkiStripDot`, `pkiFoldEqualAt`, `pkiLower`, `pkiHex`, `pkiHexNibble`, `pkiBytesEqual` |
-| `std/crypto/pki-roots.ts` | `pkiLoadSystemRoots`, `pkiLoadRootsFor`, `pkiLoadRoots`, `pkiSystemBundles`, `pkiRootsDirEntry`, `PkiRoots`; `PkiRootsLoad`, `pkiRootsKeep`, `pkiRootsBlock`, `pkiRootsSplit`, `pkiRootsFile`, `pkiRootsDir`, `pkiRootsSplitDirs`, `pkiRootsIsDigit`, `pkiRootsIsHex`, `pkiRootsSkip`, `pkiRootsLineKind`, `pkiRootsHex`, `pkiRootsHexDigit`, `PKI_ROOTS_SYSTEM_STORE` |
-| `std/crypto/pki-roots-host.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the host's half, compiled for every target but Windows |
-| `std/crypto/pki-roots-host.windows.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`, `pkiRootsHostSplit`: the Windows twin, compiled in its place for `x86_64-w64-windows-gnu` (WP79 S4) |
+| `std/crypto/pki.ts` | `pkiVerifyServer`, `pkiMatchHostname`, `pkiVerifySignature`, `pkiTrustStore`, `pkiDistrustSpki`, `pkiReason`, `PkiTrustStore`, `PkiResult`, and every private helper: `PkiSearch`, `pkiExtend`, `pkiCandidate`, `pkiIsDistrusted`, `pkiNote`, `pkiLeafCode`, `pkiLeafProfileCode`, `pkiSubscriberKeyCode`, `pkiSerialSound`, `pkiSanDnsSound`, `pkiIssuerCode`, `pkiKeyIdsCode`, `pkiCriticalitySound`, `pkiTimeCode`, `pkiConstraintsCode`, `pkiSelfIssued`, `pkiDirAllowed`, `pkiIpAllowed`, `pkiIpWithin`, `pkiIpMappedPrefix`, `pkiIpV4Within`, `pkiIpExcludedBy`, `pkiDnsAllowed`, `pkiSubtreeRoot`, `dnsBaseSound`, `dnsBasesSound`, `pkiDnsWithin`, `pkiCheckSignature`, `pkiSignatureCode`, `pkiEcdsaCode`, `pkiRsaCode`, `pkiRsaKeyCode`, `pkiHostDns`, `pkiDnsMatch`, `pkiParseIp`, `pkiParseIpv6`, `pkiParseIpv4`, `pkiHexDigit`, `pkiDigit`, `pkiLabelCount`, `pkiValidDns`, `pkiStripDot`, `pkiFoldEqualAt`, `pkiLower`, `pkiHex`, `pkiHexNibble`, `pkiBytesEqual` |
+| `std/crypto/public-suffix.ts` | `isPublicSuffix`, and the table `scripts/gen-public-suffix.mjs` writes |
+| `std/crypto/pki-roots.ts` | `pkiLoadSystemRoots`, `pkiLoadRootsFor`, `pkiLoadRoots`, `pkiSystemBundles`, `pkiRootsDirEntry`, `PkiRoots`; `PkiRootsLoad`, `pkiRootsKeep`, `pkiRootsBlock`, `pkiRootsSplit`, `pkiRootsFile`, `pkiRootsDir`, `pkiRootsSplitDirs`, `pkiRootsIsDigit`, `pkiRootsIsHex`, `pkiRootsSkip`, `pkiRootsLineKind`, `pkiRootsHex`, `pkiRootsHexDigit`, `pkiRootsMerge`, `PKI_ROOTS_SYSTEM_STORE` |
+| `std/crypto/pki-roots-host.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the host's half, compiled for every target but macOS and Windows |
+| `std/crypto/pki-roots-host.windows.ts` | `pkiRootsHostRegular`, `pkiRootsHostListSeparator`, `pkiRootsHostStore`, `pkiRootsHostReadsFiles`: the Windows twin, compiled in its place for `x86_64-w64-windows-gnu` (WP79 S4) |
+| `std/crypto/pki-roots-host.darwin.ts` | the same four functions: the macOS twin, compiled in its place for `aarch64-apple-darwin` and `x86_64-apple-darwin` (WP75 S2) |
+| `std/crypto/pki-roots-records.ts` | `PkiRootsStore`, `pkiRootsRecords`: the reader of what the two C functions below write |
 | `runtime/runtime-os.c` | `nishpki_store_read`, the Windows ROOT store's reader (WP79 S4) |
+| `runtime/runtime-keychain.c` | `nishpki_trust_read`, the reader of the macOS trust settings, and its helpers `nishpki_policy_is_ssl`, `nishpki_self_issued`, `nishpki_verdict` and `nishpki_record` (WP75 S2) |
 
 Out of scope:
 
 - The DER, PEM and certificate parsers both modules call, `pemToDer`,
-  `x509ParseCertificate`, `x509NameEqual` and `x509NameIsPrefix`. They are in
+  `x509ParseCertificate`, `x509NameEqual` and `x509NameIsPrefix`, and its two
+  ML-DSA-65 checks, `x509VerifyMlDsa65` and `x509MlDsaKeyUsageSound`. They are in
   [crypto-x509.md](crypto-x509.md). What the path validator takes from them —
   every extension field it reads — is the parser's answer, so a parser that
   answers more than the bytes say moves a decision here; X509-10 is that
   parser's record of it.
 - The verifiers the path validator calls: `p256Verify`, `p384Verify`,
-  `ed25519Verify`, `sha256` and `sha384`, each in its own record.
+  `ed25519Verify`, `mldsa65Verify` ([crypto-mldsa.md](https://github.com/amritk/nish/blob/main/docs/security/crypto-mldsa.md)),
+  `sha256` and `sha384`, each in its own record.
 - Whether a root is fit to anchor a chain is not the loader's question. The
   path validator checks it as an issuer when it anchors a path (PKI-18,
   PKI-21).
@@ -118,7 +134,9 @@ and `pkiLoadSystemRoots` then passes no bundle and no directory. `nishpki_store_
 with `CertOpenSystemStoreW(0, L"ROOT")` and walks it with
 `CertEnumCertificatesInStore`, writing each certificate's DER as a
 big-endian `u32` length and its bytes. `pkiRootsHostStore` in the Windows twin
-calls it once to size the buffer and once to fill it, and splits the records.
+calls it once to size the buffer and once to fill it, and `pkiRootsRecords`
+cuts the records: a length under 16 MiB reads as the kind 0, trusted, and a
+three-byte length.
 Each DER goes through `pkiRootsKeep`, so it is parsed, deduplicated and
 counted against `PKI_ROOTS_MAX_ROOTS` like a root read from a file, and
 `PKI_ROOTS_SYSTEM_STORE` (`<system store>`) is added to `sources` when the
@@ -127,9 +145,31 @@ of roots, not its method: Go hands the chain to `CertGetCertificateChain` and
 lets Windows decide, where here the store is a list of anchors and the path
 validator decides (PKI-R11).
 
-The twin declares `nishpki_store_read` with `declare function`, so a Windows
+On macOS step 2 finds `/etc/ssl/cert.pem`, and the roots of the Keychain's
+trust settings follow the files'. `nishpki_trust_read` in
+`runtime/runtime-keychain.c` walks the system, admin and user domains with
+`SecTrustSettingsCopyCertificates`, asks each for its settings, and writes one
+record for a certificate they trust or deny for TLS: a kind byte (0 trusted, 1
+denied), a three-byte big-endian length, and the DER. In the admin and user
+domains, a certificate whose settings neither trust nor deny it for TLS gets no
+record. In the system domain it is a trusted one, because macOS falls back
+there to the anchor it ships.
+
+A denied root is dropped wherever it was found, the files included.
+`PKI_ROOTS_SYSTEM_STORE` is in `sources` when the settings trust or deny any
+certificate.
+
+The unit and Apple's Security and CoreFoundation frameworks are linked into
+every macOS program that reaches `nish/crypto/pki-roots` or its host module,
+directly or through another module such as `nish/net/fetch`, even one that calls
+only `pkiLoadRoots`, and into no other. An archive built with `--lib static`
+carries the unit but cannot carry the frameworks, so the program that links it
+adds `-framework Security -framework CoreFoundation` itself.
+
+The Windows twin declares `nishpki_store_read` with `declare function`, so a Windows
 program that imports `nish/crypto/pki-roots` reports the `ffi` capability,
-which a dependency policy that refuses `ffi` refuses. Other targets compile
+which a dependency policy that refuses `ffi` refuses. So does the macOS twin,
+with `nishpki_trust_read`. Other targets compile
 `std/crypto/pki-roots-host.ts`, whose `pkiRootsHostStore` gives no
 certificate, and report no such grant.
 
@@ -190,7 +230,11 @@ Each of these counts one in `skipped` and loading moves on:
 - a block still open at the end of the file;
 - a file larger than `PKI_ROOTS_MAX_FILE_BYTES`;
 - an entry past `PKI_ROOTS_MAX_FILES`;
-- a certificate past `PKI_ROOTS_MAX_ROOTS`.
+- a certificate past `PKI_ROOTS_MAX_ROOTS`;
+- a certificate the macOS trust settings deny, each time one is found;
+- a macOS trust-settings domain that could not be listed, a certificate in one
+  whose DER could not be copied, and as a whole trust settings past 16 MiB or
+  that outgrow the second buffer.
 
 These cost nothing:
 
@@ -212,6 +256,17 @@ Tests are named by their exact check strings: the program's in
 `tests/run.js`. Each rule's test was confirmed by removing the rule, running
 the program and watching the named checks fail. For PKI-R2, removing the rule
 made the program hang until it was killed.
+
+The findings with a severity, and the state of each:
+
+| Id | Severity | Finding | Disposition |
+| --- | --- | --- | --- |
+| PKI-R6 | Low | [The size cap follows the read, and a type check precedes the open](#pki-r6-low-the-size-cap-follows-the-read-and-a-type-check-precedes-the-open) | Accepted. |
+| PKI-R7 | Low | [The macOS Keychain is not read](#pki-r7-low-the-macos-keychain-is-not-read) | Fixed by WP75 S2. |
+| PKI-R8 | Low | [The `skipped` count stops at a cap](#pki-r8-low-fixed-the-skipped-count-stops-at-a-cap) | Fixed. |
+| PKI-R10 | Low | [The store readers' bounds are untested](#pki-r10-low-open-the-store-readers-bounds-are-untested) | Open. |
+| PKI-R11 | Low | [The Windows store's trust settings are not consulted](#pki-r11-low-the-windows-stores-trust-settings-are-not-consulted) | Accepted. |
+| PKI-R12 | High | [On Windows the defaults read `C:\etc\ssl`, which any user can plant](#pki-r12-high-fixed-on-windows-the-defaults-read-cetcssl-which-any-user-can-plant) | Fixed. |
 
 ### PKI-R1: the work of one load is bounded
 
@@ -356,26 +411,141 @@ once with the bundles and directory passed on every target, the program
 exits 4 and names the planted files. CI's native run has no planted file, so
 there check 4 checks only that the load names the store alone.
 
-### PKI-R10 (Low, open): the Windows twin's bounds are untested
+### PKI-R10 (Low, open): the store readers' bounds are untested
 
 These hold by reading the code, and no check fails without them:
 
 - `nishpki_store_read` answers `-27` (`EFBIG`) without writing when the
   records pass 16 MiB (`NISHPKI_STORE_MAX`), and writes nothing when the
   buffer it is handed is smaller than the records.
-- `pkiRootsHostStore` keeps at most 4096 certificates, fills its buffer at
-  most twice (a store that grows between the sizing call and the fill gets
-  one more try at its new size) and gives none after that, and stops
-  splitting at a record whose length runs past the bytes written.
-- The twin's `SSL_CERT_DIR` separator is `;`, so a drive letter's `:` does
+- `nishpki_trust_read`, on macOS, has the same two rules, with its own cap
+  (`NISHPKI_TRUST_MAX`).
+- `nishpki_verdict`, on macOS, denies a certificate whose settings cannot be read,
+  one with a setting that is not a dictionary, and one with a result that is
+  not a number. A setting whose policy cannot be read counts if it denies and
+  not if it trusts. `security` writes no such setting.
+- `nishpki_verdict` ignores "trust root", as opposed to "trust as root", on a
+  certificate that is not self-issued. An empty list of settings means "trust
+  root", so it is ignored on such a certificate too.
+- `nishpki_verdict` lets a deny win over a trust in the same list of settings,
+  whichever comes first.
+- `nishpki_trust_read` writes a skip for a domain it cannot list and for a
+  certificate whose DER it cannot copy.
+- `nishpki_trust_read` reads the system and user domains as well as the admin
+  one, and trusts a certificate the system domain holds with no setting for TLS.
+  The checks set the admin domain alone: a change to the user's asks on the
+  screen, and the system's cannot be changed.
+- Each twin's `pkiRootsHostStore` fills its buffer at most twice (a store
+  that grew, or on macOS one larger than the first 1 MiB, gets one more try at
+  its new size) and gives no root after that.
+- The Windows twin's `SSL_CERT_DIR` separator is `;`, so a drive letter's `:` does
   not split a path.
-- The twin's `pkiRootsHostRegular` reads a path only when `fileOpen` opens
+- The Windows twin's `pkiRootsHostRegular` reads a path only when `fileOpen` opens
   it, and the runtime's Windows `nish_file_open` refuses any handle whose
   `GetFileType` is not `FILE_TYPE_DISK`: PKI-R2's rule, with the type taken
   from the open handle rather than a second call.
 
-A store large enough to reach the first two caps cannot be built under Wine
-in a test's time, and the windows section builds no FIFO or device to name.
+What the twins do with the bytes is tested: `pkiRootsRecords` is a module of
+its own, and the "records:" checks of `crypto_pki_roots_denied` cut its list
+short. A store large enough to reach the caps cannot be built under Wine or on
+a CI runner in a test's time, and the windows section builds no FIFO or device to name.
+
+### PKI-R7 (Low): the macOS Keychain is not read
+
+Fixed by WP75 S2.
+
+**Before.** On macOS the loader read one file, `/etc/ssl/cert.pem`, a static
+snapshot shipped with the OS. A root that an administrator, a configuration
+profile or a user had trusted in the Keychain was refused, and a root one of
+them had denied was still trusted.
+
+**After.** With `SSL_CERT_FILE` and `SSL_CERT_DIR` each unset or empty, the
+loader reads the file and then the system, admin and user trust settings,
+through `nishpki_trust_read` ("Where the roots come from" above). A root they
+trust for TLS is added, and a root any of them denies is left out even when
+the file holds it. The two sides are each kept to the safer reading:
+
+- A deny for TLS counts however it is narrowed: one made for a single
+  application, host name or key usage takes the root away from every use here.
+  A deny for another policy, such as mail, is ignored, as a trust for one is.
+- A trust counts only when nothing narrows it. One made for an application, a
+  host name or a key usage is ignored, because a list of roots has nowhere to
+  keep the condition. An ignored trust adds no root; it does not remove one the
+  file or another domain already gave.
+- A certificate that is not self-issued needs an explicit "trust as root".
+- Settings that cannot be read, or are malformed, count against the
+  certificate. No check covers this one (PKI-R10).
+
+**What is left.** When a domain cannot be listed or a certificate's DER cannot be
+copied, nothing says which roots were denied there. When the settings pass
+16 MiB, or outgrow the second buffer between the two reads, none of them is
+applied, in any domain. In each case the
+load goes on with the file's roots and counts a skip, so a root denied there
+stays trusted, as it was before this change. Failing the load instead would
+stop every TLS connection on a machine where they worked.
+
+**Tests.** CI's `macos-keychain` job runs the `keychain-roots` section on a
+Mac. It adds authorities of its own to the admin settings with `security
+add-trusted-cert` and dials a server under each. "keychain-roots: every server is
+answered when SSL_CERT_FILE holds the roots" first shows that nothing but the
+settings refuses one. No bundle on the machine holds
+the root of any authority the section makes, so a refused connection alone would
+not show that a deny removes one: each check also merges a file holding each root
+it dials with the settings, and says whether the root is kept. The checks that decide it:
+
+- "keychain-roots: neither root is trusted before a setting says so";
+- "keychain-roots: a root the admin settings trust is trusted";
+- "keychain-roots: a root the admin settings deny is not, and the other still
+  is": the denied one fails with `HTTP_E_CERTIFICATE`, and is dropped from the
+  file that holds it;
+- "keychain-roots: a root whose setting is removed is not trusted".
+
+One authority each, and one setting, for what narrows it:
+
+- "keychain-roots: a trust for the TLS policy counts";
+- "keychain-roots: a trust for one host name does not count, even for that
+  host", "keychain-roots: a trust for one application does not count" and
+  "keychain-roots: a trust for one key usage does not count": each fails if
+  its condition is not looked at;
+- "keychain-roots: a trust for the mail policy does not count" and
+  "keychain-roots: a deny for the mail policy does not count": both fail if every
+  policy is taken for TLS;
+- "keychain-roots: a deny for one host, application and key usage still
+  denies": it carries all three, so it fails if a deny is ignored for any of them;
+- "keychain-roots: a certificate another one signed counts when it is trusted as
+  a root": it fails if every certificate is taken for a self-issued one.
+
+The section takes back every setting and certificate it added, and checks that
+the admin settings then list what they did before.
+
+**One setting can stay.** On CI's Macs the removal that would leave the admin
+settings empty never returns, nor does importing an empty list over them, and
+the cause is not known. So where they were empty before, the check passes with
+one deny left behind, for a root the section made itself, if every removal of it
+was killed by its 20-second timeout. The run prints a NOTE that names it. Any
+other setting left, a certificate left, or a removal that fails in another way
+still fails the check. Those Macs are thrown away after the job, and the section
+runs only with `NISH_TRUST_SETTINGS_TEST=1`.
+
+`tests/link/crypto_pki_roots_denied` runs on every host. It holds the merge
+and the record reader to made-up stores: "a denied root in a file: roots", "a
+root both trusted and denied: roots", "a store that could not be read:
+skipped", and the "records:" checks for each malformed list.
+
+What the trust settings say and this loader still does not apply:
+
+- **Apple's partial distrust and per-root constraints.** Apple distrusts
+  certain roots for certificates issued after a date, and constrains others to
+  some names or uses. Those rules are in the OS's trust evaluation, not in the
+  settings.
+- **Revocation and Certificate Transparency**, which Apple's evaluation
+  applies and a list of anchors cannot carry.
+- **A deny on a certificate that is not in the list of roots**, such as an
+  intermediate or a server's own. A deny drops a certificate from the list,
+  including one that is there as "trust as root", and does nothing to one a
+  server sends. A program refuses such a key with `pkiDistrustSpki` (PKI-17).
+- **A trusted certificate the system does not list.** The reader sees what
+  `SecTrustSettingsCopyCertificates` answers and nothing else.
 
 ## Accepted
 
@@ -392,38 +562,6 @@ window the regular file could be swapped for a FIFO.
 Both need someone who can write the trust paths. By the threat model, that
 someone already decides what is trusted. Both would close with a builtin that
 opens a file once and answers its type and size from the open descriptor.
-
-### PKI-R7 (Low): the macOS Keychain is not read
-
-On macOS the trust store a platform client uses is the Keychain and its trust
-settings, read through Security.framework. The only file the loader reads
-there is `/etc/ssl/cert.pem`, the last bundle in the list. That file is a
-static snapshot shipped with the OS: it is not regenerated from the Keychain,
-and it misses all of the following:
-
-- **Roots added by an administrator or MDM.** A corporate CA that
-  `security add-trusted-cert` or a configuration profile installs is in the
-  System or login keychain, not in the file. A program loading roots this
-  way does not trust it, unless the operator exports it and names it with
-  `SSL_CERT_FILE`.
-- **Trust settings, never-trust among them.** A user or administrator can
-  mark a root never-trusted or restrict it to some uses. Those settings live
-  in the trust-settings domains and are not reflected in the file. A root the
-  machine's owner distrusted is still trusted here, unless the program
-  distrusts its key itself (`pkiDistrustSpki`, PKI-17).
-- **Apple's partial distrust and per-root constraints.** Apple distrusts
-  certain roots for certificates issued after a date, and constrains others
-  to some names or uses. These rules are in the OS's trust evaluation, not in
-  the certificate list. The file keeps such a root as an ordinary,
-  unconstrained root.
-- **Revocation and Certificate Transparency.** Keychain evaluation applies
-  Apple's revocation data and its CT policy. Neither applies to a root read
-  from the file, and both are beyond what a trust-anchor loader supplies.
-
-Reading the Keychain needs Security.framework, which the runtime does not
-link. Closing this gap is a separate stage. Until then, a macOS program that
-must honour the machine's trust settings sets `SSL_CERT_FILE` to an export it
-keeps current. The gap is also in the module's user-guide row.
 
 ### PKI-R8 (Low, fixed): the `skipped` count stops at a cap
 
@@ -456,8 +594,8 @@ it applied:
   when a chain first needs one, so a root the machine would trust on first
   use is missing until something has asked `CertGetCertificateChain` for it.
 
-The first two make the store wider than the machine's owner set it, like
-PKI-R7 on macOS; the third makes it narrower, which fails closed. Applying
+The first two make the store wider than the machine's owner set it, where on
+macOS a deny is applied (PKI-R7); the third makes it narrower, which fails closed. Applying
 them means letting Windows decide the chain, the method of Go's
 `root_windows.go`, which is a separate stage. A program that distrusts a root
 distrusts its key itself (`pkiDistrustSpki`, PKI-17), or names a bundle it
@@ -486,9 +624,10 @@ leaf to a root of the store with these properties:
 Each refusal has a reason code of its own (PKI-14). Each cost an attacker can
 raise has a named bound, and passing a bound is a refusal, never a slow
 answer (PKI-1). Run against x509-limbo, the module accepted chains that
-limbo refuses; PKI-18 (Medium) and PKI-21 to PKI-24 and PKI-27 (Low) fix
-them, and PKI-26 is narrowed to one case. PKI-33 (Low, fixed) closes an
-excluded IPv4 subtree to the IPv4-mapped IPv6 form of its addresses. Open,
+limbo refuses; PKI-18 (Medium) and PKI-21 to PKI-24 and PKI-26 to
+PKI-28 (Low) fix them, but for the one case PKI-28 keeps. PKI-33 (Low, fixed) closes an
+excluded IPv4 subtree to the IPv4-mapped IPv6 form of its addresses. PKI-34
+(Low, fixed) refuses a chain whose dNSName constraint is not a name. Open,
 and counted:
 
 - PKI-17 (Medium): no revocation. A caller can distrust a key by the
@@ -497,8 +636,6 @@ and counted:
 - PKI-20 (Low): Names are compared byte for byte, not folded as RFC 5280
   §7.1 says. This fails closed.
 - PKI-25 (Low): six chains limbo accepts are refused. This fails closed.
-- PKI-26 (Low): a non-critical nameConstraints binds as a critical one;
-- PKI-28 (Low): a wildcard is not checked against the Public Suffix List;
 - PKI-30 (Low): a leaf without extKeyUsage is accepted;
 - PKI-31 (Low): a dNSName subtree with a leading period is not refused;
 - PKI-32 (Low): a root without a subjectKeyIdentifier anchors a path.
@@ -550,6 +687,74 @@ The size of a name constraint check is the number of names below the issuer
 times its subtrees. Without a budget that is up to 1024 × 256 per issuer.
 The cost is charged before the check runs, so it can never be exceeded.
 
+**What 64 signatures cost.** The attacker also picks the algorithm. Each row
+is one `pkiVerifyServer` call on a chain built to spend all 64 checks, and
+each ends in `PKI_ERR_BUDGET`. The chain is a leaf and a pool of issuers that
+share one Name, most of which signed nothing, so the search tries each of
+them again at every level. The leaf is padded with an extension until the
+chain is at its limit, because every check over the leaf hashes all of it.
+
+- "1 MiB" is the largest chain a caller can pass, `PKI_MAX_CHAIN_BYTES`, with
+  65 issuers.
+- "TLS" is the largest a TLS client passes: one Certificate message of 64 KiB,
+  `TLS_MAX_HANDSHAKE_MESSAGE`. The ML-DSA-65 chain has 18 issuers. A message
+  could hold 25, but that leaves a leaf of under 6 KiB to hash in place of
+  17 KiB.
+
+| Issuers sign with | 1 MiB: time | 1 MiB: peak memory | TLS: time | TLS: peak memory |
+| --- | --- | --- | --- | --- |
+| **ML-DSA-65** | **195 ms** | **7.1 MiB** | **11 ms** | **2.7 MiB** |
+| Ed25519 | 208 ms | 6.9 MiB | 28 ms | 3.0 MiB |
+| ECDSA P-256, SHA-256 | 82 ms | 6.5 MiB | 26 ms | 2.6 MiB |
+| ECDSA P-384, SHA-384 | 419 ms | 6.4 MiB | 219 ms | 2.5 MiB |
+| RSA-2048 | 72 ms | 6.2 MiB | 17 ms | 2.2 MiB |
+| RSA-4096 | 124 ms | 6.4 MiB | 67 ms | 2.3 MiB |
+| RSA-8192, exponent 65537 | 342 ms | 6.8 MiB | 278 ms | 2.5 MiB |
+| RSA-8192, 32-bit exponent, SHA-512 | 797 ms | 6.8 MiB | 631 ms | 2.6 MiB |
+
+Times are medians of 10 calls at `--profile speed` on a 2.10 GHz Xeon, with
+`x509.ts` and `pki.ts` as the change that adds ML-DSA-65 merges them, comments
+aside, on the base `d34466df`. Every row comes from one session of five rounds,
+and each round timed every chain twice in a new process. Calls spread widely,
+from the fastest to the slowest:
+
+| Issuers sign with | 1 MiB | TLS |
+| --- | --- | --- |
+| ML-DSA-65 | 186 to 318 ms | 10.5 to 20.3 ms |
+| Ed25519 | 202 to 318 ms | 26.7 to 47.0 ms |
+| ECDSA P-256, SHA-256 | 79 to 124 ms | 25.4 to 46.4 ms |
+| ECDSA P-384, SHA-384 | 390 to 543 ms | 213 to 426 ms |
+| RSA-2048 | 71 to 110 ms | 16.5 to 19.7 ms |
+| RSA-4096 | 118 to 137 ms | 63.8 to 91.2 ms |
+| RSA-8192, exponent 65537 | 327 to 443 ms | 275 to 365 ms |
+| RSA-8192, 32-bit exponent, SHA-512 | 772 to 850 ms | 597 to 761 ms |
+
+To rebuild a chain, give every issuer the subject and issuer name `CA`,
+`CA:TRUE`, keyCertSign and one shared subjectKeyIdentifier. A few of them
+(three for ML-DSA-65 in a TLS message, none at 1 MiB) sign one another in a
+line whose last member signs the leaf; a key that is not sent signs the first,
+or the leaf when there is no line. The other issuers share one key and carry an
+eight-byte signature of zeros. The one trusted root has another name. Choose
+the count of issuers and the length of the line that reach 64 checks with the
+most bytes hashed, then pad the leaf with a non-critical extension up to the
+limit.
+
+The memory is the whole process's peak, of which an idle one is
+1.4 MiB. The TLS columns time `pkiVerifyServer` on the chain such a message
+holds, not a live connection.
+
+So ML-DSA-65 does not raise the time a hostile server can cost a client, which
+RSA-8192 with a large exponent still sets. In a TLS message its median is the
+lowest, though its range overlaps RSA-2048's: its large keys and signatures
+leave room for few issuers and a short leaf. It does raise the peak memory at
+the 1 MiB limit, by 0.2 MiB over Ed25519; in a TLS message Ed25519's is still
+the highest.
+
+**Code size.** A TLS client takes in the ML-DSA-65 verifier whether or not a
+server ever sends such a chain. `examples/http-get-json.ts`, stripped, grew
+from 725,200 to 736,864 bytes (+1.6%) at `--profile speed`, and from 613,976
+to 623,096 (+1.5%) at `--profile size`.
+
 ### Choices left to the implementer
 
 RFC 5280 leaves these to the implementer, or validators answer them
@@ -587,13 +792,15 @@ module's answer.
   that is not, and keyCertSign in a keyUsage each refuse none, and are kept,
   but for keyUsage, which no limbo case tests on a root. So do the rules of
   PKI-26 and PKI-27 that reach a root: basicConstraints critical, no
-  critical authorityKeyIdentifier, a critical policyConstraints, and an
-  authorityKeyIdentifier with a keyIdentifier and without the issuer and
+  critical authorityKeyIdentifier, a critical policyConstraints, a critical
+  nameConstraints, and an authorityKeyIdentifier with a keyIdentifier and without the issuer and
   serial fields; one root, ACCVRAIZ1, carries an authorityInfoAccess, and it
   is sound. A trust anchor is therefore held to these marking rules as an
   intermediate is: limbo's `rfc5280::root-non-critical-basic-constraints`
-  asks for it, and the 122 roots the bundle holds on the head of #1028 all
-  conform, so the rule costs no shipped anchor.
+  asks for it, and the 122 roots the bundle held on the head of #1028's
+  first change all conform to the rules it added. The nameConstraints rule
+  came later: none of the 115 roots of the Ubuntu bundle it was checked
+  against carries the extension, so it costs none of those.
 
   A subjectKeyIdentifier refuses one, TWCA Global Root CA,
   so a root need not carry one (PKI-32). Validity, unknown critical
@@ -606,17 +813,19 @@ module's answer.
 - **A pathLenConstraint is read on every issuer, the root too.** The parser
   keeps it whatever `cA` says, but `pkiIssuerCode` reads it only after
   requiring `cA` TRUE, and the leaf's is never read.
-- **A known extension marked against §4.2 refuses the chain, but for
-  nameConstraints.** The parser keeps each decoded extension's critical flag
+- **A known extension marked against §4.2 refuses the chain.** The parser keeps each decoded extension's critical flag
   (crypto-x509.md, X509-15), and a critical authorityKeyIdentifier or leaf
-  extKeyUsage, a non-critical basicConstraints on an issuer or
-  policyConstraints anywhere, and a subjectAltName critical when the subject
-  is not empty, or not critical when it is, are refused (PKI-26). A
-  non-critical nameConstraints still binds as a critical one does: limbo
-  wants it refused under RFC 5280 and accepted under the web PKI, and
-  binding it fails closed.
+  extKeyUsage, a non-critical basicConstraints on an issuer, a non-critical
+  policyConstraints anywhere, a non-critical nameConstraints on an issuer, and
+  a subjectAltName critical when the subject is not empty, or not critical when
+  it is, are refused (PKI-26). A leaf with a nameConstraints is refused however
+  it is marked.
+  limbo wants a non-critical nameConstraints refused under RFC 5280 and
+  accepted under the web PKI; the owner chose RFC 5280 (#1028).
 - **A dNSName subtree with a leading period** holds the names strictly below
   it, as OpenSSL and Go read it (PKI-31).
+- **A dNSName subtree that is not a DNS name** refuses the chain, permitted or
+  excluded (PKI-34).
 - **Every name compares without ASCII case.** That covers the SANs, the host
   and dNSName subtrees. A SAN that is not a valid DNS name, such as one with
   an empty label, a space, a partial wildcard or a label over 63 octets,
@@ -630,6 +839,20 @@ module's answer.
 - **A key the parser cannot name is unsupported.** A P-521 root has key type
   unknown, so a signature under it is `PKI_ERR_UNSUPPORTED_ALGORITHM` and the
   path ends there.
+- **A root's keyUsage is not read, an ML-DSA-65 one's neither.** RFC 9881 §5
+  forbids the same uses on every certificate, but a root of the store is
+  trusted for being there (PKI-21), so the rule is held to intermediates and
+  the leaf (PKI-10).
+- **An ML-DSA-65 leaf is accepted here and refused by TLS.** The path is
+  sound, and a caller other than TLS may use the key. No signature scheme this
+  library's TLS offers can use it, so a TLS client refuses the leaf after this
+  module has accepted it ([tls.md](tls.md)).
+- **Accepting ML-DSA-65 is not protection from a quantum attacker.** The
+  chain only has to verify under some root of the store. While the store holds
+  one RSA, ECDSA or Ed25519 root, or a root vouches for one such CA, whoever
+  can break that key can sign a chain of its own. The gain comes only to a caller whose
+  every root and every CA under them is ML-DSA-65. It does not come to a TLS
+  connection at all: its leaf key is P-256, P-384 or RSA.
 - **The common name is never read.** A host only in the subject's CN is
   refused, as RFC 6125 §6.4.4 allows, and a CN the subjectAltName lacks is
   not refused either (PKI-29).
@@ -685,15 +908,17 @@ Three facts have no test of their own:
 The module was then run against x509-limbo
 (<https://github.com/C2SP/x509-limbo>, commit `1080e565`), by
 `tests/link/crypto_pki_limbo`. Of the file's server-authentication cases it
-keeps the 670 the module claims: one expected peer name, no CRL, no
-max_chain_depth, no ML-DSA key and no key usage of their own, and one in 20 of
-the BetterTLS name-constraint cases (`generate.mjs` there says how). Each
+keeps the 671 the module claims: one expected peer name, no CRL, no
+max_chain_depth, no ML-DSA key but ML-DSA-65 and no key usage of their own,
+and one in 20 of the BetterTLS name-constraint cases (`generate.mjs` there
+says how). One case has an ML-DSA-65 key and is accepted, as limbo says; the
+four with an ML-DSA-44 key and the one with ML-DSA-87 are left out. Each
 verdict is printed with its reason, and a case whose verdict is not limbo's
 must be listed in `divergences.ts` with the finding that keeps it.
 
 Before PKI-18 and PKI-21 to PKI-24, 63 cases diverged; 30 did after them,
-and 21 do since PKI-26 was narrowed and PKI-27 fixed, all listed under
-PKI-25, PKI-26 and PKI-28 to PKI-32. No limbo case trusts a CA with a pathLenConstraint,
+and 20 do since PKI-26 to PKI-28 were fixed, all listed under PKI-25,
+PKI-26 and PKI-28 to PKI-32. No limbo case trusts a CA with a pathLenConstraint,
 so `generate.mjs` adds two cases of its own from limbo's certificates (its
 `ANCHORED`): a pathLen:0 CA trusted as the root over another CA, refused,
 and over the leaf, accepted.
@@ -713,8 +938,7 @@ The 1-in-20 BetterTLS sample is deterministic: a case whose `tc` number is a
 multiple of 20. `generate.mjs --all-bettertls` keeps all 9572, and with this
 `pki.ts` before #1028 every one agreed with limbo: 9762 cases, 934 accepted,
 9732 as limbo says, and the 30 divergences then listed. That run needs
-limbo's full `limbo.json`, and has not been repeated since PKI-26 was
-narrowed.
+limbo's full `limbo.json`, and has not been repeated since.
 
 Each fix was then reverted alone, the run rebuilt and repeated, and the cases
 that diverged anew were read: 26 reverts, each named with the cases it turns
@@ -748,14 +972,46 @@ against crypto_pki:
   parser refuses an INTEGER that is not minimal DER, and a serial of no
   octets is not one, so the leaf never reaches the check with one.
 
-The fixtures are made by OpenSSL. The commands are in the header of
-`tests/link/crypto_pki/fixtures.ts`. The f64 twin
+The ML-DSA-65 rules were reverted one at a time, in `pki.ts` and in the
+`x509.ts` functions they call: 13 reverts, among them the algorithm
+identifier, its parameters, the key's length, the key type gate, the verdict,
+and the key usage of the leaf and of an intermediate. Each fails at least one
+case of the `pki ML-DSA-65` block of crypto_pki. The refusal of an ECDSA
+signature under an ML-DSA-65 key is older code, and the case pins it.
+
+The ML-DSA-65 fixtures are made by Python's `cryptography` 51.0.1, as the
+OpenSSL used for the others has no ML-DSA, and the script is in the header of
+`tests/link/crypto_pki/mldsa.ts`. The others are made by OpenSSL, with the
+commands in the header of `tests/link/crypto_pki/fixtures.ts`. The f64 twin
 `tests/link/crypto_pki_f64` runs the same suites in the other number mode.
 
 ### Findings
 
 Tests are named by their exact check strings: the program's in
 `tests/link/crypto_pki/expected.out`, and the harness's in `tests/run.js`.
+
+The findings with a severity, and the state of each:
+
+| Id | Severity | Finding | Disposition |
+| --- | --- | --- | --- |
+| PKI-17 | Medium | [Revocation is not checked](#pki-17-medium-revocation-is-not-checked) | Open. |
+| PKI-18 | Medium | [A root's own name constraints bind the path](#pki-18-medium-fixed-a-roots-own-name-constraints-bind-the-path) | Fixed. |
+| PKI-19 | Low | [Certificate policies are not processed](#pki-19-low-certificate-policies-are-not-processed) | Open. |
+| PKI-20 | Low | [Names are compared byte for byte](#pki-20-low-names-are-compared-byte-for-byte) | Open. |
+| PKI-21 | Low | [A root is checked as an issuer](#pki-21-low-fixed-a-root-is-checked-as-an-issuer) | Fixed. |
+| PKI-22 | Low | [An issuer carries its key identifiers](#pki-22-low-fixed-an-issuer-carries-its-key-identifiers) | Fixed. |
+| PKI-23 | Low | [The leaf keeps a server's profile](#pki-23-low-fixed-the-leaf-keeps-a-servers-profile) | Fixed. |
+| PKI-24 | Low | [A key is whole bytes, and the leaf's is a server's](#pki-24-low-fixed-a-key-is-whole-bytes-and-the-leafs-is-a-servers) | Fixed. |
+| PKI-25 | Low | [Six chains limbo accepts are refused](#pki-25-low-six-chains-limbo-accepts-are-refused) | Open. |
+| PKI-26 | Low | [An extension marked against RFC 5280 §4.2 was accepted](#pki-26-low-fixed-an-extension-marked-against-rfc-5280-42-was-accepted) | Fixed. |
+| PKI-27 | Low | [The authorityKeyIdentifier's issuer fields and authorityInfoAccess are decoded](#pki-27-low-fixed-the-authoritykeyidentifiers-issuer-fields-and-authorityinfoaccess-are-decoded) | Fixed. |
+| PKI-28 | Low | [A wildcard was not checked against the Public Suffix List](#pki-28-low-fixed-a-wildcard-was-not-checked-against-the-public-suffix-list) | Fixed. |
+| PKI-29 | Informational | [A common name the subjectAltName lacks is not refused](#pki-29-informational-a-common-name-the-subjectaltname-lacks-is-not-refused) | Open. |
+| PKI-30 | Low | [A leaf without extKeyUsage is accepted](#pki-30-low-a-leaf-without-extkeyusage-is-accepted) | Open. |
+| PKI-31 | Low | [A dNSName subtree with a leading period is not refused](#pki-31-low-a-dnsname-subtree-with-a-leading-period-is-not-refused) | Open. |
+| PKI-32 | Low | [A root without a subjectKeyIdentifier anchors a path](#pki-32-low-a-root-without-a-subjectkeyidentifier-anchors-a-path) | Open. |
+| PKI-33 | Low | [An excluded IPv4 subtree holds the mapped form of its addresses](#pki-33-low-fixed-an-excluded-ipv4-subtree-holds-the-mapped-form-of-its-addresses) | Fixed. |
+| PKI-34 | Low | [A dNSName subtree that is not a name refuses the chain](#pki-34-low-fixed-a-dnsname-subtree-that-is-not-a-name-refuses-the-chain) | Fixed. |
 
 #### PKI-1: the work of one call is bounded
 
@@ -859,6 +1115,11 @@ Tests:
   `pkiVerifySignature: Ed25519`, `pkiVerifySignature: P-256`,
   `pkiVerifySignature: not the root's signature` and
   `pkiVerifySignature: not a tampered P-256 signature`
+- `an ML-DSA-65 leaf, intermediate and root`, and with the last byte of the
+  leaf's signature changed, `a tampered leaf signature` of the
+  `pki ML-DSA-65` block
+- `pkiVerifySignature: ML-DSA-65` and
+  `pkiVerifySignature: not another ML-DSA-65 key's`
 
 #### PKI-6: only the offered algorithms, each under its own key type
 
@@ -866,7 +1127,11 @@ ECDSA is accepted with SHA-256 or SHA-384 under P-256 or P-384, and Ed25519
 under an Ed25519 key. SHA-1, an unknown algorithm, and an algorithm the
 issuer's key cannot make are `PKI_ERR_UNSUPPORTED_ALGORITHM`. RSA is accepted
 as PKCS#1 v1.5 with SHA-256, SHA-384 or SHA-512, or as RSASSA-PSS with the
-hash and salt length the certificate names, under an RSA key only.
+hash and salt length the certificate names, under an RSA key only. ML-DSA-65
+is accepted as RFC 9881 defines it, with absent parameters and an empty
+context, under an ML-DSA-65 key only. An ML-DSA-65 key that is not 1,952 bytes
+or a signature that is not 3,309 is `PKI_ERR_BAD_SIGNATURE`. ML-DSA-44,
+ML-DSA-87 and the pre-hashed forms are unknown algorithms.
 
 `pkiRsaCode` hands the key to `nish/crypto/rsa`'s `rsaParsePublicKeyBits` at a
 1,024-bit floor, which refuses a modulus outside 1,024 to 8,192 bits as a
@@ -887,6 +1152,12 @@ Tests:
 - `an RSA key under PKI_MIN_RSA_BITS`, `a tampered RSA signature`,
   `a tampered RSA-PSS signature` and
   `pkiVerifySignature: not the RSA root's signature`
+- `a P-256 leaf under ML-DSA-65 issuers`,
+  `a signature algorithm with NULL parameters`,
+  `an intermediate key one byte short`,
+  `an ML-DSA-65 signature under a P-256 key` and
+  `an ECDSA signature under an ML-DSA-65 key`, which
+  `the same ECDSA leaf under its P-256 issuer` shows is refused for the key
 
 #### PKI-7: every certificate on the path is valid now
 
@@ -926,12 +1197,19 @@ digitalSignature. When either carries an EKU, it must allow serverAuth,
 with `anyExtendedKeyUsage` accepted on an intermediate only; on the leaf it
 refuses the chain (PKI-23).
 
+When the key is ML-DSA-65 and there is a keyUsage, RFC 9881 §5 also forbids
+keyEncipherment, dataEncipherment, keyAgreement, encipherOnly and
+decipherOnly. Any of them on the leaf or an intermediate is
+`PKI_ERR_KEY_USAGE`, from `x509MlDsaKeyUsageSound`.
+
 Tests:
 
 - `an intermediate without keyCertSign` and `a leaf without digitalSignature`
 - `an intermediate for clientAuth only`, `a leaf for clientAuth only`,
   `serverAuth on an intermediate`, `anyExtendedKeyUsage on an intermediate`
   and `a leaf for anyExtendedKeyUsage only`
+- `a leaf with keyEncipherment`, `a leaf with keyAgreement` and
+  `an intermediate with keyEncipherment`, each with an ML-DSA-65 key
 
 #### PKI-11: an unknown critical extension refuses its certificate
 
@@ -949,7 +1227,8 @@ a form the module does not check, such as rfc822Name, URI or otherName, or
 one with a minimum or maximum other than the default, refuses the chain.
 
 A dNSName subtree holds its own name and every name below it, by whole
-labels. A subtree of `.` holds every name. A wildcard SAN holds every name
+labels. A subtree of `.` holds every name, and one that is not a name at all
+refuses the chain (PKI-34). A wildcard SAN holds every name
 one label below its base, so it is outside a permitted subtree that holds
 only some of them. It is inside an excluded subtree that holds its base,
 such as `org` for `*.example.org`, and inside one anywhere below its base:
@@ -981,7 +1260,8 @@ Tests:
 
 DNS names match without case and with one trailing dot. A wildcard is only
 the whole leftmost label, stands for exactly one label, and needs at least
-two labels after it. Addresses are compared as octets, against iPAddress
+two labels after it, and one directly over a public suffix names nothing
+(PKI-28). Addresses are compared as octets, against iPAddress
 SANs only. An IPv4-mapped IPv6 address is not its IPv4 address here, though
 an excluded subtree holds both (PKI-33). Both the
 host and the SAN must be valid names: labels of 1 to 63 octets, 253 octets
@@ -1005,6 +1285,13 @@ Tests: every check of the `pki hostnames` suite:
 - `a dNSName in capitals`, `a dNSName with a trailing dot`, `not *.com`,
   `not a partial wildcard`, `not a wildcard inside`,
   `not an invalid dNSName`, `not a dNSName with a space` and `an underscore`
+- `not a wildcard over a public suffix`, `not over one of a wildcard rule`,
+  `a wildcard over a name below a public suffix`,
+  `a wildcard over an exception to a rule`,
+  `the name itself beside such a wildcard`, `the second of two wildcards`,
+  `the first of two wildcards`,
+  `a wildcard over the parent of a wildcard rule` and
+  `not over a public suffix in capitals`
 - `not a label of 64`, `a label of 63`, `a name of 253 octets` and
   `not a name of 254 octets`
 
@@ -1066,11 +1353,15 @@ A root that anchors a path must be valid at the instant given, carry no
 unknown critical extension, be a v3 certificate whose basicConstraints says
 `cA` TRUE, and carry no extKeyUsage; RFC 5280 §6.1 asks none of this, but
 limbo's cases and the web PKI's validators do. Its pathLenConstraint binds
-the CAs below it (PKI-9). Its keyUsage is not read: the one limbo case with a
+the CAs below it (PKI-9).
+
+A root's keyUsage is not read: the one limbo case with a
 root that lacks keyCertSign, `rfc5280::root-inconsistent-ca-extensions`, is
 refused before it, as its root does not parse, so the rule would have no test
 that fails without it. None of the 118 roots Debian ships from Mozilla's
-store lacks keyCertSign.
+store lacks keyCertSign. An ML-DSA-65 root is no exception:
+`a root's keyUsage is not read` is one with a keyUsage RFC 9881 §5 forbids,
+and it anchors its path.
 
 Tests: `rfc5280::validity::expired-root`,
 `rfc5280::unknown-critical-extension-root`,
@@ -1099,7 +1390,8 @@ Tests: `rfc5280::ski::intermediate-missing-ski`,
 #### PKI-23 (Low, fixed): the leaf keeps a server's profile
 
 Once a path above it is found, `pkiLeafProfileCode` holds the leaf to the
-CA/Browser Forum's Baseline Requirements §7.1: no keyUsage keyCertSign, no
+CA/Browser Forum's Baseline Requirements §7.1: no keyUsage keyCertSign (nor,
+with an ML-DSA-65 key, one RFC 9881 §5 forbids, PKI-10), no
 nameConstraints, no `anyExtendedKeyUsage`, a key a server may hold
 (PKI-24), a serial number of 1 to 20 octets that is not zero, an
 authorityKeyIdentifier unless it is self-issued, and dNSNames of letters,
@@ -1116,8 +1408,11 @@ Tests: `rfc5280::leaf-ku-keycertsign`, `rfc5280::nc::not-allowed-in-ee-critical`
 An RSA modulus whose length is not a whole number of bytes is refused as
 `PKI_ERR_WEAK_KEY` wherever it is on the path. The leaf's own key, which signs
 no certificate, is held to the keys pki verifies a signature under all the
-same: RSA of 2048 bits or more, ECDSA on P-256 or P-384, or Ed25519. A server
-proves it holds that key by signing the handshake, and a key no verifier here
+same: RSA of 2048 bits or more, ECDSA on P-256 or P-384, Ed25519, or
+ML-DSA-65 of 1,952 bytes. An ML-DSA-65 key of another length is
+`PKI_ERR_BAD_SIGNATURE` (`a leaf key one byte short`).
+
+A server proves it holds its leaf's key by signing the handshake, and a key no verifier here
 takes cannot prove it; the BRs' list is not the reason, since it has P-521 and
 not Ed25519. A DSA or P-192 key is refused as
 `PKI_ERR_UNSUPPORTED_ALGORITHM`, a short RSA one as `PKI_ERR_WEAK_KEY`.
@@ -1184,6 +1479,24 @@ Tests, in the `pki name constraints` suite under a P-256 root of their own,
 `an IPv4 address in a permitted IPv4 subtree`, which pin the permitted side;
 and `a mapped SAN does not name its IPv4 host` and
 `an IPv4 SAN does not name its mapped host`, which pin hostname matching.
+
+#### PKI-34 (Low, fixed): a dNSName subtree that is not a name refuses the chain
+
+RFC 5280 §4.2.1.10 makes a dNSName constraint a DNS name, and §4.2 has a
+validator refuse a critical extension it cannot process. `pkiConstraintsCode`
+now asks `dnsBasesSound` of an issuer's permitted and excluded subtrees
+before it reads a SAN against them. A subtree is sound when it is empty or `.`,
+which both hold every name, or a DNS name by `pkiValidDns` with at most one
+leading and one trailing dot. Any other is `PKI_ERR_NAME_CONSTRAINTS`,
+whatever names the chain holds.
+
+Tests, in `tests/link/crypto_pki_dns_constraint`, 12 chains. Six are refused:
+excluded `.example.com`, which is a name and holds the leaf's, excluded
+`*.example.com`, `..example.com` and `www..example.com`, and `*.example.com`
+or `*.example.org` beside a sound subtree, excluded and permitted. Six are
+accepted: excluded `example.org`, `.example.org` and `example.org.`, and
+permitted `example.com`, the empty name and `.`. The refusals of a subtree
+that is not a name failed before and pass after.
 
 ### Open
 
@@ -1261,46 +1574,78 @@ Each fails closed, under a check this record keeps on purpose:
 - `rfc5280::validity::notafter-fractional`: a certificate is expired a
   millisecond after its notAfter (PKI-7).
 
-#### PKI-26 (Low): a non-critical nameConstraints binds as a critical one
+<a id="pki-26-low-fixed-an-extension-marked-against-rfc-5280-42-was-accepted"></a>
+
+#### PKI-26 (Low, fixed): an extension marked against RFC 5280 §4.2 was accepted
 
 Until #1028 the parser kept no critical flag, so a certificate that broke
 RFC 5280 §4.2 by marking a known extension wrongly was accepted. It now
 keeps one per decoded extension, and pki refuses as `PKI_ERR_MALFORMED` a
 critical authorityKeyIdentifier anywhere on the path (§4.2.1.1), a
-policyConstraints that is not critical anywhere on the path (§4.2.1.11), an issuer whose basicConstraints
-is not critical, the root included (§4.2.1.9), and a leaf whose
+policyConstraints that is not critical anywhere on the path (§4.2.1.11), an
+issuer whose nameConstraints (§4.2.1.10) or basicConstraints (§4.2.1.9) is
+not critical, the root included, and a leaf whose
 subjectAltName is critical with a subject, or not critical without one
 (§4.2.1.6), and as `PKI_ERR_EXT_KEY_USAGE` a leaf whose extKeyUsage is
-critical, as webpki does. A policyConstraints marked critical, as it must
+critical, as webpki does. A leaf that carries a nameConstraints at all,
+marked either way, is refused earlier, as `PKI_ERR_NAME_CONSTRAINTS`:
+`rfc5280::nc::not-allowed-in-ee-critical` and
+`rfc5280::nc::not-allowed-in-ee-noncritical`. A policyConstraints marked critical, as it must
 be, is not decoded and so still refuses as an unknown critical extension
 (PKI-19): either way a certificate carrying one anchors or extends no path,
 which no shipped root does. Tests: `rfc5280::aki::critical-aki`,
 `rfc5280::pc::ica-noncritical-pc`,
+`rfc5280::nc::permitted-dns-match-noncritical` for a root's nameConstraints
+and `crypto_pki`'s `an intermediate's, not critical` for an intermediate's,
 `rfc5280::root-non-critical-basic-constraints`,
 `rfc5280::san::noncritical-with-empty-subject`,
 `webpki::san::san-critical-with-nonempty-subject` and
 `webpki::eku::ee-critical-eku`.
 
-Open: a nameConstraints that is not critical still binds as a critical one,
-so `rfc5280::nc::permitted-dns-match-noncritical` is accepted where limbo
-expects a refusal. limbo's own `webpki::nc::permitted-dns-match-noncritical`
-holds the same shape and expects it accepted, and the constraint binds
-either way, so a wrong flag never widens what a path may name. Refusing it
-is an open choice between the two profiles; until then it is listed in
-`tests/link/crypto_pki_limbo/divergences.ts`. Low for the reason it was:
-what is lost is catching a CA that misissues.
+The nameConstraints rule came last. Until it, one that was not critical
+bound as a critical one does, so a wrong flag never widened what a path may
+name. limbo expects two answers for the same shape: a refusal in the RFC 5280
+case above, which failed until the rule, and acceptance in
+`webpki::nc::permitted-dns-match-noncritical`. The owner chose RFC 5280's
+(#1028), so the webpki case is refused where limbo accepts it, and is listed
+in `tests/link/crypto_pki_limbo/divergences.ts` as an intended difference. A
+private CA whose nameConstraints is not critical is therefore refused. Low
+because what was lost is catching a CA that misissues.
 
-#### PKI-28 (Low): a wildcard is not checked against the Public Suffix List
+#### PKI-28 (Low, fixed): a wildcard was not checked against the Public Suffix List
 
-A wildcard dNSName whose base is a public suffix, such as `*.co.uk`, is
-accepted for a name one label below it. The module ships no suffix list; BR
-§3.2.2.6 forbids a CA to issue such a certificate. This is Low: the wildcard
-still covers one label only, and a publicly trusted CA may not issue it. The
-follow-up is a Public Suffix List the module ships and checks a wildcard's
-base against; #1028 tracks it, and whether to ship one at all.
+A wildcard dNSName whose base is a public suffix, such as `*.co.uk`, was
+accepted for a name one label below it. BR §3.2.2.6 forbids a CA to issue
+such a certificate, which is why this is Low. `pkiMatchHostname` now asks
+`isPublicSuffix` (`std/crypto/public-suffix.ts`) about the host's parent
+when only a wildcard matched, and answers no name if it is a suffix. A SAN
+that names the host exactly still matches, whatever its parent.
 
-Tests: `webpki::san::public-suffix-multi-label-wildcard-san` and
-`webpki::san::public-suffix-private-namespace-wildcard-san`.
+Tests: `webpki::san::public-suffix-multi-label-wildcard-san`, which limbo
+refuses and which was accepted before; and in `crypto_pki` the hostname cases
+over `co.uk`. `crypto_pki_public_suffix` checks the lookup's own answers.
+
+The owner chose what ships (#1028): the list's ICANN section, in the program.
+
+- **The hosting namespaces are not covered.** The list's PRIVATE section, such
+  as `s3.amazonaws.com`, is left out, so `*.s3.amazonaws.com` still matches a
+  name below it. `webpki::san::public-suffix-private-namespace-wildcard-san`
+  tests that and stays in `divergences.ts` as an intended difference. The
+  wildcard covers one label, and the namespace's owner decides who gets one.
+- **The list is a copy, and it ages.** It is the list of 2026-12-21. A suffix
+  created since is not on it, so a wildcard over one is accepted as before. A
+  suffix withdrawn since is still refused. `node scripts/gen-public-suffix.mjs
+  --check`, which `tests/run.js` runs, fails when the copy is over 365 days
+  old, is dated after today, or differs from what the script wrote in the
+  table, its date, its commit or its notice. It reads the committed date and
+  never the network. Tests, in the `crypto_pki_public_suffix_list` section: `a
+  list passes at 365 days old and is refused as stale at 366`, `a list dated
+  after today is refused`, and the `edited by hand is refused` check of `a
+  table`, `a Version line`, `a Commit line` and `a licence notice`.
+- **The rules are read as written.** `*.kobe.jp` makes `foo.kobe.jp` a suffix
+  and not `kobe.jp` itself, as the list's format says, so a wildcard over
+  `kobe.jp` is accepted (`crypto_pki`: "a wildcard over the parent of a
+  wildcard rule").
 
 #### PKI-29 (Informational): a common name the subjectAltName lacks is not refused
 

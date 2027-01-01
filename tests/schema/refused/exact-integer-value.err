@@ -1,0 +1,1 @@
+schema: refused/exact-integer-value.json: #/properties/a/additionalProperties/type: --exact-numbers cannot check that a map's value is an integer: use `"type": "number"` or drop the flag

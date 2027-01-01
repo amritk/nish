@@ -6,7 +6,7 @@ class Box {
 }
 
 interface Shape {
-  area(): number;
+  area?(): number;
 }
 
 abstract class Circle {

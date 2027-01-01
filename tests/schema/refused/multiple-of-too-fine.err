@@ -1,0 +1,1 @@
+schema: refused/multiple-of-too-fine.json: #/properties/x/multipleOf: the integer multiples of 0.1234567890123456789 are not those of any `i64`

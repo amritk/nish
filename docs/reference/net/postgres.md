@@ -50,6 +50,7 @@ import {
   PG_TARGET_BAD_ESCAPE,
   PG_TARGET_BAD_HOST,
   PG_TARGET_BAD_PORT,
+  PG_TARGET_BAD_SSLMODE,
   PG_TARGET_BAD_URL,
   PG_TARGET_OK,
   PG_TARGET_TOO_LONG,
@@ -68,10 +69,14 @@ import {
   PgBinaryArray,
   PgConfig,
   PgConnection,
+  PgEffect,
   PgError,
+  PgEvent,
   PgPool,
+  PgState,
   PgTarget,
   PgText,
+  pgLifecycle,
   pgSslRequest,
   pgTarget,
   pgTargetUrl,
@@ -81,7 +86,7 @@ import {
 <scalar-code-group>
 
 ```ts example.ts
-import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection } from "nish/net/postgres";
+import { PG_FAILED, PG_NEED_MORE, PgConfig, PgConnection, pgLifecycle } from "nish/net/postgres";
 import { secret, wipe } from "nish:secret";
 
 const config = new PgConfig();
@@ -89,8 +94,10 @@ config.user = "app";
 config.database = "app";
 const nonce = new Array<u8>(18);
 if (crypto.getRandomValues(nonce).isErr()) { return; } // no entropy: do not connect
+const lifecycle = pgLifecycle(); // once per program: every connection can share it
+if (!lifecycle.ok) { return; }
 const password = secret(passwordBytes); // a u8[] the program read from its secret store
-const conn = new PgConnection(config, password, nonce);
+const conn = new PgConnection(config, password, nonce, lifecycle.value);
 wipe(password); // the connection keeps its own copy
 // write conn.outputBuffer()[conn.outputStart() .. conn.outputEnd()), then conn.sent(n)
 // read into conn.inputBuffer() at conn.inputEnd(), up to conn.inputRoom() bytes, then conn.received(n)
@@ -111,6 +118,12 @@ while (event !== PG_NEED_MORE && event !== PG_FAILED) {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="pg​Lifecycle" icon="phosphor/regular/function" href="#pglifecycle">
+
+Builds the state machine every connection's lifecycle runs on.
+
+</scalar-card>
 
 <scalar-card title="pg​Ssl​Request" icon="phosphor/regular/function" href="#pgsslrequest">
 
@@ -327,9 +340,11 @@ its rows are binary too. `PgBinaryArray` walks a one-dimensional `int2[]`,
 <scalar-detail title="Authentication">
 
 SCRAM-SHA-256 (RFC 5802, RFC 7677) or none (`trust`), the
-key derivation and proofs from `nish/crypto/scram`. The password arrives as a `Secret<u8[]>`; the connection keeps a copy in a holder
-that is wiped as soon as the proof is computed, or when the connection fails
-or is disposed. The server's signature is checked in constant time before
+key derivation and proofs from `nish/crypto/scram`, or, for the connections
+of `nish/net/postgres-async`, from hashers the pool keeps, which compute the
+same bytes. The password arrives as a `Secret<u8[]>`; a `PgConnection` keeps a
+copy in a holder that is wiped as soon as the proof is computed, or when the
+connection fails or is disposed. The server's signature is checked in constant time before
 `AuthenticationOk` is believed, and an `AuthenticationOk` that skips the end
 of an exchange SCRAM began is refused.
 
@@ -407,10 +422,22 @@ or `PG_BATCH_FAILED`, for each request.
 The statement orders its rows by ordinal, so a key's last events come as soon
 as a later key's row does; with `sorted` false it does not (no Sort node,
 when `orderBy` is ""), rows are answered in whatever order they come, and
-every last event waits for the execution's end. It reads no clock, and the
-batcher itself allocates only in its constructor (the connection's output
-buffer a take writes into may still grow, up to its `maxOutput`); when to
-take is the program's.
+every last event waits for the execution's end. It reads no clock, and after
+its constructor allocates only when a take has filled its arrays with more
+requests waiting (they double before the next key is known to fit), or binds
+more than its run's arrays hold (the connection's output buffer a take writes
+into may also grow, up to its `maxOutput`); when to take is the program's.
+
+</scalar-detail>
+
+<scalar-detail title="Batching writes">
+
+`PgBatcher` is for reads only, and this module has no
+counterpart that merges different requests' writes into one statement. A
+statement succeeds or fails as a whole, so one request's bad value or
+conflict would fail every request merged with it, and each would have to be
+run again alone to find whose it was. A program that can accept that merges
+its own writes, as an `update ... from unnest(...)` over array parameters.
 
 </scalar-detail>
 
@@ -433,6 +460,23 @@ Written from PostgreSQL's "Frontend/Backend Protocol" chapter (version 18)
 and RFC 5802 and RFC 7677; not ported from another implementation.
 
 ## Functions
+
+### pgLifecycle
+
+Builds the state machine every connection's lifecycle runs on. It holds no
+connection's state, so call this once and hand the value to every
+`PgConnection`; `PgPool` builds its own.
+
+```ts
+const pgLifecycle: () => Result<Machine<PgState, PgEvent, PgEffect>, FsmBuildError>
+```
+
+<scalar-field name="returns" type="Result&lt;Machine&lt;PgState, PgEvent, PgEffect&gt;, FsmBuildError&gt;">
+
+The machine; an error only if its own rules contradict each other,
+  which no input causes.
+
+</scalar-field>
 
 ### pgSslRequest
 
@@ -488,10 +532,18 @@ The target a `postgres://` or `postgresql://` URL names, as libpq reads one:
 `postgres://[user[:password]@][host][:port][/dbname][?key=value&...]`. The
 host, the port and every query key and value are percent-decoded, so a socket
 directory is written `%2Ftmp` or passed as `?host=/tmp`; a `host` or `port`
-in the query overrides the authority's, and other keys are ignored. The user,
-password and database are not read here, but a bad escape in them still
-refuses the URL. A `%` without two hex digits after it, `%00`, or a part that
-decodes to bytes that are not UTF-8 is `PG_TARGET_BAD_ESCAPE`.
+in the query overrides the authority's, and other keys than those and
+`sslmode` are ignored. The user, password and database are not read here, but
+a bad escape in them still refuses the URL. A `%` without two hex digits after
+it, `%00`, or a part that decodes to bytes that are not UTF-8 is
+`PG_TARGET_BAD_ESCAPE`.
+
+`sslmode` sets the target's `tls`, the least `PgConfig.tls` it takes:
+`PG_TLS_REQUIRE` for `require`, `PG_TLS_VERIFY_FULL` for `verify-ca` and
+`verify-full`, and `PG_TLS_DISABLE` for `disable`, `allow` and `prefer`,
+which all permit a cleartext connection. Any other value is
+`PG_TARGET_BAD_SSLMODE`. The last `sslmode` counts, and a Unix socket's is
+checked but asks for nothing, both as in libpq.
 
 The user information ends at the first `@`, as in libpq; a raw `@` after a
 `?` or after that first `@` in the authority, or a raw NUL byte anywhere, is
@@ -674,8 +726,8 @@ reads no clock and makes no socket. Each request is a key and the caller's
 `tag`, queued by `addInt` or `addText`. When a connection is free,
 `take(conn)` binds up to `maxRequests` of them, and up to `maxBytes` of keys,
 as one execution of `sql`, each distinct key once (a key whose probe of the
-batcher's table passes 1024 slots, which takes keys chosen to collide, is
-bound again and answered the same), and answers the execution's run handle.
+batcher's table passes 32 occupied slots, which takes keys chosen to collide,
+is bound again and answered the same), and answers the execution's run handle.
 
 Each `PG_ROW` of that execution goes to `row(run, conn)`, its `PG_COMPLETE`
 to `end(run)`, and an error or a lost connection to `fail(run)`; after each,
@@ -799,7 +851,7 @@ class PgConfig
 | `minIterations: i32` | The fewest SCRAM iterations accepted; 4096 is PostgreSQL's default and RFC 7677's floor. |
 | `options: string` | The startup `options` parameter (`-c name=value ...`); empty sends none. |
 | `pack: boolean` | Read by `PgPool` only: whether `dispatch()` packs requests onto the first ready connection with room, filling it to `maxInFlight` before the next, rather than spreading them over every connection, fewest in flight first. Fewer connections in use send fuller writes, fewer packets, which pays on a lossy link to the server; a connection is still wanted only once every ready one is full. |
-| `tls: i32` | Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE` or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target. |
+| `tls: i32` | Read by the carrier only: `PG_TLS_DISABLE` (the default), `PG_TLS_REQUIRE` or `PG_TLS_VERIFY_FULL`. TLS needs a TCP target. The carrier refuses a value below the target's own minimum, `PgTarget.tls`, set by a URL's `sslmode`. |
 | `tlsRootsPath: string` | Read by the carrier only, under `PG_TLS_VERIFY_FULL`: a PEM file of the roots to trust; empty means the system's store. |
 | `tlsServerName: string` | Read by the carrier only: the name the server's certificate must carry, and the SNI sent; empty means the target's host. |
 | `user: string` | The role to connect as; required. |
@@ -815,7 +867,7 @@ class PgConnection
 
 | Member | |
 | --- | --- |
-| `new PgConnection(config: PgConfig, password: Secret<u8[]>, nonce: u8[])` | A connection that has queued its startup message. `password` is copied, so the caller may wipe its own; `nonce` must be at least 18 bytes from a cryptographic random source (`crypto.getRandomValues`), and is fixed only in a test. Panics on a `PgConfig` that is a mistake (no user, a cap out of range, a NUL in a startup parameter), on one whose `tls` asks for TLS, which only `PgCarrier` speaks, so a connection driven by hand never runs in the clear when TLS was asked for, or on a nonce shorter than 18 bytes. |
+| `new PgConnection(config: PgConfig, password: Secret<u8[]>, nonce: u8[], lifecycle: Machine<PgState, PgEvent, PgEffect>)` | A connection that has queued its startup message. `password` is copied, so the caller may wipe its own; `nonce` must be at least 18 bytes from a cryptographic random source (`crypto.getRandomValues`), and is fixed only in a test. Panics on a `PgConfig` that is a mistake (no user, a cap out of range, a NUL in a startup parameter), on one whose `tls` asks for TLS, which only `PgCarrier` speaks, so a connection driven by hand never runs in the clear when TLS was asked for, or on a nonce shorter than 18 bytes. |
 | `backendPid: i32` | The server's process id, from BackendKeyData. |
 | `readonly binary: PgBinary` | The decoders `binaryInt`, `binaryBool` and `binaryFloat` use, for a bind `bindStartBinary` opened; `binary.failed` as `text.failed`. |
 | `columns: i32` | The columns of the current row, or of the statement just described. |
@@ -966,6 +1018,7 @@ class PgTarget
 | `host: string` | The host as given (a URL's decoded, without an IPv6 address's brackets); for a socket, its directory or `@` name. |
 | `path: string` | The socket's path, `<host>/.s.PGSQL.<port>`, when `unix`; otherwise "". |
 | `port: i32` | The port: the TCP port, or the number in the socket's name. |
+| `tls: i32` | The least `PgConfig.tls` the target takes: `PG_TLS_DISABLE` unless a URL's `sslmode` asks for more, and always that for a `unix` target. A `PgCarrier` refuses a pool set to less; a program that connects by itself compares the two before it does. |
 | `unix: boolean` | Whether the target is a Unix socket, at `path`. |
 
 ### PgText
@@ -1340,6 +1393,14 @@ The SSLRequest's code, in place of a protocol version: 1234 in the high 16 bits,
 `PG_TARGET_BAD_PORT: i32`
 
 `PgTarget.failure`: a port that is not 1 to 65535 in decimal digits.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`PG_TARGET_BAD_SSLMODE: i32`
+
+`PgTarget.failure`: a URL's `sslmode` that is not one of libpq's six.
 
 </scalar-card>
 

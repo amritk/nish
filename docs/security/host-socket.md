@@ -38,7 +38,8 @@ a real browser (HS-4).
 | `std/host/socket.wasm32.ts` | the storage `SOCKET_CTRL`, `SOCKET_URL`, `SOCKET_OUT`, `SOCKET_IN`; `socketConnect`, `socketSend`, `socketReceive`, `socketState`, `socketCloseCode`, `socketBufferedAmount`, `socketLastError`, `socketClose` |
 | `std/host/socket.ts` | the native twin: the same eight functions, which reach no socket |
 | `runtime/page-socket.mjs`, `runtime/page-socket.d.ts` | `attachSocket` and what it answers (`beforeStep`, `afterStep`, `close`), with its helpers `field`, `resolve`, `words`, `end`, `onMessage`, `sendHead`, `connect`, `closeAsked` |
-| `runtime/page-game.mjs`, `runtime/page-gfx.mjs` | only where they attach the pump and call it: `startGame`, `startGfx` and `createGfxLoop`'s `socket` |
+| `runtime/page-parts.mjs`, `runtime/page-parts.d.ts` | `loadParts` and the `SOCKET_CTRL` entry of `PARTS`, which load the pump, call it around a page's steps and close it |
+| `runtime/page-game.mjs`, `runtime/page-gfx.mjs` | only where they load the parts and call them: `startGame`, `startGfx` and `createGfxLoop`'s `parts` |
 
 Out of scope:
 
@@ -332,8 +333,8 @@ the step that made it, and stopping the game closes its socket.
   stopping the game closes its socket". Each guard in that file has a mutant
   in `tests/gfx/checks/socket.js` that removes or moves it and is expected to
   fail one of those three, under the template `` gfx socket: a page mutant
-  that ${m.guard} loses the run's `${m.moves}` ``: the attach, the `socket`
-  option, the loop's `socket`, the pump before a frame's steps (dropped, and
+  that ${m.guard} loses the run's `${m.moves}` ``: the load of the
+  parts, the page's options, the loop's `parts`, the pump before a frame's steps (dropped, and
   moved after the update), the pump after a frame's update (dropped, and
   moved before the steps), and the close on stop.
 

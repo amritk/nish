@@ -99,8 +99,8 @@ const HEX: string = "0123456789abcdef"
 /** `pixels` as `rgba ` and two hex digits a byte, one line. */
 const rgbaOf = (pixels: u8[]): string => {
   const parts: string[] = ["rgba "]
-  for (let i: i32 = 0; i < pixels.length; i++) {
-    const byte: i32 = toI32(pixels[i])
+  for (const pixel of pixels) {
+    const byte: i32 = toI32(pixel)
     parts.push(`${HEX.substring(byte >> 4, (byte >> 4) + 1)}${HEX.substring(byte & 15, (byte & 15) + 1)}`)
   }
   return parts.join("")

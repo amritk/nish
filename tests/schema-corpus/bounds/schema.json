@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bounds",
+  "description": "minimum, maximum and their exclusive forms, on integers and doubles.",
+  "type": "object",
+  "required": ["port", "low", "strict", "down", "ratio", "open", "wide", "maybe"],
+  "properties": {
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "low": {"type": "integer", "minimum": 5},
+    "strict": {"type": "integer", "exclusiveMinimum": 0, "exclusiveMaximum": 100},
+    "down": {"type": "integer", "maximum": -1},
+    "ratio": {"type": "number", "minimum": 0, "maximum": 1},
+    "open": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 0.5},
+    "wide": {"type": "integer", "minimum": 1, "maximum": 1099511627776},
+    "maybe": {"type": ["integer", "null"], "minimum": 2}
+  }
+}

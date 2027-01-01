@@ -1,0 +1,1 @@
+Class `Square` does not implement `Shape`: it lacks method `area(): i32` (each method the interface declares must be one of the class's, taking and returning the same types)

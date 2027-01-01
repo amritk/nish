@@ -26,7 +26,11 @@ WASI_SYSROOT=/usr node playground/build.mjs
 | `page.js` | `page/main.mjs` bundled with CodeMirror and xterm.js |
 | `build-worker.js` | `worker/build.mjs` bundled: builds the editor's program on Run |
 | `run-worker.js` | `worker/run.mjs` bundled: runs one linked program |
-| `yowasp/*` | `@yowasp/clang`'s files, which `build-worker.js` loads on the first Run |
+| `yowasp/*` | `@yowasp/clang`'s files, which `build-worker.js` loads on the first Run; the two large ones are gzipped (`*.gz`) and the worker inflates them |
+| `phone-test/**` | a page nothing links to, for trying text we draw ourselves on a phone ([its README](phone-test/README.md)) |
+| `licenses/**` | the licence text of everything the site ships, listed in its `index.html`; a package with no text fails the build |
+| `cloudflare.sh`, `wrangler.jsonc` | the command Cloudflare builds the site with, and the Worker it deploys `dist/` to |
+| `_headers`, `404.html` | what Cloudflare reads: every path's headers, and the answer to a path with no file |
 
 The runtime is compiled ahead of time because YoWASP ships no wasi-libc
 headers, and the objects are the same for every program. That build needs
@@ -87,12 +91,57 @@ toggle drops it.
 A program reads stdin from the terminal: the run worker sleeps in
 `Atomics.wait` on a `SharedArrayBuffer` until the page hands it a typed line,
 and Ctrl-D ends the input. A `SharedArrayBuffer` needs the page to be
-cross-origin isolated, which `--serve` does with its COOP and COEP headers;
-the deployed site's headers are S4's.
+cross-origin isolated, which the COOP and COEP headers in `_headers` do, on the
+deployed site and under `--serve` alike.
+
+A program that prints faster than the terminal reads waits for it: past 256 Ki
+of output not yet shown, the run worker sleeps in `Atomics.wait` until the page
+says the terminal has taken some. An endless loop that prints therefore leaves
+the page answering and Stop working, with bounded memory.
 
 Share puts the source in the address's hash, deflate-raw and base64url, and
 opening such a link fills the editor and runs nothing. The page's security
 record is [`docs/security/playground.md`](../docs/security/playground.md).
 
-YoWASP's LLVM (`llvm.core.wasm`) is about 74 MB, which the first Run
-downloads; making that smaller or lazier is S4's.
+YoWASP's LLVM (`llvm.core.wasm`) is about 74 MB. It ships gzipped, 22.6 MB,
+which the first Run downloads: Cloudflare serves no file over 25 MiB.
+
+## Deploying
+
+Cloudflare deploys the site from `main`, and this repository holds no token for
+it. Workers Builds is connected to the repository, as it is for
+[`demos/`](../wrangler.jsonc): on a push to `main` that touches a watched path
+it runs `cloudflare.sh`, which writes `dist/`, and then deploys that as the
+Worker `nish-playground` (`wrangler.jsonc`). A build that fails leaves the last
+site up.
+
+`cloudflare.sh` needs Ubuntu 24.04, `gcc`, `curl` and Node, and no root: it
+unpacks LLVM 18 and wasi-libc from Ubuntu's packages into `build/`. A pull
+request that touches a file the build reads runs the same script
+(`.github/workflows/playground.yml`) and deploys nothing.
+
+The owner sets this up once, in Cloudflare:
+
+1. Create a Worker from the `amritk/nish` repository, named `nish-playground`,
+   with these build settings:
+
+   | Setting | Value |
+   | --- | --- |
+   | Production branch | `main` |
+   | Enable Preview Builds | off |
+   | Root directory | `/` |
+   | Build command | `bash playground/cloudflare.sh` |
+   | Deploy command | `npx wrangler deploy --config playground/wrangler.jsonc` |
+   | Build watch paths | `playground/*`, `package.json` |
+   | Build variables | `SKIP_DEPENDENCY_INSTALL` = `1` |
+
+2. Add `playground.nishlang.com` as the Worker's custom domain.
+
+Merging the Release PR changes the version in `package.json`, so those watch
+paths deploy the site then and whenever the page itself changes. Each deploy
+ships the compiler as `main` has it, which can be ahead of the last release. A
+change to `src/`, `std/`, `runtime/` or `web/` alone waits for the next deploy;
+a deploy hook for `main` (Settings > Builds > Deploy Hooks) starts one by hand.
+
+What this trusts Cloudflare's build with is SC-36 in
+[`docs/security/supply-chain.md`](../docs/security/supply-chain.md).

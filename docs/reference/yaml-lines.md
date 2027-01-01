@@ -48,6 +48,12 @@ Under Node a string is UTF-16 and `column` still skips every unit from
 `0x80` to `0xBF`, so `©` or `µ` does not count: the column is exact for
 ASCII everywhere and for any text only natively.
 
+`line0`, `utf16Column0` and `utf16Column` answer what an editor protocol or a
+JavaScript tool counts: a line from 0, and a column in UTF-16 code units from
+0 or from 1, where `😀` is two. They give a place in a text the same answer
+natively, where they are worked out from the UTF-8 bytes, and under Node.
+`line0` clamps as `line` does; the columns refuse what `column` refuses.
+
 ## Classes
 
 ### YamlLineIndex
@@ -66,5 +72,8 @@ class YamlLineIndex
 | `byteColumn(offset: i32): Result<i32, string>` | Where an offset is on its line, in bytes. |
 | `column(offset: i32): Result<i32, string>` | Where an offset is on its line, in characters. |
 | `line(offset: i32): i32` | Which line an offset is on. |
+| `line0(offset: i32): i32` | Which line an offset is on, counted from 0. |
 | `lineCount(): i32` | How many lines the text has. |
 | `lineStart(line: i32): i32` | Where a line begins. |
+| `utf16Column(offset: i32): Result<i32, string>` | Where an offset is on its line, in UTF-16 code units: the column JavaScript tools count. |
+| `utf16Column0(offset: i32): Result<i32, string>` | Where an offset is on its line, in UTF-16 code units counted from 0: the `character` of an editor protocol's position. |

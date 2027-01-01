@@ -18,7 +18,9 @@
  * first, settles each class's closes and the constructor parameters it takes
  * ownership of; `handleFindings` then checks where the class's name may be
  * written, and where a value of the class and its pointers may go, which for
- * an imported class reads what the first pass settled in its own module.
+ * an imported class reads what the first pass settled in its own module. Once
+ * both are satisfied, `handleTies` (`./ties`) checks that no handle outlives
+ * the one it was opened from.
  */
 
 import { CheckContext } from "../../checker/context"
@@ -61,7 +63,7 @@ const leaveAfterMessage = (cls: string): string =>
   `A \`${cls}\` opened as an argument of a \`new\` that takes ownership of it cannot be followed by an argument that may leave the function, as \`.orReturn()\` does: the handle is open by then and the object that would close it is never built; compute that argument first, into a \`const\``
 
 const entryExportMessage = (cls: string): string =>
-  `Handle class \`${cls}\` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports`
+  `Handle class \`${cls}\` cannot cross an export of the entry module to a JavaScript or WebAssembly host, which runs no close: only a C header offers a \`_free\` that closes a handle; export the class and the functions that take it from a module the entry imports`
 
 const handleTypeMessage = (cls: string): string =>
   `\`${cls}\` is a handle class, and its name may be written only as the type of a parameter that borrows one, of a field of a handle class that owns one, or of the result of a top-level function that opens one: a value of this type anywhere else could outlive the close`
@@ -129,7 +131,7 @@ const closeCallMessage = (name: string, cls: string): string =>
  * of a module holds every class it names, its imports' included, so an
  * imported handle class is found by its type id.
  */
-const handleOf = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
+export const handleOf = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
   if (type < 0) {
     return null
   }
@@ -235,7 +237,7 @@ export const isHandleFieldAnnotation = (type: Node): boolean => {
 // ---- The dispose ------------------------------------------------------------
 
 /** The member a `this.<field>` names, or `""` when `expr` is not one. */
-const thisField = (expr: Node): string => {
+export const thisField = (expr: Node): string => {
   const at = unwrapParens(expr)
   return at.kind === NodeKind.Member && unwrapParens(at.children[0]).kind === NodeKind.This ? at.text : ""
 }
@@ -1014,18 +1016,25 @@ const checkDerivedUse = (walk: HandleWalk, ident: Node, at: i32): void => {
   )
 }
 
+/** The index in `info.owned` of the field a constructor moves its parameter at `index` into, or -1. */
+export const fieldTaking = (info: StructInfo, index: i32): i32 => {
+  let at = 0
+  for (const field of info.owned) {
+    if (field.child !== null && field.sink === index) {
+      return at
+    }
+    at = at + 1
+  }
+  return -1
+}
+
+/** Whether the constructor parameter at `index` is one the class of `info` takes ownership of. */
+export const ownsArgument = (info: StructInfo, index: i32): boolean => fieldTaking(info, index) >= 0
+
 /** Whether the argument at `index` of a `new` of `type` is a parameter its class takes ownership of. */
 const sinkAt = (walk: HandleWalk, type: i32, index: i32): boolean => {
   const info = handleOf(walk.program, walk.table, type)
-  if (info === null) {
-    return false
-  }
-  for (const field of info.owned) {
-    if (field.child !== null && field.sink === index) {
-      return true
-    }
-  }
-  return false
+  return info !== null && ownsArgument(info, index)
 }
 
 /** Whether the `Ok(...)` a value stands in is the builtin `Result` constructor. */
@@ -1354,18 +1363,23 @@ const walkValues = (walk: HandleWalk, node: Node, depth: i32): void => {
   walk.parents.pop()
 }
 
+/**
+ * The symbol of the function a C header offers to close a handle of `info`,
+ * which runs what leaving a `using` block runs (WP99 S15).
+ */
+export const handleFreeSymbol = (info: StructInfo): string => `${info.symbol}_free`
+
 /** The handle class a signature's type names, itself or as the value of a `Result`; `null` otherwise. */
-const signatureHandle = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
+export const signatureHandle = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
   const info = handleOf(program, table, type)
   return info ?? resultHandleOf(program, table, type)
 }
 
 /**
- * Whether `sig` takes or gives a handle, or is a method of a handle class: a
- * function no C host may be offered, from whichever module of the program it
- * comes, since a foreign caller holding the pointer runs no close. The entry
- * module refuses such an export (NL2827); a library module's export links to
- * its importers and is left out of the C ABI's sidecars (`externalFunctions`).
+ * Whether `sig` takes or gives a handle, or is a method of a handle class. The
+ * C header offers such a function, beside the `<name>_free` that closes what
+ * it gives. No JavaScript host runs a close, so those sidecars refuse it in
+ * the entry module (NL2827) and leave a library module's out.
  */
 export const signatureNamesHandle = (
   program: CheckedProgram,
@@ -1388,11 +1402,15 @@ export const signatureNamesHandle = (
 }
 
 /**
- * The entry module's refusals: its exports are the C ABI of the program, not
- * Nish imports, so no exported class may be a handle class and no exported
- * function or method of an exported class may take or give one.
+ * The entry module's refusals when a JavaScript host calls its exports: no
+ * exported class may be a handle class, and no exported function or method of
+ * an exported class may take or give one.
  */
-const refuseEntryExports = (program: CheckedProgram, table: TypeTable, found: HandleFinding[]): void => {
+export const refuseEntryExports = (
+  program: CheckedProgram,
+  table: TypeTable,
+  found: HandleFinding[]
+): void => {
   for (const info of program.structList) {
     if (info.handle && info.exported && info.origin === program.source) {
       found.push(new HandleFinding(info.decl.children[0], entryExportMessage(info.name)))
@@ -1417,7 +1435,7 @@ const refuseEntryExports = (program: CheckedProgram, table: TypeTable, found: Ha
 }
 
 /** Whether the module declares or names a handle class, so the second pass has anything to check. */
-const namesHandle = (program: CheckedProgram): boolean => {
+export const namesHandle = (program: CheckedProgram): boolean => {
   for (const info of program.structList) {
     if (info.handle) {
       return true
@@ -1450,7 +1468,7 @@ export const handleFindings = (program: CheckedProgram, table: TypeTable): Handl
     }
   }
   walkTypes(program, program.file, [], found)
-  if (program.isEntry) {
+  if (program.isEntry && program.javaScriptHost) {
     refuseEntryExports(program, table, found)
   }
   for (const sig of program.functions) {

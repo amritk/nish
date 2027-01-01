@@ -1,0 +1,110 @@
+PASS  whyRefused before any refusal
+PASS  HTTP/1.1, CR LF, sendFields: 500 with no body
+PASS  HTTP/1.1, CR LF, sendFields: nothing of the value is sent
+PASS  HTTP/1.1, CR LF, sendFields: HANDLER_REFUSED
+PASS  HTTP/1.1, CR LF, sendFields: the connection serves the next request
+PASS  HTTP/1.1, CR LF, start, write, end: 500 with no body
+PASS  HTTP/1.1, CR LF, start, write, end: nothing of the value is sent
+PASS  HTTP/1.1, CR LF, start, write, end: HANDLER_REFUSED
+PASS  HTTP/1.1, CR LF, start, write, end: the connection serves the next request
+PASS  HTTP/1.1, CR LF, field, send: 500 with no body
+PASS  HTTP/1.1, CR LF, field, send: nothing of the value is sent
+PASS  HTTP/1.1, CR LF, field, send: HANDLER_REFUSED
+PASS  HTTP/1.1, CR LF, field, send: the connection serves the next request
+PASS  HTTP/1.1, CR LF, content type: 500 with no body
+PASS  HTTP/1.1, CR LF, content type: nothing of the value is sent
+PASS  HTTP/1.1, CR LF, content type: HANDLER_REFUSED
+PASS  HTTP/1.1, CR LF, content type: the connection serves the next request
+PASS  HTTP/1.1, CR LF, HEAD: 500
+PASS  HTTP/1.1, CR LF, after HEAD: 200
+PASS  HTTP/1.1, CR LF: a refused answer leaves nothing in the arena
+PASS  HTTP/1.1, too long, sendFields: 500 with no body
+PASS  HTTP/1.1, too long, sendFields: nothing of the value is sent
+PASS  HTTP/1.1, too long, sendFields: HANDLER_REFUSED
+PASS  HTTP/1.1, too long, sendFields: the connection serves the next request
+PASS  HTTP/1.1, too long, start, write, end: 500 with no body
+PASS  HTTP/1.1, too long, start, write, end: nothing of the value is sent
+PASS  HTTP/1.1, too long, start, write, end: HANDLER_REFUSED
+PASS  HTTP/1.1, too long, start, write, end: the connection serves the next request
+PASS  HTTP/1.1, too long, field, send: 500 with no body
+PASS  HTTP/1.1, too long, field, send: nothing of the value is sent
+PASS  HTTP/1.1, too long, field, send: HANDLER_REFUSED
+PASS  HTTP/1.1, too long, field, send: the connection serves the next request
+PASS  HTTP/1.1, too long, content type: 500 with no body
+PASS  HTTP/1.1, too long, content type: nothing of the value is sent
+PASS  HTTP/1.1, too long, content type: HANDLER_REFUSED
+PASS  HTTP/1.1, too long, content type: the connection serves the next request
+PASS  HTTP/1.1, too long, HEAD: 500
+PASS  HTTP/1.1, too long, after HEAD: 200
+PASS  HTTP/1.1, too long: a refused answer leaves nothing in the arena
+PASS  whyRefused names the call
+PASS  h2c, CR LF, sendFields: 500 with no body
+PASS  h2c, CR LF, sendFields: nothing of the value is sent
+PASS  h2c, CR LF, sendFields: HANDLER_REFUSED
+PASS  h2c, CR LF, sendFields: the connection serves the next request
+PASS  h2c, CR LF, start, write, end: 500 with no body
+PASS  h2c, CR LF, start, write, end: nothing of the value is sent
+PASS  h2c, CR LF, start, write, end: HANDLER_REFUSED
+PASS  h2c, CR LF, start, write, end: the connection serves the next request
+PASS  h2c, CR LF, field, send: 500 with no body
+PASS  h2c, CR LF, field, send: nothing of the value is sent
+PASS  h2c, CR LF, field, send: HANDLER_REFUSED
+PASS  h2c, CR LF, field, send: the connection serves the next request
+PASS  h2c, CR LF, content type: 500 with no body
+PASS  h2c, CR LF, content type: nothing of the value is sent
+PASS  h2c, CR LF, content type: HANDLER_REFUSED
+PASS  h2c, CR LF, content type: the connection serves the next request
+PASS  h2c, CR LF, start, trailers: 500 with no body
+PASS  h2c, CR LF, start, trailers: nothing of the value is sent
+PASS  h2c, CR LF, start, trailers: HANDLER_REFUSED
+PASS  h2c, CR LF, start, trailers: the connection serves the next request
+PASS  h2c, refused trailers 0: the stream is reset
+PASS  h2c, refused trailers 1: the stream is reset
+PASS  h2c, refused trailers 2: the stream is reset
+PASS  h2c, refused trailers 3: the stream is reset
+PASS  h2c, refused trailers 4: the stream is reset
+PASS  h2c, refused trailers: HANDLER_REFUSED
+PASS  h2c, refused trailers: whyRefused names the call
+PASS  h2c, refused trailers: the connection serves the next request
+PASS  h2c, too long, sendFields: 500 with no body
+PASS  h2c, too long, sendFields: nothing of the value is sent
+PASS  h2c, too long, sendFields: HANDLER_REFUSED
+PASS  h2c, too long, sendFields: the connection serves the next request
+PASS  h2c, too long, start, write, end: 500 with no body
+PASS  h2c, too long, start, write, end: nothing of the value is sent
+PASS  h2c, too long, start, write, end: HANDLER_REFUSED
+PASS  h2c, too long, start, write, end: the connection serves the next request
+PASS  h2c, too long, field, send: 500 with no body
+PASS  h2c, too long, field, send: nothing of the value is sent
+PASS  h2c, too long, field, send: HANDLER_REFUSED
+PASS  h2c, too long, field, send: the connection serves the next request
+PASS  h2c, too long, content type: 500 with no body
+PASS  h2c, too long, content type: nothing of the value is sent
+PASS  h2c, too long, content type: HANDLER_REFUSED
+PASS  h2c, too long, content type: the connection serves the next request
+PASS  h2c, too long, start, trailers: 500 with no body
+PASS  h2c, too long, start, trailers: nothing of the value is sent
+PASS  h2c, too long, start, trailers: HANDLER_REFUSED
+PASS  h2c, too long, start, trailers: the connection serves the next request
+PASS  HTTP/3: the handshake, ALPN h3
+PASS  HTTP/3, CR LF, sendFields: answered and ended
+PASS  HTTP/3, CR LF, sendFields: 500
+PASS  HTTP/3, CR LF, sendFields: nothing of the value is sent
+PASS  HTTP/3, CR LF, sendFields: HANDLER_REFUSED
+PASS  HTTP/3, CR LF, sendFields: the connection serves the next request
+PASS  HTTP/3, CR LF, start, write, end: answered and ended
+PASS  HTTP/3, CR LF, start, write, end: 500
+PASS  HTTP/3, CR LF, start, write, end: nothing of the value is sent
+PASS  HTTP/3, CR LF, start, write, end: HANDLER_REFUSED
+PASS  HTTP/3, CR LF, start, write, end: the connection serves the next request
+PASS  HTTP/3, CR LF, field, send: answered and ended
+PASS  HTTP/3, CR LF, field, send: 500
+PASS  HTTP/3, CR LF, field, send: nothing of the value is sent
+PASS  HTTP/3, CR LF, field, send: HANDLER_REFUSED
+PASS  HTTP/3, CR LF, field, send: the connection serves the next request
+PASS  HTTP/3, CR LF, content type: answered and ended
+PASS  HTTP/3, CR LF, content type: 500
+PASS  HTTP/3, CR LF, content type: nothing of the value is sent
+PASS  HTTP/3, CR LF, content type: HANDLER_REFUSED
+PASS  HTTP/3, CR LF, content type: the connection serves the next request
+http server refused: 109 passed, 0 failed, 0 skipped

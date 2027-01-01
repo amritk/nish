@@ -156,9 +156,9 @@ const run = (rate: f64, c: PgBatchClockConfig, arrivals: i64[], hist: i64[]): Fi
     }
     // The next event: an arrival, a batch done, or the timer while a connection is free.
     let next: i64 = now < end ? nextArrival : end + toI64(SECONDS * MILLION)
-    for (let i: i32 = 0; i < toI32(busyUntil.length); i++) {
-      if (busyUntil[i] > 0 && busyUntil[i] < next) {
-        next = busyUntil[i]
+    for (const x of busyUntil) {
+      if (x > 0 && x < next) {
+        next = x
       }
     }
     const deadline: i64 = clock.deadline()

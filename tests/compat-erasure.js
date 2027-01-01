@@ -14,7 +14,8 @@
  *    `--compat --number-mode <the case's own>` after them. Naming the 32-bit
  *    integer beside the dialect is priced by one performance note (NL9020),
  *    which is taken out with the mark, and out of the count a report of
- *    several warnings closes with;
+ *    several warnings closes with. The strict side alone warns about a bare
+ *    `number` (NL7003), and that is taken out of it the same way;
  *  - **the dialect's number**: `--number-mode f64` against a bare `--compat`,
  *    for a case whose `.args` name no number mode. Most of the corpus is
  *    refused there (it was written for the 32-bit integer), and is refused
@@ -53,6 +54,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { withAllowPanics } from "./allow-panics.js"
+import { NODE_FLAGS } from "./differential/emit-ts.js"
 import { jobsFrom, pool, run } from "./pool.js"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -84,8 +86,11 @@ const DIALECT_NOTE_JSON = /"this program's dialect is `compat=[a-z,-]+`",?/
 /** The words of NL9020, the note on `--number-mode i32` beside the dialect. */
 const PRICED_NOTE = "`--number-mode i32` beside the compatibility dialect: "
 
-/** The line a report of performance warnings closes with. */
-const WARNING_COUNT = /^(\d+) performance warnings$/
+/** The words of NL7003, the strict dialect's warning about a bare `number`. */
+const BARE_NUMBER_NOTE = "`number` is `i32` here, not JavaScript's double ("
+
+/** The line a report of several warnings of one kind closes with. */
+const COUNT_OF = { deprecation: /^\d+ deprecation warnings$/, performance: /^\d+ performance warnings$/ }
 
 /** A line of the source excerpt under a diagnostic: the quoted line, or its caret. */
 const EXCERPT = /^ +\d* \| /
@@ -111,7 +116,10 @@ const GOLDEN_FLAGS = [
  * feature says so.
  *
  * A positive case whose `.args` name the dialect and that the strict dialect
- * refuses is held to the same, the feature read from its refusal.
+ * refuses is held to the same, its features read from its refusals: one that
+ * needs two (a `for...of` over a string, left by a label) names the second once
+ * the first is on. A case that exports `test` and no `main` prints what `test`
+ * answers, from a driver written beside its build.
  *
  * A reject case not listed whose refusal names a feature makes a second
  * refusal behind the first: with the feature the first gives way and the
@@ -123,6 +131,7 @@ const ADMITTED = new Map([
   ["reject_os_date_new", "date"],
   ["reject_os_date_utc", "date"],
   ["reject_ffi_handle_walk_optional_param", "optional-params"],
+  ["reject_label_strict", "labels"],
   ["reject_nullish", "nullish"],
   ["reject_nullish_nullable", "nullish"],
   ["reject_optional_chain_element_inner", "optional-chaining"],
@@ -135,6 +144,9 @@ const ADMITTED = new Map([
 
 /** The note a strict refusal of an admitted construct closes with, naming its feature. */
 const FEATURE_NOTE = /add `([a-z-]+)` to `nish\.compat`/
+
+/** The feature a compile's refusal names, or `undefined` when it names none. */
+const namedFeature = (answer) => FEATURE_NOTE.exec(answer.stderr.toString("utf8"))?.[1]
 
 /** How long one compile may take before it is killed: the slowest case takes a few seconds. */
 const COMPILE_TIMEOUT_MS = 120_000
@@ -226,9 +238,15 @@ const numberModeOf = (args) => {
  * instead: this runner shares a build tree with `tests/run.js`, and writes
  * nothing another section reads. `WORK` at the head of an extra flag's value
  * is that directory too. `perModule` writes one `.ll` per module into it, for
- * an admitted case whose feature binds a standard module.
+ * an admitted case whose feature binds a standard module, and `source` is what
+ * is compiled when it is not the case itself.
  */
-const compile = async (name, extra, perModule = false) => {
+const compile = async (
+  name,
+  extra,
+  perModule = false,
+  source = path.join("tests", "cases", `${name}.ts`)
+) => {
   const work = path.join(outDir, name)
   fs.rmSync(work, { recursive: true, force: true })
   fs.mkdirSync(work, { recursive: true })
@@ -241,7 +259,6 @@ const compile = async (name, extra, perModule = false) => {
     return moved
   })
   const placed = extra.map((arg) => (arg.startsWith(WORK) ? path.join(work, arg.slice(WORK.length)) : arg))
-  const source = path.join("tests", "cases", `${name}.ts`)
   // A compile that hangs is killed, and its signal is then part of its answer.
   const r = await run(
     compiler,
@@ -292,6 +309,46 @@ const unmarkedModule = (bytes) => {
 }
 
 /**
+ * A stream's lines without the first warning whose message holds `words`:
+ * one JSON line under `--json`, and otherwise the message with the source line
+ * and the caret under it. A report of two or more of its kind closes by
+ * counting them, and that count drops by one.
+ */
+const withoutWarning = (lines, words) => {
+  const at = lines.findIndex((line) => line.includes(words))
+  if (at < 0) {
+    return lines
+  }
+  let end = at + 1
+  while (!lines[at].startsWith("{") && end < at + 3 && end < lines.length && EXCERPT.test(lines[end])) {
+    end++
+  }
+  const kept = withoutLines(lines, at, end)
+  // The deprecations are a report of their own, before the performance warnings and with its own count.
+  const kind = lines[at].includes(": deprecation: ") ? "deprecation" : "performance"
+  const count = kept.findIndex((line, i) => i >= at && COUNT_OF[kind].test(line))
+  if (count < 0) {
+    return kept
+  }
+  const left = Number.parseInt(kept[count], 10) - 1
+  return left === 1 ? withoutLines(kept, count, count + 1) : kept.with(count, `${left} ${kind} warnings`)
+}
+
+/** A strict answer without its warnings about a bare `number`: one per module that writes one. */
+const withoutBareNumber = (answer) => {
+  const strip = (bytes) => {
+    let lines = bytes.toString("latin1").split("\n")
+    let before
+    do {
+      before = lines
+      lines = withoutWarning(before, BARE_NUMBER_NOTE)
+    } while (lines !== before)
+    return Buffer.from(lines.join("\n"), "latin1")
+  }
+  return { ...answer, stdout: strip(answer.stdout), stderr: strip(answer.stderr) }
+}
+
+/**
  * A stream without what the dialect says about itself on it: the line
  * `--emit-checked` opens with, the note a refusal adds naming a dialect that
  * leaves the refusal's feature out, and the note that prices
@@ -307,22 +364,7 @@ const unmarkedStream = (bytes) => {
   if (CHECKED_LINE.test(lines[0])) {
     lines = lines.slice(1)
   }
-  const at = lines.findIndex((line) => line.includes(PRICED_NOTE))
-  if (at >= 0) {
-    let end = at + 1
-    while (!lines[at].startsWith("{") && end < at + 3 && end < lines.length && EXCERPT.test(lines[end])) {
-      end++
-    }
-    lines = withoutLines(lines, at, end)
-    // A report of two or more closes by counting them.
-    const count = lines.findIndex((line, i) => i >= at && WARNING_COUNT.test(line))
-    if (count >= 0) {
-      const left = Number(WARNING_COUNT.exec(lines[count])[1]) - 1
-      lines =
-        left === 1 ? withoutLines(lines, count, count + 1) : lines.with(count, `${left} performance warnings`)
-    }
-  }
-  return Buffer.from(lines.join("\n"), "latin1")
+  return Buffer.from(withoutWarning(lines, PRICED_NOTE).join("\n"), "latin1")
 }
 
 /**
@@ -392,36 +434,80 @@ const runAnswer = (r) =>
     `${r.signal === null ? `exit ${r.status}` : `killed by ${r.signal}`}\n${r.stdout.toString("utf8")}`
   )
 
+/** A `main` a program is run through, however it is spelled. */
+const MAIN = /^export (?:const main =|(?:async )?function main\b)/m
+
 /**
- * A case a feature admits: refused without the flag with a note naming
- * `feature`, compiled under `--compat=<feature>`, linked, and run beside the
- * same source under Node. A string saying what failed, or `null`; `difference`
- * is set when the two runs part ways.
+ * What an admitted case is linked and run from: the case itself, or, for one
+ * that exports `test` and no `main`, a module that prints what `test` answers.
+ * Its directory is beside the case's build, which every compile empties.
  */
-const admit = async (name, feature, strict, result) => {
-  if (strict.status !== 1 || FEATURE_NOTE.exec(strict.stderr.toString("utf8"))?.[1] !== feature) {
+const entryOf = (name) => {
+  const source = path.join(casesDir, `${name}.ts`)
+  if (MAIN.test(fs.readFileSync(source, "utf8"))) {
+    return source
+  }
+  const dir = path.join(outDir, `${name}.driver`)
+  fs.mkdirSync(dir, { recursive: true })
+  const driver = path.join(dir, `${name}_driver.ts`)
+  const from = path.relative(dir, source).split(path.sep).join("/")
+  fs.writeFileSync(
+    driver,
+    `import { test } from "${from}"\n\nexport const main = (): void => {\n  console.log(\`\${test()}\`)\n}\n`
+  )
+  return driver
+}
+
+/**
+ * A case its features admit: refused without the flag with a note naming
+ * the first of them, compiled under `--compat=<features>`, linked, and run
+ * beside the same source under Node. A listed case is admitted by the feature
+ * it is listed with alone; any other takes each further feature its own
+ * refusals name. A string saying what failed, or `null`;
+ * `difference` is set when the two runs part ways.
+ */
+const admit = async (name, listed, strict, result) => {
+  // A reject case was written for the strict dialect's number, and keeps it;
+  // a case written for the dialect keeps the one its `.args` pin, or the dialect's.
+  const args = caseArgs(name)
+  const number = result.reject || args.includes(NUMBER_MODE) ? [NUMBER_MODE, numberModeOf(args)] : []
+  const named = namedFeature(strict)
+  const features = [listed ?? named]
+  if (strict.status !== 1 || named !== features[0]) {
     return (
-      `${name}: \`${feature}\` admits it, but the strict refusal does not name the feature` +
+      `${name}: \`${features[0]}\` admits it, but the strict refusal does not name the feature` +
       ` (exit ${strict.status})\n${strict.stderr.toString("utf8")}`
     )
   }
-  const work = path.join(outDir, name)
-  const exe = path.join(work, name)
-  // A reject case was written for the strict dialect's number, and keeps it;
-  // a case written for the dialect keeps the dialect's.
-  const number = result.reject ? [NUMBER_MODE, numberModeOf(caseArgs(name))] : []
+  const exe = path.join(outDir, name, name)
+  const entry = entryOf(name)
   // One `.ll` per module: a feature may bind a standard module (`date` binds `std/date.ts`).
-  const linked = await compile(name, [`${FLAG}=${feature}`, ...number, "--link", `${WORK}${name}`], true)
+  const link = () =>
+    compile(
+      name,
+      [`${FLAG}=${features.join(",")}`, ...number, "--link", `${WORK}${name}`],
+      true,
+      path.relative(root, entry)
+    )
+  let linked = await link()
+  while (listed === undefined && linked.status !== 0) {
+    const next = namedFeature(linked)
+    if (next === undefined || features.includes(next)) {
+      break
+    }
+    features.push(next)
+    linked = await link()
+  }
+  const feature = features.join(",")
   if (linked.status !== 0) {
     return `${name}: \`${FLAG}=${feature}\` does not compile it (exit ${linked.status})\n${linked.stderr.toString("utf8")}`
   }
+  result.admitted = feature
   const native = await run(exe, [], { cwd: root, timeout: COMPILE_TIMEOUT_MS })
-  const entry = path.join(casesDir, `${name}.ts`)
   const node = await run(
     process.execPath,
     [
-      "--experimental-strip-types",
-      "--no-warnings",
+      ...NODE_FLAGS,
       "--import",
       path.join(root, "runtime", "nish.mjs"),
       "-e",
@@ -443,7 +529,6 @@ const admit = async (name, feature, strict, result) => {
     }
     stopped = true
   }
-  result.admitted = feature
   return null
 }
 
@@ -482,9 +567,8 @@ const erase = async (name) => {
   const listed = ADMITTED.get(name)
   if (listed !== undefined || (!reject && dialectArgs(name).length > 0)) {
     const strict = await compile(name, [])
-    const feature = listed ?? FEATURE_NOTE.exec(strict.stderr.toString("utf8"))?.[1]
-    if (listed !== undefined || (strict.status === 1 && feature !== undefined)) {
-      result.broken = (await admit(name, feature, strict, result)) ?? ""
+    if (listed !== undefined || (strict.status === 1 && namedFeature(strict) !== undefined)) {
+      result.broken = (await admit(name, listed, strict, result)) ?? ""
       stopped = stopped || result.broken.length > 0
       return result
     }
@@ -542,8 +626,7 @@ const erase = async (name) => {
       stopped = true
       return result
     }
-    const named =
-      reject && flags.length === 0 ? FEATURE_NOTE.exec(without.stderr.toString("utf8"))?.[1] : undefined
+    const named = reject && flags.length === 0 ? namedFeature(without) : undefined
     if (named !== undefined && FEATURES.includes(named)) {
       const others = FEATURES.filter((feature) => feature !== named)
       if (others.length === 0) {
@@ -563,7 +646,14 @@ const erase = async (name) => {
         )
       }
     }
-    if (await compare(flags, without, [...dialect, NUMBER_MODE, mode], `${dialect[0]} changed`)) {
+    if (
+      await compare(
+        flags,
+        withoutBareNumber(without),
+        [...dialect, NUMBER_MODE, mode],
+        `${dialect[0]} changed`
+      )
+    ) {
       return result
     }
     result.files += without.files.length

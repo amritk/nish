@@ -13,7 +13,7 @@ stages:
     issue: 1887
     todos:
       - id: r6-track-wp28
-        content: Track WP28's remaining stages (C-lib to C7) through its parent issue and close R6 when the last closes — see WP33 R6 — compatibility mode (WP28) lands
+        content: Track WP28's remaining stages (C-lib and C4; C2b, C3 and C5 to C7 are cancelled) through its parent issue and close R6 when the last closes — see WP33 R6 — compatibility mode (WP28) lands
         status: pending
       - id: r6-note
         content: Update the R6 row and staging text in docs/wp33-round-trip.md once WP28 is done — see WP33 R6 — compatibility mode (WP28) lands

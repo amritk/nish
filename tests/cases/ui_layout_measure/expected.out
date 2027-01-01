@@ -1,0 +1,27 @@
+intrinsic_sizing_cross_size_column: 0 0 40 10
+intrinsic_sizing_main_size_aspect_ratio_stretched_column: 0 0 100 200, 0 0 100 200
+intrinsic_sizing_main_size_aspect_ratio_stretched_row: 0 0 200 100, 0 0 200 100
+intrinsic_sizing_main_size_column_negative_margin_padding_border: 0 0 0 4, 0 -2 0 6
+intrinsic_sizing_main_size_column_wrap_negative_margin_multiple_items: 0 0 0 90, 0 0 0 100, 0 90 0 0
+intrinsic_sizing_main_size_min_size: 0 0 300 200, 0 0 70 70, 10 10 50 50
+intrinsic_sizing_main_size_row: 0 0 40 10
+intrinsic_sizing_main_size_row_negative_margin_multiple_items: 0 0 86 0, 0 0 100 0, 90 0 0 0, 80 0 6 0
+intrinsic_sizing_main_size_row_negative_margin_padding_border: 0 0 4 0, -2 0 6 0
+intrinsic_sizing_main_size_row_nested: 0 0 40 10, 0 0 40 10
+intrinsic_sizing_main_size_row_wrap: 0 0 80 10, 0 0 40 10, 40 0 40 10
+intrinsic_sizing_main_size_row_wrap_negative_margin_multiple_items: 0 0 140 0, 0 0 100 0, 90 0 0 0, 90 0 50 0
+measure_child: 0 0 60 10, 0 0 60 10
+measure_child_absolute: 0 0 100 100, 0 0 60 10
+measure_child_constraint: 0 0 50 100, 0 0 100 100
+measure_child_constraint_padding_parent: 0 0 50 120, 10 10 100 100
+measure_child_with_flex_grow: 0 0 100 50, 0 0 50 50, 50 0 50 50
+measure_child_with_flex_shrink: 0 0 100 50, 0 0 0 50, 0 0 100 50
+measure_child_with_min_size_greater_than_available_space: 0 0 100 10, 0 0 200 10
+measure_flex_basis_overrides_measure: 0 0 50 50, 0 0 10 50
+measure_height_overrides_measure: 0 0 10 5, 0 0 10 5
+measure_remeasure_child_after_growing: 0 0 100 50, 0 0 50 50, 50 0 20 10
+measure_remeasure_child_after_shrinking: 0 0 100 50, 0 0 50 50, 50 0 20 10
+measure_remeasure_child_after_stretching: 0 0 100 100, 0 0 20 100
+measure_root: 0 0 60 10
+measure_stretch_overrides_measure: 0 0 20 10, 0 0 10 10, 10 0 10 10
+measure_width_overrides_measure: 0 0 50 10, 0 0 50 10

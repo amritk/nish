@@ -393,5 +393,5 @@ function main(): i32 -> @nish_main [exported entry]
   callee +11:9 ThreadScope.spawn<i32, i32, low> -> @nish.ThreadScope.spawn$i32$i32$fn.3.low
   local +14:11 mapped: i32[] (const)
   callee +15:5 parallelMapInto<i32, i32, twice> -> @nish.parallelMapInto$i32$i32$fn.5.twice
-  local +16:14 i: i32 (let)
-  local +19:14 i: i32 (let)
+  local +16:16 slot: i32 (const)
+  local +19:16 x: i32 (const)

@@ -1,0 +1,1 @@
+the dependency `pkg_mul` looks for headers in `inc`, which the root package does not grant it

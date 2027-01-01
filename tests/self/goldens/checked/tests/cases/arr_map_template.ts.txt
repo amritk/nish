@@ -29,7 +29,7 @@ function double(x: i32): i32 -> @double$
 function show(xs: readonly i32[]): string -> @show
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.map$i32$str$fn.11.show$arrow0 nish_alloc_struct
-  pointer xs: size=0 writesThrough=false captured=false
+  pointer xs: size=0 writesThrough=true captured=false passedTo=nish.map$i32$str$fn.11.show$arrow0#0
   stackSites=0 stackLocals=0
   callee +0:49 map<i32, string, (x) => ...> -> @nish.map$i32$str$fn.11.show$arrow0
 function main(): void -> @nish_main [exported entry]

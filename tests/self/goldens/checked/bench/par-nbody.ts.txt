@@ -366,7 +366,7 @@ function Probe.constructor(this: Probe, index: i32, axis: i32, bodies: Body[]): 
   pointer bodies: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function accel(p: Probe): f64 -> @accel$
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.sqrt.f64
   pointer p: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -374,14 +374,13 @@ function accel(p: Probe): f64 -> @accel$
   local +1:9 i: i32 (const)
   local +5:9 bi: Body (const)
   local +6:7 a: f64 (let)
-  local +7:12 j: i32 (let)
-  local +8:11 bj: Body (const)
-  local +9:11 dx: f64 (const)
-  local +10:11 dy: f64 (const)
-  local +11:11 dz: f64 (const)
-  local +12:11 d2: f64 (const)
-  local +13:11 inv: f64 (const)
-  local +14:9 d: f64 (let)
+  local +7:14 bj: Body (const)
+  local +8:11 dx: f64 (const)
+  local +9:11 dy: f64 (const)
+  local +10:11 dz: f64 (const)
+  local +11:11 d2: f64 (const)
+  local +12:11 inv: f64 (const)
+  local +13:9 d: f64 (let)
 function energy(bodies: Body[]): f64 -> @energy
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: llvm.sqrt.f64
@@ -426,6 +425,5 @@ function main(): i32 -> @nish_main [exported entry]
   local +21:14 i: i32 (let)
   local +22:13 b: Body (const)
   local +23:13 k: i32 (const)
-  local +30:14 i: i32 (let)
-  local +31:13 b: Body (const)
-  callee +37:18 energy -> @energy
+  local +30:16 b: Body (const)
+  callee +36:18 energy -> @energy

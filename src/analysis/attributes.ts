@@ -37,11 +37,22 @@
 //     tree has none. The walks are otherwise the same walks.
 
 import { WIPE_MEMSET } from "../features/secret/emit"
-import { isPureRuntime, SECRET_MAKE, SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
+import { isDitToggle } from "../features/simd/kernels"
+import { isPureRuntime, SecretCall, secretRoleOf } from "../features/secret/secret"
+import {
+  BuilderCall,
+  builderRoleIn,
+  isAppendedTemplate,
+  isAppendOfText,
+  isBuilderIntrinsic,
+  mayKeepBuilder,
+} from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
 import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
 import { openedHandle, ownedCloses } from "../features/handles/handles"
+import { isSortInstance } from "../checker/arrays"
+import { taggedMember } from "../checker/c-layout"
 import { layoutClass } from "../checker/structs"
 import {
   builtinCalleesNamed,
@@ -51,10 +62,12 @@ import {
   identifierBuiltinCalleesNamed,
   isSpawnCall,
   panicTailCallees,
+  readCBytesChecked,
 } from "../codegen/builtins"
 import { isBuiltinFunction } from "../checker/builtins"
+import { hasHull } from "../features/module-storage/mirror"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
-import { isExecutorCall, netOption } from "../checker/nish-modules"
+import { isAsyncJoin, isExecutorCall, netOption } from "../checker/nish-modules"
 import { numericLiteralValue } from "../checker/constants"
 import {
   builtinCapability,
@@ -79,8 +92,10 @@ import {
   FLOW_LEAKS,
   FLOW_LOCAL,
   FLOW_RETURNED,
+  holdsNoMemory,
   isScalarArgument,
   rootsHoldNoPointer,
+  ScopeBar,
 } from "./escape"
 import {
   arrayMethodName,
@@ -93,6 +108,7 @@ import {
   isArenaCall,
   isJoinCall,
   isPushCall,
+  isStore,
   builtinArgumentLetters,
   isWrittenArgument,
   isStringMethodCall,
@@ -145,7 +161,7 @@ import {
   JSON_DECODE,
   JSON_DECODE_UNION,
   JSON_NONE,
-  MAP_GET_OR_INSERT,
+  MapCall,
   PAR_MAP,
   ROLE_CONSTRUCTOR,
   ROLE_FUNCTION,
@@ -172,6 +188,7 @@ import {
   K_NULLABLE,
   K_RESULT,
   K_STRUCT,
+  isNarrowSigned,
   T_BOOL,
   T_I32,
   T_STRING,
@@ -204,6 +221,7 @@ import {
   PANIC_FFI_LENGTH,
   PANIC_FFI_NUL,
   PANIC_FFI_NULL,
+  PANIC_FFI_TAG,
   PANIC_INDEX,
   PANIC_MAP_SEED,
   PANIC_OVERFLOW,
@@ -226,16 +244,38 @@ import { ContractBreak, contractViolation } from "../contracts/violation"
 /** `sizeof(%struct.nish_array)`: `{ i64 len, i64 cap, i8* data }` (WP4 layout). */
 export const ARRAY_HEADER_BYTES: i32 = 24
 
+/** The pointer types a value of one type reaches (`FactCollector.reachedOf`). */
+class ReachedTypes {
+  /** The types met before the walk stopped: every one of them unless `anything`. */
+  types: i32[]
+  /** Whether the value may reach memory of any type. */
+  anything: boolean
+
+  constructor() {
+    this.types = []
+    this.anything = false
+  }
+}
+
 /** One module and the parent links its analyses walk. */
 export class AnalysisUnit {
   program: CheckedProgram
   parents: ParentTable
+  /**
+   * `FactCollector.reachedOf` by type id, `null` where it has not been asked.
+   * A checked module's structs keep their fields, so an answer stays right.
+   */
+  reached: (ReachedTypes | null)[]
 
   constructor(program: CheckedProgram, parents: ParentTable) {
     this.program = program
     this.parents = parents
+    this.reached = []
   }
 }
+
+/** Where one end of an answer edge stands in `PointerParamFacts.handedOn`: the `places` first, then the locals. */
+const answerSlot = (end: i32, places: i32): i32 => (end >= 0 ? end : places - 1 - end)
 
 /** What a function does with one pointer-typed parameter: a struct (`this` included) or an array. */
 export class PointerParamFacts {
@@ -245,6 +285,28 @@ export class PointerParamFacts {
   passedToIndices: i32[]
   /** `passedToCallees` resolved in the table being propagated, `null` for a callee not in it (`FactGraph`). */
   passedToFacts: (FunctionFacts | null)[]
+  /**
+   * What this function does with the answer of the call at each place in
+   * `passedToCallees`, an `ANSWER_` constant: drops or only reads it, does
+   * nothing with it but return it, or keeps it. A callee that hands the
+   * pointer back hands it to that answer alone, so the first keeps nothing of
+   * it and the second only returns it. An object's dropped answer is recorded
+   * as returned: it still outlives the call, which keeps the caller's object
+   * in the arena and not in a stack slot (`answeredOutcome`). A place past the
+   * end is taken to keep what its callee answers.
+   */
+  answerKept: i32[]
+  /**
+   * Where the answers of those calls go, edge by edge: `answerUses[k]` is
+   * reached by the answer that `answerSources[k]` gives or holds. Each end is
+   * a place in `passedToCallees`, or `-1 - h` for the `h`th local that holds
+   * an answer. A place with an edge into it is handed another call's answer,
+   * not the pointer itself (`handedOn`).
+   */
+  answerUses: i32[]
+  answerSources: i32[]
+  /** How many locals the edges name. */
+  answerHolders: i32
   /** `sizeof` of the pointee, for `dereferenceable`; 0 when it is not emitted (arrays). */
   size: i32
   /** The alignment the pointer is guaranteed to have; see `pointerAlign`. */
@@ -270,6 +332,14 @@ export class PointerParamFacts {
    * still the caller's alone once the call has returned.
    */
   outlives: boolean
+  /**
+   * `outlives` for a reason other than being what the function returns:
+   * stored, aliased, captured, or handed to a callee that keeps it. A
+   * parameter that outlives the call without this is reachable afterwards
+   * only through the call's own result, so escape analysis asks what the
+   * caller does with that result (`answeredOutcome`).
+   */
+  keptPast: boolean
   /**
    * WP29: the function writes memory reachable from the pointer, its own slots
    * or anything deeper, directly or via a callee (fixpoint). `writesThrough`
@@ -331,6 +401,7 @@ export class PointerParamFacts {
     this.writesShared = false
     this.captured = false
     this.outlives = false
+    this.keptPast = false
     this.writesReach = false
     this.writesDeep = false
     this.keptInThis = false
@@ -338,12 +409,100 @@ export class PointerParamFacts {
     this.passedToCallees = []
     this.passedToIndices = []
     this.passedToFacts = []
+    this.answerKept = []
+    this.answerUses = []
+    this.answerSources = []
+    this.answerHolders = 0
     this.elementsFree = false
     this.storesReach = false
     this.leaks = false
     this.leaksVia = []
     this.leaksViaAt = []
     this.leaksViaFacts = []
+  }
+
+  /**
+   * For each place in `passedToCallees`, whether that call is handed this
+   * pointer; empty when every one is. A place that is only handed other
+   * calls' answers is when one of those calls hands its own argument back,
+   * and so on up the edges: `wipe(copyOf(p))` writes a fresh copy, not `p`.
+   * The edges can go round, as `ys = f(ys)` does, so the answer is a least
+   * fixpoint: no place is handed the pointer on its own word.
+   */
+  handedOn(): boolean[] {
+    const live: boolean[] = []
+    if (this.answerUses.length === 0) {
+      return live
+    }
+    const places = toI32(this.passedToCallees.length)
+    for (let i = 0; i < places + this.answerHolders; i++) {
+      live.push(i < places)
+    }
+    for (const use of this.answerUses) {
+      const to = answerSlot(use, places)
+      if (to >= 0 && to < live.length) {
+        live[to] = false
+      }
+    }
+    let changed = true
+    while (changed) {
+      changed = false
+      let k = 0
+      while (k < this.answerUses.length && k < this.answerSources.length) {
+        const use = this.answerUses[k]
+        const source = this.answerSources[k]
+        const to = answerSlot(use, places)
+        const from = answerSlot(source, places)
+        if (
+          to >= 0 &&
+          to < live.length &&
+          !live[to] &&
+          from >= 0 &&
+          from < live.length &&
+          live[from] &&
+          (source < 0 || this.answersPointer(source))
+        ) {
+          live[to] = true
+          changed = true
+        }
+        k = k + 1
+      }
+    }
+    return live
+  }
+
+  /** Whether the call at `place` in `passedToCallees` may answer the pointer it is handed. */
+  answersPointer(place: i32): boolean {
+    if (place < 0 || place >= this.passedToFacts.length || place >= this.passedToIndices.length) {
+      return true
+    }
+    const g = this.passedToFacts[place]
+    const target: PointerParamFacts | null = g?.pointerParamAt(this.passedToIndices[place]) ?? null
+    return target === null || target.outlives
+  }
+}
+
+/**
+ * One end of a parameter's answer edges (`PointerParamFacts.answerUses`) while
+ * the body is walked: a call's answer, or a local that holds one.
+ */
+class AnswerNode {
+  pointer: PointerParamFacts
+  /** The place in `passedToCallees`, or `-1 - h` for a local. */
+  at: i32
+  /** The call takes an array there (`takesArray`). */
+  array: boolean
+  /** What the function does with the value, an `ANSWER_` constant, less what the locals in `into` do. */
+  kept: i32
+  /** The locals the value is stored in. */
+  into: AnswerNode[]
+
+  constructor(pointer: PointerParamFacts, at: i32, array: boolean) {
+    this.pointer = pointer
+    this.at = at
+    this.array = array
+    this.kept = ANSWER_DROPPED
+    this.into = []
   }
 }
 
@@ -381,8 +540,8 @@ export class LoopScope {
   at: Node | null
   /** The local or the callee the reason names, or `""`. */
   name: string
-  /** A `LOOP_*` reason from escape.ts; `LOOP_NOTHING` when nothing refused the scope. */
-  why: i32
+  /** Why, from escape.ts; `ScopeBar.Nothing` when nothing refused the scope. */
+  why: ScopeBar
   scoped: boolean
   /**
    * A pass can `return` what it allocated, whatever else refused it: no
@@ -397,13 +556,16 @@ export class LoopScope {
    * has none to give back.
    */
   allocates: boolean
+  /** WP56: a pass calls a function that makes builders, so its bracket releases the builder stack too. */
+  makesBuilders: boolean
 
   constructor(loop: Node, body: Node) {
     this.loop = loop
     this.body = body
     this.scoped = false
     this.allocates = false
-    this.why = 0
+    this.makesBuilders = false
+    this.why = ScopeBar.Nothing
     this.at = null
     this.name = ""
     this.handsBack = false
@@ -869,6 +1031,15 @@ export class FunctionFacts {
    * clear, with plain arguments, is a clean value (`ValueDesc.fresh`).
    */
   returnsForeign: boolean
+  /**
+   * The function or method may answer memory that was there before the call
+   * (fixpoint, rising). It starts true, and `noteReturnsFresh` clears it when
+   * every `return` is an array of its own. Unlike `returnsForeign` it says
+   * nothing of whether the answer was also kept somewhere: a method that
+   * counts its calls writes shared memory and still answers an array of its
+   * own. `EscapeAnalysis.answersOwn` reads it.
+   */
+  answersOlder: boolean
   /** The functions whose answer this one returns as its own (`returnsForeign`). */
   freshCalls: string[]
   /** `freshCalls` resolved (`FactGraph`). */
@@ -877,6 +1048,10 @@ export class FunctionFacts {
   freshCtors: string[]
   /** `freshCtors` resolved (`FactGraph`). */
   freshCtorFacts: (FunctionFacts | null)[]
+  /** The functions and methods whose array this one answers, directly or through a local (`answersOlder`). */
+  ownCalls: string[]
+  /** `ownCalls` resolved (`FactGraph`). */
+  ownCallFacts: (FunctionFacts | null)[]
   /**
    * The user callees reached other than through a call whose arguments are
    * composed: a fused lookup, a walk's methods, a routed map instance. Their
@@ -1009,6 +1184,19 @@ export class FunctionFacts {
    */
   usesRegion: boolean
   /**
+   * WP56: calls `nish:string`'s `builder()`, directly or through a callee
+   * (fixpoint): it may leave a builder on the thread's stack. What puts the
+   * stack's bracket beside an arena scope's, and what refuses the call in a
+   * parallel body or a task.
+   */
+  makesBuilders: boolean
+  /**
+   * WP56: the function lets go of the builders it made at every exit
+   * (`settleBuilderScopes`): beside its arena scope, or on its own where the
+   * caller is a host, which has no scope to do it.
+   */
+  builderScope: boolean
+  /**
    * WP49 stage 5, part 3: spawns a task with an object or array it shares,
    * directly or through a callee (fixpoint). The task holds it past the call
    * and past the spawner's return, in the executor's queue, which is a root
@@ -1016,6 +1204,23 @@ export class FunctionFacts {
    * call allocated, whatever `contained` reads off its roots.
    */
   feedsTasks: boolean
+  /**
+   * Does more with `process.argv`, or a local it initialises, than read it
+   * (`FactCollector.noteArgv`), directly or through a callee (fixpoint).
+   * The checker refuses a write spelled on `process.argv`, but not one through
+   * another name for it, so what this function grows may be that array, which
+   * no parameter names.
+   */
+  handsArgv: boolean
+  /**
+   * The parameters `process.argv` is handed to, as a callee and an index
+   * (`argvIndices`) each, which the fixpoint reads `handsArgv` off: a callee
+   * that only reads its parameter leaves this function only reading too.
+   * `argvFacts` is each callee resolved (`FactGraph`).
+   */
+  argvCallees: string[]
+  argvIndices: i32[]
+  argvFacts: (FunctionFacts | null)[]
   /** Calls to pointer-returning user functions and where each result flows. */
   callSites: CallSite[]
   /** `EscapeResult.escapingNodes`: the sites whose value escapes. */
@@ -1170,10 +1375,13 @@ export class FunctionFacts {
     this.paramStores = []
     this.keepsUnknown = false
     this.returnsForeign = true
+    this.answersOlder = true
     this.freshCalls = []
     this.freshCallFacts = []
     this.freshCtors = []
     this.freshCtorFacts = []
+    this.ownCalls = []
+    this.ownCallFacts = []
     this.wholeCallees = new StringSet()
     this.routed = false
     this.privateArrays = []
@@ -1219,7 +1427,13 @@ export class FunctionFacts {
     this.readsArenaState = false
     this.opensArena = false
     this.usesRegion = false
+    this.makesBuilders = false
+    this.builderScope = false
     this.feedsTasks = false
+    this.handsArgv = false
+    this.argvCallees = []
+    this.argvIndices = []
+    this.argvFacts = []
     this.callSites = []
     this.escapingNodes = []
     this.carriedStores = []
@@ -1307,14 +1521,26 @@ export class FunctionFacts {
     return node.id < this.stackSites.length && this.stackSites[node.id]
   }
 
-  /** Each pass of `body` is bracketed with its own arena scope: it is the body of a scoped loop. */
-  scopesPass(body: Node): boolean {
+  /** What was decided about the passes of the loop whose body is `body`, or null when it is no loop's. */
+  passScope(body: Node): LoopScope | null {
     for (const scope of this.loopScopes) {
       if (scope.body === body) {
-        return scope.scoped
+        return scope
       }
     }
-    return false
+    return null
+  }
+
+  /** Each pass of `body` is bracketed with its own arena scope: it is the body of a scoped loop. */
+  scopesPass(body: Node): boolean {
+    const scope = this.passScope(body)
+    return scope !== null && scope.scoped
+  }
+
+  /** WP56: a pass of `body` makes builders, so its bracket releases the builder stack too. */
+  passMakesBuilders(body: Node): boolean {
+    const scope = this.passScope(body)
+    return scope !== null && scope.makesBuilders
   }
 
   scopesAnyPass(): boolean {
@@ -1618,6 +1844,64 @@ export const classifyUse = (unit: AnalysisUnit, table: TypeTable, ref: Node): Pa
   }
 }
 
+/** `parent` answers `node` as it is: a parenthesis, a ternary whose arm it is, or a `??`. */
+export const handsOnValue = (parent: Node, node: Node): boolean =>
+  parent.kind === NodeKind.Paren ||
+  (parent.kind === NodeKind.Conditional && parent.children[0] !== node) ||
+  (parent.kind === NodeKind.Binary && parent.text === "??")
+
+/** `ref`, or the widest parenthesis, ternary or `??` around it that can answer it as it is. */
+const widestAnswer = (unit: AnalysisUnit, ref: Node): Node => {
+  let node = ref
+  for (;;) {
+    const parent = unit.parents.parentOf(node)
+    if (parent === null || !handsOnValue(parent, node)) {
+      return node
+    }
+    node = parent
+  }
+}
+
+/** What a function does with a call's answer, the least it keeps first (`FactCollector.flowAnswer`). */
+const ANSWER_DROPPED: i32 = 0
+const ANSWER_RETURNED: i32 = 1
+const ANSWER_KEPT: i32 = 2
+
+/** Records what becomes of the answer of the call at place `at` (`PointerParamFacts.answerKept`); a local has none. */
+const recordAnswer = (pointer: PointerParamFacts, at: i32, array: boolean, kept: i32): void => {
+  const places = pointer.answerKept
+  while (places.length <= at) {
+    places.push(ANSWER_KEPT)
+  }
+  if (at >= 0 && at < places.length) {
+    places[at] = array ? kept : Math.max(kept, ANSWER_RETURNED)
+  }
+}
+
+/**
+ * The call of `callee` that `ref` itself is an argument or the receiver of,
+ * through parentheses, a ternary arm or a `??`. Null for anything else,
+ * including a `new` and an argument reached through an element or a local,
+ * which the caller takes as a pointer the callee keeps. An `async` callee is
+ * null too: what holds its result is the `await` around the call, which the
+ * walks of a use read as an operator that keeps nothing.
+ */
+export const callHolding = (unit: AnalysisUnit, ref: Node, callee: FunctionSig): Node | null => {
+  if (callee.isAsync()) {
+    return null
+  }
+  const parent = unit.parents.parentOf(widestAnswer(unit, ref))
+  if (parent === null || (parent.kind !== NodeKind.List && parent.kind !== NodeKind.Member)) {
+    return null
+  }
+  const call = unit.parents.parentOf(parent)
+  if (call === null || call.kind !== NodeKind.Call) {
+    return null
+  }
+  const called = unit.program.nodeCallees[call.id]
+  return called !== null && called === callee ? call : null
+}
+
 /**
  * `const { x, y }: P = p`: the hidden receiver holds `p` only for the names
  * the parser declared after it in the same list, each `recv.key` or
@@ -1653,10 +1937,10 @@ const classifyMemberUse = (unit: AnalysisUnit, table: TypeTable, access: Node): 
       return argumentUse(callee, 0)
     }
     // `p.push(v)` and `p.pop()` store into the array header, and `p.set(q)`
-    // and `p.fill(v)` into its elements (WP34 N2); `indexOf` and `join` only
-    // read it, and so do the string byte methods, whose runtime parameters
-    // are all `nocapture readonly` and whose `substring` copies what it keeps.
-    // Anything else is treated as retaining the receiver.
+    // and `p.fill(v)` into its elements (WP34 N2); `indexOf`, `includes` and
+    // `join` only read it, and so do the string byte methods, whose runtime
+    // parameters are all `nocapture readonly` and whose `substring` copies what
+    // it keeps. Anything else is treated as retaining the receiver.
     const method = arrayMethodName(program, table, above)
     if (isArrayWriteMethod(method)) {
       return use(USE_WRITE)
@@ -1706,7 +1990,7 @@ const isInlineField = (program: CheckedProgram, table: TypeTable, access: Node):
   if (!table.isStruct(t)) {
     return false
   }
-  const info = program.struct(table.nameOf(t))
+  const info = program.structByType(t)
   if (info === null) {
     return false
   }
@@ -1782,6 +2066,11 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
         isSpawnedTask(unit, owner)
       ) {
         return use(USE_ESCAPE)
+      }
+      // WP56: an append copies its text's bytes, where any other function is
+      // taken to keep a string it is handed.
+      if (at === 1 && isAppendOfText(program, callee)) {
+        return use(USE_READ)
       }
       return argumentUse(callee, at)
     }
@@ -1924,6 +2213,10 @@ const collectRefs = (program: CheckedProgram, node: Node, local: Local, out: Nod
     collectRefs(program, child, local, out)
   }
 }
+
+/** Whether there is an arrow at or under `node`. */
+const hasArrow = (node: Node): boolean =>
+  node.kind === NodeKind.Arrow || node.children.some((child) => hasArrow(child))
 
 /**
  * Whether `local` is named inside an arrow under `node` (`inside` when `node`
@@ -2203,7 +2496,7 @@ export const constructorOf = (program: CheckedProgram, table: TypeTable, type: i
   if (type < 0 || !table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info === null ? null : info.ctor
 }
 
@@ -2236,7 +2529,7 @@ const structSize = (program: CheckedProgram, table: TypeTable, opts: Options, ty
   if (!table.isStruct(type)) {
     return 0
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info === null ? 0 : info.size
 }
 
@@ -2267,7 +2560,7 @@ const pointerAlign = (program: CheckedProgram, table: TypeTable, type: i32): i32
   // An interface a compact class implements may name that class's block.
   const bare = table.stripNull(type)
   if (table.isStruct(bare)) {
-    const view = program.struct(table.nameOf(bare))
+    const view = program.structByType(bare)
     if (view !== null && view.compactImplementer) {
       return 4
     }
@@ -2284,7 +2577,7 @@ const compactStruct = (program: CheckedProgram, table: TypeTable, type: i32): St
   if (!table.isStruct(type)) {
     return null
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.compact ? info : null
 }
 
@@ -2306,14 +2599,58 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   // construction; if it named exclusions instead, the next pointer-shaped type
   // would be admitted by a case nobody remembered to write, and a wrong
   // attribute is undefined behaviour rather than a missed optimisation.
-  const inner = table.stripNull(type)
+  const inner = pointerTarget(table, table.stripNull(type))
   if (table.isResult(inner)) {
     // An all-scalar `Result` travels by value everywhere but a host boundary,
     // so no pointer fact is claimed for it on either side.
     return !table.resultByValue(inner) && !table.resultAllScalar(inner)
   }
-  return table.isStruct(inner) || table.isArray(inner)
+  // A `Dyn<I>` of several classes is `{ i32, I* }`: its facts are for the
+  // escape proof, which follows it into its dispatcher's arms (§2.5), and the
+  // emitter claims no pointer attribute for an aggregate.
+  return table.isStruct(inner) || table.isArray(inner) || table.isDyn(inner)
 }
+
+/**
+ * The type a param's pointer points at: itself, except a `Dyn<I>` whose set
+ * is one class, which lowers to that class's own pointer
+ * (docs/wp60-dyn-dispatch.md §2.3) and so has its facts.
+ */
+const pointerTarget = (table: TypeTable, type: i32): i32 => {
+  if (table.hasDyn && table.isDyn(type)) {
+    const sole = table.dynSole(table.dynInterface(type))
+    return sole >= 0 ? sole : type
+  }
+  return type
+}
+
+/**
+ * Whether the use of the `string[]` at `node` only reads it, in place: an
+ * element, its length, a walk, an `indexOf` or a `join`, which answers a string
+ * of its own. Anything not named here may give the array a name it can be grown
+ * through.
+ */
+const readsArrayOnly = (parents: ParentTable, node: Node): boolean => {
+  const parent = parents.parentOf(node)
+  if (parent === null) {
+    return false
+  }
+  if (parent.kind === NodeKind.ForOf) {
+    return parent.children[1] === node
+  }
+  if (parent.kind === NodeKind.Member) {
+    return parent.text === "length" || parent.text === "indexOf" || parent.text === "join"
+  }
+  if (parent.kind !== NodeKind.Index) {
+    return false
+  }
+  // A string has no slot to store into, so only an assignment to the element writes.
+  return !isAssignmentTarget(parents.parentOf(parent), parent)
+}
+
+/** Whether `callee`'s parameter `index` is an array, `null` allowed. */
+export const takesArray = (table: TypeTable, callee: FunctionSig, index: i32): boolean =>
+  index >= 0 && index < callee.paramTypes.length && table.isArray(table.stripNull(callee.paramTypes[index]))
 
 class FactCollector {
   unit: AnalysisUnit
@@ -2333,6 +2670,14 @@ class FactCollector {
   /** The next `PanicSite.order`: how many sites the walk has put in evaluation order. */
   siteOrder: i32
   declsGathered: boolean
+  /** Whether the body has an arrow in it: -1 until asked, then 0 or 1 (`namedInArrow`). */
+  arrows: i32
+  /** Whether a `return` names a `let` (`isFreshAnswer`). */
+  answersLet: boolean
+  /** Every call answer and local followed so far, for each parameter (`settleAnswers`). */
+  answers: AnswerNode[]
+  /** Where in `answers` each of those locals is, by the parameter and its declaration's node id. */
+  holders: StringMap
 
   constructor(
     unit: AnalysisUnit,
@@ -2352,6 +2697,10 @@ class FactCollector {
     this.declNames = new StringMap()
     this.declBuckets = []
     this.declsGathered = false
+    this.arrows = -1
+    this.answersLet = false
+    this.answers = []
+    this.holders = new StringMap()
   }
 
   /**
@@ -2579,7 +2928,24 @@ class FactCollector {
     }
   }
 
+  /** Whether an arrow in `body`, this function's own, names `local`; most bodies have no arrow to look in. */
+  namedInArrow(body: Node, local: Local): boolean {
+    if (this.arrows < 0) {
+      this.arrows = hasArrow(body) ? 1 : 0
+    }
+    return this.arrows === 1 && namedInArrow(this.unit.program, body, local, false)
+  }
+
   escapeParam(name: string): void {
+    this.answerParam(name)
+    const pointer = this.facts.pointerParam(name)
+    if (pointer !== null) {
+      pointer.keptPast = true
+    }
+  }
+
+  /** `name` is returned as it is: an escape, but one only the call's result reaches (`keptPast`). */
+  answerParam(name: string): void {
     this.facts.escaping.add(name)
     this.facts.keptOutright.add(name)
     const pointer = this.facts.pointerParam(name)
@@ -2592,14 +2958,19 @@ class FactCollector {
     }
   }
 
-  noteUse(name: string, ref: Node): void {
+  /** A use of the parameter `name`, or, unless `source` is null, of the answer that gives or holds it. */
+  noteUse(name: string, ref: Node, source: AnswerNode | null): void {
     const found = classifyUse(this.unit, this.table, ref)
     const pointer = this.facts.pointerParam(name)
     if (found.kind === USE_ESCAPE) {
       if (this.pushedOntoJoinedParts(ref)) {
         return
       }
-      this.escapeParam(name)
+      if (this.isReturned(ref)) {
+        this.answerParam(name)
+      } else {
+        this.escapeParam(name)
+      }
       return
     }
     if (found.kind === USE_ARGUMENT) {
@@ -2607,8 +2978,22 @@ class FactCollector {
       // structs and arrays are resolved by the fixpoint against the callee.
       const callee = found.callee
       if (pointer !== null && callee !== null) {
+        const call = callHolding(this.unit, ref, callee)
+        const place = toI32(pointer.passedToCallees.length)
         pointer.passedToCallees.push(callee.name)
         pointer.passedToIndices.push(found.index)
+        if (source !== null) {
+          pointer.answerUses.push(place)
+          pointer.answerSources.push(source.at)
+        }
+        const array = takesArray(this.table, callee, found.index)
+        if (call !== null && this.answersOwnType(callee, found.index)) {
+          const answer = new AnswerNode(pointer, place, array)
+          this.answers.push(answer)
+          this.flowAnswer(call, answer)
+        } else {
+          recordAnswer(pointer, place, array, call === null ? ANSWER_KEPT : this.answerUse(call))
+        }
       } else if (this.facts.escaping.add(name) && callee !== null) {
         this.facts.passedOn.push(name)
         this.facts.passedOn.push(callee.sourceName)
@@ -2622,6 +3007,135 @@ class FactCollector {
       if (!this.handsStringElement(ref)) {
         pointer.writesShared = true
       }
+    }
+  }
+
+  /**
+   * `callee` answers its parameter `index`'s own type, which is what one
+   * handed back as it is has. The locals an answer of any other type is
+   * stored in are not followed.
+   */
+  answersOwnType(callee: FunctionSig, index: i32): boolean {
+    return (
+      index < callee.paramTypes.length &&
+      this.table.stripNull(callee.paramTypes[index]) === this.table.stripNull(callee.returnType)
+    )
+  }
+
+  /** What this function does with the value of `call`, an `ANSWER_` constant, when no local it is stored in is followed. */
+  answerUse(call: Node): i32 {
+    const parent = this.unit.parents.parentOf(call)
+    if (parent !== null && parent.kind === NodeKind.ExprStmt) {
+      return ANSWER_DROPPED
+    }
+    if (this.isReturned(call)) {
+      return ANSWER_RETURNED
+    }
+    const kind = classifyUse(this.unit, this.table, call).kind
+    return kind === USE_NONE || kind === USE_READ || kind === USE_WRITE ? ANSWER_DROPPED : ANSWER_KEPT
+  }
+
+  /**
+   * Joins what this function does with `node` into `answer`: the value of a
+   * call that is handed a parameter and may hand it back, or a use of
+   * a local that holds one. A value that is itself an argument is one more use
+   * of the parameter, and one a local takes is what that local is. Anything
+   * the walk cannot follow is kept.
+   */
+  flowAnswer(node: Node, answer: AnswerNode): void {
+    if (this.isReturned(node)) {
+      answer.kept = Math.max(answer.kept, ANSWER_RETURNED)
+      return
+    }
+    const found = classifyUse(this.unit, this.table, node)
+    if (found.kind === USE_NONE || found.kind === USE_READ || found.kind === USE_WRITE) {
+      return
+    }
+    if (found.kind === USE_ARGUMENT && found.callee !== null) {
+      this.noteUse(answer.pointer.name, node, answer)
+      return
+    }
+    let holder: AnswerNode | null = null
+    if (found.kind === USE_ESCAPE) {
+      holder = this.answerHolder(node, answer.pointer)
+    }
+    if (holder === null) {
+      answer.kept = ANSWER_KEPT
+      return
+    }
+    answer.into.push(holder)
+    answer.pointer.answerUses.push(holder.at)
+    answer.pointer.answerSources.push(answer.at)
+  }
+
+  /**
+   * The local that takes `node` as it is, by its initialiser or by an
+   * assignment, with every use of it walked. Each local is walked once,
+   * whatever number of answers it takes. Null for a value stored
+   * anywhere else and for a local an arrow names.
+   */
+  answerHolder(node: Node, pointer: PointerParamFacts): AnswerNode | null {
+    const program = this.unit.program
+    const body = this.sig.body()
+    const value = widestAnswer(this.unit, node)
+    let decl = this.unit.parents.parentOf(value)
+    if (body === null || decl === null) {
+      return null
+    }
+    let local: Local | null = null
+    if (decl.kind === NodeKind.VarDecl) {
+      local = program.nodeLocals[decl.id]
+    } else if (decl.kind === NodeKind.Binary && decl.text === "=" && decl.children[1] === value) {
+      const target = decl.children[0]
+      if (target.kind !== NodeKind.Ident) {
+        return null
+      }
+      local = program.nodeLocals[target.id]
+      decl = local === null || local.storage !== STORAGE_LOCAL ? null : this.declarationOf(body, local)
+    }
+    if (local === null || decl === null) {
+      return null
+    }
+    const key = `${pointer.name} ${decl.id}`
+    const known = this.holders.get(key, -1)
+    if (known >= 0 && known < this.answers.length) {
+      return this.answers[known]
+    }
+    if (this.namedInArrow(body, local)) {
+      return null
+    }
+    const holder = new AnswerNode(pointer, -1 - pointer.answerHolders, false)
+    pointer.answerHolders = pointer.answerHolders + 1
+    this.holders.set(key, toI32(this.answers.length))
+    this.answers.push(holder)
+    const refs: Node[] = []
+    collectRefs(program, body, local, refs)
+    for (const ref of refs) {
+      this.flowAnswer(ref, holder)
+    }
+    return holder
+  }
+
+  /**
+   * After the walk: an answer is kept as every local it reaches is, round a
+   * cycle too, and the outcome is recorded at each call's place
+   * (`answerKept`).
+   */
+  settleAnswers(): void {
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const answer of this.answers) {
+        for (const holder of answer.into) {
+          if (holder.kept > answer.kept) {
+            answer.kept = holder.kept
+            changed = true
+          }
+        }
+      }
+    }
+    for (const answer of this.answers) {
+      recordAnswer(answer.pointer, answer.at, answer.array, answer.kept)
     }
   }
 
@@ -2912,9 +3426,7 @@ class FactCollector {
 
   /** Whether `type` is an instance of the global `Map` or `Set`. */
   isCollectionType(type: i32): boolean {
-    const info: StructInfo | null = this.table.isStruct(type)
-      ? this.unit.program.struct(this.table.nameOf(type))
-      : null
+    const info: StructInfo | null = this.table.isStruct(type) ? this.unit.program.structByType(type) : null
     return info !== null && isCollectionStruct(info)
   }
 
@@ -3004,7 +3516,7 @@ class FactCollector {
    */
   isWipedFreshSecret(local: Local, init: Node): boolean {
     const program = this.unit.program
-    if (init.kind !== NodeKind.Call || secretRoleOf(program.nodeCallees[init.id]) !== SECRET_MAKE) {
+    if (init.kind !== NodeKind.Call || secretRoleOf(program.nodeCallees[init.id]) !== SecretCall.Make) {
       return false
     }
     const args = init.children[1].children
@@ -3031,7 +3543,7 @@ class FactCollector {
       if (list !== null && list.kind === NodeKind.List) {
         const call = this.unit.parents.parentOf(list)
         if (call !== null && call.kind === NodeKind.Call && call.children[1] === list) {
-          if (secretRoleOf(program.nodeCallees[call.id]) === SECRET_WIPE) {
+          if (secretRoleOf(program.nodeCallees[call.id]) === SecretCall.Wipe) {
             return true
           }
         }
@@ -3083,7 +3595,7 @@ class FactCollector {
     const made = intrinsicType(program, init)
     const ctor = constructorOf(program, this.table, made)
     if (ctor === null) {
-      const info = program.struct(this.table.nameOf(made))
+      const info = program.structByType(made)
       if (info !== null && this.noteImplicitInit(key, info)) {
         return
       }
@@ -3138,13 +3650,18 @@ class FactCollector {
   }
 
   /**
-   * Clear `returnsForeign` for a plain function every `return` of which, in
-   * `body`, is a fresh value (`isFreshAnswer`), and record what it returns
-   * the answers or the constructions of for the fixpoint.
+   * Clear `returnsForeign`, which the alias facts read, for a plain function
+   * every `return` of which, in `body`, is a fresh value (`isFreshAnswer`) and
+   * none a `let`, and `answersOlder` for a function or method every `return`
+   * of which is an array of its own. For plain elements `isOwnArray` says
+   * which are; an array of objects or arrays must be a fresh value. Both record
+   * the functions the fixpoint has to ask, and `returnsForeign` the
+   * constructors too. A dispatcher answers for every class it routes to, so its
+   * `answersOlder` stays.
    */
   noteReturnsFresh(body: Node): void {
     const sig = this.sig
-    if (sig.owner !== null || sig.foreign() || sig.role !== ROLE_FUNCTION) {
+    if (sig.foreign() || sig.role === ROLE_CONSTRUCTOR) {
       return
     }
     const returned: Node[] = []
@@ -3154,6 +3671,18 @@ class FactCollector {
     } else {
       returned.push(body)
     }
+    const plain = this.isPlainArray(sig.returnType)
+    if (plain && !sig.isDispatcher()) {
+      const own: string[] = []
+      let allOwn = true
+      for (const r of returned) {
+        allOwn = allOwn && this.isOwnArray(body, r, own, [], 0)
+      }
+      if (allOwn) {
+        this.facts.answersOlder = false
+        this.facts.ownCalls = own
+      }
+    }
     const calls: string[] = []
     const ctors: string[] = []
     for (const r of returned) {
@@ -3161,20 +3690,128 @@ class FactCollector {
         return
       }
     }
-    this.facts.returnsForeign = false
-    this.facts.freshCalls = calls
-    this.facts.freshCtors = ctors
+    if (!plain && !sig.isDispatcher()) {
+      this.facts.answersOlder = false
+      this.facts.ownCalls = calls
+    }
+    if (sig.owner === null && sig.role === ROLE_FUNCTION && !this.answersLet) {
+      this.facts.returnsForeign = false
+      this.facts.freshCalls = calls
+      this.facts.freshCtors = ctors
+    }
+  }
+
+  /** Whether `type`, or what it is when not `null`, is an array whose elements hold no memory of the program's. */
+  isPlainArray(type: i32): boolean {
+    if (type < 0) {
+      return false
+    }
+    const array = this.table.stripNull(type)
+    return this.table.isArray(array) && this.isPlainValue(this.table.refOf(array))
+  }
+
+  /**
+   * Whether `e`, which `body` answers as an array of plain elements, is one
+   * allocated during this call, or `null`: an array literal, `new Array`, a
+   * `?:` of two such, a local that only such an array is ever put in, or what a
+   * function or method answers when the fixpoint finds that its own too
+   * (`calls`), whatever it is handed. `sortWith` answers the array it is
+   * handed, so its call is judged by that one.
+   *
+   * A null `calls` refuses every call. `seen` holds the locals already asked
+   * about: the way back to one brings no array the walk has not looked at.
+   */
+  isOwnArray(body: Node, e: Node, calls: string[] | null, seen: Local[], depth: i32): boolean {
+    const program = this.unit.program
+    const v = unwrapParens(e)
+    if (v.kind === NodeKind.Null) {
+      return true
+    }
+    if (depth >= FRESH_ANSWER_DEPTH) {
+      return false
+    }
+    if (v.kind === NodeKind.Array || v.kind === NodeKind.New) {
+      return true
+    }
+    if (v.kind === NodeKind.Conditional) {
+      return (
+        this.isOwnArray(body, v.children[1], calls, seen, depth + 1) &&
+        this.isOwnArray(body, v.children[2], calls, seen, depth + 1)
+      )
+    }
+    if (v.kind === NodeKind.Ident) {
+      const local = program.nodeLocals[v.id]
+      return local !== null && this.isOwnLocal(body, local, calls, seen, depth)
+    }
+    const callee: FunctionSig | null = v.kind === NodeKind.Call ? program.nodeCallees[v.id] : null
+    // `m.get(k)` is recorded as a call of `probe`, which answers a number.
+    if (calls === null || callee === null || !this.isPlainArray(callee.returnType)) {
+      return false
+    }
+    if (isSortInstance(callee.instance)) {
+      const handed = v.children[1].children
+      return handed.length > 0 && this.isOwnArray(body, handed[0], calls, seen, depth + 1)
+    }
+    if (callee.foreign()) {
+      return false
+    }
+    calls.push(callee.name)
+    return true
+  }
+
+  /**
+   * `isOwnArray` for everything `local` is bound to: its initializer and, for
+   * a `let`, every assignment. The checker refuses an arrow that assigns a
+   * captured `let`; should it accept one, `collectRefs` might miss the
+   * assignment, so a `let` an arrow names is never the call's own.
+   */
+  isOwnLocal(body: Node, local: Local, calls: string[] | null, seen: Local[], depth: i32): boolean {
+    if (seen.some((s: Local): boolean => s === local)) {
+      return true
+    }
+    if (local.storage !== STORAGE_LOCAL) {
+      return false
+    }
+    const decl = this.declarationOf(body, local)
+    if (decl === null || (local.mutable && this.namedInArrow(body, local))) {
+      return false
+    }
+    seen.push(local)
+    if (!this.isOwnArray(body, decl.children[2], calls, seen, depth + 1)) {
+      return false
+    }
+    if (!local.mutable) {
+      return true
+    }
+    const refs: Node[] = []
+    collectRefs(this.unit.program, body, local, refs)
+    for (const ref of refs) {
+      let target = ref
+      let parent = this.unit.parents.parentOf(target)
+      while (parent !== null && parent.kind === NodeKind.Paren) {
+        target = parent
+        parent = this.unit.parents.parentOf(target)
+      }
+      if (
+        parent !== null &&
+        isAssignmentTarget(parent, target) &&
+        !this.isOwnArray(body, parent.children[1], calls, seen, depth + 1)
+      ) {
+        return false
+      }
+    }
+    return true
   }
 
   /**
    * Whether `e`, returned from `body`, is a value only this call allocated,
    * built of plain values and other such values: no value at all (a bare
    * `return`), a plain value, `null`, `new Array`, a `new`, array or
-   * object literal of such parts, a `const` array of plain elements bound to
-   * an array literal or `new Array`, or the answer of a function call, whose
-   * own answer the fixpoint judges (`freshCalls`). A `new` records the
-   * constructor that runs (`freshCtors`), or for a class with none the
-   * constructors its initializers run (`implicitCtors`).
+   * object literal of such parts, an array local of plain elements that only
+   * an array literal or `new Array` is ever put in, or the answer of a
+   * function call, whose own answer the fixpoint judges (`freshCalls`). A
+   * `new` records the constructor that runs (`freshCtors`), or for a class
+   * with none the constructors its initializers run (`implicitCtors`).
    */
   isFreshAnswer(body: Node, e: Node, calls: string[], ctors: string[], depth: i32): boolean {
     if (depth >= FRESH_ANSWER_DEPTH) {
@@ -3202,7 +3839,7 @@ class FactCollector {
       if (ctor !== null) {
         ctors.push(ctor.name)
       } else {
-        const info = program.struct(table.nameOf(made))
+        const info = program.structByType(made)
         if (info === null || !implicitCtors(info, ctors, 0)) {
           return false
         }
@@ -3233,13 +3870,17 @@ class FactCollector {
       const local = program.nodeLocals[v.id]
       if (
         local === null ||
-        local.mutable ||
         !table.isArray(local.type) ||
-        !this.isPlainValue(table.refOf(local.type))
+        !this.isPlainValue(table.refOf(local.type)) ||
+        !isFreshArrayLocal(table, local, this.declarationOf(body, local))
       ) {
         return false
       }
-      return isFreshArrayLocal(table, local, this.declarationOf(body, local))
+      if (local.mutable) {
+        this.answersLet = true
+        return this.isOwnLocal(body, local, null, [], 0)
+      }
+      return true
     }
     if (v.kind === NodeKind.Call) {
       const callee = program.nodeCallees[v.id]
@@ -3359,22 +4000,9 @@ class FactCollector {
     this.facts.dirt.push(mark)
   }
 
-  /**
-   * Whether a value of `type` holds no memory: a number, a ranged integer, a
-   * `boolean`, an enum or a string, or any of them through `| null` or the
-   * `| undefined` a `get` answers. A type the checker did not record may hold
-   * anything.
-   */
+  /** `holdsNoMemory`, where a type the checker did not record is not an expression a value can be read from. */
   isPlainValue(type: i32): boolean {
-    if (type < 0) {
-      return true // no recorded type: not an expression a value can be read from
-    }
-    const table = this.table
-    let t = table.stripNull(type)
-    if (table.isMaybe(t)) {
-      t = table.stripNull(table.refOf(t))
-    }
-    return t === T_STRING || table.isRanged(t) || isScalarArgument(table, t)
+    return type < 0 || holdsNoMemory(this.table, type)
   }
 
   /** What `value` may be (`ValueDesc`). */
@@ -3636,33 +4264,24 @@ class FactCollector {
   }
 
   /**
-   * Whether `ref` is what this function returns, directly or through a
-   * parenthesis, a ternary arm or a `??`. A returned array is no caller's
+   * Whether `ref` is what this function returns, by a `return` or as the
+   * whole of an arrow's body, directly or through a parenthesis, a ternary
+   * arm or a `??`. A returned array is no caller's
    * while the call runs, so stores into it before the `return` write
    * nothing shared: a task or a map body may fill one and answer it
    * (copy-at-join). The caller holds the answer as a call result, memory it
    * does not know, so its own writes into it stay shared ones.
    */
   isReturned(ref: Node): boolean {
-    let node = ref
-    for (;;) {
-      const parent = this.unit.parents.parentOf(node)
-      if (parent === null) {
-        return false
-      }
-      if (parent.kind === NodeKind.Return) {
-        return true
-      }
-      const arm = parent.kind === NodeKind.Conditional && parent.children[0] !== node
-      if (
-        parent.kind !== NodeKind.Paren &&
-        !arm &&
-        !(parent.kind === NodeKind.Binary && parent.text === "??")
-      ) {
-        return false
-      }
-      node = parent
+    const value = widestAnswer(this.unit, ref)
+    const parent = this.unit.parents.parentOf(value)
+    if (parent === null) {
+      return false
     }
+    if (parent.kind === NodeKind.FunctionDecl || parent.kind === NodeKind.Arrow) {
+      return parent.children[3] === value
+    }
+    return parent.kind === NodeKind.Return
   }
 
   notePrivateArray(local: Local, decl: Node): void {
@@ -3675,7 +4294,7 @@ class FactCollector {
       return
     }
     const body = this.sig.body()
-    if (body === null || namedInArrow(program, body, local, false)) {
+    if (body === null || this.namedInArrow(body, local)) {
       return
     }
     const refs: Node[] = []
@@ -3929,9 +4548,10 @@ class FactCollector {
       const above = this.unit.parents.parentOf(parent)
       return (
         above !== null &&
-        above.kind === NodeKind.Call &&
-        above.children[1] === parent &&
-        this.callKeeps(above, node, pointer)
+        ((above.kind === NodeKind.Call &&
+          above.children[1] === parent &&
+          this.callKeeps(above, node, pointer)) ||
+          (above.kind === NodeKind.New && this.newKeeps(above, node, pointer)))
       )
     }
     return pk === NodeKind.ExprStmt
@@ -3969,10 +4589,47 @@ class FactCollector {
       return false
     }
     for (const other of call.children[1].children) {
-      if (unwrapParens(other) !== arg && this.meetsArgument(other, arg)) {
+      if (unwrapParens(other) === arg || !this.meetsArgument(other, arg)) {
+        continue
+      }
+      // A compile-time function is memory only through what it captures, and
+      // an arrow may store what it is handed there.
+      const at = boundParamIndex(call, callee, unwrapParens(other))
+      if (at < 0 || !callee.isCompileTime(at) || capturesOf(callee).length > 0) {
         return false
       }
     }
+    return true
+  }
+
+  /**
+   * `callKeeps` of a `new` handed `arg`: the object is what comes back, so its
+   * constructor must not let `arg` out (storing it in a field does), and no
+   * other argument may be memory it could store `arg` into. The constructor's
+   * own `leaks` covers such a store already, so asking the arguments too only
+   * ever keeps more.
+   */
+  newKeeps(node: Node, arg: Node, pointer: PointerParamFacts): boolean {
+    const program = this.unit.program
+    const ctor = constructorOf(program, this.table, intrinsicType(program, node))
+    if (ctor === null || ctor.body() === null) {
+      return false
+    }
+    let at = -1
+    let i = 0
+    for (const other of node.children[2].children) {
+      if (unwrapParens(other) === arg) {
+        at = i + 1 // 0 is `this`
+      } else if (this.meetsArgument(other, arg)) {
+        return false
+      }
+      i = i + 1
+    }
+    if (at < 0) {
+      return false
+    }
+    pointer.leaksVia.push(ctor.name)
+    pointer.leaksViaAt.push(at)
     return true
   }
 
@@ -3994,17 +4651,49 @@ class FactCollector {
    * anything.
    */
   typesMeet(a: i32, b: i32): boolean {
-    const left: i32[] = []
-    const right: i32[] = []
-    if (!this.reachedTypes(a, left) || !this.reachedTypes(b, right)) {
+    // Two values of one type meet at that type, unless it holds no memory at
+    // all: neither side's reachable types need collecting.
+    if (a === b && a >= 0) {
+      return !this.isPlainValue(this.table.stripNull(a))
+    }
+    const left = this.reachedOf(a)
+    if (left.anything) {
       return true
     }
-    for (const t of left) {
-      if (right.indexOf(t) >= 0) {
+    const right = this.reachedOf(b)
+    if (right.anything) {
+      return true
+    }
+    for (const t of left.types) {
+      if (right.types.indexOf(t) >= 0) {
         return true
       }
     }
     return false
+  }
+
+  /**
+   * What a value of `type` reaches (`reachedTypes`), walked once per module:
+   * every pair of arguments of every call asks, and a syntax tree node reaches
+   * dozens of types.
+   */
+  reachedOf(type: i32): ReachedTypes {
+    const seen = this.unit.reached
+    const known: ReachedTypes | null = type >= 0 && type < seen.length ? seen[type] : null
+    if (known !== null) {
+      return known
+    }
+    const made = new ReachedTypes()
+    made.anything = !this.reachedTypes(type, made.types)
+    if (type >= 0) {
+      while (seen.length <= type) {
+        seen.push(null)
+      }
+      if (type < seen.length) {
+        seen[type] = made
+      }
+    }
+    return made
   }
 
   /** Adds to `out` the pointer types a value of `from` reaches (`typesMeet`); false when that may be any. */
@@ -4028,7 +4717,7 @@ class FactCollector {
     if (kind !== K_STRUCT || this.isCollectionType(f)) {
       return false
     }
-    const info: StructInfo | null = this.unit.program.struct(table.nameOf(f))
+    const info: StructInfo | null = this.unit.program.structByType(f)
     if (info === null) {
       return false
     }
@@ -4150,7 +4839,7 @@ class FactCollector {
     }
     const param = this.paramRef(node)
     if (param.length > 0) {
-      this.noteUse(param, node)
+      this.noteUse(param, node, null)
     }
     this.collectStringFacts(node)
     this.noteOwnStore(node)
@@ -4158,6 +4847,10 @@ class FactCollector {
     this.collectClassFacts(node)
     this.collectResultFacts(node)
     this.collectArrayFacts(node)
+    if (program.cGlobalList.length > 0) {
+      this.collectCGlobalFacts(node)
+    }
+    this.collectStorageTouch(node)
     this.collectDivisionFacts(node)
     this.collectOverflowFacts(node)
     this.collectRangeFacts(node)
@@ -4284,6 +4977,14 @@ class FactCollector {
     }
   }
 
+  /** The search a string C reads makes for a NUL, and the panic a hit is (`emitForeignString`). */
+  noteForeignString(arg: Node): void {
+    const checks: string[] = []
+    foreignStringCallees(checks)
+    this.addCallees(checks)
+    this.noteSite(arg, PANIC_FFI_NUL, false, "")
+  }
+
   /**
    * A call whose callee has a signature. A `declare function`'s body is C, so
    * the call is where `ffi` is exercised and the chain ends there, named by the
@@ -4316,18 +5017,26 @@ class FactCollector {
         this.table.stripNull(callee.paramTypes[i]) === T_STRING &&
         !foreignStringIsNulFree(this.unit.program, arg)
       ) {
-        const checks: string[] = []
-        foreignStringCallees(checks)
-        this.addCallees(checks)
-        this.noteSite(arg, PANIC_FFI_NUL, false, "")
+        this.noteForeignString(arg)
       }
       // WP66 S6: a callback's C entry panics when C calls it on another
-      // thread or after this call returns (`callbackEntry`).
-      if (!host && this.table.isFnRef(callee.paramTypes[i])) {
+      // thread or after this call returns (`callbackEntry`). `null` has none.
+      if (!host && this.table.isCallback(callee.paramTypes[i]) && unwrapParens(arg).kind !== NodeKind.Null) {
         const tail: string[] = []
         panicTailCallees(tail)
         this.addCallees(tail)
         this.noteSite(arg, PANIC_FFI_CALLBACK, false, "")
+      }
+      i = i + 1
+    }
+    // WP99 S7: a string C's `...` takes is searched the same way.
+    while (i < args.length) {
+      const arg = args[i]
+      if (
+        this.unit.program.nodeTypes[arg.id] === T_STRING &&
+        !foreignStringIsNulFree(this.unit.program, arg)
+      ) {
+        this.noteForeignString(arg)
       }
       i = i + 1
     }
@@ -4347,8 +5056,11 @@ class FactCollector {
       // WP27 S4.1: C fills a `declare class` it is lent, and `o.inner` is
       // `o`'s own memory, so the write is to the argument and to every
       // object that embeds it.
+      // A `ByValue<T>` argument (WP99 S5) is copied, so C has no address to
+      // write the caller's object through.
       if (
         !host &&
+        !callee.passesByValue(b) &&
         layoutClass(this.unit.program, this.table, this.table.stripNull(callee.paramTypes[b])) !== null
       ) {
         let held = unwrapParens(buffer)
@@ -4390,11 +5102,13 @@ class FactCollector {
     if (this.table.stripNull(callee.returnType) === T_STRING) {
       const nullable = this.table.isNullable(callee.returnType)
       const copy: string[] = []
-      foreignResultCallees(copy, nullable)
+      foreignResultCallees(copy, nullable, isWasmBuild(this.opts))
       this.addCallees(copy)
       if (!nullable) {
         this.noteSite(call, PANIC_FFI_NULL, false, "")
       }
+    } else if (callee.byValueResult) {
+      this.addCallees(["nish_alloc_struct"])
     } else if (this.table.isOpaque(callee.returnType)) {
       // WP66 S3: a non-null opaque class result is tested for `NULL` too.
       const tail: string[] = []
@@ -4536,7 +5250,7 @@ class FactCollector {
       this.facts.readsMemory = true // `.length` loads the header through the string pointer
       return
     }
-    if (isTemplateExpression(node)) {
+    if (isTemplateExpression(node) && !isAppendedTemplate(program, this.unit.parents, node)) {
       const parts = templateParts(node)
       if (parts.length > 1) {
         this.facts.callees.add("nish_str_concat")
@@ -4588,6 +5302,22 @@ class FactCollector {
       if (above !== null && above.kind === NodeKind.Call && above.children[0] === node) {
         return // the call itself is reported through `nodeCallees`
       }
+      if (taggedMember(program, table, node) !== null) {
+        // Both directions go by the tag, which a write reads from the object
+        // it copies out of.
+        this.facts.readsMemory = true
+        if (!isAssignmentTarget(above, node)) {
+          this.facts.effect = EFFECT_WRITE
+          this.facts.callees.add("nish_alloc_struct")
+          const tail: string[] = []
+          panicTailCallees(tail)
+          for (const callee of tail) {
+            this.facts.callees.add(callee)
+          }
+          this.noteSite(node, PANIC_FFI_TAG, false, "")
+          return
+        }
+      }
       if (this.isStackOwned(receiver)) {
         return // own alloca (WP6)
       }
@@ -4623,7 +5353,7 @@ class FactCollector {
         this.noteCall(node, ctor)
       } else {
         // No constructor: the initializers run here (`constructObject`).
-        const info = program.struct(table.nameOf(type))
+        const info = program.structByType(type)
         if (info !== null) {
           this.noteInitializers(info, node)
         }
@@ -4713,6 +5443,50 @@ class FactCollector {
         return // own alloca (WP6)
       }
       this.facts.readsMemory = true
+    }
+  }
+
+  /**
+   * A C extern variable (WP99 S8). The variable is C's as a `declare function`'s
+   * body is, so naming it is `ffi`, whether the name is read, written, or only
+   * the address of a struct. Asked only of a module that declares or imports one.
+   */
+  collectCGlobalFacts(node: Node): void {
+    const program = this.unit.program
+    const info = program.cGlobalAt(node.id)
+    if (info !== null) {
+      this.facts.readsMemory = true
+      if (this.known !== null) {
+        this.facts.offerCapability(CAP_FFI, info.name, node, 0)
+      }
+      return
+    }
+    if (isStore(node) && program.cGlobalAt(node.children[0].id) !== null) {
+      this.facts.effect = EFFECT_WRITE
+    }
+  }
+
+  /**
+   * A name of module storage a page call copies on use (WP114 S7). The touch
+   * stores into the storage's bytes, so it is a write even where the program only
+   * reads (`src/features/module-storage/mirror.ts`). The name before `.length`
+   * touches nothing: a length is in the header (`emitArrayLength`).
+   */
+  collectStorageTouch(node: Node): void {
+    if (node.kind !== NodeKind.Ident) {
+      return
+    }
+    const info = this.unit.program.nodeConstants[node.id]
+    if (info === null || !hasHull(this.opts, info)) {
+      return
+    }
+    let parent = this.unit.parents.parentOf(node)
+    while (parent !== null && parent.kind === NodeKind.Paren) {
+      parent = this.unit.parents.parentOf(parent)
+    }
+    if (parent === null || parent.kind !== NodeKind.Member || parent.text !== "length") {
+      this.facts.readsMemory = true
+      this.facts.effect = EFFECT_WRITE
     }
   }
 
@@ -4851,13 +5625,13 @@ class FactCollector {
       }
       return
     }
-    this.facts.readsMemory = true // `indexOf` scans the elements
+    this.facts.readsMemory = true // `indexOf` and `includes` scan the elements
     const receiver = methodReceiver(call)
     if (receiver === null) {
       return
     }
     const type = this.unit.program.nodeTypes[receiver.id]
-    if (type >= 0 && this.table.isArray(type) && this.table.refOf(type) === T_STRING) {
+    if (type >= 0 && this.table.isArray(type) && this.table.stripNull(this.table.refOf(type)) === T_STRING) {
       this.facts.callees.add("nish_str_eq")
     }
   }
@@ -4931,6 +5705,48 @@ class FactCollector {
   }
 
   /**
+   * What the body does with `process.argv` at `node`, there or through the
+   * local it initialises. The checker's refusal of a write covers the first
+   * and not the local, so every use of that is looked at (`args[0] = word`).
+   */
+  noteArgv(node: Node): void {
+    const program = this.unit.program
+    const parent = this.unit.parents.parentOf(node)
+    if (parent === null || parent.kind !== NodeKind.VarDecl) {
+      this.noteArgvUse(node)
+      return
+    }
+    const body = this.sig.body()
+    const local = program.nodeLocals[parent.id]
+    if (
+      body === null ||
+      local === null ||
+      local.storage !== STORAGE_LOCAL ||
+      this.namedInArrow(body, local)
+    ) {
+      this.facts.handsArgv = true
+      return
+    }
+    const refs: Node[] = []
+    collectRefs(program, body, local, refs)
+    for (const ref of refs) {
+      this.noteArgvUse(ref)
+    }
+  }
+
+  /** One use of `process.argv`: a read, an argument the callee's facts answer for, or more than either. */
+  noteArgvUse(ref: Node): void {
+    const found = classifyUse(this.unit, this.table, ref)
+    const callee = found.callee
+    if (found.kind === USE_ARGUMENT && callee !== null) {
+      this.facts.argvCallees.push(callee.name)
+      this.facts.argvIndices.push(found.index)
+    } else if (!readsArrayOnly(this.unit.parents, ref)) {
+      this.facts.handsArgv = true
+    }
+  }
+
+  /**
    * The namespace properties that are not constants. The load of `@nish_argv`
    * reads memory the function does not own, so the caller is at most
    * `readonly`; `process.platform` and `process.arch` are one `readnone`
@@ -4955,6 +5771,7 @@ class FactCollector {
     }
     if (name === "process.argv") {
       this.facts.readsMemory = true
+      this.noteArgv(node)
     } else if (name === "process.platform") {
       this.facts.callees.add("nish_platform")
     } else if (name === "process.arch") {
@@ -4969,13 +5786,18 @@ class FactCollector {
    * drop the check, and a range check (`String.fromBytes`, `writeBytes`, a
    * `nish:net` window) exactly when it proved the range, the fact
    * `emitFromBytes` and `emitNetCall` read, so the table and the IR agree.
+   * `readCBytes` checks its count as `new Array` does (`emitReadCBytes`), so it
+   * is no site where `newArrayLengthChecked` says there is no check.
    * Their callee lists keep `nish_panic_slice` either way, which costs a
    * proven call's caller nothing but `willreturn`.
    */
   noteBuiltinSite(call: Node, name: string): void {
     const kind = builtinPanicKind(name)
+    if (kind === PANIC_ARRAY_LENGTH && !readCBytesChecked(this.unit.program, this.table, this.opts, call)) {
+      return
+    }
     if (kind >= 0) {
-      const checked = isSimdAccess(name) || kind === PANIC_SLICE
+      const checked = isSimdAccess(name) || kind === PANIC_SLICE || kind === PANIC_ARRAY_LENGTH
       this.noteSite(call, kind, checked && this.unit.program.nodeProvenIndex[call.id], "")
     }
   }
@@ -5007,7 +5829,7 @@ class FactCollector {
     // looking like no call at all, and the function would keep a `willreturn`
     // it has not earned.
     const imported = this.unit.program.nodeBuiltins[node.id]
-    // WP49: `spawn` and `awaitAll` are operators on the direct call they are
+    // WP49: `spawn`, `awaitAll` and `raceAll` are operators on the direct call they are
     // given, whose facts are that call's; they carry no capability row
     // (tests/capabilities.js). `spawn` allocates its task's frame and files
     // it on the driver's queue, a write no caller may drop, and a task that
@@ -5020,7 +5842,7 @@ class FactCollector {
       }
       return
     }
-    if (imported === "async.awaitAll") {
+    if (isAsyncJoin(imported)) {
       return
     }
     // WP49 stage 6: `lend(x)` is `x`. The argument is walked like any other
@@ -5044,12 +5866,18 @@ class FactCollector {
     if (imported.length > 0) {
       const named =
         imported.indexOf(".") < 0
-          ? identifierBuiltinCalleesNamed(this.unit.program, this.table, node, imported)
+          ? identifierBuiltinCalleesNamed(
+              this.unit.program,
+              this.table,
+              node,
+              imported,
+              isWasmBuild(this.opts)
+            )
           : builtinCalleesNamed(this.unit.program, this.table, this.opts, node, imported)
       this.addCallees(named)
       this.noteWorld(node, named, imported)
     } else {
-      const plain = identifierBuiltinCallees(this.unit.program, this.table, node)
+      const plain = identifierBuiltinCallees(this.unit.program, this.table, node, isWasmBuild(this.opts))
       this.addCallees(plain)
       this.noteWorld(node, plain, node.children[0].text)
     }
@@ -5063,7 +5891,9 @@ class FactCollector {
     // `uncheckedSet` the store `xs[i] = v` is (`collectArrayFacts`), less the
     // bounds check, so neither lists `nish_panic_index`. The store's receiver
     // is a shared write above, through its `w`. `readCString` reads C's bytes
-    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2).
+    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2),
+    // `readCBytes` the count it is given, and `writeCBytes` stores through a
+    // pointer no parameter describes (WP99 S3).
     const name = builtinNameOf(this.unit.program, node)
     // `nish:simd`'s load reads elements and its store writes them, as an
     // element access does, through a bounds check (`isSimdAccess`).
@@ -5072,11 +5902,12 @@ class FactCollector {
       name === "uncheckedGet" ||
       name === "readCString" ||
       name === "readStruct" ||
+      name === "readCBytes" ||
       name === "cErrno" ||
       isSimdLoad(name)
     ) {
       this.facts.readsMemory = true
-    } else if (name === "uncheckedSet" || name === "store") {
+    } else if (name === "uncheckedSet" || name === "store" || name === "writeCBytes") {
       this.facts.effect = EFFECT_WRITE
     } else if (name === "spawnPiped" || name === "spawnPipedWithin") {
       // The runtime appends to `stdout` and `stderr` as `push` does, moving
@@ -5203,8 +6034,8 @@ const collectStatedFacts = (
       facts.pointerParams.push(
         new PointerParamFacts(
           sig.paramNames[i],
-          structSize(program, table, opts, table.stripNull(type)),
-          pointerAlign(program, table, type)
+          structSize(program, table, opts, pointerTarget(table, table.stripNull(type))),
+          pointerAlign(program, table, pointerTarget(table, type))
         )
       )
     }
@@ -5246,6 +6077,12 @@ const collectStatedFacts = (
     if (opts.recordsPanics()) {
       facts.panicSites.push(new PanicSite(sig.decl, program.source, PANIC_REGION, sig.name, false, ""))
     }
+    return facts
+  }
+
+  // WP56: one of `nish:string`'s intrinsics, whose body the emitter writes.
+  if (isBuilderIntrinsic(program, sig)) {
+    applyStance(facts, markBuilderIntrinsic(facts, builderRoleIn(program, sig)))
     return facts
   }
 
@@ -5310,7 +6147,8 @@ const collectStatedFacts = (
     // allocated, as a body that returns `s.substring(...)` does. Every caller
     // that asks whether a call's result is fresh, a loop pass or a `using a =
     // arena()` block deciding what it may release, reads it here.
-    if (table.stripNull(sig.returnType) === T_STRING) {
+    // A `ByValue<T>` result (WP99 S5) is copied into a fresh object the same way.
+    if (sig.byValueResult || table.stripNull(sig.returnType) === T_STRING) {
       facts.allocates = true
       facts.allocatesItself = true
       facts.returnsAllocation = true
@@ -5323,6 +6161,7 @@ const collectStatedFacts = (
   if (body !== null) {
     collector.findPrivateArrays(body)
     collector.visit(body)
+    collector.settleAnswers()
     collector.noteReturnsFresh(body)
   }
   // A constructor's prologue stores the field initialisers, a variant's tag
@@ -5351,12 +6190,12 @@ const collectStatedFacts = (
   // tail (`emitParamRangeChecks`). Its callers keep the tail they recorded for
   // the entry they no longer check, which is sound and costs nothing: they call
   // this function, and it calls the same two.
-  // WP51: a dispatcher whose set is empty traps (`emitEmptyDispatcher`), and
+  // WP51, WP60: a dispatcher whose set is empty traps (`emitEmptyDispatcher`), and
   // a debug build checks a dispatcher's tag on entry, which may panic
   // (`emitTagCheck`). Its body, a `switch` of direct calls, says neither.
-  if (sig.dispatcher && sig.refMembers.length === 0) {
+  if (sig.isDispatcher() && sig.refMembers.length === 0) {
     facts.hasTrap = true
-  } else if (sig.dispatcher && opts.profile === "debug") {
+  } else if (sig.isDispatcher() && opts.profile === "debug") {
     const tail: string[] = []
     panicTailCallees(tail)
     collector.addCallees(tail)
@@ -5393,11 +6232,14 @@ const collectStatedFacts = (
       }
     }
   }
-  if (secretRoleOf(sig) === SECRET_WIPE) {
+  if (secretRoleOf(sig) === SecretCall.Wipe) {
     applyStance(facts, markWipe(facts))
   }
   if (isLockMethod(sig)) {
     applyStance(facts, markLock(facts))
+  }
+  if (isDitToggle(program, sig)) {
+    applyStance(facts, markDit(facts))
   }
 
   facts.readsArenaState = facts.callees.has("nish_arena_mark") || facts.callees.has("nish_arena_used")
@@ -5545,6 +6387,7 @@ const applyParamStance = (pp: PointerParamFacts, stance: ParamStance): void => {
   }
   if (stance.keeps >= STANCE_KEEPS_PAST) {
     pp.outlives = true
+    pp.keptPast = true
   }
   if (stance.pollutes) {
     pp.polluted = true
@@ -5593,11 +6436,13 @@ const needsStance = (program: CheckedProgram, sig: FunctionSig): boolean =>
   isChannelSend(sig) ||
   isAtomicMethod(sig) ||
   isRegionIntrinsic(program, sig) ||
+  isBuilderIntrinsic(program, sig) ||
   isShmWindowIntrinsic(program, sig) ||
   isRegionEntry(sig) ||
   isSpawnEntry(sig) ||
   isMapRoute(sig) ||
-  secretRoleOf(sig) === SECRET_WIPE ||
+  secretRoleOf(sig) === SecretCall.Wipe ||
+  isDitToggle(program, sig) ||
   isLockMethod(sig)
 
 /**
@@ -5759,6 +6604,24 @@ const markLock = (facts: FunctionFacts): BodilessStance => {
 }
 
 /**
+ * `nish/crypto/ct`'s `ditEnter` and `ditLeave`: the source bodies are empty,
+ * and the emitter writes the real ones, a call that turns the thread's
+ * PSTATE.DIT on and a call that puts it back (`src/codegen/emit.ts`).
+ * Facts read off the empty bodies would call both `readnone`, and LLVM would
+ * drop the pair, merge two of them, or move reads of the caller's memory out. So
+ * the instance says it writes, which its caller inherits. The bit is the
+ * thread's own: the write is not a shared one, and a task may make it. The
+ * runtime callee is not named, because `expose` refuses a function that reaches
+ * one it does not list, and this one takes nothing out: it reads no operand but
+ * the answer `ditEnter` gave.
+ */
+const markDit = (facts: FunctionFacts): BodilessStance => {
+  facts.effect = EFFECT_WRITE
+  facts.readsMemory = true
+  return new BodilessStance(statesNothing(), statesNothing(), false)
+}
+
+/**
  * WP29 P3: a `Channel`'s `send`. The source body is Node's, a `push` onto the
  * channel's queue, and the emitter writes the real one, which widens the value
  * into a slot and hands it to `nish_channel_send` with the address of the
@@ -5827,6 +6690,36 @@ const markRegionIntrinsic = (facts: FunctionFacts): BodilessStance => {
   facts.writesElsewhere = true
   const each = new ParamStance(STANCE_WRITES_NONE, STANCE_KEEPS_PAST, false)
   return new BodilessStance(each, each, false)
+}
+
+/**
+ * WP56: one of `nish:string`'s intrinsics (`src/features/builder/emit.ts`). Each
+ * source body is a call of itself, so nothing is read off it: the instance
+ * says what its one runtime call does. All but `textOf` write the builder and
+ * the block it owns, and no pointer is kept: a string's bytes are copied. The
+ * thread's builder stack is allocator state, as the arena is, and counts as no
+ * shared write. `textOf` writes only the string it answers, a fresh one. A
+ * growth can end the program (`nish_oom`), so only `clearIn`, one store,
+ * surely returns.
+ */
+const markBuilderIntrinsic = (facts: FunctionFacts, role: BuilderCall): BodilessStance => {
+  facts.effect = EFFECT_WRITE
+  facts.readsMemory = true
+  facts.willReturn = role === BuilderCall.Clear
+  if (role === BuilderCall.Open) {
+    facts.makesBuilders = true
+  }
+  if (role === BuilderCall.TextOf) {
+    facts.allocates = true
+    facts.allocatesItself = true
+    facts.returnsAllocation = true
+    return new BodilessStance(statesNothing(), statesNothing(), false)
+  }
+  return new BodilessStance(
+    new ParamStance(STANCE_WRITES_DEEP, STANCE_KEEPS_NONE, false),
+    statesNothing(),
+    false
+  )
 }
 
 /**
@@ -6118,7 +7011,8 @@ export const analyzeFunctions = (
     f.arenaScope = f.directArena && !f.allocLeaks && !f.returnsAllocation && !f.feedsTasks
     // What a function stores into a parameter it fills is its caller's, so
     // no scope of its own may release it; nor what a task it spawned holds.
-    f.contained = (f.contained || !f.allocEscapes) && f.fillsParam < 0 && !f.feedsTasks
+    // Parameters that hold no pointer prove nothing about `process.argv`.
+    f.contained = ((f.contained && !f.handsArgv) || !f.allocEscapes) && f.fillsParam < 0 && !f.feedsTasks
   }
   scopeParallelBodies(units, facts)
   settleCalleeScopes(facts)
@@ -6163,6 +7057,7 @@ export const analyzeFunctions = (
       }
     }
   }
+  settleBuilderScopes(units, table, facts)
   for (const f of facts.list) {
     // Both are `willreturn` and the function already writes (it allocates),
     // so nothing else moves. A scoped pass reads its mark inline and calls
@@ -6173,8 +7068,53 @@ export const analyzeFunctions = (
     if (f.arenaScope || f.scopesAnyPass()) {
       f.callees.add("nish_arena_release")
     }
+    if (f.builderScope || (f.makesBuilders && f.scopesAnyPass())) {
+      f.callees.add("nish_builders_release")
+    }
   }
   return facts
+}
+
+/**
+ * WP56: which functions let go of their own builders. One with an arena scope
+ * does it as it rewinds. One that answers a `string` has no such scope and
+ * leaves its builders to its caller's, but the N-API shim and a C host bracket
+ * an exported call with `nish_arena_mark` and `nish_arena_release` alone, which
+ * free no block, so every call would leak one. An exported function a host is
+ * described therefore frees them itself, where it is `contained`: nothing it
+ * allocated is reachable once it returns except through its answer. A function
+ * whose answer may keep a builder, a closure that captured one or a `Dyn<I>`
+ * over a class that holds one included, is left out: `refuseBuilders` in
+ * `src/interop/abi.ts` refuses an exported one, but `described` is set on a
+ * module's private functions too, and one of those may give its caller the
+ * builder it made.
+ */
+const settleBuilderScopes = (units: AnalysisUnit[], table: TypeTable, facts: FactsTable): void => {
+  let made = false
+  for (const f of facts.list) {
+    f.builderScope = f.arenaScope && f.makesBuilders
+    made = made || f.makesBuilders
+  }
+  if (!made || !table.hostCallsExports) {
+    return
+  }
+  const programs = units.map((unit) => unit.program)
+  for (const unit of units) {
+    for (const sig of unit.program.functions) {
+      const f = facts.get(sig.name)
+      if (
+        f !== null &&
+        f.makesBuilders &&
+        f.contained &&
+        sig.described &&
+        !sig.suspends() &&
+        !table.isDyn(sig.returnType) &&
+        !mayKeepBuilder(programs, table, sig.returnType)
+      ) {
+        f.builderScope = true
+      }
+    }
+  }
 }
 
 /**
@@ -6480,7 +7420,7 @@ const clearRecursiveWillReturn = (facts: FactsTable): void => {
  * entry, its name and whether the caller hands it a receiver whole
  * (`FunctionFacts.wholeCallees`). Every other name a visit reads is resolved
  * onto the record that holds it: `ArgEdge.target`, `CallSite.target`,
- * `PointerParamFacts.passedToFacts`, `DirtMark.ctorFacts` and
+ * `FunctionFacts.argvFacts`, `PointerParamFacts.passedToFacts`, `DirtMark.ctorFacts` and
  * `ValueDesc.ctorFacts`.
  *
  * `callers` is each of those reads turned round, once per pair: the functions
@@ -6646,6 +7586,7 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     for (const site of f.callSites) {
       site.target = reads.resolve(site.callee)
     }
+    f.argvFacts = f.argvCallees.map((name) => reads.resolve(name))
     for (const pp of f.pointerParams) {
       pp.passedToFacts = []
       for (const name of pp.passedToCallees) {
@@ -6684,6 +7625,7 @@ const buildFactGraph = (facts: FactsTable, runtime: RuntimeTable): FactGraph => 
     for (const name of f.freshCtors) {
       f.freshCtorFacts.push(reads.resolve(name))
     }
+    f.ownCallFacts = f.ownCalls.map((name) => reads.resolve(name))
     fi = fi + 1
   }
   graph.calleeStart.push(graph.calleeName.length)
@@ -6846,6 +7788,7 @@ const sameParams = (f: FunctionFacts, g: FunctionFacts): boolean => {
       a.writesShared !== b.writesShared ||
       a.captured !== b.captured ||
       a.outlives !== b.outlives ||
+      a.keptPast !== b.keptPast ||
       a.writesReach !== b.writesReach ||
       a.writesDeep !== b.writesDeep ||
       a.keptInThis !== b.keptInThis ||
@@ -6936,6 +7879,12 @@ const differsFrom = (f: FunctionFacts, g: FunctionFacts): string => {
   if (f.returnsForeign !== g.returnsForeign) {
     return "returnsForeign"
   }
+  if (f.answersOlder !== g.answersOlder) {
+    return "answersOlder"
+  }
+  if (f.handsArgv !== g.handsArgv) {
+    return "handsArgv"
+  }
   return ""
 }
 
@@ -6961,11 +7910,19 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
   if (settleKeeps(f)) {
     changed = true
   }
+  if (!f.handsArgv && handsArgvOn(f)) {
+    f.handsArgv = true
+    changed = true
+  }
   if (
     !f.returnsForeign &&
     (f.sharedWrite || answersForeign(f.freshCallFacts) || keepsAnything(f.freshCtorFacts))
   ) {
     f.returnsForeign = true
+    changed = true
+  }
+  if (!f.answersOlder && answersAnyOlder(f.ownCallFacts)) {
+    f.answersOlder = true
     changed = true
   }
   // A pointer-returning callee that allocates makes its result an allocation of this function.
@@ -6996,13 +7953,19 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
   // A pointer inherits what every callee it is passed to does with the
   // corresponding parameter. An unknown callee is assumed to do both.
   for (const pp of f.pointerParams) {
+    const handed: boolean[] | null = pp.answerUses.length === 0 ? null : pp.handedOn()
     let i = 0
     while (i < pp.passedToFacts.length && i < pp.passedToIndices.length) {
+      if (handed !== null && i < handed.length && !handed[i]) {
+        i = i + 1
+        continue
+      }
       const g = pp.passedToFacts[i]
       let writes = true
       let shared = true
       let captures = true
       let outlives = true
+      let kept = true
       let reach = true
       let deep = true
       let stores = true
@@ -7012,7 +7975,15 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
           writes = target.writesThrough
           shared = target.writesShared
           captures = target.captured
+          // A callee that only hands the pointer back leaves it reachable
+          // through the call's answer and nowhere else.
+          kept = target.keptPast
           outlives = target.outlives
+          if (outlives && !kept) {
+            const answer = i < pp.answerKept.length ? pp.answerKept[i] : ANSWER_KEPT
+            outlives = answer !== ANSWER_DROPPED
+            kept = answer === ANSWER_KEPT
+          }
           reach = target.writesReach
           deep = target.writesDeep
           stores = target.storesReach
@@ -7050,6 +8021,10 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
       }
       if (outlives && !pp.outlives) {
         pp.outlives = true
+        changed = true
+      }
+      if (kept && !pp.keptPast) {
+        pp.keptPast = true
         changed = true
       }
       i = i + 1
@@ -7141,8 +8116,16 @@ const propagateCallee = (
       f.usesRegion = true
       changed = true
     }
+    if (calleeFacts.makesBuilders && !f.makesBuilders) {
+      f.makesBuilders = true
+      changed = true
+    }
     if (calleeFacts.feedsTasks && !f.feedsTasks) {
       f.feedsTasks = true
+      changed = true
+    }
+    if (calleeFacts.handsArgv && !f.handsArgv) {
+      f.handsArgv = true
       changed = true
     }
   }
@@ -7347,6 +8330,28 @@ const keepsArgument = (g: FunctionFacts | null, index: i32): boolean => {
   }
   const target = g.pointerParamAt(index)
   return target === null || target.captured
+}
+
+/**
+ * Whether a callee `f` hands `process.argv` to may grow it or store into it, or
+ * keep or answer it. `storesReach` covers both writes, because an element is a
+ * string, and leaves out a number stored in some other object the callee was
+ * not handed, which `writesReach` counts against every parameter. A callee
+ * without facts for the parameter, which no accepted program has, may do any
+ * of it.
+ */
+const handsArgvOn = (f: FunctionFacts): boolean => {
+  let i = 0
+  while (i < f.argvFacts.length && i < f.argvIndices.length) {
+    const g = f.argvFacts[i]
+    const index = f.argvIndices[i]
+    const target: PointerParamFacts | null = g?.pointerParamAt(index) ?? null
+    if (target === null || target.storesReach || target.captured) {
+      return true
+    }
+    i = i + 1
+  }
+  return false
 }
 
 /** Mark the parameter `name` as written in `f` (`PointerParamFacts.writesReach`), `deep` past its own slots; answers whether that moved anything. */
@@ -7975,7 +8980,7 @@ const markPath = (f: FunctionFacts, path: MemPath, deep: boolean): boolean => {
 const valueClean = (f: FunctionFacts, value: ValueDesc): boolean =>
   value.params.length === 0 && !valueUnknown(f, value)
 
-/** Mark the parameter `name` of `f` as polluted, or every pointer parameter when `name` is "", and as stored into (`storeName`); answers whether that moved anything. */
+/** Mark the parameter `name` of `f` as polluted, or every pointer parameter when `name` is ""; answers whether that moved anything. */
 const polluteName = (f: FunctionFacts, name: string): boolean => {
   let changed = false
   for (const pp of f.pointerParams) {
@@ -7984,11 +8989,15 @@ const polluteName = (f: FunctionFacts, name: string): boolean => {
       changed = true
     }
   }
-  // A polluting store is a pointer store too, and the lent judgement reads only that.
-  return storeName(f, name) || changed
+  return changed
 }
 
-/** A callee may store memory not the caller's into what `path` names: pollute the parameter it is rooted at, or every one for an unknown root. */
+/**
+ * A callee may store memory not the caller's into what `path` names: pollute
+ * the parameter it is rooted at, or every one for an unknown root. Whether it
+ * stores there at all is the callee's `storesReach`, which `composeArguments`
+ * reads on its own: a store of unknown origin pollutes a parameter it cannot reach.
+ */
 const pollutePath = (f: FunctionFacts, path: MemPath): boolean => {
   if (path.kind === ROOT_PARAM) {
     return polluteName(f, path.name)
@@ -8024,7 +9033,7 @@ const keepsArguments = (program: CheckedProgram, call: Node): boolean => {
     return true
   }
   if (isMapRoute(callee)) {
-    return mapIntrinsicOf(callee) === MAP_GET_OR_INSERT
+    return mapIntrinsicOf(callee) === MapCall.GetOrInsert
   }
   const owner = callee.owner
   if (owner === null || !isCollectionStruct(owner)) {
@@ -8071,6 +9080,10 @@ const answersForeign = (fresh: (FunctionFacts | null)[]): boolean => {
   }
   return false
 }
+
+/** Whether a function of `fresh` may answer memory older than its call (`FunctionFacts.answersOlder`). */
+const answersAnyOlder = (fresh: (FunctionFacts | null)[]): boolean =>
+  fresh.some((g) => g === null || g.answersOlder)
 
 /** Whether `value`, as `f` sees it now, may be memory of unknown origin: an object of `f`'s own that is dirty, or a constructor that keeps anything. */
 const valueUnknown = (f: FunctionFacts, value: ValueDesc): boolean => {
@@ -8133,9 +9146,12 @@ const markPastWrite = (f: FunctionFacts, elsewhere: boolean): boolean => {
   return true
 }
 
-const PAST_NONE: i32 = 0
-const PAST_BELOW: i32 = 1 // below one of the caller's own parameters
-const PAST_ELSEWHERE: i32 = 2
+/** The past write a call makes its caller. */
+enum PastWrite {
+  None = 0,
+  Below = 1, // below one of the caller's own parameters
+  Elsewhere = 2,
+}
 
 /**
  * The past write the call along `edge` makes its caller when the callee
@@ -8145,7 +9161,7 @@ const PAST_ELSEWHERE: i32 = 2
  * caller's parameter for memory rooted at one, and anywhere otherwise. A
  * private array is taken as anywhere, as it was before the distinction.
  */
-const pastBelow = (f: FunctionFacts, edge: ArgEdge): i32 => {
+const pastBelow = (f: FunctionFacts, edge: ArgEdge): PastWrite => {
   const g = edge.target
   // A table's receiver, taken whole (`wholeReaches`), is its `this`.
   const index = edge.index < 0 ? 0 : edge.index
@@ -8154,18 +9170,18 @@ const pastBelow = (f: FunctionFacts, edge: ArgEdge): i32 => {
   // only when that one is marked.
   const target: PointerParamFacts | null = g?.pointerParamAt(index) ?? null
   if (g === null || !g.writesPastParams || g.writesElsewhere || target === null) {
-    return PAST_NONE
+    return PastWrite.None
   }
   if (!target.writesReach && !target.writesThrough) {
-    return PAST_NONE
+    return PastWrite.None
   }
   if (edge.owner !== null) {
-    return PAST_ELSEWHERE
+    return PastWrite.Elsewhere
   }
   if (edge.path.kind === ROOT_OWN) {
-    return ownEdgeWrites(f, edge, true) ? PAST_ELSEWHERE : PAST_NONE
+    return ownEdgeWrites(f, edge, true) ? PastWrite.Elsewhere : PastWrite.None
   }
-  return edge.path.kind === ROOT_PARAM ? PAST_BELOW : PAST_ELSEWHERE
+  return edge.path.kind === ROOT_PARAM ? PastWrite.Below : PastWrite.Elsewhere
 }
 
 /** Whether the call along `edge` writes shared memory through its argument: one not private, that the callee writes. */
@@ -8287,12 +9303,19 @@ const composeArguments = (f: FunctionFacts): boolean => {
       changed = true
     }
     const past = pastBelow(f, edge)
-    if (past !== PAST_NONE && markPastWrite(f, past === PAST_ELSEWHERE)) {
+    if (past !== PastWrite.None && markPastWrite(f, past === PastWrite.Elsewhere)) {
       changed = true
     }
   }
   for (const store of f.paramStores) {
-    if (!valueClean(f, store.value) && polluteName(f, store.name)) {
+    if (valueClean(f, store.value)) {
+      continue
+    }
+    if (polluteName(f, store.name)) {
+      changed = true
+    }
+    // A polluting store is a pointer store too, and the lent judgement reads only that.
+    if (storeName(f, store.name)) {
       changed = true
     }
   }
@@ -8301,7 +9324,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
       changed = true
     }
     const past = pastBelow(f, edge)
-    if (past !== PAST_NONE && markPastWrite(f, past === PAST_ELSEWHERE)) {
+    if (past !== PastWrite.None && markPastWrite(f, past === PastWrite.Elsewhere)) {
       changed = true
     }
   }
@@ -8375,7 +9398,7 @@ const composeArguments = (f: FunctionFacts): boolean => {
 /** Whether `f` hands `callee` an argument or a table it writes shared memory through (`composeArguments`). */
 const writesAnArgument = (f: FunctionFacts, callee: string): boolean => {
   for (const edge of f.wholeReaches) {
-    if (edge.callee === callee && pastBelow(f, edge) !== PAST_NONE) {
+    if (edge.callee === callee && pastBelow(f, edge) !== PastWrite.None) {
       return true
     }
   }
@@ -8383,7 +9406,7 @@ const writesAnArgument = (f: FunctionFacts, callee: string): boolean => {
     // A capture's edge is to the arrow, which this function never calls: the
     // instance it called to hand the capture over is the one to name.
     const named = edge.callee === callee || edge.via === callee
-    if (named && pastBelow(f, edge) !== PAST_NONE) {
+    if (named && pastBelow(f, edge) !== PastWrite.None) {
       return true
     }
     if (!named || !edgeWrites(edge) || keptOnly(edge)) {
@@ -8641,10 +9664,14 @@ const pageModuleFunction = (sig: FunctionSig): boolean => {
 export const lentBuffer = (table: TypeTable, sig: FunctionSig, i: i32): boolean =>
   hostFunction(sig) ? isHostWindow(table, sig.paramTypes[i]) : isForeignBuffer(table, sig.paramTypes[i])
 
-/** Whether C writes through pointer parameter `i` of the foreign `sig`: a `u8[]` buffer, or a `declare class` it fills (WP27 S4.1). */
+/**
+ * Whether C writes through pointer parameter `i` of the foreign `sig`: a `u8[]`
+ * buffer, or a `declare class` it fills (WP27 S4.1), which a `ByValue<T>` one
+ * is not (WP99 S5): C has a copy.
+ */
 const filledByC = (program: CheckedProgram, table: TypeTable, sig: FunctionSig, i: i32): boolean =>
   (lentBuffer(table, sig, i) && !table.isReadonlyArray(sig.paramTypes[i])) ||
-  layoutClass(program, table, table.stripNull(sig.paramTypes[i])) !== null
+  (!sig.passesByValue(i) && layoutClass(program, table, table.stripNull(sig.paramTypes[i])) !== null)
 
 /**
  * Whether the window check of buffer argument `index` of the host call `call`
@@ -8770,8 +9797,8 @@ export const foreignBufferCountProven = (
 /**
  * `a.push(v)`, `a.pop()`, `spawnPiped(...)` or `spawnPipedWithin(...)`: the
  * calls that move an array's `len`, and so the ones a hoisted header has to be
- * safe from. Every other array method reads (`indexOf`, `join`), builds
- * something new, or writes elements and leaves the header alone (`set`,
+ * safe from. Every other array method reads (`indexOf`, `includes`, `join`),
+ * builds something new, or writes elements and leaves the header alone (`set`,
  * `fill`); the two spawns append to their `stdout` and `stderr` in the runtime.
  */
 export const isResizeCall = (program: CheckedProgram, table: TypeTable, node: Node): boolean => {
@@ -8852,7 +9879,7 @@ export const paramAttributes = (
   // See the header comment: every pointer fact here is proved by `collectFacts`
   // plus the `pointerParams` fixpoint in `analyzeFunctions`.
   const pointer = f.pointerParam(name)
-  const kind = table.kindOf(type)
+  const kind = table.kindOf(pointerTarget(table, type))
   if (type === T_BOOL) {
     attrs.push("zeroext") // `boolean` is i1; the C ABI wants it zero-extended
     return attrs
@@ -8963,6 +9990,13 @@ export const returnAttributes = (table: TypeTable, type: i32, deref: i32, abi: i
   attrs.push("noundef")
   if (type === T_BOOL) {
     attrs.push("zeroext")
+    return attrs
+  }
+  // A C caller takes a `signed char` or `short` as already sign-extended. The
+  // parameters carry no `signext`: LLVM would trust it, and a call from Nish
+  // does not extend its operands.
+  if (isNarrowSigned(type)) {
+    attrs.push("signext")
     return attrs
   }
   if (type === T_STRING) {

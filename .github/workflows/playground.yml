@@ -1,0 +1,68 @@
+# The playground (docs/wp98-playground.md): builds playground/dist, the static
+# site of playground.nishlang.com, with the command that deploys it.
+#
+# Cloudflare deploys the site: Workers Builds runs playground/cloudflare.sh on
+# a push to main and uploads what it wrote (playground/README.md,
+# "Deploying"). This workflow runs that same script on a pull request that
+# touches a file it reads, so a change that would break the deploy is red
+# before it merges. It deploys nothing and reads no repository secret.
+#
+# ci.yml's `test` runs the site's checks (`node tests/run.js playground`: the
+# headers, the file sizes, a program built and run in Chromium).
+name: playground
+
+on:
+  pull_request:
+    # What the build opens: tests/run.js's `ci-scope` section holds this list
+    # to it.
+    paths:
+      - "playground/**"
+      - "web/**"
+      - "src/**"
+      - "std/**"
+      - "runtime/**"
+      - "examples/gfx/demos/headers.mjs"
+      - "scripts/build.sh"
+      - "scripts/fetch-seed.sh"
+      - "scripts/nish-compiler.sh"
+      - "install.sh"
+      - "LICENSE"
+      - "package.json"
+      - "tsconfig.json"
+      - "nish-capabilities.lock.json"
+      - ".github/workflows/playground.yml"
+  workflow_dispatch:
+
+# `attestations: read` lets scripts/fetch-seed.sh check the seed's attestation.
+permissions:
+  contents: read
+  attestations: read
+
+# A pull request's newer push replaces its older run.
+concurrency:
+  group: playground-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build the site
+    # The release Workers Builds' image has: cloudflare.sh unpacks its packages.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+
+      # The token and the attestation are this run's: Cloudflare's build has
+      # no `gh`, and checks the seed's SHA-256 alone (SC-36 in
+      # docs/security/supply-chain.md).
+      - name: Build playground/dist as Cloudflare does
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash playground/cloudflare.sh

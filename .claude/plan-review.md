@@ -35,7 +35,7 @@ it might be fine.
   pins, and with `node --experimental-strip-types` where the stage relies on
   erasure: a form that needs a transform (an `enum`, a parameter property, a
   `namespace`) is not erasable.
-- **Check every path against the tree.** `src/` moved (#3529); a plan
+- **Check every path against the tree.** `src/` moved; a plan
   written before a move names files that are gone. `git ls-files <path>`.
 - **Check every cited issue, PR, diagnostic code and test name exists**
   and says what the plan says it does.
@@ -96,11 +96,23 @@ it might be fine.
 
 - A stage that moves panic sites says how twins keep their `file:line:col`
   (blank the old form in place rather than deleting lines).
-- A stage that edits `std/` lists the line-move pins, nish-cmp `DECLARED`
-  entries and `bench/instructions.json` rows it will move
-  (CLAUDE.md → "Definition of done").
+- A stage that edits `std/` lists the line-move pins, the nish-cmp `DECLARED`
+  entries (`tests/nish-cmp/`) and `bench/instructions.json` rows it will move
+  ([`selfhost.md`](./selfhost.md#the-goldens) → "The goldens",
+  [`evidence.md`](./evidence.md#instruction-counts) → "Instruction counts").
 - A stage that retires a negative test confirms the test is really retired
   (the form now compiles) and not just renamed.
+- **A stage that adds diagnostics reserves their codes**, so that another stage
+  built at the same time does not take them. The body of the plan has one line
+  for each such stage, unwrapped and in exactly this form, with the stage's id:
+
+  ```markdown
+  **Reserves codes:** NL2956, NL2957 (stage id)
+  ```
+
+  Take the codes from the last line `node scripts/gen-diagnostic-codes.mjs`
+  prints: the next in each band that neither `src/diagnostics/codes.ts` nor a
+  plan holds. The line stays when the stage is done.
 
 ### Decisions
 
@@ -118,9 +130,11 @@ it might be fine.
 ```bash
 node -e 'const y=require("yaml");const s=require("fs").readFileSync(process.argv[1],"utf8");y.parse(s.split(/^---$/m)[1])' .claude/plans/<slug>.plan.md
 node docs/check-links.mjs
+node scripts/gen-diagnostic-codes.mjs --check
 ```
 
-Both exit 0.
+All exit 0. The last fails when two lines reserve one code, or when a
+`Reserves codes` line is not in the form above.
 
 ## Record the result
 

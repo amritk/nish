@@ -5,6 +5,7 @@
 declare double @floor(double)
 declare double @ceil(double)
 declare double @trunc(double)
+declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #1
@@ -74,7 +75,7 @@ entry:
   ret void
 }
 
-define noundef i32 @test() #0 {
+define noundef i32 @nish_main() #0 {
 entry:
   %inf.addr = alloca double, align 8
   %0 = fdiv double 0x3FF0000000000000, 0x0000000000000000
@@ -153,6 +154,13 @@ entry:
   %27 = fdiv double 0x0000000000000000, 0x0000000000000000
   call void @others(double %27)
   ret i32 0
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

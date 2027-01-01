@@ -1,0 +1,1 @@
+Class `Square` does not implement `Shape`: method `scale` is `(by: f64): i32` in `Square` but `(by: i32): i32` in `Shape` (each method the interface declares must be one of the class's, taking and returning the same types)

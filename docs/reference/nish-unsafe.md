@@ -2,11 +2,12 @@
 
 # nish\:unsafe
 
-Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, and the errno a C call left.
+Element access with no bounds check, signed arithmetic that wraps, a C string or struct read through a pointer nothing proves, bytes copied out of and into C memory, and the errno a C call left.
 
 ```ts
 import {
   cErrno,
+  readCBytes,
   readCString,
   readStruct,
   uncheckedGet,
@@ -14,6 +15,7 @@ import {
   wrappingAdd,
   wrappingMul,
   wrappingSub,
+  writeCBytes,
 } from "nish:unsafe";
 ```
 
@@ -37,27 +39,33 @@ The errno the most recent `declare function` call on this thread left: a program
 
 </scalar-card>
 
+<scalar-card title="read​CBytes" icon="phosphor/regular/function" href="#readcbytes">
+
+Unsafe: copies the `n` bytes at `p`, which must all be live.
+
+</scalar-card>
+
 <scalar-card title="read​CString" icon="phosphor/regular/function" href="#readcstring">
 
-The `NUL`-terminated bytes at `p`, copied into a new string by `@nish.ffi.str`, the scan-and-copy a `string` result of a `declare function` uses, after a `NULL` test that panics with `ffi-null`.
+Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
 
 </scalar-card>
 
 <scalar-card title="read​Struct" icon="phosphor/regular/function" href="#readstruct">
 
-A copy of the C struct at `p` in a new instance of the `declare class` the call's context names (`const lc: Lconv = readStruct(localeconv())`), so C may free or overwrite its struct straight after.
+Unsafe: copies the C struct at `p`, which must be live and one the class describes.
 
 </scalar-card>
 
 <scalar-card title="unchecked​Get" icon="phosphor/regular/function" href="#uncheckedget">
 
-`xs[i]` with no bounds check: the same GEP and load, with no `len` load, no compare and no branch to the bounds panic.
+Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to but not including `xs.length`.
 
 </scalar-card>
 
 <scalar-card title="unchecked​Set" icon="phosphor/regular/function" href="#uncheckedset">
 
-`xs[i] = v` with no bounds check; a statement.
+Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up to but not including `xs.length`.
 
 </scalar-card>
 
@@ -79,6 +87,12 @@ A copy of the C struct at `p` in a new instance of the `declare class` the call'
 
 </scalar-card>
 
+<scalar-card title="write​CBytes" icon="phosphor/regular/function" href="#writecbytes">
+
+Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the program may write.
+
+</scalar-card>
+
 </scalar-grid>
 
 <scalar-callout type="info">
@@ -91,11 +105,12 @@ for each name imported and an `unsafe call` line for each site.
 
 </scalar-callout>
 
-The global spelling is refused (NL2456): the eight are called only through an
+The global spelling is refused (NL2456): the ten are called only through an
 import of `nish:unsafe`. An index outside `[0, xs.length)` is undefined
 behaviour, which is the whole of the trade. There is no flag that turns the
 checks off: `--unchecked-indexing` and `--wrapping` are gone, and the CLI
-refuses each with exit 2. `readCString`, `readStruct` and `cErrno` have no Node form,
+refuses each with exit 2. `readCString`, `readStruct`, `readCBytes`,
+`writeCBytes` and `cErrno` have no Node form,
 because their `CPtr` or errno comes only from a `declare function`, which Node
 cannot call.
 
@@ -115,8 +130,9 @@ In the scope, every module of the package by default,
 the import has already said that an index out of range is the author's to
 rule out. `readCString` and `readStruct` are not: each tests its pointer and
 panics with `ffi-null` on `NULL`, a site no proof removes, so the scope
-refuses them. The wrapping three are not sites at all: they are defined for
-every pair.
+refuses them. `readCBytes` is an `array-length` site, which a literal count
+or a guard on it discharges, and `writeCBytes` is no site. The wrapping
+three are not sites at all: they are defined for every pair.
 
 </scalar-detail>
 
@@ -142,7 +158,40 @@ The saved errno; 0 before any foreign call, and 0 after one that
 
 </scalar-field>
 
+### readCBytes
+
+Unsafe: copies the `n` bytes at `p`, which must all be live.
+
+The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite
+its buffer straight after. It reads and allocates, and is native only.
+
+```ts
+const readCBytes: (p: CPtr, n: i32) => u8[]
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+A pointer from a `declare function`. Undefined behaviour unless
+  it points at `n` readable bytes; `NULL` is allowed where `n` is 0.
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+The number of bytes. A negative count panics with
+  `array-length`, unless a guard proves it is not.
+
+</scalar-field>
+
+<scalar-field name="returns" type="u8[]">
+
+A copy of the bytes; C keeps its buffer.
+
+</scalar-field>
+
 ### readCString
+
+Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
 
 The `NUL`-terminated bytes at `p`, copied into a new string by
 `@nish.ffi.str`, the scan-and-copy a `string` result of a
@@ -168,6 +217,9 @@ A copy of the bytes before the `NUL`; C keeps its buffer.
 
 ### readStruct
 
+Unsafe: copies the C struct at `p`, which must be live and one the class
+describes.
+
 A copy of the C struct at `p` in a new instance of the `declare class` the
 call's context names (`const lc: Lconv = readStruct(localeconv())`), so C
 may free or overwrite its struct straight after. It reads and allocates,
@@ -192,6 +244,9 @@ A copy of the struct; C keeps its own.
 
 ### uncheckedGet
 
+Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+but not including `xs.length`.
+
 `xs[i]` with no bounds check: the same GEP and load, with no `len` load,
 no compare and no branch to the bounds panic. A call moves no length, so
 an index proven before it stays proven after; it records no passed check
@@ -206,7 +261,7 @@ const uncheckedGet: <T extends number>(
 
 <scalar-field name="xs" type="readonly T[]" required>
 
-An array of numbers: `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+An array of numbers: `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
   `f32` or `f64` elements (NL2455 otherwise). A `readonly` array may be
   read.
 
@@ -226,6 +281,9 @@ The element at `i`.
 </scalar-field>
 
 ### uncheckedSet
+
+Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+to but not including `xs.length`.
 
 `xs[i] = v` with no bounds check; a statement. It is a write of `xs` for
 every rule that asks, the parallel-body rule included.
@@ -339,5 +397,30 @@ The same type as `a`.
 <scalar-field name="returns" type="T">
 
 The difference, wrapped to the operands' width.
+
+</scalar-field>
+
+### writeCBytes
+
+Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+program may write.
+
+Every byte of `src`, copied to `p`. It allocates nothing, never panics,
+and is native only.
+
+```ts
+const writeCBytes: (p: CPtr, src: readonly u8[]) => void
+```
+
+<scalar-field name="p" type="CPtr" required>
+
+A pointer from a `declare function`. Undefined behaviour unless
+  it points at `src.length` writable bytes.
+
+</scalar-field>
+
+<scalar-field name="src" type="readonly u8[]" required>
+
+The bytes to write, which the call only reads.
 
 </scalar-field>

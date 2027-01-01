@@ -34,7 +34,7 @@
 // Timed in alternating rounds, reported as the minimum of REPS, so a machine
 // drifting under the run lands on both.
 
-const text = (bytes: number): string => {
+const text = (bytes: i32): string => {
   const parts: string[] = []
   let n = 0
   while (n < bytes) {
@@ -46,7 +46,7 @@ const text = (bytes: number): string => {
   return parts.join("").substring(0, bytes)
 }
 
-const clampedScan = (s: string, rounds: number): number => {
+const clampedScan = (s: string, rounds: i32): i32 => {
   let total = 0
   for (let r = 0; r < rounds; r++) {
     let at = 0
@@ -61,7 +61,7 @@ const clampedScan = (s: string, rounds: number): number => {
   return total
 }
 
-const provenScan = (s: string, rounds: number): number => {
+const provenScan = (s: string, rounds: i32): i32 => {
   let total = 0
   for (let r = 0; r < rounds; r++) {
     let at = 0
@@ -76,7 +76,7 @@ const provenScan = (s: string, rounds: number): number => {
   return total
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const BYTES = 40960 // 2,560 slices a round, and a multiple of 16
   const ROUNDS = 400
   const REPS = 15

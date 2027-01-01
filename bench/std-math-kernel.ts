@@ -46,8 +46,8 @@ export const main = (): i32 => {
       sum += expF64(x * 0.5) + logF64(x * x + 1)
       sum += powF64(x * x + 0.5, x * 0.1) + fmodF64(big, x)
     }
-    for (let i: i32 = 0; i < texts.length; i++) {
-      sum += numberExact(texts[i]) * 1e-12 + parseFloatExact(texts[i]) * 1e-12
+    for (const text of texts) {
+      sum += numberExact(text) * 1e-12 + parseFloatExact(text) * 1e-12
     }
   }
   console.log(`${sum}`)

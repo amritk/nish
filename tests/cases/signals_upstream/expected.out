@@ -1,0 +1,24 @@
+PASS  cleanup order on outer re-run: the first run
+PASS  cleanup order on outer re-run: inner before outer, before new run
+PASS  an inner-only re-run
+PASS  cleanup order is correct on outer re-run after a prior inner-only re-run
+PASS  cleanup order on dispose: inner before outer
+PASS  sibling cleanup order on outer re-run: reverse creation (LIFO)
+PASS  and the old three are gone
+PASS  sibling cleanup order on dispose: reverse creation (LIFO)
+PASS  three-level nested cleanup on dispose: deepest first (depth-first reverse)
+PASS  outer effect keeps responding to its own dep: an inner re-run leaves the outer
+PASS  outer effect keeps responding to its own dep after inner re-runs
+PASS  scope dispose runs child effect cleanup
+PASS  and the child never runs again
+PASS  scope dispose: sibling effects clean up in reverse creation (LIFO)
+PASS  scope dispose: nested effect cleanup runs depth-first reverse
+PASS  scope as intermediate parent: the first run
+PASS  scope as intermediate parent: cleanup order respects nesting
+PASS  should trigger updates for dependent computed signals: before
+PASS  should trigger updates for dependent computed signals
+PASS  should trigger updates for the second source signal: before
+PASS  should trigger updates for the second source signal
+PASS  should trigger effect once: the first run
+PASS  should trigger effect once
+signals_upstream: 23 passed, 0 failed, 0 skipped

@@ -1,0 +1,1 @@
+Argument 3 of `sscanf` is `string`, and `sscanf` writes through every argument after its format: pass a `CPtr` to memory C may write

@@ -1,6 +1,6 @@
 // The director of `nish break`, with no host: it hands the player from the
-// intro (`break-intro.ts`), where the help falls apart into the title, to the
-// title card (`break-menu.ts`) and between it and the game (`break-game.ts`),
+// intro (`intro.ts`), where the balls carve a wall down to the title, to the
+// title card (`menu.ts`) and between it and the game (`game.ts`),
 // applies the function keys F3 to F9 from any scene, says what they changed in
 // a toast, and steps auto resolution down when the frames come too slowly.
 //
@@ -32,9 +32,9 @@
 //
 // Each frame the host sizes the framebuffer (`sizeBreakFramebuffer`, from the
 // room it has), reports how fast the frames are going (`adaptBreakResolution`,
-// with its clock's time) and draws (`drawBreakDirector`). The seed and the help
-// the intro breaks apart are the host's too, so a host with a fixed seed and
-// scripted keys draws the same frames every run.
+// with its clock's time) and draws (`drawBreakDirector`). The seed is the
+// host's too, so a host with a fixed one and scripted keys draws the same
+// frames every run.
 //
 // Auto resolution starts at the most the room holds, up to 1080 lines, and
 // steps down a choice when the frame rate has been under 60 for
@@ -190,15 +190,14 @@ export class BreakDirector {
    *
    * @param seed The seed of every scene's randomness; games after the first add their count to it.
    * @param settings The settings to start from, which the host loaded.
-   * @param help The help text the intro breaks apart, with its colours.
    * @param terminal Whether the host opens a terminal, which the frame rate and graphics settings are for.
    */
-  constructor(seed: i64, settings: BreakSettings, help: string, terminal: boolean) {
+  constructor(seed: i64, settings: BreakSettings, terminal: boolean) {
     this.terminal = terminal
     this.settings = settings
     this.keptSound = settings.sound
     this.seed = seed
-    this.intro = newBreakIntro(help, seed)
+    this.intro = newBreakIntro(seed)
     this.scene = SCENE_INTRO
     this.menu = newBreakMenuWith(1, seed, settings)
     this.menu.terminal = terminal

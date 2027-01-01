@@ -1,0 +1,7 @@
+{
+  "$defs": {
+    "Amount": { "type": "number", "description": "No class holds this one, so nothing imports `JsonNumber`." },
+    "JsonNumberLine": { "type": "object", "properties": { "label": { "type": "string" } } },
+    "Page": { "type": "object", "properties": { "line": { "$ref": "#/$defs/JsonNumberLine" } } }
+  }
+}

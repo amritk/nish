@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "NumericBounds",
+  "description": "A bound inside its type's range is a constraint; the range's own end is not.",
+  "required": ["port", "huge", "tenth"],
+  "properties": {
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "count": {"type": "integer", "minimum": 0, "maximum": 10},
+    "low": {"type": "integer", "minimum": 5},
+    "strict": {"type": "integer", "exclusiveMinimum": 0, "exclusiveMaximum": 100},
+    "fraction": {"type": "integer", "minimum": 0.5, "maximum": 9.5},
+    "even": {"type": "integer", "multipleOf": 2},
+    "steps": {"type": "integer", "multipleOf": 1.5},
+    "any": {"type": "integer", "multipleOf": 0.5},
+    "ratio": {"type": "number", "minimum": 0, "maximum": 1},
+    "open": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 0.5, "default": 0.25},
+    "half": {"type": "number", "multipleOf": 0.5},
+    "far": {"type": "number", "minimum": -1e+300},
+    "tenth": {"type": "number", "minimum": 0.1},
+    "cents": {"type": "number", "multipleOf": 0.01},
+    "wide": {"type": "number", "maximum": 0.1234567890123456789012345},
+    "huge": {"type": "number", "minimum": 1e400},
+    "both": {"type": "integer", "minimum": 2, "exclusiveMinimum": 2, "maximum": 9, "exclusiveMaximum": 12}
+  }
+}

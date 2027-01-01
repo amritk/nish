@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/B",
+      "x-nish": {
+        "coerce": true
+      }
+    }
+  },
+  "required": [
+    "a"
+  ],
+  "$defs": {
+    "B": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "n"
+      ]
+    }
+  }
+}

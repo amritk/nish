@@ -1,0 +1,1 @@
+{"file":"tests/link/ffi_address_local/main.ts","line":6,"column":15,"endLine":6,"endColumn":23,"severity":"error","code":"NL2942","doc":"docs/reference/diagnostics/nl2xxx.md#nl2942","message":"`CAddress` is only the whole type of a `declare const`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a `CPtr`"}

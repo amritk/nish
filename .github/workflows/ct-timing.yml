@@ -19,10 +19,18 @@
 # machine's noise, measured in this job. The A/A pass never changes the exit
 # code; a crossing in it is filed like a single crossing, and a function that
 # crosses in both passes is named as such. A dispatch with `aa_runs` set (a
-# whole number, at most 50) runs only the A/A test that many times on each
+# whole number, at most 10) runs only the A/A test that many times on each
 # runner instead (tests/ct-timing.js --null), to measure the rate more closely:
 # run 39733213208 (10 runs) found 0 of 540 function-runs above 4.5 on either
 # runner.
+#
+# A dispatch with `p256_runs` set (a whole number, at most 10) is how a P-256
+# reading that follows the CPU is looked into (CT-24 in docs/security/
+# ct-verification.md): on each runner it times the P-256 fixture that many
+# times against each fixed class (`--fixed-class`), zeros and then the
+# half-weight word, on the same seed, each with its A/A pass. A function that
+# differs is what such a run is for, so it fails only when the harness could
+# not measure, and it files nothing: read its summary.
 #
 # It is not a check on pull requests and must not become one. Timing on a
 # shared runner is noisy, so a finding goes to one open issue labelled
@@ -39,7 +47,11 @@ on:
   workflow_dispatch:
     inputs:
       aa_runs:
-        description: "A/A runs (0 to 50) instead of the timing run (tests/ct-timing.js --null): the runners' false-positive rate"
+        description: "A/A runs (0 to 10) instead of the timing run (tests/ct-timing.js --null): the runners' false-positive rate"
+        type: number
+        default: 0
+      p256_runs:
+        description: "P-256 runs (0 to 10) against each fixed class instead of the timing run: whether a P-256 reading repeats on this CPU"
         type: number
         default: 0
 
@@ -60,8 +72,11 @@ jobs:
   timing:
     name: timing (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # A timing run, with its A/A pass, takes about three minutes on either
-    # runner; an `aa_runs` A/A run about a minute and a half, so 50 fit.
+    # The timing step, A/A pass included, took 8 to 16 minutes in the weekly runs
+    # of 2026-11-16 to 2026-12-21. Timed once on one machine against that step's
+    # 672 s, an A/A run (--null) took 391 s and a P-256 run 81 s: at that share of
+    # 16 minutes, `aa_runs` 10 is about 93 minutes and `p256_runs` 10, which is 20
+    # harness runs, about 39.
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -126,18 +141,27 @@ jobs:
         env:
           MATRIX_OS: ${{ matrix.os }}
           AA_RUNS: ${{ inputs.aa_runs || 0 }}
+          P256_RUNS: ${{ inputs.p256_runs || 0 }}
         run: |
           mkdir -p build/ct-timing-report
           : > build/ct-timing-report/table.md
-          # A value that is not a whole number up to 50 is refused, not read as 0.
-          case "$AA_RUNS" in
-            '' | *[!0-9]*) bad=1 ;;
-            *) [ "$AA_RUNS" -le 50 ] && bad=0 || bad=1 ;;
-          esac
-          if [ "$bad" = 1 ]; then
-            echo "aa_runs must be a whole number from 0 to 50, not '$AA_RUNS'" | tee build/ct-timing-report/stderr.txt
+          refuse() {
+            echo "$1" | tee build/ct-timing-report/stderr.txt
             echo 2 > build/ct-timing-report/code
             exit 2
+          }
+          # A value that is not a whole number up to the bound is refused, not read as 0.
+          whole() {
+            case "$2" in
+              '' | *[!0-9]*) ;;
+              *) [ "$2" -le "$3" ] && return 0 ;;
+            esac
+            refuse "$1 must be a whole number from 0 to $3, not '$2'"
+          }
+          whole aa_runs "$AA_RUNS" 10
+          whole p256_runs "$P256_RUNS" 10
+          if [ "$AA_RUNS" -gt 0 ] && [ "$P256_RUNS" -gt 0 ]; then
+            refuse "aa_runs and p256_runs each replace the timing run: set one"
           fi
           set +e
           if [ "$AA_RUNS" -gt 0 ]; then
@@ -148,6 +172,16 @@ jobs:
               node tests/ct-timing.js --null >> build/ct-timing-report/table.md 2>> build/ct-timing-report/stderr.txt
               run=$?
               [ "$run" -gt "$code" ] && code=$run
+            done
+          elif [ "$P256_RUNS" -gt 0 ]; then
+            # Exit 1, a function that differs, is a reading here and not a failure; the worst other code is kept.
+            code=0
+            for seed in $(seq "$P256_RUNS"); do
+              for class in zero half; do
+                node tests/ct-timing.js --fixed-class "$class" --seed "$seed" ct_asm_p256 >> build/ct-timing-report/table.md 2>> build/ct-timing-report/stderr.txt
+                run=$?
+                [ "$run" -gt 1 ] && [ "$run" -gt "$code" ] && code=$run
+              done
             done
           else
             node tests/ct-timing.js > build/ct-timing-report/table.md 2> build/ct-timing-report/stderr.txt
@@ -176,7 +210,8 @@ jobs:
   report:
     name: report
     needs: timing
-    if: always() && needs.timing.result != 'cancelled'
+    # A `p256_runs` run files nothing, whatever it found: its summary is the result.
+    if: always() && needs.timing.result != 'cancelled' && !(inputs.p256_runs > 0)
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- bench/json-views in a browser, served from a built bundle (bundle.mjs).
+     ?cases=orders,openapi&sizes=10,1000,10000&rounds=7&target=60 picks the
+     run; the OpenAPI documents are fetched from docs/. browser.mjs serves both
+     and drives the page in Chromium, reading window.result. -->
+<meta charset="utf-8" />
+<title>json-views</title>
+<pre id="out">running…</pre>
+<script type="module">
+  import { makeCases, runAll } from "./harness.mjs"
+
+  const out = document.getElementById("out")
+  const q = new URLSearchParams(location.search)
+  const which = (q.get("cases") ?? "orders,openapi").split(",")
+  const piece = async (name, sideFile, wasmOf) => {
+    const sidecode = []
+    for (let k = 0; k < 6; k++) sidecode.push(await import(`./${sideFile}-${k}.mjs`))
+    const modules = {}
+    for (const mode of ["strict", "coerce"]) modules[mode] = await WebAssembly.compileStreaming(fetch(`./${wasmOf(mode)}`))
+    const { loadSync } = await import(`./${name}.mjs`)
+    return { sidecode, modules, loadSync }
+  }
+  try {
+    const orders = which.includes("orders") ? await piece("orders", "side", (m) => `${m}.wasm`) : null
+    const openapi = which.includes("openapi") ? await piece("openapi", "openapi-side", (m) => `openapi-${m}.wasm`) : null
+    if (openapi !== null) {
+      openapi.docs = []
+      for (const name of ["digitalocean", "cloudflare"]) {
+        const got = await fetch(`./docs/${name}.json`)
+        if (!got.ok) throw new Error(`docs/${name}.json: HTTP ${got.status}`)
+        openapi.docs.push({ name, bytes: new Uint8Array(await got.arrayBuffer()) })
+      }
+    }
+    out.textContent = ""
+    const rows = await runAll({
+      cases: makeCases({ which, sizes: (q.get("sizes") ?? "10,1000,10000").split(",").map(Number), orders, openapi }),
+      now: () => performance.now(),
+      rounds: Number(q.get("rounds") ?? "7"),
+      targetMs: Number(q.get("target") ?? "60"),
+      log: (line) => (out.textContent += `${line}\n`),
+    })
+    window.result = { env: { where: "browser", ua: navigator.userAgent, cores: navigator.hardwareConcurrency }, rows }
+  } catch (e) {
+    out.textContent += `\n${e.stack ?? e}`
+    window.result = { error: String(e.stack ?? e) }
+  }
+</script>

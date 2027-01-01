@@ -1,0 +1,20 @@
+PASS  fill stretches it across
+PASS  and down
+PASS  contain shows its whole width
+PASS  and leaves the background above and below
+PASS  cover cuts its two ends off
+PASS  and fills the height
+PASS  cover stays inside the padding
+PASS  on each side
+PASS  and inside the border
+PASS  a scale rounds it to whole pixels
+PASS  down too
+PASS  an image alone is drawn
+PASS  its damage is one rectangle
+PASS  from its left edge
+PASS  to its right one
+PASS  a cover is cut at whole pixels
+PASS  top and bottom
+PASS  a contain ends on whole pixels
+PASS  down too
+ui_paint_image: 19 passed, 0 failed, 0 skipped

@@ -84,8 +84,8 @@ node out/entry.ts
 Node 22.18 or newer runs it, the floor the `nish` package supports, and Node has to find the `nish` package from
 `out/`. Your modules keep their paths, each standard-library module the
 program imports is written under `out/nish/`, and every `nish:` import,
-`nish:secret` included, becomes `nish/runtime` (`nish:async` becomes
-`nish/runtime/async.mjs`). Its `wipe` zero-fills the array under
+`nish:secret` and `nish:string` included, becomes `nish/runtime` (`nish:async` becomes
+`nish/runtime/async.mjs`). The `wipe` of `nish:secret` zero-fills the array under
 Node but cannot erase a copy the engine made, so a key that must be erased
 stays in the native build ([the record](../../security/secret.md), SECRET-6).
 
@@ -107,9 +107,13 @@ instance reaches and whose body copies or zero-fills an element, NL4014,
 though `new Array<T>(0)` and a pushed literal such as `"seen"` are no such
 choice; a
 module that imports `nish:region`, whose regions the TypeScript runtime does
-not answer yet, NL4015; an `await` of `readable` or `writable` from
-`nish:async`, NL4017; and a call of `readableWithin`, `writableWithin`,
-`taskId`, `cancel`, `cancelled` or `cancelAfter`, NL4018).
+not answer yet, NL4015).
+
+Two more are about `nish:async`: an `await` of `readable` or `writable`
+(NL4017), and anything that cancels a task (NL4018). The second is a call of
+`readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled`,
+`cancelAfter` or `raceAll`, an import of `WaitOutcome`, or an `awaitAll` whose every call
+answers a `Result`, which cancels the others when one fails.
 
 An `async` program is written as the async/await it already is and runs on
 Node's own, so its tasks resume in Node's order: see

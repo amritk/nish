@@ -1,0 +1,1 @@
+Class `Node` is also declared in tests/wordings/nl3_residual/util.ts, and both modules' paths qualify it to one symbol, `nl3_residual_util$.Node`, so rename one of the modules or one of the two; two classes or interfaces may not share one symbol, because a struct type is identified by its symbol

@@ -54,8 +54,8 @@ export const main = (): i32 => {
     v[(r * 7) % N] = v[(r * 7) % N] + 0.5
     mulAv(v, av)
     let total: f64 = 0
-    for (let i: i32 = 0; i < toI32(av.length); i++) {
-      total = total + av[i]
+    for (const x of av) {
+      total = total + x
     }
     checksum = (checksum * 31 + toI64(total * 1000)) % 1000003
   }

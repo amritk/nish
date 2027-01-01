@@ -1,0 +1,1 @@
+schema: refused/unique-items-exact.json: #/properties/a/uniqueItems: `uniqueItems` on `JsonNumber[]` has no typed-JSON form: its elements are not compared

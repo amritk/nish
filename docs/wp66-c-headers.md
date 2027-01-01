@@ -51,7 +51,7 @@ library the language cannot yet reach.
 | `errno` | `cErrno()` from `nish:unsafe` | WP27 S5 |
 | `void *buf, size_t n` | `u8[]` or `readonly u8[]` followed immediately by one `u64` | WP53 B1 |
 | a resource with a close function | a handle class with one `CPtr` field, opened with `using` | WP53 H1 |
-| a function pointer | refused | WP27 "Not planned" |
+| a function pointer | a parameter takes a top-level function named at the call (S6) | bound from a header since WP99 S25 |
 | `...` | refused | WP27 "Not planned" |
 | `char **` | refused | WP27 "Not planned" |
 
@@ -299,7 +299,8 @@ declare function sqlite3_open(filename: string, ppDb: OutPtr): i32
 
 A complete struct becomes a `declare class` with the same field names, in
 order. A function-pointer field becomes `CPtr | null`. A struct that cannot
-be one (a bitfield, a union, a fixed-size array field until S4) is left out.
+be one (a fixed-size array field until S4; a bitfield or a union until WP99 S6)
+is left out.
 Each function that names it is reported as using the struct by pointer, and
 is bound with `CPtr`.
 
@@ -319,8 +320,7 @@ the order of the header:
 
 ```ts
 /* Not bound:
- *   inflateBack: parameter `in` is a function pointer (WP66 S6)
- *   gzprintf: variadic
+ *   gzvprintf: a `va_list` parameter
  *   deflateInit: a function-like macro; bind deflateInit_ and pass ZLIB_VERSION
  */
 ```
@@ -397,7 +397,7 @@ in the repository or the guide uses it. That is D5.
 A fixed-length array field in a `declare class` (the spelling is S4's to
 choose), read and written by index and laid out inline as C lays out
 `unsigned h[5]`. That unlocks `SHA_CTX`,
-`struct dirent`'s `d_name` and §4.2's other refusals. A union stays refused.
+`struct dirent`'s `d_name` and §4.2's other refusals. A union stayed refused until WP99 S6.
 
 ### S5: buffers paired by name, with any count width
 
@@ -500,9 +500,10 @@ building it:
 
 The refusals are NL2877 (an arrow), NL2878 (an arrow that captures), NL2879
 (a method), NL2880 (a generic function or one taking a function parameter),
-NL2881 (a reference held in a variable or computed) and NL2882 (a nullable
-callback parameter, or one whose function type names a type C does not
-pass), each provoked by a `tests/link/c_callback_reject_*` case. The entry
+NL2881 (a reference held in a variable or computed), NL2882 (a callback
+parameter whose function type names a type C does not pass) and, since WP99
+S25 lets a parameter be declared `| null`, NL2941 (`null` where it is not),
+each provoked by a `tests/link/c_callback_reject_*` case. The entry
 does no arena work: the callback runs in the arena of the call that passed
 it, which rule 1 and rule 2 make the arena of a live frame on this thread.
 
@@ -532,8 +533,9 @@ mechanism. Whether to read `pkg-config` is part of D6.
 
 ### Not planned here
 
-Variadic functions (8 in `sqlite3.h`, 1 in `zlib.h`), function-like macros,
-unions, bitfields, `long double`, C++ headers, a compile-time `import`,
+Variadic functions (8 in `sqlite3.h`, 1 in `zlib.h`; built since, by WP99 S7),
+function-like macros, unions and bitfields (built since, by WP99 S6), `long double`, C++ headers, a
+compile-time `import`,
 and a callback C may keep after the registering call returns (S6's rule 2).
 
 ## 9. Decisions for the owner
@@ -638,7 +640,7 @@ What moved, and what did not:
 - `openssl/sha.h`: `SHA_CTX` and `SHA256_CTX` are classes with array
   fields, so `SHA1_Init`, `SHA224_Init` and `SHA256_Init` are exact; the
   rest still take a `const void *` or `unsigned char *` as `CPtr`.
-  `SHA512_CTX` holds an unnamed union, which stays refused.
+  `SHA512_CTX` holds an unnamed union, which was refused until WP99 S6.
 - `png.h`: `png_unknown_chunk_t` gained its class; `png_image`'s array is
   of plain `char`, signed on this target, which has no Nish type. libpng's
   handles come through `T **` too, so no function moved.

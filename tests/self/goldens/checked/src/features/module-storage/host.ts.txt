@@ -321,7 +321,7 @@ function SCALAR_NAMES(): StringSet -> @SCALAR_NAMES
   local +0:9 names: StringSet (const)
   callee +0:17 new StringSet -> @StringSet.constructor
   local +1:14 name: string (const)
-  callee +16:5 StringSet.add -> @StringSet.add
+  callee +18:5 StringSet.add -> @StringSet.add
 function refusalAt(name: string, message: string, node: Node): HostRefusal -> @refusalAt
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=32
   escaping: message name

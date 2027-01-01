@@ -1,0 +1,1 @@
+schema: refused/max-contains.json: #/properties/a/maxContains: `maxContains` has no typed-JSON form

@@ -35,8 +35,8 @@ const CHUNK: i32 = 64
 
 const sumOne = (xs: f64[]): f64 => {
   let acc: f64 = 0
-  for (let i: i32 = 0; i < xs.length; i++) {
-    acc = acc + xs[i]
+  for (const x of xs) {
+    acc = acc + x
   }
   return acc
 }
@@ -81,8 +81,8 @@ const sumF64x2 = (xs: f64[]): f64 => {
 
 const sumOneF32 = (xs: f32[]): f32 => {
   let acc: f32 = 0
-  for (let i: i32 = 0; i < xs.length; i++) {
-    acc = acc + xs[i]
+  for (const x of xs) {
+    acc = acc + x
   }
   return acc
 }

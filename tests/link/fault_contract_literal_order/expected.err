@@ -1,1 +1,1 @@
-main.ts:9:3: error: `checkOrder` refuses this argument: Pool: n is two
+pool.ts:3:8: error: `n++` is a statement, not a value: read `n` into a `const`, write `n++` on the next line, and use the `const` here and for each read before it

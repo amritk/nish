@@ -37,7 +37,10 @@
 // the open-world answer: a new output mode is open until it is added here with
 // the reason it is closed.
 
+import { C_ABI_SYSV, C_ABI_WASM32, cAbiOf } from "../codegen/c-abi"
+import { resolveTarget } from "../codegen/target"
 import { Options } from "../driver/options"
+import { charSignOf } from "../tools/c-import/model"
 import { CheckedProgram } from "./program"
 
 /**
@@ -62,11 +65,23 @@ export class BuildMode {
    * keeps the declared layout in such a build, for every class.
    */
   layoutsShared: boolean
+  /** `cAbiOfBuild` of the build. */
+  cAbi: i32
+  /** `charSignOf` the build's target, or empty on a host with no triple. */
+  charSign: string
 
-  constructor(closedWorld: boolean, everySymbolPublic: boolean, layoutsShared: boolean) {
+  constructor(
+    closedWorld: boolean,
+    everySymbolPublic: boolean,
+    layoutsShared: boolean,
+    charSign: string,
+    cAbi: i32
+  ) {
     this.closedWorld = closedWorld
     this.everySymbolPublic = everySymbolPublic
     this.layoutsShared = layoutsShared
+    this.charSign = charSign
+    this.cAbi = cAbi
   }
 }
 
@@ -99,11 +114,45 @@ export const buildsWasmModule = (opts: Options): boolean => isWasmBuild(opts) ||
  * Whether the build makes a module a page instantiates (WP50 §3): a
  * freestanding wasm build, or an `--emit-dts` compile whose IR
  * `scripts/build.sh --profile wasm-host` links. Only there may a program
- * import a host module, and only there is `declare function` refused, since
- * a C library on wasm stays a `--profile wasi` program.
+ * import a host module. Its C is linked in from the sources `--emit-link`
+ * names, so a `declare function` of any other module is C's, as natively.
  */
 export const buildsPageModule = (opts: Options): boolean =>
   isFreestandingWasmBuild(opts) || (opts.emitDts.length > 0 && !isWasmBuild(opts))
+
+/**
+ * Whether a build that does not link itself leaves its `nish.link` to a page's
+ * link. An `--emit-dts` compile beside a native sidecar (`--emit-header`,
+ * `--emit-napi`, `--emit-napi-async`) is a native library that is typed for
+ * Node, so its libraries stay native ones, unless `--emit-link` asks for the
+ * page's file.
+ */
+export const linksPageModule = (opts: Options): boolean =>
+  buildsPageModule(opts) &&
+  (isFreestandingWasmBuild(opts) ||
+    opts.emitLink.length > 0 ||
+    (opts.emitHeader.length === 0 && opts.emitNapi.length === 0 && opts.emitNapiAsync.length === 0))
+
+/**
+ * Whether the C the build calls is compiled for wasm32, which decides how a
+ * struct crosses by value, who extends a narrow integer and how a plain `char`
+ * is signed. `buildsWasmModule` asks about the program's own memory; this asks
+ * which C answers a `declare function`. The two differ for an `--emit-dts`
+ * compile whose IR a native link takes: one beside a native sidecar, which
+ * `--lib` always is, or one that `--link` links here.
+ */
+export const callsWasmC = (opts: Options): boolean =>
+  isWasmBuild(opts) || (linksPageModule(opts) && opts.link.length === 0)
+
+/** The convention a build calls C with, one of `src/codegen/c-abi.ts`'s. */
+export const cAbiOfBuild = (opts: Options): i32 => {
+  if (callsWasmC(opts)) {
+    return C_ABI_WASM32
+  }
+  // A host with no triple of its own (a BSD) is an x86-64 System V one.
+  const target = resolveTarget(opts.target.length === 0 ? "host" : opts.target)
+  return target === null ? C_ABI_SYSV : cAbiOf(target.triple)
+}
 
 /**
  * Whether the build describes its exports to a host, which then calls them by
@@ -129,6 +178,15 @@ const declaresForeign = (programs: CheckedProgram[]): boolean => {
   return false
 }
 
+/** How C reads a plain `char` on the build's target, which is the host when none is named. */
+const charSignOfBuild = (opts: Options): string => {
+  if (callsWasmC(opts)) {
+    return charSignOf("wasm32-wasi")
+  }
+  const target = resolveTarget(opts.target.length > 0 ? opts.target : "host")
+  return target === null ? "" : charSignOf(target.triple)
+}
+
 /** The build `opts` describes, for a program made of `programs`. */
 export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMode => {
   const sidecar =
@@ -139,7 +197,8 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
   const foreign = declaresForeign(programs)
   const wasm = isWasmBuild(opts)
   const closed = opts.link.length > 0 && !wasm && !sidecar && !foreign
-  return new BuildMode(closed, !opts.strictExports, sidecar || foreign || wasm)
+  const shared = sidecar || foreign || wasm
+  return new BuildMode(closed, !opts.strictExports, shared, charSignOfBuild(opts), cAbiOfBuild(opts))
 }
 
 /**

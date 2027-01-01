@@ -36,8 +36,8 @@ a length that is a multiple of four, padding only as the last one or two
 characters, and zero pad bits. The URL one (`base64url*`) writes no padding,
 as the specifications that use it (JWS, JWK) state, and reads only canonical
 unpadded text: no `=` anywhere, no length of 1 modulo 4, and zero pad bits.
-Every decoder returns null (or -1, for `base64StdPadDecodedLength`) where it
-refuses.
+Every decoder returns null (or -1, for `base64StdPadDecodedLength` and
+`base64StdPadDecodeRange`) where it refuses.
 
 nish/base64 is an encoder only, with the standard alphabet and padding. Its
 functions are declared after a second module line, as reference functions,
@@ -61,12 +61,14 @@ has such a mode, so the exceptions those sections allow are unused.
 
 base64StdPadDecode and base64urlDecode on text holding a character above
 U+007F: a property's string alphabet holds only printable ASCII, tab, LF and
-CR in vector 0.7.0. base64StdPadDecodedLength reads bytes, so it alone is
-given a byte at or above 0x80, built with `fill`.
+CR in vector 0.7.0. base64StdPadDecodedLength and base64StdPadDecodeRange read
+bytes, so they alone are given a byte at or above 0x80, built with `fill`.
 
 An output buffer too short for the encoding: RFC 4648 says nothing of
 buffers, and the interface gives every base64StdPadEncodeInto and
-base64EncodeInto call room for the whole encoding.
+base64EncodeInto call room for the whole encoding. base64StdPadEncodeRange and
+base64StdPadDecodeRange answer -1 there, so the interface declares their
+buffers as plain arrays and the properties read what was written.
 
 # Interface
 
@@ -78,6 +80,8 @@ export const base64StdPadEncode = (data: u8[]): string
 export const base64StdPadEncodeInto = (data: u8[] /* window */, out: u8[] /* out 2 * data.length + 4 */): u8[]
 export const base64StdPadDecodedLength = (text: u8[] /* window */): i32
 export const base64StdPadDecode = (text: string): u8[] | null
+export const base64StdPadEncodeRange = (data: u8[], start: i32, length: i32, out: u8[], at: i32): i32
+export const base64StdPadDecodeRange = (text: u8[], start: i32, length: i32, out: u8[], at: i32): i32
 // module: nish/base64
 export const base64EncodedLength = (n: i32): i32
 export const base64EncodeInto = (src: u8[] /* window */, dst: u8[] /* out 2 * src.length + 4 */): u8[]
@@ -135,18 +139,21 @@ forall (
   a: string /* 0..16 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */,
   x: string /* 1..1 " \t\n\r!\"#$%&'()*,-.:;<>?@[\\]^_`{|}~" */,
   z: string /* 0..16 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */,
-) => base64StdPadDecode(a + (x + z)) === null && base64StdPadDecodedLength(utf8(a + (x + z))) === -1
+) => base64StdPadDecode(a + (x + z)) === null && base64StdPadDecodedLength(utf8(a + (x + z))) === -1 && base64StdPadDecodeRange(utf8(a + (x + z)), 0, (a + (x + z)).length, fill(0, 64), 0) === -1
 where (a + (x + z)).length % 4 === 0
 ~~~
 
 ~~~ ts-property
-// P-STD-HIGH-BYTE covers R-REJECT — a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength
+// P-STD-HIGH-BYTE covers R-REJECT — a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength and base64StdPadDecodeRange
 // samples: 128
 forall (
   a: string /* 0..16 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */,
   x: i32 /* 128..255 */,
   z: string /* 0..16 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */,
-) => base64StdPadDecodedLength(utf8(a).concat(fill(x, 1)).concat(utf8(z))) === -1
+) => {
+  const t = utf8(a).concat(fill(x, 1)).concat(utf8(z));
+  return base64StdPadDecodedLength(t) === -1 && base64StdPadDecodeRange(t, 0, t.length, fill(0, 64), 0) === -1;
+}
 where (a.length + z.length + 1) % 4 === 0
 ~~~
 
@@ -182,7 +189,8 @@ forall (
   const p = (3 - b.length % 3) % 3;
   const t = unwrap(ascii(utf8(e).slice(0, e.length - p - 1))) + (c + unwrap(ascii(utf8(e).slice(e.length - p, e.length))));
   const d = base64StdPadDecode(t);
-  return (d === null && base64StdPadDecodedLength(utf8(t)) === -1) || (base64StdPadEncode(unwrap(d)) === t && base64StdPadDecodedLength(utf8(t)) === unwrap(d).length);
+  const n = base64StdPadDecodeRange(utf8(t), 0, t.length, fill(0, 64), 0);
+  return (d === null && base64StdPadDecodedLength(utf8(t)) === -1 && n === -1) || (base64StdPadEncode(unwrap(d)) === t && base64StdPadDecodedLength(utf8(t)) === unwrap(d).length && n === unwrap(d).length);
 }
 where b.length % 3 !== 0
 ~~~
@@ -242,6 +250,71 @@ forall (b: u8[] /* 0..96 */) => base64StdPadEncodeInto(b) === utf8(base64StdPadE
 ~~~
 
 ~~~ ts-property
+// P-STD-ENCODE-RANGE covers R-GROUPS, R-ALPHABET, R-PAD-CHAR — base64StdPadEncodeRange writes the standard encoding of the range at the index given, answers the index past it, and writes nothing else
+// samples: 128
+forall (b: u8[] /* 0..48 */, s: i32 /* 0..4 */, a: i32 /* 0..4 */) => {
+  const e = utf8(base64StdPadEncode(b));
+  const o = fill(165, a + e.length + 3);
+  const end = base64StdPadEncodeRange(fill(1, s).concat(b).concat(fill(2, 3)), s, b.length, o, a);
+  return end === a + e.length && o === fill(165, a).concat(e).concat(fill(165, 3));
+}
+~~~
+
+~~~ ts-property
+// P-STD-DECODE-RANGE covers R-GROUPS, R-ALPHABET, R-PAD-CHAR — base64StdPadDecodeRange writes the bytes that the text in the range spells at the index given, answers the index past them, and writes nothing else
+// samples: 128
+forall (b: u8[] /* 0..48 */, s: i32 /* 0..4 */, a: i32 /* 0..4 */) => {
+  const e = utf8(base64StdPadEncode(b));
+  const o = fill(165, a + b.length + 3);
+  const end = base64StdPadDecodeRange(fill(61, s).concat(e).concat(fill(61, 3)), s, e.length, o, a);
+  return end === a + b.length && o === fill(165, a).concat(b).concat(fill(165, 3));
+}
+~~~
+
+~~~ ts-property
+// P-STD-RANGE-FIT covers R-GROUPS — a buffer of exactly the room needed is enough for base64StdPadEncodeRange and base64StdPadDecodeRange, and one byte less, or a range one byte past its array, is answered with -1
+// samples: 96
+forall (b: u8[] /* 1..48 */, a: i32 /* 0..4 */) => {
+  const e = utf8(base64StdPadEncode(b));
+  const fits = base64StdPadEncodeRange(b, 0, b.length, fill(0, a + e.length), a) === a + e.length && base64StdPadDecodeRange(e, 0, e.length, fill(0, a + b.length), a) === a + b.length;
+  const short = base64StdPadEncodeRange(b, 0, b.length, fill(0, a + e.length - 1), a) === -1 && base64StdPadDecodeRange(e, 0, e.length, fill(0, a + b.length - 1), a) === -1;
+  const past = base64StdPadEncodeRange(b, 1, b.length, fill(0, 99), a) === -1 && base64StdPadDecodeRange(e, 1, e.length, fill(0, 99), a) === -1;
+  return fits && short && past;
+}
+~~~
+
+~~~ ts-property
+// P-STD-RANGE-NEGATIVE covers R-GROUPS — base64StdPadEncodeRange and base64StdPadDecodeRange answer -1 for a negative start, length or index
+// samples: 64
+forall (n: i32 /* -2147483648..-1 */) => {
+  const t = utf8("AAAAAAAA");
+  const o = fill(165, 16);
+  const start = base64StdPadEncodeRange(t, n, 4, o, 0) === -1 && base64StdPadDecodeRange(t, n, 4, o, 0) === -1;
+  const length = base64StdPadEncodeRange(t, 0, n, o, 0) === -1 && base64StdPadDecodeRange(t, 0, n, o, 0) === -1;
+  const at = base64StdPadEncodeRange(t, 0, 4, o, n) === -1 && base64StdPadDecodeRange(t, 0, 4, o, n) === -1;
+  return start && length && at && o === fill(165, 16);
+}
+~~~
+
+~~~ ts-property
+// P-STD-RANGE-NEAR covers R-GROUPS — base64StdPadEncodeRange and base64StdPadDecodeRange answer -1, with nothing written, for a start, length or index just below zero
+// samples: 16
+forall (n: i32 /* -4..-1 */) => {
+  const t = utf8("AAAAAAAA");
+  const o = fill(165, 16);
+  const encode = base64StdPadEncodeRange(t, n, 4, o, 0) === -1 && base64StdPadEncodeRange(t, 0, n, o, 0) === -1 && base64StdPadEncodeRange(t, 0, 4, o, n) === -1;
+  const decode = base64StdPadDecodeRange(t, n, 4, o, 0) === -1 && base64StdPadDecodeRange(t, 0, n, o, 0) === -1 && base64StdPadDecodeRange(t, 0, 4, o, n) === -1;
+  return encode && decode && o === fill(165, 16);
+}
+~~~
+
+~~~ ts-property
+// P-STD-RANGE-EMPTY covers R-GROUPS — an empty range at the end of its array is written at the end of a full buffer, and the index does not move
+// samples: 32
+forall (b: u8[] /* 0..8 */, a: i32 /* 0..4 */) => base64StdPadEncodeRange(b, b.length, 0, fill(0, a), a) === a && base64StdPadDecodeRange(b, b.length, 0, fill(0, a), a) === a
+~~~
+
+~~~ ts-property
 // P-BASE64-ENCODE covers R-GROUPS, R-ALPHABET, R-PAD-CHAR — base64Encode is the standard encoding
 // samples: 96
 forall (b: u8[] /* 0..96 */) => {
@@ -259,14 +332,14 @@ forall (b: u8[] /* 0..96 */) => base64EncodeInto(b) === utf8(base64StdPadEncode(
 ~~~ ts-property
 // P-STD-LENGTH-1 covers R-CASES — a standard text whose length is not a multiple of four is refused
 // samples: 96
-forall (t: string /* 1..35 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => base64StdPadDecode(t) === null && base64StdPadDecodedLength(utf8(t)) === -1
+forall (t: string /* 1..35 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => base64StdPadDecode(t) === null && base64StdPadDecodedLength(utf8(t)) === -1 && base64StdPadDecodeRange(utf8(t), 0, t.length, fill(0, 64), 0) === -1
 where t.length % 4 !== 0
 ~~~
 
 ~~~ ts-property
 // P-STD-LENGTH-1-ZERO covers R-CASES — a standard text one character past a whole number of groups is refused even when that character is "A", whose six zero bits would pass the pad-bit test
 // samples: 64
-forall (t: string /* 0..32 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => base64StdPadDecode(t + "A") === null && base64StdPadDecodedLength(utf8(t + "A")) === -1
+forall (t: string /* 0..32 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => base64StdPadDecode(t + "A") === null && base64StdPadDecodedLength(utf8(t + "A")) === -1 && base64StdPadDecodeRange(utf8(t + "A"), 0, (t + "A").length, fill(0, 64), 0) === -1
 where t.length % 4 === 0
 ~~~
 
@@ -278,7 +351,7 @@ forall (
   i: i32 /* 0..31 */,
 ) => {
   const s = unwrap(ascii(utf8(t).slice(0, i))) + ("=" + unwrap(ascii(utf8(t).slice(i + 1, t.length))));
-  return base64StdPadDecode(s) === null && base64StdPadDecodedLength(utf8(s)) === -1;
+  return base64StdPadDecode(s) === null && base64StdPadDecodedLength(utf8(s)) === -1 && base64StdPadDecodeRange(utf8(s), 0, s.length, fill(0, 64), 0) === -1;
 }
 where t.length % 4 === 0 && i <= t.length - 2
 ~~~
@@ -288,7 +361,7 @@ where t.length % 4 === 0 && i <= t.length - 2
 // samples: 64
 forall (t: string /* 0..28 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */, c: string /* 1..1 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => {
   const s = t + (c + "===");
-  return base64StdPadDecode(s) === null && base64StdPadDecodedLength(utf8(s)) === -1;
+  return base64StdPadDecode(s) === null && base64StdPadDecodedLength(utf8(s)) === -1 && base64StdPadDecodeRange(utf8(s), 0, s.length, fill(0, 64), 0) === -1;
 }
 where t.length % 4 === 0
 ~~~

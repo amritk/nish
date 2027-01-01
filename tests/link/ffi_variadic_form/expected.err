@@ -1,0 +1,1 @@
+A variadic C function has at least one parameter before `...args: CVarArg[]`, because C finds the variable arguments from the last named one

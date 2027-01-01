@@ -1,0 +1,1 @@
+schema: refused/hint-multiple-enum.json: #/properties/x/multipleOf: 9223372036854775808 is past the 2^63 - 1 a `multipleOf` on a `u64` may be

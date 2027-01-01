@@ -1,0 +1,1 @@
+schema: refused/bounds-contradict.json: #/properties/a/minimum: `minimum` is above `maximum`, so no value is valid

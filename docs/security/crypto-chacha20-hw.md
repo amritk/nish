@@ -11,6 +11,10 @@ Anchors are at the change that adds the kernel.
 
 ## Scope
 
+| File | What |
+| --- | --- |
+| `runtime/runtime-chacha20.c` | the kernel `nish_chacha20_xor`, its loops, its tail, its wipe and the CPU questions; not `nish_dit_enter` and `nish_dit_leave`, which are [ct-verification.md](ct-verification.md#the-bit-around-stdcrypto)'s |
+
 - **`runtime/runtime-chacha20.c`**:
   - the kernel `nish_chacha20_xor` (`:291`) and its guard (`:293` to `:302`);
   - the four-block minimum (`NISH_CHACHA20_MIN`, `:85`) and the volatile wipe (`:88`);
@@ -21,6 +25,7 @@ Anchors are at the change that adds the kernel.
   - the resolver `nish_chacha20_hw` (`:338`, which reads `NISH_CHACHA20` at `:343`);
   - the stubs for wasm32 and other targets (`:356`, `:360`).
   - Its contract in `runtime/nish.h`.
+  - Not covered here: `nish_dit_enter` and `nish_dit_leave`, last in the unit, which set PSTATE.DIT around `std/crypto`. They are [ct-verification.md](ct-verification.md#the-bit-around-stdcrypto)'s.
 - **The lowering**:
   - `isChacha20Seam` (`src/features/simd/kernels.ts:227`) picks out `chacha20XorInto` by its module and signature.
   - `emitKernelArm` (`src/codegen/emit.ts:1864`, called at `:1807`) emits `if (nish_chacha20_hw() && nish_chacha20_xor(...)) {} else <the Nish body>`.
@@ -34,7 +39,7 @@ Anchors are at the change that adds the kernel.
   - the `.text*` budget in `tests/runtime-budgets.js`.
 
 Out of scope:
-- The AEAD itself, Poly1305, and the Nish `chacha20XorInto` that the kernel replaces. Those are [crypto-aead.md](crypto-aead.md)'s. S10 timed Poly1305 in C and found it within the noise of the Nish code, so it has no kernel.
+- The AEAD itself, Poly1305, and the Nish `chacha20XorInto` that the kernel replaces. Those are [crypto-aead.md](crypto-aead.md)'s. S10 timed Poly1305 in C and found it within the noise of the Nish code, so it has no kernel. WP41 S3 has since given that Nish code 64-bit limbs on x86-64 and AArch64, in the module and not here (AEAD-7).
 - The vector instructions' own timing (see below).
 
 ## Threat model
@@ -57,7 +62,7 @@ The attacker cannot read the process's memory while it runs. A memory disclosure
 
 ## Method
 
-1. **Read the kernel against the RFC.** Read the kernel against RFC 8439 §2.1 to §2.4. Read the guard against `chacha20XorInto`'s own bounds and its i32 arithmetic (`std/crypto/chacha20poly1305.ts:272`, the loop guard that bounds its three cursors, a line read at the commit that lands WP83 S5, #2283). Read the counter's increment against the Nish function's u32 wrap (`docs/LANGUAGE.md`: u32 arithmetic wraps). Callers bound the counter with `chacha20CounterFits`, and the kernel adds to it with the same wrap.
+1. **Read the kernel against the RFC.** Read the kernel against RFC 8439 §2.1 to §2.4. Read the guard against `chacha20XorInto`'s own bounds and its i32 arithmetic (`std/crypto/chacha20poly1305.ts:277`, the loop guard that bounds its three cursors, a line read at the commit that lands WP41 S3, #2049). Read the counter's increment against the Nish function's u32 wrap (`docs/LANGUAGE.md`: u32 arithmetic wraps). Callers bound the counter with `chacha20CounterFits`, and the kernel adds to it with the same wrap.
 2. **Ran `tests/simd/chacha20.c`.** It includes the unit and holds the kernel to a portable RFC 8439 block. It covers:
    - seeded keys, nonces, counters (including counters near 2^32, where the increment wraps) and lengths, in place and out of place;
    - the RFC's §2.4.2 vector;
@@ -102,7 +107,7 @@ No Critical, High or Medium finding. CHACHAHW-2 is open: it is recorded rather t
 
 All of these are on public values. Which body runs depends on the CPU, the pin and the public length (the four-block minimum), never on the data. Both bodies are held to constant time: the Nish function by [crypto-aead.md](crypto-aead.md) and the `ct_asm_chacha20poly1305` fixture.
 
-**What it does not model.** The vector instructions' own timing is taken as data-independent: AVX2's `vpaddd`, `vpxor`, `vpslld`, `vpsrld`, `vpor` and `vpshufb`, and NEON's `add`, `eor`, `shl`, `sri` and `rev32`. That is the cores' behaviour rather than a guarantee. On aarch64 the kernel does not set PSTATE.DIT. Also outside this check:
+**What it does not model.** The vector instructions' own timing is taken as data-independent: AVX2's `vpaddd`, `vpxor`, `vpslld`, `vpsrld`, `vpor` and `vpshufb`, and NEON's `add`, `eor`, `shl`, `sri` and `rev32`. The kernel does not set PSTATE.DIT itself. On Linux aarch64 where the kernel reports FEAT_DIT, the functions of `std/crypto/chacha20poly1305.ts` that reach it do, which makes that the architecture's guarantee for the NEON path; elsewhere it is the cores' behaviour ([ct-verification.md](ct-verification.md#the-bit-around-stdcrypto)). Also outside this check:
 - a build other than `clang -O2` at the levels read (CT-16);
 - what the register allocator spills, which CHACHAHW-2 records.
 

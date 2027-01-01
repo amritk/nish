@@ -397,8 +397,7 @@ export const raytraceRunUpdate = (seconds: f64): void => {
   let touched: boolean = false
   let dragged: boolean = false
   const events = input.step.events
-  for (let i: i32 = 0; i < events.length; i++) {
-    const e = events[i]
+  for (const e of events) {
     if (e.type === EVENT_MOUSE && e.button === MOUSE_LEFT) {
       if (e.action === ACTION_PRESS) {
         STATE[HELD] = 1.0

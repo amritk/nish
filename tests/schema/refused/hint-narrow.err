@@ -1,0 +1,1 @@
+schema: refused/hint-narrow.json: #/properties/a/x-nish/type: `i32` does not hold 2147483648, which the schema allows

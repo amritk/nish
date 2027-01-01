@@ -145,22 +145,27 @@ const SERVE_ACCEPT_REST: i64 = 100000000
 const SERVE_BODY_SWEEP: i64 = 1000000000
 /** Nanoseconds a request's body may take to arrive, from its head. */
 const SERVE_BODY_TIMEOUT: i64 = 30000000000
-// A connection slot's exchange state, `ServeExchange.state`: these SERVE_*
-// numbers are not `HttpHandler`'s HANDLER_* ones (its FLUSHING is 6, and
-// `serve` has no STREAMING), and `serve` does not keep them in
-// `HttpRequest.state`, since a slot holds no record between exchanges.
-/** A slot's exchange: no request. */
-const SERVE_IDLE: i32 = 0
-/** A slot's exchange: its head is read and its body is arriving. */
-const SERVE_READING: i32 = 1
-/** A slot's exchange: whole, waiting for room in the output before it is queued. */
-const SERVE_PARKED: i32 = 2
-/** A slot's exchange: whole and queued for a task. */
-const SERVE_QUEUED: i32 = 3
-/** A slot's exchange: a task holds it. */
-const SERVE_HELD: i32 = 4
-/** A slot's exchange: answered, its last bytes waiting for room. */
-const SERVE_FLUSHING: i32 = 5
+/**
+ * Where a connection slot's exchange stands, in `ServeExchange.state`. These
+ * are not `HttpHandler`'s HANDLER_* states (`serve` has no STREAMING), and
+ * `serve` does not keep them in `HttpRequest.state`, since a slot holds no
+ * record between exchanges.
+ */
+enum ExchangeState {
+  /** A slot's exchange: no request. */
+  Idle = 0,
+  /** A slot's exchange: its head is read and its body is arriving. */
+  Reading = 1,
+  /** A slot's exchange: whole, waiting for room in the output before it is queued. */
+  Parked = 2,
+  /** A slot's exchange: whole and queued for a task. */
+  Queued = 3,
+  /** A slot's exchange: a task holds it. */
+  Held = 4,
+  /** A slot's exchange: answered, its last bytes waiting for room. */
+  Flushing = 5,
+}
+
 /** The status a program's malformed answer is sent as. */
 const SERVE_FAILED: i32 = 500
 
@@ -622,8 +627,8 @@ const serveFields = (st: ServeState, server: string): boolean => {
   const type: u8[] = serveBytes("content-type")
   if (server !== "") {
     const value: u8[] = serveBytes(server)
-    for (let i: i32 = 0; i < toI32(value.length); i++) {
-      if (value[i] < 32 || value[i] === 127) {
+    for (const x of value) {
+      if (x < 32 || x === 127) {
         return false
       }
     }
@@ -761,8 +766,8 @@ const serveCancel = (st: ServeState, k: i32): void => {
 
 /** Whether any slot still holds a request. */
 const serveAnyBusy = (st: ServeState): boolean => {
-  for (let k: i32 = 0; k < toI32(st.busy.length); k++) {
-    if (st.busy[k]) {
+  for (const x of st.busy) {
+    if (x) {
       return true
     }
   }
@@ -1120,8 +1125,8 @@ class ServeExchange {
   rec: HttpRequest
   /** What the output had no room for yet, `pending[pendingStart .. pendingEnd)`; `noBytes` until the slot needs its own. */
   pending: u8[]
-  /** One of the SERVE_* states; 0 is `SERVE_IDLE`. */
-  state: i32 = 0
+  /** Where its exchange stands. */
+  state: ExchangeState = ExchangeState.Idle
   /** The route `begin` matched: what `refuse` answers from once the record is given back. */
   route: i32 = 0
   pendingStart: i32 = 0
@@ -1290,6 +1295,11 @@ class ServeConns {
     const n: i32 = pollWait(this.loop, this.readyFds, 0)
     const now: i64 = monotonicNanos()
     this.turnAt = now
+    // One reading of each clock stamps the reads and sends below, where the
+    // carrier would take both for every connection. No handler runs before the
+    // tick is let go at the end of the turn, so a stamp is early by them alone.
+    this.server.tick(now)
+    this.pinDate()
     let woken: boolean = false
     const ready: i32[] = this.readyFds
     // 256 events at most bound `k`, so `k + k` cannot overflow.
@@ -1328,14 +1338,27 @@ class ServeConns {
       const ex: ServeExchange[] = this.ex
       for (let s: i32 = 0; s < toI32(open.length) && s < toI32(ex.length); s++) {
         const e: ServeExchange = ex[s]
-        if (open[s] && e.state === SERVE_READING && e.holds) {
+        if (open[s] && e.state === ExchangeState.Reading && e.holds) {
           if (serveSince(e.rec.since, now) > SERVE_BODY_TIMEOUT) {
             this.closeSlot(s)
           }
         }
       }
     }
+    // The handlers run next, for as long as they take: what is sent after
+    // one of them is stamped from the clock, or from `flush`'s own reading.
+    this.server.tick(0)
     return woken
+  }
+
+  /**
+   * Reads the wall clock for the `Date` of every answer until the next call:
+   * once a turn, after a full batch, and after a send `driveOn` makes on its
+   * own, but not after a held write `next` sends. Answers between two readings
+   * share one `Date`, as old as the handlers that ran since it was read.
+   */
+  pinDate(): void {
+    this.server.date.pin(toI64(Date.now()))
   }
 
   /** Stops taking connections; a connection between exchanges closes, the others close after their exchange. */
@@ -1352,7 +1375,7 @@ class ServeConns {
     for (let s: i32 = 0; s < toI32(open.length) && s < toI32(ex.length); s++) {
       const e: ServeExchange = ex[s]
       if (open[s] && this.server.holds(s)) {
-        if (e.state === SERVE_IDLE && !e.conn.wantsWrite()) {
+        if (e.state === ExchangeState.Idle && !e.conn.wantsWrite()) {
           this.closeSlot(s)
         } else {
           e.conn.closeAfter = true
@@ -1382,7 +1405,7 @@ class ServeConns {
         if (slot < toI32(open.length) && slot < toI32(ex.length)) {
           open[slot] = true
           const e: ServeExchange = ex[slot]
-          e.state = SERVE_IDLE
+          e.state = ExchangeState.Idle
           pollAdd(this.loop, this.server.fd(slot), H1_WANT_READ, slot)
         } else {
           this.server.close(slot)
@@ -1396,10 +1419,20 @@ class ServeConns {
     }
   }
 
-  /** Sends what each slot owes, once per turn. */
+  /**
+   * Sends what each slot owes: once per turn, and whenever a batch is full.
+   * No handler runs between two of its sends, so one reading of the clock
+   * stamps them all; it is taken here because the turn's is as old as the
+   * handlers that ran since, and a timeout counted from that one closes a
+   * connection that was just answered (SERVE-21).
+   */
   flush(): void {
     const n: i32 = this.owedCount
+    if (n <= 0) {
+      return
+    }
     this.owedCount = 0
+    this.server.tick(monotonicNanos())
     const owed: i32[] = this.owed
     for (let k: i32 = 0; k < n && k < toI32(owed.length); k++) {
       const slot: i32 = owed[k]
@@ -1415,6 +1448,7 @@ class ServeConns {
         }
       }
     }
+    this.server.tick(0)
   }
 
   /**
@@ -1422,8 +1456,9 @@ class ServeConns {
    * burst is answered, so the loop holds that many output buffers at most.
    */
   flushFull(e: ServeExchange): void {
-    if (e.state === SERVE_IDLE && this.owedCount >= SERVE_SEND_BATCH) {
+    if (e.state === ExchangeState.Idle && this.owedCount >= SERVE_SEND_BATCH) {
       this.flush()
+      this.pinDate()
     }
   }
 
@@ -1445,7 +1480,7 @@ class ServeConns {
     while (event !== H1_NEED_MORE && event !== H1_ERROR) {
       if (event === H1_REQUEST) {
         this.begin(s, conn)
-      } else if (event === H1_BODY && e.state === SERVE_READING && e.holds) {
+      } else if (event === H1_BODY && e.state === ExchangeState.Reading && e.holds) {
         const r: HttpRequest = e.rec
         const n: i32 = conn.dataLength
         const sum: i64 = toI64(r.bodyLength) + toI64(n)
@@ -1462,21 +1497,21 @@ class ServeConns {
         }
         copyBytes(r.body, r.bodyLength, conn.data, conn.dataStart, n)
         r.bodyLength = need
-      } else if (event === H1_END && e.state === SERVE_READING) {
+      } else if (event === H1_END && e.state === ExchangeState.Reading) {
         if (this.roomy(conn)) {
           this.enqueue(s)
         } else {
-          e.state = SERVE_PARKED
+          e.state = ExchangeState.Parked
         }
-      } else if (event === H1_WRITE && e.state === SERVE_FLUSHING) {
+      } else if (event === H1_WRITE && e.state === ExchangeState.Flushing) {
         this.finish(e)
       }
       event = this.server.next(s)
     }
     if (event === H1_ERROR) {
       // The carrier has written its refusal and ends the connection.
-      if (e.state === SERVE_READING) {
-        e.state = SERVE_IDLE
+      if (e.state === ExchangeState.Reading) {
+        e.state = ExchangeState.Idle
         this.release(s)
       }
     } else if (
@@ -1484,7 +1519,7 @@ class ServeConns {
       conn.wantsWrite() &&
       !conn.writeHeld &&
       this.roomy(conn) &&
-      e.state !== SERVE_PARKED
+      e.state !== ExchangeState.Parked
     ) {
       // The send waits to go out with the answers after it: the rest of the
       // burst, or other connections' answered bursts until `flushFull` sends
@@ -1505,7 +1540,12 @@ class ServeConns {
         return
       }
     }
+    // A send of its own, stamped from the clock, or in `turn` from its reading.
+    const sends: boolean = conn.wantsWrite()
     this.settle(s, conn)
+    if (sends) {
+      this.pinDate()
+    }
   }
 
   /** Sends slot `s`'s output and rearms it; a parked exchange is queued once there is room. */
@@ -1523,14 +1563,14 @@ class ServeConns {
       this.closeSlot(s)
       return
     }
-    if (this.draining && e.state === SERVE_IDLE && !conn.wantsWrite()) {
+    if (this.draining && e.state === ExchangeState.Idle && !conn.wantsWrite()) {
       this.closeSlot(s)
       return
     }
     if (this.server.rearm(s, wants)) {
       pollModify(this.loop, this.server.fd(s), wants & (H1_WANT_READ | H1_WANT_WRITE), s)
     }
-    if (e.state === SERVE_PARKED && this.roomy(conn)) {
+    if (e.state === ExchangeState.Parked && this.roomy(conn)) {
       this.enqueue(s)
     }
   }
@@ -1685,7 +1725,7 @@ class ServeConns {
     r.slot = s
     r.gen = gen
     r.since = this.turnAt
-    e.state = SERVE_READING
+    e.state = ExchangeState.Reading
     e.pendingStart = 0
     e.pendingEnd = 0
     const router: Router = this.router
@@ -1731,7 +1771,7 @@ class ServeConns {
     if (s < 0 || s >= toI32(ex.length) || s >= toI32(gens.length)) {
       return
     }
-    ex[s].state = SERVE_QUEUED
+    ex[s].state = ExchangeState.Queued
     const gen: i32 = gens[s]
     const size: i32 = toI32(this.queue.length)
     if (this.queueCount >= size) {
@@ -1818,7 +1858,7 @@ class ServeConns {
     if (s < 0 || s >= toI32(ex.length)) {
       return -1
     }
-    ex[s].state = SERVE_HELD
+    ex[s].state = ExchangeState.Held
     return s
   }
 
@@ -1860,7 +1900,7 @@ class ServeConns {
     }
     const ex: ServeExchange[] = this.ex
     if (s >= 0 && s < toI32(ex.length)) {
-      ex[s].state = SERVE_IDLE
+      ex[s].state = ExchangeState.Idle
     }
     this.release(s)
   }
@@ -1924,7 +1964,7 @@ class ServeConns {
   /** Writes what the answer still has pending and ends it; the exchange is over once both are done. */
   finish(e: ServeExchange): void {
     const conn: Http1Connection = e.conn
-    e.state = SERVE_FLUSHING
+    e.state = ExchangeState.Flushing
     const start: i32 = e.pendingStart
     const end: i32 = e.pendingEnd
     if (start >= 0 && end >= 0 && end > start) {
@@ -1947,7 +1987,7 @@ class ServeConns {
     }
     // `H1_AGAIN`: no room for the end yet; `H1_WRITE` comes back here.
     if (conn.end() !== H1_AGAIN) {
-      e.state = SERVE_IDLE
+      e.state = ExchangeState.Idle
     }
   }
 
@@ -2055,8 +2095,8 @@ class ServeConns {
  * @param handle the program's answer to a request, run as its own task
  * @param stats where the server counts what it did, the caller's
  * @returns 0 once stopped; -22 (EINVAL), serving nothing, when `limits` holds
- * a `connections` or `inFlight` below 1, a negative `responseBytes` or a
- * control byte in `server`; or the negative error `pollCreate` or the wake
+ * a `connections` or `inFlight` below 1, a negative `responseBytes`, a
+ * control byte in `server` or a cap `Http1Config` refuses; or the negative error `pollCreate` or the wake
  * socket's `unixSocketPair` answered
  */
 export const serveOn = async (
@@ -2075,6 +2115,12 @@ export const serveOn = async (
     return H1_INVALID
   }
   const c: ServeConns = new ServeConns(limits, listener, router)
+  if (c.server.whyRefused().length > 0) {
+    if (c.loop >= 0) {
+      netClose(c.loop)
+    }
+    return H1_INVALID
+  }
   if (c.loop < 0) {
     return c.loop
   }
@@ -2100,10 +2146,8 @@ export const serveOn = async (
     // Each pass answers what the tasks wrote and takes what the connections
     // queued: a pipelined request is queued once the one before it is
     // answered, so a burst on a connection is taken and answered in request
-    // order within this turn, and the answers are sent together. They carry
-    // one clock reading as their `Date`, as a carrier's serve call does,
-    // rather than one read per answer; it is let go once they are sent.
-    c.server.date.hold()
+    // order within this turn, and the answers are sent together. The answers
+    // between two clock readings share one `Date` (`ServeConns.pinDate`).
     let moved: boolean = true
     while (moved || st.fresh) {
       moved = false
@@ -2182,7 +2226,6 @@ export const serveOn = async (
     // The turn's answers go out together, before the arena is read, so a
     // close the send causes is counted in the turn that caused it.
     c.flush()
-    c.server.date.unhold()
     stats.sends = c.sent
     stats.slots = toI32(st.busy.length)
     if (stats.warmAfter > 0 && stats.usedWarm === 0 && stats.answered >= stats.warmAfter) {

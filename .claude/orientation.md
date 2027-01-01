@@ -18,12 +18,8 @@ bodies) → emit.
 The seed works the way rustc's and Go's do: the previous release builds
 stage1, stage1 builds stage2, and stage3 must be byte-identical to stage2.
 `scripts/fetch-seed.sh` downloads the last release into `build/seed/`, and
-`NISH_BOOTSTRAP=<path>` names another. Until WP19 R6 a second implementation in
-TypeScript ("stage0", built by `tsc` into `dist/`; it lived in its own `src/`
-while this compiler was in `self/`) was the seed and the
-oracle; it is deleted, and `docs/wp19-stage0-retirement.md` records what
-replaced each thing it did. Read [`selfhost.md`](./selfhost.md) next: every
-change to the compiler is a change to `src/`.
+`NISH_BOOTSTRAP=<path>` names another. Read [`selfhost.md`](./selfhost.md)
+next: every change to the compiler is a change to `src/`.
 
 ## The seven things that are always true
 
@@ -92,7 +88,9 @@ runtime/            runtime.c, runtime-os.c, runtime-parallel.c, runtime-host.c,
 bin/                the npm command: hands over to the prebuilt native compiler
 tests/              run.js + cases/ (goldens), link/, ir/, layout/,
                     differential/, self/ (goldens, bootstrap, the surviving
-                    oracles), wordings/, nish-cmp.js (last release vs HEAD),
+                    oracles), wordings/, nish-cmp.js (a PR's base, or the
+                    last release, vs HEAD),
+                    nish-cmp/ (the differences each change declares),
                     nish/run.ts (the golden runner, in Nish: npm run test:nish),
                     nish/cli.ts (the CLI contract, in Nish: npm run test:cli)
 docs/               LANGUAGE, ARCHITECTURE, IR_COOKBOOK, MASTER_PLAN, wp*.md
@@ -111,7 +109,11 @@ test skipped, such as a slow iterated vector, is a SKIP line too, and a run
 that passed no clause fails. The rest are run by hand: `build-spec`,
 `extract`, `check`, `frozen` and `mutate`, with the vector that
 `.vector-version` pins (`bash scripts/fetch-vector.sh`); `contracts/README.md`
-has the commands and the `vector-spec` skill is the walkthrough. Which modules
+has the commands and names vector's guide to writing a spec; the `vector-spec`
+skill, the walkthrough, is in `amritk/vector`, not here or in the `ai` plugin.
+What vector cannot express yet is listed in
+[#2680](https://github.com/amritk/nish/issues/2680), which files the requests
+upstream. Which modules
 must land this way is `node scripts/rfc-specs.mjs`'s, in `npm run lint`: an RFC
 a `std/` file cites needs a spec of that module (its contract, spec and pinned test)
 or a line in `scripts/rfc-unspecified.txt`, whose lines from before the rule
@@ -125,14 +127,14 @@ npm ci                      # install (typescript and biome are dev dependencies
 bash scripts/fetch-seed.sh  # the last release into build/seed/ (or set NISH_BOOTSTRAP)
 npm run build               # build/nish to keep; npm test builds its own
 npm run check               # ambient tsc --noEmit over src/, std/, tests/nish
-npm test                    # the whole suite; builds its own stage1 from the seed (CI runs it in nine shards)
+npm test                    # the whole suite; builds its own stage1 from the seed (CI runs what a change needs of it, on up to nine shards)
 node tests/run.js <sub>     # only checks whose name contains <sub>
 node tests/run.js self      # the WP14 self-hosting section alone
 npm run test:update         # write missing .ll goldens (the whole suite)
 UPDATE_GOLDENS=1 node tests/run.js <case>   # the same, for one case
 scripts/bootstrap.sh --verify   # the fixed point alone; npm test runs it too
 npm run test:cli            # the CLI contract, through the harness in Nish
-npm run lint                # file names + biome (.claude/linting.md), never a compile gate
+npm run lint                # file names, install scripts, RFC specs, cast wraps, old idioms, biome (.claude/linting.md); never a compile gate
 ```
 
 `npm test` needs LLVM 18 on `PATH` (`clang`, `llc`, `llvm-as`, `opt`, `ld.lld`,
@@ -141,7 +143,7 @@ so a green run without LLVM proves much less than it looks. The run says so:
 the summary is `N passed, M failed, K skipped` and a `DEGRADED:` banner names
 the tools it could not find. Read the skip count, not just the failure count.
 In a fresh container `.claude/hooks/session-start.sh` installs the toolchain and
-fetches the seed so this does not happen quietly.
+the WASI sysroot, and fetches the seed, so this does not happen quietly.
 
 `npm run check` is `tsc --noEmit`: it type-checks `src/`, `std/` and
 `tests/nish/` as TypeScript against `runtime/nish.d.ts`, the declarations of
@@ -156,7 +158,7 @@ takes `src/` to the fixed point with `scripts/bootstrap.sh --verify`.
 ## Definition of done
 
 [`CLAUDE.md`](../CLAUDE.md#definition-of-done) states it — targeted local
-runs, and CI's `test` shards as the full-suite gate — and the checklist is
+runs, and a green `ci-gate` as the gate — and the checklist is
 `docs/ARCHITECTURE.md` → "How to add a construct".
 
 ## Where to read next
@@ -164,10 +166,10 @@ runs, and CI's `test` shards as the full-suite gate — and the checklist is
 | Question | Document |
 | --- | --- |
 | I am working on `src/` | [`selfhost.md`](./selfhost.md) |
-| Where did stage0 go, and what replaced its oracles? | `docs/wp19-stage0-retirement.md` |
+| I am quoting a measurement, moving an instruction baseline or writing a security record | [`evidence.md`](./evidence.md) |
 | How do I add a construct? | `docs/ARCHITECTURE.md` → "How to add a construct" |
 | What does the language allow? | `docs/LANGUAGE.md` |
-| I am writing a *program*, not the compiler | `docs/AI.md` — the same rules in one pass, examples compiled by `npm test` |
+| I am writing a *program*, not the compiler | `docs/AI.md` — a digest of the same rules, examples compiled by `npm test` |
 | How do I learn the language, or teach a change to it? | `docs/guide/index.md` — the user guide; its page rules are `docs/README.md` → "Writing a guide page" |
 | What IR does X compile to? | `docs/IR_COOKBOOK.md` |
 | How do I write the code? | [`typescript.md`](./typescript.md) |

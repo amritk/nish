@@ -27,7 +27,7 @@ in each of four places.
 - **The C boundary refuses common shapes.** A struct passed by value, an
   `int16_t`, a `signed char`, a union, a bitfield, a variadic call, a C global
   and a stored callback are all refused. §3 counts how many functions each
-  refusal costs in real headers.
+  refusal costs in real headers. (S5 lifted the first of these, §6.3.)
 - **c-import cannot reach a whole library.** It passes clang no `-I` or `-D`,
   so `pcre2.h` fails outright. It binds only the named file, so the umbrella
   header `lzma.h` binds 0 functions. A function-like macro such as zlib's
@@ -37,13 +37,12 @@ in each of four places.
   only for the `napi` profile (`scripts/build.sh:1334`). No profile writes a
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
-  header leaves out enums, handle classes and `declare class` structs
-  (`src/interop/header.ts:119`).
-- **C++ and Rust have no route of their own.** Each reaches Nish only through
-  the C header, by hand. There is no `--emit-rust`, no cargo helper, no
-  `--emit-hpp`, and no way to import a C++ header. `nish.link` compiles only
-  `.c` sources (`src/compile.ts:2483`) and has no include paths, defines,
-  search paths, static archives, frameworks or `pkg-config`.
+  header left out enums, handle classes and `declare class` structs until S15.
+- **Rust had no route of its own** until `--emit-rust` and `--emit-cargo` came
+  with S16. It reached Nish only through the C header, by hand. C++ had none
+  until `--emit-hpp` came with S18. `nish c-import --lang c++` and the `.cpp` and
+  `.cc` sources of `nish.link` came with S19; its include paths, defines,
+  search paths, static archives, frameworks and `pkg-config` with S11.
 
 "First-class" is measured, not claimed. S0 records what fraction of a fixed
 header corpus `nish c-import` binds, and every later stage reports how far
@@ -58,10 +57,10 @@ it moved that number.
 | Buffers | `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (and `readonly`) followed by a `u64` count; `CountedBy<T,"n">` | `src/checker/declarations.ts:130` |
 | Pointers | `CPtr`, and `CPtr \| null` narrowed before use | `src/checker/types.ts:90` |
 | Structs | a `declare class` laid out as C lays it out, passed by pointer; array fields `Record<integer<0,Hi>,T>`; opaque field-less classes | `src/checker/structs.ts:219`, `:1376`, `:562` |
-| Reading C memory | `readCString`, `readStruct`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:932` |
+| Reading and writing C memory | `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:1100` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
-| Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/tools/c-import/c-import.ts:2603` |
-| Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
+| Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`); `--lang c++` for a C++ header (S19) | `src/tools/c-import/c-import.ts:2603` |
+| Linking | `nish.link`: `libraries` (`-l`), `.c`, `.cpp` and `.cc` `sources`, the keys of 6.7 (S11), dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
 | Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop/header.ts`, `src/interop/abi.ts:1424` |
 | Nish to JS | `--emit-napi`, `--emit-napi-async`, `--emit-dts` | `scripts/build.sh:1319` |
 
@@ -69,20 +68,21 @@ What is refused today, and the refusal's tests, is in
 [WP53 §8](wp53-ffi-buffers-handles.md) and LANGUAGE.md's `reject_ffi_*`
 cases (411 `tests/cases/reject_ffi_*` directories).
 
-Three of today's answers are not refusals, and they are the most dangerous
-ones.
+Three of the answers when this was written were not refusals, and they were
+the most dangerous ones.
 
-- **A fixed-arity declaration of a variadic C function compiles.** On x86-64
+- **A fixed-arity declaration of a variadic C function compiled.** On x86-64
   SysV it happens to work for integer arguments. On Apple arm64 the variadic
-  arguments go on the stack, so the same program passes garbage. That is
-  undefined behaviour the compiler cannot see (S7).
+  arguments go on the stack, so the same program passes garbage. S7 refuses it
+  (NL2986) for the C library's functions and for any the program also declares
+  variadic, which is how a c-import module names one.
 - **`owned` in an override only writes a comment** (`src/tools/c-import/c-import.ts:3156`).
   The generated module returns a bare `CPtr`, so a leak or a double free is
   the user's problem (S9). The override is also unchecked: nothing compares
   it with the library, and neither are `buffer`, `nonnull` and `nullable`
   (D11 moves all four into the header).
 - **A host must build with the library's `NISH_THREADS` setting**
-  (`runtime/nish.h:49`). Nothing checks that it did (S14).
+  (`runtime/nish.h:49`). `nish_init` checks that it did (S14).
 
 ## 3. Measured: what `nish c-import` binds today
 
@@ -186,6 +186,188 @@ What the survey says now:
   and an included header, `survey/part.h`, whose function c-import does not
   see until S1. A stage that binds a shape raises the fixture's pin.
 
+#### After S1
+
+The survey again with S1's compiler, on the same machine type and clang
+18.1.3. The two flags it now passes are `--include <dir>/lzma` for `lzma.h`
+and `-D PCRE2_CODE_UNIT_WIDTH=8` for `pcre2.h`; `openssl/evp.h` needs none.
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `lzma.h` | 107 | 57 | 63 | 105 | 22 |
+| `pcre2.h` | 198 | 104 | 150 | 198 | 146 |
+| `openssl/evp.h` | 658 | 9 | 1068 | 637 | 214 |
+
+The other nine headers bind, type and cost what S0's table says, and the two
+vendored headers' pins do not move. `survey/part.h`'s function still is not in
+`survey.h`'s module: the survey passes that header no `--include`, and
+`tests/c-import/umbrella.h` is the fixture for an umbrella.
+
+`evp.h` failed because clang's AST of it, with every header it includes,
+passed 16 MiB. The limit now counts the declarations the module binds; the
+rest are read one at a time, for the types they name, and dropped.
+
+What the sections before this one say of c-import describes the compiler
+before S1: §1's bullet that it passes clang no `-I` or `-D` and binds only the
+named file, the `lzma.h`, `pcre2.h` and `openssl/evp.h` rows of S0's table, and
+the line that table cites for the cap, which is now `AST_BYTES_DEFAULT`. The
+flags are described in the
+[user guide](guide/using-nish/c-import.md).
+
+#### After S2
+
+`signed char`, `short`, `_Bool` and plain `char` have a type, so
+`ncurses.h` binds 434 functions (371 typed, 65 untyped positions, 431 at
+C's cost), where it bound 357. The rows below are the survey run with S2 and
+S8 both in the compiler, because S8 landed first and binds the headers' C
+variables. S2 alone took `ncurses.h` from 318 entries left out to 240, and
+S8 took it to 231.
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `png.h` | 228 | 5 | 398 | 223 | 69 |
+| `sqlite3.h` | 236 | 64 | 239 | 215 | 75 |
+| `expat.h` | 40 | 32 | 9 | 36 | 35 |
+| `ncurses.h` | 434 | 371 | 65 | 431 | 231 |
+| `runtime/sqlite/sqlite3.h` (vendored) | 243 | 67 | 243 | 222 | 77 |
+| `tests/c-import/survey.h` (fixture) | 28 | 21 | 7 | 27 | 13 |
+
+The other headers' rows do not move. An `i8` and an `i16` cross `signext`, so a
+call costs what C's own does; a result has none on AArch64 Linux and 64-bit
+Windows, whose C ABI leaves its high bits undefined, and is extended by the
+caller, as C's own caller does there.
+
+#### After S9
+
+The survey again with S9's compiler, on the same machine type and clang
+18.1.3. Only `tests/c-import/survey.h` moves, by its `static inline`
+function: 28 to 29 functions bound, 21 to 22 typed, 27 to 28 at C's cost, and
+13 to 12 names not bound. The other headers bind, type and cost what the
+tables above say, for two reasons:
+
+- **No surveyed header marks who owns a result**, so none gets a handle
+  class. S12 is where a library's author, or the package that wraps it, says
+  it in a header of their own.
+- **A macro is bound only when an overrides file types it**, and the survey
+  passes none. With the signatures of `zlib.h`'s five `Init` macros
+  (`deflateInit`, `inflateInit`, `deflateInit2`, `inflateInit2` and
+  `inflateBackInit`), its 78 bound functions become 83 and one function-like
+  macro stays in the list: `gzgetc`, which is also a function and is bound as
+  one.
+
+`tests/link/c_import_zlib_wrappers` calls `deflateInit` through the companion
+and closes a `z_stream` in a handle class with `using`.
+
+What the sections before this one say of a macro, of a `static inline`
+function and of an owned result describes the compiler before S9: §1's bullets
+that `deflateInit` is lost and that a result can only be a bare `CPtr`, and
+the `Headers to Nish` row of §2, whose overrides file now also takes `macros`.
+The `owned` override still writes its comment when the header has no mark; S12
+removes it. The user guide has
+[handle classes](guide/using-nish/c-import.md#handle-classes-a-result-the-caller-owns)
+and [the companion C file](guide/using-nish/c-import.md#macros-and-static-inline-functions-the-companion-c-file).
+
+#### After S25
+
+The survey with S9's compiler and with S25's, on the same machine type and
+clang 18.1.3. A parameter that is a pointer to a function of scalars and
+pointers binds, and so does a variable that is an array:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `zlib.h` | 78 → 79 | 57 | 26 → 30 | 75 | 12 → 11 |
+| `png.h` | 228 → 240 | 5 | 398 → 436 | 223 | 69 → 57 |
+| `sqlite3.h` | 236 → 280 | 64 → 66 | 239 → 383 | 215 | 75 → 30 |
+| `expat.h` | 40 → 67 | 32 | 9 → 41 | 36 | 35 → 8 |
+| `pcre2.h` | 198 → 210 | 104 | 150 → 177 | 198 | 146 → 134 |
+| `yaml.h` | 46 → 48 | 2 | 67 → 73 | 45 | 13 → 11 |
+| `ncurses.h` | 434 → 440 | 371 → 372 | 65 → 72 | 431 | 231 → 223 |
+| `openssl/evp.h` | 658 → 733 | 9 | 1068 → 1262 | 637 | 214 → 139 |
+| `runtime/sqlite/sqlite3.h` (vendored) | 243 → 289 | 67 → 69 | 243 → 394 | 222 | 77 → 30 |
+| `tests/c-import/survey.h` (fixture) | 29 → 30 | 22 | 7 → 10 | 28 | 12 → 11 |
+
+The rows of `lzma.h` and `openssl/sha.h` do not move.
+
+- **The three arrays are bound**: `sqlite3_version`, `acs_map` and `ttytype`
+  are each a `declare const` of type `CAddress`, the address with no load.
+- **The untyped positions grow with the functions.** A callback one of whose
+  parameters is a `CPtr` counts as one position, and the `void *` a header
+  pairs with it is another. S10 types the user data.
+- **A call that lends a function is not at C's cost.** It raises and lowers
+  the two counters that stop C calling the function later or on another
+  thread, and that check is a panic site, so the survey compiles these calls
+  outside the no-panic scope and names the counters as what they cost.
+- **A callback is still in the lists** when it takes or returns a struct by
+  value, is variadic, takes a function pointer of its own or returns a
+  pointer.
+
+What the sections before this one count under callbacks and arrays describes
+the compiler before S25, §3's 95 callback entries among them. A callback C
+keeps and a function-pointer field are still S10's.
+
+#### After S5
+
+The survey with S25's compiler and with S5's, on the same machine type and
+clang 18.1.3. A function that takes or returns a struct by value binds, with
+the struct written `ByValue<T>`. The rows of the other ten headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `expat.h` | 67 → 68 | 32 → 33 | 41 | 36 | 8 → 7 |
+| `tests/c-import/survey.h` (fixture) | 30 → 32 | 22 → 24 | 10 | 28 → 29 | 11 → 9 |
+
+- **A struct argument is at C's cost.** Its fields are loaded into the
+  registers C reads, or copied to the memory it reads, as clang does.
+- **A struct result is not.** `XML_ExpatVersionInfo` and the fixture's
+  function copy the result into an object the caller owns, which is one
+  allocation in the caller's arena.
+
+#### After S6
+
+The survey with S5's compiler and with S6's, on the same machine type and
+clang 18.1.3. The rows of the other ten headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `yaml.h` | 48 | 2 → 33 | 73 → 22 | 45 | 11 → 21 |
+| `tests/c-import/survey.h` (fixture) | 32 | 24 → 26 | 10 → 8 | 29 | 9 → 5 |
+
+- **`yaml.h`'s six unnamed members are read.** The structs around them are
+  classes now, so their functions take the class where they took a `CPtr`.
+- **`yaml.h` lists more, not less, as not bound.** Its unions carry no
+  annotation, so each member that holds a pointer is named on its own, where
+  one line stood for the whole struct.
+- **Clang decides every layout.** c-import asks clang for the offsets of a
+  struct that holds a union or a bitfield, or is packed or over-aligned. It
+  writes the markers `CPacked`, `CAligned`, `CSized`, `CAt` and `CBits`
+  ([LANGUAGE.md](LANGUAGE.md#c-struct-layouts)) only where they are needed.
+- **Bitfields on Windows follow Microsoft's rule**, not the Itanium one §6.3
+  names, because clang does so for both Windows triples.
+- **An enum member of an untagged union is its integer**, as an enum is
+  everywhere else in an import, so a read of it has no range check.
+
+#### After S7
+
+The survey with S6's compiler and with S7's, on the same machine type and
+clang 18.1.3. A variadic function binds, with C's `...` written
+`...args: CVarArg[]`. The rows of the other seven headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `zlib.h` | 79 → 80 | 57 → 58 | 30 | 75 → 76 | 11 → 10 |
+| `sqlite3.h` | 280 → 288 | 66 → 70 | 383 → 388 | 215 → 223 | 30 → 22 |
+| `ncurses.h` | 440 → 452 | 372 → 381 | 72 → 75 | 431 → 443 | 223 → 211 |
+| `openssl/evp.h` | 733 → 734 | 9 | 1262 → 1264 | 637 → 638 | 139 → 138 |
+| `sqlite/sqlite3.h` (vendored) | 289 → 297 | 69 → 73 | 394 → 399 | 222 → 230 | 30 → 22 |
+
+The fixture `tests/c-import/survey.h` moves too: 32 → 33 bound, 26 → 27 typed,
+29 → 30 at C's cost and 5 → 4 not bound.
+
+- **Every variadic function is at C's cost.** The survey calls each with its
+  named arguments alone. A variable argument is passed as it is, or widened by
+  the one instruction C's promotion is.
+- **The functions with a `va_list` stay in the lists**, as §6.4 says.
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.
@@ -219,7 +401,8 @@ A library author in C, C++ or Rust should be able to do all of these.
 - **A refusal stays a refusal until it is safe.** A stage that widens the
   boundary keeps a negative case for each shape it still refuses. When a
   refused program starts to compile, the stage adds `file: "exit"` entries to
-  `tests/nish-cmp.js` (CLAUDE.md).
+  `tests/nish-cmp.js`
+  ([selfhost.md, "The goldens"](../.claude/selfhost.md#the-goldens)).
 - **Every crossing stays checked.** A NUL in a string panics (`ffi-nul`). A
   buffer's count comes from its length. A handle is used after close only if
   the type system allows it, and it does not. A new crossing adds its panic
@@ -255,10 +438,14 @@ other.
 
 - `readCBytes(p: CPtr, n: i32): u8[]` copies `n` bytes out of C memory, and
   `writeCBytes(p: CPtr, src: readonly u8[]): void` copies them in (the `C`
-  keeps them apart from `nish:io`'s `writeBytes`; the count's type is S3's
-  open decision). Both are in
-  `nish:unsafe` and charge `ffi`. Today the only ways to read C memory are a
-  C string or a whole struct (`readCString`, `readStruct`). Together they
+  keeps them apart from `nish:io`'s `writeBytes`). Both are in
+  `nish:unsafe` and carry `unsafe`; the `CPtr` came from a `declare function`,
+  so `--deny ffi` refuses a program that uses either. The count is an `i32`
+  checked as `new Array`'s length is, so a negative one is the only panic and
+  a guard proves it away (decided on
+  [#2794](https://github.com/amritk/nish/issues/2794)). Before S3 the only
+  ways to read C memory were a C string or a whole struct (`readCString`,
+  `readStruct`). Together they
   replace the common hand-written C shim that copies a buffer result.
 - Buffer parameters gain `i8[]`, `i16[]`, `i64[]`, `u64[]` and `f64[]`.
   `T[] | null` passes `NULL` with a count of 0. `readonly string[]` crosses
@@ -270,7 +457,7 @@ other.
 
 ### 6.3 Structs by value, unions, bitfields, packed and aligned
 
-- **By value.** A `declare class` parameter is a pointer today. A by-value
+- **By value (built, S5).** A `declare class` parameter is a pointer. A by-value
   one is spelled `ByValue<T>` (D2, decided), a global type in
   `runtime/nish.d.ts` beside `CPtr` and `CountedBy`, not in `nish:unsafe`. A
   by-value crossing is a copy of the fields, with no pointer, alias or
@@ -295,19 +482,19 @@ other.
   crossing is a copy, reading the tag to choose the variant, as `ByValue<T>`
   is. A union whose header names no tag binds only its members that hold no
   pointer, each as a copying accessor (a wrong read swaps bits, as `f64` to
-  `u64` does, and cannot reach memory; an enum member is range-checked on
-  read). A member holding a pointer is not bound: a wrong read would make
+  `u64` does, and cannot reach memory; an enum member is read as its integer,
+  with no range check). A member holding a pointer is not bound: a wrong read would make
   one up.
 - **Packed** and **aligned** are layout flags, spelled `CPacked` and
   `CAligned<N>` on the generated `declare class` and read by
   `computeLayout` (`src/checker/structs.ts:219`). Under D9 only c-import writes
   them, from clang's record layout.
 - **Exporting a union.** A discriminated union at an export has no C
-  spelling today (NL4009). S15 writes it as the same tag-plus-union struct,
+  spelling today (NL4009). S26 writes it as the same tag-plus-union struct,
   so the copy runs both ways.
 - **Bitfields** become accessor properties that mask and shift on read and
-  write. They follow the target's bitfield layout (the Itanium rule on every
-  target Nish has), and c-import reads the offsets clang reports rather than
+  write. They follow the target's bitfield layout (Microsoft's rule on Windows,
+  the Itanium rule on every other target), and c-import reads the offsets clang reports rather than
   recomputing them.
 - **Anonymous nested structs and unions** (`yaml.h`'s six) are flattened
   into the parent with their offsets, as C does.
@@ -320,7 +507,11 @@ other.
   static type picks its C default promotion: `f32` is refused, and `string`
   is NUL-checked. The call is emitted against a `(ptr, ...)` function type,
   so LLVM's backend lays out the variadic part correctly on Apple arm64.
-  `va_list` stays refused.
+  `va_list` stays refused. Where the header says
+  `__attribute__((format(printf, m, n)))`, the format must be a literal and
+  each conversion must match its argument (S7). As built, the mark is a type on
+  the format parameter, `CFormat<"printf">`, which c-import writes; the C
+  library's own functions need none.
 - **The hole S7 closes.** A fixed-arity `declare function` whose name is a
   known variadic is refused with a new diagnostic. Known variadics are the
   ones c-import saw and the libc ones `src/capabilities/c-symbols.ts` lists. This turns a
@@ -348,7 +539,7 @@ registering call runs. S10 adds what real libraries need on top.
 - **Calling a C function pointer from Nish**: a `CFn<(a: i32) => i32>` value
   that a library returns or stores.
 - **Exports that take a callback**: an exported Nish function whose
-  parameter is a C function pointer, written into the header (S15).
+  parameter is a C function pointer, written into the header (S26).
 
 The rules that #1997 decides (threads, late calls, panics) apply unchanged.
 S10 adds only the lifetime of the user-data entry: it is freed by a
@@ -373,7 +564,8 @@ S10 adds only the lifetime of the user-data entry: it is freed by a
   say it. That is shape, not a
   memory fact: clang compiles the companion with
   `-Werror=incompatible-pointer-types -Werror=int-conversion`, so a
-  signature the macro does not fit is refused. The package links the
+  signature with the wrong kind of pointer, or an integer for a pointer, is
+  refused; an arithmetic conversion passes, as in C. The package links the
   companion through `nish.link.sources`, which is how bindgen's
   `--wrap-static-fns` works.
 ### 6.6a The build generates the bindings, and only it may
@@ -391,10 +583,29 @@ reached only through modules the build generates (D9).
   compiler reads only a cache file it wrote and hashed. Overrides refine
   names and shape and are refused when they change the C type. A fact about
   memory (a count, ownership, nullability, an out extent, a union tag, a
-  NUL-terminated result) comes only from the header's annotations, and an
-  override that states one is refused (D11). `nish c-import --sync` writes
-  the host's modules and a `tsconfig.json` `paths` entry for `tsc` and
-  editors.
+  NUL-terminated result) comes only from the header's annotations or from
+  S23's, and an override that states one is refused (D11).
+  `nish c-import --sync` writes the host's modules and a `tsconfig.json`
+  `paths` entry for `tsc` and editors.
+- **S23**: Nish ships annotated prototypes for libc, zlib, sqlite and
+  OpenSSL, whose headers state no memory fact, in `runtime/c-annotations/`.
+  c-import reads one after the installed header, so clang refuses a prototype
+  that does not match it, and only the memory facts are taken on trust, from
+  Nish's review. A `u8[]` then crosses to `read` or `compress` with no copy
+  and no C file. A function that keeps the pointer, or whose size is not one
+  parameter, stays opaque. A buffer that must not share storage with another
+  is marked, and a call that passes one array as both stops before C runs.
+- **S24**: `sqlite3_open_v2` returns its handle through a `sqlite3 **`
+  argument, which `ownership_returns` cannot mark. `annotate("nish:owns(T)")`
+  on that parameter does. The function becomes the constructor of S9's handle
+  class, through a companion C function that returns the handle and stores the
+  C result in the class's `status`. A handle C gave is owned whatever the
+  status, so a failed open is still closed. A function that uses the handle
+  and cannot be a method, such as `sqlite3_exec` with its callback, takes the
+  handle class itself as a parameter. For a handle type of Nish's own
+  annotations, only a library function whose prototype Nish reviewed is bound,
+  and the class's pointer is read only in its own module, so nothing that
+  frees the handle a second time is reachable.
 - **S13**: a `declare function`, `declare class` with fields, `declare const`
   or `declare let` that binds a C symbol outside a generated module is
   refused. There is no escape hatch. `std/sqlite.ts`, `std/gpu/sys.ts` and
@@ -415,7 +626,7 @@ of the root package (S11):
 | `libraryDirs` | `-L` |
 | `staticLibraries`, `objects` | `.a` and `.o` paths inside the package |
 | `frameworks` | `-framework` on macOS, refused elsewhere |
-| `rpath` | `-Wl,-rpath`, limited to `$ORIGIN`-relative paths unless granted |
+| `rpath` | `-Xlinker -rpath`; `$ORIGIN`, a path under it or an absolute one, and a dependency's always granted |
 | `sources` with `.cpp`/`.cc` | compiled by `clang++`, linking the C++ standard library (S19) |
 
 ### 6.8 Nish as a library
@@ -427,6 +638,9 @@ of the root package (S11):
     version, and `nish_init` checks both. A host built otherwise fails at
     startup with a message, not with corrupt TLS.
   - A host can scope the arena per call (`nish_arena_mark`/`release`).
+  - Landed as `nish <file> --link <out> --lib static|shared`: the compiler has
+    no `build` subcommand, so `--lib` says what `--link` writes. It needs
+    `--emit-header`, whose checks decide what C can call.
 - **Panic policy at an export (D5, decided).** The host installs a hook
   (`nish_set_panic_hook`) that runs with the message before the process
   aborts. Recoverable errors are `Result`s. Nish does not unwind into the
@@ -435,8 +649,8 @@ of the root package (S11):
 - **S15**, header coverage: numeric enums become C `enum` declarations with a
   fixed `int32_t` underlying type; handle classes become opaque pointers with
   a generated `<name>_free` that runs `[Symbol.dispose]`; `declare class`
-  structs become real struct definitions; and exports that take callbacks
-  are written too (after S10). A caller-owned destination is
+  structs become real struct definitions. Exports that take a callback or a
+  discriminated union are S26's, after S6 and S10. A caller-owned destination is
   [#1948](https://github.com/amritk/nish/issues/1948)'s work, not repeated
   here.
 
@@ -449,8 +663,10 @@ of the root package (S11):
   - for each handle class, an owned newtype whose `Drop` calls `<name>_free`;
   - safe wrappers taking `&str` and `&[u8]`.
 
-  A generated `build.rs` fragment runs `nish build --lib static` and prints
-  `cargo:rustc-link-lib=static=…` (D7: no helper crate is published). In the other direction, a Rust crate built as a `staticlib`
+  A generated `build.rs` module, which `--emit-cargo <file.rs>` writes, runs
+  the compile with `--lib static` and prints `cargo:rustc-link-lib=static=…`
+  (D7: no helper crate is published). As built:
+  [wp8-interop.md](wp8-interop.md#--emit-rust-filers). In the other direction, a Rust crate built as a `staticlib`
   links into a Nish program through `nish.link.staticLibraries`, and c-import
   reads the header that cbindgen writes for it.
 - **S17**, cross-language LTO: Nish's IR and rustc's bitcode inline into each
@@ -470,20 +686,25 @@ of the root package (S11):
   - `string` parameters take `std::string_view` and buffers take `std::span`.
 
   It is tested by compiling a host with `clang++ -std=c++17` and with
-  `-std=c++23`.
+  `-std=c++23` (`node tests/run.js hpp`). Which type a host gets follows the
+  library's feature-test macros and not `__cplusplus`: clang 18 with
+  libstdc++ 13 has no `std::expected` under `-std=c++23`. As built:
+  [wp8-interop.md](wp8-interop.md#--emit-hpp-filehpp).
 - **S19**: `nish c-import --lang c++` reads clang's C++ AST and writes:
   - an `extern "C"` shim (`.cpp`) with one `noexcept` wrapper per free
     function and per non-template member function (`this` comes first);
-  - constructor and destructor wrappers;
+  - constructor and destructor wrappers. A constructor's wrapper keeps the new
+    object for the module's `newX` function to take, because a Nish constructor
+    cannot return the `Err` of one that throws;
   - suffixed names for overloads;
   - the Nish module that binds the shim, with handle classes for the
     classes.
 
   Templates, operators other than `==`/`<`, and virtual inheritance are not
   bound and are listed, which is the subset (D8). The shim's exception rule
-  (D8): every wrapper catches everything and turns it into an error code that
-  the Nish side receives as a `Result`, or aborts with the message. `.cpp`
-  sources and the C++ standard library link through S11's keys.
+  (D8): every wrapper catches everything, and the Nish side returns a `Result`
+  error with `what()`, or a fixed message for an exception that is not a
+  `std::exception`. `.cpp` and `.cc` sources and the C++ standard library link through S11's keys.
 
 ### 6.11 Proof on every target
 
@@ -508,7 +729,7 @@ D9 holds:
 
 The overrides file gains `prefix`, `errors` and `functions`. They place a
 function in the wrapper and name it; every fact about memory they rely on is
-the header's (D11):
+the header's or S23's (D11):
 
 - **`errors`** names a failure convention (a status enum with an `ok` set,
   a negative `-errno`, a NULL pointer, a `false` `_Bool`). A function whose
@@ -564,7 +785,12 @@ What Nish lacks for this, measured against the 0.55.0 seed:
 ## 8. Stages
 
 Each stage is one pull request. The order is by dependency and by what it
-unlocks in §3's table.
+unlocks in §3's table. The stages are built in the order the plan lists them,
+which is not their number: S22 is first of the open ones, then S2, S5, S6, S7,
+S8, S9, S25, S11, S12, S23, S24 and S13, then the rest (decided by the owner on
+2026-12-22; S23 and S24 added on 2026-12-23, S25 on 2026-12-24). The owner put
+C++ and Rust ahead of that order on 2026-12-27: S19 follows S25, S15 is built
+beside it, then S18, then S16. S26 is what S15 leaves for after S6 and S10.
 
 | Stage | Unlocks | Depends on |
 | --- | --- | --- |
@@ -577,19 +803,23 @@ unlocks in §3's table.
 | S6 unions, bitfields, packed, aligned, anonymous | `yaml.h`, most system structs | S5 |
 | S7 variadic calls; refuse the fixed-arity hole | 29 variadics; closes Apple arm64 UB | S5 |
 | S8 C globals | 14 variables | — |
-| S9 c-import handle classes from header ownership, macro and inline wrappers | 191 macros; no bare owned `CPtr` | S1 |
+| S9 c-import handle classes from header ownership, macro and inline wrappers | 191 macros; no bare owned `CPtr` | S1, S2 |
+| S25 callback parameters and C array globals from c-import | #1997's callbacks from a header; an array global as its address | S2, S8, S9, S22 |
 | S10 stored callbacks, function-pointer fields, `CFn` | the 95 not covered by #1997 | #1997, S5 |
 | S11 `nish.link` plumbing | real library builds | S1 |
-| S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S9, S11 |
-| S13 C only through generated modules | no hand-written signature can drift | S12 |
+| S12 `nish.cImports`, `c:` modules generated at build time | declarations that match the linked header | S1, S7, S9, S11, S19, S25 |
+| S23 reviewed annotations for libc, zlib, sqlite, OpenSSL | `u8[]` and `null` straight to the common libraries | S12, S25 |
+| S24 owned handles returned through a pointer argument | sqlite connections and statements from `sqlite3.h` | S9, S12, S22, S23, S25 |
+| S13 C only through generated modules | no hand-written signature can drift | S6, S7, S8, S9, S12, S23, S24, S25 |
 | S14 `--lib static\|shared`, panic hook, thread check | Nish as a library | — |
-| S15 header coverage: enums, handles, structs, callbacks | complete C header | S14, S10 |
-| S16 `--emit-rust` and cargo | Rust hosts; Rust static libraries in Nish | S14, S15, S11 |
+| S15 header coverage: enums, handles, structs | a C header for every nominal type | S14, S25 |
+| S16 `--emit-rust` and cargo | Rust hosts; Rust static libraries in Nish | S11, S14, S15, S18, S19 |
 | S17 cross-language LTO, measured | inlining across Nish/Rust/C | S16, WP94 |
 | S18 `--emit-hpp` | C++ hosts | S15 |
-| S19 C++ subset in c-import | C++ libraries | S9, S11 |
-| S20 conformance on every CI target | the ABI on aarch64 and Apple arm64 | S5, S6, S7, S10 |
-| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories | S9, S12, S22; S10 and S19 for their parts |
+| S19 C++ subset in c-import | C++ libraries | S9, S11, S25 |
+| S26 callbacks and discriminated unions at an export | the rest of the C header, in C, C++ and Rust | S6, S10, S15, S16, S18 |
+| S20 conformance on every CI target | the ABI on aarch64 and Apple arm64 | S5, S6, S7, S10, S13, S15, S16 |
+| S21 typed wrapper layer and `--suggest` | `Result` errors, methods, factories | S9, S12, S16, S22, S24; S10 and S19 for their parts |
 | S22 a child handle cannot outlive its parent | no C free of a parent before its child's | — |
 
 ## 9. Decisions for the owner
@@ -616,7 +846,12 @@ unlocks in §3's table.
   declaration of a known variadic, a breaking change on 0.x that moves the
   minor. It closes the hole until S13, after which every declaration comes
   from a header that says `...`. The rejected alternative was fixed-arity
-  instances listed in the overrides.
+  instances listed in the overrides. Reviewed on 2026-12-22 and kept in full,
+  as C globals with writes are (S8): no C function, variable or type a real
+  header declares is dropped for the language's sake, and S13 and S22 carry
+  the safety. What D11 does cost is directness: outside the four libraries S23
+  annotates, a buffer the header does not size crosses by a copy or through
+  a C function the package writes (S12).
 - **D5, panic at an export. Decided:** a host hook, then abort.
   `nish_set_panic_hook` receives the message and runs before
   `nish_panic_claim` aborts; the arena is never reused. The rejected
@@ -629,7 +864,7 @@ unlocks in §3's table.
   even for the root, and no `pkg-config` at all.
 - **D7, Rust in CI and how cargo gets the helper. Decided:** stable rustc
   is installed in one CI job that runs only the S16 and S17 checks, and
-  `--emit-rust` generates the `build.rs` fragment; no crate is published.
+  `--emit-cargo` generates the `build.rs` fragment; no crate is published.
   The rejected alternatives were a published `nish-build` crate, and rustc
   on every job.
 - **D8, the C++ subset and its exception rule. Decided:** free functions,
@@ -658,8 +893,9 @@ unlocks in §3's table.
   `sqlite3_close_v2` does, which protects only generated code and turns the
   misuse into a runtime error; and both, the table first and the rule later.
 - **D11, where a fact about memory may come from. Decided:** only from the
-  library's own header, never from the overrides file (S12). A memory fact
-  is one that, if false, lets C read or write memory it should not: the
+  library's own header, or from the annotations Nish ships and reviews for
+  libc, zlib, sqlite and OpenSSL (S23), never from the overrides file (S12).
+  A memory fact is one that, if false, lets C read or write memory it should not: the
   count that bounds a pointer, who frees a pointer, whether a parameter may
   be NULL, how many elements an out pointer writes, which union member is
   live, whether a `char *` result ends in a NUL. Each is read from an
@@ -668,7 +904,10 @@ unlocks in §3's table.
   where the installed clang keeps them (clang 18.1 drops both on a
   parameter, with a warning); and `annotate("nish:…")`, which clang 18.1
   keeps on a parameter, field or function: `nish:count(n)`, `nish:size(n)`,
-  `nish:out`, `nish:string`, `nish:string(n)`, `nish:tag(field, VALUE)`. An
+  `nish:out`, `nish:string`, `nish:string(n)`, `nish:strings`,
+  `nish:keeps(ctx)`, `nish:tag(field, VALUE)`, `nish:apart(p)`,
+  `nish:owns(T)`. clang's JSON
+  dump leaves the text out, so c-import reads it from the text dump. An
   annotation counts in a header the library is built with: one on the
   system or `pkgConfig` include path, or a package header whose functions
   that package's own `nish.link.sources` define. One in a package header
@@ -683,7 +922,10 @@ unlocks in §3's table.
   the annotations. The rejected alternatives were trusting the overrides,
   as today, and a checked override behind a per-package grant. This does
   not make a C library safe: Nish still runs the library's code. It means
-  no one but the library's author is trusted about its memory.
+  no one but the library's author, and Nish's own review for those four
+  libraries, is trusted about its memory. The owner added the second source
+  on 2026-12-23, because their headers carry no annotation and every project
+  would otherwise repeat the same C functions or take a copy.
 
 ## 10. Security
 
@@ -703,7 +945,8 @@ code ships with its security record").
   `tests/link` negative that fails without the refusal, and the cache test
   that fails when an edited cache file is read. Record:
   `docs/security/c-import.md`.
-- **S12 takes memory facts only from the header (D11).** Its row states "no
+- **S12 takes memory facts only from the header, or from S23's reviewed
+  annotations (D11).** Its row states "no
   count, ownership, nullability, out extent, union tag or NUL-terminated
   result is read from an overrides file" and cites a `tests/link` negative
   per refused key, and one for a memory annotation in a package header
@@ -712,6 +955,18 @@ code ships with its security record").
   function may be freed by that function, and Nish cannot know it, so two
   such calls on one pointer are a double free no check sees. Record:
   `docs/security/c-import.md`.
+- **S23 makes Nish a source of memory facts.** A wrong annotation is a buffer
+  overflow in every program that calls the function, so each has a row naming
+  the documentation it rests on, and a check that fails when a file in
+  `runtime/c-annotations/` and the record disagree. A package cannot add to
+  the set. Record: a new `docs/security/c-annotations.md`.
+- **S24 makes Nish the source of ownership facts.** A function wrongly
+  reviewed as leaving a handle open is a double free or a use after free. Its
+  row states "a handle type of Nish's annotations is taken only by functions
+  Nish reviewed" and cites the check that fails when one is bound without a
+  prototype in the file. Records:
+  `docs/security/c-annotations.md`, and `docs/security/c-import.md` for the
+  annotation in any other header, which is trusted as `ownership_takes` is.
 - **S9 writes C that the build compiles.** The companion file is generated
   from the header and the overrides; a macro body never runs at generation
   time. It is source the user reviews, like the module. Record:
@@ -730,8 +985,82 @@ code ships with its security record").
 - **S21's wrapper is generated code.** It calls only the S12 mirror, so it
   adds no declaration of C, and its child factories take their parent lent,
   so S22's rule covers them. Every memory fact it relies on is the
-  header's (D11). `--suggest` never writes the overrides file the
+  header's or S23's (D11). `--suggest` never writes the overrides file the
   build reads. Record: `docs/security/c-import.md`.
 - **S7 closes undefined behaviour.** Its record row states the property
   ("a variadic C function is reached only through a variadic call") and the
   `tests/link` negative that fails without the refusal.
+
+## 11. S8: where a C global enters the compiler
+
+Built. `declare const name: T` and `declare let name: T` parse to their own
+node, and the C variable has its own side table, `cGlobals` in
+`src/checker/program.ts`, so no reader of `nodeConstants` can take one for a
+folded value.
+
+| Step | Where | What it does |
+| --- | --- | --- |
+| Parse both forms, marked foreign | `src/syntax/parser.ts`, `DeclareVar` | `declare const enum` keeps its own path |
+| Collect and judge the declaration | `src/checker/declarations.ts`, `checkCGlobal` | the type, wasm32, `string`, `errno`, the initialiser, an `export` of a struct |
+| Read `x`; accept `x = e`, `x op= e`, `x++` | `src/checker/expressions.ts` | each access is recorded against the variable, and nothing narrows; a write to a `declare const` or through an import is refused |
+| Refuse a write in a program with threads | `src/features/module-storage/c-global-rules.ts`, `refuseCGlobals`, called from `src/driver/compilation.ts` | over the recorded writes, once every body is checked |
+| Refuse two types, or a function, for one symbol | `src/features/module-storage/c-global-rules.ts` | the linker has one symbol of a name across modules, so a private function of a module that names no such variable is allowed, except under `--no-strict-exports`, which makes none private |
+| Declare `@x = external global T`, load and store it | `src/features/module-storage/c-globals.ts`, dispatched from `src/codegen/emit.ts` | never `constant`, and no attribute |
+| Charge `ffi`, and count each access as a memory effect | `src/analysis/attributes.ts` | a function that reads a C variable is not pure |
+| Bind an `extern` variable | `src/tools/c-import/c-import.ts` | and list, with the reason, one it does not bind |
+
+The threads refusal is in the driver rather than a checker flag, as this
+section first had it: a module checked later may be the one that imports
+`nish/threads`, so no single module's check knows the answer.
+
+`errno` stays refused. It is a macro over a thread-local accessor, so there is
+no symbol to link, and `cErrno()` is its spelling: `declare let errno` is
+NL2921 (`ffi_global_errno`, `reject_ffi_errno_let`), and `declare var errno` is still the parser's
+refusal (`reject_ffi_errno_global`).
+
+A `declare class` with fields names the struct itself, and `readStruct` copies
+it. `runtime/nish.d.ts` types that parameter `CPtr`, so the variable is written
+`Point & CPtr` and `tsc` accepts the call too. The parser takes an intersection
+in a C variable alone, and `checkCGlobal` takes only that pair.
+
+## 12. S22, as built
+
+The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
+`handleFindings` that returns at once for a program with no handle class.
+
+- **A call is read by what it is lent.** A handle a `new` or a factory gives is
+  tied to every handle argument it borrows, and to every handle whose pointer
+  is among the arguments. No callee's body is read, so the answer does not
+  depend on the order modules or functions are checked, and a recursive factory
+  needs no fixpoint. The cost is that a call whose child keeps nothing of a
+  lent handle is tied to it all the same.
+- **The new refusals are the return and the field** (NL2939). A collection, a
+  capture and a wider `using` were refused by the earlier handle rules, and
+  `reject_handle_tie_array`, `_capture` and `_wider` pin that.
+- **An owner tied to the lender may take the child.** A class whose constructor
+  is lent a parent and opens a child from it into its own field is itself tied
+  to that parent at its `new`, so nothing escapes.
+- **An object that may hold a pointer carries the tie.** Lending a handle beside
+  an object ties that object to the handle, and a handle opened from the object
+  inherits it. Objects a body names together (an alias, a field, an element)
+  are one group, and so are all parameters and `this`, since any of them may
+  be another: a `using` opened from one parameter after the block of a handle
+  that was lent beside a second is refused, though the two are unrelated at
+  every call. What a type can hold is read from its declaration; an
+  interface, a union or a function counts as able to hold a pointer, even an
+  interface of plain numbers. A handle that keeps an object in a field is in
+  that object's group, since the handle may outlive what fills the object in.
+- **A `using` is checked as well as a `return`.** One opened from an object a
+  closed handle filled in is refused: the lender's block has ended, or the
+  object was declared outside the loop that opens the lender. The loop case
+  also refuses a program that refills the object on every pass before it opens
+  from it; declaring the object inside the loop is the way out. A lender that
+  keeps such an object in a field is refused the same way: `gpu.submit(frame)`
+  in a loop that opens each `frame` from `gpu` may have left the last frame's
+  pointer in what `gpu` keeps. A lender that keeps only its native pointers,
+  numbers and strings is not.
+- **The object route stops at the function.** A helper that returns a struct
+  filled in from its own `using` is not refused, since no callee's body is read
+  and a struct's type says nothing of whose pointer it holds. A constructor that
+  leaves its own pointer in an object it is given is the same case: tying every
+  argument to the handle it opens would refuse one descriptor reused by a loop.

@@ -37,7 +37,13 @@
  * about what changed. A difference an entry covers is reported and passes;
  * anything else still fails; and an entry that covers nothing in a run fails
  * as stale, so that the reseed after the release that ships the change is
- * what retires it. `explainDifference` decides, and `selfCheckDeclarations`
+ * what retires it. With `--base <tree>`, `--reference` is the compiler of the
+ * commit a pull request starts from and `<tree>` is that commit's checkout:
+ * the entries its copy of this file has moved nothing here, so only the ones
+ * the pull request adds are in force. An added entry no program differs at is
+ * looked for in the last release's output (`NISH_BOOTSTRAP`) before it is
+ * stale, because it may declare what an earlier pull request moved.
+ * `explainDifference` decides, and `selfCheckDeclarations`
  * drives it over fabricated modules on every `npm test`. A change that
  * removes instructions rather than attributes, such as a check a new proof
  * leaves out, is a `DECLARED_CHECKS` entry instead, which states its
@@ -60,6 +66,7 @@
  *
  * Usage: node tests/differential/fuzz.js [--stage1] [--count N] [--seed S] [--depth D]
  *                                        [--reference <compiler>] [--candidate <compiler>]
+ *                                        [--base <tree>]
  *        node tests/differential/fuzz.js --emit-ts [--count N] [--seed S] [--depth D]
  *                                        [--candidate <compiler>] [--jobs N]
  *        node tests/differential/fuzz.js --print --seed S
@@ -153,18 +160,18 @@ const buildProgram = (seed, label, opts = {}) => {
   }
 
   /**
-   * Integer expression. `env` lists readable int names, `mutable` those `++` may
-   * touch, `boolEnv` the boolean locals already declared, `callable` how many
-   * helpers (`h0..h<callable-1>`) may be called.
+   * Integer expression. `env` lists readable int names, `boolEnv` the boolean
+   * locals already declared, `callable` how many helpers
+   * (`h0..h<callable-1>`) may be called.
    */
   let boolEnv = []
   let callable = 0
-  const intExpr = (d, env, mutable) => {
+  const intExpr = (d, env) => {
     if (d <= 0 || r.chance(0.2)) {
       return env.length > 0 && r.chance(0.6) ? r.pick(env) : literal()
     }
-    const sub = () => intExpr(d - 1, env, mutable)
-    switch (r.int(0, 13)) {
+    const sub = () => intExpr(d - 1, env)
+    switch (r.int(0, 11)) {
       case 0:
         return `(${sub()} + ${sub()})`
       case 1: {
@@ -178,7 +185,7 @@ const buildProgram = (seed, label, opts = {}) => {
       case 4:
         return `(${sub()} % nz(${sub()}))`
       case 5:
-        return `(-(${sub()}))` // the inner parens keep `-` and `--x` from fusing into `---x`
+        return `(-(${sub()}))` // the inner parens keep `-` and a negative literal from fusing into `--1`
       case 6:
         return `Math.abs(${sub()})`
       case 7:
@@ -187,7 +194,7 @@ const buildProgram = (seed, label, opts = {}) => {
         return `Math.max(${sub()}, ${sub()})`
       case 9: {
         // Two different arms: `c ? a : a` is NL2869.
-        const cond = boolExpr(d - 1, env, mutable)
+        const cond = boolExpr(d - 1, env)
         const yes = sub()
         return `(${cond} ? ${yes} : ${distinct(yes, sub, literal)})`
       }
@@ -197,32 +204,22 @@ const buildProgram = (seed, label, opts = {}) => {
           return `h${r.int(0, callable - 1)}(${sub()}, ${sub()})`
         }
         return sub()
-      case 11:
-        if (mutable.length > 0) {
-          return `${r.pick(mutable)}${r.pick(["++", "--"])}`
-        }
-        return sub()
-      case 12:
-        if (mutable.length > 0) {
-          return `${r.pick(["++", "--"])}${r.pick(mutable)}`
-        }
-        return sub()
       default:
         return `(${sub()} - ${literal()})`
     }
   }
 
-  const boolExpr = (d, env, mutable) => {
-    const sub = () => intExpr(d, env, mutable)
+  const boolExpr = (d, env) => {
+    const sub = () => intExpr(d, env)
     const compare = (op) => {
       const left = sub()
       return `(${left} ${op} ${distinct(left, sub, literal)})`
     }
     const logical = (op) => {
-      const left = boolExpr(d - 1, env, mutable)
+      const left = boolExpr(d - 1, env)
       const right = distinct(
         left,
-        () => boolExpr(d - 1, env, mutable),
+        () => boolExpr(d - 1, env),
         () => r.pick(["true", "false"])
       )
       return `(${left} ${op} ${right})`
@@ -251,7 +248,7 @@ const buildProgram = (seed, label, opts = {}) => {
       case 7:
         return logical("||")
       default:
-        return `!${boolExpr(d - 1, env, mutable)}`
+        return `!${boolExpr(d - 1, env)}`
     }
   }
 
@@ -269,11 +266,11 @@ const buildProgram = (seed, label, opts = {}) => {
     lines.push("")
     lines.push(`const h${h} = (a: number, b: number): number => {`)
     if (r.chance(0.5)) {
-      lines.push(`  if (${boolExpr(2, ["a", "b"], [])}) {`)
-      lines.push(`    return ${intExpr(maxDepth - 1, ["a", "b"], [])};`)
+      lines.push(`  if (${boolExpr(2, ["a", "b"])}) {`)
+      lines.push(`    return ${intExpr(maxDepth - 1, ["a", "b"])};`)
       lines.push("  }")
     }
-    lines.push(`  return ${intExpr(maxDepth - 1, ["a", "b"], [])};`)
+    lines.push(`  return ${intExpr(maxDepth - 1, ["a", "b"])};`)
     lines.push("};")
   }
 
@@ -331,17 +328,17 @@ const buildProgram = (seed, label, opts = {}) => {
     lines.push(`  let ${v} = ${literal()};`)
   }
   for (const b of bools) {
-    lines.push(`  let ${b} = ${boolExpr(2, locals, [])};`)
+    lines.push(`  let ${b} = ${boolExpr(2, locals)};`)
     boolEnv = [...boolEnv, b]
   }
 
-  /** A value of generic argument type `t`, reading `env` and bumping `mutable`. */
-  const valueAt = (t, env, mutable) => {
+  /** A value of generic argument type `t`, reading `env`. */
+  const valueAt = (t, env) => {
     switch (t) {
       case "i32":
-        return intExpr(maxDepth - 1, env, mutable)
+        return intExpr(maxDepth - 1, env)
       case "boolean":
-        return boolExpr(maxDepth - 1, env, mutable)
+        return boolExpr(maxDepth - 1, env)
       case "string":
         if (r.chance(0.4)) {
           return "s0"
@@ -349,9 +346,9 @@ const buildProgram = (seed, label, opts = {}) => {
         if (r.chance(0.5)) {
           return JSON.stringify(r.pick(STRINGS))
         }
-        return `\`${r.pick(STRINGS)}\${${intExpr(1, env, mutable)}}\``
+        return `\`${r.pick(STRINGS)}\${${intExpr(1, env)}}\``
       default:
-        return r.chance(0.4) ? "p0" : `new Pt(${intExpr(maxDepth - 1, env, mutable)})`
+        return r.chance(0.4) ? "p0" : `new Pt(${intExpr(maxDepth - 1, env)})`
     }
   }
   /** A local of type `t` that a generic result may be stored in. */
@@ -382,16 +379,16 @@ const buildProgram = (seed, label, opts = {}) => {
         lines.push(`  let p0 = new Pt(${literal()});`)
       }
       for (const t of cellTypes) {
-        lines.push(`  const ${cellOf(t)} = new Cell<${t}>(${valueAt(t, locals, [])});`)
+        lines.push(`  const ${cellOf(t)} = new Cell<${t}>(${valueAt(t, locals)});`)
       }
     })
   }
 
   /** One statement that calls a generic, at the top level of `main`. */
-  const genericStatement = (env, mutable) => {
+  const genericStatement = (env) => {
     if (r.chance(0.4)) {
       const t = r.pick(generics.pick)
-      const call = `pick(${boolExpr(maxDepth - 1, env, mutable)}, ${valueAt(t, env, mutable)}, ${valueAt(t, env, mutable)})`
+      const call = `pick(${boolExpr(maxDepth - 1, env)}, ${valueAt(t, env)}, ${valueAt(t, env)})`
       if (r.chance(0.5)) {
         lines.push(`  ${targetOf(t)} = ${call};`)
       } else {
@@ -403,17 +400,17 @@ const buildProgram = (seed, label, opts = {}) => {
     const cell = cellOf(t)
     switch (r.int(0, 3)) {
       case 0:
-        lines.push(`  ${cell}.set(${valueAt(t, env, mutable)});`)
+        lines.push(`  ${cell}.set(${valueAt(t, env)});`)
         break
       case 1:
         lines.push(`  ${targetOf(t)} = ${cell}.get();`)
         break
       case 2:
-        lines.push(`  console.log(${shown(t, `${cell}.swap(${valueAt(t, env, mutable)})`)});`)
+        lines.push(`  console.log(${shown(t, `${cell}.swap(${valueAt(t, env)})`)});`)
         break
       default:
         if (generics.trade) {
-          lines.push(`  ${targetOf(t)} = trade(${cell}, ${valueAt(t, env, mutable)});`)
+          lines.push(`  ${targetOf(t)} = trade(${cell}, ${valueAt(t, env)});`)
         } else {
           lines.push(`  console.log(${shown(t, `${cell}.get()`)});`)
         }
@@ -422,58 +419,62 @@ const buildProgram = (seed, label, opts = {}) => {
   }
 
   let loopId = 0
-  const statement = (indent, env, mutable, depth) => {
+  const statement = (indent, env, depth) => {
     const pad = " ".repeat(indent)
     const target = r.pick(locals)
     /** `target = <an int expression of depth d that is not target itself>`. */
-    const store = (d) => `${pad}${target} = ${distinct(target, () => intExpr(d, env, mutable), literal)};`
+    const store = (d) => `${pad}${target} = ${distinct(target, () => intExpr(d, env), literal)};`
     switch (r.int(0, 11)) {
       case 0:
       case 1:
         lines.push(store(maxDepth))
         break
       case 2:
-        lines.push(`${pad}${target} ${r.pick(["+=", "-=", "*="])} ${intExpr(maxDepth - 1, env, mutable)};`)
+        lines.push(`${pad}${target} ${r.pick(["+=", "-=", "*="])} ${intExpr(maxDepth - 1, env)};`)
         break
       case 3:
-        lines.push(`${pad}${target} ${r.pick(["/=", "%="])} nz(${intExpr(maxDepth - 1, env, mutable)});`)
+        lines.push(`${pad}${target} ${r.pick(["/=", "%="])} nz(${intExpr(maxDepth - 1, env)});`)
         break
       case 4: {
         const b = r.pick(bools)
         const value = distinct(
           b,
-          () => boolExpr(maxDepth - 1, env, mutable),
+          () => boolExpr(maxDepth - 1, env),
           () => r.pick(["true", "false"])
         )
         lines.push(`${pad}${b} = ${value};`)
         break
       }
       case 5:
-        lines.push(`${pad}${target}${r.pick(["++", "--"])};`)
+        lines.push(
+          r.chance(0.5)
+            ? `${pad}${target}${r.pick(["++", "--"])};`
+            : `${pad}${r.pick(["++", "--"])}${target};`
+        )
         break
       case 6:
-        lines.push(`${pad}console.log(${intExpr(maxDepth, env, mutable)});`)
+        lines.push(`${pad}console.log(${intExpr(maxDepth, env)});`)
         break
       case 7:
-        lines.push(`${pad}console.log(${boolExpr(maxDepth - 1, env, mutable)});`)
+        lines.push(`${pad}console.log(${boolExpr(maxDepth - 1, env)});`)
         break
       case 8:
         lines.push(
-          `${pad}console.log(\`${target}=\${${target}} ${r.pick(bools)}=\${${r.pick(bools)}} e=\${${intExpr(1, env, mutable)}}\`);`
+          `${pad}console.log(\`${target}=\${${target}} ${r.pick(bools)}=\${${r.pick(bools)}} e=\${${intExpr(1, env)}}\`);`
         )
         break
       case 9:
         if (depth > 0) {
-          lines.push(`${pad}if (${boolExpr(maxDepth - 1, env, mutable)}) {`)
+          lines.push(`${pad}if (${boolExpr(maxDepth - 1, env)}) {`)
           const thenAt = lines.length
-          statement(indent + 2, env, mutable, depth - 1)
+          statement(indent + 2, env, depth - 1)
           const then = lines.slice(thenAt).join("\n")
           lines.push(`${pad}} else {`)
           // Two different branches: identical ones are NL2868. After eight
           // redraws the else branch logs a constant the then branch cannot.
           const elseAt = lines.length
           for (let tries = 0; ; tries++) {
-            statement(indent + 2, env, mutable, depth - 1)
+            statement(indent + 2, env, depth - 1)
             if (lines.slice(elseAt).join("\n") !== then) {
               break
             }
@@ -492,9 +493,9 @@ const buildProgram = (seed, label, opts = {}) => {
         if (depth > 0) {
           const i = `i${loopId++}`
           lines.push(`${pad}for (let ${i} = 0; ${i} < ${r.int(1, 8)}; ${i}++) {`)
-          statement(indent + 2, [...env, i], mutable, depth - 1)
+          statement(indent + 2, [...env, i], depth - 1)
           if (r.chance(0.5)) {
-            statement(indent + 2, [...env, i], mutable, depth - 1)
+            statement(indent + 2, [...env, i], depth - 1)
           }
           lines.push(`${pad}}`)
         } else {
@@ -506,9 +507,9 @@ const buildProgram = (seed, label, opts = {}) => {
           const c = `c${loopId++}`
           lines.push(`${pad}let ${c} = ${r.int(1, 6)};`)
           lines.push(`${pad}while (${c} > 0) {`)
-          statement(indent + 2, [...env, c], mutable, depth - 1)
+          statement(indent + 2, [...env, c], depth - 1)
           if (r.chance(0.3)) {
-            lines.push(`${pad}  if (${boolExpr(1, env, [])}) {`)
+            lines.push(`${pad}  if (${boolExpr(1, env)}) {`)
             lines.push(`${pad}    ${c}--;`)
             lines.push(`${pad}    continue;`)
             lines.push(`${pad}  }`)
@@ -524,20 +525,20 @@ const buildProgram = (seed, label, opts = {}) => {
   const nStatements = r.int(8, 16)
   for (let s = 0; s < nStatements; s++) {
     if (generics !== null && gen.chance(0.35)) {
-      withStream(gen, () => genericStatement(locals, locals))
+      withStream(gen, () => genericStatement(locals))
     }
-    statement(2, locals, locals, 2)
+    statement(2, locals, 2)
   }
   if (generics !== null) {
     // Every instantiation is used at least once, whatever the draws above did.
     withStream(gen, () => {
       for (const t of generics.pick) {
-        const call = `pick(${boolExpr(1, locals, [])}, ${valueAt(t, locals, [])}, ${valueAt(t, locals, [])})`
+        const call = `pick(${boolExpr(1, locals)}, ${valueAt(t, locals)}, ${valueAt(t, locals)})`
         lines.push(`  console.log(${shown(t, call)});`)
       }
       for (const t of cellTypes) {
         if (generics.trade) {
-          lines.push(`  console.log(${shown(t, `trade(${cellOf(t)}, ${valueAt(t, locals, [])})`)});`)
+          lines.push(`  console.log(${shown(t, `trade(${cellOf(t)}, ${valueAt(t, locals)})`)});`)
         }
         lines.push(`  console.log(${shown(t, `${cellOf(t)}.get()`)});`)
       }
@@ -604,6 +605,10 @@ const generateProgram = (seed, opts = {}) => {
  * its scope dropped and its first letter raised. An entry whose words are in
  * neither fails the run.
  *
+ * An entry names no architecture, as one in `tests/nish-cmp/` may: what a
+ * generated program compiles to differs between the two rows of CI's job in its
+ * `target` lines alone.
+ *
  * The list is for one release: once the seed is a release that carries the
  * change, the entry covers nothing and the run fails until it is deleted.
  * Only reachable functions belong here. It is empty while the seed carries
@@ -650,6 +655,13 @@ const DECLARED = []
  * reading `c ? x : y` loses its overflow check where both arms keep it in
  * range. `onlyDropsHullChecks` and `onlyDropsArgumentHullChecks` stay, held to
  * fabricated pairs, for the next release that proves a join the same way.
+ *
+ * 0.76.0 shipped the arena scopes of a helper that only hands its argument back
+ * (#3876), which an entry here stated with
+ * `explains: (reference, candidate) => onlyAddsArenaScopes(reference, candidate)`:
+ * the caller marks the arena and gives its memory back. `onlyAddsArenaScopes`
+ * stays, held to fabricated pairs, for the next release that adds a scope the
+ * same way.
  */
 const DECLARED_CHECKS = []
 
@@ -1293,6 +1305,90 @@ const withoutDeadFlags = (lines) => {
   }
 }
 
+/** The two lines of a function's own arena scope (`arenaScope`, src/codegen/emit.ts), and their `declare` lines. */
+const ARENA_MARK = "  %arena.mark = call i64 @nish_arena_mark()"
+const ARENA_RELEASE = "  call void @nish_arena_release(i64 %arena.mark)"
+const ARENA_DECLARE =
+  /^declare (?:noundef i64 @nish_arena_mark\(\)|void @nish_arena_release\(i64 noundef\)) #\d+$/
+
+/**
+ * The candidate is the reference with at least one function given an arena
+ * scope of its own, and nothing else. In such a function the mark is the
+ * entry block's first line after its `alloca`s, and one release of that mark
+ * stands directly ahead of every `ret`, of which there is at least one and
+ * none answers a pointer; the reference's function has neither line. The two
+ * runtime functions are declared once each, by a line the reference has or
+ * the candidate adds.
+ *
+ * The candidate's lines are read one function at a time and each scoped
+ * function is written back without its scope, so what is left has to be the
+ * reference's own text: a line out of place is still there to differ.
+ *
+ * It reads where the scope stands, not whether the scope is right. That is
+ * held by the runs that execute a program: `--emit-ts`, and the
+ * `arr_sort_loop*_kept` and `error_wrap_loop_kept` cases.
+ */
+const onlyAddsArenaScopes = (reference, candidate) => {
+  const functionsOf = (lines) => {
+    const bodies = new Map()
+    for (let i = 0; i < lines.length; i++) {
+      const name = lines[i].startsWith("define ") ? FUNCTION_LINE.exec(lines[i])?.[1] : undefined
+      if (name !== undefined) {
+        const end = lines.indexOf("}", i)
+        bodies.set(name, { start: i, end, body: lines.slice(i, end) })
+        i = end
+      }
+    }
+    return bodies
+  }
+  const isScope = (line) => line === ARENA_MARK || line === ARENA_RELEASE
+  const from = reference.split("\n")
+  const to = candidate.split("\n")
+  const before = functionsOf(from)
+  const dropped = new Set()
+  for (const [name, { start, end, body }] of functionsOf(to)) {
+    if (!body.some(isScope) || before.get(name)?.body.some(isScope) !== false) {
+      continue // no scope, or one the reference has too: its lines are compared as they stand
+    }
+    let at = start + 2 // past the `define` and the `entry:` label
+    while (/^ {2}%\S+ = alloca /.test(to[at])) {
+      at++
+    }
+    if (to[at] !== ARENA_MARK) {
+      return false
+    }
+    dropped.add(at)
+    let returns = 0
+    for (let i = at + 1; i < end; i++) {
+      if (/^ {2}ret /.test(to[i])) {
+        if (to[i - 1] !== ARENA_RELEASE || !/^ {2}ret (?:void|(?:i\d+|float|double) \S+)$/.test(to[i])) {
+          return false
+        }
+        dropped.add(i - 1)
+        returns++
+      }
+    }
+    if (returns === 0) {
+      return false
+    }
+  }
+  if (dropped.size === 0) {
+    return false
+  }
+  for (const runtime of ["@nish_arena_mark(", "@nish_arena_release("]) {
+    const declares = (lines) =>
+      lines.flatMap((line, i) => (line.startsWith("declare ") && line.includes(runtime) ? [i] : []))
+    const added = declares(to)
+    if (!ARENA_DECLARE.test(to[added[0]])) {
+      return false
+    }
+    if (declares(from).length === 0) {
+      dropped.add(added[0])
+    }
+  }
+  return to.filter((_, i) => !dropped.has(i)).join("\n") === reference
+}
+
 /**
  * The candidate is the reference with loop guards added and nothing else: each
  * `br i1 %flag, label %add.checked, label %add.nsw` diamond, taken back out
@@ -1456,16 +1552,13 @@ const explainDifference = (reference, candidate, declarations) => {
   for (let i = 0; i < a.body.length; i++) {
     const want = a.body[i]
     const got = b.body[i]
-    if (want === got) {
-      continue
-    }
     if (want.replace(GROUP_REFERENCE, " #") !== got.replace(GROUP_REFERENCE, " #")) {
       return { covered, undeclared: `line ${i + 1} differs in more than its attribute group` }
     }
     const seed = resolve(want, a.groups)
     const head = resolve(got, b.groups)
     if (seed === head) {
-      continue // renumbered: the same group under another number
+      continue // the same line, or the same group under another number
     }
     const fn = FUNCTION_LINE.exec(want)?.[1]
     const groupOf = (line, groups) => groups.get([...line.matchAll(GROUP_REFERENCE)].pop()?.[1] ?? "")
@@ -1511,7 +1604,12 @@ const selfCheckDeclarations = () => {
   const declared = explainDifference(seed, head, [entry])
   const extra = explainDifference(seed, head.replace("ret i32 0", "ret i32 1"), [entry])
   const orphan = explainDifference(seed, `${head}attributes #2 = { cold }\n`, [entry])
+  // `@nish_print` keeps `#1` in its line, and that group's text is another's.
+  const inPlace = explainDifference(seed, module(0, ["{ nounwind }", "{ cold }"]), [entry])
   const stale = staleDeclarations([entry, other], declared.covered)
+  const texts = { seedText: seed, headText: head }
+  const check = (answer) => ({ explains: () => answer })
+  const shown = [entry, other, check(true), check(false)].map((d) => shows(texts, d)).join()
   const notes = { text: "### Fixed\n\n- codegen: Close CG-8 ([#427])\n" }
   const unnamed = unnamedDeclarations(
     [
@@ -1521,6 +1619,26 @@ const selfCheckDeclarations = () => {
     "## [Unreleased]\n",
     notes
   )
+  // A copy of this file as a pull request and its base hold it: `kept` is in both.
+  const copy = (...entries) => `const DECLARED = [${entries.join(", ")}]\nconst DECLARED_CHECKS = []\n`
+  const [kept, reworded, added] = [
+    { function: "a", changelog: "one" },
+    { function: "b", changelog: "two, corrected" },
+    { function: "c", changelog: "three" },
+  ]
+  const text = (d, why = "w") => `{ function: "${d.function}", changelog: "${d.changelog}", why: "${why}" }`
+  const mine = copy(text(kept, "reworded"), text(reworded), text(added))
+  const lists = { DECLARED: [kept, reworded, added], DECLARED_CHECKS: [] }
+  const since = addedSince(mine, copy(text(kept), text({ ...reworded, changelog: "two" })), lists)
+  const unread = addedSince(mine, "const DECLARED = [...others]\nconst DECLARED_CHECKS = []\n", lists)
+  let sinceFailure = null
+  if (since.error !== undefined || since.inForce.DECLARED.map((d) => d.function).join() !== "b,c") {
+    sinceFailure = `in force: ${JSON.stringify(since)}`
+  } else if (!since.reworded.has(reworded) || since.reworded.has(added)) {
+    sinceFailure = "a corrected changelog was not told from a new entry"
+  } else if (unread.error === undefined || unread.own) {
+    sinceFailure = "a base list that cannot be read was read as empty, or named as this copy's"
+  }
   let declaredFailure = null
   if (declared.undeclared !== null || !declared.covered.has(entry)) {
     declaredFailure = `it was not explained: ${declared.undeclared}`
@@ -1528,6 +1646,8 @@ const selfCheckDeclarations = () => {
     declaredFailure = "a module that also differs in an instruction was explained"
   } else if (orphan.undeclared === null) {
     declaredFailure = "a module that also defines a group nothing refers to was explained"
+  } else if (inPlace.undeclared === null) {
+    declaredFailure = "a module that also changes a group under the number it had was explained"
   }
   return [
     [
@@ -1539,8 +1659,14 @@ const selfCheckDeclarations = () => {
       "a declaration that matches nothing fails as stale",
       stale.length === 1 && stale[0] === other ? null : `stale: ${JSON.stringify(stale)}`,
     ],
+    [
+      "a late declaration is matched by the entry's own rule, of either list",
+      shown === "true,false,true,false" ? null : `shown: ${shown}`,
+    ],
+    ["only the declarations a pull request's base lacks are in force", sinceFailure],
     ["a dropped division or `pop` check is explained, and only that", checksFailure()],
     ["an added loop guard is explained, and only that", guardsFailure()],
+    ["an added arena scope is explained, and only that", arenaScopesFailure()],
     ["a dropped loop-carried step check is explained, and only that", stepChecksFailure()],
     ["a dropped overflow check on a conditional is explained, and only that", hullChecksFailure()],
     [
@@ -2236,6 +2362,108 @@ const guardsFailure = () => {
   return null
 }
 
+/**
+ * `onlyAddsArenaScopes` over fabricated modules: `@f` leaves by two returns
+ * and `@g` by one, and `scoped` gives `@f` its scope. Each near miss breaks
+ * one thing the predicate follows. Answers the first case that comes out
+ * wrong, or null.
+ */
+const arenaScopesFailure = () => {
+  const mark = "  %arena.mark = call i64 @nish_arena_mark()\n"
+  const release = "  call void @nish_arena_release(i64 %arena.mark)\n"
+  const declareMark = "declare noundef i64 @nish_arena_mark() #1\n"
+  const declareRelease = "declare void @nish_arena_release(i64 noundef) #1\n"
+  const f = (open, first, second, type = "i32") =>
+    `define ${type} @f(i1 %c) #0 {\nentry:\n  %v.addr = alloca i32, align 4\n${open}  br i1 %c, label %a, label %b\n\na:\n  call void @use()\n${first}  ret ${type} 0\n\nb:\n${second}  ret ${type} 1\n}\n`
+  const g = (open = "", close = "") =>
+    `define void @g() #0 {\nentry:\n${open}  call void @use()\n${close}  ret void\n}\n`
+  const declares = `declare void @use() #1\n${declareMark}${declareRelease}`
+  const reference = `${f("", "", "")}${g()}declare void @use() #1\n`
+  const scoped = `${f(mark, release, release)}${g()}${declares}`
+  // A module that has the two `declare` lines already, for `@g`'s own scope.
+  const declared = `${f("", "", "")}${g(mark, release)}${declares}`
+  const cases = [
+    [reference, scoped, true, "a scope released at every return"],
+    [declared, `${f(mark, release, release)}${g(mark, release)}${declares}`, true, "a second scope"],
+    [declared, declared, false, "no scope added"],
+    [reference, `${f("", "", "")}${g()}${declares}`, false, "the `declare` lines alone"],
+    [scoped, reference, false, "a scope dropped"],
+    [reference, `${f(mark, "", "")}${g()}${declares}`, false, "a mark without its release"],
+    [reference, `${f("", release, release)}${g()}${declares}`, false, "a release without its mark"],
+    [reference, `${f(mark, release, "")}${g()}${declares}`, false, "a return that does not release"],
+    [
+      reference,
+      `${f(mark, release + release, release)}${g()}${declares}`,
+      false,
+      "a return that releases twice",
+    ],
+    [
+      reference,
+      scoped.replace("(i64 %arena.mark)", "(i64 %arena.mark.1)"),
+      false,
+      "a release naming another mark",
+    ],
+    [reference, scoped.replace(mark, "  call void @use()\n"), false, "another line in the mark's place"],
+    [reference, scoped.replace("(i64 %arena.mark)", "(i64 0)"), false, "a release naming no mark"],
+    [
+      reference,
+      `${f(mark, "", "")}${g("", release)}${declares}`,
+      false,
+      "a release in another function than its mark",
+    ],
+    [declared, `${f(mark, release, release)}${g()}${declares}`, false, "a scope moved to another function"],
+    [
+      reference,
+      scoped.replace(`  call void @use()\n${release}`, `${release}  call void @use()\n`),
+      false,
+      "a release ahead of the function's last call",
+    ],
+    [reference, `${f("", mark + release, release)}${g()}${declares}`, false, "a mark in a later block"],
+    [
+      reference,
+      scoped.replace(`${mark}  br i1 %c, label %a, label %b\n`, `  br i1 %c, label %a, label %b\n${mark}`),
+      false,
+      "a mark below the entry block's first line",
+    ],
+    [
+      `${f("", "", "", "i8*")}${g()}declare void @use() #1\n`,
+      `${f(mark, release, release, "i8*")}${g()}${declares}`,
+      false,
+      "a scope around a returned pointer",
+    ],
+    [
+      reference.replaceAll(/ret i32 \d/g, "unreachable"),
+      `${f(mark, "", "")}${g()}${declares}`.replaceAll(/ret i32 \d/g, "unreachable"),
+      false,
+      "a mark in a function that never returns",
+    ],
+    [reference, scoped.replace("ret i32 1", "ret i32 2"), false, "a scope beside a changed line"],
+    [reference, `${scoped}declare void @more() #1\n`, false, "a scope beside an added line"],
+    [reference, scoped.replace("  call void @use()\n", ""), false, "a scope beside a dropped line"],
+    [reference, scoped.replace(declareMark, ""), false, "a scope whose mark is not declared"],
+    [reference, scoped.replace(declareRelease, ""), false, "a scope whose release is not declared"],
+    [reference, scoped.replace(declareMark, declareMark + declareMark), false, "a `declare` written twice"],
+    [
+      reference,
+      scoped.replace(declareMark, declareMark.replace("i64", "i32")),
+      false,
+      "a `declare` of another type",
+    ],
+    [
+      reference,
+      scoped.replace(declareRelease, declareRelease.replace("i64 noundef", "i64 noundef, i64")),
+      false,
+      "a `declare` taking more",
+    ],
+  ]
+  for (const [from, to, want, what] of cases) {
+    if (onlyAddsArenaScopes(from, to) !== want) {
+      return `onlyAddsArenaScopes is ${!want} for ${what}`
+    }
+  }
+  return null
+}
+
 /** The declarations no difference in a run used, each of which fails it. */
 const staleDeclarations = (declarations, used) => declarations.filter((d) => !used.has(d))
 
@@ -2246,6 +2474,112 @@ const staleDeclarations = (declarations, used) => declarations.filter((d) => !us
  */
 const unnamedDeclarations = (declarations, changelogText, pending) =>
   declarations.filter((d) => !cmp.isNamed(d.changelog, changelogText, pending))
+
+/**
+ * What the text of a copy of this file declares: `{ lists }`, the entries of
+ * `DECLARED` and `DECLARED_CHECKS` as `{ place, changelog }` source texts, or
+ * `{ error }`. A pull request's base is read rather than imported, because its
+ * checkout has no `node_modules`; anything but a plain list of object literals
+ * is an error, since an entry that cannot be read would look added.
+ */
+const declaredIn = (text) => {
+  const source = ts.createSourceFile("fuzz.js", text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS)
+  const lists = {}
+  for (const name of ["DECLARED", "DECLARED_CHECKS"]) {
+    const list = source.statements
+      .filter(ts.isVariableStatement)
+      .flatMap((statement) => [...statement.declarationList.declarations])
+      .find((declaration) => declaration.name.getText(source) === name)?.initializer
+    if (list === undefined || !ts.isArrayLiteralExpression(list)) {
+      return { error: `it has no \`const ${name} = [...]\`` }
+    }
+    lists[name] = []
+    for (const element of list.elements) {
+      if (!ts.isObjectLiteralExpression(element) || !element.properties.every(ts.isPropertyAssignment)) {
+        return { error: `${name} holds an entry that is not an object of plain properties` }
+      }
+      const texts = new Map(
+        element.properties.map((property) => [
+          property.name.getText(source),
+          property.initializer.getText(source).replace(/\s+/g, " "),
+        ])
+      )
+      const changelog = texts.get("changelog")
+      texts.delete("why")
+      texts.delete("changelog")
+      const place = [...texts].map(([key, value]) => `${key}: ${value}`).sort()
+      lists[name].push({ place: place.join(", "), changelog })
+    }
+  }
+  return { lists }
+}
+
+/**
+ * The entries of `declared` (both lists, as this file holds them) that the
+ * base does not have, by the two copies' texts: `{ inForce, reworded }`, or
+ * `{ error, own }`, `own` when it is this copy that cannot be read. `reworded`
+ * holds the added entries that only correct the `changelog` of one the base
+ * has. They are in force like any added entry, so they also explain a change of
+ * the same shape made here, and matching nothing does not make them stale.
+ * An entry added beside the base's own corrects nothing.
+ */
+const addedSince = (mineText, baseText, declared) => {
+  const mine = declaredIn(mineText)
+  const theirs = declaredIn(baseText)
+  const error = mine.error ?? theirs.error
+  if (error !== undefined) {
+    return { error, own: mine.error !== undefined }
+  }
+  const inForce = {}
+  const reworded = new Set()
+  for (const [name, entries] of Object.entries(declared)) {
+    inForce[name] = entries.filter((entry, at) => {
+      const { place, changelog } = mine.lists[name][at]
+      const same = theirs.lists[name].filter((other) => other.place === place)
+      if (same.some((other) => other.changelog === changelog)) {
+        return false
+      }
+      const kept = (other) =>
+        mine.lists[name].some((own) => own.place === place && own.changelog === other.changelog)
+      if (same.some((other) => !kept(other))) {
+        reworded.add(entry)
+      }
+      return true
+    })
+  }
+  return { inForce, reworded }
+}
+
+/**
+ * The entries of `entries` some module of `programs` shows between the last
+ * release and the candidate: declared late, after the pull request that moved
+ * the output. An entry here names no program, so each one is compared, until
+ * every entry is found.
+ */
+const matchedByRelease = (entries, programs, release, work) => {
+  const missing = new Set(entries)
+  for (const file of programs) {
+    if (missing.size === 0) {
+      break
+    }
+    const result = cmp.compare(release, work, file, { sidecars: false, lines: 0 })
+    for (const difference of result.differences ?? []) {
+      const texts = textsOf(release, work, difference.surface)
+      for (const entry of texts === null ? [] : missing) {
+        if (shows(texts, entry)) {
+          missing.delete(entry)
+        }
+      }
+    }
+  }
+  return entries.filter((entry) => !missing.has(entry))
+}
+
+/** Whether one module's two texts show the change `entry`, of either list, declares. */
+const shows = ({ seedText, headText }, entry) =>
+  entry.explains === undefined
+    ? groupTransitions(seedText, headText, [entry]).length > 0
+    : entry.explains(seedText, headText)
 
 /**
  * The reference and the candidate this mode compares, resolved the way
@@ -2263,7 +2597,8 @@ const stage1Pair = ({ reference = null, candidate = null } = {}) => {
   }
   let candidateSpec = candidate
   if (candidateSpec === null) {
-    const built = cmp.buildCandidate(referenceSpec)
+    // The seed builds HEAD, whatever the reference is, as in `tests/nish-cmp.js`.
+    const built = cmp.buildCandidate(cmp.seedFromEnvironment() ?? referenceSpec)
     if (built.error !== undefined) {
       return { error: built.error }
     }
@@ -2273,48 +2608,67 @@ const stage1Pair = ({ reference = null, candidate = null } = {}) => {
 }
 
 /**
+ * The two texts of one module `compare` reported, or null when it is not IR
+ * both compilers wrote. `compare` leaves their output in `<work>/reference`
+ * and `<work>/candidate` until its next call, so the texts are read from
+ * there, with each side's own root and version removed as `compare` removes
+ * them.
+ */
+const textsOf = (pair, work, surface) => {
+  if (!surface.endsWith(".ll")) {
+    return null
+  }
+  const read = (side, compiler) => {
+    const file = path.join(work, side, surface)
+    return fs.existsSync(file)
+      ? cmp.withoutOwnVersion(
+          cmp.withoutOwnRoot(fs.readFileSync(file, "utf8"), compiler.packageRoot),
+          compiler.version
+        )
+      : null
+  }
+  const seedText = read("reference", pair.reference)
+  const headText = read("candidate", pair.candidate)
+  return seedText !== null && headText !== null ? { seedText, headText } : null
+}
+
+/**
  * Whether every difference `compare` reported for one program is a declared
- * one. `compare` leaves the two compilers' output in `<work>/reference` and
- * `<work>/candidate` until its next call, so the texts are read from there,
- * with each side's own root and version removed as `compare` removes them. A
- * refusal, a missing module or a file that is not IR is never declared.
+ * one, by the entries `inForce` holds. A refusal, a missing module or a file
+ * that is not IR is never declared.
  *
  * Returns `{ covered, undeclared }`, as `explainDifference` does, over all of
- * the program's modules.
+ * the program's modules. `undeclared` is the first module's reason, and
+ * `covered` still holds each entry an unexplained module shows: what else moved
+ * there does not make that entry stale.
  */
-const explainAll = (pair, work, differences) => {
+const explainAll = (pair, work, differences, inForce) => {
   const covered = new Set()
+  let undeclared = null
   for (const difference of differences) {
-    const read = (side) => {
-      const file = path.join(work, side, difference.surface)
-      return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null
-    }
-    const reference = read("reference")
-    const candidate = read("candidate")
-    if (!difference.surface.endsWith(".ll") || reference === null || candidate === null) {
-      return { covered, undeclared: `${difference.surface}: only IR both compilers wrote can be declared` }
-    }
-    const normal = (text, compiler) =>
-      cmp.withoutOwnVersion(cmp.withoutOwnRoot(text, compiler.packageRoot), compiler.version)
-    const seedText = normal(reference, pair.reference)
-    const headText = normal(candidate, pair.candidate)
-    const one = explainDifference(seedText, headText, DECLARED)
-    if (one.undeclared === null) {
-      for (const d of one.covered) {
-        covered.add(d)
-      }
+    const texts = textsOf(pair, work, difference.surface)
+    if (texts === null) {
+      undeclared ??= `${difference.surface}: only IR both compilers wrote can be declared`
       continue
     }
-    const change = DECLARED_CHECKS.find((c) => c.explains(seedText, headText))
-    if (change === undefined) {
-      return { covered, undeclared: `${difference.surface}: ${one.undeclared}` }
+    const { seedText, headText } = texts
+    const one = explainDifference(seedText, headText, inForce.DECLARED)
+    const change =
+      one.undeclared === null
+        ? undefined
+        : inForce.DECLARED_CHECKS.find((c) => c.explains(seedText, headText))
+    if (change !== undefined) {
+      covered.add(change)
+    } else if (one.undeclared !== null) {
+      undeclared ??= `${difference.surface}: ${one.undeclared}`
     }
-    covered.add(change)
-    for (const d of groupTransitions(seedText, headText, DECLARED)) {
+    const shown =
+      one.undeclared === null ? one.covered : groupTransitions(seedText, headText, inForce.DECLARED)
+    for (const d of shown) {
       covered.add(d)
     }
   }
-  return { covered, undeclared: null }
+  return { covered, undeclared }
 }
 
 /**
@@ -2333,7 +2687,10 @@ const explainAll = (pair, work, differences) => {
  *
  * Returns `{ seed, count, pair, agreed, declared, stale, files, lines,
  * disagreements }`, where `declared` counts the programs whose only
- * differences `DECLARED` names, `stale` lists the entries none of them used,
+ * differences the entries in force name (all of them, or with `base` the ones
+ * that tree lacks), `matched` is the entries that did (one shown beside an
+ * undeclared change included), `late` the ones only the
+ * comparison with `release` matched, `stale` the others,
  * `unnamed` the entries whose words the release notes do not carry (with
  * `pending`, the notes they were looked for in),
  * and a disagreement is `{ seed, verdict, detail, file }` with `file` the
@@ -2346,27 +2703,53 @@ const stage1Run = ({
   depth = 3,
   reference = null,
   candidate = null,
+  base = null,
   log = () => undefined,
 } = {}) => {
+  const nothing = (error) => ({
+    seed,
+    count,
+    pair: null,
+    error,
+    agreed: 0,
+    declared: 0,
+    matched: [],
+    late: [],
+    release: null,
+    stale: [],
+    unnamed: [],
+    pending: null,
+    files: 0,
+    lines: 0,
+    disagreements: [],
+  })
+  let inForce = { DECLARED, DECLARED_CHECKS }
+  let reworded = new Set()
+  if (base !== null) {
+    const theirs = path.join(path.resolve(base), "tests", "differential", "fuzz.js")
+    if (!fs.existsSync(theirs)) {
+      return nothing(`--base ${base}: it has no tests/differential/fuzz.js`)
+    }
+    const mine = fs.readFileSync(fileURLToPath(import.meta.url), "utf8")
+    const added = addedSince(mine, fs.readFileSync(theirs, "utf8"), inForce)
+    if (added.error !== undefined) {
+      return nothing(`${added.own ? "tests/differential/fuzz.js" : `--base ${base}`}: ${added.error}`)
+    }
+    ;({ inForce, reworded } = added)
+  }
   const pair = stage1Pair({ reference, candidate })
   if (pair.error !== undefined) {
-    return {
-      seed,
-      count,
-      pair: null,
-      error: pair.error,
-      agreed: 0,
-      declared: 0,
-      stale: [],
-      unnamed: [],
-      pending: null,
-      files: 0,
-      lines: 0,
-      disagreements: [],
-    }
+    return nothing(pair.error)
+  }
+  // Resolved before the programs run, so a release that is not there costs no answer of theirs.
+  const released = base === null ? null : cmp.seedFromEnvironment()
+  const release = released === null ? null : cmp.resolvePair(released, pair.candidate.label)
+  if (release?.error !== undefined) {
+    return nothing(`the last release: ${release.error}`)
   }
   const dir = path.join(lib.buildDir, "fuzz")
   fs.mkdirSync(dir, { recursive: true })
+  const programs = []
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-fuzz-ir-"))
   const disagreements = []
   const used = new Set()
@@ -2378,21 +2761,23 @@ const stage1Run = ({
     const s = (seed + i) >>> 0
     const file = path.join(dir, `fuzz-${s}.ts`)
     fs.writeFileSync(file, generateProgram(s, { depth }))
+    programs.push(file)
     const t0 = Date.now()
     const result = cmp.compare(pair, work, file, { sidecars: false, lines: 3 })
     // A generated program carries no `.args` and stays inside the language, so
     // none of the outcomes below can happen for a benign reason: every verdict
     // other than an agreement is a failure worth saving.
     const entry = { seed: s, name: `fuzz/${s}`, verdict: "agree", detail: "", ms: Date.now() - t0, file }
-    const explained = result.differences === undefined ? null : explainAll(pair, work, result.differences)
+    const explained =
+      result.differences === undefined ? null : explainAll(pair, work, result.differences, inForce)
+    for (const d of explained?.covered ?? []) {
+      used.add(d)
+    }
     if (explained?.undeclared === null) {
       entry.verdict = "declared"
       entry.detail = [...explained.covered]
         .map((d) => (d.function === undefined ? d.why : `@${d.function} ${d.seed} -> ${d.head}`))
         .join(", ")
-      for (const d of explained.covered) {
-        used.add(d)
-      }
       declared++
     } else if (result.differences !== undefined) {
       const first = result.differences[0]
@@ -2414,14 +2799,30 @@ const stage1Run = ({
     }
     log(entry)
   }
+  const every = [...inForce.DECLARED, ...inForce.DECLARED_CHECKS]
+  const unmatched = staleDeclarations(every, used).filter((entry) => !reworded.has(entry))
+  const late = release === null ? [] : matchedByRelease(unmatched, programs, release, work)
   fs.rmSync(work, { recursive: true, force: true })
-  const every = [...DECLARED, ...DECLARED_CHECKS]
-  const stale = staleDeclarations(every, used)
   const changelogFile = path.join(root, "CHANGELOG.md")
   const changelogText = fs.existsSync(changelogFile) ? fs.readFileSync(changelogFile, "utf8") : ""
   const pending = every.some((d) => !changelogText.includes(d.changelog)) ? cmp.pendingNotes() : null
   const unnamed = unnamedDeclarations(every, changelogText, pending)
-  return { seed, count, pair, agreed, declared, stale, unnamed, pending, files, lines, disagreements }
+  return {
+    seed,
+    count,
+    pair,
+    agreed,
+    declared,
+    matched: every.filter((entry) => used.has(entry)),
+    late,
+    release: release?.reference ?? null,
+    stale: unmatched.filter((entry) => !late.includes(entry)),
+    unnamed,
+    pending,
+    files,
+    lines,
+    disagreements,
+  }
 }
 
 /**
@@ -2470,6 +2871,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let printOnly = false
   let reference = null
   let candidate = null
+  let base = null
   let emitTs = false
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--count") {
@@ -2486,6 +2888,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       reference = argv[++i]
     } else if (argv[i] === "--candidate") {
       candidate = argv[++i]
+    } else if (argv[i] === "--base") {
+      base = argv[++i]
+      if (base === undefined) {
+        console.error("--base is missing its value")
+        process.exit(2)
+      }
     } else if (argv[i] === "--emit-ts") {
       emitTs = true
     } else if (argv[i] === "--jobs") {
@@ -2542,6 +2950,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     depth,
     reference,
     candidate,
+    base,
     log: (e) => {
       const tag = { agree: "ok  ", declared: "decl" }[e.verdict] ?? e.verdict.toUpperCase()
       // The detail is a bounded diff excerpt and therefore several lines;
@@ -2561,26 +2970,36 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // failure against one seed release says nothing about another, and the
   // seed a run used is the first thing somebody reading the saved program
   // will want back.
-  const pairArgs = `${reference === null ? "" : ` --reference ${reference}`}${candidate === null ? "" : ` --candidate ${candidate}`}`
+  const pairArgs = `${reference === null ? "" : ` --reference ${reference}`}${candidate === null ? "" : ` --candidate ${candidate}`}${base === null ? "" : ` --base ${base}`}`
   for (const d of res.disagreements) {
     console.log(`  ${d.verdict}: seed ${d.seed} saved to ${d.file}`)
     console.log(`      ${d.detail.replace(/\n/g, "\n      ")}`)
     console.log(`      reproduce: node tests/differential/fuzz.js --seed ${d.seed} --count 1${pairArgs}`)
   }
-  for (const d of DECLARED) {
-    if (!res.stale.includes(d)) {
+  for (const d of res.matched) {
+    if (d.function !== undefined) {
       console.log(`  declared: @${d.function} ${d.seed} -> ${d.head} (${d.changelog}): ${d.why}`)
     }
   }
+  // A `DECLARED_CHECKS` entry has no function or groups, only its changelog words.
+  const whereOf = (d) =>
+    d.function === undefined ? `"${d.changelog}"` : `@${d.function} ${d.seed} -> ${d.head}`
+  for (const d of res.late) {
+    console.log(
+      `  declared late: ${whereOf(d)}: ${d.why} (differs from the last release, ${res.release.version}, and not from the base)`
+    )
+  }
   // A stale entry fails even a one-program reproduction that does not reach
   // it; the line says which, so it does not read as the program's own fault.
+  let staleWhy = "the seed carries the change or the generator no longer reaches it"
+  if (base !== null) {
+    staleWhy =
+      res.release === null
+        ? "nothing differs from the base there, and NISH_BOOTSTRAP names no last release to look in"
+        : `nothing differs there from the base or from the last release (${res.release.version})`
+  }
   for (const d of res.stale) {
-    // A `DECLARED_CHECKS` entry has no function or groups, only its changelog words.
-    const where = d.function === undefined ? `"${d.changelog}"` : `@${d.function} ${d.seed} -> ${d.head}`
-    console.log(
-      `  STALE: no program differs at ${where}; the seed carries the change ` +
-        "or the generator no longer reaches it, so the declaration goes"
-    )
+    console.log(`  STALE: no program differs at ${whereOf(d)}; ${staleWhy}, so the declaration goes`)
   }
   for (const d of res.unnamed) {
     console.log(

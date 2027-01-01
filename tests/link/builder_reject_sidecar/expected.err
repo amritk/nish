@@ -1,0 +1,1 @@
+main.ts:6:3: error: `Page.constructor` takes or answers a `Builder` (`Page`), which no host can make or free: export a function that answers its `toString()`

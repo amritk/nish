@@ -177,6 +177,18 @@ function exportsOf(instance, state) {
     const { len, data } = header(hdr);
     return new Ctor(memory.buffer, data, len).slice();
   };
+  const encoder = new TextEncoder();
+  /** Encode a JS string into a fresh arena string; returns its pointer. */
+  const stringIn = (value, what) => {
+    if (typeof value !== "string") throw refuse(new TypeError(what + " must be a string"));
+    const room = value.length * 3;
+    const at = header(raw.nish_alloc_array(1n, BigInt(room + 9))).data;
+    const n = encoder.encodeInto(value, new Uint8Array(memory.buffer, at + 8, room)).written;
+    const view = new DataView(memory.buffer);
+    view.setBigUint64(at, BigInt(n), true);
+    view.setUint8(at + 8 + n, 0);
+    return at;
+  };
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   /** Decode a string result out of the arena as a JS string. */
   const stringOut = (p) => {
@@ -191,7 +203,6 @@ function exportsOf(instance, state) {
   const layout = {
     BREAK_LINK: { at: raw["nish_storage_0_BREAK_LINK.data"].value, length: 17, stride: 4 },
     BOX: { at: raw["nish_storage_0_BOX.data"].value, length: 2, stride: 4 },
-    BREAK_HELP_IN: { at: raw["nish_storage_0_BREAK_HELP_IN.data"].value, length: 8192, stride: 4 },
     GAME_FRAME: { at: raw["nish_storage_1_GAME_FRAME.data"].value, length: 518400, stride: 4 },
     GAME_INFO: { at: raw["nish_storage_1_GAME_INFO.data"].value, length: 4, stride: 4 },
     GAME_INPUT: { at: raw["nish_storage_1_GAME_INPUT.data"].value, length: 450, stride: 4 },
@@ -218,7 +229,6 @@ function exportsOf(instance, state) {
       storage: {
         BREAK_LINK: new Int32Array(buffer, layout.BREAK_LINK.at, 17),
         BOX: new Int32Array(buffer, layout.BOX.at, 2),
-        BREAK_HELP_IN: new Int32Array(buffer, layout.BREAK_HELP_IN.at, 8192),
         GAME_FRAME: new Int32Array(buffer, layout.GAME_FRAME.at, 518400),
         GAME_INFO: new Int32Array(buffer, layout.GAME_INFO.at, 4),
         GAME_INPUT: new Int32Array(buffer, layout.GAME_INPUT.at, 450),
@@ -307,12 +317,29 @@ function exportsOf(instance, state) {
       raw.rasterGlow(pixels$, typedIn(width, "number", "rasterGlow: argument 2 (width)"), typedIn(height, "number", "rasterGlow: argument 3 (height)"), typedIn(cx, "number", "rasterGlow: argument 4 (cx)"), typedIn(cy, "number", "rasterGlow: argument 5 (cy)"), typedIn(r, "number", "rasterGlow: argument 6 (r)"), typedIn(colour, "number", "rasterGlow: argument 7 (colour)"), typedIn(strength, "number", "rasterGlow: argument 8 (strength)"));
       copyBack(pixels$, pixels);
     }),
+    /** ../../std/raster.ts: rasterTextWidth(text: string, scale: number): number */
+    rasterTextWidth: (text, scale) => guarded(() => {
+      const text$ = stringIn(text, "rasterTextWidth: argument 1 (text)");
+      return raw.rasterTextWidth(text$, typedIn(scale, "number", "rasterTextWidth: argument 2 (scale)"));
+    }),
+    /** ../../std/raster.ts: rasterText(pixels: number[], width: number, height: number, x: number, y: number, scale: number, text: string, colour: number): void */
+    rasterText: (pixels, width, height, x, y, scale, text, colour) => guarded(() => {
+      const pixels$ = arrayIn(pixels, Int32Array, 4, "rasterText: argument 1 (pixels)");
+      const text$ = stringIn(text, "rasterText: argument 7 (text)");
+      raw.rasterText(pixels$, typedIn(width, "number", "rasterText: argument 2 (width)"), typedIn(height, "number", "rasterText: argument 3 (height)"), typedIn(x, "number", "rasterText: argument 4 (x)"), typedIn(y, "number", "rasterText: argument 5 (y)"), typedIn(scale, "number", "rasterText: argument 6 (scale)"), text$, typedIn(colour, "number", "rasterText: argument 8 (colour)"));
+      copyBack(pixels$, pixels);
+    }),
     /** ../../src/break/game.ts: brickX(col: number): number */
     brickX: (col) => guarded(() => raw.brickX(typedIn(col, "number", "brickX: argument 1 (col)"))),
     /** ../../src/break/game.ts: timeBonusFor(level: number, seconds: number): number */
     timeBonusFor: (level, seconds) => guarded(() => raw.timeBonusFor(typedIn(level, "number", "timeBonusFor: argument 1 (level)"), typedIn(seconds, "number", "timeBonusFor: argument 2 (seconds)"))),
     /** ../../src/break/game.ts: livesBonusFor(level: number, lives: number): number */
     livesBonusFor: (level, lives) => guarded(() => raw.livesBonusFor(typedIn(level, "number", "livesBonusFor: argument 1 (level)"), typedIn(lives, "number", "livesBonusFor: argument 2 (lives)"))),
+    /** ../../src/break/game.ts: breakTextWidth(text: string, scale: number): number */
+    breakTextWidth: (text, scale) => guarded(() => {
+      const text$ = stringIn(text, "breakTextWidth: argument 1 (text)");
+      return raw.breakTextWidth(text$, typedIn(scale, "number", "breakTextWidth: argument 2 (scale)"));
+    }),
     /** ../../src/break/levels.ts: clampLevel(level: number): number */
     clampLevel: (level) => guarded(() => raw.clampLevel(typedIn(level, "number", "clampLevel: argument 1 (level)"))),
     /** ../../src/break/levels.ts: levelMap(level: number): string */
@@ -333,6 +360,10 @@ function exportsOf(instance, state) {
     fpsChoice: (index) => guarded(() => raw.fpsChoice(typedIn(index, "number", "fpsChoice: argument 1 (index)"))),
     /** ../../src/break/menu.ts: resolutionChoice(index: number): number */
     resolutionChoice: (index) => guarded(() => raw.resolutionChoice(typedIn(index, "number", "resolutionChoice: argument 1 (index)"))),
+    /** ../../src/break/menu.ts: wallBrickX(col: number): number */
+    wallBrickX: (col) => guarded(() => raw.wallBrickX(typedIn(col, "number", "wallBrickX: argument 1 (col)"))),
+    /** ../../src/break/menu.ts: wallBrickY(row: number): number */
+    wallBrickY: (row) => guarded(() => raw.wallBrickY(typedIn(row, "number", "wallBrickY: argument 1 (row)"))),
     /** ../../src/break/menu.ts: logoRelease(column: number): number */
     logoRelease: (column) => guarded(() => raw.logoRelease(typedIn(column, "number", "logoRelease: argument 1 (column)"))),
     /** ../../src/break/menu.ts: wallColour(row: number): number */

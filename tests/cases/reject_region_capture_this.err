@@ -1,0 +1,1 @@
+reject_region_capture_this.ts:15:54: error: The arrow uses `this`, which belongs to the function it is written in: an arrow given to `region`

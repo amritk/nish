@@ -1374,9 +1374,10 @@ const printTypeScriptTree = (source, sf) => {
   }
 
   /**
-   * One member of an interface: a field, or — for the checker to refuse — a
-   * method or accessor signature (NL2048), an index signature (NL2214), or a
-   * call or construct signature, a METHOD whose name is EMPTY (NL2257).
+   * One member of an interface: a field, a method signature (WP60), or — for
+   * the checker to refuse — an accessor or modified method signature (NL2904),
+   * an index signature (NL2214), or a call or construct signature, a METHOD
+   * whose name is EMPTY (NL2257).
    */
   const interfaceMember = (m, d) => {
     const [ms, me] = span(m)

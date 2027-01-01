@@ -18,6 +18,7 @@ import {
   temporalOutsideMessage,
 } from "../features/temporal/global"
 import { checkOverloadCall } from "../features/compat/overloads"
+import { dynFieldMessage } from "../features/dyn/messages"
 import {
   ARRAY_LEVEL,
   checkArrayMethod,
@@ -39,8 +40,9 @@ import {
 import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builtins"
 import { dateNewRefused, isBoundDate } from "../features/compat/date"
 import { checkResultMethod, checkResultProperty } from "./result"
+import { tagsPointer } from "./c-layout"
 import { CheckContext } from "./context"
-import { errorTagMessage } from "../features/failure/failure"
+import { ErrorKind, errorTagMessage } from "../features/failure/failure"
 import { Edit } from "../diagnostics/diagnostics"
 import { internalErrorFor } from "../support/ice"
 import { isOptionalChain, unwrapParens } from "../codegen/util"
@@ -52,11 +54,10 @@ import {
   isCollectionTemplate,
   refuseParameterMember,
 } from "./generics"
-import { assignInto, checkExpression, linkedParent, templateFix } from "./expressions"
+import { assignInto, checkExpression, linkedParent, recordCoercion, templateFix } from "./expressions"
 import {
   checkNewError,
   checkWrapCall,
-  ERROR_OBJECT,
   errorKind,
   errorLiteralMessage,
   isNewError,
@@ -94,12 +95,15 @@ import {
   ROLE_CONSTRUCTOR,
   SpreadCopy,
   STRUCT_CLASS,
+  STRUCT_INTERFACE,
   StructInfo,
 } from "./program"
 import { simdCompareMessage } from "../features/simd/simd"
+import { builderNewMessage, hidesBuilderField } from "../features/builder/check"
 import { refuseStorageLength } from "../features/module-storage/storage"
+import { isCaseMethod, stringMethodLocal, stringMethodOfLocal } from "./std-modules"
 import { Scope } from "./symbols"
-import { isNumeric, T_BOOL, T_ERROR, T_STRING, T_VOID, TypeTable } from "./types"
+import { isNumeric, T_BOOL, T_ERROR, T_I32, T_STRING, T_VOID, TypeTable } from "./types"
 
 /**
  * Whether `receiver` is a value rather than a builtin namespace: `x.length`
@@ -238,6 +242,16 @@ export const checkMember = (ctx: CheckContext, expr: Node, scope: Scope): i32 =>
   if (ctx.table.isFnRef(receiver)) {
     return ctx.errorType(expr, opaqueReferenceMessage(ctx.textOf(receiverExpr)))
   }
+  if (ctx.table.isDyn(receiver)) {
+    // WP60: only a `$dyn.` dispatcher reads the tag; a program calls the
+    // interface's methods, which is all a `Dyn<I>` promises of its class.
+    const current = ctx.current
+    if (expr.text === "$tag" && current !== null && current.dynDispatcher) {
+      return T_I32
+    }
+    ctx.errorAtProperty(expr, dynFieldMessage(ctx.table.typeName(receiver), expr.text))
+    return T_ERROR
+  }
   ctx.errorAtProperty(expr, `Unknown property \`${expr.text}\` on ${ctx.table.typeName(receiver)}`)
   return T_ERROR
 }
@@ -304,7 +318,9 @@ const checkStructProperty = (
     ctx.errorAtProperty(expr, dateRefusal(`Date.prototype.${expr.text}`))
     return T_ERROR
   }
-  const field = info.field(expr.text)
+  const field: FieldInfo | null = hidesBuilderField(ctx.program, info, expr.text)
+    ? null
+    : info.field(expr.text)
   if (field === null) {
     if (info.method(expr.text) !== null || info.methodTemplate(expr.text) !== null) {
       ctx.errorAtProperty(expr, methodReferenceMessage(ctx.textOf(expr)))
@@ -365,8 +381,7 @@ const refuseSecretMember = (ctx: CheckContext, receiver: i32, member: Node): boo
 }
 
 /** The `StructInfo` behind a struct-typed value; the emitter relies on the same lookup. */
-export const structOf = (ctx: CheckContext, type: i32): StructInfo | null =>
-  ctx.program.struct(ctx.table.nameOf(type))
+export const structOf = (ctx: CheckContext, type: i32): StructInfo | null => ctx.program.structByType(type)
 
 /** Whether `type` (a `-1` for no type at all) is an instantiation of the global `Map`, not a class of that name. */
 export const isGlobalMapType = (ctx: CheckContext, type: i32): boolean => {
@@ -450,11 +465,14 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     return checkResultMethod(ctx, expr, access, args, receiver, scope) // WP16
   }
   if (ctx.table.isArray(receiver)) {
-    // `indexOf` compares each element with `===`, which a vector does not have.
-    if (access.text === "indexOf" && ctx.table.isVector(ctx.table.refOf(receiver))) {
+    // Both compare each element with `===`, which a vector does not have.
+    if (
+      (access.text === "indexOf" || access.text === "includes") &&
+      ctx.table.isVector(ctx.table.refOf(receiver))
+    ) {
       ctx.errorAtProperty(
         access,
-        simdCompareMessage("indexOf", ctx.table.typeName(ctx.table.refOf(receiver)))
+        simdCompareMessage(access.text, ctx.table.typeName(ctx.table.refOf(receiver)))
       )
       return T_ERROR
     }
@@ -462,6 +480,12 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
   }
   if (ctx.table.isFnRef(receiver)) {
     return ctx.errorType(expr, opaqueReferenceMessage(ctx.textOf(receiverExpr)))
+  }
+  if (ctx.table.isDyn(receiver)) {
+    const arm = ctx.current?.dynDispatcher ?? false
+    return arm
+      ? checkDynArm(ctx, expr, access, args, receiver, scope)
+      : checkDynCall(ctx, expr, access, args, receiver, scope)
   }
   if (!ctx.table.isStruct(receiver)) {
     // Against the method name, as `errorAtProperty` reports it, so that the
@@ -527,6 +551,17 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     if (isBoundDate(info)) {
       // WP28 C-lib: a local-time or formatting method JavaScript's `Date` has.
       ctx.errorAtProperty(access, dateRefusal(`Date.prototype.${access.text}`))
+      return T_ERROR
+    }
+    if (info.signature(access.text) !== null) {
+      // WP60: a plain `Shape` may hold any implementer, and nothing records
+      // which; `<T extends Shape>` is one class's direct call per
+      // instantiation, and a `Dyn<Shape>` carries the tag its call switches on.
+      const iface = ctx.table.typeName(info.type)
+      ctx.errorAtProperty(
+        access,
+        `\`${access.text}\` is called on a \`${iface}\`, which names no class: write \`<T extends ${iface}>\` to call it on one class at a time, or \`Dyn<${iface}>\` for any of them`
+      )
       return T_ERROR
     }
     const hint = field !== null ? " (it is a field, not a method)" : ""
@@ -654,6 +689,72 @@ const checkWalkIterable = (
 }
 
 /**
+ * WP60: `d.m(args)` on a `Dyn<I>`, checked against `I`'s signature of `m`.
+ * The call keeps its shape: the dispatcher pass (`src/features/dyn/dispatch.ts`)
+ * later points its callee at the `$dyn.` dispatcher, whose first parameter is
+ * the receiver as a method's `this` is, so every analysis reads it as a call.
+ */
+const checkDynCall = (
+  ctx: CheckContext,
+  expr: Node,
+  access: Node,
+  args: Node,
+  receiver: i32,
+  scope: Scope
+): i32 => {
+  const iface = ctx.table.dynInterface(receiver)
+  const info = structOf(ctx, iface)
+  const sig = info?.signature(access.text) ?? null
+  if (sig === null) {
+    ctx.errorAtProperty(access, `Unknown method \`${access.text}\` on ${ctx.table.typeName(receiver)}`)
+    return T_ERROR
+  }
+  checkMethodArguments(ctx, expr, sig, args, `${ctx.table.typeName(receiver)}.${access.text}`, scope)
+  // An instantiation's body is checked once per instance, each into its own
+  // table, so the call is recorded with the table its dispatcher goes in.
+  const tables = ctx.program.dynCallTables
+  let k = 0
+  while (k < ctx.program.dynCalls.length && k < tables.length) {
+    if (ctx.program.dynCalls[k] === expr && tables[k] === ctx.program.nodeCallees) {
+      return sig.returnType
+    }
+    k = k + 1
+  }
+  ctx.program.dynCalls.push(expr)
+  tables.push(ctx.program.nodeCallees)
+  ctx.program.dynCallTypes.push(receiver)
+  return sig.returnType
+}
+
+/**
+ * WP60: `this.$m<k>(args)` in a `$dyn.` dispatcher's arm, a direct call of the
+ * member `refMembers[k]`. The tag the switch read says which class the value
+ * holds, so the receiver narrows to it. It is a method call, so every analysis
+ * numbers its receiver and its arguments as it does any other method's.
+ */
+const checkDynArm = (
+  ctx: CheckContext,
+  expr: Node,
+  access: Node,
+  args: Node,
+  receiver: i32,
+  scope: Scope
+): i32 => {
+  const members = ctx.current?.refMembers ?? []
+  let k = 0
+  for (const member of members) {
+    if (access.text === `$m${k}`) {
+      recordCoercion(ctx, access.children[0], receiver, member.paramTypes[0])
+      checkMethodArguments(ctx, expr, member, args, member.name, scope)
+      ctx.program.nodeCallees[expr.id] = member
+      return member.returnType
+    }
+    k = k + 1
+  }
+  process.exit(internalErrorFor(`checker: no member \`${access.text}\` in a dispatcher`, ctx.table.json))
+}
+
+/**
  * `args` against `callee`'s parameters after `this`. Each argument takes its
  * parameter's type as context, as a function's does (`checkCall`), so a
  * numeric literal takes the parameter's width and is refused only when it
@@ -713,7 +814,7 @@ const refuseTemporalBag = (
   name: string,
   args: Node
 ): boolean => {
-  const bound = ctx.program.struct(`${TEMPORAL_GLOBAL}.${ctx.table.typeName(info.type)}`)
+  const bound = ctx.program.struct(`${TEMPORAL_GLOBAL}.${info.name}`)
   if (bound === null || bound !== info) {
     return false
   }
@@ -842,6 +943,9 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
     }
     return ctx.errorType(callee, `Unknown class \`${name}\``)
   }
+  if (info.builder && !ctx.program.isBuilderLibrary()) {
+    return ctx.errorType(expr, builderNewMessage())
+  }
   if (isBoundDate(info) && dateNewRefused(args)) {
     return ctx.errorType(expr, dateRefusal(dateNewForm(args)))
   }
@@ -892,49 +996,64 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
   return info.type
 }
 
-/**
- * Whether a field's declared type may serve as `value`'s contextual type in
- * an object literal's property value, a position stage0's *object-literal*
- * walk names and its numeric and array walks do not.
- *
- * stage0 answers the question with three separate walks up the parent chain
- * and stage1 threads one `want` down, so where they part has to be written
- * here. `contextualType` in stage0's `src/checker/classes.ts` names the
- * position, which is why an object literal or a `null` there does get the
- * declared type; the numeric walk (`contextType` in stage0's
- * `src/checker/math.ts`, the enumerated table in `docs/LANGUAGE.md`) and the
- * array one (`contextualType` in stage0's `src/checker/arrays.ts`) do not, so a
- * numeric literal there takes the mode's default and `[]` there has no element
- * type at all and is refused (`reject_struct_field_u8`,
- * `reject_struct_field_empty_array`, `reject_struct_field_f64`). A method's
- * or constructor's argument is not one of these: it takes its parameter's type
- * whatever it is (`checkMethodArguments`).
- *
- * Parentheses, a leading minus and both arms of a ternary are transparent in
- * stage0's walks, so they are transparent here too: `{ code: c ? 1 : 2 }` gets
- * no more context than `{ code: 1 }` does.
- */
-const takesDeclaredContext = (value: Node): boolean => {
-  if (value.kind === NodeKind.Paren) {
-    return takesDeclaredContext(value.children[0])
-  }
-  if (value.kind === NodeKind.Conditional) {
-    return takesDeclaredContext(value.children[1]) && takesDeclaredContext(value.children[2])
-  }
-  if (value.kind === NodeKind.Unary) {
-    return takesDeclaredContext(value.children[0])
-  }
-  return value.kind !== NodeKind.Number && value.kind !== NodeKind.Array
-}
-
 /** Whether `info` declares a method, generic or not: a constructor is not one. */
 const hasMethods = (info: StructInfo): boolean =>
   info.methodSigs.length > 0 || info.methodTemplateList.length > 0
 
-/** NL2556: an object literal typed as a class with methods. */
-const classLiteralMessage = (name: string): string =>
+/**
+ * `name`, a class's or interface's name in a message, as this module writes
+ * it: under the local name when an `as` renamed the import
+ * (`import { Point as P }`), unchanged otherwise. Code a message suggests uses
+ * it, because `Point` may be unbound here, or another class. An import the
+ * compiler added, as `Temporal.PlainDate` is, has no specifier of its own
+ * (`node` is `decl`) and is not a rename.
+ */
+const localTypeName = (ctx: CheckContext, info: StructInfo, name: string): string => {
+  const instance = info.instance
+  for (const imp of ctx.program.imports) {
+    if (imp.localName === imp.importedName || imp.node === imp.decl) {
+      continue
+    }
+    const struct = imp.struct
+    if (struct !== null && struct === info) {
+      return imp.localName
+    }
+    const template = imp.structTemplate
+    if (template !== null && instance !== null && template === instance.template) {
+      return imp.localName + name.slice(name.indexOf("<"))
+    }
+  }
+  return name
+}
+
+/** NL2556: an object literal typed as a class with methods; `written` is `localTypeName`. */
+const classLiteralMessage = (name: string, written: string): string =>
   `\`${name}\` has methods, so it is made only by \`new\`: an object literal would be a plain object under Node, ` +
-  `with none of the methods the class is used through. Write \`new ${name}(...)\``
+  `with none of the methods the class is used through. Write \`new ${written}(...)\``
+
+/**
+ * NL2556's words for an interface that declares methods (WP60), naming the
+ * first class in the program that implements it, or "a class" when none does.
+ */
+const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string => {
+  const name = ctx.table.typeName(info.type)
+  let found: StructInfo | null = null
+  for (const cls of ctx.program.structList) {
+    if (cls.kind === STRUCT_CLASS && cls.implementsInfos.indexOf(info) >= 0) {
+      found = cls
+      break
+    }
+  }
+  // Built after the loop, which can then release what each pass allocates.
+  const maker =
+    found === null
+      ? "a class"
+      : `\`new ${localTypeName(ctx, found, ctx.table.typeName(found.type))}(...)\` for a class`
+  return (
+    `\`${name}\` declares methods, so a \`${name}\` is made only by \`new\` of a class that implements it: ` +
+    `an object literal would be a plain object under Node, with none of the methods. Write ${maker} that \`implements ${localTypeName(ctx, info, name)}\``
+  )
+}
 
 /** Whether an object literal has a `...s` among its properties. */
 export const hasSpread = (expr: Node): boolean => {
@@ -1020,6 +1139,7 @@ const checkSpreadSource = (
     isCollectionStruct(source) ||
     isThreadsStruct(source) ||
     isBoundDate(source) ||
+    source.builder ||
     ctx.table.secretInner(got) >= 0
   ) {
     const target = ctx.table.typeName(info.type)
@@ -1037,7 +1157,7 @@ const checkSpreadSource = (
   let embedded: FieldInfo | null = null
   if (source.layout) {
     for (const field of source.fields) {
-      if (field.nested !== null || field.cLength >= 0) {
+      if (field.nested !== null || field.cLength >= 0 || field.tagged.length > 0) {
         embedded = field
         break
       }
@@ -1045,6 +1165,10 @@ const checkSpreadSource = (
   }
   if (embedded !== null) {
     const head = `Spread of \`${ctx.table.typeName(got)}\` into \`${ctx.table.typeName(info.type)}\`: field \`${embedded.name}\``
+    if (embedded.tagged.length > 0) {
+      ctx.error(value, `${head} is a C union, which a spread cannot copy, so assign the union by name`)
+      return null
+    }
     ctx.error(
       value,
       embedded.cLength >= 0
@@ -1195,14 +1319,24 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
   }
   // WP67: an error is built by its constructor, `new Error` or a `Failure`
   // factory; under Node a literal would be no `Error` at all.
-  if (errorKind(ctx, target) === ERROR_OBJECT) {
+  if (errorKind(ctx, target) === ErrorKind.Object) {
     return ctx.errorType(expr, errorLiteralMessage(ctx.table.typeName(target)))
+  }
+  // WP56: neither a literal nor `new` records a builder on its thread's stack.
+  if (info.builder) {
+    return ctx.errorType(expr, builderNewMessage())
   }
   // Native lowering would give a literal the class's layout and its methods,
   // but under Node it is a plain object and a call on it throws (#656). The
   // `nish/threads` classes keep their own refusal, NL2515, from the scope pass.
   if (info.kind === STRUCT_CLASS && hasMethods(info) && !isThreadsStruct(info)) {
-    return ctx.errorType(expr, classLiteralMessage(ctx.table.typeName(info.type)))
+    const name = ctx.table.plainTypeName(info.type)
+    return ctx.errorType(expr, classLiteralMessage(name, localTypeName(ctx, info, name)))
+  }
+  // WP60: an interface that declares methods is made only by `new` of a class
+  // that implements it, for the reason above: a literal has no methods to run.
+  if (info.kind === STRUCT_INTERFACE && info.signatures.length > 0) {
+    return ctx.errorType(expr, interfaceLiteralMessage(ctx, info))
   }
   // `seen` is the fields set by name, `named` their nodes, and `spread` the
   // fields a spread sets; `sources` is each spread's struct, in order.
@@ -1254,11 +1388,10 @@ export const checkObjectLiteral = (ctx: CheckContext, expr: Node, scope: Scope, 
     seen.push(prop.text)
     named.push(prop)
     const value = prop.children[0]
-    // A ranged field is the exception (WP31 §6): the range is a sink the value
-    // enters, not a width a literal might take, so it always reaches the value,
-    // and so is an enum member type's (`isEntered`).
-    const context = takesDeclaredContext(value) || ctx.table.isEntered(field.type) ? field.type : -1
-    const got = checkExpression(ctx, value, scope, context)
+    // The declared type reaches the value whatever its shape, as an
+    // annotation's does: `{ contrast: 1.18 }` fills an `f64` field in either
+    // number mode, and `{ xs: [] }` has an element type (#4503).
+    const got = checkExpression(ctx, value, scope, field.type)
     if (got !== T_ERROR && !ctx.table.assignable(got, field.type)) {
       const spelled = ctx.table.typeName(field.type)
       ctx.error(
@@ -1351,7 +1484,9 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     ctx.errorAtProperty(target, dateRefusal(`Date.prototype.${target.text}`))
     return T_ERROR
   }
-  const field = info.field(target.text)
+  const field: FieldInfo | null = hidesBuilderField(ctx.program, info, target.text)
+    ? null
+    : info.field(target.text)
   if (field === null) {
     if (ctx.table.isOpaque(info.type)) {
       ctx.errorAtProperty(target, opaqueMemberMessage(ctx.table.typeName(info.type), target.text))
@@ -1379,6 +1514,13 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
       `Cannot assign to \`${ctx.textOf(target)}\`: a fixed-length array inside a \`declare class\` is written element by element (\`${ctx.textOf(target)}[i] = ...\`)`
     )
   }
+  if (tagsPointer(ctx.table, info, field)) {
+    // WP99 S6: storing another tag would read a member's integer bytes as a pointer.
+    return ctx.errorType(
+      target,
+      `Cannot assign to \`${ctx.textOf(target)}\`: it says which member of a C union is there, and a member that holds a pointer may not be read out of another one's bytes, so assign the whole union, which sets the tag`
+    )
+  }
   if (field.errorClass !== null) {
     const init = field.initializer
     return ctx.errorType(
@@ -1400,10 +1542,10 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
  * WP32: a member of the global `Map` or `Set` that a program may not name, in
  * a module other than `std/collections.ts` (docs/wp32-map.md §4.2, §7).
  * Answers true when it reported one. What a program sees is JavaScript's
- * surface less what this version defers: `keys()` and `values()` are
- * iterators, legal only as the iterable of a `for...of` (`checkWalkIterable`),
- * and `entries` waits for destructuring. A call of `get` is not a method of
- * the class at all (`checkMapGet`), and neither is one of `forEach`
+ * surface less what Nish refuses: `keys()` and `values()` are iterators,
+ * legal only as the iterable of a `for...of` (`checkWalkIterable`), and there
+ * is no `entries`, as `forEach` walks keys with values. A call of `get` is not
+ * a method of the class at all (`checkMapGet`), and neither is one of `forEach`
  * (`checkCollectionForEach`). Every other member is the table's own and
  * is refused as if it did not exist, which under `tsc` it does not.
  */
@@ -1434,9 +1576,13 @@ const refuseCollectionMember = (ctx: CheckContext, info: StructInfo, at: Node, c
     return true
   }
   if (name === "entries") {
+    // The walk to use instead: a `Set`'s callback takes the element alone.
+    const walk = isMap
+      ? "`forEach((value, key) => ...)` visits each key with its value"
+      : "`for...of` walks a `Set`'s elements"
     ctx.errorAtProperty(
       at,
-      `\`entries\` is not available on \`${shown}\`: a \`Map\` or \`Set\` in this version has no \`entries\`, because a \`[key, value]\` pair is a two-type tuple; \`forEach((value, key) => ...)\` visits each key with its value`
+      `\`entries\` is not available on \`${shown}\`: a \`Map\` or \`Set\` has no \`entries\`; ${walk}`
     )
     return true
   }
@@ -1541,7 +1687,8 @@ const assignableReadonly = (
 // index is a **byte** offset, matching `.length`: a lexer walks bytes, and a
 // code-point index would need a decode per access.
 
-const STRING_METHODS: string = "charCodeAt, substring, slice, indexOf, startsWith, endsWith"
+const STRING_METHODS: string =
+  "charCodeAt, substring, slice, indexOf, includes, startsWith, endsWith, toUpperCase, toLowerCase"
 
 const checkStringProperty = (ctx: CheckContext, expr: Node, receiver: i32): i32 => {
   if (expr.text === "length") {
@@ -1623,6 +1770,80 @@ export const builtinAnswerTop = (program: CheckedProgram, table: TypeTable, call
   return isMath ? bitCountTop(callee.text) : -1
 }
 
+/**
+ * `includes(x, from)`, on an array or a string: refused at `from`, because
+ * `s.indexOf(sub, from) >= 0` already asks it of a string, from a byte offset,
+ * and a loop from `from` asks it of an array. `instead` is that spelling.
+ */
+export const refuseIncludesFrom = (ctx: CheckContext, from: Node, instead: string): i32 =>
+  ctx.errorType(from, `\`includes\` takes what to look for and no index to start from: ${instead}`)
+
+/**
+ * `s.toUpperCase()` or `s.toLowerCase()`, rewritten in place into the call of
+ * the `nish/case` function `importCaseMethods` imported for it, with the
+ * receiver as its argument. From here on it is an ordinary call: every walk
+ * that asks whether a call allocates, retains its argument or can answer it
+ * (as this one does where no byte changes) reads the function's own body.
+ */
+const checkCaseMethod = (ctx: CheckContext, call: Node, access: Node, args: Node): i32 => {
+  if (!checkBuiltinArity(ctx, call, access.text, args, 0)) {
+    return T_STRING
+  }
+  const local = stringMethodLocal(access.text)
+  const sig = ctx.signature(local)
+  if (sig === null) {
+    return ctx.errorType(call, `internal: \`nish/case\` was not loaded for this \`${access.text}\` call`)
+  }
+  for (const imp of ctx.program.imports) {
+    if (imp.localName === local) {
+      imp.called = true
+    }
+  }
+  const name = new Node(NodeKind.Ident, access.start, access.end)
+  name.id = access.id
+  name.text = local
+  args.children = [access.children[0]]
+  // The list now holds the receiver alone and spans it, so that `--emit-ts`
+  // splices a rewritten receiver into the call and keeps the written `.name()`.
+  args.start = access.children[0].start
+  args.end = access.children[0].end
+  call.children[0] = name
+  // `s?.toUpperCase()`: the call is the chain's link once the member is gone.
+  call.flags = call.flags | (access.flags & FLAG_OPTIONAL)
+  ctx.program.gathered = true
+  ctx.program.nodeCallees[call.id] = sig
+  return T_STRING
+}
+
+/**
+ * Undo `checkCaseMethod` in a generic body, which is checked once per
+ * instantiation: `x.toUpperCase()` is a string's method for one type argument
+ * and a class's own for another.
+ */
+export const restoreCaseMethodCall = (ctx: CheckContext, call: Node): void => {
+  const name = call.children[0]
+  const method = name.kind === NodeKind.Ident ? stringMethodOfLocal(name.text) : ""
+  if (method === "") {
+    return
+  }
+  const access = new Node(NodeKind.Member, name.start, name.end)
+  access.id = name.id
+  access.text = method
+  access.flags = call.flags & FLAG_OPTIONAL
+  access.children = [call.children[1].children[0]]
+  const none: Node[] = []
+  const args = call.children[1]
+  args.children = none
+  // The parser gives an empty list no span (`closeList`).
+  args.start = 0
+  args.end = 0
+  call.children[0] = access
+  call.flags = call.flags & ~FLAG_OPTIONAL
+  const unbound: FunctionSig | null = null
+  ctx.program.nodeCallees[call.id] = unbound
+  ctx.program.gathered = true
+}
+
 const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 => {
   const name = access.text
   const count = args.children.length
@@ -1662,11 +1883,29 @@ const checkStringMethod = (ctx: CheckContext, call: Node, access: Node, args: No
     }
     return ctx.numberType()
   }
-  if (name === "startsWith" || name === "endsWith") {
+  if (name === "includes" && count === 2) {
+    return refuseIncludesFrom(
+      ctx,
+      args.children[1],
+      "write `s.indexOf(sub, from) >= 0`, where `from` is a byte offset"
+    )
+  }
+  if (name === "includes" || name === "startsWith" || name === "endsWith") {
     if (checkBuiltinArity(ctx, call, name, args, 1)) {
       checkStringArgument(ctx, args.children[0], scope, name)
     }
     return T_BOOL
+  }
+  if (isCaseMethod(name)) {
+    return checkCaseMethod(ctx, call, access, args)
+  }
+  if (name === "toLocaleUpperCase" || name === "toLocaleLowerCase") {
+    const plain = name === "toLocaleUpperCase" ? "toUpperCase" : "toLowerCase"
+    ctx.errorAtProperty(
+      access,
+      `Unknown method \`${name}\` on string: Nish has no locale data (write \`${plain}()\`, which maps every string the same way in every locale)`
+    )
+    return T_ERROR
   }
   ctx.errorAtProperty(access, `Unknown method \`${name}\` on string (supported: ${STRING_METHODS})`)
   return T_ERROR

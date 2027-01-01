@@ -819,9 +819,9 @@ export class RateController {
   private updateRate(): void {
     let rate: f64 = this.ackBusyMs > 0.0 ? (this.ackBytes * 1000.0) / this.ackBusyMs : 0.0
     this.haveRate = rate > 0.0 && this.lastAckMs - this.rateAtMs <= rateFreshMs
-    for (let i: i32 = 0; i < toI32(this.floorPerSec.length); i++) {
-      if (this.floorPerSec[i] > rate) {
-        rate = this.floorPerSec[i]
+    for (const x of this.floorPerSec) {
+      if (x > rate) {
+        rate = x
       }
     }
     this.bytesPerSec = rate
@@ -885,9 +885,9 @@ export class RateController {
         return 0.0
       }
       let quickest: f64 = rtt
-      for (let i: i32 = 0; i < toI32(this.tripMs.length); i++) {
-        if (this.tripMs[i] < quickest) {
-          quickest = this.tripMs[i]
+      for (const tripM of this.tripMs) {
+        if (tripM < quickest) {
+          quickest = tripM
         }
       }
       return quickest

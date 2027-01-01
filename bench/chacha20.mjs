@@ -104,7 +104,7 @@ run(nishc.cmd, compileArgv(nishc, ["bench/chacha20.ts", "-o", `${rel(outDir)}/`,
 const exe = path.join(outDir, "chacha20")
 run("bash", [
   "scripts/build.sh",
-  ...["chacha20.ll", "aead.ll", "chacha20poly1305.ll"].map((f) => rel(path.join(outDir, f))),
+  ...["chacha20.ll", "aead.ll", "chacha20poly1305.ll", "ct.ll"].map((f) => rel(path.join(outDir, f))),
   "runtime/runtime.c",
   "bench/chacha20/kernel.c",
   "-o",

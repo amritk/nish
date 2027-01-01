@@ -1,4 +1,4 @@
-// R4: no method is called through a guard. `push` can move the array's storage
+// R4: only a string's methods are called through a guard. `push` can move the array's storage
 // into the arena of the task that holds the lock, which is freed at the join.
 import { Mutex } from "nish/threads";
 

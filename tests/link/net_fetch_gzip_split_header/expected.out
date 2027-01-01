@@ -1,0 +1,38 @@
+PASS  flags 0: two members sent whole
+PASS  flags 0: and a byte at a time
+PASS  flags 2: two members sent whole
+PASS  flags 2: and a byte at a time
+PASS  flags 4: two members sent whole
+PASS  flags 4: and a byte at a time
+PASS  flags 6: two members sent whole
+PASS  flags 6: and a byte at a time
+PASS  flags 8: two members sent whole
+PASS  flags 8: and a byte at a time
+PASS  flags 10: two members sent whole
+PASS  flags 10: and a byte at a time
+PASS  flags 12: two members sent whole
+PASS  flags 12: and a byte at a time
+PASS  flags 14: two members sent whole
+PASS  flags 14: and a byte at a time
+PASS  flags 16: two members sent whole
+PASS  flags 16: and a byte at a time
+PASS  flags 18: two members sent whole
+PASS  flags 18: and a byte at a time
+PASS  flags 20: two members sent whole
+PASS  flags 20: and a byte at a time
+PASS  flags 22: two members sent whole
+PASS  flags 22: and a byte at a time
+PASS  flags 24: two members sent whole
+PASS  flags 24: and a byte at a time
+PASS  flags 26: two members sent whole
+PASS  flags 26: and a byte at a time
+PASS  flags 28: two members sent whole
+PASS  flags 28: and a byte at a time
+PASS  flags 30: two members sent whole
+PASS  flags 30: and a byte at a time
+PASS  a body that ends anywhere in a header is refused whole
+PASS  and a byte at a time
+PASS  and the client reads the next body from its own header
+PASS  long names and short ones are both read
+PASS  long names cost under five times what about the same bytes of short ones do
+fetch gzip split headers: 37 passed, 0 failed, 0 skipped

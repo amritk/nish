@@ -19,7 +19,7 @@ import { Options } from "../driver/options"
 
 const USAGE: string = "usage: dump_checked [--number-mode f64] <file>"
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 2) {
     console.error(USAGE)
     return 2
@@ -59,10 +59,10 @@ export const main = (): number => {
   }
 
   const compilation = new Compilation(opts)
-  // `load` parses every module, sweeps it with Phase 0 and collects its
+  // `loadAll` parses every module, sweeps it with Phase 0 and collects its
   // signatures, so a forbidden construct or an unreadable module is answered
   // before anything is bound; `check` binds the imports and checks the bodies.
-  if (!compilation.load(path, path, "")) {
+  if (!compilation.loadAll([path], false)) {
     if (compilation.sink.hasErrors()) {
       writeError(`${compilation.sink.format(20)}\n`)
     }

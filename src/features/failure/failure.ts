@@ -64,9 +64,11 @@ import { Scope } from "../../checker/symbols"
 import { R_OK, T_ERROR, T_STRING, T_VOID } from "../../checker/types"
 
 /** What kind of error type a type is: not one, a string or enum, or an `Error` object. */
-const ERROR_NONE: i32 = 0
-const ERROR_TEXT: i32 = 1
-export const ERROR_OBJECT: i32 = 2
+export enum ErrorKind {
+  None = 0,
+  Text = 1,
+  Object = 2,
+}
 
 /**
  * The registry fragment of the one rule this stage adds (`src/diagnostics/codes.ts`): a
@@ -107,17 +109,17 @@ export const newFailureMessage = (): string =>
 export const errorLiteralMessage = (name: string): string =>
   `\`${name}\` is an error type, and an error is built by \`new\`, by \`new Error(message)\` or by a \`Failure\` factory, never by an object literal or spread: under Node a literal is a plain object, not an \`Error\`, and has no stack`
 
-/** Which kind of error type `type` is (`ERROR_TEXT`, `ERROR_OBJECT`), or `ERROR_NONE`. */
-export const errorKind = (ctx: CheckContext, type: i32): i32 => {
+/** Which kind of error type `type` is (`ErrorKind.Text`, `ErrorKind.Object`), or `ErrorKind.None`. */
+export const errorKind = (ctx: CheckContext, type: i32): ErrorKind => {
   // Only a string enum has a text (`String(member)`); a numeric one has none.
   if (type === T_STRING || ctx.table.enumStrings(type) !== null) {
-    return ERROR_TEXT
+    return ErrorKind.Text
   }
   const error = failureError(ctx)
   if (error === null || !ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
-    return ERROR_NONE
+    return ErrorKind.None
   }
-  return type === error.type || coercesTo(ctx, type, error.type) ? ERROR_OBJECT : ERROR_NONE
+  return type === error.type || coercesTo(ctx, type, error.type) ? ErrorKind.Object : ErrorKind.None
 }
 
 /** Whether `info` is `std/failure.ts`'s own `Error` interface, whichever module asks. */
@@ -151,7 +153,7 @@ const reachesFailureError = (info: StructInfo, depth: i32): boolean => {
  * of either, since each carries a chain.
  */
 export const carriesChain = (ctx: CheckContext, type: i32): boolean => {
-  if (errorKind(ctx, type) !== ERROR_NONE) {
+  if (errorKind(ctx, type) !== ErrorKind.None) {
     return true
   }
   if (!ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
@@ -240,6 +242,10 @@ export const checkNewError = (ctx: CheckContext, expr: Node, scope: Scope): i32 
 
 /** Check the rewritten `call` as a call of the function or template imported under `local`. */
 const callTemplate = (ctx: CheckContext, call: Node, local: string, scope: Scope): i32 => {
+  // The rewrite gave the receiver and the arguments a new parent, so the links
+  // are taken again after checking: escape analysis reads from them where each
+  // goes, and the answer can hold the receiver (as its `cause`) or be it (#2702).
+  ctx.program.gathered = true
   const template = ctx.template(local)
   // `newError` is the one target that is not generic: an imported function,
   // which the call's ordinary path binds by its local.
@@ -319,12 +325,12 @@ export const isWrapCall = (ctx: CheckContext, expr: Node, receiver: i32): boolea
     return false
   }
   if (ctx.table.isStruct(receiver)) {
-    const info = ctx.program.struct(ctx.table.nameOf(receiver))
+    const info = ctx.program.structByType(receiver)
     if (info !== null && (info.method(access.text) !== null || info.methodTemplate(access.text) !== null)) {
       return false
     }
   }
-  return errorKind(ctx, receiver) !== ERROR_NONE
+  return errorKind(ctx, receiver) !== ErrorKind.None
 }
 
 /** `e.wrap(c, m)` and `e.wrapPublic(c, m)`, rewritten and checked. */
@@ -380,13 +386,13 @@ const wrapCall = (
  */
 const causeLocal = (ctx: CheckContext, type: i32, error: boolean): string => {
   const kind = errorKind(ctx, type)
-  if (kind === ERROR_NONE) {
+  if (kind === ErrorKind.None) {
     return ""
   }
-  if (kind === ERROR_TEXT && type === T_STRING) {
+  if (kind === ErrorKind.Text && type === T_STRING) {
     return error ? ERROR_TEXT_LOCAL : FAILURE_WRAP_TEXT_LOCAL
   }
-  if (kind === ERROR_TEXT) {
+  if (kind === ErrorKind.Text) {
     return error ? ERROR_ENUM_LOCAL : FAILURE_WRAP_ENUM_LOCAL
   }
   return error ? ERROR_NEW_LOCAL : FAILURE_WRAP_LOCAL
@@ -475,10 +481,6 @@ export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32,
     return T_ERROR
   }
   const message = args.children[args.children.length - 1]
-  // `context` can hand its receiver back as its answer (#2702), so the
-  // receiver's new place in the arguments is linked again after checking:
-  // escape analysis reads its use from the parents.
-  ctx.program.gathered = true
   return rewrite(ctx, call, access, local, [access.children[0], code, message], false, scope)
 }
 
@@ -491,13 +493,13 @@ const contextLocal = (ctx: CheckContext, receiver: i32): string => {
   const error = ctx.table.errOf(receiver)
   const kind = errorKind(ctx, error)
   const empty = ctx.table.okOf(receiver) === T_VOID
-  if (kind === ERROR_NONE) {
+  if (kind === ErrorKind.None) {
     return ""
   }
-  if (kind === ERROR_TEXT && error === T_STRING) {
+  if (kind === ErrorKind.Text && error === T_STRING) {
     return empty ? RESULT_CONTEXT_TEXT_VOID_LOCAL : RESULT_CONTEXT_TEXT_LOCAL
   }
-  if (kind === ERROR_TEXT) {
+  if (kind === ErrorKind.Text) {
     return empty ? RESULT_CONTEXT_ENUM_VOID_LOCAL : RESULT_CONTEXT_ENUM_LOCAL
   }
   return empty ? RESULT_CONTEXT_VOID_LOCAL : RESULT_CONTEXT_LOCAL
@@ -555,11 +557,11 @@ export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): bo
       return false
     }
     const kind = errorKind(ctx, head)
-    if (kind === ERROR_NONE) {
+    if (kind === ErrorKind.None) {
       ctx.errorType(args.children[0], notErrorMessage(ctx, "The error", head))
       return false
     }
-    callee.text = kind === ERROR_OBJECT ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
+    callee.text = kind === ErrorKind.Object ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
     return true
   }
   const render = renderOf(local)
@@ -569,7 +571,7 @@ export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): bo
       return false
     }
     const kind = errorKind(ctx, head)
-    if (kind === ERROR_NONE) {
+    if (kind === ErrorKind.None) {
       ctx.errorType(args.children[0], notErrorMessage(ctx, "The error", head))
       return false
     }
@@ -624,7 +626,7 @@ const failureInstanceOf = (ctx: CheckContext, type: i32): StructInfo | null => {
   if (!ctx.table.isStruct(type) || ctx.table.isNullable(type)) {
     return null
   }
-  const info = ctx.program.struct(ctx.table.nameOf(type))
+  const info = ctx.program.structByType(type)
   return info !== null && isFailureInstance(info) ? info : null
 }
 
@@ -642,12 +644,12 @@ export const isFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32): bo
     return false
   }
   if (ctx.table.isStruct(receiver)) {
-    const info = ctx.program.struct(ctx.table.nameOf(receiver))
+    const info = ctx.program.structByType(receiver)
     if (info !== null && (info.method(name) !== null || info.methodTemplate(name) !== null)) {
       return false
     }
   }
-  return errorKind(ctx, receiver) !== ERROR_NONE
+  return errorKind(ctx, receiver) !== ErrorKind.None
 }
 
 /** `e.withContext(key, value)`, `e.withTime()` and `e.hasCode(code)`, rewritten and checked. */
@@ -687,7 +689,7 @@ export const checkFailureQuery = (ctx: CheckContext, expr: Node, receiver: i32, 
     return ctx.errorType(expr, "`hasCode` is a query of an error, called as `e.hasCode(code)`")
   }
   const local =
-    errorKind(ctx, receiver) === ERROR_OBJECT ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
+    errorKind(ctx, receiver) === ErrorKind.Object ? FAILURE_HAS_CODE_LOCAL : FAILURE_HAS_CODE_TEXT_LOCAL
   return query(ctx, expr, access, local, [head, args[0]], scope)
 }
 
@@ -761,8 +763,8 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
     return ctx.errorType(expr, FIND_CAUSE_RULE)
   }
   const cls = ctx.table.stripNull(want)
-  const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.struct(ctx.table.nameOf(cls)) : null
-  if (info === null || info.kind !== STRUCT_CLASS || errorKind(ctx, cls) !== ERROR_OBJECT) {
+  const info: StructInfo | null = ctx.table.isStruct(cls) ? ctx.program.structByType(cls) : null
+  if (info === null || info.kind !== STRUCT_CLASS || errorKind(ctx, cls) !== ErrorKind.Object) {
     return ctx.errorType(
       expr,
       `\`${ctx.table.typeName(cls)}\` is not a class that implements \`Error\`; ${FIND_CAUSE_RULE}`
@@ -774,13 +776,16 @@ export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want
     return T_ERROR
   }
   const kind = errorKind(ctx, type)
-  if (kind === ERROR_NONE) {
+  if (kind === ErrorKind.None) {
     return ctx.errorType(head, notErrorMessage(ctx, "The error", type))
   }
-  const local = kind === ERROR_OBJECT ? FAILURE_FIND_CAUSE_LOCAL : FAILURE_FIND_CAUSE_TEXT_LOCAL
+  const local = kind === ErrorKind.Object ? FAILURE_FIND_CAUSE_LOCAL : FAILURE_FIND_CAUSE_TEXT_LOCAL
   if (!rewritten) {
     args.children = [head, madeNode(ctx.program, expr, NodeKind.Null, "")]
     ctx.program.grewNodes()
+    // The answer is a link of `e`, and the arguments changed under it, so the
+    // parent links are taken again, as `callTemplate` has them.
+    ctx.program.gathered = true
   }
   callee.text = local
   const template = ctx.template(local)
@@ -830,9 +835,9 @@ const renderOf = (local: string): string => {
 }
 
 /** The template `render` (`errorChain` or `errorText`) calls for an error of kind `kind` and type `type`. */
-const renderLocal = (render: string, kind: i32, type: i32): string => {
+const renderLocal = (render: string, kind: ErrorKind, type: i32): string => {
   const chain = render === "errorChain"
-  if (kind === ERROR_OBJECT) {
+  if (kind === ErrorKind.Object) {
     return chain ? FAILURE_CHAIN_LOCAL : FAILURE_RENDER_LOCAL
   }
   if (type === T_STRING) {
@@ -867,7 +872,7 @@ export const checkErrorRender = (ctx: CheckContext, expr: Node, scope: Scope): i
     return T_ERROR
   }
   const kind = errorKind(ctx, type)
-  if (kind === ERROR_NONE) {
+  if (kind === ErrorKind.None) {
     return ctx.errorType(args[0], notErrorMessage(ctx, "The error", type))
   }
   const local = renderLocal(name, kind, type)

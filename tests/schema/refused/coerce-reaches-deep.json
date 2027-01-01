@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Order",
+  "x-nish": {
+    "coerce": true
+  },
+  "type": "object",
+  "properties": {
+    "lines": {
+      "type": "array",
+      "items": {
+        "title": "Line",
+        "x-nish": {
+          "coerce": true
+        },
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "#/$defs/Address"
+          }
+        },
+        "required": [
+          "address"
+        ]
+      }
+    }
+  },
+  "required": [
+    "lines"
+  ],
+  "$defs": {
+    "Address": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "city"
+      ]
+    },
+    "Marked": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "city"
+      ],
+      "x-nish": {
+        "coerce": true
+      }
+    }
+  }
+}

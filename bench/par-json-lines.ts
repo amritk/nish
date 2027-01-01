@@ -151,8 +151,7 @@ const corpus = (n: i32): u8[] => {
   }
   const out: u8[] = new Array<u8>(size)
   i = 0
-  for (let r: i32 = 0; r < picks.length; r++) {
-    const pick: i32 = picks[r]
+  for (const pick of picks) {
     if (pick >= 0 && pick + 1 < starts.length) {
       for (let k: i32 = starts[pick]; k < starts[pick + 1] && k < pool.length; k++) {
         i = put(out, i, toI32(pool[k]))
@@ -171,8 +170,8 @@ export const main = (): i32 => {
   let sum: i64 = 0
   if (par) {
     const values: i64[] = parallelFrom(records, (r) => decodeAt(src, spans, r))
-    for (let r: i32 = 0; r < toI32(values.length); r++) {
-      sum += values[r]
+    for (const value of values) {
+      sum += value
     }
   } else {
     for (let r: i32 = 0; r < records; r++) {

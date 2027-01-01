@@ -11,7 +11,9 @@
 // `implements` is the only widening (WP25): `%struct.Square` lists `Shape`'s
 // fields first, so every `Shape` operation works on a `Square` object through
 // one `bitcast`. There is no inheritance and no vtable — a method call
-// resolves to the method of the receiver's own type.
+// resolves to the method of the receiver's own type. A call on a `Dyn<I>` is no
+// exception here: the callee the checker recorded is its dispatcher, an ordinary
+// function that `src/features/dyn` synthesised.
 //
 // The member dispatch that stage0's `src/` spreads over three tables keyed by the
 // receiver's type kind is the `if` chain in `emitPropertyAccess` and
@@ -49,8 +51,19 @@ import {
 } from "./ops"
 import { wrappingSub } from "nish:unsafe"
 import { numericLiteralValue, parseIntegerLiteral } from "../checker/constants"
+import { placeAlign } from "../checker/c-layout"
 import { emitStringLength, emitStringMethodCall, guardKeep } from "./strings"
 import { intrinsicType, omittedDefaults, unwrapParens } from "./util"
+import {
+  accessSuffix,
+  byteFieldPointer,
+  layoutForWindows,
+  loadBits,
+  objectAlign,
+  storeBits,
+  structBytes,
+} from "./c-fields"
+import { loadCUnion, storeCUnion } from "./c-union"
 import { internalErrorFor } from "../support/ice"
 import { isGuardedAccess } from "../features/parallel/parallel"
 import { Node, NodeKind } from "../syntax/nodes"
@@ -63,7 +76,7 @@ import { ARRAY_STRUCT, isFloat, T_I32, T_STRING, T_VOID, UNION_TYPE } from "../c
 
 /** The `StructInfo` behind a struct-typed value; the checker resolved the same one. */
 export const structInfoOf = (emitter: Emitter, type: i32): StructInfo => {
-  const info = emitter.program.struct(emitter.table.nameOf(type))
+  const info = emitter.program.structByType(type)
   if (info !== null) {
     return info
   }
@@ -73,7 +86,7 @@ export const structInfoOf = (emitter: Emitter, type: i32): StructInfo => {
 }
 
 /** `%struct.<symbol>` without the trailing `*`. */
-const structTypeName = (info: StructInfo): string => `%struct.${info.symbol}`
+export const structTypeName = (info: StructInfo): string => `%struct.${info.symbol}`
 
 /** Address of `field` inside the object `receiver` (a `%struct.X*` value). */
 export const structFieldPointer = (
@@ -82,17 +95,29 @@ export const structFieldPointer = (
   receiver: string,
   field: FieldInfo
 ): string => {
+  if (info.byteBody) {
+    return byteFieldPointer(emitter, info, receiver, field)
+  }
   const ty = structTypeName(info)
   return emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${field.index}`)
 }
 
+/**
+ * The value of `field` in `receiver`. `place` is the alignment of the
+ * receiver's address, which only a struct nested in a packed one has less of
+ * than its class says (`placeAlign`); 0 is the class's own.
+ */
 export const loadField = (
   emitter: Emitter,
   info: StructInfo,
   receiver: string,
   field: FieldInfo,
-  inLoop: boolean = false
+  inLoop: boolean = false,
+  place: i32 = 0
 ): string => {
+  if (field.bitWidth >= 0) {
+    return loadBits(emitter, info, receiver, field)
+  }
   const ty = emitter.llvm(field.type)
   const ptr = structFieldPointer(emitter, info, receiver, field)
   const tbaa = fieldTbaa(emitter, info, field)
@@ -101,7 +126,8 @@ export const loadField = (
   }
   const shared = info.kind === STRUCT_INTERFACE || info.layout || field.boxed || field.inline()
   const facts = shared || !inLoop ? "" : arrayLoadFacts(emitter, field.type)
-  return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}${facts}`)
+  const align = accessSuffix(emitter, info, field, place > 0 ? place : info.align, field.type)
+  return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${align}${tbaa}${facts}`)
 }
 
 export const storeField = (
@@ -109,8 +135,13 @@ export const storeField = (
   info: StructInfo,
   receiver: string,
   field: FieldInfo,
-  value: string
+  value: string,
+  place: i32 = 0
 ): void => {
+  if (field.bitWidth >= 0) {
+    storeBits(emitter, info, receiver, field, value)
+    return
+  }
   const ty = emitter.llvm(field.type)
   const ptr = structFieldPointer(emitter, info, receiver, field)
   if (field.link) {
@@ -119,7 +150,8 @@ export const storeField = (
     return
   }
   const tbaa = fieldTbaa(emitter, info, field)
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}`)
+  const align = accessSuffix(emitter, info, field, place > 0 ? place : info.align, field.type)
+  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${ptr}${align}${tbaa}`)
 }
 
 // WP48 (docs/wp48-ref32-classes.md §4): a link is a 32-bit offset, in 4-byte
@@ -171,14 +203,14 @@ const loadRefBase = (emitter: Emitter): string => {
 
 /**
  * Storage for one object of `info`: an entry-block alloca when `site` was
- * proved not to escape (always 8-aligned like arena objects, so every pointer
+ * proved not to escape (at least 8-aligned like arena objects, so every pointer
  * attribute stays true), else `info.size` bytes bumped from the arena.
  */
 const allocate = (emitter: Emitter, info: StructInfo, site: Node): string => {
   // A compact class is never a stack site (`compactType` in escape.ts): a
   // link reaches only the arena's range.
   if (emitter.isStackSite(site)) {
-    return emitter.fn.emitAlloca(`${info.name}.obj`, structTypeName(info), 8)
+    return emitter.fn.emitAlloca(`${info.name}.obj`, structTypeName(info), objectAlign(info))
   }
   return arenaObject(emitter, info)
 }
@@ -193,9 +225,10 @@ const compactInstance = (emitter: Emitter, info: StructInfo): boolean =>
   info.compact && info.align < 8 && emitter.opts.compactLinks
 
 /** `info.size` bytes from the arena, as a `%struct.X*`. */
-const arenaObject = (emitter: Emitter, info: StructInfo): string => {
-  const bump = compactInstance(emitter, info) ? "nish_alloc_ref" : "nish_alloc_struct"
-  const raw = emitter.fn.emitValue(`call i8* ${emitter.useRuntime(bump)}(i64 ${info.size})`)
+export const arenaObject = (emitter: Emitter, info: StructInfo): string => {
+  const raw = compactInstance(emitter, info)
+    ? emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_ref")}(i64 ${info.size})`)
+    : structBytes(emitter, info)
   return emitter.fn.emitValue(`bitcast i8* ${raw} to ${structTypeName(info)}*`)
 }
 
@@ -483,6 +516,30 @@ export const emitNewWithoutArguments = (emitter: Emitter, info: StructInfo, site
   return obj
 }
 
+/** Copies `size` bytes between two `i8*`s that do not overlap, each with the alignment it is known to have. */
+export const copyStruct = (
+  emitter: Emitter,
+  to: string,
+  toAlign: i32,
+  from: string,
+  fromAlign: i32,
+  size: i32
+): void => {
+  emitter.declare(
+    "declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)"
+  )
+  emitter.fn.emit(
+    `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align ${toAlign} ${to}, i8* align ${fromAlign} ${from}, i64 ${size}, i1 false)`
+  )
+}
+
+/** A new arena object of `info` holding a copy of the struct at the `i8*` `from`, which is aligned to `fromAlign`. */
+export const freshCopy = (emitter: Emitter, info: StructInfo, from: string, fromAlign: i32): string => {
+  const bytes = structBytes(emitter, info)
+  copyStruct(emitter, bytes, objectAlign(info), from, fromAlign, info.size)
+  return emitter.fn.emitValue(`bitcast i8* ${bytes} to ${structTypeName(info)}*`)
+}
+
 /**
  * `readStruct(p)` (WP27 S4.2): a fresh arena instance of the layout `info`,
  * holding a copy of the `info.size` bytes at the C address `from`, which is
@@ -494,14 +551,7 @@ export const emitNewWithoutArguments = (emitter: Emitter, info: StructInfo, site
  */
 export const emitStructCopy = (emitter: Emitter, info: StructInfo, from: string): string => {
   emitFfiNullTest(emitter, from, `\`readStruct\` read a NULL pointer into a \`${info.name}\``)
-  const bytes = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${info.size})`)
-  emitter.declare(
-    "declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)"
-  )
-  emitter.fn.emit(
-    `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 8 ${bytes}, i8* align 1 ${from}, i64 ${info.size}, i1 false)`
-  )
-  return emitter.fn.emitValue(`bitcast i8* ${bytes} to ${structTypeName(info)}*`)
+  return freshCopy(emitter, info, from, 1)
 }
 
 // ---- Members --------------------------------------------------------------------------------
@@ -544,7 +594,11 @@ export const emitPropertyAccess = (emitter: Emitter, expr: Node): string => {
   }
   if (field !== null) {
     const inLoop = unwrapParens(expr.children[0]).kind === NodeKind.This && emitter.inLoopSource(expr)
-    return loadField(emitter, info, emitter.emitExpression(expr.children[0]), field, inLoop)
+    const place = placeAlign(emitter.program, emitter.table, expr.children[0], info)
+    const object = emitter.emitExpression(expr.children[0])
+    return field.tagged.length > 0
+      ? loadCUnion(emitter, info, object, field, place)
+      : loadField(emitter, info, object, field, inLoop, place)
   }
   process.exit(
     internalErrorFor(`emitter: unknown field \`${expr.text}\` on \`${info.name}\``, emitter.opts.json)
@@ -653,6 +707,7 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   // element and the right side may move the array, the store addresses it
   // again afterwards (`emitStoreReceiver`, CG-14).
   const kept = emitStoreReceiver(emitter, target.children[0], expr.children[1])
+  const place = placeAlign(emitter.program, emitter.table, target.children[0], info)
   if (expr.text === "=") {
     const value = emitter.emitExpression(expr.children[1])
     const receiver = retakeReceiver(emitter, kept)
@@ -665,7 +720,11 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
       finishReceiver(emitter, kept)
       return value
     }
-    storeField(emitter, info, receiver, field, value)
+    if (field.tagged.length > 0) {
+      storeCUnion(emitter, info, receiver, field, value, place)
+    } else {
+      storeField(emitter, info, receiver, field, value, place)
+    }
     finishReceiver(emitter, kept)
     return value
   }
@@ -677,12 +736,17 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   // One GEP for both halves of the read-modify-write, so `p.f op= e` addresses
   // the field once however the receiver was spelled, unless the right side
   // may have moved the element the receiver is.
-  const ptr = structFieldPointer(emitter, info, kept.address, field)
+  // A bitfield has no address: its read and its write take the object's.
+  const bits = field.bitWidth >= 0
+  const ptr = bits ? kept.address : structFieldPointer(emitter, info, kept.address, field)
   const ty = emitter.llvm(field.type)
+  const align = accessSuffix(emitter, info, field, place, field.type)
   // Tagged as loadField and storeField tag a plain access, so `this.end += 1`
   // does not make every other field and array header look clobbered.
   const tbaa = fieldTbaa(emitter, info, field)
-  const old = emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}`)
+  const old = bits
+    ? loadBits(emitter, info, ptr, field)
+    : emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${align}${tbaa}`)
   let value = ""
   if (isBitwiseAssignment(expr.text)) {
     value = emitBitwiseCombine(emitter, expr.text, field.type, old, expr.children[1])
@@ -702,9 +766,14 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   emitRangedStore(emitter, expr, value)
   let store = ptr
   if (kept.base !== null || kept.dropped) {
+    // Never a bitfield's: no array holds a `declare class` inline.
     store = structFieldPointer(emitter, info, retakeReceiver(emitter, kept), field)
   }
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(field.type)}${tbaa}`)
+  if (bits) {
+    storeBits(emitter, info, store, field, value)
+  } else {
+    emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${align}${tbaa}`)
+  }
   finishReceiver(emitter, kept)
   return value
 }
@@ -759,6 +828,13 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   for (const info of rootClosureStructs(emitter)) {
     infos.push(info)
   }
+  // WP99 S5: a struct a C function takes or returns by value is named by its
+  // body. Only the module that declares the function calls it: an exported one
+  // that names a C struct is refused.
+  for (const sig of emitter.program.functions) {
+    noteByValue(emitter, infos, sig)
+  }
+  layoutForWindows(emitter, infos)
   let at = 0
   while (at < infos.length) {
     const info = infos[at]
@@ -796,6 +872,14 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
       noteSignature(emitter, referenced, results, headers, sig)
     }
   }
+  // A member another module defines, which a `Dyn<I>` here reaches, takes a
+  // class this module may never name. Only with a `Dyn`: in any other program
+  // the operations that use these types declare them, in their own order.
+  if (emitter.table.hasDyn) {
+    for (const sig of emitter.program.externalInstances) {
+      noteSignature(emitter, referenced, results, headers, sig)
+    }
+  }
   for (const name of referenced) {
     if (declared.indexOf(name) < 0) {
       lines.push(`%struct.${name} = type opaque`)
@@ -818,12 +902,29 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   return lines
 }
 
+/** Adds the classes `sig` passes or returns by value to `infos`. */
+const noteByValue = (emitter: Emitter, infos: StructInfo[], sig: FunctionSig): void => {
+  let i = 0
+  for (const type of sig.paramTypes) {
+    if (sig.passesByValue(i)) {
+      infos.push(structInfoOf(emitter, type))
+    }
+    i = i + 1
+  }
+  if (sig.byValueResult) {
+    infos.push(structInfoOf(emitter, sig.returnType))
+  }
+}
+
 /**
  * `%struct.<info> = type { ... }`, the body line `structTypeDeclarations`
  * writes, for a seam that reads a struct no declaration of the module names
  * (`src/features/failure/seams.ts`); `addTypeDecl` keeps one copy of the same text.
  */
 export const structBodyLine = (emitter: Emitter, info: StructInfo): string => {
+  if (info.byteBody) {
+    return `%struct.${info.symbol} = type { [${info.size} x i8] }`
+  }
   const types: string[] = []
   for (const field of info.fields) {
     types.push(fieldLLVMType(emitter, field))
@@ -884,6 +985,13 @@ const noteStruct = (
     if (results.indexOf(decl) < 0) {
       results.push(decl)
     }
+    return
+  }
+  // A `Dyn<I>` is laid out as a pointer to its one class, or as the interface's beside a tag.
+  if (table.isDyn(type)) {
+    const iface = table.dynInterface(type)
+    const sole = table.dynSole(iface)
+    noteStruct(emitter, referenced, results, headers, sole >= 0 ? sole : iface)
     return
   }
   if (!table.isStruct(type)) {

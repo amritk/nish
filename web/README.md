@@ -54,6 +54,7 @@ and the worker gets a filesystem that already holds everything:
   `std/x.wasm32.ts`. Most modules have no twin, so a page sees a 404 for each
   one it asks about; that is the answer "no such file", not a failure.
 - `nish:secret` and `nish:region` are `std/secret.ts` and `std/region.ts`.
+  `nish:string` needs no file: its source is in the compiler.
 - `nish/array`, `nish/collections`, `nish/failure`, `nish/math` and
   `nish/sort` are read for every program, because the checker binds a program
   to them with no import: naming `Map` is enough (`IMPLICIT`; `tests/run.js`

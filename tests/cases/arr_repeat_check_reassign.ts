@@ -1,8 +1,8 @@
 // Reassigning the index or the array forgets what a check on them proved: an
 // increment keeps `k >= 0` and loses `k < xs.length`, a plain assignment
-// loses both, and rebinding `ys` forgets every fact keyed on it. A value that
-// rewrites the index of its own store is checked against the old index, so
-// the new one is not proven by it. Every repeat keeps its check.
+// loses both, and rebinding `ys` forgets every fact keyed on it. A store
+// checks the index it reads, so the one assigned after it is not proven by it.
+// Every repeat keeps its check.
 const stepped = (xs: i32[], i: i32): i32 => {
   let k = i;
   const a = xs[k];
@@ -26,7 +26,8 @@ const rebound = (xs: i32[], zs: i32[], i: i32): i32 => {
 
 const rewritten = (xs: i32[], i: i32, j: i32): i32 => {
   let k = i;
-  xs[k] = (k = j);
+  xs[k] = j;
+  k = j;
   return xs[k];
 };
 

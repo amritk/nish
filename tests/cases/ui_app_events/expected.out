@@ -1,0 +1,14 @@
+PASS  with no onEvent the events are left for the program
+PASS  each event once, oldest first, with the size they count in
+PASS  what they change is laid out in the same frame
+PASS  so they ask for no other
+PASS  and none is given twice
+PASS  the size stays from one frame to the next
+PASS  a frame with no events keeps no memory
+PASS  a change after the frame asks again
+PASS  a release the full ring refused is not in this frame
+PASS  it asks for the frame that has it
+PASS  which is given it
+PASS  and asks for no other
+PASS  an event cannot draw the frame it is in
+ui_app_events: 13 passed, 0 failed, 0 skipped

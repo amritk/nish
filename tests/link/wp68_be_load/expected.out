@@ -1,0 +1,20 @@
+be 0 4278256131
+be 1 16909184
+be 2 33783808
+be 3 58720256
+be 4 2147483648
+be 5 127
+be 6 32767
+be 7 8388607
+be 8 2147483647
+be 9 4294967295
+be 10 4294967295
+be 11 4294967295
+zlib trailer d14213ed
+zlib whole 20
+zlib one byte short is truncated true
+zlib range one byte short is truncated true
+zlib trailer byte -1 changed true
+zlib trailer byte -2 changed true
+zlib trailer byte -3 changed true
+zlib trailer byte -4 changed true

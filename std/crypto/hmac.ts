@@ -66,7 +66,7 @@
  */
 import { SHA256_BLOCK, SHA256_SIZE, Sha256 } from "nish/crypto/sha256"
 import { SHA384_SIZE, SHA512_BLOCK, SHA512_SIZE, Sha384, Sha512 } from "nish/crypto/sha512"
-import { timingSafeEqual, timingSafeEqualAt } from "nish/crypto/ct"
+import { ditEnter, ditLeave, timingSafeEqual, timingSafeEqualAt } from "nish/crypto/ct"
 import { Secret, expose, exposeWith, secret, wipe } from "nish:secret"
 
 /** RFC 2104 §2's `ipad`, the byte XORed into the key for the inner hash. */
@@ -259,7 +259,9 @@ export class HmacSha256 {
     this.inner = new Sha256()
     this.outer = new Sha256()
     this.innerDigest = new Array<u8>(SHA256_SIZE)
+    const entered: boolean = ditEnter()
     hmacKeySha256(this.inner, this.outer, key)
+    ditLeave(entered)
   }
 
   /**
@@ -276,7 +278,10 @@ export class HmacSha256 {
    *   taken.
    */
   update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.update(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -292,7 +297,10 @@ export class HmacSha256 {
    *   taken.
    */
   tryUpdate(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.tryUpdate(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.tryUpdate(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -303,7 +311,9 @@ export class HmacSha256 {
    * @internal Called by `nish/crypto/hkdf`.
    */
   absorbWhole(data: u8[]): void {
+    const entered: boolean = ditEnter()
     this.inner.absorbWhole(data)
+    ditLeave(entered)
   }
 
   /**
@@ -351,6 +361,14 @@ export class HmacSha256 {
    * @returns Whether the tag was written: `false` once it is taken.
    */
   private checkedTagInto(out: u8[], at: i32): boolean {
+    const entered: boolean = ditEnter()
+    const written: boolean = this.checkedTagBody(out, at)
+    ditLeave(entered)
+    return written
+  }
+
+  /** `checkedTagInto`, for it to run with data-independent timing on. */
+  private checkedTagBody(out: u8[], at: i32): boolean {
     this.inner.digestInto(this.innerDigest, HMAC_FROM)
     const fresh: boolean = this.outer.update(this.innerDigest, HMAC_FROM, SHA256_SIZE)
     wipe(this.innerDigest)
@@ -373,6 +391,7 @@ export class HmacSha256 {
    * @param at Where the 32 tag bytes start in `out`.
    */
   tagInto(out: u8[], at: i32): void {
+    const entered: boolean = ditEnter()
     this.inner.digestInto(this.innerDigest, HMAC_FROM)
     // The whole buffer is the window, so no window can fall outside it and be
     // absorbed as nothing. LTO folds `absorbWhole`'s long-array branch away:
@@ -383,6 +402,7 @@ export class HmacSha256 {
     this.outer.digestInto(out, at)
     hmacWipeSha256(this.inner)
     hmacWipeSha256(this.outer)
+    ditLeave(entered)
   }
 }
 
@@ -406,7 +426,9 @@ export class HmacSha384 {
   constructor(key: u8[]) {
     this.inner = new Sha384()
     this.outer = new Sha384()
+    const entered: boolean = ditEnter()
     hmacKeySha384(this.inner, this.outer, key)
+    ditLeave(entered)
   }
 
   /**
@@ -423,7 +445,10 @@ export class HmacSha384 {
    *   taken.
    */
   update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.update(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -439,7 +464,10 @@ export class HmacSha384 {
    *   taken.
    */
   tryUpdate(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.tryUpdate(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.tryUpdate(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -450,7 +478,9 @@ export class HmacSha384 {
    * @internal Called by `nish/crypto/hkdf`.
    */
   absorbWhole(data: u8[]): void {
+    const entered: boolean = ditEnter()
     this.inner.engine.absorbWhole(data)
+    ditLeave(entered)
   }
 
   /**
@@ -461,6 +491,14 @@ export class HmacSha384 {
    *   the tag is taken.
    */
   digest(): u8[] {
+    const entered: boolean = ditEnter()
+    const out: u8[] = this.digestBody()
+    ditLeave(entered)
+    return out
+  }
+
+  /** `digest`, for it to run with data-independent timing on. */
+  private digestBody(): u8[] {
     const innerDigest: u8[] = this.inner.digest()
     // `false` once the tag is taken: the wiped outer hasher is finished.
     const fresh: boolean = this.outer.update(innerDigest, HMAC_FROM, SHA384_SIZE)
@@ -481,12 +519,14 @@ export class HmacSha384 {
    * @returns A fresh 48-byte tag, which the caller owns.
    */
   tag(): u8[] {
+    const entered: boolean = ditEnter()
     const innerDigest: u8[] = this.inner.digest()
     this.outer.engine.absorbWhole(innerDigest)
     wipe(innerDigest)
     const tag: u8[] = this.outer.digest()
     hmacWipeSha384(this.inner)
     hmacWipeSha384(this.outer)
+    ditLeave(entered)
     return tag
   }
 }
@@ -511,7 +551,9 @@ export class HmacSha512 {
   constructor(key: u8[]) {
     this.inner = new Sha512()
     this.outer = new Sha512()
+    const entered: boolean = ditEnter()
     hmacKeySha512(this.inner, this.outer, key)
+    ditLeave(entered)
   }
 
   /**
@@ -528,7 +570,10 @@ export class HmacSha512 {
    *   taken.
    */
   update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.update(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -544,7 +589,10 @@ export class HmacSha512 {
    *   taken.
    */
   tryUpdate(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.tryUpdate(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.tryUpdate(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -555,6 +603,14 @@ export class HmacSha512 {
    *   the tag is taken.
    */
   digest(): u8[] {
+    const entered: boolean = ditEnter()
+    const out: u8[] = this.digestBody()
+    ditLeave(entered)
+    return out
+  }
+
+  /** `digest`, for it to run with data-independent timing on. */
+  private digestBody(): u8[] {
     const innerDigest: u8[] = this.inner.digest()
     // `false` once the tag is taken: the wiped outer hasher is finished.
     const fresh: boolean = this.outer.update(innerDigest, HMAC_FROM, SHA512_SIZE)
@@ -575,12 +631,14 @@ export class HmacSha512 {
    * @returns A fresh 64-byte tag, which the caller owns.
    */
   tag(): u8[] {
+    const entered: boolean = ditEnter()
     const innerDigest: u8[] = this.inner.digest()
     this.outer.engine.absorbWhole(innerDigest)
     wipe(innerDigest)
     const tag: u8[] = this.outer.digest()
     hmacWipeSha512(this.inner)
     hmacWipeSha512(this.outer)
+    ditLeave(entered)
     return tag
   }
 }
@@ -598,10 +656,12 @@ export class HmacSha512 {
  * @returns A fresh 32-byte tag, which the caller owns.
  */
 export const hmacSha256 = (key: u8[], data: u8[]): u8[] => {
+  const entered: boolean = ditEnter()
   const mac = new HmacSha256(key)
   mac.inner.absorbWhole(data)
   const tag: u8[] = new Array<u8>(SHA256_SIZE)
   mac.tagInto(tag, HMAC_FROM)
+  ditLeave(entered)
   return tag
 }
 
@@ -614,9 +674,12 @@ export const hmacSha256 = (key: u8[], data: u8[]): u8[] => {
  * @returns A fresh 48-byte tag, which the caller owns.
  */
 export const hmacSha384 = (key: u8[], data: u8[]): u8[] => {
+  const entered: boolean = ditEnter()
   const mac = new HmacSha384(key)
   mac.inner.engine.absorbWhole(data)
-  return mac.tag()
+  const tag: u8[] = mac.tag()
+  ditLeave(entered)
+  return tag
 }
 
 /**
@@ -628,9 +691,12 @@ export const hmacSha384 = (key: u8[], data: u8[]): u8[] => {
  * @returns A fresh 64-byte tag, which the caller owns.
  */
 export const hmacSha512 = (key: u8[], data: u8[]): u8[] => {
+  const entered: boolean = ditEnter()
   const mac = new HmacSha512(key)
   mac.inner.engine.absorbWhole(data)
-  return mac.tag()
+  const tag: u8[] = mac.tag()
+  ditLeave(entered)
+  return tag
 }
 
 /**
@@ -819,6 +885,14 @@ export class HmacSha256Scratch {
    *   outside `key`.
    */
   begin(key: u8[], off: i32, len: i32): boolean {
+    const entered: boolean = ditEnter()
+    const out: boolean = this.beginBody(key, off, len)
+    ditLeave(entered)
+    return out
+  }
+
+  /** `begin`, for it to run with data-independent timing on. */
+  private beginBody(key: u8[], off: i32, len: i32): boolean {
     if (!hmacWindowFits(toI32(key.length), off, len)) {
       // A finished outer hasher is what `finishInto` refuses: no tag until a
       // `begin` succeeds.
@@ -899,7 +973,10 @@ export class HmacSha256Scratch {
    *   absorbed, for a window outside `data` or a finished computation.
    */
   update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.update(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -914,7 +991,10 @@ export class HmacSha256Scratch {
    *   finished.
    */
   tryUpdate(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.tryUpdate(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.tryUpdate(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -929,6 +1009,14 @@ export class HmacSha256Scratch {
    *   when it is refused.
    */
   finishInto(out: u8[], at: i32): boolean {
+    const entered: boolean = ditEnter()
+    const written: boolean = this.finishBody(out, at)
+    ditLeave(entered)
+    return written
+  }
+
+  /** `finishInto`, for it to run with data-independent timing on. */
+  private finishBody(out: u8[], at: i32): boolean {
     if (this.outer.finished || !hmacWindowFits(toI32(out.length), at, SHA256_SIZE)) {
       return false
     }
@@ -1016,6 +1104,14 @@ export class HmacSha384Scratch {
    *   outside `key`.
    */
   begin(key: u8[], off: i32, len: i32): boolean {
+    const entered: boolean = ditEnter()
+    const out: boolean = this.beginBody(key, off, len)
+    ditLeave(entered)
+    return out
+  }
+
+  /** `begin`, for it to run with data-independent timing on. */
+  private beginBody(key: u8[], off: i32, len: i32): boolean {
     if (!hmacWindowFits(toI32(key.length), off, len)) {
       // A finished outer hasher is what `finishInto` refuses: no tag until a
       // `begin` succeeds.
@@ -1096,7 +1192,10 @@ export class HmacSha384Scratch {
    *   absorbed, for a window outside `data` or a finished computation.
    */
   update(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.update(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.update(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -1111,7 +1210,10 @@ export class HmacSha384Scratch {
    *   finished.
    */
   tryUpdate(data: u8[], off: i32, len: i32): boolean {
-    return this.inner.tryUpdate(data, off, len)
+    const entered: boolean = ditEnter()
+    const fed: boolean = this.inner.tryUpdate(data, off, len)
+    ditLeave(entered)
+    return fed
   }
 
   /**
@@ -1126,6 +1228,14 @@ export class HmacSha384Scratch {
    *   when it is refused.
    */
   finishInto(out: u8[], at: i32): boolean {
+    const entered: boolean = ditEnter()
+    const written: boolean = this.finishBody(out, at)
+    ditLeave(entered)
+    return written
+  }
+
+  /** `finishInto`, for it to run with data-independent timing on. */
+  private finishBody(out: u8[], at: i32): boolean {
     if (this.outer.engine.finished || !hmacWindowFits(toI32(out.length), at, SHA384_SIZE)) {
       return false
     }
@@ -1309,7 +1419,9 @@ export const pbkdf2HmacSha256 = (
   length: i32
 ): Secret<u8[]> | null => {
   const request: Pbkdf2Request = { salt: salt, iterations: iterations, length: length }
+  const entered: boolean = ditEnter()
   const dk: u8[] | null = exposeWith(password, request, pbkdf2HmacSha256Exposed)
+  ditLeave(entered)
   if (dk === null) {
     return null
   }
@@ -1493,6 +1605,7 @@ export class HmacKey {
    */
   constructor(hash: HmacHash, key: Secret<u8[]>) {
     this.hash = hash
+    const entered: boolean = ditEnter()
     this.pads = secret(exposeWith(key, hash, hmacMidstates))
     this.inner256 = new Sha256()
     this.outer256 = new Sha256()
@@ -1503,6 +1616,7 @@ export class HmacKey {
     hmacWipeSha512(this.inner512)
     hmacWipeSha512(this.outer512)
     this.live = true
+    ditLeave(entered)
   }
 
   /**
@@ -1625,6 +1739,7 @@ export const hmacKeyedInto = (key: HmacKey, data: u8[], off: i32, len: i32, out:
     return false
   }
   using _scope = arena()
+  const entered: boolean = ditEnter()
   const tag: u8[] = hmacKeyedTag(key, data, off, len)
   let p: i32 = at
   for (let i: i32 = 0; i < size && i < toI32(tag.length) && p >= 0 && p < toI32(out.length); i += 1) {
@@ -1632,6 +1747,7 @@ export const hmacKeyedInto = (key: HmacKey, data: u8[], off: i32, len: i32, out:
     p += 1
   }
   wipe(tag)
+  ditLeave(entered)
   return true
 }
 
@@ -1667,8 +1783,10 @@ export const hmacKeyedVerify = (
     return false
   }
   using _scope = arena()
+  const entered: boolean = ditEnter()
   const mine: u8[] = hmacKeyedTag(key, data, off, len)
   const ok: boolean = timingSafeEqualAt(mine, HMAC_FROM, tag, tagAt, size)
   wipe(mine)
+  ditLeave(entered)
   return ok
 }

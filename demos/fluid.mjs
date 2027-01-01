@@ -175,6 +175,18 @@ function exportsOf(instance, state) {
     const { len, data } = header(hdr);
     return new Ctor(memory.buffer, data, len).slice();
   };
+  const encoder = new TextEncoder();
+  /** Encode a JS string into a fresh arena string; returns its pointer. */
+  const stringIn = (value, what) => {
+    if (typeof value !== "string") throw refuse(new TypeError(what + " must be a string"));
+    const room = value.length * 3;
+    const at = header(raw.nish_alloc_array(1n, BigInt(room + 9))).data;
+    const n = encoder.encodeInto(value, new Uint8Array(memory.buffer, at + 8, room)).written;
+    const view = new DataView(memory.buffer);
+    view.setBigUint64(at, BigInt(n), true);
+    view.setUint8(at + 8 + n, 0);
+    return at;
+  };
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   /** Decode a string result out of the arena as a JS string. */
   const stringOut = (p) => {
@@ -187,9 +199,10 @@ function exportsOf(instance, state) {
     value.set(new value.constructor(memory.buffer, data, Math.min(len, value.length)));
   };
   const layout = {
-    GFX_APP: { at: raw["nish_storage_2_GFX_APP.data"].value, length: 16, stride: 8 },
+    GFX_APP: { at: raw["nish_storage_2_GFX_APP.data"].value, length: 22, stride: 8 },
     GFX_INSTANCES: { at: raw["nish_storage_4_GFX_INSTANCES.data"].value, length: 262160, stride: 4 },
     GFX_RUNS: { at: raw["nish_storage_4_GFX_RUNS.data"].value, length: 49153, stride: 4 },
+    GFX_SPRITES_USED: { at: raw["nish_storage_4_GFX_SPRITES_USED.data"].value, length: 1, stride: 4 },
     GFX_FRAME: { at: raw["nish_storage_4_GFX_FRAME.data"].value, length: 16, stride: 8 },
     GFX_STAGE: { at: raw["nish_storage_4_GFX_STAGE.data"].value, length: 262144, stride: 4 },
     GFX_STAGE_TEXTURES: { at: raw["nish_storage_4_GFX_STAGE_TEXTURES.data"].value, length: 16384, stride: 4 },
@@ -200,37 +213,42 @@ function exportsOf(instance, state) {
     RUN: { at: raw["nish_storage_5_RUN.data"].value, length: 11, stride: 8 },
     STATS: { at: raw["nish_storage_5_STATS.data"].value, length: 3, stride: 8 },
     PAGE: { at: raw["nish_storage_5_PAGE.data"].value, length: 2, stride: 8 },
-    GFX_INPUT: { at: raw["nish_storage_6_GFX_INPUT.data"].value, length: 1794, stride: 4 },
-    GFX_INPUT_STATE: { at: raw["nish_storage_6_GFX_INPUT_STATE.data"].value, length: 111, stride: 4 },
+    GFX_INPUT: { at: raw["nish_storage_6_GFX_INPUT.data"].value, length: 2050, stride: 4 },
+    GFX_INPUT_STATE: { at: raw["nish_storage_6_GFX_INPUT_STATE.data"].value, length: 145, stride: 4 },
     GFX_PAD_RAW: { at: raw["nish_storage_6_GFX_PAD_RAW.data"].value, length: 32, stride: 4 },
-    GFX_UNRELEASED: { at: raw["nish_storage_6_GFX_UNRELEASED.data"].value, length: 449, stride: 4 },
+    GFX_EVENT_AT: { at: raw["nish_storage_6_GFX_EVENT_AT.data"].value, length: 1, stride: 4 },
+    GFX_UNRELEASED: { at: raw["nish_storage_6_GFX_UNRELEASED.data"].value, length: 513, stride: 4 },
+    GFX_POINTER_LOCK: { at: raw["nish_storage_6_GFX_POINTER_LOCK.data"].value, length: 1, stride: 4 },
+    GFX_SAFE_EDGES: { at: raw["nish_storage_6_GFX_SAFE_EDGES.data"].value, length: 4, stride: 4 },
+    GFX_NATIVE_LOCK: { at: raw["nish_storage_6_GFX_NATIVE_LOCK.data"].value, length: 5, stride: 4 },
+    GFX_NATIVE_MOTION: { at: raw["nish_storage_6_GFX_NATIVE_MOTION.data"].value, length: 2, stride: 4 },
     GFX_NATIVE_MOUSE: { at: raw["nish_storage_6_GFX_NATIVE_MOUSE.data"].value, length: 64, stride: 4 },
     GFX_NATIVE_TOUCH: { at: raw["nish_storage_6_GFX_NATIVE_TOUCH.data"].value, length: 64, stride: 4 },
     GFX_PAD_RUMBLE: { at: raw["nish_storage_6_GFX_PAD_RUMBLE.data"].value, length: 16, stride: 4 },
-    HUD: { at: raw["nish_storage_10_HUD.data"].value, length: 2, stride: 8 },
-    COUNT: { at: raw["nish_storage_10_COUNT.data"].value, length: 3, stride: 8 },
-    VIEW: { at: raw["nish_storage_10_VIEW.data"].value, length: 3, stride: 8 },
-    GFX_TEXELS: { at: raw["nish_storage_11_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
-    GFX_TEXTURES: { at: raw["nish_storage_11_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
-    STATE: { at: raw["nish_storage_12_STATE.data"].value, length: 25, stride: 8 },
-    STIRS: { at: raw["nish_storage_12_STIRS.data"].value, length: 80, stride: 8 },
-    TOUCHES: { at: raw["nish_storage_12_TOUCHES.data"].value, length: 30, stride: 8 },
-    STIR: { at: raw["nish_storage_12_STIR.data"].value, length: 10, stride: 8 },
-    IDS: { at: raw["nish_storage_12_IDS.data"].value, length: 16, stride: 4 },
-    U: { at: raw["nish_storage_12_U.data"].value, length: 16, stride: 4 },
-    GFX_PASS_STATE: { at: raw["nish_storage_13_GFX_PASS_STATE.data"].value, length: 22, stride: 8 },
-    GFX_PASS_TARGETS: { at: raw["nish_storage_13_GFX_PASS_TARGETS.data"].value, length: 40, stride: 8 },
-    GFX_PASS_SHADERS: { at: raw["nish_storage_13_GFX_PASS_SHADERS.data"].value, length: 96, stride: 4 },
-    GFX_PASS_COMPUTES: { at: raw["nish_storage_13_GFX_PASS_COMPUTES.data"].value, length: 32, stride: 4 },
-    GFX_PASS_STORAGES: { at: raw["nish_storage_13_GFX_PASS_STORAGES.data"].value, length: 8, stride: 8 },
-    GFX_PASS_SHADER_BYTES: { at: raw["nish_storage_13_GFX_PASS_SHADER_BYTES.data"].value, length: 65536, stride: 4 },
-    GFX_PASS_SHADER_ERRORS: { at: raw["nish_storage_13_GFX_PASS_SHADER_ERRORS.data"].value, length: 4096, stride: 4 },
-    GFX_PASS_COMPUTE_ERRORS: { at: raw["nish_storage_13_GFX_PASS_COMPUTE_ERRORS.data"].value, length: 2048, stride: 4 },
-    GFX_PASS_COMMANDS: { at: raw["nish_storage_13_GFX_PASS_COMMANDS.data"].value, length: 2304, stride: 8 },
-    GFX_PASS_UNIFORMS: { at: raw["nish_storage_13_GFX_PASS_UNIFORMS.data"].value, length: 4096, stride: 4 },
-    GFX_PASS_PENDING: { at: raw["nish_storage_13_GFX_PASS_PENDING.data"].value, length: 32, stride: 4 },
-    GFX_PASS_WRITES: { at: raw["nish_storage_13_GFX_PASS_WRITES.data"].value, length: 65536, stride: 4 },
-    GFX_PASS_BINDS: { at: raw["nish_storage_13_GFX_PASS_BINDS.data"].value, length: 4, stride: 4 },
+    HUD: { at: raw["nish_storage_11_HUD.data"].value, length: 2, stride: 8 },
+    COUNT: { at: raw["nish_storage_11_COUNT.data"].value, length: 3, stride: 8 },
+    VIEW: { at: raw["nish_storage_11_VIEW.data"].value, length: 3, stride: 8 },
+    GFX_TEXELS: { at: raw["nish_storage_12_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
+    GFX_TEXTURES: { at: raw["nish_storage_12_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
+    STATE: { at: raw["nish_storage_13_STATE.data"].value, length: 25, stride: 8 },
+    STIRS: { at: raw["nish_storage_13_STIRS.data"].value, length: 80, stride: 8 },
+    TOUCHES: { at: raw["nish_storage_13_TOUCHES.data"].value, length: 30, stride: 8 },
+    STIR: { at: raw["nish_storage_13_STIR.data"].value, length: 10, stride: 8 },
+    IDS: { at: raw["nish_storage_13_IDS.data"].value, length: 16, stride: 4 },
+    U: { at: raw["nish_storage_13_U.data"].value, length: 16, stride: 4 },
+    GFX_PASS_STATE: { at: raw["nish_storage_14_GFX_PASS_STATE.data"].value, length: 33, stride: 8 },
+    GFX_PASS_TARGETS: { at: raw["nish_storage_14_GFX_PASS_TARGETS.data"].value, length: 56, stride: 8 },
+    GFX_PASS_SHADERS: { at: raw["nish_storage_14_GFX_PASS_SHADERS.data"].value, length: 608, stride: 4 },
+    GFX_PASS_COMPUTES: { at: raw["nish_storage_14_GFX_PASS_COMPUTES.data"].value, length: 32, stride: 4 },
+    GFX_PASS_STORAGES: { at: raw["nish_storage_14_GFX_PASS_STORAGES.data"].value, length: 8, stride: 8 },
+    GFX_PASS_SHADER_BYTES: { at: raw["nish_storage_14_GFX_PASS_SHADER_BYTES.data"].value, length: 65536, stride: 4 },
+    GFX_PASS_SHADER_ERRORS: { at: raw["nish_storage_14_GFX_PASS_SHADER_ERRORS.data"].value, length: 8192, stride: 4 },
+    GFX_PASS_COMPUTE_ERRORS: { at: raw["nish_storage_14_GFX_PASS_COMPUTE_ERRORS.data"].value, length: 2048, stride: 4 },
+    GFX_PASS_COMMANDS: { at: raw["nish_storage_14_GFX_PASS_COMMANDS.data"].value, length: 3072, stride: 8 },
+    GFX_PASS_UNIFORMS: { at: raw["nish_storage_14_GFX_PASS_UNIFORMS.data"].value, length: 4096, stride: 4 },
+    GFX_PASS_PENDING: { at: raw["nish_storage_14_GFX_PASS_PENDING.data"].value, length: 32, stride: 4 },
+    GFX_PASS_WRITES: { at: raw["nish_storage_14_GFX_PASS_WRITES.data"].value, length: 65536, stride: 4 },
+    GFX_PASS_BINDS: { at: raw["nish_storage_14_GFX_PASS_BINDS.data"].value, length: 6, stride: 4 },
   };
   let cached = null;
   /** Typed arrays over the current buffer; the same object until memory grows. */
@@ -250,9 +268,10 @@ function exportsOf(instance, state) {
       i64: new BigInt64Array(buffer),
       u64: new BigUint64Array(buffer),
       storage: {
-        GFX_APP: new Float64Array(buffer, layout.GFX_APP.at, 16),
+        GFX_APP: new Float64Array(buffer, layout.GFX_APP.at, 22),
         GFX_INSTANCES: new Float32Array(buffer, layout.GFX_INSTANCES.at, 262160),
         GFX_RUNS: new Int32Array(buffer, layout.GFX_RUNS.at, 49153),
+        GFX_SPRITES_USED: new Int32Array(buffer, layout.GFX_SPRITES_USED.at, 1),
         GFX_FRAME: new Float64Array(buffer, layout.GFX_FRAME.at, 16),
         GFX_STAGE: new Float32Array(buffer, layout.GFX_STAGE.at, 262144),
         GFX_STAGE_TEXTURES: new Int32Array(buffer, layout.GFX_STAGE_TEXTURES.at, 16384),
@@ -263,10 +282,15 @@ function exportsOf(instance, state) {
         RUN: new Float64Array(buffer, layout.RUN.at, 11),
         STATS: new Float64Array(buffer, layout.STATS.at, 3),
         PAGE: new Float64Array(buffer, layout.PAGE.at, 2),
-        GFX_INPUT: new Int32Array(buffer, layout.GFX_INPUT.at, 1794),
-        GFX_INPUT_STATE: new Int32Array(buffer, layout.GFX_INPUT_STATE.at, 111),
+        GFX_INPUT: new Int32Array(buffer, layout.GFX_INPUT.at, 2050),
+        GFX_INPUT_STATE: new Int32Array(buffer, layout.GFX_INPUT_STATE.at, 145),
         GFX_PAD_RAW: new Int32Array(buffer, layout.GFX_PAD_RAW.at, 32),
-        GFX_UNRELEASED: new Int32Array(buffer, layout.GFX_UNRELEASED.at, 449),
+        GFX_EVENT_AT: new Int32Array(buffer, layout.GFX_EVENT_AT.at, 1),
+        GFX_UNRELEASED: new Int32Array(buffer, layout.GFX_UNRELEASED.at, 513),
+        GFX_POINTER_LOCK: new Int32Array(buffer, layout.GFX_POINTER_LOCK.at, 1),
+        GFX_SAFE_EDGES: new Int32Array(buffer, layout.GFX_SAFE_EDGES.at, 4),
+        GFX_NATIVE_LOCK: new Int32Array(buffer, layout.GFX_NATIVE_LOCK.at, 5),
+        GFX_NATIVE_MOTION: new Int32Array(buffer, layout.GFX_NATIVE_MOTION.at, 2),
         GFX_NATIVE_MOUSE: new Int32Array(buffer, layout.GFX_NATIVE_MOUSE.at, 64),
         GFX_NATIVE_TOUCH: new Int32Array(buffer, layout.GFX_NATIVE_TOUCH.at, 64),
         GFX_PAD_RUMBLE: new Int32Array(buffer, layout.GFX_PAD_RUMBLE.at, 16),
@@ -281,19 +305,19 @@ function exportsOf(instance, state) {
         STIR: new Float64Array(buffer, layout.STIR.at, 10),
         IDS: new Int32Array(buffer, layout.IDS.at, 16),
         U: new Float32Array(buffer, layout.U.at, 16),
-        GFX_PASS_STATE: new Float64Array(buffer, layout.GFX_PASS_STATE.at, 22),
-        GFX_PASS_TARGETS: new Float64Array(buffer, layout.GFX_PASS_TARGETS.at, 40),
-        GFX_PASS_SHADERS: new Int32Array(buffer, layout.GFX_PASS_SHADERS.at, 96),
+        GFX_PASS_STATE: new Float64Array(buffer, layout.GFX_PASS_STATE.at, 33),
+        GFX_PASS_TARGETS: new Float64Array(buffer, layout.GFX_PASS_TARGETS.at, 56),
+        GFX_PASS_SHADERS: new Int32Array(buffer, layout.GFX_PASS_SHADERS.at, 608),
         GFX_PASS_COMPUTES: new Int32Array(buffer, layout.GFX_PASS_COMPUTES.at, 32),
         GFX_PASS_STORAGES: new Float64Array(buffer, layout.GFX_PASS_STORAGES.at, 8),
         GFX_PASS_SHADER_BYTES: new Int32Array(buffer, layout.GFX_PASS_SHADER_BYTES.at, 65536),
-        GFX_PASS_SHADER_ERRORS: new Int32Array(buffer, layout.GFX_PASS_SHADER_ERRORS.at, 4096),
+        GFX_PASS_SHADER_ERRORS: new Int32Array(buffer, layout.GFX_PASS_SHADER_ERRORS.at, 8192),
         GFX_PASS_COMPUTE_ERRORS: new Int32Array(buffer, layout.GFX_PASS_COMPUTE_ERRORS.at, 2048),
-        GFX_PASS_COMMANDS: new Float64Array(buffer, layout.GFX_PASS_COMMANDS.at, 2304),
+        GFX_PASS_COMMANDS: new Float64Array(buffer, layout.GFX_PASS_COMMANDS.at, 3072),
         GFX_PASS_UNIFORMS: new Float32Array(buffer, layout.GFX_PASS_UNIFORMS.at, 4096),
         GFX_PASS_PENDING: new Float32Array(buffer, layout.GFX_PASS_PENDING.at, 32),
         GFX_PASS_WRITES: new Float32Array(buffer, layout.GFX_PASS_WRITES.at, 65536),
-        GFX_PASS_BINDS: new Int32Array(buffer, layout.GFX_PASS_BINDS.at, 4),
+        GFX_PASS_BINDS: new Int32Array(buffer, layout.GFX_PASS_BINDS.at, 6),
       },
     };
     return cached;
@@ -366,6 +390,11 @@ function exportsOf(instance, state) {
     /** examples/gfx/demos/harness.ts: demoAdapter(): string */
     demoAdapter: () => guarded(() => {
       return stringOut(raw.demoAdapter());
+    }),
+    /** examples/gfx/demos/harness.ts: demoBenchLine(demo: string): string */
+    demoBenchLine: (demo) => guarded(() => {
+      const demo$ = stringIn(demo, "demoBenchLine: argument 1 (demo)");
+      return stringOut(raw.demoBenchLine(demo$));
     }),
     /** examples/gfx/demos/hud.ts: hudSetup(shown: boolean): void */
     hudSetup: (shown) => guarded(() => raw.hudSetup(typedIn(shown, "boolean", "hudSetup: argument 1 (shown)"))),

@@ -1,0 +1,1 @@
+schema: refused/enum-unmet.json: #/properties/a/enum: no value of `enum` meets the other keywords

@@ -219,3 +219,56 @@ export function utf8FromBytes(bytes, start, end) {
   for (let i = from; i < to; i++) out[i - from] = bytes[i];
   return DECODER.decode(out);
 }
+
+/**
+ * `nish:string`'s builder: the parts in the order they came, joined when the
+ * text is asked for. The garbage collector frees it, so nothing here stands in
+ * for the native release at a scope's exit, and `reserve` has no capacity to
+ * keep. `length` is counted as the parts arrive, in the UTF-8 bytes the native
+ * builder holds.
+ */
+export class Builder {
+  #parts = [];
+  #bytes = 0;
+
+  get length() {
+    return this.#bytes;
+  }
+
+  reserve(_bytes) {}
+
+  append(text) {
+    this.#parts.push(text);
+    this.#bytes += strLen(text);
+  }
+
+  // Counts the bytes given: a cut character decodes to a longer U+FFFD.
+  appendBytes(bytes, start, end) {
+    this.#parts.push(utf8FromBytes(bytes, start, end));
+    this.#bytes += end - start;
+  }
+
+  appendBuilder(other) {
+    // Read first: `toString` replaces `#parts`, which is this builder's own when it appends itself.
+    const bytes = other.length;
+    const text = other.toString();
+    this.#parts.push(text);
+    this.#bytes += bytes;
+  }
+
+  toString() {
+    const text = this.#parts.join("");
+    this.#parts = [text];
+    return text;
+  }
+
+  clear() {
+    this.#parts = [];
+    this.#bytes = 0;
+  }
+}
+
+/** The one way a program makes a `Builder`. */
+export function builder() {
+  return new Builder();
+}

@@ -1,0 +1,1 @@
+schema: refused/items-contradict.json: #/properties/a/minItems: `minItems` is above `maxItems`, so no value is valid

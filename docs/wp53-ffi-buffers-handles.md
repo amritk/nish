@@ -846,7 +846,7 @@ the list. "Value" is a handle object, "field" its `CPtr` field.
 | Modules: `export`, `import`, re-export | `export class C`, a re-export, and an exported function or class whose method takes `C` are refused (row 19). A non-exported class cannot be imported, so a handle class and every function that takes one live in one module | — |
 | `const`, `let`, `using` | Only H1. `const g = f`, `let g: File`, `using g = f`, a ternary or `as` initialiser, and a second declarator `b = a` are refused (rows 2, 15) | R2 only, each declarator alone |
 | Expression statement | `f.m();` is U1. A bare `f;` is refused | `this.f;` is refused |
-| `if`, `while`, `for`, `for…of`, `switch` (a label on a loop, a block or a `switch` is accepted, `cf_label_loops`) | A handle as a condition, a `switch` subject or a `for…of` source (`for (const g of [f])`) is refused; U1 and U2 inside them are allowed, and a `using` in a loop body opens and closes once per iteration | F outside the constructor body's top level is refused |
+| `if`, `while`, `for`, `for…of`, `switch` (with a label on one only under `--compat` or `--compat=labels`, `cf_label_loops`) | A handle as a condition, a `switch` subject or a `for…of` source (`for (const g of [f])`) is refused; U1 and U2 inside them are allowed, and a `using` in a loop body opens and closes once per iteration | F outside the constructor body's top level is refused |
 | `return`, `break`, `continue` | `return f` is refused; `return f.m()` is U1, with the close after it (§4b, §4e) | `return this.f` and `return p` are refused (S2 keeps `CPtr` out of a return) |
 | `throw`, `try`/`catch` | Both are refused for every program (`reject_throw`, `reject_try_catch`, docs/LANGUAGE.md:4819-4832), so neither is a position or an exit | — |
 | Assignment, as a statement or used as an expression, either side, and compound assignment | `g = f`, `f = g`, `x.h = f` and `const q = (g = f)` are refused (row 15) | Every write but F is refused, including `const q = this.f = fopen(…)` (row 17); `x = this.f` and `x = p` are refused (row 16b) |
@@ -1278,8 +1278,8 @@ release, because a refusal binds `src/` from the commit that adds it (the rollin
 | Direct syscalls that bypass libc | `syscall(2)` is variadic. A raw `svc`/`syscall` instruction is inline asm. A fixed-arity `declare function syscall(n: i64, a: i64, b: i64): i64` is accepted today (`checkForeignSignature`, src/checker/declarations.ts:153, checks arity only), so the refusal is Q11's choice | `reject_ffi_syscall` under Q11(a); none under Q11(b) | Under Q11(a), the refusal lands with B1.1, and `src/` makes no syscall |
 | User allocators | Every Nish allocation is the arena's or the runtime's, and an allocator hook would make escape analysis's facts about them unprovable | `reject_ffi_allocator`: `using a = arena(p)` with a `CPtr` argument. The builtin takes no argument, and the case pins the diagnostic that call gets today | Refused by the seed already |
 | Function pointers and C callbacks | Nish has no function pointer type, and a callback would run Nish code from inside C, under facts that say C calls nothing | `reject_ffi_callback` (an arrow passed to a `declare function`) | Refused by the seed already (an arrow is not `isForeignType`) |
-| Variadic C functions, spelled variadically | `declare function printf(fmt: string, ...args: i32[])`: the C variadic ABI differs from a fixed one and is not expressed by the IR `declare` | `reject_ffi_variadic` | Refused by the seed already (a rest parameter is an array, not `isForeignType`). B1.1 makes `u8[]` a foreign type, so it keeps a rest parameter refused by its form, before its type is read: `...bytes: u8[]` gets the variadic message, not a buffer's, pinned by `reject_ffi_buffer_rest` |
-| Variadic C functions, declared with a fixed arity | `declare function printf(fmt: string, x: i32): i32` is accepted today and calls a variadic function through a fixed-arity type, which is undefined behaviour on some ABIs (arm64 Apple passes variadic arguments on the stack). The compiler cannot tell a variadic C function from its name in general: `open` is variadic too. Q11 | `reject_ffi_syscall` covers `syscall` only, under Q11(a). The rest is a stated C contract | Not a refusal |
+| Variadic C functions, spelled variadically | `declare function printf(fmt: string, ...args: i32[])`: the C variadic ABI differs from a fixed one and is not expressed by the IR `declare` | `reject_ffi_variadic` | Refused by the seed already (a rest parameter is an array, not `isForeignType`). B1.1 makes `u8[]` a foreign type, so it keeps a rest parameter refused by its form, before its type is read: `...bytes: u8[]` gets the variadic message, not a buffer's, pinned by `reject_ffi_buffer_rest`. *Since:* WP99 S7 accepts `...args: CVarArg[]` and emits a variadic call; a rest of any other type keeps this refusal ([LANGUAGE.md](LANGUAGE.md#a-variadic-c-function)) |
+| Variadic C functions, declared with a fixed arity | `declare function printf(fmt: string, x: i32): i32` is accepted today and calls a variadic function through a fixed-arity type, which is undefined behaviour on some ABIs (arm64 Apple passes variadic arguments on the stack). The compiler cannot tell a variadic C function from its name in general: `open` is variadic too. Q11 | `reject_ffi_syscall` covers `syscall` only, under Q11(a). The rest is a stated C contract | Not a refusal. *Since:* WP99 S7 refuses it (NL2986) for the C library's variadic names and for a name another module declares variadic |
 | A SIMD type | [WP38](wp38-simd.md) owns it. Once its first stage adds `f32x4` and its siblings, `isForeignType` (src/checker/types.ts:90) refuses them with no new code, since they are neither scalar nor `CPtr` | `reject_ffi_simd_param`, not yet written | Refused by the seed today: `f32x4` imported from `nish:simd` is refused as a parameter type of a `declare function` (the types exist since WP38's first stage) |
 | `string[]` across the boundary | It would need an array of borrowed `char *` built per call, which is a C struct layout question (WP27 S4) | `reject_ffi_string_array_param` (existing, WP27 S3.1, [wp27-ffi.md](wp27-ffi.md) §8g) | The seed refuses it already, since `string[]` is not a foreign type |
 | C struct layout | WP27 S4 | WP27 S4's own cases | WP27's |
@@ -1303,6 +1303,10 @@ release, because a refusal binds `src/` from the commit that adds it (the rollin
 whole purpose is to bypass libc and whose arguments are untyped register
 values; and (b) for the variadic libc functions, which a denylist would get
 wrong.
+
+*Since:* WP99 S7 made (a) the rule for the variadic libc names too. A
+variadic call is now a thing a program can write, so a refused `open` is
+declared as C declares it and needs no wrapper.
 
 ### The rolling freeze
 
@@ -1444,8 +1448,10 @@ through the dispose's own close function is refused, and closes through other
 C functions (`freopen`, a renamed wrapper) and pointers shared between objects
 stay a C contract. Under option B, all of it is. Name `freopen` first.
 
-Fixed-arity declarations of variadic C functions (`printf(fmt, x)`) are a
-fourth, whatever Q11 decides for `syscall`.
+Fixed-arity declarations of variadic C functions (`printf(fmt, x)`) were a
+fourth. WP99 S7 refuses those it can know: the C library's names, and one
+another module declares variadic. A variadic function of another library,
+declared by hand with a fixed arity, is still a C contract.
 
 The rest of the handle rules are checked, and they are written as allow-lists
 (§4a, §4d): a review that finds a form the walk does not name should find it

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "packages": {
+    "pkg_app": [
+      "env"
+    ],
+    "pkg_http": [],
+    "pkg_http@./node_modules/pkg_app/node_modules/pkg_http": [
+      "env"
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+schema: refused/min-properties-string.json: #/properties/x/minProperties: `minProperties` on a `string` schema has no typed-JSON form

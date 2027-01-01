@@ -15,15 +15,25 @@
 // context is one argument that is already being threaded.
 
 import { containerMessage as secretContainerMessage } from "../features/secret/secret"
-import { rejectStoredMask, simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
+import { simdImportMessage, simdLaneType, simdMaskLane } from "../features/simd/simd"
+import { rejectStored } from "../features/dyn/refuse"
 import { LANGUAGE } from "../driver/branding"
 import { StringMap, StringSet } from "../support/map"
 import { CheckContext, ExportedLayoutUse, NUMBER_MODE_I32 } from "./context"
-import { AliasInfo, CheckedProgram, STRUCT_CLASS, StructInfo } from "./program"
+import {
+  AliasInfo,
+  CheckedProgram,
+  ExportedLayout,
+  STRUCT_CLASS,
+  STRUCT_INTERFACE,
+  StructInfo,
+} from "./program"
+import { DYN_ARITY, dynNotDispatchable } from "../features/dyn/messages"
+import { isLayoutMarker, layoutMarkerPlaceMessage } from "./c-layout"
 import { layoutClass, rejectOpaque } from "./structs"
 import { isFractional, numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { deferInstantiation, instantiateWritten } from "./generics"
-import { REGION_SPECIFIER, SIMD_SPECIFIER, simdMaskWidth } from "./nish-modules"
+import { DYN_SPECIFIER, REGION_SPECIFIER, SIMD_SPECIFIER, simdMaskWidth } from "./nish-modules"
 import { TEMPORAL_GLOBAL, temporalExport, temporalOutsideMessage } from "../features/temporal/global"
 import {
   FLAG_DEFAULT,
@@ -35,6 +45,7 @@ import {
   NodeKind,
 } from "../syntax/nodes"
 import {
+  CADDRESS_NAME,
   CPTR_NAME,
   K_ARRAY,
   K_NULLABLE,
@@ -48,6 +59,8 @@ import {
   T_I32,
   T_I64,
   T_STRING,
+  T_I16,
+  T_I8,
   T_U16,
   T_U32,
   T_U64,
@@ -58,9 +71,9 @@ import {
 } from "./types"
 
 const SUPPORTED_REFERENCES: string =
-  "(supported: number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
+  "(supported: i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void, T[], Result<T, E>, Int32Array/Float64Array/BigInt64Array, and declared classes/interfaces)"
 const SUPPORTED_TYPES: string =
-  "(Phase 1 supports number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void)"
+  "(Phase 1 supports i32, i64, i8, i16, u8, u16, u32, u64, f32, f64, boolean, string, void)"
 
 /** The element type of a typed-array alias, or -1 when `name` is not one. */
 export const typedArrayElement = (name: string): i32 => {
@@ -103,6 +116,12 @@ const scalarNamed = (name: string, numberMode: i32): i32 => {
   }
   if (name === "i64") {
     return T_I64
+  }
+  if (name === "i8") {
+    return T_I8
+  }
+  if (name === "i16") {
+    return T_I16
   }
   if (name === "u8") {
     return T_U8
@@ -158,7 +177,7 @@ const elementType = (node: Node, ctx: CheckContext): i32 => {
   if (rejectForeignPointer(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, elem, "an array element", node)) {
+  if (rejectStored(ctx, elem, "an array element", node)) {
     return T_ERROR
   }
   if (rejectLayoutElement(ctx, elem, node)) {
@@ -210,27 +229,37 @@ export const rejectForeignPointer = (ctx: CheckContext, type: i32, position: str
  * module has its fields.
  */
 export const deferExportedLayout = (ctx: CheckContext, type: i32, position: string, node: Node): void => {
-  ctx.exportedLayoutUses.push(new ExportedLayoutUse(type, position, node))
+  ctx.exportedLayoutUses.push(new ExportedLayoutUse(type, position, node, false))
+}
+
+/** `deferExportedLayout` for a parameter of an exported `declare function`. */
+export const deferForeignLayout = (ctx: CheckContext, type: i32, position: string, node: Node): void => {
+  ctx.exportedLayoutUses.push(new ExportedLayoutUse(type, position, node, true))
 }
 
 /**
- * Refuses a `declare class` (WP27 S4.1), or anything that holds one, in an
- * exported signature or an exported class's field: the header, `.d.ts` and
- * N-API generators describe every class as a pointer to an arena object, and
- * a layout is C's struct, embedded by value where it nests and lent only to a
- * `declare function` of its own module (docs/wp27-ffi.md §9g). An exported
- * `declare function` (WP89 S3b) is checked here too: its signature reaches
- * the importing modules, where the layout does not. Holding is transitive --
- * an element, a `Result` arm, a field of a record named there -- because each
- * of those is a type the generators would have to describe.
+ * Settles each exported signature and exported class's field that names a
+ * `declare class` (WP27 S4.1) or holds one. A C header writes the layout as
+ * the struct it is, so a native build accepts the use and records it on the
+ * program, for the header to define and an N-API build to refuse. A wasm build
+ * and `--emit-dts` refuse it here: their readers see an object by its fields'
+ * TypeScript types, and a layout's are C's. An exported `declare function`
+ * (WP89 S3b) is refused in every build: its signature reaches the importing
+ * modules, where the layout does not. Holding is transitive -- an element, a
+ * `Result` arm, a field of a record named there -- because each of those is a
+ * type the generators would have to describe.
+ *
+ * A marked layout (WP99 S6) is refused in every build too: the C header writes
+ * a plain struct, whose fields the host's compiler would lay out elsewhere.
  */
 export const checkExportedLayouts = (ctx: CheckContext): void => {
   for (const use of ctx.exportedLayoutUses) {
     ctx.errored = false
     const direct = layoutClass(ctx.program, ctx.table, ctx.table.stripNull(use.type))
-    const layout = direct ?? heldLayout(ctx.program, ctx.table, use.type, new StringSet())
+    const layout = direct ?? heldLayout(ctx.program, ctx.table, use.type, new StringSet(), false)
     if (layout !== null) {
-      refuseExportedLayout(ctx, use, layout, direct !== null)
+      settleExportedLayout(ctx, use, layout, direct !== null)
+      refuseMarkedExport(ctx, use)
     }
   }
   ctx.exportedLayoutUses = []
@@ -238,10 +267,11 @@ export const checkExportedLayouts = (ctx: CheckContext): void => {
 }
 
 /**
- * Reports one exported use of `layout`, which `use.type` is (`direct`) or holds.
+ * Refuses or records one exported use of `layout`, which `use.type` is
+ * (`direct`) or holds.
  * Its own function, so the loop over the uses allocates nothing per pass.
  */
-const refuseExportedLayout = (
+const settleExportedLayout = (
   ctx: CheckContext,
   use: ExportedLayoutUse,
   layout: StructInfo,
@@ -250,48 +280,66 @@ const refuseExportedLayout = (
   const what = direct
     ? `\`declare class ${layout.name}\``
     : `\`${ctx.table.typeName(use.type)}\` holds a \`declare class ${layout.name}\` and`
-  ctx.error(
-    use.node,
-    `${what} cannot be ${use.position}: a C struct layout stays in the module that declares it and is lent only to a \`declare function\`, so no header, \`.d.ts\` or N-API binding describes it`
-  )
+  // The importing module is what lacks the layout there, whatever is written.
+  const reason = use.foreign
+    ? "so declare the function there and export one that calls it"
+    : "and only a C header describes one, never a `.d.ts`, a wasm module or an N-API binding"
+  const message = `${what} cannot be ${use.position}: only the module that declares a C struct can name it, ${reason}`
+  if (use.foreign || ctx.wasm || ctx.pageModule) {
+    ctx.error(use.node, message)
+    return
+  }
+  ctx.program.exportedLayouts.push(new ExportedLayout(use.type, use.node, message))
+}
+
+/** Refuses an export `use` that is, or holds, a layout stated with markers, unless `use` is refused already. */
+const refuseMarkedExport = (ctx: CheckContext, use: ExportedLayoutUse): void => {
+  const marked = heldLayout(ctx.program, ctx.table, use.type, new StringSet(), true)
+  if (marked !== null) {
+    ctx.error(
+      use.node,
+      `\`declare class ${marked.name}\` cannot be ${use.position}: a C header describes a struct by its fields alone, and this layout holds a C union or is stated with \`CPacked\`, \`CAligned\`, \`CSized\`, \`CAt\` or \`CBits\`, so export a function that takes the values it needs`
+    )
+  }
 }
 
 /**
  * The `declare class` `t` holds, or `null`: `t` itself, the type under a
  * `| null`, an element, a `Result` arm, or a field of a record `t` names,
- * through any depth of records (`seen` stops a cycle).
+ * through any depth of records (`seen` stops a cycle). `marked` asks only for
+ * one whose layout is stated with markers.
  */
 const heldLayout = (
   program: CheckedProgram,
   table: TypeTable,
   t: i32,
-  seen: StringSet
+  seen: StringSet,
+  marked: boolean
 ): StructInfo | null => {
   if (t < 0) {
     return null
   }
   const kind = table.kindOf(t)
   if (kind === K_NULLABLE || kind === K_ARRAY) {
-    return heldLayout(program, table, table.refOf(t), seen)
+    return heldLayout(program, table, table.refOf(t), seen, marked)
   }
   if (kind === K_RESULT) {
-    const ok = heldLayout(program, table, table.okOf(t), seen)
-    return ok ?? heldLayout(program, table, table.errOf(t), seen)
+    const ok = heldLayout(program, table, table.okOf(t), seen, marked)
+    return ok ?? heldLayout(program, table, table.errOf(t), seen, marked)
   }
   if (kind !== K_STRUCT) {
     return null
   }
-  const name = table.nameOf(t)
-  const info = program.struct(name)
-  if (info === null || seen.has(name)) {
+  const info = program.structByType(t)
+  if (info === null || seen.has(info.symbol)) {
     return null
   }
-  if (info.layout) {
+  if (marked ? info.byteBody : info.layout) {
     return info
   }
-  seen.add(name)
+  seen.add(info.symbol)
   for (const field of info.fields) {
-    const held = heldLayout(program, table, field.type, seen)
+    const held = heldLayout(program, table, field.type, seen, marked)
     if (held !== null) {
       return held
     }
@@ -471,6 +519,66 @@ export const promiseArgument = (annotation: Node): Node | null => {
   return args.kind === NodeKind.List && args.children.length === 1 ? args.children[0] : null
 }
 
+/** The global type a C struct passed or returned by value is written with (WP99 S5). */
+const BY_VALUE: string = "ByValue"
+
+/** `ByValue<T>` anywhere but the whole type of a C function's parameter or result. */
+const BY_VALUE_PLACE_MESSAGE: string =
+  "`ByValue` copies a struct into or out of a C call, so it is written only as the whole type of a parameter or of the result of a `declare function` that C defines"
+
+/** `ByValue` with other than one C struct. */
+const BY_VALUE_FORM_MESSAGE: string =
+  "`ByValue` takes one `declare class` with fields and no `null`, and its parameter is required, e.g. `p: ByValue<Point>`"
+
+/** The element type of a C function's `...`, and the marker of the format string it follows (WP99 S7). */
+export const C_VAR_ARG: string = "CVarArg"
+export const C_FORMAT: string = "CFormat"
+
+const isVariadicMarker = (name: string): boolean => name === C_VAR_ARG || name === C_FORMAT
+
+/** `CVarArg` or `CFormat` anywhere but the signature of a variadic C function. */
+export const variadicMarkerPlaceMessage = (name: string): string =>
+  name === C_VAR_ARG
+    ? "`CVarArg` is what a C function's `...` takes, so it is written only as the element of the rest parameter `...args: CVarArg[]` that ends a `declare function`"
+    : "`CFormat` marks the format string of a variadic C function, so it is written only on one parameter of a `declare function` that ends in `...args: CVarArg[]`"
+
+/**
+ * Whether this module declares or imports a type `name` of its own, which
+ * takes the place of the global one. `typeNames` holds every imported name.
+ */
+export const declaresType = (ctx: CheckContext, name: string): boolean =>
+  ctx.program.typeNames.has(name) ||
+  ctx.program.enumNamed(name) !== null ||
+  ctx.program.alias(name) !== null ||
+  ctx.program.structTemplate(name) !== null
+
+/** The type argument list of `annotation` when it is the global `ByValue<…>`, or `null`. */
+export const byValueArguments = (annotation: Node, ctx: CheckContext): Node | null => {
+  if (annotation.kind !== NodeKind.TypeRef || annotation.text !== BY_VALUE) {
+    return null
+  }
+  const args = annotation.children[0]
+  return args.kind !== NodeKind.List || declaresType(ctx, BY_VALUE) ? null : args
+}
+
+/**
+ * The C struct `args`, the arguments of a `ByValue<…>`, names, or `T_ERROR`
+ * with the refusal reported at `annotation`.
+ */
+export const resolveByValue = (args: Node, annotation: Node, ctx: CheckContext): i32 => {
+  if (args.children.length !== 1) {
+    return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
+  }
+  const type = resolveType(args.children[0], ctx)
+  // An opaque class is a `declare class` too, but C keeps its fields, so there
+  // is nothing to copy.
+  const struct = layoutClass(ctx.program, ctx.table, type) !== null && !ctx.table.isOpaque(type)
+  if (type === T_ERROR || struct) {
+    return type
+  }
+  return ctx.errorType(annotation, BY_VALUE_FORM_MESSAGE)
+}
+
 /** A named type, with or without type arguments. */
 const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   const name = node.text
@@ -479,6 +587,14 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
 
   if (name === "Result") {
     return resolveResult(node, args, argc, ctx)
+  }
+
+  // `checkCGlobal` takes the one place it may stand without coming here.
+  if (name === CADDRESS_NAME) {
+    return ctx.errorType(
+      node,
+      `\`${CADDRESS_NAME}\` is only the whole type of a \`declare const\`: it says that C's variable of that name is an array, whose address the name reads as, so a value that holds one is a \`${CPTR_NAME}\``
+    )
   }
 
   // `Kind.Array`, which the parser keeps as the dotted text of the reference.
@@ -506,6 +622,14 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
 
   if (name === "HostHandle") {
     return resolveHostHandle(node, args, argc, ctx)
+  }
+
+  // WP60 S2: `nish:dyn`'s `Dyn<I>`, by the name its import bound.
+  if (ctx.program.importsDyn) {
+    const dynImport = ctx.program.importNamed(name)
+    if (dynImport !== null && dynImport.specifier === DYN_SPECIFIER) {
+      return resolveDyn(node, args, argc, ctx)
+    }
   }
 
   if (name === "Array") {
@@ -572,6 +696,15 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
     if (name === "Promise") {
       return ctx.errorType(node, PROMISE_HERE_MESSAGE)
     }
+    if (name === BY_VALUE && !declaresType(ctx, BY_VALUE)) {
+      return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
+    }
+    if (isVariadicMarker(name) && !declaresType(ctx, name)) {
+      return ctx.errorType(node, variadicMarkerPlaceMessage(name))
+    }
+    if (isLayoutMarker(name) && !declaresType(ctx, name)) {
+      return ctx.errorType(node, layoutMarkerPlaceMessage(name))
+    }
     return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
   }
 
@@ -637,15 +770,15 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   // A `nish:simd` vector (WP38 S3), spelled by the name its import bound. A
   // vector type is a name in that module and nowhere else, so an `as` rename
   // spells it too, and an unimported `u8x16` is refused below.
-  const vectorImport = ctx.program.importNamed(name)
-  if (vectorImport !== null && vectorImport.specifier === SIMD_SPECIFIER) {
-    const lane = simdLaneType(vectorImport.importedName)
+  const imported = ctx.program.importNamed(name)
+  if (imported !== null && imported.specifier === SIMD_SPECIFIER) {
+    const lane = simdLaneType(imported.importedName)
     if (lane !== T_ERROR) {
       return ctx.table.vectorOf(lane)
     }
     // A mask, which a compare answers: its lanes are as wide as an unsigned
     // integer of the width its name spells, which is all `laneCount` reads.
-    const width = simdMaskWidth(vectorImport.importedName)
+    const width = simdMaskWidth(imported.importedName)
     if (width > 0) {
       return ctx.table.maskOf(simdMaskLane(width))
     }
@@ -654,13 +787,15 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   // A class or interface: one this module declares or imports. A name that is
   // imported but not yet bound resolves provisionally, exactly as stage0 does,
   // and pass 1b rejects it if it turns out to name a function or a constant.
+  // The provisional type is the exported name's: that is the symbol an exported
+  // class carries, whatever `as` calls it here.
   if (ctx.program.typeNames.has(name)) {
     const struct = ctx.program.struct(name)
     if (struct !== null) {
       return struct.type
     }
     ctx.program.importsUsedAsTypes.add(name)
-    return ctx.table.structOf(name)
+    return ctx.table.structOf(imported !== null ? imported.importedName : name)
   }
 
   if (simdLaneType(name) !== T_ERROR || simdMaskWidth(name) > 0) {
@@ -669,6 +804,15 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
 
   if (name === "Promise") {
     return ctx.errorType(node, PROMISE_HERE_MESSAGE)
+  }
+  if (name === BY_VALUE) {
+    return ctx.errorType(node, BY_VALUE_PLACE_MESSAGE)
+  }
+  if (isVariadicMarker(name)) {
+    return ctx.errorType(node, variadicMarkerPlaceMessage(name))
+  }
+  if (isLayoutMarker(name)) {
+    return ctx.errorType(node, layoutMarkerPlaceMessage(name))
   }
 
   return ctx.errorType(node, `Unsupported type reference \`${ctx.textOf(node)}\` ${SUPPORTED_REFERENCES}`)
@@ -752,6 +896,60 @@ const resolveRanged = (node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   }
   return ctx.table.rangedOf(toI32(lo), toI32(hi))
 }
+
+/**
+ * `Dyn<I>` (WP60 S2, `docs/wp60-dyn-dispatch.md` §3): a tag and a pointer to
+ * an instance of a class that implements `I`. `I` must declare a method,
+ * read from its declaration rather than its collected signatures so the
+ * answer does not hang on which declaration was collected first.
+ */
+const resolveDyn = (node: Node, args: Node, argc: i32, ctx: CheckContext): i32 => {
+  if (argc !== 1) {
+    return ctx.errorType(node, DYN_ARITY)
+  }
+  const iface = resolveType(args.children[0], ctx)
+  if (iface === T_ERROR) {
+    return T_ERROR
+  }
+  const named = ctx.table.kindOf(iface) === K_STRUCT
+  if (named && ctx.program.structByType(iface) === null) {
+    // An import pass 1b has not bound yet: asked again once it is.
+    ctx.program.deferredDyn.push(node)
+    ctx.program.deferredDynArgs.push(args.children[0])
+    return ctx.table.dynOf(iface)
+  }
+  return refuseUndispatchable(node, iface, ctx) ? T_ERROR : ctx.table.dynOf(iface)
+}
+
+/**
+ * Refuses `Dyn<I>` at `node` when `I`, already resolved, is not an interface
+ * that declares a method; whether it did.
+ */
+const refuseUndispatchable = (node: Node, iface: i32, ctx: CheckContext): boolean => {
+  const info: StructInfo | null =
+    ctx.table.kindOf(iface) === K_STRUCT ? ctx.program.structByType(iface) : null
+  const isInterface = info !== null && info.kind === STRUCT_INTERFACE
+  if (info === null || !isInterface || !declaresMethod(info.decl)) {
+    ctx.error(node, dynNotDispatchable(ctx.table.typeName(iface), isInterface))
+    return true
+  }
+  return false
+}
+
+/** The `Dyn<I>` checks pass 1 deferred, made now that every import is bound. */
+export const checkDeferredDyn = (ctx: CheckContext): void => {
+  let i = 0
+  while (i < ctx.program.deferredDyn.length) {
+    refuseUndispatchable(ctx.program.deferredDyn[i], resolveType(ctx.program.deferredDynArgs[i], ctx), ctx)
+    i = i + 1
+  }
+  ctx.program.deferredDyn = []
+  ctx.program.deferredDynArgs = []
+}
+
+/** Whether an interface declaration has a method member. */
+const declaresMethod = (decl: Node): boolean =>
+  decl.children[1].children.some((member) => member.kind === NodeKind.Method)
 
 /** Whether a literal type is a string, `"canvas"`, rather than a number: its text keeps the quotes. */
 const isStringLiteralType = (node: Node): boolean => node.text.startsWith('"') || node.text.startsWith("'")
@@ -866,10 +1064,10 @@ const resolveResult = (node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   if (rejectOpaque(ctx, err, "a `Result` arm", args.children[1])) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, ok, "a `Result` arm", args.children[0])) {
+  if (rejectStored(ctx, ok, "a `Result` arm", args.children[0])) {
     return T_ERROR
   }
-  if (rejectStoredMask(ctx, err, "a `Result` arm", args.children[1])) {
+  if (rejectStored(ctx, err, "a `Result` arm", args.children[1])) {
     return T_ERROR
   }
   if (ctx.table.holdsSecret(ok) || ctx.table.holdsSecret(err)) {
@@ -943,7 +1141,7 @@ const resolveUnion = (node: Node, ctx: CheckContext): i32 => {
   let i = 0
   while (i < variants.length && i < spelledAt.length) {
     const variant = variants[i]
-    const info = ctx.program.struct(ctx.table.nameOf(variant))
+    const info = ctx.program.structByType(variant)
     if (info === null) {
       return ctx.errorType(spelledAt[i], UNION_REFUSED + LANGUAGE + " (values have one fixed layout)")
     }
@@ -1214,6 +1412,7 @@ export const builtinTypeName = (name: string): boolean => {
     name === "ReadonlyArray" ||
     name === "Result" ||
     name === "HostHandle" ||
+    name === CADDRESS_NAME ||
     name === "integer"
   )
 }

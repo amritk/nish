@@ -1,0 +1,1 @@
+reject_index_assignment_right.ts:4:18: error: `k = ...` is a statement, not a value: write it on the line above, then read `k`

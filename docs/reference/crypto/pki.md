@@ -79,7 +79,7 @@ Distrusts a key in `store`: from now on, `pkiVerifyServer` refuses with `PKI_ERR
 
 <scalar-card title="pki​Match​Hostname" icon="phosphor/regular/function" href="#pkimatchhostname">
 
-Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the subjectAltName iPAddresses, octet for octet; any other name, ASCII and compared without case after one trailing dot is stripped from each side, against the dNSNames, a wildcard only as a whole leftmost label.
+Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the subjectAltName iPAddresses, octet for octet; any other name, ASCII and compared without case after one trailing dot is stripped from each side, against the dNSNames, a wildcard only as a whole leftmost label and never directly over a public suffix (`*.co.uk`, by `isPublicSuffix`).
 
 </scalar-card>
 
@@ -103,7 +103,7 @@ Verifies a TLS server's chain: `chain` holds each certificate's DER as the serve
 
 <scalar-card title="pki​Verify​Signature" icon="phosphor/regular/function" href="#pkiverifysignature">
 
-Whether `cert`'s signature verifies under `issuer`'s key: ECDSA with SHA-256 or SHA-384 under P-256 or P-384, RSA PKCS#1 v1.5 with SHA-256, SHA-384 or SHA-512 and RSASSA-PSS under a key of `PKI_MIN_RSA_BITS` or more whose modulus is a whole number of bytes, and Ed25519.
+Whether `cert`'s signature verifies under `issuer`'s key: ECDSA with SHA-256 or SHA-384 under P-256 or P-384, RSA PKCS#1 v1.5 with SHA-256, SHA-384 or SHA-512 and RSASSA-PSS under a key of `PKI_MIN_RSA_BITS` or more whose modulus is a whole number of bytes, Ed25519, and ML-DSA-65 with an empty context (RFC 9881).
 
 </scalar-card>
 
@@ -151,18 +151,17 @@ When no path is accepted, the reason is that of the attempt that got nearest
 a root: one that reached a root beats any that did not, a longer one a
 shorter, and the first found a later one of the same length.
 
-An extension marked against RFC 5280 §4.2 refuses the chain, but for a
-non-critical nameConstraints, which binds as a critical one does.
-Revocation (CRLs, OCSP, Certificate Transparency), certificate policies,
-RFC 5280 §7.1's Name folding and that nameConstraints are not checked;
-each is a finding of docs/security/crypto-pki.md. Nothing here is secret —
-certificates, names and public keys — so nothing is wiped.
+An extension marked against RFC 5280 §4.2 refuses the chain.
+Revocation (CRLs, OCSP, Certificate Transparency), certificate policies and
+RFC 5280 §7.1's Name folding are not checked; each is a finding of
+docs/security/crypto-pki.md. Nothing here is secret — certificates, names
+and public keys — so nothing is wiped.
 
 Written for this module from RFC 5280 (§4.2 and §6.1), RFC 6125 (§6.4),
 RFC 4291 §2.2 and RFC 3986 §3.2.2 (address literals), RFC 5758, RFC 8017
-and RFC 4055 (the signature algorithms), RFC 8032 (Ed25519) and the
-Baseline Requirements §7.1, and checked against x509-limbo
-(tests/link/crypto_pki_limbo).
+and RFC 4055 (the signature algorithms), RFC 8032 (Ed25519), RFC 9881
+(ML-DSA-65) and the Baseline Requirements §7.1, and checked against
+x509-limbo (tests/link/crypto_pki_limbo).
 
 Private helpers share the importing program's flat symbol namespace
 (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
@@ -210,7 +209,8 @@ Whether the hash was added: false, and nothing added, unless it is
 Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the
 subjectAltName iPAddresses, octet for octet; any other name, ASCII and
 compared without case after one trailing dot is stripped from each side,
-against the dNSNames, a wildcard only as a whole leftmost label. The
+against the dNSNames, a wildcard only as a whole leftmost label and never
+directly over a public suffix (`*.co.uk`, by `isPublicSuffix`). The
 subject's common name is never read, so a certificate without a
 subjectAltName names no host. Nothing but the names is checked.
 
@@ -353,7 +353,8 @@ A new result: `PKI_OK` with a fresh path, or a reason with an
 Whether `cert`'s signature verifies under `issuer`'s key: ECDSA with SHA-256
 or SHA-384 under P-256 or P-384, RSA PKCS#1 v1.5 with SHA-256, SHA-384 or
 SHA-512 and RSASSA-PSS under a key of `PKI_MIN_RSA_BITS` or more whose
-modulus is a whole number of bytes, and Ed25519. Nothing else about either certificate is checked.
+modulus is a whole number of bytes, Ed25519, and ML-DSA-65 with an empty
+context (RFC 9881). Nothing else about either certificate is checked.
 
 ```ts
 const pkiVerifySignature: (
@@ -545,7 +546,9 @@ The leaf's subjectAltName does not name the host.
 
 `PKI_ERR_KEY_USAGE: i32`
 
-An issuer's keyUsage lacks keyCertSign, or the leaf's lacks digitalSignature or has keyCertSign.
+An issuer's keyUsage lacks keyCertSign, the leaf's lacks digitalSignature or
+has keyCertSign, or that of an ML-DSA-65 key below the root names a use
+RFC 9881 §5 forbids it.
 
 </scalar-card>
 

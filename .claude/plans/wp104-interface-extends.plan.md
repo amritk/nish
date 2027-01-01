@@ -1,14 +1,15 @@
 ---
 name: WP104 — interface extends, one parent, as a prefix
 priority: 340
-overview: Nish refuses `interface B extends A` today and makes every interface list its fields again. Accept a single parent as the same prefix rule `implements` already is, so A's fields are B's first fields, a B widens to an A by the one pointer recast a class uses, and the IR of every program that does not write `extends` stays byte for byte the same. Multiple parents, class `extends` and intersections stay refused.
+overview: Nish refuses `interface B extends A` today and makes every interface list its fields again. Accept a single parent as the same prefix rule `implements` already is, so A's fields are B's first fields, a B widens to an A by the one pointer recast a class uses, and the IR of every program that does not write `extends` stays byte for byte the same. Multiple parents, class `extends` and intersections stay refused. Deferred by the owner on 2026-12-22, because a parent's arrays then allocate per element.
 issue: 3148
+labels: [deferred]
 stages:
   - id: s1-extends
     title: WP104 S1 — a non-generic interface extends one interface
     goal: The extends clause on a non-generic interface compiles as a field prefix with transitive widening, and every form the prefix cannot hold is refused by name
     verification: The new tests/cases goldens (.ll, llvm-as, native round trip with .out) and every new reject case pass; every command under Verification passes, node tests/nish-cmp.js and its --no-sidecars run included; nish-cmp shows no IR change for a program that does not write extends, and each corpus program that flips gets a DECLARED entry
-    labels: [needs-decision]
+    labels: [deferred]
     issue: 3149
     todos:
       - id: s1-accept
@@ -69,6 +70,7 @@ stages:
     title: WP104 S2 — generic interfaces extend
     goal: A generic interface extends an instantiated parent (B<T> extends A<T>, B extends A<i32>) by the same prefix rule, resolved per instantiation the way a generic implements clause is
     verification: The generic extends cases (accept with golden .ll and round trip, and rejects) pass, reject_generic_interface_extends is retired or rewritten to the refusal that remains, and the S1 command list passes again
+    labels: [deferred]
     issue: 3150
     todos:
       - id: s2-instantiate
@@ -84,11 +86,11 @@ stages:
     title: WP104 S3 — union variants with a shared base
     goal: A discriminated-union variant may extend a base interface whose fields every variant shares, with the tag still the first field, in the form the decision below settles
     verification: The variant-with-base cases (accept with golden .ll and round trip, and rejects for a base without the tag first or a variant that breaks the tag rule) pass, and the S1 command list passes again
-    labels: [needs-decision]
+    labels: [deferred]
     issue: 3151
     todos:
       - id: s3-decide
-        content: Settle how a variant names its tag when the tag lives in the base (Decision needed in S3) and record the answer in docs/LANGUAGE.md — see S3 Variants
+        content: Write the decided rule for a tag that lives in the base, where a variant narrows the tag only, into docs/LANGUAGE.md — see S3 Variants
         status: pending
       - id: s3-variant-base
         content: Let a variant interface extend a base under that answer in src/checker/structs.ts and the union collector, keeping reject_union_implements_variant's rule that the base is not itself a variant — see S3 Variants
@@ -103,6 +105,8 @@ stages:
 [`src/checker/statements.ts`](../../src/checker/statements.ts) refuses an interface's heritage clause: "Interface inheritance (`extends`) is not supported; list every field" (`tests/cases/reject_iface_extends`, `reject_generic_interface_extends`). Records are nominal. The only widening in the language is a class to an interface it `implements`, and that is a prefix rule (WP25): the interface's fields are the class's first fields, so the conversion is one pointer recast ([`checkImplements`](../../src/checker/structs.ts), [`coercesTo`](../../src/checker/structs.ts), `recordCoercion` in [`src/checker/expressions.ts`](../../src/checker/expressions.ts)).
 
 Ported TypeScript leans on `interface B extends A` for shared fields. The OpenAPI generator that prompted this has many of them. Today each one has to be flattened by hand, and the B values can no longer pass where an A is wanted.
+
+**Deferred by the owner on 2026-12-22.** Once anything extends `A`, every `A[]` in the program allocates once per element, where today it holds its records inline, and nothing at the `extends` clause says so (S1 Array cost). Until then the refusal stays and names the rewrite, which is to list every field. Pick this up when a port shows the hand-flattening costs more than that, or when a layout keeps the records inline. S3's question about the tag is settled already, in its section.
 
 ## Approach
 
@@ -136,14 +140,14 @@ Ported TypeScript leans on `interface B extends A` for shared fields. The OpenAP
 
 Marking A `implemented` turns an `A[]` from inline records into one pointer per slot. Add a bench row that loops over an `A[]` of a parent interface, measured before (no `extends` in the program) and after (one interface extends A), and record both figures with their noise band in the PR body and in the `docs/LANGUAGE.md` rule.
 
-### Decision needed
+### Decided — not at this cost, for now
 
 Is the pointer-per-slot `A[]` acceptable for a program that writes `extends`?
 
-- **(a) Accept it, measured (recommended).** It is the cost a class implementer already puts on its interface, it touches only programs that write `extends`, and the docs state it with the figure. The cost is one allocation per element, and it is real. With the seed (nish 0.73.0), `const xs: A[] = [{ x: 1 }, { x: 2 }]` emits no `nish_alloc_struct` call and indexes `%struct.A` in place. The same program plus `class C implements A` emits two `nish_alloc_struct(i64 4)` calls, one per element. So the guide states it next to the rule, and `docs/AI.md` says to write `extends` only where a B must pass as an A.
+- **(a) Accept it, measured.** It is the cost a class implementer already puts on its interface, it touches only programs that write `extends`, and the docs state it with the figure. The cost is one allocation per element, and it is real. With the seed (nish 0.73.0), `const xs: A[] = [{ x: 1 }, { x: 2 }]` emits no `nish_alloc_struct` call and indexes `%struct.A` in place. The same program plus `class C implements A` emits two `nish_alloc_struct(i64 4)` calls, one per element. So the guide states it next to the rule, and `docs/AI.md` says to write `extends` only where a B must pass as an A.
 - **(b) Keep inline records for a parent with no class implementers.** Every element would then need to be exactly A-sized, so a B could not be stored in an `A[]`. That breaks the widening the stage exists for, so this reduces to refusing `A[]` of a parent.
 
-Default if skipped: (a).
+**Decided by the owner on 2026-12-22: neither yet. The plan is deferred** (see Context).
 
 ## S1 Refusals
 
@@ -214,15 +218,11 @@ interface Circle extends Base { readonly kind: Kind.Circle; r: f64 }
 
 TypeScript writes it this way, but S1 refuses the redeclared `kind`.
 
-### Decision needed
+### Decided — how a variant names its tag
 
-How does a variant name its tag when the base holds it?
+**Decided by the owner on 2026-12-21: narrow the tag only.** A discriminated-union variant that extends a base interface may redeclare exactly the base's first field, when the base types it as the enum and the variant as one member. The tag stays first and the layout is unchanged, so TypeScript-shaped code ports as written.
 
-- **(a) Narrowing only for the tag (recommended).** A variant may redeclare exactly one parent field: the first one, if the parent declares it as the enum type and the child as a member of that enum. The tag stays the first field, so the layout is unchanged and TypeScript-shaped code ports as written.
-- **(b) The base has no tag.** The base holds only the shared fields, and each variant declares its own tag first. That reorders the layout, so the base would no longer be a prefix. This option probably reduces to refusing it, and the port flattens these by hand.
-- **(c) Defer.** Variants cannot extend at all, and S3 is cancelled.
-
-Default if unanswered: (a).
+Rejected: a base with no tag, which reorders the layout so the base is no longer a prefix; and leaving variants unable to extend at all.
 
 ## Out of scope
 

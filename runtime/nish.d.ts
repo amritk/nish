@@ -33,10 +33,11 @@
  * `lib.es2022`'s**, which a program is checked against: a second declaration
  * would clash with it, so the interfaces at the foot of this file merge into
  * lib's, adding Nish's documentation and no signature narrower than lib's.
- * `nish`'s surface is lib's less what it defers — no `entries`, no `for...of`
- * over a `Map` itself — with `keys()` and `values()` admitted
- * only as the iterable of a `for...of`, and `get`'s `V | undefined` only as a
- * `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
+ * `nish`'s surface is lib's less what it refuses — no `entries`, no `for...of`
+ * over a `Map` itself, since `forEach((value, key) => ...)` walks keys with
+ * values — with `keys()` and `values()` admitted
+ * only as the iterable of a `for...of`, and the `T | undefined` of `get` and of
+ * an array's `find` only as a `const`'s initialiser, the left of `??` or an operand of `=== undefined`,
  * none of which `tsc` can know (docs/LANGUAGE.md -> `Map` and `Set`).
  *
  *  `nish/map`'s `reserve` and `getOrInsert` are not declared here: they are
@@ -62,6 +63,14 @@ type i32 = number;
  * overflow panics, and it crosses to JavaScript as a `bigint`.
  */
 type i64 = number;
+/**
+ * An 8-bit signed integer, C's `signed char`. It never mixes with another width
+ * without a conversion, and signed overflow panics, as an `i32`'s does; `toI8`
+ * converts to it.
+ */
+type i8 = number;
+/** A 16-bit signed integer, C's `short`. Its overflow panics; `toI16` converts to it. */
+type i16 = number;
 /**
  * An 8-bit unsigned integer, the element of a byte buffer (`u8[]`). Unsigned
  * arithmetic wraps, in both number modes; `toU8` converts to it.
@@ -600,8 +609,8 @@ interface Process {
   readonly argv: string[];
   /**
    * The operating system the program runs on, spelled as Node spells it:
-   * `"linux"`, `"darwin"`, or `"unknown"` for anything the compiler has no target
-   * triple for (every WASI build). It is settled when the runtime is compiled, so a
+   * `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"` for anything the
+   * compiler has no target triple for (every WASI build). It is settled when the runtime is compiled, so a
    * cross build reports the target, and it cannot be assigned to. It carries no
    * entry-point rule, so a wasm or N-API library may read it. Capability: none.
    */
@@ -635,7 +644,8 @@ declare var process: Process;
  * (` \t\n\v\f\r`, not the Unicode spaces JavaScript also trims) is trimmed
  * on both sides, then the whole string must be one literal, so `Number("")`
  * and `Number("   ")` are `0`, `Number("  7.5  ")` is `7.5`, and
- * `Number("12px")`, `Number("1e")` and `Number("nan")` are `NaN`.
+ * `Number("12px")`, `Number("1e")`, `Number("nan")`, `Number("inf")` and
+ * `Number("Infinityx")` are `NaN`.
  * `Number("0x1A")` is `26`, as in JavaScript, and a hex float such as `0x1p3`
  * is also accepted, which JavaScript rejects; the `0b` and `0o` prefixes are
  * `NaN`, which JavaScript reads. Under `--deterministic` a `0x` string reads
@@ -706,7 +716,8 @@ declare function parseFloat(s: string): f64;
  * of `x`, so `const r: integer<0, 255> = toI32(b)` costs no check for a `u8`
  * `b`; under `--number-mode f64` this is how a `number` enters an `integer<Lo,
  * Hi>`. An argument that is not a number is refused, as `` `toI32` expects a
- * number (i32, i64, or f64), got string ``. Capability: none.
+ * number (i32, i64, i8, i16, u8, u16, u32, u64, f32, or f64), got string ``.
+ * Capability: none.
  *
  * @param x the value to convert.
  * @returns `x` in 32 signed bits.
@@ -721,6 +732,23 @@ declare function toI32(x: number | boolean): i32;
  * @returns `x` in 64 signed bits.
  */
 declare function toI64(x: number | boolean): i64;
+/**
+ * `x` as an `i8`: a wider integer keeps its low 8 bits, read as signed, so
+ * `toI8(200)` of an `i32` is `-56`, and a float saturates into `-128 .. 127`
+ * (NaN is 0). Capability: none.
+ *
+ * @param x the value to convert.
+ * @returns `x` in 8 signed bits.
+ */
+declare function toI8(x: number | boolean): i8;
+/**
+ * `x` as an `i16`, by `toI8`'s rules at 16 bits: a float saturates into
+ * `-32768 .. 32767`. Capability: none.
+ *
+ * @param x the value to convert.
+ * @returns `x` in 16 signed bits.
+ */
+declare function toI16(x: number | boolean): i16;
 /**
  * `x` as a `u8`: a wider integer is truncated, and a float saturates into
  * `0 .. 255`, so a negative value is 0. An integer source of the same width
@@ -831,7 +859,7 @@ declare function bitsToF32(bits: i32): f32;
  * operand is one type, `u32` or `u64`. Both are `number` here, so one generic
  * declaration stands for the two. Any other type is refused, as `` `ctEq` takes
  * u32 or u64 operands (convert with toU32 or toU64), got i64 `` (NL2399):
- * `i32`, `i64`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
+ * `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, a ranged integer, `f32`, `f64` and `boolean`
  * included, and a boolean mask in particular.
  *
  * Operands of two types are `` `ctSelect` needs every operand of one type, got
@@ -905,6 +933,57 @@ declare function mulHigh(a: u64, b: u64): u64;
  * @returns `true` where the 64×64→128 product is native.
  */
 declare function mulHighIsNative(): boolean;
+/**
+ * The 0-based index of `value` among its enum's distinct values, in declaration
+ * order. It turns an enum into a table index:
+ * `weights[enumOrdinal(level)]`. Members that share a value share an index, so
+ * the answers are `0` to `enumCount(value) - 1`. The one exception is a native
+ * build whose C host put a number that is no member of the enum in an array or
+ * an object: take an `i32` from a host and `switch` it into the enum.
+ *
+ * The result is typed `integer<0, N-1>` for an enum of `N` distinct values, so
+ * it indexes an array known to hold `N` elements with no bounds check. An enum
+ * whose values are `0` to `N-1` in order holds its index already, as every
+ * string enum does, and the call costs nothing, or one comparison in a wasm
+ * module, whose page can pass any number. Any other enum is a `switch`,
+ * and a member named in the call is a constant.
+ *
+ * `value` may be of any enum, numeric or string, or of a type parameter that
+ * each call of the generic binds to an enum. Any other type is refused as
+ * `` `enumOrdinal` takes a value of an enum, got i32 `` (NL2940). The call takes
+ * exactly one argument, and like every function it is not a value.
+ *
+ * `--emit-ts` writes the lookup out in place, and refuses a generic whose calls
+ * would each need a different lookup (NL4013). Run under Node without it, the call
+ * throws: a JavaScript value does not say which enum it belongs to.
+ * Capability: none.
+ *
+ * @param value a value of an enum.
+ * @returns its index, `0` for the first member.
+ */
+declare function enumOrdinal<K>(value: K): i32;
+/**
+ * How many distinct values the enum of `value` has, as a constant: the length
+ * of a table indexed by `enumOrdinal`. Members that share a value count once.
+ *
+ * It takes a value because a call has no explicit type arguments, and only the
+ * type of `value` decides the answer: `enumCount(Level.Low)` and
+ * `enumCount(level)` are the same constant. The argument is still evaluated,
+ * so a call written there runs.
+ *
+ * Written in an array's size, `new Array<i32>(enumCount(level))`, it tells the
+ * compiler no more about the length than the number itself would there, and a
+ * count put in a variable first tells it nothing. It cannot initialize a
+ * module-level constant.
+ *
+ * It takes the same types as `enumOrdinal`, and refuses any other as
+ * `` `enumCount` takes a value of an enum, got i32 `` (NL2940). `--emit-ts` and
+ * Node are as for `enumOrdinal`. Capability: none.
+ *
+ * @param value any value of the enum.
+ * @returns the number of distinct values.
+ */
+declare function enumCount<K>(value: K): i32;
 /**
  * Every byte of `bytes` set to zero, in stores neither `-O2` nor `-flto` may
  * drop as dead (#385): how a key, a secret scalar or another secret is cleared
@@ -1004,19 +1083,26 @@ declare function misuse(message: string): never;
 // ---- Unsafe (`nish:unsafe`) --------------------------------------------------
 //
 // Declared as globals so `tsc` reads a program that imports them, as every
-// `nish:` export is, but `nish` refuses a call to any of the eight that is not
-// imported from `nish:unsafe`: the import is the module's visible opt-in. The
-// refusal reads `` `uncheckedGet` is a `nish:unsafe` function and is called only
-// through an import of it `` (NL2456). An import may rename (`as`) and cannot be
+// `nish:` export is, but `nish` refuses a call to any of the ten that is not
+// imported from `nish:unsafe`: the import is the module's visible opt-in, and
+// one that names a function that can break memory warns, NL9032, in a module of
+// the root package. Those six open "Unsafe:" below, with what each does and what
+// the caller must hold true, as their copies in `declare module "nish:unsafe"`
+// do. The refusal reads `` `uncheckedGet` is a `nish:unsafe` function and is called only through
+// an import of it `` (NL2456). An import may rename (`as`) and cannot be
 // shadowed; a user function of the same name, with no import, is the user's.
 // Every import and call is a recorded fact in `--emit-checked`. In
-// the no-panic scope, the default, the import is the opt-in the scope takes.
+// the no-panic scope, the default, the import is the opt-in the scope takes,
+// and it warns all the same.
 
 /**
+ * Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+ * but not including `xs.length`.
+ *
  * `xs[i]` with no bounds check: undefined behaviour when `i` is out of range,
- * which is the whole of the trade. The array holds numbers (`i32`, `i64`, `u8`,
- * `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
- * `uncheckedGet` takes an array of numbers (i32, i64, u8, u16, u32, u64, f32 or
+ * which is the whole of the trade. The array holds numbers (`i32`, `i64`, `i8`,
+ * `i16`, `u8`, `u16`, `u32`, `u64`, `f32` or `f64`) and nothing else, or it is ``
+ * `uncheckedGet` takes an array of numbers (i32, i64, i8, i16, u8, u16, u32, u64, f32 or
  * f64), got string[] `` (NL2455). The index is an `i32`, so an `f64` one is ``
  * `uncheckedGet` expects an argument of type i32, got f64 ``. A `readonly`
  * array may be read.
@@ -1032,6 +1118,9 @@ declare function misuse(message: string): never;
  */
 declare function uncheckedGet<T extends number>(xs: readonly T[], i: i32): T;
 /**
+ * Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+ * to but not including `xs.length`.
+ *
  * `xs[i] = v` with no bounds check: undefined behaviour when `i` is out of
  * range. A statement. The array holds numbers, as for `uncheckedGet` (NL2455),
  * the index is an `i32`, and the value stored is the element type. A `readonly`
@@ -1093,6 +1182,8 @@ declare function wrappingSub<T extends i32 | i64>(a: T, b: T): T;
  */
 declare function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
 /**
+ * Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
+ *
  * The `NUL`-terminated bytes at `p`, copied into a new string of the program's
  * own: undefined behaviour unless `p` is a live C string, since nothing proves
  * the bytes end (a dangling or freed pointer, or a buffer with no `NUL`). It is
@@ -1122,6 +1213,9 @@ declare function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
  */
 declare function readCString(p: CPtr): string;
 /**
+ * Unsafe: copies the C struct at `p`, which must be live and one the class
+ * describes.
+ *
  * A copy of the C struct at `p`, in a new instance of the `declare class` the
  * call's context names: `const lc: Lconv = readStruct(localeconv())`. A type
  * argument is not written at a call site (`readStruct<Lconv>(p)` is refused,
@@ -1165,6 +1259,55 @@ declare function readStruct<T>(p: CPtr): T;
  * @returns the saved errno, an `i32`.
  */
 declare function cErrno(): i32;
+/**
+ * Unsafe: copies the `n` bytes at `p`, which must all be live.
+ *
+ * The `n` bytes at `p`, copied into a new `u8[]` of the program's own:
+ * undefined behaviour unless `n` readable bytes are there, since nothing
+ * proves the pointer or the count. It is for the bytes C hands back as a
+ * pointer and a length, which no `NUL` ends; a C string is `readCString`'s.
+ *
+ * `n` is an `i32`, the type of an array's length, and is checked as `new
+ * Array`'s is: a negative count panics with `array-length` (`array length out
+ * of range`, exit 1), and a literal, or a count under a guard (`if (n >= 0)`),
+ * is proved and has no check. That is its only panic. A `u64` count from C is
+ * narrowed with `toI32` first, which keeps the low 32 bits, so compare it with
+ * the most the program expects before that.
+ *
+ * `p` is not tested for `NULL`, as `readCString` tests its own: C pairs a
+ * `NULL` with a count of 0, which copies nothing and answers an empty array. A
+ * `NULL` with any other count is undefined behaviour. An unnarrowed `CPtr |
+ * null` is refused, so `if (p !== null)` comes first.
+ *
+ * The copy is the calling function's allocation, and C's buffer is not held
+ * past the call, so `free(p)` straight after it is safe. It has no Node form,
+ * as a `CPtr` comes only from a `declare function`, which Node cannot call.
+ * Capability: unsafe.
+ *
+ * @param p the address a `declare function` handed back.
+ * @param n how many bytes to copy; a negative count panics.
+ * @returns a new array of the `n` bytes.
+ */
+declare function readCBytes(p: CPtr, n: i32): u8[];
+/**
+ * Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+ * program may write.
+ *
+ * Every byte of `src`, copied to C's memory at `p`: undefined behaviour unless
+ * `src.length` writable bytes are there, since nothing proves the pointer or
+ * its size. The array brings the count, so the call has no panic; an empty
+ * array writes nothing.
+ *
+ * It only reads `src`, so a `readonly u8[]` is taken as it is, and `p` may
+ * point into `src` itself: the copy is made as if through a buffer in between.
+ * An unnarrowed `CPtr | null` is refused, so `if (p !== null)` comes first. It
+ * is a statement, with no value. It has no Node form, as a `CPtr` comes only
+ * from a `declare function`, which Node cannot call. Capability: unsafe.
+ *
+ * @param p the address to write at, from a `declare function`.
+ * @param src the bytes to write.
+ */
+declare function writeCBytes(p: CPtr, src: readonly u8[]): void;
 
 // ---- Streams and files (globals: Nish has no package resolution) ---------
 
@@ -2190,8 +2333,9 @@ declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[],
  * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
  * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
  * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
- * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
- * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+ * own `sendmsg`, and any `segs[i]` or `ecns[i]` above 0 is Err(95) before anything is sent. At
+ * most 1,024 messages a call: a larger `n` is clamped to 1,024, and the count answered says how
+ * many went.
  * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
  * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
  * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
@@ -2208,6 +2352,8 @@ declare function udpRecvFrom(fd: i32, buf: u8[], off: i32, len: i32, from: u8[],
  *   `readonly`.
  * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
  *   outside 0..65535 is Err(22). May be `readonly`.
+ * @param ecns at least `n` slots: the ECN bits of message `i`, 0..3, on every datagram it is cut
+ *   into; anything else is Err(22). May be `readonly`.
  * @param n how many messages, from 0; a negative one is Err(22). One above 1,024 is clamped to
  *   1,024 before the slot and range checks, which then hold the arrays to the clamped count.
  * @returns Ok with the count of messages sent, short when the kernel took fewer or refused a later
@@ -2222,6 +2368,7 @@ declare function udpSendBatch(
   addrs: readonly u8[],
   addrOffs: readonly i32[],
   segs: readonly i32[],
+  ecns: readonly i32[],
   n: i32
 ): Result<i32, i32>;
 /**
@@ -2743,7 +2890,7 @@ declare function netRingState(): i32;
  * ```ts
  * import { readStdin, setRawMode, waitStdin } from "nish:term";
  *
- * export const main = (): number => {
+ * export const main = (): i32 => {
  *   setRawMode(true);
  *   const keys: u8[] = new Array<u8>(16);
  *   let running = true;
@@ -3280,9 +3427,9 @@ declare module "nish:fs" {
  * refuses `spawn`, `spawnWithFds`, `kill`, `waitPid`, `availableParallelism`,
  * `totalMemory`, the scheduling calls, `signalFd` and `readSignal` there;
  * a WASI build answers `-1` from `spawnSync`,
- * `spawnSyncTo` and `spawnPiped`. `spawn`, `kill`, `waitPid` and the scheduling
- * calls write state outside the program, so a scope's task or a parallel body
- * that calls one is refused as any shared write is.
+ * `spawnSyncTo` and `spawnPiped`. `spawn`, `spawnWithFds`, `kill`, `waitPid` and
+ * the scheduling calls write state outside the program, so a scope's task or a
+ * parallel body that calls one is refused as any shared write is.
  *
  * **A supervisor polls.** A blocking `waitPid(pid, 0)` cannot be woken by
  * SIGTERM once `signalFd()` is installed, so a supervisor that must answer a
@@ -3552,7 +3699,7 @@ declare module "nish:process" {
   export function readSignal(fd: i32): i32;
   /** The command line; `argv[0]` is the program path, as in C. Read-only. */
   export const argv: readonly string[];
-  /** The operating system the program runs on: `"linux"`, `"darwin"`, or `"unknown"`. */
+  /** The operating system the program runs on: `"linux"`, `"darwin"`, `"android"`, `"win32"` for Windows, or `"unknown"`. */
   export const platform: string;
   /** The architecture: `"x64"`, `"arm64"`, or `"unknown"`. */
   export const arch: string;
@@ -3883,8 +4030,9 @@ declare module "nish:net" {
    * `buf[offs[i], offs[i] + lens[i])` to the 18-byte address at `addrs[addrOffs[i]]`. On Linux the
    * messages go 64 at a time in one `sendmmsg` each, message `i` cut by the kernel into datagrams of
    * `segs[i]` bytes when that is above 0, as `udpSendTo`'s `segment` is; on Darwin each goes in its
-   * own `sendmsg`, and any `segs[i]` above 0 is Err(95) before anything is sent. At most 1,024
-   * messages a call: a larger `n` is clamped to 1,024, and the count answered says how many went.
+   * own `sendmsg`, and any `segs[i]` or `ecns[i]` above 0 is Err(95) before anything is sent. At
+   * most 1,024 messages a call: a larger `n` is clamped to 1,024, and the count answered says how
+   * many went.
    * `n` of 0 is Ok(0) with no system call. Every range is checked before the first send, and a
    * refused one is Err(22) with nothing sent. The answer must be handled. Not `willreturn`, as
    * `udpSendTo`. Not callable in a `scope()` task or a parallel body. Refused at compile time on
@@ -3901,6 +4049,8 @@ declare module "nish:net" {
    *   `readonly`.
    * @param segs at least `n` slots: message `i`'s datagram size when above 0, 0 for one datagram;
    *   outside 0..65535 is Err(22). May be `readonly`.
+   * @param ecns at least `n` slots: the ECN bits of message `i`, 0..3, on every datagram it is cut
+   *   into; anything else is Err(22). May be `readonly`.
    * @param n how many messages, from 0; a negative one is Err(22).
    * @returns Ok with the count of messages sent, short when the kernel took fewer, or Err with a
    *   positive errno when the first message failed: Err(11) when the send buffer is full.
@@ -3913,6 +4063,7 @@ declare module "nish:net" {
     addrs: readonly u8[],
     addrOffs: readonly i32[],
     segs: readonly i32[],
+    ecns: readonly i32[],
     n: i32
   ): Result<i32, i32>;
   /**
@@ -4324,8 +4475,8 @@ declare module "nish:panic" {
 
 /**
  * Element access with no bounds check, signed arithmetic that wraps, a C
- * string or struct read through a pointer nothing proves, and the errno a C
- * call left.
+ * string or struct read through a pointer nothing proves, bytes copied out of
+ * and into C memory, and the errno a C call left.
  *
  *     import { uncheckedGet, uncheckedSet, wrappingAdd } from "nish:unsafe";
  *
@@ -4339,11 +4490,12 @@ declare module "nish:panic" {
  * is a call a reader can find. `--emit-checked` prints an `unsafe import` line
  * for each name imported and an `unsafe call` line for each site.
  *
- * The global spelling is refused (NL2456): the eight are called only through an
+ * The global spelling is refused (NL2456): the ten are called only through an
  * import of `nish:unsafe`. An index outside `[0, xs.length)` is undefined
  * behaviour, which is the whole of the trade. There is no flag that turns the
  * checks off: `--unchecked-indexing` and `--wrapping` are gone, and the CLI
- * refuses each with exit 2. `readCString`, `readStruct` and `cErrno` have no Node form,
+ * refuses each with exit 2. `readCString`, `readStruct`, `readCBytes`,
+ * `writeCBytes` and `cErrno` have no Node form,
  * because their `CPtr` or errno comes only from a `declare function`, which Node
  * cannot call.
  *
@@ -4357,19 +4509,23 @@ declare module "nish:panic" {
  * the import has already said that an index out of range is the author's to
  * rule out. `readCString` and `readStruct` are not: each tests its pointer and
  * panics with `ffi-null` on `NULL`, a site no proof removes, so the scope
- * refuses them. The wrapping three are not sites at all: they are defined for
- * every pair.
+ * refuses them. `readCBytes` is an `array-length` site, which a literal count
+ * or a guard on it discharges, and `writeCBytes` is no site. The wrapping
+ * three are not sites at all: they are defined for every pair.
  *
  * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#nishunsafe-unchecked-access-and-defined-wrapping
  */
 declare module "nish:unsafe" {
   /**
+   * Unsafe: `xs[i]` with nothing checking `i`, which must be in range: from 0 up to
+   * but not including `xs.length`.
+   *
    * `xs[i]` with no bounds check: the same GEP and load, with no `len` load,
    * no compare and no branch to the bounds panic. A call moves no length, so
    * an index proven before it stays proven after; it records no passed check
    * of its own.
    *
-   * @param xs An array of numbers: `i32`, `i64`, `u8`, `u16`, `u32`, `u64`,
+   * @param xs An array of numbers: `i32`, `i64`, `i8`, `i16`, `u8`, `u16`, `u32`, `u64`,
    *   `f32` or `f64` elements (NL2455 otherwise). A `readonly` array may be
    *   read.
    * @param i The index, an `i32`. Undefined behaviour outside
@@ -4378,6 +4534,9 @@ declare module "nish:unsafe" {
    */
   export function uncheckedGet<T extends number>(xs: readonly T[], i: i32): T;
   /**
+   * Unsafe: `xs[i] = v` with nothing checking `i`, which must be in range: from 0 up
+   * to but not including `xs.length`.
+   *
    * `xs[i] = v` with no bounds check; a statement. It is a write of `xs` for
    * every rule that asks, the parallel-body rule included.
    *
@@ -4419,6 +4578,8 @@ declare module "nish:unsafe" {
    */
   export function wrappingMul<T extends i32 | i64>(a: T, b: T): T;
   /**
+   * Unsafe: copies the text at `p`, which must be live and end in a `NUL` byte.
+   *
    * The `NUL`-terminated bytes at `p`, copied into a new string by
    * `@nish.ffi.str`, the scan-and-copy a `string` result of a
    * `declare function` uses, after a `NULL` test that panics with
@@ -4430,6 +4591,9 @@ declare module "nish:unsafe" {
    */
   export function readCString(p: CPtr): string;
   /**
+   * Unsafe: copies the C struct at `p`, which must be live and one the class
+   * describes.
+   *
    * A copy of the C struct at `p` in a new instance of the `declare class` the
    * call's context names (`const lc: Lconv = readStruct(localeconv())`), so C
    * may free or overwrite its struct straight after. It reads and allocates,
@@ -4450,6 +4614,31 @@ declare module "nish:unsafe" {
    *   did not set it.
    */
   export function cErrno(): i32;
+  /**
+   * Unsafe: copies the `n` bytes at `p`, which must all be live.
+   *
+   * The `n` bytes at `p`, copied into a new `u8[]`, so C may free or overwrite
+   * its buffer straight after. It reads and allocates, and is native only.
+   *
+   * @param p A pointer from a `declare function`. Undefined behaviour unless
+   *   it points at `n` readable bytes; `NULL` is allowed where `n` is 0.
+   * @param n The number of bytes. A negative count panics with
+   *   `array-length`, unless a guard proves it is not.
+   * @returns A copy of the bytes; C keeps its buffer.
+   */
+  export function readCBytes(p: CPtr, n: i32): u8[];
+  /**
+   * Unsafe: copies `src` to `p`, which must point to at least `src.length` bytes the
+   * program may write.
+   *
+   * Every byte of `src`, copied to `p`. It allocates nothing, never panics,
+   * and is native only.
+   *
+   * @param p A pointer from a `declare function`. Undefined behaviour unless
+   *   it points at `src.length` writable bytes.
+   * @param src The bytes to write, which the call only reads.
+   */
+  export function writeCBytes(p: CPtr, src: readonly u8[]): void;
 }
 
 /**
@@ -4496,6 +4685,38 @@ declare module "nish:compact" {
    * adds no field, and a class cannot write it with `Compact`.
    */
   export interface Wide {}
+}
+
+/**
+ * `Dyn<I>`: an instance of any class that declares `implements I`, held in a
+ * local, a parameter or a return, whose method calls dispatch on its class.
+ *
+ *     import { Dyn } from "nish:dyn";
+ *
+ *     export const areaOf = (s: Dyn<Shape>): i32 => s.area();
+ *
+ * A plain `I` value is a `T extends I` bound or a single class; `Dyn<I>`
+ * is the choice made at run time. The value is two words, a tag naming its
+ * class and the object, and a call is a switch on the tag with a direct call
+ * per class that converts to it. When the program converts only one class to
+ * it, the value is the object alone and the call is direct.
+ *
+ * `===` compares the objects. A `Dyn<I>` is made from a class instance, never
+ * from a plain `I` (NL2934); it is not stored in a field, an array or a map
+ * (NL2935), does not cross the C or host boundary (NL2936), and has no fields
+ * to read (NL2937).
+ *
+ * **Under Node.** `Dyn<I>` is `I`, and `--emit-ts` writes its import as a
+ * local `type Dyn<I> = I`, which type stripping erases.
+ *
+ * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#dynamic-dispatch-dyni
+ */
+declare module "nish:dyn" {
+  /**
+   * An instance of any class that implements `I`, whose method calls
+   * dispatch on its class. To TypeScript it is `I` itself.
+   */
+  export type Dyn<I> = I;
 }
 
 /**
@@ -5334,7 +5555,7 @@ declare module "nish:io" {
  *
  *     import { readStdin, setRawMode, waitStdin } from "nish:term";
  *
- *     export const main = (): number => {
+ *     export const main = (): i32 => {
  *       setRawMode(true);
  *       const keys: u8[] = new Array<u8>(16);
  *       let running = true;
@@ -5745,13 +5966,129 @@ declare module "nish:region" {
   export function free<T>(r: Region<T>): void;
 }
 
+// `nish:string` has source behind it, but no file: a program imports it by this
+// name. The class has a private constructor, so `tsc` refuses `new Builder()`
+// as `nish` does (NL2912). Which scope frees a builder, and what may run on
+// another thread, is flow, which `tsc` cannot see (docs/LANGUAGE.md -> Builders).
+/**
+ * A string built piece by piece, whose bytes stay outside the arena.
+ *
+ *     import { Builder, builder } from "nish:string";
+ *
+ *     const list = (names: string[]): string => {
+ *       const out = builder();
+ *       for (const name of names) {
+ *         out.append(`- ${name}\n`);
+ *       }
+ *       return out.toString();
+ *     };
+ *
+ * `text += part` leaves every version of `text` in the arena until the scope
+ * holding it ends, and a loop that keeps a string cannot free what its passes
+ * allocated. A builder's bytes are in a block of its own that doubles as it
+ * grows, so an append itself allocates nothing in the arena and keeps nothing
+ * alive: the loop around it still frees each pass's memory at the end of the
+ * pass. An argument is another matter: a part whose value must be computed as a
+ * string first, such as a call that answers one, allocates that string.
+ *
+ * **A scope frees the builders made in it.** The function, loop pass, block or
+ * region that frees the arena memory a `builder()` call made frees the
+ * builder's block with it, so there is no `close`. A builder that a function
+ * answers, or that is stored in something older, lives as long as that does. A
+ * builder made in no such scope lives until the program ends.
+ *
+ * **A template appends its parts.** `append` with a template literal evaluates
+ * every part from left to right, then appends each one, with no string made to
+ * hold them together. A number is written straight into the builder.
+ *
+ * A builder belongs to the thread and the task that made it. A function that
+ * makes one may not run on another thread or as a spawned task (NL2913,
+ * NL2914), and a value holding one may not be handed there (NL2915): answer or
+ * hand over the `toString()`. `new Builder()` is NL2912, a `wasm32` target has
+ * no memory but the arena, so the module is NL2916 there, and a function a
+ * header, addon or `.d.ts` describes may not take or answer one (NL4022).
+ *
+ * **Under Node** a builder is a list of parts that `toString()` joins, and the
+ * garbage collector frees it. `--emit-ts` writes the same class, imported from
+ * `nish/runtime`.
+ *
+ * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#builders-nishstring
+ */
+declare module "nish:string" {
+  /** A growing run of bytes, made by `builder()`. */
+  export class Builder {
+    /**
+     * Private, so that `tsc` refuses `new Builder()` as `nish` does (NL2912):
+     * a builder is made only by `builder()`, which records it for its scope.
+     */
+    private constructor();
+    /** The bytes appended so far: UTF-8 bytes, as a string's `length` is. */
+    readonly length: i32;
+    /**
+     * Makes room for `bytes` bytes in all, so that appends up to that length
+     * do not move the block. It never shrinks the block, and a count the
+     * builder already has room for does nothing.
+     *
+     * @param bytes How many bytes the builder should have room for in all.
+     */
+    reserve(bytes: i32): void;
+    /**
+     * Appends `text`. A template literal appends its parts one by one, with no
+     * string made for the whole.
+     *
+     * A builder past 2,147,483,647 bytes stops the program, as running out of
+     * memory does.
+     *
+     * @param text The text to append.
+     */
+    append(text: string): void;
+    /**
+     * Appends `bytes[start]` up to, not including, `bytes[end]`, as they are:
+     * nothing checks that they are UTF-8.
+     *
+     * A range that is not `0 <= start <= end <= bytes.length` stops the program
+     * with `slice out of range: [start, end) of length n`.
+     *
+     * @param bytes The array to copy from.
+     * @param start The first byte to append.
+     * @param end The byte to stop before.
+     */
+    appendBytes(bytes: readonly u8[], start: i32, end: i32): void;
+    /**
+     * Appends what `other` holds now, without making a string of it. `other`
+     * is unchanged, and may be this builder.
+     *
+     * @param other The builder to copy from.
+     */
+    appendBuilder(other: Builder): void;
+    /**
+     * The text so far, as one string in the arena. The builder stays usable.
+     *
+     * @returns A copy of the builder's bytes.
+     */
+    toString(): string;
+    /**
+     * Empties the builder and keeps its block, so the next text reuses the
+     * room this one made.
+     */
+    clear(): void;
+  }
+  /**
+   * An empty builder. It has no block until the first append or `reserve`.
+   *
+   * @returns The new builder, freed with the scope it was made in.
+   */
+  export function builder(): Builder;
+}
+
 // `nish:async` (WP49, docs/LANGUAGE.md -> Async functions). `tsc` sees ordinary
 // promises; what `nish` adds is that each argument is a direct call to an
 // `async` function, written where it is made, which the checker holds it to
-// (`src/features/async/check.ts`), and that `awaitAll` takes two to eight of them.
+// (`src/features/async/check.ts`), and that `awaitAll` and `raceAll` take two to
+// eight of them.
 /**
- * Tasks for `async` functions: start one and go on, or await two to eight at
- * once.
+ * Tasks for `async` functions: start one and go on, await two to eight at
+ * once, or race them.
  *
  *     import { awaitAll, spawn } from "nish:async";
  *
@@ -5768,10 +6105,10 @@ declare module "nish:region" {
  *       spawn(log(c + d));
  *     }
  *
- * All five are reached only through the import. Each argument to `awaitAll`
- * or `spawn` is a direct call to an `async` function, written where it is
- * made, which the checker holds it to (`src/features/async/check.ts`); `tsc` sees ordinary promises. A spawned
- * call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
+ * All of them are reached only through the import. Each argument to `awaitAll`,
+ * `raceAll` or `spawn` is a direct call to an `async` function, written where it
+ * is made, which the checker holds it to (`src/features/async/check.ts`); `tsc`
+ * sees ordinary promises. A spawned call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
  * task outlives the function that spawned it.
  *
  * `sleep(ms)`, `readable(fd)` and `writable(fd)` are the waits a task makes
@@ -5791,7 +6128,9 @@ declare module "nish:region" {
  * **Under `--emit-ts`.** `nish:async` is `nish/runtime/async.mjs`: `awaitAll`
  * is `Promise.all` over its calls, and `spawn` starts its task without
  * awaiting it and keeps it, for the launcher to wait on before it exits. The
- * output resumes in Node's order, not the native one.
+ * output resumes in Node's order, not the native one. An `awaitAll` whose
+ * every call answers a `Result`, and every `raceAll`, cancels calls, which Node
+ * cannot, and is NL4018.
  *
  * Rules: https://github.com/amritk/nish/blob/main/docs/LANGUAGE.md#async-functions-async-and-await
  */
@@ -5811,6 +6150,10 @@ declare module "nish:async" {
    * `const [a, b] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
    *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
+   *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
    * @returns The answers, in the order the calls are written.
@@ -5820,6 +6163,10 @@ declare module "nish:async" {
    * Wait for three calls at once. It is awaited into one name per call,
    * `const [a, b, c] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -5831,6 +6178,10 @@ declare module "nish:async" {
    * Wait for four calls at once. It is awaited into one name per call,
    * `const [a, b, c, d] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -5848,6 +6199,10 @@ declare module "nish:async" {
    * Wait for five calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -5867,6 +6222,10 @@ declare module "nish:async" {
    * Wait for six calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e, f] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -5888,6 +6247,10 @@ declare module "nish:async" {
    * Wait for seven calls at once. It is awaited into one name per call,
    * `const [a, b, c, d, e, f, g] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
+   *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
    *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
@@ -5912,6 +6275,10 @@ declare module "nish:async" {
    * `const [a, b, c, d, e, f, g, h] = await awaitAll(...)`; one call, or an `awaitAll` not so
    * destructured, is NL2647.
    *
+   * When every call answers a `Result`, the first to answer `Err` cancels the
+   * others: their waits answer at once and `cancelled()` is true in them. Every
+   * call still runs to its own `return` before the join answers.
+   *
    * @param a The first direct call to an `async` function.
    * @param b The next direct call to an `async` function.
    * @param c The next direct call to an `async` function.
@@ -5932,6 +6299,174 @@ declare module "nish:async" {
     g: Promise<G>,
     h: Promise<H>,
   ): Promise<[A, B, C, D, E, F, G, H]>;
+  /**
+   * Race two calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B>(a: Promise<A>, b: Promise<B>): Promise<[i32, A, B]>;
+  /**
+   * Race three calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C>(a: Promise<A>, b: Promise<B>, c: Promise<C>): Promise<[i32, A, B, C]>;
+  /**
+   * Race four calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+  ): Promise<[i32, A, B, C, D]>;
+  /**
+   * Race five calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+  ): Promise<[i32, A, B, C, D, E]>;
+  /**
+   * Race six calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+  ): Promise<[i32, A, B, C, D, E, F]>;
+  /**
+   * Race seven calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f, g] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @param g The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F, G>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+    g: Promise<G>,
+  ): Promise<[i32, A, B, C, D, E, F, G]>;
+  /**
+   * Race eight calls: the first to end cancels the others. It is awaited into the
+   * winner's position, then one name per call,
+   * `const [i, a, b, c, d, e, f, g, h] = await raceAll(...)`; anything else is NL2963.
+   *
+   * A cancelled call's waits answer at once and `cancelled()` is true in it. It
+   * still runs to its own `return` before the join answers, so every answer is
+   * there. A call wins by ending, whatever it answers: an `Err` wins too. Of two
+   * that end in the same turn of the executor, the one written first wins.
+   *
+   * @param a The first direct call to an `async` function.
+   * @param b The next direct call to an `async` function.
+   * @param c The next direct call to an `async` function.
+   * @param d The next direct call to an `async` function.
+   * @param e The next direct call to an `async` function.
+   * @param f The next direct call to an `async` function.
+   * @param g The next direct call to an `async` function.
+   * @param h The next direct call to an `async` function.
+   * @returns The winner's position, counted from 0, then the answers in the order
+   *   the calls are written.
+   */
+  export function raceAll<A, B, C, D, E, F, G, H>(
+    a: Promise<A>,
+    b: Promise<B>,
+    c: Promise<C>,
+    d: Promise<D>,
+    e: Promise<E>,
+    f: Promise<F>,
+    g: Promise<G>,
+    h: Promise<H>,
+  ): Promise<[i32, A, B, C, D, E, F, G, H]>;
   /**
    * Suspend the task for `ms` milliseconds while the executor runs the
    * others. Written only as `await sleep(ms)` inside an `async` function
@@ -5964,6 +6499,25 @@ declare module "nish:async" {
    */
   export function writable(fd: i32): Promise<boolean>;
   /**
+   * Why a bounded wait (`readableWithin`, `writableWithin`) is over. What
+   * happens first decides: a task cancelled after its wait was answered still
+   * reads that answer. Refused under `--emit-ts` (NL4018).
+   */
+  export enum WaitOutcome {
+    /**
+     * The wait could not be made or kept: `fd` is negative or not open, or the
+     * system refused the poller or its wait. In a cancelled task a negative
+     * `fd` still answers this, and any other `fd` answers `Cancelled`, open or not.
+     */
+    Failed = 0,
+    /** `fd` is ready, or is a file the poller does not watch, which never blocks. */
+    Ready = 1,
+    /** The milliseconds passed before `fd` was seen to be ready. */
+    TimedOut = 2,
+    /** The task was cancelled, before the wait or while it was parked. */
+    Cancelled = 3,
+  }
+  /**
    * Suspend the task until `fd` has bytes to read, or its peer has hung up,
    * or `ms` milliseconds pass, whichever comes first. Written only as
    * `await readableWithin(fd, ms)` inside an `async` function (NL2671).
@@ -5972,10 +6526,11 @@ declare module "nish:async" {
    * @param fd An open descriptor: a socket, a pipe or a terminal.
    * @param ms The most milliseconds to wait; a negative `ms` waits without a
    *   limit, as `readable` does.
-   * @returns `true` once `fd` is ready; `false` when `ms` passed first, when
-   *   the wait could not be made, or when the task is cancelled.
+   * @returns Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
+   *   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
+   *   it is not a boolean (NL2957).
    */
-  export function readableWithin(fd: i32, ms: i32): Promise<boolean>;
+  export function readableWithin(fd: i32, ms: i32): Promise<WaitOutcome>;
   /**
    * Suspend the task until `fd` takes bytes without blocking, or `ms`
    * milliseconds pass, whichever comes first. Written only as
@@ -5985,10 +6540,11 @@ declare module "nish:async" {
    * @param fd An open descriptor: a socket, a pipe or a terminal.
    * @param ms The most milliseconds to wait; a negative `ms` waits without a
    *   limit, as `writable` does.
-   * @returns `true` once `fd` is ready; `false` when `ms` passed first, when
-   *   the wait could not be made, or when the task is cancelled.
+   * @returns Why the wait is over: `Ready`, `TimedOut` when `ms` passed first,
+   *   `Cancelled`, or `Failed`. Compare it (`outcome === WaitOutcome.Ready`):
+   *   it is not a boolean (NL2957).
    */
-  export function writableWithin(fd: i32, ms: i32): Promise<boolean>;
+  export function writableWithin(fd: i32, ms: i32): Promise<WaitOutcome>;
   /**
    * The running task's handle, to hand to `cancel` or `cancelAfter`. `main`'s
    * handle is 0, which no call cancels. Refused under `--emit-ts` (NL4018).
@@ -5998,7 +6554,8 @@ declare module "nish:async" {
   export function taskId(): i64;
   /**
    * Cancel a task: every `sleep`, `readable` or `writable` it is waiting on
-   * answers `false` at once, and so does every one it makes later, so it runs
+   * answers `false` at once, a `readableWithin` or `writableWithin` answers
+   * `WaitOutcome.Cancelled`, and so does every one it makes later, so it runs
    * on to its end, its `using` bindings dispose and its region is freed. A
    * task is never stopped in the middle of its code. Refused under
    * `--emit-ts` (NL4018).
@@ -6106,6 +6663,13 @@ declare const Arena: {
  * call with the release moved ahead of it, unless `g` reads the arena. A panic
  * ends the process. Capability: none.
  *
+ *     let longest = 0;
+ *     for (const row of rows) {
+ *       using a = arena(); // the mark
+ *       const line = `${row}: ${row.length}`;
+ *       longest = Math.max(longest, line.length); // a number leaves the block, the string does not
+ *     } // released here, and on every other exit
+ *
  * @returns the scope the `using` declaration disposes.
  */
 declare function arena(): Disposable;
@@ -6125,7 +6689,8 @@ declare function arena(): Disposable;
  * (`p + 1`), no index (`` Cannot index a value of type CPtr ``), no dereference
  * and no member. A `CPtr | null` reaches C only as the literal `null` or a
  * pointer narrowed with `!== null` (NL2539). `readCString` from `nish:unsafe`
- * copies the string at one.
+ * copies the string at one, `readCBytes` the bytes, and `writeCBytes` writes
+ * to one.
  *
  * An empty interface with a private brand rather than `unknown` or a type
  * alias: `tsc` has to refuse the arithmetic and the dereference `nish` refuses,
@@ -6137,6 +6702,181 @@ declare interface CPtr {
   /** The private brand that makes `CPtr` nominal. Not a field: nothing reads or writes it. */
   readonly __nishForeignPointer: unique symbol;
 }
+
+/**
+ * `CAddress`: the type of a `declare const` whose C variable is an array. The
+ * name reads as the array's address, a `CPtr` that is never null, and reading
+ * it loads nothing. `readCString` still tests its argument for `null`, so the
+ * example is built with `--allow-panics`.
+ *
+ * ```ts
+ * import { readCString } from "nish:unsafe";
+ *
+ * declare const sqlite3_version: CAddress; // extern const char sqlite3_version[];
+ *
+ * export function main(): i32 {
+ *   console.log(readCString(sqlite3_version));
+ *   return 0;
+ * }
+ * ```
+ *
+ * The declaration says nothing about the array's length or its elements, so
+ * the program reads them as C documents them: `readCString` for text that ends
+ * in a NUL, `readCBytes(name, n)` for `n` bytes. Declaring a pointer variable
+ * (`extern char *p`) as `CAddress` reads the pointer's own bytes instead of
+ * what it points to; that one is a `CPtr`.
+ *
+ * It is written nowhere else: a local, a parameter or a field that holds the
+ * address is a `CPtr` (`` `CAddress` is only the whole type of a `declare
+ * const` ``). The name is never assigned to; `writeCBytes` writes the bytes of
+ * an array C left writable. A wasm32 build refuses it, as it does every C
+ * variable.
+ */
+declare interface CAddress extends CPtr {}
+
+/**
+ * `ByValue<T>`: a C struct a `declare function` takes or returns by value
+ * (docs/LANGUAGE.md -> Structs by value). `T` is a `declare class` with fields.
+ * It is written only as the whole type of a parameter or of the result, and a
+ * plain `T` there stays C's `struct T *`.
+ *
+ * ```ts
+ * declare class Point {
+ *   x: f64;
+ *   y: f64;
+ * }
+ * declare function midpoint(a: ByValue<Point>, b: ByValue<Point>): ByValue<Point>;
+ * ```
+ *
+ * The call copies the fields both ways. C gets its own copy of an argument, so
+ * nothing it writes reaches the caller, and a result is a new object the
+ * program owns. The compiler passes the copy the way the target's C compiler
+ * does, in registers or on the stack.
+ */
+type ByValue<T> = T;
+
+/**
+ * `CVarArg`: what C's `...` takes (docs/LANGUAGE.md -> A variadic C function).
+ * It is written only as the element of the rest parameter `...args: CVarArg[]`
+ * that ends a `declare function`, and `args` there is no array: each argument is
+ * passed on its own, the way C passes one after `...`.
+ *
+ * ```ts
+ * declare function printf(format: string, ...args: CVarArg[]): i32;
+ * printf("%s is %d\n", "nish", 4);
+ * ```
+ *
+ * A `boolean`, `i8`, `u8`, `i16` or `u16` argument is widened to C's `int`. An
+ * `f32` is refused, because C reads a double there: write `toF64(x)`.
+ */
+type CVarArg = boolean | i32 | i64 | u32 | u64 | f64 | string | CPtr;
+
+/**
+ * `CFormat<K>`: the format string of a variadic C function that reads its other
+ * arguments as `printf` or `scanf` does. `nish c-import` writes it from the
+ * header's `__attribute__((format(...)))`. It is a `string`, and it is written
+ * only on one parameter of a `declare function` that ends in
+ * `...args: CVarArg[]`.
+ *
+ * ```ts
+ * declare function log_line(level: i32, format: CFormat<"printf">, ...args: CVarArg[]): void;
+ * log_line(2, "%d of %d", 3, 4);
+ * ```
+ *
+ * After a `"printf"` format, which is a string literal, every argument is
+ * checked against its conversion. After a `"scanf"` format every argument is a
+ * `CPtr`, because C writes through it.
+ */
+type CFormat<K extends "printf" | "scanf"> = string;
+
+/**
+ * `CPacked`: lays a `declare class` out as C's `__attribute__((packed))`
+ * (docs/LANGUAGE.md -> C struct layouts). Every field starts at the next byte,
+ * with no padding between fields or after the last one.
+ *
+ * ```ts
+ * declare class Header implements CPacked {
+ *   tag: u8;
+ *   length: u32; // at byte 1
+ * }
+ * ```
+ *
+ * It is written only after `implements` on a `declare class`. A field that is
+ * not aligned for its type is read and written byte-wise where the processor
+ * needs that.
+ */
+declare interface CPacked {}
+
+/**
+ * `CAligned<N>`: raises the alignment of a `declare class` to `N` bytes, as
+ * C's `__attribute__((aligned(N)))` does, and rounds its size up to match
+ * (docs/LANGUAGE.md -> C struct layouts). `N` is a power of two up to 4096.
+ *
+ * ```ts
+ * declare class Lane implements CAligned<16> {
+ *   x: f32;
+ * }
+ * ```
+ *
+ * It never lowers an alignment: write `CPacked` beside it for that. An object
+ * `new Lane()` makes is aligned to `N` too.
+ */
+declare interface CAligned<N extends number> {}
+
+/**
+ * `CSized<N>`: states the size of a `declare class` in bytes, for a C struct
+ * or union that is larger than the fields it lists (docs/LANGUAGE.md -> C
+ * struct layouts). `nish c-import` writes it when a member is left out.
+ *
+ * ```ts
+ * declare class Event implements CAligned<8>, CSized<128> {
+ *   type: CAt<i32, 0>;
+ * }
+ * ```
+ *
+ * `N` must hold every field and be a multiple of the class's alignment.
+ */
+declare interface CSized<N extends number> {}
+
+/**
+ * `CAt<T, Offset>`: a field of a `declare class` that starts at byte `Offset`
+ * of the C struct (docs/LANGUAGE.md -> C struct layouts). The field is a plain
+ * `T` in every other way.
+ *
+ * ```ts
+ * declare class Value implements CSized<8> {
+ *   whole: CAt<i64, 0>; // `union { int64_t whole; double real; }`
+ *   real: CAt<f64, 0>;
+ * }
+ * ```
+ *
+ * Fields may overlap, which is how the members of a C union are written. A
+ * field that holds a pointer may not, since nothing in the struct says which
+ * member C wrote last. A union whose tag says so is one field instead, typed
+ * as a discriminated union of the members. An offset holds for the target whose
+ * header it was read from: a struct with a pointer or a `long` in it has others
+ * on other targets.
+ */
+type CAt<T, Offset extends number> = T;
+
+/**
+ * `CBits<T, N>`: a C bitfield of `N` bits, `T name : N` (docs/LANGUAGE.md -> C
+ * struct layouts). `T` is an integer type from `i8` to `u64`.
+ *
+ * ```ts
+ * declare class Flags {
+ *   ready: CBits<u32, 1>;
+ *   mode: CBits<u32, 3>;
+ * }
+ * ```
+ *
+ * A read gives the field's bits as a `T`, sign-extended for a signed `T`. A
+ * write keeps the low `N` bits of the value, as C does, and leaves the
+ * neighbours alone. Bitfields are packed the way the target's C compiler packs
+ * them. `CBits<T, N, At>` states the field's first bit instead, counted from
+ * the start of the struct.
+ */
+type CBits<T, N extends number, At extends number = 0> = T;
 
 /**
  * `HostHandle<"kind">`: an object the page holds (a canvas, a GPU buffer, a
@@ -6173,6 +6913,10 @@ declare module "nish" {
   export type i32 = number;
   /** A 64-bit signed integer, a `bigint` on the page. */
   export type i64 = bigint;
+  /** An 8-bit signed integer, a `number` on the page. */
+  export type i8 = number;
+  /** A 16-bit signed integer, a `number` on the page. */
+  export type i16 = number;
   /** An 8-bit unsigned integer, a `number` on the page. */
   export type u8 = number;
   /** A 16-bit unsigned integer, a `number` on the page. */
@@ -6486,10 +7230,11 @@ interface Math {
  *
  * A member of a generic class instantiated at one of the names does not carry
  * it, and a typed array that flows into a binding spelled `T[]` may be pushed
- * there. A numeric literal argument to `push`, `indexOf` or `fill` takes the
- * element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
+ * there. A numeric literal argument to `push`, `indexOf`, `includes` or `fill`
+ * takes the element type, so `wide.push(3)` on an `i64[]` pushes an `i64` three. An
  * unknown method is refused with the supported list: "Unknown method `shift` on
- * i32[]"; there is no `shift`, `find` or `toString` on an array.
+ * i32[]"; there is no `shift` or `toString` on an array. `concat` (NL2956),
+ * `flat` and `flatMap` (NL2954) are refused for a loop that pushes.
  */
 interface Array<T> {
   /** The element count, read-only: assigning to it is refused. */
@@ -6528,6 +7273,20 @@ interface Array<T> {
    * @returns its index, or `-1`.
    */
   indexOf(searchElement: T, fromIndex?: number): number;
+  /**
+   * Whether an element is `searchElement`: compared as `indexOf` compares, and a
+   * `NaN` finds a `NaN`, as in JavaScript. An array of an interface no
+   * class implements holds copies of its records, so a record pushed onto one is
+   * not found there (a generic interface counts per instantiation). One argument (NL2955). It allocates nothing, but it
+   * searches from the first element: asked of a local array or a parameter on
+   * every pass of a loop, it can be a performance warning (NL9033), which a
+   * `Set` built before the loop answers. Capability: none.
+   *
+   * @param searchElement the element looked for.
+   * @param fromIndex declared to match TypeScript's `lib`; `nish` refuses a second argument.
+   * @returns whether one is.
+   */
+  includes(searchElement: T, fromIndex?: number): boolean;
   /**
    * The elements joined by `separator`. `string[]` only: "`join` requires
    * string[], got i32[]", because converting an element would allocate once
@@ -6687,14 +7446,27 @@ interface Array<T> {
   /**
    * The index of the first element for which `predicate` answers `true`, or
    * `-1`, as `Array.prototype.findIndex` gives. The callback rules are
-   * `map`'s. There is no `find`: TypeScript types its answer `T | undefined`
-   * and Nish has no `undefined`, so `xs.find(...)` is refused (NL2697) and
-   * points here. Capability: none.
+   * `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
    * @returns the first such index, or `-1`.
    */
   findIndex(predicate: (value: T, index: number) => boolean): number;
+  /**
+   * The first element for which `predicate` answers `true`, or `undefined`,
+   * as `Array.prototype.find` gives. The `T | undefined` is a maybe, admitted
+   * where the answer of a `Map`'s `get` is: a `const` initialiser, the left of
+   * `??`, or an operand of `=== undefined` or `!== undefined`. The element is
+   * read once, before the predicate sees it. Over an array of `interface`
+   * records the answer is a reference into the array, so it may not be held
+   * across a `push` or `pop`, and the predicate is an arrow written in the
+   * call that may not reach a write of such an array (NL2949). Elements that may be `null` are refused (NL2948): use
+   * `findIndex`. The callback rules are `map`'s. Capability: none.
+   *
+   * @param predicate called in order, with the element and its index, until it answers `true`.
+   * @returns the first such element, or `undefined`.
+   */
+  find(predicate: (value: T, index: number) => boolean): T | undefined;
   /**
    * Call `callbackfn` with each element in order, as `Array.prototype.forEach`
    * does, up to the length the array had when the call began: an element the
@@ -6711,6 +7483,22 @@ interface Array<T> {
    * @param callbackfn called once per element, with the element and its index.
    */
   forEach(callbackfn: (value: T, index: number) => void): void;
+  /**
+   * Fold the elements, in order, into one number or `boolean`, as
+   * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
+   * and each callback answer replaces it. The accumulator has the type of
+   * `initialValue`, which is required (NL2950); an array, object or string is
+   * refused (NL2945). A bare literal takes the element type of an `f64[]`, an
+   * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
+   * is `map`'s with the accumulator before the element; a fourth parameter,
+   * JavaScript's array, is refused (NL2947). Overflow is the callback's own
+   * `+`. Capability: none.
+   *
+   * @param callbackfn called once per element, with the accumulator, the element and its index.
+   * @param initialValue the first accumulator, and the answer for an empty array.
+   * @returns the last answer of the callback.
+   */
+  reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U;
   /**
    * A copy of the elements from `start` up to `end`, in a new array, with
    * string `slice`'s rule: the range must satisfy `0 <= start <= end <=
@@ -6734,9 +7522,9 @@ interface Array<T> {
  * keeps, and a `--emit-header` prototype spells such a parameter `const
  * nish_array *`.
  *
- * Everything that reads works (`length`, `a[i]`, `for...of`, `indexOf`, `join`,
- * `map`, `filter`, `some`, `every`, `findIndex`, `forEach`, `slice`, passing it on to
- * another `readonly T[]`); every write is refused under its own name, an
+ * Everything that reads works (`length`, `a[i]`, `for...of`, `indexOf`, `includes`,
+ * `join`, `map`, `filter`, `some`, `every`, `find`, `findIndex`, `forEach`, `reduce`, `slice`,
+ * passing it on to another `readonly T[]`); every write is refused under its own name, an
  * element store ("Cannot assign to an element of readonly i32[]
  * (declare it i32[] to write through it)"), `push`, `pop`, `set`, `fill` and
  * `sort` included. A `T[]` widens into a `readonly T[]`, and never back:
@@ -6761,6 +7549,15 @@ interface ReadonlyArray<T> {
    * @returns its index, or `-1`.
    */
   indexOf(searchElement: T, fromIndex?: number): number;
+  /**
+   * Whether an element is `searchElement`, as on `T[]`: one argument, and a
+   * `NaN` finds a `NaN`. Capability: none.
+   *
+   * @param searchElement the element looked for.
+   * @param fromIndex declared to match TypeScript's `lib`; `nish` refuses a second argument.
+   * @returns whether one is.
+   */
+  includes(searchElement: T, fromIndex?: number): boolean;
   /**
    * The elements joined by `separator`, as on `string[]`: `string[]` only, and
    * the result is held to 2^31 − 1 bytes. Capability: none.
@@ -6813,14 +7610,27 @@ interface ReadonlyArray<T> {
   /**
    * The index of the first element for which `predicate` answers `true`, or
    * `-1`, as `Array.prototype.findIndex` gives. The callback rules are
-   * `map`'s. There is no `find`: TypeScript types its answer `T | undefined`
-   * and Nish has no `undefined`, so `xs.find(...)` is refused (NL2697) and
-   * points here. Capability: none.
+   * `map`'s. Capability: none.
    *
    * @param predicate called in order, with the element and its index, until it answers `true`.
    * @returns the first such index, or `-1`.
    */
   findIndex(predicate: (value: T, index: number) => boolean): number;
+  /**
+   * The first element for which `predicate` answers `true`, or `undefined`,
+   * as `Array.prototype.find` gives. The `T | undefined` is a maybe, admitted
+   * where the answer of a `Map`'s `get` is: a `const` initialiser, the left of
+   * `??`, or an operand of `=== undefined` or `!== undefined`. The element is
+   * read once, before the predicate sees it. Over an array of `interface`
+   * records the answer is a reference into the array, so it may not be held
+   * across a `push` or `pop`, and the predicate is an arrow written in the
+   * call that may not reach a write of such an array (NL2949). Elements that may be `null` are refused (NL2948): use
+   * `findIndex`. The callback rules are `map`'s. Capability: none.
+   *
+   * @param predicate called in order, with the element and its index, until it answers `true`.
+   * @returns the first such element, or `undefined`.
+   */
+  find(predicate: (value: T, index: number) => boolean): T | undefined;
   /**
    * Call `callbackfn` with each element in order, as `Array.prototype.forEach`
    * does, up to the length the array had when the call began: an element the
@@ -6837,6 +7647,22 @@ interface ReadonlyArray<T> {
    * @param callbackfn called once per element, with the element and its index.
    */
   forEach(callbackfn: (value: T, index: number) => void): void;
+  /**
+   * Fold the elements, in order, into one number or `boolean`, as
+   * `Array.prototype.reduce` does: the accumulator starts at `initialValue`,
+   * and each callback answer replaces it. The accumulator has the type of
+   * `initialValue`, which is required (NL2950); an array, object or string is
+   * refused (NL2945). A bare literal takes the element type of an `f64[]`, an
+   * `i32[]` or an `i64[]`, and the number mode's type otherwise. The callback
+   * is `map`'s with the accumulator before the element; a fourth parameter,
+   * JavaScript's array, is refused (NL2947). Overflow is the callback's own
+   * `+`. Capability: none.
+   *
+   * @param callbackfn called once per element, with the accumulator, the element and its index.
+   * @param initialValue the first accumulator, and the answer for an empty array.
+   * @returns the last answer of the callback.
+   */
+  reduce<U>(callbackfn: (accumulator: U, value: T, index: number) => U, initialValue: U): U;
   /**
    * A copy of the elements from `start` up to `end`, in a new array, with
    * string `slice`'s rule: the range must satisfy `0 <= start <= end <=
@@ -6860,7 +7686,7 @@ interface ReadonlyArray<T> {
  * length or a code unit of text that is not ASCII differs there (NL8001
  * warns wherever such a number meets a fact not counted in bytes). An unknown
  * method is refused with the supported list: "Unknown method `codePointAt` on
- * string"; there is no `charAt`, `toUpperCase` or `toString`.
+ * string"; there is no `charAt`, `split` or `toString`.
  */
 interface String {
   /**
@@ -6929,6 +7755,16 @@ interface String {
    */
   indexOf(searchString: string, position?: number): number;
   /**
+   * Whether `searchString`'s bytes occur in the string; every string includes
+   * `""`. One argument (NL2955): `s.indexOf(sub, from) >= 0` is the search from
+   * a byte offset. It allocates nothing. Capability: none.
+   *
+   * @param searchString the bytes looked for.
+   * @param position declared to match TypeScript's `lib`; `nish` refuses a second argument.
+   * @returns whether they occur.
+   */
+  includes(searchString: string, position?: number): boolean;
+  /**
    * Whether `searchString`'s bytes are a prefix. One argument.
    * Capability: none.
    *
@@ -6946,6 +7782,27 @@ interface String {
    * @returns whether it is one.
    */
   endsWith(searchString: string, endPosition?: number): boolean;
+  /**
+   * The string with every character made upper case by Unicode 17.0.0's
+   * default mapping, so `"ß"` is `"SS"`. The answer is this string itself,
+   * and nothing is allocated, when nothing changes. No argument and no locale:
+   * `toLocaleUpperCase` is refused. Bytes that are not UTF-8 are copied. Under
+   * Node the mapping is that Node's Unicode version. Capability: none.
+   *
+   * @returns the upper-case string, which may differ in length.
+   */
+  toUpperCase(): string;
+  /**
+   * The string with every character made lower case by Unicode 17.0.0's
+   * default mapping, a sigma that ends a word included: `"ΟΔΟΣ"` is `"οδος"`.
+   * The answer is this string itself, and nothing is allocated, when nothing
+   * changes. No argument and no locale: `toLocaleLowerCase` is refused. Bytes
+   * that are not UTF-8 are copied. Under Node the mapping is that Node's
+   * Unicode version. Capability: none.
+   *
+   * @returns the lower-case string, which may differ in length.
+   */
+  toLowerCase(): string;
 }
 
 /**
@@ -6982,15 +7839,19 @@ interface StringConstructor {
  * arguments in this version"); the type arguments are written out, except that
  * a `const` or `let` annotated with the type takes them from the annotation,
  * and a bare `new Map()` is refused: "`Map` is generic: it must be written with
- * its type arguments". The members are JavaScript's, less `entries` (there
- * is no destructuring); `forEach(f)` is the `for...of` walk with `f`, an arrow
+ * its type arguments". The members are JavaScript's, less `entries`;
+ * `forEach(f)` is the `for...of` walk with `f`, an arrow
  * or a top-level function of the value and optionally the key, inlined;
  * anything else is refused as if it did not exist. `set` answers the receiver,
  * so calls chain.
  *
  * `keys()` and `values()` are iterators, admitted only as the iterable of a
  * `for...of`: stored, passed, returned or dropped, they are refused (NL2372,
- * NL2373, NL2374, NL2358), and `for (const e of m)` needs `entries()` (NL2375).
+ * NL2373, NL2374, NL2358), and `for (const e of m)` over a `Map` is refused (NL2375):
+ * `forEach((value, key) => ...)` visits each key with its value, and a walk
+ * that has to stop early, or to assign a local, walks `keys()` and calls `get`,
+ * since a `forEach` callback cannot `break`, `return` from the function around it,
+ * assign that function's locals or read its `let`s.
  * The walk visits entries in insertion order, skips a deleted key not yet
  * reached, visits a key set during the walk later in the same walk, and keeps a
  * re-set key in its place, as JavaScript's does.
@@ -7005,12 +7866,27 @@ interface StringConstructor {
  *
  * A float key and a class instance key are not keyed, so a program keying a
  * table by floats a peer chose converts them to a string or a scaled integer
- * first. On wasm32 the key comes from WASI's `random_get`, and a reactor module
- * is keyed only once its host calls `_initialize`. A pair of `i32`s is one
+ * first. A WASI build's key comes from `random_get`, and a reactor module is
+ * keyed only once its host calls `_initialize`; a `--target wasm32` module asks
+ * its page for one through the import `nish.entropy`, which the generated loader
+ * answers. A pair of `i32`s is one
  * `i64` key: `(toI64(hi) << toI64(32)) | toI64(toU32(lo))`. `nish/map` adds
  * `reserve(m, n)` and `getOrInsert(m, k, v)`, which JavaScript's `Map` has no
  * call for. A module that declares or imports its own `Map` gets no implicit
  * import.
+ *
+ *     const counts = new Map<string, f64>(); // an `i32` count needs a guard: its `+` can overflow
+ *     for (const w of ["a", "b", "a"]) {
+ *       counts.set(w, (counts.get(w) ?? 0) + 1); // a default
+ *     }
+ *     const a = counts.get("a"); // a `const`, tested
+ *     if (a !== undefined) {
+ *       console.log(`${a}`); // 2: `a` is an f64 here
+ *     }
+ *     counts.delete("b");
+ *     for (const w of counts.keys()) {
+ *       console.log(w); // a
+ *     }
  */
 interface Map<K, V> {
   /** The entry count, read-only: assigning to it is refused. */
@@ -7074,6 +7950,11 @@ interface Map<K, V> {
  * rules are `Map`'s. `add` and `has` are one probe each, and `if (!s.has(x)) {
  * s.add(x); ... }` with the `add` first in the branch asks about the member
  * once.
+ *
+ *     const seen = new Set<string>();
+ *     seen.add("a").add("b").add("a");
+ *     seen.delete("b"); // true
+ *     console.log(`${seen.size}`); // 1
  */
 interface Set<T> {
   /** The member count, read-only: assigning to it is refused. */

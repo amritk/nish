@@ -14,8 +14,8 @@ export const mulmod = (a: i32, b: i32): i32 => (a * b) % P
 /** One task: the product of every element of `xs` modulo `P`. */
 export const product = (xs: i32[]): i32 => {
   let acc: i32 = 1
-  for (let i: i32 = 0; i < toI32(xs.length); i++) {
-    acc = mulmod(acc, xs[i])
+  for (const x of xs) {
+    acc = mulmod(acc, x)
   }
   return acc
 }

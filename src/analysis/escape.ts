@@ -25,17 +25,20 @@
 // `NodeKind.List` that holds it, which `attributes.ts` handles for both of us.
 
 import {
+  callHolding,
   classifyUse,
   constructorOf,
   AnalysisUnit,
   CallSite,
   FactsTable,
   FunctionFacts,
+  handsOnValue,
   isFreshArrayLocal,
   isJoinedParts,
   LoopScope,
   ParamUse,
   pushedOnto,
+  takesArray,
   USE_ARGUMENT,
   USE_NONE,
   USE_READ,
@@ -43,6 +46,7 @@ import {
   yieldsInteriorPointer,
 } from "./attributes"
 import {
+  answersMaybe,
   arrayMethodName,
   builtinNameOf,
   coalescesMaybe,
@@ -50,15 +54,18 @@ import {
   isArenaCall,
   intrinsicType,
   isAssignmentOperator,
+  isAssignmentTarget,
   isJoinCall,
   isPushCall,
   isStringAllocCall,
   isTemplateExpression,
+  methodReceiver,
   storesInlineElements,
   unwrapParens,
   unwrapStringPassthrough,
 } from "../codegen/util"
 import { FLAG_USING, Node, NodeKind } from "../syntax/nodes"
+import { isAppendedTemplate } from "../features/builder/check"
 import { literalLength } from "../codegen/arrays"
 import { isResultConstructorCall, resultMethodName } from "../codegen/result"
 import { StringSet } from "../support/map"
@@ -79,8 +86,10 @@ import {
   ROLE_FUNCTION,
   StructInfo,
 } from "../checker/program"
+import { isFindCall } from "../checker/arrays"
+import { taggedMember } from "../checker/c-layout"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
-import { isNumeric, T_BOOL, T_STRING, T_VOID, TypeTable } from "../checker/types"
+import { isNumeric, T_BOOL, T_CPTR, T_STRING, T_VOID, TypeTable } from "../checker/types"
 
 /** Largest array data block (`[n x T]`) placed on the stack, in bytes. */
 const STACK_ARRAY_BYTES: i32 = 4096
@@ -121,7 +130,8 @@ const isSpawnPipedArity = (name: string, call: Node): boolean => {
  * S3.3) copies C's bytes into the arena at the call, as a `declare function`'s
  * `string` result does, and `ffi_owned_string` pins it after `churn()`;
  * `readStruct` (S4.2) copies a C struct into a fresh layout instance there,
- * pinned by `ffi_struct_read`.
+ * pinned by `ffi_struct_read`, and `readCBytes` (WP99 S3) copies C's bytes into
+ * a new array there, pinned by `ffi_bytes`.
  */
 const isAllocatingBuiltin = (name: string): boolean =>
   name === "readFileSync" ||
@@ -132,7 +142,8 @@ const isAllocatingBuiltin = (name: string): boolean =>
   name === "waitPid" ||
   name === "terminalSize" ||
   name === "readCString" ||
-  name === "readStruct"
+  name === "readStruct" ||
+  name === "readCBytes"
 
 /**
  * Whether the builtin `name` answers an array whose elements were allocated by
@@ -386,6 +397,20 @@ class FlowTarget {
   }
 }
 
+/** Whether `g`'s parameter `index` is reachable once a call has returned; true for one it does not have. */
+const outlivesCall = (g: FunctionFacts | null, index: i32): boolean => {
+  if (g === null || index < 0 || index >= g.paramNames.length) {
+    return true
+  }
+  const name = g.paramNames[index]
+  const pointer = g.pointerParam(name)
+  return pointer !== null ? pointer.outlives : g.escaping.has(name)
+}
+
+/** Whether `node` reads a C tagged union, which allocates a copy of the member its tag names. */
+const readsTagged = (unit: AnalysisUnit, table: TypeTable, node: Node): boolean =>
+  taggedMember(unit.program, table, node) !== null && !isAssignmentTarget(unit.parents.parentOf(node), node)
+
 class EscapeAnalysis {
   unit: AnalysisUnit
   table: TypeTable
@@ -407,6 +432,28 @@ class EscapeAnalysis {
   pushReceivers: Node[]
   /** Calls of a function that fills one of its parameters (`fillsParam`), decided last. */
   fills: Node[]
+  /** Memoised outcomes, keyed by local identity. */
+  outcomeLocals: Local[]
+  outcomeValues: Outcome[]
+  /**
+   * The locals being decided that plain assignments alone lead through, since
+   * the last call whose result was followed (`answeredOutcome`).
+   */
+  assignedPath: Local[]
+  /** The signature being analysed; WP17 reads its parameter list. */
+  sig: FunctionSig
+  /**
+   * The locals an arrow argument captures (WP29), once per capture, and
+   * beside each the arrow parameter it reaches (`captureTarget`), or null
+   * when it is an escape.
+   */
+  captured: Local[]
+  captureTargets: (CaptureTarget | null)[]
+  /**
+   * The lowest place in the walk's `visiting` that came back as a placeholder
+   * since the local being decided was entered (`localOutcome`).
+   */
+  reliedOn: i32
   logsNumbers: boolean
   /** WP17: this function hands its `Result` back in a register, not as a pointer. */
   returnsByValueResult: boolean
@@ -426,18 +473,6 @@ class EscapeAnalysis {
    * listing is.
    */
   carriesPayload: boolean
-  /** Memoised outcomes, keyed by local identity. */
-  outcomeLocals: Local[]
-  outcomeValues: Outcome[]
-  /** The signature being analysed; WP17 reads its parameter list. */
-  sig: FunctionSig
-  /**
-   * The locals an arrow argument captures (WP29), once per capture, and
-   * beside each the arrow parameter it reaches (`captureTarget`), or null
-   * when it is an escape.
-   */
-  captured: Local[]
-  captureTargets: (CaptureTarget | null)[]
 
   constructor(
     unit: AnalysisUnit,
@@ -465,6 +500,8 @@ class EscapeAnalysis {
     this.logsNumbers = false
     this.outcomeLocals = []
     this.outcomeValues = []
+    this.reliedOn = 0
+    this.assignedPath = []
     this.listing = false
     this.carriesPayload = false
     this.captured = []
@@ -583,11 +620,16 @@ class EscapeAnalysis {
         this.sites.push(new Site(node, false))
       }
     } else if (isTemplateExpression(node)) {
-      if (unwrapStringPassthrough(program, node) === node) {
+      if (
+        unwrapStringPassthrough(program, node) === node &&
+        !isAppendedTemplate(program, this.unit.parents, node)
+      ) {
         this.sites.push(new Site(node, false))
       }
     } else if (node.kind === NodeKind.Call) {
       this.visitCall(node)
+    } else if (readsTagged(this.unit, this.table, node)) {
+      this.sites.push(new Site(node, false))
     }
     for (const child of node.children) {
       this.visit(child)
@@ -623,7 +665,7 @@ class EscapeAnalysis {
     if (type < 0 || !this.table.isStruct(type)) {
       return false
     }
-    const info = this.unit.program.struct(this.table.nameOf(type))
+    const info = this.unit.program.structByType(type)
     return info !== null && info.compact
   }
 
@@ -664,7 +706,10 @@ class EscapeAnalysis {
       // so a call of one is no allocation site. Counting it gave every
       // function that holds a C handle an arena scope, a mark and a release
       // around the call that the same C program does not pay.
-      const foreignPointer = callee.foreign() && this.table.stripNull(callee.returnType) !== T_STRING
+      // A `ByValue<T>` result is the exception: `emitByValueResult` copies it
+      // into an object of this function's arena, as a `string` result is.
+      const foreignPointer =
+        callee.foreign() && !callee.byValueResult && this.table.stripNull(callee.returnType) !== T_STRING
       if (!byValue && !foreignPointer && this.isPointerResult(callee.returnType)) {
         const site = new Site(call, false)
         // WP27 S3.2: a `string` from a `declare function` is copied into this
@@ -674,7 +719,7 @@ class EscapeAnalysis {
           site.callee = callee.name
         }
         this.sites.push(site)
-      } else if (byValue) {
+      } else if (byValue && !answersMaybe(program, this.table, call)) {
         // WP17: a `Result` returned in a register is materialised by the
         // *caller*, so the call is an allocation site of this function like
         // `new C(...)` is: an entry-block alloca unless the pointer is handed
@@ -838,11 +883,7 @@ class EscapeAnalysis {
         return new FlowTarget(null, false)
       }
       // WP32: `a ?? d` is one of its operands, as a ternary is one of its arms.
-      if (
-        parent.kind === NodeKind.Paren ||
-        (parent.kind === NodeKind.Conditional && parent.children[0] !== node) ||
-        (parent.kind === NodeKind.Binary && parent.text === "??")
-      ) {
+      if (handsOnValue(parent, node)) {
         node = parent
         continue
       }
@@ -900,13 +941,7 @@ class EscapeAnalysis {
    * to a parallel region is not kept by it (`markParallelEntry`).
    */
   calleeCaptures(callee: FunctionSig, index: i32): boolean {
-    const g = this.facts.get(callee.name)
-    if (g === null || index < 0 || index >= g.paramNames.length) {
-      return true
-    }
-    const name = g.paramNames[index]
-    const pointer = g.pointerParam(name)
-    return pointer !== null ? pointer.outlives : g.escaping.has(name)
+    return outlivesCall(this.facts.get(callee.name), index)
   }
 
   /**
@@ -932,19 +967,14 @@ class EscapeAnalysis {
     if (pointer === null) {
       return true
     }
+    const handed = pointer.handedOn()
     let i = 0
     while (i < pointer.passedToCallees.length && i < pointer.passedToIndices.length) {
-      const target = this.facts.get(pointer.passedToCallees[i])
-      if (target === null) {
-        return true
+      if (i < handed.length && !handed[i]) {
+        i = i + 1
+        continue
       }
-      const at = pointer.passedToIndices[i]
-      if (at < 0 || at >= target.paramNames.length) {
-        return true
-      }
-      const name = target.paramNames[at]
-      const kept = target.pointerParam(name)
-      if (kept !== null ? kept.outlives : target.escaping.has(name)) {
+      if (outlivesCall(this.facts.get(pointer.passedToCallees[i]), pointer.passedToIndices[i])) {
         return true
       }
       i = i + 1
@@ -969,9 +999,7 @@ class EscapeAnalysis {
         return null
       }
       if (
-        parent.kind === NodeKind.Paren ||
-        (parent.kind === NodeKind.Conditional && parent.children[0] !== node) ||
-        (parent.kind === NodeKind.Binary && parent.text === "??") ||
+        handsOnValue(parent, node) ||
         (parent.kind === NodeKind.Index &&
           parent.children[0] === node &&
           (this.listing || yieldsInteriorPointer(this.unit, this.table, parent)))
@@ -1010,7 +1038,8 @@ class EscapeAnalysis {
       return new Outcome(FLOW_LOCAL, true, false)
     }
     if (found.kind === USE_ARGUMENT) {
-      return this.argumentOutcome(found.callee, found.index)
+      const kept = this.argumentOutcome(found.callee, found.index)
+      return kept.escapes ? (this.answeredOutcome(expr, found, visiting) ?? kept) : kept
     }
     // Held by a local of this frame, as `x = <expr>` is below: not a fixed
     // binding, and kept past the pass that pushed it, but not reachable by
@@ -1027,8 +1056,9 @@ class EscapeAnalysis {
       return new Outcome(FLOW_LEAKS, true, true)
     }
     // `visiting` keeps every local entered for this site, not just the path,
-    // so one in it without a memo is still being decided: a cycle back into
-    // it (`r = c ? r : Ok(0)`) gets a placeholder, not the local's outcome.
+    // so one in it without a memo is still being decided, or rests on one
+    // that is (`localOutcome`): a cycle back into it (`r = c ? r : Ok(0)`)
+    // gets a placeholder, not the local's outcome.
     const pending = this.memoised(target) === null && holdsLocal(visiting, target)
     const held = this.localOutcome(target, visiting)
     // A `Result` assigned to a `let` of this frame goes where the `let` goes:
@@ -1040,7 +1070,58 @@ class EscapeAnalysis {
       followed.settled = held.settled
       return followed
     }
-    return new Outcome(FLOW_LEAKS, true, held.escapes)
+    // Locals assigned round to each other with no call between
+    // (`t = a; a = b; b = t`) are not followed: only a cycle through a call's
+    // result is (`answeredOutcome`).
+    return new Outcome(FLOW_LEAKS, true, held.escapes || holdsLocal(this.assignedPath, target))
+  }
+
+  /**
+   * `f(<expr>)` where `f` keeps the parameter only by returning it
+   * (`PointerParamFacts.keptPast`): once the call is over the value is
+   * reachable only through the call's result, so it is as local as that
+   * result is: returned when the result is, and kept by a `let` it is assigned
+   * to only as that `let` is. Null, which leaves `argumentOutcome`'s answer,
+   * when the result is reachable past the frame some other way. What outlives
+   * a pass inside the frame is `isOld`'s to refuse. A listing's elements and a
+   * `Result`'s payload are not followed through a call here.
+   *
+   * An array whose result stays in the frame under fixed bindings may still be
+   * a stack slot, as one sorted in place is: the result
+   * is a second name for it, held no longer than the first, and a call handed
+   * any pointer is never a tail call (`marksTailCall`), so no callee outlives
+   * the slot it names. An object, such as the `Map` that `set` answers, is
+   * reclaimed with the frame's arena instead.
+   */
+  answeredOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
+    const callee = found.callee
+    if (callee === null || this.listing || this.carriesPayload || isSpawnEntry(callee)) {
+      return null
+    }
+    const g = this.facts.get(callee.name)
+    if (g === null) {
+      return null
+    }
+    const pointer = g.pointerParamAt(found.index)
+    if (pointer === null || !pointer.outlives || pointer.keptPast) {
+      return null
+    }
+    const call = callHolding(this.unit, expr, callee)
+    if (call === null) {
+      return null
+    }
+    const target = this.assignedLocal(call)
+    const path = this.assignedPath
+    this.assignedPath = []
+    const result = target === null ? this.valueOutcome(call, visiting) : this.localOutcome(target, visiting)
+    this.assignedPath = path
+    if (result.escapes) {
+      return null
+    }
+    const fixed = target === null && result.flow === FLOW_LOCAL && result.stable
+    return fixed && takesArray(this.table, callee, found.index)
+      ? result
+      : new Outcome(result.flow, false, false)
   }
 
   /**
@@ -1136,7 +1217,7 @@ class EscapeAnalysis {
    * does, but it does not `escape`. Without this a function that
    * builds its answer from parts (`std/json.ts`'s `jsonUnescape`) lets an
    * allocation out, and every loop that calls it loses its per-pass release
-   * (`LOOP_CALLEE_STORES`).
+   * (`ScopeBar.LoopCalleeStores`).
    *
    * The narrowness is the proof, and `isJoinedParts` (attributes.ts) holds
    * it: any other use of `parts` — `parts[i]`, a `for...of`, passing it,
@@ -1182,7 +1263,7 @@ class EscapeAnalysis {
    * (`isListingCall`). Without this a function that fills and returns an
    * array of fresh strings (`std/json.ts`'s `jsonFields`) lets an allocation
    * out, and every loop that calls it loses its per-pass release
-   * (`LOOP_CALLEE_STORES`).
+   * (`ScopeBar.LoopCalleeStores`).
    *
    * As with `pushedIntoJoinedParts`, the narrowness is the proof: an alias,
    * a field or another array holding `xs`, an argument, an element read that
@@ -1203,12 +1284,10 @@ class EscapeAnalysis {
       return null
     }
     let receiver: Node | null = null
-    // An assignment's value is its right-hand side, so `h.f = (xs[0] = v)`
-    // stores `v` twice: only a store standing as its own statement is carried.
     // A push answers the new length, a number, wherever it stands.
     if (parent.kind === NodeKind.Binary && parent.text === "=" && parent.children[1] === node) {
       const target = unwrapParens(parent.children[0])
-      if (target.kind === NodeKind.Index && this.standsAlone(parent)) {
+      if (target.kind === NodeKind.Index) {
         receiver = target.children[0]
       }
     } else if (parent.kind === NodeKind.List) {
@@ -1235,8 +1314,10 @@ class EscapeAnalysis {
         return null
       }
     }
+    // What is recorded below cannot be taken back, so an outcome that rests on
+    // a local still being decided, which is not memoised, is not one to record.
     const outcome = this.localOutcome(v, visiting)
-    if (outcome.escapes || outcome.flow === FLOW_LEAKS) {
+    if (this.memoised(v) === null || outcome.escapes || outcome.flow === FLOW_LEAKS) {
       return null
     }
     if (outcome.flow === FLOW_RETURNED) {
@@ -1405,17 +1486,6 @@ class EscapeAnalysis {
     return true
   }
 
-  /** `node` is a statement's whole expression, so its value is dropped. */
-  standsAlone(node: Node): boolean {
-    let at = node
-    let parent = this.unit.parents.parentOf(at)
-    while (parent !== null && parent.kind === NodeKind.Paren) {
-      at = parent
-      parent = this.unit.parents.parentOf(at)
-    }
-    return parent !== null && parent.kind === NodeKind.ExprStmt
-  }
-
   /** `ref` is `xs[i] = v`, `xs.push(v)`, `xs.length`, a tested `xs[i]`, or `return xs`, and nothing else. */
   isCarrierUse(ref: Node): boolean {
     const program = this.unit.program
@@ -1462,8 +1532,9 @@ class EscapeAnalysis {
    * In a listing (`this.listing`), `expr` is an array whose elements may be
    * new, and the use in front of it could hand one on where the walk does not
    * follow: an argument (the callee may keep or return an element it reads),
-   * `pop`, or anything else but `.length`, `join`, `indexOf` and `push`. An
-   * element read, a `for...of`, a local and a `return` are followed already.
+   * `pop`, or anything else but `.length`, `join`, `indexOf`, `includes` and
+   * `push`. An element read, a `for...of`, a local and a `return` are followed
+   * already.
    */
   handsOutElements(expr: Node): boolean {
     const program = this.unit.program
@@ -1483,7 +1554,7 @@ class EscapeAnalysis {
     const above = this.unit.parents.parentOf(access)
     if (above !== null && above.kind === NodeKind.Call && above.children[0] === access) {
       const method = arrayMethodName(program, this.table, above)
-      return method !== "join" && method !== "indexOf" && method !== "push"
+      return method !== "join" && method !== "indexOf" && method !== "includes" && method !== "push"
     }
     return access.text !== "length"
   }
@@ -1533,16 +1604,20 @@ class EscapeAnalysis {
     if (captures === null) {
       return new Outcome(FLOW_LEAKS, false, true)
     }
-    for (const seen of visiting) {
-      if (seen === v) {
-        // `const y = x; const x2 = y` chains are acyclic, but `escapes` also
-        // follows `y = x`, and two locals assigned to each other do cycle. The
-        // re-entry is therefore pessimistic about escaping and optimistic about
-        // the flow, which is what the existing decisions were computed with.
-        return new Outcome(FLOW_LOCAL, true, true)
+    const depth = toI32(visiting.length)
+    for (let i = 0; i < visiting.length; i++) {
+      if (visiting[i] === v) {
+        // `x = f(x)` comes back here. The re-entry adds nothing: the walk that
+        // entered `v` joins every use of it, so the local the walk began with
+        // has them all. A cycle of plain assignments is `useOutcome`'s to refuse.
+        this.reliedOn = Math.min(this.reliedOn, i)
+        return new Outcome(FLOW_LOCAL, true, false)
       }
     }
     visiting.push(v)
+    this.assignedPath.push(v)
+    const outer = this.reliedOn
+    this.reliedOn = depth
     let flow = captures.flow
     let stable = captures.stable
     let settled = captures.settled
@@ -1568,8 +1643,14 @@ class EscapeAnalysis {
     }
     const outcome = new Outcome(flow, stable, escapes)
     outcome.settled = settled
-    this.outcomeLocals.push(v)
-    this.outcomeValues.push(outcome)
+    // One that came back to a local entered before `v` lacks that local's uses,
+    // so it holds inside this walk and is not remembered.
+    if (this.reliedOn >= depth) {
+      this.outcomeLocals.push(v)
+      this.outcomeValues.push(outcome)
+    }
+    this.reliedOn = Math.min(outer, this.reliedOn)
+    this.assignedPath.pop()
     return outcome
   }
 
@@ -1719,6 +1800,46 @@ class EscapeAnalysis {
     return false
   }
 
+  /**
+   * `site` is the initializer of a local whose every use reads a scalar through
+   * it (`e.type`, `e.key.code`, `e.buf.value[0]`), so nothing keeps the address
+   * of the member a C tagged union's read copied. Any other use of the local or
+   * of the member answers false.
+   */
+  readsOnlyScalars(site: Node): boolean {
+    const holder = this.unit.parents.parentOf(site)
+    if (holder === null || holder.kind !== NodeKind.VarDecl) {
+      return false
+    }
+    const local = this.unit.program.nodeLocals[holder.id]
+    if (local === null || this.isCaptured(local)) {
+      return false
+    }
+    for (const ref of this.refsOf(local)) {
+      let node = ref
+      let parent = this.unit.parents.parentOf(node)
+      while (
+        parent !== null &&
+        (parent.kind === NodeKind.Member || parent.kind === NodeKind.Index) &&
+        parent.children[0] === node
+      ) {
+        node = parent
+        parent = this.unit.parents.parentOf(node)
+      }
+      // The target of an assignment to the local has no type of its own.
+      const read = this.unit.program.nodeTypes[node.id]
+      if (read < 0) {
+        return false
+      }
+      const type = this.table.stripNull(read)
+      const enumerated = this.table.isEnum(type) || this.table.isEnumMemberType(type)
+      if (!enumerated && !isNumeric(type) && type !== T_CPTR) {
+        return false
+      }
+    }
+    return true
+  }
+
   decide(): void {
     for (const site of this.sites) {
       const fresh: Local[] = []
@@ -1774,6 +1895,18 @@ class EscapeAnalysis {
           flow = FLOW_LEAKS
           escapes = true
         }
+      }
+      // A read of a C tagged union allocates the member as well as the object
+      // that points at it, and the walk follows only the object: a member read
+      // out of it (`return event.data.scalar`) is not seen to leave.
+      const union = taggedMember(this.unit.program, this.table, site.node)
+      if (
+        union !== null &&
+        union.tagged.some((member) => member.nested !== null) &&
+        !this.readsOnlyScalars(site.node)
+      ) {
+        flow = FLOW_LEAKS
+        escapes = true
       }
       if (escapes) {
         this.result.noteEscape(site.node)
@@ -1879,7 +2012,8 @@ class EscapeAnalysis {
       // An array this function allocated and only keeps or returns takes its
       // growth with it; anyone else's array leaves it reachable by the caller.
       let escapes = true
-      if (v !== null && v.storage === STORAGE_LOCAL && this.ownsSite(v)) {
+      const asked: Local[] = []
+      if (v !== null && this.ownsArray(v, asked)) {
         const visiting: Local[] = []
         const outcome = this.localOutcome(v, visiting)
         owned = outcome.flow === FLOW_LOCAL
@@ -1911,23 +2045,138 @@ class EscapeAnalysis {
     return false
   }
 
-  /** `v` was initialised by an allocation site of this function, directly or through an alias. */
-  ownsSite(v: Local): boolean {
-    const decl = this.declarationOf(v)
-    if (decl === null || decl.children[2].kind === NodeKind.Empty) {
+  /**
+   * Whether every array `v` can name is one this function allocated: what
+   * initialised it and, for a `let`, everything assigned to it since. False
+   * whenever that cannot be told, which takes the array for the caller's.
+   *
+   * `visiting` holds the locals being asked about: `a = b; b = a` comes back
+   * to one, and the way back brings no array the rest of the walk has not seen.
+   *
+   * The checker refuses an arrow that assigns a captured `let`. Should it
+   * accept one, `refsOf` might miss the assignment, so a captured `let` is
+   * taken for the caller's.
+   */
+  ownsArray(v: Local, visiting: Local[]): boolean {
+    if (v.storage !== STORAGE_LOCAL) {
       return false
     }
-    const init = unwrapParens(decl.children[2])
+    if (holdsLocal(visiting, v)) {
+      return true
+    }
+    const decl = this.declarationOf(v)
+    if (decl === null || (v.mutable && this.isCaptured(v))) {
+      return false
+    }
+    visiting.push(v)
+    if (!this.ownsValue(decl.children[2], visiting)) {
+      return false
+    }
+    if (!v.mutable) {
+      return true
+    }
+    for (const ref of this.refsOf(v)) {
+      const parent = this.unit.parents.parentOf(ref)
+      if (
+        parent !== null &&
+        isAssignmentTarget(parent, ref) &&
+        !this.ownsValue(parent.children[1], visiting)
+      ) {
+        return false
+      }
+    }
+    return true
+  }
+
+  /** `ownsArray` for the value of `expr`. */
+  ownsValue(expr: Node, visiting: Local[]): boolean {
+    const program = this.unit.program
+    const e = unwrapParens(expr)
+    if (e.kind === NodeKind.Ident) {
+      const local = program.nodeLocals[e.id]
+      return local !== null && this.ownsArray(local, visiting)
+    }
+    const callee: FunctionSig | null = e.kind === NodeKind.Call ? program.nodeCallees[e.id] : null
+    if (callee !== null) {
+      return this.answersOwn(e, callee, visiting)
+    }
     for (const site of this.sites) {
-      if (site.node === init) {
+      if (site.node === e) {
         return true
       }
     }
-    if (init.kind !== NodeKind.Ident) {
+    return false
+  }
+
+  /**
+   * Whether the array `call` answers is this function's: one `callee`
+   * allocated, or one of its arguments that is this function's already. An
+   * answer that may be older than the call (`answersOlder`) is judged by the
+   * older memory the callee can reach. A root (`Options.holdsRoots`), a capture
+   * and `process.argv` are reached without being handed over. Of what it is
+   * handed, a helper may answer its argument, or a field of it, or store the
+   * array it answers there, which a parameter that does not outlive the call
+   * does not rule out.
+   *
+   * An `import function` answers no array the checker accepts, so
+   * `callee.foreign()` only makes sure that one which did would be kept.
+   */
+  answersOwn(call: Node, callee: FunctionSig, visiting: Local[]): boolean {
+    const g = this.facts.get(callee.name)
+    // `m.get(k)` is recorded as a call of `probe`, whose number says nothing of
+    // the array the map holds.
+    if (g === null || callee.foreign() || !this.table.isArray(this.table.stripNull(callee.returnType))) {
       return false
     }
-    const alias = this.unit.program.nodeLocals[init.id]
-    return alias !== null && alias.storage === STORAGE_LOCAL && alias !== v && this.ownsSite(alias)
+    // A callee that also keeps such an array, in a field or a root, is not ruled
+    // out here: it leaks what it allocates, and the round after this one gives
+    // no scope to a caller of a function that does.
+    if (!g.answersOlder) {
+      return true
+    }
+    if (this.opts.holdsRoots || g.handsArgv || !capturesNoMemory(this.table, callee)) {
+      return false
+    }
+    let at = 0
+    // An array's method that is written in Nish, as `sort` is, was checked as a
+    // call of a plain function whose first argument is the array.
+    if (callee.owner !== null) {
+      const receiver = methodReceiver(call)
+      if (receiver === null || !this.handsNothingOlder(receiver, g, at, visiting)) {
+        return false
+      }
+      at = 1
+    }
+    for (const arg of call.children[1].children) {
+      if (!this.handsNothingOlder(arg, g, at, visiting)) {
+        return false
+      }
+      at = at + 1
+    }
+    return true
+  }
+
+  /** A callee handed `arg` as its parameter `at` can neither answer older memory through it nor keep its answer in it. */
+  handsNothingOlder(arg: Node, g: FunctionFacts, at: i32, visiting: Local[]): boolean {
+    const program = this.unit.program
+    const e = unwrapParens(arg)
+    const type = program.nodeTypes[e.id]
+    if (e.kind === NodeKind.Null || holdsNoMemory(this.table, type)) {
+      return true
+    }
+    // A function answers what it captured, so one is harmless only when it is
+    // written here and captures plain values.
+    const named = program.nodeFnRefs[e.id]
+    const lifted = named === null && e.kind === NodeKind.Arrow ? program.nodeCallees[e.id] : named
+    if (lifted !== null) {
+      return capturesNoMemory(this.table, lifted)
+    }
+    const array = this.table.stripNull(type)
+    return (
+      this.table.isArray(array) &&
+      holdsNoMemory(this.table, this.table.refOf(array)) &&
+      (!outlivesCall(g, at) || this.ownsValue(e, visiting))
+    )
   }
 
   declarationOf(v: Local): Node | null {
@@ -2063,6 +2312,27 @@ export const isScalarArgument = (table: TypeTable, type: i32): boolean =>
   isNumeric(type) || type === T_BOOL || table.enumBase(type) >= 0 || table.isHostHandle(type)
 
 /**
+ * Whether a value of `type` holds no memory: a number, a ranged integer, a
+ * `boolean`, an enum or a string, or any of them through `| null` or the
+ * `| undefined` a `get` answers. A type the checker did not record may hold
+ * anything.
+ */
+export const holdsNoMemory = (table: TypeTable, type: i32): boolean => {
+  if (type < 0) {
+    return false
+  }
+  let t = table.stripNull(type)
+  if (table.isMaybe(t)) {
+    t = table.stripNull(table.refOf(t))
+  }
+  return t === T_STRING || table.isRanged(t) || isScalarArgument(table, t)
+}
+
+/** Whether everything `sig` captured holds no memory, so that calling it hands nothing over. */
+const capturesNoMemory = (table: TypeTable, sig: FunctionSig): boolean =>
+  sig.captures.every((v: Local): boolean => holdsNoMemory(table, v.type))
+
+/**
  * Whether nothing that existed before a call to `sig` can be made to hold a
  * pointer while it runs: every parameter, `this` included, is a scalar, a
  * string, or an object whose every field is a number, a boolean or an enum.
@@ -2075,10 +2345,10 @@ export const isScalarArgument = (table: TypeTable, type: i32): boolean =>
  *    one mutable global is module storage, whose elements are pointer-free
  *    unless it is root storage (WP55), and a program that declares any is
  *    never asked this (`Options.holdsRoots`);
- *    every other module constant is a scalar or a string, a class has no
- *    `static` member, and `process.argv` refuses every store and `push`
- *    (`reject_argv_assign`, `reject_argv_push`). A callee can
- *    reach no more than it is handed, and what it is handed is either one of
+ *    every other module constant is a scalar or a string, and a class has no
+ *    `static` member. `process.argv` is reached without being handed over
+ *    too, so the reader of `contained` asks `FunctionFacts.handsArgv`. A
+ *    callee can reach no more than it is handed, and that is either one of
  *    these parameters, something reached through them, or memory allocated
  *    during the call. C holds none of them past a call either: the only
  *    pointers this compiler allocated that cross the C boundary are a
@@ -2120,7 +2390,7 @@ const holdsNoPointerSlot = (program: CheckedProgram, table: TypeTable, type: i32
   if (!table.isStruct(inner)) {
     return false
   }
-  const info = program.struct(table.nameOf(inner))
+  const info = program.structByType(inner)
   if (info === null) {
     return false
   }
@@ -2238,11 +2508,11 @@ export const analyzeEscapes = (
 //    being scoped) of a type that can hold a pointer stores a value `isOld`
 //    proves predates the pass: a literal, `this`, an outer local, a field or
 //    element read, the `const` variable of a nested `for...of` over an old
-//    array, a call to a function that allocates nothing, or a choice between
-//    two of those. `s = s + x` is refused, and so is every `+=` on a
-//    pointer type. A `push` grows an array's data block in the arena, so it is
-//    allowed only onto a `const` the pass itself initialised with a fresh
-//    array.
+//    array, a call to a function that allocates nothing and is handed nothing
+//    new that it may answer, or a choice between two of those. `s = s + x` is
+//    refused, and so is every `+=` on a pointer type. A `push` grows an
+//    array's data block in the arena, so it is allowed only onto a `const` the
+//    pass itself initialised with a fresh array.
 //  - **Return.** A `return` in the body that answers a pointer answers one
 //    `isOld` proves, because the release runs before the `ret`. A scalar is
 //    computed first and returned after the release; `orReturn` builds a
@@ -2272,31 +2542,34 @@ export const holdsLocal = (list: Local[], local: Local): boolean => {
   return false
 }
 
-/** Why a loop's passes are not scoped, for the arena-loop diagnostic. */
-const LOOP_NOTHING: i32 = 0
-/** An allocation of the pass is stored into memory (`at`). */
-const LOOP_STORED: i32 = 1
-/** A callee stores an allocation into memory (`name`). */
-const LOOP_CALLEE_STORES: i32 = 2
-/** The pass keeps an allocation in a local declared outside the loop (`at`, `name`). */
-const LOOP_OUTER_LOCAL: i32 = 3
-/** The pass grows an array older than itself (`at`, `name`). */
-const LOOP_OUTER_PUSH: i32 = 4
-/** The pass returns an allocation (`at`). */
-const LOOP_RETURN: i32 = 5
-/** The function takes an `Arena.mark` of its own. */
-const LOOP_CONTROL: i32 = 6
-/** A callee has no facts to read (`name`). */
-const LOOP_UNSEEN: i32 = 7
-/** A `using a = arena()` block stores what it allocated into a field (`at`). Blocks only, as is the one below. */
-const BLOCK_FIELD: i32 = 8
-/** A `using a = arena()` block stores what it allocated into an array element (`at`). */
-const BLOCK_ELEMENT: i32 = 9
-/**
- * A `using a = arena()` block files a task on a scope declared outside it, or a
- * pass hands one what it allocated (`at`, `name`).
- */
-const BLOCK_SPAWN: i32 = 10
+/** Why a loop's passes, or a `using a = arena()` block, are not scoped, for the arena-loop diagnostic. */
+export enum ScopeBar {
+  /** Nothing refused the scope. */
+  Nothing = 0,
+  /** An allocation of the pass is stored into memory (`at`). */
+  LoopStored = 1,
+  /** A callee stores an allocation into memory (`name`). */
+  LoopCalleeStores = 2,
+  /** The pass keeps an allocation in a local declared outside the loop (`at`, `name`). */
+  LoopOuterLocal = 3,
+  /** The pass grows an array older than itself (`at`, `name`). */
+  LoopOuterPush = 4,
+  /** The pass returns an allocation (`at`). */
+  LoopReturn = 5,
+  /** The function takes an `Arena.mark` of its own. */
+  LoopControl = 6,
+  /** A callee has no facts to read (`name`). */
+  LoopUnseen = 7,
+  /** A `using a = arena()` block stores what it allocated into a field (`at`). Blocks only, as is the one below. */
+  BlockField = 8,
+  /** A `using a = arena()` block stores what it allocated into an array element (`at`). */
+  BlockElement = 9,
+  /**
+   * A `using a = arena()` block files a task on a scope declared outside it, or a
+   * pass hands one what it allocated (`at`, `name`).
+   */
+  BlockSpawn = 10,
+}
 
 /** The walk over one loop body that decides its `LoopScope`. */
 class PassWalk {
@@ -2306,13 +2579,18 @@ class PassWalk {
   scope: LoopScope
   /** The locals the body declares, nested loops' included: a fresh binding every pass. */
   locals: Local[]
-  /** The `const` variables of the `for...of` loops nested in the body, and the arrays they walk. */
+  /**
+   * The `const` variables of the `for...of` loops nested in the body, and the
+   * arrays they walk; then each `const` bound to a `find`, and that call.
+   */
   elementLocals: Local[]
   elementSources: Node[]
   /** The body's own locals it binds to a `readdirSync` listing, whose elements are as new as it (CG-5). */
   listingLocals: Local[]
   /** The pass bumps the arena, itself or through a callee that leaves memory behind. */
   allocates: boolean
+  /** WP56: the pass calls a function that makes builders. */
+  makesBuilders: boolean
   /**
    * The walk is over a `using a = arena()` block rather than a loop's pass
    * (`decideArenaBlock`): the release is the program's, so arena control and
@@ -2338,6 +2616,7 @@ class PassWalk {
     this.elementLocals = []
     this.elementSources = []
     this.allocates = false
+    this.makesBuilders = false
     this.listingLocals = []
     this.block = false
     this.returnsByValue = false
@@ -2370,8 +2649,8 @@ class PassWalk {
   }
 
   /** Record the first reason, in the order the body is read. */
-  refuse(why: i32, at: Node | null, name: string): void {
-    if (this.scope.why === LOOP_NOTHING) {
+  refuse(why: ScopeBar, at: Node | null, name: string): void {
+    if (this.scope.why === ScopeBar.Nothing) {
       this.scope.why = why
       this.scope.at = at
       this.scope.name = name
@@ -2393,7 +2672,7 @@ class PassWalk {
     while (i < f.carriedStores.length) {
       const store = f.carriedStores[i]
       if (store.start >= start && store.end <= end && !this.declaredInPass(f.carriers[i])) {
-        this.refuse(LOOP_STORED, store, "")
+        this.refuse(ScopeBar.LoopStored, store, "")
       }
       i = i + 1
     }
@@ -2429,7 +2708,10 @@ class PassWalk {
       return false
     }
     if (e.kind === NodeKind.Member) {
-      return !this.isPassListing(e)
+      if (taggedMember(program, this.table, e) !== null) {
+        return false
+      }
+      return this.holdsLayout(e) ? this.isOld(e.children[0]) : !this.isPassListing(e)
     }
     if (e.kind === NodeKind.Index) {
       // An element of a listing's element (`rows[i][j]`) is as new as the listing.
@@ -2449,14 +2731,69 @@ class PassWalk {
       if (!coalescesMaybe(program, this.table, e)) {
         return this.isOld(e.children[0]) && this.isOld(e.children[1])
       }
-      return this.isOld(e.children[1])
+      return this.isOldMaybe(e.children[0]) && this.isOld(e.children[1])
     }
     // A call that answers a `Result` in a register (WP17) is boxed by this
     // function, in the pass, however little its callee allocates (#899).
     if (e.kind === NodeKind.Call && !this.answersInRegister(e)) {
       const callee = program.nodeCallees[e.id]
       const g: FunctionFacts | null = callee === null ? null : this.facts.get(callee.name)
-      return g !== null && !g.allocates
+      return callee !== null && g !== null && !g.allocates && !this.answersNewArgument(e, callee, g)
+    }
+    return false
+  }
+
+  /**
+   * `member` is a `declare class` an ordinary object holds. A read of a C
+   * tagged union makes both at once, so the held one is as old as its holder.
+   */
+  holdsLayout(member: Node): boolean {
+    const program = this.unit.program
+    const held = program.nodeTypes[member.id]
+    const info: StructInfo | null = held < 0 ? null : program.structByType(this.table.stripNull(held))
+    return info !== null && info.layout
+  }
+
+  /**
+   * The value a maybe holds is older than the pass. A `get` reads it out of
+   * the map. A `find` (WP105) reads it out of an array the pass may have built,
+   * so it is as old as that call's answer (`isOld`).
+   */
+  isOldMaybe(maybe: Node): boolean {
+    const e = unwrapParens(maybe)
+    if (isFindCall(e)) {
+      return this.isOld(e)
+    }
+    const local: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
+    let i = 0
+    while (local !== null && i < this.elementLocals.length) {
+      const source = unwrapParens(this.elementSources[i])
+      if (this.elementLocals[i] === local && isFindCall(source)) {
+        return this.isOld(source)
+      }
+      i = i + 1
+    }
+    return true
+  }
+
+  /**
+   * `call` may answer an argument or a receiver the pass allocated: `callee`
+   * lets that parameter outlive the call, which one it returns does.
+   */
+  answersNewArgument(call: Node, callee: FunctionSig, g: FunctionFacts): boolean {
+    const method = callee.owner !== null
+    if (method) {
+      const receiver = methodReceiver(call)
+      if (receiver === null || (outlivesCall(g, 0) && !this.isOld(receiver))) {
+        return true
+      }
+    }
+    let at = method ? 1 : 0
+    for (const arg of call.children[1].children) {
+      if (outlivesCall(g, at) && !this.isOld(arg)) {
+        return true
+      }
+      at = at + 1
     }
     return false
   }
@@ -2472,14 +2809,17 @@ class PassWalk {
   visitCallee(callee: FunctionSig, node: Node): void {
     const g = this.facts.get(callee.name)
     if (g === null) {
-      this.refuse(LOOP_UNSEEN, node, callee.sourceName)
+      this.refuse(ScopeBar.LoopUnseen, node, callee.sourceName)
       return
     }
     if (g.allocEscapes) {
-      this.refuse(LOOP_CALLEE_STORES, node, callee.sourceName)
+      this.refuse(ScopeBar.LoopCalleeStores, node, callee.sourceName)
     }
     if (g.netAllocates) {
       this.allocates = true
+    }
+    if (g.makesBuilders) {
+      this.makesBuilders = true
     }
     // A task runs, and its answer is stored, when its scope joins: after this
     // block has released, for a scope the block did not declare. A pass may
@@ -2500,7 +2840,7 @@ class PassWalk {
           i = i + 1
         }
         if (handsNew) {
-          this.refuse(BLOCK_SPAWN, node, receiver.kind === NodeKind.Ident ? receiver.text : "")
+          this.refuse(ScopeBar.BlockSpawn, node, receiver.kind === NodeKind.Ident ? receiver.text : "")
         }
       }
     }
@@ -2517,7 +2857,7 @@ class PassWalk {
     if (local !== null && !local.mutable && this.declaredInPass(local) && this.freshArray(local)) {
       return
     }
-    this.refuse(LOOP_OUTER_PUSH, call, receiver.kind === NodeKind.Ident ? receiver.text : "")
+    this.refuse(ScopeBar.LoopOuterPush, call, receiver.kind === NodeKind.Ident ? receiver.text : "")
   }
 
   /** The body declares `local` with a fresh array: a literal or `new Array`. */
@@ -2557,6 +2897,10 @@ class PassWalk {
         if (this.isPassListing(node.children[2])) {
           this.listingLocals.push(local)
         }
+        if (isFindCall(unwrapParens(node.children[2]))) {
+          this.elementLocals.push(local)
+          this.elementSources.push(node.children[2])
+        }
       }
     } else if (node.kind === NodeKind.ForOf) {
       const variable = program.nodeLocals[node.children[0].children[0].children[0].id]
@@ -2581,7 +2925,7 @@ class PassWalk {
         // payloads are numbers; a pass's release does not wait for anything.
         if (!this.block || !this.returnsByValue) {
           this.scope.handsBack = true
-          this.refuse(LOOP_RETURN, node, "")
+          this.refuse(ScopeBar.LoopReturn, node, "")
         }
       }
     } else if (node.kind === NodeKind.New) {
@@ -2592,8 +2936,10 @@ class PassWalk {
         // The initializers' allocation is stored into the object, which a
         // field read (`isOld`) hands out of the pass unseen.
         this.allocates = true
-        this.refuse(LOOP_STORED, node, "")
+        this.refuse(ScopeBar.LoopStored, node, "")
       }
+    } else if (readsTagged(this.unit, this.table, node)) {
+      this.allocates = true
     } else if (node.kind === NodeKind.Binary && isAssignmentOperator(node.text)) {
       const target = unwrapParens(node.children[0])
       const local: Local | null = target.kind === NodeKind.Ident ? program.nodeLocals[target.id] : null
@@ -2603,7 +2949,7 @@ class PassWalk {
         !isScalarArgument(this.table, local.type) &&
         (node.text !== "=" || !this.isOld(node.children[1]))
       ) {
-        this.refuse(LOOP_OUTER_LOCAL, node, local.name)
+        this.refuse(ScopeBar.LoopOuterLocal, node, local.name)
       }
       if (local !== null && this.declaredInPass(local) && this.isPassListing(node.children[1])) {
         this.listingLocals.push(local)
@@ -2614,7 +2960,7 @@ class PassWalk {
           !(type >= 0 && isScalarArgument(this.table, type)) &&
           (node.text !== "=" || !this.isOld(node.children[1]))
         ) {
-          this.refuse(target.kind === NodeKind.Member ? BLOCK_FIELD : BLOCK_ELEMENT, node, "")
+          this.refuse(target.kind === NodeKind.Member ? ScopeBar.BlockField : ScopeBar.BlockElement, node, "")
         }
       }
     } else if (node.kind === NodeKind.Return) {
@@ -2627,7 +2973,7 @@ class PassWalk {
       const handsNothing = this.returnsByValue || (this.block && program.nodeTypes[value.id] === T_VOID)
       if (value.kind !== NodeKind.Empty && !handsNothing && !this.isOld(value)) {
         this.scope.handsBack = true
-        this.refuse(LOOP_RETURN, node, "")
+        this.refuse(ScopeBar.LoopReturn, node, "")
       }
     }
     for (const child of node.children) {
@@ -2729,13 +3075,13 @@ const decidePass = (
   const walk = new PassWalk(unit, table, facts, scope)
   walk.returnsByValue = returnsByValue
   if (f.managesArena) {
-    walk.refuse(LOOP_CONTROL, null, "")
+    walk.refuse(ScopeBar.LoopControl, null, "")
     return
   }
   const body = scope.body
   for (const node of f.escapingNodes) {
     if (within(body, node)) {
-      walk.refuse(LOOP_STORED, node, "")
+      walk.refuse(ScopeBar.LoopStored, node, "")
     }
   }
   for (const node of f.arenaNodes) {
@@ -2746,7 +3092,8 @@ const decidePass = (
   walk.visit(body)
   walk.refuseCarriedStores(f, body.start, body.end)
   scope.allocates = walk.allocates
-  scope.scoped = scope.why === LOOP_NOTHING && walk.allocates
+  scope.makesBuilders = walk.makesBuilders
+  scope.scoped = scope.why === ScopeBar.Nothing && walk.allocates
 }
 
 /**
@@ -2754,7 +3101,7 @@ const decidePass = (
  * allocation of the function's own inside it, or a call inside it to a
  * function that leaves memory behind, whatever the call answers. What
  * `--explain-memory` asks of a pass the scope decision refused before its
- * walk (`LOOP_CONTROL`, `--no-elision`) or never reached, and of a loop's
+ * walk (`ScopeBar.LoopControl`, `--no-elision`) or never reached, and of a loop's
  * condition and update.
  */
 const passCallsAllocate = (
@@ -2792,7 +3139,7 @@ const noCtorInitializerAllocates = (program: CheckedProgram, table: TypeTable, n
   if (node.kind !== NodeKind.New || type < 0 || !table.isStruct(type)) {
     return false
   }
-  const info = program.struct(table.nameOf(type))
+  const info = program.structByType(type)
   return info !== null && info.ctor === null && info.allocatingInitializer() !== null
 }
 
@@ -2805,6 +3152,30 @@ const calleeAt = (program: CheckedProgram, table: TypeTable, node: Node): Functi
     return constructorOf(program, table, intrinsicType(program, node))
   }
   return null
+}
+
+/**
+ * WP56: whether a call or `new` under `node` makes builders, which is when the
+ * scope around it brackets the builder stack beside the arena. A callee with no
+ * facts makes none: `builder()` is reached only through Nish code.
+ */
+export const makesBuildersIn = (
+  program: CheckedProgram,
+  table: TypeTable,
+  facts: FactsTable,
+  node: Node
+): boolean => {
+  if (node.kind === NodeKind.Arrow) {
+    return false
+  }
+  const callee = calleeAt(program, table, node)
+  if (callee !== null) {
+    const g = facts.get(callee.name)
+    if (g !== null && g.makesBuilders) {
+      return true
+    }
+  }
+  return node.children.some((child) => makesBuildersIn(program, table, facts, child))
 }
 
 /** A call or `new` under `node` that leaves memory behind. An arrow's body is another function's. */
@@ -2890,7 +3261,7 @@ export const isArenaUsing = (program: CheckedProgram, stmt: Node): boolean => {
  * Decide the block that `using` (statement `from` of `block`) opens: the
  * walk the per-pass rule makes, over the statements from the declaration to
  * the block's end. The record is a `LoopScope` whose `why`, `at` and `name`
- * are the first refusal met, `LOOP_NOTHING` when the block passes.
+ * are the first refusal met, `ScopeBar.Nothing` when the block passes.
  */
 const decideArenaBlock = (
   unit: AnalysisUnit,
@@ -2933,11 +3304,42 @@ const decideArenaBlock = (
   const start = block.children[from].start
   for (const node of f.escapingNodes) {
     if (node.start >= start && node.end <= block.end && !initialisesUsing(unit, node)) {
-      walk.refuse(LOOP_STORED, node, "")
+      walk.refuse(ScopeBar.LoopStored, node, "")
     }
   }
   walk.refuseCarriedStores(f, start, block.end)
+  const stored = storedArgument(walk, f, scope)
+  if (stored !== null) {
+    scope.why = ScopeBar.LoopStored
+    scope.at = stored
+    scope.name = ""
+  }
   return scope
+}
+
+/**
+ * The argument to name in place of the call that `scope`'s refusal is about,
+ * when that call allocates nothing itself and only answers what it was handed:
+ * `last = keep(\`item ${i}\`)` is refused for the string, not for `keep`.
+ */
+const storedArgument = (walk: PassWalk, f: FunctionFacts, scope: LoopScope): Node | null => {
+  const at = scope.at
+  if (at === null || (at.kind !== NodeKind.Binary && at.kind !== NodeKind.Return)) {
+    return null
+  }
+  const value = unwrapParens(at.kind === NodeKind.Return ? at.children[0] : at.children[1])
+  const callee: FunctionSig | null =
+    value.kind === NodeKind.Call ? walk.unit.program.nodeCallees[value.id] : null
+  const g: FunctionFacts | null = callee === null ? null : walk.facts.get(callee.name)
+  if (g === null || g.allocates || walk.answersInRegister(value)) {
+    return null
+  }
+  for (const node of f.escapingNodes) {
+    if (node !== value && within(value, node)) {
+      return node
+    }
+  }
+  return null
 }
 
 /**
@@ -2977,38 +3379,38 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
   const block = `the \`using arena()\` block at ${source.lineOf(using.start)}:${source.columnOf(using.start)}`
   const at = scope.at
   const why = scope.why
-  if (at === null || why === LOOP_NOTHING) {
+  if (at === null || why === ScopeBar.Nothing) {
     return ""
   }
   const value = at.kind === NodeKind.Binary ? sourceText(unit, at.children[1]) : sourceText(unit, at)
   const inside = `${value} may be allocated inside ${block}`
-  if (why === LOOP_OUTER_LOCAL) {
+  if (why === ScopeBar.LoopOuterLocal) {
     return (
       `${inside} and is assigned to \`${scope.name}\`, which is declared outside the block: the block releases ` +
       "what it allocated when it ends, and the local would outlive it pointing into freed memory"
     )
   }
-  if (why === BLOCK_FIELD) {
+  if (why === ScopeBar.BlockField) {
     return (
       `${inside} and is stored into a field of ${sourceText(unit, at.children[0].children[0])}: the block ` +
       "releases what it allocated when it ends, and nothing proves the object it is stored into ends with it " +
       "(allocate what must outlive the block before the block opens)"
     )
   }
-  if (why === BLOCK_ELEMENT) {
+  if (why === ScopeBar.BlockElement) {
     return (
       `${inside} and is stored into an element of ${sourceText(unit, at.children[0].children[0])}: the block ` +
       "releases what it allocated when it ends, and nothing proves the array it is stored into ends with it " +
       "(allocate what must outlive the block before the block opens)"
     )
   }
-  if (why === LOOP_STORED) {
+  if (why === ScopeBar.LoopStored) {
     return (
       `${inside} and is stored into memory — handed to a callee that keeps it, or held by an object or an array — ` +
       "where this analysis stops following it, so nothing proves it is gone when the block releases"
     )
   }
-  if (why === LOOP_OUTER_PUSH) {
+  if (why === ScopeBar.LoopOuterPush) {
     const array = scope.name.length > 0 ? `\`${scope.name}\`` : "an array"
     return (
       `${value} grows ${array} inside ${block}, and the array is older than the block: a \`push\` moves ` +
@@ -3016,7 +3418,7 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
       "binds to a fresh array)"
     )
   }
-  if (why === LOOP_RETURN) {
+  if (why === ScopeBar.LoopReturn) {
     const how = at.kind === NodeKind.Return ? "`return`" : "`orReturn()`"
     const handed = at.kind === NodeKind.Return ? sourceText(unit, at.children[0]) : value
     return (
@@ -3024,7 +3426,7 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
       "allocated before the function returns, so the caller would be handed freed memory"
     )
   }
-  if (why === LOOP_CALLEE_STORES) {
+  if (why === ScopeBar.LoopCalleeStores) {
     const stores =
       `\`${scope.name}\` is called inside ${block} and stores an allocation into memory, where this analysis stops ` +
       "following it: what it stores may be the block's and outlive the release"
@@ -3042,13 +3444,13 @@ const arenaBlockMessage = (unit: AnalysisUnit, scope: LoopScope, using: Node): s
     }
     return stores
   }
-  if (why === LOOP_UNSEEN) {
+  if (why === ScopeBar.LoopUnseen) {
     return (
       `\`${scope.name}\` is called inside ${block}, and this analysis cannot see what it does with memory, so ` +
       "nothing proves that what the block allocated is gone when it releases"
     )
   }
-  if (why === BLOCK_SPAWN) {
+  if (why === ScopeBar.BlockSpawn) {
     return (
       `${value} files a task on \`${scope.name}\` inside ${block}, and that scope is declared outside the block: ` +
       "the task runs, and its answer is stored, when the scope joins, after the block has released what it allocated"
@@ -3266,27 +3668,27 @@ const passReason = (unit: AnalysisUnit, loop: LoopScope): string => {
   const at = loop.at
   const line = at === null ? "" : `${unit.program.source.lineOf(at.start)}`
   const why = loop.why
-  if (why === LOOP_STORED) {
+  if (why === ScopeBar.LoopStored) {
     return `the allocation on line ${line} is stored into memory, where this analysis stops following it`
   }
-  if (why === LOOP_CALLEE_STORES) {
+  if (why === ScopeBar.LoopCalleeStores) {
     return `it calls \`${loop.name}\`, which stores an allocation into memory, where this analysis stops following it`
   }
-  if (why === LOOP_OUTER_LOCAL) {
+  if (why === ScopeBar.LoopOuterLocal) {
     return `line ${line} keeps what the pass allocated in \`${loop.name}\`, which is declared outside the loop`
   }
-  if (why === LOOP_OUTER_PUSH) {
+  if (why === ScopeBar.LoopOuterPush) {
     return loop.name.length > 0
       ? `line ${line} grows \`${loop.name}\`, an array older than the pass`
       : `line ${line} grows an array older than the pass`
   }
-  if (why === LOOP_RETURN) {
+  if (why === ScopeBar.LoopReturn) {
     return `line ${line} returns what the pass allocated`
   }
-  if (why === LOOP_UNSEEN) {
+  if (why === ScopeBar.LoopUnseen) {
     return `it calls \`${loop.name}\`, whose memory this analysis cannot see`
   }
-  if (why === BLOCK_SPAWN) {
+  if (why === ScopeBar.BlockSpawn) {
     return `line ${line} hands what the pass allocated to a task of \`${loop.name}\`, which runs when that scope joins, after the pass`
   }
   return ""
@@ -3898,7 +4300,7 @@ const keptReason = (
   if (facts.noElision) {
     return NO_ELISION_REASON
   }
-  // `Arena.mark` refuses a pass its scope, not the function (`LOOP_CONTROL`).
+  // `Arena.mark` refuses a pass its scope, not the function (`ScopeBar.LoopControl`).
   const reason = noScopeReason(unit, facts, f)
   if (reason.length > 0) {
     return reason
@@ -3981,7 +4383,7 @@ const explainLoops = (
     // scopes away, so a call into a function a scope had emptied allocates again.
     // A callee this analysis cannot see may allocate: the pass is listed
     // with that reason rather than counted as allocating nothing.
-    const unwalked = facts.noElision || scope.why === LOOP_CONTROL
+    const unwalked = facts.noElision || scope.why === ScopeBar.LoopControl
     const allocates =
       scope.allocates ||
       (!scope.scoped && callsUnseen(unit.program, table, facts, scope.body)) ||
@@ -4084,7 +4486,7 @@ export const loopKeptReason = (unit: AnalysisUnit, facts: FactsTable, scope: Loo
   if (facts.noElision) {
     return NO_ELISION_REASON
   }
-  if (scope.why === LOOP_CONTROL) {
+  if (scope.why === ScopeBar.LoopControl) {
     return `the function ${ARENA_MARK_REASON}`
   }
   const reason = passReason(unit, scope)

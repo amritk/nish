@@ -15,11 +15,11 @@
  *     };
  *
  * **The language gives a string `length`, `charCodeAt`, `substring`, `indexOf`,
- * `startsWith`, `endsWith` and `===` by content, and an array `join`.** It does
- * **not** give `split`, `trim`, `toLowerCase` or a regular expression (that is
- * `std/regex`), and that is a decision rather than a gap: each allocates, and
- * several need a locale or a character table this runtime has no room for
- * (`docs/wp7-runtime.md` keeps the runtime under a measured byte budget).
+ * `startsWith`, `endsWith`, `toUpperCase`, `toLowerCase` and `===` by content,
+ * and an array `join`.** It does **not** give `split`, `trim` or a regular
+ * expression (that is `std/regex`), and that is a decision rather than a gap:
+ * the runtime is kept under a measured byte budget (`docs/wp7-runtime.md`), so
+ * what a program can write is a module it imports.
  *
  * **So a program that reads a file and wants its lines writes the loop.** This
  * module is that loop, written once. Every offset here is a **byte** offset,
@@ -606,26 +606,30 @@ export const replaceAll = (text: string, needle: string, replacement: string): s
   if (needleLength === 0) {
     return text
   }
+  const length: i32 = toI32(text.length)
   const parts: string[] = []
-  let rest = text
-  while (true) {
-    const at: i32 = toI32(rest.indexOf(needle))
-    // `indexOf` never answers past `rest.length`, so the second half never
-    // holds; it is written because its negation is what proves `at` within
-    // `rest` for the `substring` below, as in `splitLines`.
-    if (at < 0 || at > toI32(rest.length)) {
-      parts.push(rest)
+  let start: i32 = 0
+  while (start >= 0) {
+    // Searched from `start`, as in `split`: `text` is never cut down, so a
+    // match copies only the piece before it.
+    const at: i32 = toI32(text.indexOf(needle, start))
+    if (at < 0) {
+      // Two pushes: a piece chosen by a conditional inside one would count as
+      // stored, and a caller's loop would keep every call's memory.
+      if (start >= 0 && start < length) {
+        parts.push(text.substring(start, length))
+      } else {
+        parts.push("")
+      }
       return parts.join(replacement)
     }
-    parts.push(rest.substring(0, at))
-    // A hit is a whole `needle` inside `rest`, so its end is never `-1`; the
-    // test is what keeps the cut inside `rest`.
-    const after: i32 = textSpanEnd(toI32(rest.length), at, needleLength)
-    if (after < 0 || after > toI32(rest.length)) {
-      return parts.join(replacement)
+    if (start >= 0 && start < length && at >= 0 && at < length) {
+      parts.push(text.substring(start, at))
     }
-    rest = rest.substring(after, toI32(rest.length))
+    // A hit is a whole `needle` ending by `length`: never the `-1` that ends the loop.
+    start = textSpanEnd(length, at, needleLength)
   }
+  return parts.join(replacement)
 }
 
 /**
@@ -764,13 +768,13 @@ const SURROGATE_END: i32 = 0xe000
  * UTF-16 units, as they are under Node.
  *
  * `é` is two bytes and one UTF-16 unit, so its length says which host is
- * running. It is written as an escape so that how this file is saved, `é` as
- * one code point or as `e` and a combining accent, cannot change the answer.
- * Natively the length of a literal is a load from a constant, and the
- * optimiser folds this call to `true` and drops the other walk in
- * `codePointLength`. The name is long for the reason `isTextBlankByte`'s is.
+ * running; the escape keeps a file saved with a combining accent from changing
+ * the answer. Natively the optimiser folds this call to `true` and drops the
+ * other host's walk. The name is long for the reason `isTextBlankByte`'s is.
+ *
+ * @returns `true` natively, where `text.length` counts bytes; `false` under Node.
  */
-const textUnitsAreBytes = (): boolean => toI32("\u00e9".length) === 2
+export const textUnitsAreBytes = (): boolean => toI32("\u00e9".length) === 2
 
 /**
  * The number of Unicode code points in `text`: what JSON Schema's
@@ -932,10 +936,10 @@ const shiftTextAsciiRange = (text: string, low: i32, high: i32, toUpper: boolean
  * `text` with its ASCII letters `a` to `z` made `A` to `Z`, and nothing else
  * changed: every other byte, a UTF-8 sequence's included, passes through.
  *
- * This is not JavaScript's `toUpperCase`, which knows Unicode's case table:
- * that gives `"SS"` for `"ß"` and `"É"` for `"é"`, where this gives `"ß"` and
- * `"é"`. That table is more than this runtime has room for, and the text this
- * is for, identifiers, keywords and protocol tokens, is ASCII. On ASCII text
+ * This is not the string method `toUpperCase`, which knows Unicode's case
+ * table: that gives `"SS"` for `"ß"` and `"É"` for `"é"`, where this gives `"ß"`
+ * and `"é"`. This links no table, and the text it is for, identifiers, keywords
+ * and protocol tokens, is ASCII; for any other text, call the method. On ASCII
  * the two agree, and this answers the same natively and under Node for any
  * text, since a byte or unit from 97 to 122 is always the letter itself, so
  * NL8001 (`--warn-portability`) has nothing to warn about, and does not.

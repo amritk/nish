@@ -68,7 +68,10 @@ export const isNishSpecifier = (specifier: string): boolean => specifier.startsW
  * panics with `ffi-null`; nothing checks the `NUL` or the size), so a call to any of them has
  * to be visible where it is written. `cErrno` (WP27 S5) checks nothing either:
  * it answers whatever the last foreign call left, which is only meaningful
- * where C documents that it sets errno. The eight are reached only through an import of this module
+ * where C documents that it sets errno. `readCBytes` and `writeCBytes` (WP99 S3)
+ * copy the count of bytes the caller gives out of and into C memory: nothing
+ * checks the pointer or that so many bytes are there, and a negative count is
+ * the one thing that panics. The ten are reached only through an import of this module
  * (`isUnsafeExport`, and `checkBuiltinFunction` for the global spelling).
  */
 export const unsafeModule = (): string => `${BUILTIN_SCHEME}unsafe`
@@ -82,7 +85,40 @@ export const isUnsafeExport = (name: string): boolean =>
   name === "wrappingMul" ||
   name === "readCString" ||
   name === "readStruct" ||
-  name === "cErrno"
+  name === "cErrno" ||
+  name === "readCBytes" ||
+  name === "writeCBytes"
+
+/**
+ * What a caller of a `nish:unsafe` memory function has to hold true, as the
+ * warning on its import says it (`Compilation.warnUnsafeImports`), or `""` for
+ * a name that cannot break memory: the wrapping functions are defined for
+ * every operand, and `cErrno` reads a number the runtime keeps.
+ *
+ * Every text opens with "nothing checks", which is part of the registry
+ * fragment NL9032 is matched by, so a new one opens with it too.
+ */
+export const unsafeMemoryHazard = (name: string): string => {
+  if (name === "uncheckedGet") {
+    return "nothing checks its index, so a wrong one reads memory the array does not own"
+  }
+  if (name === "uncheckedSet") {
+    return "nothing checks its index, so a wrong one writes memory the array does not own"
+  }
+  if (name === "readCString") {
+    return "nothing checks that its pointer is to text a `NUL` ends, so a wrong one reads memory the text does not own"
+  }
+  if (name === "readStruct") {
+    return "nothing checks that its pointer is to a whole struct, so a wrong one reads memory the struct does not own"
+  }
+  if (name === "readCBytes") {
+    return "nothing checks that its count of bytes is at its pointer, so a wrong one reads memory the buffer does not own"
+  }
+  if (name === "writeCBytes") {
+    return "nothing checks that its bytes fit at its pointer, so a wrong one writes memory the buffer does not own"
+  }
+  return ""
+}
 
 /**
  * `nish:panic`: `misuse(message)`, a panic its author meant, for a caller's
@@ -205,8 +241,9 @@ export const simdSuffix = (name: string, prefix: string): string => {
 
 /**
  * `nish:async` (WP49, docs/LANGUAGE.md, "Async functions"): `spawn`, which
- * starts an async call and keeps no answer, and `awaitAll`, which awaits
- * several at once. Neither is a function a value could reach: each takes
+ * starts an async call and keeps no answer, `awaitAll`, which awaits several
+ * at once, and `raceAll`, which does and cancels the rest when the first ends.
+ * None is a function a value could reach: each takes
  * direct calls to async functions, and the checker holds them to that
  * (`src/features/async/check.ts`). They are dotted under `async` so that `spawn` is
  * not `nish:process`'s, which the global name already is. Stage 5 adds the
@@ -216,12 +253,15 @@ export const simdSuffix = (name: string, prefix: string): string => {
  * `cancelled` and `cancelAfter`, which are plain calls. Stage 6 adds `lend`,
  * which hands a task its spawner's memory in place: the identity at run time,
  * and a borrow the region walk holds to reads (`src/features/region/rules.ts`).
+ * `WaitOutcome`, what a bounded wait answers, is an enum and not a builtin:
+ * its source is `std/async.ts` (`Checker.importWaitOutcome`).
  */
-const ASYNC_SPECIFIER: string = "nish:async"
+export const ASYNC_SPECIFIER: string = "nish:async"
 
 const isAsyncExport = (name: string): boolean =>
   name === "spawn" ||
   name === "awaitAll" ||
+  name === "raceAll" ||
   name === "sleep" ||
   name === "readable" ||
   name === "writable" ||
@@ -233,6 +273,10 @@ const isAsyncExport = (name: string): boolean =>
   name === "cancelAfter" ||
   name === "lend"
 
+/** Whether `canonical`, a builtin's canonical name, joins calls into a pattern of names: `awaitAll` or `raceAll`. */
+export const isAsyncJoin = (canonical: string): boolean =>
+  canonical === "async.awaitAll" || canonical === "async.raceAll"
+
 /**
  * Whether `canonical`, a builtin's canonical name, is a `nish:async` call on
  * the executor's state: a wait (`async.sleep`, `async.readable`, ...) or a
@@ -243,7 +287,7 @@ const isAsyncExport = (name: string): boolean =>
 export const isExecutorCall = (canonical: string): boolean =>
   canonical.startsWith("async.") &&
   canonical !== "async.spawn" &&
-  canonical !== "async.awaitAll" &&
+  !isAsyncJoin(canonical) &&
   canonical !== "async.lend"
 
 /**
@@ -260,6 +304,13 @@ export const COMPACT_SPECIFIER: string = "nish:compact"
 /** Whether `name` is one of `nish:compact`'s two marker interfaces. */
 export const isCompactExport = (name: string): boolean => name === "Compact" || name === "Wide"
 
+/**
+ * `nish:dyn` (WP60 S2): `Dyn<I>`, an instance of any class that declares
+ * `implements I`, whose method calls dispatch on its class's tag
+ * (docs/LANGUAGE.md, "Dynamic dispatch: `Dyn<I>`"). `Dyn` is its one name.
+ */
+export const DYN_SPECIFIER: string = "nish:dyn"
+
 /** Whether the specifier is a module that exists. */
 export const isNishModule = (specifier: string): boolean =>
   specifier === `${BUILTIN_SCHEME}fs` ||
@@ -272,11 +323,12 @@ export const isNishModule = (specifier: string): boolean =>
   specifier === unsafeModule() ||
   specifier === COMPACT_SPECIFIER ||
   specifier === PANIC_SPECIFIER ||
+  specifier === DYN_SPECIFIER ||
   isNishSourceModule(specifier)
 
 /** Every module name, for the diagnostic that lists them. */
 export const nishModuleNames = (): string =>
-  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}, ${PANIC_SPECIFIER}`
+  `${BUILTIN_SCHEME}fs, ${BUILTIN_SCHEME}process, ${BUILTIN_SCHEME}io, ${BUILTIN_SCHEME}net, ${BUILTIN_SCHEME}term, ${BUILTIN_SCHEME}secret, ${BUILTIN_SCHEME}region, ${BUILTIN_SCHEME}string, ${SIMD_SPECIFIER}, ${ASYNC_SPECIFIER}, ${unsafeModule()}, ${COMPACT_SPECIFIER}, ${PANIC_SPECIFIER}, ${DYN_SPECIFIER}`
 
 /**
  * `nish:secret`: key material and the rules that keep it in (docs/LANGUAGE.md,
@@ -297,14 +349,24 @@ export const SECRET_SPECIFIER: string = "nish:secret"
  */
 export const REGION_SPECIFIER: string = "nish:region"
 
+/**
+ * `nish:string`: a builder whose bytes live outside the arena
+ * (docs/LANGUAGE.md, "Builders"). It has source behind it too, but no file:
+ * the text is the compiler's (`src/features/builder/module.ts`), its rules are keyed
+ * on that module (`src/features/builder/check.ts`) and the emitter writes its
+ * intrinsics (`src/features/builder/emit.ts`).
+ */
+export const STRING_SPECIFIER: string = "nish:string"
+
 /** Whether a `nish:` specifier is one with source behind it, resolved and bound as a module rather than renamed. */
 export const isNishSourceModule = (specifier: string): boolean =>
-  specifier === SECRET_SPECIFIER || specifier === REGION_SPECIFIER
+  specifier === SECRET_SPECIFIER || specifier === REGION_SPECIFIER || specifier === STRING_SPECIFIER
 
 /**
  * Whether an import names a builtin the checker renames, with no file behind
- * it: every `nish:` specifier but `nish:secret` and `nish:region`, an unknown one included, so
- * that it is still reported as a bad module rather than as a missing file.
+ * it: every `nish:` specifier but `nish:secret`, `nish:region` and
+ * `nish:string`, an unknown one included, so that it is still reported as a
+ * bad module rather than as a missing file.
  */
 export const isBuiltinSpecifier = (specifier: string): boolean =>
   isNishSpecifier(specifier) && !isNishSourceModule(specifier)
@@ -327,10 +389,10 @@ export const nishModuleExports = (specifier: string): string => {
     return `${SIMD_TYPE_NAMES}, splatU8x16, splatU16x8, splatI32x4, splatU32x4, splatF32x4, splatF64x2, loadU8x16, loadU16x8, loadI32x4, loadU32x4, loadF32x4, loadF64x2, store, extract, replace, ${SIMD_MASK_NAMES}, ${SIMD_OP_NAMES}`
   }
   if (specifier === ASYNC_SPECIFIER) {
-    return "spawn, awaitAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend"
+    return "spawn, awaitAll, raceAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend, WaitOutcome"
   }
   if (specifier === unsafeModule()) {
-    return "uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub, wrappingMul, readCString, readStruct, cErrno"
+    return "uncheckedGet, uncheckedSet, wrappingAdd, wrappingSub, wrappingMul, readCString, readStruct, cErrno, readCBytes, writeCBytes"
   }
   if (specifier === COMPACT_SPECIFIER) {
     return "Compact, Wide"
@@ -397,7 +459,7 @@ export const netSignature = (name: string): string => {
     return "iwnnwm"
   }
   if (name === "udpSendBatch") {
-    return "irvvrvvi"
+    return "irvvrvvvi"
   }
   if (name === "udpRecvBatch") {
     return "iwiimw"
@@ -454,7 +516,7 @@ const NET_WRITTEN: i32 = 119
 const NET_READ: i32 = 114
 /** `m`: an `i32[]` the call writes, `udpRecvFrom`'s `meta` and `pollWait`'s `ready`. */
 const NET_WORDS: i32 = 109
-/** `v`: an `i32[]` the call only reads, `udpSendBatch`'s offsets, lengths and segment sizes. */
+/** `v`: an `i32[]` the call only reads, `udpSendBatch`'s offsets, lengths, segment sizes and ECN marks. */
 const NET_READ_WORDS: i32 = 118
 /**
  * `n`: an `i32` offset or length into the `u8[]` before it, which the call
@@ -710,6 +772,9 @@ export const nishExport = (specifier: string, name: string): BuiltinExport | nul
   }
   if (specifier === PANIC_SPECIFIER) {
     return name === "misuse" ? new BuiltinExport("", name, false) : null
+  }
+  if (specifier === DYN_SPECIFIER) {
+    return name === "Dyn" ? new BuiltinExport("", name, false) : null
   }
   return null
 }

@@ -239,8 +239,7 @@ export const demoResized = (width: i32, height: i32): void => {
 export const demoInput = (input: GfxInput): void => {
   demoResized(input.width, input.height)
   const events = input.step.events
-  for (let i: i32 = 0; i < events.length; i++) {
-    const e = events[i]
+  for (const e of events) {
     if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_ESCAPE) {
       stopApp()
     }

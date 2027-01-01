@@ -48,8 +48,8 @@ a length that is a multiple of four, padding only as the last one or two
 characters, and zero pad bits. The URL one (<tt>base64url*</tt>) writes no padding,
 as the specifications that use it (JWS, JWK) state, and reads only canonical
 unpadded text: no <tt>=</tt> anywhere, no length of 1 modulo 4, and zero pad bits.
-Every decoder returns null (or -1, for <tt>base64StdPadDecodedLength</tt>) where it
-refuses.</t>
+Every decoder returns null (or -1, for <tt>base64StdPadDecodedLength</tt> and
+<tt>base64StdPadDecodeRange</tt>) where it refuses.</t>
       <t>nish/base64 is an encoder only, with the standard alphabet and padding. Its
 functions are declared after a second module line, as reference functions,
 so each clause that tests one also calls a function of nish/crypto/base64url:
@@ -67,11 +67,13 @@ referring specification directs them (Sections 3.1 and 3.3): neither codec
 has such a mode, so the exceptions those sections allow are unused.</t>
       <t>base64StdPadDecode and base64urlDecode on text holding a character above
 U+007F: a property's string alphabet holds only printable ASCII, tab, LF and
-CR in vector 0.7.0. base64StdPadDecodedLength reads bytes, so it alone is
-given a byte at or above 0x80, built with <tt>fill</tt>.</t>
+CR in vector 0.7.0. base64StdPadDecodedLength and base64StdPadDecodeRange read
+bytes, so they alone are given a byte at or above 0x80, built with <tt>fill</tt>.</t>
       <t>An output buffer too short for the encoding: RFC 4648 says nothing of
 buffers, and the interface gives every base64StdPadEncodeInto and
-base64EncodeInto call room for the whole encoding.</t>
+base64EncodeInto call room for the whole encoding. base64StdPadEncodeRange and
+base64StdPadDecodeRange answer -1 there, so the interface declares their
+buffers as plain arrays and the properties read what was written.</t>
     </section>
     <section anchor="interface">
       <name>Interface</name>
@@ -83,6 +85,8 @@ export const base64StdPadEncode = (data: u8[]): string
 export const base64StdPadEncodeInto = (data: u8[] /* window */, out: u8[] /* out 2 * data.length + 4 */): u8[]
 export const base64StdPadDecodedLength = (text: u8[] /* window */): i32
 export const base64StdPadDecode = (text: string): u8[] | null
+export const base64StdPadEncodeRange = (data: u8[], start: i32, length: i32, out: u8[], at: i32): i32
+export const base64StdPadDecodeRange = (text: u8[], start: i32, length: i32, out: u8[], at: i32): i32
 // module: nish/base64
 export const base64EncodedLength = (n: i32): i32
 export const base64EncodeInto = (src: u8[] /* window */, dst: u8[] /* out 2 * src.length + 4 */): u8[]
@@ -137,17 +141,20 @@ forall (
   a: string /* 0..16 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */,
   x: string /* 1..1 " \t\n\r!\"#$%&'()*,-.:;<>?@[\\]^_`{|}~" */,
   z: string /* 0..16 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */,
-) => base64StdPadDecode(a + (x + z)) === null && base64StdPadDecodedLength(utf8(a + (x + z))) === -1
+) => base64StdPadDecode(a + (x + z)) === null && base64StdPadDecodedLength(utf8(a + (x + z))) === -1 && base64StdPadDecodeRange(utf8(a + (x + z)), 0, (a + (x + z)).length, fill(0, 64), 0) === -1
 where (a + (x + z)).length % 4 === 0
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
-// P-STD-HIGH-BYTE covers R-REJECT — a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength
+// P-STD-HIGH-BYTE covers R-REJECT — a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength and base64StdPadDecodeRange
 // samples: 128
 forall (
   a: string /* 0..16 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */,
   x: i32 /* 128..255 */,
   z: string /* 0..16 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */,
-) => base64StdPadDecodedLength(utf8(a).concat(fill(x, 1)).concat(utf8(z))) === -1
+) => {
+  const t = utf8(a).concat(fill(x, 1)).concat(utf8(z));
+  return base64StdPadDecodedLength(t) === -1 && base64StdPadDecodeRange(t, 0, t.length, fill(0, 64), 0) === -1;
+}
 where (a.length + z.length + 1) % 4 === 0
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -182,7 +189,8 @@ forall (
   const p = (3 - b.length % 3) % 3;
   const t = unwrap(ascii(utf8(e).slice(0, e.length - p - 1))) + (c + unwrap(ascii(utf8(e).slice(e.length - p, e.length))));
   const d = base64StdPadDecode(t);
-  return (d === null && base64StdPadDecodedLength(utf8(t)) === -1) || (base64StdPadEncode(unwrap(d)) === t && base64StdPadDecodedLength(utf8(t)) === unwrap(d).length);
+  const n = base64StdPadDecodeRange(utf8(t), 0, t.length, fill(0, 64), 0);
+  return (d === null && base64StdPadDecodedLength(utf8(t)) === -1 && n === -1) || (base64StdPadEncode(unwrap(d)) === t && base64StdPadDecodedLength(utf8(t)) === unwrap(d).length && n === unwrap(d).length);
 }
 where b.length % 3 !== 0
 ]]></sourcecode>
@@ -238,6 +246,65 @@ forall (b: u8[] /* 0..96 */) => base64StdPadDecodedLength(utf8(base64StdPadEncod
 forall (b: u8[] /* 0..96 */) => base64StdPadEncodeInto(b) === utf8(base64StdPadEncode(b))
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
+// P-STD-ENCODE-RANGE covers R-GROUPS, R-ALPHABET, R-PAD-CHAR — base64StdPadEncodeRange writes the standard encoding of the range at the index given, answers the index past it, and writes nothing else
+// samples: 128
+forall (b: u8[] /* 0..48 */, s: i32 /* 0..4 */, a: i32 /* 0..4 */) => {
+  const e = utf8(base64StdPadEncode(b));
+  const o = fill(165, a + e.length + 3);
+  const end = base64StdPadEncodeRange(fill(1, s).concat(b).concat(fill(2, 3)), s, b.length, o, a);
+  return end === a + e.length && o === fill(165, a).concat(e).concat(fill(165, 3));
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-STD-DECODE-RANGE covers R-GROUPS, R-ALPHABET, R-PAD-CHAR — base64StdPadDecodeRange writes the bytes that the text in the range spells at the index given, answers the index past them, and writes nothing else
+// samples: 128
+forall (b: u8[] /* 0..48 */, s: i32 /* 0..4 */, a: i32 /* 0..4 */) => {
+  const e = utf8(base64StdPadEncode(b));
+  const o = fill(165, a + b.length + 3);
+  const end = base64StdPadDecodeRange(fill(61, s).concat(e).concat(fill(61, 3)), s, e.length, o, a);
+  return end === a + b.length && o === fill(165, a).concat(b).concat(fill(165, 3));
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-STD-RANGE-FIT covers R-GROUPS — a buffer of exactly the room needed is enough for base64StdPadEncodeRange and base64StdPadDecodeRange, and one byte less, or a range one byte past its array, is answered with -1
+// samples: 96
+forall (b: u8[] /* 1..48 */, a: i32 /* 0..4 */) => {
+  const e = utf8(base64StdPadEncode(b));
+  const fits = base64StdPadEncodeRange(b, 0, b.length, fill(0, a + e.length), a) === a + e.length && base64StdPadDecodeRange(e, 0, e.length, fill(0, a + b.length), a) === a + b.length;
+  const short = base64StdPadEncodeRange(b, 0, b.length, fill(0, a + e.length - 1), a) === -1 && base64StdPadDecodeRange(e, 0, e.length, fill(0, a + b.length - 1), a) === -1;
+  const past = base64StdPadEncodeRange(b, 1, b.length, fill(0, 99), a) === -1 && base64StdPadDecodeRange(e, 1, e.length, fill(0, 99), a) === -1;
+  return fits && short && past;
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-STD-RANGE-NEGATIVE covers R-GROUPS — base64StdPadEncodeRange and base64StdPadDecodeRange answer -1 for a negative start, length or index
+// samples: 64
+forall (n: i32 /* -2147483648..-1 */) => {
+  const t = utf8("AAAAAAAA");
+  const o = fill(165, 16);
+  const start = base64StdPadEncodeRange(t, n, 4, o, 0) === -1 && base64StdPadDecodeRange(t, n, 4, o, 0) === -1;
+  const length = base64StdPadEncodeRange(t, 0, n, o, 0) === -1 && base64StdPadDecodeRange(t, 0, n, o, 0) === -1;
+  const at = base64StdPadEncodeRange(t, 0, 4, o, n) === -1 && base64StdPadDecodeRange(t, 0, 4, o, n) === -1;
+  return start && length && at && o === fill(165, 16);
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-STD-RANGE-NEAR covers R-GROUPS — base64StdPadEncodeRange and base64StdPadDecodeRange answer -1, with nothing written, for a start, length or index just below zero
+// samples: 16
+forall (n: i32 /* -4..-1 */) => {
+  const t = utf8("AAAAAAAA");
+  const o = fill(165, 16);
+  const encode = base64StdPadEncodeRange(t, n, 4, o, 0) === -1 && base64StdPadEncodeRange(t, 0, n, o, 0) === -1 && base64StdPadEncodeRange(t, 0, 4, o, n) === -1;
+  const decode = base64StdPadDecodeRange(t, n, 4, o, 0) === -1 && base64StdPadDecodeRange(t, 0, n, o, 0) === -1 && base64StdPadDecodeRange(t, 0, 4, o, n) === -1;
+  return encode && decode && o === fill(165, 16);
+}
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-STD-RANGE-EMPTY covers R-GROUPS — an empty range at the end of its array is written at the end of a full buffer, and the index does not move
+// samples: 32
+forall (b: u8[] /* 0..8 */, a: i32 /* 0..4 */) => base64StdPadEncodeRange(b, b.length, 0, fill(0, a), a) === a && base64StdPadDecodeRange(b, b.length, 0, fill(0, a), a) === a
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
 // P-BASE64-ENCODE covers R-GROUPS, R-ALPHABET, R-PAD-CHAR — base64Encode is the standard encoding
 // samples: 96
 forall (b: u8[] /* 0..96 */) => {
@@ -253,13 +320,13 @@ forall (b: u8[] /* 0..96 */) => base64EncodeInto(b) === utf8(base64StdPadEncode(
       <sourcecode type="ts-property"><![CDATA[
 // P-STD-LENGTH-1 covers R-CASES — a standard text whose length is not a multiple of four is refused
 // samples: 96
-forall (t: string /* 1..35 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => base64StdPadDecode(t) === null && base64StdPadDecodedLength(utf8(t)) === -1
+forall (t: string /* 1..35 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => base64StdPadDecode(t) === null && base64StdPadDecodedLength(utf8(t)) === -1 && base64StdPadDecodeRange(utf8(t), 0, t.length, fill(0, 64), 0) === -1
 where t.length % 4 !== 0
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
 // P-STD-LENGTH-1-ZERO covers R-CASES — a standard text one character past a whole number of groups is refused even when that character is "A", whose six zero bits would pass the pad-bit test
 // samples: 64
-forall (t: string /* 0..32 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => base64StdPadDecode(t + "A") === null && base64StdPadDecodedLength(utf8(t + "A")) === -1
+forall (t: string /* 0..32 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => base64StdPadDecode(t + "A") === null && base64StdPadDecodedLength(utf8(t + "A")) === -1 && base64StdPadDecodeRange(utf8(t + "A"), 0, (t + "A").length, fill(0, 64), 0) === -1
 where t.length % 4 === 0
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -270,7 +337,7 @@ forall (
   i: i32 /* 0..31 */,
 ) => {
   const s = unwrap(ascii(utf8(t).slice(0, i))) + ("=" + unwrap(ascii(utf8(t).slice(i + 1, t.length))));
-  return base64StdPadDecode(s) === null && base64StdPadDecodedLength(utf8(s)) === -1;
+  return base64StdPadDecode(s) === null && base64StdPadDecodedLength(utf8(s)) === -1 && base64StdPadDecodeRange(utf8(s), 0, s.length, fill(0, 64), 0) === -1;
 }
 where t.length % 4 === 0 && i <= t.length - 2
 ]]></sourcecode>
@@ -279,7 +346,7 @@ where t.length % 4 === 0 && i <= t.length - 2
 // samples: 64
 forall (t: string /* 0..28 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */, c: string /* 1..1 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" */) => {
   const s = t + (c + "===");
-  return base64StdPadDecode(s) === null && base64StdPadDecodedLength(utf8(s)) === -1;
+  return base64StdPadDecode(s) === null && base64StdPadDecodedLength(utf8(s)) === -1 && base64StdPadDecodeRange(utf8(s), 0, s.length, fill(0, 64), 0) === -1;
 }
 where t.length % 4 === 0
 ]]></sourcecode>
@@ -618,109 +685,128 @@ its decoder.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
-KPh4ipYdNyXpvwzfRdXlRQAA
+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
 
 -->
 

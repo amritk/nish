@@ -8,10 +8,13 @@ it, and names the test that pins each property.
 **Result.** No forgery, panic, unbounded loop or non-canonical accept was
 found. All 4,189 Wycheproof RSA signature cases the module covers give their
 expected answer, at 2048, 3072, 4096 and 8192 bits. Every refusal rule was
-removed in turn, and a test failed each time, except for 23 guards that
-other rules or the callers make unreachable (see "Mutation check" below). Five findings are
+removed in turn, and a test failed each time, except for 24 guards that
+other rules or the callers make unreachable (see "Mutation check" below). Seven findings are
 recorded. Each is a property of the module's design, kept on purpose and
-accepted, so none is counted in the README's Areas table.
+accepted, or a change made after the audit, so none is an
+open finding. One of them is that a key with the ROCA weakness
+(CVE-2017-15361) is accepted; `rsaIsRoca` tells a caller which key has it
+(RSA-7).
 
 Anchors here are by function name in `std/crypto/rsa.ts` as this change adds
 it on base `2cdef4f`. No `file:line` anchor is used.
@@ -26,7 +29,7 @@ with its findings RSA-S1 to RSA-S6. Anchors there are by function name in
 
 | File | Functions |
 | --- | --- |
-| `std/crypto/rsa.ts` | `rsaParsePublicKey` and its DER readers (`rsaDerElement`, `rsaDerUnsigned`, `rsaBitLength`); `rsaVerifyPkcs1v15` and `rsaVerifyPss` and everything they reach: `rsaOpen` (RSAVP1), the Montgomery arithmetic (`rsaLimbsFromBytes`, `rsaBytesFromLimbs`, `rsaMontInverse`, `rsaAtLeast`, `rsaSubInPlace`, `rsaMontMul`, `rsaDoubleMod`, `rsaMontR2`, `rsaModPow`), and the encodings (`rsaHashSize`, `rsaDigest`, `rsaDigestInfoPrefix`, `rsaMgf1Xor`); the classes `RsaPublicKey` and `RsaDerSpan` |
+| `std/crypto/rsa.ts` | `rsaParsePublicKey` and its DER readers (`rsaDerElement`, `rsaDerUnsigned`, `rsaBitLength`); `rsaVerifyPkcs1v15` and `rsaVerifyPss` and everything they reach: `rsaOpen` (RSAVP1), the Montgomery arithmetic (`rsaLimbsFromBytes`, `rsaBytesFromLimbs`, `rsaMontInverse`, `rsaAtLeast`, `rsaSubInPlace`, `rsaMontMul`, `rsaDoubleMod`, `rsaMontR2`, `rsaModPow`), and the encodings (`rsaHashSize`, `rsaDigest`, `rsaDigestInfoPrefix`, `rsaMgf1Xor`); the ROCA fingerprint (`rsaIsRoca`, `isPowerOfF4`); the classes `RsaPublicKey` and `RsaDerSpan` |
 
 Out of scope: `std/crypto/sha256.ts` and `sha512.ts`, which the module calls
 (the K1 stage audits them), and every caller. `rsaParsePublicKey` refuses a
@@ -41,7 +44,7 @@ the CertificateVerify's key), and `std/crypto/jwt.ts` takes the module's
 
 | File | Functions (signing) |
 | --- | --- |
-| `std/crypto/rsa-sign.ts` | the whole module: `rsaParsePrivateKey` and its DER readers (`rsaSignDer`, `rsaSignInteger`, `rsaSignBits`, `rsaSignOdd`, `rsaSignKeyBytes`, `rsaSignPlace`) and its soundness trial (`rsaSignKeySound`); the accessors `rsaPrivateKeyBits`, `rsaPrivateKeyModulus` and `rsaPrivateKeyExponent` and their helpers (`rsaSignKeySize`, `rsaSignKeyBits`, `rsaSignKeyPart`, `rsaSignKeyModulus`, `rsaSignKeyExponent`); `rsaSignRaw`, `rsaSignPssSha256`, `rsaSignPssSha256Into`, `rsaSignPssSha256Salted` and `rsaSignPssSha256SaltedInto`; `RsaSignScratch` and the salt derivation (`rsaSignSaltInto`, `rsaSignExponentCopy`); EMSA-PSS-ENCODE (`rsaSignPssEncode`); the private operation `rsaSignPrivateOp`, its first-form route `rsaSignFullOp`, and its arithmetic (`rsaSignLimbs`, `rsaSignBytes`, `rsaSignMontInverse`, `rsaSignReduce`, `rsaSignMontMul`, `rsaSignWindowStep`, `rsaSignR2`); the class `RsaSignSpan` |
+| `std/crypto/rsa-sign.ts` | the whole module: `rsaParsePrivateKey` and its DER readers (`rsaSignDer`, `rsaSignInteger`, `rsaSignBits`, `rsaSignOdd`, `rsaSignKeyBytes`, `rsaSignPlace`) and its soundness trial (`rsaSignKeySound`); the accessors `rsaPrivateKeyBits`, `rsaPrivateKeyModulus` and `rsaPrivateKeyExponent` and their helpers (`rsaSignKeySize`, `rsaSignKeyBits`, `rsaSignKeyPart`, `rsaSignKeyModulus`, `rsaSignKeyExponent`); `rsaSignRaw`, `rsaSignPssSha256`, `rsaSignPssSha256Into`, `rsaSignPssSha256Salted` and `rsaSignPssSha256SaltedInto`; `RsaSignScratch` and the salt derivation (`rsaSignSaltInto`, `rsaSignExponentCopy`); EMSA-PSS-ENCODE (`rsaSignPssEncode`); the private operation `rsaSignPrivateOp`, its first-form route `rsaSignFullOp`, and its arithmetic (`rsaSignLimbs`, `rsaSignBytes`, `rsaSignMontInverse`, `rsaSignReduce`, `rsaSignMontMul`, `montInverse64`, `columnCarry`, `montMul64`, `montSqr64`, `montSqr`, `rsaSignWindowStep`, `rsaSignR2`); the class `RsaSignSpan` |
 | `std/crypto/x509.ts` | `x509ParseRsaPrivateKey` and `x509Pkcs8RsaKey` only, the PEM and PKCS#8 front of `rsaParsePrivateKey`. The rest of the file is [crypto-x509.md](crypto-x509.md)'s |
 
 The TLS signer that calls it, `TlsRsaSigner` in `std/net/tls.ts`, is
@@ -117,6 +120,15 @@ Go's `crypto/rsa`. Function by function:
 - `rsaParsePublicKey` is a strict DER reader for one structure. Go reads the
   key with `cryptobyte`, and BearSSL takes n and e already decoded, so
   neither is a model for it.
+- `rsaIsRoca` is written from the paper that found the weakness (M. Nemec,
+  M. Sys, P. Svenda, D. Klinec and V. Matyas, "The Return of Coppersmith's
+  Attack: Practical Factorization of Widely Used RSA Moduli", ACM CCS 2017):
+  a modulus the weak library made is a power of 65537 modulo each small prime
+  its keys are built on. The nearest implementation is the authors'
+  `roca-detect`, which tests against a table of bit masks of the allowed
+  residues; this one walks the powers and keeps no such table. It asks only the 17
+  primes to 167 whose nonzero residues are not all powers of 65537, since the
+  others can tell only a modulus they divide.
 
 No code was copied, so `std/crypto/rsa.ts` carries no notice and has no row in
 `THIRD_PARTY_NOTICES.md`.
@@ -177,7 +189,7 @@ different MGF1 hash, which the module does not offer.
   `rsa_three_primes_*` file: decryption. The signing tests take their keys
   and ciphertexts from `rsa_pkcs1_*` ([Method (signing)](#method-signing)).
 
-**Hand-made cases** (`tests/link/crypto_rsa`, 74 checks). The keys and
+**Hand-made cases** (`tests/link/crypto_rsa`, 110 checks). The keys and
 signatures in `tests/link/crypto_rsa/vectors.ts` were made for this test.
 `tests/link/crypto_rsa/generate.py` writes the file: it draws the primes from
 a fixed seed, tests them with Miller-Rabin, and signs with its own private
@@ -196,7 +208,12 @@ cover what Wycheproof does not:
   fails: the trailer, the top bits of maskedDB, a nonzero padding octet, a
   missing 0x01, and a data block of zeros alone;
 - salt lengths of −1 and 0x7ffffff0 under key A with SHA-256, and of 100
-  under the 1024-bit key E with SHA-512.
+  under the 1024-bit key E with SHA-512;
+- the ROCA fingerprint: a 2048-bit key whose primes have the weak library's
+  form, which reads, verifies and has the fingerprint; four ordinary keys
+  without it; a modulus that is the last power of 65537 for every prime; for
+  each of the 17 primes, a modulus off the powers for that prime alone; one a
+  prime divides; and an empty one.
 
 **Mutation check.** A test that has never been seen to fail proves little. So
 each refusal rule in `std/crypto/rsa.ts` was replaced, one at a time, by
@@ -205,15 +222,16 @@ each refusal rule in `std/crypto/rsa.ts` was replaced, one at a time, by
 `--allow-panics`, runs both, and restores the file in a `finally`. A rule is
 caught when either run exits nonzero. The script exits nonzero unless exactly
 the rules in its `UNCAUGHT` list go uncaught and every other rule is caught.
-The run on the `std/crypto/rsa.ts` that raised the floor to 2048 bits and
-added `rsaParsePublicKeyBits` with its two clamp rules (git blob a8b983b9,
+The run on the `std/crypto/rsa.ts` that added `rsaIsRoca` (git blob 3ca9c4a0,
 which `git rev-parse <commit>:std/crypto/rsa.ts` names in any commit that
-carries it) printed "31 of 54 rules caught" and "every rule caught except
-those listed, each missed", and exited 0, with the same 23 uncaught rules as
-the runs before it (c288673f9, 3a3c0a5ab and 1ca886e8, each "29 of 52").
+carries it) was split over four copies of the tree, a quarter of the rules
+each. Together they caught 52 of 76 rules, and each printed "every rule caught
+except those listed, each missed" and exited 0. The 24 uncaught rules are the
+23 of the runs before it (a8b983b9, "31 of 54"; c288673f9, 3a3c0a5ab and
+1ca886e8, each "29 of 52") and `roca prime`.
 `git diff std/crypto/rsa.ts` was empty after each run.
 
-These 31 rules were each caught, by a failing check or by a panic in the debug
+These 52 rules were each caught, by a failing check or by a panic in the debug
 profile ("index out of range", or "attempt to add with overflow"):
 
 - `rsaDerElement`: the tag; the element's start (`at`) inside the DER; room
@@ -231,7 +249,9 @@ profile ("index out of range", or "attempt to add with overflow"):
   when emLen is under k;
 - PKCS#1 v1.5's room check, and its whole-block comparison;
 - PSS's huge salt, the top bits, the 0xbc trailer, the zero octets, the 0x01
-  separator, and the hash comparison.
+  separator, and the hash comparison;
+- `rsaIsRoca`: each of the 17 primes, the refusal of a modulus off the powers,
+  the walk over every power, and the two masks at their full width.
 
 `crypto_rsa_der_refusals` catches the element-start, length-room and lone-zero
 rules with DER cut short after the modulus (an exponent tag with no length, a
@@ -240,7 +260,7 @@ rules with DER cut short after the modulus (an exponent tag with no length, a
 refused" catches the signature-length rule, with a 2049-bit key's PSS
 signature that starts with a zero byte.
 
-These 23 guards were removed and nothing failed. **None of them can be
+These 24 guards were removed and nothing failed. **None of them can be
 caught alone**: another rule or every caller makes each one unreachable, as the
 run printed. They stay as defences that state a rule where the code relies
 on it, and most are what lets the prover discharge an index:
@@ -286,6 +306,7 @@ on it, and most are what lets the prover discharge an index:
 - pss em len: rsaOpen answers exactly emLen bytes (`open short`, `top zeros`).
 - pss separated: with a salt of 0 or more and room for it, the 0x01's index is
   inside the data block, so the loop always reaches it.
+- roca prime: the only caller passes the table's primes, 11 to 157.
 
 ## Findings
 
@@ -297,6 +318,7 @@ on it, and most are what lets the prover discharge an index:
 | RSA-4 | Low | `rsaVerifyPkcs1v15`, `rsaVerifyPss` (through `sha256` / `sha384` / `sha512`) | A message longer than 2^31 − 1 bytes panics, as the one-shot hashes do (`std/crypto/sha256.ts`'s `sha256` doc). | **Accepted, not counted.** The hashes panic rather than hash a prefix, which would let one signature verify for every message sharing that prefix. A caller that may see such a message must refuse it first. No test reaches this length, and the behaviour is the hashes'. |
 | RSA-5 | None (a property) | `RsaPublicKey` | The class's constructor is public and checks nothing, so a caller can build a key the parser would refuse: even, short, with a leading zero, or with a long exponent. | **Accepted, not counted; documented.** The class doc says so. The verifiers read only `n` and `e`. Their room checks refuse any n shorter than 51 bytes before it reaches the arithmetic, so a key with an empty or short n answers `false` and never indexes an empty array. Answers for any other hand-built key mean nothing, and its cost is not bounded by RSA-3. `crypto_rsa`'s 488-bit key D, built by hand, pins one case: "a modulus with room for seven FFs is refused" (61 bytes, one short of SHA-256's 62). |
 | RSA-6 | None (a change after this audit, recorded) | `std/crypto/rsa.ts` by name: the DER reader, `rsaParsePublicKey`, `rsaBitLength`, `rsaModPow`, `rsaOpen`, `rsaVerifyPkcs1v15`, `rsaVerifyPss`, `rsaMgf1Xor` | **Every panic site the prover could not discharge is proven or refused** (WP83 S3). `node tests/run.js std-panics` counted 10 array-length, 23 index and 32 overflow sites in the file; it now counts none. The DER reader answers an `RsaDerSpan` (start and end) or `null` instead of a length, and copies an integer's bytes with `filter`. `rsaLimbsFromBytes` writes into the caller's array with a running cursor; `rsaBytesFromLimbs` and the Montgomery helpers work in fixed 1024-byte and 256-to-258-limb arrays, so their skipped-write guards are gone. `rsaBitLength` answers -1 for a length over `0x0fffffff`. `rsaModPow` answers `null` for a modulus under 1 or over 1024 bytes, a base longer than the modulus or not below it (a limb compare that replaces `rsaBytesBelow`), or an exponent with no set bit, before any arithmetic. `rsaVerifyPkcs1v15` answers `false` for a hash size outside 1 to 64 or a modulus over 1024 bytes; `rsaVerifyPss` for a modulus outside 2 to 8192 bits, an encoded message outside 1 to 1024 bytes or of the wrong length, or a block with no `0x01` separator. Both compare with `timingSafeEqual` from `nish/crypto/ct`, which replaces `rsaSameBytes`, and `rsaMgf1Xor` masks in place, replacing `rsaMgf1`. | **Recorded.** Every key `rsaParsePublicKey` accepts is within those bounds, so its answers are unchanged; only a key built by hand (RSA-5) or malformed DER reaches the new refusals, which `tests/link/crypto_rsa_der_refusals` drives. `crypto_rsa` and `crypto_wycheproof_rsa` pass unchanged. |
+| RSA-7 | Low | `rsaParsePublicKey`, `rsaParsePublicKeyBits`, `rsaIsRoca` | A key with the ROCA weakness (CVE-2017-15361) reads and verifies like any other. Such a modulus can be factored far faster than its size suggests, and whoever factors it can sign as the key's owner. | **Accepted, not counted.** The key's size and form are in order, only its owner can replace it, and refusing it would refuse every signature it made; so the parsers and verifiers do not ask, and `rsaIsRoca` tells a caller that wants to warn or refuse. `nish/net/oidc` warns ([OIDC-11](oidc.md#findings)). `nish/crypto/jwt`, `nish/crypto/pki` and `nish/net/tls` do not call it, so a program that hands them a key or a certificate learns nothing from them. `true` is no proof: about one ordinary modulus in 240 million has the fingerprint by chance (the product, over the 17 primes, of the share of residues that are powers of 65537). Pinned by "a ROCA key reads", "a ROCA key's signature verifies" and "a ROCA key has the fingerprint". |
 
 ## Properties verified
 
@@ -319,6 +341,11 @@ above shows that each check fails when its rule is removed.
 - n is odd and 2048 to 8192 bits (from 1024 under `rsaParsePublicKeyBits`). e is odd, at least 3 and below 2^32
   (RSA-3).
 - What it answers is `n` and `e` without leading zeros, and `bits`.
+- `rsaIsRoca` is `true` exactly when the modulus is a power of 65537 modulo
+  each of the 17 primes (RSA-7): "a modulus that is the last power for every
+  prime has the fingerprint", `` `near miss ${i}, off the powers for one prime alone, has no fingerprint` ``
+  for each prime, "a modulus that a prime divides has no fingerprint" and "an
+  empty modulus has no fingerprint".
 
 **The signature** (`rsaOpen`, both verifiers):
 
@@ -364,7 +391,7 @@ length Wycheproof has.
 
 - "link/crypto_rsa: exits with 0 and stdout matches expected.out", the
   template `` `link/${name}: exits with ${wantCode} and stdout matches expected.out` ``
-  with `name` = `crypto_rsa`. 74 checks.
+  with `name` = `crypto_rsa`. 110 checks.
 - "link/crypto_wycheproof_rsa: exits with 0 and stdout matches
   expected.out", the same template with `name` = `crypto_wycheproof_rsa`.
   All 21 files above.
@@ -410,6 +437,13 @@ Out of scope:
     and decryption are the same exponentiation.
   - `rsaSignPssSha256` must give 12 PSS signatures byte for byte. Each must
     also verify under `nish/crypto/rsa`'s `rsaVerifyPss`.
+  - Two more keys, of 2112 and 2176 bits, have limb counts Wycheproof's do
+    not (`generate-digits.mjs`). OpenSSL made and verified them; the answers
+    are a BigInt signer's. `montMul64` and `montSqr64` sum an odd number of
+    64-bit digits only under these: 33 for the first key's modulus, 17 for the
+    second's primes. The first key's primes are 33 limbs, an odd count, and
+    take the 32-bit loop, as do halves or moduli of the 2049, 2050 and 2054-bit
+    keys below.
   - `tests/link/crypto_rsa_sign_f64` runs the same checks in f64 number mode.
 - **The specification.** `test/spec/rfc8017-rsassa-pss-sha256.ts` is emitted
   from the contract `contracts/rfc8017-rsassa-pss-sha256.json`, which quotes
@@ -444,6 +478,18 @@ Out of scope:
     both loads must sign every case to its bytes. Five keys must be refused
     by both: 1024, 1536, 2047 and 4097 bits, and a 2048-bit key with
     e = 2^32 + 1.
+  - Three keys Go made at 2080, 3104 and 4000 bits (`generate-odd.mjs` makes
+    `odd.ts`), whose modulus and halves each have an odd number of 32-bit
+    limbs. On a target with a 64 by 64 multiply, a product of an even count
+    takes 64-bit digits, and at exactly 2048, 3072 and 4096 bits every count
+    is even; these keys take the 32-bit loop there. Under each, four
+    signatures: Go's under two 32-byte salts and a 20-byte one, and an
+    empty-salt one that OpenSSL and pyca signed to the same bytes. OpenSSL and
+    pyca verified all 12 before they were written.
+  - wasm32 has no wide multiply and takes the 32-bit loop at every size.
+    `tests/run.js` builds this program and `crypto_rsa_sign` with `--profile
+    wasi` and runs them under Node, so the vectors above answer for that loop
+    at 2048, 3072 and 4096 bits.
 - **Interop.** `tests/link/net_tls_rsa_server`, and the `tests/run.js` checks
   around it, sign real handshakes under a 2048-bit certificate. Each is
   checked by a verifier somebody else wrote, OpenSSL's `s_client` and curl,
@@ -451,7 +497,9 @@ Out of scope:
 - **Constant time.** `tests/cases/ct_asm_rsa.ts` copies the module's inner
   functions word for word, and the check "ct_asm: ct_asm_rsa's copies match
   std/crypto/rsa-sign.ts" fails when they drift. `tests/ct-asm.js` then reads
-  the machine code for x86-64, aarch64 and x86-64-v3. A control case, a
+  the machine code for x86-64, aarch64 and x86-64-v3. Both forms of the
+  multiplication are in it: `rsaSignMontMulAt` holds `montMul64` and the
+  32-bit loop, and `rsaSignWindowStepAt` holds `montSqr64`. A control case, a
   table read at a secret index, must be refused.
 - **Wipes.** The check "crypto: the wipes survive opt -O2 (rsaSignPrivateOp
   seventeen, rsaSignKeySound nine, rsaSignFullOp seven, rsaSignPrecompute four,
@@ -474,13 +522,13 @@ Out of scope:
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | RSA-S1 | None (a property) | `rsaSignPrivateOp`, `rsaSignFullOp`, `rsaSignHalf`, `rsaSignCrtSound`, `rsaSignKeySound` | CRT. The signature is two half-size exponentiations, by dP modulo p and by dQ modulo q, joined by Garner's formula (RFC 8017 §5.1.2, step 2.b), about a quarter of the work of one exponentiation by d modulo n. A fault in one half gives a signature that is right modulo one prime and wrong modulo the other, and its difference from a right one shares a factor with n (the Bellcore fault). | **Accepted, not counted.** No signature leaves unchecked: the carry out of s2 + q h must be zero, no limb past n's may be set, s must be below n, and s^e mod n must be m. One that fails is wiped and answers `null`. At load, `rsaSignCrtSound` checks, with no branch on the values, that p and q are odd, dP < p, dQ < q, qInv < p, p q = n and q qInv = 1 mod p; a trial signature of 2 must then pass the check above, and `rsaSignFullOpens` must open 2^d under e. Pinned by "rsaParsePrivateKey refuses each of 6 changes to a key's CRT values: p made even, q with bit 1 flipped, the last bit of dP, of dQ and of qInv flipped, and p and q swapped" (`crypto_rsa_sign`): with the s^e comparison removed, the dP and dQ changes load and 4 of the 6 are refused, so it fails. Also by `[P-KEY-CRT]` of `test/spec/rfc8017-rsassa-pss-sha256.ts`, 29 one-bit changes to p, q, dP, dQ or qInv. **Untested**: the carry, limb and s < n guards (with all three removed every check still passes, since the s^e comparison alone refuses each fault the tests make), and `rsaSignCrtSound`'s comparisons on their own (with them removed, the trial signature still refuses all 6 changes). Both are read from the code only. A `Secret` of `n`, `d` and `e` alone, `3 k` bytes (RFC 8017 §3.2's first form), which no parse returns and the known-answer tests of `test/spec/rfc8017-rsa-pss-sha256.ts` build directly, signs through `rsaSignFullOp`: one exponentiation by d under the same fixed window, then the same s < n and s^e = m checks before any byte leaves. Nothing checks such a key before its first signature. **Untested**: that check on the first form, since no test hands it a first-form key the check refuses. |
-| RSA-S2 | None (a property) | `rsaSignHalf`, `rsaSignFullOp`, `rsaSignPow`, `rsaSignWindowStep`, `rsaSignMontMul`, `rsaSignReduce`, `rsaSignModAdd`, `rsaSignModSub`, `rsaSignLess`, `rsaSignMul` | No blinding. The exponents are not blinded, and neither is the message. | **Accepted, not counted.** The defence against timing is the fixed window. Every nibble of dP's and dQ's limbs (of d's, for a first-form key), leading zeros included, gets four squarings, a read of the whole 16-entry table that keeps one entry under a mask, and one multiplication. The multiplication's final subtraction is kept or dropped by `ctSelect`. Garner's difference adds p back under a `ctEq` mask, and the comparisons of the load and of the check run every limb. Pinned by "ct_asm: ct_asm_rsa rsaSignReduce on x86-64: loops on public bounds only; no secret branch, call, secret-indexed access or secret-dependent latency". The same check runs for `rsaSignMontMulAt`, `rsaSignWindowStepAt`, `rsaSignModAdd`, `rsaSignModSub`, `rsaSignLess` and `rsaSignMul`, on x86-64, aarch64 and x86-64-v3. The control is "ct_asm: ct_asm_rsa rsaSignTableLoad on x86-64: refused for a load or store at a secret address". **Untested**: the outer loops of `rsaSignPrivateOp`, `rsaSignHalf` and `rsaSignFullOp`, and `rsaSignPow`'s table build and nibble loop, which both routes run, are not in the fixture, nor are `rsaSignR2`, `rsaSignPrecompute` and `rsaSignCrtSound`, which run on p and q once at load; and nothing reads wasm32's code. |
+| RSA-S2 | None (a property) | `rsaSignHalf`, `rsaSignFullOp`, `rsaSignPow`, `rsaSignWindowStep`, `rsaSignMontMul`, `montMul64`, `montSqr`, `montSqr64`, `columnCarry`, `rsaSignReduce`, `rsaSignModAdd`, `rsaSignModSub`, `rsaSignLess`, `rsaSignMul` | No blinding. The exponents are not blinded, and neither is the message. | **Accepted, not counted.** The defence against timing is the fixed window. Every nibble of dP's and dQ's limbs (of d's, for a first-form key), leading zeros included, gets four squarings, a read of the whole 16-entry table that keeps one entry under a mask, and one multiplication. Where `mulHighIsNative()` (x86-64 and AArch64) and the limb count is even, the multiplication and the squaring sum columns of 64-bit digits (`montMul64`, `montSqr64`); otherwise both run the 32-bit loop. A build constant and the public count choose, never a value. A column's carry is shifts and additions (`columnCarry`), with no compare. The final subtraction of either form is kept or dropped by `ctSelect`. Garner's difference adds p back under a `ctEq` mask, and the comparisons of the load and of the check run every limb. Pinned by "ct_asm: ct_asm_rsa rsaSignReduce on x86-64: loops on public bounds only; no secret branch, call, secret-indexed access or secret-dependent latency". The same check runs for `rsaSignMontMulAt`, `rsaSignWindowStepAt`, `rsaSignModAdd`, `rsaSignModSub`, `rsaSignLess` and `rsaSignMul`, on x86-64, aarch64 and x86-64-v3. The control is "ct_asm: ct_asm_rsa rsaSignTableLoad on x86-64: refused for a load or store at a secret address". **Untested**: the outer loops of `rsaSignPrivateOp`, `rsaSignHalf` and `rsaSignFullOp`, and `rsaSignPow`'s table build and nibble loop, which both routes run, are not in the fixture, nor are `rsaSignR2`, `rsaSignPrecompute` and `rsaSignCrtSound`, which run on p and q once at load; and nothing reads wasm32's code. |
 | RSA-S3 | None (a property) | `rsaSignPssSha256`, `RsaSignScratch.saltInto` | The salt is derived, not drawn: it is the SHA-256 of a fixed label, d's k bytes and the message hash. So the same message under the same key gives the same signature. | **Accepted, not counted.** PSS's security does not rest on the salt being random (RFC 8017 §8.1, note 4), and a verifier cannot tell the difference. The salt is unpredictable without d, and the module needs no random source. Pinned by "rsaSignPssSha256 gives each of the 12 known answers byte for byte", "each of those signatures verifies under rsaVerifyPss with SHA-256 and a 32-byte salt" and "under each of the 6 keys, rsaSignPssSha256Salted signs under an empty and a 32-byte salt, each verifying at its own length only, the same twice, and unlike the derived salt". |
 | RSA-S4 | Low | `rsaParsePrivateKey`, `x509ParseRsaPrivateKey` | Key bounds and strict DER. A key is refused when it is under 2048 or over 4096 bits, uses a non-shortest length, has a non-minimal or negative INTEGER or a version other than 0, has an even modulus or public exponent, has e under 3 or at 2^32 or more, has d zero or not below n, has CRT values that do not hold together (see RSA-S1), or carries bytes after the key. A key that fails a trial signature is also refused. | **Fixed by design.** Pinned by "rsaParsePrivateKey refuses each of 9 changes to a key: empty, a byte short, a byte after, version 1, an even modulus, a negative modulus, an even public exponent, a private exponent one bit off, an outer length one long" and by the six CRT changes of RSA-S1 (`crypto_rsa_sign`). Also pinned, in `net_tls_rsa_server`: "a 1024-bit key is refused, without a panic", "a certificate is not a key", and the PKCS#1 and PKCS#8 loads of the same key. In `crypto_rsa_sign_interop`, "rsaParsePrivateKey and x509ParseRsaPrivateKey each refuse every one of the 5 keys outside 2048 to 4096 bits or with e of 2^32 or more (NIST 1024; NIST 1536; OpenSSL 2047; OpenSSL 2048, e = 4294967297; Go 4097)": with `rsaParsePrivateKey`'s `eBits > 32` removed, the e = 2^32 + 1 key loads and it fails. **Untested**: the `bits` comparisons on their own. With them removed from `rsaParsePrivateKey`, and from `rsaSignPssEncode` too, all 5 keys are still refused, by the 256 to 512-byte range of `rsaSignHalfWidth` and `rsaSignKeySound` and by `rsaSignKeyBits`, which is read from the code only. No test offers a d not below n. Nor does any test reach `x509Pkcs8RsaKey`'s refusals: an EC key in PKCS#8, a wrong algorithm OID, a missing NULL parameter, version 1 with a trailing public key, trailing bytes, or more than one PEM block. No test hands the RSA signer a P-256 `Secret` either. All of these refusals are read from the code only, and the user guide's "an EC key ... answers `null`" (`docs/guide/using-nish/tls-certificates.md`) rests on them. |
 | RSA-S5 | Low | `rsaSignPrivateOp`, `rsaSignPrecompute`, `rsaSignKeySound`, `RsaSignScratch`, `rsaParsePrivateKey`, `x509ParseRsaPrivateKey` | What a wipe cannot reach. The key's DER is the caller's, and so is the PEM string, which the language cannot zero ([crypto-x509.md](crypto-x509.md), X509-7). | **Recorded.** The `Secret` holds n, d, e, p, q, dP, dQ, qInv and the four per-prime Montgomery constants. In the private operation, the limbs of p, q, dP, dQ and qInv, the four constants, the two halves, the table, the scratch and the signature's limbs are wiped (seventeen arrays); a signature that fails its check is never turned into bytes. Also wiped: the four arrays of `rsaSignPrecompute`, the eight of `rsaSignCrtSound` and the seven of `rsaSignFullOpens`, the three of the salt hasher, the exponent copy (in `rsaSignPssSha256` and in `rsaSignPssSha256Into`, the servers' path), a key that fails its trial, and the PKCS#1 and PKCS#8 blocks `x509ParseRsaPrivateKey` decoded. Each is pinned by the opt -O2 wipe check above. `TlsKeySigner.sign` and `TlsRsaSigner.sign` borrow the key and copy none of it: the exponent copy is the signing path's only one. That they copy nothing is read from the code; the check pins the wipes, not the absence of other copies. |
 | RSA-S6 | None (a test gap, closed) | `rsaSignPssEncode` | A modulus whose bit length is one more than a multiple of 8, such as 2049 bits, where the encoded message is one byte shorter than the modulus, had no test: every test key was 2048, 3072 or 4096 bits. The check after signing, once untested here, is now pinned (RSA-S1). | **Closed.** Go's 2049-bit key signs all five of its cases to Go's and pyca's bytes, in `crypto_rsa_sign_interop`: "rsaSignPssSha256 gives each of the 20 derived-salt signatures byte for byte, each signed by Go where Go loads the key and verified by OpenSSL, pyca and, where it loads the key, Go" and "rsaSignPssSha256Salted gives each of the 30 signatures under a 32-byte salt, the longest salt the key takes or an empty salt byte for byte, Go signing the salted ones where it loads the key and OpenSSL and pyca the empty-salt ones". With emLen set to k, the five 2049-bit signatures differ and both fail. The other odd sizes (2050, 2054, 3071 and 4094 bits) are covered by the same checks. |
 
-None of these is counted in the README's Areas table: RSA-S4 is fixed by
+None of these is an open finding: RSA-S4 is fixed by
 design, RSA-S6 is a closed test gap, and the others are properties or
 recorded.
 
@@ -500,7 +548,11 @@ recorded.
   signature verified". A flipped bit fails: "a signature with one bit flipped
   does not".
 - **Byte-for-byte known answers** under six keys, 2048 to 4096 bits: see
-  RSA-S3.
+  RSA-S3. Two more pin the 64-bit digit counts those six do not reach: "a
+  2112-bit key, 33 64-bit digits over primes of 33 32-bit limbs, and a
+  2176-bit key, over primes of 17 digits, each load and sign to a known
+  answer". With the test for the odd digit's square in `montSqr64` wrong for
+  an odd count, that check fails and the program's others pass.
 - **Other implementations' signatures**, byte for byte, in
   `crypto_rsa_sign_interop`: "rsaSignPssSha256Salted gives each of NIST
   CAVP's 30 FIPS 186-2 SHA-256 signatures, under its 20-byte salt, byte for
@@ -509,6 +561,14 @@ recorded.
   the 10 keys OpenSSL, Go and pyca made (...) loads from the library's PKCS #1
   DER and from its PKCS #8 PEM, each load with its bit length, public
   exponent and modulus".
+- **The 32-bit loop**, on a target that also has the 64-bit one:
+  "rsaSignPssSha256Salted gives each of the 12 signatures Go made under a
+  fixed salt, or OpenSSL and pyca under an empty one, byte for byte from
+  either load, and each verifies under rsaVerifyPss". With that loop's top
+  carry dropped above 65 limbs, this check and the one that loads its keys
+  fail natively and no other check of the two programs does. With it dropped
+  at even counts only, both programs pass natively and both `--profile wasi`
+  checks fail.
 - **The key is the right one.** A signature under one key fails under
   another: "a signature under one 2048-bit key fails under the other". A
   private exponent one bit off is refused at load: see RSA-S4.
@@ -519,10 +579,17 @@ recorded.
 ### Tests (signing)
 
 - "link/crypto_rsa_sign: exits with 0 and stdout matches expected.out", with
-  9 checks, and "link/crypto_rsa_sign_f64: exits with 0 and stdout matches
-  expected.out", with the same 9 in f64 mode.
+  10 checks, and "link/crypto_rsa_sign_f64: exits with 0 and stdout matches
+  expected.out", with the same 10 in f64 mode.
+- "link/crypto_rsa_sign_proven: exits with 0 and stdout matches
+  expected.out", which signs from a strict module: it does not build if a loop
+  of the arithmetic keeps a bounds check that can panic.
 - "link/crypto_rsa_sign_interop: exits with 0 and stdout matches
-  expected.out", with 10 checks.
+  expected.out", with 12 checks.
+- "link/crypto_rsa_sign: the `--profile wasi` build (sysroot …) prints
+  expected.out under Node's WASI", and the same for
+  `link/crypto_rsa_sign_interop`. Without a WASI sysroot each is a counted
+  skip.
 - "spec: test/spec/rfc8017-rsassa-pss-sha256.ts passes against
   std/crypto/rsa-sign.ts".
 - "link/net_tls_rsa_server: exits with 0 and stdout matches expected.out",

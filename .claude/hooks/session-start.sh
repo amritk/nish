@@ -5,8 +5,9 @@
 # Without LLVM 18 the toolchain-dependent half of `tests/run.js` *skips rather
 # than fails* (.claude/orientation.md, .claude/node.md), so a green run proves
 # far less than it looks. That trap is the whole reason this hook exists: it
-# installs the six tools `tests/run.js` probes for and the one npm dependency,
-# and is a no-op when they are already there.
+# installs the npm development dependencies every time, the six tools
+# `tests/run.js` probes for and the clang runtime libraries when any of them is
+# missing, and the seed compiler when there is none.
 #
 # Local sessions are left alone -- a developer's machine already has whatever
 # they chose. Run it by hand with CLAUDE_CODE_REMOTE=true to test it.
@@ -59,6 +60,13 @@ if ! clang -print-file-name=libclang_rt.fuzzer-"$(uname -m)".a 2>/dev/null | gre
   { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libclang-rt-18-dev; } || true
 fi
 
+# The WASI sysroot the wasm32-wasi checks link against, and compiler-rt's wasm32
+# builtins. Without them those checks skip. Non-fatal, as each skip names what
+# is missing.
+if [ ! -d /usr/lib/wasm32-wasi ]; then
+  { sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends wasi-libc libclang-rt-18-dev-wasm32; } || true
+fi
+
 # The seed: the last released compiler, in build/seed (scripts/fetch-seed.sh).
 # `npm test` and `npm run build` build the compiler from it, and would fetch
 # it themselves; fetching here is so the session starts with one. Non-fatal,
@@ -74,10 +82,9 @@ fi
 
 # The same seed as NISH_BOOTSTRAP, so that `npm test` also runs nish-cmp and
 # the stage1 fuzz, which compare HEAD with the last release. Without it they
-# are a counted skip -- a third one beside the two wasi skips, which the
-# definition of done does not allow. CI leaves the variable unset in its
-# `test` job and runs nish-cmp as a job of its own, so this is for sessions
-# only. A value already set wins.
+# are a counted skip, which the definition of done does not allow. CI leaves the
+# variable unset in its `test` job and runs nish-cmp as a job of its own, so this
+# is for a session only. A value already set wins.
 bootstrap=""
 if [ -z "${NISH_BOOTSTRAP:-}" ] && [ -x "$PWD/build/seed/bin/nish" ]; then
   bootstrap="$PWD/build/seed/bin/nish"

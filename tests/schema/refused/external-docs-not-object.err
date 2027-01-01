@@ -1,0 +1,1 @@
+schema: refused/external-docs-not-object.json: #/properties/a/externalDocs: `externalDocs` is not an object

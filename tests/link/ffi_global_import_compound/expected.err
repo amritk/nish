@@ -1,0 +1,1 @@
+only the module that declares a C variable writes it, so export a function there that does

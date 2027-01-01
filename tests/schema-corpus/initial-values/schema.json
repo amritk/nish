@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InitialFamily",
+  "description": "An absent optional key keeps an initial value that meets its own checks.",
+  "type": "object",
+  "required": ["id"],
+  "properties": {
+    "id": {"type": "integer", "minimum": 1},
+    "size": {"type": "integer", "minimum": 5},
+    "mode": {"type": "string", "enum": ["fast", "slow"], "default": "slow"},
+    "word": {"type": "string", "minLength": 2, "examples": ["a", "ab"]},
+    "step": {"type": "integer", "minimum": 7, "multipleOf": 5},
+    "open": {"type": "number", "exclusiveMinimum": 0, "maximum": 0.25},
+    "kind": {"const": "event"},
+    "tier": {"type": "integer", "enum": [3, 1]},
+    "low": {"type": "integer", "maximum": -4},
+    "day": {"type": "string", "format": "date", "examples": ["tomorrow", "2024-02-29"]}
+  }
+}

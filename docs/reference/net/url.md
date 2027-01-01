@@ -2,10 +2,11 @@
 
 # nish/net/url
 
-The request target's path and query, split and percent-decoded in place, and its query string read as key/value pairs; and whole URLs, parsed into their parts and references resolved against them.
+The request target's path and query, split and percent-decoded in place, and its query string read as key/value pairs; the percent-encoders and the form body writer that produce them; and whole URLs, parsed into their parts and references resolved against them.
 
 ```ts
 import {
+  FormWriter,
   URL_DECODE_ALLOW_NUL,
   URL_DECODE_ERR_ESCAPE,
   URL_DECODE_ERR_NUL,
@@ -14,6 +15,10 @@ import {
   URL_DECODE_FORM,
   URL_DECODE_LENIENT,
   URL_DEFAULT_MAX_PAIRS,
+  URL_ENCODE_COMPONENT,
+  URL_ENCODE_ERR_SET,
+  URL_ENCODE_FORM,
+  URL_ENCODE_PATH_SEGMENT,
   URL_QUERY_END,
   URL_QUERY_ERR_PAIRS,
   URL_QUERY_PAIR,
@@ -24,6 +29,8 @@ import {
   percentDecode,
   percentDecodeErrorAt,
   percentDecodePathSegment,
+  percentEncode,
+  percentEncodedLength,
   tryPercentDecode,
   urlDecode,
   urlDefaultPort,
@@ -75,6 +82,18 @@ The offset in `src` of the byte `percentDecode` with the same arguments fails at
 <scalar-card title="percent​Decode​Path​Segment" icon="phosphor/regular/function" href="#percentdecodepathsegment">
 
 `percentDecode` for one path segment: `+` is literal whatever `flags` say, and `%2F` is a 0x2F byte in the segment.
+
+</scalar-card>
+
+<scalar-card title="percent​Encode" icon="phosphor/regular/function" href="#percentencode">
+
+Percent-encodes `src[off, off + len)` into `out` from `at` on, a byte `set` does not keep as `%XX` in upper-case hex, and answers how many bytes it wrote.
+
+</scalar-card>
+
+<scalar-card title="percent​Encoded​Length" icon="phosphor/regular/function" href="#percentencodedlength">
+
+How many bytes `percentEncode` writes for `src[off, off + len)`.
 
 </scalar-card>
 
@@ -144,6 +163,12 @@ The reference `ref` resolved against the absolute URL `base` by RFC 3986 §5.2.2
 
 </scalar-card>
 
+<scalar-card title="Form​Writer" icon="phosphor/regular/cube" href="#formwriter">
+
+Builds an `application/x-www-form-urlencoded` body, or the query of a URL, from name/value pairs: `name=value` joined by `&`, in the order added, each side encoded with `URL_ENCODE_FORM`.
+
+</scalar-card>
+
 <scalar-card title="Url" icon="phosphor/regular/cube" href="#url">
 
 A URL split into its parts (RFC 3986 §3).
@@ -186,7 +211,8 @@ answer offsets into it, or write into the caller's array; `reset` reuses an
 iterator, so a server that holds one per connection allocates nothing per
 request. No byte outside the window is read. A window outside its array, or
 an `at` outside `out`, is a bug in the caller and panics; nothing a peer
-sends does.
+sends does. `tryPercentDecode` and the two encoders answer
+`URL_DECODE_ERR_WINDOW` for both instead.
 
 </scalar-detail>
 
@@ -237,6 +263,31 @@ pairs (`a&&b`, a leading or trailing `&`) are skipped and not counted, as
 **A fragment is not part of a request target** (RFC 9112 §3.2), so the byte
 API never looks for a `#`: in a target that holds one, it is a byte of the
 path or of the last value.
+
+</scalar-detail>
+
+<scalar-detail title="Text is encoded before it is joined into a URL">
+
+`percentEncode` writes
+a window as the WHATWG URL Standard does, a byte outside the chosen set as
+`%XX` in upper-case hex: `URL_ENCODE_COMPONENT` for a query key or value,
+`URL_ENCODE_PATH_SEGMENT` for one segment of a path, `URL_ENCODE_FORM` for
+`application/x-www-form-urlencoded`. `percentEncodedLength` says how much
+room it needs. Both count bytes and neither allocates. `FormWriter` builds a
+whole form body, or a query string, from name/value strings:
+
+<scalar-code-group>
+
+```ts example.ts
+import { FormWriter } from "nish/net/url";
+
+const form: FormWriter = new FormWriter()
+form.add("q", "salt & pepper")
+form.add("page", "2")
+const body: u8[] = form.finish()  // q=salt+%26+pepper&page=2
+```
+
+</scalar-code-group>
 
 </scalar-detail>
 
@@ -454,6 +505,115 @@ A `URL_DECODE_*` sum; `URL_DECODE_FORM` in it is ignored.
 <scalar-field name="returns" type="i32">
 
 How many bytes were written from `out[at]` on, or a negative `URL_DECODE_ERR_*` code, as `percentDecode` answers.
+
+</scalar-field>
+
+### percentEncode
+
+Percent-encodes `src[off, off + len)` into `out` from `at` on, a byte `set`
+does not keep as `%XX` in upper-case hex, and answers how many bytes it
+wrote. `percentDecode` with `URL_DECODE_ALLOW_NUL`, and `URL_DECODE_FORM`
+for `URL_ENCODE_FORM`, gives the bytes back. It allocates nothing.
+
+`percentEncodedLength` bytes of room are needed, and never more than three
+times `len`. Every refusal is answered before the first write, so `out` is
+then untouched. `out` may be `src` only where the two windows do not
+overlap: the encoded text is longer than what it is read from.
+
+```ts
+const percentEncode: (
+  src: readonly u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+  at: i32,
+  set: i32,
+) => i32
+```
+
+<scalar-field name="src" type="readonly u8[]" required>
+
+The array holding the bytes to encode, UTF-8 where they are text.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where they start in `src`.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes to encode.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The array the encoded bytes are written into.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+The index in `out` the first encoded byte goes to.
+
+</scalar-field>
+
+<scalar-field name="set" type="i32" required>
+
+`URL_ENCODE_COMPONENT`, `URL_ENCODE_PATH_SEGMENT` or `URL_ENCODE_FORM`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+How many bytes were written from `out[at]` on, or `URL_ENCODE_ERR_SET` for any other `set`, `URL_DECODE_ERR_WINDOW` for a window outside `src` or an `at` outside `out`, or `URL_DECODE_ERR_SPACE` when `out` has too little room after `at`.
+
+</scalar-field>
+
+### percentEncodedLength
+
+How many bytes `percentEncode` writes for `src[off, off + len)`. It
+allocates nothing, and reads no byte outside the window.
+
+```ts
+const percentEncodedLength: (
+  src: readonly u8[],
+  off: i32,
+  len: i32,
+  set: i32,
+) => i32
+```
+
+<scalar-field name="src" type="readonly u8[]" required>
+
+The array holding the bytes to encode, UTF-8 where they are text.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where they start in `src`.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes to encode.
+
+</scalar-field>
+
+<scalar-field name="set" type="i32" required>
+
+`URL_ENCODE_COMPONENT`, `URL_ENCODE_PATH_SEGMENT` or `URL_ENCODE_FORM`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The encoded length in bytes, or `URL_ENCODE_ERR_SET` for any other `set`, `URL_DECODE_ERR_WINDOW` for a window outside `src`, or `URL_DECODE_ERR_SPACE` for a length no array can hold.
 
 </scalar-field>
 
@@ -823,6 +983,25 @@ The URL as one string, scheme to fragment.
 
 ## Classes
 
+### FormWriter
+
+Builds an `application/x-www-form-urlencoded` body, or the query of a URL,
+from name/value pairs: `name=value` joined by `&`, in the order added, each
+side encoded with `URL_ENCODE_FORM`. For valid UTF-8 the bytes are the ones
+`URLSearchParams` writes. A name may repeat. Natively a string's bytes are
+encoded as they are, valid UTF-8 or not; under Node a string is UTF-16, and
+is encoded as UTF-8.
+
+```ts
+class FormWriter
+```
+
+| Member | |
+| --- | --- |
+| `new FormWriter()` | A writer with no pairs yet. |
+| `add(name: string, value: string): void` | Adds one pair after the ones already added. |
+| `finish(): u8[]` | The body, in one array allocated at its exact length. The pairs are kept, so a later call answers a new array holding them and any added since. |
+
 ### Url
 
 A URL split into its parts (RFC 3986 §3). Each part is held as it was
@@ -939,7 +1118,7 @@ A `%` not followed by two hex digits: `%zz`, or `%4` or `%` at the end of the wi
 
 `URL_DECODE_ERR_SPACE: i32`
 
-`out` has no room for the next byte; nothing is written at or past `out.length`.
+`out` has no room for the next byte; nothing is written at or past `out.length`, and by an encoder nothing at all.
 
 </scalar-card>
 
@@ -947,7 +1126,7 @@ A `%` not followed by two hex digits: `%zz`, or `%4` or `%` at the end of the wi
 
 `URL_DECODE_ERR_WINDOW: i32`
 
-`tryPercentDecode` only: the window lies outside `src`, or `at` outside `out`; nothing is written.
+`tryPercentDecode` and the encoders: the window lies outside `src`, or `at` outside `out`; nothing is written.
 
 </scalar-card>
 
@@ -972,6 +1151,47 @@ A `%` not followed by two hex digits is copied as it stands rather than refused 
 `URL_DEFAULT_MAX_PAIRS: i32`
 
 The default for `UrlQueryLimits.maxPairs`.
+
+</scalar-card>
+
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`URL_ENCODE_COMPONENT: i32`
+
+Encode for a query key or value, as `encodeURIComponent` does: every byte
+but `A`–`Z`, `a`–`z`, `0`–`9` and `- _ . ! ~ * ' ( )`. The three set numbers
+lie outside every sum of `URL_DECODE_*` flags, so a flag passed as a set is
+refused rather than read as another set.
+
+</scalar-card>
+
+<scalar-card title="-6" icon="phosphor/regular/hash">
+
+`URL_ENCODE_ERR_SET: i32`
+
+`percentEncode` and `percentEncodedLength`: `set` is not one of the `URL_ENCODE_*` sets; nothing is written.
+
+</scalar-card>
+
+<scalar-card title="32" icon="phosphor/regular/hash">
+
+`URL_ENCODE_FORM: i32`
+
+Encode for `application/x-www-form-urlencoded`, as `URLSearchParams` does: a
+space is `+`, and every other byte but `A`–`Z`, `a`–`z`, `0`–`9` and
+`* - . _` is escaped.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`URL_ENCODE_PATH_SEGMENT: i32`
+
+Encode for one path segment: the WHATWG path percent-encode set, and `/` and
+`%`, so the segment can neither end early nor be read as already encoded. A
+`\` and the segments `.` and `..` are left as they are, as that set leaves
+them; the WHATWG parser reads all three as path structure, so text from a
+stranger is checked for them first.
 
 </scalar-card>
 

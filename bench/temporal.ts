@@ -196,8 +196,8 @@ export const main = (): i32 => {
     zonedNamed.push(zonedNamedText(i))
   }
   const zonedValues: ZonedDateTime[] = []
-  for (let i: i32 = 0; i < zonedNamed.length; i++) {
-    zonedValues.push(zonedDateTimeFrom(zonedNamed[i]))
+  for (const x of zonedNamed) {
+    zonedValues.push(zonedDateTimeFrom(x))
   }
 
   started = monotonicNanos()

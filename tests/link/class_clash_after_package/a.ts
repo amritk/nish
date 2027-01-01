@@ -1,4 +1,4 @@
-// The program's first `Base`: refused against `pa`'s.
+// The program's first `Base`: `%struct.a$.Base`.
 class Base {
   x: i32 = 0;
 

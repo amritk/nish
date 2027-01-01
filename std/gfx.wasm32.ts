@@ -18,15 +18,22 @@ import {
   GFX_APP_FRAMES_IN_FLIGHT,
   GFX_APP_FULLSCREEN,
   GFX_APP_HEIGHT,
+  GFX_APP_KEEP_AWAKE,
+  GFX_APP_LANDSCAPE,
   GFX_APP_MAX_PIXEL_RATIO,
   GFX_APP_MAX_STEPS,
   GFX_APP_MODE,
   GFX_APP_STARTED,
+  GFX_APP_STEP_AT,
   GFX_APP_STEPS_PER_SECOND,
   GFX_APP_WIDTH,
+  GFX_APP_WINDOW_DEPTH,
+  GFX_APP_WINDOW_SAMPLES,
+  GFX_APP_WINDOW_SRGB,
   GFX_MAX_STEPS_PER_FRAME,
   GFX_RUN_CONTINUOUS,
   GFX_RUN_WAIT_EVENTS,
+  gfxWindowKnown,
 } from "nish/gfx/clock"
 import { gfxBeginFrame } from "nish/gfx/sprite"
 
@@ -150,8 +157,6 @@ export class App {
   adapter: string
   /** Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. */
   fakeFrameMs: f64
-  /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
-  pixels: u8[]
   /** The lowest scale dynamic resolution draws at: 0.5 by default. */
   minScale: f64
   /** The highest scale dynamic resolution draws at: 1 by default. */
@@ -167,6 +172,8 @@ export class App {
    * when it first sizes the canvas and on every resize.
    */
   maxPixelRatio: f64
+  /** Offscreen, the last frame's RGBA bytes, `width * height * 4`, once `runApp` returns. */
+  pixels: u8[]
   /** Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. */
   draw: GfxFrameHook
   /** Called `stepsPerSecond` times a second, or never when null. */
@@ -218,8 +225,35 @@ export class App {
   texturesCreated: i32
   /** How the window presents natively, a `GFX_PRESENT_*` mode: always 0 in the browser, whose canvas presents itself. */
   presentMode: i32
+  /**
+   * The samples a pixel a pass into the window (`GFX_TARGET_WINDOW`) takes:
+   * 1, the default, or 4, which smooths each edge. With 4 the runner keeps a
+   * multisampled texture of the window's size and resolves it into the window
+   * after the last pass. `runApp` answers 1 for any other count.
+   */
+  windowSamples: i32
+  /**
+   * The depth format a pass into the window tests against:
+   * `GFX_FORMAT_DEPTH24` or `GFX_FORMAT_DEPTH32F`, or 0, the default, for
+   * none. `runApp` answers 1 for any other value.
+   */
+  windowDepth: i32
   /** Whether the window fills its display. */
   fullscreen: boolean
+  /**
+   * Whether the screen stays on while the game runs: false by default, set
+   * before the app starts. A page holds a wake lock while it shows; a browser
+   * with none, or that refuses it, changes nothing. SDL keeps a window's screen
+   * on at `false` too, unless `SDL_VIDEO_ALLOW_SCREENSAVER=1` is set.
+   */
+  keepAwake: boolean
+  /**
+   * Whether a page holds the screen in landscape while the canvas fills it:
+   * false by default, set before the app starts. It needs `fullscreen`, and a
+   * browser that cannot turn the screen, as an iPhone's cannot, changes
+   * nothing. A window ignores it.
+   */
+  landscape: boolean
   /** Whether a frame waits for the display's refresh: true by default. */
   vsync: boolean
   /** Draw with no window, into a target read back into `pixels` after the last frame: for tests. */
@@ -231,6 +265,13 @@ export class App {
    * into a target of the app's size, the scale-1 ceiling.
    */
   dynamicResolution: boolean
+  /**
+   * Draw into the window through its sRGB view: false by default. A shader
+   * then writes linear light, which the GPU blends and resolves before it
+   * encodes it. A page's canvas always has the view, so `runApp` leaves this
+   * as it was set.
+   */
+  windowSrgb: boolean
 
   /**
    * A game of one hook, `draw`, with every setting at its default.
@@ -249,6 +290,8 @@ export class App {
     this.width = 960
     this.height = 540
     this.fullscreen = false
+    this.keepAwake = false
+    this.landscape = false
     this.vsync = true
     this.offscreen = false
     this.frames = 0
@@ -267,6 +310,9 @@ export class App {
     this.presentMode = 0
     this.refreshHz = 0.0
     this.maxPixelRatio = 0.0
+    this.windowSamples = 1
+    this.windowDepth = 0
+    this.windowSrgb = false
     this.adapter = ""
     this.setup = null
     this.scene = null
@@ -285,9 +331,14 @@ const gfxStoreSettings = (app: App): void => {
   GFX_APP[GFX_APP_FRAMES_IN_FLIGHT] = toF64(gfxFramesInFlight(app))
   GFX_APP[GFX_APP_MODE] = toF64(app.mode === GFX_RUN_WAIT_EVENTS ? GFX_RUN_WAIT_EVENTS : GFX_RUN_CONTINUOUS)
   GFX_APP[GFX_APP_FULLSCREEN] = app.fullscreen ? 1.0 : 0.0
+  GFX_APP[GFX_APP_KEEP_AWAKE] = app.keepAwake ? 1.0 : 0.0
+  GFX_APP[GFX_APP_LANDSCAPE] = app.landscape ? 1.0 : 0.0
   GFX_APP[GFX_APP_WIDTH] = toF64(app.width)
   GFX_APP[GFX_APP_HEIGHT] = toF64(app.height)
   GFX_APP[GFX_APP_MAX_PIXEL_RATIO] = app.maxPixelRatio
+  GFX_APP[GFX_APP_WINDOW_SAMPLES] = toF64(app.windowSamples)
+  GFX_APP[GFX_APP_WINDOW_DEPTH] = toF64(app.windowDepth)
+  GFX_APP[GFX_APP_WINDOW_SRGB] = app.windowSrgb ? 1.0 : 0.0
   GFX_APP[GFX_APP_DYNAMIC] = app.dynamicResolution ? 1.0 : 0.0
   GFX_APP[GFX_APP_MIN_SCALE] = app.minScale
   GFX_APP[GFX_APP_MAX_SCALE] = app.maxScale
@@ -309,7 +360,7 @@ const gfxFramesInFlight = (app: App): i32 => {
  *
  * @param app the game
  * @param sched the loop's scheduler, which the frame begins on
- * @param nowMs the frame's time in milliseconds
+ * @param nowMs the frame's time in milliseconds since the app opened, which `input.at` counts from
  * @returns how many steps it ran
  */
 export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
@@ -320,6 +371,7 @@ export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
   GFX_APP[GFX_APP_FRAME_TIME] = started ? nowMs - lastMs : 0.0
   const step = app.step
   for (let i: i32 = 0; i < steps; i++) {
+    GFX_APP[GFX_APP_STEP_AT] = clock.stepAt(i, steps)
     if (step !== null) {
       step()
     }
@@ -328,6 +380,7 @@ export const runFrame = (app: App, sched: FrameScheduler, nowMs: f64): i32 => {
       app.stepsRun = ran + 1
     }
   }
+  GFX_APP[GFX_APP_STEP_AT] = nowMs
   const update = app.update
   if (update !== null) {
     update(sched.clock.frameMs / 1000.0)
@@ -357,10 +410,12 @@ export const appScheduler = (app: App): FrameScheduler =>
  *
  * @param app the game
  * @returns 0 when it ran and closed, `GFX_EXIT_NO_ADAPTER` when no GPU
- * adapter answers, or 1 when the GPU failed, after printing why
+ * adapter answers, or 1 when the GPU failed, after printing why, or for a
+ * `windowSamples` or `windowDepth` no window takes: the page still runs, with
+ * one sample or no depth in its place
  */
 export const runApp = (app: App): i32 => {
   // The page runs the loop once `start` returns: only the settings go to it.
   gfxStoreSettings(app)
-  return 0
+  return gfxWindowKnown(app.windowSamples, app.windowDepth) ? 0 : 1
 }

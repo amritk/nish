@@ -38,7 +38,7 @@ import { getOf, postOf } from "../net_http2/peer"
 import { CLIENT_CONTROL, CLIENT_DECODER, CLIENT_ENCODER, H3Limits, h3Cat, h3ClientParams, h3ClientSettings, h3Frame, h3Section, h3Varint } from "../net_http3/peer"
 import { CLIENT_SCID } from "../net_quic_conn/client"
 import { fromHex, textOf } from "../crypto_x509/hex"
-import { ZERO } from "../net_tls_record_common/bytes"
+import { ascii, ZERO } from "../net_tls_record_common/bytes"
 import { H2cClient, H2TlsClient, QuicClient, TURNS, h3Answer } from "../net_http_server_carriers/client"
 import { RIG_ALT, Rig, rigLimits } from "../net_http_server_carriers/rig"
 
@@ -118,6 +118,55 @@ const h1Get = (rig: Rig, key: Secret<u8[]>, method: string, path: string): strin
     }
   }
   return textOf(got)
+}
+
+/** One HTTP/1.1 connection, kept open across requests. */
+export class H1Client {
+  fd: i32
+
+  constructor(port: i32) {
+    const addr: u8[] = new Array<u8>(18)
+    netAddress(addr, "127.0.0.1", port)
+    this.fd = tcpConnect(addr)
+  }
+
+  /** Writes what is left of `out` after `sent` bytes, as far as the socket takes it; how many are sent now. */
+  private push(out: u8[], sent: i32): i32 {
+    const size: i32 = toI32(out.length)
+    const w: i32 = sent < size ? netWrite(this.fd, out, sent, size - sent) : 0
+    return w > 0 ? sent + w : sent
+  }
+
+  /** Sends a GET of `/slow` and turns until the rig holds it. */
+  hold(rig: Rig, key: Secret<u8[]>): boolean {
+    const out: u8[] = ascii("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+    let sent: i32 = 0
+    for (let turn: i32 = 0; turn < TURNS && toI32(rig.held.length) < 1; turn++) {
+      sent = this.push(out, sent)
+      rig.step(n32(1), key, null, null)
+    }
+    return toI32(rig.held.length) === 1
+  }
+
+  /** What one `method path` is answered: everything read until `needle` came, or the server closed. */
+  ask(rig: Rig, key: Secret<u8[]>, method: string, path: string, needle: string): string {
+    const out: u8[] = ascii(`${method} ${path} HTTP/1.1\r\nHost: localhost\r\n\r\n`)
+    const buf: u8[] = new Array<u8>(16384)
+    let sent: i32 = 0
+    let got: string = ""
+    for (let turn: i32 = 0; turn < TURNS && got.indexOf(needle) < 0; turn++) {
+      sent = this.push(out, sent)
+      rig.step(n32(1), key, null, null)
+      const n: i32 = netRead(this.fd, buf, ZERO, toI32(buf.length))
+      if (n === 0) {
+        return `${got}<closed>`
+      }
+      for (let k: i32 = 0; k < n && k < toI32(buf.length); k++) {
+        got = got + String.fromCharCode(toI32(buf[k]))
+      }
+    }
+    return got
+  }
 }
 
 // ---- h2c ------------------------------------------------------------------------
@@ -210,7 +259,7 @@ export const settle = (q: QuicClient, key: Secret<u8[]>): void => {
 }
 
 /** The client's transport parameters with a receive window of one byte on each stream it opens. */
-const oneByteParams = (): u8[] => {
+export const oneByteParams = (): u8[] => {
   const p = new QuicTransportParameters()
   p.initialScid = fromHex(CLIENT_SCID)
   p.hasInitialScid = true
@@ -255,7 +304,7 @@ export const h2cScreen = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   t.ok("h2c: no screen answer carries alt-svc", frames.indexOf("alt-svc") < 0)
   t.ok("h2c: the program took none of them", rig.taken === taken)
   c.wire.headers(n32(11), getOf("/defer"), H2_FLAG_END_STREAM)
-  const later: string = h2cUntil(c, key, `DATA 11 0 "" end`)
+  const later: string = h2cUntil(c, key, `DATA 11 6 "hello\n" end`)
   t.ok("h2c: an answer given on a later turn is sent", later.indexOf("HEADERS 11 :status=200") >= 0 && later.indexOf(`DATA 11 6 "hello\n"`) >= 0)
   rig.manyResult = 1
   c.wire.headers(n32(13), getOf("/many"), H2_FLAG_END_STREAM)
@@ -360,7 +409,7 @@ export const caps8 = (t: Suite, key: Secret<u8[]>): void => {
   t.ok("requests 8, h2c: two streams held on one connection, the third refused", toI32(rig.held.length) === 2 && first.indexOf(`RST_STREAM 5 ${H2_REFUSED_STREAM}`) >= 0)
   const b = h2cOpen(rig, none, noValues)
   b.wire.headers(n32(1), getOf("/hello"), H2_FLAG_END_STREAM)
-  t.ok("a second connection's stream is served", h2cUntil(b, key, `DATA 1 0 "" end`).indexOf("HEADERS 1 :status=200") >= 0)
+  t.ok("a second connection's stream is served", h2cUntil(b, key, `DATA 1 6 "hello\n" end`).indexOf("HEADERS 1 :status=200") >= 0)
   b.wire.headers(n32(3), getOf("/slow"), H2_FLAG_END_STREAM)
   b.wire.headers(n32(5), getOf("/slow"), H2_FLAG_END_STREAM)
   const c = h2cOpen(rig, none, noValues)
@@ -376,8 +425,8 @@ export const caps8 = (t: Suite, key: Secret<u8[]>): void => {
   e.wire.headers(n32(1), getOf("/slow"), H2_FLAG_END_STREAM)
   t.ok("a fifth connection's stream is refused", h2cUntil(e, key, "RST_STREAM 1 ").indexOf(`RST_STREAM 1 ${H2_REFUSED_STREAM}`) >= 0 && toI32(rig.held.length) === 8)
   t.ok("the eight held are answered", rig.answerHeld() === 8)
-  const done: string = h2cUntil(a, key, `DATA 3 0 "" end`)
-  t.ok("the first connection's two streams end", done.indexOf("HEADERS 1 :status=200") >= 0 && done.indexOf(`DATA 3 0 "" end`) >= 0)
+  const done: string = h2cUntil(a, key, `DATA 3 6 "hello\n" end`)
+  t.ok("the first connection's two streams end", done.indexOf("HEADERS 1 :status=200") >= 0 && done.indexOf(`DATA 3 6 "hello\n" end`) >= 0)
   // HTTP/3: the same pool, two streams per connection.
   const q = h3Open(rig, key, h3ClientParams(new H3Limits()))
   q.send(n64(0), h3Request("GET", "/slow", n32(0)), true)
@@ -426,7 +475,7 @@ export const capsSmall = (t: Suite, key: Secret<u8[]>, n: i32): void => {
   next.wire.headers(n32(1), getOf("/slow"), H2_FLAG_END_STREAM)
   t.ok(`requests ${n}, h2c: the next connection's stream is refused`, h2cUntil(next, key, "RST_STREAM 1 ").indexOf(`RST_STREAM 1 ${H2_REFUSED_STREAM}`) >= 0)
   rig.answerHeld()
-  h2cUntil(held[0], key, `DATA 1 0 "" end`)
+  h2cUntil(held[0], key, `DATA 1 6 "hello\n" end`)
   const quic: QuicClient[] = []
   for (let k: i32 = 0; k < n; k++) {
     const q = h3Open(rig, key, h3ClientParams(new H3Limits()))

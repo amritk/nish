@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "packages": {
+    "pkg_app": [
+      "env"
+    ],
+    "pkg_http": [
+      "env"
+    ]
+  }
+}

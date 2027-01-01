@@ -1,0 +1,1 @@
+schema: refused/coerce-no-value-exact.json: #/properties/price: no initial value is valid (exclusiveMinimum 0), and coerce class `Order` repairs a bad value to it; allow `null`, or leave the class strict

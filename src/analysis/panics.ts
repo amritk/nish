@@ -48,7 +48,7 @@ import { ROOT_PACKAGE } from "../driver/packages"
 import { CheckedProgram, FunctionSig, isArraySliceInstance } from "../checker/program"
 import { isSimdAccess } from "../features/simd/simd"
 import { addJsonQuoted, StringBuilder } from "../support/strings"
-import { T_I32, T_STRING, TypeTable, isUnsigned } from "../checker/types"
+import { T_I32, T_STRING, TypeTable, isNarrowSigned, isUnsigned } from "../checker/types"
 import { isWindowGuard } from "../contracts/window"
 
 // The kinds. The number is internal and never reused, so a kind added later
@@ -194,6 +194,12 @@ export const PANIC_MAP_SEED: i32 = 27
  * not something the compiler can see, so every such argument holds the site.
  */
 export const PANIC_FFI_CALLBACK: i32 = 28
+/**
+ * A read of a C tagged union (`loadCUnion` in `src/codegen/c-union.ts`) whose
+ * tag names no member the class lists. C wrote that tag, so no proof about the
+ * program says which values it takes, and every read holds the site.
+ */
+export const PANIC_FFI_TAG: i32 = 29
 
 /** The name a kind is written as in `--emit-panics`. */
 const panicKindName = (kind: i32): string => {
@@ -226,6 +232,8 @@ const panicKindName = (kind: i32): string => {
       return "ffi-nul"
     case PANIC_FFI_NULL:
       return "ffi-null"
+    case PANIC_FFI_TAG:
+      return "ffi-tag"
     case PANIC_FFI_LENGTH:
       return "ffi-length"
     case PANIC_REGION:
@@ -343,6 +351,11 @@ export const builtinPanicKind = (name: string): i32 => {
   // (`emitFfiNullTest`).
   if (name === "readCString" || name === "readStruct") {
     return PANIC_FFI_NULL
+  }
+  // WP99 S3: the count is the new array's length, checked as `new Array`'s is.
+  // `writeCBytes` takes its count from the array, so it is no site.
+  if (name === "readCBytes") {
+    return PANIC_ARRAY_LENGTH
   }
   // `netRead` and its siblings, `readStdin`, `writeBytes` and `fileReadAt` check
   // the range of their buffer the way `dst.set(src, at)` does, through the
@@ -1412,7 +1425,8 @@ const refuseSite = (
       node.start,
       node.end,
       `This call to \`${name}\` may panic: it reaches the \`${panicKindName(reaches.kind)}\` site at ${at}, ` +
-        "outside the no-panic scope this call is in, where nothing the caller proves can remove it: call a " +
+        "outside the no-panic scope this call is in; a guard here can remove it where the compiler holds the " +
+        "callee's checks as its `contract` (the rules are under Panic sites in docs/LANGUAGE.md); otherwise call a " +
         "function that cannot panic, or make the call from a module outside the scope" +
         (listed
           ? `: \`noPanic\` lists this one, which keeps it in under \`${ALLOW_PANICS_FLAG}\``
@@ -1522,6 +1536,10 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
         "pass a literal with no NUL in it, or turn the string away first with " +
         '`if (s.indexOf("\\u0000") >= 0) return`, and the check is proven'
       )
+    case PANIC_FFI_TAG:
+      return (
+        "C writes the tag of its union, and may write a value the class lists no member for: " + OUT_OF_SCOPE
+      )
     case PANIC_FFI_NULL: {
       const reader = calledName(program, node)
       if (reader === "readStruct" || reader === "readCString") {
@@ -1563,22 +1581,25 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
 }
 
 /**
- * The way to an unchecked `new Array<T>(n)`. An `i32` length is checked only
- * for being negative (`judgeArrayLength` in `src/analysis/bounds.ts`), so the guard
- * that proves it is `n >= 0`, and a local of a range from 0 is proven as it
- * stands; any other type is checked whatever is known about it.
+ * The way to an unchecked `new Array<T>(n)` or `readCBytes(p, n)`. An `i32`
+ * length is checked only for being negative (`judgeArrayLength` in
+ * `src/analysis/bounds.ts`), so the guard that proves it is `n >= 0`, and a local
+ * of a range from 0 is proven as it stands; any other type, which only
+ * `new Array` takes, is checked whatever is known about it.
  */
 const arrayLengthAdvice = (program: CheckedProgram, table: TypeTable, node: Node): string => {
-  const length = unwrapBoundsParens(node.children[2].children[0])
+  const copies = node.kind === NodeKind.Call
+  const spelling = copies ? "`readCBytes`" : "`new Array`"
+  const length = unwrapBoundsParens(copies ? node.children[1].children[1] : node.children[2].children[0])
   const type = program.nodeTypes[length.id]
   const n = length.kind === NodeKind.Ident ? length.text : "n"
   const constant = program.nodeConstants[length.id]
   if (constant !== null && constant.folded && constant.intIsExact() && constant.intValue < toI64(0)) {
-    return `\`${n}\` is a negative constant, and \`new Array\` panics on a negative length: give it a value of 0 or more`
+    return `\`${n}\` is a negative constant, and ${spelling} panics on a negative length: give it a value of 0 or more`
   }
   if (type >= 0 && table.baseOf(type) === T_I32) {
     return (
-      `\`new Array\` panics on a negative length, and \`${n}\` is not proven non-negative here: guard it with a ` +
+      `${spelling} panics on a negative length, and \`${n}\` is not proven non-negative here: guard it with a ` +
       `test that reaches the call — \`if (${n} >= 0)\` proves it — or give the local a range from 0, ` +
       "`integer<0, N>`, or write the length as a literal"
     )
@@ -1887,17 +1908,27 @@ const sliceAdvice = (program: CheckedProgram, node: Node): string => {
 /**
  * A signed operation not proven to fit: bound it so the bounds walk proves it,
  * or, where it is meant to wrap, say so with an unsigned type of its width or
- * the drop-in `nish:unsafe` form of its operator, which is never checked.
+ * the drop-in `nish:unsafe` form of its operator, which is never checked. The
+ * walk proves no `i8` or `i16` operation and those forms are `i32`'s and
+ * `i64`'s, so a narrow one is computed in `i32` and converted back.
  */
 const overflowAdvice = (program: CheckedProgram, table: TypeTable, node: Node): string => {
   const op = node.text
   const type = program.nodeTypes[node.children[0].id]
   const signed = type >= 0 ? table.typeName(table.baseOf(type)) : "i32"
-  const unsigned = signed === "i64" ? "u64" : "u32"
+  if (type >= 0 && isNarrowSigned(table.baseOf(type))) {
+    return (
+      `this \`${op}\` is not proven to fit \`${signed}\` here, and a signed overflow panics: no \`${signed}\` ` +
+      `operation is ever proven, so compute in \`i32\` and convert the result with \`toI${signed.slice(1)}\`, which keeps ` +
+      "its low bits: a guard that holds each `i32` between 0 and a limit proves the operation, and where one may be " +
+      `negative, \`${wrappingForm(node)}\` from \`nish:unsafe\` is exact on widened \`${signed}\`s`
+    )
+  }
+  const wraps = `compute in \`${signed === "i64" ? "u64" : "u32"}\` or write it as \`${wrappingForm(node)}\` from \`nish:unsafe\``
   return (
     `this \`${op}\` is not proven to fit \`${signed}\` here, and a signed overflow panics: bound its operands with a ` +
     "test the checker reads — a loop below a length or a limit, or a guard on the value — so the result is proven to fit, " +
-    `or, if it is meant to wrap, compute in \`${unsigned}\` or write it as \`${wrappingForm(node)}\` from \`nish:unsafe\``
+    `or, if it is meant to wrap, ${wraps}`
   )
 }
 

@@ -181,4 +181,30 @@ PASS  an update to the smallest, then to the final
 PASS  a string cut short, read directly
 PASS  a string from an empty block
 PASS  an integer from an empty block
-hpack: 183 passed, 0 failed, 0 skipped
+PASS  static field, a whole entry, indexable, plain
+PASS  static field, a whole entry, against hex
+PASS  static field, a whole entry, indexable, huffman
+PASS  static field, a whole entry, never indexed, plain
+PASS  static field, a whole entry, never indexed, huffman
+PASS  static field, the second value of a name, indexable, plain
+PASS  static field, the second value of a name, against hex
+PASS  static field, the second value of a name, indexable, huffman
+PASS  static field, the second value of a name, never indexed, plain
+PASS  static field, the second value of a name, never indexed, huffman
+PASS  static field, a name past the four-bit prefix, indexable, plain
+PASS  static field, a name past the four-bit prefix, against hex
+PASS  static field, a name past the four-bit prefix, indexable, huffman
+PASS  static field, a name past the four-bit prefix, never indexed, plain
+PASS  static field, a name past the four-bit prefix, never indexed, huffman
+PASS  static field, a name no entry has, indexable, plain
+PASS  static field, a name no entry has, against hex
+PASS  static field, a name no entry has, indexable, huffman
+PASS  static field, a name no entry has, never indexed, plain
+PASS  static field, a name no entry has, never indexed, huffman
+PASS  static field, an empty value of a named entry, indexable, plain
+PASS  static field, an empty value of a named entry, against hex
+PASS  static field, an empty value of a named entry, indexable, huffman
+PASS  static field, an empty value of a named entry, never indexed, plain
+PASS  static field, an empty value of a named entry, never indexed, huffman
+PASS  static fields are appended in turn
+hpack: 209 passed, 0 failed, 0 skipped

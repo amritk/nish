@@ -190,8 +190,7 @@ export const hudShown = (): boolean => HUD[HUD_SHOWN] !== 0.0
  */
 export const hudInput = (input: GfxInput): void => {
   const events = input.step.events
-  for (let i: i32 = 0; i < events.length; i++) {
-    const e = events[i]
+  for (const e of events) {
     if (e.type === EVENT_KEY && e.action === ACTION_PRESS && e.key === KEY_F1) {
       HUD[HUD_SHOWN] = HUD[HUD_SHOWN] !== 0.0 ? 0.0 : 1.0
     }

@@ -1,0 +1,10 @@
+{
+  "title": "ML-DSA-65",
+  "kernels": [{ "name": "mldsa65-verify", "sizes": [64], "unit": "op/s" }],
+  "twins": {
+    "openssl": "OpenSSL has ML-DSA from 3.5, and the runners' OpenSSL is 3.0",
+    "go": { "portable": { "tags": ["purego"] } },
+    "rust": { "portable": { "rustflags": ["--cfg", "keccak_backend=\"soft\""] } },
+    "node": "no Node twin is written yet: node:crypto has ML-DSA only on OpenSSL 3.5, and none was at hand to check one against Nish"
+  }
+}

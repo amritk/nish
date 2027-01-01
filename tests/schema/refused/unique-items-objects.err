@@ -1,0 +1,1 @@
+schema: refused/unique-items-objects.json: #/properties/a/uniqueItems: `uniqueItems` on `DocA[]` has no typed-JSON form: its elements are not compared

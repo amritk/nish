@@ -139,8 +139,8 @@ const hexOf = (pixels: u8[], width: i32): string => {
   const row: i32 = (width & 4095) * 4
   const lines: string[] = []
   let parts: string[] = []
-  for (let i: i32 = 0; i < pixels.length; i++) {
-    const v: i32 = toI32(pixels[i])
+  for (const pixel of pixels) {
+    const v: i32 = toI32(pixel)
     parts.push(v < table.length ? table[v] : "00")
     if (parts.length >= row) {
       lines.push(parts.join(""))

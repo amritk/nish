@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pattern",
+  "description": "A pattern is searched for, not matched against the whole string.",
+  "type": "object",
+  "required": ["sku", "part", "path", "maybe"],
+  "properties": {
+    "sku": {"type": "string", "pattern": "^[A-Z]{3}$"},
+    "part": {"type": "string", "pattern": "[0-9]"},
+    "path": {"type": "string", "pattern": "^(/[a-z]+)*$", "default": "/home"},
+    "maybe": {"type": ["string", "null"], "pattern": "^\\d+$"}
+  }
+}

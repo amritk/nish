@@ -1,0 +1,5 @@
+{
+  "name": "cpp-class",
+  "private": true,
+  "nish": { "link": { "sources": ["shapes.cpp", "lib/shapes.cpp"] } }
+}

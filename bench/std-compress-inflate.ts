@@ -97,11 +97,11 @@ export const main = (): i32 => {
   const levels: i32[] = [DEFLATE_FAST, DEFLATE_DEFAULT, DEFLATE_BEST]
   const streams: u8[][] = []
   const ends: i32[] = []
-  for (let k: i32 = 0; k < levels.length; k++) {
+  for (const level of levels) {
     const out: u8[] = new Array<u8>(compressBound(CORPUS_BYTES))
-    const end: i32 = new Deflater(levels[k]).compress(src, 0, CORPUS_BYTES, out, 0)
+    const end: i32 = new Deflater(level).compress(src, 0, CORPUS_BYTES, out, 0)
     if (end <= 0) {
-      console.log(`level ${levels[k]} failed: ${end}`)
+      console.log(`level ${level} failed: ${end}`)
       return 1
     }
     streams.push(out)

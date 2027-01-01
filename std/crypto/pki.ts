@@ -50,25 +50,26 @@
  * a root: one that reached a root beats any that did not, a longer one a
  * shorter, and the first found a later one of the same length.
  *
- * An extension marked against RFC 5280 §4.2 refuses the chain, but for a
- * non-critical nameConstraints, which binds as a critical one does.
- * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies,
- * RFC 5280 §7.1's Name folding and that nameConstraints are not checked;
- * each is a finding of docs/security/crypto-pki.md. Nothing here is secret —
- * certificates, names and public keys — so nothing is wiped.
+ * An extension marked against RFC 5280 §4.2 refuses the chain.
+ * Revocation (CRLs, OCSP, Certificate Transparency), certificate policies and
+ * RFC 5280 §7.1's Name folding are not checked; each is a finding of
+ * docs/security/crypto-pki.md. Nothing here is secret — certificates, names
+ * and public keys — so nothing is wiped.
  *
  * Written for this module from RFC 5280 (§4.2 and §6.1), RFC 6125 (§6.4),
  * RFC 4291 §2.2 and RFC 3986 §3.2.2 (address literals), RFC 5758, RFC 8017
- * and RFC 4055 (the signature algorithms), RFC 8032 (Ed25519) and the
- * Baseline Requirements §7.1, and checked against x509-limbo
- * (tests/link/crypto_pki_limbo).
+ * and RFC 4055 (the signature algorithms), RFC 8032 (Ed25519), RFC 9881
+ * (ML-DSA-65) and the Baseline Requirements §7.1, and checked against
+ * x509-limbo (tests/link/crypto_pki_limbo).
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
 import { ed25519Verify, ED25519_PUBLIC_KEY_SIZE } from "nish/crypto/ed25519"
+import { MLDSA65_PUBLIC_KEY_SIZE } from "nish/crypto/mldsa"
 import { p256Verify, P256_POINT_SIZE } from "nish/crypto/p256"
 import { p384Verify, P384_POINT_SIZE } from "nish/crypto/p384"
+import { isPublicSuffix } from "nish/crypto/public-suffix"
 import {
   RSA_HASH_SHA256,
   RSA_HASH_SHA384,
@@ -87,6 +88,7 @@ import {
   X509_GN_DNS,
   X509_GN_IP,
   X509_KEY_ED25519,
+  X509_KEY_ML_DSA_65,
   X509_KEY_P256,
   X509_KEY_P384,
   X509_KEY_RSA,
@@ -96,14 +98,17 @@ import {
   X509_SIG_ECDSA_SHA256,
   X509_SIG_ECDSA_SHA384,
   X509_SIG_ED25519,
+  X509_SIG_ML_DSA_65,
   X509_SIG_RSA_PKCS1_SHA256,
   X509_SIG_RSA_PKCS1_SHA384,
   X509_SIG_RSA_PKCS1_SHA512,
   X509_SIG_RSA_PSS,
   x509DerSignatureRSWidth,
+  x509MlDsaKeyUsageSound,
   x509NameEqual,
   x509NameIsPrefix,
   x509ParseCertificate,
+  x509VerifyMlDsa65,
 } from "nish/crypto/x509"
 
 /** The chain leads to a trusted root, every check passed and the leaf names the host. */
@@ -126,7 +131,11 @@ export const PKI_ERR_BAD_SIGNATURE: i32 = 5
 export const PKI_ERR_NOT_CA: i32 = 6
 /** An issuer's pathLenConstraint is fewer than the intermediates below it. */
 export const PKI_ERR_PATH_LENGTH: i32 = 7
-/** An issuer's keyUsage lacks keyCertSign, or the leaf's lacks digitalSignature or has keyCertSign. */
+/**
+ * An issuer's keyUsage lacks keyCertSign, the leaf's lacks digitalSignature or
+ * has keyCertSign, or that of an ML-DSA-65 key below the root names a use
+ * RFC 9881 §5 forbids it.
+ */
 export const PKI_ERR_KEY_USAGE: i32 = 8
 /** An extKeyUsage lacks serverAuth, the leaf's allows any, or the root has one. */
 export const PKI_ERR_EXT_KEY_USAGE: i32 = 9
@@ -561,7 +570,8 @@ const pkiHostDns = (hostname: string): string | null => {
  * Whether `leaf` names `hostname` (RFC 6125 §6.4): an address against the
  * subjectAltName iPAddresses, octet for octet; any other name, ASCII and
  * compared without case after one trailing dot is stripped from each side,
- * against the dNSNames, a wildcard only as a whole leftmost label. The
+ * against the dNSNames, a wildcard only as a whole leftmost label and never
+ * directly over a public suffix (`*.co.uk`, by `isPublicSuffix`). The
  * subject's common name is never read, so a certificate without a
  * subjectAltName names no host. Nothing but the names is checked.
  *
@@ -584,12 +594,19 @@ export const pkiMatchHostname = (leaf: X509Certificate, hostname: string): boole
   if (host === null) {
     return false
   }
+  let wildcard: boolean = false
   for (const d of leaf.sanDns) {
     if (pkiDnsMatch(d, host)) {
-      return true
+      if (!d.startsWith("*")) {
+        return true
+      }
+      wildcard = true
     }
   }
-  return false
+  // A wildcard that matched covers the host's own parent, so one lookup answers
+  // for every one of them, however many the certificate repeats.
+  const dot: i32 = toI32(host.indexOf("."))
+  return wildcard && dot >= 0 && dot < toI32(host.length) && !isPublicSuffix(host.substring(dot + 1))
 }
 
 // ---------------------------------------------------------------------------
@@ -677,6 +694,12 @@ const pkiSignatureCode = (cert: X509Certificate, issuer: X509Certificate): i32 =
       ? PKI_OK
       : PKI_ERR_BAD_SIGNATURE
   }
+  if (alg === X509_SIG_ML_DSA_65) {
+    if (key !== X509_KEY_ML_DSA_65) {
+      return PKI_ERR_UNSUPPORTED_ALGORITHM
+    }
+    return x509VerifyMlDsa65(cert, issuer) ? PKI_OK : PKI_ERR_BAD_SIGNATURE
+  }
   if (
     alg === X509_SIG_RSA_PKCS1_SHA256 ||
     alg === X509_SIG_RSA_PKCS1_SHA384 ||
@@ -692,7 +715,8 @@ const pkiSignatureCode = (cert: X509Certificate, issuer: X509Certificate): i32 =
  * Whether `cert`'s signature verifies under `issuer`'s key: ECDSA with SHA-256
  * or SHA-384 under P-256 or P-384, RSA PKCS#1 v1.5 with SHA-256, SHA-384 or
  * SHA-512 and RSASSA-PSS under a key of `PKI_MIN_RSA_BITS` or more whose
- * modulus is a whole number of bytes, and Ed25519. Nothing else about either certificate is checked.
+ * modulus is a whole number of bytes, Ed25519, and ML-DSA-65 with an empty
+ * context (RFC 9881). Nothing else about either certificate is checked.
  *
  * @param cert The certificate whose signature is checked.
  * @param issuer The certificate whose subject public key is to have made it.
@@ -716,6 +740,27 @@ const pkiCheckSignature = (s: PkiSearch, cert: X509Certificate, issuer: X509Cert
 // ---------------------------------------------------------------------------
 // Name constraints (RFC 5280 §4.2.1.10, §6.1.3 (b) and (c))
 // ---------------------------------------------------------------------------
+
+/**
+ * Whether the dNSName constraint `base` is one `pkiDnsWithin` can read: `""` or
+ * `.`, which are every name, or a DNS name with at most one leading and one
+ * trailing dot.
+ */
+const dnsBaseSound = (base: string): boolean =>
+  base === "" || base === "." || pkiValidDns(pkiSubtreeRoot(pkiStripDot(base)))
+
+/**
+ * Whether every dNSName in `subtrees` is a name to compare against. One that is
+ * not covers an unknown set of names, so the caller refuses the chain.
+ */
+const dnsBasesSound = (subtrees: X509GeneralSubtree[]): boolean => {
+  for (const t of subtrees) {
+    if (t.kind === X509_GN_DNS && !dnsBaseSound(t.dns)) {
+      return false
+    }
+  }
+  return true
+}
 
 /**
  * Whether the DNS name `name` lies in the subtree `base`, without case: `""`
@@ -916,7 +961,8 @@ const pkiSelfIssued = (c: X509Certificate): boolean => x509NameEqual(c.subject, 
  * Whether `issuer`'s nameConstraints allow every name below it in the path
  * and the host, as a code. Each issuer's constraints are checked on their
  * own, which makes permitted subtrees an intersection down the path and
- * excluded ones a union.
+ * excluded ones a union. A dNSName constraint that is not a DNS name is
+ * refused, permitted or excluded, whatever the names below it.
  */
 const pkiConstraintsCode = (s: PkiSearch, issuer: X509Certificate): i32 => {
   if (!issuer.ncPresent) {
@@ -960,6 +1006,9 @@ const pkiConstraintsCode = (s: PkiSearch, issuer: X509Certificate): i32 => {
     return PKI_ERR_BUDGET
   }
   s.nameChecks = toI32(total)
+  if (!dnsBasesSound(issuer.ncPermitted) || !dnsBasesSound(issuer.ncExcluded)) {
+    return PKI_ERR_NAME_CONSTRAINTS
+  }
   if (s.host.length > 0 && !pkiDnsAllowed(issuer, s.host)) {
     return PKI_ERR_NAME_CONSTRAINTS
   }
@@ -1020,9 +1069,11 @@ const pkiKeyIdsCode = (cand: X509Certificate, root: boolean): i32 => {
 /**
  * Whether the extensions RFC 5280 fixes the criticality of on every
  * certificate are marked as it has them: authorityKeyIdentifier not critical
- * (§4.2.1.1), policyConstraints critical (§4.2.1.11).
+ * (§4.2.1.1), nameConstraints critical (§4.2.1.10), policyConstraints
+ * critical (§4.2.1.11).
  */
-const pkiCriticalitySound = (c: X509Certificate): boolean => !c.akiCritical && (!c.pcPresent || c.pcCritical)
+const pkiCriticalitySound = (c: X509Certificate): boolean =>
+  !c.akiCritical && (!c.ncPresent || c.ncCritical) && (!c.pcPresent || c.pcCritical)
 
 /**
  * The checks of the issuer `cand` added above the path, a root of the store
@@ -1033,9 +1084,10 @@ const pkiCriticalitySound = (c: X509Certificate): boolean => !c.akiCritical && (
  * signature over `child` — the only check that costs — and, once that
  * verifies, its key identifiers, so a wrong key reads as a signature. An
  * intermediate also needs room for a root above it and a keyUsage that
- * allows keyCertSign; every issuer, the root too, needs a pathLenConstraint
- * that covers the intermediates below it. A root's keyUsage is not read, and
- * it may carry no extKeyUsage at all.
+ * allows keyCertSign and, for an ML-DSA-65 key, no use RFC 9881 §5 forbids.
+ * Every issuer, the root too, needs a pathLenConstraint that covers the
+ * intermediates below it. A root's keyUsage is not read, and it may carry no
+ * extKeyUsage at all.
  */
 const pkiIssuerCode = (s: PkiSearch, child: X509Certificate, cand: X509Certificate, root: boolean): i32 => {
   // No intermediate is added past PKI_MAX_PATH - 1, so a root always fits.
@@ -1062,6 +1114,9 @@ const pkiIssuerCode = (s: PkiSearch, child: X509Certificate, cand: X509Certifica
     return PKI_ERR_MALFORMED
   }
   if (!root && cand.keyUsage >= 0 && (cand.keyUsage & X509_KU_KEY_CERT_SIGN) === 0) {
+    return PKI_ERR_KEY_USAGE
+  }
+  if (!root && !x509MlDsaKeyUsageSound(cand)) {
     return PKI_ERR_KEY_USAGE
   }
   if (cand.ekuPresent && (root || (!cand.ekuServerAuth && !cand.ekuAny))) {
@@ -1210,13 +1265,18 @@ const pkiSanDnsSound = (san: string): boolean => {
 
 /**
  * Whether the leaf's own key is one a server may hold, as a code: RSA of
- * `PKI_MIN_RSA_BITS` or more in whole bytes, P-256, P-384 or Ed25519, the keys
- * a signature is verified under here, so the server can prove it holds it.
+ * `PKI_MIN_RSA_BITS` or more in whole bytes, P-256, P-384, Ed25519 or
+ * ML-DSA-65, the keys a signature is verified under here, so the server can
+ * prove it holds it. An ML-DSA-65 key of any length but FIPS 204's is
+ * `PKI_ERR_BAD_SIGNATURE`, as it is in an issuer.
  */
 const pkiSubscriberKeyCode = (leaf: X509Certificate): i32 => {
   const type: i32 = leaf.keyType
   if (type === X509_KEY_RSA) {
     return pkiRsaKeyCode(rsaParsePublicKeyBits(leaf.publicKey, 1024))
+  }
+  if (type === X509_KEY_ML_DSA_65) {
+    return toI32(leaf.publicKey.length) === MLDSA65_PUBLIC_KEY_SIZE ? PKI_OK : PKI_ERR_BAD_SIGNATURE
   }
   return type === X509_KEY_P256 || type === X509_KEY_P384 || type === X509_KEY_ED25519
     ? PKI_OK
@@ -1224,17 +1284,20 @@ const pkiSubscriberKeyCode = (leaf: X509Certificate): i32 => {
 }
 
 /**
- * The checks of the leaf's profile, once a path above it is found: no keyCertSign
- * and no nameConstraints, no `anyExtendedKeyUsage`, a key a server may
- * hold, a sound serial number, an authorityKeyIdentifier unless it is
- * self-issued, the criticality RFC 5280 fixes, a subjectAltName critical
- * exactly when the subject is empty (§4.2.1.6), an extKeyUsage that is not
- * critical, as webpki holds it, and dNSNames of letters, digits and hyphens. The common name
- * is not read: limbo's own passing cases carry ones their subjectAltName
- * lacks.
+ * The checks of the leaf's profile, once a path above it is found: no
+ * keyCertSign, no use RFC 9881 §5 forbids an ML-DSA-65 key, no
+ * nameConstraints, no `anyExtendedKeyUsage`, a key a server may hold, a sound
+ * serial number, an authorityKeyIdentifier unless it is self-issued, the
+ * criticality RFC 5280 fixes, a subjectAltName critical exactly when the
+ * subject is empty (§4.2.1.6), an extKeyUsage that is not critical, as webpki
+ * holds it, and dNSNames of letters, digits and hyphens. The common name is
+ * not read: limbo's own passing cases carry ones their subjectAltName lacks.
  */
 const pkiLeafProfileCode = (leaf: X509Certificate): i32 => {
   if (leaf.keyUsage >= 0 && (leaf.keyUsage & X509_KU_KEY_CERT_SIGN) !== 0) {
+    return PKI_ERR_KEY_USAGE
+  }
+  if (!x509MlDsaKeyUsageSound(leaf)) {
     return PKI_ERR_KEY_USAGE
   }
   if (leaf.ncPresent) {

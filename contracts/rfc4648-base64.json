@@ -147,6 +147,58 @@
       "returns": "bytes?"
     },
     {
+      "name": "base64StdPadEncodeRange",
+      "params": [
+        {
+          "name": "data",
+          "type": "bytes"
+        },
+        {
+          "name": "start",
+          "type": "i32"
+        },
+        {
+          "name": "length",
+          "type": "i32"
+        },
+        {
+          "name": "out",
+          "type": "bytes"
+        },
+        {
+          "name": "at",
+          "type": "i32"
+        }
+      ],
+      "returns": "i32"
+    },
+    {
+      "name": "base64StdPadDecodeRange",
+      "params": [
+        {
+          "name": "text",
+          "type": "bytes"
+        },
+        {
+          "name": "start",
+          "type": "i32"
+        },
+        {
+          "name": "length",
+          "type": "i32"
+        },
+        {
+          "name": "out",
+          "type": "bytes"
+        },
+        {
+          "name": "at",
+          "type": "i32"
+        }
+      ],
+      "returns": "i32"
+    },
+    {
       "name": "base64EncodedLength",
       "module": "nish/base64",
       "params": [
@@ -1319,6 +1371,84 @@
                 "int": -1
               }
             ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "base64StdPadDecodeRange",
+                "args": [
+                  {
+                    "op": "utf8",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "var": "x"
+                              },
+                              {
+                                "var": "z"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "op": "strLen",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "a"
+                          },
+                          {
+                            "op": "strConcat",
+                            "args": [
+                              {
+                                "var": "x"
+                              },
+                              {
+                                "var": "z"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "fill",
+                    "args": [
+                      {
+                        "int": 0
+                      },
+                      {
+                        "int": 64
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  }
+                ]
+              },
+              {
+                "int": -1
+              }
+            ]
           }
         ]
       },
@@ -1327,7 +1457,7 @@
     {
       "kind": "property",
       "id": "P-STD-HIGH-BYTE",
-      "title": "a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength",
+      "title": "a byte at or above 0x80, anywhere in the text, is refused by base64StdPadDecodedLength and base64StdPadDecodeRange",
       "covers": ["R-REJECT"],
       "forall": [
         {
@@ -1527,54 +1657,110 @@
         ]
       },
       "assert": {
-        "op": "==",
-        "args": [
+        "let": [
           {
-            "call": "base64StdPadDecodedLength",
-            "args": [
-              {
-                "op": "concat",
-                "args": [
-                  {
-                    "op": "concat",
-                    "args": [
-                      {
-                        "op": "utf8",
-                        "args": [
-                          {
-                            "var": "a"
-                          }
-                        ]
-                      },
-                      {
-                        "op": "fill",
-                        "args": [
-                          {
-                            "var": "x"
-                          },
-                          {
-                            "int": 1
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "op": "utf8",
-                    "args": [
-                      {
-                        "var": "z"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "int": -1
+            "name": "t",
+            "value": {
+              "op": "concat",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "var": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "var": "x"
+                        },
+                        {
+                          "int": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "z"
+                    }
+                  ]
+                }
+              ]
+            }
           }
-        ]
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "base64StdPadDecodedLength",
+                  "args": [
+                    {
+                      "var": "t"
+                    }
+                  ]
+                },
+                {
+                  "int": -1
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "base64StdPadDecodeRange",
+                  "args": [
+                    {
+                      "var": "t"
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "t"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 64
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    }
+                  ]
+                },
+                {
+                  "int": -1
+                }
+              ]
+            }
+          ]
+        }
       },
       "samples": 128
     },
@@ -2122,6 +2308,47 @@
                 }
               ]
             }
+          },
+          {
+            "name": "n",
+            "value": {
+              "call": "base64StdPadDecodeRange",
+              "args": [
+                {
+                  "op": "utf8",
+                  "args": [
+                    {
+                      "var": "t"
+                    }
+                  ]
+                },
+                {
+                  "int": 0
+                },
+                {
+                  "op": "strLen",
+                  "args": [
+                    {
+                      "var": "t"
+                    }
+                  ]
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "int": 0
+                    },
+                    {
+                      "int": 64
+                    }
+                  ]
+                },
+                {
+                  "int": 0
+                }
+              ]
+            }
           }
         ],
         "in": {
@@ -2153,6 +2380,17 @@
                           ]
                         }
                       ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "var": "n"
                     },
                     {
                       "int": -1
@@ -2200,6 +2438,27 @@
                           ]
                         }
                       ]
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "op": "unwrap",
+                          "args": [
+                            {
+                              "var": "d"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "var": "n"
                     },
                     {
                       "op": "len",
@@ -2600,6 +2859,1488 @@
     },
     {
       "kind": "property",
+      "id": "P-STD-ENCODE-RANGE",
+      "title": "base64StdPadEncodeRange writes the standard encoding of the range at the index given, answers the index past it, and writes nothing else",
+      "covers": ["R-GROUPS", "R-ALPHABET", "R-PAD-CHAR"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 48
+        },
+        {
+          "name": "s",
+          "type": "i32",
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 0,
+          "max": 4
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "op": "utf8",
+              "args": [
+                {
+                  "call": "base64StdPadEncode",
+                  "args": [
+                    {
+                      "var": "b"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "o",
+            "value": {
+              "op": "fill",
+              "args": [
+                {
+                  "int": 165
+                },
+                {
+                  "op": "+",
+                  "args": [
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "int": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "end",
+            "value": {
+              "call": "base64StdPadEncodeRange",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 1
+                            },
+                            {
+                              "var": "s"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "b"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "int": 2
+                        },
+                        {
+                          "int": 3
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "s"
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "b"
+                    }
+                  ]
+                },
+                {
+                  "var": "o"
+                },
+                {
+                  "var": "a"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "==",
+              "args": [
+                {
+                  "var": "end"
+                },
+                {
+                  "op": "+",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "var": "o"
+                },
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 165
+                            },
+                            {
+                              "var": "a"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "int": 165
+                        },
+                        {
+                          "int": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 128
+    },
+    {
+      "kind": "property",
+      "id": "P-STD-DECODE-RANGE",
+      "title": "base64StdPadDecodeRange writes the bytes that the text in the range spells at the index given, answers the index past them, and writes nothing else",
+      "covers": ["R-GROUPS", "R-ALPHABET", "R-PAD-CHAR"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 48
+        },
+        {
+          "name": "s",
+          "type": "i32",
+          "min": 0,
+          "max": 4
+        },
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 0,
+          "max": 4
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "op": "utf8",
+              "args": [
+                {
+                  "call": "base64StdPadEncode",
+                  "args": [
+                    {
+                      "var": "b"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "o",
+            "value": {
+              "op": "fill",
+              "args": [
+                {
+                  "int": 165
+                },
+                {
+                  "op": "+",
+                  "args": [
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "b"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "int": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "end",
+            "value": {
+              "call": "base64StdPadDecodeRange",
+              "args": [
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 61
+                            },
+                            {
+                              "var": "s"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "e"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "int": 61
+                        },
+                        {
+                          "int": 3
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "var": "s"
+                },
+                {
+                  "op": "len",
+                  "args": [
+                    {
+                      "var": "e"
+                    }
+                  ]
+                },
+                {
+                  "var": "o"
+                },
+                {
+                  "var": "a"
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "op": "==",
+              "args": [
+                {
+                  "var": "end"
+                },
+                {
+                  "op": "+",
+                  "args": [
+                    {
+                      "var": "a"
+                    },
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "var": "b"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "var": "o"
+                },
+                {
+                  "op": "concat",
+                  "args": [
+                    {
+                      "op": "concat",
+                      "args": [
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 165
+                            },
+                            {
+                              "var": "a"
+                            }
+                          ]
+                        },
+                        {
+                          "var": "b"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "int": 165
+                        },
+                        {
+                          "int": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 128
+    },
+    {
+      "kind": "property",
+      "id": "P-STD-RANGE-FIT",
+      "title": "a buffer of exactly the room needed is enough for base64StdPadEncodeRange and base64StdPadDecodeRange, and one byte less, or a range one byte past its array, is answered with -1",
+      "covers": ["R-GROUPS"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 1,
+          "maxLen": 48
+        },
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 0,
+          "max": 4
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "e",
+            "value": {
+              "op": "utf8",
+              "args": [
+                {
+                  "call": "base64StdPadEncode",
+                  "args": [
+                    {
+                      "var": "b"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "fits",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "b"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 0
+                            },
+                            {
+                              "op": "+",
+                              "args": [
+                                {
+                                  "var": "a"
+                                },
+                                {
+                                  "op": "len",
+                                  "args": [
+                                    {
+                                      "var": "e"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "var": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "e"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 0
+                            },
+                            {
+                              "op": "+",
+                              "args": [
+                                {
+                                  "var": "a"
+                                },
+                                {
+                                  "op": "len",
+                                  "args": [
+                                    {
+                                      "var": "b"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "var": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "+",
+                      "args": [
+                        {
+                          "var": "a"
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "b"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "short",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "b"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 0
+                            },
+                            {
+                              "op": "-",
+                              "args": [
+                                {
+                                  "op": "+",
+                                  "args": [
+                                    {
+                                      "var": "a"
+                                    },
+                                    {
+                                      "op": "len",
+                                      "args": [
+                                        {
+                                          "var": "e"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "int": 1
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "var": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "e"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 0
+                            },
+                            {
+                              "op": "-",
+                              "args": [
+                                {
+                                  "op": "+",
+                                  "args": [
+                                    {
+                                      "var": "a"
+                                    },
+                                    {
+                                      "op": "len",
+                                      "args": [
+                                        {
+                                          "var": "b"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "int": 1
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "var": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "past",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "b"
+                        },
+                        {
+                          "int": 1
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "b"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 0
+                            },
+                            {
+                              "int": 99
+                            }
+                          ]
+                        },
+                        {
+                          "var": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "e"
+                        },
+                        {
+                          "int": 1
+                        },
+                        {
+                          "op": "len",
+                          "args": [
+                            {
+                              "var": "e"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "fill",
+                          "args": [
+                            {
+                              "int": 0
+                            },
+                            {
+                              "int": 99
+                            }
+                          ]
+                        },
+                        {
+                          "var": "a"
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "var": "fits"
+            },
+            {
+              "var": "short"
+            },
+            {
+              "var": "past"
+            }
+          ]
+        }
+      },
+      "samples": 96
+    },
+    {
+      "kind": "property",
+      "id": "P-STD-RANGE-NEGATIVE",
+      "title": "base64StdPadEncodeRange and base64StdPadDecodeRange answer -1 for a negative start, length or index",
+      "covers": ["R-GROUPS"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i32",
+          "min": -2147483648,
+          "max": -1
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "t",
+            "value": {
+              "op": "utf8",
+              "args": [
+                {
+                  "str": "AAAAAAAA"
+                }
+              ]
+            }
+          },
+          {
+            "name": "o",
+            "value": {
+              "op": "fill",
+              "args": [
+                {
+                  "int": 165
+                },
+                {
+                  "int": 16
+                }
+              ]
+            }
+          },
+          {
+            "name": "start",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "int": 4
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "int": 4
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "length",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "at",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 4
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 4
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "var": "start"
+            },
+            {
+              "var": "length"
+            },
+            {
+              "var": "at"
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "var": "o"
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "int": 165
+                    },
+                    {
+                      "int": 16
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 64
+    },
+    {
+      "kind": "property",
+      "id": "P-STD-RANGE-NEAR",
+      "title": "base64StdPadEncodeRange and base64StdPadDecodeRange answer -1, with nothing written, for a start, length or index just below zero",
+      "covers": ["R-GROUPS"],
+      "forall": [
+        {
+          "name": "n",
+          "type": "i32",
+          "min": -4,
+          "max": -1
+        }
+      ],
+      "assert": {
+        "let": [
+          {
+            "name": "t",
+            "value": {
+              "op": "utf8",
+              "args": [
+                {
+                  "str": "AAAAAAAA"
+                }
+              ]
+            }
+          },
+          {
+            "name": "o",
+            "value": {
+              "op": "fill",
+              "args": [
+                {
+                  "int": 165
+                },
+                {
+                  "int": 16
+                }
+              ]
+            }
+          },
+          {
+            "name": "encode",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "int": 4
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadEncodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 4
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "decode",
+            "value": {
+              "op": "and",
+              "args": [
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "int": 4
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "var": "n"
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "int": 0
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                },
+                {
+                  "op": "==",
+                  "args": [
+                    {
+                      "call": "base64StdPadDecodeRange",
+                      "args": [
+                        {
+                          "var": "t"
+                        },
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 4
+                        },
+                        {
+                          "var": "o"
+                        },
+                        {
+                          "var": "n"
+                        }
+                      ]
+                    },
+                    {
+                      "int": -1
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "in": {
+          "op": "and",
+          "args": [
+            {
+              "var": "encode"
+            },
+            {
+              "var": "decode"
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "var": "o"
+                },
+                {
+                  "op": "fill",
+                  "args": [
+                    {
+                      "int": 165
+                    },
+                    {
+                      "int": 16
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "samples": 16
+    },
+    {
+      "kind": "property",
+      "id": "P-STD-RANGE-EMPTY",
+      "title": "an empty range at the end of its array is written at the end of a full buffer, and the index does not move",
+      "covers": ["R-GROUPS"],
+      "forall": [
+        {
+          "name": "b",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 8
+        },
+        {
+          "name": "a",
+          "type": "i32",
+          "min": 0,
+          "max": 4
+        }
+      ],
+      "assert": {
+        "op": "and",
+        "args": [
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "base64StdPadEncodeRange",
+                "args": [
+                  {
+                    "var": "b"
+                  },
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "op": "fill",
+                    "args": [
+                      {
+                        "int": 0
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "var": "a"
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "base64StdPadDecodeRange",
+                "args": [
+                  {
+                    "var": "b"
+                  },
+                  {
+                    "op": "len",
+                    "args": [
+                      {
+                        "var": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "op": "fill",
+                    "args": [
+                      {
+                        "int": 0
+                      },
+                      {
+                        "var": "a"
+                      }
+                    ]
+                  },
+                  {
+                    "var": "a"
+                  }
+                ]
+              },
+              {
+                "var": "a"
+              }
+            ]
+          }
+        ]
+      },
+      "samples": 32
+    },
+    {
+      "kind": "property",
       "id": "P-BASE64-ENCODE",
       "title": "base64Encode is the standard encoding",
       "covers": ["R-GROUPS", "R-ALPHABET", "R-PAD-CHAR"],
@@ -2842,6 +4583,52 @@
                 "int": -1
               }
             ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "base64StdPadDecodeRange",
+                "args": [
+                  {
+                    "op": "utf8",
+                    "args": [
+                      {
+                        "var": "t"
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "op": "strLen",
+                    "args": [
+                      {
+                        "var": "t"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "fill",
+                    "args": [
+                      {
+                        "int": 0
+                      },
+                      {
+                        "int": 64
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  }
+                ]
+              },
+              {
+                "int": -1
+              }
+            ]
           }
         ]
       },
@@ -2995,6 +4782,68 @@
                         ]
                       }
                     ]
+                  }
+                ]
+              },
+              {
+                "int": -1
+              }
+            ]
+          },
+          {
+            "op": "==",
+            "args": [
+              {
+                "call": "base64StdPadDecodeRange",
+                "args": [
+                  {
+                    "op": "utf8",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "t"
+                          },
+                          {
+                            "str": "A"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
+                  },
+                  {
+                    "op": "strLen",
+                    "args": [
+                      {
+                        "op": "strConcat",
+                        "args": [
+                          {
+                            "var": "t"
+                          },
+                          {
+                            "str": "A"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "fill",
+                    "args": [
+                      {
+                        "int": 0
+                      },
+                      {
+                        "int": 64
+                      }
+                    ]
+                  },
+                  {
+                    "int": 0
                   }
                 ]
               },
@@ -3271,6 +5120,52 @@
                   "int": -1
                 }
               ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "base64StdPadDecodeRange",
+                  "args": [
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "var": "s"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "strLen",
+                      "args": [
+                        {
+                          "var": "s"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 64
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    }
+                  ]
+                },
+                {
+                  "int": -1
+                }
+              ]
             }
           ]
         }
@@ -3506,6 +5401,52 @@
                           "var": "s"
                         }
                       ]
+                    }
+                  ]
+                },
+                {
+                  "int": -1
+                }
+              ]
+            },
+            {
+              "op": "==",
+              "args": [
+                {
+                  "call": "base64StdPadDecodeRange",
+                  "args": [
+                    {
+                      "op": "utf8",
+                      "args": [
+                        {
+                          "var": "s"
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
+                    },
+                    {
+                      "op": "strLen",
+                      "args": [
+                        {
+                          "var": "s"
+                        }
+                      ]
+                    },
+                    {
+                      "op": "fill",
+                      "args": [
+                        {
+                          "int": 0
+                        },
+                        {
+                          "int": 64
+                        }
+                      ]
+                    },
+                    {
+                      "int": 0
                     }
                   ]
                 },
@@ -4052,6 +5993,123 @@
         ]
       },
       "samples": 96
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 488,
+      "reason": "Out of the contract's reach: only an array longer than 2^31 - 1 bytes reaches it, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the value."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 489,
+      "reason": "Out of the contract's reach: only an array longer than 2^31 - 1 bytes reaches it, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the value."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 491,
+      "reason": "Out of the contract's reach: a length of 1610612733 needs an array that long, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the bound."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 496,
+      "reason": "Equivalent: base64Put writes nothing at an index of -1 and answers -1, so an `at` of -1 the test let through would be answered -1 with nothing written all the same."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 503,
+      "reason": "Equivalent: the start value's bits are shifted past the 12 the mask keeps, or above the 6 a character takes, before any is read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 505,
+      "reason": "Equivalent: the bounds on `k` only let the prover see what the range test above checked; the count on `n` ends the loop first."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 509,
+      "reason": "Equivalent: `bits` is even, so it is never 5."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 514,
+      "reason": "Equivalent: `bits` is 0, 2 or 4 there, never 1."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 515,
+      "reason": "Equivalent: the shift is by 2 or 4, so the lowest bit the mask drops is 0."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 520,
+      "reason": "Equivalent: the bounds on `j` only let the prover see what the range test above checked; there is padding only after a character, and it fits."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 545,
+      "reason": "Out of the contract's reach: only an array longer than 2^31 - 1 bytes reaches it, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the value."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 546,
+      "reason": "Out of the contract's reach: only an array longer than 2^31 - 1 bytes reaches it, which no vector can carry. tests/link/crypto_base64url_range_long_f64 pins the value."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 548,
+      "reason": "Equivalent: a length of -1 is refused by `(length & 3) !== 0` beside it."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 552,
+      "reason": "Equivalent: `length` is at least 0 here, so a negative `rest` is less than it, and a length over `rest` is refused again by `after < 0`. Both tests are there for the prover."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 556,
+      "reason": "Equivalent: `length > rest` has been refused, so `after` is never negative. The test is there for the prover."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 557,
+      "reason": "Equivalent: never reached, since `length > rest` has been refused. It is there for the prover."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 562,
+      "reason": "Equivalent: the range is a type, which only the prover reads; the values assigned are 0, 1 and 2."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 563,
+      "reason": "Equivalent: `length` is 0 or at least 4 here, so `last` is at least 3 whenever the range is not empty, which `length > 0` asks first, and below the array's length always. The bounds are there for the prover."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 567,
+      "reason": "Equivalent: base64Put writes nothing at an index of -1 and answers -1, so an `at` of -1 the test let through would be answered -1 with nothing written all the same."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 572,
+      "reason": "Equivalent: the start value's bits are above the 8 a byte takes, or past the 12 the mask keeps, before any is read."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 577,
+      "reason": "Equivalent: the bounds on `p` only let the prover see what the range test above checked; the count on `k` ends the loop first."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 580,
+      "reason": "Equivalent: `v` is -1 to 63, so a shift by 30 and one by 31 both answer -1 or 0."
+    },
+    {
+      "file": "std/crypto/base64url.ts",
+      "line": 583,
+      "reason": "Equivalent: `bits` is even, so it is never 7."
     }
   ]
 }

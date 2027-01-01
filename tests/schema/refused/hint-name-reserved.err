@@ -1,0 +1,1 @@
+schema: refused/hint-name-reserved.json: #/properties/a: `x-nish` gives the field `class`, a reserved word

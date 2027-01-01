@@ -105,7 +105,8 @@ A reference names a function declared at the top level of a module, with
 and naming one where a value is expected is an error:
 
 - a **generic** function (`NL2725`), an **`async`** function (`NL2727`), a
-  function declared in C (`NL2728`), a function with a **rest parameter**
+  function declared in C (`NL2728`, or `NL2999` where a C variadic function is
+  passed as a callback), a function with a **rest parameter**
   (`NL2729`), and a function that takes a function parameter (`NL2726`);
 - a function that takes a **`MutexGuard`** (`NL2739`): a guard goes only to
   a helper named at the call;
@@ -368,10 +369,10 @@ export const main = (): i32 => {
 A variable that may be `null` is passed once a test such as `h !== null` has
 narrowed it (`NL2760`). A test narrows a variable, not a field or an element,
 so read a nullable one into a `const` (`const f = ops[0]`), narrow the
-`const`, and pass that. And a variable that a later argument of the same call
-assigns, as in `apply(h, k((h = inc)))`, is refused (`NL2761`): the call
-would read it after that assignment, where JavaScript reads it before; read
-it into a `const` first.
+`const`, and pass that. And a variable that an arrow later in the same call
+assigns, as in `apply(h, () => { h = inc; })`, is refused (`NL2761`). An arrow
+argument never assigns a variable of the function it is written in, so assign
+`h` before or after the call.
 
 The builtins that check the body they are handed, such as `parallelMap`, a
 scope's `spawn`, `expose` and `region`, take only a function's name or an
@@ -461,6 +462,13 @@ or `--emit-napi` cannot export a function whose parameter or return type
 holds one, or whose classes have a field of one, because code outside the
 program could hand back a value that names no function (`NL2733`). A class
 no exported function reaches may still hold one: the host never sees it.
+
+This counts the exports of every file in your package, not only the one you
+compile. If two of your own files share such a function, the error names the
+`export` that lets a host in. Drop it if no other file uses it, or move the
+file into a package of its own under `node_modules`, as a dependency's
+exports are not part of your library.
+
 `--emit-header` follows the same rule; its header lists every class, and
 shows such a field as an `int32_t`, a number only your program can read. A program built from several modules
 together with `--link` may pass references between them.

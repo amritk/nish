@@ -1,0 +1,1 @@
+Field `doubled` of class `Sized`: its initializer reads `n`, which the constructor declares (assign the field in the constructor)

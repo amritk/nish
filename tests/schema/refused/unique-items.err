@@ -1,1 +1,1 @@
-schema: refused/unique-items.json: #/properties/a/uniqueItems: `uniqueItems` is a validation keyword; validation lands in WP62 S4
+schema: refused/unique-items.json: #/properties/a/uniqueItems: `uniqueItems` on `f64[]` has no typed-JSON form: its elements are not compared

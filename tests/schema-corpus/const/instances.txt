@@ -1,0 +1,7 @@
+valid {"version":"v1","answer":42,"bare":"k"}
+# version
+const 11 {"version":"v2","answer":42,"bare":"k"}
+# answer
+const 25 {"version":"v1","answer":41,"bare":"k"}
+# bare
+const 35 {"version":"v1","answer":42,"bare":"K"}

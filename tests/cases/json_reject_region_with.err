@@ -1,0 +1,1 @@
+`read` runs inside a region, and hands `d` to `jsonDecode<Coded>`, which may grow it

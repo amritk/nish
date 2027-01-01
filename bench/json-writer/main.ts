@@ -12,7 +12,7 @@
 // the timed loop, and the ns/op it prints is a write and a fold.
 import { JsonWriter } from "nish/json"
 
-export const main = (): number => {
+export const main = (): i32 => {
   const count: i32 = toI32(process.argv.length) > 1 ? toI32(parseInt(process.argv[1])) : 2000000
   const messages: string[] = []
   for (let k: i32 = 0; k < 64; k += 1) {

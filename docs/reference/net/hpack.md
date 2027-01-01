@@ -9,6 +9,7 @@ import {
   HPACK_COPY_FACTOR,
   HPACK_DEFAULT_TABLE_SIZE,
   HPACK_ENTRY_OVERHEAD,
+  HPACK_ERR_ARGUMENT,
   HPACK_ERR_COPY_BUDGET,
   HPACK_ERR_HUFFMAN_EOS,
   HPACK_ERR_HUFFMAN_PADDING,
@@ -29,11 +30,13 @@ import {
   HpackDecoder,
   HpackEncoder,
   HpackHuffman,
+  HpackRepeat,
   HpackTable,
   HpackWork,
   hpackDecodeInteger,
   hpackDecodeString,
   hpackEncodeInteger,
+  hpackEncodeStaticField,
   hpackEncodeString,
   hpackHuffmanAppend,
   hpackHuffmanDecode,
@@ -79,6 +82,12 @@ Reads a §5.2 string literal at the cursor and appends its octets to `out`, answ
 <scalar-card title="hpack​Encode​Integer" icon="phosphor/regular/function" href="#hpackencodeinteger">
 
 Appends `value` as a §5.1 integer with a `prefixBits`-bit prefix, the first byte's high bits being `flags` (the representation's pattern).
+
+</scalar-card>
+
+<scalar-card title="hpack​Encode​Static​Field" icon="phosphor/regular/function" href="#hpackencodestaticfield">
+
+Appends one field to a header block by the static table alone: by its index when an entry holds it, else as a literal that enters no table.
 
 </scalar-card>
 
@@ -136,6 +145,12 @@ Appendix B's Huffman code, rebuilt from its lengths, with the tables that both d
 
 </scalar-card>
 
+<scalar-card title="Hpack​Repeat" icon="phosphor/regular/cube" href="#hpackrepeat">
+
+The header block a connection sent last and the fields it came from, so that a block repeating them is not encoded again.
+
+</scalar-card>
+
 <scalar-card title="Hpack​Table" icon="phosphor/regular/cube" href="#hpacktable">
 
 The dynamic table (§2.3.2, §4): a FIFO of fields, newest first by index, whose size — every entry's name and value plus 32 — never passes `maxSize`.
@@ -178,7 +193,8 @@ Each of those is HTTP/2's COMPRESSION_ERROR, which closes the connection, so
 the code is sticky: every later `decode` answers it again without reading
 anything. So is `HPACK_ERR_COPY_BUDGET`, a block that would make the table
 copy more than `HPACK_COPY_FACTOR` times the larger of its size and the
-block's length, which HTTP/2 answers with ENHANCE_YOUR_CALM.
+block's length, and more than the decoder's `copyFloor`, which HTTP/2
+answers with ENHANCE_YOUR_CALM.
 
 </scalar-callout>
 
@@ -192,6 +208,17 @@ HTTP/2 answers that one with a 431 or a stream reset, not a GOAWAY.
 Nor is `HPACK_ERR_WINDOW`, a window outside the caller's buffer: the
 program's mistake, not the peer's, answered before anything is read, so the
 decoder is not spent by it. The Huffman functions answer it too.
+
+<scalar-detail title="Nothing here panics">
+
+A prefix, a size or an indexing mode out of range
+is the program's mistake too: `hpackEncodeInteger`, `resize`,
+`setMaxTableSize`, `setSettingsLimit` and `encodeField` answer false with
+nothing changed, and `hpackDecodeInteger` answers `HPACK_ERR_ARGUMENT`. A
+constructor cannot answer, so one given a negative limit makes a refused
+codec: its `decode` answers `HPACK_ERR_ARGUMENT`, its `encodeField` false.
+
+</scalar-detail>
 
 <scalar-detail title="The encoder's choices are the caller's">
 
@@ -232,7 +259,7 @@ one against the appendix's table.
 Reads a §5.1 integer whose prefix is the low `prefixBits` bits of the byte at
 the cursor, and answers it, or `HPACK_ERR_TRUNCATED` or
 `HPACK_ERR_INTEGER_OVERFLOW`, both negative. A prefix outside 1 to 8 bits
-panics, as it does for `hpackEncodeInteger`.
+answers `HPACK_ERR_ARGUMENT`, also negative, and reads nothing.
 
 An `i32` needs at most five continuation bytes after a full prefix, so a
 sixth is refused even when its bits are zero; otherwise a run of `0x80`
@@ -261,7 +288,8 @@ How many low bits of the first byte hold the prefix, 1 to 8; the bits above are 
 
 The integer, 0 to 2^31 - 1; `HPACK_ERR_TRUNCATED` when the cursor has no byte left before the
   integer ends, at the first byte or at a continuation byte; `HPACK_ERR_INTEGER_OVERFLOW` when the value
-  passes 2^31 - 1, or when the fifth continuation byte still has its continuation bit set.
+  passes 2^31 - 1, or when the fifth continuation byte still has its continuation bit set;
+  `HPACK_ERR_ARGUMENT`, the cursor not moved, for a prefix outside 1 to 8 bits.
 
 </scalar-field>
 
@@ -313,8 +341,8 @@ Where the string's octets go, appended after what it holds; on an error it keeps
 
 Appends `value` as a §5.1 integer with a `prefixBits`-bit prefix, the
 first byte's high bits being `flags` (the representation's pattern).
-A negative value, or a prefix outside 1 to 8 bits, panics: both are the
-program's choice.
+A negative value, or a prefix outside 1 to 8 bits, appends nothing and
+answers false: both are the program's choice.
 
 ```ts
 const hpackEncodeInteger: (
@@ -322,7 +350,7 @@ const hpackEncodeInteger: (
   flags: i32,
   prefixBits: i32,
   value: i32,
-) => void
+) => boolean
 ```
 
 <scalar-field name="out" type="u8[]" required>
@@ -348,6 +376,68 @@ How many low bits of the first byte the integer starts in, 1 to 8.
 <scalar-field name="value" type="i32" required>
 
 The integer, 0 to 2^31 - 1.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+Whether the integer was appended.
+
+</scalar-field>
+
+### hpackEncodeStaticField
+
+Appends one field to a header block by the static table alone: by its index
+when an entry holds it, else as a literal that enters no table. The bytes
+are the ones an `HpackEncoder` whose dynamic table is empty writes for
+`HPACK_INDEX_WITHOUT`, or for `HPACK_INDEX_NEVER` when `never` is true; with
+no table there is nothing to construct and nothing here can panic.
+
+```ts
+const hpackEncodeStaticField: (
+  h: HpackHuffman,
+  out: u8[],
+  name: u8[],
+  value: u8[],
+  never: boolean,
+  huffman: boolean,
+) => void
+```
+
+<scalar-field name="h" type="HpackHuffman" required>
+
+The Huffman code the strings are written with.
+
+</scalar-field>
+
+<scalar-field name="out" type="u8[]" required>
+
+The block being built; the field is appended to it.
+
+</scalar-field>
+
+<scalar-field name="name" type="u8[]" required>
+
+The field's name, read and not kept.
+
+</scalar-field>
+
+<scalar-field name="value" type="u8[]" required>
+
+The field's value, read and not kept.
+
+</scalar-field>
+
+<scalar-field name="never" type="boolean" required>
+
+Whether the field is marked never indexed (§7.1.3), so that a proxy keeps it out of its
+  tables too; it is then a literal even when the static table holds it.
+
+</scalar-field>
+
+<scalar-field name="huffman" type="boolean" required>
+
+Whether a literal's strings are Huffman-coded.
 
 </scalar-field>
 
@@ -444,8 +534,9 @@ Where the coded bytes go, appended after what it holds.
 Appends the Huffman decoding of `src[off, off + len)` to `out`, and answers
 `HPACK_OK`, `HPACK_ERR_HUFFMAN_EOS` or `HPACK_ERR_HUFFMAN_PADDING`.
 
-It reads one bit at a time, and after each one asks whether the bits since
-the last symbol are a code of their length. Because the code is complete,
+It looks up the next eight bits, which hold a whole code for every symbol
+whose code is that short; for the others it asks of each longer length in
+turn whether that many bits are a code. Because the code is complete,
 thirty bits always are. What is left when the input ends is padding, which
 §5.2 requires to be a prefix of EOS — all ones — and shorter than a byte.
 `out` keeps what was decoded before an error; a caller discards it.
@@ -506,8 +597,8 @@ Where the decoded octets go, appended after what it holds: at most `len * 8 / 5`
 Appends `src[off, off + len)` Huffman-coded to `out`, padded to a byte
 with the most significant bits of EOS, which are all ones (§5.2).
 
-The accumulator holds fewer than eight waiting bits between symbols, and a
-code is at most 30, so it never needs more than 37 bits.
+The accumulator holds fewer than thirty-two waiting bits between symbols,
+and a code is at most 30, so it never needs more than 62 bits.
 A table cut short (only by writing its internal fields) ends the coding at
 the first octet it has no code for.
 
@@ -650,6 +741,7 @@ class HpackDecoder
 | Member | |
 | --- | --- |
 | `new HpackDecoder(settingsLimit: i32, maxHeaderListSize: i32)` | A decoder with an empty table, holding no working storage until the first `decode`. |
+| `copyFloor: i64` | Octets a block may always have copied, whatever `HPACK_COPY_FACTOR` allows it. 0 by default. A field's copies cost at most twice its size, so at twice the header-list limit no list within it is ever refused for its copies. |
 | `maxHeaderListSize: i32` | The header-list limit, in octets counted as RFC 9113 §6.5.2 counts them: the field that takes the block's running total past it, and every one after, is dropped and `decode` answers `HPACK_LIST_TOO_LARGE`. |
 | `names: u8[][]` | The names of the last block's fields, in order: the fields before the list passed its limit, and none after a negative answer. Each array is the decoder's, valid until the next `decode`. |
 | `neverIndexed: boolean[]` | Whether each field of the last block came never indexed (§6.2.3), by the same position as `names`. |
@@ -658,7 +750,7 @@ class HpackDecoder
 | `tableCopied: i64` | The octets the decoder has moved through its dynamic table, counted where they move: each name or value it copies out of the dynamic table (a static entry's do not count), and each octet `table.add` pushes in. The budget (`HPACK_COPY_FACTOR`) is charged before a literal's copies, from the sizes it will copy; this counts what was copied, so that tests can hold the two equal. It is public so that tests can read it. |
 | `values: u8[][]` | The values of the last block's fields, by the same position as `names`, and valid as long. |
 | `decode(block: u8[], off: i32, len: i32): i32` | Decodes one whole header block, `block[off, off + len)`, and answers `HPACK_OK`, `HPACK_LIST_TOO_LARGE` or a negative `HPACK_ERR_*` code; the module comment lists what each means. After a negative answer the fields are empty and the decoder is spent. |
-| `setSettingsLimit(limit: i32): void` | Takes a new SETTINGS_HEADER_TABLE_SIZE, once the peer has acknowledged it. A limit below the table's current maximum obliges the peer's encoder to begin its next block with an update to at most the smallest limit set since its last one (§4.2); the decoder holds it to that. |
+| `setSettingsLimit(limit: i32): boolean` | Takes a new SETTINGS_HEADER_TABLE_SIZE, once the peer has acknowledged it. A limit below the table's current maximum obliges the peer's encoder to begin its next block with an update to at most the smallest limit set since its last one (§4.2); the decoder holds it to that. |
 
 ### HpackEncoder
 
@@ -676,8 +768,8 @@ class HpackEncoder
 | --- | --- |
 | `new HpackEncoder(maxSize: i32)` | An encoder with an empty table, owing no size update. |
 | `table: HpackTable` | The dynamic table, which `encodeField` adds to and `setMaxTableSize` resizes. |
-| `encodeField(out: u8[], name: u8[], value: u8[], indexing: i32, huffman: boolean): void` | Appends one field to the block in `out`: by index when a table holds it and `indexing` is not `HPACK_INDEX_NEVER`, else as a literal of the kind `indexing` names, its name by index when a table has it and its strings Huffman-coded when `huffman` is true. Any other `indexing` panics. |
-| `setMaxTableSize(maxSize: i32): void` | Sets the table's maximum size, which must not pass the peer's SETTINGS_HEADER_TABLE_SIZE; the encoder cannot know that limit, so it is the caller's to keep. Call it between blocks: the next `encodeField` begins with the update, or with two when the size went down and then up again, the smallest first (§4.2). |
+| `encodeField(out: u8[], name: u8[], value: u8[], indexing: i32, huffman: boolean): boolean` | Appends one field to the block in `out`: by index when a table holds it and `indexing` is not `HPACK_INDEX_NEVER`, else as a literal of the kind `indexing` names, its name by index when a table has it and its strings Huffman-coded when `huffman` is true. |
+| `setMaxTableSize(maxSize: i32): boolean` | Sets the table's maximum size, which must not pass the peer's SETTINGS_HEADER_TABLE_SIZE; the encoder cannot know that limit, so it is the caller's to keep. Call it between blocks: the next `encodeField` begins with the update, or with two when the size went down and then up again, the smallest first (§4.2). |
 
 ### HpackHuffman
 
@@ -691,7 +783,9 @@ symbol order, and that the first code of a length is one past the last code
 of the length before, shifted left by the difference. So the first code of
 each length and how many codes it has say which `L`-bit integers are codes,
 and a list of the symbols in code order, with where each length starts in
-it, turns such a code into its symbol: decoding needs no tree.
+it, turns such a code into its symbol: decoding needs no tree. The codes of
+eight bits or fewer, which are the ones text is mostly made of, are answered
+from a table of every octet that can start with one.
 
 ```ts
 class HpackHuffman
@@ -700,6 +794,22 @@ class HpackHuffman
 | Member | |
 | --- | --- |
 | `new HpackHuffman()` | Rebuilds the code from Appendix B's 257 code lengths. Build one and reuse it: each build allocates. |
+
+### HpackRepeat
+
+The header block a connection sent last and the fields it came from, so
+that a block repeating them is not encoded again.
+
+It is only for an encoder that never sends `HPACK_INDEX_INCREMENTAL`: its
+dynamic table stays empty, so a field's bytes depend on nothing but the
+field. The caller asks `holds` of each field in turn, `cut`s the block to
+the leading ones that match, then encodes the rest onto `block`, calling
+`keep` after each. A field with a never-indexed value ends what is kept, by
+`stop`, so such a value is never compared with what a later response says.
+
+```ts
+class HpackRepeat
+```
 
 ### HpackTable
 
@@ -729,13 +839,13 @@ class HpackTable
 | `new HpackTable(maxSize: i32)` | An empty table. |
 | `bytes: u8[]` | Every entry's octets, its name then its value, oldest first, after any evicted entries' octets not yet shifted out. Any change to the table may move what it holds. |
 | `first: i32` | How many evicted entries the table still records before its oldest live one: eviction moves it up, and shifting the evicted ones out returns it to 0. |
-| `maxSize: i32` | The most `size` may be, in octets (§4.2); set by the constructor and `resize`. |
+| `maxSize: i32` | The most `size` may be, in octets (§4.2); set by the constructor and `resize`. Negative only in a refused table, one made with a negative maximum and not resized since, which holds no entry. |
 | `size: i32` | The table's size as §4.1 counts it, in octets: every entry's name and value plus 32; at most `maxSize`. |
 | `add(name: u8[], value: u8[]): i32` | Adds a field as the newest entry, copying its octets in, evicting first to make room. An entry larger than the whole table empties it and is not added (§4.4): that is not an error. Neither array may be `bytes` itself, since eviction may move what it holds. Returns the octets it pushed into `bytes`: none for an entry it did not add. |
 | `count(): i32` | How many entries the table holds. |
 | `name(i: i32): u8[]` | A fresh copy of the name of dynamic entry `i`. It allocates; the codec reads the window instead. |
 | `nameStart(i: i32): i32` | Where the name of dynamic entry `i` starts in `bytes`. |
-| `resize(maxSize: i32): void` | Sets the maximum size, evicting what no longer fits (§4.3). |
+| `resize(maxSize: i32): boolean` | Sets the maximum size, evicting what no longer fits (§4.3). |
 | `value(i: i32): u8[]` | A fresh copy of the value of dynamic entry `i`, as `name` makes the name. |
 
 ### HpackWork
@@ -789,14 +899,25 @@ What an entry costs beyond its name and value (§4.1).
 
 </scalar-card>
 
+<scalar-card title="-11" icon="phosphor/regular/hash">
+
+`HPACK_ERR_ARGUMENT: i32`
+
+A number out of range the program chose, not the peer: a prefix outside 1 to
+8 bits, or a negative limit an `HpackDecoder` was made with, which every
+`decode` of that decoder then answers.
+
+</scalar-card>
+
 <scalar-card title="-9" icon="phosphor/regular/hash">
 
 `HPACK_ERR_COPY_BUDGET: i32`
 
 A block that asked the table to take more octets than its copy budget
 allows: `HPACK_COPY_FACTOR` times the larger of the table's maximum size
-and the block's own length. Valid HPACK, but no encoder needs it, and
-HTTP/2 answers it with ENHANCE_YOUR_CALM, not COMPRESSION_ERROR.
+and the block's own length, or `HpackDecoder.copyFloor` where that is more.
+Valid HPACK, but no encoder needs it, and HTTP/2 answers it with
+ENHANCE_YOUR_CALM, not COMPRESSION_ERROR.
 
 </scalar-card>
 

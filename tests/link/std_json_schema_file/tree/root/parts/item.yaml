@@ -1,0 +1,9 @@
+# YAML, and each of its references is read beside this file.
+type: object
+properties:
+  name:
+    $ref: names.yml#/$defs/name
+  weight: { $ref: "weight.json" }
+  # Back to the first file: an item may hold a whole order.
+  within: { $ref: ../order.json }
+required: [name]

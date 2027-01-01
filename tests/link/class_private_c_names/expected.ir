@@ -1,0 +1,2 @@
+%struct.a$.Node = type { i32 }
+%struct.a$$Node = type {

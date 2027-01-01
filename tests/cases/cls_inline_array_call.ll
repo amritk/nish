@@ -7,7 +7,6 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
-declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
@@ -151,7 +150,6 @@ len.ok:
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 1
   store i64 %0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !15
   %6 = call i8* @nish_alloc_struct(i64 %0)
-  call void @llvm.memset.p0i8.i64(i8* align 8 %6, i8 0, i64 %0, i1 false), !alias.scope !4, !noalias !3
   %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
   store i8* %6, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   store %struct.nish_array* %3, %struct.nish_array** %arr.addr, align 8

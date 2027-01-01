@@ -274,7 +274,6 @@ len.ok:
   store i64 %51, i64* %56, align 8, !alias.scope !3, !noalias !4, !tbaa !14
   %57 = mul i64 %51, 4
   %58 = call i8* @nish_alloc_struct(i64 %57)
-  call void @llvm.memset.p0i8.i64(i8* align 8 %58, i8 0, i64 %57, i1 false), !alias.scope !4, !noalias !3
   %59 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %54, i64 0, i32 2
   store i8* %58, i8** %59, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   store %struct.nish_array* %54, %struct.nish_array** %fds.addr, align 8

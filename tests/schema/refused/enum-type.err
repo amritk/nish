@@ -1,0 +1,1 @@
+schema: refused/enum-type.json: #/properties/a/enum/1: `enum` holds 1, which is not a `string`

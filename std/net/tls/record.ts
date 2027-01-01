@@ -62,6 +62,7 @@
  * stream for `TlsServer`, and `nish/net/tls-tcp` puts that on a socket.
  * Written from RFC 8446 §5, not ported from another implementation.
  */
+import { tryCopyBytes } from "nish/bytes"
 import { BufferPool } from "nish/net/buffer-pool"
 import { AesKey, aesGcmOpen, aesGcmSeal, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
 import { chacha20Poly1305Open, chacha20Poly1305Seal } from "nish/crypto/chacha20poly1305"
@@ -193,6 +194,60 @@ export const tlsRecordWindowFits = (length: i32, off: i32, len: i32): boolean =>
   // An array's length is never negative, and with it and `len` both at least 0 the subtraction cannot overflow.
   off >= 0 && len >= 0 && length >= 0 && off <= length - len
 
+/**
+ * Where an inner plaintext's content ends and the type that follows it (RFC
+ * 8446 §5.4): 256 times the index of the last non-zero byte of
+ * `inner[0 .. length)`, plus that byte, or a negative number when every byte
+ * is zero.
+ *
+ * How much of a record is padding is hidden from whoever is watching, so the
+ * scan's time and the addresses it reads depend on `length` alone. It reads
+ * every byte, eight at a time, and keeps the last word that is not zero, and
+ * where it was, by mask; the bytes past the last whole word are each a word of
+ * their own. The one word kept is then read byte by byte, all eight always, in
+ * place of a count of its leading zeros, which some targets do with a branch.
+ */
+const innerEnd = (inner: readonly u8[], length: i32): i32 => {
+  // No inner plaintext is longer: 2^14 bytes of content and its type.
+  if (length < 0 || length > 16385) {
+    return -1
+  }
+  let kept: u64 = 0
+  let start: u64 = 0
+  let k: i32 = 0
+  while (k < length - 7 && k < toI32(inner.length) - 7) {
+    // Two halves of four bytes: each compiles to one load, where eight bytes ORed into a `u64` do not.
+    const low: u32 =
+      toU32(inner[k]) | (toU32(inner[k + 1]) << 8) | (toU32(inner[k + 2]) << 16) | (toU32(inner[k + 3]) << 24)
+    const high: u32 =
+      toU32(inner[k + 4]) |
+      (toU32(inner[k + 5]) << 8) |
+      (toU32(inner[k + 6]) << 16) |
+      (toU32(inner[k + 7]) << 24)
+    const word: u64 = toU64(low) | (toU64(high) << 32)
+    const zero: u64 = ctEq(word, 0)
+    kept = ctSelect(zero, kept, word)
+    start = ctSelect(zero, start, toU64(k))
+    k += 8
+  }
+  while (k < length && k < toI32(inner.length)) {
+    const word: u64 = toU64(inner[k])
+    const zero: u64 = ctEq(word, 0)
+    kept = ctSelect(zero, kept, word)
+    start = ctSelect(zero, start, toU64(k))
+    k++
+  }
+  // `k` stayed below `length`, so the mask changes nothing; it is the bound the sums below are proven by.
+  const base: i32 = toI32(start & 32767)
+  let end: i32 = -1
+  for (let j: i32 = 0; j < 8; j++) {
+    const b: i32 = toI32((kept >> toU64(j * 8)) & 255)
+    const keep: i32 = (0 - b) >> 31
+    end = (((base + j) * 256 + b) & keep) | (end & ~keep)
+  }
+  return end
+}
+
 /** The five header bytes of a record of `type` and body length `len`, written at `out[at]`. */
 const tlsWriteRecordHeader = (out: u8[], at: i32, type: i32, len: i32): void => {
   // Every caller checks the whole header window first (`tlsRecordWindowFits`, or a five-byte `aad` at 0), so
@@ -283,28 +338,33 @@ export class TlsRecordReader {
   /**
    * Borrows from `pool` from now on, giving back first, zeroed, any buffer
    * held from the old one. Every byte held is forgotten, as `reset` does.
+   * Answers `false` when the old pool refused that buffer.
    *
    * @internal Read by `net/tls/record-server.ts`.
    */
-  borrowFrom(pool: BufferPool): void {
-    this.reset()
+  borrowFrom(pool: BufferPool): boolean {
+    const taken: boolean = this.reset()
     this.pool = pool
+    return taken
   }
 
-  /** Forgets every byte, for a connection that starts again in the same slot, and gives the buffer back. */
-  reset(): void {
+  /**
+   * Forgets every byte, for a connection that starts again in the same slot, and gives the buffer back.
+   *
+   * @returns `false` when the pool refused the buffer, which is wiped and dropped all the same; `true` otherwise
+   */
+  reset(): boolean {
     this.start = 0
     this.end = 0
-    this.giveBack()
+    return this.giveBack()
   }
 
-  /** Gives the buffer back, zeroed, if one is held. */
-  private giveBack(): void {
-    if (this.buffer.length > 0) {
-      // Every byte of it may have held a record: zero all of it.
-      this.pool.giveSecret(this.buffer, TLS_MAX_RECORD)
-      this.buffer = this.empty
-    }
+  /** Gives the buffer back, zeroed, if one is held; `false` when the pool refuses it. */
+  private giveBack(): boolean {
+    // Every byte of it may have held a record: zero all of it.
+    const taken: boolean = this.buffer.length === 0 || this.pool.giveSecret(this.buffer, TLS_MAX_RECORD)
+    this.buffer = this.empty
+    return taken
   }
 
   /**
@@ -803,13 +863,8 @@ export class TlsRecordProtection {
     }
     // `inner` is at most 2^14 + 1, so it is a u16 as it is.
     const plaintext: u8[] = new Array<u8>(toU16(inner))
-    if (len >= toI32(plaintext.length)) {
+    if (len >= toI32(plaintext.length) || !tryCopyBytes(plaintext, 0, data, off, len)) {
       return -TLS_ALERT_INTERNAL_ERROR
-    }
-    let j: i32 = off
-    for (let k: i32 = 0; k < len && k < toI32(plaintext.length) && j < toI32(data.length); k++) {
-      plaintext[k] = data[j]
-      j++
     }
     plaintext[len] = toU8(type)
     const aad: u8[] = new Array<u8>(5)
@@ -827,13 +882,11 @@ export class TlsRecordProtection {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     const ciphertext: u8[] = sealed
-    tlsWriteRecordHeader(out, at, TLS_CONTENT_APPLICATION_DATA, body)
-    // The window at `out[at]` was checked for the whole record, so neither array bound in the loop binds.
-    let k: i32 = at + TLS_RECORD_HEADER_SIZE
-    for (let i: i32 = 0; i < body && i < toI32(ciphertext.length) && k >= 0 && k < toI32(out.length); i++) {
-      out[k] = ciphertext[i]
-      k++
+    // The window at `out[at]` was checked for the whole record, so the copy is never refused.
+    if (!tryCopyBytes(out, at + TLS_RECORD_HEADER_SIZE, ciphertext, 0, body)) {
+      return -TLS_ALERT_INTERNAL_ERROR
     }
+    tlsWriteRecordHeader(out, at, TLS_CONTENT_APPLICATION_DATA, body)
     this.sequence = next
     return TLS_RECORD_HEADER_SIZE + body
   }
@@ -928,13 +981,11 @@ export class TlsRecordProtection {
     }
     // `body` is at most 2^14 + 256, so it is a u16 as it is.
     const sealed: u8[] = new Array<u8>(toU16(body))
-    let j: i32 = off + TLS_RECORD_HEADER_SIZE
-    for (let k: i32 = 0; k < body && k < toI32(sealed.length) && j >= 0 && j < toI32(record.length); k++) {
-      sealed[k] = record[j]
-      j++
+    if (!tryCopyBytes(sealed, 0, record, off + TLS_RECORD_HEADER_SIZE, body)) {
+      return -TLS_ALERT_INTERNAL_ERROR
     }
     const aad: u8[] = new Array<u8>(5)
-    j = off
+    let j: i32 = off
     for (
       let k: i32 = 0;
       k < TLS_RECORD_HEADER_SIZE && k < toI32(aad.length) && j >= 0 && j < toI32(record.length);
@@ -960,30 +1011,18 @@ export class TlsRecordProtection {
     if (innerLength > TLS_MAX_INNER_PLAINTEXT) {
       return -TLS_ALERT_RECORD_OVERFLOW
     }
-    // The last non-zero byte and where it is, found by reading every byte
-    // and keeping each non-zero one by mask, so neither the time nor the
-    // addresses read depend on how much of the record was padding.
-    let last: i32 = -1
-    let found: i32 = 0
-    for (let k: i32 = 0; k < innerLength && k < toI32(inner.length); k++) {
-      const b: i32 = toI32(inner[k])
-      const keep: i32 = (0 - b) >> 31
-      last = (k & keep) | (last & ~keep)
-      found = (b & keep) | (found & ~keep)
-    }
-    if (last < 0) {
+    // Both halves are the record's true content once it authenticated: the length is what the caller is told,
+    // and the type is what it reads next. How the padding was passed over is what must not show.
+    const end: i32 = innerEnd(inner, innerLength)
+    if (end < 0) {
       return -TLS_ALERT_UNEXPECTED_MESSAGE
     }
-    if (!tlsRecordWindowFits(toI32(out.length), at, last)) {
+    const last: i32 = end >> 8
+    // The answer to a window that does not fit; the copy checks its own ranges, and writes all of it or nothing.
+    if (!tlsRecordWindowFits(toI32(out.length), at, last) || !tryCopyBytes(out, at, inner, 0, last)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    // The window at `out[at]` was checked, so the output bound in the loop never binds.
-    let k: i32 = at
-    for (let i: i32 = 0; i < last && i < toI32(inner.length) && k >= 0 && k < toI32(out.length); i++) {
-      out[k] = inner[i]
-      k++
-    }
-    this.contentType = found
+    this.contentType = end & 255
     return last
   }
 }

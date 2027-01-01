@@ -33,6 +33,7 @@ export const main = (): i32 => {
     console.log(`${primes.length} ${last}`);                  // 4 11
   }
   console.log(`${primes.indexOf(5)} ${primes.indexOf(1)}`);   // 2 0
+  console.log(`${primes.includes(5)} ${primes.includes(4)}`); // true false
 
   const names: string[] = [];           // [] needs the annotation
   names.push("ada");
@@ -42,12 +43,20 @@ export const main = (): i32 => {
 };
 ```
 
-Those — `length` (read-only), `push`, `pop`, `indexOf` and `join` (on a
-`string[]` only) — with `set` and `fill` on arrays of numbers, `sort`,
-`map`, `filter`, `forEach`, `some`, `every`, `findIndex` and `slice` (below),
-are every array method there is. There is no `find` or `reduce`, and no
-spread. Write the loop, or a function that takes
+Those — `length` (read-only), `push`, `pop`, `indexOf`, `includes` and `join`
+(on a `string[]` only) — with `set` and `fill` on arrays of numbers, `sort`,
+`map`, `filter`, `forEach`, `some`, `every`, `find`, `findIndex`, `reduce` and
+`slice` (below), are every array method there is. There is no spread. Write the
+loop, or a function that takes
 [a function argument](functions.md#passing-a-function-to-a-function).
+
+`indexOf` and `includes` compare as `===` does, and `includes` also finds a
+`NaN`, as in JavaScript. `includes` takes no index to start from (NL2955). An
+array of an `interface` that no class implements holds copies of its records, so
+after `ps.push(p)` neither one finds `p`. An array of a `class`, or of an
+interface a class implements, holds the object itself, so both do. A generic
+interface is judged per instantiation: a class that implements `Box<i32>` leaves
+a `Box<string>[]` holding copies.
 
 `const` fixes the binding, not the contents: `primes.push(11)` and
 `primes[0] = 1` above are fine on a `const`, and `primes = []` would not be.
@@ -73,7 +82,7 @@ class Score {
 }
 
 // Most points first.
-const byPoints = (a: Score, b: Score): number =>
+const byPoints = (a: Score, b: Score): i32 =>
   a.points > b.points ? -1 : a.points < b.points ? 1 : 0;
 
 export const main = (): i32 => {
@@ -87,6 +96,10 @@ export const main = (): i32 => {
   return 0;
 };
 ```
+
+To sort strings, pass `collateCompare` from
+[`nish/collate`](../using-nish/standard-library.md#nishcollate):
+`names.sort(collateCompare)` puts them in the order people expect of words.
 
 Three things are refused where JavaScript would do something surprising or
 Nish cannot follow:
@@ -115,8 +128,9 @@ memory.
 
 ### `map`, `filter` and `slice`
 
-`map`, `filter`, `forEach`, `some`, `every` and `findIndex` take a callback,
-which gets the element, or the element and its index, as in TypeScript.
+`map`, `filter`, `forEach`, `some`, `every`, `find` and `findIndex` take a
+callback, which gets the element, or the element and its index, as in
+TypeScript. [`reduce`](#reduce) and [`find`](#find) have sections below.
 `slice` copies a range into a new array.
 
 <!-- nish:ok -->
@@ -137,23 +151,21 @@ export const main = (): i32 => {
 
 The callback follows the comparator's rule above: a top-level function, or an
 arrow that reads only `const` locals and parameters. Each callback compiles to
-its own loop that calls it directly. Three things differ from JavaScript:
+its own loop that calls it directly. Two things differ from JavaScript:
 
-- **There is no `find`.** TypeScript says it answers `T | undefined`, and Nish
-  has no `undefined`. Use `findIndex` and index the array:
-  `const i = xs.findIndex(f); if (i >= 0) { ... xs[i] ... }`.
-- **A callback takes at most two parameters.** JavaScript passes the array as
-  a third; read the array you called the method on instead.
-- **`slice` checks its range**, as string `slice` does:
-  `xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
-  says so, `if (start >= 0 && start <= end && end <= xs.length)`, proves it to
-  the compiler; a call nothing proves is refused by default, and under
-  `--allow-panics` a bad range stops the program. A negative
-  index does not count from the end, and an end past the length is not
-  clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
-  from `start` to the end. The range check is the caller's: `--emit-panics`
-  lists it at your call, so a call you proved shows no unproven
-  `std/array.ts` site, and one you did not shows its own.
+**A callback takes at most the element and its index.** JavaScript passes the
+array as well; read the array you called the method on instead.
+
+**`slice` checks its range**, as string `slice` does:
+`xs.slice(start, end)` needs `0 <= start <= end <= xs.length`. A guard that
+says so, `if (start >= 0 && start <= end && end <= xs.length)`, proves it to
+the compiler; a call nothing proves is refused by default, and under
+`--allow-panics` a bad range stops the program. A negative
+index does not count from the end, and an end past the length is not
+clamped. `xs.slice()` copies the whole array, and `xs.slice(start)` copies
+from `start` to the end. The range check is the caller's: `--emit-panics`
+lists it at your call, so a call you proved shows no unproven
+`std/array.ts` site, and one you did not shows its own.
 
 `map`, `filter` and `slice` each build a new array, and `sort` reorders the
 whole array in place, so the compiler warns where that work is thrown away or
@@ -172,6 +184,110 @@ done again on every pass of a loop. The warnings are advice, not refusals, and
   `xs`, sorts all of the same array again on every pass. Sort it once after
   the loop, or keep it in order as it grows by inserting each element where a
   binary search puts it.
+- **`xs.includes(x)` inside a loop** (NL9033), when `xs` is a local or a
+  parameter declared outside the loop and the loop only reads its elements by
+  index or pushes to it, searches it from the start on every pass. Build a `Set` of the
+  elements once before the loop and ask `has`; where the loop pushes, `add` to
+  the set as well.
+
+NL9033 looks only at the name `xs`: if the loop also changes the array through
+another name or a function, keep the search. Not every such search is reported:
+one of a module's `const`, of a field such as `this.items`, or of an array the
+innermost loop also walks with `for...of` or passes to a function is not, though
+it costs the same.
+
+### `reduce`
+
+`xs.reduce(f, init)` folds an array into one number or one `boolean`. It starts
+from `init`, and each answer of the callback becomes the accumulator that the
+next call gets:
+
+<!-- nish:ok -->
+```ts
+export const main = (): i32 => {
+  const prices: f64[] = [1.5, 2.25, 4];
+  const total = prices.reduce((sum, p) => sum + p, 0);
+  const weighted = prices.reduce((sum, p, i) => sum + p * toF64(i), 0);
+  const allPaid = prices.reduce((ok, p) => ok && p > 0, true);
+  console.log(`${total} ${weighted} ${allPaid}`);  // 7.75 10.25 true
+  return 0;
+};
+```
+
+- **The first value is required** (NL2950). Without one, JavaScript throws on an
+  empty array. Here an empty array answers `init`.
+- **The accumulator is a number or a `boolean`** (NL2945). To build a string, an
+  array or an object, write a `for...of` loop.
+- **The accumulator has the type of `init`.** A literal such as `0` takes the
+  element type of an `f64[]`, an `i32[]` or an `i64[]`. Over any other array it
+  is a plain `number`, so to sum an `f64` field of records, start from a typed
+  constant: `const zero: f64 = 0`.
+- **The callback takes at most three parameters**: the accumulator, the element
+  and the index (NL2947).
+
+The sum above is `f64`, which does not overflow. An `i32` sum can, and that
+check is at the `+` in your callback, as it is in a loop.
+
+There is no `reduceRight`, `findLast` or `findLastIndex` (NL2946). Write the
+loop that counts down.
+
+There is no `concat` (NL2956), `flat` or `flatMap` (NL2954) either, because each
+builds a new array. Push the elements instead, onto a copy to keep `xs` as it is:
+`const out = xs.slice(); for (const y of ys) { out.push(y); }`.
+
+### `find`
+
+`xs.find(f)` answers the first element the callback accepts, or `undefined`.
+Read the answer as you read
+[the answer of a map's `get`](maps-and-sets.md): bind it to a `const` and test
+it, or give it a default with `??`.
+
+<!-- nish:ok -->
+```ts
+interface Item {
+  id: i32;
+  stock: i32;
+}
+
+export const main = (): i32 => {
+  const items: Item[] = [{ id: 1, stock: 0 }, { id: 2, stock: 5 }];
+  const available = items.find((item) => item.stock > 0);
+  if (available !== undefined) {
+    available.stock = 4;
+    console.log(`item ${available.id}`);  // item 2
+  }
+
+  const sizes: i32[] = [3, 8, 11];
+  console.log(`${sizes.find((n) => n > 5) ?? 0}`);   // 8
+  console.log(`${sizes.find((n) => n > 50) ?? 0}`);  // 0
+  return 0;
+};
+```
+
+An array of `interface` records holds the records themselves, so the answer
+is a reference into the array: writing `available.stock` above writes the
+array's record. Two rules follow.
+
+- **Do not use the answer after the array changes.** After a `push` or a `pop`,
+  or a store to that element, find it again. The compiler refuses a `push` or
+  `pop` it can see while the answer is in use, as it does for
+  `const p = items[0]`: through the array's own name, or through a second name
+  this function gives it. [Bounds](#bounds) says which names it follows.
+- **Write the callback in the call, and keep it to reading** (NL2949). It must be
+  an arrow function written there, so `items.find((item) => isFree(item))` and
+  not `items.find(isFree)`. It may read arrays and write a record's fields. It
+  may not write an array of that record type, call a function value or a closure,
+  or give a function that array or an object that may hold it. A parameter typed
+  `readonly Item[]` is fine, unless `Item` has an `Item[]` in a field: such a
+  record counts as an object that may hold the array, alone or in a list.
+
+One case gets past the second rule: a function the callback calls that changes
+the array through a module-level variable. The answer then reads the new record.
+Where a callback needs more than this, use `findIndex`, which has no such rule.
+
+An array whose elements may be `null` has no `find` (NL2948), since a `null` that
+was found would look like nothing found. Nor has an array of functions, of
+`Result`s or of vectors. Use `findIndex`, then index the array.
 
 ### Walking an array
 
@@ -232,6 +348,44 @@ export const main = (): i32 => {
 };
 ```
 
+### Room ahead and growing
+
+`new Array<T>(n)` gives `n` zero elements. Where the very next statement is a
+counted loop that stores every slot before anything reads one, as below, the
+compiler leaves the zeroing out: the loop's stores are the only writes. It
+does so only for a number or boolean `T`, a loop from `0` by one up to `n`
+(or `a.length`) whose body is one store `a[i] = e`, and an `e` that does not
+read `a` and assigns nothing (no `=`, `++` or `--` inside it). Any other shape keeps the fill, so a read never sees memory the
+program did not write.
+
+`withCapacity(xs, n)` and `grow(xs, n)` from `nish/array` cover the other two
+ways an array is sized ahead. `withCapacity` copies `xs` with room for `n`, so
+pushing up to `n` never moves the storage, and fills nothing past the copy.
+`grow` raises the length of `xs` to `n` in place: the old elements are copied
+at most once and only the new slots are zeroed. Call it with the final length:
+each call that needs room makes a block of exactly `n` slots, so growing by one
+in a loop copies the whole array every time. Use `push` for that, which doubles
+its room.
+
+<!-- nish:ok -->
+```ts
+import { grow, withCapacity } from "nish/array"
+
+export const main = (): i32 => {
+  const xs = new Array<i32>(4)
+  for (let i = 0; i < xs.length; i++) xs[i] = i  // no zero fill first
+  grow(xs, 6)                                     // 0 1 2 3 0 0
+  const none: i32[] = []
+  const out = withCapacity(none, 3)
+  if (xs.length === 6) {
+    const last = xs[5]
+    out.push(xs[3])
+    console.log(`${xs.length} ${last} ${out.length}`)  // 6 0 1
+  }
+  return 0
+}
+```
+
 ### Bounds
 
 Every `xs[i]` is checked. The compiler must prove the index is in range, as
@@ -269,7 +423,7 @@ function the module does not export, passes on what its returns leave: when
 `this.bytes[at]` needs no test of its own. A public method or an exported
 function passes nothing on, since another module may run a different body
 behind it, so its caller keeps its own test
-([Panic sites](../../reference/language/semantics-decisions.md#panic-sites)).
+([Panic sites](../../reference/language/semantics-decisions/panic-sites.md)).
 
 <!-- nish:ok -->
 ```ts
@@ -318,7 +472,22 @@ export const main = (): i32 => {
 An array of arrays is written `i32[][]`. An array of an `interface` type
 that no class implements stores the records themselves back to back, which
 is why holding one of its elements across a `push` onto the same array is
-refused. An array of class instances, of an interface some class implements,
+refused.
+
+A second name for the array counts too: after `const qs = ps`, an
+element of `ps` cannot be held across `qs.push(...)`, and two parameters of
+one element type are treated as the same array. The parameter of a callback
+given to a method such as `forEach` is not, when the function shows which arrays
+the method passes it.
+
+`xs` and `ys` are one array after `const pick = c ? xs : ys`, and so are the
+array fields of two objects pushed into one array. A literal, a `Map`, a `Set`
+or a `Result` that holds the array gives it a second name too. A function or
+constructor you call by its name does not, so what one returns or keeps is not
+checked. Index the array again after the `push`, or copy the fields you need out
+first.
+
+An array of class instances, of an interface some class implements,
 or of a `T | null` holds a pointer to each element instead
 ([Arrays of records are contiguous](../../reference/language/expressions.md#arrays-of-records-are-contiguous)).
 
@@ -348,11 +517,11 @@ export const main = (): i32 => {
 };
 ```
 
-- **Each element is a constant**: a number, another module constant, or
-  arithmetic over them, and it must fit the element type; `256` in a
-  `readonly u8[]` is refused. A table has at least one element.
+- **Each element is a constant**: a number, a module constant that is imported or
+  declared above the table, or arithmetic over them, and it must fit the element
+  type; `256` in a `readonly u8[]` is refused. A table has at least one element.
 - **It is spelled `readonly`.** Reading it — indexing, `length`, `slice`,
-  `indexOf`, `map`, a `for...of` — works as on any array; writing an element,
+  `indexOf`, `includes`, `map`, a `for...of` — works as on any array; writing an element,
   `push`, `sort`, or handing it where a writable `u8[]` is expected is
   refused:
 
@@ -456,11 +625,13 @@ content, and these are its methods, all of them:
 | `s.substring(start, end?)` | the bytes from `start` up to `end`, clamped into range as in JavaScript |
 | `s.slice(start, end?)` | the same, but checked instead of clamped: refused by default, and under `--allow-panics` an out-of-range or reversed pair stops the program |
 | `s.indexOf(sub, from?)` | the first byte offset of `sub` at or after `from` (default `0`), or `-1` |
+| `s.includes(sub)` | whether `sub` is in it, a `boolean`; to search from an offset write `s.indexOf(sub, from) >= 0` |
 | `s.startsWith(sub)`, `s.endsWith(sub)` | a `boolean` |
+| `s.toUpperCase()`, `s.toLowerCase()` | `s` with its letters' case changed by Unicode's rules, so `"ß"` becomes `"SS"`; see [`nish/case`](../using-nish/standard-library.md#nishcase) |
 | `String.fromCharCode(c)` | the one-byte string of `c` |
 | `String.fromBytes(bytes, start, end)` | the bytes of a `u8[]` from `start` up to `end` as one string, checked as `slice` is |
 
-`toUpperCase`, `split`, `trim`, `replace` and the rest do not exist;
+`split`, `trim`, `replace` and the rest do not exist;
 build them from these, or look in the
 [standard library](../using-nish/standard-library.md).
 
@@ -474,6 +645,7 @@ console.log(`${word.length}`);              // 5
 console.log(word.substring(0, 3));          // caf
 console.log(`${word.indexOf("fé")}`);       // 2
 console.log(`${word.startsWith("ca")}`);    // true
+console.log(`${word.includes("é")}`);       // true
 if (word.length > 3) {
   console.log(`${word.charCodeAt(3)}`);     // 195, the first of é's two bytes
 }

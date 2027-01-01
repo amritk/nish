@@ -245,6 +245,15 @@ provide("toI32", shim.toI32);
 provide("toI64", shim.toI64);
 provide("toF64", shim.toF64);
 provide("toF32", (x) => Math.fround(x));
+// The shim's `convert` has no `i8` or `i16`. An `i64` or `u64` is a BigInt here and narrows by
+// `trunc`; an `f64` narrows by `fptosi.sat`, a clamp and then a truncation with NaN as 0.
+const narrowSigned = (bits, x) => {
+  if (typeof x === "bigint") return Number(BigInt.asIntN(bits, x));
+  const top = 2 ** (bits - 1);
+  return Math.max(-top, Math.min(top - 1, x)) | 0;
+};
+provide("toI8", (x) => narrowSigned(8, x));
+provide("toI16", (x) => narrowSigned(16, x));
 provide("toU8", (x) => shim.convert(x, "f64", "u8"));
 provide("toU16", (x) => shim.convert(x, "f64", "u16"));
 provide("toU32", (x) => shim.convert(x, "f64", "u32"));
@@ -262,6 +271,13 @@ provide("ctEq", shim.ctEq);
 // takes its narrow-limb path here.
 provide("mulHigh", shim.mulHigh);
 provide("mulHighIsNative", shim.mulHighIsNative);
+// WP100. An ordinal and a count belong to the enum's type, which a value under
+// Node does not carry. `--emit-ts` writes both out from the type instead.
+for (const name of ["enumOrdinal", "enumCount"]) {
+  provide(name, () => {
+    throw new Error(`\`${name}\` has no reading under Node: a value does not say which enum it belongs to`);
+  });
+}
 // `secureZero` (#385): the bytes are zero afterwards here too, though what a
 // collector may have copied before is out of reach.
 provide("secureZero", shim.secureZero);
@@ -353,6 +369,9 @@ provide("arena", shim.arena);
 // that hands back the globals installed above: its functions are globals of this module either
 // way, and the import is what the compiler requires a program to write.
 // `nish:region` is answered by a module of its own, below.
+// `nish:string` is `runtime/core.mjs`, whose builder is a list of parts and one
+// `join`: the garbage collector frees it, where native code frees it at the
+// exit of the scope that made it.
 // `nish:simd` is `runtime/core.mjs`, whose vectors are typed arrays made once
 // and never written after, so `--emit-ts` output and a program run as it was
 // written share one implementation.
@@ -455,7 +474,7 @@ registerHooks({
     if (specifier === "nish:unsafe") {
       return { url: `data:text/javascript,${encodeURIComponent(unsafeSource)}`, shortCircuit: true };
     }
-    if (specifier === "nish:simd" || specifier === "nish:compact") {
+    if (specifier === "nish:simd" || specifier === "nish:compact" || specifier === "nish:string") {
       return next(new URL("./core.mjs", import.meta.url).href, context);
     }
     if (specifier === "nish:async") {

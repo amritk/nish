@@ -13,8 +13,13 @@
 # listed one that agrees, on one whose row has moved, and on a listed name
 # the corpus no longer has. A build, emit or timeout failure is never listed.
 
-cases/async_cancel refused  # refused: NL4011 under --emit-ts
+cases/arr_index_bitwise_rebound_compound refused  # refused: NL4012 under --emit-ts
+cases/async_await_all_or_return refused  # refused: NL4018 under --emit-ts
+cases/async_await_all_results refused  # refused: NL4018 under --emit-ts
+cases/async_cancel refused  # refused: NL4018 under --emit-ts
+cases/async_race_all refused  # refused: NL4018 under --emit-ts
 cases/async_spawn order  # differ: stdout line 1 differs
+cases/async_wait_outcome refused  # refused: NL4018 under --emit-ts
 cases/caps_ffi ffi  # refused: NL4010 under --emit-ts
 cases/caps_ffi_handle ffi  # refused: NL4010 under --emit-ts
 cases/caps_net refused  # refused: NL4011 under --emit-ts
@@ -23,6 +28,7 @@ cases/caps_process_nice host  # differ: exit 0 vs 1: throw new Error(`\`${name}\
 cases/caps_process_spawn_fds host  # differ: exit 0 vs 1: throw new Error( [spawnWithFds]
 cases/caps_process_wait host  # differ: exit 0 vs 1: throw new Error( [spawn]
 cases/caps_signal refused  # refused: NL4011 under --emit-ts
+cases/enum_ordinal_generic refused  # refused: NL4013 under --emit-ts
 cases/ffi_buffer_call_sites ffi  # refused: NL4010 under --emit-ts
 cases/ffi_buffer_count_proved ffi  # refused: NL4010 under --emit-ts
 cases/ffi_buffer_declared ffi  # refused: NL4010 under --emit-ts
@@ -35,15 +41,21 @@ cases/ffi_handle_positions ffi  # refused: NL4010 under --emit-ts
 cases/ffi_owned_string ffi  # refused: NL4010 under --emit-ts
 cases/ffi_pointer ffi  # refused: NL4010 under --emit-ts
 cases/ffi_scalar ffi  # refused: NL4010 under --emit-ts
+cases/ffi_string_async_loop ffi  # refused: NL4010 under --emit-ts
 cases/ffi_string_loops ffi  # refused: NL4010 under --emit-ts
 cases/ffi_string_param ffi  # refused: NL4010 under --emit-ts
 cases/ffi_string_return ffi  # refused: NL4010 under --emit-ts
 cases/ffi_struct_param ffi  # refused: NL4010 under --emit-ts
+cases/ffi_variadic_aarch64 ffi  # refused: NL4010 under --emit-ts
+cases/ffi_variadic_apple ffi  # refused: NL4010 under --emit-ts
+cases/ffi_variadic_wasm ffi  # refused: NL4010 under --emit-ts
+cases/ffi_variadic_windows ffi  # refused: NL4010 under --emit-ts
 cases/io_write_bytes host  # differ: stdout line 4 differs [fromBytes]
 cases/map_fingerprint_miss ffi  # refused: NL4010 under --emit-ts
 cases/map_hash_collide ffi  # refused: NL4010 under --emit-ts
 cases/map_hash_kat ffi  # refused: NL4010 under --emit-ts
 cases/math_ulp_samples libm  # differ: stdout line 2 differs
+cases/mem_builder_region refused  # refused: NL4015 under --emit-ts
 cases/mem_join_parts_same_pass host  # differ: stdout line 1 differs [arenaUsed]
 cases/mem_join_parts_scope host  # differ: stdout line 1 differs [arenaUsed]
 cases/mem_loop_scope host  # differ: stdout line 1 differs [arenaUsed]
@@ -87,6 +99,8 @@ cases/region_child_local_map refused  # refused: NL4015 under --emit-ts
 cases/region_child_map refused  # refused: NL4015 under --emit-ts
 cases/region_child_plain refused  # refused: NL4015 under --emit-ts
 cases/region_copied_churn refused  # refused: NL4015 under --emit-ts
+cases/region_file_io refused  # refused: NL4015 under --emit-ts
+cases/region_per_target refused  # refused: NL4015 under --emit-ts
 cases/rng_entry_bitwise_panic range  # differ: exit 1 vs 0
 cases/rng_entry_panic range  # differ: exit 1 vs 0
 cases/rng_entry_panic_f64 range  # differ: exit 1 vs 0

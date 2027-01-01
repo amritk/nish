@@ -122,7 +122,8 @@ A token whose header names any other algorithm is refused: `none`, any
 and `RS256` on a key published for `RS384`.
 
 **The key set is read strictly.** Keys with any `use` other than `"sig"`
-(encryption keys, `"use":"enc"`, among them), and keys
+(encryption keys, `"use":"enc"`, among them), keys whose `key_ops` is there
+but does not list `"verify"` (`"key_ops":["encrypt"]`), and keys
 with an algorithm this module does not have at all (`"alg":"PS256"`), are
 skipped, and so is a key type or curve it does not know (X25519) when the
 key has no `alg`. A set is refused whole when any key carries private
@@ -132,10 +133,28 @@ longer than `OIDC_MAX_KID` (256) bytes or not printable ASCII, even an
 encryption key's; when a key of an unknown type names any algorithm the
 JWT module knows, `HS*` included; when a key's `alg` disagrees with its type, `HS256` on an RSA key
 included; when two keys
-share a `kid`; or when a key's material does not make a key, such as an RSA
+share a `kid`; when a key's `key_ops` is not an array of strings or lists a
+value twice; or when a key's material does not make a key, such as an RSA
 modulus under 2048 bits. A provider that publishes such a set is
 misconfigured, and no key from it is trusted. Two keys without a `kid` also
 refuse the set: a key with no `kid` is usable only when it is the only key.
+
+**A weak RSA key is used, with a warning.** Some smart cards and security
+chips made RSA keys that can be factored far faster than their size suggests
+(ROCA, CVE-2017-15361), and whoever factors one can sign tokens as your
+provider. `nish/net/oidc` still accepts such a key, because only the provider
+can replace it, and writes a line to standard error when a refresh first takes
+it:
+
+```text
+nish/net/oidc: https://auth.example: the RSA key "2017-key" has the ROCA weakness (CVE-2017-15361) and can be factored far faster than its size suggests; it is still accepted, so ask the issuer to replace it
+```
+
+If you see it, ask the provider to replace the key. To refuse such a key
+instead, fetch the set yourself, read it with `oidcParseJwks`, and pass it to
+`keys.refreshWith` only when its `weakKids` is empty. Of the modules that take
+an RSA key, only this one warns; for a key of your own, call `rsaIsRoca` from
+`nish/crypto/rsa`.
 
 **The claims are checked by `nish/crypto/jwt`.** `iss` must be the issuer,
 `aud` must be `audience` or an array holding it, and `exp` is required;

@@ -1,0 +1,1 @@
+main.ts:2:25: error: `nish:string` is not on wasm32: a builder keeps its bytes outside the arena, and a wasm32 module has no other memory; collect the parts in a `string[]` and `join` them

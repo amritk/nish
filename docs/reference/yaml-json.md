@@ -70,7 +70,9 @@ numbers and strings. A number is kept as JSON text, exactly: a `+` sign is
 dropped, leading zeros are dropped, `.5` is `0.5` and `1.` is `1.0`, and a
 `0x` or `0o` integer is written in decimal, however wide (up to
 `YAML_JSON_MAX_RADIX_DIGITS` digits). `.inf`, `-.inf` and `.nan` have no
-JSON spelling and are `YAML_JSON_ERR_NOT_FINITE`.
+JSON spelling and are `YAML_JSON_ERR_NOT_FINITE`, unless the loader's
+`nonFinite` is set: they then load as numbers `JsonDocument.isFinite`
+answers `false` for, which `write` spells `null`.
 
 </scalar-detail>
 
@@ -81,7 +83,11 @@ boolean's source text, `""` for null, a collection's flow text. Two YAML
 keys that are different nodes can have the same text (`1` and `"1"`); the
 second follows the document's `duplicates`, refused by default
 (`JSON_VALUE_ERR_DUPLICATE`, at the second key) or holding the last value
-under `JSON_VALUE_DUPLICATE_LAST`, as a parse of that JSON would.
+under `JSON_VALUE_DUPLICATE_LAST`, as a parse of that JSON would. With the
+loader's `resolvedKeys` set, a number, boolean or null key is spelled as
+the value it resolves to instead, as a JavaScript object would name it:
+`0x10` is `"16"`, `1.0` is `"1"` and `~` is `"null"`. `0x10` and `16` are
+then the same key twice.
 
 </scalar-detail>
 
@@ -201,6 +207,8 @@ class YamlJsonLoader
 | `errorStart: i32` | The first byte the failure is about; `-1` after a load that succeeds. |
 | `failed: i32` | The last `load`'s code: `0`, a `YAML_JSON_ERR_*` code or a `JSON_VALUE_ERR_*` code. |
 | `maxDepth: i32` | How deeply collections may nest, counting copies; `JSON_WRITER_MAX_DEPTH` so the result can be written. |
+| `nonFinite: boolean` | Whether `.inf`, `-.inf` and `.nan` load, as numbers whose `f64` is that value and whose `numberText` is that spelling; `false`, the default, fails on them with `YAML_JSON_ERR_NOT_FINITE`. |
+| `resolvedKeys: boolean` | Whether a key that is not a string is spelled as JavaScript's `String()` spells its value: `0x10` as `"16"`, `1.0` as `"1"`, `.inf` as `"Infinity"`, `~` as `"null"`, and an integer exactly, however wide. `false`, the default, spells it as its source text, and a null as `""`. The parser's own check for repeated keys still compares the default spellings, so unless `YamlOptions.uniqueKeys` is off it refuses `1.0` beside `"1.0"`, and `~` beside `""`. |
 | `load(stream: YamlStream, d: i32, doc: JsonDocument): JsonValue` | Clears `doc` and loads document `d` of `stream` into it. Nothing is kept from a load that fails. |
 
 ## Limits
@@ -258,7 +266,7 @@ the value's. `parseYaml` refuses these itself (`YAML_ERR_BAD_MERGE`, a load's
 
 `YAML_JSON_ERR_NOT_FINITE: i32`
 
-`.inf`, `-.inf` or `.nan`, which JSON cannot spell.
+`.inf`, `-.inf` or `.nan`, which JSON cannot spell; not a failure under `nonFinite`.
 
 </scalar-card>
 

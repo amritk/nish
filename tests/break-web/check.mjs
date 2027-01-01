@@ -119,6 +119,11 @@ class Node {
     }
     return [...this.all()].find((n) => n.tag === selector) ?? null
   }
+  /** Every element below this one with one of the comma-separated tags `selector` lists. */
+  querySelectorAll(selector) {
+    const tags = selector.split(", ")
+    return [...this.all()].filter((n) => tags.includes(n.tag))
+  }
   find(className) {
     return [...this.all()].find((n) => n.className.split(" ").includes(className)) ?? null
   }
@@ -469,6 +474,23 @@ const runSite = (load, prefill = null) => {
     hero.terminal.find("nish-hero__ready")?.parent === hero.terminal.querySelector("pre"))
 }
 
+// --- break.mjs: what the published page imports ------------------------------
+
+{
+  const site = path.join(root, "docs", "site", "break")
+  const text = fs.readFileSync(path.join(site, "break.mjs"), "utf8")
+  const names = [...text.matchAll(/(?:from |import\()"(\.[^"]+)"/g)].map((m) => m[1])
+  const missing = names.filter((name) => {
+    const file = path.join(site, name)
+    return !file.startsWith(site + path.sep) || !fs.existsSync(file)
+  })
+  check("docs/site/break/break.mjs imports only files published beside it",
+    names.length > 1 && missing.length === 0, `${names.length} imports, not published: ${missing.join(", ")}`)
+  // Node resolves what the help screen itself imports, which the list above does not name.
+  const help = await import(pathToFileURL(path.join(site, "nish", "page-gfx-help.mjs")).href).catch((error) => error)
+  check("the published help screen loads with every file it imports", typeof help.showGfxHelp === "function", help.message)
+}
+
 // --- shell.mjs: what the terminal answers ------------------------------------
 
 // The served shell, as build.mjs fills it in from the compiler.
@@ -477,28 +499,21 @@ const shell = fs.existsSync(shellFile) ? await import(pathToFileURL(shellFile).h
 check("docs/site/break/shell.mjs is built", shell !== null, shellFile)
 // The compiler as build.mjs asks it: as a person at a terminal sees it, not an
 // agent, so whoever runs this gets the same answers.
-const person = (colour) => {
+const person = () => {
   const env = { ...process.env, NISH_AGENT: "0" }
-  for (const name of ["CLAUDECODE", "GEMINI_CLI", "NO_COLOR", "FORCE_COLOR", "CLICOLOR_FORCE"]) {
+  for (const name of ["CLAUDECODE", "GEMINI_CLI", "FORCE_COLOR", "CLICOLOR_FORCE"]) {
     delete env[name]
   }
-  return colour ? { ...env, FORCE_COLOR: "1" } : { ...env, NO_COLOR: "1" }
+  return { ...env, NO_COLOR: "1" }
 }
-const asks = (args, cwd, env = person(false)) => spawnSync(nish, args, { cwd, env, encoding: "utf8" })
+const asks = (args, cwd, env = person()) => spawnSync(nish, args, { cwd, env, encoding: "utf8" })
 {
   const help = asks(["--help"])
   const wanted = help.stdout.replace(/\n$/, "")
   check("the shell's nish --help is the compiler's", shell?.answer("nish --help") === wanted && help.status === 0,
     `${help.status}: ${help.stdout.slice(0, 80)}`)
-  // The game's intro breaks the help apart as the terminal game's does: the
-  // same text, in its colours (src/break/break.ts passes helpText(new Style(true, true), "")).
-  const helpTs = fs.readFileSync(path.join(root, "examples", "break-web", "help.ts"), "utf8")
-  const gameHelp = JSON.parse(/export const BREAK_HELP: string =\n  ("(?:[^"\\]|\\.)*")\n/.exec(helpTs)?.[1] ?? "null")
-  const coloured = asks(["--help"], undefined, person(true))
-  check("the game's help is the compiler's --help in its colours", gameHelp === coloured.stdout.replace(/\n$/, "") &&
-    gameHelp.includes("\u001b["), String(gameHelp).slice(0, 80))
-  const named = [root, "docs/AI.md", os.homedir()].filter((p) => [shell?.HELP, gameHelp].some((h) => String(h).includes(p)))
-  check("neither help names a path on the machine that built it", named.length === 0, named.join(", "))
+  const named = [root, "docs/AI.md", os.homedir()].filter((p) => String(shell?.HELP).includes(p))
+  check("the shell's help does not name a path on the machine that built it", named.length === 0, named.join(", "))
   check("the shell's bare nish prints the same help", shell?.answer("nish") === shell?.HELP && shell?.HELP !== "")
   const version = asks(["--version"])
   check("the shell's nish --version is the compiler's", shell?.answer("nish --version") === version.stdout.replace(/\n$/, ""),
@@ -815,15 +830,7 @@ const quitBy = (overlay) => {
   scrim.dispatch("click", event("click", { target: scrim }))
   check("a press on the dimmed game around the menu closes it, and one on the menu does not",
     stillOpen && scrim.hidden === true, `${stillOpen} ${scrim.hidden}`)
-  // A renderer that falls back may put a fresh canvas in the first one's place.
-  const swapped = new Node("canvas")
-  const stage = canvas.parent
-  canvas.remove()
-  stage.children.unshift(swapped)
-  swapped.parent = stage
-  press(overlay, "Tab", { target: menu })
-  check("Tab from the menu button reaches the canvas the game draws on now", swapped.focused === 1, swapped.focused)
-  const escOnCanvas = press(overlay, "Escape", { target: swapped })
+  const escOnCanvas = press(overlay, "Escape", { target: canvas })
   check("Escape on the game's screen is the game's", !escOnCanvas.prevented && overlays(document).length === 1)
   const wheel = event("wheel")
   overlay.dispatch("wheel", wheel)
@@ -851,6 +858,62 @@ const quitBy = (overlay) => {
   check("Quit in the menu removes the overlay, stops the game and hands focus back",
     overlays(document).length === 0 && again.runs[0].options.signal.aborted && again.focus.focused === 1,
     `${overlays(document).length} ${again.focus.focused}`)
+}
+
+// --- A browser that gives no WebGPU -------------------------------------------
+
+/** What startGame throws in a browser with no WebGPU. */
+const refusal = () => Object.assign(new Error("this page needs WebGPU"), { code: "no-adapter", reason: "no-webgpu" })
+const refuse = async () => {
+  throw refusal()
+}
+
+{
+  const { document } = makeDocument()
+  const asked = []
+  const again = new Node("button")
+  const { focus, started } = openFake(document, {
+    start: refuse,
+    help: async (target, error) => {
+      asked.push(error.reason)
+      target.append(again)
+    },
+  })
+  await started
+  const [overlay] = overlays(document)
+  const screen = partOf(overlay, "nish-break__help")
+  const close = partOf(overlay, "nish-break__close")
+  check("no WebGPU: the overlay shows the help screen for the reason, in the game's place",
+    asked.join() === "no-webgpu" && screen !== undefined && canvasIn(overlay) === undefined && menuIn(overlay) === undefined,
+    `${asked} ${overlay?.outerHTML}`)
+  check("no WebGPU: the help's close button has focus", close !== undefined && document.activeElement === close)
+  press(overlay, "Tab", { target: close })
+  check("no WebGPU: Tab goes round the help's own buttons", again.focused === 1, again.focused)
+  const inHelp = event("wheel", { target: again })
+  overlay.dispatch("wheel", inHelp)
+  const outside = event("wheel", { target: overlay })
+  overlay.dispatch("wheel", outside)
+  check("no WebGPU: the help scrolls, and the page beneath does not", !inHelp.prevented && outside.prevented)
+  close?.dispatch("click", event("click"))
+  check("no WebGPU: Close hands the page back", overlays(document).length === 0 && focus.focused === 1, focus.focused)
+}
+{
+  const { document } = makeDocument()
+  const { started } = openFake(document, { start: refuse, help: async () => { throw new Error("offline") } })
+  const error = await started.then(() => null, (e) => e)
+  check("no WebGPU: help that cannot be fetched leaves the refusal, and the page as it was",
+    error?.reason === "no-webgpu" && overlays(document).length === 0, String(error))
+}
+{
+  // Closed while the help is on its way.
+  const { document } = makeDocument()
+  let arrive
+  const { started } = openFake(document, { start: refuse, help: () => new Promise((r) => (arrive = r)) })
+  await settle()
+  press(overlays(document)[0], "Escape", { target: menuIn(overlays(document)[0]) })
+  arrive()
+  await started
+  check("no WebGPU: closed before the help arrives, nothing comes back", overlays(document).length === 0)
 }
 
 {
@@ -1011,7 +1074,6 @@ const quitBy = (overlay) => {
       () => {},
       () => {},
       null,
-      null,
       () => menuOpen
     )
     .load(new Uint8Array(), {})
@@ -1079,10 +1141,7 @@ const quitBy = (overlay) => {
 // it, is driven with tests/link/break_core_wasm's script by writing key records
 // into GAME_INPUT as nish/page/game does. With the resolution setting at 270
 // lines both draw a 480x270 frame, so every checkpoint's hash must be the one
-// that test prints: the page runs the same game, not a lookalike. That test's
-// intro breaks apart a one-line stand-in help, handed in here through
-// linkLoader; the page hands in none, and the compiler's --help (help.ts) is
-// drawn instead.
+// that test prints: the page runs the same game, not a lookalike.
 
 const built = path.join(root, "docs", "site", "break")
 /** FNV-1a over `game`'s frame size and pixels after a draw, as break_core_wasm hashes them. */
@@ -1099,12 +1158,6 @@ const hashFrame = (game) => {
   }
   return `${w}x${h} ${x}`
 }
-// break_core_wasm's help, as its main.ts spells it.
-const standIn = JSON.parse(
-  /const HELP: string = ("(?:[^"\\]|\\.)*")/.exec(
-    fs.readFileSync(path.join(root, "tests", "link", "break_core_wasm", "main.ts"), "utf8")
-  )?.[1] ?? "null"
-)
 {
   const { ringOver } = await import(pathToFileURL(path.join(built, "nish", "page.mjs")).href)
   const loader = await import(pathToFileURL(path.join(built, "game.mjs")).href)
@@ -1115,7 +1168,7 @@ const standIn = JSON.parse(
   let quits = 0
   // BreakSettings' defaults (src/break/menu.ts) but resolution 1, 270 lines, as break_core_wasm sets.
   const settings = [0, 1, -1, 1, 1, 0, 0]
-  const game = await linkLoader(loader, settings, (w) => saves.push(w), () => quits++, standIn).load(
+  const game = await linkLoader(loader, settings, (w) => saves.push(w), () => quits++).load(
     fs.readFileSync(path.join(built, "game.wasm"))
   )
   game.init(11)
@@ -1142,7 +1195,7 @@ const standIn = JSON.parse(
   }
   const frame = () => hashFrame(game)
   const seen = {}
-  idle(40)
+  idle(270)
   seen.intro = frame()
   tap(F4)
   tap(SPACE)
@@ -1204,7 +1257,7 @@ const standIn = JSON.parse(
   const [AIM, AIM_Y, TAPS, TAP_X, TAP_Y, MENU, TOUCH] = [10, 11, 12, 13, 14, 15, 16]
   /** A fresh game at 270 lines, on the title; `saves` gets each settings change. */
   const fresh = async (saves = []) => {
-    const game = await linkLoader(loader, [0, 1, -1, 1, 1, 0, 0], (w) => saves.push(w), () => {}, standIn).load(wasm)
+    const game = await linkLoader(loader, [0, 1, -1, 1, 1, 0, 0], (w) => saves.push(w), () => {}).load(wasm)
     game.init(11)
     const ring = ringOver(game.memory, game.layout.GAME_INPUT)
     const link = () => game.views().storage.BREAK_LINK
@@ -1392,76 +1445,6 @@ const standIn = JSON.parse(
   check("turned, a tap where Settings is shown opens it", turn.frame() === keySettings.frame(), `${turn.frame()} vs ${keySettings.frame()}`)
 }
 
-{
-  // As the page loads it, with no help handed in: the intro breaks apart the compiler's --help.
-  const loader = await import(pathToFileURL(path.join(built, "game.mjs")).href)
-  const { linkLoader } = await import(pathToFileURL(path.join(built, "break.mjs")).href)
-  const reference = fs.readFileSync(path.join(root, "tests", "link", "break_core_wasm", "expected.out"), "utf8")
-  const wanted = /^intro: scene \d+, (\d+x\d+), hash (\d+)$/m.exec(reference)
-  const game = await linkLoader(loader, [0, 1, -1, 1, 1, 0, 0], () => {}, () => {}).load(
-    fs.readFileSync(path.join(built, "game.wasm"))
-  )
-  game.init(11)
-  for (let i = 0; i < 40; i++) {
-    game.step(0)
-  }
-  const intro = hashFrame(game)
-  check("with no help handed in, the built module's intro draws the compiler's, not the stand-in",
-    standIn !== null && wanted !== null && intro.startsWith(`${wanted[1]} `) && intro !== `${wanted[1]} ${wanted[2]}`,
-    `${intro} vs ${wanted?.[1]} ${wanted?.[2]}`)
-}
-
-{
-  // The help handed in: UTF-8 bytes, one a word of BREAK_HELP_IN after its length.
-  const loader = await import(pathToFileURL(path.join(built, "game.mjs")).href)
-  const { linkLoader } = await import(pathToFileURL(path.join(built, "break.mjs")).href)
-  const wasm = fs.readFileSync(path.join(built, "game.wasm"))
-  const helpTs = fs.readFileSync(path.join(root, "examples", "break-web", "help.ts"), "utf8")
-  const gameHelp = JSON.parse(/export const BREAK_HELP: string =\n  ("(?:[^"\\]|\\.)*")\n/.exec(helpTs)?.[1] ?? "null")
-  /** Loads the module with `help` handed in; its intro's hash, and the words it was handed. */
-  const withHelp = async (help) => {
-    const game = await linkLoader(loader, [0, 1, -1, 1, 1, 0, 0], () => {}, () => {}, help).load(wasm)
-    const words = Array.from(game.views().storage.BREAK_HELP_IN)
-    game.init(11)
-    for (let i = 0; i < 40; i++) {
-      game.step(0)
-    }
-    return { intro: hashFrame(game), words }
-  }
-  const none = await withHelp(null)
-  const own = await withHelp(gameHelp)
-  check("the compiler's help handed in, ▀ and all, draws the intro the module draws with none",
-    typeof gameHelp === "string" && /[^\x00-\x7f]/.test(gameHelp) && own.words[0] === Buffer.byteLength(gameHelp) &&
-      own.intro === none.intro, `${own.intro} vs ${none.intro}`)
-  const empty = await withHelp("")
-  check("an empty help hands in nothing: the intro is the compiler's", empty.words[0] === 0 && empty.intro === none.intro,
-    `${empty.intro} vs ${none.intro}`)
-  const capacity = none.words.length
-  const last = `${"a".repeat(capacity - 2)}b`
-  const fits = await withHelp(last)
-  check("the longest help that fits is handed in to its last byte, and drawn in place of the compiler's",
-    capacity > Buffer.byteLength(gameHelp) && fits.words[0] === capacity - 1 && fits.words[capacity - 1] === 98 &&
-      fits.intro !== none.intro, `${capacity} ${fits.words[0]}`)
-  let threw = null
-  try {
-    await withHelp("a".repeat(capacity))
-  } catch (e) {
-    threw = e
-  }
-  check("a help one byte longer than fits is refused", threw instanceof RangeError, threw)
-  const wide = await withHelp("\u{1F600} nish\n")
-  check("a help past the BMP is handed in as its UTF-8 bytes and drawn",
-    JSON.stringify(wide.words.slice(0, 11)) === JSON.stringify([10, 0xf0, 0x9f, 0x98, 0x80, ...Buffer.from(" nish\n")]) &&
-      wide.intro !== none.intro, JSON.stringify(wide.words.slice(0, 11)))
-  let missing = null
-  try {
-    await linkLoader({ load: async () => fakeGame() }, null, () => {}, () => {}, "help").load(new Uint8Array())
-  } catch (e) {
-    missing = e
-  }
-  check("a help for a module with no BREAK_HELP_IN is refused", missing instanceof TypeError, missing)
-}
-
 // --- build.mjs --check: a stale or incomplete build is refused ----------------
 
 {
@@ -1500,13 +1483,32 @@ const standIn = JSON.parse(
   fs.writeFileSync(loaderFile, loader)
   const shellCopy = path.join(copy, "shell.mjs")
   const shellText = fs.readFileSync(shellCopy, "utf8")
-  fs.writeFileSync(shellCopy, shellText.replace(/export const VERSION = "[^"]*"/, 'export const VERSION = "nish 0.0.0"'))
+  fs.writeFileSync(shellCopy, shellText.replace("usage: nish", "usage: other"))
   edited((m) => (m.outputs["shell.mjs"] = createHash("sha256").update(fs.readFileSync(shellCopy)).digest("hex")))
   const answers = verify()
-  check("--check fails on a shell whose --version is not the compiler's, even with its hash recorded",
-    answers.status === 1 && /shell\.mjs \(its --help or --version is not the compiler's\)/.test(answers.stderr), answers.stderr)
+  check("--check fails on a shell whose --help is not the compiler's, even with its hash recorded",
+    answers.status === 1 && /shell\.mjs \(its --help is not the compiler's\)/.test(answers.stderr), answers.stderr)
   fs.writeFileSync(shellCopy, shellText)
   fs.writeFileSync(manifestFile, committed)
+  // A release: version.mjs alone moves, by the Release PR's own edit, so the
+  // rest of the build must hold no version. The next release's compiler is this
+  // one under another version of the same length, which keeps the help's wall.
+  const versionCopy = path.join(copy, "version.mjs")
+  const versionText = fs.readFileSync(versionCopy, "utf8")
+  const now = /export const version = "([^"]+)"/.exec(versionText)?.[1] ?? ""
+  const next = now.replace(/^\d/, (digit) => String((Number(digit) + 1) % 10))
+  const released = path.join(copy, "..", `${path.basename(copy)}-nish`)
+  fs.writeFileSync(released, `#!/bin/sh\n'${nish}' "$@" | sed 's/${now.replaceAll(".", "\\.")}/${next}/g'\n`, { mode: 0o755 })
+  const release = () => spawnSync(process.execPath, [build, "--check", "--out", copy, "--nish", released], { encoding: "utf8" })
+  const unbumped = release()
+  check("--check fails on a page left at the last release's version, and names only version.mjs",
+    unbumped.status === 1 && /version\.mjs \(its --version is not the compiler's\)\s*$/.test(unbumped.stderr) &&
+      unbumped.stderr.trim().split("\n").length === 2, unbumped.stderr)
+  fs.writeFileSync(versionCopy, versionText.replace(`"${now}"`, `"${next}"`))
+  const bumped = release()
+  check("a release changes version.mjs and no other file of the build", now !== "" && bumped.status === 0, bumped.stderr)
+  fs.writeFileSync(versionCopy, versionText)
+  fs.rmSync(released)
   const memory = verify("--memory", "64")
   check("--check fails on another --memory", memory.status === 1 && /--memory \(32 → 64\)/.test(memory.stderr), memory.stderr)
   const extra = path.join(copy, "nish", "stray.mjs")

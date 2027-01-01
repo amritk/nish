@@ -1,0 +1,58 @@
+{
+  "strategy": [
+    "s2_strategy_k2_hand",
+    "s2_strategy_k2_handcopy",
+    "s2_strategy_k2_dyn",
+    "s2_strategy_k4_hand",
+    "s2_strategy_k4_handcopy",
+    "s2_strategy_k4_dyn",
+    "s2_strategy_k8_hand",
+    "s2_strategy_k8_handcopy",
+    "s2_strategy_k8_dyn",
+    "s2_strategy_k13_hand",
+    "s2_strategy_k13_handcopy",
+    "s2_strategy_k13_dyn",
+    "s2_strategy_k16_hand",
+    "s2_strategy_k16_handcopy",
+    "s2_strategy_k16_dyn"
+  ],
+  "periodic": [
+    "s2_periodic_k2_hand",
+    "s2_periodic_k2_handcopy",
+    "s2_periodic_k2_dyn",
+    "s2_periodic_k4_hand",
+    "s2_periodic_k4_handcopy",
+    "s2_periodic_k4_dyn",
+    "s2_periodic_k8_hand",
+    "s2_periodic_k8_handcopy",
+    "s2_periodic_k8_dyn",
+    "s2_periodic_k13_hand",
+    "s2_periodic_k13_handcopy",
+    "s2_periodic_k13_dyn",
+    "s2_periodic_k16_hand",
+    "s2_periodic_k16_handcopy",
+    "s2_periodic_k16_dyn"
+  ],
+  "aperiodic": [
+    "s2_aperiodic_k2_hand",
+    "s2_aperiodic_k2_handcopy",
+    "s2_aperiodic_k2_dyn",
+    "s2_aperiodic_k4_hand",
+    "s2_aperiodic_k4_handcopy",
+    "s2_aperiodic_k4_dyn",
+    "s2_aperiodic_k8_hand",
+    "s2_aperiodic_k8_handcopy",
+    "s2_aperiodic_k8_dyn",
+    "s2_aperiodic_k13_hand",
+    "s2_aperiodic_k13_handcopy",
+    "s2_aperiodic_k13_dyn",
+    "s2_aperiodic_k16_hand",
+    "s2_aperiodic_k16_handcopy",
+    "s2_aperiodic_k16_dyn"
+  ],
+  "reg2": [
+    "reg2_hand",
+    "reg2_handcopy",
+    "reg2_dyn"
+  ]
+}

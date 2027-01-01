@@ -30,13 +30,28 @@
 //     parameters at `emitFunction`, the `!dbg` location around every statement
 //     and expression, and an `llvm.dbg.declare` beside each local's alloca.
 
-import { emitFailureSeam, FAILURE_SEAM_NONE, failureSeamOf } from "../features/failure/seams"
-import { ownedCloses } from "../features/handles/handles"
+import { emitFailureSeam, FailureSeam, failureSeamOf } from "../features/failure/seams"
+import { handleFreeSymbol, ownedCloses } from "../features/handles/handles"
+import {
+  emitCGlobalAssignment,
+  emitCGlobalIncDec,
+  emitCGlobalRead,
+} from "../features/module-storage/c-globals"
+import { touchStorage } from "../features/module-storage/mirror"
 import { RootTraces } from "../features/module-storage/root"
 import { emitWipeBody } from "../features/secret/emit"
-import { SECRET_WIPE, secretRoleOf } from "../features/secret/secret"
+import { SecretCall, secretRoleOf } from "../features/secret/secret"
 import { emitRegionBody } from "../features/region/emit"
 import { isRegionIntrinsic, regionRoleIn } from "../features/region/check"
+import { builderRoleIn, isBuilderIntrinsic, isTemplateAppend } from "../features/builder/check"
+import {
+  emitBuilderBody,
+  emitTemplateAppend,
+  loadBuilderDepth,
+  noteBlockBuilders,
+  releaseBlockBuilders,
+  releaseBuildersTo,
+} from "../features/builder/emit"
 import { emitShmWindowBody } from "../features/shm-window/emit"
 import { isShmWindowIntrinsic, shmWindowRole } from "../features/shm-window/window"
 import { emitJsonParts, emitJsonRoute, JsonPart } from "../features/json/emit"
@@ -65,7 +80,9 @@ import {
   FunctionFacts,
   hostFunction,
 } from "../analysis/attributes"
-import { capabilityIndex } from "../capabilities/capabilities"
+import { capabilityIndex, isHostlessSymbol } from "../capabilities/capabilities"
+import { ByValueCall, byValueCall, byValueDeclaration, emitByValueResult } from "./by-value"
+import { CheckedString, closeCheckedStrings, openCheckedStrings } from "./checked-strings"
 import { DebugInfo } from "./debug"
 import { marksTailCall, reclaimsReturnedString } from "../analysis/escape"
 import {
@@ -75,7 +92,7 @@ import {
   emitForOf,
   emitJsonPutF64Kernel,
   emitJsonPutStringKernel,
-  storageDeclaration,
+  storageHeader,
   storageGlobals,
   tableDeclaration,
   tableGlobals,
@@ -89,6 +106,7 @@ import {
   emitParamRangeChecks,
   emitRangeEntry,
   isIdentifierBuiltinCall,
+  takesRange,
 } from "./builtins"
 import {
   callbackEntry,
@@ -103,6 +121,7 @@ import {
   lowerWideDispatcher,
 } from "../features/fnrefs/emit"
 import { WIDE_SET } from "../features/fnrefs/fnrefs"
+import { emitDynConversion, emitDynTag, emitDynTagCheck } from "../features/dyn/emit"
 import {
   emitBreak,
   emitConditional,
@@ -156,6 +175,7 @@ import {
 } from "../features/collections/emit"
 import {
   closeBlockScopes,
+  closeHandle,
   emitAtomicBody,
   emitChannelSendBody,
   emitLockBody,
@@ -194,6 +214,7 @@ import {
   isEnumStringCall,
 } from "./strings"
 import {
+  answersMaybe,
   dottedName,
   intrinsicType,
   isAssignmentOperator,
@@ -213,9 +234,9 @@ import {
 } from "../features/accumulate/emit"
 import {
   AES_HW,
-  AES_SEAM_NONE,
+  AesSeam,
   aesKernelOf,
-  BYTES_WALK_NONE,
+  BytesWalk,
   bytesWalkOf,
   CHACHA20_HW,
   CHACHA20_KERNEL,
@@ -226,6 +247,7 @@ import {
   isAesSeam,
   isChacha20Seam,
   isCrc32Seam,
+  isDitToggle,
   isAdler32Seam,
   isIndexOfAnyWalk,
   isJsonPutF64Walk,
@@ -239,6 +261,9 @@ import { StringMap, StringSet } from "../support/map"
 import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../syntax/nodes"
 import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
+import { ROOT_PACKAGE } from "../driver/packages"
+import { handedToHost, typedView } from "../interop/abi"
+import { isFallibleText, isNullableText, wasmCarries } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
 import { irEscapeInto, StringBuilder } from "../support/strings"
 
@@ -247,46 +272,56 @@ import {
   FUSE_NONE,
   FunctionSig,
   JSON_NONE,
-  MAP_NONE,
-  MAP_STORED_KEY,
+  MapCall,
   ROLE_CONSTRUCTOR,
   StructInfo,
 } from "../checker/program"
 import {
   ARENA_GLOBAL,
   ARENA_GLOBAL_TLS,
+  BUILDERS_GLOBAL,
+  BUILDERS_GLOBAL_TLS,
+  BUILDERS_TYPE,
   ARENA_TYPE,
   ARGV_GLOBAL,
   ERRNO_SLOT_GLOBAL,
   ERRNO_SLOT_GLOBAL_TLS,
   ARRAY_TYPE,
+  hostlessTrap,
   inlineAllocator,
   inlineAllocatorAttrs,
   inlineRefAllocator,
   RuntimeTable,
 } from "./runtime"
 import { Local, STORAGE_PARAM } from "../checker/symbols"
-import { HARDENING_ATTRS, hardeningModuleFlags, resolveTarget, targetHeader, zeroBasedLinks } from "./target"
+import {
+  cExtendsNarrow,
+  HARDENING_ATTRS,
+  SIMD128_ATTRS,
+  hardeningModuleFlags,
+  resolveTarget,
+  targetHeader,
+  zeroBasedLinks,
+} from "./target"
 import {
   ABI_HOST,
   accessAlign,
   isForeignBuffer,
   isHostWindow,
-  K_ARRAY,
-  T_F32,
-  T_F64,
+  isNarrowSigned,
   T_I32,
-  T_I64,
   T_STRING,
-  T_U16,
-  T_U32,
-  T_U64,
-  T_U8,
   T_VOID,
   TypeTable,
 } from "../checker/types"
 import { PAGE_GFX_IMPORT_MODULE } from "../features/module-storage/page"
-import { buildsPageModule, isWasmBuild } from "../checker/visibility"
+import {
+  buildsPageModule,
+  buildsWasmModule,
+  callsWasmC,
+  isFreestandingWasmBuild,
+  isWasmBuild,
+} from "../checker/visibility"
 
 /**
  * Branch targets of an enclosing loop, for `break` and `continue`. A `switch`
@@ -304,6 +339,8 @@ export class LoopTarget {
    */
   markBuf: string
   markOff: string
+  /** WP56: the builder stack's depth at the top of the pass, when the pass makes builders; `""` otherwise. */
+  builderDepth: string
   /**
    * WP32: for a walk of the global `Map` or `Set`, the call that ends it,
    * which a `return` out of the loop emits too (`emitWalkExits`); `""`
@@ -320,6 +357,7 @@ export class LoopTarget {
     this.hasBreak = false
     this.markBuf = ""
     this.markOff = ""
+    this.builderDepth = ""
     this.walkClose = ""
     this.labelOnly = false
   }
@@ -333,45 +371,68 @@ export class LoopTarget {
 const captureParamName = (k: i32): string => `cap.${k}`
 
 /**
- * Whether this compile is for a two-memory wasm link (`NISH_WASM_MEMORIES=2`,
- * WP59 S2, `docs/wp59-wasm-arena-memory.md` §5): only then does the IR carry
- * the host-import crossings and the storage mirror lines, and the loader the
- * exchange-area code. `nish build` compiles and links in one environment, so
- * the same variable reaches `scripts/build.sh`; any other value leaves the
- * output as it was before WP59.
+ * Whether this compile is for a two-memory wasm link (WP59,
+ * `docs/wp59-wasm-arena-memory.md` §5): only then does the IR carry the
+ * host-import crossings and the storage mirror lines, and the loader the
+ * exchange-area code. `--memories 1|2` decides, then `NISH_WASM_MEMORIES`
+ * (empty is unset); `nish build` compiles and links in one environment, so the
+ * same variable reaches `scripts/build.sh`. With neither, a freestanding wasm
+ * compile without `--threads` crosses two (WP59 S3), as a `wasm-host` link
+ * does by default; any other compile keeps one, a host compile with
+ * `--emit-dts` included: its IR is the native build's too, which has no
+ * second memory, and a `wasm-host` link of IR that carries no
+ * `; nish.memories 2` mark links one by default, so the two agree.
  */
-export const crossesMemories = (): boolean => {
+export const crossesMemories = (opts: Options): boolean => {
+  if (opts.memories !== 0) {
+    return opts.memories === 2
+  }
   const flag: string | null = getenv("NISH_WASM_MEMORIES")
-  return flag !== null && flag === "2"
+  if (flag !== null && flag.length > 0) {
+    return flag === "2"
+  }
+  return isFreestandingWasmBuild(opts) && !opts.threads
 }
 
 /**
- * The element size in bytes of an exported array the page reads as a typed
- * array, 0 for any other type: the same element types `typedView` maps in
- * `src/interop/abi.ts`, spelled here so the emitter does not import the
- * interop modules into every program that compiles it.
+ * Whether the build writes a page module that crosses two memories, a
+ * no-target `--emit-dts` compile included: the one condition every marker,
+ * wrapper and lend of a crossing is emitted under, so a build has all of them
+ * or none.
  */
-const lentElemSize = (table: TypeTable, t: i32): i32 => {
-  if (table.kindOf(t) !== K_ARRAY) {
-    return 0
-  }
-  switch (table.kindOf(table.refOf(t))) {
-    case T_U8:
-      return 1
-    case T_U16:
-      return 2
-    case T_I32:
-    case T_U32:
-    case T_F32:
-      return 4
-    case T_I64:
-    case T_U64:
-    case T_F64:
-      return 8
-    default:
-      return 0
-  }
-}
+export const crossesPage = (opts: Options): boolean => buildsPageModule(opts) && crossesMemories(opts)
+
+/**
+ * WP59 S3: whether the loader lists `sig`: a function the build describes to
+ * its host (`FunctionSig.described`: the root package's own, so no std or
+ * dependency function) that is an external symbol (every one under
+ * `--no-strict-exports`: `privateAbi`), as `externalFunctions` in
+ * `src/interop/abi.ts` lists them.
+ */
+const listedToPage = (opts: Options, sig: FunctionSig): boolean =>
+  sig.described && !privateAbi(opts, sig.exported)
+
+/**
+ * WP59 S3: whether the loader carries `sig` to the page. It asks the loader's
+ * own rule (`wasmCarries` in `src/interop/wasm.ts`), so a module links the
+ * crossing helpers its loader calls and no others.
+ */
+const bridgesPage = (table: TypeTable, opts: Options, sig: FunctionSig): boolean =>
+  listedToPage(opts, sig) && wasmCarries(table, sig)
+
+/** The LLVM type a C function takes a parameter of the type `type` in, without its extension. */
+export const foreignParamType = (table: TypeTable, type: i32): string =>
+  isForeignBuffer(table, type) || table.isCallback(type) ? "i8*" : table.llvmAbiType(type, ABI_HOST)
+
+/**
+ * What follows the result type in a call of a variadic C function, the types of
+ * its declared parameters: `(i8*, ...)`. LLVM places a variable argument by
+ * that type, and Apple's arm64 does so on the stack.
+ */
+export const variadicCallType = (types: string[]): string => ` (${types.join(", ")}, ...)`
+
+const foreignVariadicType = (table: TypeTable, sig: FunctionSig): string =>
+  variadicCallType(sig.paramTypes.map((type) => foreignParamType(table, type)))
 
 export class Emitter {
   program: CheckedProgram
@@ -401,12 +462,22 @@ export class Emitter {
   constructorsGlobal: i32
   /** A scoped pass reads `@nish_arena` itself, so the module declares it even if it allocates nothing. */
   readsArenaGlobal: boolean
+  /** WP56: a scope reads the builder stack's depth from `@nish_builders`. */
+  readsBuildersGlobal: boolean
   /** Whether a link decode or encode read `@nish_ref_base` (WP48, the based decode). */
   readsRefBase: boolean
   /** Whether a compact class's links decode zero-based on this target (`zeroBasedLinks`). */
   zeroBasedLinks: boolean
+  /** WP56: the depth the current function's scope took beside `%arena.mark`, or `""`. */
+  scopeBuilderDepth: string
+  /** WP56: the depth taken beside the last call-site reclaim's mark, or `""` (`beginReclaim`). */
+  reclaimBuilderDepth: string
+  /** WP56: beside `openScopes`, the depth each `using a = arena()` that makes builders took, or `""`. */
+  openScopeBuilders: string[]
   /** Enclosing loops, innermost last. */
   loops: LoopTarget[]
+  /** The strings the enclosing loops test for a NUL once (`src/codegen/checked-strings.ts`), innermost last. */
+  checkedStrings: CheckedString[]
   /**
    * The source spans of the current function's loops, as start and end byte
    * pairs, condition and header included (`inLoopSource`).
@@ -507,6 +578,8 @@ export class Emitter {
   /** Under `ASYNC_ALL`, the group and the member the call takes its place in. */
   asyncGroup: i32
   asyncMember: i32
+  /** Whether a narrow value C hands over arrives extended on this target (`cExtendsNarrow`). */
+  cExtends: boolean
   /** Under `ASYNC_ALL`, each member's frame head, operand count and ABI, for the answers. */
   asyncHeads: string[]
   asyncCounts: i32[]
@@ -549,6 +622,7 @@ export class Emitter {
     this.accumulator = null
     this.uncopied = -1
     this.loops = []
+    this.checkedStrings = []
     this.loopSpans = []
     this.addGuardNodes = []
     this.addGuardFlags = []
@@ -576,8 +650,13 @@ export class Emitter {
     this.usedRuntime = new StringSet()
     this.definesRuntime = new StringSet()
     this.readsArenaGlobal = false
+    this.readsBuildersGlobal = false
+    this.scopeBuilderDepth = ""
+    this.reclaimBuilderDepth = ""
+    this.openScopeBuilders = []
     this.readsRefBase = false
     this.zeroBasedLinks = zeroBasedLinks(opts.target)
+    this.cExtends = callsWasmC(opts) || cExtendsNarrow(opts.target)
     this.strings = new StringMap()
     this.enumTables = new StringSet()
     this.stringRefs = []
@@ -596,6 +675,9 @@ export class Emitter {
     }
     if (!isWasmBuild(opts)) {
       this.module.definitionAttrs = HARDENING_ATTRS
+    } else if (opts.simd128) {
+      this.module.definitionAttrs = SIMD128_ATTRS
+      this.module.rawAttrs = SIMD128_ATTRS
     }
     if (opts.target.length > 0) {
       // The driver validated the spec; an unknown one here is a programming error.
@@ -613,8 +695,20 @@ export class Emitter {
     // scripts/build.sh refuses to link it into a page that does not (or one
     // compiled without it into a page that does): its loader and its exports
     // would disagree on which memory a value crosses through.
-    if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+    if (buildsWasmModule(this.opts) && crossesMemories(this.opts)) {
       this.declareGlobal("; nish.memories 2")
+    }
+    if (buildsPageModule(this.opts)) {
+      this.declareGlobal(`; nish.exports${this.pageExports()}`)
+    }
+    if (crossesPage(this.opts)) {
+      const crossing = this.crossingHelpers()
+      for (const name of crossing) {
+        this.declareGlobal(`; nish.crossing ${name}`)
+      }
+      if (crossing.length > 0 || this.exportTakesRange()) {
+        this.declareGlobal("; nish.arena")
+      }
     }
     // `%struct.X = type { ... }` for every class or interface the module can see.
     for (const decl of structTypeDeclarations(this)) {
@@ -658,6 +752,11 @@ export class Emitter {
     const entry = this.program.entryMain
     if (entry !== null) {
       this.module.addFunction(this.emitEntryWrapper(entry))
+    }
+    for (const info of this.program.structList) {
+      if (info.offersFree && info.origin === this.program.source) {
+        this.module.addFunction(this.emitHandleFree(info))
+      }
     }
     // WP32: what this module's code reaches of `std/collections.ts`, and of `std/secret.ts`.
     for (const library of this.libraries) {
@@ -740,7 +839,10 @@ export class Emitter {
     // A non-exported function uses the private per-arm `Result` ABI; the
     // condition is the linkage one below, and the two must not drift.
     const abi = sig.resultAbi(this.table)
-    const looped = emitsAsLoop(this, sig, facts)
+    // The loop frees builders only at its own return, and its cold path calls
+    // the function again before that one, so a function that makes builders
+    // keeps a frame a call.
+    const looped = !facts.builderScope && emitsAsLoop(this, sig, facts)
     let i = 0
     while (i < sig.paramNames.length) {
       // WP29: a compile-time function parameter is a position in the call and
@@ -809,6 +911,7 @@ export class Emitter {
     this.chainTests = []
     this.fusedProbes = []
     this.loops = []
+    this.checkedStrings = []
     this.addGuardNodes = []
     this.addGuardFlags = []
     this.addGuardFns = []
@@ -823,6 +926,9 @@ export class Emitter {
     this.openScopeSeals = []
     this.openScopeLocals = []
     this.openScopeJoined = []
+    this.openScopeBuilders = []
+    this.scopeBuilderDepth = ""
+    this.reclaimBuilderDepth = ""
     this.current = facts
     this.currentSig = sig
     this.tailCallId = -1
@@ -839,6 +945,9 @@ export class Emitter {
     // WP6: an automatic arena scope remembers the bump position before anything is allocated.
     if (facts.arenaScope) {
       this.fn.emit(`%arena.mark = call i64 ${this.useRuntime("nish_arena_mark")}()`)
+    }
+    if (facts.builderScope) {
+      this.scopeBuilderDepth = loadBuilderDepth(this) // WP56
     }
     // WP17: a `Result` parameter small enough to pack arrives as an `i64`, or
     // as the tag and one slot per arm under the private ABI. Either way it is
@@ -880,16 +989,23 @@ export class Emitter {
     if (sig.dispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
       emitTagCheck(this, sig) // WP51 §6
     }
-    if (sig.dispatcher && sig.refMembers.length === 0) {
-      emitEmptyDispatcher(this) // WP51 §2.3
-    } else if (secretRoleOf(sig) === SECRET_WIPE) {
+    if (sig.dynDispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
+      emitDynTagCheck(this, sig) // WP60 §2.3
+    }
+    if (sig.isDispatcher() && sig.refMembers.length === 0) {
+      emitEmptyDispatcher(this) // WP51 §2.3, WP60 §2.4
+    } else if (secretRoleOf(sig) === SecretCall.Wipe) {
       emitWipeBody(this, sig)
     } else if (isRegionIntrinsic(this.program, sig)) {
       emitRegionBody(this, sig, regionRoleIn(this.program, sig)) // WP46
+    } else if (isBuilderIntrinsic(this.program, sig)) {
+      emitBuilderBody(this, sig, builderRoleIn(this.program, sig)) // WP56
     } else if (isShmWindowIntrinsic(this.program, sig)) {
       emitShmWindowBody(this, sig, shmWindowRole(this.program, sig))
     } else if (isLockMethod(sig)) {
       emitLockBody(this, sig) // WP29 P3
+    } else if (isDitToggle(this.program, sig)) {
+      emitDitBody(this, sig)
     } else if (isChannelSend(sig)) {
       emitChannelSendBody(this, sig) // WP29 P3
     } else if (isAtomicMethod(sig)) {
@@ -936,6 +1052,13 @@ export class Emitter {
     if (!reclaimsReturnedString(callee, this.facts)) {
       return ""
     }
+    this.reclaimBuilderDepth = ""
+    if (this.current.makesBuilders) {
+      const facts = this.facts.get(callee.name)
+      if (facts !== null && facts.makesBuilders) {
+        this.reclaimBuilderDepth = loadBuilderDepth(this)
+      }
+    }
     return this.fn.emitValue(`call i64 ${this.useRuntime("nish_arena_mark")}()`)
   }
 
@@ -949,6 +1072,7 @@ export class Emitter {
     if (mark.length === 0) {
       return value
     }
+    releaseBuildersTo(this, this.reclaimBuilderDepth)
     return this.fn.emitValue(`call i8* ${this.useRuntime("nish_arena_keep")}(i64 ${mark}, i8* ${value})`)
   }
 
@@ -987,6 +1111,11 @@ export class Emitter {
     }
     // WP27 S5: errno is saved after the call, so neither is it the last thing.
     if (callee.foreign() && this.program.capturesErrno) {
+      return false
+    }
+    // WP99 S5: C may read a struct argument out of this frame, and a struct
+    // result is copied after the call.
+    if (callee.crossesByValue()) {
       return false
     }
     const argTypes: i32[] = []
@@ -1042,6 +1171,7 @@ export class Emitter {
   emitScopeExit(): void {
     emitWalkExits(this) // WP32: a `return` leaves every walk around it
     emitHeldReleases(this) // WP29 P3, WP53 H1.2: after the value, which may read through a guard or a handle
+    releaseBuildersTo(this, this.scopeBuilderDepth) // WP56
     if (this.current.arenaScope) {
       this.fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 %arena.mark)`)
       return
@@ -1055,6 +1185,7 @@ export class Emitter {
       depth = depth + 1
     }
     if (block >= 0 && depth >= this.openScopeLoops[block]) {
+      releaseBlockBuilders(this, block)
       this.fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 ${this.openScopes[block]})`)
       return
     }
@@ -1128,6 +1259,23 @@ export class Emitter {
     return fn
   }
 
+  /**
+   * WP99 S15: `void <Class>_free(handle)`, the close a C header offers for a
+   * handle class: what a `using` of it runs, behind a test for `null` because
+   * the caller is C. Not `nounwind`, since the closes are foreign.
+   */
+  emitHandleFree(info: StructInfo): IRFunction {
+    const fn = new IRFunction(
+      handleFreeSymbol(info),
+      [new IRParam("handle", this.llvm(info.type), [])],
+      "void"
+    )
+    this.fn = fn
+    closeHandle(this, info, "%handle", true)
+    fn.emit("ret void")
+    return fn
+  }
+
   /** Whether `--sandbox` asks for a wrapper call: never on wasm, which has no kernel to confine it. */
   sandboxed(): boolean {
     return this.opts.sandbox !== 0 && !isWasmBuild(this.opts)
@@ -1197,7 +1345,8 @@ export class Emitter {
   emitImportDeclarations(): void {
     const seen = new StringSet()
     for (const imp of this.program.imports) {
-      if (imp.constant !== null) {
+      // Nor does a C variable: each load or store of one declares it (WP99 S8).
+      if (imp.constant !== null || imp.cGlobal !== null) {
         continue
       }
       // A builtin import declares nothing: the call it names lowers the same
@@ -1292,10 +1441,37 @@ export class Emitter {
    * (parameter names are omitted, as clang does for declarations).
    */
   /**
+   * The ABI type of what a C function returns, claiming the extension only
+   * where the target's C makes it (`cExtendsNarrow`). A false claim reads the
+   * callee's leftover high bits as part of the value.
+   */
+  foreignResult(abi: string, type: i32): string {
+    return this.cExtends ? foreignExtended(abi, type, true) : abi
+  }
+  /**
+   * An argument of C's `...` (WP99 S7), as `type value` after the promotions
+   * C makes there: `boolean`, `u8` and `u16` are zero-extended to `int`, `i8`
+   * and `i16` sign-extended. The checker takes no other type C would change.
+   */
+  emitVariadicArgument(arg: Node, sig: FunctionSig, index: i32): string {
+    const value = this.emitExpression(arg)
+    const type = this.typeOf(arg)
+    if (type === T_STRING) {
+      return `i8* ${emitForeignString(this, arg, value, sig, index)}`
+    }
+    const abi = this.llvm(type)
+    if (!isNarrowAbi(abi)) {
+      return `${abi} ${value}`
+    }
+    return `i32 ${this.fn.emitValue(`${isNarrowSigned(type) ? "sext" : "zext"} ${abi} ${value} to i32`)}`
+  }
+
+  /**
    * `declare <ret> @name(<params>)` for a `declare function` (WP27 S1), with no
    * attribute group and no parameter or return attribute but the ABI's own:
-   * `zeroext` on a narrow parameter or result (`foreignExtended`), which says
-   * how the value is passed rather than anything about the body.
+   * `zeroext` or `signext` on a narrow parameter (`foreignExtended`) and, where
+   * C promises it, on a narrow result (`foreignResult`), which says how the
+   * value is passed rather than anything about the body.
    *
    * The emptiness is "no attribute without a proof" applied to a body this
    * compiler cannot see: not `nounwind` (a C++ callee may unwind — undefined
@@ -1311,14 +1487,16 @@ export class Emitter {
       // WP53 B1.2: C takes a buffer's bytes, not its header (`emitForeignBuffers`).
       // WP66 S6: a callback is a C function pointer (`callbackEntry`).
       const type = sig.paramTypes[i]
-      params.push(
-        isForeignBuffer(this.table, type) || this.table.isFnRef(type)
-          ? "i8*"
-          : foreignExtended(this.llvmAbi(type, ABI_HOST), false)
-      )
+      params.push(foreignExtended(foreignParamType(this.table, type), type, false))
       i = i + 1
     }
-    const result = foreignExtended(this.llvmAbi(sig.returnType, ABI_HOST), true)
+    if (sig.variadic) {
+      params.push("...")
+    }
+    const result = this.foreignResult(this.llvmAbi(sig.returnType, ABI_HOST), sig.returnType)
+    if (sig.crossesByValue()) {
+      return byValueDeclaration(this, sig, params, result)
+    }
     const declared = `declare ${result} @${sig.name}(${params.join(", ")})`
     const origin = sig.origin
     if (
@@ -1329,7 +1507,7 @@ export class Emitter {
     ) {
       return this.pageDefaultFor(sig)
     }
-    if (origin !== null && origin.host && this.panicSites !== null && crossesMemories()) {
+    if (origin !== null && origin.host && crossesPage(this.opts)) {
       return `${this.hostDeclarationFor(sig, origin.importModule)}\n${this.crossWrapperFor(sig)}`
     }
     return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared
@@ -1340,7 +1518,7 @@ export class Emitter {
    * `__wrap_<name>` copies each string into the exchange area and lends each
    * window there, calls the import through `__real_<name>`, then syncs the
    * storage mirror and the windows back. It is emitted only for a two-memory
-   * build (`crossesMemories`), whose link names it by `-Wl,--wrap=<name>`
+   * build (`crossesPage`), whose link names it by `-Wl,--wrap=<name>`
    * from the `; nish.cross` line (`scripts/build.sh`). It is weak because
    * every module that calls the import defines it.
    */
@@ -1401,7 +1579,7 @@ export class Emitter {
       }
     }
     const result = this.llvmAbi(sig.returnType, ABI_HOST)
-    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    const extended = foreignExtended(result, sig.returnType, true)
     const call = `call ${extended} @__real_${sig.name}(${passed.join(", ")})`
     if (result === "void") {
       body.push(`  ${call}`)
@@ -1424,7 +1602,7 @@ export class Emitter {
    * weak definition that answers zero, "not done", so the library's caller
    * takes its own path. A unit linked beside the module may define the name
    * itself, and the linker takes that one: `runtime/gfx/nish-gfx.c` defines
-   * `nishPageGfxPresent`, linked only into a program that calls the gfx shim.
+   * them, linked only into a program that calls the gfx shim.
    */
   pageDefaultFor(sig: FunctionSig): string {
     const params = this.hostParams(sig)
@@ -1471,8 +1649,8 @@ export class Emitter {
    * A host module's export (WP50 S2, `docs/wp50-wasm-host.md` §4): the same
    * empty-attribute declaration, imported from the page's `host` namespace (or
    * from a page module's own, `module`, WP101 S1b) by its own name, so `wasm-ld` leaves it an import and needs no
-   * `--allow-undefined`. A value narrower than i32 is `zeroext`: wasm passes it
-   * as an i32, and the page reads and writes the whole word.
+   * `--allow-undefined`. A value narrower than i32 is extended
+   * (`foreignExtended`): wasm passes it as an i32, and the page reads and writes the whole word.
    */
   hostDeclarationFor(sig: FunctionSig, module: string): string {
     const params = this.hostParams(sig)
@@ -1481,7 +1659,7 @@ export class Emitter {
       `"wasm-import-name"="${sig.name}"`,
     ])
     const result = this.llvmAbi(sig.returnType, ABI_HOST)
-    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    const extended = foreignExtended(result, sig.returnType, true)
     return `declare ${extended} @${sig.name}(${params.join(", ")}) ${group}`
   }
 
@@ -1506,7 +1684,7 @@ export class Emitter {
 
   hostAbi(type: i32): string {
     const abi = this.llvmAbi(type, ABI_HOST)
-    return isNarrowAbi(abi) ? `${abi} zeroext` : abi
+    return foreignExtended(abi, type, false)
   }
 
   declarationFor(sig: FunctionSig): string {
@@ -1641,6 +1819,10 @@ export class Emitter {
         this.module.addGlobal(ARENA_GLOBAL)
       }
     }
+    if (this.readsBuildersGlobal) {
+      this.module.addTypeDecl(BUILDERS_TYPE)
+      this.module.addGlobal(this.opts.threads ? BUILDERS_GLOBAL_TLS : BUILDERS_GLOBAL)
+    }
     // The array header type is referenced by `nish_array_grow`'s declaration.
     if (all || this.usedRuntime.has("nish_array_grow")) {
       this.module.addTypeDecl(ARRAY_TYPE)
@@ -1649,9 +1831,19 @@ export class Emitter {
     if (all) {
       this.module.addGlobal(ARGV_GLOBAL)
     }
+    const trapsHostless = isFreestandingWasmBuild(this.opts) && this.program.packageName !== ROOT_PACKAGE
     for (const rt of this.runtime.functions) {
       // Intrinsics are not part of the C ABI prelude: declared only when used.
       if ((!this.usedRuntime.has(rt.name) && (!all || rt.intrinsic)) || this.definesRuntime.has(rt.name)) {
+        continue
+      }
+      // A call the driver let through is in a function the program never
+      // reaches (`refuseHostlessBuiltins`), but `--profile wasm` exports that
+      // function, and the call would be an undefined symbol there. The root
+      // package's modules keep the declaration: what they export is judged.
+      if (trapsHostless && isHostlessSymbol(rt.name) && this.usedRuntime.has(rt.name)) {
+        this.declare("declare void @llvm.trap()")
+        this.module.addRawDefinition(hostlessTrap(rt.signature))
         continue
       }
       const group = this.opts.optimizeAttributes ? ` ${this.module.attrGroupFor(rt.attrs)}` : ""
@@ -1679,8 +1871,16 @@ export class Emitter {
 
   emitBlock(block: Node): void {
     const scopes = this.openScopes.length
+    const tracks = this.current.makesBuilders
     for (const stmt of block.children) {
+      const opened = tracks ? this.openScopes.length : 0
       this.emitStatement(stmt)
+      if (tracks) {
+        noteBlockBuilders(this, block, opened) // WP56
+      }
+    }
+    if (this.openScopeBuilders.length > scopes && !this.fn.currentBlock().terminated()) {
+      releaseBlockBuilders(this, scopes)
     }
     // WP29 P2: a block that fell off its end joins the scopes it opened.
     closeBlockScopes(this, scopes)
@@ -1721,6 +1921,8 @@ export class Emitter {
     this.readsArenaGlobal = true
     loop.markBuf = this.fn.emitValue(`load i8*, i8** ${this.arenaField(0)}, align 8`)
     loop.markOff = this.fn.emitValue(`load i64, i64* ${this.arenaField(1)}, align 8`)
+    const makes = this.current.makesBuilders && this.current.passMakesBuilders(body)
+    loop.builderDepth = makes ? loadBuilderDepth(this) : ""
     this.emitStatementKind(body)
     if (!this.fn.currentBlock().terminated()) {
       this.releasePass(loop)
@@ -1740,7 +1942,8 @@ export class Emitter {
    */
   releasePass(loop: LoopTarget): void {
     const fn = this.fn
-    if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+    releaseBuildersTo(this, loop.builderDepth)
+    if (buildsWasmModule(this.opts) && crossesMemories(this.opts)) {
       const base = fn.emitValue(`ptrtoint i8* ${loop.markBuf} to i64`)
       const mark = fn.emitValue(`add i64 ${base}, ${loop.markOff}`)
       fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 ${mark})`)
@@ -1780,6 +1983,25 @@ export class Emitter {
     return null
   }
 
+  /** A loop, with the NUL test of each string it hands to C on every pass made once. */
+  emitLoop(stmt: Node): void {
+    const open = openCheckedStrings(this, stmt)
+    switch (stmt.kind) {
+      case NodeKind.While:
+        emitWhile(this, stmt)
+        break
+      case NodeKind.Do:
+        emitDo(this, stmt)
+        break
+      case NodeKind.For:
+        emitFor(this, stmt)
+        break
+      default:
+        emitForOf(this, stmt)
+    }
+    closeCheckedStrings(this, open)
+  }
+
   emitStatementKind(stmt: Node): void {
     switch (stmt.kind) {
       case NodeKind.Return:
@@ -1810,16 +2032,10 @@ export class Emitter {
         emitIf(this, stmt)
         return
       case NodeKind.While:
-        emitWhile(this, stmt)
-        return
       case NodeKind.Do:
-        emitDo(this, stmt)
-        return
       case NodeKind.For:
-        emitFor(this, stmt)
-        return
       case NodeKind.ForOf:
-        emitForOf(this, stmt)
+        this.emitLoop(stmt)
         return
       case NodeKind.Switch:
         emitSwitch(this, stmt)
@@ -1914,29 +2130,150 @@ export class Emitter {
   }
 
   /**
+   * The functions this module gives a page, each after a space: those the
+   * sidecars list (`handedToHost`), so none in a dependency package's module.
+   * `scripts/build.sh` exports these of a `wasm-host` module and no others,
+   * because an export is a root `--gc-sections` keeps.
+   */
+  pageExports(): string {
+    const names = new StringBuilder()
+    for (const sig of this.program.functions) {
+      if (jsonRouteOf(sig) === JSON_NONE && handedToHost(this.opts, this.program, sig)) {
+        names.add(` ${sig.name}`)
+      }
+    }
+    return names.toText()
+  }
+
+  /**
+   * WP59 S3: the runtime's crossing helpers the loader calls for this module's
+   * exports, which `scripts/build.sh` exports and no others, so a module whose
+   * exports take and return only numbers links none of their code: a typed
+   * array argument is copied in (`nish_alloc_array_from`) and back
+   * (`nish_export_out`), a typed array result copied out (`nish_export_out`),
+   * a string argument in (`nish_string_from`) and a string result out
+   * (`nish_string_out`), which a `Result<string, E>` reaches through its arms
+   * (`nish_arms_out`). Only what the loader bridges
+   * counts (`bridgesPage`): a std module's own exports name no helper in a
+   * page that imports it.
+   */
+  crossingHelpers(): string[] {
+    let argIn = false
+    let arrayOut = false
+    let stringIn = false
+    let stringOut = false
+    let armsOut = false
+    for (const sig of this.program.functions) {
+      if (!bridgesPage(this.table, this.opts, sig)) {
+        continue
+      }
+      for (const type of sig.paramTypes) {
+        if (typedView(this.table, type) !== null) {
+          argIn = true
+        } else if (type === T_STRING) {
+          stringIn = true
+        }
+      }
+      if (sig.returnType === T_STRING || isNullableText(this.table, sig.returnType)) {
+        stringOut = true
+      } else if (isFallibleText(this.table, sig.returnType)) {
+        stringOut = true
+        armsOut = true
+        if (typedView(this.table, this.table.errOf(sig.returnType)) !== null) {
+          arrayOut = true
+        }
+      } else if (typedView(this.table, sig.returnType) !== null) {
+        arrayOut = true
+      }
+    }
+    const names: string[] = []
+    if (argIn) {
+      names.push("nish_alloc_array_from")
+    }
+    if (argIn || arrayOut) {
+      names.push("nish_export_out")
+    }
+    if (stringIn) {
+      names.push("nish_string_from")
+    }
+    if (stringOut) {
+      names.push("nish_string_out")
+    }
+    if (armsOut) {
+      names.push("nish_arms_out")
+    }
+    // The exchange area's high-water mark, read only by a page that crosses
+    // values (tests/wasm-memories/drive.mjs).
+    if (names.length > 0) {
+      names.push("nish_exchange_high")
+    }
+    return names
+  }
+
+  /**
+   * WP59 S3: whether an export takes a ranged integer. Its loader names the
+   * arena even when no value crosses (`wasmBridged`'s `needsRuntime` in
+   * `src/interop/wasm.ts`): it hands out the resets, and brackets a call that
+   * a host import or shared storage can stop. The `; nish.arena` line tells
+   * `scripts/build.sh` to export the arena when the link does not name the
+   * runtime. Root storage, the other such reason, needs no line: its keep
+   * calls the runtime, which links it as one that is named.
+   */
+  exportTakesRange(): boolean {
+    const { table, opts } = this
+    return this.program.functions.some((sig) => listedToPage(opts, sig) && takesRange(table, sig))
+  }
+
+  /**
    * WP59 S2: an export that hands the page a string or a typed array names
-   * the value to the runtime as it returns, so `nish_string_out` and
-   * `nish_export_out` copy out that value and refuse any other pointer the
-   * page passes them. Only under two memories (`crossesMemories`), and only in
-   * a page module (`buildsPageModule`, a no-target `--emit-dts` compile too),
+   * the value to the runtime as it returns (`bridgesPage`), so
+   * `nish_string_out` and `nish_export_out` copy out that value and refuse any
+   * other pointer the page passes them. Only in a page module over two memories (`crossesPage`),
    * whose runtime is `runtime-wasm.c`. It comes after a `tail`
-   * call, which only hints the call may be the last.
+   * call, which only hints the call may be the last. A `Result<string, E>` is
+   * lent by its arms (`lendArms`), at each `ret` it has: `orReturn()` writes
+   * one of its own (`emitOrReturn` in `src/codegen/result.ts`).
    */
   lendResult(sig: FunctionSig, type: i32, result: string): void {
-    if (!sig.exported || !buildsPageModule(this.opts) || !crossesMemories()) {
+    if (!crossesPage(this.opts) || !bridgesPage(this.table, this.opts, sig)) {
+      return
+    }
+    if (isFallibleText(this.table, sig.returnType)) {
+      this.lendArms(sig.returnType, result)
       return
     }
     let elem = 0
-    if (type !== T_STRING) {
-      elem = lentElemSize(this.table, type)
-      if (elem === 0) {
+    if (type !== T_STRING && !isNullableText(this.table, sig.returnType)) {
+      const view = typedView(this.table, type)
+      if (view === null) {
         return
       }
+      elem = view.elemSize
     }
     const ty = this.llvm(type)
     const bytes = ty === "i8*" ? result : this.fn.emitValue(`bitcast ${ty} ${result} to i8*`)
     this.declare("declare void @nish_lend_result(i8*, i64)")
     this.fn.emit(`call void @nish_lend_result(i8* ${bytes}, i64 ${elem})`)
+  }
+
+  /**
+   * Names a returned `Result<string, E>` to the runtime, which keeps a copy of
+   * its live arm for `nish_arms_out` and lends the pointer that arm holds, if
+   * any, as `nish_lend_result` does. The second operand is what the error is:
+   * 0 for a string, an array's element size, or 256 more than a scalar's width.
+   */
+  lendArms(type: i32, result: string): void {
+    const err = this.table.errOf(type)
+    const array = typedView(this.table, err)
+    let shape = 0
+    if (array !== null) {
+      shape = array.elemSize
+    } else if (err !== T_STRING) {
+      shape = 256 + this.table.alignWithPointer(err, 4)
+    }
+    const bytes = this.fn.emitValue(`bitcast ${this.llvm(type)} ${result} to i8*`)
+    this.declare("declare void @nish_lend_arms(i8*, i32)")
+    this.fn.emit(`call void @nish_lend_arms(i8* ${bytes}, i32 ${shape})`)
   }
 
   /**
@@ -2005,6 +2342,8 @@ export class Emitter {
       if (checkRange && !this.program.nodeProvenRange[expr.id]) {
         emitRangeEntry(this, value, from, to)
       }
+    } else if (from >= 0 && this.table.hasDyn && (this.table.isDyn(from) || this.table.isDyn(to))) {
+      result = emitDynConversion(this, value, from, to)
     } else if (from >= 0) {
       result = this.fn.emitValue(`bitcast ${this.llvm(from)} ${value} to ${this.llvm(this.typeOf(expr))}`)
     }
@@ -2095,7 +2434,7 @@ export class Emitter {
       case NodeKind.This:
         return "%this"
       case NodeKind.Unary:
-        return emitUnary(this, expr)
+        return this.emitUnaryExpression(expr)
       case NodeKind.Binary:
         return this.emitBinaryExpression(expr)
       case NodeKind.Conditional:
@@ -2125,13 +2464,15 @@ export class Emitter {
    * name lowers to the value, with no global and no load.
    */
   emitIdentifier(expr: Node): string {
+    const cGlobal = this.program.cGlobalAt(expr.id)
+    if (cGlobal !== null) {
+      return emitCGlobalRead(this, cGlobal)
+    }
     const constant = this.program.nodeConstants[expr.id]
     if (constant !== null && constant.storage) {
       // WP50 S3: module storage is its static header, declared where imported.
-      if (constant.origin !== this.program.source) {
-        storageDeclaration(this, constant)
-      }
-      return `@${constant.storageSymbol}`
+      touchStorage(this, constant)
+      return storageHeader(this, constant)
     }
     if (constant !== null && constant.table) {
       // A constant table is its constant header, declared where imported.
@@ -2193,8 +2534,19 @@ export class Emitter {
     return this.fn.emitValue(`bitcast ${this.llvm(declared)} ${value} to ${this.llvm(read)}`)
   }
 
+  emitUnaryExpression(expr: Node): string {
+    const cGlobal = this.program.cGlobalAt(expr.children[0].id)
+    return cGlobal !== null && (expr.text === "++" || expr.text === "--")
+      ? emitCGlobalIncDec(this, expr, cGlobal)
+      : emitUnary(this, expr)
+  }
+
   emitBinaryExpression(expr: Node): string {
-    return isAssignmentOperator(expr.text) ? emitAssignment(this, expr) : emitBinary(this, expr)
+    if (!isAssignmentOperator(expr.text)) {
+      return emitBinary(this, expr)
+    }
+    const cGlobal = this.program.cGlobalAt(expr.children[0].id)
+    return cGlobal !== null ? emitCGlobalAssignment(this, expr, cGlobal) : emitAssignment(this, expr)
   }
 
   /**
@@ -2247,6 +2599,10 @@ export class Emitter {
     if (this.table.isResult(this.typeOf(expr.children[0]))) {
       return emitResultProperty(this, expr, this.typeOf(expr.children[0])) // WP16
     }
+    if (this.table.hasDyn && this.table.isDyn(this.typeOf(expr.children[0]))) {
+      // A dispatcher's `$d.$tag`, the one member of a `Dyn<I>` (WP60 §2.3).
+      return emitDynTag(this, this.emitExpression(expr.children[0]), this.typeOf(expr.children[0]))
+    }
     return emitPropertyAccess(this, expr)
   }
 
@@ -2272,6 +2628,9 @@ export class Emitter {
       }
       if (isScopeJoinCall(this, expr)) {
         return emitScopeTryJoin(this, expr) // a scope's `join()` answers its thread start
+      }
+      if (isTemplateAppend(this.program, expr)) {
+        return emitTemplateAppend(this, callee.children[0], expr.children[1].children[0]) // WP56
       }
       return emitMethodCall(this, expr)
     }
@@ -2316,7 +2675,7 @@ export class Emitter {
     }
     const args = expr.children[1]
     // WP32: `storedKey` is the key as an entry stores it, lowered in place.
-    if (mapIntrinsicOf(sig) === MAP_STORED_KEY) {
+    if (mapIntrinsicOf(sig) === MapCall.StoredKey) {
       return emitStoredKey(this, sig, args.children[0])
     }
     const operands: string[] = []
@@ -2336,17 +2695,28 @@ export class Emitter {
         i = i + 1
         continue
       }
+      if (sig.variadic && i >= sig.paramTypes.length) {
+        operands.push(this.emitVariadicArgument(args.children[i], sig, i))
+        // Only keeps the lists the same length: a buffer and a struct, whose
+        // values are read, are declared parameters.
+        operandValues.push("")
+        i = i + 1
+        continue
+      }
       // WP17: an argument feeding a `Result` parameter the ABI packs is passed
       // as the word, exactly as a `return` of one is — or as the arms when the
       // callee uses the private ABI.
       const want = sig.paramTypes[i]
       // Only a function-typed parameter of a foreign callee takes a callback,
       // so every other argument skips the scan of `callbackArgs`.
-      const callback: FunctionSig | null =
-        sig.foreign() && this.table.isFnRef(want) ? callbackOf(this, args.children[i]) : null
-      if (callback !== null) {
-        const entry = callbackEntry(this, callback)
-        callbacks.push(callback)
+      if (sig.foreign() && this.table.isCallback(want)) {
+        // WP99 S25: the checker lets only the literal `null` name no function.
+        const callback = callbackOf(this, args.children[i])
+        let entry = "null"
+        if (callback !== null) {
+          entry = callbackEntry(this, callback)
+          callbacks.push(callback)
+        }
         operands.push(`i8* ${entry}`)
         operandTypes.push("i8*")
         operandValues.push(entry)
@@ -2367,7 +2737,7 @@ export class Emitter {
       // `declare` (`foreignExtended`).
       // The attribute is a literal, so the pass allocates only the operand.
       const operandAbi = this.llvmAbi(want, calleeAbi)
-      const widened = sig.foreign() && isNarrowAbi(operandAbi) ? " zeroext" : ""
+      const widened = sig.foreign() ? abiExtension(operandAbi, want) : ""
       operands.push(`${operandAbi}${widened} ${value}`)
       operandTypes.push(this.llvmAbi(want, calleeAbi))
       operandValues.push(value)
@@ -2398,7 +2768,7 @@ export class Emitter {
       return emitAsyncCall(this, expr, sig, operandTypes, operandValues, calleeAbi, asyncMode)
     }
     // WP32: `hashKey` and `sameKey` are lowered in place, per key type.
-    if (mapIntrinsicOf(sig) !== MAP_NONE) {
+    if (mapIntrinsicOf(sig) !== MapCall.None) {
       return emitMapIntrinsic(this, sig, operandValues)
     }
     // WP29 P2: inside a `spawn` instance, the call to `runTask` becomes a
@@ -2455,7 +2825,7 @@ export class Emitter {
     // WP38 S6a: `nish/bytes`'s walks are kernels and a `memmove`, which
     // allocate nothing either.
     const bytesWalk = bytesWalkOf(this.program, sig)
-    if (bytesWalk !== BYTES_WALK_NONE) {
+    if (bytesWalk !== BytesWalk.None) {
       return emitBytesKernel(this, bytesWalk, operandValues)
     }
     if (isRegexScanWalk(this.program, sig)) {
@@ -2464,7 +2834,7 @@ export class Emitter {
     // WP67 S2: `std/failure`'s seams are a load and a compare
     // (`src/features/failure/seams.ts`), which allocate nothing either.
     const failureSeam = failureSeamOf(this.program, sig)
-    if (failureSeam !== FAILURE_SEAM_NONE) {
+    if (failureSeam !== FailureSeam.None) {
       return emitFailureSeam(this, failureSeam, sig, operandValues)
     }
     // `nish/json`'s f64 walk is a kernel that writes into the array and
@@ -2484,7 +2854,7 @@ export class Emitter {
     let kernelJoin: IRBlock | null = null
     if (!isWasmBuild(this.opts)) {
       const aesSeam = isAesSeam(this.program, sig)
-      if (aesSeam !== AES_SEAM_NONE) {
+      if (aesSeam !== AesSeam.None) {
         kernelJoin = this.emitKernelArm(AES_HW, aesKernelOf(aesSeam), "aes", operands, false)
       } else if (isSha256Seam(this.program, sig)) {
         kernelJoin = this.emitKernelArm(SHA256_HW, SHA256_KERNEL, "sha256", operands, true)
@@ -2521,9 +2891,28 @@ export class Emitter {
     // saved coming out, before the result is marshalled.
     const errno = sig.foreign() && !hostFunction(sig) && this.program.capturesErrno ? this.zeroErrno() : ""
     const returnAbi = this.llvmAbi(sig.returnType, calleeAbi)
-    const callResult = sig.foreign() ? foreignExtended(returnAbi, true) : returnAbi
-    const call = `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
+    const callResult = sig.foreign() ? this.foreignResult(returnAbi, sig.returnType) : returnAbi
+    // WP99 S5: a struct crosses in the registers or the memory C has it in.
+    const crossing: ByValueCall | null = sig.crossesByValue()
+      ? byValueCall(this, sig, operands, operandValues, callResult)
+      : null
+    const callType = sig.variadic && crossing === null ? foreignVariadicType(this.table, sig) : ""
+    const call =
+      crossing !== null
+        ? crossing.text
+        : `${marker}call ${callResult}${callType} @${sig.name}(${operands.join(", ")})`
     countCallbacks(this, callbacks, 1)
+    if (crossing !== null && sig.byValueResult) {
+      let registers = ""
+      if (crossing.answersInMemory()) {
+        this.fn.emit(call)
+      } else {
+        registers = this.fn.emitValue(call)
+      }
+      countCallbacks(this, callbacks, -1)
+      this.saveErrno(errno)
+      return this.endReclaim(mark, emitByValueResult(this, sig, crossing, registers))
+    }
     if (sig.returnType === T_VOID) {
       this.fn.emit(call)
       countCallbacks(this, callbacks, -1)
@@ -2536,7 +2925,12 @@ export class Emitter {
     }
     // WP17: a small `Result` comes back in a register; unpack it into the
     // caller's own object, which is what every other construct reads.
-    if (this.table.passesResultByValue(sig.returnType, calleeAbi)) {
+    // WP105: `xs.find(f)` reads the register itself (`emitFind`,
+    // `src/features/collections/emit.ts`), so it is given no object.
+    if (
+      this.table.passesResultByValue(sig.returnType, calleeAbi) &&
+      !answersMaybe(this.program, this.table, expr)
+    ) {
       return emitResultReturningCall(this, call, sig.returnType, expr, calleeAbi)
     }
     let answer = this.fn.emitValue(call)
@@ -2832,26 +3226,62 @@ export const emitProgram = (
 
 /**
  * An integer narrower than i32: a wasm host value, which crosses to the page
- * zero-extended, and a C argument or result, which the caller widens.
+ * extended, and a C argument or result, which the caller widens.
  */
-export const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
+const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
+
+/**
+ * The extension a narrow C value of `type` carries after its ABI type, with
+ * its leading space, or `""` for a wide one. A literal, so a loop may call it.
+ */
+export const abiExtension = (abi: string, type: i32): string => {
+  if (!isNarrowAbi(abi)) {
+    return ""
+  }
+  return isNarrowSigned(type) ? " signext" : " zeroext"
+}
 
 /**
  * A C parameter's or result's ABI type with the extension clang gives the same
  * C type (#1755): `u8`, `u16` and `boolean` are `unsigned char`,
- * `unsigned short` and `_Bool`, so `zeroext`. x86-64 SysV, Apple arm64 and
+ * `unsigned short` and `_Bool`, so `zeroext`; `i8` and `i16` are `signed char`
+ * and `short`, so `signext` (#2793). x86-64 SysV, Apple arm64 and
  * wasm32 leave the widening of a narrow argument to the caller, and a
  * clang-built callee reads the whole register, so without it C sees whatever
- * high bits produced the value. The same holds for a result coming back.
- * `prefix` places the attribute before the type, as a result takes it. Nish
- * has no signed narrow integer, so `signext` does not arise; an `i8` or `i16`
- * would take `signext` under the same rule.
+ * high bits produced the value. On a value Nish hands to C it is a promise
+ * Nish keeps, so every target gets it; one C hands to Nish carries it only
+ * where C keeps the same promise (`Emitter.cExtends`).
+ * `prefix` places the attribute before the type, as a result takes it.
  */
-export const foreignExtended = (abi: string, prefix: boolean): string => {
+export const foreignExtended = (abi: string, type: i32, prefix: boolean): string => {
+  if (!prefix) {
+    return `${abi}${abiExtension(abi, type)}`
+  }
   if (!isNarrowAbi(abi)) {
     return abi
   }
-  return prefix ? `zeroext ${abi}` : `${abi} zeroext`
+  return isNarrowSigned(type) ? `signext ${abi}` : `zeroext ${abi}`
+}
+
+/**
+ * The body of `nish/crypto/ct`'s `ditEnter` or `ditLeave` (`isDitToggle`): one
+ * call to the runtime pair that turns AArch64's data-independent timing on and
+ * puts back what was there (`runtime/runtime-chacha20.c`). `markDit` in
+ * `src/analysis/attributes.ts` says what a caller is told of them. A wasm build
+ * has no such bit and no unit to link, so there the pair is empty.
+ */
+const emitDitBody = (emitter: Emitter, sig: FunctionSig): void => {
+  const fn = emitter.fn
+  const wasm = isWasmBuild(emitter.opts)
+  if (sig.sourceName === "ditEnter") {
+    const entered = wasm
+      ? "false"
+      : fn.emitValue(`icmp ne i32 ${fn.emitValue(`call i32 ${emitter.useRuntime("nish_dit_enter")}()`)}, 0`)
+    fn.emit(`ret i1 ${entered}`)
+  } else if (!wasm) {
+    const entered = fn.emitValue(`zext i1 ${paramValue(sig.paramNames[0])} to i32`)
+    fn.emit(`call void ${emitter.useRuntime("nish_dit_leave")}(i32 ${entered})`)
+  }
 }
 
 /** Appends the start and end of every loop under `node` to `spans`. */

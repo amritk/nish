@@ -1,0 +1,13 @@
+PASS  excluded example.org: accepted
+PASS  excluded .example.org: accepted
+PASS  excluded example.org.: accepted
+PASS  excluded .example.com: refused
+PASS  excluded *.example.com: refused
+PASS  excluded ..example.com: refused
+PASS  excluded www..example.com: refused
+PASS  excluded example.org, *.example.com: refused
+PASS  permitted example.com: accepted
+PASS  permitted example.com, *.example.org: refused
+PASS  permitted the empty name: accepted
+PASS  permitted a single dot: accepted
+pki dns constraint: 12 passed, 0 failed, 0 skipped

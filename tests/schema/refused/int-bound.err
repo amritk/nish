@@ -1,1 +1,1 @@
-schema: refused/int-bound.json: #/properties/a/minimum: `minimum` is a validation keyword; validation lands in WP62 S4
+schema: refused/int-bound.json: #/properties/a/minimum: `minimum` on a `string` schema has no typed-JSON form

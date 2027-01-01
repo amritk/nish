@@ -1,0 +1,1 @@
+schema: refused/format-empty-tag.json: #/properties/a/format: an empty `format` names no format to keep as a tag

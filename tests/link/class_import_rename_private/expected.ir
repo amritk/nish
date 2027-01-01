@@ -1,0 +1,4 @@
+%struct.Point = type { i32 }
+%struct.main$.Point = type { i8*, i32 }
+%struct.Size = type { i32 }
+%struct.main$.Size = type { i8*, i32 }

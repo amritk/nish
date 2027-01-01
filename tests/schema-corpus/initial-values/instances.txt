@@ -1,0 +1,10 @@
+valid {"id":1} => {"id":1,"size":5,"mode":"slow","word":"ab","step":10,"open":0.25,"kind":"event","tier":3,"low":-4,"day":"2024-02-29"}
+valid {"id":2,"size":6,"mode":"fast","word":"xyz","step":15,"open":0.1,"kind":"event","tier":1,"low":-9,"day":"2023-01-31"}
+minimum 6 {"id":0}
+minimum 15 {"id":1,"size":4}
+multipleOf 15 {"id":1,"step":8}
+minLength 15 {"id":1,"word":"a"}
+enum 15 {"id":1,"kind":"other"}
+enum 15 {"id":1,"tier":2}
+maximum 14 {"id":1,"low":-3}
+format 14 {"id":1,"day":"2023-02-29"}

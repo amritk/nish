@@ -8,8 +8,8 @@ import { parallelMap } from "nish/threads"
 
 const fold = (ys: i32[]): i32 => {
   let f: i32 = 0
-  for (let i: i32 = 0; i < toI32(ys.length); i++) {
-    f = (f * 31 + (ys[i] & 65535)) & 16777215
+  for (const y of ys) {
+    f = (f * 31 + (y & 65535)) & 16777215
   }
   return f
 }

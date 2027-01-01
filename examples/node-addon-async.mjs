@@ -1,8 +1,8 @@
 // Call an Nish addon's asynchronous exports, and measure what they buy
-// (WP24 A1). `--emit-napi-async` gives every export whose arguments and result
-// are plain scalars a second, promise-returning name: `spin` stays exactly as
-// synchronous as it was and `spinAsync` runs the same call on libuv's thread
-// pool, so a long call no longer blocks Node's event loop.
+// (WP24 A1). `--emit-napi-async` gives every export the addon has a second,
+// promise-returning name: `spin` stays exactly as synchronous as it was and
+// `spinAsync` runs the same call on libuv's thread pool, so a long call no
+// longer blocks Node's event loop.
 //
 //   nish tests/self/interop-async.ts -o build/spin.ll \
 //     --emit-napi-async build/spin_napi.c --threads

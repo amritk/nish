@@ -538,7 +538,7 @@ const flowStructOf = (ctx: CheckContext, f: LoopFlow, node: Node, depth: i32): S
   if (type < 0 || !ctx.table.isStruct(type)) {
     return null
   }
-  return ctx.program.struct(ctx.table.nameOf(type))
+  return ctx.program.structByType(type)
 }
 
 /**
@@ -907,9 +907,9 @@ const flowLabelBits = (ctx: CheckContext, f: LoopFlow, k: i32, label: Node): i32
  * labels of its run of clauses, or for a `default` to what no other label
  * names — and a `break` out of it, the last body falling out of the bottom,
  * or a value no label names reaches its end; a `continue` goes on to the
- * loop. Any other body that falls out of its bottom runs on into the next,
- * where the checker drops what it assigned to its declared type: a form this
- * pass gives up on. A label the pass does not read narrows nothing it would remove.
+ * loop. The checker refuses any other body that falls out of its bottom, but
+ * only after this pass has read it, so one counts as the `break` it lacks. A
+ * label the pass does not read narrows nothing it would remove.
  */
 const flowSwitch = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] => {
   if (flowDead(s)) {
@@ -964,11 +964,7 @@ const flowSwitch = (ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
           state = flowExec(ctx, f, statement, state)
         }
       }
-      if (i === clauses.length - 1) {
-        out = flowJoin(f, out, state)
-      } else if (!flowDead(state)) {
-        f.status = "bail"
-      }
+      out = flowJoin(f, out, state)
       group = 0
       groupKnown = true
       groupDefault = false

@@ -1,0 +1,19 @@
+PASS  an effect runs when it is made
+PASS  an unchanged write runs nothing
+PASS  a computed whose value did not change stops the wave
+PASS  a changed one runs the effect once
+PASS  an effect is disposed once
+PASS  and never runs again
+PASS  a run reads the other branch
+PASS  a dep the last run did not read is dropped
+PASS  two chains of 6 add up
+PASS  and settle once after a write
+PASS  an unchanged chain beside a changed one
+PASS  does not hide the change
+PASS  a handler fires
+PASS  and its two writes run the effect once
+PASS  a disposed handler answers false
+PASS  an unchanged write runs no direct reader
+PASS  one taken back inside a batch still does
+PASS  a handler fired by an effect adds no dep to it
+signals_graph: 18 passed, 0 failed, 0 skipped

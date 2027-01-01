@@ -1,0 +1,18 @@
+PASS  none waiting: H1_AGAIN
+PASS  none waiting: the array is as it was
+PASS  first: arrives
+PASS  short array: -22
+PASS  short array: no slot taken
+PASS  first: slot 0, still waiting after the short array
+PASS  first: its address and port
+PASS  second: arrives
+PASS  second: slot 1
+PASS  second: its address and port
+PASS  second: not the first's
+PASS  third: arrives
+PASS  accept: slot 2
+PASS  accept: the program's array still holds the second's
+PASS  fourth: arrives
+PASS  full pool: H1_POOL_FULL
+PASS  full pool: the address of the client turned away
+net_http1_accept_from: 17 passed, 0 failed, 0 skipped

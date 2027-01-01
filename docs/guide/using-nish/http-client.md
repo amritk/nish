@@ -1,14 +1,15 @@
 # HTTP client
 
-Two modules speak HTTP/1.1 as a client. `nish/net/fetch` is the one a
-program wants: `fetchSync` takes a URL and blocks until the response is in,
-with a timeout on every wait and a cap on every body, and `await fetch(url)`
-does the same without blocking the process, so other tasks run while it waits
-([Fetching without blocking](#fetching-without-blocking)).
-`nish/net/http1-client-codec`, below it, is the protocol alone: it writes a
-request's head and reads the response, bytes in and events out, and opens no
-socket, for a program that runs its own loop. Both are imported like any other
-library module ([`export` and `import`](../../reference/language/declarations.md#export-and-import)).
+Two modules speak HTTP as a client. `nish/net/fetch` is the one a program
+wants, over HTTP/2 or HTTP/1.1 as [the server picks](#http2): `fetchSync`
+takes a URL and blocks until the response is in, with a timeout on every wait
+and a cap on every body, and `await fetch(url)` does the same without blocking
+the process, so other tasks run while it waits ([Fetching without
+blocking](#fetching-without-blocking)). `nish/net/http1-client-codec`, below
+it, is HTTP/1.1 alone: it writes a request's head and reads the response,
+bytes in and events out, and opens no socket, for a program that runs its own
+loop. Both are imported like any other library module ([`export` and
+`import`](../../reference/language/declarations.md#export-and-import)).
 
 ## Fetching a URL
 
@@ -99,19 +100,26 @@ only when nothing is left on it past the response: a server that sends more
 than was asked for, or speaks while the connection sits idle, has it closed,
 and the next fetch opens a new one.
 
-A kept connection the server has closed is seen before the request is sent, and
-the request goes on a fresh one. If the server closes it under the request,
-before a byte of the answer, the request is sent once more on a fresh one for a
-GET, HEAD, OPTIONS, TRACE, PUT or DELETE, never for a POST; a request whose
-answer was cut off part way, or that was never answered, is not sent again.
+A kept connection the server has closed is seen before the request is sent,
+and the request goes on a fresh one. If the server closes it under the
+request, before a byte of the answer, the request is sent once more on a fresh
+one for a GET, HEAD, OPTIONS, TRACE, PUT or DELETE, and for any other method,
+POST included, only when an [HTTP/2](#http2) server says it did not process
+it; a request whose answer was cut off part way, or that was never answered,
+is not sent again.
 
 ## Fetching without blocking
 
 In an `async` function, `await fetch(url, init)` fetches without holding up
 the process: while it looks the name up, connects, runs the TLS handshake of
 an https URL, writes and waits for the answer, the program's other tasks run
-([Async functions](../language/async.md)). Two fetches under
-`awaitAll` are in flight together:
+([Async functions](../language/async.md)).
+
+A program that imports `nish/net/serve` or `nish/net/handler` cannot import
+`nish/net/fetch` as well (`NL3028`): a server uses
+[`nish/net/upstream`](calling-services.md).
+
+Two fetches under `awaitAll` are in flight together:
 
 <!-- nish:ok -->
 ```ts
@@ -142,6 +150,12 @@ export const main = async (): Promise<i32> => {
 };
 ```
 
+`title` answers a `string`, so both run to their end. When every call answers a
+`Result`, as `awaitAll(fetch(a), fetch(b))` does, the first fetch to fail
+[cancels the other](../language/async.md#when-one-call-fails), and a fetch
+cancelled while it waits answers `HTTP_E_CANCELLED`. A response with an error
+status, such as 404, is not a failure: that fetch answers `Ok`.
+
 `fetch` answers a `Result`: a `FetchResponse` or a `FetchError`, whose `code`
 is the `HTTP_E_*` code `fetchSync`'s client would have set and whose `message`
 is its name and sentence, such as `refused: could not connect to 127.0.0.1
@@ -163,7 +177,8 @@ What a fetch allocates is freed when the `async` function that awaited it
 returns. A program that fetches in a long loop should await each fetch in a
 function of its own, as `title` above is, so each response goes when that
 function ends. A loop that awaits `fetch` directly in `main` keeps every
-response until `main` returns.
+response until `main` returns. A fetch with a `FetchPool` keeps a little more,
+as the pool's section below says.
 `header(name)` reads a field in any case, `url` is the URL that answered.
 
 `RequestInit` holds the request: `method` (`GET` unless set), fields added
@@ -187,26 +202,65 @@ included, except for the limits on the waits:
   `/etc/hosts` need no query. A lookup still unanswered at `connectTimeoutMs`
   fails with `HTTP_E_CONNECT_TIMEOUT`.
 
-**https** is the same TLS 1.3 as `fetchSync`'s, with the same certificate
+**https** is the same TLS as `fetchSync`'s, with the same certificate
 checks, the same roots (`rootsPemPath`) and the same errors: a certificate
 that is expired, for another name or from a root you do not trust is
 `HTTP_E_CERTIFICATE` with the sentence `fetchSync` gives. Through a proxy it
-is a `CONNECT` tunnel. An https connection is never kept in a `FetchPool`:
-each https fetch runs its own handshake and closes its connection once the
-body is read.
+is a `CONNECT` tunnel.
 
 A **`FetchPool`** keeps connections open between fetches: hand the same pool
-to each `RequestInit`, and a fetch to a place the pool holds an idle connection
-for takes it rather than dialling.
+to each `RequestInit`. Without a pool, each fetch opens and closes its own.
 
-A connection is kept only when its response was read to the end and nothing is
+**Over HTTP/2**, https fetches with one pool run at the same time on one
+connection, so `awaitAll` of eight fetches makes one TLS handshake. They share
+it when these are the same: origin, `rootsPemPath`, `distrustSpkiSha256`,
+`clientCertPemPath` and `clientKeyPemPath`, whether `minTlsVersion` allows TLS
+1.2, `outbound` (the same object), `maxHeaderBytes` and proxy. A fetch that differs
+opens a connection of its own.
+
+- A connection runs up to 100 fetches at once, or fewer when the server says
+  so. The rest wait their turn, up to `pool.maxParked` of them (1,024); one
+  more fails with `HTTP_E_POOL_FULL` and is not sent. The first fetches to a
+  server wait this way while the connection opens, so the limit can also be met
+  with a server that turns out to speak only HTTP/1.1.
+- When the server closes the connection or refuses a request without having
+  processed it, that request is sent once more on a fresh connection, a POST
+  included. If the connection is simply lost, its fetches fail.
+- `dns` is not compared: a fetch with other resolver settings uses the
+  connection already open.
+- A fetch that waits uses one file descriptor of its process until it is
+  answered, and each shared connection uses five, so with `ulimit -n` at 1024
+  fewer than 1,024 can wait: the rest fail with `HTTP_E_IO`.
+- A fetch that waits while another opens the connection has its own
+  `connectTimeoutMs` for that whole wait.
+- When a fetch on the connection times out or is cancelled and the server has
+  been silent for that fetch's `readTimeoutMs` with a request to answer, the
+  connection takes no more fetches. The next opens a new one. With
+  `readTimeoutMs` at 0 the silence is half of `totalTimeoutMs` or of the
+  outbound policy's own `totalTimeoutMs` (30,000 by default), whichever is
+  shorter, and 30 seconds when neither sets one. A shorter `totalTimeoutMs` ends its own fetch and leaves the
+  connection in use.
+
+An https server that picks HTTP/1.1 gets one connection for each fetch, closed
+once the body is read.
+
+**Over plain http**, a fetch takes an idle connection the pool holds rather than
+dialling. A connection is kept only when its response was read to the end and nothing is
 left on it, at most `maxIdlePerOrigin` (4 unless given to the constructor) for
 one origin or proxy and 64 in all. A kept connection the server closed, or wrote
 to unasked, is closed when it is next looked at, and a GET whose kept connection
 drops before a byte of the answer is sent once more on a fresh one, as
 `fetchSync` does. A fetch under an outbound policy neither keeps nor takes one.
-`pool.idle()` counts the idle connections and `pool.close()` closes them;
-without a pool, each fetch closes its own.
+
+`pool.idle()` counts the idle connections of both kinds and `pool.close()`
+closes them. A shared connection still in use, or still being opened, takes no
+new fetches and closes after its last.
+
+Each fetch made with a pool keeps some memory (about 6 KB over HTTP/2 and 21 KB
+over plain http) until the function that made the pool returns. In a program
+that runs for a long time, make the pool in the function that runs one batch of
+fetches, not once in `main`, and call `pool.close()` before it returns: a pool
+that is dropped without it leaves its idle connections open.
 
 `fetch` does not run under `--emit-ts`: it waits on its socket with
 `nish:async`'s `readable` and `writable`, which `nish --emit-ts` refuses with
@@ -222,7 +276,7 @@ TypeScript uses `fetchSync`.
 | `connectTimeoutMs` | 10,000 | The lookup and the connect, across every address the name has |
 | `readTimeoutMs` | 30,000 | Each wait for the server to send or take a byte |
 | `totalTimeoutMs` | 0 (none) | The whole fetch, redirects and body included |
-| `maxHeaderBytes` | 65,536 | The status line, and the header section |
+| `maxHeaderBytes` | 65,536 | The status line, and the header section, counted the same over HTTP/1.1 and HTTP/2; trailers have as much again. A response may have 256 fields, trailers included |
 | `maxBodyBytes` | 256 MiB | Any body, however it is framed |
 | `followRedirects` | false | Whether a 3xx with a `Location` is followed |
 | `maxRedirects` | 5 | How many hops |
@@ -230,11 +284,17 @@ TypeScript uses `fetchSync`.
 | `useEnvProxy` | true | Whether the proxy variables are read |
 | `rootsPemPath` | null | A PEM file of the roots an https server must chain to, in place of the system's |
 | `distrustSpkiSha256` | null | Keys no certificate of an https server's chain may hold, each the SHA-256 of a subjectPublicKeyInfo |
+| `clientCertPemPath`, `clientKeyPemPath` | null | The PEM files of a [client certificate](tls-client.md#client-certificates) and its key, for an https server that asks for one over TLS 1.3 |
+| `minTlsVersion` | `TLS_VERSION_1_3` | The oldest TLS version an https server may pick; `TLS_VERSION_1_2` [allows TLS 1.2](tls-client.md#tls-12) |
+| `http2` | true | Whether an https server is [offered HTTP/2](#http2) beside HTTP/1.1 |
+| `decodeContent` | false | Whether a gzip or deflate body is asked for and [decoded](#compressed-responses) |
 | `outbound` | null | The [outbound policy](#fetching-a-url-someone-else-chose) for URLs your program did not choose |
 | `dns` | null | The resolver settings a name is looked up with, a `DnsConfig` as `dnsParseResolvConf` fills it, in place of `/etc/resolv.conf`; `/etc/hosts` is read either way |
 
 A server that sends its body a byte at a time, each inside `readTimeoutMs`,
-holds a fetch until `totalTimeoutMs`: set it when the server is not yours.
+holds a fetch until `totalTimeoutMs`, and so does one that sends HTTP/2 PING
+frames and no answer, unless other fetches share its connection. `totalTimeoutMs` is off by default: set it when the
+server is not yours.
 The addresses a name has are tried one after another inside
 `connectTimeoutMs`: an address that drops the connection attempt without an
 answer uses up the whole budget, so the addresses after it are not tried and
@@ -257,10 +317,13 @@ proxy's user name and password come from its URL; a `Proxy-Authorization`
 you set yourself goes only to an http proxy, in place of the one from its URL,
 and never to the server.
 
-**https** is TLS 1.3, and the server's certificate is always checked: its
+**https** is TLS 1.3, or TLS 1.2 for a server that has nothing newer when you set
+`minTlsVersion` to `TLS_VERSION_1_2` ([what such a server must
+have](tls-client.md#tls-12)). The server's certificate is always checked: its
 chain must end at a root you trust, it must be valid now by the wall clock,
 and it must name the URL's host (or its IP address, for an IP literal). The
-roots are read once per client, from `rootsPemPath` when you set it, else
+roots are read once per `FetchSyncClient`, and each time the async `fetch` opens
+an https connection, from `rootsPemPath` when you set it, else
 from the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, else from the system's
 bundle.
 
@@ -271,9 +334,168 @@ turns the check off: to talk to a server with its own certificate authority,
 point `rootsPemPath` at that authority's root. A chain through a key you
 list in `distrustSpkiSha256` is `HTTP_E_CERTIFICATE` too, and a hash there
 that is not 32 bytes fails every https fetch rather than being skipped
-([Distrusting a key](tls-certificates.md#distrusting-a-key)). A server that does not speak
-TLS, and a body cut off without TLS's `close_notify`, are `HTTP_E_TLS`.
+([Distrusting a key](tls-certificates.md#distrusting-a-key)).
+
+A server that does not speak TLS or has only a version you do not accept, and a body cut off without TLS's
+`close_notify`, are `HTTP_E_TLS`.
 Revocation is not checked.
+
+### HTTP/2
+
+An https fetch offers the server HTTP/2 and HTTP/1.1, and speaks the one the
+server picks. The response, the options, the errors and the redirects are the
+same over both. Four things you may notice:
+
+- `reason` is `""` over HTTP/2, which has no reason phrase. Decide on `status`.
+- Header names are sent in lower case, and the fields that describe an HTTP/1.1
+  connection (`Connection`, `Keep-Alive`, `Proxy-Connection`, `Upgrade`, and a
+  `TE` other than `trailers`) are left out.
+- A request the server says it did not process is sent once more on a fresh
+  connection, a POST included.
+- A header section, or the trailers, that the server cuts into more than 64
+  frames and one more for every 1,024 bytes of it is refused with
+  `HTTP_E_PROTOCOL`, even under `maxHeaderBytes`. Each frame is checked against
+  the bytes received so far, so small frames first can be refused in a section
+  that would end long enough. HTTP/1.1 has no frames, and so no such limit.
+
+A `FetchSyncClient` sends one request after another over the same connection.
+`await fetch` opens one for each https fetch, unless you hand it a
+[`FetchPool`](#fetching-without-blocking). An http URL is always fetched over HTTP/1.1. To speak HTTP/1.1 to every
+server, clear the option:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+
+export const main = (): i32 => {
+  const options = new HttpOptions();
+  options.http2 = false;
+  const res: HttpResponse | null = fetchSync(new HttpRequest("GET", "https://example.com/"), options);
+  if (res === null) {
+    return 1;
+  }
+  console.log(`${res.status} ${res.reason}`);
+  res.body.readAll(1048576);
+  return 0;
+};
+```
+
+## Uploading a file
+
+A server that takes uploads from an HTML form takes them from your program too,
+as a `multipart/form-data` body. `multipartWriter` starts one, `field` and
+`file` add its parts, and `multipartFinish` answers the bytes to send:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+import { multipartFinish, multipartWriter } from "nish/net/multipart-random";
+
+export const main = (): i32 => {
+  const drawn = multipartWriter();
+  if (drawn.isErr()) {
+    console.error("no random boundary");
+    return 1;
+  }
+  const form = drawn.value;
+  form.field("title", "Prices");
+  const file: u8[] = [105, 100, 44, 112, 114, 105, 99, 101, 10]; // "id,price" and a newline
+  if (form.file("sheet", "prices.csv", "text/csv", file) !== 0) {
+    console.error("the content type holds a line break");
+    return 1;
+  }
+  const body = multipartFinish(form);
+  if (body.isErr()) {
+    console.error(`the form could not be written: ${body.error}`);
+    return 1;
+  }
+
+  const req = new HttpRequest("POST", "http://example.com/upload");
+  req.header("Content-Type", form.contentType());
+  req.body = body.value;
+  const res: HttpResponse | null = fetchSync(req, new HttpOptions());
+  if (res === null) {
+    console.error("the upload failed");
+    return 1;
+  }
+  console.log(`${res.status}`);
+  return 0;
+};
+```
+
+Ask for `contentType()` after `multipartFinish`, not before. The two must name
+the same **boundary**, the line that separates the parts, and `multipartFinish`
+draws a new one if a part happens to hold it.
+
+What you pass is safe to take from someone else:
+
+- A `"`, CR or LF in a field's name or a filename is written `%22`, `%0D` or
+  `%0A`, as browsers write it, so it cannot add a header line or a parameter.
+- A content type with a CR or LF is refused: `file` answers
+  `MULTIPART_ERR_CONTENT_TYPE` and adds no part. Pass `""` for
+  `application/octet-stream`.
+- A field's value and a file's bytes are sent as they are.
+
+The body is built whole in memory, beside the files you added, so it suits a
+file you can hold twice. `file` does not copy the array you pass: leave it
+alone until `multipartFinish` returns.
+
+`nish/net/multipart-random` is native only, because WebAssembly has no source
+of random bytes here. A program that builds for WebAssembly uses
+`MultipartWriter` from `nish/net/multipart` with a boundary of its own, and its
+`finish` answers `MULTIPART_ERR_COLLISION` when a part holds that boundary. Do
+not use a fixed boundary for a file someone else chose: they could always make
+that upload fail.
+
+[Reading a file upload](http-server.md#reading-a-file-upload) is the other end.
+
+## Compressed responses
+
+A response is given to you as the server sent it. Set `decodeContent` and the
+client asks for `gzip, deflate` and decodes the answer as you read it, in
+`fetchSync`, `FetchSyncClient` and the async `fetch` alike:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+
+export const main = (): i32 => {
+  const options = new HttpOptions();
+  options.decodeContent = true;
+  options.maxBodyBytes = 4194304;
+  const res: HttpResponse | null = fetchSync(new HttpRequest("GET", "http://example.com/"), options);
+  if (res === null) {
+    console.error("the fetch failed");
+    return 1;
+  }
+  const body: u8[] | null = res.body.readAll(4194304);
+  if (body === null) {
+    console.error("the body failed or was larger than 4 MiB");
+    return 1;
+  }
+  console.log(`${body.length} bytes`);
+  return 0;
+};
+```
+
+- **`maxBodyBytes` caps the decoded size**, and so does an outbound policy's
+  body cap. A small response that unpacks to a huge one fails with
+  `HTTP_E_BODY_TOO_LARGE` when it passes the cap.
+- **A coding the client cannot decode fails** with `HTTP_E_CONTENT_CODING`:
+  Brotli, Zstandard, or two codings one on the other. A corrupt or cut-off
+  stream is `HTTP_E_PROTOCOL`, and so is a gzip header longer than 16,384 bytes,
+  such as one with a very long file name. When you read in pieces, the bytes
+  before the fault have already been given to you: use them only once `read`
+  answers 0.
+- **Where a decoding error arrives depends on the client.** `fetchSync` answers
+  with the response, and the first read of its body that meets the fault fails.
+  The async `fetch` reads the body before it answers, so the `fetch` itself
+  fails.
+- **The response's fields are left as they came**, so `Content-Encoding` is
+  still there and `Content-Length` counts the encoded bytes.
+- **Your own `Accept-Encoding` is sent instead** when the request has one. Send
+  `Accept-Encoding: identity` with a `Range` request: part of a compressed file
+  does not decode.
 
 ## Fetching a URL someone else chose
 
@@ -352,6 +574,253 @@ connection.
 
 The policy decides where a fetch may go; it does not make the response safe to
 trust. Read the body under your own limits, as for any server you do not run.
+
+## Building a query or a form body
+
+`FormWriter`, from `nish/net/url`, writes name and value pairs as an HTML form
+sends them, `name=value` joined by `&`. It escapes what would end a value early,
+so a value can hold any text. The bytes are the ones `URLSearchParams` writes.
+
+<!-- nish:ok -->
+```ts
+import { HttpRequest } from "nish/net/fetch";
+import { FormWriter, percentEncode, percentEncodedLength, URL_ENCODE_PATH_SEGMENT } from "nish/net/url";
+
+/** `text` as one segment of a path. */
+const segment = (text: string): string => {
+  const src: u8[] = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(src.length) && i < toI32(text.length); i++) {
+    src[i] = toU8(text.charCodeAt(i));
+  }
+  const need: i32 = percentEncodedLength(src, 0, toI32(src.length), URL_ENCODE_PATH_SEGMENT);
+  if (need < 0) {
+    return "";
+  }
+  const out: u8[] = new Array<u8>(need);
+  const wrote: i32 = percentEncode(src, 0, toI32(src.length), out, 0, URL_ENCODE_PATH_SEGMENT);
+  return wrote >= 0 && wrote <= toI32(out.length) ? String.fromBytes(out, 0, wrote) : "";
+};
+
+export const main = (): i32 => {
+  const query: FormWriter = new FormWriter();
+  query.add("q", "salt & pepper");
+  query.add("page", "2");
+  const bytes: u8[] = query.finish();
+  const search: string = String.fromBytes(bytes, 0, toI32(bytes.length));
+  console.log(`https://example.com/shops/${segment("Tom's 50/50")}?${search}`);
+
+  const form: FormWriter = new FormWriter();
+  form.add("name", "Zoë");
+  form.add("note", "a=b&c");
+  const body: u8[] = form.finish();
+  const req: HttpRequest = new HttpRequest("POST", "https://example.com/orders");
+  req.header("content-type", "application/x-www-form-urlencoded");
+  req.body = body;
+  console.log(String.fromBytes(body, 0, toI32(body.length)));
+  return 0;
+};
+```
+
+```console
+$ nish run form.ts
+https://example.com/shops/Tom's%2050%2F50?q=salt+%26+pepper&page=2
+name=Zo%C3%AB&note=a%3Db%26c
+```
+
+Hand `req` to `fetchSync` or to a client, as in
+[Fetching a URL](#fetching-a-url). Set the `content-type` yourself: the server
+needs it to know the body is a form. `finish` keeps the pairs, so one writer can
+be added to and finished again.
+
+For one value on its own, `percentEncode` with `URL_ENCODE_COMPONENT` does what
+`encodeURIComponent` does. Encode each value, never a whole URL: the `/` and `?`
+that hold a URL together are escaped too.
+
+A path segment keeps a `\`, and `.` and `..` keep their meaning however they are
+encoded. Refuse all three in a segment you did not choose, or the server may
+read a different path from the one you built.
+
+## Reading an event stream
+
+A server that sends events as they happen answers with
+`Content-Type: text/event-stream`, the format a browser's `EventSource`
+reads: a chat model's reply token by token, a build's log, a price feed.
+`nish/net/sse` turns the bytes `body.read` answers into events, wherever the
+reads cut them:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+import { httpFieldBytes, mediaTypeParse } from "nish/net/http-fields";
+import { SSE_EVENT, SseLimits, SseParser } from "nish/net/sse";
+
+/** Whether a `Content-Type` value names an event stream. */
+const isEventStream = (value: string | null): boolean => {
+  const bytes = httpFieldBytes(value ?? "");
+  const type = mediaTypeParse(bytes, 0, toI32(bytes.length));
+  return type !== null && type.type === "text" && type.subtype === "event-stream";
+};
+
+/** The data of the event `next` just answered, as text. */
+const dataOf = (events: SseParser): string => {
+  const held = events.buffer();
+  const start = events.dataStart;
+  const end = toI32(Math.min(toI64(start) + toI64(events.dataLength), toI64(held.length)));
+  return start >= 0 && start <= end && end <= held.length ? String.fromBytes(held, start, end) : "";
+};
+
+export const main = (): i32 => {
+  const req = new HttpRequest("GET", "http://127.0.0.1:8080/events");
+  req.header("Accept", "text/event-stream");
+  const options = new HttpOptions();
+  options.readTimeoutMs = 0;
+  options.maxBodyBytes = 1099511627776;
+  const res: HttpResponse | null = fetchSync(req, options);
+  if (res === null) {
+    console.error("the fetch failed");
+    return 1;
+  }
+  if (res.status !== 200 || !isEventStream(res.header("content-type"))) {
+    console.error("not an event stream");
+    res.body.client.close();
+    return 1;
+  }
+  const events = new SseParser(new SseLimits());
+  const buf: u8[] = new Array<u8>(16384);
+  let n = res.body.read(buf, 0, toI32(buf.length));
+  while (n > 0) {
+    let off: i32 = 0;
+    while (off >= 0 && off < n) {
+      const next = toI64(off) + toI64(events.feed(buf, off, n - off));
+      off = next < toI64(n) ? toI32(next) : n;
+      const got = events.next();
+      if (got === SSE_EVENT) {
+        console.log(dataOf(events));
+      } else if (got < 0) {
+        console.error("a line or an event is over the limit");
+        res.body.client.close();
+        return 1;
+      }
+    }
+    n = res.body.read(buf, 0, toI32(buf.length));
+  }
+  return n < 0 ? 1 : 0;
+};
+```
+
+`feed` takes bytes up to the end of one event and says how many it took, and
+`next` answers `SSE_EVENT` once for that event, so each is handled as soon as
+its last line has arrived, while the stream is still open. The event is not
+copied out: its data is `events.dataLength` bytes of `events.buffer()` from
+`events.dataStart`, and its type is `eventLength` bytes from `eventStart`,
+none for an event that names no type. Both are overwritten by the next `feed`. The
+bytes are as the server sent them, so check that they are UTF-8 if it matters
+to you. An event the stream ends inside is not answered.
+
+Two fetch options are about streams:
+
+- `readTimeoutMs` ends a fetch whose server says nothing for 30 seconds, which
+  a quiet stream does; 0 waits for ever. A server that sends a comment line
+  every so often lets you keep a timeout longer than that.
+- `maxBodyBytes` counts the whole stream, so the default ends it after
+  256 MiB.
+
+`SseLimits` is what one line (64 KiB by default) and one event (1 MiB) may
+hold. Past either, `next` answers `SSE_ERR_LINE_TOO_LONG` or
+`SSE_ERR_EVENT_TOO_LARGE` from then on. The parser allocates its buffers once,
+at those sizes, so a stream that never ends does not grow it.
+
+A stream does end: a server restarts, a network drops. The format has two
+fields for that. `id` names the last event you saw, which you send back as
+`Last-Event-ID`, and `retry` is how long the server asks you to wait. Making
+the new connection is your loop's work:
+
+<!-- nish:ok -->
+```ts
+import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+import { SSE_EVENT, SseLimits, SseParser } from "nish/net/sse";
+import { netClose, pollCreate, pollWait } from "nish:net";
+
+/** Under this a server that says `retry: 0` would be asked again at once, for ever. */
+const LEAST_WAIT_MS: i32 = 1000;
+
+/** Over this a large `retry` would leave the program waiting for days. */
+const MOST_WAIT_MS: i32 = 60000;
+
+/** What a new connection needs from the one before it. */
+class Resume {
+  lastId: string = "";
+  retryMs: i32 = 3000;
+}
+
+const pause = (ms: i32): void => {
+  const loop = pollCreate();
+  pollWait(loop, new Array<i32>(2), ms);
+  netClose(loop);
+};
+
+/** Reads one connection until it ends. False when the server says to stop, or sends too much. */
+const follow = (url: string, resume: Resume): boolean => {
+  const req = new HttpRequest("GET", url);
+  req.header("Accept", "text/event-stream");
+  if (resume.lastId.length > 0) {
+    req.header("Last-Event-ID", resume.lastId);
+  }
+  const options = new HttpOptions();
+  options.readTimeoutMs = 0;
+  const res: HttpResponse | null = fetchSync(req, options);
+  if (res === null) {
+    return true;
+  }
+  if (res.status !== 200) {
+    res.body.client.close();
+    return false;
+  }
+  const limits = new SseLimits();
+  limits.maxLineBytes = 8192;
+  limits.maxEventBytes = 65536;
+  const events = new SseParser(limits);
+  const buf: u8[] = new Array<u8>(16384);
+  let n = res.body.read(buf, 0, toI32(buf.length));
+  while (n > 0) {
+    let off: i32 = 0;
+    while (off >= 0 && off < n) {
+      const next = toI64(off) + toI64(events.feed(buf, off, n - off));
+      off = next < toI64(n) ? toI32(next) : n;
+      const got = events.next();
+      if (got === SSE_EVENT) {
+        console.log(`${events.dataLength} bytes`);
+      } else if (got < 0) {
+        res.body.client.close();
+        return false;
+      }
+    }
+    n = res.body.read(buf, 0, toI32(buf.length));
+  }
+  resume.lastId = events.lastEventId() ?? resume.lastId;
+  if (events.retry >= 0) {
+    resume.retryMs = events.retry;
+  }
+  return true;
+};
+
+export const main = (): i32 => {
+  const resume = new Resume();
+  while (follow("http://127.0.0.1:8080/events", resume)) {
+    pause(Math.min(Math.max(resume.retryMs, LEAST_WAIT_MS), MOST_WAIT_MS));
+  }
+  return 0;
+};
+```
+
+`lastEventId()` is `null` while a stream has given no id, and the id from the
+connection before then still stands; `""` is an id the server cleared. A status
+that is not 200 ends the loop: 204 is how a server says not to come back.
+Check the `Content-Type` here too, as the first program does. Each connection
+needs a new `SseParser`, and its buffers stay allocated until the arena they
+are in is released: about 96 KiB with these limits, and 1.25 MiB with the
+default ones. A program that reconnects for days should keep the limits small,
+or read each connection in a [region](../language/regions.md).
 
 ## The protocol alone
 

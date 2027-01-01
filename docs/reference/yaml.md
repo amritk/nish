@@ -27,6 +27,7 @@ import {
   YAML_ERR_DEPTH_LIMIT,
   YAML_ERR_DUPLICATE_DIRECTIVE,
   YAML_ERR_DUPLICATE_KEY,
+  YAML_ERR_EXPANSION_LIMIT,
   YAML_ERR_MULTIPLE_DOCUMENTS,
   YAML_ERR_RECURSIVE_ALIAS,
   YAML_ERR_TAB_INDENT,
@@ -653,6 +654,14 @@ A second `%YAML` directive in one document; as a warning, a `%TAG` handle declar
 `YAML_ERR_DUPLICATE_KEY: i32`
 
 A map that repeats a key, when `uniqueKeys` asks for the check.
+
+</scalar-card>
+
+<scalar-card title="30" icon="phosphor/regular/hash">
+
+`YAML_ERR_EXPANSION_LIMIT: i32`
+
+The aliases in map keys and the `%TAG` prefixes of a text spell out far more bytes than the text holds.
 
 </scalar-card>
 

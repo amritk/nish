@@ -1,0 +1,1 @@
+schema: refused/enum-number.json: #/properties/a/enum: `enum` on a `number` schema has no typed-JSON form; write `type: integer` when every value is one

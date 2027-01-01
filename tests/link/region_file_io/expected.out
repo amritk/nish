@@ -1,0 +1,4 @@
+PASS  1000 files written and read back inside their regions, 394130 bytes
+PASS  Arena.mark() is the same after every one of 250 batches
+PASS  the same check fails with the targets in the process's arena
+region file io: 3 passed, 0 failed, 0 skipped

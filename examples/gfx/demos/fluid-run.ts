@@ -244,8 +244,8 @@ export const fluidRunSetup = (): void => {
   IDS[13] = gfxShader(fluidDrawWgsl(), GFX_FORMAT_SCENE)
   IDS[15] = gfxCompute(wgsl, "correctDens")
   let ready: boolean = true
-  for (let i: i32 = 0; i < IDS.length; i++) {
-    if (IDS[i] < 0) {
+  for (const x of IDS) {
+    if (x < 0) {
       ready = false
     }
   }
@@ -333,8 +333,7 @@ const mouseTo = (x: f64, y: f64): void => {
  */
 const mouse = (input: GfxInput): void => {
   const events = input.step.events
-  for (let i: i32 = 0; i < events.length; i++) {
-    const e = events[i]
+  for (const e of events) {
     if (e.type === EVENT_MOUSE && e.button === MOUSE_LEFT) {
       const ex: f64 = cellOfX(e.x)
       const ey: f64 = cellOfY(e.y)

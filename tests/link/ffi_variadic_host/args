@@ -1,0 +1,1 @@
+--target wasm32 --host tests/link/ffi_variadic_host/host.ts

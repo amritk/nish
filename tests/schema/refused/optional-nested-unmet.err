@@ -1,0 +1,1 @@
+schema: refused/optional-nested-unmet.json: #/properties/x: an optional field of class `Outer`, whose field #/$defs/Bad/properties/s has no valid initial value, has no typed-JSON form: a missing key would decode to it; list it in `required` or allow `null`

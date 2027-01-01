@@ -1,0 +1,1 @@
+schema: refused/coerce-reaches-variant.json: #: coerce class `Order` reaches strict class `Dog` (#/$defs/Dog) through `pet`; mark it `"x-nish": { "coerce": true }` too, or mark every class with --coerce

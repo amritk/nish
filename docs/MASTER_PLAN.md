@@ -211,7 +211,7 @@ modules; the table below is the inventory.
 | Standard library: testing, text, json, pair, collections, secret, threads, `nish/crypto/*`, `nish/net/*` | growing (WP26, WP34) | `std/`, [std/README.md](../std/README.md) |
 | Build profiles `debug`, `speed`, `size`, `wasm`, `wasi`, `napi`, PGO | done (WP9) | `scripts/build.sh` |
 | Tests: 3,384 golden cases (2,362 of them `reject_*`), 991 `tests/link/` programs, `llvm-as`, native round trips, layout, runtime budgets, interop, packaging, `tests/fix/` | done | `tests/run.js`, `tests/cases/`, `link/`, `fix/` |
-| Differential testing against Node and against the last release | done (WP13, WP19) | `tests/differential/`, `tests/nish-cmp.js` |
+| Differential testing against Node, and against the last release or, on a pull request, its base commit | done (WP13, WP19) | `tests/differential/`, `tests/nish-cmp.js` |
 | The bootstrap and the goldens that succeeded the stage0 oracles | done (WP14, WP19) | `scripts/bootstrap.sh`, `tests/self/` |
 | Benchmarks in Nish, C, Go and Rust | done (WP9) | `bench/`, [BENCHMARKS.md](BENCHMARKS.md) |
 
@@ -290,7 +290,7 @@ work is its parent issue under the [Roadmap issue](https://github.com/amritk/nis
 | 59 | The wasm arena in a second, unexported memory: the page holds only module storage and an exchange area | [wp59](wp59-wasm-arena-memory.md) |
 | 60 | Dynamic dispatch over interfaces: `Dyn<I>`, a tag and a pointer, a call lowered to a `switch` of direct calls | [wp60](wp60-dyn-dispatch.md) |
 | 61 | Typed JSON, constraints and coercion in one pass: `constraints` checked and opt-in `coerce` applied inside `jsonDecode`'s one walk; the schema-to-class generator is WP62 | [wp61](wp61-json-typed-checks.md) |
-| 62 | Nish classes from a JSON Schema: `nish schema` writes typed JSON classes keeping every keyword as a type, a WP61 constraint or JSDoc, or refusing it | [wp62](wp62-json-schema-classes.md) |
+| 62 | Nish classes from a JSON Schema: `nish schema` writes typed JSON classes keeping every keyword as a type, a WP61 constraint or JSDoc, or refusing it; `--emit-schema` writes the schema back from such a module | [wp62](wp62-json-schema-classes.md) |
 | 65 | The surface a lexer port asked for: byte search through `memchr` and `memcmp`, allocation without the zero fill and a standard `grow`, non-literal field initializers, and whether a number gets `toString` | [wp65](wp65-lexer-surface.md) |
 | 66 | C libraries from their headers: `nish c-import` writes a header's functions, structs and constants as Nish declarations through clang, with the language stages that would bind the rest | [wp66](wp66-c-headers.md) |
 | 67 | Error as the base and every error keeps its cause: TypeScript's `Error` reached by `implements`, a built-in `Failure<C>` for applications, `r.context` and `wrap` that keep the original, `expect` printing the chain, and a guard that refuses a conversion dropping it | [wp67](wp67-error-causes.md) |
@@ -300,7 +300,11 @@ work is its parent issue under the [Roadmap issue](https://github.com/amritk/nis
 | 71 | An HttpArena entry, and what it asks of `std/net`: the entry, and each scored profile against the package it waits on | [wp71](wp71-httparena.md) |
 | 72 | gRPC over the HTTP/2 server: `nish/net/protobuf`, trailers on the façade, unary calls in `nish/net/grpc` | [wp72](wp72-grpc.md) |
 | 73 | Brotli, measured first, then an encoder and `br` responses | [wp73](wp73-brotli.md) |
+| 75 | TLS client reach: client certificates, macOS Keychain roots, and an opt-in TLS 1.2 client profile | [wp75](wp75-tls-client-reach.md) |
 | 79 | Windows as a target: `x86_64-w64-windows-gnu` through mingw-w64, cross-linked from Linux; what each runtime file and builtin becomes, what Windows refuses at compile time, and CI under Wine and on `windows-latest` | [wp79](wp79-windows-target.md) |
+| 94 | LLVM 21 in place of 18: a trial lane and a probe of what changes, the code correct under both, then the switch | [wp94](wp94-llvm21.md) |
+| 103 | Why an async wait ended, and joins that cancel: `WaitOutcome` from the bounded waits, an `awaitAll` of `Result`s that cancels on the first `Err`, and `raceAll` | [wp103](wp103-async-outcomes.md) |
+| 108 | What a long-lived, compiler-shaped program needs: a language-server probe, a region for each lifetime, and closures across modules | [wp108](wp108-language-server-memory.md) |
 
 A package's plan said where its work would be done, which for everything up
 to WP19 was often stage0's `src/`, the TypeScript compiler R6 deleted. Each
@@ -332,21 +336,21 @@ two packages that edit the checker do not run in parallel.
 1. Work on a branch off `main` and open a pull request into it.
    [AGENTS.md](../AGENTS.md#shipping-a-change-what-a-pull-request-must-be-and-who-merges-it)
    says what a pull request must be and who merges it.
-2. The [definition of done](../CLAUDE.md#definition-of-done) holds:
-   `npm run check`, `npm run lint` and the touched `node tests/run.js`
-   sections locally, and every CI `test` shard green and undegraded. Every new
-   construct needs: a golden `.ll`, an `llvm-as` pass, a native round trip
-   with expected stdout, and at least one negative test. Run
-   `opt -passes=verify` on every emitted module.
-2a. There is one compiler, so a construct is implemented once, in `src/`
-   ([ARCHITECTURE.md](ARCHITECTURE.md), "How to add a construct"). Under the
-   rolling freeze `src/` may not *use* it in its own source until the seed
-   compiles it, which is the next release; CI's `bootstrap` job, which builds
-   stage1 from the released seed, is what checks that. A new diagnostic is an
-   entry added by hand to `src/diagnostics/codes.ts` with the next free number in its
-   band, never a renumbered or reused one, and it needs a case that *reaches
-   its words* (`tests/diagnostic-coverage.js`, inside `npm test`), not only a
-   code.
+2. The [definition of done](../CLAUDE.md#definition-of-done) holds: `npm run
+   check`, `npm run lint` and the touched `node tests/run.js` sections locally,
+   and every CI `test` shard green and undegraded. Every new construct needs: a
+   golden `.ll`, an `llvm-as` pass, a native round trip with expected stdout,
+   and at least one negative test. Run `opt -passes=verify` on every emitted
+   module.
+2a. There is one compiler, so a construct is implemented once, in
+   `src/` ([ARCHITECTURE.md](ARCHITECTURE.md), "How to add a construct"). Under
+   the rolling freeze `src/` may not *use* it in its own source until the seed
+   compiles it, which is the next release; CI's `test` job, which builds stage1
+   from the released seed, is what checks that. A new diagnostic is an entry
+   added by hand to `src/diagnostics/codes.ts` with the number its plan
+   reserves, or else the next free number in its band that no plan reserves,
+   never a renumbered or reused one, and it needs a case that *reaches its
+   words* (`tests/diagnostic-coverage.js`, inside `npm test`), not only a code.
 3. Do not emit an attribute you cannot cite a checker proof for. Write the
    reason in `src/analysis/attributes.ts` alongside the code.
 4. Any change to a struct layout touches `src/codegen/runtime.ts` and the C runtime in

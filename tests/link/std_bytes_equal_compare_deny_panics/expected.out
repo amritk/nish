@@ -1,0 +1,7 @@
+true
+false
+true
+false
+ok 0
+ok 1
+err compareBytes: a[25, 28) lies outside an array of 27

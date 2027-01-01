@@ -1,0 +1,162 @@
+// The end-to-end server for nish/host/datagram: WebTransport over HTTP/3 on
+// 127.0.0.1, on `nish/net/webtransport`, with a certificate it mints when it
+// starts. It prints its UDP port and the SHA-256 of that certificate in hex as
+// its first line, which is what the page connects to and pins.
+//
+// A session at `/echo` is accepted and each datagram comes back as it was; a
+// session at any other path is refused with a 404. A datagram of two bytes
+// that starts 0xFF 0xFF ends the session with the code 4321. The code each
+// session is closed with by its client is printed, so the check can read what
+// arrived. SIGTERM ends the server with status 0.
+//
+// Kept as .txt and copied into the build directory as .ts to be compiled
+// (tests/run.js, host-datagram-e2e).
+import { Secret, secret, wipe } from "nish:secret"
+import { netLocalPort, pollAdd, pollCreate, pollWait, udpBind } from "nish:net"
+import { monotonicNanos, signalFd } from "nish:process"
+import { p256PublicKey } from "nish/crypto/p256"
+import { x509CertificateHash, x509MintSelfSigned } from "nish/crypto/x509"
+import { TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 } from "nish/net/tls/codec"
+import { QUIC_CONN_STATIC_KEY_SIZE, QuicServerConfig } from "nish/net/quic"
+import { QUIC_LISTENER_ENTROPY_SIZE } from "nish/net/quic-listener"
+import { QUIC_RECOVERY_DEFAULT } from "nish/net/quic-recovery"
+import { H3_ALPN, H3_ERROR, H3_NEED_MORE, Http3Config } from "nish/net/http3"
+import { Http3Server } from "nish/net/http3-server"
+import { httpFieldIs } from "nish/net/http-fields"
+import { WebTransport, WebTransportConfig, WT_CLOSED, WT_DATAGRAM, WT_SESSION } from "nish/net/webtransport"
+
+const TOKEN_UDP: i32 = 1
+const TOKEN_SIGNAL: i32 = 2
+/** More than the sessions one run of the check opens, so none waits for an old one's slot. */
+const SLOTS: i32 = 16
+const HOUR_MS: i64 = toI64(3600000)
+const HEX: string = "0123456789abcdef"
+
+const randomBytes = (n: i32): u8[] => {
+  const out: u8[] = new Array<u8>(n)
+  crypto.getRandomValues(out).expect("no entropy")
+  return out
+}
+
+/** A fresh P-256 key: 32 random bytes, drawn again in the rare case they are no scalar below n. */
+const mintKey = (): Secret<u8[]> => {
+  while (true) {
+    const key: Secret<u8[]> = secret(randomBytes(32))
+    if (p256PublicKey(key) !== null) {
+      return key
+    }
+    wipe(key)
+  }
+}
+
+/** A certificate a browser takes a pin for: ECDSA P-256, valid for under fourteen days. */
+const mintCertificate = (key: Secret<u8[]>): u8[] => {
+  const serial: u8[] = randomBytes(16)
+  serial[0] = toU8((toI32(serial[0]) & 0x7f) | 1)
+  const der: u8[] | null = x509MintSelfSigned(key, "localhost", toI64(Date.now()) - HOUR_MS, 10, serial)
+  return der === null ? [] : der
+}
+
+const hex = (bytes: u8[]): string => {
+  const parts: string[] = []
+  for (let i: i32 = 0; i < toI32(bytes.length); i++) {
+    const b: i32 = toI32(bytes[i])
+    parts.push(HEX.substring(b >> 4, (b >> 4) + 1))
+    parts.push(HEX.substring(b & 15, (b & 15) + 1))
+  }
+  return parts.join("")
+}
+
+const quicConfig = (certificate: u8[]): QuicServerConfig => {
+  return {
+    certificateChain: [certificate],
+    alpn: [H3_ALPN],
+    signatureScheme: TLS_SIGNATURE_ECDSA_SECP256R1_SHA256,
+    maxData: toI64(1048576),
+    maxStreamData: toI64(65536),
+    maxStreamsBidi: toI64(16),
+    maxStreamsUni: toI64(8),
+    localStreams: toI64(8),
+    maxDatagramFrameSize: toI64(1200),
+    maxIdleTimeout: toI64(30000),
+    activeConnectionIdLimit: toI64(4),
+    statelessResetKey: randomBytes(QUIC_CONN_STATIC_KEY_SIZE),
+    retryTokenKey: randomBytes(QUIC_CONN_STATIC_KEY_SIZE),
+    workerIndex: toI32(-1),
+    workerCount: toI32(0),
+    congestion: QUIC_RECOVERY_DEFAULT,
+    retry: false,
+    retryTokenLifetime: toI64(10000),
+  }
+}
+
+/** Every event waiting on one connection. */
+const serve = (server: Http3Server, wt: WebTransport, slot: i32): void => {
+  let event: i32 = wt.next()
+  while (event !== H3_NEED_MORE && event !== H3_ERROR) {
+    if (event === WT_SESSION) {
+      if (httpFieldIs(server.connection(slot).fields.path, "/echo")) {
+        wt.accept(wt.sessionId)
+      } else {
+        wt.refuse(wt.sessionId, 404)
+      }
+    } else if (event === WT_DATAGRAM) {
+      const at: i32 = wt.dataStart
+      if (wt.dataLength === 2 && toI32(wt.data[at]) === 255 && toI32(wt.data[at + 1]) === 255) {
+        wt.close(wt.sessionId, toI64(4321), wt.data, 0, 0)
+      } else {
+        wt.sendDatagram(wt.sessionId, wt.data, at, wt.dataLength)
+      }
+    } else if (event === WT_CLOSED && wt.closedByPeer) {
+      console.log(`closed ${wt.errorCode}`)
+    }
+    event = wt.next()
+  }
+}
+
+export const main = (): i32 => {
+  const key: Secret<u8[]> = mintKey()
+  const certificate: u8[] = mintCertificate(key)
+  const udp: i32 = udpBind("127.0.0.1", 0, toI32(0))
+  if (udp < 0 || toI32(certificate.length) === 0) {
+    console.error("the server could not start")
+    wipe(key)
+    return 1
+  }
+  const h3Config = new Http3Config()
+  h3Config.webtransportSessions = 1
+  const server = new Http3Server(quicConfig(certificate), h3Config, udp, SLOTS, randomBytes(QUIC_LISTENER_ENTROPY_SIZE))
+  // One for each slot, made when the slot is first served.
+  const sessions: WebTransport[] = []
+  const loop: i32 = pollCreate()
+  const ready: i32[] = new Array<i32>(8)
+  pollAdd(loop, udp, 1, TOKEN_UDP)
+  pollAdd(loop, signalFd(), 1, TOKEN_SIGNAL)
+  console.log(`${netLocalPort(udp)} ${hex(x509CertificateHash(certificate))}`)
+
+  let running = true
+  while (running) {
+    const n: i32 = pollWait(loop, ready, server.timeout(monotonicNanos() / toI64(1000000)))
+    for (let i: i32 = 0; i < n; i++) {
+      if (ready[2 * i] === TOKEN_SIGNAL) {
+        running = false
+      }
+    }
+    const nanos: i64 = monotonicNanos()
+    const now: i64 = nanos / toI64(1000000)
+    server.clock(nanos / toI64(1000))
+    server.receive(now, key)
+    server.tick(now)
+    let slot: i32 = server.ready()
+    while (slot >= 0) {
+      while (toI32(sessions.length) <= slot) {
+        sessions.push(new WebTransport(new WebTransportConfig(), server.connection(toI32(sessions.length))))
+      }
+      serve(server, sessions[slot], slot)
+      slot = server.ready()
+    }
+    server.flush(now)
+  }
+  wipe(key)
+  return 0
+}

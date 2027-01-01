@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "title": "ProtoName",
+  "required": ["__proto__"],
+  "properties": {
+    "__proto__": { "type": "string", "minLength": 2, "default": "ab" }
+  }
+}

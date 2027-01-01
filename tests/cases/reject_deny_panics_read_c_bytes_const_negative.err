@@ -1,0 +1,2 @@
+error: `array-length` may panic here
+`M` is a negative constant, and `readCBytes` panics on a negative length: give it a value of 0 or more

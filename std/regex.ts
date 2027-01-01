@@ -53,8 +53,8 @@
  *
  *  A pattern with a literal no match can avoid, such as `\w+@example`, is
  *  searched for by that literal and the match grown both ways from it. Every
- *  engine follows every alternative at once, so a match costs O(pattern × input)
- *  at worst and `(a+)+$` against a thousand `a`s and a `b` is as quick as `a+$`.
+ *  engine follows every alternative at once, so a match costs O(instructions × input)
+ *  at worst (times the groups, to fill them), and `(a+)+$` is as quick as `a+$`.
  *
  *  Finding every match (`findAll`, `count`, `replaceAll`, `split`) is one search
  *  per match, so it is quadratic when a preferred branch reads far ahead before
@@ -100,6 +100,8 @@
  *  never needs more memory. Because the scratch memory lives in the `Regex`, one
  *  `Regex` is used by one thread at a time.
  */
+
+import { hexCodeValue } from "nish/atoms/hex"
 
 // Derived from the Unicode Character Database 16.0.0 (https://www.unicode.org/Public/16.0.0/ucd/), the files scripts/gen-regex-unicode.mjs names. Copyright © 1991-2026 Unicode, Inc. Used under the Unicode License v3, whose text follows.
 //
@@ -389,20 +391,6 @@ const isRegexAscii = (s: string): boolean => {
     i += 1
   }
   return true
-}
-
-/** The value of hex digit `c`, or -1. */
-const regexHexValue = (c: i32): i32 => {
-  if (c >= 48 && c <= 57) {
-    return c - 48
-  }
-  if (c >= 97 && c <= 102) {
-    return c - 87
-  }
-  if (c >= 65 && c <= 70) {
-    return c - 55
-  }
-  return -1
 }
 
 /**
@@ -1231,7 +1219,7 @@ class RegexParser {
     let v: u32 = 0
     let i: i32 = 0
     while (i < n) {
-      const h: i32 = regexHexValue(this.byteAt(this.ahead(i)))
+      const h: i32 = hexCodeValue(this.byteAt(this.ahead(i)))
       if (h < 0) {
         return -1
       }
@@ -1250,7 +1238,7 @@ class RegexParser {
       // point, so it stays below 2^25.
       let v: u32 = 0
       while (i < this.len) {
-        const h: i32 = regexHexValue(this.byteAt(i))
+        const h: i32 = hexCodeValue(this.byteAt(i))
         if (h < 0) {
           break
         }
@@ -2639,21 +2627,19 @@ export class Regex {
   private dMaskR: i32[]
   /** Each start state's offset + 1, by mode and context, or 0. */
   private dStartOff: i32[]
-  /** The unanchored start state after the prefix (see `dPrefFast`): its offset + 1, or 0 until it is computed. */
-  private dPrefOff: i32
   /** Bytes the inner search read in vain past its literal, and bytes it moved past: see `dfaInner`. */
   private innerWaste: f64
   private innerGain: f64
+  /** The unanchored start state after the prefix (see `dPrefFast`): its offset + 1, or 0 until it is computed. */
+  private dPrefOff: i32
 
   /** Capture groups, the whole match included. */
   groups: i32
+  /** Instructions the VM's closures have visited, modulo 2^32. It is public so that tests can read it. */
+  visits: u32 = 0
   /** Slots a thread carries: two per group, then one mark per repeat that can iterate empty. */
   private width: i32
-  /**
-   * How deep the marked iterations nest, up to `REGEX_MAX_LEVELS`, so a
-   * closure tells `1 << levels` sets of them apart; `checkDepth` is the
-   * nesting where the compiler is.
-   */
+  /** How deep the marked iterations nest, so a closure tells `1 << levels` sets apart; `checkDepth` is the compiler's. */
   private levels: i32
   private checkDepth: i32
   private cCount: i32
@@ -3736,10 +3722,9 @@ export class Regex {
    * is as it was when this returns. Answers the list's new length.
    *
    * An instruction that consumes nothing is visited once for each set of
-   * levels whose marks this closure has made, not once in all: a thread
-   * that comes round a loop, past a check and through a new mark, is not the
-   * thread that was here before it, since the check it meets next fails for
-   * it alone. `(?:a*?)*` on "aa" goes on to the second `a` that way.
+   * levels whose marks this closure has made, not once in all: a thread that
+   * comes round a loop through a new mark is not the one here before it, since
+   * its next check fails for it alone. `(?:a*?)*` on "aa" reaches the second `a`.
    */
   private addThread(dense: i32[], slots: i32[], count0: i32, pc0: i32, text: string, p: i32, ns: i32): i32 {
     let count: i32 = count0
@@ -3753,6 +3738,7 @@ export class Regex {
     const caps: i32[] = this.caps
     const stk: i32[] = this.stk
     const gen: i32 = this.gen
+    let visits: u32 = 0
     // `emit` stops the program at `REGEX_MAX_INSTRUCTIONS` and the marked
     // levels at `REGEX_MAX_LEVELS`, so this never turns a thread away.
     if (nOp > 100000 || states < 1 || states > 8) {
@@ -3798,6 +3784,7 @@ export class Regex {
           break
         }
         visit[at] = gen
+        visits += 1
         if (o === OP_JMP) {
           pc = ia[pc]
           continue
@@ -3876,6 +3863,7 @@ export class Regex {
         break
       }
     }
+    this.visits += visits
     return count
   }
 
@@ -5412,7 +5400,7 @@ export class Regex {
         return true
       }
       if (e >= 0) {
-        return this.vm(text, this.dBegin, want, true)
+        return this.vm(text, this.dBegin, want, stopAt(text, from, e))
       }
     } else if (this.dOk) {
       if (want === REGEX_WANT_NONE) {
@@ -5432,12 +5420,12 @@ export class Regex {
             return true
           }
           if (s >= 0) {
-            return this.vm(text, s, want, true)
+            return this.vm(text, s, want, stopAt(text, from, e))
           }
         }
       }
     }
-    return this.vm(text, from, want, false)
+    return this.vm(text, from, want, REGEX_NONE)
   }
 
   /**
@@ -5455,11 +5443,11 @@ export class Regex {
   /**
    * The VM: whether the pattern matches `text` at or after byte `from`, and
    * the leftmost-first match's first `want` slots in `mslots`. `want` is 0 to
-   * learn only whether there is a match, 2 for its bounds, or every group's.
-   * Any slots at all bring the marks along, because which match comes first
-   * depends on them. `pinned` tries only a match that starts at `from`.
+   * learn only whether there is a match, 2 for its bounds, or every group's;
+   * any slots bring the marks along, which decide the match that comes first.
+   * With `end` not negative, only one that starts at `from`, read no further than `end`.
    */
-  private vm(text: string, from: i32, want: i32, pinned: boolean): boolean {
+  private vm(text: string, from: i32, want: i32, end: i32): boolean {
     const ns: i32 = want > 0 && this.width > this.groupSlots() ? this.width : want
     const len: i32 = toI32(text.length)
     // `run` turns away a longer text, so a step past a character stays in
@@ -5467,7 +5455,7 @@ export class Regex {
     if (len > 2146435071) {
       return false
     }
-    const anchored: boolean = this.anchored || pinned
+    const anchored: boolean = this.anchored || end >= 0
     const hasPrefix: boolean = this.prefix !== ""
     const hasScan: boolean = this.scanSel
     const firstSet: u8[] = this.firstSet
@@ -5604,7 +5592,7 @@ export class Regex {
       this.cSlots = this.nSlots
       this.nSlots = t
       this.cCount = this.nCount
-      if (p >= len) {
+      if (p >= len || p === end) {
         break
       }
       // `p` is inside the text and `w` the width of its character.
@@ -6092,4 +6080,15 @@ export const regexEscape = (text: string): string => {
   }
   parts.push(regexSpan(text, lit, n))
   return parts.join("")
+}
+
+/**
+ * Where `vm` may stop for a search from byte `from` whose match the DFA ends
+ * at `e`: there, or at the text's end when `from` is inside a character. An
+ * assertion then reads the character's first bytes in the VM and not in the
+ * DFA, so the two can end the match apart, and the VM's answer is the one kept.
+ */
+const stopAt = (text: string, from: i32, e: i32): i32 => {
+  const b: i32 = regexByteAt(text, from)
+  return b >= 0x80 && b < 0xc0 ? toI32(text.length) : e
 }

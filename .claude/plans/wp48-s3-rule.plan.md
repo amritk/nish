@@ -5,7 +5,7 @@ stages:
   - id: s1-rule-on
     title: "feat(codegen): the compiler picks compact classes, with implements Wide and --compact off"
     goal: A native --link build narrows every class the tightened §3.1 rule picks with no source marker; a holder-only 8-byte saving no longer qualifies unless the measurements show it pays; `implements Wide` and `--compact off` refuse; the corpus and bench/goose show no program slower beyond its noise band and every picked class smaller; WP48 stage 3 is ticked.
-    verification: npm run check && npm run lint && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/run.js explain_layout && node tests/run.js cli && node tests/run.js compact && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/nish-cmp.js
+    verification: npm run check && npm run lint && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/run.js explain_layout && node tests/run.js cli && node tests/run.js compact && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/run.js selfhost && node tests/nish-cmp.js
     todos:
       - id: wire-flag
         content: Wire the rule's verdict into layout behind `--compact on|off` (default on) so both builds of one compiler can be compared — see S1, "Order of work"
@@ -32,7 +32,7 @@ stages:
         content: Build the nish-cmp corpus and bench/goose with --compact off vs on; no program slower beyond its noise band, every picked class smaller; figures in a Measured trailer — see S1, "Gate"
         status: completed
       - id: declared-goldens
-        content: Narrow DECLARED entries in tests/nish-cmp.js for every moved program, goldens regenerated, wasi and performance runs read — see S1, "Generated and pinned"
+        content: Narrow DECLARED entries in a file of its own under tests/nish-cmp/ for every moved program, goldens regenerated, wasi and performance runs read — see S1, "Generated and pinned"
         status: completed
       - id: docs-tick
         content: docs/LANGUAGE.md, the guide's compact-classes and memory pages, §3.1 of the design note with the tightened test 3 and its figures, roadmap stage 3 ticked — see S1, "Docs"
@@ -187,13 +187,13 @@ tighten the rule further or stop and report, never widen the band.
 ### Generated and pinned
 
 - **DECLARED entries.** Every nish-cmp program whose IR moves gets a
-  narrow `DECLARED` entry in `tests/nish-cmp.js` (program and file). Put
+  narrow `DECLARED` entry in a file of its own under `tests/nish-cmp/` (program and file). Put
   its `changelog:` text in the PR body under "Squash subject must
   contain", so the squash subject can carry each string verbatim.
 - **Goldens.** Regenerate them: `node tests/self/goldens.js --update`, and
   `node tests/differential/goldens.js --update` for any new positive case.
 - **Test runs.** Run `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`)
-  and `node tests/run.js performance`, and read the skip line. A new
+  and `node tests/run.js selfhost`, and read the skip line. A new
   NL9007 in `src/` fails the ratchet.
 
 ### Docs

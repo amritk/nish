@@ -1,0 +1,1 @@
+schema: refused/bounds-exclusive.json: #/properties/a/minimum: `minimum` leaves no value under `exclusiveMaximum`, so no value is valid

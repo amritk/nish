@@ -130,7 +130,7 @@ system and work from S2 unchanged; they are not listed again.
 | `isTerminal`, `terminalSize`, `setRawMode`, `setTerminalRestore`, `readStdin`, `waitStdin` | S3 | §2 `runtime-term.c`, built in `runtime-os.c` |
 | `isExecutableSync` | S3, different semantics | true for a regular file whose extension is in `PATHEXT` (`.exe`, `.bat`, ...), since Windows has no execute bit |
 | `tcpListen`, `tcpListenFlags`, `tcpAccept`, `tcpConnect`, `connectResult`, `netRead`, `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netAddress`, `netLocalPort`, `netMss`, `netSetOption`, `udpBind`, `udpSendTo`, `udpRecvFrom` | S4 | Winsock 2 |
-| `udpSendBatch`, `udpRecvBatch` | S4, different cost | a loop of `sendto`/`recvfrom`: the same results, without Linux's `sendmmsg` and GSO batching |
+| `udpSendBatch`, `udpRecvBatch` | S4, different cost | a loop of `sendto`/`recvfrom`: the same results, without Linux's `sendmmsg` and GSO batching. A batch that asks for a segment size or an ECN mark is refused before anything is sent |
 | `pollCreate`, `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`, `pollWaitBatchUs` | S4 | a runtime-owned interest set waited on with `WSAPoll`; `pollWaitBatchUs` rounds its timeout up to whole milliseconds (§4.8) |
 | `unixListen`, `unixConnect`, `unixAccept` | S4 | `AF_UNIX` stream sockets (Windows 10 1803 and later). Windows has no abstract namespace, so an `@name` path answers `EOPNOTSUPP` (95) |
 | `unixSocketPair` | S4, different semantics | kind 1 (`NET_UNIX_STREAM`) is built from what Windows has: a listener on a fresh `AF_UNIX` path under `GetTempPathW`, named from `BCryptGenRandom`, a `connect`, an `accept`, then the listener closed and the path deleted. Both ends are made non-blocking with `ioctlsocket(FIONBIO)` and not inheritable (`WSA_FLAG_NO_HANDLE_INHERIT` on `WSASocketW`), as `nish.d.ts` promises. Before the pair is handed back, `SIO_AF_UNIX_GETPEERPID` on the accepted socket must name this process; any other peer closes both ends and the call fails, so a process that raced to the random path gets nothing. Both ends are the connected pair `socketpair` gives, and the pair is all `std/net/serve.ts`'s `serveOn` and `std/net/postgres-async.ts` use it for (a wake descriptor). Where Winsock has no `AF_UNIX` (`WSAEAFNOSUPPORT`: Windows before 1803, and Wine 9), the pair is made the same way over a `127.0.0.1` listener with `SO_EXCLUSIVEADDRUSE`, and the accepted peer's address and port must be the connecting end's own (RT-W8 in `docs/security/runtime.md`). Kind 2 (`NET_UNIX_SEQPACKET`) answers `EOPNOTSUPP` (95), as on Darwin. S4's check makes a pair and passes a byte each way. |
@@ -572,6 +572,13 @@ recorded here so the note states what the code does.
   job runs `run-manifest.mjs` from the artifact's root, where those paths
   resolve as they do from the repository's. A check in `tests/run.js` fails
   if the job gains a checkout step.
+- **The native job unpacks its artifact with Windows' `tar`.** The artifact has
+  over 12,000 entries. `actions/download-artifact` opens a file for each
+  without waiting for earlier ones to close, and Node on Windows can hold
+  8,192 open, so the job failed whenever the download outran the disk, saying
+  only "failed after 5 retries" (#4389). The action still downloads the
+  archive and checks its digest; `tar` writes one file at a time and names the
+  entry it stops on. A check in `tests/run.js` holds both halves.
 - **`std/` reaches Windows through seven `tests/link` programs.** Besides the
   `tests/cases` programs and the spawn harness, the section links
   `std_json_conformance`, `std_json_equal`, `std_json_format`,

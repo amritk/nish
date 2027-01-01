@@ -12,3 +12,16 @@ export declare function endsWith(s: string, sub: string): boolean;
 export declare function fromCharCode(code: number | bigint): string;
 export declare function fromBytes(bytes: readonly u8[], start: number | bigint, end: number | bigint): string;
 export declare function utf8FromBytes(bytes: readonly u8[], start: number | bigint, end: number | bigint): string;
+
+/** `nish:string`'s builder, documented in `runtime/nish.d.ts`. */
+export declare class Builder {
+  private constructor();
+  readonly length: i32;
+  reserve(bytes: i32): void;
+  append(text: string): void;
+  appendBytes(bytes: readonly u8[], start: i32, end: i32): void;
+  appendBuilder(other: Builder): void;
+  toString(): string;
+  clear(): void;
+}
+export declare function builder(): Builder;

@@ -1,0 +1,5 @@
+0 4 3 -1 4 2
+array length out of range
+counted(-1) exit 1
+array length out of range
+counted(INT32_MIN) exit 1

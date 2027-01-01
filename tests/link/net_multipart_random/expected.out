@@ -1,0 +1,14 @@
+PASS  every boundary is 32 characters
+PASS  every character is a letter, a digit, - or _
+PASS  64 draws are 64 boundaries
+PASS  they use all 64 characters
+PASS  the Content-Type names the drawn boundary, unquoted
+PASS  a form with no collision keeps its boundary
+PASS  and is read back
+PASS  finish refuses a part holding the boundary
+PASS  multipartFinish draws another
+PASS  and the body holds both parts on it
+PASS  and the Content-Type names it
+PASS  multipartFinish passes on an invalid boundary
+PASS  and does not replace it
+net_multipart_random: 13 passed, 0 failed, 0 skipped
