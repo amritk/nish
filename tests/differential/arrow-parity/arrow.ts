@@ -16,6 +16,10 @@ const firstByte = (s: string): i32 => {
   return s.charCodeAt(0);
 };
 
+const later = async (n: i32): Promise<i32> => {
+  return n + 1;
+};
+
 export const main = (): number => {
   const raw = getenv("NISH_ARROW_PARITY");
   if (raw === null) {

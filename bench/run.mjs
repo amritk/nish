@@ -1311,6 +1311,10 @@ const STD_COUNTED = [
     what: "a 3D frame's arithmetic: an eased camera, 64 turned things placed and culled, and a click's ray against those in view",
   },
   {
+    name: "std-gfx-skin",
+    what: "nish/gfx/skin's frame of a crowd: 18 characters of 17 joints mixed from two poses, posed, and each one's hand found",
+  },
+  {
     name: "std-gfx-noise",
     what: "nish/gfx/noise at each place of a stretch of ground: its height in five octaves, a gust of wind and the stones on it",
   },

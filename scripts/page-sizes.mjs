@@ -52,7 +52,7 @@ const CEILINGS = {
   "page-gfx-sprite.mjs": 2404, // measured 2,334
   "page-gfx-stream.mjs": 1101, // measured 1,069
   "page-gfx-text.mjs": 4210, // measured 4,088
-  "page-gfx.mjs": 28043, // measured 27,227
+  "page-gfx.mjs": 28320, // measured 27,496
   "page-gpu.mjs": 6072, // measured 5,896
   "page-parts.mjs": 751, // measured 749
   "page-save.mjs": 1160, // measured 1,127
