@@ -1184,8 +1184,7 @@ export const serveRoute = (router: Router, p: Http1Parser, r: HttpRequest): void
   )
   if (route === ROUTER_METHOD_NOT_ALLOWED && r.methodIs("HEAD")) {
     const get: i32 = router.methodIndex("GET")
-    const starts: i32[] = router.methodStart
-    const ends: i32[] = router.methodEnd
+    const { methodStart: starts, methodEnd: ends } = router
     if (get >= 0 && get < toI32(starts.length) && get < toI32(ends.length)) {
       const viaGet: i32 = router.match(
         router.methodBytes,

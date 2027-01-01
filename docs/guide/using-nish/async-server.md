@@ -351,13 +351,17 @@ module-level constant. Build the file as [an addon with an exported `async`
 function](interop.md#exporting-an-async-function):
 
 ```console
-$ nish answer.ts --allow-panics --threads -o answer.ll --emit-napi-async answer-napi.c
-$ $NISH/scripts/build.sh answer.ll $NISH/runtime/runtime.c answer-napi.c -o answer.node --profile napi --threads
+$ nish answer.ts --allow-panics --threads -o build/ --emit-napi-async answer-napi.c
+$ $NISH/scripts/build.sh build/*.ll $NISH/runtime/runtime.c answer-napi.c \
+    -o answer.node --profile napi --threads
 ```
 
 Then call it from Node with a whole request, head and body together:
 
 ```js
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
 const { answerAsync } = require("./answer.node");
 
 const request = "GET /hello/ada HTTP/1.1\r\nHost: example.com\r\n\r\n";

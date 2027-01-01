@@ -405,7 +405,7 @@ stem-prefix std/net/quic-recovery.ts 8
 stem-prefix std/net/quic-stream.ts 17
 stem-prefix std/net/quic.ts 19
 stem-prefix std/net/router.ts 12
-stem-prefix std/net/serve.ts 24
+stem-prefix std/net/serve.ts 19
 stem-prefix std/net/static.ts 19
 stem-prefix std/net/tls-tcp.ts 2
 stem-prefix std/net/tls.ts 22

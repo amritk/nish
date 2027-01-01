@@ -3907,6 +3907,21 @@
                           ]
                         }
                       },
+                      "/dispatch": {
+                        "type": "page",
+                        "title": "dispatch",
+                        "filepath": "docs/reference/net/dispatch.md",
+                        "head": {
+                          "title": "dispatch · Nish",
+                          "meta": [{ "property": "og:title", "content": "dispatch" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/dispatch"
+                            }
+                          ]
+                        }
+                      },
                       "/dns": {
                         "type": "page",
                         "title": "dns",
