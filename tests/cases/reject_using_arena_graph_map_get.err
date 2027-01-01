@@ -1,0 +1,2 @@
+`s` may be allocated inside the `using arena()` block
+and is stored into a field of `kept`

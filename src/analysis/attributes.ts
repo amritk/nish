@@ -1351,7 +1351,15 @@ export class FunctionFacts {
    */
   ringListen: boolean
 
+  /** The unit whose tables the body was analysed in, for a walk that follows a call into it. */
+  unit: AnalysisUnit | null
+
+  /** Whether the body is not all that a call runs, so no walk of it is the whole answer (`needsStance`). */
+  hasStance: boolean
+
   constructor(paramNames: string[], nodeCount: i32) {
+    this.unit = null
+    this.hasStance = false
     this.hasLoops = false
     this.readsMemory = false
     this.loopsBounded = true
@@ -5956,6 +5964,8 @@ const collectFacts = (
   if ((!facts.stanceStated || forgotten) && needsStance(unit.program, sig)) {
     assumeUnknownStance(facts)
   }
+  facts.unit = unit
+  facts.hasStance = needsStance(unit.program, sig)
   return facts
 }
 

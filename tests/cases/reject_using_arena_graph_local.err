@@ -1,0 +1,2 @@
+`s.lines` may be allocated inside the `using arena()` block
+and is assigned to `kept`, which is declared outside the block

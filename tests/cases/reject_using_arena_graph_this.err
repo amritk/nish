@@ -1,0 +1,2 @@
+`` new Link(kept, `new ${n}`) `` may be allocated inside the `using arena()` block
+handed to a callee that keeps it

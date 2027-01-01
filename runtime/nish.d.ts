@@ -6642,13 +6642,17 @@ declare const Arena: {
  * the binding is NL2417. A number, a `boolean` or an `enum` leaves the block
  * freely, as does a value older than it.
  *
- * These routes are refused for anything else allocated inside:
+ * An object, array or `Map` allocated inside is the block's own, and so is
+ * whatever is stored into one, by the block or by a constructor or method it
+ * calls. These routes are refused for anything else allocated inside:
  * - assigning it to a local declared outside the block (NL2418),
- * - storing it into a field (NL2419) or an element (NL2420),
- * - storing it any other way (NL2421),
- * - a `push` onto an array the block does not bind to a fresh array (NL2422),
+ * - storing it into a field (NL2419) or an element (NL2420) of something that
+ *   is not the block's own,
+ * - storing it there any other way (NL2421),
+ * - a `push` onto an array that is not the block's own (NL2422),
  * - a `return` or `orReturn()` (NL2423),
- * - a call to a function that stores an allocation (NL2424)
+ * - a call to a function that may store an allocation into memory that is not
+ *   the block's own, or that the compiler cannot follow (NL2424)
  * - and a `spawn` on a scope declared outside the block (NL2427), on a scope
  *   the same `using` declares ahead of `arena()` (`using s = scope(), a =
  *   arena()`, NL2427, since `s` joins after the release) or on one ahead of the

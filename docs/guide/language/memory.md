@@ -372,9 +372,42 @@ for (const row of rows) {
 console.log(longest);
 ```
 
-What has to outlive the block is allocated before the block opens. The check
-is cautious, so it also refuses some blocks that would in fact be safe, such
-as one that builds a `Map`; when it does, move that work out of the block.
+What has to outlive the block is allocated before the block opens.
+
+An object the block makes belongs to the block, with everything stored into
+it. A constructor can fill a field with a new array, a method can push onto it,
+and a `Map` can take strings built in the block:
+
+<!-- nish:ok -->
+```ts
+class Report {
+  lines: string[] = [];
+  counts: Map<string, i32> = new Map<string, i32>();
+
+  add(name: string, count: i32): void {
+    this.lines.push(`${name}: ${count}`);
+    this.counts.set(`${name}!`, count);
+  }
+}
+
+export const main = (): i32 => {
+  let longest = 0;
+  for (const name of ["a", "bb", "ccc"]) {
+    using a = arena();
+    const report = new Report();
+    report.add(name, toI32(name.length));
+    longest = Math.max(longest, report.lines.join("\n").length);
+  }
+  console.log(`${longest}`);
+  return 0;
+};
+```
+
+The check is cautious, so it also refuses some blocks that would in fact be
+safe. Two examples are a block that stores what it made in an object and also
+calls a closure, and a store into an object of the block's that also holds an
+older object. When it refuses one, move that work out of the block.
+
 A `parallelMap`, `parallelFrom` or `parallelMapInto` from `nish/threads` may
 run inside the block when its body answers numbers or strings, and its result
 is released with the block, so a string it answers may not leave the block

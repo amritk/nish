@@ -1,0 +1,2 @@
+`kept.push(s)` grows `kept` inside the `using arena()` block
+the array is older than the block

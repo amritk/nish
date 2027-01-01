@@ -1,0 +1,2 @@
+`` r.open(`a ${n}`) `` may be allocated inside the `using arena()` block
+and is stored into an element of `kept`
