@@ -110,7 +110,7 @@ const withAllowPanics = (compiler, args) => {
 const OPT_OUT = /--allow-panics|\b(?:ALLOW_PANICS|withAllowPanics|nish_allow_panics)\b/g
 
 /** A line that is a comment in the languages `examples/` is written in, but for the one smoke reads. */
-const COMMENT = /^\s*(?:\/\/|\/?\*(?!.*\*\/\s*\S)|#|<!--)(?!\s*smoke:)/
+const COMMENT = /^\s*(?:\/\/|\/?\*(?!\/\s*\S)(?!.*\*\/\s*\S)|#|<!--)(?!\s*smoke:)/
 
 /** The header an example opts out under: a comment or Markdown line that opens with the words. */
 const HEADER = /^[\s/*#<!>_-]*opt(?:s|ed)?[- ]out\b/i

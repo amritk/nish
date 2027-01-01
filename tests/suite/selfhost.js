@@ -1972,6 +1972,7 @@ export const diagnosticsSections = async () => {
         ["x/build.mjs", `run(nish, ["main.ts", "${ALLOW_PANICS}", "--link", out])`],
         ["x/build.mjs", `run(nish, ["main.ts", \`${ALLOW_PANICS}\`, "--link", out])`],
         ["x/build.mjs", `/* note */ run(nish, ["main.ts", \`${ALLOW_PANICS}\`])`],
+        ["x/build.mjs", `*/ run(nish, ["main.ts", \`${ALLOW_PANICS}\`])`],
         ["x/build.mjs", "run(nish, withAllowPanics(nish, args))"],
         ["x/package.json", `"build": "nish main.ts ${ALLOW_PANICS} --link app"`],
         ["x/README.md", `nish examples/x/main.ts ${ALLOW_PANICS} --link x`],
