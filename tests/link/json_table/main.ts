@@ -1,7 +1,7 @@
-// `jsonDecodeTable` beside `jsonDecode`, over every kind of field typed JSON
-// has: the words of each small table, what a reader makes of them, and the
-// object `jsonDecode` fills from the same JSON. `random.ts` holds the two
-// together over generated documents.
+// `jsonDecodeTable` beside `jsonDecode`: the words of each small table, what a
+// reader makes of them, and the object `jsonDecode` fills from the same JSON.
+// `random.ts` holds the two together over generated documents, and `more.ts`
+// does it for the kinds of field and the options the classes here leave out.
 import { JsonLimits } from "nish/json-tokenizer";
 import {
   JSON_DECODE_TABLE_LIMIT,
@@ -15,6 +15,8 @@ import {
 } from "nish/json-typed";
 import { bounds } from "./bounds";
 import { Flat, flat } from "./flat";
+import { more } from "./more";
+import { named } from "./named";
 import { docObject, softObject } from "./objects";
 import { random } from "./random";
 import { Doc, Soft } from "./shapes";
@@ -63,8 +65,8 @@ const soft = (name: string, text: string, words: boolean): void => {
   const json = bytes(text);
   const c = new JsonCoerceDecoder(json, 0, toI32(json.length), new JsonLimits());
   const object = new Soft();
-  jsonDecodeCoerce(c, object);
-  const expected = `${softObject(object)}\n  stopped ${c.stopped}, ${c.repairCount} repairs, at ${c.errorAt}`;
+  const code = jsonDecodeCoerce(c, object);
+  const expected = `${code} ${softObject(object)}\n  stopped ${c.stopped}, ${c.repairCount} repairs, at ${c.errorAt}`;
   c.reset(json, 0, toI32(json.length));
   const out = new JsonTable<Soft>();
   const answer = jsonDecodeTableCoerce(c, out);
@@ -73,14 +75,14 @@ const soft = (name: string, text: string, words: boolean): void => {
   if (words) {
     console.log(`  ${dump(v)}`);
   }
-  const table = `${softTable(v)}\n  stopped ${v.word(AT_STOPPED)}, ${v.word(AT_REPAIRS)} repairs, at ${v.word(AT_ERROR)}`;
-  console.log(`  ${table}`);
+  const fields = `${softTable(v)}\n  stopped ${v.word(AT_STOPPED)}, ${v.word(AT_REPAIRS)} repairs, at ${v.word(AT_ERROR)}`;
+  console.log(`  ${fields}`);
   const log = v.word(AT_LOG);
   for (let i: i32 = 0; log !== 0 && i < v.word(log); i += 1) {
     const at = log + 1 + i * 4;
     console.log(`  repair at ${v.word(at)}: ${v.word(at + 1)} ${v.word(at + 2)} ${v.word(at + 3)}`);
   }
-  if (table !== expected) {
+  if (`${answer} ${fields}` !== expected) {
     console.log(`  DIFFERS: ${expected}`);
   }
 };
@@ -180,5 +182,6 @@ export const main = (): i32 => {
   limited(64);
   lowered(64);
   bounds();
-  return random();
+  named();
+  return more() ? random() : 1;
 };

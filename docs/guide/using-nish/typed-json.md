@@ -889,20 +889,27 @@ decode into objects with `jsonDecode` when this program uses the values.
 - **The input stays part of the table.** A string read from it is an offset into
   `table.source`, so keep those bytes, unchanged, for as long as the table. A
   string that is its field's default is not in them: its slot holds a number and
-  the length -1.
+  the length -1, or offset 0 and length 0 for the default `""` of a field that
+  is not `| null`.
 - **A `coerce` class** is decoded with `jsonDecodeTableCoerce(c, table)`, which
   repairs and logs what `jsonDecodeCoerce` does.
 - **Memory.** `table.maxWords` is the most words a table may take. Set it
   before you decode a body you do not trust: past it the answer is
-  `JSON_DECODE_TABLE_LIMIT`. The decoder can use as many words again while it
-  runs.
+  `JSON_DECODE_TABLE_LIMIT`. While it runs, the decoder can use as many words
+  again, and up to eight times as many more for a body that gives a map key
+  twice.
 - **A table can be decoded into again**, and reuses its words.
 
-The compiler refuses a table whose root is a tagged union, a `JsonRaw` or a
-`JsonNumber` (NL2919). Wrap the union in a class with one field. It also refuses
-one with an optional field whose default is `new C(...)` with arguments, or
-`new C()` where the constructor of `C` assigns a literal: give that field of `C`
-an initializer instead.
+The compiler refuses two kinds of table (NL2919):
+
+- **A root that has no row**: a tagged union, a `JsonRaw` or a `JsonNumber`.
+  Wrap the union in a class with one field.
+- **An optional field whose default needs a constructor to run**: `new C(...)`
+  with arguments, or `new C()` where a field of `C` starts as anything but a
+  literal, an enum member, `[]`, `new Map()` or a `new` with no arguments. A
+  constructor that assigns `7` is refused, and so is the initializer
+  `n: i32 = LIMIT` or `n: i32 = 3 + 4`. Write the value there as a literal,
+  `n: i32 = 7`.
 
 ## Limits
 

@@ -171,6 +171,13 @@ help: its low bits depend only on the seed's low bits. The page may hold the
 key, because the page supplied its random bits. `toObject` and `toJSON` never
 write it.
 
+**A table tells whoever receives it the key**, and every table of one process
+has the same one. A server that sends a table to the peer that wrote the
+document therefore lets that peer choose colliding map keys for the documents
+it sends next. Send such a peer the JSON, not the table. Where it must have the
+table, `maxMapKeys` on the decoder is what bounds the work: the keys of one
+document are at most that many, so the most a lookup passes over is too.
+
 ## Options
 
 | Option | In the table |
@@ -211,7 +218,9 @@ repair gives up on.
 
 `new C()` is a record of `C`'s own defaults. `new C(1)` is not in the table: what
 a constructor makes of an argument is known only by running it, so
-`jsonDecodeTable` refuses an `optional` field with such a default (NL2919).
+`jsonDecodeTable` refuses an `optional` field with such a default (NL2919). It
+refuses one of `new C()` too where a field of `C` starts as a computed value,
+such as `n: i32 = LIMIT`, or as a number its constructor assigns.
 
 The numbers follow the walk the [layout hash](#the-header) takes. Each field
 with such a text takes the next number, and equal texts in two fields take two.

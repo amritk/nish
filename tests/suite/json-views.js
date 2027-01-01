@@ -61,7 +61,7 @@ const MUTANTS = [
     to: "    return false\n",
   },
   {
-    name: "a default text that is not written",
+    name: "every word of -1 left out, a default text's length among them",
     from: "  set(at: i32, v: i32): void {\n",
     to: "  set(at: i32, v: i32): void {\n    if (v === -1 && at >= JSON_TABLE_HEADER) {\n      return\n    }\n",
   },

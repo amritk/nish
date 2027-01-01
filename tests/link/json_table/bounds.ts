@@ -113,8 +113,8 @@ const agreeSoft = (name: string, text: string, maxMapKeys: i32, maxWords: i32): 
   const n = toI32(json.length);
   const c = new JsonCoerceDecoder(json, 0, n, new JsonLimits());
   c.d.maxMapKeys = maxMapKeys;
-  jsonDecodeCoerce(c, new SoftKeys());
-  const object = `0, stopped ${c.stopped} at ${c.errorAt}, keyword ${c.d.failedKeyword}`;
+  const code = jsonDecodeCoerce(c, new SoftKeys());
+  const object = `${code}, stopped ${c.stopped} at ${c.errorAt}, keyword ${c.d.failedKeyword}`;
   const e = new JsonCoerceDecoder(json, 0, n, new JsonLimits());
   e.d.maxMapKeys = maxMapKeys;
   const out = new JsonTable<SoftKeys>();

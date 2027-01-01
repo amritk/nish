@@ -10,7 +10,7 @@ export const softTexts = (): string[] => ["text", "in", "0"];
 /** Where a `Doc`'s record holds the row of its `mi`. */
 export const MI_AT: i32 = 32;
 
-const inner = (v: View, row: i32): string => `{${v.word(row + 2)} ${v.quoted(row)}}`;
+export const inner = (v: View, row: i32): string => `{${v.word(row + 2)} ${v.quoted(row)}}`;
 
 const innerOrNull = (v: View, row: i32): string => (row === 0 ? "null" : inner(v, row));
 
@@ -50,7 +50,7 @@ const inners = (v: View, row: i32): string => {
 };
 
 /** The variants count in the order the compiler numbered their classes: `Open`, then `Close`. */
-const event = (v: View, row: i32): string => {
+export const event = (v: View, row: i32): string => {
   const record = v.word(row + 1);
   return v.word(row) === 0 ? `open ${v.quoted(record)}` : `close ${v.word(record)}`;
 };

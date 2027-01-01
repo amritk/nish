@@ -4,6 +4,7 @@
 import { JsonLimits, JsonTokenizer } from "nish/json-tokenizer";
 
 /** The header's words, as docs/json-views.md numbers them. */
+export const AT_HASH: i32 = 3;
 export const AT_ROOT: i32 = 8;
 export const AT_CODE: i32 = 9;
 export const AT_ERROR: i32 = 10;

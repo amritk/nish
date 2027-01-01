@@ -1,5 +1,5 @@
-// The classes this test decodes: `Doc` holds every kind of field typed JSON
-// has under a strict class, and `Soft` every kind a `coerce` class may have.
+// The classes this test decodes: `Doc` under a strict class and `Soft` under
+// `coerce`. `more-shapes.ts` has the kinds of field and the options neither has.
 import { JsonNumber, JsonRaw } from "nish/json-typed";
 
 export enum Tone {
