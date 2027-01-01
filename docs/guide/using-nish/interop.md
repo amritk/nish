@@ -393,8 +393,9 @@ can show it on a `<canvas>` with `nish/page/frame`. Like `nish/page`, it is
 plain JavaScript with no imports and no build step. It has two exports:
 
 **`createPresenter(canvas, options?)`** draws on the canvas through
-WebGPU. Its `present(pixels, width, height)` uploads the pixels and draws them scaled with nearest-neighbour
-sampling, letterboxed in black to keep their aspect. Pass the module's own
+WebGPU. Its `present(pixels, width, height)` uploads the pixels and draws them
+scaled with nearest-neighbour sampling, letterboxed in black to keep their
+aspect. Pass the module's own
 view: the presenter reads it in place and copies nothing first. It keeps
 its textures, buffers and descriptors from frame to frame, making them
 again only when the framebuffer's size changes.
@@ -461,8 +462,9 @@ error that has no `reason`.
 WebGPU can also be lost while the page runs, by a device lost or an error
 nothing captured. `onLost` is then called once with the error, and `present`
 draws nothing from there on: stop the loop, and call `createPresenter` again to
-go on. Without `onLost` the error goes to `reportError`. `presenter.destroy()`
-releases the device.
+go on. Without `onLost` the error goes to `reportError`.
+
+`presenter.destroy()` releases the device.
 `presenter.resize` throws a `RangeError` on a size that is not a finite
 number of at least 0, or a pixel ratio that is not above 0.
 
