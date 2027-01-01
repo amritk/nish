@@ -26,7 +26,6 @@ int scale_clamp(int value);
 int scale_clamp(int value) { return value > SCALE_MAX ? SCALE_MAX : value; }
 ```
 
-<!-- nish:ok -->
 ```ts main.ts
 import { SCALE_MAX, scale_clamp } from "c:scale"
 
@@ -75,8 +74,18 @@ required:
 [`nish.link`](interop.md#calling-c-from-nish-declare-function) has arrays,
 except that `pkgConfig` is one name here. C files of your own still go in
 `nish.link.sources`. A key the build does not know is refused (NL3075), and so
-is a value it cannot take (NL3076). A `c:` name no entry has is NL3078, and a
-header the build could not bind is NL3079, which says why.
+is a value it cannot take (NL3076). A header the build could not bind is
+NL3079, which says why.
+
+A `c:` name that no entry has is NL3078. This program is refused in a package
+whose `cImports` has no `gauge`:
+
+<!-- nish:err NL3078 -->
+```ts
+import { level } from "c:gauge"
+
+export const main = (): i32 => level()
+```
 
 When the module needs a C file beside it, for a `static inline` function or a
 macro, the build writes, compiles and links that file as well.
@@ -155,7 +164,6 @@ unsigned tally_sum(const unsigned char *data, size_t n) {
 **To copy**, ask the library for memory and fill it with `writeCBytes` from
 `nish:unsafe`. `readCBytes` copies the other way:
 
-<!-- nish:ok -->
 ```ts copied.ts
 import { tally_alloc, tally_free, tally_sum } from "c:tally"
 import { writeCBytes } from "nish:unsafe"
@@ -185,7 +193,6 @@ unsigned near_sum(const unsigned char *data COUNT(len), size_t len);
 unsigned near_sum(const unsigned char *data, size_t len) { return tally_sum(data, len); }
 ```
 
-<!-- nish:ok -->
 ```ts main.ts
 import { near_sum } from "c:near"
 import { copied } from "./copied"
