@@ -110,7 +110,8 @@ const stringLengthRewrite = (walk: Walk, node: Node, operands: Operands): string
 
 /** A call this row rewrites: a byte-offset method of a string, a `String` static, or `Number` of a string. */
 const stringCallRewrite = (walk: Walk, node: Node, operands: Operands): string | null => {
-  const [callee, args] = node.children
+  const callee = node.children[0]
+  const args = node.children[1]
   if (walk.program.nodeCallees[node.id] !== null) {
     return null
   }
@@ -239,7 +240,8 @@ const literalComparison = (walk: Walk, node: Node, operands: Operands): string |
   if (node.text !== "===" && node.text !== "!==") {
     return null
   }
-  const [left, right] = node.children
+  const left = node.children[0]
+  const right = node.children[1]
   if (left.kind !== NodeKind.String || right.kind !== NodeKind.String) {
     return null
   }

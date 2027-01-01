@@ -964,7 +964,8 @@ const foldsToBool = (op: string): boolean =>
 
 const foldBinary = (ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32): ConstValue => {
   const op = expr.text
-  const [left, right] = expr.children
+  const left = expr.children[0]
+  const right = expr.children[1]
   // A comparison says nothing about its operands' width, so a bare literal on
   // one side takes it from the other: `KIND === 3` folds with `KIND: i64`.
   const hint = foldsToBool(op) ? -1 : expected
@@ -1044,7 +1045,8 @@ const isBitwise = (op: string): boolean =>
  * so an `i32`'s answer is its 32 bits read signed. None of them can fail.
  */
 const foldBits = (op: string, a: ConstValue, b: ConstValue): ConstValue => {
-  const { type, intValue: x } = a
+  const type = a.type
+  const x = a.intValue
   const y = b.intValue
   if (op === "&") {
     return intValue(type, x & y)
@@ -1283,7 +1285,8 @@ const foldFloat = (
   a: ConstValue,
   b: ConstValue
 ): ConstValue => {
-  const { type, floatValue: x } = a
+  const type = a.type
+  const x = a.floatValue
   const y = b.floatValue
   if (op === "+") {
     return floatOf(type, x + y)

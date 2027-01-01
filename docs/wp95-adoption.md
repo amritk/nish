@@ -1112,5 +1112,29 @@ all seven sites together added 16 bytes to the self-compile `.text`.
 | `index-loop` | `std/term.ts` | `KeyDecoder.merged` | 1 | moves the golden `tests/link/std_term/term.ll` (S3) |
 | `index-loop` | `std/term.ts` | `KeyState.apply` | 1 | +3 bytes of `docs/site/break/game.wasm` |
 | `index-loop` | `std/term.ts` | `termNamesKey` | 1 | moves the 5 lines `docs/security/term.md` cites (S3) |
+| `consecutive-loads` | `src/analysis/arena-report.ts` | `dropOf` | 1 | +336 bytes of self-compile peak heap, +336 allocated |
+| `consecutive-loads` | `src/analysis/arena-report.ts` | `dispatches` | 1 | +280 bytes of self-compile peak heap, +280 allocated |
+| `consecutive-loads` | `src/analysis/panics.ts` | `forwardHolder` | 1 | +328 bytes of self-compile peak heap, +296 allocated |
+| `consecutive-loads` | `src/analysis/panics.ts` | `refuseSite` | 1 | +312 bytes of self-compile peak heap, +131,320 allocated |
+| `consecutive-loads` | `src/break/break.ts` | `wallRender` | 2 | +65,552 bytes allocated by the self-compile, both sites together |
+| `consecutive-loads` | `src/break/menu.ts` | `actOnTap` | 1 | +224 bytes of self-compile peak heap, −65,328 allocated |
+| `consecutive-loads` | `src/checker/constants.ts` | `foldBinary` | 1 | +65,552 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/checker/constants.ts` | `foldBits` | 1 | +65,552 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/checker/constants.ts` | `foldFloat` | 1 | +65,552 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/emit-ts/strings.ts` | `stringCallRewrite` | 1 | +327,760 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/emit-ts/strings.ts` | `literalComparison` | 1 | +327,760 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/features/async/emit.ts` | `emitAsyncCall` | 1 | +320 bytes of self-compile peak heap, +65,840 allocated |
+| `consecutive-loads` | `src/features/async/emit.ts` | `emitSpawnedFrame` | 1 | +320 bytes of self-compile peak heap, +65,840 allocated |
+| `consecutive-loads` | `src/features/async/emit.ts` | `emitKernelWait` | 1 | +320 bytes of self-compile peak heap, +65,840 allocated |
+| `consecutive-loads` | `src/features/async/emit.ts` | `emitAwaitAll` | 1 | +328 bytes of self-compile peak heap, +65,864 allocated |
+| `consecutive-loads` | `src/features/async/emit.ts` | `transformAsync` | 1 | +320 bytes of self-compile peak heap, +65,840 allocated |
+| `consecutive-loads` | `src/features/collections/emit.ts` | `multiplyAddShift` | 1 | +208 bytes of self-compile peak heap, +112 allocated |
+| `consecutive-loads` | `src/features/collections/emit.ts` | `foldedMultiply` | 1 | +208 bytes of self-compile peak heap, +112 allocated |
+| `consecutive-loads` | `src/features/fnrefs/places.ts` | `RefPass.scanCall` | 1 | +280 bytes of self-compile peak heap, +280 allocated |
+| `consecutive-loads` | `src/features/fnrefs/places.ts` | `checkSyntheticBody` | 1 | +336 bytes of self-compile peak heap, +336 allocated |
+| `consecutive-loads` | `src/features/fnrefs/places.ts` | `shareSetInstances` | 1 | +336 bytes of self-compile peak heap, +336 allocated |
+| `consecutive-loads` | `src/features/simd/hints.ts` | `checkSearch` | 1 | +262,208 bytes allocated by the self-compile once the 28 rewritten sites are in |
+| `consecutive-loads` | `src/syntax/parser.ts` | `Parser.parseFunctionBlock` | 1 | +424 bytes of self-compile peak heap, +88 allocated |
+| `consecutive-loads` | `src/tools/schema/emit.ts` | `SchemaGen.annotated` | 1 | +448 bytes of self-compile peak heap, +352 allocated |
 
 <!-- kept-sites:end -->

@@ -140,7 +140,8 @@ const checkSearch = (ctx: CheckContext, loop: Node, test: Node, array: Local, co
   if (cond.kind !== NodeKind.Binary || cond.text !== "===") {
     return
   }
-  const [left, right] = cond.children
+  const left = cond.children[0]
+  const right = cond.children[1]
   let needle: Node | null = null
   let element = left
   if (isElementAt(ctx, left, array, counter)) {

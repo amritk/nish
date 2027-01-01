@@ -475,7 +475,8 @@ const loadIntKey = (emitter: Emitter): string[] => {
 const multiplyAddShift = (emitter: Emitter, x: string): string => {
   const fn = emitter.fn
   const key = loadIntKey(emitter)
-  const [a, b] = key
+  const a = key[0]
+  const b = key[1]
   const h = fn.emitValue(`add i64 ${fn.emitValue(`mul i64 ${x}, ${a}`)}, ${b}`)
   return fn.emitValue(`trunc i64 ${fn.emitValue(`lshr i64 ${h}, 32`)} to i32`)
 }
@@ -490,7 +491,8 @@ const multiplyAddShift = (emitter: Emitter, x: string): string => {
 const foldedMultiply = (emitter: Emitter, x: string): string => {
   const fn = emitter.fn
   const key = loadIntKey(emitter)
-  const [a, b] = key
+  const a = key[0]
+  const b = key[1]
   const wideX = fn.emitValue(`zext i64 ${fn.emitValue(`xor i64 ${x}, ${a}`)} to i128`)
   const wide = fn.emitValue(`mul i128 ${wideX}, ${fn.emitValue(`zext i64 ${b} to i128`)}`)
   const low = fn.emitValue(`trunc i128 ${wide} to i64`)

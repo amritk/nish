@@ -3853,7 +3853,9 @@ export class Parser {
    * leaves the function it is in by `return` alone.
    */
   parseFunctionBlock(): Node {
-    const { labels, labelLoops, outerLabels } = this
+    const labels = this.labels
+    const labelLoops = this.labelLoops
+    const outerLabels = this.outerLabels
     if (labels.length > 0) {
       // The labels around this function are hidden in it, not gone: naming one
       // reads as a jump out of the function, not as a label nothing declares.

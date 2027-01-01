@@ -725,7 +725,8 @@ const lineAt = (y: f64, top: f64, gap: f64, count: i32): i32 => {
 
 /** Act on the waiting tap at `tapX`, `tapY`, by the actions a key would take, so a tap does nothing a key cannot. */
 const actOnTap = (menu: BreakMenu): i32 => {
-  const { tapX: x, tapY: y } = menu
+  const x: f64 = menu.tapX
+  const y: f64 = menu.tapY
   if (menu.screen === SCREEN_HOWTO) {
     return actOnHowTo(menu, ACT_BACK)
   }

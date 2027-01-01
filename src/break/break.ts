@@ -29,7 +29,7 @@
 
 import { COLOR_DEFAULT, KeyState, Screen } from "nish/term"
 import { Frame, TermInput, TerminalOptions, runTerminal } from "nish/term-io"
-import { GRAPHICS_KITTY, GRAPHICS_SIXEL } from "nish/term-pixels"
+import { Framebuffer, GRAPHICS_KITTY, GRAPHICS_SIXEL } from "nish/term-pixels"
 import { RATE_FIRST } from "nish/term-rate"
 import { StepInput } from "../../std/input"
 import {
@@ -163,7 +163,8 @@ const wallCentre = (screen: Screen, y: i32, text: string): void => {
 /** One frame: the director's in the framebuffer, or the prompt on a small screen. */
 const wallRender = (run: WallRun, frame: Frame): void => {
   const d: BreakDirector = run.director
-  const { screen, framebuffer: fb } = frame
+  const screen: Screen = frame.screen
+  const fb: Framebuffer = frame.framebuffer
   screen.clear(COLOR_DEFAULT)
   run.drawn = true
   if (run.reopened) {
@@ -190,7 +191,8 @@ const wallRender = (run: WallRun, frame: Frame): void => {
   // The room is the cells' pixels under kitty and sixel, and a cell's two half-blocks otherwise.
   const backend: i32 = frame.stats.backend
   const pixels: boolean = backend === GRAPHICS_KITTY || backend === GRAPHICS_SIXEL
-  const { width: cols, height: rows } = screen
+  const cols: i32 = screen.width
+  const rows: i32 = screen.height
   const roomW: i32 = pixels ? cols * wallCellPx(frame.caps.cellWidthPx, 8) : cols
   const roomH: i32 = pixels ? rows * wallCellPx(frame.caps.cellHeightPx, 16) : rows * 2
   sizeBreakFramebuffer(d, fb, roomW, roomH)

@@ -477,7 +477,8 @@ export const emitAsyncCall = (
   calleeAbi: i32,
   mode: i32
 ): string => {
-  const { asyncRegistry: registry, fn } = emitter
+  const registry = emitter.asyncRegistry
+  const fn = emitter.fn
   const id = registry.idOf(sig.name)
   const head = frameHead(operandTypes, emitter.llvmAbi(sig.returnType, calleeAbi))
   declareResume(emitter, sig)
@@ -555,7 +556,8 @@ const emitSpawnedFrame = (
   operandTypes: string[],
   operandValues: string[]
 ): void => {
-  const { asyncRegistry: registry, fn } = emitter
+  const registry = emitter.asyncRegistry
+  const fn = emitter.fn
   const kind = registry.spawnKindOf(id)
   registry.usesDriver = true
   if (registry.driverModule < 0) {
@@ -609,7 +611,8 @@ const emitSpawnedFrame = (
  * is the runtime's outcome code as it stands, which is `WaitOutcome`'s value.
  */
 export const emitKernelWait = (emitter: Emitter, expr: Node, builtin: string): string => {
-  const { fn, currentSig: owner } = emitter
+  const fn = emitter.fn
+  const owner = emitter.currentSig
   if (!suspends(owner)) {
     asyncFail(emitter, `\`${builtin}\` outside a suspending function`)
     return ""
@@ -785,7 +788,8 @@ const enterPlainCall = (emitter: Emitter, lane: string, callee: FunctionSig): vo
  * first name its position.
  */
 export const emitAwaitAll = (emitter: Emitter, decl: Node): void => {
-  const { asyncRegistry: registry, currentSig: owner } = emitter
+  const registry = emitter.asyncRegistry
+  const owner = emitter.currentSig
   if (!suspends(owner) || owner === null) {
     asyncFail(emitter, "a join outside a suspending function")
     return
@@ -1909,7 +1913,8 @@ class Demoter {
  * into its resume function, and declare its frame type.
  */
 export const transformAsync = (emitter: Emitter, sig: FunctionSig): void => {
-  const { fn, asyncRegistry: registry } = emitter
+  const fn = emitter.fn
+  const registry = emitter.asyncRegistry
   const id = registry.idOf(sig.name)
   registry.frameModules[id] = registry.module
   const frame = `%frame.${sig.name}`

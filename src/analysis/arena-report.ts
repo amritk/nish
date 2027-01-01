@@ -912,7 +912,8 @@ const dropOf = (drops: CalleeDrops, sig: FunctionSig): DropOrigin | null => {
   if (known !== DROPS_UNKNOWN) {
     return null
   }
-  const { level: mine, low: outer } = drops
+  const mine = drops.level
+  const outer = drops.low
   const mark = drops.deferred.length
   drops.state.set(sig.name, DROPS_PENDING)
   drops.depth.set(sig.name, mine)
@@ -1161,7 +1162,8 @@ const dispatches = (program: CheckedProgram, params: Node | null, isIf: boolean,
   if (test.kind !== NodeKind.Binary || (test.text !== "===" && test.text !== "!==")) {
     return false
   }
-  const [left, right] = test.children
+  const left = test.children[0]
+  const right = test.children[1]
   return (
     (isParam(params, left) && isConstant(program, params, right)) ||
     (isParam(params, right) && isConstant(program, params, left))
