@@ -29,6 +29,7 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 | content larger than its place | [`scrollView`](#scrolling-and-long-lists) |
 | a list of thousands or millions of items | [`virtualList`](#a-long-list) |
 | text in your own font, broken into lines | [`ui.font`](ui-text.md) from [Text in your own font](ui-text.md) |
+| a field to type in | [`textInput`](ui-text.md#a-field-to-type-in) |
 | to end the bindings of a part of the screen | [a `Scope`](#ending-a-binding) |
 | a window that sleeps until something changes | [`UiApp`](#a-tree-in-a-window) from `nish/ui/app` |
 | a tree's pixels, with no window | [`Paint` and `CpuPainter`](#drawing-a-tree) |
@@ -41,6 +42,7 @@ Every declaration is in the library reference, under
 [`nish/ui/focus`](../../reference/ui/focus.md),
 [`nish/ui/scroll`](../../reference/ui/scroll.md),
 [`nish/ui/virtual-list`](../../reference/ui/virtual-list.md),
+[`nish/ui/text-input`](../../reference/ui/text-input.md),
 [`nish/ui/theme`](../../reference/ui/theme.md),
 [`nish/ui/tokens`](../../reference/ui/tokens.md),
 [`nish/ui/dirty`](../../reference/ui/dirty.md),

@@ -136,14 +136,14 @@ class Input
 | `readonly focus: Focus` | Which node gets the keys. |
 | `readonly ui: Ui` | The tree. |
 | `hit(px: f64, py: f64): UiNode \| null` | Finds what is under a point. |
-| `key(key: i32, code: i32, modifiers: i32, action: i32): void` | Gives a key to the node with the focus. Its handler, or that of the nearest node it is in, is called first, for a press or a repeat. Then Tab moves the focus, Shift-Tab moves it back, Escape takes it away, and Enter or Space clicks the node. A handler that moves the focus has done all of that key. A node that is not drawn gets no key. |
+| `key(key: i32, code: i32, modifiers: i32, action: i32): void` | Gives a key to the node with the focus. Its handler, or that of the nearest node it is in, is called first, for a press or a repeat. Then Tab moves the focus, Shift-Tab moves it back, Escape takes it away, and Enter or Space clicks the node. A handler that moves the focus has done all of that key. A node that is not drawn gets no key. A `textInput` edits its text after its own handler, and Enter and Space do not click it. |
 | `leave(): void` | Ends a press without a click, takes the pointer off every node and lets go of a finger, as when the window loses the focus. |
 | `move(px: f64, py: f64): void` | Moves the pointer. |
 | `pointer(px: f64, py: f64, button: i32, modifiers: i32, action: i32): void` | Gives the tree a pointer event. |
 | `press(px: f64, py: f64): void` | Presses the left button. |
 | `release(px: f64, py: f64): void` | Lets the left button go. |
 | `take(e: TermEvent): void` | Gives the tree an event that `gfxReadInput` answered. One that is not of a key, a mouse or the window's focus does nothing. |
-| `tick(now: f64): boolean` | Moves on what goes on by itself after a finger lifted. `UiApp` calls it for each frame. |
+| `tick(now: f64): boolean` | Moves on what goes on by itself after a finger lifted. `UiApp` calls it for each frame. It also tells a text field the time of a mouse press, so in a program that never calls it, two presses at one place are a double click however far apart they are. |
 | `touch(id: i32, px: f64, py: f64, action: i32, now: f64): void` | Follows a finger. Only one at a time is followed, the first that landed. |
 | `wheel(dx: f64, dy: f64): void` | Turns the wheel where the pointer was last, over what the last frame put there. |
 
