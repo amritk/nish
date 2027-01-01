@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "two": {
+      "return": {
+        "nonnull": true
+      }
+    }
+  }
+}

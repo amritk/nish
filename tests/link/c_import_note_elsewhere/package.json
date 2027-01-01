@@ -1,0 +1,16 @@
+{
+  "name": "c-import-note-elsewhere",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {
+        "header": "c/one.h"
+      }
+    },
+    "link": {
+      "sources": [
+        "c/one.c"
+      ]
+    }
+  }
+}

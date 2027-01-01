@@ -1,0 +1,17 @@
+{
+  "name": "c-import-cpp",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "shapes": {
+        "header": "c/shapes.hpp",
+        "lang": "c++"
+      }
+    },
+    "link": {
+      "sources": [
+        "c/shapes.cpp"
+      ]
+    }
+  }
+}

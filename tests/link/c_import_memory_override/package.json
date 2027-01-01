@@ -1,0 +1,17 @@
+{
+  "name": "c-import-memory-override",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {
+        "header": "c/one.h",
+        "overrides": "c/one.json"
+      }
+    },
+    "link": {
+      "sources": [
+        "c/one.c"
+      ]
+    }
+  }
+}

@@ -1421,6 +1421,8 @@ class CFunc {
   doc: string = ""
   /** What the header says of who frees its result and its parameters. */
   own: Ownership
+  /** The file of each declaration of it, as clang names them. */
+  files: string[]
   /** Why ownership keeps it from being bound, or empty. */
   handleWhy: string = ""
   /** For an owned result with no handle class, what the module says of freeing it. */
@@ -1447,6 +1449,7 @@ class CFunc {
 
   constructor() {
     this.own = new Ownership()
+    this.files = []
     this.paramNames = []
     this.paramTypes = []
     this.counts = []
@@ -3433,6 +3436,7 @@ export class Importer {
       const seen = this.funcIndex.get(name, -1)
       if (seen >= 0 && seen < this.funcs.length) {
         const first = this.funcs[seen]
+        first.files.push(this.curFile)
         if (inHeader) {
           first.inHeader = true
           first.doc = first.doc.length > 0 ? first.doc : this.docOf(node)
@@ -3462,6 +3466,7 @@ export class Importer {
     }
     const f = new CFunc()
     f.name = name
+    f.files.push(this.curFile)
     f.qualType = this.qualType(node)
     f.variadic = this.flag(node, "variadic")
     f.symbol = name
@@ -5775,6 +5780,46 @@ export class Importer {
     return `${f.ownedNote}declare function ${this.word(f.symbol, WordKind.Ident)}(${params.toText()}): ${ret}`
   }
 
+  /**
+   * Whether the header says more of `f`'s memory than the module assumes of an
+   * unannotated function: who frees it, what it counts, a NUL it ends in, a
+   * result that is never `NULL` or a parameter that may be. What only repeats
+   * the default (`_Nullable` on a result, `_Nonnull` on a parameter) is no claim.
+   */
+  statesMemory(f: CFunc): boolean {
+    return (
+      f.own.returns.length > 0 ||
+      f.own.takes.length > 0 ||
+      f.stringResult ||
+      f.returnsNonNull ||
+      f.counts.some((count) => count !== COUNT_NONE) ||
+      this.returnNonnull(f) ||
+      this.takesNull(f)
+    )
+  }
+
+  /** Whether a parameter of `f` is marked `_Nullable`. */
+  takesNull(f: CFunc): boolean {
+    for (const spelling of f.paramTypes) {
+      if (this.resolve(spelling).nullable) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /** The functions the module binds on the word of their headers. One whose body is in the header is its own evidence. */
+  memoryClaims(): MemoryClaim[] {
+    const claims: MemoryClaim[] = []
+    for (const f of this.funcs) {
+      const bound = f.wrapped || this.whyUnbound(f).length === 0
+      if (bound && !f.isMacro && !f.isStaticBody && this.statesMemory(f)) {
+        claims.push(new MemoryClaim(f.name, f.files))
+      }
+    }
+    return claims
+  }
+
   /** Whether `f`'s result type is marked `_Nonnull`, as spelled or through a typedef. */
   returnNonnull(f: CFunc): boolean {
     const spelling = this.returnSpelling(f)
@@ -6902,6 +6947,17 @@ const companionFile = (args: CImportArgs, importer: Importer): string => {
   return `${banner}${args.cxx ? shimHead(header, importer.defines, cppPrefix(importer.headerAbs)) : companionHead(header, importer.defines)}${importer.wrappers.toText()}`
 }
 
+/** A function whose header says how its memory is to be used, and the files that declare it. */
+export class MemoryClaim {
+  name: string
+  files: string[]
+
+  constructor(name: string, files: string[]) {
+    this.name = name
+    this.files = files
+  }
+}
+
 /** What `generateCModule` gives: the module and its companion, or why there are none. */
 export class CModule {
   /** 0 generated, else the exit status `nish c-import` ends with. */
@@ -6910,6 +6966,12 @@ export class CModule {
   text: string = ""
   /** The companion's text, or empty when the module needs none. */
   companion: string = ""
+  /** What the module takes on the word of a header, for the build to ask whose header it is. */
+  claims: MemoryClaim[]
+
+  constructor() {
+    this.claims = []
+  }
 }
 
 /** `out` as a failure of `status`, which says `why`. */
@@ -7005,6 +7067,7 @@ export const generateCModule = (args: CImportArgs, triple: string): CModule => {
     return failedModule(out, 1, "a name or value the module would hold is not plain ASCII; nothing written")
   }
   out.text = text
+  out.claims = args.cxx ? [] : importer.memoryClaims()
   out.companion = importer.wrappers.isEmpty() ? "" : companionFile(args, importer)
   return out
 }

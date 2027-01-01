@@ -1,0 +1,193 @@
+// WP99 S12: what the build does with `nish.cImports` that one compile of a
+// `tests/link` case cannot show: when it writes a module again, what it reads
+// from `.nish/c`, and what a target changes.
+//
+//   node tests/c-import/build.js [--nish <binary>]
+//
+// Prints `ok <name>` or `FAIL <name>` and what was seen, a line per check, and
+// exits 1 when one fails.
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const root = path.join(here, "..", "..")
+const named = process.argv.indexOf("--nish")
+const NISH = path.resolve(named === -1 ? path.join(root, "build", "nish-test") : process.argv[named + 1])
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "nish-c-build-"))
+
+let failures = 0
+const check = (name, pass, seen) => {
+  console.log(`${pass ? "ok" : "FAIL"} ${name}`)
+  if (!pass) {
+    failures++
+    console.log(seen)
+  }
+}
+
+/** Writes `files`, a text or a JSON value per path, into the package `name`. */
+const packageOf = (name, files) => {
+  const dir = path.join(work, name)
+  for (const [file, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+    fs.writeFileSync(path.join(dir, file), typeof body === "string" ? body : JSON.stringify(body))
+  }
+  return dir
+}
+
+const env = { ...process.env, HOME: path.join(work, "home"), XDG_CACHE_HOME: path.join(work, "cache") }
+
+const nish = (dir, args, extra = {}) =>
+  spawnSync(NISH, args, { cwd: dir, encoding: "utf8", env: { ...env, ...extra }, timeout: 180_000 })
+
+const shown = (ran) => `exit ${ran.status}\n${ran.stdout}${ran.stderr}`
+
+const one = (header, more = {}) => ({
+  "package.json": { name: "one", nish: { cImports: { one: { header: "c/one.h", ...more } } } },
+  "c/one.h": header,
+  "main.ts": `import { ONE } from "c:one"\n\nexport const main = (): i32 => {\n  console.log(ONE)\n  return 0\n}\n`,
+})
+
+// When the module is written again, and from what.
+{
+  const dir = packageOf("cache", one('#include "value.h"\n'))
+  fs.writeFileSync(path.join(dir, "c", "value.h"), "#define ONE 1\n")
+  const module = path.join(dir, ".nish", "c", "host", "one.ts")
+  const include = { one: { header: "c/one.h", include: ["c/"] } }
+  fs.writeFileSync(
+    path.join(dir, "package.json"),
+    JSON.stringify({ name: "one", nish: { cImports: include } })
+  )
+  const first = nish(dir, ["run", "main.ts"])
+  check(
+    "the first build writes the module and reads the header's value",
+    first.stdout === "1\n",
+    shown(first)
+  )
+  const text = fs.readFileSync(module, "utf8")
+  const long = new Date(2001, 1, 1)
+  fs.utimesSync(module, long, long)
+  const again = nish(dir, ["main.ts", "-o", "out/"])
+  check(
+    "a build that changes nothing leaves the module alone",
+    again.status === 0 && fs.statSync(module).mtimeMs === long.getTime(),
+    shown(again)
+  )
+  fs.writeFileSync(path.join(dir, "c", "value.h"), "#define ONE 2\n")
+  const edited = nish(dir, ["run", "main.ts"])
+  check(
+    "an edit to a header the entry header includes is seen by `nish run`",
+    edited.stdout === "2\n",
+    shown(edited)
+  )
+  fs.writeFileSync(module, text.replace("ONE", "ONE_MORE"))
+  const forged = nish(dir, ["run", "main.ts"])
+  check(
+    "a module edited by hand is written again, not read",
+    forged.stdout === "2\n" && !fs.readFileSync(module, "utf8").includes("ONE_MORE"),
+    shown(forged)
+  )
+  fs.writeFileSync(path.join(dir, "c", "value.h"), "#ifndef ONE\n#define ONE 2\n#endif\n")
+  include.one.defines = ["ONE=3"]
+  fs.writeFileSync(
+    path.join(dir, "package.json"),
+    JSON.stringify({ name: "one", nish: { cImports: include } })
+  )
+  nish(dir, ["run", "main.ts"])
+  const before = fs.readFileSync(module, "utf8")
+  include.one.defines = ["ONE=4"]
+  fs.writeFileSync(
+    path.join(dir, "package.json"),
+    JSON.stringify({ name: "one", nish: { cImports: include } })
+  )
+  nish(dir, ["main.ts", "-o", "out/"])
+  check("a changed define writes the module again", before !== fs.readFileSync(module, "utf8"), before)
+}
+
+// The cache directory is the package's: a link out of it is not followed.
+{
+  const dir = packageOf("linked", one("#define ONE 1\n"))
+  const away = path.join(work, "away")
+  fs.mkdirSync(away)
+  fs.symlinkSync(away, path.join(dir, ".nish"))
+  const ran = nish(dir, ["run", "main.ts"])
+  check(
+    "a `.nish` that is a symbolic link is refused, and nothing is written through it",
+    ran.status === 1 && fs.readdirSync(away).length === 0,
+    shown(ran)
+  )
+}
+
+// C's `long` is the target's.
+{
+  const dir = packageOf("long", {
+    ...one("long one_long(long a);\n"),
+    "main.ts": `import { one_long } from "c:one"\n\nexport const main = (): i32 => {\n  one_long(1)\n  return 0\n}\n`,
+  })
+  for (const [target, type] of [
+    ["x86_64-unknown-linux-gnu", "i64"],
+    ["wasm32-unknown-unknown", "i32"],
+  ]) {
+    const ran = nish(dir, ["main.ts", "-o", `out-${type}/`, "--target", target])
+    const module = path.join(dir, ".nish", "c", target, "one.ts")
+    const text = fs.existsSync(module) ? fs.readFileSync(module, "utf8") : ""
+    check(
+      `a \`long\` is ${type} in the module for ${target}`,
+      ran.status === 0 && text.includes(`one_long(a: ${type}): ${type}`),
+      `${shown(ran)}${text}`
+    )
+  }
+}
+
+// `pkgConfig` answers both clang and the linker.
+{
+  const dir = packageOf("config", {
+    "package.json": { name: "config", nish: { cImports: { far: { header: "far.h", pkgConfig: "far" } } } },
+    "main.ts": `import { far_sum } from "c:far"\n\nexport const main = (): i32 => {\n  const data: u8[] = [1, 2, 4]\n  console.log(far_sum(data, toU64(data.length)))\n  return 0\n}\n`,
+  })
+  const far = packageOf("far", {
+    "include/far.h":
+      '#include <stddef.h>\nunsigned far_sum(const unsigned char *data __attribute__((annotate("nish:count(n)"))), size_t n);\n',
+    "far.c":
+      "#include <stddef.h>\nunsigned far_sum(const unsigned char *d, size_t n) { unsigned s = 0; while (n--) s += *d++; return s; }\n",
+    "bin/pkg-config": `#!/bin/sh\necho "-I${work}/far/include -L${work}/far -lfar"\n`,
+  })
+  fs.chmodSync(path.join(far, "bin", "pkg-config"), 0o755)
+  const built = spawnSync("sh", ["-c", "clang -c far.c -o far.o && ar rcs libfar.a far.o"], {
+    cwd: far,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  const ran = nish(dir, ["run", "main.ts"], { PATH: `${path.join(far, "bin")}:${process.env.PATH}` })
+  check(
+    "an installed library's annotated header is read where pkg-config says, and its library linked",
+    built.status === 0 && ran.stdout === "7\n",
+    shown(ran)
+  )
+}
+
+// The words of an annotation come from clang's text dump and the declarations
+// from its JSON dump, so the two must list the same attributes.
+for (const [header, attribute] of [
+  ["tagged.h", "AnnotateAttr"],
+  ["notes.h", "AnnotateAttr"],
+  ["owned.h", "OwnershipAttr"],
+]) {
+  const count = (form) => {
+    const args = ["-fsyntax-only", "-Xclang", form, path.join(here, header)]
+    const dump = spawnSync("clang", args, { encoding: "utf8", maxBuffer: 1 << 26, timeout: 60_000 })
+    const mark = new RegExp(`"kind": "${attribute}"|^[ |\`-]*${attribute} 0x`, "m")
+    return (dump.stdout ?? "").split(mark).length - 1
+  }
+  const [json, text] = [count("-ast-dump=json"), count("-ast-dump")]
+  check(
+    `clang's two dumps of ${header} list the same number of ${attribute}`,
+    json > 0 && json === text,
+    `json ${json}, text ${text}`
+  )
+}
+
+fs.rmSync(work, { recursive: true, force: true })
+process.exit(failures === 0 ? 0 : 1)

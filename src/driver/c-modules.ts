@@ -28,21 +28,27 @@ import {
 import { addFileLines, fileFingerprint, makeRulePaths, sha256Hex } from "./run-cache"
 import { SourceFile } from "../diagnostics/diagnostics"
 import { basename, dirname, joinPath } from "../support/paths"
-import { StringBuilder } from "../support/strings"
+import { StringSet } from "../support/map"
+import { splitByte, StringBuilder } from "../support/strings"
 import {
   CImportArgs,
   clangText,
   generateCModule,
   importCompiler,
+  MemoryClaim,
   runClang,
   scratchBeside,
   takeFlag,
+  trimSpaces,
   unsafePath,
 } from "../tools/c-import/c-import"
 import { companionPath } from "../tools/c-import/companion"
 
 /** The most bytes read of clang's list of the files it opened, or of its version. */
 const LISTING_MAX: i64 = 16777216
+
+/** The most bytes read of the LLVM IR of one C file, which is several times the size of the C. */
+const SOURCE_IR_MAX: i64 = 268435456
 
 /** One package whose modules import `c:` names: its manifest's table, and what the root lets it ask for. */
 export class CImportSite {
@@ -254,6 +260,22 @@ const addFlags = (args: CImportArgs, flag: string, values: string[]): string => 
   return ""
 }
 
+/** The include directories and defines of the package's `nish.link`, which its C files are compiled with, into `args`. */
+const addLinkFlags = (args: CImportArgs, site: CImportSite): string => {
+  for (const dir of entriesOf(site.link, "includeDirs")) {
+    // One the root did not grant, or that is missing, is the link's to refuse.
+    const real = includeDirectory(site, dir)
+    const mine = !manifestLinkOutside(dir) || site.allows("includeDirs", dir)
+    if (real !== null && mine && args.includeDirs.indexOf(real) < 0) {
+      const why = addFlag(args, "-I", real)
+      if (why.length > 0) {
+        return why
+      }
+    }
+  }
+  return addFlags(args, "-D", entriesOf(site.link, "defines"))
+}
+
 /**
  * The include directories, defines and standard the header is read with, into
  * `args`: the package's own `nish.link` first, as its C files are compiled with
@@ -265,16 +287,9 @@ const addReadFlags = (
   entry: CImportEntry,
   answer: PkgConfigFlags
 ): string => {
-  for (const dir of entriesOf(site.link, "includeDirs")) {
-    // One the root did not grant, or that is missing, is the link's to refuse.
-    const real = includeDirectory(site, dir)
-    const mine = !manifestLinkOutside(dir) || site.allows("includeDirs", dir)
-    if (real !== null && mine && args.includeDirs.indexOf(real) < 0) {
-      const why = addFlag(args, "-I", real)
-      if (why.length > 0) {
-        return why
-      }
-    }
+  const shared = addLinkFlags(args, site)
+  if (shared.length > 0) {
+    return shared
   }
   for (const dir of entriesOf(entry.asked, "includeDirs")) {
     const real = includeDirectory(site, dir)
@@ -291,11 +306,7 @@ const addReadFlags = (
   if (fromPkgConfig.length > 0) {
     return fromPkgConfig
   }
-  for (const defines of [
-    entriesOf(site.link, "defines"),
-    entriesOf(entry.asked, "defines"),
-    answer.defines,
-  ]) {
+  for (const defines of [entriesOf(entry.asked, "defines"), answer.defines]) {
     const why = addFlags(args, "-D", defines)
     if (why.length > 0) {
       return why
@@ -468,6 +479,7 @@ const moduleKey = (
   entry: CImportEntry,
   triple: string,
   scan: HeaderScan,
+  sources: string[],
   version: string
 ): string => {
   const key = new StringBuilder()
@@ -481,6 +493,7 @@ const moduleKey = (
   key.add(`repeated ${args.repeated.length} ${args.repeated}\n`)
   key.add(`name ${entry.name}\n`)
   addFileLines(key, "read", scan.files, 0)
+  addFileLines(key, "source", sources, 0)
   if (args.overrides.length > 0) {
     const overrides: string[] = [args.overrides]
     addFileLines(key, "overrides", overrides, 0)
@@ -511,17 +524,148 @@ const placeFile = (scratch: string, path: string, text: string): string => {
   return ""
 }
 
+/** The C and C++ files of the package's `nish.link.sources` that are there, as real paths. A missing one is the link's to refuse. */
+const ownSources = (site: CImportSite): string[] => {
+  const sources: string[] = []
+  for (const name of entriesOf(site.link, "sources")) {
+    const real = packageFile(site, name)
+    if (real !== null && !isDirectorySync(real)) {
+      sources.push(real)
+    }
+  }
+  return sources
+}
+
+/** The directories clang searches for `<...>` with no `-I`, as real paths: where the system's headers are. */
+const systemDirs = (args: CImportArgs, triple: string, scratch: string): string[] => {
+  const argv: string[] = [importCompiler(), `--target=${triple}`, "-E", "-v", "-x", "c", "/dev/null"]
+  const dirs: string[] = []
+  let listed = false
+  for (const line of splitByte(clangText(runClang(argv, scratch, LISTING_MAX, false).err), 10)) {
+    if (line.startsWith("#include <")) {
+      listed = true
+    } else if (!line.startsWith(" ")) {
+      listed = false
+    } else if (listed) {
+      const real = realPath(trimSpaces(line))
+      if (real !== null) {
+        dirs.push(real)
+      }
+    }
+  }
+  return dirs
+}
+
+/** Whether a file that declares a function is the package's word and not the system's or a library pkg-config found. */
+const ownWord = (site: CImportSite, files: string[], trusted: string[]): boolean => {
+  for (const file of files) {
+    const real = realPath(file) ?? ""
+    if (insideOf(real, site.realDir) || !trusted.some((dir) => insideOf(real, dir))) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Adds to `defined` the functions the C file `source` defines for the link,
+ * read from the LLVM IR clang makes of it, or answers clang's error.
+ */
+const addDefined = (
+  defined: StringSet,
+  site: CImportSite,
+  source: string,
+  triple: string,
+  scratch: string
+): string => {
+  const flags = new CImportArgs()
+  const why = addLinkFlags(flags, site)
+  if (why.length > 0) {
+    return why
+  }
+  const argv = readCommand(flags, triple)
+  for (const word of ["-S", "-emit-llvm", "-O0", "-w", "-o", "-", "--", source]) {
+    argv.push(word)
+  }
+  const run = runClang(argv, scratch, SOURCE_IR_MAX, false)
+  if (run.status !== 0) {
+    return `clang cannot compile ${source} to see what it defines (${firstError(clangText(run.err))})${C_IMPORT_FAILED}`
+  }
+  for (const line of splitByte(clangText(run.out), 10)) {
+    const at = line.startsWith("define ") ? line.indexOf("@") : -1
+    const end = at < 0 ? -1 : line.indexOf("(", at)
+    // These three are the file's own copy, which no other file's call reaches.
+    const kept =
+      line.startsWith("define internal ") ||
+      line.startsWith("define private ") ||
+      line.startsWith("define available_externally ")
+    if (end > at && !kept) {
+      defined.add(line.slice(at + 1, end))
+    }
+  }
+  return ""
+}
+
+/**
+ * Why the memory facts in `claims` are not taken, or empty. The module trusts
+ * them, and a wrong one is memory corruption, so a header is believed about a
+ * function only when its author wrote that function: the system's headers and
+ * those pkg-config finds, or the package's own for a function its
+ * `nish.link.sources` define.
+ */
+const claimsWhy = (
+  claims: MemoryClaim[],
+  args: CImportArgs,
+  site: CImportSite,
+  sources: string[],
+  answer: PkgConfigFlags,
+  triple: string,
+  scratch: string
+): string => {
+  if (claims.length === 0) {
+    return ""
+  }
+  const trusted = systemDirs(args, triple, scratch)
+  for (const dir of answer.includeDirs) {
+    trusted.push(realPath(dir) ?? dir)
+  }
+  const own = claims.filter((claim) => ownWord(site, claim.files, trusted))
+  if (own.length === 0) {
+    return ""
+  }
+  const defined = new StringSet()
+  for (const source of sources) {
+    const why = addDefined(defined, site, source, triple, scratch)
+    if (why.length > 0) {
+      return why
+    }
+  }
+  for (const claim of own) {
+    if (!defined.has(claim.name)) {
+      return `the package's header says how \`${claim.name}\` uses memory, and no file of its \`nish.link.sources\` defines \`${claim.name}\`: take the annotations off the declaration, or call it from a C function of the package that has them${C_IMPORT_FAILED}`
+    }
+  }
+  return ""
+}
+
 /** Generates the module and its C file into place, and answers why it could not. */
 const writeModule = (
   args: CImportArgs,
-  entry: CImportEntry,
+  use: CImportUse,
+  sources: string[],
+  answer: PkgConfigFlags,
   triple: string,
   scratch: string,
   companion: string
 ): string => {
+  const { site, entry } = use
   const made = generateCModule(args, triple)
   if (made.status !== 0) {
     return `\`nish c-import\` refuses \`${entry.header}\` (${made.failure})${C_IMPORT_FAILED}`
+  }
+  const unproved = claimsWhy(made.claims, args, site, sources, answer, triple, scratch)
+  if (unproved.length > 0) {
+    return unproved
   }
   if (made.companion.length === 0) {
     spawnSync(["rm", "-f", "--", companion])
@@ -562,14 +706,15 @@ const moduleIn = (place: CModulePlace, use: CImportUse, scratch: string): string
   const asked: string[] = [importCompiler(), "--version"]
   const version = clangText(runClang(asked, scratch, LISTING_MAX, false).out)
   const companion = companionPath(use.path, entry.cxx)
-  const key = moduleKey(args, entry, place.triple, scan, version)
+  const defining = ownSources(site)
+  const key = moduleKey(args, entry, place.triple, scan, defining, version)
   const record =
     place.recordRoot.length === 0
       ? ""
       : `${place.recordRoot}/c-${sha256Hex(realPath(dirname(use.path)) ?? "")}-${entry.name}`
   const kept = record.length === 0 ? "" : textOf(record)
   if (kept.length === 0 || kept !== recordText(key, use.path, companion)) {
-    const why = writeModule(args, entry, place.triple, scratch, companion)
+    const why = writeModule(args, use, defining, answer, place.triple, scratch, companion)
     if (why.length > 0) {
       return why
     }

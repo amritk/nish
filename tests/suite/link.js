@@ -5334,6 +5334,16 @@ export const cImportSections = () => {
         goldens.status === 0,
         shown(goldens)
       )
+      // WP99 S12: what the build does with `nish.cImports`, in a package of its own.
+      const cacheRun = spawnSync(process.execPath, [path.join(fixtures, "build.js"), "--nish", NISH], {
+        encoding: "utf8",
+        timeout: 600_000,
+      })
+      check(
+        "c-import: the build writes a `c:` module again when its header changes, and never reads one it did not write",
+        cacheRun.status === 0,
+        shown(cacheRun)
+      )
 
       // The vendored amalgamation's header, bound with no override, opens a
       // database through `sqlite3_open`'s out class and compares the library's
