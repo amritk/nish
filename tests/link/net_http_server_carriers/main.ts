@@ -24,7 +24,8 @@
 //   9. The `date` of HTTP/2 over TLS and h2c: a request answered late, one
 //      answered at the next turn and a fresh one each name the second they
 //      are answered in; a turn reads the clock once, and each answer the
-//      program gives once more.
+//      program gives once more. So do an answer the server gives by itself
+//      and the 431 for a header list past the limit.
 import { Secret, secret, wipe } from "nish:secret"
 import { Suite } from "nish/testing"
 import { H2_CANCEL, H2_FLAG_END_STREAM } from "nish/net/http2-frame"
@@ -380,6 +381,9 @@ const DATE_BEFORE: i64 = 784111777000
 /** How far the clock moves while an answer is owed, in milliseconds. */
 const DATE_MOVED: i64 = 7000
 
+/** Empty fields enough to pass the server's limit on a header list, which counts 32 bytes for each, in one frame. */
+const LARGE_FIELDS: i32 = 600
+
 /** How many requests the clock-read check sends at once. */
 const BATCH: i32 = 4
 
@@ -462,6 +466,22 @@ const dateChecks = (t: Suite, carrier: string, c: DateClient, key: Secret<u8[]>)
   wire.headers(n32(15), getOf("/hello"), H2_FLAG_END_STREAM)
   rig.h.pinHttp2Date(DATE_BEFORE + 3 * DATE_MOVED)
   t.ok(`${carrier}: and one asked for after the clock moved`, dated(c.exchange(n32(2), key), n32(15), "Sun, 06 Nov 1994 08:49:58 GMT"))
+  // Two heads the program never sees: a refusal of `HttpServer`'s own, and the
+  // 431 the connection writes while it reads the header block.
+  const star: string[] = [":method", "OPTIONS", ":scheme", "https", ":path", "*", ":authority", "example.com"]
+  wire.headers(n32(17), star, H2_FLAG_END_STREAM)
+  rig.h.pinHttp2Date(DATE_BEFORE + 4 * DATE_MOVED)
+  const options: string = c.exchange(n32(1), key)
+  t.ok(`${carrier}: an answer the server gives by itself names its second`, options.indexOf("HEADERS 17 end :status=204 ") >= 0 && dated(options, n32(17), "Sun, 06 Nov 1994 08:50:05 GMT"))
+  const large: string[] = getOf("/hello")
+  for (let k: i32 = 0; k < LARGE_FIELDS; k++) {
+    large.push("x-large")
+    large.push("")
+  }
+  wire.headers(n32(19), large, H2_FLAG_END_STREAM)
+  rig.h.pinHttp2Date(DATE_BEFORE + 5 * DATE_MOVED)
+  const refused: string = c.exchange(n32(1), key)
+  t.ok(`${carrier}: and so does the 431 for a header list past the limit`, refused.indexOf("HEADERS 19 end :status=431 ") >= 0 && dated(refused, n32(19), "Sun, 06 Nov 1994 08:50:12 GMT"))
 }
 
 /** `dateChecks` over TLS and over h2c, each on a server of its own. */

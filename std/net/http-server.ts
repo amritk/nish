@@ -5403,7 +5403,7 @@ export class HttpServer {
         wants = h2.signP256(slot, key)
       }
     }
-    // The events of one read share one clock read: the program answers after this call, where `startHead` takes its own.
+    // The events of this call share one clock read: the program answers after it, where `startHead` takes its own.
     const date: HttpDate | null = this.h2Date(v)
     if (date !== null) {
       date.hold()
