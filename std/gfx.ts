@@ -1890,9 +1890,8 @@ class GfxNative {
     for (let i: i32 = 0; i < n && i < toI32(GFX_PASS_UNIFORMS.length) && i < toI32(staged.length); i++) {
       staged[i] = GFX_PASS_UNIFORMS[i]
     }
-    // The whole staging buffer goes, so the count is its length: the slots
-    // past the frame's draws are stale and nothing reads them.
-    nishgfx_queue_write_f32(d, u, toU64(0), staged, toU64(staged.length))
+    // Only the slots the frame took: nothing reads the ones past them.
+    nishgfx_queue_write_f32_first(d, u, toU64(0), staged, toU64(staged.length), toU64(toI64(n)))
   }
 
   /**
@@ -2567,19 +2566,19 @@ const GFX_PASS_GROUP_CURSOR: i32 = 96
 // The first float of the last command, `(GFX_MAX_COMMANDS - 1) *
 // GFX_COMMAND_FLOATS`, spelled out: the prover folds a literal, not a
 // product of imported constants.
-const GFX_PASS_LAST_COMMAND: i32 = 3060
+const GFX_PASS_LAST_COMMAND: i32 = 24564
 
 /** The bytes from one pass uniform slot to the next, WebGPU's offset step. */
 const GFX_PASS_SLOT_BYTES: i32 = 256
 
 /** The bytes of the pass uniform buffer: one slot a draw. */
-const GFX_PASS_UNIFORM_BUFFER_BYTES: i32 = 16384
+const GFX_PASS_UNIFORM_BUFFER_BYTES: i32 = 131072
 
 /** The bytes of binding 7's block, `GFX_FRAME_UNIFORM_FLOATS` floats. */
 const GFX_PASS_FRAME_BYTES: i32 = 1024
 
 /** The floats of the pass uniform buffer, staged to be written. */
-const GFX_PASS_UNIFORM_FLOATS: i32 = 4096
+const GFX_PASS_UNIFORM_FLOATS: i32 = 32768
 
 /** WebGPU's copy-destination usage bit, which a buffer the queue writes needs. */
 const GFX_PASS_COPY_DST: i32 = 0x08

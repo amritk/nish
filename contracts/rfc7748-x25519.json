@@ -1176,5 +1176,22 @@
       "name": "X25519_SIZE",
       "reason": "a constant, not a function; the properties test the 32-byte sizes it names through x25519"
     }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/x25519.ts",
+      "line": 547,
+      "reason": "Not equivalent, and out of the contract's reach: on a 64-bit build x25519 runs on five limbs, and this line belongs to the ten-limb form. tests/link/crypto_x25519_ten_limbs fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/x25519.ts",
+      "line": 553,
+      "reason": "Not equivalent, and out of the contract's reach: on a 64-bit build x25519 runs on five limbs, and this line belongs to the ten-limb form. tests/link/crypto_x25519_ten_limbs fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/x25519.ts",
+      "line": 608,
+      "reason": "Not equivalent, and out of the contract's reach: on a 64-bit build x25519 runs on five limbs, and this line belongs to the ten-limb form. tests/link/crypto_x25519_ten_limbs fails for every mutant of the line."
+    }
   ]
 }

@@ -1,0 +1,1 @@
+This `===` is always false: `Kind.B` is `Kind.B` and `h.u.kind` is `Kind.A`, which share no member
