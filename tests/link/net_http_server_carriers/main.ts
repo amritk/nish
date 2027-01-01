@@ -273,7 +273,7 @@ const h3BlockedBody = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
 const LATE_MS: i64 = 2100
 
 /** The response's `date` names a second from `since` to now, both in milliseconds since 1970. */
-const dated = (answer: string, since: i64): boolean => {
+const datedSince = (answer: string, since: i64): boolean => {
   const date = new HttpDate()
   const now: i64 = toI64(Date.now())
   for (let ms: i64 = since; ms / 1000 <= now / 1000; ms += 1000) {
@@ -332,9 +332,9 @@ const h3LateDates = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   const parts = h3Answer(h3.stream(n64(4)))
   const deferred = h3Answer(h3.stream(n64(8)))
   t.eqStr("each 200 hello", `${whole.status} ${whole.body}${parts.status} ${parts.body}${deferred.status} ${deferred.body}`, "200 hello\n200 hello\n200 hello\n")
-  t.ok("send from outside the loop: the Date is the second it left in", dated(whole.fields, since))
-  t.ok("start from outside the loop: likewise", dated(parts.fields, since))
-  t.ok("send ahead of the next turn: likewise", dated(deferred.fields, since))
+  t.ok("send from outside the loop: the Date is the second it left in", datedSince(whole.fields, since))
+  t.ok("start from outside the loop: likewise", datedSince(parts.fields, since))
+  t.ok("send ahead of the next turn: likewise", datedSince(deferred.fields, since))
 }
 
 /** The five trailer requests on streams 1, 3, 5, 7 and 9 of `wire`, after the preface and SETTINGS: the last a HEAD. */
