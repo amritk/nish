@@ -12,7 +12,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { after, test } from "node:test"
-import { mutantsOf, mutate, prove, readClaimFile } from "../../scripts/claims.mjs"
+import { copyTree, mutantsOf, mutate, prove, readClaimFile } from "../../scripts/claims.mjs"
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..")
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), "nish-claims-test-"))
@@ -21,13 +21,8 @@ after(() => fs.rmSync(TEMP, { recursive: true, force: true }))
 /** A tree whose claims/ holds `files`, and whose std/ has each `[file, from, to]` of `edits` made. */
 const makeTree = (files, edits = []) => {
   const tree = fs.mkdtempSync(path.join(TEMP, "tree-"))
-  fs.mkdirSync(path.join(tree, "build"))
+  copyTree(ROOT, tree)
   fs.mkdirSync(path.join(tree, "claims"))
-  fs.copyFileSync(path.join(ROOT, "build/nish"), path.join(tree, "build/nish"))
-  fs.cpSync(path.join(ROOT, "std"), path.join(tree, "std"), { recursive: true })
-  for (const part of ["package.json", "runtime", "scripts"]) {
-    fs.symlinkSync(path.join(ROOT, part), path.join(tree, part))
-  }
   for (const [name, text] of Object.entries(files)) {
     fs.writeFileSync(path.join(tree, "claims", name), text)
   }

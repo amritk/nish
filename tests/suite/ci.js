@@ -5158,9 +5158,14 @@ export const workflowPermissionsSections = async () => {
       claims: {
         "compiler-cache": compilerCache,
         "bash scripts/fetch-vector.sh": ["scripts/fetch-vector.sh", ".vector-version"],
-        "node --test 'tests/claims/*.test.mjs'": [...filesUnder("tests/claims"), "scripts/claims.mjs"],
+        "node --test 'tests/claims/*.test.mjs'": [
+          ...filesUnder("tests/claims"),
+          "scripts/claims.mjs",
+          "tests/pool.js",
+        ],
         "node scripts/claims.mjs prove|exports|mutate": [
           "scripts/claims.mjs",
+          "tests/pool.js",
           ...filesUnder("claims"),
           "contracts/rfc9000-quic-varint.json",
           "std/net/quic-packet.ts",
@@ -5301,9 +5306,9 @@ export const workflowPermissionsSections = async () => {
     const testJobIf =
       "${{ !cancelled() && needs.scope.result == 'success' && (needs.quick.result == 'success' || needs.quick.result == 'skipped') && needs.scope.outputs.shards != '[]' && (needs.moved.result == 'success' || needs.scope.outputs.compare == 'false') && needs.moved.outputs.shards != '[]' }}"
 
-    /** What a pull request that modifies one file runs: `planTests`'s answer and the lanes that are on. */
-    const planOf = (file, jobs = []) => {
-      const files = [{ path: file, status: "modified" }]
+    /** What a pull request that changes one file runs: `planTests`'s answer and the lanes that are on. */
+    const planOf = (file, jobs = [], status = "modified") => {
+      const files = [{ path: file, status }]
       const { suite, lanes: on } = ciScope.decide({ event: "pull_request", files, jobs, tree })
       return { on, ...ciScope.planTests(suite, on, tree) }
     }
@@ -5312,16 +5317,15 @@ export const workflowPermissionsSections = async () => {
     // other lane starts for one. The two sections of `quick` that scan every
     // tracked file still do.
     const claimPlans = [
-      { path: "claims/x.ts", status: "added" },
-      { path: "claims/windows.ts", status: "modified" },
-      { path: "claims/survivors.json", status: "modified" },
-      { path: "tests/claims/claims.test.mjs", status: "modified" },
-    ].flatMap((file) => {
-      const { suite, lanes: on } = ciScope.decide({ event: "pull_request", files: [file], jobs: [], tree })
-      const { shards, quick } = ciScope.planTests(suite, on, tree)
+      ["claims/x.ts", "added"],
+      ["claims/windows.ts", "modified"],
+      ["claims/survivors.json", "modified"],
+      ["tests/claims/claims.test.mjs", "modified"],
+    ].flatMap(([file, status]) => {
+      const { on, shards, quick } = planOf(file, [], status)
       const ran = ciScope.LANES.map((l) => l.name).filter((name) => on[name])
       const got = `lanes ${ran.join()}, shards ${shards.join()}, quick ${quick.join()}`
-      return got === "lanes claims, shards , quick ciScope,licences" ? [] : [`${file.path}: ${got}`]
+      return got === "lanes claims, shards , quick ciScope,licences" ? [] : [`${file}: ${got}`]
     })
     check(
       "ci-scope: a pull request that changes only a claim or the claims tests runs the claims job, the two quick sections that scan every file, and no shard",

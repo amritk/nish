@@ -136,8 +136,11 @@ const CORPUS = [
  */
 const RUN_JS = ["tests/**"]
 
+/** The tests of `scripts/claims.mjs`. */
+const CLAIMS_TESTS = "tests/claims/**"
+
 /** What a `tests/run.js` lane provably skips inside its read set. */
-const RUN_JS_UNREAD = ["tests/ci-scope/**", "tests/claims/**"]
+const RUN_JS_UNREAD = ["tests/ci-scope/**", CLAIMS_TESTS]
 
 /** What every lane that builds a compiler from `src/` reads. */
 const COMPILER = ["src/**", "std/**", "runtime/**", "scripts/**", "bin/**", "nish-capabilities.lock.json"]
@@ -146,7 +149,7 @@ const COMPILER = ["src/**", "std/**", "runtime/**", "scripts/**", "bin/**", "nis
  * What `scripts/claims.mjs` proves and the tests of it. Only the `claims` job
  * runs them, so {@link CLAIMS_CHECKS} is all the suite owes a change to one.
  */
-const CLAIMS = ["claims/**", "tests/claims/**"]
+const CLAIMS = ["claims/**", CLAIMS_TESTS]
 
 /**
  * The sections that read every tracked file's text or name, both in the
@@ -600,13 +603,14 @@ export const LANES = [
     // alone turns no other lane on.
     control: [".github/workflows/ci.yml", ".github/workflows/pr-*.yml"],
     // vector proves claims/*.ts against std/ and mutates what they cover, and
-    // `scripts/claims.mjs exports` reads contracts/. tests/self/ and
-    // allow-panics.js key the compiler cache. It tests std/ as much as the
+    // `scripts/claims.mjs exports` reads contracts/. The script imports
+    // tests/pool.js. tests/self/ and allow-panics.js key the compiler cache. It tests std/ as much as the
     // compiler, so it takes no `harness`.
     reads: [
       ...COMPILER,
       "tests/self/**",
       "tests/allow-panics.js",
+      "tests/pool.js",
       ...CLAIMS,
       "contracts/**",
       ".vector-version",

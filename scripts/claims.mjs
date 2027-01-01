@@ -25,11 +25,12 @@
 // the reason. Each `u8[]` parameter also gets a mutant that is
 // right up to LONG_ARRAY bytes and wrong after, which no entry can excuse: a
 // claim with a hidden length limit is the one that misses it.
-import { execFile, execFileSync, spawnSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import ts from "typescript"
+import { pool, run as runChild } from "../tests/pool.js"
 
 const HOME = path.join(import.meta.dirname, "..")
 const VECTOR = path.join(HOME, "build/vector/dist/vector")
@@ -51,7 +52,7 @@ const PROVE_TIMEOUT_MS = 10 * 60_000
 const VERDICT = /^(PROVEN|BOUNDED|REFUTED|TRIVIAL|UNSUPPORTED|UNKNOWN) {2}(\S+)$/
 
 /** A failure of the tools or the command line rather than of a claim: exit 2. */
-export class ToolError extends Error {}
+class ToolError extends Error {}
 
 // ---- Reading a tree -------------------------------------------------------
 
@@ -123,7 +124,7 @@ export const readClaimFile = (file, text) => {
 }
 
 /** The claim files of the tree at `root`, as paths from it. */
-export const claimFiles = (root) => {
+const claimFiles = (root) => {
   const dir = path.join(root, "claims")
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.endsWith(".ts")) : []
   if (files.length === 0) {
@@ -168,33 +169,16 @@ const writeZ3 = (dir) => {
   return wrapper
 }
 
-/** Runs each of `jobs` with `run(job, worker)`, one worker per core, and answers in their order. */
-const pool = async (jobs, run) => {
-  const answers = new Array(jobs.length)
-  let next = 0
-  const worker = async (id) => {
-    while (next < jobs.length) {
-      const at = next
-      next += 1
-      answers[at] = await run(jobs[at], id)
-    }
-  }
-  const workers = Math.min(os.availableParallelism(), jobs.length)
-  await Promise.all(Array.from({ length: workers }, (_, id) => worker(id)))
-  return answers
+/** One proof per core: z3 is the whole cost of one, and takes little memory. */
+const PROOFS_AT_ONCE = os.availableParallelism()
+
+const spawnVector = (args, z3) => {
+  const env = { ...process.env, VECTOR_Z3: z3 }
+  return runChild(VECTOR, args, { env, timeout: PROVE_TIMEOUT_MS, encoding: "utf8" })
 }
 
-const spawnVector = (args, z3) =>
-  new Promise((resolve) => {
-    const env = { ...process.env, VECTOR_Z3: z3 }
-    const options = { env, timeout: PROVE_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }
-    execFile(VECTOR, args, options, (error, stdout, stderr) =>
-      resolve({ status: error === null ? 0 : error.code, signal: error?.signal, stdout, stderr })
-    )
-  })
-
 /** The `{ name, verdict, detail }` of each verdict line of `vector prove`, `detail` being the lines under it. */
-export const parseVerdicts = (stdout) => {
+const parseVerdicts = (stdout) => {
   const verdicts = []
   for (const line of stdout.split("\n")) {
     const match = VERDICT.exec(line)
@@ -250,7 +234,7 @@ export const prove = async (root, files = []) => {
   const wanted = files.length > 0 ? files : claimFiles(root)
   return await withTemp((dir) => {
     const z3 = writeZ3(dir)
-    return pool(wanted, async (file) => {
+    return pool(wanted, PROOFS_AT_ONCE, async (file) => {
       const { claims, problems } = readClaimFile(file, read(root, file))
       if (problems.length > 0) {
         return { file, problems, verdicts: [] }
@@ -569,7 +553,7 @@ const changedSince = (root, ref, { files, covered }) => {
     "--",
     "claims",
     "std",
-    "scripts",
+    "scripts/claims.mjs",
     ".vector-version"
   )
   const there = new Set(paths.split("\n"))
@@ -607,11 +591,15 @@ const changedSince = (root, ref, { files, covered }) => {
   return [...covered.keys()].filter((name) => names.has(name))
 }
 
+/** The names of the covered functions a claim file imports. */
+const coveredBy = ({ imports }, covered) =>
+  imports.map(({ name }) => name).filter((name) => covered.has(name))
+
 /** `names`, and every function that shares a claim file with one: what it takes to judge each claim of those files. */
 const withNeighbours = (names, { files, covered }) => {
   const wanted = new Set(names)
-  for (const { imports } of files) {
-    const here = imports.map(({ name }) => name).filter((name) => covered.has(name))
+  for (const file of files) {
+    const here = coveredBy(file, covered)
     if (here.some((name) => names.includes(name))) {
       for (const name of here) {
         wanted.add(name)
@@ -621,13 +609,11 @@ const withNeighbours = (names, { files, covered }) => {
   return [...covered.keys()].filter((name) => wanted.has(name))
 }
 
-/** A tree for one worker to break `std/` in. nish finds `std/` and the linked rest from its own path. */
-const copyTree = (root, dir) => {
+/** Makes `dir` a tree with its own `std/` to break. nish finds `std/` and the linked rest from its own path. */
+export const copyTree = (root, dir) => {
   fs.mkdirSync(path.join(dir, "build"), { recursive: true })
   fs.copyFileSync(path.join(root, "build/nish"), path.join(dir, "build/nish"))
-  for (const part of ["std", "claims"]) {
-    fs.cpSync(path.join(root, part), path.join(dir, part), { recursive: true, dereference: true })
-  }
+  fs.cpSync(path.join(root, "std"), path.join(dir, "std"), { recursive: true, dereference: true })
   for (const part of ["package.json", "runtime", "scripts"]) {
     fs.symlinkSync(path.resolve(root, part), path.join(dir, part))
   }
@@ -640,6 +626,15 @@ const resultOf = (verdicts) => {
     return "killed"
   }
   return all.every((verdict) => verdict === "PROVEN") ? "survived" : "undecided"
+}
+
+/** What stops a run of claims on the unbroken tree from being evidence: a refusal, or each claim not proven. */
+const unprovenClaims = ({ refused, verdicts }) => {
+  if (refused !== undefined) {
+    return [refused]
+  }
+  const missed = [...verdicts].filter(([, verdict]) => verdict !== "PROVEN")
+  return missed.map(([claim, verdict]) => `${claim} is ${verdict}`)
 }
 
 /** Runs every mutant of `names`, adding `result` and the `verdicts` of each claim to it. */
@@ -662,32 +657,27 @@ const runMutants = (root, coverage, names) =>
       return { refused: undefined, verdicts }
     }
     // A mutant is only evidence against claims that hold of the function as it is.
-    const plain = await pool(claimFilesUsed, (file) => proveAll(root, [file]))
-    const unproven = plain.flatMap(({ refused, verdicts }) =>
-      refused === undefined
-        ? [...verdicts].filter(([, verdict]) => verdict !== "PROVEN").map(([claim, v]) => `${claim} is ${v}`)
-        : [refused]
-    )
+    const plain = await pool(claimFilesUsed, PROOFS_AT_ONCE, (file) => proveAll(root, [file]))
+    const unproven = plain.flatMap(unprovenClaims)
     if (unproven.length > 0) {
       return { unproven, mutants: [] }
     }
-    const trees = new Map()
-    const treeOf = (worker) => {
-      if (!trees.has(worker)) {
-        const tree = path.join(dir, `tree-${worker}`)
-        copyTree(root, tree)
-        trees.set(worker, tree)
-      }
-      return trees.get(worker)
+    const idleTrees = []
+    const makeTree = () => {
+      const tree = fs.mkdtempSync(path.join(dir, "tree-"))
+      copyTree(root, tree)
+      fs.cpSync(path.join(root, "claims"), path.join(tree, "claims"), { recursive: true, dereference: true })
+      return tree
     }
     const jobs = functions.flatMap((fn) => fn.mutants.map((mutant) => ({ fn, mutant })))
-    const mutants = await pool(jobs, async ({ fn, mutant }, worker) => {
-      const tree = treeOf(worker)
+    const mutants = await pool(jobs, PROOFS_AT_ONCE, async ({ fn, mutant }) => {
+      const tree = idleTrees.pop() ?? makeTree()
       const module = path.join(tree, mutant.file)
       fs.writeFileSync(module, mutant.text)
       const files = claimFilesUsed.filter((f) => fn.claimFiles.has(f.file))
       const { refused, verdicts } = await proveAll(tree, files)
       fs.copyFileSync(path.join(root, mutant.file), module)
+      idleTrees.push(tree)
       return { ...mutant, verdicts, result: refused === undefined ? resultOf(verdicts) : "does not compile" }
     })
     return { unproven, mutants }
@@ -728,8 +718,9 @@ const resultProblems = (mutants, entries) => {
 const weakClaims = (mutants, { files, covered }, names) => {
   const idle = []
   const redundant = []
-  for (const { file, claims, imports } of files) {
-    const all = imports.map(({ name }) => name).filter((name) => covered.has(name))
+  for (const claimFile of files) {
+    const { file, claims } = claimFile
+    const all = coveredBy(claimFile, covered)
     // A file that covers no function is judged by a run of every function.
     const judged = (all.length > 0 ? all : [...covered.keys()]).every((name) => names.includes(name))
     if (!judged) {
@@ -749,12 +740,27 @@ const weakClaims = (mutants, { files, covered }, names) => {
   return { idle, redundant }
 }
 
+/** The functions `{ all }`, `{ base }` or `{ name }` asks for. */
+const chooseFunctions = (root, { all, base, name }, coverage) => {
+  const every = [...coverage.covered.keys()]
+  if (all) {
+    return every
+  }
+  if (base !== undefined) {
+    return withNeighbours(changedSince(root, base, coverage), coverage)
+  }
+  if (!coverage.covered.has(name)) {
+    throw new ToolError(`no claim file imports a function ${name}; they cover ${every.join(", ")}`)
+  }
+  return [name]
+}
+
 /**
  * The weak-claim check over the tree at `root`, for `{ all }`, `{ base }` or
  * `{ name }`. Answers the `functions` it ran, their `mutants` with a `result`
  * each, the `problems` that fail it, and the `redundant` claims, which do not.
  */
-export const mutate = async (root, { all = false, base, name }) => {
+export const mutate = async (root, selection) => {
   requireFile(VECTOR, "run `bash scripts/fetch-vector.sh`")
   requireFile(path.join(root, "build/nish"), "run `npm run build`")
   const coverage = readCoverage(root)
@@ -765,15 +771,7 @@ export const mutate = async (root, { all = false, base, name }) => {
     ...files.flatMap((f) => f.problems.map((problem) => `${f.file}: ${problem}`)),
     ...entryProblems(entries, everyMutant),
   ]
-  let functions = [...covered.keys()]
-  if (!all && base !== undefined) {
-    functions = withNeighbours(changedSince(root, base, coverage), coverage)
-  } else if (!all) {
-    if (!covered.has(name)) {
-      throw new ToolError(`no claim file imports a function ${name}; they cover ${functions.join(", ")}`)
-    }
-    functions = [name]
-  }
+  const functions = chooseFunctions(root, selection, coverage)
   if (problems.length > 0) {
     return { functions, mutants: [], problems, redundant: [] }
   }
@@ -827,7 +825,7 @@ const runMutate = async (root, options) => {
 // ---- exports --------------------------------------------------------------
 
 /** The contracts of the tree at `root`, split by whether their module is in its `std/`. */
-export const contractFiles = (root) => {
+const contractFiles = (root) => {
   const dir = path.join(root, "contracts")
   const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []
   const inStd = []
