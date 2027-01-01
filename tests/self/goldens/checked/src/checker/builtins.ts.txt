@@ -5285,7 +5285,7 @@ function checkBuiltinFunctionNamed(ctx: CheckContext, call: Node, scope: Scope, 
   callee +143:19 checkExpression -> @checkExpression
   callee +144:51 isBuilderType -> @isBuilderType
   callee +145:9 CheckContext.error -> @CheckContext.error
-  callee +145:80 TypeTable.typeName -> @TypeTable.typeName
+  callee +145:91 TypeTable.typeName -> @TypeTable.typeName
   callee +148:12 TypeTable.resultOf -> @TypeTable.resultOf
   callee +151:9 checkBuiltinArity -> @checkBuiltinArity
   callee +152:7 checkArgumentType -> @checkArgumentType

@@ -594,19 +594,25 @@ const emitEnumOrdinal = (emitter: Emitter, expr: Node): string => {
 
 // ---- Process, files and the arena ------------------------------------------------------
 
-/** Every argument as an `i8*`, which is what the file and stream builtins take: a string as it is, a builder cast. */
+/** Every argument as an `i8*`, which is what the file and stream builtins take. */
 const stringArgs = (emitter: Emitter, expr: Node): string => {
   const parts: string[] = []
   for (const arg of expr.children[1].children) {
-    const type = emitter.typeOf(arg)
-    const value = emitter.emitExpression(arg)
-    parts.push(
-      isBuilderType(emitter.program, emitter.table, type)
-        ? `i8* ${emitter.fn.emitValue(`bitcast ${emitter.llvm(type)} ${value} to i8*`)}`
-        : `i8* ${value}`
-    )
+    parts.push(`i8* ${emitter.emitExpression(arg)}`)
   }
   return parts.join(", ")
+}
+
+/** The path and the text of a file write, each an `i8*`: a string as it is, a builder's header cast. */
+const fileTextArgs = (emitter: Emitter, args: Node): string => {
+  const path = emitter.emitExpression(args.children[0])
+  const text = args.children[1]
+  const type = emitter.typeOf(text)
+  const value = emitter.emitExpression(text)
+  const pointer = isBuilderType(emitter.program, emitter.table, type)
+    ? emitter.fn.emitValue(`bitcast ${emitter.llvm(type)} ${value} to i8*`)
+    : value
+  return `i8* ${path}, i8* ${pointer}`
 }
 
 /** `write` / `writeError`: the bytes as they are, on fd 1 or 2. */
@@ -1197,7 +1203,7 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   if (name === "appendFileSync") {
     const callee = appendFileSyncRuntime(emitter.program, emitter.table, expr.children[1])
     const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime(callee)}(${stringArgs(emitter, expr)})`
+      `call i32 ${emitter.useRuntime(callee)}(${fileTextArgs(emitter, expr.children[1])})`
     )
     return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
   }
@@ -1585,7 +1591,9 @@ const emitWriteFileSync = (emitter: Emitter, expr: Node): string => {
     )
     return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
   }
-  const status = emitter.fn.emitValue(`call i32 ${emitter.useRuntime(callee)}(${stringArgs(emitter, expr)})`)
+  const status = emitter.fn.emitValue(
+    `call i32 ${emitter.useRuntime(callee)}(${fileTextArgs(emitter, expr.children[1])})`
+  )
   return emitStatusResult(emitter, type, "", status, expr)
 }
 

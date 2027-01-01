@@ -36257,6 +36257,314 @@ attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 ```
 <!-- cookbook:end mem-builder -->
 
+### A builder written to a file in parts
+
+`appendFileSync` of a builder is one call to `nish_append_file_builder`, with
+the builder's header cast to the `i8*` the runtime takes: the bytes go out of
+the builder's own block, so no string of them is built. `clear()` keeps that
+block, so the function holds about `FLUSH` bytes however long the file gets.
+
+<!-- cookbook:begin mem-builder-flush -->
+```ts
+import { appendFileSync } from "nish:fs"
+import { builder } from "nish:string"
+
+const FLUSH: i32 = 65536
+
+export const writeIndex = (path: string, names: readonly string[]): i32 => {
+  const out = builder()
+  for (const name of names) {
+    out.append(`export * from "./${name}.js";\n`)
+    if (out.length >= FLUSH) {
+      const wrote = appendFileSync(path, out)
+      if (wrote.isErr()) {
+        return wrote.error
+      }
+      out.clear()
+    }
+  }
+  const last = appendFileSync(path, out)
+  return last.isErr() ? last.error : 0
+}
+```
+
+```llvm
+%struct.Builder = type { i64, i32, i32, i64 }
+%struct.nish_array = type { i64, i64, i8* }
+%struct.nish_result.void.i32 = type { i1, i32 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+%struct.nish_builders = type { i8*, i32 }
+
+@.str.0 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"export * from \22./\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c".js\22;\0A\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+@nish_builders = external global %struct.nish_builders, align 8
+
+declare i1 @llvm.expect.i1(i1, i1)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
+declare void @nish_builder_open(i8* noundef nonnull align 8 nocapture) #0
+declare void @nish_builder_append(i8* noundef nonnull align 8 nocapture, i8* noundef readonly nocapture, i64 noundef) #0
+declare void @nish_builders_release(i32 noundef) #1
+declare noundef i32 @nish_append_file_builder(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull align 8 nocapture readonly) #0
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef i32 @writeIndex(i8* noundef nonnull noalias readonly align 8 nocapture %path, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %names) #0 {
+entry:
+  %out.addr = alloca %struct.Builder*, align 8
+  %name.addr = alloca i8*, align 8
+  %forof.idx = alloca i64, align 8
+  %wrote.addr = alloca %struct.nish_result.void.i32*, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %last.addr = alloca %struct.nish_result.void.i32*, align 8
+  %nish_result.void.i32.obj.1 = alloca %struct.nish_result.void.i32, align 8
+  %arena.mark = call i64 @nish_arena_mark()
+  %0 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %1 = call %struct.Builder* @nish.builder()
+  store %struct.Builder* %1, %struct.Builder** %out.addr, align 8
+  store i64 0, i64* %forof.idx, align 8
+  br label %forof.cond
+
+forof.cond:
+  %2 = load i64, i64* %forof.idx, align 8
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %names, i64 0, i32 0
+  %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %5 = icmp ult i64 %2, %4
+  br i1 %5, label %forof.body, label %forof.end
+
+forof.body:
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %names, i64 0, i32 2
+  %7 = load i8*, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %8 = bitcast i8* %7 to i8**
+  %9 = getelementptr inbounds i8*, i8** %8, i64 %2
+  %10 = load i8*, i8** %9, align 8, !alias.scope !4, !noalias !3, !tbaa !13
+  store i8* %10, i8** %name.addr, align 8
+  %11 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
+  %12 = load i8*, i8** %name.addr, align 8
+  %13 = bitcast %struct.Builder* %11 to i8*
+  %14 = bitcast i8* bitcast ({ i64, [18 x i8] }* @.str.0 to i8*) to i64*
+  %15 = load i64, i64* %14, align 8
+  %16 = getelementptr inbounds i8, i8* bitcast ({ i64, [18 x i8] }* @.str.0 to i8*), i64 8
+  call void @nish_builder_append(i8* %13, i8* %16, i64 %15)
+  %17 = bitcast i8* %12 to i64*
+  %18 = load i64, i64* %17, align 8
+  %19 = getelementptr inbounds i8, i8* %12, i64 8
+  call void @nish_builder_append(i8* %13, i8* %19, i64 %18)
+  %20 = bitcast i8* bitcast ({ i64, [7 x i8] }* @.str.1 to i8*) to i64*
+  %21 = load i64, i64* %20, align 8
+  %22 = getelementptr inbounds i8, i8* bitcast ({ i64, [7 x i8] }* @.str.1 to i8*), i64 8
+  call void @nish_builder_append(i8* %13, i8* %22, i64 %21)
+  %23 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
+  %24 = getelementptr inbounds %struct.Builder, %struct.Builder* %23, i32 0, i32 1
+  %25 = load i32, i32* %24, align 4, !tbaa !17
+  %26 = icmp sge i32 %25, 65536
+  br i1 %26, label %if.then, label %if.end
+
+if.then:
+  %27 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
+  %28 = bitcast %struct.Builder* %27 to i8*
+  %29 = call i32 @nish_append_file_builder(i8* %path, i8* %28)
+  %30 = icmp eq i32 %29, 0
+  %31 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %30, i1* %31, align 1
+  %32 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %29, i32* %32, align 4
+  store %struct.nish_result.void.i32* %nish_result.void.i32.obj, %struct.nish_result.void.i32** %wrote.addr, align 8
+  %33 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %wrote.addr, align 8
+  %34 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %33, i32 0, i32 0
+  %35 = load i1, i1* %34, align 1
+  %36 = xor i1 %35, true
+  %37 = call i1 @llvm.expect.i1(i1 %36, i1 false)
+  br i1 %37, label %if.then.1, label %if.end.1
+
+if.then.1:
+  %38 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %wrote.addr, align 8
+  %39 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %38, i32 0, i32 1
+  %40 = load i32, i32* %39, align 4
+  %41 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %42 = icmp ugt i32 %41, %0
+  br i1 %42, label %builders.free, label %builders.freed
+
+builders.free:
+  call void @nish_builders_release(i32 %0)
+  br label %builders.freed
+
+builders.freed:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %40
+
+if.end.1:
+  %43 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
+  call void @nish.Builder.clear(%struct.Builder* %43)
+  br label %if.end
+
+if.end:
+  br label %forof.inc
+
+forof.inc:
+  %44 = load i64, i64* %forof.idx, align 8
+  %45 = add i64 %44, 1
+  store i64 %45, i64* %forof.idx, align 8
+  br label %forof.cond
+
+forof.end:
+  %46 = load %struct.Builder*, %struct.Builder** %out.addr, align 8
+  %47 = bitcast %struct.Builder* %46 to i8*
+  %48 = call i32 @nish_append_file_builder(i8* %path, i8* %47)
+  %49 = icmp eq i32 %48, 0
+  %50 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
+  store i1 %49, i1* %50, align 1
+  %51 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
+  store i32 %48, i32* %51, align 4
+  store %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, %struct.nish_result.void.i32** %last.addr, align 8
+  %52 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %last.addr, align 8
+  %53 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %52, i32 0, i32 0
+  %54 = load i1, i1* %53, align 1
+  %55 = xor i1 %54, true
+  %56 = call i1 @llvm.expect.i1(i1 %55, i1 false)
+  br i1 %56, label %cond.true, label %cond.false
+
+cond.true:
+  %57 = load %struct.nish_result.void.i32*, %struct.nish_result.void.i32** %last.addr, align 8
+  %58 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %57, i32 0, i32 1
+  %59 = load i32, i32* %58, align 4
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %60 = phi i32 [ %59, %cond.true ], [ 0, %cond.false ]
+  %61 = load i32, i32* getelementptr inbounds (%struct.nish_builders, %struct.nish_builders* @nish_builders, i64 0, i32 1), align 8
+  %62 = icmp ugt i32 %61, %0
+  br i1 %62, label %builders.free.1, label %builders.freed.1
+
+builders.free.1:
+  call void @nish_builders_release(i32 %0)
+  br label %builders.freed.1
+
+builders.freed.1:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %60
+}
+
+define internal void @nish.Builder.append(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %this, i8* noundef nonnull noalias readonly align 8 nocapture %text) #0 {
+entry:
+  call void @nish.appendTo(%struct.Builder* %this, i8* %text)
+  ret void
+}
+
+define internal void @nish.Builder.clear(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %this) #1 {
+entry:
+  call void @nish.clearIn(%struct.Builder* %this)
+  ret void
+}
+
+define internal void @nish.openIn(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %b) #0 {
+entry:
+  %0 = bitcast %struct.Builder* %b to i8*
+  call void @nish_builder_open(i8* %0)
+  ret void
+}
+
+define internal void @nish.appendTo(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %b, i8* noundef nonnull noalias readonly align 8 nocapture %text) #0 {
+entry:
+  %0 = bitcast %struct.Builder* %b to i8*
+  %1 = bitcast i8* %text to i64*
+  %2 = load i64, i64* %1, align 8
+  %3 = getelementptr inbounds i8, i8* %text, i64 8
+  call void @nish_builder_append(i8* %0, i8* %3, i64 %2)
+  ret void
+}
+
+define internal void @nish.clearIn(%struct.Builder* noundef nonnull align 8 dereferenceable(24) nocapture %b) #1 {
+entry:
+  %0 = bitcast %struct.Builder* %b to i8*
+  %1 = getelementptr inbounds i8, i8* %0, i64 8
+  %2 = bitcast i8* %1 to i32*
+  store i32 0, i32* %2, align 4
+  ret void
+}
+
+define internal noundef nonnull align 8 dereferenceable(24) %struct.Builder* @nish.builder() #0 {
+entry:
+  %b.addr = alloca %struct.Builder*, align 8
+  %0 = call i8* @nish_alloc_struct(i64 24)
+  %1 = bitcast i8* %0 to %struct.Builder*
+  %2 = getelementptr inbounds %struct.Builder, %struct.Builder* %1, i32 0, i32 0
+  store i64 0, i64* %2, align 8, !tbaa !18
+  %3 = getelementptr inbounds %struct.Builder, %struct.Builder* %1, i32 0, i32 1
+  store i32 0, i32* %3, align 4, !tbaa !17
+  %4 = getelementptr inbounds %struct.Builder, %struct.Builder* %1, i32 0, i32 2
+  store i32 0, i32* %4, align 4, !tbaa !19
+  %5 = getelementptr inbounds %struct.Builder, %struct.Builder* %1, i32 0, i32 3
+  store i64 0, i64* %5, align 8, !tbaa !20
+  store %struct.Builder* %1, %struct.Builder** %b.addr, align 8
+  %6 = load %struct.Builder*, %struct.Builder** %b.addr, align 8
+  call void @nish.openIn(%struct.Builder* %6)
+  %7 = load %struct.Builder*, %struct.Builder** %b.addr, align 8
+  ret %struct.Builder* %7
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!21, !22, !23, !24, !25}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !8, i64 16}
+!12 = !{!"element ptr", !6, i64 0}
+!13 = !{!12, !12, i64 0}
+!14 = !{!"i64", !6, i64 0}
+!15 = !{!"i32", !6, i64 0}
+!16 = !{!"Builder", !14, i64 0, !15, i64 8, !15, i64 12, !14, i64 16}
+!17 = !{!16, !15, i64 8}
+!18 = !{!16, !14, i64 0}
+!19 = !{!16, !15, i64 12}
+!20 = !{!16, !14, i64 16}
+!21 = !{i32 8, !"cf-protection-branch", i32 1}
+!22 = !{i32 8, !"cf-protection-return", i32 1}
+!23 = !{i32 8, !"branch-target-enforcement", i32 1}
+!24 = !{i32 8, !"sign-return-address", i32 1}
+!25 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end mem-builder-flush -->
+
 ### A shared region's window: `SharedRegion.lend` and `giveBack`
 
 `std/sync/shm.ts` declares two functions whose source body is a call of

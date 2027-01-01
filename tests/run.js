@@ -408,9 +408,8 @@ if (picks("builderRuntime") && selects("builder_file")) {
   const fileFrom = (run) => {
     fs.rmSync(wrote, { force: true })
     const ran = run()
-    return ran.status === 0 && fs.existsSync(wrote)
-      ? fs.readFileSync(wrote)
-      : `exit ${ran.status}\n${ran.stderr}`
+    const bytes = fs.existsSync(wrote) ? fs.readFileSync(wrote) : Buffer.alloc(0)
+    return { ok: ran.status === 0, bytes, said: `exit ${ran.status}, ${bytes.length} bytes\n${ran.stderr}` }
   }
   const native = fileFrom(() =>
     built.status === 0 ? spawnSync(exe, { cwd: root, encoding: "utf8", timeout: 60000 }) : built
@@ -418,10 +417,8 @@ if (picks("builderRuntime") && selects("builder_file")) {
   const hosted = fileFrom(() => runFixtureUnderNode(entry, "utf8"))
   check(
     "builder_file_text: the file a builder writes is the same natively and under Node",
-    Buffer.isBuffer(native) && Buffer.isBuffer(hosted) && native.length > 0 && native.equals(hosted),
-    Buffer.isBuffer(native) && Buffer.isBuffer(hosted)
-      ? `${native.length} bytes natively, ${hosted.length} under Node`
-      : `native: ${Buffer.isBuffer(native) ? "wrote" : native}\nNode: ${Buffer.isBuffer(hosted) ? "wrote" : hosted}`
+    native.ok && hosted.ok && native.bytes.length > 0 && native.bytes.equals(hosted.bytes),
+    `native: ${native.said}\nNode: ${hosted.said}`
   )
 }
 

@@ -4,7 +4,7 @@
 
 import { FactsTable, FunctionFacts } from "../../analysis/attributes"
 import { CheckedProgram, FunctionSig, ParallelCall, StructInfo } from "../../checker/program"
-import { TypeTable } from "../../checker/types"
+import { T_STRING, TypeTable } from "../../checker/types"
 import { Node, NodeKind } from "../../syntax/nodes"
 import { ParentTable } from "../../syntax/parents"
 import { capturesOf, parallelBodyOf, ScopeFinding } from "../parallel/parallel"
@@ -68,7 +68,7 @@ export const markBuilderClass = (program: CheckedProgram, info: StructInfo): voi
   }
 }
 
-/** Whether `type` is `nish:string`'s `Builder`, which a text writer of `nish:fs` takes as it takes a string. */
+/** Whether `type` is `nish:string`'s `Builder`. */
 export const isBuilderType = (program: CheckedProgram, table: TypeTable, type: i32): boolean => {
   if (type < 0 || !table.isStruct(type)) {
     return false
@@ -76,6 +76,10 @@ export const isBuilderType = (program: CheckedProgram, table: TypeTable, type: i
   const info = program.structByType(type)
   return info !== null && info.builder
 }
+
+/** Whether a text writer of `nish:fs` takes `type`: a string or a `Builder`. */
+export const isFileText = (program: CheckedProgram, table: TypeTable, type: i32): boolean =>
+  type === T_STRING || isBuilderType(program, table, type)
 
 /** Whether `sig` is `Builder.append`, whose template argument is appended part by part. */
 const isBuilderAppend = (sig: FunctionSig): boolean => {

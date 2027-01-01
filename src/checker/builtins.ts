@@ -15,7 +15,7 @@
 
 import { typedArrayElement } from "./annotations"
 import { readonlyWriteMessage, typedArraySpelling } from "./arrays"
-import { isBuilderType } from "../features/builder/check"
+import { isFileText } from "../features/builder/check"
 import { DATE_UTC_LOCAL } from "../features/compat/date"
 import { CheckContext } from "./context"
 import { fitArguments } from "./declarations"
@@ -1420,8 +1420,11 @@ export const checkBuiltinFunctionNamed = (
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
       const text = args.children[1]
       const got = checkExpression(ctx, text, scope, T_STRING)
-      if (got !== T_ERROR && got !== T_STRING && !isBuilderType(ctx.program, ctx.table, got)) {
-        ctx.error(text, `\`${name}\` expects an argument of type string or Builder, got ${ctx.table.typeName(got)}`)
+      if (got !== T_ERROR && !isFileText(ctx.program, ctx.table, got)) {
+        ctx.error(
+          text,
+          `\`${name}\` expects an argument of type string or Builder, got ${ctx.table.typeName(got)}`
+        )
       }
     }
     return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
@@ -1803,7 +1806,7 @@ const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: N
   }
   checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
   const got = checkExpression(ctx, data, scope, T_STRING)
-  if (got === T_ERROR || got === T_STRING || isBuilderType(ctx.program, ctx.table, got)) {
+  if (got === T_ERROR || isFileText(ctx.program, ctx.table, got)) {
     return answer
   }
   if (ctx.table.isArray(got) && ctx.table.refOf(got) === T_U8) {
