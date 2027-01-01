@@ -3475,7 +3475,11 @@ export class Importer {
             first.returnsNonNull = true
           } else if (this.kindIs(child, "CompoundStmt")) {
             first.isStaticBody = first.isStatic
-          } else if (!this.noteMark(child, seen) && !this.noteHostImport(child, first) && first.why.length === 0) {
+          } else if (
+            !this.noteMark(child, seen) &&
+            !this.noteHostImport(child, first) &&
+            first.why.length === 0
+          ) {
             first.why = this.attrWhy(child)
           }
         }
@@ -3512,7 +3516,11 @@ export class Importer {
         f.isStaticBody = f.isStatic
       } else if (this.kindIs(child, "ReturnsNonNullAttr")) {
         f.returnsNonNull = true
-      } else if (!this.noteMark(child, this.funcs.length) && !this.noteHostImport(child, f) && f.why.length === 0) {
+      } else if (
+        !this.noteMark(child, this.funcs.length) &&
+        !this.noteHostImport(child, f) &&
+        f.why.length === 0
+      ) {
         f.why = this.attrWhy(child)
       }
     }
@@ -5516,7 +5524,12 @@ export class Importer {
     f.wrapped = true
     // A macro's own name can be a libc function's (`#define write(x) ...`),
     // whose symbol a wrapper of that name would take over in the whole program.
-    const suffix = f.isMacro ? "_macro" : f.isStaticBody ? "_inline" : "_import"
+    let suffix = "_import"
+    if (f.isMacro) {
+      suffix = "_macro"
+    } else if (f.isStaticBody) {
+      suffix = "_inline"
+    }
     const base = `${f.name}${suffix}`
     let count = 0
     while (this.isWrapperTaken(underscored(base, count), taken)) {
