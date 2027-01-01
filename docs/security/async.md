@@ -244,7 +244,7 @@ it.
   addon built and driven from Node (ASYNC-30's ended worker: "descriptors kept by
   20 ended workers: 0", and "under 25 MB kept by them", with 20,000 tasks in each
   worker; its pool threads, in `workers.mjs`: "descriptors kept by 16 loads: 0" and
-  "under 100 MB kept by them", 64 and 438 MB without `nish_napi_stay_loaded`)
+  "under 100 MB kept by them", 64 and 418 MB without `nish_napi_stay_loaded`)
 - `link/net_serve`, `link/std_postgres_async`, `link/net_http_fetch` and
   `link/net_http_fetch_tls` in `tests/run.js`'s `windows` section, under Wine
   and natively on `windows-latest`: the Windows wait over sockets (ASYNC-22
