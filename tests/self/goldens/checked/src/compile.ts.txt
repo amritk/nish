@@ -16142,7 +16142,7 @@ function addLibraryFiles(out: string[], links: LinkSet, names: string[], at: i32
   callee +6:7 map<string, string, (name) => ...> -> @nish.map$str$str$fn.22.addLibraryFiles$arrow1
   callee +9:3 addLibraryFiles -> @addLibraryFiles
 function linkedFiles(compilation: Compilation, links: LinkSet, checkout: boolean): string[] -> @linkedFiles
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: checkout
   calls: Compilation.libraryRoot Compilation.rootManifest addLibraryFiles libraryFileNames linkPackages nish.map$$LinkPackage$str$fn.18.linkedFiles$arrow0 nish.map$$LinkSource$str$fn.18.linkedFiles$arrow1 nish_array_grow nish_read_file nish_str_concat pushAll watchedModules
@@ -16164,9 +16164,11 @@ function linkedFiles(compilation: Compilation, links: LinkSet, checkout: boolean
   callee +14:3 pushAll -> @pushAll
   callee +16:5 map<LinkSource, string, (source) => ...> -> @nish.map$$LinkSource$str$fn.18.linkedFiles$arrow1
   callee +18:3 pushAll -> @pushAll
-  callee +19:3 pushAll -> @pushAll
-  callee +20:3 addLibraryFiles -> @addLibraryFiles
-  callee +20:31 libraryFileNames -> @libraryFileNames
+  local +20:14 use: CImportUse (const)
+  callee +21:5 pushAll -> @pushAll
+  callee +23:3 pushAll -> @pushAll
+  callee +24:3 addLibraryFiles -> @addLibraryFiles
+  callee +24:31 libraryFileNames -> @libraryFileNames
 function programOnPath(program: string): string -> @programOnPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
@@ -16495,7 +16497,7 @@ function addCImport(compilation: Compilation, place: LinkPlace, use: CImportUse,
   calls: LinkRequest.list LinkSet.addSource LinkSet.constructor LinkSite.constructor addLinkRequest addOnce pushFlagValue pushFlagValues realPath
   pointer compilation: size=368 writesThrough=true captured=true passedTo=LinkSite.constructor#1
   pointer place: size=16 writesThrough=true captured=true passedTo=LinkSite.constructor#5
-  pointer use: size=56 writesThrough=false captured=false
+  pointer use: size=64 writesThrough=false captured=false
   pointer links: size=64 writesThrough=false captured=false passedTo=LinkSet.addSource#0
   stackSites=2 stackLocals=2
   local +0:9 site: LinkSite (const)

@@ -8509,15 +8509,15 @@ function Importer.paramType(this: Importer, t: CType, written: boolean): string 
   pointer this: size=456 writesThrough=true captured=false passedTo=Importer.callbackType#0 Importer.crossingType#0 Importer.outClass#0 Importer.valueType#0 Importer.outClass#0 Importer.outClass#0 Importer.recordOf#0 Importer.fits#0 Importer.word#0
   pointer t: size=88 writesThrough=false captured=false passedTo=isFunctionPointer#0 Importer.callbackType#1 Importer.crossingType#1 Importer.valueType#1
   stackSites=0 stackLocals=0
-  callee -52:9 isFunctionPointer -> @isFunctionPointer
-  callee -51:14 Importer.callbackType -> @Importer.callbackType
-  callee -45:14 Importer.crossingType -> @Importer.crossingType
-  local -40:11 orNull: string (const)
-  local -39:11 opaque: string (const)
-  callee -30:14 Importer.outClass -> @Importer.outClass
-  callee -27:41 Importer.valueType -> @Importer.valueType
-  callee -24:16 Importer.outClass -> @Importer.outClass
-  callee -6:14 Importer.outClass -> @Importer.outClass
+  callee -46:9 isFunctionPointer -> @isFunctionPointer
+  callee -45:14 Importer.callbackType -> @Importer.callbackType
+  callee -39:14 Importer.crossingType -> @Importer.crossingType
+  local -34:11 orNull: string (const)
+  local -33:11 opaque: string (const)
+  callee -27:43 Importer.outClass -> @Importer.outClass
+  callee -24:41 Importer.valueType -> @Importer.valueType
+  callee -21:16 Importer.outClass -> @Importer.outClass
+  callee -6:43 Importer.outClass -> @Importer.outClass
   local -3:13 index: i32 (const)
   callee -3:21 Importer.recordOf -> @Importer.recordOf
   callee -2:11 Importer.fits -> @Importer.fits
@@ -8532,7 +8532,6 @@ function Importer.returnType(this: Importer, t: CType, f: CFunc): string -> @Imp
   stackSites=0 stackLocals=0
   callee +0:14 Importer.crossingType -> @Importer.crossingType
   local +5:11 nonnull: boolean (const)
-  local +10:11 text: boolean (const)
   local +14:11 index: i32 (const)
   callee +14:64 Importer.recordOf -> @Importer.recordOf
   callee +16:17 Importer.word -> @Importer.word

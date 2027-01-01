@@ -10224,11 +10224,11 @@ module's are. `cImports` is one more key of the `"nish"` field, written once.
   annotation in a header of the package counts only for a function that one of
   its `nish.link` `sources` defines, with the flags of a debug build and with
   those of an optimized one
-  (`tests/link/c_import_note_elsewhere`, `c_import_note_optimized`). In a
-  header outside the package that `clang` finds in its system directories, or in
-  one `pkg-config` names, it counts, unless the
-  entry reads that header with a file of the package, or a define whose value
-  is not a whole number
+  (`tests/link/c_import_note_elsewhere`, `c_import_note_optimized`).
+- **A memory annotation in a header outside the package counts** when `clang`
+  finds that header in its system directories or `pkg-config` names it, unless
+  the entry reads it with a file of the package, or a define whose value is not
+  a whole number
   (`c_import_note_system`, `c_import_note_define`). One found through the
   entry's own `includeDirs` is held to the rule for a header of the package
   (`tests/c-import/build.js`). The tag of a union is such a

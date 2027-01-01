@@ -112,4 +112,5 @@ function withCPaths(text: string): TsconfigEdit -> @withCPaths [exported]
   callee +32:17 readObject -> @readObject
   callee +34:12 notEdited -> @notEdited
   callee +40:12 notEdited -> @notEdited
-  callee +42:15 withMember -> @withMember
+  callee +43:12 notEdited -> @notEdited
+  callee +45:15 withMember -> @withMember
