@@ -181,7 +181,7 @@ const checkLabeled = (ctx: CheckContext, stmt: Node, scope: Scope): boolean => {
   if (!terminates) {
     snapshotExit(ctx, frame, inner)
   }
-  joinExits(ctx, target, scope, frame, [])
+  joinExits(ctx, target, scope, frame)
   return false
 }
 
@@ -1593,10 +1593,6 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   // The labels of the run of empty clauses that share the next body.
   let group: i32[] = []
   let groupDefault = false
-  // What reaches the statement after the `switch`: the labels of each body
-  // that breaks or falls out of the bottom, and whether a `default` does.
-  const reaching: i32[] = []
-  let defaultReaches = false
   let i = 0
   while (i < clauses.length) {
     const clause = clauses[i]
@@ -1644,12 +1640,6 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
       if (clauseBroke || (!terminates && i === clauses.length - 1)) {
         broke = true
       }
-      if (clauseBroke || !terminates) {
-        for (const member of group) {
-          reaching.push(member)
-        }
-        defaultReaches = defaultReaches || groupDefault
-      }
       // A statement already refused ends no path, so a body that reported
       // something may leave by it and is not said to run on as well. The
       // refusal costs this clause alone: the flag is cleared so that the
@@ -1692,17 +1682,7 @@ const checkSwitch = (ctx: CheckContext, stmt: Node, scope: Scope, label: string)
   const coverage = ctx.program.switchCoverage[stmt.id]
   ctx.program.switchCoverage[stmt.id] = covered && coverage !== SWITCH_OPEN ? SWITCH_COVERED : SWITCH_OPEN
   ctx.switchFrames.pop()
-  if (tagged !== null || held !== null) {
-    narrowAfterSwitch(ctx, scope, tagged, held, clauses, reaching, hasDefault ? defaultReaches : true)
-  }
-  const steered: Local[] = []
-  if (tagged !== null) {
-    steered.push(tagged)
-  }
-  if (held !== null) {
-    steered.push(held)
-  }
-  joinExits(ctx, stmt.children[1], scope, switchFrame, steered)
+  joinExits(ctx, stmt.children[1], scope, switchFrame)
   // Anything no clause names reaches the statement after the `switch` unless
   // a `default` catches it, or the discriminant is a union's tag and the
   // labels name every tag it can hold; a `break` or a last clause that falls
@@ -1878,35 +1858,6 @@ const narrowClause = (
 }
 
 /**
- * Narrow `s` after `switch (s.kind)`, or `k` after `switch (k)`, to the
- * variants or members that can reach the next statement: those of a body that
- * breaks or falls out of the bottom, and, when no `default` catches them or a
- * reaching one does, those no label names.
- */
-const narrowAfterSwitch = (
-  ctx: CheckContext,
-  scope: Scope,
-  tagged: Local | null,
-  held: Local | null,
-  clauses: Node[],
-  reaching: i32[],
-  unlabelledReach: boolean
-): void => {
-  if (unlabelledReach) {
-    narrowSwitched(
-      ctx,
-      scope,
-      tagged,
-      held,
-      withoutMembers(ctx, labelledMembers(ctx, clauses), reaching),
-      false
-    )
-  } else {
-    narrowSwitched(ctx, scope, tagged, held, reaching, true)
-  }
-}
-
-/**
  * A `case` label: the same type as the discriminant, and a value LLVM's
  * `switch` table can hold — an integer literal, its negation, a module
  * constant, or an enum member (WP23), which are the three places a program's
@@ -2076,18 +2027,13 @@ const snapshotExit = (ctx: CheckContext, frame: SwitchFrame, scope: Scope): void
 /**
  * After a `switch`, each variable a clause assigns is what one of the ways
  * out of it left it, joined as an `if`'s arms are, and so is each variable that
- * only a clause's tests narrowed; the switch's own discriminant is left to the
- * clause join. The clauses are read again
- * for the paths first named inside one. With no way out, nothing after the
- * `switch` runs.
+ * only a clause's tests or its labels narrowed. Each way out holds the
+ * discriminant as its own clause had it there: the labels alone would say that
+ * a `default` with one `break` lets out every member, where a test before the
+ * `break` has ruled some out. The clauses are read again for the paths first
+ * named inside one. With no way out, nothing after the `switch` runs.
  */
-const joinExits = (
-  ctx: CheckContext,
-  body: Node,
-  scope: Scope,
-  frame: SwitchFrame,
-  steered: Local[]
-): void => {
+const joinExits = (ctx: CheckContext, body: Node, scope: Scope, frame: SwitchFrame): void => {
   if (frame.exits.length === 0) {
     return
   }
@@ -2104,11 +2050,10 @@ const joinExits = (
   }
   takeArm(after, joined, scope)
   // A variable only a test narrowed: an exit recorded before a later clause
-  // tested it reads as it did before the `switch`, as that clause left it. The
-  // discriminant's variable, `steered`, is `narrowAfterSwitch`'s.
+  // tested it reads as it did before the `switch`, as that clause left it.
   const tested: Local[] = []
   for (const local of frame.tested) {
-    if (after.indexOf(local) < 0 && steered.indexOf(local) < 0) {
+    if (after.indexOf(local) < 0) {
       tested.push(local)
     }
   }

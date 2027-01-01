@@ -8,40 +8,10 @@
    <immintrin.h>, no <arm_neon.h>, and bench/simd-s3a.mjs refuses to time this
    file if its IR calls an llvm.x86 or llvm.aarch64 intrinsic. */
 #include "depth-doc.h"
-
-#define MAX_DEPTH 64
+#include "depth-step.h"
 
 typedef uint8_t u8x16 __attribute__((vector_size(16)));
 typedef _Bool b16 __attribute__((ext_vector_type(16)));
-
-typedef struct {
-  int32_t tokens;
-  int32_t depth;
-  int in;
-  size_t escAt;
-} State;
-
-/* One structural byte at p; nonzero means the depth left its range. */
-static inline int step(State *s, uint8_t c, size_t p) {
-  if (s->in) {
-    if (p == s->escAt) return 0;
-    if (c == '\\') {
-      s->escAt = p + 1;
-    } else if (c == '"') {
-      s->in = 0;
-      s->tokens++;
-    }
-  } else if (c == '"') {
-    s->in = 1;
-  } else if (c == '{' || c == '[') {
-    if (++s->depth > MAX_DEPTH) return 1;
-    s->tokens++;
-  } else if (c == '}' || c == ']') {
-    if (--s->depth < 0) return 1;
-    s->tokens++;
-  }
-  return 0;
-}
 
 static int32_t scan(const uint8_t *b, size_t n) {
   State s = {0, 0, 0, SIZE_MAX};

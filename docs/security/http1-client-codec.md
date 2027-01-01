@@ -14,7 +14,9 @@ repaired, with its own `HTTP1_E_` code, and a refusal is final. The events,
 the de-chunked body and the error code are the same however the input is cut.
 The parser has no panic site: the program's own mistake, a `feed` window
 outside its buffer, is the refusal `HTTP1_E_WINDOW`. More than 2^30 bytes fed
-and not read, or kept of one head, is the refusal `HTTP1_E_MEMORY_LIMIT`.
+and not read, or kept of one head, is the refusal `HTTP1_E_MEMORY_LIMIT`. That
+is the limit of the buffers the parser makes. `buf` is internal, and no limit
+is claimed for a program that assigns it.
 
 Every cap is a number the program passes to the constructor, or a constant of
 the module. The writer counts and checks the whole head before it writes a
@@ -268,9 +270,10 @@ line-end clamps in `http1ClientStatusLine`, `http1ClientFieldLine` and
 The window guards that replaced panics are of the same kind: the `false` of
 `http1ClientReserve` and the `-1` of `http1ClientKeep` for a window or offset
 outside their buffer, which the parser's `0 <= start <= end <= buf.length` and
-`headUsed <= head.length` rule out, and the failed `tryCopyBytes` in
-`feed`, `http1ClientReserve` and `http1ClientKeep`, whose ranges were checked
-just before. So are the other guards WP82 added for the same reason:
+`headUsed <= head.length` rule out, the failed `tryCopyBytes` in
+`feed`, `http1ClientReserve` and `http1ClientKeep`, and the array
+`growBytes` answers shorter than its caller asked for, whose ranges were
+checked just before. So are the other guards WP82 added for the same reason:
 
 - `http1ClientTargetOk`'s second `target.length < 1` test, after its own
   `n === 0` test of the same length, and its `colon >= n` arm, where `colon`

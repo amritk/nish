@@ -4,7 +4,8 @@
 // scripted clients in the same process.
 //
 //   1. HTTP/1.1, the whole behaviour: a content type for each of .css .js
-//      .html .woff2 .svg .webp .json; `index.html` for a directory; ETag,
+//      .html .woff2 .svg .webp .json, and for every other extension and name
+//      the one `staticContentType` gives; `index.html` for a directory; ETag,
 //      Last-Modified, `nosniff` and `accept-ranges`; 304 by If-None-Match and
 //      by If-Modified-Since; 206 for a range and a suffix, 200 for a multipart
 //      range and a failed If-Range, 416 for an unsatisfiable or malformed
@@ -21,7 +22,8 @@
 //      not found.
 //   5. HTTP/2 over TLS, h2c, HTTP/3 and the handler: a type, a range, a 304,
 //      a traversal answered not found with `refused` set, and a file past
-//      the cache streamed whole on each; on HTTP/3, every type of item 1.
+//      the cache streamed whole on each; on HTTP/3, every type of item 1, and what an
+//      answer keeps in the arena: nothing, once warm.
 //   6. Symbolic links, committed in `links/`: one to a file beside it is
 //      followed, one out of the root is not found with `refused` set.
 //   7. Symbolic links that appear while the server runs, made with `ln`: a
@@ -39,7 +41,7 @@ import { HANDLER_REFUSED } from "nish/net/handler"
 import { H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { H3_FRAME_HEADERS, H3_STREAM_CONTROL, H3_STREAM_QPACK_DECODER, H3_STREAM_QPACK_ENCODER } from "nish/net/http3-frame"
 import { QpackEncoder } from "nish/net/qpack"
-import { STATIC_NOT_FOUND, StaticFiles, StaticLimits } from "nish/net/static"
+import { STATIC_NOT_FOUND, StaticFiles, StaticLimits, staticContentType } from "nish/net/static"
 import { n32, n64 } from "../net_quic_frame/typed"
 import { leafPrivate } from "../net_tls_common/server"
 import { Wire, getOf } from "../net_http2/peer"
@@ -218,6 +220,48 @@ const typeChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
     const r: string = h1(rig, key, port, "GET", `/static/${names[k]}`, "")
     t.eqStr(`.${names[k].substring(names[k].indexOf(".") + 1, toI32(names[k].length))}: 200 as ${types[k]}`, `${statusOf(r)} ${fieldOf(r, "content-type")}`, `200 ${types[k]}`)
   }
+}
+
+/**
+ * The type a file is served with is the one `staticContentType` names, for
+ * every extension of its table and for the names no extension decides: the
+ * server finds the type by its own walk of the table, over the bytes it has.
+ */
+const typeAgreement = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
+  const port: i32 = rig.h2.h1Port
+  const known: string[] = [
+    "a.html", "a.htm", "a.css", "a.js", "a.mjs", "a.json", "a.map", "a.svg", "a.webp", "a.woff2", "a.woff",
+    "a.png", "a.jpg", "a.jpeg", "a.gif", "a.ico", "a.avif", "a.txt", "a.wasm", "a.xml", "a.pdf", "a.mp4",
+    "b.HtMl", "b.JPEG", "b.tar.js"
+  ]
+  const unknown: string[] = ["plain", "dot.", "a.unknown", "a.htmlx", "a.ht", "a.text", "v1.html/plain"]
+  mkdirSync(`${WWW}/types`).isOk()
+  mkdirSync(`${WWW}/types/v1.html`).isOk()
+  let wrong: string = ""
+  for (const name of known) {
+    wrong = `${wrong}${typeDiffers(rig, key, port, name, false)}`
+  }
+  t.eqStr("each known extension is served as staticContentType names it", wrong, "")
+  wrong = ""
+  for (const name of unknown) {
+    wrong = `${wrong}${typeDiffers(rig, key, port, name, true)}`
+  }
+  t.eqStr("no extension, a trailing dot and an unknown one are served as staticContentType names them", wrong, "")
+}
+
+/**
+ * What is wrong with the type `types/<name>` is served with, or "". Only an
+ * `octets` name may be `application/octet-stream`, so the two cannot agree
+ * by both losing a row.
+ */
+const typeDiffers = (rig: StaticRig, key: Secret<u8[]>, port: i32, name: string, octets: boolean): string => {
+  if (!put(`${WWW}/types/${name}`, "x")) {
+    return `${name}: not written; `
+  }
+  const r: string = h1(rig, key, port, "GET", `/static/types/${name}`, "")
+  const want: string = staticContentType(`types/${name}`)
+  const got: string = fieldOf(r, "content-type")
+  return statusOf(r) === "200" && got === want && (want === "application/octet-stream") === octets ? "" : `${name}: ${statusOf(r)} ${got}, not ${want}; `
 }
 
 /** Waits `ms` milliseconds of wall-clock time. */
@@ -531,6 +575,27 @@ const h3Checks = (t: Suite, rig: StaticRig, key: Secret<u8[]>, etag: string): vo
   }
   const big = h3Answer(h3.stream(n64(44)))
   t.eqStr("HTTP/3: a file past the cache streams whole", `${big.status} ${big.body.length} ${big.body.startsWith("abcdefghijklmnopqrstuvwxyzabc")} ${big.body.endsWith("wxyzabcd")}`, `200 ${BIG} true true`)
+  // Streams 48 to 76: a file, a range of it, a 304 and a coded file, twice.
+  // The first round warms the cache and the field lists, so only the second counts.
+  let warm: i64 = 0
+  let right: i32 = 0
+  for (let k: i32 = 0; k < 8; k++) {
+    if (k === 4) {
+      warm = rig.kept
+    }
+    const id: i64 = toI64(48 + 4 * k)
+    const turn: i32 = k & 3
+    const path: string = turn === 3 ? "/static/app.js" : "/static/site.css"
+    const names: string[] = turn === 0 ? [] : turn === 1 ? ["range"] : turn === 2 ? ["if-none-match"] : ["accept-encoding"]
+    const values: string[] = turn === 0 ? [] : turn === 1 ? ["bytes=5-9"] : turn === 2 ? [etag] : ["br"]
+    const want: string = turn === 0 ? "200 body{color:red}\n" : turn === 1 ? "206 color" : turn === 2 ? "304 " : "200 BR-js"
+    h3.send(n64(id), h3Get(path, names, values), true)
+    h3.turnUntil(key, n64(id), false)
+    const x = h3Answer(h3.stream(n64(id)))
+    right += `${x.status} ${x.body}` === want ? 1 : 0
+  }
+  t.eqI32("HTTP/3: a file, a range, a 304 and a coded file, asked for twice each", right, 8)
+  t.eqStr("HTTP/3: once warm, an answer keeps nothing in the arena", `${rig.kept - warm}`, "0")
 }
 
 /** The same requests through `serveHandler`, on the handler's own listener. */
@@ -692,6 +757,7 @@ export const main = (): i32 => {
   limits.precompressed = false
   t.ok("the server listens on every carrier, and the handler beside it", rig.h2.h1Port > 0 && rig.h2.h2cPort > 0 && rig.h2.port > 0 && rig.quicPort > 0 && rig.handlerPort > 0)
   typeChecks(t, rig, key)
+  typeAgreement(t, rig, key)
   h1Checks(t, rig, key)
   sameSecondCheck(t, rig, key)
   traversalChecks(t, rig, key)

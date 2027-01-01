@@ -37,7 +37,7 @@ export const write = (v: i32): i32 => {
   GFX_PASS_SHADER_BYTES[1000] = v
   GFX_PASS_SHADER_BYTES[19999] = v
   GFX_PASS_COMMANDS[6] = v + 0.5
-  GFX_PASS_COMMANDS[3071] = v + 0.25
+  GFX_PASS_COMMANDS[24575] = v + 0.25
   return v
 };
 

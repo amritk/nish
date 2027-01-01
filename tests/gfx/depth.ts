@@ -297,8 +297,8 @@ const cell = (slot: i32, column: i32, row: i32, z: f64, colour: i32): void => {
 }
 
 /**
- * Fills a run of a row's cells with red in one draw: a frame has 64 draws,
- * and a red quad under each cell's own would take half of them.
+ * Fills a run of a row's cells with red in one draw, not one draw a cell, to
+ * leave more of the frame's draws to the cells' own quads.
  */
 const reds = (slot: i32, from: i32, cells: i32, row: i32, z: f64): void => {
   const first: i32 = COUNTS[1]

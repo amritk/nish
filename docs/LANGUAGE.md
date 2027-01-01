@@ -1349,14 +1349,12 @@ stored where a larger one is declared narrows it in `tsc`, as a variant
 does, and is NL2534 too (`reject_union_narrow_subunion`).
 
 **Accepted here, refused by `tsc`.** The loop pass (above) reads less than
-`tsc` in the shapes below, and these are all of them: a variable holds every
-member stored anywhere in the loop, or its whole declared type, so a
-comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
+`tsc` in the shapes below, and these are all of them: a variable, or a path such
+as `h.k`, holds every member stored anywhere in the loop, or its whole
+declared type, so a comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
 stands, with the expected `tsc` error written at the comparison, so the case
 fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
 
-- **A path.** A tag or enum held by a field, `h.k`, is joined over the whole
-  loop, not followed through it.
 - **A value the pass cannot read.** A store of a field or a method call
   read through anything but `this`, a local or parameter the loop does not
   declare, or a field of one — an element, `j = gs[0].b` or
@@ -1370,8 +1368,11 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
   `k = k === Kind.A ? Kind.B : k` while `k` holds only `Kind.A`, reads as
   the whole type, as the checker reads a variable narrowed to `never`, so
   the store holds every member from then on.
-- **A wide type.** A union of more than 29 variants or an enum of more than
-  29 members.
+- **A name used twice.** A local whose name the loop declares again, as a
+  `const k` in the body does for the `k` around it. A path is followed there:
+  `h.k` is, whatever `h` the body declares (`reject_enum_loop_shadowed`), and
+  so is a path through an index the loop declares
+  (`reject_enum_loop_index_declared`).
 
 `try` is refused by Nish on its own, a destructuring pattern only ever
 declares fresh names rather than storing to a variable (a destructuring
@@ -11402,11 +11403,13 @@ and both come from the program as written:
     branch ends in `return`, `break`, `continue`, or a call to the
     builtin `panic(…)` or `process.exit(…)` (`exit` from `nish:process` too).
     Only the builtins count: a parameter or local called `process`, or a
-    function parameter called `panic`, is the call it resolves to and falls
-    through, and so does any other call. Such an access keeps its check and
+    function parameter or local function called `panic` or `exit`, is the call
+    it resolves to and falls through, and so does any other call. Such an access
+    keeps its check and
     the NL9007 warning (`tests/cases/bounds_panic_guard`, `bounds_exit_guard`;
-    `bounds_guard_not_exit`, `bounds_guard_shadowed_exit` and
-    `bounds_guard_shadowed_panic` keep it). `Map.keyAt`, `Map.valueAt` and
+    `bounds_guard_not_exit`, `bounds_guard_shadowed_exit`,
+    `bounds_guard_shadowed_panic`, `bounds_guard_local_exit` and
+    `bounds_guard_local_panic` keep it). `Map.keyAt`, `Map.valueAt` and
     `Set.keyAt` in `std/collections.ts` guard their reads this way.
   - **both at once from a check that has already passed.** A checked `w[i]`,
     read, store or compound assignment, and a checked `s.charCodeAt(i)`
@@ -11942,7 +11945,7 @@ See [Classes](#classes) and [Interfaces](#interfaces-and-object-literals).
 
 No `import` is needed; builtins are resolved by name. The libc-backed ones may
 also be imported from a `nish:` module, which is the same builtin under a name
-that cannot be shadowed (see [Builtin modules](#builtin-modules-nish) below).
+that no declaration of the module can shadow (see [Builtin modules](#builtin-modules-nish) below).
 Effects (`none`, `read`, `write`) are what the call does to the purity of the
 enclosing function
 ([ARCHITECTURE.md](ARCHITECTURE.md#attribute-soundness-rules)).
@@ -12054,11 +12057,14 @@ import { write } from "nish:io";
   (`reject_nish_unknown_module`); a name a module does not export is
   `` Module `nish:fs` has no export `statSync` ``
   (`reject_nish_unknown_export`). Both list what does exist.
-- **An imported builtin cannot be shadowed**, and that is the reason to prefer
-  one. A global builtin is consulted only when no user function of that name is
-  in scope, so declaring one silently replaces it; declaring one that collides
+- **An imported builtin cannot be shadowed by a declaration of the module**, and
+  that is the reason to prefer one. A global builtin is consulted only when no
+  user function of that name is in scope, so declaring one silently replaces it; declaring one that collides
   with an import is `` `panic` is already declared in this module `` instead
-  (`reject_nish_import_clash`).
+  (`reject_nish_import_clash`). A parameter or a local of a function may still
+  take the name, as it may take any other, and a call of it there is a call of
+  that local and never of the builtin (`bounds_guard_local_exit`,
+  `contract_guard_shadowed_misuse`).
 - A name keeps its kind. `argv`, `platform` and `arch` are values, and calling
   one is refused (`reject_nish_property_call`); the functions are not values:
   a builtin is not a capture-free top-level function of this program, so it
@@ -13301,6 +13307,9 @@ path by path rather than counted, because "wiped on one arm of an `if`" is not
   `reject_secret_alias_unwrap_or`, `reject_secret_alias_unwrap_helper`,
   `reject_secret_alias_unwrap_local`, `reject_secret_alias_constructor`,
   `reject_secret_alias_receiver`, `reject_secret_alias_pop`,
+  `reject_secret_alias_local_call`, `reject_secret_alias_element_call` and
+  `reject_secret_alias_local_ok` for a function value, which may answer what it
+  captured,
   `reject_secret_alias_for_of`, and `reject_secret_alias_capture_map`,
   `_from`, `_map_into`, `_reduce` and `_spawn`, and
   `reject_secret_alias_spawn_arg` and `_spawn_with` for a task's argument,
