@@ -1,6 +1,6 @@
 ---
 name: WP56 — generators whose memory stays flat, a string builder and a scope per file
-overview: The baseline (S0) and the patterns (S1) have landed. The builder (S2) is written and under review; files from a builder, object graphs in an arena block, and the diagnostics with the CI gate follow it.
+overview: The baseline (S0) and the patterns (S1) have landed. So has the builder (S2). Files from a builder (S3), object graphs in an arena block (S5), and the diagnostics with the CI gate (S4) are left, and merge in that order.
 spec: docs/wp56-flat-memory-generators.md
 priority: 60
 issue: 1926
@@ -38,30 +38,30 @@ stages:
     title: WP56 S2 — builder() from nish:string
     goal: A builder keeps its bytes outside the arena and its appends keep a loop's scope, with the checker facts, the nish:string module, the emit-ts lowering and the wasm32 refusal in place.
     verification: ls tests/cases/mem_builder* tests/cases/reject_builder* && ls -d tests/link/builder_* && node tests/run.js builder && node tests/run.js diagnostics && node tests/run.js budget && node tests/run.js c-symbols && node tests/run.js guide && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node bench/run.mjs --instructions --check && node tests/nish-cmp.js && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && NISH=build/nish bash docs/cookbook/regen.sh --check && npm run lint
-    status: pending
+    status: done
     issue: 1944
     todos:
       - id: s2-review-fixes
         content: Take main in, then fix the review's findings and the CI causes on the open pull request, each with a check that fails without it — see WP56 S2 Still to do
-        status: pending
+        status: done
       - id: s2-runtime
         content: Add the builder runtime in runtime/ with its security record rows — see WP56 S2
-        status: pending
+        status: done
       - id: s2-checker
         content: Add the makes-builders fact, the builder-stack brackets (an inline depth load and an inline compare before any release call, pinned by a bench/instructions.json row for a loop whose callee makes builders) and the refusals in src/ — see WP56 S2
-        status: pending
+        status: done
       - id: s2-appends
         content: Ship append as the only text append, and lower a template-literal argument to appends of its parts with no temporary string; edit the note's §4, §9 Deferred and §10 Q4 to match — see WP56 S2 Decided
-        status: pending
+        status: done
       - id: s2-module
         content: Add the nish:string module and runtime/nish.d.ts declarations with doc comments, and the emit-ts lowering — see WP56 S2
-        status: pending
+        status: done
       - id: s2-tests
         content: Add golden .ll, llvm-as, a native round trip, negative tests and mem_builder_pass_scope — see WP56 S2
-        status: pending
+        status: done
       - id: s2-docs
         content: Add the LANGUAGE.md section, cookbook entry, guide page switch to the builder and regenerate docs/reference/ — see WP56 S2
-        status: pending
+        status: done
   - id: s3-files-from-builder
     title: WP56 S3 — files from a builder, writeFileSync of a builder and a write handle that flushes
     goal: writeFileSync and appendFileSync take a builder and answer Result<void, i32>, and the write handle, a handle class closed with using, flushes within G2's bound; builder.ts meets G1 at no more than 85.14 MB.
@@ -73,7 +73,7 @@ stages:
         content: Add the writeFileSync and appendFileSync overloads answering Result<void, i32>, and fileCreate answering a handle class closed with using, to nish:fs with capability rows — see WP56 S3 Decided
         status: pending
       - id: s3-tests
-        content: Add tests/link for a short write and EINTR as WP44's tests do on the read side — see WP56 S3
+        content: Add tests/link for a short write and EINTR as WP44's tests do on the read side, and one that compares a file written from a builder natively and under Node (#3842) — see WP56 S3
         status: pending
       - id: s3-note
         content: Edit the design note to the decided handle class (D4 in §3, the comment in §4, §7, and the S3 row of §9), replacing fileWrite and fileWriteBytes — see WP56 S3 Decided
@@ -115,9 +115,9 @@ stages:
 # WP56 — generators whose memory stays flat, a string builder and a scope per file
 
 ## Context
-S0 landed in #3627 and S1 in #3636. S2 is written in #3707 and has findings to fix. The design is accepted and the note's open questions were decided on 2026-11-13 ([§10](../../docs/wp56-flat-memory-generators.md#10-decisions)). See the [design note](../../docs/wp56-flat-memory-generators.md). Each stage is one PR; **Order** below says which waits for which. The table of stages is [§9](../../docs/wp56-flat-memory-generators.md#9-stages). The owner settled the review's two decisions on 2026-12-21, on [#1944](https://github.com/amritk/nish/issues/1944) (number appends, under S2) and [#1945](https://github.com/amritk/nish/issues/1945) (the write handle, under S3).
+S0 landed in #3627 and S1 in #3636. S2 landed in #3707 (`f5f394da`); what its review left is #3843, a follow-up outside this plan. The design is accepted and the note's open questions were decided on 2026-11-13 ([§10](../../docs/wp56-flat-memory-generators.md#10-decisions)). See the [design note](../../docs/wp56-flat-memory-generators.md). Each stage is one PR; **Order** below says which waits for which. The table of stages is [§9](../../docs/wp56-flat-memory-generators.md#9-stages). The owner settled the review's two decisions on 2026-12-21, on [#1944](https://github.com/amritk/nish/issues/1944) (number appends, under S2) and [#1945](https://github.com/amritk/nish/issues/1945) (the write handle, under S3).
 
-**Order.** S0 and S1 are merged. S3 and S5 start when S2 has merged and are written side by side: S5 needs nothing S2 adds, but S2 and S5 both edit `src/analysis/escape.ts` and `src/analysis/attributes.ts`, where S2 registers a builder's allocations and S5 rewrites the escape facts they feed. S4 starts after S3, whose handle its gate program uses. S3, S5 and S4 each edit their own part of `src/diagnostics/codes.ts` and `docs/LANGUAGE.md`, and some pairs share `src/analysis/attributes.ts`, `src/analysis/escape.ts`, `runtime/nish.d.ts` or a guide page, so they merge in the order S3, S5, S4, and the later one takes `main` in first. If S5 stalls, S4 merges without it.
+**Order.** S0, S1 and S2 are merged. S3 and S5 are written side by side. S4 starts after S3, whose handle its gate program uses. S3, S5 and S4 each edit their own part of `src/diagnostics/codes.ts` and `docs/LANGUAGE.md`, and some pairs share `src/analysis/attributes.ts`, `src/analysis/escape.ts`, `runtime/nish.d.ts` or a guide page, so they merge in the order S3, S5, S4, and the later one takes `main` in first. If S5 stalls, S4 merges without it.
 
 **Shared (append-only):** `tests/run.js` (new checks), `tests/nish-cmp/` (a file of the PR's own), `docs/BENCHMARKS.md` (one section per stage), `scalar.config.json` (routes), `bench/instructions.json` (new rows; also a re-measured count on an existing row, with its `raises` entry and the measured reason, once the rise has been profiled and reduced).
 
@@ -157,7 +157,7 @@ The builder-stack bracket is on every scope whose body makes builders, transitiv
 
 The builder's C goes in `runtime/runtime-text.c`, and S2 raises `RUNTIME_TEXT_UNIT_BUDGET` with the measurement and its `docs/wp7-runtime.md` row. There is no new `runtime/runtime-builder.c`: a new unit would add rows to `AGENTS.md` and `.claude/architecture.md`, which no stage edits. `src/checker/members.ts` and `generics.ts` are being changed by WP60 as well, so edits there stay small.
 
-**Still to do in #3707.** The review at `d58006b6` confirmed six blocking findings, and each fix lands with a check that fails without it:
+**Fixed in #3707 before it merged.** The review at `d58006b6` confirmed six blocking findings, and each fix lands with a check that fails without it:
 
 - a private helper that returns a builder frees it under `--emit-header --link`;
 - a guarded `appendBytes` is refused in a default build, with a panic site in a file that does not exist;
@@ -192,7 +192,10 @@ Decided by the owner on 2026-12-21 ([#1944](https://github.com/amritk/nish/issue
 
 ## WP56 S3 — files from a builder, writeFileSync of a builder and a write handle that flushes
 Spec: [§4](../../docs/wp56-flat-memory-generators.md#4-the-api). Overloads, the write handle, capability rows, the guide's flush section and `flush.ts` in the bench. Every answer is a `Result` with a positive errno, as `fileOpen`, `fileClose` and the string `writeFileSync` answer in `runtime/nish.d.ts`; the note's first draft had `void` and a negative errno in an `i32`. S3 also closes the G1 miss S2 records: `builder.ts` peaks at no more than 85.14 MB, and the table in `docs/BENCHMARKS.md` says so.
-**Owns:** `runtime/runtime-os.c`, `runtime/nish.h`, `runtime/nish.d.ts` (`nish:fs`), `runtime/nish.mjs`, `runtime/node.mjs`, `runtime/wasm-memories.mjs`, `runtime/core/**`, `src/features/handles/handles.ts`, `src/checker/structs.ts`, `src/analysis/attributes.ts` (`noteHandleClose` and the facts of the file builtins), `src/analysis/escape.ts` (the file builtins it names), `src/features/builder/**`, `src/capabilities/**`, `src/checker/builtins.ts`, `src/checker/nish-modules.ts`, `src/codegen/**`, `src/emit-ts/edits.ts`, `src/diagnostics/codes.ts` (new codes), `src/tools/c-import/c-import.ts`, `schemas/package.schema.json`, `tests/runtime-test.c`, `tests/runtime-budgets.js`, `tests/cases/file_create*`, `tests/cases/reject_file_create*`, `tests/link/file_create*`, `tests/link/builder_file_*` (all new), `bench/wp56-generator/flush.ts` (new), `bench/wp56-generator/run.sh`, `docs/cookbook/mem-builder-flush.ts` (new), `docs/LANGUAGE.md` (the file builtins and handle class sections), `docs/guide/using-nish/generating-files.md` (the flush section), `docs/guide/language/modules.md`, `docs/guide/using-nish/standard-library.md`, `docs/RUN_UNDER_NODE.md`, `docs/AI.md` (the file builtins), `docs/security/runtime.md`, `docs/security/README.md` (its row), `docs/wp35-capabilities.md`, `docs/wp7-runtime.md`, `docs/wp56-flat-memory-generators.md`.
+
+S3 also closes [#3842](https://github.com/amritk/nish/issues/3842), which S2 left: a `tests/link/builder_file_*` case writes a builder's text with `writeFileSync(path, out.toString())` and with `appendFileSync`, non-ASCII text included, and compares the resulting file natively and under Node. It holds no `appendBytes` range that cuts a UTF-8 character. The pull request says `Fixes #3842` beside its own stage's issue.
+
+**Owns:** `runtime/runtime-os.c`, `runtime/nish.h`, `runtime/nish.d.ts` (`nish:fs`), `runtime/nish.mjs`, `runtime/node.mjs`, `runtime/wasm-memories.mjs`, `runtime/core/**`, `src/features/handles/handles.ts`, `src/checker/structs.ts`, `src/analysis/attributes.ts` (`noteHandleClose` and the facts of the file builtins), `src/analysis/escape.ts` (the file builtins it names), `src/features/builder/**`, `src/capabilities/**`, `src/checker/builtins.ts`, `src/checker/nish-modules.ts`, `src/codegen/**`, `src/emit-ts/edits.ts`, `src/diagnostics/codes.ts` (new codes, from the next free one `node scripts/gen-diagnostic-codes.mjs` names) and the `tests/wordings/` files of those codes (new), `src/tools/c-import/c-import.ts`, `schemas/package.schema.json`, `tests/runtime-test.c`, `tests/runtime-budgets.js`, `tests/cases/file_create*`, `tests/cases/reject_file_create*`, `tests/link/file_create*`, `tests/link/builder_file_*` (all new), `bench/wp56-generator/flush.ts` (new), `bench/wp56-generator/run.sh`, `docs/cookbook/mem-builder-flush.ts` (new), `docs/LANGUAGE.md` (the file builtins and handle class sections), `docs/guide/using-nish/generating-files.md` (the flush section), `docs/guide/language/modules.md`, `docs/guide/using-nish/standard-library.md`, `docs/RUN_UNDER_NODE.md`, `docs/AI.md` (the file builtins), `docs/security/runtime.md`, `docs/security/README.md` (its row), `docs/wp35-capabilities.md`, `docs/wp7-runtime.md`, `docs/wp56-flat-memory-generators.md`.
 
 ### Decided — the write handle's shape
 
