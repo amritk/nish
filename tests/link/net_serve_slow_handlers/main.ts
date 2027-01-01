@@ -34,7 +34,7 @@ const filler = (n: i32): string => {
   return s
 };
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     return new Response(200).text("quick")
   }
@@ -59,12 +59,12 @@ async function handle(req: Request): Promise<Response> {
     return new Response(200).text(filler(32768))
   }
   return refuse(req)
-}
+};
 
 const get = (path: string): string => `GET ${path} HTTP/1.1\r\nhost: t\r\n\r\n`;
 
 /** `idleTimeout` counts from the answer's send, not from before its handler ran. */
-async function idle(port: i32): Promise<void> {
+const idle = async (port: i32): Promise<void> => {
   const c: Conn = new Conn(8192)
   await dial(c, port)
   await sendText(c, get("/slow"))
@@ -74,10 +74,10 @@ async function idle(port: i32): Promise<void> {
   const b: string = await readResponse(c)
   console.log(`idle: ${a}, then 100 ms later ${b}`)
   hangUp(c)
-}
+};
 
 /** Reads one response of `BIG` bytes a little at a time, so its send is still going when the next turns look at the clock. */
-async function body(port: i32): Promise<void> {
+const body = async (port: i32): Promise<void> => {
   const c: Conn = new Conn(65536)
   await dial(c, port)
   await sendText(c, get("/huge"))
@@ -100,10 +100,10 @@ async function body(port: i32): Promise<void> {
   }
   console.log(`body: read whole ${got >= BIG}`)
   hangUp(c)
-}
+};
 
 /** The refusal's lingering close still reads what the client sends after it. */
-async function linger(port: i32): Promise<void> {
+const linger = async (port: i32): Promise<void> => {
   const c: Conn = new Conn(8192)
   await dial(c, port)
   await sendText(c, `${get("/slower")}BAD\r\n\r\n`)
@@ -121,7 +121,7 @@ async function linger(port: i32): Promise<void> {
   }
   console.log(`linger: ${a}, then ${b.substring(0, 3)}, still read 300 ms later ${open}`)
   hangUp(c)
-}
+};
 
 /**
  * `headTimeout` of a head pipelined behind a held write counts from that
@@ -129,7 +129,7 @@ async function linger(port: i32): Promise<void> {
  * the next head is begun; behind an answer that fits, even one over half the
  * buffer, the head still counts from before the handler ran (SERVE-22, open).
  */
-async function head(port: i32): Promise<void> {
+const head = async (port: i32): Promise<void> => {
   const c: Conn = new Conn(131072)
   await dial(c, port)
   await sendText(c, `${get("/big")}GET /quick HTTP/1.1\r\nho`)
@@ -139,10 +139,10 @@ async function head(port: i32): Promise<void> {
   const b: string = await readResponse(c)
   console.log(`head: ${a.length} characters, then 100 ms later ${b}`)
   hangUp(c)
-}
+};
 
 /** The `Date` of the next response, which it reads whole. */
-async function readDate(c: Conn): Promise<string> {
+const readDate = async (c: Conn): Promise<string> => {
   // Moved to the front of the buffer first, the response starts there.
   const n: i32 = c.end - c.start
   for (let i: i32 = 0; i < n; i++) {
@@ -152,14 +152,14 @@ async function readDate(c: Conn): Promise<string> {
   c.end = n
   await readResponse(c)
   return headerOf(String.fromBytes(c.buf, 0, c.start), "date")
-}
+};
 
 /**
  * One pass that answers 33 connections: a slow handler, 31 quick ones that
  * fill a batch, which is sent, and a slow one after it. The last answer is
  * sent on its own, and is neither idle nor dated from before the batch.
  */
-async function batch(port: i32): Promise<void> {
+const batch = async (port: i32): Promise<void> => {
   const all: Conn[] = []
   for (let i: i32 = 0; i < 33; i++) {
     const c: Conn = new Conn(131072)
@@ -180,13 +180,13 @@ async function batch(port: i32): Promise<void> {
   for (let i: i32 = 0; i < 33; i++) {
     hangUp(all[i])
   }
-}
+};
 
 /**
  * A burst whose first answer fills over half the output buffer, so it is sent
  * before the second request is taken: the second is dated after that send.
  */
-async function dates(port: i32): Promise<void> {
+const dates = async (port: i32): Promise<void> => {
   const c: Conn = new Conn(131072)
   await dial(c, port)
   await sendText(c, `${get("/half")}${get("/half")}`)
@@ -194,9 +194,9 @@ async function dates(port: i32): Promise<void> {
   const second: string = await readDate(c)
   console.log(`dates: apart ${first.length === 29 && second.length === 29 && first !== second}`)
   hangUp(c)
-}
+};
 
-async function client(which: i32, port: i32, doneFd: i32): Promise<void> {
+const client = async (which: i32, port: i32, doneFd: i32): Promise<void> => {
   if (which === 0) {
     await idle(port)
   } else if (which === 1) {
@@ -222,10 +222,10 @@ async function client(which: i32, port: i32, doneFd: i32): Promise<void> {
   }
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
 /** Serves one case with its own limits, so only the timeout it is about can close its connection. */
-async function round(which: i32): Promise<void> {
+const round = async (which: i32): Promise<void> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/quick")
   router.add("GET", "/slow")
@@ -252,11 +252,11 @@ async function round(which: i32): Promise<void> {
   netRead(fds[0], got, 0, 1)
   netClose(fds[0])
   netClose(fds[1])
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   for (let which: i32 = 0; which < 6; which++) {
     await round(which)
   }
   return 0
-}
+};

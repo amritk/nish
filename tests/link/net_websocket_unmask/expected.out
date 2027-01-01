@@ -1,0 +1,15 @@
+ASCII text at every cut: 1870 cases, 0 wrong
+binary at every cut: 1870 cases, 0 wrong
+binary at every length and place: 1870 cases, 0 wrong
+a two-byte character at every place and cut: 9555 cases, 0 wrong
+a byte no character has, at every place and cut: 9940 cases, 0 wrong
+a lead byte with ASCII or nothing after it, at every place and cut: 9940 cases, 0 wrong
+NUL text at every cut: 1100 cases, 0 wrong
+a stray 0x80 or 0xbf among NULs, at every length to 40, place and cut: 55760 cases, 0 wrong
+ASCII text after an error and a reset: 1600 cases, 0 wrong
+text that starts with the byte the old connection waited for, after an error and a reset: 1600 cases, 0 wrong
+a character across two fragments: 40 cases, 0 wrong
+a character left open by a fragment with ASCII after it: 40 cases, 0 wrong
+ASCII in the middle of a character, in an arrival of its own: 40 cases, 0 wrong
+frames written from another array: 55 cases, 0 wrong
+frames masked where the payload is: 55 cases, 0 wrong

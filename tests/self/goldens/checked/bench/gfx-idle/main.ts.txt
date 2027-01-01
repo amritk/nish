@@ -203,6 +203,8 @@ import GFX_PASS_COMMANDS_AT from "nish/gfx/pass" -> const GFX_PASS_COMMANDS_AT
 import GFX_PASS_COMPUTES_AT from "nish/gfx/pass" -> const GFX_PASS_COMPUTES_AT
 import GFX_PASS_DRAWS_AT from "nish/gfx/pass" -> const GFX_PASS_DRAWS_AT
 import GFX_PASS_MESHES_AT from "nish/gfx/pass" -> const GFX_PASS_MESHES_AT
+import GFX_PASS_SKELETONS_AT from "nish/gfx/pass" -> const GFX_PASS_SKELETONS_AT
+import GFX_PASS_SKIN_JOINTS_AT from "nish/gfx/pass" -> const GFX_PASS_SKIN_JOINTS_AT
 import GFX_PASS_MESH_INSTANCE_FLOATS_AT from "nish/gfx/pass" -> const GFX_PASS_MESH_INSTANCE_FLOATS_AT
 import GFX_PASS_PRESENT_AT from "nish/gfx/pass" -> const GFX_PASS_PRESENT_AT
 import GFX_PASS_READY_AT from "nish/gfx/pass" -> const GFX_PASS_READY_AT
@@ -252,6 +254,9 @@ import GFX_MAX_INSTANCE_FLOATS from "nish/gfx/mesh" -> const GFX_MAX_INSTANCE_FL
 import GFX_MESH_ATTRIBUTES from "nish/gfx/mesh" -> const GFX_MESH_ATTRIBUTES
 import GFX_MESH_FRAME from "nish/gfx/mesh" -> const GFX_MESH_FRAME
 import GFX_MESH_INSTANCES from "nish/gfx/mesh" -> const GFX_MESH_INSTANCES
+import GFX_MAX_JOINTS from "nish/gfx/skin" -> const GFX_MAX_JOINTS
+import GFX_SKIN_JOINT_FLOATS from "nish/gfx/skin" -> const GFX_SKIN_JOINT_FLOATS
+import GFX_SKIN_JOINTS from "nish/gfx/skin" -> const GFX_SKIN_JOINTS
 import GFX_FRAMEBUFFER from "nish/gfx/framebuffer" -> const GFX_FRAMEBUFFER
 import GFX_FRAMEBUFFER_LENT from "nish/gfx/framebuffer" -> const GFX_FRAMEBUFFER_LENT
 import GFX_FRAMEBUFFER_MAX_HEIGHT from "nish/gfx/framebuffer" -> const GFX_FRAMEBUFFER_MAX_HEIGHT
@@ -328,6 +333,8 @@ const GFX_PASS_LAST_COMMAND: i32 = 24564
 const GFX_PASS_SLOT_BYTES: i32 = 256
 const GFX_PASS_UNIFORM_BUFFER_BYTES: i32 = 131072
 const GFX_PASS_FRAME_BYTES: i32 = 1024
+const GFX_JOINT_BINDING: i32 = 15
+const GFX_PASS_JOINT_BYTES: i32 = 49152
 const GFX_PASS_UNIFORM_FLOATS: i32 = 32768
 const GFX_PASS_COPY_DST: i32 = 8
 const GFX_PASS_BLOCK_BYTES: i32 = 128
@@ -480,7 +487,7 @@ struct GfxPassTargets (class) size=64 align=8
   method resize -> @nish.GfxPassTargets.resize
   method has -> @nish.GfxPassTargets.has
   method bindUp -> @nish.GfxPassTargets.bindUp
-struct GfxPassKit (class) size=56 align=8
+struct GfxPassKit (class) size=64 align=8
   field placeholder: NishGfxTexture | null index=0 offset=0 readonly
   field nearest: NishGfxSampler | null index=1 offset=8 readonly
   field uniforms: NishGfxBuffer | null index=2 offset=16 readonly
@@ -488,6 +495,7 @@ struct GfxPassKit (class) size=56 align=8
   field frame: NishGfxBuffer | null index=4 offset=32 readonly
   field depth: NishGfxOffscreen | null index=5 offset=40 readonly
   field compare: NishGfxSampler | null index=6 offset=48 readonly
+  field joints: NishGfxBuffer | null index=7 offset=56 readonly
   constructor -> @nish.GfxPassKit.constructor
   method ready -> @nish.GfxPassKit.ready
 struct GfxPassStorages (class) size=72 align=8
@@ -588,6 +596,10 @@ struct GfxPassMeshes (class) size=16 align=8
   method writeFrame -> @nish.GfxPassMeshes.writeFrame
   method drawable -> @nish.GfxPassMeshes.drawable
   method drawOn -> @nish.GfxPassMeshes.drawOn
+struct GfxPassJoints (class) size=8 align=8
+  field staged: f32[] index=0 offset=0
+  constructor -> @nish.GfxPassJoints.constructor
+  method writeFrame -> @nish.GfxPassJoints.writeFrame
 struct GfxFrameLend (class) size=8 align=8
   field lend: CPtr | null index=0 offset=0 readonly
   constructor -> @nish.GfxFrameLend.constructor
@@ -761,11 +773,11 @@ function gfxCreatedCount(made: u32): i32 -> @nish.gfxCreatedCount
 function gfxLoop(gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuError> -> @nish.gfxLoop
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:5
-  calls: $ref.1.fr0.void.0 $ref.1.fr1.f64.void.1 llvm.fptosi.sat.i32.f64 nish.BindGroup.bindBuffer nish.BindGroup.bindSampler nish.BindGroup.bindTexture nish.Buffer.writeF32 nish.FrameScheduler.due nish.FrameScheduler.request nish.GfxFrameLend.bound nish.GfxFrameLend.constructor nish.GfxImageLend.bound nish.GfxImageLend.constructor nish.GfxImageLend.levels nish.GfxMeshLend.bound nish.GfxMeshLend.constructor nish.GfxNative.countCreated nish.GfxNative.drain nish.GfxNative.drainErrors nish.GfxNative.endFrame nish.GfxNative.poll nish.GfxNative.present nish.GfxNative.refreshMillihz nish.GfxNative.takeDisplayChanged nish.GfxNative.takeFrame nish.GfxNative.wait nish.GfxNative.windowFormat nish.GfxNative.windowSrgbViews nish.GfxNative.writeF32 nish.GfxNative.writePassUniforms nish.GfxNative.writeTexture nish.GfxNative.writeU32 nish.GfxPassComputes.attach nish.GfxPassComputes.constructor nish.GfxPassGroups.constructor nish.GfxPassKit.constructor nish.GfxPassKit.ready nish.GfxPassMeshes.constructor nish.GfxPassMeshes.writeFrame nish.GfxPassShaders.constructor nish.GfxPassStorages.constructor nish.GfxPassTargets.bindUp nish.GfxPassTargets.constructor nish.GfxPassTargets.resize nish.GfxScene.bind nish.GfxScene.bindInto nish.GfxScene.constructor nish.GfxScene.drawable nish.GfxScene.record nish.GfxScenePipeline.constructor nish.GfxWindowTarget.constructor nish.GpuContext.colorFormat nish.GpuContext.poll nish.GpuContext.resize nish.GpuError.constructor nish.RenderPipelineBuilder.attribute nish.RenderPipelineBuilder.constructor nish.RenderPipelineBuilder.perInstance nish.RenderTarget.read nish.RenderTarget.readable nish.ScaleController.constructor nish.ScaleController.observe nish.ScaleController.side nish.Texture.write nish.appScheduler nish.createBindGroup nish.createBuffer nish.createRenderPipeline nish.createRenderTarget nish.createSampler nish.createShaderModule nish.createTexture nish.gfxBindFrame nish.gfxCopyChunk nish.gfxDivided nish.gfxFillCamera nish.gfxFillTable nish.gfxFramebufferBytes nish.gfxFramebufferSide nish.gfxFramesInFlight nish.gfxLentRows nish.gfxNow nish.gfxPassBeginFrame nish.gfxPassForgetGroups nish.gfxPassMarkPost nish.gfxPassReset nish.gfxPassSceneFormat nish.gfxPassSceneSize nish.gfxPassWindow nish.gfxPassWindowFrame nish.gfxPassesDrawable nish.gfxReplay nish.gfxReplayDispatches nish.gfxReplayWrites nish.gfxSyncAtlas nish.gfxTakeFirstSize nish.gfxTakeRedraw nish.gfxTakeRefresh nish.gfxUsedRecords nish.renderDivisor nish.runFrame nish.windowEncodes nish.windowShaded nish_alloc_struct nish_monotonic_nanos nishgfx_bind_group_release nishgfx_buffer_release nishgfx_compute_pipeline_release nishgfx_frame_unbind nishgfx_images_unbind nishgfx_meshes_unbind nishgfx_offscreen_release nishgfx_pipeline_release nishgfx_sampler_release nishgfx_shader_release nishgfx_texture_release nishgfx_window_target_release
-  pointer gpu: size=56 writesThrough=true captured=false passedTo=nish.createBuffer#0 nish.createBuffer#0 nish.createBuffer#0 nish.createTexture#0 nish.createTexture#0 nish.createShaderModule#0 nish.createRenderPipeline#0 nish.createBindGroup#0 nish.GpuContext.colorFormat#0 nish.GfxScenePipeline.constructor#1 nish.createShaderModule#0 nish.createRenderPipeline#0 nish.createSampler#0 nish.createSampler#0 nish.GfxPassKit.constructor#1 nish.createBuffer#0 nish.createBindGroup#0 nish.GfxNative.refreshMillihz#1 nish.Texture.write#1 nish.Texture.write#1 nish.Buffer.writeF32#1 nish.GfxNative.drain#1 nish.GfxImageLend.constructor#1 nish.GfxMeshLend.constructor#1 nish.GfxNative.drainErrors#1 nish.GfxNative.windowFormat#1 nish.GfxPassShaders.constructor#1 nish.GfxPassGroups.constructor#1 nish.GfxNative.drainErrors#1 nish.GfxPassStorages.constructor#1 nish.GfxPassComputes.constructor#1 nish.GfxPassTargets.constructor#1 nish.GfxNative.drainErrors#1 nish.GfxNative.countCreated#1 nish.createRenderTarget#0 nish.GfxScene.constructor#1 nish.GfxWindowTarget.constructor#1 nish.createTexture#0 nish.GfxFrameLend.constructor#1 nish.createBindGroup#0 nish.GfxNative.poll#1 nish.GpuContext.resize#0 nish.GfxNative.drain#1 nish.GfxNative.refreshMillihz#1 nish.GfxNative.writeTexture#1 nish.GfxNative.writeTexture#1 nish.GfxNative.writeU32#1 nish.GfxNative.writeF32#1 nish.GfxNative.writeF32#1 nish.GfxNative.writeF32#1 nish.GpuContext.poll#0 nish.GfxNative.writePassUniforms#1 nish.GfxPassMeshes.writeFrame#1 nish.gfxReplayWrites#0 nish.gfxReplayDispatches#0 nish.GfxNative.takeFrame#1 nish.gfxReplay#0 nish.GfxScene.record#1 nish.gfxReplay#0 nish.GfxScene.record#1 nish.GfxNative.present#1 nish.GfxNative.present#1 nish.GfxNative.present#1 nish.GfxNative.endFrame#1 nish.GfxNative.countCreated#1 nish.GfxNative.wait#1 nish.GfxNative.drain#1
+  calls: $ref.1.fr0.void.0 $ref.1.fr1.f64.void.1 llvm.fptosi.sat.i32.f64 nish.BindGroup.bindBuffer nish.BindGroup.bindSampler nish.BindGroup.bindTexture nish.Buffer.writeF32 nish.FrameScheduler.due nish.FrameScheduler.request nish.GfxFrameLend.bound nish.GfxFrameLend.constructor nish.GfxImageLend.bound nish.GfxImageLend.constructor nish.GfxImageLend.levels nish.GfxMeshLend.bound nish.GfxMeshLend.constructor nish.GfxNative.countCreated nish.GfxNative.drain nish.GfxNative.drainErrors nish.GfxNative.endFrame nish.GfxNative.poll nish.GfxNative.present nish.GfxNative.refreshMillihz nish.GfxNative.takeDisplayChanged nish.GfxNative.takeFrame nish.GfxNative.wait nish.GfxNative.windowFormat nish.GfxNative.windowSrgbViews nish.GfxNative.writeF32 nish.GfxNative.writePassUniforms nish.GfxNative.writeTexture nish.GfxNative.writeU32 nish.GfxPassComputes.attach nish.GfxPassComputes.constructor nish.GfxPassGroups.constructor nish.GfxPassJoints.constructor nish.GfxPassJoints.writeFrame nish.GfxPassKit.constructor nish.GfxPassKit.ready nish.GfxPassMeshes.constructor nish.GfxPassMeshes.writeFrame nish.GfxPassShaders.constructor nish.GfxPassStorages.constructor nish.GfxPassTargets.bindUp nish.GfxPassTargets.constructor nish.GfxPassTargets.resize nish.GfxScene.bind nish.GfxScene.bindInto nish.GfxScene.constructor nish.GfxScene.drawable nish.GfxScene.record nish.GfxScenePipeline.constructor nish.GfxWindowTarget.constructor nish.GpuContext.colorFormat nish.GpuContext.poll nish.GpuContext.resize nish.GpuError.constructor nish.RenderPipelineBuilder.attribute nish.RenderPipelineBuilder.constructor nish.RenderPipelineBuilder.perInstance nish.RenderTarget.read nish.RenderTarget.readable nish.ScaleController.constructor nish.ScaleController.observe nish.ScaleController.side nish.Texture.write nish.appScheduler nish.createBindGroup nish.createBuffer nish.createRenderPipeline nish.createRenderTarget nish.createSampler nish.createShaderModule nish.createTexture nish.gfxBindFrame nish.gfxCopyChunk nish.gfxDivided nish.gfxFillCamera nish.gfxFillTable nish.gfxFramebufferBytes nish.gfxFramebufferSide nish.gfxFramesInFlight nish.gfxLentRows nish.gfxNow nish.gfxPassBeginFrame nish.gfxPassForgetGroups nish.gfxPassMarkPost nish.gfxPassReset nish.gfxPassSceneFormat nish.gfxPassSceneSize nish.gfxPassWindow nish.gfxPassWindowFrame nish.gfxPassesDrawable nish.gfxReplay nish.gfxReplayDispatches nish.gfxReplayWrites nish.gfxSyncAtlas nish.gfxTakeFirstSize nish.gfxTakeRedraw nish.gfxTakeRefresh nish.gfxUsedRecords nish.renderDivisor nish.runFrame nish.windowEncodes nish.windowShaded nish_alloc_struct nish_monotonic_nanos nishgfx_bind_group_release nishgfx_buffer_release nishgfx_compute_pipeline_release nishgfx_frame_unbind nishgfx_images_unbind nishgfx_meshes_unbind nishgfx_offscreen_release nishgfx_pipeline_release nishgfx_sampler_release nishgfx_shader_release nishgfx_texture_release nishgfx_window_target_release
+  pointer gpu: size=56 writesThrough=true captured=false passedTo=nish.createBuffer#0 nish.createBuffer#0 nish.createBuffer#0 nish.createTexture#0 nish.createTexture#0 nish.createShaderModule#0 nish.createRenderPipeline#0 nish.createBindGroup#0 nish.GpuContext.colorFormat#0 nish.GfxScenePipeline.constructor#1 nish.createShaderModule#0 nish.createRenderPipeline#0 nish.createSampler#0 nish.createSampler#0 nish.GfxPassKit.constructor#1 nish.createBuffer#0 nish.createBindGroup#0 nish.GfxNative.refreshMillihz#1 nish.Texture.write#1 nish.Texture.write#1 nish.Buffer.writeF32#1 nish.GfxNative.drain#1 nish.GfxImageLend.constructor#1 nish.GfxMeshLend.constructor#1 nish.GfxNative.drainErrors#1 nish.GfxNative.windowFormat#1 nish.GfxPassShaders.constructor#1 nish.GfxPassGroups.constructor#1 nish.GfxNative.drainErrors#1 nish.GfxPassStorages.constructor#1 nish.GfxPassComputes.constructor#1 nish.GfxPassTargets.constructor#1 nish.GfxNative.drainErrors#1 nish.GfxNative.countCreated#1 nish.createRenderTarget#0 nish.GfxScene.constructor#1 nish.GfxWindowTarget.constructor#1 nish.createTexture#0 nish.GfxFrameLend.constructor#1 nish.createBindGroup#0 nish.GfxNative.poll#1 nish.GpuContext.resize#0 nish.GfxNative.drain#1 nish.GfxNative.refreshMillihz#1 nish.GfxNative.writeTexture#1 nish.GfxNative.writeTexture#1 nish.GfxNative.writeU32#1 nish.GfxNative.writeF32#1 nish.GfxNative.writeF32#1 nish.GfxNative.writeF32#1 nish.GpuContext.poll#0 nish.GfxNative.writePassUniforms#1 nish.GfxPassMeshes.writeFrame#1 nish.GfxPassJoints.writeFrame#1 nish.gfxReplayWrites#0 nish.gfxReplayDispatches#0 nish.GfxNative.takeFrame#1 nish.gfxReplay#0 nish.GfxScene.record#1 nish.gfxReplay#0 nish.GfxScene.record#1 nish.GfxNative.present#1 nish.GfxNative.present#1 nish.GfxNative.present#1 nish.GfxNative.endFrame#1 nish.GfxNative.countCreated#1 nish.GfxNative.wait#1 nish.GfxNative.drain#1
   pointer native: size=16 writesThrough=true captured=false passedTo=nish.GfxNative.refreshMillihz#0 nish.GfxNative.drain#0 nish.GfxNative.drainErrors#0 nish.GfxNative.windowFormat#0 nish.GfxNative.drainErrors#0 nish.GfxNative.drainErrors#0 nish.GfxNative.countCreated#0 nish.GfxNative.windowSrgbViews#0 nish.GfxNative.poll#0 nish.GfxNative.drain#0 nish.GfxNative.takeDisplayChanged#0 nish.GfxNative.refreshMillihz#0 nish.GfxNative.writeTexture#0 nish.GfxNative.writeTexture#0 nish.GfxNative.writeU32#0 nish.GfxNative.writeF32#0 nish.GfxNative.writeF32#0 nish.GfxNative.writeF32#0 nish.GfxNative.writePassUniforms#0 nish.GfxNative.takeFrame#0 nish.GfxNative.present#0 nish.GfxNative.present#0 nish.GfxNative.present#0 nish.GfxNative.endFrame#0 nish.GfxNative.countCreated#0 nish.GfxNative.wait#0 nish.GfxNative.drain#0
   pointer app: size=176 writesThrough=true captured=false passedTo=nish.gfxFramesInFlight#0 nish.gfxTakeRefresh#0 nish.appScheduler#0 nish.GfxNative.drain#4 nish.GfxNative.countCreated#2 nish.GfxNative.drain#4 nish.gfxTakeRefresh#0 nish.runFrame#0 nish.gfxNow#0 nish.GfxNative.countCreated#2 nish.GfxNative.drain#4
-  stackSites=16 stackLocals=16
+  stackSites=17 stackLocals=17
   local -70:9 inFlight: i32 (const)
   callee -70:25 gfxFramesInFlight -> @nish.gfxFramesInFlight
   local -66:9 dynamic: boolean (const)
@@ -891,156 +903,159 @@ function gfxLoop(gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   callee +90:3 GfxPassComputes.attach -> @nish.GfxPassComputes.attach
   local +91:9 passMeshes: GfxPassMeshes (const)
   callee +91:22 new GfxPassMeshes -> @nish.GfxPassMeshes.constructor
-  local +92:9 passTargets: GfxPassTargets (const)
-  callee +92:23 new GfxPassTargets -> @nish.GfxPassTargets.constructor
-  local +93:9 built: GpuError | null (const)
-  callee +93:17 GfxNative.drainErrors -> @nish.GfxNative.drainErrors
-  local +101:7 turn: i32 (let)
-  local +102:7 scenes: i32 (let)
-  local +104:7 lentBound: boolean (let)
-  callee +105:3 GfxNative.countCreated -> @nish.GfxNative.countCreated
-  local +109:11 sceneWidth: u32 (const)
-  local +110:11 sceneHeight: u32 (const)
-  local +116:11 target: RenderTarget (const)
-  callee +116:20 createRenderTarget -> @nish.createRenderTarget
-  callee +118:7 GfxNative.windowSrgbViews -> @nish.GfxNative.windowSrgbViews
-  local +120:11 scene: GfxScene (const)
-  callee +120:19 new GfxScene -> @nish.GfxScene.constructor
-  callee +121:5 gfxPassSceneSize -> @nish.gfxPassSceneSize
-  callee +122:5 gfxPassWindow -> @nish.gfxPassWindow
-  callee +123:5 gfxPassForgetGroups -> @nish.gfxPassForgetGroups
-  callee +124:5 GfxPassTargets.resize -> @nish.GfxPassTargets.resize
-  local +125:11 passWindow: GfxWindowTarget (const)
-  callee +125:24 new GfxWindowTarget -> @nish.GfxWindowTarget.constructor
-  local +128:9 presented: i32 (let)
-  local +130:9 wasWindow: boolean (let)
-  callee +131:5 GfxScene.bind -> @nish.GfxScene.bind
-  local +134:11 lentFrame: Texture (const)
-  callee +134:23 createTexture -> @nish.createTexture
-  callee +137:7 gfxLentRows -> @nish.gfxLentRows
-  local +139:11 lending: GfxFrameLend (const)
-  callee +139:21 new GfxFrameLend -> @nish.GfxFrameLend.constructor
-  callee +141:7 gfxBindFrame -> @nish.gfxBindFrame
-  local +143:11 upGroup: BindGroup (const)
-  callee +143:21 createBindGroup -> @nish.createBindGroup
-  callee +144:5 BindGroup.bindSampler -> @nish.BindGroup.bindSampler
-  callee +145:5 GfxScene.bindInto -> @nish.GfxScene.bindInto
-  callee +146:5 BindGroup.bindBuffer -> @nish.BindGroup.bindBuffer
-  local +150:11 scaled: boolean (const)
-  callee +150:39 GfxScene.drawable -> @nish.GfxScene.drawable
-  local +151:11 resizing: boolean (const)
-  local +153:13 resizes: i32 (const)
-  callee +167:7 GfxNative.poll -> @nish.GfxNative.poll
-  callee +169:9 GpuContext.resize -> @nish.GpuContext.resize
-  callee +173:11 gfxTakeRedraw -> @nish.gfxTakeRedraw
-  callee +174:9 FrameScheduler.request -> @nish.FrameScheduler.request
-  callee +176:11 GfxNative.drain -> @nish.GfxNative.drain
-  callee +179:11 GfxNative.takeDisplayChanged -> @nish.GfxNative.takeDisplayChanged
-  callee +180:9 gfxTakeRefresh -> @nish.gfxTakeRefresh
-  callee +180:41 GfxNative.refreshMillihz -> @nish.GfxNative.refreshMillihz
-  local +184:13 stale: boolean (const)
-  callee +185:32 FrameScheduler.due -> @nish.FrameScheduler.due
-  local +186:15 began: i64 (const)
-  callee +187:9 runFrame -> @nish.runFrame
-  callee +187:30 gfxNow -> @nish.gfxNow
-  callee +188:13 gfxTakeRedraw -> @nish.gfxTakeRedraw
-  callee +189:11 FrameScheduler.request -> @nish.FrameScheduler.request
-  callee +191:13 gfxSyncAtlas -> @nish.gfxSyncAtlas
-  local +192:17 failed: GpuError | null (const)
-  callee +192:26 GfxNative.writeTexture -> @nish.GfxNative.writeTexture
-  local +198:15 lent: boolean (const)
-  callee +198:64 GfxFrameLend.bound -> @nish.GfxFrameLend.bound
-  callee +201:13 gfxBindFrame -> @nish.gfxBindFrame
-  callee +203:13 gfxBindFrame -> @nish.gfxBindFrame
-  local +207:15 fbw: i32 (const)
-  callee +207:21 gfxFramebufferSide -> @nish.gfxFramebufferSide
-  local +208:15 fbh: i32 (const)
+  local +92:9 passJoints: GfxPassJoints (const)
+  callee +92:22 new GfxPassJoints -> @nish.GfxPassJoints.constructor
+  local +93:9 passTargets: GfxPassTargets (const)
+  callee +93:23 new GfxPassTargets -> @nish.GfxPassTargets.constructor
+  local +94:9 built: GpuError | null (const)
+  callee +94:17 GfxNative.drainErrors -> @nish.GfxNative.drainErrors
+  local +102:7 turn: i32 (let)
+  local +103:7 scenes: i32 (let)
+  local +105:7 lentBound: boolean (let)
+  callee +106:3 GfxNative.countCreated -> @nish.GfxNative.countCreated
+  local +110:11 sceneWidth: u32 (const)
+  local +111:11 sceneHeight: u32 (const)
+  local +117:11 target: RenderTarget (const)
+  callee +117:20 createRenderTarget -> @nish.createRenderTarget
+  callee +119:7 GfxNative.windowSrgbViews -> @nish.GfxNative.windowSrgbViews
+  local +121:11 scene: GfxScene (const)
+  callee +121:19 new GfxScene -> @nish.GfxScene.constructor
+  callee +122:5 gfxPassSceneSize -> @nish.gfxPassSceneSize
+  callee +123:5 gfxPassWindow -> @nish.gfxPassWindow
+  callee +124:5 gfxPassForgetGroups -> @nish.gfxPassForgetGroups
+  callee +125:5 GfxPassTargets.resize -> @nish.GfxPassTargets.resize
+  local +126:11 passWindow: GfxWindowTarget (const)
+  callee +126:24 new GfxWindowTarget -> @nish.GfxWindowTarget.constructor
+  local +129:9 presented: i32 (let)
+  local +131:9 wasWindow: boolean (let)
+  callee +132:5 GfxScene.bind -> @nish.GfxScene.bind
+  local +135:11 lentFrame: Texture (const)
+  callee +135:23 createTexture -> @nish.createTexture
+  callee +138:7 gfxLentRows -> @nish.gfxLentRows
+  local +140:11 lending: GfxFrameLend (const)
+  callee +140:21 new GfxFrameLend -> @nish.GfxFrameLend.constructor
+  callee +142:7 gfxBindFrame -> @nish.gfxBindFrame
+  local +144:11 upGroup: BindGroup (const)
+  callee +144:21 createBindGroup -> @nish.createBindGroup
+  callee +145:5 BindGroup.bindSampler -> @nish.BindGroup.bindSampler
+  callee +146:5 GfxScene.bindInto -> @nish.GfxScene.bindInto
+  callee +147:5 BindGroup.bindBuffer -> @nish.BindGroup.bindBuffer
+  local +151:11 scaled: boolean (const)
+  callee +151:39 GfxScene.drawable -> @nish.GfxScene.drawable
+  local +152:11 resizing: boolean (const)
+  local +154:13 resizes: i32 (const)
+  callee +168:7 GfxNative.poll -> @nish.GfxNative.poll
+  callee +170:9 GpuContext.resize -> @nish.GpuContext.resize
+  callee +174:11 gfxTakeRedraw -> @nish.gfxTakeRedraw
+  callee +175:9 FrameScheduler.request -> @nish.FrameScheduler.request
+  callee +177:11 GfxNative.drain -> @nish.GfxNative.drain
+  callee +180:11 GfxNative.takeDisplayChanged -> @nish.GfxNative.takeDisplayChanged
+  callee +181:9 gfxTakeRefresh -> @nish.gfxTakeRefresh
+  callee +181:41 GfxNative.refreshMillihz -> @nish.GfxNative.refreshMillihz
+  local +185:13 stale: boolean (const)
+  callee +186:32 FrameScheduler.due -> @nish.FrameScheduler.due
+  local +187:15 began: i64 (const)
+  callee +188:9 runFrame -> @nish.runFrame
+  callee +188:30 gfxNow -> @nish.gfxNow
+  callee +189:13 gfxTakeRedraw -> @nish.gfxTakeRedraw
+  callee +190:11 FrameScheduler.request -> @nish.FrameScheduler.request
+  callee +192:13 gfxSyncAtlas -> @nish.gfxSyncAtlas
+  local +193:17 failed: GpuError | null (const)
+  callee +193:26 GfxNative.writeTexture -> @nish.GfxNative.writeTexture
+  local +199:15 lent: boolean (const)
+  callee +199:64 GfxFrameLend.bound -> @nish.GfxFrameLend.bound
+  callee +202:13 gfxBindFrame -> @nish.gfxBindFrame
+  callee +204:13 gfxBindFrame -> @nish.gfxBindFrame
+  local +208:15 fbw: i32 (const)
   callee +208:21 gfxFramebufferSide -> @nish.gfxFramebufferSide
-  callee +209:22 gfxFramebufferBytes -> @nish.gfxFramebufferBytes
-  local +210:17 failed: GpuError | null (const)
-  callee +210:26 GfxNative.writeTexture -> @nish.GfxNative.writeTexture
-  local +215:15 fullWidth: i32 (const)
-  local +216:15 fullHeight: i32 (const)
-  local +223:15 shrinks: boolean (const)
-  local +224:15 dw: f64 (const)
-  callee +224:58 ScaleController.side -> @nish.ScaleController.side
-  local +225:15 dh: f64 (const)
-  callee +225:59 ScaleController.side -> @nish.ScaleController.side
-  local +226:15 aw: f64 (const)
-  callee +226:25 gfxDivided -> @nish.gfxDivided
-  local +227:15 ah: f64 (const)
+  local +209:15 fbh: i32 (const)
+  callee +209:21 gfxFramebufferSide -> @nish.gfxFramebufferSide
+  callee +210:22 gfxFramebufferBytes -> @nish.gfxFramebufferBytes
+  local +211:17 failed: GpuError | null (const)
+  callee +211:26 GfxNative.writeTexture -> @nish.GfxNative.writeTexture
+  local +216:15 fullWidth: i32 (const)
+  local +217:15 fullHeight: i32 (const)
+  local +224:15 shrinks: boolean (const)
+  local +225:15 dw: f64 (const)
+  callee +225:58 ScaleController.side -> @nish.ScaleController.side
+  local +226:15 dh: f64 (const)
+  callee +226:59 ScaleController.side -> @nish.ScaleController.side
+  local +227:15 aw: f64 (const)
   callee +227:25 gfxDivided -> @nish.gfxDivided
-  local +228:15 sx: f64 (const)
-  local +229:15 sy: f64 (const)
-  callee +233:9 gfxPassBeginFrame -> @nish.gfxPassBeginFrame
-  local +234:15 sceneHook: (f64) => void | null (const)
-  callee +236:11 $ref.1.fr1.f64.void.1 -> @$ref.1.fr1.f64.void.1
-  callee +238:9 gfxPassMarkPost -> @nish.gfxPassMarkPost
-  local +239:15 postHook: (f64) => void | null (const)
-  callee +241:11 $ref.1.fr1.f64.void.1 -> @$ref.1.fr1.f64.void.1
-  local +243:15 framebuffer: boolean (const)
-  local +244:15 runs: i32 (const)
-  local +247:15 ready: boolean (const)
-  callee +250:11 gfxPassesDrawable -> @nish.gfxPassesDrawable
-  local +262:15 direct: boolean (const)
-  callee +262:42 gfxPassWindowFrame -> @nish.gfxPassWindowFrame
-  local +264:15 bare: boolean (const)
-  local +269:15 overlayAt: f64 (const)
-  local +270:13 sceneRuns: i32 (let)
-  local +274:15 drawn: i32 (const)
-  local +275:13 offset: i32 (let)
-  local +277:17 part: i32 (const)
-  callee +283:11 gfxFillTable -> @nish.gfxFillTable
-  local +284:17 tabled: GpuError | null (const)
-  callee +284:26 GfxNative.writeU32 -> @nish.GfxNative.writeU32
-  callee +289:13 gfxFillCamera -> @nish.gfxFillCamera
-  local +290:19 overlaid: GpuError | null (const)
-  callee +290:30 GfxNative.writeF32 -> @nish.GfxNative.writeF32
-  callee +297:13 gfxFillCamera -> @nish.gfxFillCamera
-  local +298:19 viewed: GpuError | null (const)
-  callee +298:28 GfxNative.writeF32 -> @nish.GfxNative.writeF32
-  local +303:17 records: i32 (const)
-  callee +303:27 gfxUsedRecords -> @nish.gfxUsedRecords
-  local +304:20 c: i32 (let)
-  local +305:19 first: i32 (const)
-  callee +309:13 gfxCopyChunk -> @nish.gfxCopyChunk
-  local +310:19 at: i32 (const)
-  local +312:21 staged: GpuError | null (const)
-  callee +312:30 GfxNative.writeF32 -> @nish.GfxNative.writeF32
-  callee +319:9 GpuContext.poll -> @nish.GpuContext.poll
-  local +322:15 worked: i64 (const)
-  callee +332:13 GfxNative.writePassUniforms -> @nish.GfxNative.writePassUniforms
-  callee +333:13 GfxPassMeshes.writeFrame -> @nish.GfxPassMeshes.writeFrame
-  local +335:19 split: i32 (const)
-  local +338:19 count: i32 (const)
-  local +339:19 kept: boolean (const)
-  callee +342:13 gfxReplayWrites -> @nish.gfxReplayWrites
-  callee +344:13 GfxImageLend.levels -> @nish.GfxImageLend.levels
-  callee +347:13 gfxReplayDispatches -> @nish.gfxReplayDispatches
-  callee +349:15 GfxNative.takeFrame -> @nish.GfxNative.takeFrame
-  callee +351:13 gfxReplay -> @nish.gfxReplay
-  callee +368:15 GfxScene.record -> @nish.GfxScene.record
-  callee +370:13 gfxReplay -> @nish.gfxReplay
-  callee +387:13 GfxScene.record -> @nish.GfxScene.record
-  callee +393:15 GfxNative.present -> @nish.GfxNative.present
-  local +411:19 show: i32 (const)
-  callee +412:39 GfxPassTargets.bindUp -> @nish.GfxPassTargets.bindUp
-  callee +415:13 GfxNative.present -> @nish.GfxNative.present
-  callee +436:11 GfxNative.present -> @nish.GfxNative.present
-  local +453:15 ended: GpuError | null (const)
-  callee +453:23 GfxNative.endFrame -> @nish.GfxNative.endFrame
-  callee +457:9 GfxNative.countCreated -> @nish.GfxNative.countCreated
-  local +461:17 ms: f64 (const)
-  callee +462:11 ScaleController.observe -> @nish.ScaleController.observe
-  local +465:15 waits: i32 (const)
-  callee +470:11 GfxNative.wait -> @nish.GfxNative.wait
-  callee +471:15 GfxNative.drain -> @nish.GfxNative.drain
-  local +487:11 readWidth: i32 (const)
-  local +488:11 readHeight: i32 (const)
-  callee +489:9 RenderTarget.readable -> @nish.RenderTarget.readable
-  local +491:15 size: i32 (const)
-  local +492:15 pixels: u8[] (const)
-  callee +493:9 RenderTarget.read -> @nish.RenderTarget.read
+  local +228:15 ah: f64 (const)
+  callee +228:25 gfxDivided -> @nish.gfxDivided
+  local +229:15 sx: f64 (const)
+  local +230:15 sy: f64 (const)
+  callee +234:9 gfxPassBeginFrame -> @nish.gfxPassBeginFrame
+  local +235:15 sceneHook: (f64) => void | null (const)
+  callee +237:11 $ref.1.fr1.f64.void.1 -> @$ref.1.fr1.f64.void.1
+  callee +239:9 gfxPassMarkPost -> @nish.gfxPassMarkPost
+  local +240:15 postHook: (f64) => void | null (const)
+  callee +242:11 $ref.1.fr1.f64.void.1 -> @$ref.1.fr1.f64.void.1
+  local +244:15 framebuffer: boolean (const)
+  local +245:15 runs: i32 (const)
+  local +248:15 ready: boolean (const)
+  callee +251:11 gfxPassesDrawable -> @nish.gfxPassesDrawable
+  local +263:15 direct: boolean (const)
+  callee +263:42 gfxPassWindowFrame -> @nish.gfxPassWindowFrame
+  local +265:15 bare: boolean (const)
+  local +270:15 overlayAt: f64 (const)
+  local +271:13 sceneRuns: i32 (let)
+  local +275:15 drawn: i32 (const)
+  local +276:13 offset: i32 (let)
+  local +278:17 part: i32 (const)
+  callee +284:11 gfxFillTable -> @nish.gfxFillTable
+  local +285:17 tabled: GpuError | null (const)
+  callee +285:26 GfxNative.writeU32 -> @nish.GfxNative.writeU32
+  callee +290:13 gfxFillCamera -> @nish.gfxFillCamera
+  local +291:19 overlaid: GpuError | null (const)
+  callee +291:30 GfxNative.writeF32 -> @nish.GfxNative.writeF32
+  callee +298:13 gfxFillCamera -> @nish.gfxFillCamera
+  local +299:19 viewed: GpuError | null (const)
+  callee +299:28 GfxNative.writeF32 -> @nish.GfxNative.writeF32
+  local +304:17 records: i32 (const)
+  callee +304:27 gfxUsedRecords -> @nish.gfxUsedRecords
+  local +305:20 c: i32 (let)
+  local +306:19 first: i32 (const)
+  callee +310:13 gfxCopyChunk -> @nish.gfxCopyChunk
+  local +311:19 at: i32 (const)
+  local +313:21 staged: GpuError | null (const)
+  callee +313:30 GfxNative.writeF32 -> @nish.GfxNative.writeF32
+  callee +320:9 GpuContext.poll -> @nish.GpuContext.poll
+  local +323:15 worked: i64 (const)
+  callee +333:13 GfxNative.writePassUniforms -> @nish.GfxNative.writePassUniforms
+  callee +334:13 GfxPassMeshes.writeFrame -> @nish.GfxPassMeshes.writeFrame
+  callee +335:13 GfxPassJoints.writeFrame -> @nish.GfxPassJoints.writeFrame
+  local +337:19 split: i32 (const)
+  local +340:19 count: i32 (const)
+  local +341:19 kept: boolean (const)
+  callee +344:13 gfxReplayWrites -> @nish.gfxReplayWrites
+  callee +346:13 GfxImageLend.levels -> @nish.GfxImageLend.levels
+  callee +349:13 gfxReplayDispatches -> @nish.gfxReplayDispatches
+  callee +351:15 GfxNative.takeFrame -> @nish.GfxNative.takeFrame
+  callee +353:13 gfxReplay -> @nish.gfxReplay
+  callee +370:15 GfxScene.record -> @nish.GfxScene.record
+  callee +372:13 gfxReplay -> @nish.gfxReplay
+  callee +389:13 GfxScene.record -> @nish.GfxScene.record
+  callee +395:15 GfxNative.present -> @nish.GfxNative.present
+  local +413:19 show: i32 (const)
+  callee +414:39 GfxPassTargets.bindUp -> @nish.GfxPassTargets.bindUp
+  callee +417:13 GfxNative.present -> @nish.GfxNative.present
+  callee +438:11 GfxNative.present -> @nish.GfxNative.present
+  local +455:15 ended: GpuError | null (const)
+  callee +455:23 GfxNative.endFrame -> @nish.GfxNative.endFrame
+  callee +459:9 GfxNative.countCreated -> @nish.GfxNative.countCreated
+  local +463:17 ms: f64 (const)
+  callee +464:11 ScaleController.observe -> @nish.ScaleController.observe
+  local +467:15 waits: i32 (const)
+  callee +472:11 GfxNative.wait -> @nish.GfxNative.wait
+  callee +473:15 GfxNative.drain -> @nish.GfxNative.drain
+  local +489:11 readWidth: i32 (const)
+  local +490:11 readHeight: i32 (const)
+  callee +491:9 RenderTarget.readable -> @nish.RenderTarget.readable
+  local +493:15 size: i32 (const)
+  local +494:15 pixels: u8[] (const)
+  callee +495:9 RenderTarget.read -> @nish.RenderTarget.read
 function gfxMessageOf(message: u8[]): string -> @nish.gfxMessageOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_slice nish_str_new
@@ -1166,7 +1181,7 @@ function GfxNative.writePassUniforms(this: GfxNative, gpu: GpuContext, kit: GfxP
   calls: nishgfx_queue_write_f32_first
   pointer this: size=16 writesThrough=false captured=false
   pointer gpu: size=56 writesThrough=false captured=false
-  pointer kit: size=56 writesThrough=false captured=false
+  pointer kit: size=64 writesThrough=false captured=false
   pointer staged: size=0 writesThrough=true captured=false passedTo=nishgfx_queue_write_f32_first#3
   stackSites=0 stackLocals=0
   local -7:11 d: NishGfxDevice | null (const)
@@ -2051,7 +2066,7 @@ function GfxPassKit.constructor(this: GfxPassKit, gpu: GpuContext, on: boolean):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:43
   calls: nishgfx_buffer_new nishgfx_encoder_create nishgfx_encoder_finish nishgfx_offscreen_create_samples nishgfx_offscreen_view nishgfx_pass_begin_depth nishgfx_pass_end nishgfx_sampler_create nishgfx_texture_create
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=64 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -1:11 d: NishGfxDevice | null (const)
@@ -2062,18 +2077,19 @@ function GfxPassKit.constructor(this: GfxPassKit, gpu: GpuContext, on: boolean):
   callee +24:11 nishgfx_buffer_new -> @nishgfx_buffer_new
   callee +34:11 nishgfx_offscreen_create_samples -> @nishgfx_offscreen_create_samples
   callee +44:39 nishgfx_sampler_create -> @nishgfx_sampler_create
-  local +47:11 o: NishGfxOffscreen | null (const)
-  local +48:11 v: NishGfxView | null (const)
-  callee +48:48 nishgfx_offscreen_view -> @nishgfx_offscreen_view
-  local +49:11 e: NishGfxEncoder | null (const)
-  callee +49:65 nishgfx_encoder_create -> @nishgfx_encoder_create
-  local +51:13 far: NishGfxPass | null (const)
-  callee +51:39 nishgfx_pass_begin_depth -> @nishgfx_pass_begin_depth
-  callee +53:9 nishgfx_pass_end -> @nishgfx_pass_end
-  callee +55:7 nishgfx_encoder_finish -> @nishgfx_encoder_finish
+  callee +47:11 nishgfx_buffer_new -> @nishgfx_buffer_new
+  local +57:11 o: NishGfxOffscreen | null (const)
+  local +58:11 v: NishGfxView | null (const)
+  callee +58:48 nishgfx_offscreen_view -> @nishgfx_offscreen_view
+  local +59:11 e: NishGfxEncoder | null (const)
+  callee +59:65 nishgfx_encoder_create -> @nishgfx_encoder_create
+  local +61:13 far: NishGfxPass | null (const)
+  callee +61:39 nishgfx_pass_begin_depth -> @nishgfx_pass_begin_depth
+  callee +63:9 nishgfx_pass_end -> @nishgfx_pass_end
+  callee +65:7 nishgfx_encoder_finish -> @nishgfx_encoder_finish
 function GfxPassKit.ready(this: GfxPassKit): boolean -> @nish.GfxPassKit.ready [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 t: NishGfxTexture | null (const)
   local +1:11 n: NishGfxSampler | null (const)
@@ -2082,6 +2098,7 @@ function GfxPassKit.ready(this: GfxPassKit): boolean -> @nish.GfxPassKit.ready [
   local +4:11 f: NishGfxBuffer | null (const)
   local +5:11 o: NishGfxOffscreen | null (const)
   local +6:11 c: NishGfxSampler | null (const)
+  local +7:11 j: NishGfxBuffer | null (const)
 function GfxPassStorages.constructor(this: GfxPassStorages, gpu: GpuContext, on: boolean, message: u8[]): void -> @nish.GfxPassStorages.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:14
@@ -2224,7 +2241,7 @@ function GfxPassCompute.constructor(this: GfxPassCompute, gpu: GpuContext, i: i3
   pointer this: size=24 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GpuContext.poll#0
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassStorages.count#0
-  pointer kit: size=56 writesThrough=false captured=false
+  pointer kit: size=64 writesThrough=false captured=false
   pointer message: size=0 writesThrough=true captured=false passedTo=nish.gfxPassMessage#0 nish.gfxPassComputeBuilt#2 nish.gfxPassMessage#0 nish.gfxPassComputeBuilt#2 nishgfx_error_next#1 nish.gfxPassComputeBuilt#2 nishgfx_error_next#1
   stackSites=0 stackLocals=0
   local -9:11 d: NishGfxDevice | null (const)
@@ -2287,7 +2304,7 @@ function GfxPassComputes.constructor(this: GfxPassComputes, gpu: GpuContext, sto
   pointer this: size=64 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GfxPassCompute.constructor#1 nish.GfxPassCompute.constructor#1 nish.GfxPassCompute.constructor#1 nish.GfxPassCompute.constructor#1 nish.GfxPassCompute.constructor#1 nish.GfxPassCompute.constructor#1 nish.GfxPassCompute.constructor#1 nish.GfxPassCompute.constructor#1
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassCompute.constructor#3 nish.GfxPassCompute.constructor#3 nish.GfxPassCompute.constructor#3 nish.GfxPassCompute.constructor#3 nish.GfxPassCompute.constructor#3 nish.GfxPassCompute.constructor#3 nish.GfxPassCompute.constructor#3 nish.GfxPassCompute.constructor#3
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4
+  pointer kit: size=64 writesThrough=false captured=false passedTo=nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4 nish.GfxPassCompute.constructor#4
   pointer message: size=0 writesThrough=true captured=false passedTo=nish.GfxPassCompute.constructor#5 nish.GfxPassCompute.constructor#5 nish.GfxPassCompute.constructor#5 nish.GfxPassCompute.constructor#5 nish.GfxPassCompute.constructor#5 nish.GfxPassCompute.constructor#5 nish.GfxPassCompute.constructor#5 nish.GfxPassCompute.constructor#5
   stackSites=0 stackLocals=0
   callee +0:15 new GfxPassCompute -> @nish.GfxPassCompute.constructor
@@ -2344,23 +2361,25 @@ function GfxPassGroup.constructor(this: GfxPassGroup, gpu: GpuContext, on: boole
   pointer this: size=8 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   pointer linear: size=8 writesThrough=false captured=false
-  pointer kit: size=56 writesThrough=false captured=false
+  pointer kit: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -9:11 d: NishGfxDevice | null (const)
-  local -8:11 ls: NishGfxSampler | null (const)
-  local -7:11 ns: NishGfxSampler | null (const)
-  local -6:11 u: NishGfxBuffer | null (const)
-  local -5:11 st: NishGfxBuffer | null (const)
-  local -4:11 f: NishGfxBuffer | null (const)
-  local -3:11 cs: NishGfxSampler | null (const)
+  local -18:11 d: NishGfxDevice | null (const)
+  local -17:11 ls: NishGfxSampler | null (const)
+  local -16:11 ns: NishGfxSampler | null (const)
+  local -15:11 u: NishGfxBuffer | null (const)
+  local -14:11 st: NishGfxBuffer | null (const)
+  local -13:11 f: NishGfxBuffer | null (const)
+  local -12:11 cs: NishGfxSampler | null (const)
+  local -11:11 js: NishGfxBuffer | null (const)
   callee +0:11 nishgfx_bind_group_new_pass -> @nishgfx_bind_group_new_pass
   local +2:11 g: NishGfxBindGroup | null (const)
-  callee +4:7 nishgfx_bind_group_sampler -> @nishgfx_bind_group_sampler
-  callee +5:7 nishgfx_bind_group_sampler -> @nishgfx_bind_group_sampler
-  callee +6:7 nishgfx_bind_group_buffer -> @nishgfx_bind_group_buffer
-  callee +7:7 nishgfx_bind_group_buffer -> @nishgfx_bind_group_buffer
-  callee +8:7 nishgfx_bind_group_buffer -> @nishgfx_bind_group_buffer
-  callee +9:7 nishgfx_bind_group_sampler -> @nishgfx_bind_group_sampler
+  callee +13:7 nishgfx_bind_group_sampler -> @nishgfx_bind_group_sampler
+  callee +14:7 nishgfx_bind_group_sampler -> @nishgfx_bind_group_sampler
+  callee +15:7 nishgfx_bind_group_buffer -> @nishgfx_bind_group_buffer
+  callee +16:7 nishgfx_bind_group_buffer -> @nishgfx_bind_group_buffer
+  callee +17:7 nishgfx_bind_group_buffer -> @nishgfx_bind_group_buffer
+  callee +18:7 nishgfx_bind_group_buffer -> @nishgfx_bind_group_buffer
+  callee +19:7 nishgfx_bind_group_sampler -> @nishgfx_bind_group_sampler
 function GfxPassGroup.bindStorage(this: GfxPassGroup, s: i32, storages: GfxPassStorages, kit: GfxPassKit): boolean -> @nish.GfxPassGroup.bindStorage [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -2368,7 +2387,7 @@ function GfxPassGroup.bindStorage(this: GfxPassGroup, s: i32, storages: GfxPassS
   calls: nish.GfxPassStorages.bindGroup nish.GfxPassStorages.count nishgfx_bind_group_buffer
   pointer this: size=8 writesThrough=false captured=false passedTo=nish.GfxPassStorages.bindGroup#2
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassStorages.count#0 nish.GfxPassStorages.bindGroup#0
-  pointer kit: size=56 writesThrough=false captured=false
+  pointer kit: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -8:11 g: NishGfxBindGroup | null (const)
   local -3:13 placeholder: NishGfxBuffer | null (const)
@@ -2382,7 +2401,7 @@ function GfxPassGroup.bind(this: GfxPassGroup, binding: i32, t: i32, targets: Gf
   pointer this: size=8 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false
   pointer scene: size=16 writesThrough=false captured=false
-  pointer kit: size=56 writesThrough=false captured=false
+  pointer kit: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 g: NishGfxBindGroup | null (const)
   local -1:13 p: NishGfxTexture | null (const)
@@ -2412,7 +2431,7 @@ function GfxPassGroup.bindDepth(this: GfxPassGroup, t: i32, targets: GfxPassTarg
   calls: nish.targetDepthSampled nishgfx_bind_group_depth
   pointer this: size=8 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false
-  pointer kit: size=56 writesThrough=false captured=false
+  pointer kit: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 g: NishGfxBindGroup | null (const)
   local -1:13 placeholder: NishGfxOffscreen | null (const)
@@ -2460,7 +2479,7 @@ function GfxPassGroups.constructor(this: GfxPassGroups, gpu: GpuContext, on: boo
   pointer this: size=128 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1 nish.GfxPassGroup.constructor#1
   pointer linear: size=8 writesThrough=false captured=false passedTo=nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3 nish.GfxPassGroup.constructor#3
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4
+  pointer kit: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4 nish.GfxPassGroup.constructor#4
   stackSites=0 stackLocals=0
   callee +0:15 new GfxPassGroup -> @nish.GfxPassGroup.constructor
   callee +1:15 new GfxPassGroup -> @nish.GfxPassGroup.constructor
@@ -2486,7 +2505,7 @@ function GfxPassGroups.bindAt(this: GfxPassGroups, k: i32, binding: i32, t: i32,
   pointer this: size=128 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3 nish.GfxPassGroup.bind#3
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4 nish.GfxPassGroup.bind#4
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5
+  pointer kit: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5 nish.GfxPassGroup.bind#5
   stackSites=0 stackLocals=0
   callee +0:14 GfxPassGroup.bind -> @nish.GfxPassGroup.bind
   callee +3:14 GfxPassGroup.bind -> @nish.GfxPassGroup.bind
@@ -2511,7 +2530,7 @@ function GfxPassGroups.bindStorageAt(this: GfxPassGroups, k: i32, s: i32, storag
   calls: nish.GfxPassGroup.bindStorage
   pointer this: size=128 writesThrough=false captured=false
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2 nish.GfxPassGroup.bindStorage#2
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3
+  pointer kit: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3 nish.GfxPassGroup.bindStorage#3
   stackSites=0 stackLocals=0
   callee +0:14 GfxPassGroup.bindStorage -> @nish.GfxPassGroup.bindStorage
   callee +3:14 GfxPassGroup.bindStorage -> @nish.GfxPassGroup.bindStorage
@@ -2536,7 +2555,7 @@ function GfxPassGroups.bindDepthAndImagesAt(this: GfxPassGroups, k: i32, t: i32,
   calls: nish.GfxPassGroup.bindDepth nish.GfxPassGroup.bindImages
   pointer this: size=128 writesThrough=false captured=false
   pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2 nish.GfxPassGroup.bindDepth#2
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3
+  pointer kit: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3 nish.GfxPassGroup.bindDepth#3
   stackSites=0 stackLocals=0
   callee +0:14 GfxPassGroup.bindDepth -> @nish.GfxPassGroup.bindDepth
   callee +0:52 GfxPassGroup.bindImages -> @nish.GfxPassGroup.bindImages
@@ -2579,7 +2598,7 @@ function GfxPassGroups.groupFor(this: GfxPassGroups, b1: i32, b2: i32, b3: i32, 
   pointer targets: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindAt#4 nish.GfxPassGroups.bindDepthAndImagesAt#4
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#5 nish.GfxPassGroups.bindAt#5 nish.GfxPassGroups.bindAt#5
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindStorageAt#3
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindStorageAt#4 nish.GfxPassGroups.bindDepthAndImagesAt#5
+  pointer kit: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindAt#6 nish.GfxPassGroups.bindStorageAt#4 nish.GfxPassGroups.bindDepthAndImagesAt#5
   stackSites=0 stackLocals=0
   local -26:14 k: i32 (let)
   local -25:13 at: i32 (const)
@@ -2742,7 +2761,7 @@ function GfxPassMeshes.writeFrame(this: GfxPassMeshes, gpu: GpuContext, kit: Gfx
   calls: llvm.fptosi.sat.i32.f64 nishgfx_meshes_write_instances nishgfx_queue_write_f32
   pointer this: size=16 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false
-  pointer kit: size=56 writesThrough=false captured=false
+  pointer kit: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -14:11 d: NishGfxDevice | null (const)
   local -13:11 f: NishGfxBuffer | null (const)
@@ -2780,6 +2799,25 @@ function GfxPassMeshes.drawOn(this: GfxPassMeshes, run: GfxPassRun, mesh: i32, f
   stackSites=0 stackLocals=0
   local -4:11 p: NishGfxPass | null (const)
   callee +0:5 nishgfx_pass_draw_mesh -> @nishgfx_pass_draw_mesh
+function GfxPassJoints.constructor(this: GfxPassJoints, on: boolean): void -> @nish.GfxPassJoints.constructor [constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=8 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function GfxPassJoints.writeFrame(this: GfxPassJoints, gpu: GpuContext, kit: GfxPassKit): void -> @nish.GfxPassJoints.writeFrame [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: llvm.fptosi.sat.i32.f64 nishgfx_queue_write_f32_first
+  pointer this: size=8 writesThrough=true captured=false
+  pointer gpu: size=56 writesThrough=false captured=false
+  pointer kit: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -7:11 d: NishGfxDevice | null (const)
+  local -6:11 buffer: NishGfxBuffer | null (const)
+  local -5:11 joints: i32 (const)
+  local +2:11 staged: f32[] (const)
+  local +3:11 used: i32 (const)
+  local +4:14 i: i32 (let)
+  callee +7:5 nishgfx_queue_write_f32_first -> @nishgfx_queue_write_f32_first
 function gfxPassesDrawable(shaders: GfxPassShaders, computes: GfxPassComputes, storages: GfxPassStorages, meshes: GfxPassMeshes, targets: GfxPassTargets, scene: GfxScene, window: GfxWindowTarget): boolean -> @nish.gfxPassesDrawable
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2861,7 +2899,7 @@ function gfxReplayDraw(run: GfxPassRun, at: i32, shaders: GfxPassShaders, target
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#8
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#9
   pointer meshes: size=16 writesThrough=false captured=false passedTo=nish.GfxPassMeshes.drawOn#0
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#10
+  pointer kit: size=64 writesThrough=false captured=false passedTo=nish.GfxPassGroups.groupFor#10
   stackSites=0 stackLocals=0
   local -23:9 k: i32 (const)
   callee -23:13 GfxPassGroups.groupFor -> @nish.GfxPassGroups.groupFor
@@ -2902,7 +2940,7 @@ function gfxReplay(gpu: GpuContext, from: i32, to: i32, shaders: GfxPassShaders,
   pointer scene: size=16 writesThrough=false captured=false passedTo=nish.GfxPassRun.constructor#3 nish.gfxReplayDraw#5
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#6
   pointer meshes: size=16 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#7
-  pointer kit: size=56 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#8
+  pointer kit: size=64 writesThrough=false captured=false passedTo=nish.gfxReplayDraw#8
   pointer window: size=8 writesThrough=false captured=false passedTo=nish.GfxPassRun.constructor#4
   pointer shown: size=24 writesThrough=false captured=false passedTo=nish.GfxPassRun.constructor#6
   stackSites=2 stackLocals=2
@@ -3369,6 +3407,7 @@ const NISHGFX_FILTER_COMPARE: i32 = 3 [exported]
 const NISHGFX_TEXTURE_MAX: i32 = 16384 [exported]
 const NISHGFX_PASS_UNIFORM_BYTES: i32 = 128 [exported]
 const NISHGFX_PASS_FRAME_BYTES: i32 = 1024 [exported]
+const NISHGFX_PASS_JOINT_BYTES: i32 = 49152 [exported]
 const NISHGFX_SHARED_SHADERS: i32 = 32 [exported]
 const NISHGFX_CREATED_BUFFERS: i32 = 0 [exported]
 const NISHGFX_CREATED_TEXTURES: i32 = 1 [exported]
@@ -5539,7 +5578,10 @@ const GFX_PASS_WINDOW_HEIGHT_AT: i32 = 29 [exported]
 const GFX_PASS_SCENE_USED_AT: i32 = 30
 const GFX_PASS_IMAGES_AT: i32 = 31 [exported]
 const GFX_PASS_IMAGE_BYTES_AT: i32 = 32 [exported]
-const GFX_PASS_STATE: f64[] = new Array<f64>(33) [exported]
+const GFX_PASS_SKELETONS_AT: i32 = 33 [exported]
+const GFX_PASS_SKELETON_JOINTS_AT: i32 = 34 [exported]
+const GFX_PASS_SKIN_JOINTS_AT: i32 = 35 [exported]
+const GFX_PASS_STATE: f64[] = new Array<f64>(36) [exported]
 const GFX_PASS_TARGETS: f64[] = new Array<f64>(56) [exported]
 const GFX_PASS_SHADERS: i32[] = new Array<i32>(608) [exported]
 const GFX_PASS_COMPUTES: i32[] = new Array<i32>(32) [exported]
@@ -6148,7 +6190,7 @@ function gfxPassReset(): void -> @nish.gfxPassReset [exported]
   sharedWrite: +0:3
   calls: nish.gfxPassBeginFrame
   stackSites=0 stackLocals=0
-  callee +11:3 gfxPassBeginFrame -> @nish.gfxPassBeginFrame
+  callee +14:3 gfxPassBeginFrame -> @nish.gfxPassBeginFrame
 function gfxPassShaderSource(shader: i32): string -> @nish.gfxPassShaderSource [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: shader
@@ -6237,6 +6279,9 @@ const MESH_INDICES: i32 = 33554432
 const MESH_INDEX_WORDS: i32 = 16777216
 const MESH_LARGEST_INDEX: i32 = 65535
 const MESH_WINDOW: i32 = 65536
+const PART_FLOATS: i32 = 1024
+const MESH_FIXED: i32 = 1
+const MESH_MOVING: i32 = 2
 const GFX_MAX_INSTANCE_FLOATS: i32 = 65536 [exported]
 const GFX_FRAME_UNIFORM_FLOATS: i32 = 256 [exported]
 const GFX_ATTRIBUTE_INTS: i32 = 4 [exported]
@@ -6363,7 +6408,7 @@ function entryRow(name: string, usual: string): i32 -> @nish.entryRow
   stackSites=0 stackLocals=0
   local -2:9 to: i32 (const)
   callee -2:14 gfxPassCopyBytes -> @nish.gfxPassCopyBytes
-function sendVertexPart(id: i32, vertices: f32[], from: i32, end: i32): boolean -> @nish.sendVertexPart
+function sendVertexPart(id: i32, to: i32, vertices: f32[], from: i32, end: i32): boolean -> @nish.sendVertexPart
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nishPageGfxMeshVertices
   escaping: id
@@ -6387,14 +6432,14 @@ function sendIndexPart(id: i32, indices: i32[], from: i32, end: i32): boolean ->
   local +5:12 i: i32 (let)
   local +6:11 at: i32 (const)
   callee +11:10 nishPageGfxMeshIndices -> @nishPageGfxMeshIndices
-function sendVertices(id: i32, vertices: f32[]): boolean -> @nish.sendVertices
+function sendVertices(id: i32, to: i32, vertices: f32[], count: i32): boolean -> @nish.sendVertices
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:12
-  escaping: id
+  escaping: count id
   calls: nish.sendVertexPart nishPageGfxMeshVertices
-  pointer vertices: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2 nish.sendVertexPart#1
+  pointer vertices: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2 nish.sendVertexPart#2
   stackSites=0 stackLocals=0
-  local -2:9 floats: i32 (const)
+  local -5:9 floats: i32 (const)
   callee +0:12 nishPageGfxMeshVertices -> @nishPageGfxMeshVertices
   local +2:12 from: i32 (let)
   local +3:11 end: i32 (const)
@@ -6411,17 +6456,16 @@ function sendIndices(id: i32, indices: i32[]): boolean -> @nish.sendIndices
   local +2:12 from: i32 (let)
   local +3:11 end: i32 (const)
   callee +4:10 sendIndexPart -> @nish.sendIndexPart
-function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+function declareMesh(floats: i32, indices: i32[], kind: i32): i32 -> @nish.declareMesh
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: llvm.fptosi.sat.i32.f64 nish.sendIndices nish.sendVertices nishPageGfxMeshNew nish_floor
-  pointer vertices: size=0 writesThrough=true captured=false passedTo=nish.sendVertices#1
-  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.sendIndices#1
+  escaping: floats
+  calls: llvm.fptosi.sat.i32.f64 nishPageGfxMeshNew nish_floor
+  pointer indices: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -38:9 n: f64 (const)
-  local -37:9 usedFloats: f64 (const)
-  local -36:9 usedWords: f64 (const)
-  local -35:9 floats: i32 (const)
+  local -37:9 n: f64 (const)
+  local -36:9 usedFloats: f64 (const)
+  local -35:9 usedWords: f64 (const)
   local -34:9 count: i32 (const)
   local -29:9 words: f64 (const)
   local -22:7 largest: i32 (let)
@@ -6429,8 +6473,87 @@ function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exporte
   local -11:9 id: i32 (const)
   local -7:9 at: i32 (const)
   callee -3:7 nishPageGfxMeshNew -> @nishPageGfxMeshNew
-  callee +7:8 sendVertices -> @nish.sendVertices
-  callee +7:39 sendIndices -> @nish.sendIndices
+function finishMesh(id: i32, indices: i32[], kind: i32): i32 -> @nish.finishMesh
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: id kind
+  calls: nish.sendIndices
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.sendIndices#1
+  stackSites=0 stackLocals=0
+  local -4:9 at: i32 (const)
+  callee -3:56 sendIndices -> @nish.sendIndices
+function gfxMesh(vertices: f32[], indices: i32[]): i32 -> @nish.gfxMesh [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.declareMesh
+  calls: nish.declareMesh nish.finishMesh nish.sendVertices
+  pointer vertices: size=0 writesThrough=true captured=false passedTo=nish.sendVertices#2
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.declareMesh#1 nish.finishMesh#1
+  stackSites=0 stackLocals=0
+  local +0:9 floats: i32 (const)
+  local +1:9 id: i32 (const)
+  callee +1:19 declareMesh -> @nish.declareMesh
+  callee +2:42 sendVertices -> @nish.sendVertices
+  callee +5:10 finishMesh -> @nish.finishMesh
+function gfxMeshMoving(floats: i32, indices: i32[]): i32 -> @nish.gfxMeshMoving [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.declareMesh
+  escaping: floats
+  calls: nish.declareMesh nish.finishMesh
+  pointer indices: size=0 writesThrough=true captured=false passedTo=nish.declareMesh#1 nish.finishMesh#1
+  stackSites=0 stackLocals=0
+  local +0:9 id: i32 (const)
+  callee +0:19 declareMesh -> @nish.declareMesh
+  callee +4:10 finishMesh -> @nish.finishMesh
+function writeWindows(id: i32, to: i32, data: f32[], count: i32, part: f32[]): boolean -> @nish.writeWindows
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: id
+  calls: nishPageGfxMeshVertices
+  pointer data: size=0 writesThrough=false captured=false
+  pointer part: size=0 writesThrough=true captured=false passedTo=nishPageGfxMeshVertices#2
+  stackSites=0 stackLocals=0
+  local -12:9 size: i32 (const)
+  local -8:12 sent: i32 (let)
+  local -7:11 from: i32 (const)
+  local -3:14 i: i32 (let)
+  local -2:13 at: i32 (const)
+  callee +3:9 nishPageGfxMeshVertices -> @nishPageGfxMeshVertices
+function writePart(id: i32, to: i32, data: f32[], count: i32): boolean -> @nish.writePart
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.writeWindows
+  escaping: count id to
+  calls: nish.writeWindows
+  pointer data: size=0 writesThrough=false captured=false passedTo=nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2 nish.writeWindows#2
+  stackSites=11 stackLocals=0
+  callee +0:12 writeWindows -> @nish.writeWindows
+  callee +3:12 writeWindows -> @nish.writeWindows
+  callee +6:12 writeWindows -> @nish.writeWindows
+  callee +9:12 writeWindows -> @nish.writeWindows
+  callee +12:12 writeWindows -> @nish.writeWindows
+  callee +15:12 writeWindows -> @nish.writeWindows
+  callee +18:12 writeWindows -> @nish.writeWindows
+  callee +21:12 writeWindows -> @nish.writeWindows
+  callee +24:12 writeWindows -> @nish.writeWindows
+  callee +27:12 writeWindows -> @nish.writeWindows
+  callee +29:10 writeWindows -> @nish.writeWindows
+function gfxMeshWrite(mesh: i32, to: i32, data: f32[], count: i32): boolean -> @nish.gfxMeshWrite [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.gfxPassRefuse
+  escaping: count mesh to
+  calls: nish.gfxPassRefuse nish.sendVertices nish.writePart
+  pointer data: size=0 writesThrough=true captured=false passedTo=nish.writePart#2 nish.sendVertices#2
+  stackSites=0 stackLocals=0
+  callee +0:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +2:9 at: i32 (const)
+  callee +4:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +6:9 floats: i32 (const)
+  callee +8:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee +12:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local +15:9 part: boolean (const)
+  local +16:9 sent: boolean (const)
+  callee +16:32 writePart -> @nish.writePart
+  callee +16:67 sendVertices -> @nish.sendVertices
+  callee +17:18 gfxPassRefuse -> @nish.gfxPassRefuse
 function gfxFrameUniform(index: i32, value: f64): boolean -> @nish.gfxFrameUniform [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -6483,6 +6606,1028 @@ function nishPageGfxMeshIndices(mesh: i32, to: u32, data: i32[], at: u32, n: u32
   sharedWrite: foreign
   pointer data: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+module std/gfx/skin.ts [package nish]
+import mat4Compose from "nish/gfx/mat4" -> function @nish.mat4Compose
+import mat4Invert from "nish/gfx/mat4" -> function @nish.mat4Invert
+import GFX_PASS_SKELETONS_AT from "nish/gfx/pass" -> const GFX_PASS_SKELETONS_AT
+import GFX_PASS_SKELETON_JOINTS_AT from "nish/gfx/pass" -> const GFX_PASS_SKELETON_JOINTS_AT
+import GFX_PASS_SKIN_JOINTS_AT from "nish/gfx/pass" -> const GFX_PASS_SKIN_JOINTS_AT
+import GFX_PASS_STATE from "nish/gfx/pass" -> const GFX_PASS_STATE
+import gfxPassRefuse from "nish/gfx/pass" -> function @nish.gfxPassRefuse
+import quatSlerp from "nish/gfx/quat" -> function @nish.quatSlerp
+const GFX_MAX_SKELETONS: i32 = 64 [exported]
+const GFX_MAX_JOINTS: i32 = 1024 [exported]
+const GFX_POSE_FLOATS: i32 = 10 [exported]
+const GFX_SKIN_JOINT_FLOATS: i32 = 12 [exported]
+const GFX_SKIN_JOINTS: f32[] = new Array<f32>(12288) [exported]
+const GFX_SKIN_SKELETONS: i32[] = new Array<i32>(128)
+const GFX_SKIN_PARENTS: i32[] = new Array<i32>(1024)
+const GFX_SKIN_INVERSES: f32[] = new Array<f32>(12288)
+const GFX_SKIN_MATRIX: f32[] = new Array<f32>(16)
+const GFX_SKIN_ROWS: f32[] = new Array<f32>(12)
+const WGSL_SKIN: string = "\n@group(0) @binding(15) var<uniform> gfxJoints: array<vec4<f32>, 3072>;\nfn gfxSkinRows(joint: f32) -> mat3x4<f32> {\n  let at = u32(joint) * 3u;\n  return mat3x4<f32>(gfxJoints[at], gfxJoints[at + 1u], gfxJoints[at + 2u]);\n}\nfn gfxSkinBlend(joints: vec4<f32>, weights: vec4<f32>, first: f32) -> mat3x4<f32> {\n  let at = joints + first;\n  return gfxSkinRows(at.x) * weights.x + gfxSkinRows(at.y) * weights.y + gfxSkinRows(at.z) * weights.z + gfxSkinRows(at.w) * weights.w;\n}\nfn gfxSkinPlace(place: vec3<f32>, joints: vec4<f32>, weights: vec4<f32>, first: f32) -> vec3<f32> {\n  return vec4<f32>(place, 1.0) * gfxSkinBlend(joints, weights, first);\n}\nfn gfxSkinTurn(normal: vec3<f32>, joints: vec4<f32>, weights: vec4<f32>, first: f32) -> vec3<f32> {\n  let m = gfxSkinBlend(joints, weights, first);\n  let x = cross(m[1].xyz, m[2].xyz);\n  let y = cross(m[2].xyz, m[0].xyz);\n  let z = cross(m[0].xyz, m[1].xyz);\n  let side = select(-1.0, 1.0, dot(m[0].xyz, x) >= 0.0);\n  return normalize(vec3<f32>(dot(x, normal), dot(y, normal), dot(z, normal)) * side);\n}\n" [exported]
+function writeRows(out: f32[], joint: i32, m: f32[]): void -> @nish.writeRows
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer out: size=0 writesThrough=true captured=false
+  pointer m: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:9 at: i32 (const)
+function readRows(out: f32[], rows: f32[], joint: i32): void -> @nish.readRows
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer out: size=0 writesThrough=true captured=false
+  pointer rows: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:9 at: i32 (const)
+function join(out: f32[], joint: i32, a: f32[], aJoint: i32, b: f32[], bJoint: i32): void -> @nish.join
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer out: size=0 writesThrough=true captured=false
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -30:9 at: i32 (const)
+  local -29:9 aAt: i32 (const)
+  local -28:9 bAt: i32 (const)
+  local -24:9 b0: f32 (const)
+  local -23:9 b1: f32 (const)
+  local -22:9 b2: f32 (const)
+  local -21:9 b3: f32 (const)
+  local -20:9 b4: f32 (const)
+  local -19:9 b5: f32 (const)
+  local -18:9 b6: f32 (const)
+  local -17:9 b7: f32 (const)
+  local -16:9 b8: f32 (const)
+  local -15:9 b9: f32 (const)
+  local -14:9 b10: f32 (const)
+  local -13:9 b11: f32 (const)
+  local -12:9 a0: f32 (const)
+  local -11:9 a1: f32 (const)
+  local -10:9 a2: f32 (const)
+  local -9:9 a3: f32 (const)
+  local -8:9 a4: f32 (const)
+  local -7:9 a5: f32 (const)
+  local -6:9 a6: f32 (const)
+  local -5:9 a7: f32 (const)
+  local -4:9 a8: f32 (const)
+  local -3:9 a9: f32 (const)
+  local -2:9 a10: f32 (const)
+  local -1:9 a11: f32 (const)
+function placeJoint(out: f32[], to: i32, pose: f32[], p: i32): void -> @nish.placeJoint
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mat4Compose
+  escaping: p to
+  calls: nish.mat4Compose nish.writeRows
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.writeRows#0
+  pointer pose: size=0 writesThrough=true captured=false passedTo=nish.mat4Compose#4
+  stackSites=0 stackLocals=0
+  callee +0:3 mat4Compose -> @nish.mat4Compose
+  callee +11:3 writeRows -> @nish.writeRows
+function placeJoints(out: f32[], to: i32, start: i32, count: i32, pose: f32[], at: i32): void -> @nish.placeJoints
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.placeJoint
+  calls: nish.join nish.placeJoint
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.placeJoint#0 nish.join#0 nish.join#2 nish.join#4
+  pointer pose: size=0 writesThrough=true captured=false passedTo=nish.placeJoint#2
+  stackSites=0 stackLocals=0
+  local +0:12 j: i32 (let)
+  local +1:11 k: i32 (const)
+  local +5:11 parent: i32 (const)
+  callee +6:5 placeJoint -> @nish.placeJoint
+  callee +8:7 join -> @nish.join
+function invertJoints(start: i32, count: i32): boolean -> @nish.invertJoints
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.readRows
+  calls: nish.mat4Invert nish.readRows nish.writeRows
+  stackSites=0 stackLocals=0
+  local +0:12 j: i32 (let)
+  callee +1:5 readRows -> @nish.readRows
+  callee +2:10 mat4Invert -> @nish.mat4Invert
+  local +5:14 i: i32 (let)
+  callee +11:5 writeRows -> @nish.writeRows
+function startOf(skeleton: i32): i32 -> @nish.startOf
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function gfxSkeleton(parents: i32[], rest: f32[]): i32 -> @nish.gfxSkeleton [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: llvm.fptosi.sat.i32.f64 nish.invertJoints nish.placeJoints
+  pointer parents: size=0 writesThrough=false captured=false
+  pointer rest: size=0 writesThrough=true captured=false passedTo=nish.placeJoints#4
+  stackSites=0 stackLocals=0
+  local -18:9 id: i32 (const)
+  local -17:9 start: i32 (const)
+  local -16:9 count: i32 (const)
+  local -6:12 j: i32 (let)
+  local -5:11 k: i32 (const)
+  local -4:11 parent: i32 (const)
+  callee +2:3 placeJoints -> @nish.placeJoints
+  callee +3:8 invertJoints -> @nish.invertJoints
+function gfxSkinPose(skeleton: i32, pose: f32[], at: i32, first: i32): boolean -> @nish.gfxSkinPose [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at first skeleton
+  calls: nish.gfxPassRefuse nish.join nish.placeJoints nish.startOf
+  pointer pose: size=0 writesThrough=true captured=false passedTo=nish.placeJoints#4
+  stackSites=0 stackLocals=0
+  local -20:9 start: i32 (const)
+  callee -20:22 startOf -> @nish.startOf
+  callee -18:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  local -16:9 count: i32 (const)
+  callee -14:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee -11:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee -8:12 gfxPassRefuse -> @nish.gfxPassRefuse
+  callee -6:3 placeJoints -> @nish.placeJoints
+  local -5:12 j: i32 (let)
+  callee -4:5 join -> @nish.join
+  local -2:9 reach: f64 (const)
+function gfxPoseMix(out: f32[], a: f32[], b: f32[], amount: f32): void -> @nish.gfxPoseMix [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: amount
+  calls: nish.quatSlerp
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.quatSlerp#0
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.quatSlerp#2
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.quatSlerp#4
+  stackSites=0 stackLocals=0
+  local -11:7 t: f32 (let)
+  local -5:9 s: f32 (const)
+  local -4:12 p: i32 (let)
+  callee +6:5 quatSlerp -> @nish.quatSlerp
+function gfxSkinJoint(out: f32[], skeleton: i32, joint: i32, first: i32): boolean -> @nish.gfxSkinJoint [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.readRows
+  escaping: skeleton
+  calls: nish.join nish.mat4Invert nish.readRows nish.startOf nish.writeRows
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.readRows#0
+  stackSites=0 stackLocals=0
+  local +0:9 start: i32 (const)
+  callee +0:22 startOf -> @nish.startOf
+  local +10:9 count: i32 (const)
+  callee +22:3 readRows -> @nish.readRows
+  callee +23:8 mat4Invert -> @nish.mat4Invert
+  callee +26:3 writeRows -> @nish.writeRows
+  callee +27:3 join -> @nish.join
+  callee +28:3 readRows -> @nish.readRows
+module std/gfx/mat4.ts [package nish]
+import Math.tan from "nish/math" -> function @nish.tanF64
+function mat4Identity(out: f32[]): void -> @nish.mat4Identity [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mat4Scale
+  calls: nish.mat4Scale
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.mat4Scale#0
+  stackSites=0 stackLocals=0
+  callee +0:3 mat4Scale -> @nish.mat4Scale
+function mat4Perspective(out: f32[], fovY: f32, aspect: f32, near: f32, far: f32): void -> @nish.mat4Perspective [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: nish.tanF64
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:9 f: f32 (const)
+  callee -2:25 tanF64 -> @nish.tanF64
+  local -1:9 range: f32 (const)
+function mat4Orthographic(out: f32[], width: f32, height: f32, near: f32, far: f32): void -> @nish.mat4Orthographic [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: nish.mat4Scale
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.mat4Scale#0
+  stackSites=0 stackLocals=0
+  local -2:9 range: f32 (const)
+  callee -1:3 mat4Scale -> @nish.mat4Scale
+function mat4LookAt(out: f32[], eyeX: f32, eyeY: f32, eyeZ: f32, atX: f32, atY: f32, atZ: f32): void -> @nish.mat4LookAt [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: llvm.sqrt.f64
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -28:7 fx: f32 (let)
+  local -27:7 fy: f32 (let)
+  local -26:7 fz: f32 (let)
+  local -25:9 fLen: f32 (const)
+  local -14:7 sx: f32 (let)
+  local -13:7 sz: f32 (let)
+  local -12:9 sLen: f32 (const)
+  local -3:9 ux: f32 (const)
+  local -2:9 uy: f32 (const)
+  local -1:9 uz: f32 (const)
+function mat4Multiply(out: f32[], a: f32[], b: f32[]): void -> @nish.mat4Multiply [exported]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer out: size=0 writesThrough=true captured=false
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -6:12 col: i32 (let)
+  local -5:11 c: i32 (const)
+  local -4:11 b0: f32 (const)
+  local -3:11 b1: f32 (const)
+  local -2:11 b2: f32 (const)
+  local -1:11 b3: f32 (const)
+function mat4Translate(out: f32[], x: f32, y: f32, z: f32): void -> @nish.mat4Translate [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: x y z
+  calls: nish.mat4Scale
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.mat4Scale#0
+  stackSites=0 stackLocals=0
+  callee -1:3 mat4Scale -> @nish.mat4Scale
+function mat4Scale(out: f32[], x: f32, y: f32, z: f32): void -> @nish.mat4Scale [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: x y z
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function mat4RotateY(out: f32[], radians: f32): void -> @nish.mat4RotateY [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: llvm.cos.f64 llvm.sin.f64 nish.mat4Scale
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.mat4Scale#0
+  stackSites=0 stackLocals=0
+  local -3:9 c: f32 (const)
+  local -2:9 s: f32 (const)
+  callee -1:3 mat4Scale -> @nish.mat4Scale
+function mat4Rotate(out: f32[], x: f32, y: f32, z: f32, radians: f32): void -> @nish.mat4Rotate [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: llvm.cos.f64 llvm.sin.f64 llvm.sqrt.f64 nish.mat4Identity
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.mat4Identity#0
+  stackSites=0 stackLocals=0
+  local -11:9 length: f64 (const)
+  callee -9:5 mat4Identity -> @nish.mat4Identity
+  local -6:9 ax: f32 (const)
+  local -5:9 ay: f32 (const)
+  local -4:9 az: f32 (const)
+  local -3:9 c: f32 (const)
+  local -2:9 s: f32 (const)
+  local -1:9 k: f32 (const)
+function mat4Compose(out: f32[], x: f32, y: f32, z: f32, q: f32[], at: i32, sx: f32, sy: f32, sz: f32): void -> @nish.mat4Compose [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at x y z
+  pointer out: size=0 writesThrough=true captured=false
+  pointer q: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:9 qx: f32 (const)
+  local -3:9 qy: f32 (const)
+  local -2:9 qz: f32 (const)
+  local -1:9 qw: f32 (const)
+function mat4Invert(out: f32[], m: f32[]): boolean -> @nish.mat4Invert [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer out: size=0 writesThrough=true captured=false
+  pointer m: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -35:9 m0: f64 (const)
+  local -34:9 m1: f64 (const)
+  local -33:9 m2: f64 (const)
+  local -32:9 m3: f64 (const)
+  local -31:9 m4: f64 (const)
+  local -30:9 m5: f64 (const)
+  local -29:9 m6: f64 (const)
+  local -28:9 m7: f64 (const)
+  local -27:9 m8: f64 (const)
+  local -26:9 m9: f64 (const)
+  local -25:9 m10: f64 (const)
+  local -24:9 m11: f64 (const)
+  local -23:9 m12: f64 (const)
+  local -22:9 m13: f64 (const)
+  local -21:9 m14: f64 (const)
+  local -20:9 m15: f64 (const)
+  local -18:9 a0: f64 (const)
+  local -17:9 a1: f64 (const)
+  local -16:9 a2: f64 (const)
+  local -15:9 a3: f64 (const)
+  local -14:9 a4: f64 (const)
+  local -13:9 a5: f64 (const)
+  local -12:9 b0: f64 (const)
+  local -11:9 b1: f64 (const)
+  local -10:9 b2: f64 (const)
+  local -9:9 b3: f64 (const)
+  local -8:9 b4: f64 (const)
+  local -7:9 b5: f64 (const)
+  local -6:9 det: f64 (const)
+  local -1:9 k: f64 (const)
+module std/math.ts [package nish]
+function hiWord(x: f64): i32 -> @nish.hiWord
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function loWord(x: f64): u32 -> @nish.loWord
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function exp2Bits(biased: i64): f64 -> @nish.exp2Bits
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function pow2(n: i32): f64 -> @nish.pow2
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.exp2Bits
+  stackSites=0 stackLocals=0
+  callee +0:31 exp2Bits -> @nish.exp2Bits
+function isNan(v: f64): boolean -> @nish.isNan
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function clearLo(x: f64): f64 -> @nish.clearLo
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function ipio2(i: i32): i32 -> @nish.ipio2
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  stackSites=0 stackLocals=0
+function pio2Word(p: i32): u64 -> @nish.pio2Word
+  facts: effect=none willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.ipio2 nish.pio2Word
+  stackSites=0 stackLocals=0
+  callee +0:12 pio2Word -> @nish.pio2Word
+  local +2:9 j: i32 (const)
+  local +3:9 off: i32 (const)
+  local +4:9 c0: u64 (const)
+  callee +4:25 ipio2 -> @nish.ipio2
+  local +5:9 c1: u64 (const)
+  callee +5:25 ipio2 -> @nish.ipio2
+  local +6:9 c2: u64 (const)
+  callee +6:25 ipio2 -> @nish.ipio2
+  local +7:9 c3: u64 (const)
+  callee +7:25 ipio2 -> @nish.ipio2
+  local +8:9 top: u64 (const)
+  local +9:9 low: u64 (const)
+function mulHi(a: u64, b: u64): u64 -> @nish.mulHi
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 m32: u64 (const)
+  local +1:9 a0: u64 (const)
+  local +2:9 a1: u64 (const)
+  local +3:9 b0: u64 (const)
+  local +4:9 b1: u64 (const)
+  local +5:9 p00: u64 (const)
+  local +6:9 p01: u64 (const)
+  local +7:9 p10: u64 (const)
+  local +8:9 mid: u64 (const)
+function clz64(v: u64): i32 -> @nish.clz64
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.ctlz.i32
+  stackSites=0 stackLocals=0
+  local +0:9 h: u32 (const)
+function trigLarge(x: f64, ix: i32, hx: i32, mode: i32): f64 -> @nish.trigLarge
+  facts: effect=none willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: mode
+  calls: nish.clz64 nish.exp2Bits nish.mulHi nish.pio2Word nish.trigKernel
+  stackSites=0 stackLocals=0
+  local +0:9 m: u64 (const)
+  local +2:9 p: i32 (const)
+  local +3:9 w0: u64 (const)
+  callee +3:19 pio2Word -> @nish.pio2Word
+  local +4:9 w1: u64 (const)
+  callee +4:19 pio2Word -> @nish.pio2Word
+  local +5:9 w2: u64 (const)
+  callee +5:19 pio2Word -> @nish.pio2Word
+  local +6:9 lo2: u64 (const)
+  local +7:9 hi2: u64 (const)
+  callee +7:20 mulHi -> @nish.mulHi
+  local +8:9 lo1: u64 (const)
+  local +9:9 hi1: u64 (const)
+  callee +9:20 mulHi -> @nish.mulHi
+  local +10:9 p0: u64 (const)
+  local +11:9 p1: u64 (const)
+  local +12:9 c: u64 (const)
+  local +13:9 p2: u64 (const)
+  local +16:7 q2: u64 (let)
+  local +17:7 q1: u64 (let)
+  local +18:7 q0: u64 (let)
+  local +22:7 n: i32 (let)
+  local +23:7 neg: boolean (let)
+  local +28:11 k0: u64 (const)
+  local +30:11 k1: u64 (const)
+  local +33:7 sh: i32 (let)
+  local +42:9 lz: i32 (const)
+  callee +42:19 clz64 -> @nish.clz64
+  local +48:9 a: f64 (const)
+  callee +48:43 exp2Bits -> @nish.exp2Bits
+  local +49:9 b: f64 (const)
+  callee +51:5 exp2Bits -> @nish.exp2Bits
+  local +53:9 p1h: f64 (const)
+  local +54:9 p1l: f64 (const)
+  local +55:9 t: f64 (const)
+  local +56:9 split: f64 (const)
+  local +57:9 ac: f64 (const)
+  local +58:9 ah: f64 (const)
+  local +59:9 al: f64 (const)
+  local +60:9 pc: f64 (const)
+  local +61:9 ph: f64 (const)
+  local +62:9 pl: f64 (const)
+  local +63:9 err: f64 (const)
+  local +64:9 tail: f64 (const)
+  local +65:7 y0: f64 (let)
+  local +66:7 y1: f64 (let)
+  callee +72:10 trigKernel -> @nish.trigKernel
+function kernelTan(x0: f64, y0: f64, odd: boolean): f64 -> @nish.kernelTan
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x0 y0
+  calls: llvm.fabs.f64 nish.clearLo
+  stackSites=0 stackLocals=0
+  local +0:7 x: f64 (let)
+  local +1:7 y: f64 (let)
+  local +2:9 big: boolean (const)
+  local +11:9 z: f64 (const)
+  local +12:9 w: f64 (const)
+  local +13:9 w2: f64 (const)
+  local +14:9 w4: f64 (const)
+  local +15:9 r0: f64 (const)
+  local +20:9 v0: f64 (const)
+  local +26:9 s: f64 (const)
+  local +27:7 r: f64 (let)
+  local +29:9 wx: f64 (const)
+  local +31:11 v: f64 (const)
+  local +32:11 res: f64 (const)
+  local +38:9 zz: f64 (const)
+  callee +38:19 clearLo -> @nish.clearLo
+  local +39:9 vv: f64 (const)
+  local +40:9 a: f64 (const)
+  local +41:9 t: f64 (const)
+  callee +41:18 clearLo -> @nish.clearLo
+function kernelSin(x: f64, y: f64, tail: boolean): f64 -> @nish.kernelSin
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 z: f64 (const)
+  local +1:9 w: f64 (const)
+  local +2:9 r: f64 (const)
+  local +6:9 v: f64 (const)
+function kernelCos(x: f64, y: f64): f64 -> @nish.kernelCos
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 z: f64 (const)
+  local +1:9 w: f64 (const)
+  local +2:9 r: f64 (const)
+  local +5:9 hz: f64 (const)
+  local +6:9 one: f64 (const)
+  local +7:9 v: f64 (const)
+function trigKernel(y0: f64, y1: f64, n: i32, mode: i32): f64 -> @nish.trigKernel
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: y0 y1
+  calls: nish.kernelCos nish.kernelSin nish.kernelTan
+  stackSites=0 stackLocals=0
+  local +0:9 q: i32 (const)
+  callee +2:12 kernelTan -> @nish.kernelTan
+  local +5:9 k: i32 (const)
+  callee +7:12 kernelSin -> @nish.kernelSin
+  callee +10:12 kernelCos -> @nish.kernelCos
+  callee +13:13 kernelSin -> @nish.kernelSin
+  callee +15:11 kernelCos -> @nish.kernelCos
+function trigReduced(x: f64, ax: f64, mode: i32): f64 -> @nish.trigReduced
+  facts: effect=none willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: ax mode x
+  calls: llvm.fabs.f64 nish.hiWord nish.isNan nish.trigKernel nish.trigLarge
+  stackSites=0 stackLocals=0
+  callee +0:9 isNan -> @nish.isNan
+  local +3:11 hx: i32 (const)
+  callee +3:21 hiWord -> @nish.hiWord
+  callee +4:12 trigLarge -> @nish.trigLarge
+  local +6:9 rounded: f64 (const)
+  local +7:9 fn: f64 (const)
+  local +8:7 r: f64 (let)
+  local +9:7 w: f64 (let)
+  local +10:7 y0: f64 (let)
+  local +15:9 t: f64 (let)
+  local +28:9 y1: f64 (const)
+  callee +30:10 trigKernel -> @nish.trigKernel
+function tanF64(x: f64): f64 -> @nish.tanF64 [exported]
+  facts: effect=none willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: llvm.fabs.f64 nish.kernelTan nish.trigReduced
+  stackSites=0 stackLocals=0
+  local +0:9 ax: f64 (const)
+  callee +5:12 kernelTan -> @nish.kernelTan
+  callee +7:10 trigReduced -> @nish.trigReduced
+function sinF64(x: f64): f64 -> @nish.sinF64 [exported]
+  facts: effect=none willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: llvm.fabs.f64 nish.kernelSin nish.trigReduced
+  stackSites=0 stackLocals=0
+  local +0:9 ax: f64 (const)
+  callee +5:12 kernelSin -> @nish.kernelSin
+  callee +7:10 trigReduced -> @nish.trigReduced
+function cosF64(x: f64): f64 -> @nish.cosF64 [exported]
+  facts: effect=none willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: llvm.fabs.f64 nish.kernelCos nish.trigReduced
+  stackSites=0 stackLocals=0
+  local +0:9 ax: f64 (const)
+  callee +5:12 kernelCos -> @nish.kernelCos
+  callee +7:10 trigReduced -> @nish.trigReduced
+function atanhi(id: i32): f64 -> @nish.atanhi
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: id
+  stackSites=0 stackLocals=0
+function atanlo(id: i32): f64 -> @nish.atanlo
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: id
+  stackSites=0 stackLocals=0
+function atan2F64(y: f64, x: f64): f64 -> @nish.atan2F64 [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x y
+  calls: llvm.fabs.f64 nish.atanhi nish.atanlo nish.exp2Bits nish.hiWord nish.isNan nish.loWord nish.pow2
+  stackSites=0 stackLocals=0
+  local +0:9 piO4: f64 (const)
+  local +1:9 piO2: f64 (const)
+  local +2:9 pi: f64 (const)
+  local +3:9 piLo: f64 (const)
+  callee +4:7 isNan -> @nish.isNan
+  callee +4:19 isNan -> @nish.isNan
+  local +7:9 hx: i32 (const)
+  callee +7:19 hiWord -> @nish.hiWord
+  local +8:9 lx: u32 (const)
+  callee +8:19 loWord -> @nish.loWord
+  local +9:9 ix: i32 (const)
+  local +10:9 hy: i32 (const)
+  callee +10:19 hiWord -> @nish.hiWord
+  local +11:9 ly: u32 (const)
+  callee +11:19 loWord -> @nish.loWord
+  local +12:9 iy: i32 (const)
+  local +13:9 m: i32 (const)
+  local +50:9 k: i32 (const)
+  local +52:11 r: f64 (const)
+  local +59:11 q: f64 (const)
+  local +62:7 a: f64 (let)
+  local +63:7 b: f64 (let)
+  local +68:11 h1: i32 (const)
+  local +69:11 s: f64 (const)
+  callee +69:20 pow2 -> @nish.pow2
+  callee +69:31 exp2Bits -> @nish.exp2Bits
+  local +73:9 q: f64 (const)
+  local +74:9 qs: f64 (const)
+  local +75:9 qh: f64 (const)
+  local +76:9 ql: f64 (const)
+  local +77:9 bs: f64 (const)
+  local +78:9 bh: f64 (const)
+  local +79:9 bl: f64 (const)
+  local +80:9 p: f64 (const)
+  local +81:9 pe: f64 (const)
+  local +82:9 c: f64 (const)
+  local +83:7 hi: f64 (let)
+  local +84:7 lo: f64 (let)
+  local +85:9 iq: i32 (const)
+  callee +85:19 hiWord -> @nish.hiWord
+  callee +87:10 atanhi -> @nish.atanhi
+  callee +88:10 atanlo -> @nish.atanlo
+  local +92:9 t: f64 (let)
+  local +93:9 tl: f64 (let)
+  local +95:11 id: i32 (let)
+  callee +110:12 atanhi -> @nish.atanhi
+  callee +111:12 atanlo -> @nish.atanlo
+  local +113:11 z: f64 (const)
+  local +114:11 w: f64 (const)
+  local +115:11 s1: f64 (const)
+  local +123:11 s2: f64 (const)
+  local +131:7 r: f64 (let)
+  local +135:11 s: f64 (const)
+function hypotCoreF(a: f64, b: f64): f64 -> @nish.hypotCoreF
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: a b
+  calls: llvm.sqrt.f64 nish.clearLo
+  stackSites=0 stackLocals=0
+  local +0:9 w: f64 (const)
+  local +2:11 t1: f64 (const)
+  callee +2:21 clearLo -> @nish.clearLo
+  local +3:11 t2: f64 (const)
+  local +6:9 a2: f64 (const)
+  local +7:9 y1: f64 (const)
+  callee +7:19 clearLo -> @nish.clearLo
+  local +8:9 y2: f64 (const)
+  local +9:9 t1: f64 (const)
+  callee +9:19 clearLo -> @nish.clearLo
+  local +10:9 t2: f64 (const)
+function hypotRest(ax: f64, ay: f64, a: f64, b: f64): f64 -> @nish.hypotRest
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: a b
+  calls: nish.hypotCoreF nish.isNan nish.pow2
+  stackSites=0 stackLocals=0
+  local +0:9 one: f64 (const)
+  local +1:9 inf: f64 (const)
+  callee +5:7 isNan -> @nish.isNan
+  callee +5:19 isNan -> @nish.isNan
+  local +12:11 down: f64 (const)
+  callee +12:23 pow2 -> @nish.pow2
+  callee +13:12 pow2 -> @nish.pow2
+  callee +13:24 hypotCoreF -> @nish.hypotCoreF
+  local +15:9 up: f64 (const)
+  callee +15:19 pow2 -> @nish.pow2
+  callee +16:10 pow2 -> @nish.pow2
+  callee +16:23 hypotCoreF -> @nish.hypotCoreF
+function hypotF64(x: f64, y: f64): f64 -> @nish.hypotF64 [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.fabs.f64 nish.hypotCoreF nish.hypotRest
+  stackSites=0 stackLocals=0
+  local +0:9 ax: f64 (const)
+  local +1:9 ay: f64 (const)
+  local +2:9 a: f64 (const)
+  local +3:9 b: f64 (const)
+  callee +8:28 hypotCoreF -> @nish.hypotCoreF
+  callee +10:10 hypotRest -> @nish.hypotRest
+function withHi(x: f64, hi: i32): f64 -> @nish.withHi
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: nish.loWord
+  stackSites=0 stackLocals=0
+  callee +0:85 loWord -> @nish.loWord
+function withLo(x: f64, lo: u32): f64 -> @nish.withLo
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function expPoly(t: f64): f64 -> @nish.expPoly
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function overflow(s: f64): f64 -> @nish.overflow
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function underflow(s: f64): f64 -> @nish.underflow
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function expF64(x: f64): f64 -> @nish.expF64 [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: llvm.fptosi.sat.i32.f64 nish.exp2Bits nish.expPoly nish.hiWord nish.isNan nish.overflow nish.pow2
+  stackSites=0 stackLocals=0
+  local +0:9 hxs: i32 (const)
+  callee +0:20 hiWord -> @nish.hiWord
+  local +1:9 negative: boolean (const)
+  local +2:9 hx: i32 (const)
+  callee +5:11 isNan -> @nish.isNan
+  callee +11:14 overflow -> @nish.overflow
+  local +17:7 k: i32 (let)
+  local +18:7 hi: f64 (let)
+  local +19:7 lo: f64 (let)
+  local +20:7 r: f64 (let)
+  local +27:13 half: f64 (const)
+  local +29:13 t: f64 (const)
+  local +37:9 t: f64 (const)
+  local +38:9 c: f64 (const)
+  callee +38:26 expPoly -> @nish.expPoly
+  local +39:9 one: f64 (const)
+  local +43:9 y: f64 (const)
+  callee +48:16 pow2 -> @nish.pow2
+  callee +50:14 exp2Bits -> @nish.exp2Bits
+function logF64(x: f64): f64 -> @nish.logF64 [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x
+  calls: nish.hiWord nish.loWord nish.overflow nish.withHi
+  stackSites=0 stackLocals=0
+  local +0:7 v: f64 (let)
+  local +1:7 hx: i32 (let)
+  callee +1:17 hiWord -> @nish.hiWord
+  local +3:7 scaled: boolean (let)
+  callee +5:36 loWord -> @nish.loWord
+  callee +6:15 overflow -> @nish.overflow
+  callee +13:10 hiWord -> @nish.hiWord
+  local +19:9 field: i32 (const)
+  local +21:9 i: i32 (const)
+  callee +22:7 withHi -> @nish.withHi
+  local +24:9 e: i32 (const)
+  local +25:9 k: i32 (const)
+  local +26:9 f: f64 (const)
+  local +27:9 dk: f64 (const)
+  local +32:11 rr: f64 (const)
+  local +38:9 s: f64 (const)
+  local +39:9 z: f64 (const)
+  local +40:9 w: f64 (const)
+  local +41:9 t1: f64 (const)
+  local +42:9 t2: f64 (const)
+  local +46:9 r: f64 (const)
+  local +48:11 hfsq: f64 (const)
+function scaleDown(z: f64, n: i32): f64 -> @nish.scaleDown
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.exp2Bits nish.pow2
+  stackSites=0 stackLocals=0
+  callee +0:48 pow2 -> @nish.pow2
+  callee +0:62 exp2Bits -> @nish.exp2Bits
+function powHugeY(ix: i32, hy: i32, iy: i32, s: f64): f64 -> @nish.powHugeY
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: s
+  calls: nish.overflow nish.underflow
+  stackSites=0 stackLocals=0
+  callee +0:23 overflow -> @nish.overflow
+  callee +2:21 overflow -> @nish.overflow
+  callee +5:21 overflow -> @nish.overflow
+  callee +5:35 underflow -> @nish.underflow
+  callee +7:19 overflow -> @nish.overflow
+  callee +7:33 underflow -> @nish.underflow
+function powExp2(ph0: f64, pl: f64, s: f64): f64 -> @nish.powExp2
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: ph0 s
+  calls: llvm.fptosi.sat.i32.f64 nish.expPoly nish.hiWord nish.loWord nish.overflow nish.scaleDown nish.underflow nish.withLo
+  stackSites=0 stackLocals=0
+  local +0:7 ph: f64 (let)
+  local +1:9 z0: f64 (const)
+  local +2:9 j: i32 (const)
+  callee +2:18 hiWord -> @nish.hiWord
+  local +3:9 i: i32 (const)
+  callee +3:24 loWord -> @nish.loWord
+  local +4:9 ij: i32 (const)
+  callee +8:12 overflow -> @nish.overflow
+  callee +11:12 overflow -> @nish.overflow
+  callee +14:12 underflow -> @nish.underflow
+  callee +18:12 underflow -> @nish.underflow
+  local +20:7 n: i32 (let)
+  local +24:11 zh: f64 (const)
+  callee +24:21 withLo -> @nish.withLo
+  local +28:9 t: f64 (const)
+  callee +28:18 withLo -> @nish.withLo
+  local +29:9 u: f64 (const)
+  local +30:9 v: f64 (const)
+  local +31:7 z: f64 (let)
+  local +32:9 w: f64 (const)
+  local +33:9 t1: f64 (const)
+  callee +33:31 expPoly -> @nish.expPoly
+  local +34:9 r: f64 (const)
+  local +35:9 one: f64 (const)
+  local +39:9 hi: i32 (const)
+  callee +39:19 hiWord -> @nish.hiWord
+  local +40:9 ze: i64 (const)
+  callee +42:16 scaleDown -> @nish.scaleDown
+  callee +44:92 loWord -> @nish.loWord
+function powF64(x: f64, y: f64): f64 -> @nish.powF64 [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x y
+  calls: llvm.fabs.f64 llvm.sqrt.f64 nish.hiWord nish.isNan nish.loWord nish.powExp2 nish.powHugeY nish.withHi nish.withLo
+  stackSites=0 stackLocals=0
+  local +0:9 hx: i32 (const)
+  callee +0:19 hiWord -> @nish.hiWord
+  local +1:9 lx: u32 (const)
+  callee +1:19 loWord -> @nish.loWord
+  local +2:9 hy: i32 (const)
+  callee +2:19 hiWord -> @nish.hiWord
+  local +3:9 ly: u32 (const)
+  callee +3:19 loWord -> @nish.loWord
+  local +4:9 ix: i32 (const)
+  local +5:9 iy: i32 (const)
+  callee +9:7 isNan -> @nish.isNan
+  callee +9:19 isNan -> @nish.isNan
+  local +20:7 yisint: i32 (let)
+  local +26:13 e: i32 (const)
+  local +28:15 j: u32 (const)
+  local +33:15 j: i32 (const)
+  local +35:17 odd: i32 (const)
+  local +58:7 ax: f64 (let)
+  local +60:9 z: f64 (let)
+  local +73:9 s: f64 (const)
+  local +74:7 t1: f64 (let)
+  local +75:7 t2: f64 (let)
+  callee +78:14 powHugeY -> @nish.powHugeY
+  local +80:11 t: f64 (const)
+  local +81:11 w: f64 (const)
+  local +82:11 u: f64 (const)
+  local +83:11 v: f64 (const)
+  callee +84:10 withLo -> @nish.withLo
+  local +88:11 subnormal: boolean (const)
+  local +92:11 hix: i32 (const)
+  callee +92:34 hiWord -> @nish.hiWord
+  local +93:11 j: i32 (const)
+  local +95:11 big: boolean (const)
+  local +96:11 k: i32 (const)
+  local +97:11 dn: f64 (const)
+  callee +98:10 withHi -> @nish.withHi
+  local +99:11 bp: f64 (const)
+  local +100:11 dph: f64 (const)
+  local +101:11 dpl: f64 (const)
+  local +102:11 u: f64 (const)
+  local +103:11 one: f64 (const)
+  local +104:11 v: f64 (const)
+  local +105:11 ss: f64 (const)
+  local +106:11 sh: f64 (const)
+  callee +106:21 withLo -> @nish.withLo
+  local +110:11 half: i32 (const)
+  local +111:11 thn: f64 (const)
+  callee +111:22 withHi -> @nish.withHi
+  local +112:11 thSmall: f64 (const)
+  local +113:9 th: f64 (let)
+  callee +113:25 withHi -> @nish.withHi
+  local +114:9 tl: f64 (let)
+  local +115:11 sl: f64 (const)
+  local +116:9 s2: f64 (let)
+  local +117:11 l3: f64 (const)
+  local +119:9 r: f64 (let)
+  callee +125:10 withLo -> @nish.withLo
+  local +127:11 pu: f64 (const)
+  local +128:11 pv: f64 (const)
+  local +129:11 ph: f64 (const)
+  callee +129:21 withLo -> @nish.withLo
+  local +130:11 pl: f64 (const)
+  local +131:11 zh: f64 (const)
+  local +132:11 zl: f64 (const)
+  local +133:11 t: f64 (const)
+  callee +134:10 withLo -> @nish.withLo
+  local +137:9 y1: f64 (const)
+  callee +137:19 withLo -> @nish.withLo
+  callee +138:10 powExp2 -> @nish.powExp2
+function fmodF64(x: f64, y: f64): f64 -> @nish.fmodF64 [exported]
+  facts: effect=none willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: x y
+  calls: llvm.fptosi.sat.i32.f64 nish.clz64 nish.isNan
+  stackSites=0 stackLocals=0
+  local +0:7 ux: u64 (let)
+  local +1:7 uy: u64 (let)
+  local +2:9 ex: i32 (const)
+  local +3:9 ey: i32 (const)
+  local +4:9 sign: u64 (const)
+  callee +5:38 isNan -> @nish.isNan
+  local +11:9 mant: u64 (const)
+  local +12:9 implicit: u64 (const)
+  local +16:9 lzx: i32 (const)
+  callee +16:31 clz64 -> @nish.clz64
+  local +17:9 lzy: i32 (const)
+  callee +17:31 clz64 -> @nish.clz64
+  local +22:9 steps: i32 (const)
+  local +25:7 step: i32 (let)
+  local +39:7 up: i32 (let)
+  local +44:9 e: f64 (const)
+function quietBitsF64(x: f64): i64 -> @nish.quietBitsF64 [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function quietBitsF32(x: f32): i32 -> @nish.quietBitsF32 [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function hexDigit(c: i32): i32 -> @nish.hexDigit
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 lower: i32 (const)
+function skipSpaces(s: string, at: i32): i32 -> @nish.skipSpaces
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  stackSites=0 stackLocals=0
+  local +0:7 k: i32 (let)
+  local +2:11 c: i32 (const)
+function hexEnd(s: string, at: i32): i32 -> @nish.hexEnd
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  calls: nish.hexDigit
+  stackSites=0 stackLocals=0
+  local +0:7 k: i32 (let)
+  callee +1:43 hexDigit -> @nish.hexDigit
+function hexValue(s: string, start: i32, end: i32): f64 -> @nish.hexValue
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: start
+  calls: nish.clz64 nish.hexDigit
+  stackSites=0 stackLocals=0
+  local +0:7 m: u64 (let)
+  local +3:7 scale: f64 (let)
+  local +4:7 sticky: boolean (let)
+  local +5:7 k: i32 (let)
+  local +7:11 d: i32 (const)
+  callee +7:20 hexDigit -> @nish.hexDigit
+  local +16:9 bits: i32 (const)
+  callee +16:47 clz64 -> @nish.clz64
+  local +18:11 shift: i32 (const)
+  local +19:11 low: u64 (const)
+  local +20:11 half: u64 (const)
+  local +28:7 v: f64 (let)
+function hexDigitsAt(s: string, at: i32): i32 -> @nish.hexDigitsAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function signEnd(s: string, p: i32): i32 -> @nish.signEnd
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: p
+  stackSites=0 stackLocals=0
+function isMinus(s: string, p: i32): boolean -> @nish.isMinus
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function numberExact(s: string): f64 -> @nish.numberExact [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: s
+  calls: nish.hexDigitsAt nish.hexEnd nish.hexValue nish.isMinus nish.signEnd nish.skipSpaces nish_parse_number
+  stackSites=0 stackLocals=0
+  local +0:9 p: i32 (const)
+  callee +0:18 skipSpaces -> @nish.skipSpaces
+  local +1:9 negative: boolean (const)
+  callee +1:29 isMinus -> @nish.isMinus
+  local +2:9 h: i32 (const)
+  callee +2:18 hexDigitsAt -> @nish.hexDigitsAt
+  callee +2:33 signEnd -> @nish.signEnd
+  local +6:9 end: i32 (const)
+  callee +6:20 hexEnd -> @nish.hexEnd
+  callee +7:20 skipSpaces -> @nish.skipSpaces
+  local +8:11 zero: f64 (const)
+  local +11:9 v: f64 (const)
+  callee +11:18 hexValue -> @nish.hexValue
+function parseFloatExact(s: string): f64 -> @nish.parseFloatExact [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: s
+  calls: nish.hexDigitsAt nish.hexEnd nish.hexValue nish.isMinus nish.signEnd nish.skipSpaces nish_parse_number
+  stackSites=0 stackLocals=0
+  local +0:9 p: i32 (const)
+  callee +0:18 skipSpaces -> @nish.skipSpaces
+  local +1:9 negative: boolean (const)
+  callee +1:29 isMinus -> @nish.isMinus
+  local +2:9 h: i32 (const)
+  callee +2:18 hexDigitsAt -> @nish.hexDigitsAt
+  callee +2:33 signEnd -> @nish.signEnd
+  local +6:9 end: i32 (const)
+  callee +6:20 hexEnd -> @nish.hexEnd
+  local +7:9 v: f64 (const)
+  callee +7:36 hexValue -> @nish.hexValue
+module std/gfx/quat.ts [package nish]
+import Math.atan2 from "nish/math" -> function @nish.atan2F64
+function quatIdentity(out: f32[], at: i32): void -> @nish.quatIdentity [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function quatFromAxis(out: f32[], at: i32, x: f32, y: f32, z: f32, radians: f32): void -> @nish.quatFromAxis [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at
+  calls: llvm.cos.f64 llvm.sin.f64 llvm.sqrt.f64 nish.quatIdentity
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.quatIdentity#0
+  stackSites=0 stackLocals=0
+  local -7:9 length: f64 (const)
+  callee -5:5 quatIdentity -> @nish.quatIdentity
+  local -2:9 half: f64 (const)
+  local -1:9 s: f64 (const)
+function quatFromAngles(out: f32[], at: i32, yaw: f32, pitch: f32, roll: f32): void -> @nish.quatFromAngles [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at
+  calls: llvm.cos.f64 llvm.sin.f64
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -7:9 cy: f64 (const)
+  local -6:9 sy: f64 (const)
+  local -5:9 cx: f64 (const)
+  local -4:9 sx: f64 (const)
+  local -3:9 cz: f64 (const)
+  local -2:9 sz: f64 (const)
+function quatMultiply(out: f32[], at: i32, a: f32[], aAt: i32, b: f32[], bAt: i32): void -> @nish.quatMultiply [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: aAt at bAt
+  pointer out: size=0 writesThrough=true captured=false
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -8:9 ax: f32 (const)
+  local -7:9 ay: f32 (const)
+  local -6:9 az: f32 (const)
+  local -5:9 aw: f32 (const)
+  local -4:9 bx: f32 (const)
+  local -3:9 by: f32 (const)
+  local -2:9 bz: f32 (const)
+  local -1:9 bw: f32 (const)
+function quatNormalize(q: f32[], at: i32): void -> @nish.quatNormalize [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at
+  calls: llvm.sqrt.f64 nish.quatIdentity
+  pointer q: size=0 writesThrough=true captured=false passedTo=nish.quatIdentity#0
+  stackSites=0 stackLocals=0
+  local -9:9 x: f64 (const)
+  local -8:9 y: f64 (const)
+  local -7:9 z: f64 (const)
+  local -6:9 w: f64 (const)
+  local -5:9 length: f64 (const)
+  callee -3:5 quatIdentity -> @nish.quatIdentity
+function quatSlerp(out: f32[], at: i32, a: f32[], aAt: i32, b: f32[], bAt: i32, t: f32): void -> @nish.quatSlerp [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: aAt at bAt
+  calls: llvm.sin.f64 llvm.sqrt.f64 nish.atan2F64
+  pointer out: size=0 writesThrough=true captured=false
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -42:9 ax: f64 (const)
+  local -41:9 ay: f64 (const)
+  local -40:9 az: f64 (const)
+  local -39:9 aw: f64 (const)
+  local -38:9 bx: f64 (const)
+  local -37:9 by: f64 (const)
+  local -36:9 bz: f64 (const)
+  local -35:9 bw: f64 (const)
+  local -33:7 wa: f64 (let)
+  local -32:7 wb: f64 (let)
+  local -25:11 sign: f64 (const)
+  local -21:11 dx: f64 (const)
+  local -20:11 dy: f64 (const)
+  local -19:11 dz: f64 (const)
+  local -18:11 dw: f64 (const)
+  local -17:11 px: f64 (const)
+  local -16:11 py: f64 (const)
+  local -15:11 pz: f64 (const)
+  local -14:11 pw: f64 (const)
+  local -13:11 angle: f64 (const)
+  callee -11:7 atan2F64 -> @nish.atan2F64
+  local -7:11 whole: f64 (const)
+function quatRotate(out: f32[], outAt: i32, q: f32[], at: i32, x: f32, y: f32, z: f32): void -> @nish.quatRotate [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: at outAt
+  pointer out: size=0 writesThrough=true captured=false
+  pointer q: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -9:9 qx: f32 (const)
+  local -8:9 qy: f32 (const)
+  local -7:9 qz: f32 (const)
+  local -6:9 qw: f32 (const)
+  local -3:9 cx: f32 (const)
+  local -2:9 cy: f32 (const)
+  local -1:9 cz: f32 (const)
 module std/gfx/framebuffer.ts [package nish]
 import GFX_FRAME from "nish/gfx/sprite" -> const GFX_FRAME
 import nishPageGfxPresent from "nish/gfx/page" -> function @nishPageGfxPresent

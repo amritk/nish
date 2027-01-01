@@ -8,13 +8,13 @@ import { awaitAll, cancelAfter, cancelled, sleep, spawn, taskId } from "nish:asy
 
 import { fails } from "./lib"
 
-async function arms(): Promise<Result<i32, string>> {
+const arms = async (): Promise<Result<i32, string>> => {
   cancelAfter(taskId(), 300)
   const slept = await sleep(60000)
   return slept ? Ok(1) : Err("lane cancelled")
-}
+};
 
-async function caller(): Promise<void> {
+const caller = async (): Promise<void> => {
   await sleep(1)
   const [a, b] = await awaitAll(arms(), fails())
   console.log(`join: ${a.isErr() ? a.error : "ok"}, ${b.isErr() ? b.error : "ok"}`)
@@ -22,11 +22,11 @@ async function caller(): Promise<void> {
   console.log(`after the join: cancelled() ${cancelled()}, sleeps ${short}`)
   const long = await sleep(60000)
   console.log(`at the deadline: sleeps ${long}, cancelled() ${cancelled()}`)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(caller())
   const slept = await sleep(1000)
   console.log(`main: sleeps ${slept}`)
   return 0
-}
+};

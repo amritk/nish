@@ -1412,14 +1412,14 @@ static WGPUShaderStage pass_storage_stages(WGPUDevice device) {
  * seen by each stage the device allows a storage buffer in
  * (`pass_storage_stages`), and a uniform block of NISHGFX_PASS_FRAME_BYTES
  * or more at 7, a depth 2D texture at 8, a comparison sampler at 9, a float
- * 2D array texture at each of 10 to 13 and a filtering sampler at 14, each
- * seen by both stages. Null when the device refuses it, which its error ring
- * reports. */
+ * 2D array texture at each of 10 to 13, a filtering sampler at 14 and a uniform
+ * block of NISHGFX_PASS_JOINT_BYTES or more at 15, each seen by both stages.
+ * Null when the device refuses it, which its error ring reports. */
 static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
   if (dev->pass_layout != NULL) return dev->pass_layout;
   if (dev->pass_group_layout == NULL) {
-    WGPUBindGroupLayoutEntry entries[15];
-    for (uint32_t i = 0; i < 15; i++) {
+    WGPUBindGroupLayoutEntry entries[16];
+    for (uint32_t i = 0; i < 16; i++) {
       WGPUBindGroupLayoutEntry init = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
       entries[i] = init;
       entries[i].binding = i;
@@ -1448,8 +1448,10 @@ static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
       entries[i].texture.viewDimension = WGPUTextureViewDimension_2DArray;
     }
     entries[14].sampler.type = WGPUSamplerBindingType_Filtering;
+    entries[15].buffer.type = WGPUBufferBindingType_Uniform;
+    entries[15].buffer.minBindingSize = NISHGFX_PASS_JOINT_BYTES;
     WGPUBindGroupLayoutDescriptor desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    desc.entryCount = 15;
+    desc.entryCount = 16;
     desc.entries = entries;
     dev->pass_group_layout = wgpuDeviceCreateBindGroupLayout(dev->device, &desc);
     if (dev->pass_group_layout == NULL) return NULL;
@@ -2905,8 +2907,8 @@ int32_t nishgfx_bind_group_images(NishGfxBindGroup *g, uint32_t packed) {
 
 /* nish/gfx/mesh hands its meshes to nishPageGfxMeshNew and the two that fill
  * one, on a lend like the images': outside it they answer 0. A mesh is filled
- * front to back and draws once every element it declared has come, after
- * which no write reaches it. */
+ * front to back and draws once every element it declared has come. After
+ * that a write reaches only the floats of a moving one. */
 void *nishgfx_meshes_bind(NishGfxDevice *dev);
 void nishgfx_meshes_unbind(void *lend);
 int32_t nishgfx_meshes_drawable(int32_t mesh, uint32_t stride);
@@ -2942,6 +2944,7 @@ typedef struct NishGfxMesh {
   uint32_t floats, indices;           /* what it declared */
   uint32_t sent_floats, sent_indices; /* what has come */
   uint32_t largest;                   /* the largest index that has come */
+  int32_t moving;                     /* 1 when its floats may be written again */
 } NishGfxMesh;
 
 /* The buffer the next small mesh goes into, and how much of it is taken. */
@@ -3026,7 +3029,7 @@ void nishgfx_meshes_unbind(void *lend) {
 }
 
 int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags) {
-  if (mesh_device == NULL || flags != 0 || mesh_count >= MESHES_MAX || floats == 0 || indices == 0) return 0;
+  if (mesh_device == NULL || flags > 1 || mesh_count >= MESHES_MAX || floats == 0 || indices == 0) return 0;
   if (floats > MESH_FLOATS_MAX - mesh_floats) return 0;
   /* Two indices a word; a last odd one takes a whole word. */
   uint32_t words = indices / 2 + indices % 2;
@@ -3040,6 +3043,9 @@ int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags) {
   }
   m->floats = floats;
   m->indices = indices;
+  m->moving = flags == 1;
+  /* A new buffer is zeroes, so all a moving mesh's floats have come. */
+  m->sent_floats = flags == 1 ? floats : 0;
   mesh_floats += floats;
   mesh_words += words;
   return ++mesh_count;
@@ -3058,10 +3064,11 @@ static NishGfxMesh *mesh_written(int32_t mesh, const void *data, uint32_t n) {
 int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, uint32_t at, uint32_t n) {
   NishGfxMesh *m = mesh_written(mesh, data, n);
   if (m == NULL) return 0;
-  if (to != m->sent_floats || n > m->floats - to) return 0;
+  if (m->moving ? to > m->floats : to != m->sent_floats) return 0;
+  if (n > m->floats - to) return 0;
   wgpuQueueWriteBuffer(mesh_device->queue, m->vertex.buffer, (uint64_t)m->vertex.offset + (uint64_t)to * 4, data + at,
                        (size_t)n * 4);
-  m->sent_floats += n;
+  if (!m->moving) m->sent_floats += n;
   return 1;
 }
 

@@ -1,4 +1,4 @@
-// WP68 S9 (docs/wp68-shared-libraries.md §17): the two std/ methods that hash
+// WP68 S9 (docs/wp68-shared-libraries.md §18): the two std/ methods that hash
 // a byte a step, called through their own classes. `home` is
 // `TlsTicketStrikes.home` of std/net/tls/ticket.ts over a 12-byte ticket id,
 // and `addText` is `PgBatcher.addText` of std/net/postgres.ts over a 64-byte

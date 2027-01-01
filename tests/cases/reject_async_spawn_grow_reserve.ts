@@ -5,14 +5,14 @@
 import { sleep, spawn } from "nish:async"
 import { reserve } from "nish/map"
 
-async function work(seen: Map<string, i32>, ms: i32): Promise<void> {
+const work = async (seen: Map<string, i32>, ms: i32): Promise<void> => {
   await sleep(ms)
   reserve(seen, 100000)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const seen = new Map<string, i32>()
   spawn(work(seen, 1))
   await sleep(10)
   return 0
-}
+};

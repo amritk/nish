@@ -3,7 +3,7 @@
 // and writes nothing.
 import { cancelAfter, taskId } from "nish:async"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   cancelAfter(taskId(), 10)
   return 0
-}
+};

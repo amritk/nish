@@ -15,7 +15,7 @@ const JSON_ROUTE: i32 = 1
 const WRONG: i32 = 2
 const SLOW: i32 = 3
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   switch (req.route) {
     case PLAIN:
       return new Response(200).text("Hello, World!")
@@ -39,14 +39,14 @@ async function handle(req: Request): Promise<Response> {
     default:
       return refuse(req)
   }
-}
+};
 
-async function show(c: Conn, label: string, bodiless: boolean): Promise<void> {
+const show = async (c: Conn, label: string, bodiless: boolean): Promise<void> => {
   const raw: string = await readRaw(c, bodiless)
   console.log(`${label}: ${raw}`)
-}
+};
 
-async function client(port: i32, doneFd: i32, signal: i32, held: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32, signal: i32, held: i32): Promise<void> => {
   const c: Conn = new Conn(8192)
   await dial(c, port)
   await sendText(c, "GET /plaintext HTTP/1.1\r\nhost: t\r\n\r\n")
@@ -82,9 +82,9 @@ async function client(port: i32, doneFd: i32, signal: i32, held: i32): Promise<v
   hangUp(c)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/plaintext")
   router.add("GET", "/json")
@@ -113,4 +113,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}, busy ${stats.busy}, failed ${stats.failed}`)
   return 0
-}
+};

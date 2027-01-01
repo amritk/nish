@@ -14,17 +14,17 @@ class Holder {
   }
 }
 
-async function work(shared: Tally[], ms: i32): Promise<void> {
+const work = async (shared: Tally[], ms: i32): Promise<void> => {
   await sleep(ms)
   const holder = new Holder()
   for (const t of shared) {
     holder.t = t
   }
   console.log(holder.t.label)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const shared = [new Tally(), new Tally()]
   spawn(work(shared, 1))
   return 0
-}
+};

@@ -27,7 +27,7 @@ export const wrong = (xs: i32[], n: i32, seed: i32, step: i32): i32 => {
 };
 
 /** A lane that allocates on both sides of each of its `waits` waits and answers the last array. */
-export async function lane(n: i32, seed: i32, waits: i32): Promise<i32[]> {
+export const lane = async (n: i32, seed: i32, waits: i32): Promise<i32[]> => {
   let xs = fill(n, seed, 3)
   let w = 0
   while (w < waits) {
@@ -39,13 +39,13 @@ export async function lane(n: i32, seed: i32, waits: i32): Promise<i32[]> {
     w = w + 1
   }
   return xs
-}
+};
 
 /** A lane that waits only when `wait` is true. */
-export async function maybe(n: i32, seed: i32, wait: boolean): Promise<i32[]> {
+export const maybe = async (n: i32, seed: i32, wait: boolean): Promise<i32[]> => {
   const xs = fill(n, seed, 7)
   if (wait) {
     await sleep(1)
   }
   return xs
-}
+};

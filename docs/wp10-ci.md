@@ -1948,9 +1948,9 @@ row and `build.sh --profile wasm` exits 2.
 Every error is a `Diagnostic` (`src/diagnostics/diagnostics.ts`), printed to stderr as:
 
 ```
-tests/cases/reject_type_mismatch.ts:1:40: error: Operator `+` requires two operands of the same numeric type, got i32 and boolean
-  1 | function f(a: number): number { return a + true; }
-    |                                        ^~~~~~~~
+tests/cases/reject_type_mismatch.ts:1:43: error: Operator `+` requires two operands of the same numeric type or two strings, got i32 and boolean
+  1 | const f = (a: number): number => { return a + true; };
+    |                                           ^~~~~~~~
 ```
 
 - Line 1 is `<file>:<line>:<col>: error: <message>`, 1-based, at the start of

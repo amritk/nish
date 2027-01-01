@@ -1255,14 +1255,11 @@ stored where a larger one is declared narrows it in `tsc`, as a variant
 does, and is NL2534 too (`reject_union_narrow_subunion`).
 
 **Accepted here, refused by `tsc`.** The loop pass (above) reads less than
-`tsc` in the shapes below, and these are all of them: a variable holds every
-member stored anywhere in the loop, or its whole declared type, so a
-comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
+`tsc` in the shapes below, and these are all of them: a variable, or a path such
+as `h.k`, holds every member stored anywhere in the loop, or its whole
+declared type, so a comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
 stands, with the expected `tsc` error written at the comparison, so the case
 fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
-
-**A path.** A tag or enum held by a field, `h.k`, is joined over the whole
-loop, not followed through it.
 
 **A value the pass cannot read.** A store of a field or a method call
 read through anything but `this`, a local or parameter the loop does not
@@ -1279,8 +1276,11 @@ variable where the condition leaves it no member, the `k` of
 the whole type, as the checker reads a variable narrowed to `never`, so
 the store holds every member from then on.
 
-**A wide type.** A union of more than 29 variants or an enum of more than
-29 members.
+**A name used twice.** A local whose name the loop declares again, as a
+`const k` in the body does for the `k` around it. A path is followed there:
+`h.k` is, whatever `h` the body declares (`reject_enum_loop_shadowed`), and
+so is a path through an index the loop declares
+(`reject_enum_loop_index_declared`).
 
 `try` is refused by Nish on its own, a destructuring pattern only ever
 declares fresh names rather than storing to a variable (a destructuring

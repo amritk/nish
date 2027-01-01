@@ -1,4 +1,4 @@
-// WP68 S9 (docs/wp68-shared-libraries.md §17): the FNV-1a loops std/ and src/
+// WP68 S9 (docs/wp68-shared-libraries.md §18): the FNV-1a loops std/ and src/
 // had before the atom, and the atom, timed over the same keys. `compiler` is the real one, `hashString` of
 // src/support/map.ts, so a change to that file moves its line here;
 // bench/map-vs-stringmap.ts times a copy of it, which such a change does not

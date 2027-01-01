@@ -43,7 +43,7 @@ const viaSync = (client: FetchSyncClient, site: string, path: string): void => {
   line("sync", path, res.status, conn(res), body !== null ? String.fromBytes(body, 0, toI32(body.length)) : "<null>");
 };
 
-async function viaAsync(options: HttpOptions, site: string, path: string): Promise<i32> {
+const viaAsync = async (options: HttpOptions, site: string, path: string): Promise<i32> => {
   const init: RequestInit = new RequestInit();
   init.options = options;
   init.header("X-Asked", "by nish");
@@ -61,9 +61,9 @@ async function viaAsync(options: HttpOptions, site: string, path: string): Promi
   const v: string | null = res.header("x-conn");
   line("async", path, res.status, v !== null ? v : "none", res.text());
   return 0;
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   if (process.argv.length !== 3) {
     return 2;
   }
@@ -80,4 +80,4 @@ export async function main(): Promise<i32> {
     await viaAsync(options, site, path);
   }
   return 0;
-}
+};
