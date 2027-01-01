@@ -16,6 +16,14 @@ export const declared = [
     "a helper hands the payload on inside a literal, a new `Result`, a generic or a method",
   ],
   ["mem_result_payload_loop", "a loop keeps `r.value` in a local declared outside it"],
+  [
+    "mem_result_payload_elements",
+    "a function returns or stores an element of an array it read out of a `Result`",
+  ],
+  [
+    "mem_result_payload_held",
+    "a helper keeps the payload through an object, an array, a `let` or a recursion",
+  ],
 ].map(([name, what]) => ({
   program: `tests/cases/${name}.ts`,
   file: `${name}.ll`,

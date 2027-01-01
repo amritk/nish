@@ -5772,7 +5772,7 @@ function collectRefs(program: CheckedProgram, node: Node, local: Local, out: Nod
   local -2:11 named: Local | null (const)
   local +3:14 child: Node (const)
   callee +4:5 collectRefs -> @collectRefs
-function hasArrow(node: Node): boolean -> @hasArrow
+function hasArrow(node: Node): boolean -> @hasArrow [exported]
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.some$$Node$fn.15.hasArrow$arrow0
   pointer node: size=40 writesThrough=false captured=false

@@ -850,84 +850,86 @@ entry:
   %19 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.9 to i8*), i8* %18)
   call void @nish_print(i8* %19)
   %20 = load i8*, i8** %p.addr, align 8
-  %21 = call i8* @recursion(i8* %20)
-  store i8* %21, i8** %b.addr, align 8
-  %22 = call i32 @churn()
-  %23 = load i8*, i8** %b.addr, align 8
-  %24 = call i8* @nish_str_concat(i8* bitcast ({ i64, [11 x i8] }* @.str.10 to i8*), i8* %23)
-  call void @nish_print(i8* %24)
-  %25 = load i8*, i8** %p.addr, align 8
-  %26 = call i64 @nish_arena_mark()
-  %27 = call i8* @generic(i8* %25)
-  %28 = call i8* @nish_arena_keep(i64 %26, i8* %27)
-  store i8* %28, i8** %c.addr, align 8
-  %29 = call i32 @churn()
-  %30 = load i8*, i8** %c.addr, align 8
-  %31 = call i8* @nish_str_concat(i8* bitcast ({ i64, [9 x i8] }* @.str.11 to i8*), i8* %30)
-  call void @nish_print(i8* %31)
-  %32 = load %struct.Box*, %struct.Box** %box.addr, align 8
-  %33 = load i8*, i8** %p.addr, align 8
-  %34 = call i32 @methodStores(%struct.Box* %32, i8* %33)
-  %35 = call i32 @churn()
-  %36 = load %struct.Box*, %struct.Box** %box.addr, align 8
-  %37 = getelementptr inbounds %struct.Box, %struct.Box* %36, i32 0, i32 0
-  %38 = load i8*, i8** %37, align 8, !tbaa !4
-  %39 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*), i8* %38)
-  call void @nish_print(i8* %39)
-  %40 = load %struct.Box*, %struct.Box** %box.addr, align 8
-  %41 = load i8*, i8** %p.addr, align 8
-  %42 = call i64 @nish_arena_mark()
-  %43 = call i8* @methodReturns(%struct.Box* %40, i8* %41)
-  %44 = call i8* @nish_arena_keep(i64 %42, i8* %43)
-  store i8* %44, i8** %d.addr, align 8
-  %45 = call i32 @churn()
-  %46 = load i8*, i8** %d.addr, align 8
-  %47 = call i8* @nish_str_concat(i8* bitcast ({ i64, [16 x i8] }* @.str.13 to i8*), i8* %46)
-  call void @nish_print(i8* %47)
-  %48 = load i8*, i8** %p.addr, align 8
-  %49 = call i8* @arrayLiteral(i8* %48)
-  store i8* %49, i8** %e.addr, align 8
-  %50 = call i32 @churn()
-  %51 = load i8*, i8** %e.addr, align 8
-  %52 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.14 to i8*), i8* %51)
-  call void @nish_print(i8* %52)
-  %53 = load i8*, i8** %p.addr, align 8
-  %54 = call i8* @objectLiteral(i8* %53)
-  store i8* %54, i8** %f.addr, align 8
-  %55 = call i32 @churn()
-  %56 = load i8*, i8** %f.addr, align 8
-  %57 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.15 to i8*), i8* %56)
-  call void @nish_print(i8* %57)
-  %58 = load i8*, i8** %p.addr, align 8
-  %59 = call i64 @nish_arena_mark()
-  %60 = call i8* @theResultItself(i8* %58)
-  %61 = call i8* @nish_arena_keep(i64 %59, i8* %60)
-  store i8* %61, i8** %g.addr, align 8
-  %62 = call i32 @churn()
-  %63 = load i8*, i8** %g.addr, align 8
-  %64 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.16 to i8*), i8* %63)
-  call void @nish_print(i8* %64)
-  %65 = load i8*, i8** %p.addr, align 8
-  %66 = call i8* @newResult(i8* %65)
-  store i8* %66, i8** %h.addr, align 8
-  %67 = call i32 @churn()
-  %68 = load i8*, i8** %h.addr, align 8
-  %69 = call i8* @nish_str_concat(i8* bitcast ({ i64, [12 x i8] }* @.str.17 to i8*), i8* %68)
-  call void @nish_print(i8* %69)
-  %70 = load i8*, i8** %p.addr, align 8
-  %71 = call i8* @alias(i8* %70)
-  store i8* %71, i8** %i.addr, align 8
-  %72 = call i32 @churn()
-  %73 = load i8*, i8** %i.addr, align 8
-  %74 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.18 to i8*), i8* %73)
-  call void @nish_print(i8* %74)
-  %75 = load i8*, i8** %p.addr, align 8
-  %76 = call i8* @nestedArrow(i8* %75)
-  store i8* %76, i8** %j.addr, align 8
-  %77 = call i32 @churn()
-  %78 = load i8*, i8** %j.addr, align 8
-  %79 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.19 to i8*), i8* %78)
-  call void @nish_print(i8* %79)
+  %21 = call i64 @nish_arena_mark()
+  %22 = call i8* @recursion(i8* %20)
+  %23 = call i8* @nish_arena_keep(i64 %21, i8* %22)
+  store i8* %23, i8** %b.addr, align 8
+  %24 = call i32 @churn()
+  %25 = load i8*, i8** %b.addr, align 8
+  %26 = call i8* @nish_str_concat(i8* bitcast ({ i64, [11 x i8] }* @.str.10 to i8*), i8* %25)
+  call void @nish_print(i8* %26)
+  %27 = load i8*, i8** %p.addr, align 8
+  %28 = call i64 @nish_arena_mark()
+  %29 = call i8* @generic(i8* %27)
+  %30 = call i8* @nish_arena_keep(i64 %28, i8* %29)
+  store i8* %30, i8** %c.addr, align 8
+  %31 = call i32 @churn()
+  %32 = load i8*, i8** %c.addr, align 8
+  %33 = call i8* @nish_str_concat(i8* bitcast ({ i64, [9 x i8] }* @.str.11 to i8*), i8* %32)
+  call void @nish_print(i8* %33)
+  %34 = load %struct.Box*, %struct.Box** %box.addr, align 8
+  %35 = load i8*, i8** %p.addr, align 8
+  %36 = call i32 @methodStores(%struct.Box* %34, i8* %35)
+  %37 = call i32 @churn()
+  %38 = load %struct.Box*, %struct.Box** %box.addr, align 8
+  %39 = getelementptr inbounds %struct.Box, %struct.Box* %38, i32 0, i32 0
+  %40 = load i8*, i8** %39, align 8, !tbaa !4
+  %41 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*), i8* %40)
+  call void @nish_print(i8* %41)
+  %42 = load %struct.Box*, %struct.Box** %box.addr, align 8
+  %43 = load i8*, i8** %p.addr, align 8
+  %44 = call i64 @nish_arena_mark()
+  %45 = call i8* @methodReturns(%struct.Box* %42, i8* %43)
+  %46 = call i8* @nish_arena_keep(i64 %44, i8* %45)
+  store i8* %46, i8** %d.addr, align 8
+  %47 = call i32 @churn()
+  %48 = load i8*, i8** %d.addr, align 8
+  %49 = call i8* @nish_str_concat(i8* bitcast ({ i64, [16 x i8] }* @.str.13 to i8*), i8* %48)
+  call void @nish_print(i8* %49)
+  %50 = load i8*, i8** %p.addr, align 8
+  %51 = call i8* @arrayLiteral(i8* %50)
+  store i8* %51, i8** %e.addr, align 8
+  %52 = call i32 @churn()
+  %53 = load i8*, i8** %e.addr, align 8
+  %54 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.14 to i8*), i8* %53)
+  call void @nish_print(i8* %54)
+  %55 = load i8*, i8** %p.addr, align 8
+  %56 = call i8* @objectLiteral(i8* %55)
+  store i8* %56, i8** %f.addr, align 8
+  %57 = call i32 @churn()
+  %58 = load i8*, i8** %f.addr, align 8
+  %59 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.15 to i8*), i8* %58)
+  call void @nish_print(i8* %59)
+  %60 = load i8*, i8** %p.addr, align 8
+  %61 = call i64 @nish_arena_mark()
+  %62 = call i8* @theResultItself(i8* %60)
+  %63 = call i8* @nish_arena_keep(i64 %61, i8* %62)
+  store i8* %63, i8** %g.addr, align 8
+  %64 = call i32 @churn()
+  %65 = load i8*, i8** %g.addr, align 8
+  %66 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.16 to i8*), i8* %65)
+  call void @nish_print(i8* %66)
+  %67 = load i8*, i8** %p.addr, align 8
+  %68 = call i8* @newResult(i8* %67)
+  store i8* %68, i8** %h.addr, align 8
+  %69 = call i32 @churn()
+  %70 = load i8*, i8** %h.addr, align 8
+  %71 = call i8* @nish_str_concat(i8* bitcast ({ i64, [12 x i8] }* @.str.17 to i8*), i8* %70)
+  call void @nish_print(i8* %71)
+  %72 = load i8*, i8** %p.addr, align 8
+  %73 = call i8* @alias(i8* %72)
+  store i8* %73, i8** %i.addr, align 8
+  %74 = call i32 @churn()
+  %75 = load i8*, i8** %i.addr, align 8
+  %76 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.18 to i8*), i8* %75)
+  call void @nish_print(i8* %76)
+  %77 = load i8*, i8** %p.addr, align 8
+  %78 = call i8* @nestedArrow(i8* %77)
+  store i8* %78, i8** %j.addr, align 8
+  %79 = call i32 @churn()
+  %80 = load i8*, i8** %j.addr, align 8
+  %81 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.19 to i8*), i8* %80)
+  call void @nish_print(i8* %81)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 }

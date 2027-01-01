@@ -2231,7 +2231,7 @@ const collectRefs = (program: CheckedProgram, node: Node, local: Local, out: Nod
 }
 
 /** Whether there is an arrow at or under `node`. */
-const hasArrow = (node: Node): boolean =>
+export const hasArrow = (node: Node): boolean =>
   node.kind === NodeKind.Arrow || node.children.some((child) => hasArrow(child))
 
 /**

@@ -48,6 +48,7 @@ import {
   USE_READ,
   USE_WRITE,
   yieldsInteriorPointer,
+  hasArrow,
 } from "./attributes"
 import {
   answersMaybe,
@@ -199,8 +200,9 @@ const isPayloadCall = (program: CheckedProgram, table: TypeTable, facts: FactsTa
 
 /**
  * Whether `expr` is a listing, whose elements are followed as the listing
- * itself: a call of such a builtin, or of a function that returns an array
- * holding elements allocated by the call (`FunctionFacts.returnsFreshElements`).
+ * itself: a call of such a builtin, or of a function that returns an array, or
+ * a `Result` carrying one, whose elements the call allocated
+ * (`FunctionFacts.returnsFreshElements`).
  */
 const isListingCall = (program: CheckedProgram, facts: FactsTable, expr: Node): boolean => {
   const e = unwrapParens(expr)
@@ -213,6 +215,19 @@ const isListingCall = (program: CheckedProgram, facts: FactsTable, expr: Node): 
   }
   const g = facts.get(callee.name)
   return g !== null && g.returnsFreshElements
+}
+
+/**
+ * Whether a value of `type` is an array, or a `Result` that carries one in
+ * either arm however deep: what a function returns when its callers read a
+ * listing's elements out of the answer.
+ */
+const carriesArray = (table: TypeTable, type: i32): boolean => {
+  const inner = table.stripNull(type)
+  if (table.isResult(inner)) {
+    return carriesArray(table, table.okOf(inner)) || carriesArray(table, table.errOf(inner))
+  }
+  return table.isArray(inner)
 }
 
 /** What an array payload's elements are to the payload walk (`payloadElements`). */
@@ -540,6 +555,20 @@ class EscapeAnalysis {
    * listing is.
    */
   carriesPayload: boolean
+  /**
+   * The walk answers `fateOf`, not a site: only whether the memory leaves the
+   * frame and whether it is returned matter, so a `let` or an array of this
+   * frame that holds it is no worse than a `const`. A site is also asked
+   * whether its slot may be reused, which those do refuse.
+   */
+  asksFate: boolean
+  /**
+   * The parameter `decidePayloadParams` is deciding, and the fate it tries: a
+   * call of this function that hands the payload on as the same parameter is
+   * answered with it. -1 when none is tried.
+   */
+  assumedIndex: i32
+  assumedFate: i32
 
   constructor(
     unit: AnalysisUnit,
@@ -571,6 +600,9 @@ class EscapeAnalysis {
     this.assignedPath = []
     this.listing = false
     this.carriesPayload = false
+    this.asksFate = false
+    this.assumedIndex = -1
+    this.assumedFate = PAYLOAD_KEPT
     this.captured = []
     this.captureTargets = []
   }
@@ -1125,12 +1157,17 @@ class EscapeAnalysis {
         return payload
       }
       const kept = this.argumentOutcome(found.callee, found.index)
-      return kept.escapes ? (this.answeredOutcome(expr, found, visiting) ?? kept) : kept
+      return kept.escapes
+        ? (this.answeredOutcome(expr, found, visiting) ?? this.builtOutcome(expr, found, visiting) ?? kept)
+        : kept
     }
     // Held by a local of this frame, as `x = <expr>` is below: not a fixed
     // binding, and kept past the pass that pushed it, but not reachable by
     // the caller.
     if (this.pushedIntoJoinedParts(expr)) {
+      if (this.asksFate) {
+        return new Outcome(FLOW_LOCAL, false, false)
+      }
       return new Outcome(FLOW_LEAKS, true, false)
     }
     const carried = this.storedIntoReturnedArray(expr, visiting)
@@ -1147,11 +1184,16 @@ class EscapeAnalysis {
     // gets a placeholder, not the local's outcome.
     const pending = this.memoised(target) === null && holdsLocal(visiting, target)
     const held = this.localOutcome(target, visiting)
-    // A `Result` assigned to a `let` of this frame goes where the `let` goes:
+    // A `Result` assigned to a `let` of this frame, or any payload whose fate
+    // is asked, goes where the `let` goes:
     // its flow and whether it is settled are the local's, and it is never
     // `stable`, so the slot rule for `const` still refuses it. A cycle keeps
     // the old answer.
-    if (!this.listing && !pending && this.table.isResult(this.table.stripNull(target.type))) {
+    if (
+      !this.listing &&
+      !pending &&
+      (this.asksFate || this.table.isResult(this.table.stripNull(target.type)))
+    ) {
       const followed = new Outcome(held.flow, false, held.escapes)
       followed.settled = held.settled
       return followed
@@ -1237,7 +1279,10 @@ class EscapeAnalysis {
       return null
     }
     const pointer = this.pointerParamAt(callee, found.index)
-    const fate = pointer === null || isSpawnEntry(callee) ? PAYLOAD_KEPT : pointer.payloadFate
+    let fate = pointer === null || isSpawnEntry(callee) ? PAYLOAD_KEPT : pointer.payloadFate
+    if (callee === this.sig && found.index === this.assumedIndex) {
+      fate = this.assumedFate
+    }
     if (fate === PAYLOAD_FREE) {
       return null
     }
@@ -1247,6 +1292,120 @@ class EscapeAnalysis {
     }
     const result = this.resultOutcome(call, visiting)
     return result.escapes ? result : new Outcome(result.flow, false, false)
+  }
+
+  /**
+   * Under `carriesPayload`, `const q = new C(<expr>)` where the constructor
+   * does nothing with the argument but store it in fields of the object
+   * (`storesInThisOnly`), and every use of `q` is the read of a scalar field
+   * or of a pointer field the walk then follows: the memory is reachable only
+   * through `q`, so it goes where those reads go. Anything else `q` does (a
+   * method call, an argument, a store, a `return`) could hand the payload on
+   * unseen, and keeps the answer `argumentOutcome` gave.
+   */
+  builtOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
+    const callee = found.callee
+    if (
+      !this.carriesPayload ||
+      this.listing ||
+      callee === null ||
+      !this.storesInThisOnly(callee, found.index)
+    ) {
+      return null
+    }
+    let node = this.unit.parents.parentOf(expr)
+    while (node !== null && node.kind !== NodeKind.New) {
+      if (node.kind !== NodeKind.Paren && node.kind !== NodeKind.List) {
+        return null
+      }
+      node = this.unit.parents.parentOf(node)
+    }
+    if (node === null) {
+      return null
+    }
+    const decl = this.unit.parents.parentOf(node)
+    if (decl === null || decl.kind !== NodeKind.VarDecl || decl.children[2] !== node) {
+      return null
+    }
+    const local = this.unit.program.nodeLocals[decl.id]
+    if (local === null || this.isCaptured(local)) {
+      return null
+    }
+    let flow = FLOW_LOCAL
+    for (const ref of this.refsOf(local)) {
+      const access = this.unit.parents.parentOf(ref)
+      if (access === null || access.kind !== NodeKind.Member || access.children[0] !== ref) {
+        return null
+      }
+      const type = this.unit.program.nodeTypes[access.id]
+      const above = this.unit.parents.parentOf(access)
+      if (type < 0 || above === null || isAssignmentTarget(above, access)) {
+        return null
+      }
+      if (!isScalarArgument(this.table, type)) {
+        const read = this.valueOutcome(access, visiting)
+        if (read.escapes || read.flow === FLOW_LEAKS) {
+          return null
+        }
+        flow = read.flow === FLOW_RETURNED ? FLOW_RETURNED : flow
+      }
+    }
+    return new Outcome(flow, false, false)
+  }
+
+  /**
+   * Whether the constructor `ctor` only stores its parameter `index` with
+   * `this.f = p` or reads the `length` of a string or an array in it, and uses
+   * `this` only to write a field, so the object is the only thing that holds
+   * `p` afterwards. It reads the shape of the body and nothing looked up by
+   * node id: `ctor` may be another module's, and those tables are this one's.
+   */
+  storesInThisOnly(ctor: FunctionSig, index: i32): boolean {
+    const body: Node | null = ctor.role === ROLE_CONSTRUCTOR ? ctor.body() : null
+    if (
+      body === null ||
+      index < 1 ||
+      index >= ctor.paramNames.length ||
+      index >= ctor.paramTypes.length ||
+      hasArrow(body)
+    ) {
+      return false
+    }
+    const type = this.table.stripNull(ctor.paramTypes[index])
+    return this.storesOnly(body, ctor.paramNames[index], type === T_STRING || this.table.isArray(type))
+  }
+
+  /**
+   * `storesInThisOnly` for everything under `node`, a part of the
+   * constructor's body; `measured` is whether `name.length` is a number.
+   */
+  storesOnly(node: Node, name: string, measured: boolean): boolean {
+    const assigns = node.kind === NodeKind.Binary && node.text === "="
+    for (let i = 0; i < node.children.length; i++) {
+      const child = node.children[i]
+      const field = child.kind === NodeKind.Member ? child.children[0] : child
+      if (assigns && i === 0 && child.kind === NodeKind.Member && field.kind === NodeKind.This) {
+        continue
+      }
+      if (child.kind === NodeKind.This) {
+        return false
+      }
+      if (child.kind === NodeKind.Ident && child.text === name) {
+        const held =
+          assigns &&
+          i === 1 &&
+          node.children[0].kind === NodeKind.Member &&
+          node.children[0].children[0].kind === NodeKind.This
+        const length = measured && node.kind === NodeKind.Member && i === 0 && node.text === "length"
+        if (!held && !length) {
+          return false
+        }
+      }
+      if (!this.storesOnly(child, name, measured)) {
+        return false
+      }
+    }
+    return true
   }
 
   /**
@@ -1874,7 +2033,7 @@ class EscapeAnalysis {
         if (ok !== ELEMENTS_UNKNOWN && err !== ELEMENTS_UNKNOWN) {
           const refs: Node[] = []
           paramRefs(this.unit.program, body, this.sig.paramNames[i], refs)
-          const fate = this.fateOf(refs, ok === ELEMENTS_STRING || err === ELEMENTS_STRING, true)
+          const fate = this.recursiveFateOf(refs, ok === ELEMENTS_STRING || err === ELEMENTS_STRING, i)
           if (fate !== PAYLOAD_KEPT) {
             this.result.payloadParams.push(this.sig.paramNames[i])
             this.result.payloadFates.push(fate)
@@ -1885,9 +2044,40 @@ class EscapeAnalysis {
     }
   }
 
+  /**
+   * `fateOf` for the payload of parameter `index`, where the body may hand it
+   * to this function again as the same parameter. Trying a fate there and
+   * getting the same one back is a proof by induction on the depth of the
+   * calls: the innermost makes no such call, and each one above it does what
+   * the walk saw plus what the one below it does. A cycle through another
+   * function, or through another parameter, reads the fact that function has.
+   */
+  recursiveFateOf(refs: Node[], listing: boolean, index: i32): i32 {
+    this.assumedIndex = index
+    this.assumedFate = PAYLOAD_FREE
+    let fate = this.fateOf(refs, listing, true)
+    if (fate === PAYLOAD_RETURNED) {
+      this.assumedFate = PAYLOAD_RETURNED
+      fate = this.fateOf(refs, listing, true)
+      if (fate !== PAYLOAD_RETURNED) {
+        fate = PAYLOAD_KEPT
+      }
+    }
+    this.assumedIndex = -1
+    return fate
+  }
+
   /** What an array payload's elements are: none to follow, strings, or something the walk cannot follow. */
   payloadElements(type: i32): i32 {
     const inner = this.table.stripNull(type)
+    if (this.table.isResult(inner)) {
+      const ok = this.payloadElements(this.table.okOf(inner))
+      const err = this.payloadElements(this.table.errOf(inner))
+      if (ok === ELEMENTS_UNKNOWN || err === ELEMENTS_UNKNOWN) {
+        return ELEMENTS_UNKNOWN
+      }
+      return ok === ELEMENTS_STRING ? ok : err
+    }
     if (!this.table.isArray(inner)) {
       return ELEMENTS_NONE
     }
@@ -1923,6 +2113,7 @@ class EscapeAnalysis {
     this.result.carriers = []
     this.listing = listing
     this.carriesPayload = carriesPayload
+    this.asksFate = true
     let fate = PAYLOAD_FREE
     let k = 0
     while (fate !== PAYLOAD_KEPT && k < refs.length) {
@@ -1949,6 +2140,7 @@ class EscapeAnalysis {
     }
     this.listing = false
     this.carriesPayload = false
+    this.asksFate = false
     this.outcomeLocals = memoLocals
     this.outcomeValues = memoValues
     this.result.carriedStores = carriedStores
@@ -2058,11 +2250,7 @@ class EscapeAnalysis {
       const outcome = this.valueOutcome(site.node, fresh)
       // A listing returned on is this function's own: its callers follow it
       // too. An element of one returned alone is a fresh string like any other.
-      if (
-        this.listing &&
-        outcome.flow === FLOW_RETURNED &&
-        this.table.isArray(this.table.stripNull(this.sig.returnType))
-      ) {
+      if (this.listing && outcome.flow === FLOW_RETURNED && carriesArray(this.table, this.sig.returnType)) {
         this.result.returnsFreshElements = true
       }
       // A payload call returned on, or an allocation returned inside the
@@ -2627,16 +2815,6 @@ const paramRefs = (program: CheckedProgram, node: Node, name: string, out: Node[
   }
 }
 
-/** `node` writes an arrow or a function inside it. */
-const namesNestedFunction = (node: Node): boolean => {
-  for (const child of node.children) {
-    if (child.kind === NodeKind.Arrow || child.kind === NodeKind.FunctionDecl || namesNestedFunction(child)) {
-      return true
-    }
-  }
-  return false
-}
-
 export const analyzeEscapes = (
   unit: AnalysisUnit,
   table: TypeTable,
@@ -2673,10 +2851,16 @@ export const analyzeEscapes = (
   // are decided, because the function that wrote the arrow reads each one as
   // an argument to it (`captureTarget`), and a capture this proves nothing
   // about would read as kept anyway.
-  if (!sig.lifted && !namesNestedFunction(body)) {
-    analysis.decideElementParams(body, 0)
+  const nested = hasArrow(body)
+  if (!sig.lifted) {
+    if (!nested) {
+      analysis.decideElementParams(body, 0)
+    }
+    // No nested function can read a parameter that is a `Result`, and a
+    // payload read into a local that one captures is followed there
+    // (`captureOutcome`).
     analysis.decidePayloadParams(body, 0)
-  } else if (sig.lifted && sig.capturesForCall && !namesNestedFunction(body)) {
+  } else if (sig.lifted && sig.capturesForCall && !nested) {
     analysis.decideElementParams(body, sig.writtenArity())
     analysis.decidePayloadParams(body, sig.writtenArity())
   }
@@ -2836,12 +3020,23 @@ class PassWalk {
     // methods (#2981), so `names.value[0]` is as new as `names[0]` was.
     if (
       e.kind === NodeKind.Member &&
-      e.text === "value" &&
+      (e.text === "value" || e.text === "error") &&
       this.table.isResult(this.unit.program.nodeTypes[e.children[0].id])
     ) {
       return this.isPassListing(e.children[0])
     }
+    if (e.kind === NodeKind.Conditional) {
+      return this.isPassListing(e.children[1]) || this.isPassListing(e.children[2])
+    }
+    if (e.kind === NodeKind.Binary && e.text === "??") {
+      return this.isPassListing(e.children[0]) || this.isPassListing(e.children[1])
+    }
     if (e.kind === NodeKind.Call) {
+      // A callee may hand back the listing it was given, bare or inside a
+      // `Result`, and its facts do not say that the elements came with it.
+      if (carriesArray(this.table, this.unit.program.nodeTypes[e.id]) && this.takesPassListing(e)) {
+        return true
+      }
       const method = resultMethodName(this.unit.program, this.table, e)
       if (method === "unwrapOr" || method === "expect" || method === "orReturn") {
         return this.isPassListing(e.children[0].children[0])
@@ -2849,6 +3044,16 @@ class PassWalk {
     }
     const local: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
     return local !== null && holdsLocal(this.listingLocals, local)
+  }
+
+  /** Whether an argument of `call`, `Ok(xs)` and `Err(xs)` included, is a listing this pass made. */
+  takesPassListing(call: Node): boolean {
+    for (const argument of call.children[1].children) {
+      if (this.isPassListing(argument)) {
+        return true
+      }
+    }
+    return false
   }
 
   /** Record the first reason, in the order the body is read. */
