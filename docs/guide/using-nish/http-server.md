@@ -426,7 +426,11 @@ r.bodyLength)`. Call `server.consume(r, n)` when you are done with the
 first `n` bytes: the rest moves to the front, and the client is given room
 for them again, once half a stream window has been consumed and not yet
 credited. `r.bodyEnded` turns true once the body is complete. Keep the
-request between turns, and answer it once:
+request between turns, and answer it once.
+
+Here `digits` is a `u8[]` of 11
+bytes made before the loop, and `putDecimalI32` is from `nish/bytes`: a
+string made per request would stay in memory after it.
 
 ```ts
 while (server.ready()) {
@@ -440,8 +444,7 @@ while (server.ready()) {
     total = total + r.bodyLength
     server.consume(r, r.bodyLength)
     if (r.bodyEnded) {
-      const said: u8[] = ascii(`${total}`)
-      server.send(r, 200, text, said, 0, toI32(said.length))
+      server.send(r, 200, text, digits, 0, putDecimalI32(digits, 0, total))
     }
   }
 }

@@ -32,7 +32,7 @@ Both examples build with no panic site.
 
 <!-- nish:ok -->
 ```ts
-import { HandlerLimits, openHttpHandler } from "nish/net/handler";
+import { HANDLER_REFUSED, HandlerLimits, HttpHandler, openHttpHandler } from "nish/net/handler";
 import { RouterLimits, routerChecked } from "nish/net/router";
 import { tcpListen } from "nish:net";
 
@@ -49,9 +49,9 @@ const bytesOf = (text: string): u8[] => {
 };
 
 // An answer the handler refuses is a bug in this program: say which.
-const sent = (answered: Result<i32, string>): void => {
-  if (answered.isErr()) {
-    console.error(answered.error);
+const sent = (h: HttpHandler, answered: i32): void => {
+  if (answered === HANDLER_REFUSED) {
+    console.error(h.whyRefused());
   }
 };
 
@@ -82,13 +82,13 @@ export const main = (): i32 => {
     for (let req = h.next(); req !== null; req = h.next()) {
       switch (req.route) {
         case HELLO:
-          sent(h.trySend(req, 200, text, hello, 0, toI32(hello.length)));
+          sent(h, h.send(req, 200, text, hello, 0, toI32(hello.length)));
           break;
         case USER: {
           // `/users/:id` has parameter 0; one that is not a number is -1.
           const id = req.paramDecimal(0);
           if (id < 0) {
-            sent(h.tryProblem(req, 400, "Bad Request", "the id is a number"));
+            sent(h, h.problem(req, 400, "Bad Request", "the id is a number"));
             break;
           }
           const w = h.json();
@@ -96,11 +96,11 @@ export const main = (): i32 => {
           w.key("id");
           w.i32(id);
           w.endObject();
-          sent(h.trySendJson(req, 200));
+          sent(h, h.sendJson(req, 200));
           break;
         }
         default:
-          sent(h.tryRefuse(req)); // 404, or 405 with its Allow
+          sent(h, h.refuse(req)); // 404, or 405 with its Allow
       }
     }
   }
@@ -123,7 +123,7 @@ stays valid until you answer it. Nothing is copied unless you ask.
 | the method or path, compared | `req.methodIs("POST")`, `req.pathIs("/health")` |
 | route parameter `k` | `req.paramStart(k)`, `req.paramEnd(k)` into `req.head`, -1 when the route has no parameter `k`; `req.paramIs(k, "me")`; `req.param(k, out)` percent-decodes into `out`, or answers `HANDLER_ABSENT`; `req.paramDecimal(k)` is the number, or -1; `req.tryParamDecimal(k)` tells a missing parameter apart, in a `Result` that stays in memory after the request |
 | a query value | `req.query("name", out)` form-decodes into `out`; `req.hasQuery("name")`; `req.queryIndex("name")` sets `req.queryValueStart` and `req.queryValueEnd` |
-| a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.tryValueStart(i)`, `req.tryValueEnd(i)`, `Err` for an index `header` did not answer; `req.headerIs("accept", "application/json")` |
+| a field | `req.header("content-type")` answers its index, or `HANDLER_ABSENT`; `req.valueStart(i)`, `req.valueEnd(i)` into `req.head`, -1 for an index `header` did not answer; `req.headerIs("accept", "application/json")` |
 
 A decoded parameter or query value can hold any byte, `/`, `..` and NUL
 among them; check it before you use it as a file name.
@@ -156,8 +156,21 @@ a write past a head already sent closes the connection.
 Each answer has a twin that returns that bug as a `Result` instead:
 `trySend`, `trySendFields`, `tryEmpty`, `trySendJson`, `tryProblem`,
 `tryRefuse`, `tryStart`, `tryWrite` and `tryEnd` give `Err` with the message
-`whyRefused()` would give, and `Ok` with what the answer returns. A program held
-to no panics answers through them, opens its handler with
+`whyRefused()` would give, and `Ok` with what the answer returns. That
+`Result` is an allocation that stays in memory after the request, so a server
+that runs for days uses the plain calls, as the examples here do. Neither kind
+panics.
+
+A refusal is a mistake in the program, such as answering one request twice.
+Its message is a string built for that call, about 120 bytes, and stays in
+memory, so fix the cause rather than let it repeat for every request.
+
+Text you build for each request stays in memory too. To send a number, make a
+`u8[]` of 11 bytes before the loop, write the digits into it with
+`putDecimalI32(digits, 0, n)` from `nish/bytes`, which answers their length,
+and send that.
+
+A program held to no panics opens its handler with
 `openHttpHandler(limits, listener, router)`, which gives `Err` for limits it
 cannot use or a failed `pollCreate`, watches with `h.tryWatch(fd, id)`, and
 takes requests with `h.next()`, which is `null` when none is ready. A handler
@@ -188,7 +201,14 @@ out the steps that ran, highest id first, before you send it:
 
 <!-- nish:ok -->
 ```ts
-import { HANDLER_ABSENT, HANDLER_NEXT, HandlerLimits, openHttpHandler } from "nish/net/handler";
+import {
+  HANDLER_ABSENT,
+  HANDLER_NEXT,
+  HANDLER_REFUSED,
+  HandlerLimits,
+  HttpHandler,
+  openHttpHandler,
+} from "nish/net/handler";
 import { ROUTER_MAX_STEPS, RouterLimits, routerChecked } from "nish/net/router";
 import { tcpListen } from "nish:net";
 
@@ -200,9 +220,9 @@ const bytesOf = (text: string): u8[] => {
   return out;
 };
 
-const sent = (answered: Result<i32, string>): void => {
-  if (answered.isErr()) {
-    console.error(answered.error);
+const sent = (h: HttpHandler, answered: i32): void => {
+  if (answered === HANDLER_REFUSED) {
+    console.error(h.whyRefused());
   }
 };
 
@@ -241,7 +261,7 @@ export const main = (): i32 => {
       let s: i32 = h.before(req);
       while (s >= 0) {
         if (s === AUTH && req.header("authorization") === HANDLER_ABSENT) {
-          sent(h.tryProblem(req, 401, "Unauthorized", "send a token"));
+          sent(h, h.problem(req, 401, "Unauthorized", "send a token"));
         }
         s = h.before(req);
       }
@@ -261,9 +281,9 @@ export const main = (): i32 => {
         continue; // an after-step answered it
       }
       if (found) {
-        sent(h.trySend(req, 200, text, hello, 0, toI32(hello.length)));
+        sent(h, h.send(req, 200, text, hello, 0, toI32(hello.length)));
       } else {
-        sent(h.tryRefuse(req));
+        sent(h, h.refuse(req));
       }
     }
   }

@@ -129,9 +129,17 @@ export class RoundRig {
     }
   }
 
-  /** Adds what one call left: `Arena.used()` is a place in the current chunk, so it falls when a call takes the next one. */
-  private count(left: i64): void {
-    this.kept += left > 0 ? left : 0
+  /**
+   * Adds what a call left since `Arena.mark()` was `mark` and `Arena.used()`
+   * was `used`. The address moves whenever anything stays. `used` is a place
+   * in the current chunk, so it falls when a call takes the next one, and
+   * then everything in the new chunk counts.
+   */
+  private count(mark: i64, used: i64): void {
+    if (Arena.mark() !== mark) {
+      const now: i64 = Arena.used()
+      this.kept += now > used ? now - used : now
+    }
   }
 
   /** One turn of both loops, and what its route says for every request either took. */
@@ -145,11 +153,12 @@ export class RoundRig {
       }
       this.taken += 1
       if (r.route === ROUTE_FILE || r.route === ROUTE_POSTED) {
-        const before: i64 = Arena.used()
+        const mark: i64 = Arena.mark()
+        const used: i64 = Arena.used()
         const start: i32 = r.paramStart(0)
         const end: i32 = r.paramEnd(0)
         const served: i32 = this.files.serve(h, r, start, end)
-        this.count(Arena.used() - before)
+        this.count(mark, used)
         if (served === STATIC_NOT_FOUND) {
           h.start(r, 404, this.names, this.values, 0)
           h.end(r)
@@ -164,13 +173,14 @@ export class RoundRig {
     while (req !== null) {
       this.taken += 1
       if (req.route === ROUTE_FILE || req.route === ROUTE_POSTED) {
-        const before: i64 = Arena.used()
+        const mark: i64 = Arena.mark()
+        const used: i64 = Arena.used()
         const start: i32 = req.paramStart(0)
         const end: i32 = req.paramEnd(0)
         const served: i32 = this.trying
           ? this.files.tryServeHandler(handler, req, start, end).unwrapOr(HANDLER_REFUSED)
           : this.files.serveHandler(handler, req, start, end)
-        this.count(Arena.used() - before)
+        this.count(mark, used)
         if (served === STATIC_NOT_FOUND) {
           handler.start(req, 404, this.names, this.values, 0)
           handler.end(req)

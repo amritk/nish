@@ -593,7 +593,7 @@ export class HttpServerRequest {
 
   /**
    * Where parameter `k` starts in `head`, or an error naming the parameter the route does not have.
-   * The `Result` is an allocation: outside an `arena()` block it stays after the request, where `paramStart` keeps nothing.
+   * The `Result` is an allocation that stays after the request; `paramStart` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the byte offset in `head` of the parameter's first raw byte, or `Err` when the route has no parameter `k`
    */
@@ -603,7 +603,7 @@ export class HttpServerRequest {
 
   /**
    * Where parameter `k` ends in `head`, or an error naming the parameter the route does not have.
-   * The `Result` is an allocation: outside an `arena()` block it stays after the request, where `paramEnd` keeps nothing.
+   * The `Result` is an allocation that stays after the request; `paramEnd` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the byte offset in `head` just past the parameter's last raw byte, or `Err` when the route has no parameter `k`
    */

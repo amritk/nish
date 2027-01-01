@@ -4,16 +4,46 @@ PASS  HTTP/1.1, a route with a parameter: every request is answered
 PASS  HTTP/1.1, a route with a parameter: and none of them leaves a byte
 PASS  HTTP/1.1, a route that reads a query: every request is answered
 PASS  HTTP/1.1, a route that reads a query: and none of them leaves a byte
+PASS  HTTP/1.1, a route that reads a field: every request is answered
+PASS  HTTP/1.1, a route that reads a field: and none of them leaves a byte
+PASS  HTTP/1.1, JSON from a parameter: every request is answered
+PASS  HTTP/1.1, JSON from a parameter: and none of them leaves a byte
+PASS  HTTP/1.1, a problem: every request is answered
+PASS  HTTP/1.1, a problem: and none of them leaves a byte
+PASS  HTTP/1.1, a number as text: every request is answered
+PASS  HTTP/1.1, a number as text: and none of them leaves a byte
+PASS  HTTP/1.1, a path no route takes: every request is answered
+PASS  HTTP/1.1, a path no route takes: and none of them leaves a byte
 PASS  h2c, a plain route: every request is answered
 PASS  h2c, a plain route: and none of them leaves a byte
 PASS  h2c, a route with a parameter: every request is answered
 PASS  h2c, a route with a parameter: and none of them leaves a byte
 PASS  h2c, a route that reads a query: every request is answered
 PASS  h2c, a route that reads a query: and none of them leaves a byte
+PASS  h2c, a route that reads a field: every request is answered
+PASS  h2c, a route that reads a field: and none of them leaves a byte
+PASS  h2c, JSON from a parameter: every request is answered
+PASS  h2c, JSON from a parameter: and none of them leaves a byte
+PASS  h2c, a problem: every request is answered
+PASS  h2c, a problem: and none of them leaves a byte
+PASS  h2c, a number as text: every request is answered
+PASS  h2c, a number as text: and none of them leaves a byte
+PASS  h2c, a path no route takes: every request is answered
+PASS  h2c, a path no route takes: and none of them leaves a byte
 PASS  HttpHandler, a plain route: every request is answered
 PASS  HttpHandler, a plain route: and none of them leaves a byte
 PASS  HttpHandler, a route with a parameter: every request is answered
 PASS  HttpHandler, a route with a parameter: and none of them leaves a byte
 PASS  HttpHandler, a route that reads a query: every request is answered
 PASS  HttpHandler, a route that reads a query: and none of them leaves a byte
-what a request leaves in the arena: 18 passed, 0 failed, 0 skipped
+PASS  HttpHandler, a route that reads a field: every request is answered
+PASS  HttpHandler, a route that reads a field: and none of them leaves a byte
+PASS  HttpHandler, JSON from a parameter: every request is answered
+PASS  HttpHandler, JSON from a parameter: and none of them leaves a byte
+PASS  HttpHandler, a problem: every request is answered
+PASS  HttpHandler, a problem: and none of them leaves a byte
+PASS  HttpHandler, a number as text: every request is answered
+PASS  HttpHandler, a number as text: and none of them leaves a byte
+PASS  HttpHandler, a path no route takes: every request is answered
+PASS  HttpHandler, a path no route takes: and none of them leaves a byte
+what a request leaves in the arena: 48 passed, 0 failed, 0 skipped

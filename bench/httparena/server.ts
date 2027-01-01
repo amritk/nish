@@ -7,6 +7,7 @@
 // kernel's hash spreading every port's connections over all of them.
 // Every body is built for its request: nothing is precomputed or cached by
 // URL, as HttpArena's standard mode asks. See README.md for the routes.
+import { putDecimalI64 } from "nish/bytes"
 import { DEFLATE_FAST } from "nish/compress/deflate"
 import { pemToDer, x509ParseRsaPrivateKey } from "nish/crypto/x509"
 import { JsonWriter } from "nish/json"
@@ -555,12 +556,8 @@ export class ArenaServer {
 
   /** Answers 200 `text/plain` with the decimal `v`. */
   sendNumber(r: HttpServerRequest, v: i64): void {
-    const text: string = `${v}`
-    const n: i32 = toI32(text.length)
-    for (let k: i32 = 0; k < n && k < toI32(this.digits.length); k++) {
-      this.digits[k] = toU8(text.charCodeAt(k))
-    }
-    this.h.send(r, 200, this.textType, this.digits, 0, n)
+    // `digits` holds any `i64`, so the answer is never -1.
+    this.h.send(r, 200, this.textType, this.digits, 0, putDecimalI64(this.digits, 0, v))
     this.answered += 1
   }
 
@@ -645,10 +642,7 @@ export class ArenaServer {
    */
   serveStatic(r: HttpServerRequest): void {
     this.answered += 1
-    const start = r.tryParamStart(0)
-    const end = r.tryParamEnd(0)
-    const sent: i32 =
-      start.isErr() || end.isErr() ? STATIC_NOT_FOUND : this.files.serve(this.h, r, start.value, end.value)
+    const sent: i32 = this.files.serve(this.h, r, r.paramStart(0), r.paramEnd(0))
     if (sent === STATIC_NOT_FOUND) {
       this.h.empty(r, 404)
     }
