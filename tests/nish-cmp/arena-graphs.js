@@ -8,5 +8,5 @@ export const declared = [
   "tests/cases/mem_using_arena_graph.ts",
   "tests/cases/mem_using_arena_graph_nested.ts",
   "tests/cases/mem_using_arena_graph_params.ts",
-  "docs/cookbook/mem-using-arena.ts"
+  "docs/cookbook/mem-using-arena.ts",
 ].map((program) => ({ program, file: "exit", changelog, why }))
