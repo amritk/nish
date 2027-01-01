@@ -16,13 +16,15 @@ draws its own pixels instead of sprites can still use the loop, through
 | a frame painted pixel by pixel | [`gfxPresent`, `gfxPresentPixels`](#a-frame-of-pixels) |
 | your own WGSL, into the scene and after it | [`gfxShader`, `gfxPass`, `gfxDraw`](#your-own-shaders) |
 | boxes, figures and other meshes in 3D | [`gfxMesh`, `gfxDrawMesh`](#meshes) |
+| characters that move on a skeleton | [`gfxSkeleton`, `gfxSkinPose`](gfx-characters.md) |
 | pictures on your own shapes | [`gfxImage`, `gfxBindImage`](gfx-images.md) |
 | the game in a browser | [`startGfx` from `nish/page/gfx`](#in-a-browser) |
 | a screen that stays on, and room for the notch | [`app.keepAwake`, `app.landscape`, `safeLeft`](#on-a-phone) |
 
 Its modules are `nish/gfx` (the loop), `nish/gfx/sprite`, `nish/gfx/texture`,
 `nish/gfx/input`, `nish/gfx/framebuffer`, `nish/gfx/pass`, `nish/gfx/mesh`,
-`nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream` and `nish/gfx/clock`.
+`nish/gfx/skin`, `nish/gfx/image`, `nish/gfx/audio`, `nish/gfx/stream` and
+`nish/gfx/clock`.
 [`examples/gfx/sprites.ts`](https://github.com/amritk/nish/blob/main/examples/gfx/sprites.ts)
 is a whole game that uses the sprites, and
 [`examples/game-starter/native.ts`](https://github.com/amritk/nish/blob/main/examples/game-starter/native.ts)
@@ -569,6 +571,7 @@ bindings are fixed, in group 0:
 | 9 | the linear `sampler_comparison` that reads binding 8 |
 | 10, 11, 12, 13 | the [images](gfx-images.md) `gfxBindImage` names, `texture_2d_array<f32>` |
 | 14 | a linear sampler that repeats |
+| 15 | the joints [`gfxSkinPose`](gfx-characters.md) fills, which `WGSL_SKIN` declares |
 
 Its entries are `vs` and `fs`, and it writes the format it was declared
 with. A full-target triangle needs no vertex buffer:
@@ -801,6 +804,9 @@ instances past `GFX_MESH_INSTANCES`.
 `bench/realtime/scene.ts` is a whole program: 450 boxes and 100 walking figures
 made of 8 meshes, in 20 instanced draws. Each is drawn twice, once for depth and
 once for colour, so a frame holds 40 draws.
+
+A mesh whose corners follow a skeleton, so that one draw holds many characters
+in poses of their own, is in [Characters that move on a skeleton](gfx-characters.md).
 
 ### Depth formats and a depth pre-pass
 
