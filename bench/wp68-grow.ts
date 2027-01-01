@@ -16,7 +16,7 @@
 //
 // Not reported: the peak of `ServeExchange.pending`, serve.ts's buffer for the
 // part of an answer that does not fit the connection's output. The class is
-// private, so no peak of it was measured. The `serve` case grows it, and
+// private, so no peak of it was measured. The `serve_body` case grows it, and
 // tests/link/wp68_grow holds the rule that sizes it, not the buffer.
 import { readable, spawn, writable } from "nish:async"
 import {
