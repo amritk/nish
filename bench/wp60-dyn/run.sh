@@ -17,7 +17,9 @@
 #   ROUNDS=<passes> shortens either for a smoke run.
 #
 # Prints the tables, and exits with the first status that
-# is not 0: 3 when a case misses the gate, 1 on a checksum mismatch.
+# is not 0: 3 when a case misses the gate or, under FORM=word, a pool grew or
+# passed the hand program's; 1 on a checksum mismatch. A word run that misses the gate has its
+# status already, so read rss.py's own lines too.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"

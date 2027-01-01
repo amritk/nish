@@ -6,7 +6,7 @@ strategy K=16, 0.6% over it; the owner accepted both
 ([§8](#the-stage-2-gate-measured)). Stage 3 was built as a prototype, missed
 its gate on 9 of 10 cases and did not land
 ([§8](#the-stage-3-gate-measured)): a stored `Dyn<I>` stays refused
-(NL2935).** This note recommends a construct in four stages; stages 2 and 3 are each gated on their
+(NL2935).** This note recommends a construct in four stages; stages 2 and 3 were each gated on their
 own build's timing (§8, §9). The programs it measured before the build live
 in §12 and were not committed; stage 2's gate programs are in
 `bench/wp60-dyn/`. [LANGUAGE.md](LANGUAGE.md) stays normative. The
@@ -73,8 +73,9 @@ per class, and no dispatch at all.
 
 ## 1. The decision
 
-**Ship stage 1 now. Stages 2 and 3 are gated, and on this note's figures
-neither lands yet (§8, §9).** Stage 1 is interface method signatures with
+**Ship stage 1 now. Stages 2 and 3 were gated, and on this note's figures
+neither landed: stage 2's own build then passed its gate, and stage 3's missed
+(§8, §9).** Stage 1 is interface method signatures with
 `<T extends I>`: no IR moves, and the common case, one class at a time, stays
 static. Stage 2 is `Dyn<I>` from `nish:dyn` in locals, parameters, returns and
 calls — a tagged reference held as an `i32` tag and a pointer, one dispatcher
@@ -87,13 +88,13 @@ program that dispatched once would get too: not a property of `Dyn`, §3.6),
 but one case, a set of two chosen at random per call, runs at 2.21x, past the
 1.25x line its gate draws: stage 2 lands when its own build passes that gate, and declines
 otherwise. **Stage 3, a `Dyn<I>` in a field, an array element, a `Map` value
-or a `Result` payload, is gated too.** Its form, one pointer-sized word with
+or a `Result` payload, was gated too, and missed.** Its form, one pointer-sized word with
 the tag in bits the address does not use, meets I5 on x86_64, aarch64 and
 wasm32 (where an interface stored as a `Dyn` has at most 7 classes), but its
 spike missed I2 on the array rows (1.18x the hand program in geomean, 1.67x at
 worst), the build of it missed too (1.20x and 2.28x,
 [§8](#the-stage-3-gate-measured)), and neither other stored form measured meets I2 and I5 together
-(§3.4). Until a stage lands, a program writes the hand `kind` field and
+(§3.4). Where a `Dyn` is refused, a program writes the hand `kind` field and
 `switch` it writes today. A plain interface stays a layout; `<T extends I>`
 stays static.
 
@@ -201,7 +202,8 @@ console.log(`${total(all)}`)
 ```
 
 This is the whole proposal's program, and its `Dyn<Shape>[]` is a stored
-place: stages 1 and 2 refuse it (NL2779) until stage 3 lands. What stage 2
+place: stages 1 and 2 refuse it, and so does the compiler now (NL2935), as
+stage 3 missed its gate. What stage 2
 compiles of it is a `Dyn<Shape>` local, parameter or return, for example
 `const show = (s: Dyn<Shape>): f64 => s.area()` called with a `Circle` and a
 `Square`.
@@ -1251,7 +1253,7 @@ None crosses (§2.6). A real C callback or C-side vtable is
   `obj`, an unsigned 48-bit field at bit 0 (printed as an address), and
   `tag`, the enumeration at `DW_AT_data_bit_offset` 48, 8 bits wide; on
   wasm32, `tag` is the low 3 bits and `obj` the rest. gdb prints it as
-  `{obj = 0x..., tag = Circle}`; stage 3 lands a `-g` test that reads it.
+  `{obj = 0x..., tag = Circle}`; a stage 3 that lands needs a `-g` test that reads it.
 - **The dispatcher** is artificial, as WP51's is (`DIFlagArtificial`, line 0),
   and a backtrace from inside a method shows the method, then the caller at
   the call line, because the dispatcher tail-calls (WP51 §5.3 found exactly
@@ -1324,7 +1326,8 @@ what the proposal does to it.
   generated, so its attributes, its name and its `default` arm are what §2.3
   specifies, not what a build produced. §3.6's surface dispatcher is the
   same: written by hand. Stage 2 reruns §3.6 with the surface variants
-  rebuilt on `Dyn<Base>`; stage 3 reruns §3.4.
+  rebuilt on `Dyn<Base>`; stage 3 reran §3.4
+  ([§8](#the-stage-3-gate-measured)).
 - **Stored places other than an array element.** §3.4 times array elements;
   a `Dyn` field, a `Map` value and a `Result` payload use the same word but
   were not timed. §3.5's registry holds its pool as two arrays (SoA).
@@ -1347,8 +1350,8 @@ what the proposal does to it.
 
 ## 8. The recommendation
 
-**Ship stage 1 now. Stages 2 and 3 are gated, and on this note's figures
-neither lands yet.**
+**Ship stage 1 now. Stages 2 and 3 were gated, and on this note's figures
+neither landed: stage 2's own build then passed, and stage 3's missed.**
 
 - **Stage 1** (no IR moves): interface method signatures, checked by
   `implements`, callable on `<T extends I>`. The common case — one class at a
@@ -1456,8 +1459,8 @@ array elements first, because those are the rows that decide it: a
 `Dyn<Base>[]` element is §2.3's word, `shl 48` into the top 16 bits going in,
 `lshr 48` and `llvm.ptrmask` coming out. Commit `c95cf95b`, on the pull request
 linked from #1984, holds that compiler; the commit after it takes it out. The
-programs stay in `bench/wp60-dyn`: `FORM=word run.sh --compiler <that build>`
-runs this table.
+programs stay in `bench/wp60-dyn`: `FORM=word run.sh --compiler <that build>
+--rounds 9 --cpu 2` runs this table.
 
 Nine interleaved rounds of `bench/wp60-dyn`'s programs, 200,000
 passes over an array of 1,024 objects of K real classes, pinned to one core of a
@@ -1960,8 +1963,8 @@ to be built.**
 - **The stored form costs time the hand program does not.** The tagged word
   matches the hand program's memory to the byte (1M-element array: 25948 KB
   peak RSS for hand, tagged word and union alike; the 16-byte form 16 MiB
-  more, §2.3) but runs 1.18x on arrays (§3.4). That is why stage 3 is gated
-  and NL2779 says what to write meanwhile.
+  more, §2.3) but runs 1.18x on arrays (§3.4). That is why stage 3 was
+  gated, and why NL2935 refuses a stored `Dyn` and says what to write instead.
 - **Per-place sets widen through a shared place.** One array that every
   plugin passes through makes every call's set the whole program's. NL9020
   names the stores that widened it, as NL9017 does.
