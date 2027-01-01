@@ -2653,22 +2653,22 @@ export const wasiLinksSections = async () => {
 
       // The loader answers one member per name, so a store class takes none that is
       // there already: its own, and the functions the other modules export.
-      const taken = ["memory", "layout", "views", "threads"]
+      const loaderNames = ["memory", "layout", "views", "threads"]
       const takers = [
         ...good.filter((line) => line.startsWith("import")),
-        ...taken.flatMap((name) =>
+        ...loaderNames.flatMap((name) =>
           good
             .filter((line) => !line.startsWith("import"))
             .map((line) => line.replace("class Good", `class ${name}`))
         ),
       ]
-      const flags = ["--emit-dts", path.join(dir, "name.d.ts")]
-      const run = refusal("name", takers, [...wasm, "--threads", ...flags])
-      for (const name of taken) {
+      const sidecars = ["--emit-dts", path.join(dir, "name.d.ts")]
+      const clash = refusal("name", takers, [...wasm, "--threads", ...sidecars])
+      for (const name of loaderNames) {
         check(
           `store_class: a store class named \`${name}\`, which the loader has, is refused`,
-          refuses(run, `\`${name}\` is the name of a member the wasm loader has of its own`),
-          shown(run)
+          refuses(clash, `\`${name}\` is the name of a member the wasm loader has of its own`),
+          shown(clash)
         )
       }
       fs.writeFileSync(path.join(dir, "named.ts"), "export const Good = (): i32 => 7\n")

@@ -2058,11 +2058,11 @@ export const WASM_HOST_SIZE_BUDGETS = [
     crosses: true,
     runtime: true,
     wasm: [36170, 9612, 8495],
-    loader: [13520, 4515, 4020],
+    loader: [13985, 4673, 4163],
     inline: [99084, 11567, 9763],
     two: {
       wasm: [38049, 10498, 9265],
-      loader: [14741, 4759, 4242],
+      loader: [15206, 4914, 4397],
       inline: [104687, 12632, 10656],
     },
   },

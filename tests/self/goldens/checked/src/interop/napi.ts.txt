@@ -592,6 +592,15 @@ function some<ModuleUnit, (unit) => ...>(xs: readonly ModuleUnit[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (unit) => ... -> @seedsHashKeys$arrow0
+function map<string, string, (param) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.18.storeLabels$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow storeLabels$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (param) => ... -> @storeLabels$arrow0
 function map<StoreItemField, string, (field) => ...>(xs: readonly StoreItemField[], f: void): string[] -> @nish.map$$StoreItemField$str$fn.15.itemType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: itemType$arrow0 nish_array_grow
@@ -5177,7 +5186,7 @@ function generateNapiShim(compilation: Compilation, external: ExternalFunction[]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via napiPlan
   calls: banner cPrototype jsExportName napiAsyncWrapper napiBoxesKind napiCopyNote napiPlan napiSkipReason napiWrapper nish_alloc_struct nish_array_grow nish_str_at nish_str_concat nish_str_eq pushAll resultDefinitions tsSignatureLine withoutHandles
-  pointer compilation: size=368 writesThrough=false captured=false passedTo=banner#0
+  pointer compilation: size=376 writesThrough=false captured=false passedTo=banner#0
   pointer external: size=0 writesThrough=false captured=false passedTo=withoutHandles#0
   stackSites=7 stackLocals=7
   local +0:9 fns: ExternalFunction[] (const)

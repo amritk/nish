@@ -592,6 +592,15 @@ function some<ModuleUnit, (unit) => ...>(xs: readonly ModuleUnit[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (unit) => ... -> @seedsHashKeys$arrow0
+function map<string, string, (param) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.18.storeLabels$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow storeLabels$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (param) => ... -> @storeLabels$arrow0
 function map<StoreItemField, string, (field) => ...>(xs: readonly StoreItemField[], f: void): string[] -> @nish.map$$StoreItemField$str$fn.15.itemType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: itemType$arrow0 nish_array_grow
@@ -4592,7 +4601,7 @@ function FixOutcome.constructor(this: FixOutcome, compilation: Compilation, load
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: checked compilation loaded
   pointer this: size=16 writesThrough=true captured=false
-  pointer compilation: size=368 writesThrough=true captured=true
+  pointer compilation: size=376 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function compileRoots(opts: Options, roots: string[], keepGoing: boolean): FixOutcome -> @compileRoots
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16

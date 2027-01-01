@@ -716,6 +716,15 @@ function some<ModuleUnit, (unit) => ...>(xs: readonly ModuleUnit[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (unit) => ... -> @seedsHashKeys$arrow0
+function map<string, string, (param) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.18.storeLabels$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow storeLabels$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (param) => ... -> @storeLabels$arrow0
 function map<StoreItemField, string, (field) => ...>(xs: readonly StoreItemField[], f: void): string[] -> @nish.map$$StoreItemField$str$fn.15.itemType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: itemType$arrow0 nish_array_grow
@@ -4878,7 +4887,7 @@ function RustFile.constructor(this: RustFile, compilation: Compilation, fns: Ext
   escaping: compilation
   calls: Names.constructor RustFile.nameTypes StringMap.constructor StringSet.constructor headerEnums nish_alloc_struct
   pointer this: size=104 writesThrough=true captured=false passedTo=RustFile.nameTypes#0
-  pointer compilation: size=368 writesThrough=true captured=true passedTo=headerEnums#0
+  pointer compilation: size=376 writesThrough=true captured=true passedTo=headerEnums#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=headerEnums#1 RustFile.nameTypes#1
   stackSites=0 stackLocals=0
   callee +0:18 new Names -> @Names.constructor
@@ -5564,7 +5573,7 @@ function generateRust(compilation: Compilation, fns: ExternalFunction[], directi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via RustFile.constructor
   calls: Names.constructor Names.declare Names.pick RustFile.constructor StringSet.has banner cEnumName cIdent cPrototype cStructName closeLines defineStructs externLine functionName handleFreeSymbol leavesPointer nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat pushAll rustEnum rustMethodName rustReceiver rustWrapper tokenLines typeDefinition unwrappedLine
-  pointer compilation: size=368 writesThrough=true captured=true passedTo=RustFile.constructor#1 banner#0 tokenLines#0
+  pointer compilation: size=376 writesThrough=true captured=true passedTo=RustFile.constructor#1 banner#0 tokenLines#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=RustFile.constructor#2 defineStructs#1
   pointer directives: size=0 writesThrough=false captured=false passedTo=pushAll#1
   stackSites=6 stackLocals=6
@@ -5639,7 +5648,7 @@ function generateRust(compilation: Compilation, fns: ExternalFunction[], directi
 function tokenLines(compilation: Compilation, functions: string[]): string[] -> @tokenLines
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow nish_str_concat nish_str_from_i32 pushAll
-  pointer compilation: size=368 writesThrough=false captured=false
+  pointer compilation: size=376 writesThrough=false captured=false
   pointer functions: size=0 writesThrough=false captured=false passedTo=pushAll#1
   stackSites=0 stackLocals=0
   local +0:9 threads: i32 (const)

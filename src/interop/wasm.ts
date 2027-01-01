@@ -747,7 +747,8 @@ const wasmLabels = (sig: FunctionSig): string[] => {
   const name = jsExportName(sig)
   const labels: string[] = []
   for (let i = 0; i < sig.paramNames.length; i++) {
-    labels.push(`${name}: argument ${i + 1} (${sig.paramNames[i]})`)
+    const param = sig.paramNames[i]
+    labels.push(`${name}: argument ${i + 1} (${param})`)
   }
   return labels
 }
@@ -1604,9 +1605,10 @@ export const generateWasmLoader = (
     }
     lines.push("  return {")
     lines.push("    memory,")
-    for (const reset of ["nish_reset_arena", "nish_free_arena"]) {
-      lines.push(stores === null ? `    ${reset}: raw.${reset},` : `    ${reset}: forget(raw.${reset}),`)
-    }
+    const before = stores === null ? "" : "forget("
+    const after = stores === null ? "" : ")"
+    lines.push(`    nish_reset_arena: ${before}raw.nish_reset_arena${after},`)
+    lines.push(`    nish_free_arena: ${before}raw.nish_free_arena${after},`)
   } else {
     pushAll(lines, wasmResultHelpers(table, bridge.bridged, guard))
     pushAll(lines, wasmRangeHelper(table, bridge.bridged, guard))

@@ -675,6 +675,15 @@ function some<ModuleUnit, (unit) => ...>(xs: readonly ModuleUnit[], pred: void):
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (unit) => ... -> @seedsHashKeys$arrow0
+function map<string, string, (param) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.18.storeLabels$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_array_grow storeLabels$arrow0
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (param) => ... -> @storeLabels$arrow0
 function map<StoreItemField, string, (field) => ...>(xs: readonly StoreItemField[], f: void): string[] -> @nish.map$$StoreItemField$str$fn.15.itemType$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: itemType$arrow0 nish_array_grow
@@ -4826,7 +4835,7 @@ function generateHpp(compilation: Compilation, fns: ExternalFunction[], outFile:
   sharedWrite: via borrowedNames
   escaping: outFile
   calls: banner borrowedNames cPrototype dirname elementNotes guardStem handleClass headerHandles namespaceName nish.map$$HeaderRecord$str$fn.18.generateHpp$arrow0 nish_alloc_struct nish_array_grow nish_str_concat nish_str_eq pushAll relativePath resolvePath support tsSignatureLine wrapper
-  pointer compilation: size=368 writesThrough=true captured=true passedTo=headerHandles#0 banner#0 borrowedNames#0
+  pointer compilation: size=376 writesThrough=true captured=true passedTo=headerHandles#0 banner#0 borrowedNames#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=headerHandles#1 borrowedNames#1 handleClass#1
   stackSites=1 stackLocals=1
   local +0:9 table: TypeTable (const)
@@ -4871,7 +4880,7 @@ function borrowedNames(compilation: Compilation, fns: ExternalFunction[]): strin
   sharedWrite: via headerLayouts
   escaping: compilation
   calls: StringSet.add StringSet.constructor cEnumMember cEnumName cStructName describedStructs headerEnums headerLayouts nish.filter$$ExternalFunction$fn.20.borrowedNames$arrow0 nish.map$$ExternalFunction$str$fn.20.borrowedNames$arrow1 pushUsing
-  pointer compilation: size=368 writesThrough=true captured=true passedTo=headerLayouts#0 describedStructs#0 headerEnums#0
+  pointer compilation: size=376 writesThrough=true captured=true passedTo=headerLayouts#0 describedStructs#0 headerEnums#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=nish.filter$$ExternalFunction$fn.20.borrowedNames$arrow0#0 headerEnums#1
   stackSites=1 stackLocals=1
   local +0:9 table: TypeTable (const)
@@ -5230,7 +5239,7 @@ function acceptsHpp(compilation: Compilation, fns: ExternalFunction[]): boolean 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via globalNames
   calls: DiagnosticSink.report basename globalNames headerHandles isLibraryName isWrapperMember namespaceName nish_panic_index nish_str_at nish_str_concat nish_str_eq
-  pointer compilation: size=368 writesThrough=true captured=true passedTo=headerHandles#0 globalNames#0
+  pointer compilation: size=376 writesThrough=true captured=true passedTo=headerHandles#0 globalNames#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=headerHandles#1 globalNames#1
   stackSites=0 stackLocals=0
   local +0:9 file: string (const)
@@ -5263,7 +5272,7 @@ function globalNames(compilation: Compilation, fns: ExternalFunction[], handles:
   sharedWrite: via headerLayouts
   escaping: compilation
   calls: GlobalName.constructor StringSet.add StringSet.constructor StringSet.has cEnumMember cEnumName cStructName headerEnums headerLayouts nish.filter$$ExternalFunction$fn.18.globalNames$arrow0 nish.map$$ExternalFunction$str$fn.18.globalNames$arrow1 nish.map$$HeaderRecord$str$fn.18.globalNames$arrow2 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat sigNameNode
-  pointer compilation: size=368 writesThrough=true captured=true passedTo=headerLayouts#0 headerEnums#0
+  pointer compilation: size=376 writesThrough=true captured=true passedTo=headerLayouts#0 headerEnums#0
   pointer fns: size=0 writesThrough=false captured=false passedTo=nish.filter$$ExternalFunction$fn.18.globalNames$arrow0#0 headerEnums#1
   pointer handles: size=0 writesThrough=true captured=false passedTo=nish.map$$HeaderRecord$str$fn.18.globalNames$arrow2#0
   stackSites=1 stackLocals=1

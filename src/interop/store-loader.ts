@@ -58,10 +58,6 @@ const methodLabels = (member: string, method: FunctionSig): string[] => {
  * loader passes them.
  */
 export const storeLabels = (plan: StorePlan, sig: FunctionSig): string[] => {
-  const labels: string[] = []
-  for (const param of sig.paramNames) {
-    labels.push(param === "h" || param === "j" || param === "on" ? "" : `${sig.name} (${param})`)
-  }
   for (const made of plan.classes) {
     const cls = made.info.name
     for (let i = 0; i < made.methods.length; i++) {
@@ -78,7 +74,9 @@ export const storeLabels = (plan: StorePlan, sig: FunctionSig): string[] => {
       }
     }
   }
-  return labels
+  return sig.paramNames.map((param): string =>
+    param === "h" || param === "j" || param === "on" ? "" : `${sig.name} (${param})`
+  )
 }
 
 /** The two helpers every store class shares, once per instance of the module. */
