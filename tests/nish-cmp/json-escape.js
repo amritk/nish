@@ -184,6 +184,7 @@ const HTTP_MAIN = [
   "tests/link/tfb_async_entry/main.ts",
   "tests/link/tfb_db/main.ts",
   "tests/link/web_frameworks_entry/main.ts",
+  "tests/link/wp68_grow_net/main.ts",
 ]
 
 /** The programs that reach it and name their glue otherwise. */
@@ -192,6 +193,7 @@ const HTTP = [
   "bench/http1-server.ts",
   "bench/pg-carrier.ts",
   "bench/std-net-static.ts",
+  "bench/wp68-grow.ts",
   "examples/http-get-json.ts",
 ]
 
@@ -340,6 +342,7 @@ const RENUMBERED = {
   ],
   "std-net-static.mjs": ["bench/std-net-static.ts"],
   "units.ll": ["tests/link/std_json_schema/main.ts", "tests/link/std_json_schema_f64/main.ts"],
+  "wp68-grow.mjs": ["bench/wp68-grow.ts"],
 }
 
 const entries = (file, programs, why) => programs.map((program) => ({ program, file, changelog, why }))

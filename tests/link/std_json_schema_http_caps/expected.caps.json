@@ -10304,6 +10304,24 @@
           ]
         },
         {
+          "path": "std/molecules/grow.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "growBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/molecules/grow.ts:27:12", "allowed": true },
+                { "kind": "array-length", "at": "std/molecules/grow.ts:29:23", "proven": true },
+                { "kind": "oom", "at": "std/molecules/grow.ts:29:23", "allowed": true },
+                { "kind": "oom", "at": "std/molecules/grow.ts:31:12", "allowed": true }
+              ]
+            }
+          ]
+        },
+        {
           "path": "std/molecules/json-escape.ts",
           "capabilities": [],
           "functions": [
@@ -10365,24 +10383,6 @@
                 { "kind": "index", "at": "std/molecules/json-escape.ts:118:3", "proven": true },
                 { "kind": "overflow", "at": "std/molecules/json-escape.ts:118:7", "proven": true },
                 { "kind": "overflow", "at": "std/molecules/json-escape.ts:119:10", "proven": true }
-              ]
-            }
-          ]
-        },
-        {
-          "path": "std/molecules/grow.ts",
-          "capabilities": [],
-          "functions": [
-            {
-              "name": "growBytes",
-              "exported": true,
-              "capabilities": [],
-              "witnesses": {},
-              "panics": [
-                { "kind": "oom", "at": "std/molecules/grow.ts:27:12", "allowed": true },
-                { "kind": "array-length", "at": "std/molecules/grow.ts:29:23", "proven": true },
-                { "kind": "oom", "at": "std/molecules/grow.ts:29:23", "allowed": true },
-                { "kind": "oom", "at": "std/molecules/grow.ts:31:12", "allowed": true }
               ]
             }
           ]
