@@ -10,8 +10,8 @@ builds, and Rust 1.82 or newer with edition 2018 or later.
 
 ## Calling Nish from Rust
 
-Put the Nish code in a directory of the cargo project. What the entry file
-exports is what Rust can call:
+Put the Nish code in a directory of the cargo project. What the files you name
+export is what Rust can call, and here that is one file:
 
 <!-- nish:ok -->
 ```ts nish/spool.ts

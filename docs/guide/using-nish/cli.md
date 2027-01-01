@@ -283,9 +283,10 @@ macOS and Android targets have needs of their own:
 [Cross-compiling](cross-compiling.md).
 
 **`--lib static` or `--lib shared`** — makes `--link <file>` write a library
-for a C host, a `.a` or a `.so`/`.dylib`, that shows only the program's
-exported functions and the runtime's `nish_` entry points. It needs
-`--emit-header <file.h>` too, and exits 2 without it:
+for a C host, a `.a` or a `.so`/`.dylib`, that shows only the exported
+functions of the files the command names and the runtime's `nish_` entry
+points. Name a second file (`nish api.ts util.ts …`) to show its exports too.
+It needs `--emit-header <file.h>` as well, and exits 2 without it:
 [Building a library for C](building-a-library.md).
 
 **`--emit-hpp <file.hpp>`** — writes a C++17 header over the one

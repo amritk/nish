@@ -463,11 +463,11 @@ holds one, or whose classes have a field of one, because code outside the
 program could hand back a value that names no function (`NL2733`). A class
 no exported function reaches may still hold one: the host never sees it.
 
-This counts the exports of every file in your package, not only the one you
-compile. If two of your own files share such a function, the error names the
-`export` that lets a host in. Drop it if no other file uses it, or move the
-file into a package of its own under `node_modules`, as a dependency's
-exports are not part of your library.
+This counts the exports of the files you name on the command. Two files of
+your own may share such a function as long as you do not name the one that
+exports it: its exports stay inside the program. When you do name it, the error
+says which `export` lets a host in. Drop that `export` if no other file uses
+it, or leave the file out of the command.
 
 `--emit-header` follows the same rule; its header lists every class, and
 shows such a field as an `int32_t`, a number only your program can read. A program built from several modules

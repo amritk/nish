@@ -403,6 +403,8 @@ root package's `"nish"` policy field is read strictly and separately (#458).
   dependency's function reaches a host through a re-export from the root
   package, which waits on `export { f } from "pkg"` — refused today by
   [LANGUAGE.md](LANGUAGE.md) — rather than on a stage here.
+  **2027-01-01 ([#4383](https://github.com/amritk/nish/issues/4383)):** of the root
+  package, they declare the functions of the files the command line names.
 
 ## 11. S3 as built
 

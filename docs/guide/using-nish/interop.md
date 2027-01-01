@@ -43,11 +43,17 @@ A host calls the exported function as it is compiled, with every argument: a
 JavaScript or C caller passes it, and a rest parameter `...xs: f64[]` takes one
 plain `Float64Array`.
 
+**A host gets the exports of the files you name on the command.** An export of
+a file yours only imports stays inside the program: it is in no file the flags
+below write, and a host cannot link to its name. To hand it out too, name its file as
+well, `nish api.ts util.ts …`, or export a function that calls it from a file
+you name.
+
 A compile writes the IR and, with these flags, the file each host needs:
 
 | Flag | Writes | For |
 | --- | --- | --- |
-| `--emit-header <file.h>` | C prototypes for every exported function | a C or C++ host |
+| `--emit-header <file.h>` | C prototypes for every exported function of the files you name | a C or C++ host |
 | `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
 | `--emit-rust <file.rs>` | Rust bindings over that one, with no `unsafe` for the caller | [a Rust host](rust.md) |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
@@ -157,7 +163,7 @@ A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
 For a page, compile with `--target wasm32` and link with the `wasm-host`
-profile instead. It exports your program's own exported functions, `memory`,
+profile instead. It exports the exported functions of the files you name, `memory`,
 and the runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
 `nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
 two-memory module also has the page helpers (`nish_page_copy_in` and the
@@ -1325,6 +1331,9 @@ does.
   what it owns is outside.
 - **Get one from a function that returns it.** The header declares the
   constructor too, but it fills in an object only Nish can allocate.
+- **Name the file that declares the handle.** With `Log` in `log.ts`, compile
+  `nish api.ts log.ts …`: a class of a file you do not name has no `Log_free`
+  in the header.
 
 ## Calling C from Nish: `declare function`
 

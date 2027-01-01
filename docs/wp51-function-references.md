@@ -922,7 +922,9 @@ reference never crosses the boundary in either direction:
   (`src/interop/abi.ts`, "Every function of the *root package* that is an
   external symbol"), so a dependency's exported function is no external
   symbol and no host can hand it a tag. A `declare function` is checked in
-  every package.
+  every package. **2027-01-01 ([#4383](https://github.com/amritk/nish/issues/4383)):** within the root package,
+  the rule reads only the files the command line names, by the same
+  `offersToHost` (`src/checker/visibility.ts`) the sidecars ask.
 
   In a closed-world `--link` build an exported function is not host-visible,
   and an `export` between Nish modules is never external: neither is

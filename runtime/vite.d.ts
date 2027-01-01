@@ -8,6 +8,7 @@ export interface NishViteOptions {
    * Modules to build to wasm, paths from the root, each with the files and
    * `nish/` package modules it imports. Under `vite serve` one that reads a
    * `nish/` package module runs as wasm too, and the rest as TypeScript.
+   * The page gets an entry's own exports, never those of a file it imports.
    * Default: none.
    */
   entries?: string[];

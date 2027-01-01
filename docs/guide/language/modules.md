@@ -142,6 +142,9 @@ compiled program, and the runtime and your own `Math` calls reach the C
 library's function of that name to print, read files, allocate memory and
 compute, so they would reach yours instead.
 
+The rule covers every file of your package, including one that a host cannot
+reach because [you do not name it](#what-a-host-sees).
+
 The same holds when you build for wasm or for Node through N-API, where the
 exported name is the one JavaScript calls. A private function can have any of
 these names, and so can a method: the compiler gives a private one a symbol
@@ -157,6 +160,21 @@ export const main = (): i32 => write("hello");
 ```
 
 Rename it (`writeLine`, say), or drop the `export` if no other module needs it.
+
+## What a host sees
+
+`export` lets another file of the program import a name. When you build
+something a C or JavaScript host calls, such as a library, a header or a wasm
+module, the host gets the exports of the files you name on the command, and
+nothing of the files those import:
+
+```sh
+nish api.ts --emit-header api.h -o out/           # the exports of api.ts
+nish api.ts util.ts --emit-header api.h -o out/   # those of util.ts too
+```
+
+`--no-strict-exports` hands over every function of your package instead.
+[Calling Nish from other languages](../using-nish/interop.md) has the builds.
 
 ## Private functions of one name
 

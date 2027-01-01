@@ -1,8 +1,8 @@
 # Building a library for C
 
 `--lib` makes `--link` write a library instead of a program, so a C program
-(or anything that links C libraries) can call your exported functions. It
-takes `static`, for a `.a`, or `shared`, for a `.so` on Linux and a `.dylib`
+(or anything that links C libraries) can call the functions your file exports.
+It takes `static`, for a `.a`, or `shared`, for a `.so` on Linux and a `.dylib`
 on macOS.
 
 <!-- nish:ok -->

@@ -574,6 +574,14 @@ the code, untested, and open until a check reaches it.
   view. In a one-memory build the view is of the program's one memory, arena
   included, and so a write past the window can change any object the program
   holds; that is so for a `--threads` build too. Either way it is the trusted side's code.
+- **An export the build does not offer.** An export of a root-package file the
+  command line does not name is in no loader, `.d.ts` or `wasm-host` export
+  list. `--profile wasm` links with `--export-all`, which shows `hidden`
+  symbols too, so a loader written by hand can call one by its `$` name
+  (`twice$`), as it can a dependency's function. NL2733 does not look at such a
+  function, so one that takes a function reference takes whatever tag the page
+  passes, and reaches a member of the set as in WH-11. Use `wasm-host` where
+  the page's reach matters.
 - **Root storage.** A native program never hands its arena back between calls,
   so its root storage is ordinary module storage and nothing is traced or
   moved; only a page module compacts what the roots reach, and refuses a
