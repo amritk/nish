@@ -673,7 +673,7 @@ const turnCamera = (facing: f64): void => {
   clipRow(3, 9, 1.0, 0.0)
 }
 
-/** Writes instance `id`: a place on the ground, a scale, a turn, a shade, a first joint and two sizes. */
+/** Writes instance `id`: a place on the ground, a scale, a turn, a shade and a first joint. */
 const instance = (
   id: i32,
   x: f64,
@@ -681,8 +681,7 @@ const instance = (
   scale: f64,
   turn: f64,
   shade: f64,
-  joint: i32,
-  wide: f64
+  joint: i32
 ): void => {
   if (id < 0 || id >= INSTANCES) {
     return
@@ -696,9 +695,9 @@ const instance = (
   GFX_MESH_INSTANCES[at + 5] = toF32(Math.cos(turn))
   GFX_MESH_INSTANCES[at + 6] = toF32(shade)
   GFX_MESH_INSTANCES[at + 7] = toF32(joint)
-  GFX_MESH_INSTANCES[at + 8] = toF32(wide)
+  GFX_MESH_INSTANCES[at + 8] = toF32(1.0)
   GFX_MESH_INSTANCES[at + 9] = toF32(1.0)
-  GFX_MESH_INSTANCES[at + 10] = toF32(wide)
+  GFX_MESH_INSTANCES[at + 10] = toF32(1.0)
 }
 
 /** The thing the frame's run starts with, for a camera that looks to `facing`. */
@@ -721,7 +720,7 @@ const standThings = (first: i32): void => {
     const far: f64 = 15.0 + 29.0 * fraction(toF64(id) * 0.6180339887498949)
     const own: f64 = fraction(toF64(id) * 0.41421356237309515)
     const scale: f64 = id % 5 === 0 ? 4.0 + 2.5 * own : 1.0 + 1.4 * own
-    instance(i, Math.sin(angle) * far, Math.cos(angle) * far, scale, own * TURN, 0.8 + 0.4 * own, 0, 1.0)
+    instance(i, Math.sin(angle) * far, Math.cos(angle) * far, scale, own * TURN, 0.8 + 0.4 * own, 0)
   }
 }
 
@@ -756,8 +755,7 @@ const walk = (facing: f64): void => {
       1.0,
       angle + Math.PI * 0.5,
       shade,
-      id * JOINTS,
-      1.0
+      id * JOINTS
     )
     if (poseCharacter(id, STATE[0] * 0.9 + toF64(id) * 0.29)) {
       posed = posed + toF64(JOINTS)
@@ -826,7 +824,7 @@ export const post = (alpha: f64): void => {
   standThings(first)
   walk(facing)
   wave()
-  instance(GROUND_INSTANCE, 0.0, 0.0, 1.0, 0.0, 1.0, 0, 1.0)
+  instance(GROUND_INSTANCE, 0.0, 0.0, 1.0, 0.0, 1.0, 0)
   instance(
     BANNER_INSTANCE,
     Math.sin(facing) * 12.0,
@@ -834,8 +832,7 @@ export const post = (alpha: f64): void => {
     1.0,
     facing + Math.PI,
     1.0,
-    0,
-    1.0
+    0
   )
   for (let i: i32 = 0; i < CLIP.length; i++) {
     gfxFrameUniform(i, toF64(CLIP[i]))

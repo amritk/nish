@@ -1,7 +1,7 @@
 // The native leg of the scene the `big` rows of bench/realtime time
 // (bench/realtime/big.ts): its first 5 frames, offscreen at 320 by 180. It
 // prints what the scene counted, then a 16 by 9 grid of the last frame, each
-// cell's centre as `r,g,b`, a row a line, for tests/gfx/checks/big.js. The
+// cell's mean as `r,g,b`, a row a line, for tests/gfx/checks/big.js. The
 // browser leg is the scene's own page, in a canvas of the same size: every
 // frame moves the scene on by one fixed step, so both end on one picture.
 //

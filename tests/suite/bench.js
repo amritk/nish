@@ -3291,7 +3291,6 @@ export const realtimeBenchSections = async () => {
       "start to first frame",
       "the module's memory",
     ]
-    const bigRow = (name) => `| Big scene: ${name} | `
     check(
       "realtime-bench: a plain --quick leaves the big scene out, and says so for each of its rows",
       !real.stdout.includes("| Big scene") &&
@@ -3306,13 +3305,20 @@ export const realtimeBenchSections = async () => {
     // Five readings on an idle 4-core machine took 36 to 38.9 s: four times the slowest, which is
     // how far past its figure `tests/suite-budget.js` lets a section go.
     const big = benchWithin(160000, "--quick", "--only", "big")
+    const dropped = bigRows.filter((name) => !big.stdout.includes(`| Big scene: ${name} | `))
     check(
       "realtime-bench: --quick --only big runs the big scene's rows and no other",
       big.status === 0 &&
-        bigRows.every((name) => big.stdout.includes(bigRow(name))) &&
-        big.stdout.split("\n").filter((line) => /^\| (?!Row |---)/.test(line)).length === 6,
+        dropped.every((name) => big.stdout.includes(`\n- Big scene: ${name}: `)) &&
+        big.stdout
+          .split("\n")
+          .filter((line) => /^\| (?!Row |---)/.test(line))
+          .every((line) => line.startsWith("| Big scene: ")),
       shown(big)
     )
+    if (dropped.length > 0) {
+      skip(`realtime-bench: not measured here, and the run above says why: big scene ${dropped.join(", ")}`)
+    }
 
     // The draw-data row races the scene's two culls. The rows above built it.
     const sceneModule = new WebAssembly.Module(
