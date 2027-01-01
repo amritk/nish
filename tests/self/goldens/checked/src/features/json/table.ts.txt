@@ -4741,12 +4741,12 @@ function hashClass(emitter: Emitter, root: JsonTableRoot, h: JsonTableHash, seen
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: info
-  calls: JsonTableHash.text JsonTableHash.word hashReached hashType hashValue jsonOnWire jsonTableText nish_array_grow nish_panic_overflow tableLayout
+  calls: JsonTableHash.text JsonTableHash.word hashReached hashType hashValue jsonOnWire jsonTableText jsonWireTag nish_array_grow nish_panic_overflow tableLayout
   pointer emitter: size=488 writesThrough=false captured=false passedTo=tableLayout#0 hashType#0 hashValue#0 hashReached#0
   pointer root: size=24 writesThrough=false captured=false passedTo=hashReached#1
-  pointer h: size=4 writesThrough=true captured=false passedTo=JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.word#0 hashType#1 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 hashValue#1 hashReached#2
+  pointer h: size=4 writesThrough=true captured=false passedTo=JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.word#0 hashType#1 JsonTableHash.text#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.word#0 JsonTableHash.text#0 hashValue#1 hashReached#2
   pointer seen: size=0 writesThrough=true captured=false passedTo=hashReached#3
-  pointer info: size=232 writesThrough=true captured=true passedTo=tableLayout#1 jsonOnWire#0
+  pointer info: size=232 writesThrough=true captured=true passedTo=tableLayout#1 jsonOnWire#0 jsonWireTag#1
   stackSites=0 stackLocals=0
   local -10:7 number: i32 (let)
   local -9:14 other: StructInfo (const)
@@ -4763,15 +4763,17 @@ function hashClass(emitter: Emitter, root: JsonTableRoot, h: JsonTableHash, seen
   callee +9:7 JsonTableHash.word -> @JsonTableHash.word
   callee +11:5 JsonTableHash.word -> @JsonTableHash.word
   callee +12:5 hashType -> @hashType
-  callee +13:5 JsonTableHash.word -> @JsonTableHash.word
-  callee +14:5 JsonTableHash.word -> @JsonTableHash.word
-  local +15:11 text: string | null (const)
-  callee +15:18 jsonTableText -> @jsonTableText
-  callee +17:7 JsonTableHash.word -> @JsonTableHash.word
-  callee +19:7 JsonTableHash.word -> @JsonTableHash.word
-  callee +20:7 JsonTableHash.text -> @JsonTableHash.text
-  callee +23:5 hashValue -> @hashValue
-  callee +24:5 hashReached -> @hashReached
+  callee +14:7 JsonTableHash.text -> @JsonTableHash.text
+  callee +14:14 jsonWireTag -> @jsonWireTag
+  callee +16:5 JsonTableHash.word -> @JsonTableHash.word
+  callee +17:5 JsonTableHash.word -> @JsonTableHash.word
+  local +18:11 text: string | null (const)
+  callee +18:18 jsonTableText -> @jsonTableText
+  callee +20:7 JsonTableHash.word -> @JsonTableHash.word
+  callee +22:7 JsonTableHash.word -> @JsonTableHash.word
+  callee +23:7 JsonTableHash.text -> @JsonTableHash.text
+  callee +26:5 hashValue -> @hashValue
+  callee +27:5 hashReached -> @hashReached
 function writerOf(emitter: Emitter, part: JsonPart): StructInfo -> @writerOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=232
   sharedWrite: via jsonFail
@@ -5259,9 +5261,9 @@ function emitTableRestKey(emitter: Emitter, part: JsonPart, map: string, duplica
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via spanWords
   escaping: duplicate loop
-  calls: IRFunction.emit IRFunction.newBlock IRFunction.placeBlock decoderCall jsonBranch jsonTableCall nish_str_concat pushWords spanWords
-  pointer emitter: size=488 writesThrough=true captured=false passedTo=spanWords#0 jsonTableCall#0 jsonBranch#0 jsonBranch#0 decoderCall#0 spanWords#0 jsonTableCall#0 pushWords#0
-  pointer part: size=64 writesThrough=false captured=false passedTo=spanWords#1 jsonTableCall#1 decoderCall#1 spanWords#1 jsonTableCall#1 pushWords#1
+  calls: IRFunction.emit IRFunction.newBlock IRFunction.placeBlock decoderCall jsonBranch jsonDecoderOk jsonTableCall nish_str_concat pushWords spanWords
+  pointer emitter: size=488 writesThrough=true captured=false passedTo=spanWords#0 jsonTableCall#0 jsonBranch#0 jsonBranch#0 decoderCall#0 spanWords#0 jsonBranch#0 jsonDecoderOk#0 jsonTableCall#0 pushWords#0
+  pointer part: size=64 writesThrough=false captured=false passedTo=spanWords#1 jsonTableCall#1 decoderCall#1 spanWords#1 jsonDecoderOk#1 jsonTableCall#1 pushWords#1
   stackSites=3 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 key: JsonWords (const)
@@ -5277,11 +5279,16 @@ function emitTableRestKey(emitter: Emitter, part: JsonPart, map: string, duplica
   callee +7:3 jsonBranch -> @jsonBranch
   callee +7:23 decoderCall -> @decoderCall
   callee +8:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +10:9 text: JsonWords (const)
-  callee +10:16 spanWords -> @spanWords
-  callee +11:3 jsonTableCall -> @jsonTableCall
-  callee +12:3 pushWords -> @pushWords
-  callee +13:3 IRFunction.emit -> @IRFunction.emit
+  local +9:9 text: JsonWords (const)
+  callee +9:16 spanWords -> @spanWords
+  local +11:9 whole: IRBlock (const)
+  callee +11:17 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +12:3 jsonBranch -> @jsonBranch
+  callee +12:23 jsonDecoderOk -> @jsonDecoderOk
+  callee +13:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +14:3 jsonTableCall -> @jsonTableCall
+  callee +15:3 pushWords -> @pushWords
+  callee +16:3 IRFunction.emit -> @IRFunction.emit
 function emitTableRecordBody(emitter: Emitter, part: JsonPart): void -> @emitTableRecordBody
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
