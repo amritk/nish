@@ -13,7 +13,7 @@
 import { spawn } from "nish:async"
 import { report } from "./lib"
 
-async function start(i: i32, big: i64, half: f64, ms: i32): Promise<void> {
+const start = async (i: i32, big: i64, half: f64, ms: i32): Promise<void> => {
   const name = `job-${i}`
   let tail = ""
   for (let k = 0; k < 100 * i; k++) {
@@ -21,9 +21,9 @@ async function start(i: i32, big: i64, half: f64, ms: i32): Promise<void> {
   }
   tail = `${tail}${i}${i}${i}`
   spawn(report(name, tail, i * 7, big, half, i % 2 !== 0, ms))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await start(1, 4000000000, 0.5, 10)
   await start(2, 8000000000, 1, 20)
   let noise = ""
@@ -32,4 +32,4 @@ export async function main(): Promise<i32> {
   }
   console.log(`main returns after ${noise.length} chars of noise`)
   return 0
-}
+};

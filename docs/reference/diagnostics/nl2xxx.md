@@ -2115,7 +2115,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-`process.argv` requires a `main` entry point (this program has no `export function main`)
+`process.argv` requires a `main` entry point (this program has no `export const main`)
 ```
 
 ## NL2150
@@ -3305,7 +3305,7 @@ Only simple variables can be assigned
 The message of an error contains:
 
 ```log
-Only the entry module may declare `export function main`
+Only the entry module may declare `export const main`
 ```
 
 ## NL2230
@@ -12871,21 +12871,21 @@ class Box {
   n: i32 = 0
 }
 
-async function inner(box: Box): Promise<void> {
+const inner = async (box: Box): Promise<void> => {
   await sleep(1)
   console.log(`${box.n}`)
-}
+};
 
-async function outer(n: i32): Promise<void> {
+const outer = async (n: i32): Promise<void> => {
   const box = new Box()
   box.n = n
   spawn(inner(box))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(outer(3))
   return 0
-}
+};
 ```
 
 ```log
@@ -12908,20 +12908,20 @@ The message of an error contains:
 // of `start`, which the task may not share.
 import { sleep, spawn } from "nish:async"
 
-async function later(f: (n: i32) => i32, n: i32): Promise<void> {
+const later = async (f: (n: i32) => i32, n: i32): Promise<void> => {
   await sleep(1)
   console.log(`${f(n)}`)
-}
+};
 
-async function start(base: i32): Promise<void> {
+const start = async (base: i32): Promise<void> => {
   const tag = `n${base}`
   spawn(later((n: i32): i32 => n + tag.length, 2))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await start(40)
   return 0
-}
+};
 ```
 
 ```log
@@ -15715,14 +15715,14 @@ const refill = (b: Box): void => {
   b.items = [1]
 }
 
-async function task(b: Box): Promise<void> {
+const task = async (b: Box): Promise<void> => {
   refill(lend(b))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(task(new Box()))
   return 0
-}
+};
 ```
 
 ```log

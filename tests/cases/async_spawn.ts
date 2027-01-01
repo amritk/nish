@@ -4,23 +4,23 @@
 // task prints before `spawn` returns — TypeScript would print 7 and 0 first.
 import { spawn } from "nish:async"
 
-async function double(x: i32): Promise<i32> {
+const double = async (x: i32): Promise<i32> => {
   return x * 2
-}
+};
 
-async function report(label: i32, x: i32): Promise<void> {
+const report = async (label: i32, x: i32): Promise<void> => {
   const d = await double(x)
   console.log(label * 1000 + d)
-}
+};
 
-async function shout(x: i32): Promise<void> {
+const shout = async (x: i32): Promise<void> => {
   console.log(x)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(report(1, 10))
   spawn(shout(7))
   spawn(report(2, 21))
   console.log(0)
   return 0
-}
+};

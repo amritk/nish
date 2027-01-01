@@ -25,17 +25,17 @@ const step = (req: Request): void => {
 };
 
 /** Waits until the handler signals one more step on `fd`. */
-async function stepped(fd: i32): Promise<void> {
+const stepped = async (fd: i32): Promise<void> => {
   await readable(fd)
   const got: u8[] = [0]
   netRead(fd, got, 0, 1)
-}
+};
 
 const describe = (req: Request): string => {
   return `${req.method()} ${req.path()} tag=${req.header("x-tag")} body=${req.text()}`
 };
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     step(req)
     const slept: boolean = await sleep(10000)
@@ -46,9 +46,9 @@ async function handle(req: Request): Promise<Response> {
   await sleep(1)
   console.log(`second: ${describe(req)}`)
   return new Response(200).text(req.text())
-}
+};
 
-async function client(port: i32, doneFd: i32, signal: i32, signalled: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32, signal: i32, signalled: i32): Promise<void> => {
   const c: Conn = new Conn(8192)
   await dial(c, port)
   await sendText(c, `POST /first HTTP/1.1\r\nhost: t\r\nx-tag: one\r\nx-signal: ${signalled}\r\ncontent-length: 5\r\n\r\nalpha`)
@@ -73,9 +73,9 @@ async function client(port: i32, doneFd: i32, signal: i32, signalled: i32): Prom
   console.log(`the second client read: ${r}`)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("POST", "/first")
   router.add("PUT", "/second/:id")
@@ -101,4 +101,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}`)
   return 0
-}
+};

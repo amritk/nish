@@ -27,20 +27,20 @@ class File {
   }
 }
 
-async function each(g: (n: i32) => void, ms: i32): Promise<void> {
+const each = async (g: (n: i32) => void, ms: i32): Promise<void> => {
   await sleep(ms)
   g(ms)
-}
+};
 
-async function start(): Promise<void> {
+const start = async (): Promise<void> => {
   using f = new File("/dev/null")
   spawn(each((n: i32): void => {
     console.log(f.read() + n)
   }, 5))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await start()
   await sleep(10)
   return 0
-}
+};

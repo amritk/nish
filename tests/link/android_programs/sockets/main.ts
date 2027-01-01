@@ -4,7 +4,7 @@ import { spawn } from "nish:async"
 import { netAddress, netLocalPort, tcpListen } from "nish:net"
 import { ask, serve } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -16,4 +16,4 @@ export async function main(): Promise<i32> {
   spawn(serve(listen))
   await ask(addr)
   return 0
-}
+};
