@@ -1,0 +1,1 @@
+`put` reaches `fs.write`, which the capability policy does not grant (`--deny fs.write`); the chain that reaches it: reject_file_create_denied_borrow.ts:6:76 calls FileWriter.write

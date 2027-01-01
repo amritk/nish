@@ -2354,7 +2354,8 @@ refused, and answers `Err` of the same errno.
   program, and an `--allow-panics` build stops with `slice out of range`.
 - **A failed write** answers the errno and may have written a part of its
   bytes. The close answers nothing, so an error the file system reports only
-  at the close is not seen. `writeFileSync` does not report one either.
+  at the close is not seen. `writeFileSync` of a string or a builder does not
+  report one either.
 - **Capability.** All of it is `fs.write`, the close included, which reaches no
   `ffi`. A `wasm32` build has no builder and so no write handle (NL2916,
   `tests/link/file_create_reject_wasm`).
@@ -2375,8 +2376,10 @@ const save = (path: string, lines: i32): Result<void, i32> => {
 };
 ```
 
-- *Tests:* `file_create`, `tests/link/file_create_text` (natively and under
-  Node).
+- *Tests:* `file_create`; `file_create_borrowed`; `reject_file_create_denied_borrow`;
+  `tests/link/file_create_factory` (a handle another module opened);
+  `tests/link/file_create_range` (a range past the end);
+  `tests/link/file_create_text` (natively and under Node).
 
 The three that take a mode, `writeFileSync`'s mode form,
 `createFileSync` and `mkdirSyncMode`, answer the platform's errno
