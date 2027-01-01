@@ -1315,6 +1315,10 @@ const STD_COUNTED = [
     what: "nish/gfx/noise at each place of a stretch of ground: its height in five octaves, a gust of wind and the stones on it",
   },
   {
+    name: "std-gfx-drawing",
+    what: "nish/gfx/drawing painting a grass texture: 15,000 short strokes on a 1,024 by 1,024 picture under 90 radial gradients",
+  },
+  {
     name: "std-signals",
     what: "a 64-row list over nish/signals: writes, a moved selection, a batch and a row remade a round, and a text edit one round in 16",
   },

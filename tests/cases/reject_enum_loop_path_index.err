@@ -1,0 +1,3 @@
+This `===` is always false: `w.k` is `Kind.A` and `Kind.C` is `Kind.C`, which share no member
+This `===` is always false: `xs[0].k` is `Kind.A` and `Kind.B` is `Kind.B`, which share no member
+This `===` is always false: `copied[0].k` is `Kind.A` and `Kind.B` is `Kind.B`, which share no member

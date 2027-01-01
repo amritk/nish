@@ -531,7 +531,7 @@ export class HttpRequest {
   head: u8[]
   /**
    * Four per field, into `head`: name start and end, value start and end.
-   * @internal Filled by `HttpHandler` in this module when it copies the head, and read by `header`, `tryValueStart` and `tryValueEnd`.
+   * @internal Filled by `HttpHandler` in this module when it copies the head, and read by `header`, `tryValueStart` and `tryValueEnd`, and by `nish/net/static`.
    */
   spans: i32[]
   /**

@@ -64,13 +64,13 @@ An instance converts by itself where a `Dyn<Shape>` is expected; there is
 nothing to wrap or cast. `===` and `!==` between two of them ask whether they
 hold the same object.
 
-A class has to live in the same module as the interface it implements, so all
-the classes a `Dyn<Shape>` can hold are declared beside `Shape`. The functions
-that take or return a `Dyn<Shape>` can be in other modules only when nothing
-outside the program can call them: in a native `--link` build that declares no C
-function and writes no C header, TypeScript declarations or Node-API module. In
-any other build, WebAssembly included, an exported function that takes or
-returns a `Dyn` is refused (`NL2936`).
+Declare the classes a `Dyn<Shape>` can hold in the same module as `Shape`: [a
+class elsewhere](#interfaces-in-a-library) is refused, or may not link. The
+functions that take or return a `Dyn<Shape>` can be in other modules only when
+nothing outside the program can call them: in a native `--link` build that
+declares no C function and writes no C header, TypeScript declarations or
+Node-API module. In any other build, WebAssembly included, an exported function
+that takes or returns a `Dyn` is refused (`NL2936`).
 
 ## `Dyn<Shape>` or `<T extends Shape>`
 
@@ -100,7 +100,7 @@ longer. If a loop like that matters to your program, time both.
 ## Where a `Dyn` can be
 
 A `Dyn<Shape>` lives in a local, a parameter or a return. Storing one in a
-field, an array, a `Map` or a `Result` is not supported yet:
+field, an array, a `Map` or a `Result` is refused (`NL2935`):
 
 <!-- nish:err NL2935 -->
 ```ts
@@ -127,14 +127,115 @@ class Scene {
 export const main = (): i32 => new Scene(new Square()).first.area();
 ```
 
-To keep a list of mixed kinds today, give each class a `kind` field and
+To keep a list of mixed kinds, give each class a `kind` field and
 `switch` on it, or use a [discriminated union](unions.md). A
-`Dyn<Shape> | null` is not supported either, and neither is passing one to C,
-or taking or returning one in a function the host calls. An arrow stored as a
-value cannot read one (`NL2888`).
+`Dyn<Shape> | null` is refused too. So is passing one to C or to a generic
+function's `T` parameter, and so is taking or returning one in a function the
+host calls. An arrow stored as a value cannot read one (`NL2888`).
 
 Only the interface's methods are reachable through a `Dyn<Shape>`. To read a
 field, add a method that returns it.
+
+## Interfaces in a library
+
+A library can export an interface, the classes that implement it and the
+functions over them. Your program can make those classes, pass them around as
+a `Dyn<Shape>` and write its own functions over them. Do not add a class of your
+own to the library's interface. One that is not generic is refused:
+
+<!-- nish:ok -->
+```ts shapes.ts
+export interface Shape {
+  area(): i32;
+}
+
+export class Square implements Shape {
+  side: i32 = 2;
+  area(): i32 {
+    return 4;
+  }
+}
+
+export const areaOf = <T extends Shape>(s: T): i32 => s.area();
+```
+
+<!-- nish:err NL2079 -->
+```ts app.ts
+import { areaOf, Shape, Square } from "./shapes.ts";
+
+class Dot implements Shape {
+  area(): i32 {
+    return 1;
+  }
+}
+
+export const main = (): i32 => areaOf(new Square()) + areaOf(new Dot());
+```
+
+Leaving `implements` out does not help: both `<T extends Shape>` and
+`Dyn<Shape>` ask for a class that declares it. Nor does a generic class, such
+as `Dot<T>`: the compiler accepts some of them, and some of those programs then
+fail to link.
+
+### Adding a class of your own
+
+Declare your own interface, and wrap each library class you need in a class
+that implements it:
+
+<!-- nish:ok -->
+```ts shapes.ts
+export class Square {
+  side: i32 = 2;
+  area(): i32 {
+    return 4;
+  }
+}
+```
+
+<!-- nish:ok -->
+```ts app.ts
+import { Dyn } from "nish:dyn";
+import { Square } from "./shapes.ts";
+
+interface Form {
+  area(): i32;
+}
+
+class SquareForm implements Form {
+  inner: Square;
+  constructor(inner: Square) {
+    this.inner = inner;
+  }
+  area(): i32 {
+    return this.inner.area();
+  }
+}
+
+class Dot implements Form {
+  area(): i32 {
+    return 1;
+  }
+}
+
+const areaOf = (s: Dyn<Form>): i32 => s.area();
+
+export const main = (): i32 => {
+  console.log(`${areaOf(new SquareForm(new Square()))}`); // 4
+  console.log(`${areaOf(new Dot())}`);                    // 1
+  return 0;
+};
+```
+
+### Writing a library
+
+- If callers need to bring their own behaviour, export a function that takes a
+  function, such as `(area: () => i32)`, instead of an interface with methods. A
+  caller passes `() => dot.area()`, where `dot` is a `const` or a parameter: an
+  arrow passed this way cannot read a `let` or `this`.
+- If the library's own classes are the whole set, export functions that take
+  `<T extends Shape>`. An exported function with a `Dyn<Shape>` in its
+  signature ties every program that imports the module to the native `--link`
+  build described [above](#choosing-a-class-at-run-time).
 
 ## Converting where the object is made
 

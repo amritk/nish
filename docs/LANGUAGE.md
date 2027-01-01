@@ -1349,14 +1349,12 @@ stored where a larger one is declared narrows it in `tsc`, as a variant
 does, and is NL2534 too (`reject_union_narrow_subunion`).
 
 **Accepted here, refused by `tsc`.** The loop pass (above) reads less than
-`tsc` in the shapes below, and these are all of them: a variable holds every
-member stored anywhere in the loop, or its whole declared type, so a
-comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
+`tsc` in the shapes below, and these are all of them: a variable, or a path such
+as `h.k`, holds every member stored anywhere in the loop, or its whole
+declared type, so a comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
 stands, with the expected `tsc` error written at the comparison, so the case
 fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
 
-- **A path.** A tag or enum held by a field, `h.k`, is joined over the whole
-  loop, not followed through it.
 - **A value the pass cannot read.** A store of a field or a method call
   read through anything but `this`, a local or parameter the loop does not
   declare, or a field of one — an element, `j = gs[0].b` or
@@ -1370,8 +1368,11 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
   `k = k === Kind.A ? Kind.B : k` while `k` holds only `Kind.A`, reads as
   the whole type, as the checker reads a variable narrowed to `never`, so
   the store holds every member from then on.
-- **A wide type.** A union of more than 29 variants or an enum of more than
-  29 members.
+- **A name used twice.** A local whose name the loop declares again, as a
+  `const k` in the body does for the `k` around it. A path is followed there:
+  `h.k` is, whatever `h` the body declares (`reject_enum_loop_shadowed`), and
+  so is a path through an index the loop declares
+  (`reject_enum_loop_index_declared`).
 
 `try` is refused by Nish on its own, a destructuring pattern only ever
 declares fresh names rather than storing to a variable (a destructuring
@@ -1885,6 +1886,13 @@ also rejects when there is no memory for a copy, or when Node refuses to create
 or queue the call, or cancels it. No memory for the copy of the *result* is found
 out after the function has run, so what the function did stays done
 (`tests/link/napi_async_bytes`).
+
+An exported `async` function crosses by both forms too. Each runs the task, and every
+task it spawned, to the end before it answers: `<name>` on the calling thread and
+`<name>Async` on a pool thread, where each thread has an executor of its own. An
+addon built with threads that exports such a function stays loaded until the process
+ends, because a pool thread keeps its executor for the next call
+(`tests/link/napi_async_export`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
@@ -5162,7 +5170,10 @@ const run = async (): Promise<void> => {
   task a call `spawn`ed, even one that returns before the `await` it holds. A
   spawned function with no `await` in it is a plain call and not a task, so it
   reads its spawner's cancel (all three
-  `tests/link/async_lane_spawn`). A deadline a cancelled call set with
+  `tests/link/async_lane_spawn`). One exception: in a Node addon an exported
+  `async` function that itself `spawn`s is a task, with or without an `await`,
+  so spawned from Nish it has a `taskId()` of its own and does not read its
+  spawner's cancel. A deadline a cancelled call set with
   `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 - **`orReturn()` is refused in the arguments of every call of an `awaitAll` or
   a `raceAll` but the first** (NL2962, `reject_async_await_all_or_return`,
