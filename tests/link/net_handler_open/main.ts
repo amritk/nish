@@ -30,6 +30,10 @@ export const main = (): i32 => {
   } else {
     console.log("FAIL  openHttpHandler took slots 0")
   }
+  const badHttp = new HandlerLimits()
+  badHttp.http.chunkSize = 0
+  const refusedHttp: Result<HttpHandler, string> = openHttpHandler(badHttp, listener, router)
+  console.log(refusedHttp.isErr() ? `http: ${refusedHttp.error}` : "FAIL  openHttpHandler took http.chunkSize 0")
 
   const opened: Result<HttpHandler, string> = openHttpHandler(new HandlerLimits(), listener, router)
   if (opened.isErr()) {

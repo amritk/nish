@@ -21,6 +21,7 @@
 // fails the suite when one has no row here, before any program calls it.
 
 import { isNetExport, isSimdExport, isTermExport, isUnsafeExport, netOption } from "../checker/nish-modules"
+import { isAndroidTriple, WINDOWS_TRIPLE } from "../codegen/target"
 
 /** A deliberate "none": the builtin has a row, and the row says it reaches nothing. */
 export const CAP_NONE: i32 = -1
@@ -97,6 +98,29 @@ export const hostlessOnFreestandingWasm = (): i32 =>
   (1 << CAP_PROCESS_SPAWN) |
   (1 << CAP_SIGNAL) |
   (1 << CAP_TTY)
+
+/**
+ * Whether the runtime symbol `name` is what a builtin lowers to that only its
+ * capability refuses on a freestanding wasm32 build (`hostlessOnFreestandingWasm`),
+ * no rule at the call. A library may then hold a call of it in a function the
+ * program never reaches, and `runtime/runtime-wasm.c` defines none of them, so
+ * `Emitter.emitRuntimePrelude` does.
+ */
+export const isHostlessSymbol = (name: string): boolean =>
+  name === "nish_append_file" ||
+  name === "nish_getenv" ||
+  name === "nish_is_dir" ||
+  name === "nish_mkdir_status" ||
+  name === "nish_monotonic_nanos" ||
+  name === "nish_random" ||
+  name === "nish_read_bytes" ||
+  name === "nish_read_file" ||
+  name === "nish_readdir_list" ||
+  name === "nish_realpath_into" ||
+  name === "nish_spawn" ||
+  name === "nish_spawn_to" ||
+  name === "nish_wall_clock_nanos" ||
+  name === "nish_write_file"
 
 /** The name of the capability with index `index`, as every report spells it. */
 export const capabilityName = (index: i32): string => {
@@ -421,13 +445,25 @@ export const builtinCapability = (name: string): i32 => {
 }
 
 /**
- * WP79 S2: what `name` reaches that `x86_64-w64-windows-gnu` does not have,
- * or `""` when Windows has it (`docs/wp79-windows-target.md` §3.2). Each of
- * these is refused for good, not waiting on a later stage: the compile says so
- * at the call (`Compilation.refuseWindowsBuiltins`) rather than leaving the
- * link to fail on a runtime symbol the Windows runtime never defines.
+ * Whether `target` lacks any builtin at all. `targetRefusal` and the walk that
+ * asks it (`Compilation.refuseTargetBuiltins`) both start here, so a target
+ * given a refusal there is one the walk reaches.
  */
-export const windowsRefusal = (name: string): string => {
+export const targetRefusesBuiltins = (target: string): boolean => target === WINDOWS_TRIPLE
+
+/**
+ * What the builtin `name` reaches that `target` does not have, or `""` when
+ * the target has it. Windows is the one target with an answer
+ * (`docs/wp79-windows-target.md` §3.2); Android has every builtin, and refuses
+ * only modules. Each of these is refused for good, not waiting on a later
+ * stage: the compile says so at the call (`Compilation.refuseTargetBuiltins`)
+ * rather than leaving the link to fail on a runtime symbol the target's runtime
+ * never defines.
+ */
+export const targetRefusal = (target: string, name: string): string => {
+  if (!targetRefusesBuiltins(target)) {
+    return ""
+  }
   if (name === "signalFd" || name === "readSignal") {
     return "POSIX signals"
   }
@@ -444,22 +480,52 @@ export const windowsRefusal = (name: string): string => {
 }
 
 /**
- * WP79 S2: what a `std/` module reaches that `x86_64-w64-windows-gnu` does
- * not have, by its name under `std/`, or `""`. An import of one is refused at
- * the import (`Compilation.refuseWindowsBuiltins`): the two `sync` modules
- * are built on `runtime-shm.c`, which the Windows link leaves out; prefork
- * re-executes itself per worker on `SO_REUSEPORT`; and the HTTP/3 server's
- * batched UDP path is GSO's, which the plan leaves out.
+ * What a `std/` module reaches that `target` does not have, by its name under
+ * `std/`, or `""`. An import of one is refused at the import
+ * (`Compilation.refuseTargetBuiltins`). On Windows and Android the two `sync`
+ * modules are built on `runtime-shm.c`, which neither link takes, and prefork
+ * re-executes itself per worker on `SO_REUSEPORT`, which a Windows process and
+ * an Android app cannot. The HTTP/3 server's batched UDP path is GSO's, which
+ * only Windows leaves out.
  */
-export const windowsRefusedModule = (name: string): string => {
+export const targetRefusedModule = (target: string, name: string): string => {
+  const windows = target === WINDOWS_TRIPLE
+  if (!windows && !isAndroidTriple(target)) {
+    return ""
+  }
   if (name === "std/sync/shm.ts" || name === "std/sync/ring.ts") {
     return "POSIX shared memory"
   }
   if (name === "std/net/prefork.ts") {
     return "a worker process per core sharing one port"
   }
-  if (name === "std/net/http3-server.ts") {
+  if (windows && name === "std/net/http3-server.ts") {
     return "batched UDP sends"
+  }
+  return ""
+}
+
+/**
+ * What the export `imported` of the `std/` module `name` reaches that no
+ * freestanding wasm32 link has, or `""`. Its import is refused
+ * (`Compilation.refuseTargetlessModules`) because its runtime symbols would be
+ * undefined at the link. Shared memory and SQLite are layers over C functions a
+ * page does not link, whatever is imported of them. A `Mutex` and a `Channel`
+ * wait, which a page's main thread may not, so `runtime-parallel.c` leaves both
+ * out of the threaded page as well (docs/wp89-gfx.md §21, "Left out").
+ */
+export const freestandingWasmRefusal = (name: string, imported: string): string => {
+  if (name === "std/threads.ts" && imported === "Mutex") {
+    return "a `Mutex`'s wait"
+  }
+  if (name === "std/threads.ts" && imported === "Channel") {
+    return "a `Channel`'s wait"
+  }
+  if (name === "std/sync/shm.ts" || name === "std/sync/ring.ts") {
+    return "POSIX shared memory"
+  }
+  if (name === "std/sqlite.ts") {
+    return "SQLite's C library (which `--profile wasi` links)"
   }
   return ""
 }

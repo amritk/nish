@@ -20,7 +20,7 @@ const build = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "
 const read = (name) => new Uint8Array(fs.readFileSync(path.join(build, name)))
 const load = async (loader, wasm) => {
   const { loadSync } = await import(path.join(build, loader))
-  return loadSync(new WebAssembly.Module(read(wasm)), { bench: { random32: () => 7 } })
+  return loadSync(new WebAssembly.Module(read(wasm)))
 }
 const views = await import(path.join(build, "json-views-table/side-0.mjs"))
 const table = await load("json-views-table/openapi-table.mjs", "json-views-table/openapi-table.wasm")

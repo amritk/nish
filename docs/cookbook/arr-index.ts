@@ -1,5 +1,5 @@
-const get = (a: number[], i: number): number => a[i]
+const get = (a: i32[], i: i32): i32 => a[i]
 
-const set = (a: number[], i: number, v: number): void => {
+const set = (a: i32[], i: i32, v: i32): void => {
   a[i] = v
 }

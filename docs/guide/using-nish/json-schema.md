@@ -67,6 +67,35 @@ compare exactly, or that a handle or the schema's document is no longer good.
 So let a value through only when `state` is `SCHEMA_VALID`. A test for
 `SCHEMA_INVALID` alone would accept what was never checked.
 
+These are the reasons:
+
+| `reason` | What to do |
+| --- | --- |
+| `the work passes the limit of <n> steps` | Check a smaller value, or raise the limit with `setMaxWork` |
+| `the schema nests deeper than 4096 subschemas on this value` | Check a value that is less deep, or change the schema |
+| `a number is too large to compare with <limit>` | Refuse the value: a number in it has an exponent past 1,000,000,000,000,000 |
+| `a number is too large to compare` | The same, met by `const`, `enum` or `uniqueItems` |
+| `a number is too large to divide by <divisor>` | Refuse the value: `multipleOf` would take too many steps |
+| `a member's name is too long to check` | Refuse the value: see [Limits](#limits) |
+| `the handle names no value in this document` | Correct the program: this document does not hold the handle, such as one kept across a `parse` or a `clear` |
+| `the schema's document has changed since it was compiled` | Correct the program: compile the schema again, or keep its document as it was |
+
+## The options
+
+A new `SchemaCompiler` reads each schema under the draft its `$schema` names,
+stops at the first error and does not check `format`. Each of these changes the
+schemas you compile after the call:
+
+| Method | What it changes | Without it |
+| --- | --- | --- |
+| `setAllErrors(true)` | `validate` gives [every error](#reading-the-errors), not only the first | The first one |
+| `setAssertFormats(true)` | `format` [is checked](#what-a-schema-may-use) | It fails nothing |
+| `setDialect(draft)` | The [draft](#choosing-the-draft) of the schema you compile, whatever its `$schema` says | `$schema`, or draft-07 when there is none |
+| `setPatternSource(f)` | [Each pattern](#rewriting-the-patterns) is compiled as `f(pattern)` | As it is written |
+| `setMaxWork(steps)` | The most [steps](#limits) one `validate` takes | 16,777,216 |
+| `setBaseUri(uri)` | Where a schema's [relative references](#from-anywhere-else) start | `json-schema:///` |
+| `addResource(uri, doc, handle)` | Holds a document for [references](#from-anywhere-else) to lead to | Only the schema itself |
+
 ## Reading the errors
 
 Each `SchemaError` has the fields that [ajv](https://ajv.js.org/) gives its
@@ -147,9 +176,17 @@ The details in `params`, by keyword:
 
 ### Differences from ajv
 
-These are the differences found by running both on the same schemas, against ajv
-8.18: its builds for draft-07, 2019-09 and 2020-12, and `ajv-draft-04`. There may
-be others.
+This was compared with ajv 8.21 over the published schemas of OpenAPI 2.0, 3.0
+and 3.1 and AsyncAPI 2.0 to 2.6 and 3.0, in 1,167 cases made from 77 documents.
+The verdicts are the ones ajv gives, except in 8 cases of OpenAPI 3.1, where ajv
+reads a `$dynamicRef` otherwise than the draft does. With all errors asked for,
+so are each error's `keyword` and `instancePath`, except in those 8 and in 96 more
+for the same reason, but not always the spelling of its `schemaPath`. `params`
+were not compared. Each difference is described below.
+
+The other differences were found by running both on the same small schemas,
+against ajv 8.18: its builds for draft-07, 2019-09 and 2020-12, and
+`ajv-draft-04`. There may be more.
 
 In `schemaPath`:
 
@@ -163,6 +200,10 @@ In `schemaPath`:
 
 In the errors given:
 
+- The errors for an object's members come in the order the document has them. In
+  ajv the names that are whole numbers come first, smallest first, because
+  JavaScript keeps them so: for the members `default`, `200` and `100` of an
+  OpenAPI `responses` object, `100`, `200` and `default`.
 - `uniqueItems` names a different pair of equal items when there are several. On
   `[1,2,1,2]` the pair here is `{"i":2,"j":0}`, and in ajv `{"i":3,"j":1}`.
 - When `items` names a type, ajv leaves items of another type out of
@@ -175,10 +216,17 @@ In the errors given:
 
 In whether the value is valid:
 
+- ajv can take a `$dynamicRef` for a reference to the schema it stands in, when
+  the subschema with the `$dynamicAnchor` has not been entered yet. Then it lets
+  through what the draft refuses, or the other way round. With
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","$ref":"#/$defs/list","$defs":{"list":{"items":{"$dynamicRef":"#item"}},"text":{"$dynamicAnchor":"item","type":"string"}}}`,
+  ajv accepts `["a",1]`. Here it is invalid. The Media Type Object of OpenAPI 3.1
+  meets this.
 - With `contains` beside or inside a schema that has `unevaluatedItems`, ajv
   takes every item as evaluated. Here only the items that match `contains` are,
   as draft 2020-12 says, so
-  `{"contains":{"type":"string"},"unevaluatedItems":false}` refuses `["a",1]`.
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","contains":{"type":"string"},"unevaluatedItems":false}`
+  refuses `["a",1]`.
   Under 2019-09 `contains` evaluates nothing, so it refuses `["a"]` too.
 - When stopping at the first failure, ajv accepts `[]` for a `contains` that
   stands beside `prefixItems`. Here it is invalid.
@@ -189,7 +237,7 @@ In whether the value is valid:
 - ajv can count a member or an item that a failed branch of `anyOf` or `oneOf`
   looked at as evaluated, for `unevaluatedProperties` and `unevaluatedItems`.
   Here a failed branch evaluates nothing, as the draft says, so
-  `{"unevaluatedProperties":false,"anyOf":[{"patternProperties":{"b":false}},true]}`
+  `{"$schema":"https://json-schema.org/draft/2020-12/schema","unevaluatedProperties":false,"anyOf":[{"patternProperties":{"b":false}},true]}`
   refuses `{"b":[]}`.
 
 ## What a schema may use
@@ -211,8 +259,10 @@ call `setAssertFormats(true)`. Then it checks the formats of
 [`nish/json-format`](standard-library.md#nishjson-format) and `json-pointer`
 and `relative-json-pointer`, and passes a format it does not know. `idn-email`
 and `idn-hostname` are two it does not know, so any string passes them.
-`hostname`, and the domain of an `email`, refuse `ab--cd` but do not decode an
-`xn--` label, so they pass some names that IDNA refuses.
+`hostname`, and the domain of an `email`, do not decode an
+`xn--` label, so they pass some names that IDNA refuses. `hostname` refuses a
+name whose last label is all digits, such as `1.2.3.4`, which an `email` may have as its
+domain.
 
 **`contentEncoding`, `contentMediaType` and `contentSchema` are annotations** in
 every draft: a string that is not the base64 or the JSON they promise is valid.
@@ -370,10 +420,10 @@ export const main = (): i32 => {
 
 It reads `schemas/order.yaml`, then each file that one refers to, and so on. A
 relative reference is looked for beside the file it is written in, or where that
-file's `$id` says. An absolute `file:` URI works too. For a reference with
-another scheme, such as `https:`, [add that document](#from-anywhere-else)
-yourself, by the URI the reference uses. Do so for a file that has such a URI as
-its `$id` too.
+file's `$id` says. An absolute `file:` URI works too. This loader fetches
+nothing: for a reference with another scheme, such as `https:`,
+[add that document](#from-anywhere-else) yourself, by the URI the reference
+uses. Do so for a file that has such a URI as its `$id` too.
 
 A file whose name ends in `.json` must hold JSON. Any other file is read as JSON
 if it is JSON, and as one YAML document if it is not. A `.json` file is refused
@@ -406,11 +456,90 @@ it, which the YAML reader brings. Paths use `/` and are UTF-8. A path on a
 Windows drive, such as `C:/schemas`, is refused: `setRoot` answers `false`, and
 `compileFile` an error.
 
+### From URLs
+
+`nish/json-schema-http` fetches the documents that a schema's `http` and `https`
+references name:
+
+<!-- nish:ok -->
+```ts
+import { SchemaCompiler } from "nish/json-schema";
+import { SchemaHttpLoader } from "nish/json-schema-http";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDocument } from "nish/json-value";
+
+export const main = (): i32 => {
+  const web = new SchemaHttpLoader(new SchemaCompiler());
+  web.allowedHosts = ["schemas.example.com"];
+  const order = new JsonDocument(new JsonLimits());
+  const root = order.parseText('{"$ref": "https://schemas.example.com/order.json"}');
+  const compiled = web.compile(order, root);
+  if (compiled.isErr()) {
+    console.log(compiled.error); // names the URL and what is wrong
+    return 1;
+  }
+  console.log("compiled");
+  return 0;
+};
+```
+
+It fetches `order.json`, then each document that one refers to, and so on. A
+relative reference is resolved against the URL its document was asked for at,
+even if that URL redirected, or against the `$id` in it. For a reference with
+another scheme,
+[add that document](#from-anywhere-else) yourself.
+
+**The loader is off until you turn it on.** Whoever writes a schema chooses the
+URLs in it, so they could make your program call a service beside it. These
+fields decide what it may fetch:
+
+- `allowedHosts` turns it on for the hosts in the list. `schemas.example.com` is
+  that host, and `.example.com` is `example.com` and every host under it. An
+  entry has no port, and a listed host is reached at any port.
+- `remote` turns it on for any host when the list is empty. Your program then
+  looks up every name a schema holds, so prefer the list for schemas that are
+  not your own.
+- `allowPrivateHosts` allows an address that is not public, such as `127.0.0.1`
+  or one on your own network. Without it such an address is refused, for a
+  listed host too. It does not turn the loader on.
+
+A redirect is followed, up to 5 for one document, and each is held to the same
+hosts and addresses. One from `https` to `http` is refused. The proxy that
+variables such as `HTTP_PROXY` name is not used.
+
+An `http` URL has no protection on its way: anyone on the path can change the
+schema. Use `https` where that matters.
+
+The answer must have the status 200. A URL whose path ends in `.json` must hold
+JSON. Any other is read as JSON if it is JSON, and as one YAML document if it is
+not. The server's `Content-Type` is not looked at. Each document is held to 64
+levels, 1,048,576 bytes in a string or a key, and 256 in a number.
+
+One `compile` fetches at most 64 documents and 16,777,216 bytes over all of
+them, and fetches nothing once 30 seconds have passed since it began. Set
+`web.maxFetches`, `web.maxBytes` and `web.timeoutMs` to change that; at 0 nothing
+is fetched. The documents may hold 262,144 values and `web.maxBytes` bytes of
+text between them, where each use of a YAML alias counts again. A host that has not been reached after 10 seconds is an error,
+whatever `timeoutMs` is. The thread waits while a document is fetched.
+
+A document that was fetched stays in the compiler and is not fetched again, so a
+later change to it is not seen. Make a new `SchemaCompiler` and loader to fetch
+it again.
+
+**Do not show an error to whoever wrote the schema.** It can name the private
+address a host has, or say which of your ports answer. It also holds the whole
+URL, so a password or a token in one ends up where you log the error.
+
+The loader needs the capability `net`.
+[`nish run --capabilities`](cli.md) also shows `clock`, `entropy`, `env`,
+`fs.read` and `unsafe` for a program that uses it, which the HTTP client and the
+YAML reader bring.
+
 ### From anywhere else
 
-When schemas are in a table, in your program's text or on a server, load them
-yourself. `compile` fails while something is missing, and `missing()` then lists
-the absolute URIs it needs. Give each to `addResource`, and compile again until
+When schemas are in a table or in your program's text, load them yourself.
+`compile` fails while something is missing, and `missing()` then lists the
+absolute URIs it needs. Give each to `addResource`, and compile again until
 nothing is missing:
 
 <!-- nish:ok -->

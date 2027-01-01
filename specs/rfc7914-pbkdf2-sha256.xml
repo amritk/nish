@@ -19,16 +19,17 @@
     </author>
     <date year="2026" month="November" day="18"/>
     <abstract>
-      <?line 15?>
+      <?line 16?>
 
 <t>A profile of RFC 7914's PBKDF2 test vectors for pbkdf2HmacSha256 in
 nish/crypto/hmac (std/crypto/hmac.ts). RFC 7914 defines scrypt; its
 Section 11 prints test vectors for PBKDF2-HMAC-SHA-256, the function scrypt
-is built on, and every one of them is held here.</t>
+is built on, and every one of them is held here. The function itself is RFC
+8018's, and the profile holds how its Section 5.2 builds the derived key.</t>
     </abstract>
   </front>
   <middle>
-    <?line 22?>
+    <?line 24?>
 
 <section anchor="introduction">
       <name>Introduction</name>
@@ -43,30 +44,15 @@ appear in all capitals, as shown here.</t>
 function, over a password held as a <tt>Secret</tt>, a salt, an iteration count
 and a derived-key length. SCRAM-SHA-256's <tt>Hi</tt> is this function with a
 32-byte output, which is how nish/net/postgres uses it.</t>
-      <t>RFC 7914 has no binding sentence in the sense of BCP 14 for PBKDF2, so the
-profile does not claim it as its main source: there is no completeness to
-check.</t>
-      <t>Section 11 prints both vectors, and vector 0.7.0 cannot cite either, so each
-takes its expected value from Python's hashlib, as a command
-<tt>spec check --run-sources</tt> runs; the bytes it prints are the ones Section 11
-prints, byte for byte. Section 11 prints each value under the label
-<tt>PBKDF2-HMAC-SHA-256 (P="passwd", S="salt", c=1, dkLen=64) =</tt>, split across
-two lines. vector asks for that label on the Expected value, and its
-Markdown literal grammar refuses one with a <tt>"</tt>, an <tt>=</tt> or a comma inside its
-parentheses ("Expected: not a literal"). The labels <tt>c</tt> and <tt>dkLen</tt> on the
-integer arguments are refused as well: vector reads them back from this
-profile's own Test Vectors section, finds <tt>c</tt> and <tt>dkLen</tt> on both rows, and
-refuses ("nothing pairs a printed string with one of several labelled
-values"). The integers are left bare. vector 0.7.0 holds a bare integer the
-Test Vectors section prints to a sentence there that prints it with the
-row's other arguments, so that section opens with one such sentence for
-each vector. The iteration counts and lengths are checked against those
-sentences, this profile's own words, not against Section 11.</t>
+      <t>Neither RFC 7914 nor RFC 8018 has a binding sentence in the sense of BCP 14
+for PBKDF2, so the profile claims neither as its main source: there is no
+completeness to check.</t>
     </section>
     <section anchor="interface">
       <name>Interface</name>
       <sourcecode type="ts-interface"><![CDATA[
 // module: nish/crypto/hmac
+export const hmacSha256 = (key: u8[], data: u8[]): u8[]
 export const pbkdf2HmacSha256 = (password: Secret<u8[]>, salt: u8[], iterations: i32, length: i32): Secret<u8[]> | null
 ]]></sourcecode>
     </section>
@@ -80,9 +66,19 @@ export const pbkdf2HmacSha256 = (password: Secret<u8[]>, salt: u8[], iterations:
         <t>The password and salt strings are passed as sequences of ASCII [RFC20] octets.
 <xref section="11" sectionFormat="of" target="RFC7914"/></t>
       </blockquote>
+      <blockquote anchor="R-BLOCK">
+        <t>the function F is defined as the exclusive-or sum of the first c iterates of the underlying pseudorandom function PRF applied to the password P and the concatenation of the salt S and the block index i
+<xref section="5.2" sectionFormat="of" target="RFC8018"/></t>
+      </blockquote>
+      <blockquote anchor="R-CONCAT">
+        <t>Concatenate the blocks and extract the first dkLen octets to produce a derived key DK
+<xref section="5.2" sectionFormat="of" target="RFC8018"/></t>
+      </blockquote>
       <section anchor="refused-input">
         <name>A refused input</name>
-        <t anchor="R-REFUSE">PBKDF2 takes at least one round and gives at least one byte.
+        <t anchor="R-REFUSE">The iteration count and the derived-key length are positive integers
+(<xref section="5.2" sectionFormat="of" target="RFC8018"/>), and RFC 8018 does not say what a function given
+another value answers. This one refuses it.
 pbkdf2HmacSha256 <bcp14>MUST</bcp14> return null when the iteration count or the
 derived-key length is less than 1.</t>
       </section>
@@ -91,14 +87,30 @@ derived-key length is less than 1.</t>
       <name>Laws</name>
       <t>PBKDF2 computes its output block by block, each block from the password,
 the salt, the count and the block's index alone, so a shorter key is a
-prefix of a longer one under the same inputs. The vectors hold 64-byte keys;
-the clause below holds the lengths around SHA-256's 32-byte block.</t>
+prefix of a longer one under the same inputs. RFC 7914's vectors hold 64-byte
+keys; the clause below holds the lengths around SHA-256's 32-byte block.</t>
       <sourcecode type="ts-property"><![CDATA[
-// P-PREFIX covers R-PBKDF2 — dkLen bytes, a prefix of every longer key
+// P-PREFIX covers R-PBKDF2, R-CONCAT — dkLen bytes, a prefix of every longer key
 // samples: 32
 forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* 1..3 */, a: i32 /* 1..40 */, b: i32 /* 0..40 */) => {
   const k = pbkdf2HmacSha256(pw, salt, n, a + b);
   return k !== null && unwrap(k).length === a + b && unwrap(pbkdf2HmacSha256(pw, salt, n, a)) === unwrap(k).slice(0, a);
+}
+]]></sourcecode>
+      <t>A block is the exclusive-or of the first c iterates of the PRF, the first
+of them over the salt and the block's index as four bytes, most significant
+first. The clause below computes the first two blocks from hmacSha256.</t>
+      <sourcecode type="ts-property"><![CDATA[
+// P-BLOCK covers R-BLOCK, R-CONCAT — U_1 xor U_2 xor U_3, for blocks 1 and 2
+// samples: 32
+forall (pw: u8[] /* 0..80 */, salt: u8[] /* 0..80 */, i: i32 /* 1..2 */) => {
+  const u1 = hmacSha256(pw, salt.concat(be32(i)));
+  const u2 = hmacSha256(pw, u1);
+  const u3 = hmacSha256(pw, u2);
+  const at = (i - 1) * 32;
+  return unwrap(pbkdf2HmacSha256(pw, salt, 1, 64)).slice(at, at + 32) === u1 &&
+    unwrap(pbkdf2HmacSha256(pw, salt, 2, 64)).slice(at, at + 32) === xor(u1, u2) &&
+    unwrap(pbkdf2HmacSha256(pw, salt, 3, 64)).slice(at, at + 32) === xor(xor(u1, u2), u3);
 }
 ]]></sourcecode>
       <sourcecode type="ts-property"><![CDATA[
@@ -111,10 +123,10 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
     </section>
     <section anchor="test-vectors">
       <name>Test Vectors</name>
-      <t>The first vector derives 64 bytes from the password "passwd" and the salt
-"salt" in 1 iteration.</t>
-      <t>The second derives 64 bytes from the password "Password" and the salt
-"NaCl" in 80000 iterations.</t>
+      <t>RFC 7914 prints two vectors, both with a short password. The last two rows
+hold the password lengths either side of the point where HMAC starts to hash
+its key. P-BLOCK cannot hold them alone, since the hmacSha256 it compares
+with keys itself through the same code.</t>
       <table>
         <thead>
           <tr>
@@ -132,10 +144,10 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
             <td align="left">
               <tt>pbkdf2HmacSha256("passwd", "salt", 1, 64)</tt></td>
             <td align="left">
-              <tt>[55 ac 04 6e 56 e3 08 9f ec 16 91 c2 25 44 b6 05 f9 41 85 21 6d de 04 65 e6 8b 9d 57 c2 0d ac bc 49 ca 9c cc f1 79 b6 45 99 16 64 b3 9d 77 ef 31 7c 71 b8 45 b1 e3 0b d5 09 11 20 41 d3 a1 97 83]</tt></td>
+              <tt>PBKDF2-HMAC-SHA-256 (P="passwd", S="salt", c=1, dkLen=64) = 55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783</tt></td>
             <td align="left">R-PBKDF2, R-ASCII</td>
             <td align="left">
-              <tt>python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha256", b"passwd", b"salt", 1, 64).hex())'</tt></td>
+              <xref section="11" sectionFormat="of" target="RFC7914"/></td>
             <td align="left">RFC 7914 §11: one iteration, a 64-byte key</td>
           </tr>
           <tr>
@@ -143,11 +155,33 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
             <td align="left">
               <tt>pbkdf2HmacSha256("Password", "NaCl", 80000, 64)</tt></td>
             <td align="left">
-              <tt>[4d dc d8 f6 0b 98 be 21 83 0c ee 5e f2 27 01 f9 64 1a 44 18 d0 4c 04 14 ae ff 08 87 6b 34 ab 56 a1 d4 25 a1 22 58 33 54 9a db 84 1b 51 c9 b3 17 6a 27 2b de bb a1 d0 78 47 8f 62 b3 97 f3 3c 8d]</tt></td>
+              <tt>PBKDF2-HMAC-SHA-256 (P="Password", S="NaCl", c=80000, dkLen=64) = 4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d</tt></td>
             <td align="left">R-PBKDF2, R-ASCII</td>
             <td align="left">
-              <tt>python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha256", b"Password", b"NaCl", 80000, 64).hex())'</tt></td>
+              <xref section="11" sectionFormat="of" target="RFC7914"/></td>
             <td align="left">RFC 7914 §11: 80,000 iterations, a 64-byte key</td>
+          </tr>
+          <tr>
+            <td align="left">PBKDF2-PW-64</td>
+            <td align="left">
+              <tt>pbkdf2HmacSha256("kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "salt", 2, 32)</tt></td>
+            <td align="left">
+              <tt>[a8 58 73 6c 17 61 ff 7f f7 53 51 b0 0e 83 14 76 1c 19 9f 7c c2 8e ea 96 74 95 34 0c 34 22 8e 87]</tt></td>
+            <td align="left">R-PBKDF2, R-BLOCK</td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha256", b"k" * 64, b"salt", 2, 32).hex())'</tt></td>
+            <td align="left">a password of exactly SHA-256's 64-byte block, the longest HMAC keys as it is</td>
+          </tr>
+          <tr>
+            <td align="left">PBKDF2-PW-65</td>
+            <td align="left">
+              <tt>pbkdf2HmacSha256("kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk", "salt", 2, 32)</tt></td>
+            <td align="left">
+              <tt>[dd ff 3f 4b ef bd 87 f4 43 c0 d3 2a bc ea 24 6f 26 aa 53 3b e4 6c aa 88 29 e6 db a1 e8 56 67 28]</tt></td>
+            <td align="left">R-PBKDF2, R-BLOCK</td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha256", b"k" * 65, b"salt", 2, 32).hex())'</tt></td>
+            <td align="left">a password one byte longer than the block, which HMAC hashes first</td>
           </tr>
         </tbody>
       </table>
@@ -168,6 +202,22 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
         </front>
         <seriesInfo name="RFC" value="7914"/>
         <seriesInfo name="DOI" value="10.17487/RFC7914"/>
+      </reference>
+      <reference anchor="RFC8018">
+        <front>
+          <title>PKCS #5: Password-Based Cryptography Specification Version 2.1</title>
+          <author fullname="K. Moriarty" initials="K." role="editor" surname="Moriarty"/>
+          <author fullname="B. Kaliski" initials="B." surname="Kaliski"/>
+          <author fullname="A. Rusch" initials="A." surname="Rusch"/>
+          <date month="January" year="2017"/>
+          <abstract>
+            <t>This document provides recommendations for the implementation of password-based cryptography, covering key derivation functions, encryption schemes, message authentication schemes, and ASN.1 syntax identifying the techniques.</t>
+            <t>This document represents a republication of PKCS #5 v2.1 from RSA Laboratories' Public-Key Cryptography Standards (PKCS) series. By publishing this RFC, change control is transferred to the IETF.</t>
+            <t>This document also obsoletes RFC 2898.</t>
+          </abstract>
+        </front>
+        <seriesInfo name="RFC" value="8018"/>
+        <seriesInfo name="DOI" value="10.17487/RFC8018"/>
       </reference>
       <reference anchor="RFC2119">
         <front>
@@ -198,62 +248,69 @@ forall (pw: u8[] /* 0..24 */, salt: u8[] /* 0..24 */, n: i32 /* -2..2 */, len: i
     </references>
   </back>
   <!-- ##markdown-source:
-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
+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
+7H/OK/yZeBoAAA==
 
 -->
 

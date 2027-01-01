@@ -331,17 +331,19 @@ jobs:
       # reads as "Unknown QUIC connection" and rebind-port and rebind-addr fail
       # whatever the server sent. 4.6 attaches the connection to the new tuple
       # once the client's packet there matches its DCID. So tshark comes from
-      # the Wireshark developers' stable PPA, as the exact .debs of its 4.6.9
-      # build: fetched from the Launchpad librarian, which keeps a file for
-      # good once the PPA moves on and drops it from its index, and each
-      # checked against the SHA-256 that index's signed Packages file gave it
-      # when it was pinned. apt then installs them, and fetches what they need
-      # from Ubuntu, through the cache action.
+      # the Wireshark developers' stable PPA, as the exact .debs of its 4.6.10
+      # build: fetched from the Launchpad librarian, and each checked against
+      # the SHA-256 the PPA's signed Packages file gave it when it was pinned.
+      # The librarian deletes a build some time after the PPA replaces it: 4.6.9
+      # was replaced on 2026-12-11 and answered 404 by 2026-12-31, once the
+      # Actions cache had dropped its copy too. The build is then pinned again
+      # from the PPA's current index. apt installs the .debs, and fetches what
+      # they need from Ubuntu, through the cache action.
       - name: Restore tshark's .debs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tshark-download
-          key: tshark-4.6.9-1-ubuntu24.04.0-ppa1-amd64
+          key: tshark-4.6.10-1-ubuntu24.04.0-ppa2-amd64
 
       - name: Fetch tshark's .debs and check their SHA-256
         timeout-minutes: 5
@@ -350,17 +352,20 @@ jobs:
           mkdir -p "$dir" "$RUNNER_TEMP/tshark"
           while read -r sum id name; do
             if [ ! -f "$dir/$name" ]; then
-              curl -fsSL --retry 3 --connect-timeout 30 --max-time 120 -o "$dir/$name" "https://launchpadlibrarian.net/$id/$name"
+              if ! curl -fsSL --retry 3 --connect-timeout 30 --max-time 120 -o "$dir/$name" "https://launchpadlibrarian.net/$id/$name"; then
+                echo "::error::could not fetch $name from the Launchpad librarian; on a 404, pin the build the wireshark-dev/stable PPA serves now"
+                exit 1
+              fi
             fi
             cp "$dir/$name" "$RUNNER_TEMP/tshark/$name"
             echo "$sum  $RUNNER_TEMP/tshark/$name" | sha256sum -c -
           done <<'EOF'
-          a97f88f43f1f2a32605491f6b46517ae2fada7a82df13d63c38412eead10c1a3 883202570 libwsutil17_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
-          e5648ea04631ba9414ab0b12f8e9384d987c00268763b123ccedf0874d2f0af6 883202568 libwiretap16_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
-          187cf9ac5753f4a91f3980948ed3fbb2feef0f4ac5a13895cb0b62df61681118 883202548 libwireshark-data_4.6.9-1~ubuntu24.04.0~ppa1_all.deb
-          21794bd0e73c57baa67f664235d4b23d5feb5fcf2f774a2892744a9a4b5b3492 883202566 libwireshark19_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
-          4fc6794928720b333261f14c3861401383a5dac732129b362d3022e8d0b0d8f1 883202573 wireshark-common_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
-          d03542b43901e69792b1b85d4ee0770bfdc425f9eda3635ef33afe25cf1f9718 883202572 tshark_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
+          970e04d6b93078c2eec49d90d63899f0087a9a75173b5613fc1871dbbf95b9c2 888662595 libwsutil17_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
+          cade1bc1e75d5fb7ac800a18606533c16ff75a1f3a3af25e7d6d425d96673037 888662594 libwiretap16_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
+          33bf2a86fceedbe93dad7599f7087314563301a23da99158444b3dcedbfba1e0 888662575 libwireshark-data_4.6.10-1~ubuntu24.04.0~ppa2_all.deb
+          ad22c825c3528f4a18469b0b8aeb1ce32b40a974e21d28a5a7eda231659bb96d 888662593 libwireshark19_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
+          eb9d662c3d8f1b24e8afb51d94dfb2bda2d869677381f18aa95a3701535067f3 888662597 wireshark-common_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
+          21e8aa76e5a78f8920b128a213ac0055e258114e4231948f1dd1837765fa82aa 888662596 tshark_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
           EOF
 
       - name: Install tshark, which the runner reads the traces with
@@ -368,21 +373,21 @@ jobs:
         uses: ./.github/actions/apt-install
         with:
           packages: >-
-            ${{ runner.temp }}/tshark/libwsutil17_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
-            ${{ runner.temp }}/tshark/libwiretap16_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
-            ${{ runner.temp }}/tshark/libwireshark-data_4.6.9-1~ubuntu24.04.0~ppa1_all.deb
-            ${{ runner.temp }}/tshark/libwireshark19_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
-            ${{ runner.temp }}/tshark/wireshark-common_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
-            ${{ runner.temp }}/tshark/tshark_4.6.9-1~ubuntu24.04.0~ppa1_amd64.deb
+            ${{ runner.temp }}/tshark/libwsutil17_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
+            ${{ runner.temp }}/tshark/libwiretap16_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
+            ${{ runner.temp }}/tshark/libwireshark-data_4.6.10-1~ubuntu24.04.0~ppa2_all.deb
+            ${{ runner.temp }}/tshark/libwireshark19_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
+            ${{ runner.temp }}/tshark/wireshark-common_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
+            ${{ runner.temp }}/tshark/tshark_4.6.10-1~ubuntu24.04.0~ppa2_amd64.deb
 
       - name: Check the tshark installed
         run: |
-          # The first line reads "TShark (Wireshark) 4.6.9." for this build.
+          # The first line reads "TShark (Wireshark) 4.6.10." for this build.
           v="$(tshark --version | head -n1)"
           echo "$v"
           case "$v" in
-            "TShark (Wireshark) 4.6.9."*|"TShark (Wireshark) 4.6.9 "*) ;;
-            *) echo "expected tshark 4.6.9" >&2; exit 1 ;;
+            "TShark (Wireshark) 4.6.10."*|"TShark (Wireshark) 4.6.10 "*) ;;
+            *) echo "expected tshark 4.6.10" >&2; exit 1 ;;
           esac
 
       - name: Fetch the runner at its pinned commit

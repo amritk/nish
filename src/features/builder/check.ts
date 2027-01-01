@@ -145,7 +145,7 @@ export const threadMakerMessage = (runner: string, fn: FunctionSig, facts: Facts
     : ""
 
 /**
- * What a task started by `runner` (`spawn` or `awaitAll`) is told when it makes
+ * What a task started by `runner` (`spawn`, `awaitAll` or `raceAll`) is told when it makes
  * a builder, or "" when it makes none. The stack is freed down to the depth a
  * scope opened at, so a task that is suspended while another opens and closes
  * a scope on the same thread would have its builder freed under it.
@@ -281,6 +281,21 @@ const sharedHolder = (
   return param >= 0 ? param : firstHolder(programs, table, [fn.returnType])
 }
 
+/** Adds to `findings` each of `calls`, run together by the join `runner`, that makes a builder. */
+const laneMakerFindings = (
+  findings: ScopeFinding[],
+  runner: string,
+  calls: ParallelCall[],
+  facts: FactsTable
+): void => {
+  for (const call of calls) {
+    const maker = taskMakerMessage(runner, call.sig, facts)
+    if (maker.length > 0) {
+      findings.push(new ScopeFinding(call.node, maker))
+    }
+  }
+}
+
 /**
  * Every place `program` lets a builder, or a function that makes one, run
  * beside another thread or task. What a parallel body and a `scope()` task may
@@ -310,12 +325,8 @@ export const builderFindings = (
       findings.push(new ScopeFinding(call.node, builderCrossingMessage(table, what, captured)))
     }
   }
-  for (const call of program.awaitedLanes) {
-    const maker = taskMakerMessage("awaitAll", call.sig, facts)
-    if (maker.length > 0) {
-      findings.push(new ScopeFinding(call.node, maker))
-    }
-  }
+  laneMakerFindings(findings, "awaitAll", program.awaitedLanes, facts)
+  laneMakerFindings(findings, "raceAll", program.racedLanes, facts)
   for (const calls of [program.spawnCalls, program.parallelCalls]) {
     for (const call of calls) {
       const fn = parallelBodyOf(call.sig)

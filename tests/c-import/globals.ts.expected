@@ -10,6 +10,11 @@ declare class point {
   y: f64
 }
 
+declare class either {
+  i: CAt<i32, 0>
+  f: CAt<f32, 0>
+}
+
 declare class timer {
   kind: i32
   ticks: i32
@@ -74,10 +79,10 @@ declare const sheet0: sheet & CPtr
 export declare const table: CAddress
 export declare const open_table: CAddress
 export declare const callbacks: CAddress
+declare const choice: either & CPtr
 
 
 /* Not bound:
- *   union either: a union, which has no Nish type
  *   hidden: has no symbol to link (static)
  *   per_thread: a thread-local variable
  *   renamed: declared with an asm label or alias, so its symbol is not its name
@@ -94,7 +99,6 @@ export declare const callbacks: CAddress
  *   board0: a struct with a `volatile` field, which `readStruct` copies with loads the optimizer may merge
  *   also_signalled: a `volatile` variable, which a load the optimizer may merge cannot read
  *   moving: a `volatile` variable, which a load the optimizer may merge cannot read
- *   choice: a union that is not a declare class (`union either`)
  *   widened: a typedef with its own `aligned` attribute
  *   wide: `__int128`, which has no Nish type
  *   nish_counter: its name is one the runtime, the C library or the program's start-up defines

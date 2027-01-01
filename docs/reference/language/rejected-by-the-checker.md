@@ -177,11 +177,11 @@ messages are exact for the cases cited; other entries quote the checker
 - **`export default function ()`**: `Functions must be named`
   (`reject_fn_anonymous`)
 - **a destructuring pattern as a parameter or a module constant, over
-  `await` but for `const [a, b] = await awaitAll(…)`, or with a default, a
-  rest, a nested pattern or a computed key**:
+  `await` but for `const [a, b] = await awaitAll(…)` and
+  `const [i, a, b] = await raceAll(…)`, or with a default, a rest, a nested pattern or a computed key**:
   `Destructured constants are not supported` /
   `Destructured parameters are not supported` /
-  ``A pattern may destructure an `await` only of `awaitAll(...)` …`` /
+  ``A pattern may destructure an `await` only of `awaitAll(...)` or `raceAll(...)` …`` /
   NL2773 to NL2785
   (`reject_const_destructured`, `reject_param_destructured`,
   `reject_destructure_*`; [Destructuring declarations](statements.md#destructuring-declarations))
@@ -305,7 +305,7 @@ messages are exact for the cases cited; other entries quote the checker
   `reject_cf_compound_widths`)
 - **object literal field of the wrong type**:
   `` Field `code` of `IoError` expects a value of type i32, got f64 ``
-  (`reject_struct_field_f64`, `reject_struct_field_u8`)
+  (`reject_struct_field_type`)
 - **a dotted call that is not a builtin**:
   `` Unknown builtin `foo.bar` (supported: console.log, console.error, String.fromCharCode, String.fromBytes, Math.sqrt, ...) ``
   — the callee is named, not its receiver, whether the receiver is a namespace

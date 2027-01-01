@@ -124,9 +124,10 @@ the whole defence, as datagrams may be lost anyway, so a burst never closes
 the session. Each limit has a default and is checked at start-up.
 `http1ServerChecked(config, listener, size)` checks an `Http1Config` once
 and answers a cap outside its range as an `Err`, where `new Http1Server`
-would panic building its first connection, and `server.tryConnection(slot)`
-answers null where `server.connection(slot)` would panic
-(`http1ConnectionChecked` is the same twin for one connection);
+makes a server whose `whyRefused()` names the cap and whose `accept` closes
+each socket and answers `H1_POOL_FULL`. On that server `tryConnection(slot)`
+answers null, and `connection(slot)` a connection that reads and sends nothing
+(`http1ConnectionChecked` is the same check for one connection);
 `examples/file-server.ts` and `examples/prefork-server.ts` are built this way
 and need no `--allow-panics`. HTTP/3 has the same pair:
 `openHttp3Server(quicConfig, config, fd, size, entropy)` answers a slot count
@@ -1120,7 +1121,7 @@ supervisor decide:
 ```ts
 import { PREFORK_STOPPED, PreforkConfig, preforkWith } from "nish/net/prefork";
 
-export const main = (): number => {
+export const main = (): i32 => {
   const config = new PreforkConfig();
   config.restart = false;
   const worker = preforkWith(process.argv, config);
@@ -1193,7 +1194,7 @@ const heard = (log: Log, index: i32, fd: i32, events: i32): void => {
   }
 };
 
-export const main = (): number => {
+export const main = (): i32 => {
   const config = new PreforkConfig();
   config.supervisorChannels = true;
   config.serviceWorker = 0;

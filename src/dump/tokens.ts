@@ -45,7 +45,7 @@ const hasBytes = (kind: i32): boolean =>
   kind === TOK_TEMPLATE_MIDDLE ||
   kind === TOK_TEMPLATE_TAIL
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 2) {
     console.error("usage: dump_tokens <file>")
     return 2

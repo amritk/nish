@@ -246,7 +246,7 @@ to an RT-9 primitive in `runtime/runtime-host.c`.
 - **`runtime/shim.mjs`** (the Node twin, answering what the C answers),
   **`runtime/nish.mjs`** (its `provide` line), and **`runtime/nish.d.ts`** (the
   ambient declaration `npm run check` reads).
-- **`tests/nish-cmp.js`**: the released compiler refuses the new case and the
+- **`tests/nish-cmp.js`**: the reference compiler refuses the new case and the
   new cookbook entry with `Unknown function`, so each gets its own `DECLARED`
   entry, in a file of its own under `tests/nish-cmp/`, one `program` (and one
   `file` where only one moves: a new runtime function adds a `declare` to
@@ -318,7 +318,7 @@ clang.
 | Tool | Compares |
 | --- | --- |
 | the golden cases | every `tests/cases/` and `tests/link/` program against its `.ll`, `.out`, `.err` and `.stdout` — the specification of every lowering and every refusal |
-| `tests/nish-cmp.js` | the last **released** compiler against the one HEAD builds, byte for byte over the corpus: every module's IR and the four WP8 sidecars. A difference fails unless a `DECLARED` entry, in `tests/nish-cmp/` or the older list in the tool, names it and `CHANGELOG.md` carries the words — the successor to `ir_oracle.js` and `interop_oracle.js` |
+| `tests/nish-cmp.js` | a reference compiler against the one HEAD builds, byte for byte over the corpus: every module's IR and the four WP8 sidecars. The reference is the compiler of the pull request's base commit in CI, and the last **released** one on the Release PR and by default here. A difference fails unless a `DECLARED` entry, in `tests/nish-cmp/` or the older list in the tool, names it and `CHANGELOG.md` carries the words — the successor to `ir_oracle.js` and `interop_oracle.js` |
 | `tests/self/goldens.js` | stage1 against `tests/self/goldens/`: the `--emit-checked` dump of the corpus and of `src/`, and the stdout of the types, diagnostics and symbols drivers — the successor to the four stage0 oracles that compared those (WP19 G2.4) |
 | `tests/lexer-oracle.js` | `src/syntax/lexer.ts` against the `typescript` scanner, token for token |
 | `tests/parser-oracle.js` | `src/syntax/parser.ts` against the `typescript` parser, node for node and span for span |
@@ -383,7 +383,8 @@ node tests/run.js self                 # all of them, as the suite runs them
 
 Each program is independent of every other, so the corpus-wide tools compare
 `--jobs` at a time: one job per two cores, capped at eight and at one per 3 GB
-of half the machine's memory (`tests/pool.js`).
+of half the machine's memory, or of all its cores and memory on a runner GitHub
+hosts (`tests/pool.js`).
 Results are walked in corpus order whatever order they finish in, so the
 summary and the named failures are the same at any width: **`--jobs 1` is the
 sequential runner, and is the first thing to reach for when a parallel run says
@@ -416,8 +417,11 @@ pull requests collide only when they change the same module.
 `--emit-checked` dump of the corpus and of `src/`, so any change to `src/`, to
 `std/` or to a positive `tests/cases/*.ts` moves the files of the modules it
 touches, and a plan stage that changes `src/` or `std/` owns them. `npm run
-sync-main` fetches, merges `origin/main`, drops every conflicted golden under
-`tests/self/goldens/`, runs both `--update`s and stages what they wrote; it
+sync-main` fetches, merges `origin/main`, drops every conflicted file a
+generator writes whole (the goldens under `tests/self/goldens/`,
+`docs/reference/`, `docs/site/break/`, `demos/`), runs each generator of
+[`CLAUDE.md`](../CLAUDE.md#definition-of-done)'s table whose inputs or outputs
+moved on either side and stages what they wrote; it
 stops on any other conflict, the frozen `tests/differential/goldens/` store's
 included, for `-- --continue` once it is resolved, and never commits, so read
 the staged diff before `git commit --no-edit`. When your pull request changes
@@ -425,7 +429,9 @@ the staged diff before `git commit --no-edit`. When your pull request changes
 lands after your CI run was created, sync even if git reports no conflict, and
 merge only once CI is green on that head: the goldens and the `.ll` the two
 changes share move without a textual conflict, and no run on `main` catches that
-pair afterwards: the next pull request does, or the Release PR. A new positive
+pair afterwards: the next pull request does, or the Release PR. Sync the same way
+when it changes `std/` or what a test section compiles and
+`tests/section-reads.json` has changed on `main` since. A new positive
 `tests/cases/*` is registered with
 `node tests/differential/goldens.js --update` in the same commit, or
 `differential: the frozen rewrites` fails.
@@ -438,6 +444,22 @@ same PR; run nish-cmp before pushing. They go in a file of the change's own,
 move IR do not conflict. The `DECLARED` list in `tests/nish-cmp.js` is still
 read and takes no new entries. After the release that ships the change, the
 file is deleted.
+
+CI compares a pull request with its base commit, so a red `nish-cmp` there is
+this change's own output, an entry it adds that matches no difference from the
+base or from the last release, an `undo` it adds that matches none from the base
+(the release does not count for an `undo`), or `changelog` words no release note
+carries ([the rules](../tests/nish-cmp/README.md)). A plain local run compares
+with the seed and also reports what `main` moved since the release; to see what
+CI sees, build the base in a worktree and pass it, with `NISH_BOOTSTRAP` naming
+the seed: `node tests/nish-cmp.js --reference <base>/build/nish --base <base>
+--verbose`
+([`docs/wp10-ci.md`](../docs/wp10-ci.md#what-a-pull-request-is-compared-with)).
+CI then runs the same command with `--no-sidecars` over the programs that run
+printed as `refused <program>: both refuse it` (only `--verbose` prints them),
+named one by one; without it a moved `.ll` in one of those goes unseen. Output
+that moves on one architecture only is declared with `arch`, and a pull
+request's CI judges `x86_64-linux` alone unless it carries `ci:full`.
 
 **A PR that moves IR lists what it regenerated.** Its body names each pin
 command it ran with its exit status: `node tests/nish-cmp.js --no-sidecars`

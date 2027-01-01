@@ -64,7 +64,7 @@ const walk = (s: YamlStream, read: boolean): Counts => {
   return c
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   if (process.argv.length < 4) {
     console.error("usage: main <parse|walk> <file> <iterations>")
     return 2

@@ -15,7 +15,8 @@ the protocol stack starts from evidence.
 **Result.** Every request-smuggling shape RFC 9112 names is refused, never
 repaired, and the refusal is answered with its status and a close; none is a
 panic. A panic is only ever the program's own mistake (a window outside its
-buffer, a cap out of range). Every cap is a number the program fixes at
+buffer); a cap out of range makes a connection that is refused, and
+`whyRefused` names the cap. Every cap is a number the program fixes at
 start-up. A warmed slot serves request after request — heads, bodies either
 way, responses with a length or chunked — with `Arena.used()` flat, over plain
 TCP and over TLS.
@@ -84,7 +85,7 @@ nonce and every mask key from the caller.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| H1-1 | Medium | `std/net/http1-server.ts` (`Http1Server.expire`, `Http1TlsServer.expire`, `Http1Connection.idle`; the fix in `Http1Connection.headArrived`, `headAwaited`, `headLate`, `expired`, `nextRequest`, `Http1Server.readable` and `Http1TlsServer.readable`, written against `main` at `804120e`) | The idle timeout counts from the last byte moved, so a client that sends one byte of its head every `idleTimeout` (slowloris) keeps its slot for as long as it likes, and with every slot held new connections are shed (`H1_POOL_FULL`). Memory stays bounded: the head is capped by `maxHeaderBytes`, the slots by the pool. | **Fixed.** `Http1Config.headTimeout` (30 s by default, checked at start-up beside `idleTimeout`, which refuses 0 or less) is a deadline for a whole head, counted from the clock the carrier reads when the head's first bytes arrive and cleared only when the head is read whole (`nextRequest`) or the slot is restarted, so neither a trickle nor bare CRLFs restart it. `expire(now)` closes a slot that is idle or whose head is past its deadline (`expired`), on both carriers. The plain carrier starts the clock when a read leaves head bytes in the parser (`headArrived`). The TLS carrier starts it on any ciphertext once the handshake is done (`headAwaited` in `readable`), since a record trickled a byte at a time hands over no plaintext until it is whole; so a TLS client that finishes its handshake and then sends nothing is closed after `headTimeout`, too. A head pipelined behind an open exchange waits without a clock only while that exchange is open: its clock starts when the exchange ends (`nextRequest`). Tests: `a head still unfinished past headTimeout closes its slot, though the slot is not idle`, `and its client sees the end, while the kept-alive client's slot stays open`, `a second piece of a head leaves its clock where the first piece started it`, `a head finished in pieces within headTimeout is answered`, `and the pipelined head, still unfinished past headTimeout, closes the slot`, `a TLS head still unfinished past headTimeout closes its slot`, `a TLS record still unfinished past headTimeout closes its slot, though it has handed over no plaintext` in `tests/link/net_http1_server` and `_f64` (run as `link/net_http1_server: exits with 0 and stdout matches expected.out` and its `_f64` twin), and `tests/link/net_http1_server_bad_head_timeout`; the first two fail on the base, and the pipelined one and the TLS record one fail on a clock started only where plaintext is read. An alert or `close_notify` after the handshake starts the clock too, harmlessly, since the slot closes on it anyway; so does a post-handshake message such as a `KeyUpdate` on a kept-alive slot, which then has `headTimeout` rather than `idleTimeout` to send its next head, a shorter wait only where `headTimeout` is set below `idleTimeout`. What it does not bound: a body sent slowly (the idle timeout still restarts on each of its bytes; `nish/net/handler` bounds it with `bodyTimeout`, HANDLER-5 in `docs/security/handler.md`), and the TLS handshake itself, which `idleTimeout` alone bounds (TLS-4). |
+| H1-1 | Medium | `std/net/http1-server.ts` (`Http1Server.expire`, `Http1TlsServer.expire`, `Http1Connection.idle`; the fix in `Http1Connection.headArrived`, `headAwaited`, `headLate`, `expired`, `nextRequest`, `Http1Server.readable` and `Http1TlsServer.readable`, written against `main` at `804120e`) | The idle timeout counts from the last byte moved, so a client that sends one byte of its head every `idleTimeout` (slowloris) keeps its slot for as long as it likes, and with every slot held new connections are shed (`H1_POOL_FULL`). Memory stays bounded: the head is capped by `maxHeaderBytes`, the slots by the pool. | **Fixed** (#895). `Http1Config.headTimeout` (30 s by default, checked at start-up beside `idleTimeout`, which refuses 0 or less) is a deadline for a whole head, counted from the clock the carrier reads when the head's first bytes arrive and cleared only when the head is read whole (`nextRequest`) or the slot is restarted, so neither a trickle nor bare CRLFs restart it. `expire(now)` closes a slot that is idle or whose head is past its deadline (`expired`), on both carriers. The plain carrier starts the clock when a read leaves head bytes in the parser (`headArrived`). The TLS carrier starts it on any ciphertext once the handshake is done (`headAwaited` in `readable`), since a record trickled a byte at a time hands over no plaintext until it is whole; so a TLS client that finishes its handshake and then sends nothing is closed after `headTimeout`, too. A head pipelined behind an open exchange waits without a clock only while that exchange is open: its clock starts when the exchange ends (`nextRequest`). Tests: `a head still unfinished past headTimeout closes its slot, though the slot is not idle`, `and its client sees the end, while the kept-alive client's slot stays open`, `a second piece of a head leaves its clock where the first piece started it`, `a head finished in pieces within headTimeout is answered`, `and the pipelined head, still unfinished past headTimeout, closes the slot`, `a TLS head still unfinished past headTimeout closes its slot`, `a TLS record still unfinished past headTimeout closes its slot, though it has handed over no plaintext` in `tests/link/net_http1_server` and `_f64` (run as `link/net_http1_server: exits with 0 and stdout matches expected.out` and its `_f64` twin), and `tests/link/net_http1_server_bad_head_timeout`; the first two fail on the base, and the pipelined one and the TLS record one fail on a clock started only where plaintext is read. An alert or `close_notify` after the handshake starts the clock too, harmlessly, since the slot closes on it anyway; so does a post-handshake message such as a `KeyUpdate` on a kept-alive slot, which then has `headTimeout` rather than `idleTimeout` to send its next head, a shorter wait only where `headTimeout` is set below `idleTimeout`. What it does not bound: a body sent slowly (the idle timeout still restarts on each of its bytes; `nish/net/handler` bounds it with `bodyTimeout`, HANDLER-5 in `docs/security/handler.md`), and the TLS handshake itself, which `idleTimeout` alone bounds (TLS-4). |
 | H1-2 | Low | `std/net/http1-server.ts` (`fail`, the carriers' `close`; the fix in `Http1Connection.lingerStart`, `drained`, `lingerLate`, `expired`, and `Http1Server.flush` and `drain`) | After a refusal the response is sent and the socket closed at once, without the lingering close RFC 9112 §9.6 describes. A client still sending a body when the socket closes may get a TCP reset that discards the error response before it reads it. Nothing is accepted that should not be: the effect is a client that sees a reset instead of a 413 or 400. | **Fixed.** Once a refusal (`H1_ERROR`) is sent on a slot whose client has not ended its stream, `Http1Server` shuts its write side (`netShutdown`) and reads and throws away what the client still sends, until the client hangs up, `Http1Config.lingerBytes` (64 KiB by default; 0 closes at once, as before) have been drained, or `expire(now)` finds the slot past `Http1Config.lingerTimeout` (2 s by default). Both are checked at start-up. The drained bytes never reach the program and do not move the idle clock, so the linger is bounded by its own deadline, not `idleTimeout`; `next` answers `H1_NEED_MORE` for the slot meanwhile. Only `expire` ends a linger at `lingerTimeout`: `flush` and `next` do not read the deadline, so a program that never calls `expire` keeps a slot lingering until its client hangs up or sends `lingerBytes`. A lingering slot is busy: it counts against the pool for up to `lingerTimeout` after its refusal, the price of a client that reads its error. Only a refusal lingers (`fail`, and a WebSocket close for an error, both `H1_S_FAILED`); a socket that fails is aborted and closed at once, never lingered. Over TLS, `Http1TlsServer`'s carrier already lingered after every close (TLS-6 in [`tls.md`](tls.md)). Tests: `and the slot lingers, draining what it still sends`, `past lingerTimeout, before headTimeout and idleTimeout, it is closed`, `a refused client that floods the linger reads its 505 first`, `past lingerBytes it is closed whatever it still sends`, `a refused client that hangs up ends the linger at once` in `tests/link/net_http1_server` and `_f64`, and `tests/link/net_http1_server_bad_linger` and `_bad_linger_bytes`; the lingering ones fail with `lingerBytes` 0, which closes at once as the base did. |
 | H1-3 | Low | `std/net/http1-server.ts` (`acceptWebSocket`), through `std/net/websocket.ts` (`websocketRequestKey`, `websocketUpgradeResponse`), written against `main` at `05c92f49` | Accepting a WebSocket left bytes in the arena (the key and the accept key as strings, the SHA-1 schedule and digest, the 101 as an array: 992 bytes an accept at `05c92f49`) until the program reset it. It was once a connection, not once a message, and bounded by the connection rate the pool allows — the shape of TLS-3 at a smaller size. | **Fixed.** `acceptWebSocket` finds the key's field with `websocketRequestKeyField`, hashes it with a `WsAcceptKey` the slot builds on its first accept and keeps (a `Sha1` from `nish/crypto/sha1` whose schedule and padding block are its own, and `base64StdPadEncodeInto` from `nish/crypto/base64url`, which writes into a caller's buffer), and writes the 101 straight into the connection's output with `websocketWriteUpgradeResponse`. A slot's later accepts allocate nothing, as `HpackDecoder` does for H2-1. The chosen protocol is now checked as an RFC 9110 token, as the doc already said, where it was checked only as field text. Tests: `H1-3: and none of them moves the arena` in `tests/link/net_http1_server` and `_f64` (run as `link/net_http1_server: exits with 0 and stdout matches expected.out` and its `_f64` twin) fails on the base and passes here; `H1-3: a thousand WebSocket accepts after a slot's first each answer the same 101 with RFC 6455's accept key` passes on both. `websocketWriteUpgradeResponse writes the bytes websocketUpgradeResponse answers`, `and a reused WsAcceptKey takes the §1.3 key again` and the `HTTP1_NO_ROOM` and `HTTP1_REFUSED` checks in `tests/link/net_websocket` and `_f64` pin the pieces. |
 | H1-4 | Low | `std/net/http1-server.ts` (`Http1Connection.expiresNoSooner`, read by `Http1Server.expire` and `Http1TlsServer.expire`) | `expire` walks every slot only when the soonest one can be due, but that bound counted a head clock not yet started from the slot's last move, so a kept-alive slot quiet for longer than `headTimeout` (30 s by default) put it in the past and every `expire` walked every slot. Clients that hold quiet keep-alives, a few hundred of 30,000 in a benchmark with 7 s think times, made the work of each turn of the loop grow with the number of connections: about a third of a server's CPU there. Nothing is closed that should not be. | **Fixed.** `expiresNoSooner(now)` counts a head clock not yet started from `now`, since one started later starts no sooner, and keeps `lastActive + idleTimeout` and a started clock's `headSince + headTimeout`. While an exchange is open it counts from `lastActive`, since `nextRequest` starts a pipelined head's clock there when the exchange ends, which can be before `now`; a slot quiet past `headTimeout` with its exchange still open (a slow handler) still makes `expire` walk every slot, which is rare and no worse than the base. Tests: `a kept-alive slot quiet past headTimeout is due no sooner than later` and `a head pipelined behind an open exchange is due no later than its bound says` in `tests/link/net_http1_server` and `_f64`; the base cannot build the first (`expiresNoSooner` took no `now`) and its bound there is past, and the second fails on a clock not yet started counted from `now` alone. |
@@ -104,16 +105,13 @@ Fuzzed by `tests/fuzz/targets/http1.ts`, `tests/fuzz/targets/websocket.ts`,
 | --- | --- | ---: |
 | `http1` | the HTTP/1.1 parser fed in pieces under small or default limits, chunked bodies, an upgrade declined or taken, checking every refusal is a 4xx or 5xx | 57,537,869 |
 | `websocket` | the WebSocket frame reader with masking required or not and a message cap of 0, 16, 125 or 65,536 bytes, checking text is UTF-8, every frame round-trips through `websocketFrame`, and pong and close payloads | 117,903,219 |
-| `websocket-client` | a server's answer to the client's upgrade, offering none, either or both of `chat` and `superchat`, fed whole or in pieces of 1 to 255 bytes through `Http1ResponseParser` told to expect the upgrade, then `websocketCheckResponse` and a client's `WsDecoder` over the bytes past the head; checking that only a 101 to HTTP/1.1 is accepted, that its accept never matches another key, that its protocol is one offered, and that text frames are UTF-8 | not yet run |
+| `websocket-client` | a server's answer to the client's upgrade, offering none, either or both of `chat` and `superchat`, fed whole or in pieces of 1 to 255 bytes through `Http1ResponseParser` told to expect the upgrade, then `websocketCheckResponse` and a client's `WsDecoder` over the bytes past the head; checking that only a 101 to HTTP/1.1 is accepted, that its accept never matches another key, that its protocol is one offered, and that text frames are UTF-8 | 83,174,307 |
 
-`websocket-client` has not run under libFuzzer: the session that wrote it had
-no `libclang-rt`. Its 18 seeds in `tests/fuzz/corpus/websocket-client/` (an
-accepted 101 with and without a protocol and with a frame glued on, and each
-refusal, a missing `Sec-WebSocket-Accept` among them) were replayed through `fuzzOne` linked natively against
-`tests/fuzz/harness.c`, with 4,000 mutations of them besides, without a crash;
-its 31-minute run is owed with the next fuzzing pass.
+`http1` and `websocket` each ran for 31 minutes (1,861 s, one core each, four at a time) on commit `b52b765`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). The libFuzzer harness these targets build against landed with the harness stage of #888; a new finding adds a row to Findings above, with its input kept as a regression and a link check that replays it.
 
-The other targets each ran for 31 minutes (1,861 s, one core each, four at a time) on commit `b52b765`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). The libFuzzer harness these targets build against lands with the harness stage of #888; a new finding adds a row to Findings above, with its input kept as a regression and a link check that replays it.
+`websocket-client` ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the job `fuzz (websocket-client)` of the scheduled `fuzz.yml` run of 2026-12-12 ([48924976867](https://github.com/amritk/nish/actions/runs/48924976867)) on commit `bb38e84b`, starting from its 18 seeds in `tests/fuzz/corpus/websocket-client/` (an accepted 101 with and without a protocol and with a frame glued on, and each refusal, a missing `Sec-WebSocket-Accept` among them), built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`. That job ended with no crash, sanitizer report, timeout or OOM, and the table gives its executions.
+
+The same job also ran for 30 minutes from the same seeds, without a finding, in the nine other `fuzz.yml` runs up to 2026-12-26: [41088949452](https://github.com/amritk/nish/actions/runs/41088949452) (2026-10-30, started by hand), [41163861432](https://github.com/amritk/nish/actions/runs/41163861432) (10-31), [42333459360](https://github.com/amritk/nish/actions/runs/42333459360) (11-07), [43551037262](https://github.com/amritk/nish/actions/runs/43551037262) (11-14), [44860632868](https://github.com/amritk/nish/actions/runs/44860632868) (11-21), [46102417150](https://github.com/amritk/nish/actions/runs/46102417150) (11-28), [47472758347](https://github.com/amritk/nish/actions/runs/47472758347) (12-05), [50436829392](https://github.com/amritk/nish/actions/runs/50436829392) (12-19) and [51889481639](https://github.com/amritk/nish/actions/runs/51889481639) (12-26). Each of the ten runs failed as a whole, on other targets' jobs.
 
 ## Properties verified
 
@@ -677,7 +675,7 @@ was changed:
   record pools are built empty, with only their ceilings.
 - `Http2TlsServer` and `Http2CleartextServer` build slot 0's
   `Http2Connection` in the constructor, so that an `Http2Config` it refuses
-  panics there with its words, and every other slot's on the first accept
+  shows there in `whyRefused`, and every other slot's on the first accept
   into it; `Http2Pools` is sized by a ceiling and holds no buffer a slot.
   `HTTP2_TLS_SERVER_START_BYTES` holds the first; the cleartext pool has no
   start-up check of its own. #3003 made the HTTP/2 stream table of
@@ -704,8 +702,8 @@ is `HttpHandler`'s 14 bytes (`std/net/handler.ts`), measured in
 
 `readable`, `next` and `flush` act only on a slot `live` names, one `tls` holds
 with its connection built, so a slot accepted on `tls` directly reads as free.
-A cap out of range panics when the connection is made
-(`net_http1_server_bad_config`). The input the connection buffers is the
+A cap out of range makes a refused connection, which takes no byte and sends
+none; `whyRefused` names the cap (`net_http1_server_bad_config`). The input the connection buffers is the
 largest of `chunkSize`, a header line and a request line, so any head the caps
 allow can be read.
 
@@ -952,17 +950,23 @@ longer a `window` site of its caller: `std/net/http-server.ts` and
 panic sites of a kind than tests/std-panics.json allows`. `write` writes a
 chunk through `http1TryWriteChunk` and answers `H1_INVALID` on its
 `HTTP1_BAD_WINDOW`, a branch the checked window on entry leaves unreachable,
-so it reaches no `http1WriteChunk` panic. The connection's
-constructor still panics on a cap out of range (`http1-server.ts:516:5`): an
-`Http1Config` is a mutable object the constructor stores as given, so no
-caller makes the check, and every program that serves HTTP/1.1 reaches it.
-The [`fault`](../reference/language/semantics-decisions/panic-sites.md)
-contract that proves `HttpHandler`'s limit check (`handler.md`) is not used
-here: the constructor's callers are the connection pool's `build` and
-`make`, which must answer an `Http1Connection` (the public `connection(slot)`
-among their callers), so checking the config there and refusing it would need
-a nullable answer, a change to a public signature, and panicking there
-instead only moves the panic.
+so it reaches no `http1WriteChunk` panic.
+
+**A cap out of range is answered, not a panic.** `http1ServerConfigFault`
+checks an `Http1Config` once, in the constructor of `Http1Connection` and of
+`Http1Server`, which keep its sentence for `whyRefused`. A refused connection
+reads nothing and sends nothing: `next` answers `H1_ERROR`, `respond`
+`H1_CLOSED` and `feed` 0. A refused `Http1Server` makes no connection:
+`accept` closes each socket it takes and answers `H1_POOL_FULL`, so no client
+is left waiting on a pool that cannot serve it, and `tryConnection` answers
+null. `serve` and `serveOn` answer -22 before they serve, and `openHttpHandler`
+answers the sentence as its `Err` before it makes a handler
+(`link/net_handler_open`).
+
+The caps are the program's, so no peer can reach any of this. Before, the constructor panicked,
+and every program that serves HTTP/1.1 held the site.
+`link/net_http1_server_bad_pool` and `link/net_serve_bad_limit` pin it, and
+each fails when its guard is taken out.
 
 **`websocket.ts` has no panic site.** Every index, overflow, slice, window
 and array-length site in the module is proven by a guard, by arithmetic
@@ -971,6 +975,7 @@ the window checks of `WsDecoder.feed` and `websocketIsUtf8` answer instead of
 panicking since WP88 S3, so `tests/std-panics.json` lists no site of the
 module, and a new one fails
 `std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows`.
+
 The frame writers answer instead of panicking: `websocketWriteFrame` answers
 `WS_REFUSED` for a payload window outside its buffer, leaving `out` untouched
 (`link/net_websocket_write_window: exits with 0 and stdout matches expected.out`),
@@ -979,9 +984,10 @@ negative or too-long length
 (`link/net_websocket_frame_window: exits with 0 and stdout matches expected.out`),
 and a program calling them builds under the no-panic default
 (`link/net_websocket_malformed_strict: exits with 0 and stdout matches expected.out`).
-The handshake's base64 still reaches the kept sites of
-`std/crypto/base64url.ts`, so a program that accepts or opens a WebSocket
-builds with `--allow-panics`.
+The handshake's key check reaches no kept site of
+`std/crypto/base64url.ts` either: `base64StdPadDecodedLength` answers -1 for a
+window outside its text, so `examples/game-net-chat`, which accepts
+WebSockets, builds under the same default.
 
 ## What is and is not wiped
 

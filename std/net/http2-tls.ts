@@ -2,8 +2,8 @@
  * `nish/net/http2-tls` — HTTP/2 over TLS 1.3 on TCP: a pool of
  * `Http2Connection`s, one beside each slot of a `TlsTcpServer`, for a
  * program that owns its readiness loop. Slot 0's connection is built with the
- * server, so a bad `Http2Config` is refused there; every other slot's is built
- * on the first accept into it.
+ * server, and a bad `Http2Config` shows there in `whyRefused`; every other
+ * slot's is built on the first accept into it.
  *
  *     import { Secret } from "nish:secret";
  *     import { pollAdd, pollModify, tcpListen } from "nish:net";
@@ -88,10 +88,17 @@
 import { monotonicNanos } from "nish:process"
 import { Secret } from "nish:secret"
 import { HttpDate } from "nish/net/http1-server"
-import { H2_ERROR, H2_NEED_MORE, Http2Config, Http2Connection, Http2Pools } from "nish/net/http2"
+import {
+  H2_ERROR,
+  H2_NEED_MORE,
+  Http2Config,
+  http2ConfigFault,
+  Http2Connection,
+  Http2Pools,
+} from "nish/net/http2"
 import { TlsServerConfig } from "nish/net/tls"
 import { TLS_RECORD_DONE, TLS_RECORD_STATE_OPEN, TLS_RECORD_WANT_WRITE } from "nish/net/tls/record-server"
-import { TlsTcpServer } from "nish/net/tls-tcp"
+import { TLS_TCP_POOL_FULL, TlsTcpServer } from "nish/net/tls-tcp"
 
 /** A typed zero: a bare literal is an `f64` under `--number-mode f64`. */
 const H2_TLS_ZERO: i32 = 0
@@ -133,13 +140,16 @@ export class Http2TlsServer {
   private expireAfter: i64 = 0
   /** The instant `tick` gave, in `monotonicNanos`; 0 while the server reads the clock itself. */
   private ticked: i64 = 0
+  /** Why `config` serves nobody, or "": `whyRefused`. */
+  private fault: string = ""
 
   /**
    * A pool of `size` slots, at least one, serving HTTP/2 under `config` over
    * TLS under `tlsConfig` on `listener`. Only slot 0's connection is made
-   * here, so a config it refuses panics now, with its words; every other
-   * slot's is made by the first `accept` into it and kept. Frame buffers are
-   * borrowed from `pools` as a connection needs them.
+   * here; every other slot's is made by the first `accept` into it and kept.
+   * Frame buffers are borrowed from `pools` as a connection needs them. A
+   * `config` with a cap out of range makes a refused server: `accept` closes
+   * every connection it takes, and `whyRefused` names the cap.
    *
    * @param tlsConfig What TLS serves on every slot: the certificate chain, the ALPN list (which must offer
    *   `h2`) and the rest; every slot shares it.
@@ -150,15 +160,24 @@ export class Http2TlsServer {
   constructor(tlsConfig: TlsServerConfig, config: Http2Config, listener: i32, size: i32) {
     this.tls = new TlsTcpServer(tlsConfig, listener, size)
     this.config = config
+    this.fault = http2ConfigFault(config)
     this.connections = []
     this.date = new HttpDate()
     // Formatted once now, so no slot ever sends the bytes before a first format.
     const first: Http2Connection = new Http2Connection(config)
     first.date = this.date.current()
     this.connections.push(first)
-    // After slot 0's connection, so a config it refuses panics with its words.
     this.pools = new Http2Pools("Http2TlsServer", config, this.tls.size())
     first.pools = this.pools
+  }
+
+  /**
+   * Why the server accepts nobody: the cap of its `Http2Config` that is out of range.
+   *
+   * @returns What `http2ConfigFault` found when the server was made; "" for a server that serves.
+   */
+  whyRefused(): string {
+    return this.fault
   }
 
   /** Makes the next slot's connection, on this pool's buffers and `date`, and answers it. */
@@ -276,15 +295,20 @@ export class Http2TlsServer {
    *
    * @param serverRandom 32 fresh random bytes for the ServerHello's random; copied, not kept.
    * @param ephemeralPrivate 64 fresh random bytes for this handshake (`TLS_SERVER_EPHEMERAL_SIZE`): its key share's private key, then
-   *   its ML-KEM-768 randomness; when a slot is answered it has been copied into the slot and this array wiped.
+   *   its ML-KEM-768 randomness; when a slot is answered it has been copied into the slot and this array wiped,
+   *   and a refused server wipes it too.
    * @returns The slot, 0 or more, that now holds the connection; or, taking none, -11 when no connection is
-   *   waiting, `TLS_TCP_POOL_FULL` when every slot is busy (the connection is closed), `tcpAccept`'s own
-   *   failure, or `TLS_RECORD_INVALID` (-22) for a random that is not 32 bytes or entropy that is not 64.
+   *   waiting, `TLS_TCP_POOL_FULL` when every slot is busy or the server is refused (the connection is
+   *   closed), `tcpAccept`'s own failure, or `TLS_RECORD_INVALID` (-22) for a random that is not 32 bytes or entropy that is not 64.
    */
   accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32 {
     const slot: i32 = this.tls.accept(serverRandom, ephemeralPrivate)
     if (slot < 0 || slot >= this.tls.size()) {
       return slot
+    }
+    if (this.fault.length > 0) {
+      this.tls.close(slot)
+      return TLS_TCP_POOL_FULL
     }
     // `TlsTcpServer` hands out its lowest slots first, so this makes one
     // connection, unless a program accepted on `tls` itself.
@@ -378,7 +402,11 @@ export class Http2TlsServer {
       if (n <= 0) {
         break
       }
-      conn.received(n)
+      if (!conn.received(n)) {
+        // A count its own read could not have given: the connection is over, as after a failed read.
+        conn.endInput()
+        break
+      }
       conn.lastActive = this.clock()
     }
     const event: i32 = conn.next()

@@ -69,6 +69,9 @@ What nish adds to the skill:
 - **When a package's last stage closes**, the PR that lands that stage also
   sets the status line at the head of its design note to landed, with a
   summary of what shipped. Nothing else under `docs/` records a package's state.
+- **A stage that adds a diagnostic uses the codes its own plan's
+  `Reserves codes` line gives it**, not the next free ones
+  ([the form](./.claude/plan-review.md)).
 - **A new package** gets its design note and plan file (with a `priority`) in
   one PR, then `/plan-issues`.
 - **A PR that adds or changes a plan file runs the plan review before it
@@ -160,10 +163,12 @@ when there is one.
   `NL7xxx` deprecation, `NL8xxx` portability, `NL9xxx` performance, `NL0001`–`NL0003` syntax / toolchain / internal) and
   the registry are documented in
   [`docs/wp10-ci.md`](./docs/wp10-ci.md#code). The registry is
-  `src/diagnostics/codes.ts`, and it is **kept by hand**: a new diagnostic gets the next
-  free number in its band, and a number is never moved or handed out twice.
-  `node scripts/gen-diagnostic-codes.mjs --check` validates its format and that
-  every code is unique, and `npm test` runs it. The driver's whole-program
+  `src/diagnostics/codes.ts`, and it is **kept by hand**: a new diagnostic gets the
+  number its plan reserves, or else the next free number in its band that no plan
+  reserves, and a number is never moved or handed out twice.
+  `node scripts/gen-diagnostic-codes.mjs` prints those free numbers; its `--check`
+  validates the format and that no code is used twice or reserved twice, and
+  `npm test` runs it. The driver's whole-program
   refusals carry codes like any other: a function two modules both define is
   NL3024–NL3027 (exported or private; each across the program or within one
   package), a class or interface name two modules of one package both declare
@@ -240,23 +245,29 @@ this does not happen silently.
 
 **`ci-gate`, green on the current head, is what a pull request is judged by**
 ([definition of done](./CLAUDE.md#definition-of-done)). It waits for the
-`test (…, shard N/9)` rows CI created: as many as the sections, cases and link
-programs a changed file selects need, so nine, fewer or none, and the step
-summary of `scope` says why
-([the related checks](docs/wp10-ci.md#the-related-checks)). Read each shard's
-summary as you would a local one — no `DEGRADED:` banner, no skip outside the
-environmental ones below — because green rows with skips in them have proved no
+`test (…, shard N/9)` rows CI created: as many as the sections and cases a
+changed file selects need, with the link programs whose output or link inputs
+moved (one with no output key: if the pull request changes `src/`, `std/` or
+`runtime/`, or a changed path selects it), so nine, fewer or none. The
+step summaries of `scope` and `moved` say why
+([the related checks](docs/wp10-ci.md#the-related-checks),
+[the programs that moved](docs/wp10-ci.md#only-the-link-programs-that-moved)).
+The shards start after the `quick` job, which runs the cheap sections, so a red
+`quick` leaves the shards skipped, not proved. Read the summary
+of `quick` and of each shard as you would a local one — no `DEGRADED:` banner, no
+skip outside the environmental ones below — because green rows with skips in them have proved no
 more than one degraded local run. A shard's summary also
-ends `…, K delegated.`: the checks dealt to the other shards, and the
+ends `…, K delegated.`: the checks dealt to the other shards or to `quick`, and the
 bootstrap's fixed point, which the job hands to the `bootstrap (x86_64-linux)`
 row while the same run has one, rather than proving it twice. A delegation is not a skip;
 it is named with the job that proves it, and the shard is only as green as
 that job. A local `npm test` delegates nothing (`.claude/testing.md`).
 On a pull request a shard can also print `Replayed: N tests/link program(s)`
-after its summary: programs whose compiler, harness, runtime, toolchain,
-directory and sources all match a run in which every one of their checks
-passed, which print that run's checks under a `REPLAY link/<name>` line
-instead of being built again (`--link-results`, `tests/link-results.js`). The
+after its summary: programs whose compiled output, link inputs, harness
+and toolchain all match an earlier run of the same pull request in which every
+one of their checks passed, even under a changed compiler. They print that run's
+checks under a `REPLAY link/<name>` line instead of being built again
+(`--link-results`, `tests/link-results.js`). The
 Release PR's dispatched run never replays, so it is the run that answers for
 every program built from scratch ([`docs/wp10-ci.md`](docs/wp10-ci.md#link-program-results-across-runs)).
 A green pull request has also not run the deferred lanes (`simd-arm64`,
@@ -279,7 +290,8 @@ console log stops before its summary, as shard 8's has in green runs (#1836).
 **A pull request that goes up is finished work: fully tested, and clear of
 conflicts.** Opening one before that is not "early feedback" here, because
 nobody is waiting to give it — it is a red pull request somebody else has to
-read.
+read. It goes up [as a draft](#open-it-as-a-draft-then-make-it-ready), which is
+about what CI runs and not about how finished it is.
 
 *Fully tested* means the [definition of done](./CLAUDE.md#definition-of-done) was **run**, not
 assumed:
@@ -287,7 +299,8 @@ assumed:
 - `npm run check` green, and `node tests/run.js <filter>` green for every
   section or program the change touches (a `src/` change adds the `wasi` and
   `selfhost` sections and regenerated goldens; [`CLAUDE.md`](./CLAUDE.md)).
-- `ci-gate` green on the current head, and no CI `test` row **degraded**. Read each shard's skip count, per *Trusting a
+- `ci-gate` green on the current head, from the run that making the pull request
+  ready started or a later one, and no CI `test` row **degraded**. Read each shard's skip count, per *Trusting a
   test run* above: a `DEGRADED:`
   banner, or a skip that is not one of the three environmental ones (no WASI
   sysroot on a local machine, though never in CI, whose `test` job installs
@@ -309,11 +322,41 @@ assumed:
 
 *Clear of conflicts* means the branch merges into `main` as it stands. Resolve
 a conflict **before** pushing, rather than leaving it for a reviewer to
-discover. With no conflict, `main` goes in only just before merging a pull
-request that changes `src/`, `std/`, `tests/cases/` or a golden, and only when a
-`src/` or `std/` change has landed on `main` since its CI run was created; any
-other pull request merges on green as it stands
+discover. With no conflict, `main` goes in only just before merging, and only in
+two cases: the pull request changes `src/`, `std/`, `tests/cases/` or a golden,
+and a `src/` or `std/` change has landed on `main` since its CI run was created;
+or it changes `std/` or what a test section compiles, and a
+`tests/section-reads.json` change has. Any other pull request merges on green as
+it stands
 ([`CLAUDE.md`](./CLAUDE.md#definition-of-done)).
+
+### Open it as a draft, then make it ready
+
+A run of what a pull request needs costs machine hours, and a review usually
+moves the head a few times. So CI runs only the cheap jobs on a draft: `scope`,
+`lint` and `quick` ([why](./docs/wp10-ci.md#a-draft-runs-the-cheap-jobs)).
+
+1. **Open the pull request as a draft** (`-F draft=true` with
+   `gh api repos/amritk/nish/pulls`), finished as above.
+2. **Get `lint` and `quick` green, and have the review converge**, while it is a
+   draft. `ci-gate` is red on every draft without `ci:full`. That is not a
+   failure to fix: its annotation says "This is a draft", and names the jobs
+   that did fail, if any.
+3. **Make it ready.** From a cloud session,
+   `gh api -X POST repos/amritk/nish/pulls/<n>/ccr/ready_for_review`; elsewhere
+   `gh pr ready <n>`, or "Ready for review" on its page. Plain REST has no call
+   for it. That starts the full run on the head it has.
+4. **Merge on that run's green `ci-gate`**, under the conditions below. Every
+   push to a ready pull request runs all it needs again, so when review reopens
+   and several pushes will follow, make it a draft again
+   (`.../ccr/convert_to_draft`, `gh pr ready --undo <n>`).
+
+**When making it ready is refused**, ask a person to press "Ready for review":
+GitHub merges no draft, and that press starts the full run. To have the full
+answer before then, add the `ci:full` label. Adding it starts no `ci.yml` run by
+itself: the next push runs everything on the draft, and so does **Re-run all
+jobs**, which a person can press and a cloud session may not (HTTP 403). The
+gate of such a run is green when all of it is.
 
 ### Merging it yourself
 
@@ -323,8 +366,9 @@ caution when nobody is coming; it is just a finished change sitting unmerged.
 All five conditions, every one of them checked against the pull request as it
 is now:
 
-1. **Every required check is green on the *current head*.** A run from three
-   pushes ago proves nothing about this commit.
+1. **Every required check is green on the *current head*, and the pull request
+   is not a draft.** A run from three pushes ago proves nothing about this
+   commit.
 2. **No conflict with `main`** (`mergeable_state` is clean).
 3. **The related checks were actually run** on this change, undegraded:
    `ci-gate` green on the current head and each `test` row's summary read per
@@ -360,6 +404,11 @@ commit that lands, and that subject is what the changelog generator reads.
 and, on every event, drive it toward the state above rather than reporting that
 it is not there yet:
 
+- **A test over its time budget** → make it cheaper, or raise its number in the
+  same pull request; that needs no approval (`.claude/testing.md`, "The time
+  budget").
+- **A red `ci-gate` on a draft whose `lint` and `quick` are green** → nothing to
+  fix: finish the review, then make it ready.
 - **Red CI** → root-cause it and push the fix. "Flake" is not a root cause; a
   failing test is a failing test. Never skip, disable or quarantine one to get
   green, and never push an empty commit to kick CI.
@@ -368,11 +417,11 @@ it is not there yet:
   on the self-goldens:** `tests/self/goldens/checked/` holds one dump per
   module, so a `src/` commit on `main` conflicts with an open pull request that
   changes the same module, and `main` can move faster than one CI run. Merge `main` in (never rebase) and regenerate with
-  `npm run sync-main`, which merges, runs both golden `--update`s and
-  stages them without committing, then read the staged diff, re-check that a
-  new diagnostic still has the next free code in `src/diagnostics/codes.ts`, run
-  `npm run check` and `node tests/run.js self` plus your change's own prefix,
-  and push; CI is the full gate. A pure merge of `main` carries nothing else.
+  `npm run sync-main`, which merges, regenerates every generated file the merge
+  moved and stages them without committing, then read the staged diff, re-check
+  with `node scripts/gen-diagnostic-codes.mjs --check` that no code of yours is
+  now in the registry twice (it does not see one a plan has since reserved), run
+  `npm run check` and `node tests/run.js self` plus your change's own prefix, and push; CI is the full gate. A pure merge of `main` carries nothing else.
 - **A review** → implement the small, local asks and push; reply with a proposal
   for the large ones. Resolve the threads you addressed.
 
@@ -427,8 +476,9 @@ what is blocking and what you need — and keep watching.
   ([`architecture.md`](./.claude/architecture.md#a-std-resource)).
 - **A construct is implemented once, in `src/`.** There is no second
   implementation to compare it with, so its golden `.ll`, its native
-  round trip and `tests/nish-cmp.js` — the last release against this tree —
-  are what prove the lowering. **The rolling freeze** still holds: `src/` may
+  round trip and `tests/nish-cmp.js` — the commit a pull request starts from
+  against this tree, and on the Release PR the last release — are what prove
+  the lowering. **The rolling freeze** still holds: `src/` may
   not use the construct in its own source until the seed compiles it, which is
   the next release, and CI's `test` job, which builds `src/` with the seed,
   fails the pull request that tries.

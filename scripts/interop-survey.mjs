@@ -29,7 +29,8 @@
 //   a call is at C's cost when the caller references no symbol but the C
 //   function, the survey's own C sources and sinks and LLVM intrinsics. A
 //   caller the compiler refuses, or one that reaches a runtime helper (a
-//   string copy, an arena scope), is listed with what it cost. A call that
+//   string copy, the object a by-value result is copied to, an arena scope),
+//   is listed with what it cost. A call that
 //   hands C a function always costs more: the caller counts itself in and out
 //   (`$.cb.depth`, `$.cb.live`), which is how a later call is caught.
 // - not bound: the module's closing list, grouped by reason. A backticked
@@ -191,6 +192,10 @@ const untypedPositions = (fn) =>
 
 const NUMBER = new Set(["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64"])
 const COUNTED = /^CountedBy<(.+), "(\w+)">$/
+// A struct C takes itself: the caller passes an object of the class.
+const BY_VALUE = /^ByValue<(\w+)>$/
+// The literal text a header marks as a `printf` or `scanf` format.
+const FORMAT = /^CFormat<"\w+">/
 const BUFFER = /^(?:readonly )?(?:u8|u16|u32|i32|f32)\[\]$/
 // A callback parameter that takes no `null`: `(arg0: CPtr | null) => i32`. One
 // that does is parenthesised, so its type starts with two.
@@ -210,8 +215,8 @@ const bufferType = (type) => {
 }
 
 // The caller writes each parameter's argument from its type: a number,
-// boolean, buffer or `declare class` with fields is the caller's own
-// parameter, a string a literal C may read, a nullable pointer `null`, and a
+// boolean, buffer or `declare class` with fields (lent or by value) is the
+// caller's own parameter, a string a literal C may read, a nullable pointer `null`, and a
 // `CPtr` or opaque class a value from a C source the caller narrows, since
 // neither may be a parameter of a function Nish defines. A buffer's count is
 // `toU64(b.length)` of the buffer itself, the one count the compiler proves. A
@@ -254,7 +259,11 @@ const makeCaller = (fn, opaque, classes, sources, sinks, callbacks) => {
   const fallback = resultKind === "return" ? (RETURN_FALLBACK[fn.result] ?? "return 0") : "return"
   const local = (prefix) => `${prefix}${prelude.length + ownParams.length + argsOut.length}`
   for (const p of fn.params) {
-    const type = p.type
+    const type = p.type.replace(BY_VALUE, "$1").replace(FORMAT, "string")
+    if (type === "CVarArg[]") {
+      // A variadic function is called with its named arguments alone.
+      continue
+    }
     if (counts.has(p.name)) {
       const conv =
         { u64: "toU64", u32: "toU32", u16: "toU16", u8: "toU8", i32: "toI32", i64: "toI64" }[type] ?? "toU64"
@@ -295,7 +304,7 @@ const makeCaller = (fn, opaque, classes, sources, sinks, callbacks) => {
   } else if (resultKind === "return") {
     body.push(`return ${call}`)
   } else {
-    const sinkType = nonNull(fn.result)
+    const sinkType = nonNull(fn.result).replace(BY_VALUE, "$1")
     if (!sinks.has(sinkType)) {
       sinks.set(sinkType, `interop_sink_${sinks.size}`)
     }

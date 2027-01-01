@@ -338,6 +338,12 @@ export class CheckContext {
    */
   embeddedRead: i32
   /**
+   * WP99 S7: the id of the last parameter of the `declare function` the form
+   * sweep is in, when it is a rest, or -1. `collectParams` judges that one's
+   * spelling, so the sweep, which has no types yet, does not refuse it.
+   */
+  variadicParam: i32
+  /**
    * WP29: parallel to `arrowOuterScopes`, each arrow being checked, its own
    * parameter scope, and what it may read of its function's names, one of the
    * `CAPTURE_*` modes (`src/features/parallel/parallel.ts`): every arrow argument but one given
@@ -490,6 +496,7 @@ export class CheckContext {
     this.awaitedCall = -1
     this.forOfWalk = null
     this.embeddedRead = -1
+    this.variadicParam = -1
     this.errored = false
     this.typeBindings = new StringMap()
     this.functionBindings = new FunctionBindings()
@@ -735,17 +742,18 @@ export class CheckContext {
   }
 
   /**
-   * Report a deprecation warning against a node's own span: a call that still
-   * compiles, exactly as it did, and that the language is going to take away.
+   * Report a deprecation warning against a node's own span, with the edits
+   * that take it away: a form that still compiles, exactly as it did, and that
+   * the language is going to remove or keeps for ported code only.
    * Once per node, through `reportedOnce` as `errorOnce` does it: a template's
    * body is checked once per instantiation, and the call is still one call in
    * the source. The key is prefixed so it never answers for an error's.
    */
-  deprecation(node: Node, message: string): void {
+  deprecation(node: Node, message: string, edits: Edit[]): void {
     const key = `deprecation ${node.id}`
     if (!this.reportedOnce.has(key)) {
       this.reportedOnce.add(key)
-      this.sink.reportDeprecation(this.source, node.start, node.end, message)
+      this.sink.reportDeprecationFix(this.source, node.start, node.end, message, edits)
     }
   }
 

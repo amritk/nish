@@ -91,8 +91,7 @@ with the reason in `whyRefused()`, and sends nothing (#2399;
 Rows HANDLER-1 to HANDLER-6 are the shapes an attacker's traffic can take,
 each checked and found to hold; they are recorded so that the audit can see
 what was tried. HANDLER-7 and HANDLER-8 are accepted. HANDLER-9 to
-HANDLER-12 and HANDLER-20 to HANDLER-23 were fixed before merge and are counted
-as fixed in the index; none is open. HANDLER-16, HANDLER-19 and HANDLER-24 hold; HANDLER-17 is accepted.
+HANDLER-12 and HANDLER-20 to HANDLER-23 were fixed before merge; none is open. HANDLER-16, HANDLER-19 and HANDLER-24 hold; HANDLER-17 is accepted.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
@@ -123,13 +122,15 @@ as fixed in the index; none is open. HANDLER-16, HANDLER-19 and HANDLER-24 hold;
 
 **The constructor's limit check is proven where `openHttpHandler` makes the
 handler** (#2296). `new HttpHandler` hands its `limits` to
-`handlerCheckLimits` (`std/net/handler.ts:1148:5`), a fault guard over
+`handlerCheckLimits` (`std/net/handler.ts:1156:5`), a fault guard over
 `handlerLimitsFault` ([`fault`](../reference/language/semantics-decisions/panic-sites.md)),
-so the guard's `panic` (`std/net/handler.ts:3171:5`) is proven and each
+so the guard's `panic` (`std/net/handler.ts:3187:5`) is proven and each
 construction is a `fault` site of its own. `openHttpHandler` runs
-`handlerLimitsFault(limits)` (`std/net/handler.ts:3144:25`) and returns its
-`Err` before `new HttpHandler` (`3152:13`); the failed-`pollCreate` return
-between them is an `if` that only leaves, so that site is proven.
+`handlerLimitsFault(limits)` (`std/net/handler.ts:3160:25`) and returns its
+`Err` before `new HttpHandler` (`3168:13`); only the return for a failed
+`pollCreate` stands between them, an `if` that only leaves, so that site is
+proven. The check of the `limits.http` caps comes first: a call given
+`limits.http` in between would undo the proof.
 `tests/link/fault_contract_proven` and `fault_contract_early_exit` are the
 same shapes on a two-module program, each pinned by its `expected.panics`,
 and each `fault_contract_*` negative stays unproven under `--deny-panics`;

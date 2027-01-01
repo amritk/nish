@@ -1,0 +1,18 @@
+bytes 0 195003 364002
+same [97, 0, 98] true
+joined née [      ab]
+maybe None Some("") Some("x")
+total 0 4294967295
+twice [3.0, -4.0, 0.0]
+twice [3.0, -8.0, 0.0]
+count [] [0, 1, 2, 3]
+length -1 0 3
+flip Light Dark 5
+negate false true
+point 3 4 25
+half Ok(4) Err("7 is odd")
+word Ok("one") Err(3)
+positive Ok(()) Err("not positive")
+evens Ok([0, 2, 4]) Err(Light)
+kept text [0, 1, 2]
+3 is odd

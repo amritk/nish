@@ -914,7 +914,7 @@ export const termSections = async () => {
       // under Node's WASI would answer false.
       fs.writeFileSync(
         path.join(wasiDir, "term_wait0.ts"),
-        "export const main = (): number => {\n  console.log(waitStdin(0));\n  return 0;\n};\n"
+        "export const main = (): i32 => {\n  console.log(waitStdin(0));\n  return 0;\n};\n"
       )
       for (const [name, feed, want] of [
         ["term_calls", "printf abcd", "4\ntrue\nfalse\nfalse\n2 -25 0\n-25\n0\n"],
@@ -976,7 +976,7 @@ export const spawnFdsSections = () => {
     const fdsDir = path.join(buildDir, "spawn-fds-prelude")
     fs.mkdirSync(fdsDir, { recursive: true })
     const entry = path.join(fdsDir, "spawn-with-fds.ts")
-    fs.writeFileSync(entry, 'export const main = (): number => spawnWithFds(["true"], [0]);\n')
+    fs.writeFileSync(entry, 'export const main = (): i32 => spawnWithFds(["true"], [0]);\n')
     const loud = runUnderPrelude(entry, [])
     check(
       "spawn_fds: under the prelude spawnWithFds fails loudly rather than answering",
@@ -1757,10 +1757,9 @@ export const cliChecksSections = () => {
         addDts
       )
       check(
-        "strings.d.ts comments out every string function",
-        stringsDts.includes(
-          "  // pick(flag: boolean, a: string, b: string): string  -- not exported to JS"
-        ) && !/^\s*pick\(/m.test(stringsDts),
+        "strings.d.ts declares every string function",
+        stringsDts.includes("  pick(flag: boolean, a: string, b: string): string;") &&
+          !stringsDts.includes("not exported to JS"),
         stringsDts
       )
       for (const stem of ["add", "strings"]) {
@@ -1832,14 +1831,14 @@ export const cliChecksSections = () => {
         : ""
       check(
         "add.napi.c registers `add` with type checks and a NAPI_MODULE_INIT",
-        shim.includes('{"add", nish_napi_add},') &&
+        shim.includes('{"add", nish_shim_sync_add},') &&
           shim.includes("type != napi_number") &&
           shim.includes("NAPI_MODULE_INIT()"),
         shim
       )
       check(
         "strings.napi.c bridges string functions (arena strings in, napi_create_string_utf8 out, released per call) and exposes nish_reset_arena",
-        stringsShim.includes('{"pick", nish_napi_pick},') &&
+        stringsShim.includes('{"pick", nish_shim_sync_pick},') &&
           stringsShim.includes("nish_napi_string_arg(env, argv[1])") &&
           stringsShim.includes("napi_create_string_utf8(env, result->data, result->len, &out)") &&
           stringsShim.includes("uint64_t mark = nish_arena_mark();") &&
@@ -2124,9 +2123,9 @@ export const cliChecksSections = () => {
       const genFnShim = genFnText("napi.c")
       check(
         "interop_generic_fn.napi.c exports and wraps each instantiation under its C name",
-        genFnJsNames.every((name) => genFnShim.includes(`{"${name}", nish_napi_${name}},`)) &&
-          genFnShim.includes('{"nish_gen_identity_str", nish_napi_nish_gen_identity_str},') &&
-          !/nish_napi_[A-Za-z0-9_]*[$.]/.test(genFnShim),
+        genFnJsNames.every((name) => genFnShim.includes(`{"${name}", nish_shim_sync_${name}},`)) &&
+          genFnShim.includes('{"nish_gen_identity_str", nish_shim_sync_nish_gen_identity_str},') &&
+          !/nish_shim_[A-Za-z0-9_]*[$.]/.test(genFnShim),
         genFnShim
       )
       if (genFn.status === 0 && !hasNodeHeaders) {
@@ -2274,8 +2273,8 @@ export const cliChecksSections = () => {
           "Holder.pick<i32>(this: Holder, a: number, b: number): number  -- not exported to JS"
         ) &&
           ![...genMethodDts.matchAll(/^ {2}([^\s/*(]+)\(/gm)].some((m) => /[$.]/.test(m[1])) &&
-          !/nish_napi_[A-Za-z0-9_]*[$.]/.test(genMethodShim) &&
-          !genMethodShim.includes("nish_napi_nish_gen_Holder"),
+          !/nish_shim_[A-Za-z0-9_]*[$.]/.test(genMethodShim) &&
+          !genMethodShim.includes("nish_shim_sync_nish_gen_Holder"),
         genMethodDts + genMethodShim
       )
       if (genMethodDts.length > 0) {
@@ -2419,9 +2418,9 @@ export const cliChecksSections = () => {
       // The shim runs the Nish function on whatever thread N-API handed it, which for a
       // `require()`d addon is Node's main thread, so a 200 ms call blocked Node's event
       // loop for 200 ms (wp24-async.md 5.1). `--emit-napi-async` adds a promise-returning
-      // `<name>Async` beside every export whose arguments and result are plain scalars and
-      // runs it on libuv's thread pool. The compiled function does not change, so what is
-      // under test is the generated C: that the flag is additive and inert when absent,
+      // `<name>Async` beside every bridged export and runs it on libuv's thread pool. The
+      // compiled function does not change, so what is under test is the generated C: that
+      // the flag is additive and inert when absent,
       // that a build without the thread-local arena is refused rather than raced, and that
       // the two call shapes agree on every answer.
       const asyncSrc = "tests/self/interop-async.ts"
@@ -2468,16 +2467,16 @@ export const cliChecksSections = () => {
         : ""
       check(
         "interop-async.napi.c registers spinAsync/digestAsync beside the synchronous exports and queues them on libuv",
-        shimAsync.includes('{"spin", nish_napi_spin},') &&
-          shimAsync.includes('{"spinAsync", nish_napi_async_spin},') &&
-          shimAsync.includes('{"digestAsync", nish_napi_async_digest},') &&
+        shimAsync.includes('{"spin", nish_shim_sync_spin},') &&
+          shimAsync.includes('{"spinAsync", nish_shim_async_spin},') &&
+          shimAsync.includes('{"digestAsync", nish_shim_async_digest},') &&
           // A `void` result is the shape whose work item has no `result` field and
           // whose completion callback boxes `undefined` without reading one.
-          shimAsync.includes('{"touchAsync", nish_napi_async_touch},') &&
+          shimAsync.includes('{"touchAsync", nish_shim_async_touch},') &&
           shimAsync.includes("napi_get_undefined(env, &out) != napi_ok)") &&
           shimAsync.includes("napi_create_promise(env, &nish_deferred, &nish_promise)") &&
           shimAsync.includes(
-            "napi_create_async_work(env, NULL, nish_name, nish_napi_exec_spin, nish_napi_done_spin,"
+            "napi_create_async_work(env, NULL, nish_name, nish_shim_exec_spin, nish_shim_done_spin,"
           ) &&
           shimAsync.includes("napi_queue_async_work(env, nish_w->work)") &&
           shimAsync.includes("napi_resolve_deferred(env, nish_w->deferred, out)"),
@@ -2485,7 +2484,7 @@ export const cliChecksSections = () => {
       )
       check(
         "the exec callback brackets the call with the worker's own arena mark/release and never touches env",
-        shimAsync.includes("static void nish_napi_exec_spin(napi_env env, void *data) {") &&
+        shimAsync.includes("static void nish_shim_exec_spin(napi_env env, void *nish_data) {") &&
           shimAsync.includes("(void)env; /* N-API forbids reaching the JS engine here") &&
           shimAsync.includes("uint64_t nish_mark = nish_arena_mark();") &&
           shimAsync.includes("nish_arena_release(nish_mark);"),
@@ -2502,16 +2501,27 @@ export const cliChecksSections = () => {
         shimAsync
       )
       check(
-        "the string and borrowed-array exports stay synchronous and the shim names the reason",
-        shimAsync.includes(
-          "-- no `labelAsync`: it returns string, which lives in the worker thread's arena"
-        ) &&
-          shimAsync.includes(
-            "-- no `totalAsync`: parameter 1 (xs) is number[], which the call would borrow across threads"
-          ) &&
-          !shimAsync.includes('{"labelAsync"') &&
-          !shimAsync.includes('{"totalAsync"'),
+        "a string result and an array argument have an asynchronous twin, and a copy to cross with",
+        shimAsync.includes('{"labelAsync", nish_shim_async_label},') &&
+          shimAsync.includes('{"totalAsync", nish_shim_async_total},') &&
+          shimAsync.includes("nish_napi_array_copy(&") &&
+          shimAsync.includes("nish_napi_string_copy(") &&
+          !shimAsync.includes("-- no `"),
         shimAsync
+      )
+      // The copy costs a scalar call nothing: `spinAsync` is the text it was before an
+      // array or a string could cross, apart from the names of its functions, struct and locals.
+      const spinAsyncStart = shimAsync.indexOf(
+        "/* tests/self/interop-async.ts: spin(rounds: number): number -- asynchronously"
+      )
+      const spinAsyncText = shimAsync.slice(
+        spinAsyncStart,
+        shimAsync.indexOf("/* tests/self/interop-async.ts: digest(", spinAsyncStart)
+      )
+      check(
+        "a scalar export's asynchronous twin is the same text, apart from the names, as before strings and arrays crossed",
+        spinAsyncText === fs.readFileSync(path.join(linkDir, "napi_async_bytes/spin.napi.c"), "utf8"),
+        spinAsyncText
       )
       check(
         "an asynchronous shim refuses to compile without the thread-local arena, rather than racing it",
@@ -3058,8 +3068,8 @@ export const main = (): i32 => {
           "static napi_status nish_napi_result(napi_env env, bool ok, napi_value payload, napi_value *out)"
         ) &&
           resShim.includes('napi_set_named_property(env, obj, ok ? "value" : "error", payload)') &&
-          resShim.includes('{"half", nish_napi_half},') &&
-          resShim.includes('{"describe", nish_napi_describe},') &&
+          resShim.includes('{"half", nish_shim_sync_half},') &&
+          resShim.includes('{"describe", nish_shim_sync_describe},') &&
           resShim.includes('napi_get_named_property(env, argv[0], r_flag ? "value" : "error", &r_arm)') &&
           resShim.includes(
             "openFile(path: string): Result<number, IoError> -- not bridged: it returns Result<number, IoError>"
@@ -3184,7 +3194,7 @@ export const main = (): i32 => {
           widthsShim.includes("uint16_t x = (uint16_t)x_raw;") &&
           // u32 needs no temporary: the getter already writes its type.
           widthsShim.includes("uint32_t x;\n  if (napi_typeof(env, argv[0], &type)") &&
-          widthsShim.includes("napi_get_value_bigint_uint64(env, argv[0], &x, &lossless)") &&
+          widthsShim.includes("napi_get_value_bigint_uint64(env, argv[0], &x, &nish_lossless)") &&
           widthsShim.includes("float x = nish_napi_f32(x_raw);") &&
           widthsShim.includes("static float nish_napi_f32(double value) {") &&
           // The boxers: unsigned goes back through napi_create_uint32, f32 as a double.
@@ -3338,11 +3348,11 @@ export const main = (): i32 => {
       // The regression guard, and the general one: a `.d.ts` may not promise a function
       // its loader omits. Before the fix `interop-unsigned.mjs` had none of these ten.
       // The expected count is spelled out so a generator that started declaring nothing
-      // could not pass this by having nothing to miss (strings.d.ts really declares none:
-      // every one of its functions is commented out).
+      // could not pass this by having nothing to miss. It takes in `nish_reset_arena` and
+      // `nish_free_arena` where the module links the arena, as the three of `strings` do.
       for (const [stem, declares] of [
         ["add", 1],
-        ["strings", 0],
+        ["strings", 5],
         ["arrays", 9],
         ["res_wasm", 3],
         ["interop-unsigned", 10],
@@ -3362,10 +3372,9 @@ export const main = (): i32 => {
           `declared ${declaredExports.length}, expected ${declares}; declared but not loaded: ${missing.join(", ")}`
         )
       }
-      // Both halves of the skip message. No corpus program has a function whose
-      // arguments all cross and whose *result* does not, so that one is written here.
-      // A `string` result crosses since WP50 stage 4, so `spell` is declared and
-      // `names`, whose `string[]` result still needs the full runtime, is skipped.
+      // Both halves of the skip message: `names`, whose `string[]` result needs the full
+      // runtime, and `among`, whose second argument does. A `string` crosses either way
+      // (WP50 stage 4, WP97 S10), so `spell` is declared.
       const skipSrc = path.join(interopDir, "skip_reasons.ts")
       fs.writeFileSync(
         skipSrc,
@@ -3394,6 +3403,7 @@ export const main = (): i32 => {
           "  }",
           "  return n;",
           "};",
+          "export const among = (name: string, names: string[]): boolean => names.indexOf(name) >= 0;",
           "export const widest = (names: string[]): i32 => {",
           "  return names.length;",
           "};",
@@ -3405,14 +3415,14 @@ export const main = (): i32 => {
       const skipMjs = skippedDts.status === 0 ? fs.readFileSync(sidecar("skip_reasons", "mjs"), "utf8") : ""
       check(
         "a skipped function names the argument or the result, and the type, that stopped it",
-        stringsDts.includes(
-          "  // pick(flag: boolean, a: string, b: string): string  -- not exported to JS: argument 2 (a) is `string`,"
+        skipDts.includes(
+          "  // among(name: string, names: string[]): boolean  -- not exported to JS: argument 2 (names) is `string[]`,"
         ) &&
           skipDts.includes(
             "  // names(n: number): string[]  -- not exported to JS: the result is `string[]`,"
           ) &&
           skipDts.includes("  spell(n: number): string;"),
-        stringsDts + skipDts
+        skipDts
       )
       check(
         "an element type with no typed array is still declined, and named (boolean[], string[])",
@@ -4185,6 +4195,165 @@ export const main = (): i32 => {
         )
       } else if (emitted.status === 0) {
         skip("wasm-ld not found: interop_rng wasm loader check skipped")
+      }
+    }
+
+    // ---- WP97 S3: strings and arrays across `<name>Async` ---------------------------------
+    // The arena belongs to one thread and a typed array to the JS engine, so an asynchronous
+    // call carries a `malloc`ed copy of each. `probe.c` is the shim with `malloc` counted and
+    // failable, and `drive.mjs` prints what each claim came to: the answers beside the
+    // synchronous twin's, every allocation of a call failing in turn, and nothing left
+    // allocated after a call that settled, was refused, or whose environment was torn down.
+    // It runs under `napi` as well as `interop`, the two names a change to the shim is tried with.
+    if (!only || "napi_async_bytes".includes(only) || "interop".includes(only)) {
+      const bytesDir = path.join(buildDir, "napi_async_bytes")
+      const bytesFile = (name) => path.join(bytesDir, name)
+      const bytesCase = path.join(linkDir, "napi_async_bytes")
+      fs.mkdirSync(bytesDir, { recursive: true })
+      const emitted = spawnNish(
+        [
+          "tests/link/napi_async_bytes/bytes.ts",
+          "-o",
+          bytesFile("bytes.ll"),
+          "--threads",
+          "--emit-napi-async",
+          bytesFile("shim.c"),
+        ],
+        { cwd: root, encoding: "utf8" }
+      )
+      check(
+        "napi_async_bytes: every export has an asynchronous twin",
+        emitted.status === 0 && !fs.readFileSync(bytesFile("shim.c"), "utf8").includes("-- no `"),
+        emitted.stderr
+      )
+      const nodeInclude =
+        process.env.NODE_INCLUDE || path.join(path.dirname(process.execPath), "..", "include", "node")
+      if (!fs.existsSync(path.join(nodeInclude, "node_api.h"))) {
+        skip(
+          `Node headers not found (${path.join(nodeInclude, "node_api.h")}): napi_async_bytes addon build skipped`
+        )
+      } else if (!has("clang")) {
+        skip("clang not found: napi_async_bytes addon build skipped")
+      } else if (emitted.status === 0) {
+        const syntaxOf = (file) =>
+          spawnSync(
+            "clang",
+            [
+              ...["-std=c11", "-Wall", "-Wextra", "-Werror", "-DNISH_THREADS=1", "-fsyntax-only"],
+              ...[`-I${path.join(root, "runtime")}`, `-I${nodeInclude}`, file],
+            ],
+            { timeout: 60_000 }
+          )
+        const strict = syntaxOf(bytesFile("shim.c"))
+        check(
+          "napi_async_bytes: the shim compiles under -std=c11 -Wall -Wextra -Werror",
+          strict.status === 0,
+          String(strict.stderr)
+        )
+        // A local of a wrapper hides the function it calls when the two share a name, and a
+        // `static` helper takes the name of a wrapper: each is a shim clang refuses. The names
+        // come from the generator and the header, so a helper added there is tried here.
+        const generator = fs.readFileSync(path.join(root, "src/interop/napi.ts"), "utf8")
+        const perExport = [...generator.matchAll(/nish_(?:napi|shim)_\w*\$\{/g)].map((m) => m[0])
+        const header = fs.readFileSync(path.join(root, "runtime/nish.h"), "utf8")
+        const helpers = new Set(
+          [...`${generator}${header}`.matchAll(/nish_(?:napi|shim)_(\w*[a-z0-9])\b/g)].map((m) => m[1])
+        )
+        // Nish has no way to declare a function called `undefined`.
+        helpers.delete("undefined")
+        const words = (
+          "work deferred payload malloc calloc free memcpy data status lossless env info argc argv type " +
+          "out result mark napi_ok napi_number napi_typeof napi_value nish_w nish_r nish_data nish_mark " +
+          "nish_name nish_flag nish_promise nish_deferred nish_lossless nish_alloc_struct nish_str_new NULL " +
+          "s_raw s_len xs_hdr xs_raw xs_took r_ok r_arm r_flag r_value_raw r_error_raw"
+        ).split(" ")
+        const collisions = [
+          // Every helper the shim can write is written, so each has something to collide with.
+          "export const everyKind = (s: string, xs: u8[], f: f32, r: Result<f32, i32>, d: integer<1, 7>): " +
+            "Result<string, u8[]> => (r.ok && f > r.value && d > 1 ? Ok(s) : Err(xs))",
+          "export const bytesBack = (xs: u8[]): u8[] => xs",
+          "export const stringBack = (s: string): string => s",
+          ...[...helpers, "data", "lossless", "a_hdr"].map(
+            (name) => `export const ${name} = (n: i32): i32 => n`
+          ),
+          ...words.map(
+            (name, i) =>
+              `export const taken${i} = (${name}: i32, s: string, xs: u8[], n: i64, r: Result<f32, i32>): ` +
+              `Result<i64, string> => (r.ok && ${name} > xs.length ? Ok(n) : Err(s))`
+          ),
+          // The name of the function itself, and the temporary that would hide it, also when
+          // that temporary is of the name the parameter moved to.
+          "export const own = (own: i32, s: string): i32 => own ^ s.length",
+          "export const b_hdr = (b: i32[]): i32 => b.length",
+          "export const b__hdr = (b: i32[]): i32 => b.length",
+          "export const b___hdr = (b: i32[], b_: i32[]): i32 => b.length ^ b_.length",
+          "export const b_____hdr = (b: i32[], b_: i32[], b___: i32[]): i32 => b.length ^ b_.length ^ b___.length",
+          "export const b__raw = (b: u8): i32 => 1",
+          "export const b__took = (b: u8[], s: string): i32 => b.length ^ s.length",
+          "export const b__value_raw = (b: Result<f32, i32>): i32 => (b.ok ? 1 : 0)",
+          "export const free__hdr = (free: u8[]): i32 => free.length",
+          "export const mark__hdr = (mark: u8[]): i32 => mark.length",
+          // A temporary that would be N-API's own `napi_ok`.
+          "export const viaNapi = (napi: Result<f32, i32>): i32 => (napi.ok ? 1 : 0)",
+          // An export whose `_` a moved parameter would supply, for each name the shim makes of it.
+          ...["work", "drop", "exec", "done"].flatMap((kind) => [
+            `export const ${kind}s_ = (nish_shim_${kind}_${kind}s: Result<f32, i32>, s: string): i32 => ` +
+              `(nish_shim_${kind}_${kind}s.ok ? 1 : s.length)`,
+            `export const ${kind}s__ok = (nish_shim_${kind}_${kind}s: Result<f32, i32>, s: string): i32 => ` +
+              `(nish_shim_${kind}_${kind}s.ok ? 1 : s.length)`,
+          ]),
+        ]
+        fs.writeFileSync(bytesFile("collide.ts"), `${collisions.join("\n")}\n`)
+        const clashing = ["--emit-napi", "--emit-napi-async"].map((flag) => {
+          const shim = bytesFile(`collide${flag}.c`)
+          const compiled = spawnNish(
+            [bytesFile("collide.ts"), "-o", bytesFile("collide.ll"), "--threads", flag, shim],
+            { cwd: root, encoding: "utf8" }
+          )
+          return compiled.status === 0 ? syntaxOf(shim) : compiled
+        })
+        check(
+          "no export or parameter name collides with the shim's own",
+          helpers.size > 15 &&
+            perExport.length > 0 &&
+            perExport.every((name) => /^nish_shim_[a-z]+_\$\{$/.test(name)) &&
+            clashing.every((r) => r.status === 0),
+          `${perExport.join(" ")}\n${clashing.map((r) => String(r.stderr)).join("\n")}`
+        )
+        fs.copyFileSync(path.join(bytesCase, "probe.c"), bytesFile("probe.c"))
+        const built = spawnSync(
+          "bash",
+          [
+            "scripts/build.sh",
+            bytesFile("bytes.ll"),
+            "runtime/runtime.c",
+            bytesFile("probe.c"),
+            "-o",
+            bytesFile("bytes.node"),
+            "--profile",
+            "napi",
+            "--threads",
+          ],
+          { cwd: root, timeout: 300_000 }
+        )
+        check("napi_async_bytes: the napi profile builds the addon", built.status === 0, String(built.stderr))
+        // A promise nothing settles leaves Node with nothing to wait for, and a deadlock
+        // leaves it waiting: the first is a short transcript, the second is this timeout.
+        const driven =
+          built.status === 0
+            ? spawnSync("node", [path.join(bytesCase, "drive.mjs"), bytesFile("bytes.node")], {
+                cwd: root,
+                encoding: "utf8",
+                timeout: 120_000,
+              })
+            : null
+        check(
+          "napi_async_bytes: strings and arrays cross <name>Async by a copy, a failed copy rejects, and every copy is freed",
+          driven !== null &&
+            driven.status === 0 &&
+            driven.stdout === fs.readFileSync(path.join(bytesCase, "drive.expected"), "utf8"),
+          String(built.stderr) + (driven ? driven.stdout + driven.stderr : "")
+        )
       }
     }
 
@@ -6413,7 +6582,7 @@ export const main = (): i32 => {
           "zlib-each":
             "std/compress/deflate.ts:960:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
           "request-slot":
-            "std/net/http-server.ts:322:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 216 → 216 bytes",
+            "std/net/http-server.ts:327:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 216 → 216 bytes",
         }
         for (const [base, want] of Object.entries(holderWant)) {
           const file = `tests/layout/compact-bench/${base}.ts`
@@ -8108,15 +8277,9 @@ export const main = (): i32 => {
         // An edit is a new program: the IR changes, so the key does, and the old
         // entry is left where it is rather than overwritten under a running copy.
         const script = path.join(runDir, "script.ts")
-        fs.writeFileSync(
-          script,
-          'export const main = (): number => {\n  console.log("one");\n  return 0;\n};\n'
-        )
+        fs.writeFileSync(script, 'export const main = (): i32 => {\n  console.log("one");\n  return 0;\n};\n')
         const before = nishRun([script])
-        fs.writeFileSync(
-          script,
-          'export const main = (): number => {\n  console.log("two");\n  return 5;\n};\n'
-        )
+        fs.writeFileSync(script, 'export const main = (): i32 => {\n  console.log("two");\n  return 5;\n};\n')
         const after = nishRun([script])
         check(
           "nish run: an edited script is rebuilt, and the run answers the new program",
@@ -8128,7 +8291,7 @@ export const main = (): i32 => {
         const stdin = path.join(runDir, "stdin.ts")
         fs.writeFileSync(
           stdin,
-          'export const main = (): number => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
+          'export const main = (): i32 => {\n  const text = readFileSync("/dev/stdin").unwrapOr("");\n  console.log(text.length);\n  return 0;\n};\n'
         )
         const stdinFile = fs.openSync(path.join(root, "examples", "add.ts"), "r")
         const piped = spawnNish(["run", stdin], {
@@ -8146,7 +8309,7 @@ export const main = (): i32 => {
         )
 
         const panics = path.join(runDir, "panics.ts")
-        fs.writeFileSync(panics, 'export const main = (): number => {\n  panic("stopped");\n};\n')
+        fs.writeFileSync(panics, 'export const main = (): i32 => {\n  panic("stopped");\n};\n')
         const panicked = nishRun([panics])
         check(
           "nish run: a program that panics answers its own exit 1 and its own message",
@@ -9035,7 +9198,7 @@ export const runCacheSections = async () => {
         const writeMain = (n) =>
           fs.writeFileSync(
             main,
-            `import { square } from "./math"\n\nexport const main = (): number => {\n  console.log(\`square ${n}: \${square(${n})}\`)\n  return 0\n}\n`
+            `import { square } from "./math"\n\nexport const main = (): i32 => {\n  console.log(\`square ${n}: \${square(${n})}\`)\n  return 0\n}\n`
           )
         fs.writeFileSync(path.join(app, "math.ts"), "export const square = (n: number): number => n * n\n")
         const run = (flags = []) =>
@@ -9269,7 +9432,7 @@ export const runCacheSections = async () => {
           const writeLinkMain = (n) =>
             fs.writeFileSync(
               linkMain,
-              `import { scale } from "s4_pkg"\n\nexport const main = (): number => {\n  console.log(\`scale ${n}: \${scale(${n})}\`)\n  return 0\n}\n`
+              `import { scale } from "s4_pkg"\n\nexport const main = (): i32 => {\n  console.log(\`scale ${n}: \${scale(${n})}\`)\n  return 0\n}\n`
             )
           writeLinkMain(2)
           const linkWith = (out, xdg, flags = ["--profile", "debug"]) => {
@@ -9582,6 +9745,35 @@ export const runCacheSections = async () => {
           greet.out + greet.err
         )
 
+        // A module of the standard library is watched like a file of the program's own.
+        const importer = startWatch(["nish/ui/import-tokens", "--help"])
+        const importerRan = await importer.until((s) => s.err.includes("exited with status 0"))
+        await importer.interrupt()
+        await groupGone(importer.pgid)
+        check(
+          "nish run --watch: a program of the standard library runs by the name of its module",
+          importerRan && importer.out.includes("usage: import-tokens"),
+          importer.out + importer.err
+        )
+        const library = startWatch(["nish/ui/theme"])
+        const libraryRefused = await library.until((s) => s.err.includes("watch: the build failed"))
+        await library.interrupt()
+        await groupGone(library.pgid)
+        check(
+          "nish run --watch: a module of the standard library with no main is refused",
+          libraryRefused && library.err.includes("main"),
+          library.out + library.err
+        )
+        const unknown = startWatch(["nish/ui/import-token"])
+        await unknown.until(() => false, 20000)
+        await groupGone(unknown.pgid)
+        check(
+          "nish run --watch: a name the standard library does not have is a usage error",
+          unknown.status === 2 &&
+            unknown.err.includes("`nish/ui/import-token` is not a file here or a module of the standard"),
+          `${unknown.status}: ${unknown.err}`
+        )
+
         // `--json` reaches each build, so a failed one prints its diagnostics as JSON lines.
         fs.writeFileSync(path.join(watchDir, "bad.ts"), 'export const main = (): i32 => "x"\n')
         const json = startWatch(["--json", "bad.ts"])
@@ -9633,7 +9825,7 @@ export const runCacheSections = async () => {
             "  }\n" +
             "}\n" +
             "\n" +
-            "export const main = (): number => {\n" +
+            "export const main = (): i32 => {\n" +
             '  const listener: i32 = tcpListenFlags("127.0.0.1", parseInt(process.argv[1]), 128, 1)\n' +
             "  if (listener < 0) {\n" +
             "    console.error(`listen: ${listener}`)\n" +
@@ -10127,7 +10319,7 @@ export const runCacheSections = async () => {
           return keys
         }
 
-        export const main = (): number => {
+        export const main = (): i32 => {
           const t: Suite = new Suite("oidc")
           const o: OidcOptions = new OidcOptions()
           const loop: OidcOptions = new OidcOptions()
@@ -10603,7 +10795,7 @@ server.listen(0, "127.0.0.1", () =>
             const BASE: string = ${JSON.stringify(base)}
             const NOW: i64 = ${fx.NOW}
 
-            export const main = (): number => {
+            export const main = (): i32 => {
               const t: Suite = new Suite("oidc loopback")
               const o: OidcOptions = new OidcOptions()
               o.allowLoopbackHttp = true
@@ -10743,7 +10935,7 @@ server.listen(0, "127.0.0.1", () => console.log(server.address().port))
             probe,
             `import { releaseBaseAllowed, releaseCacheRead, releaseCompare, releaseIsNewer, releaseParseVersion, releaseTagFromLocation, releaseValidVersion } from "nish/release"
 
-export const main = (): number => {
+export const main = (): i32 => {
   const b = "https://github.com/o/r"
   console.log(\`\${releaseValidVersion("0.40.0")} \${releaseValidVersion("1.0.0-rc.1+b.2")} \${releaseValidVersion("1.0.0/../x")} \${releaseValidVersion("0.40.0?x")} \${releaseValidVersion("1.0.0%2f")}\`)
   console.log(\`\${releaseCompare("1.0.0-rc.1", "1.0.0")} \${releaseCompare("0.10.0", "0.9.0")} \${releaseCompare("1.0.0+a", "1.0.0+b")}\`)
@@ -10837,7 +11029,7 @@ export const main = (): number => {
   const show = (c: ReleaseCache | null): string => (c === null ? "null" : \`\${c.checkedMs}/\${c.latest}\`)
   const orNull = (s: string | null): string => (s === null ? "null" : s)
 
-  export const main = (): number => {
+  export const main = (): i32 => {
     const d = ${q(cacheDir)}
     console.log(\`\${releaseCacheWrite(\`\${d}/w/c\`, "99.0.0", 1000)} \${show(releaseCacheRead(\`\${d}/w/c\`))} \${releaseCacheWrite(\`\${d}/s/c\`, "1.0.0", 3)} \${show(releaseCacheRead(\`\${d}/s/c\`))}\`)
     const c = releaseCacheParse("checked 1000\\nlatest 99.0.0\\n")
@@ -11149,10 +11341,7 @@ export const main = (): number => {
               return { status: r.status, out: (r.stdout || "").replace(/\r/g, "") }
             }
             const hello = path.join(upDir, "hello.ts")
-            fs.writeFileSync(
-              hello,
-              'export const main = (): number => {\n  console.log("hi")\n  return 0\n}\n'
-            )
+            fs.writeFileSync(hello, 'export const main = (): i32 => {\n  console.log("hi")\n  return 0\n}\n')
             const lines = (out) => out.split("\n").filter((l) => l === notice).length
             plant(Date.now())
             const quiet = tty("--version", { NISH_NO_UPDATE_CHECK: "1" })
@@ -11824,12 +12013,15 @@ export const pageCSections = () => {
   // What a page has not, refused by the name of the call the C reaches.
   const refusal = (define) =>
     page("refused.ll", `refused-${define}`, ["--link-source", at("refused.c"), "--link-define", define])
-  const reachesNone = refusal("NONE")
-  check(
-    "page-c: a call that nothing reaches refuses no page",
-    answer(() => instantiate(moduleOf(reachesNone)).run()) === 7,
-    shown(reachesNone.run)
-  )
+  for (const [define, what] of [
+    ["NONE", "a call that nothing reaches"],
+    // wasi-libc's own `close` asks for a host's directories once the page names `fopen`.
+    ["PRINTS", "an fopen that nothing reaches, beside a printf that is,"],
+  ]) {
+    const built = refusal(define)
+    const answered = answer(() => instantiate(moduleOf(built)).run())
+    check(`page-c: ${what} refuses no page`, answered === 7, `run() = ${answered}\n${shown(built.run)}`)
+  }
   const noDefinition = (name) =>
     `error: nothing in the page defines ${name}: the source that does belongs in the package's nish.link sources`
   for (const [define, message] of [

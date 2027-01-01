@@ -1,0 +1,2 @@
+Door.constructor(this: Door, id: number): void: only `ffi::Door_constructor`; it fills memory the caller has.
+Room.constructor(this: Room, door: Door): void: only `ffi::Room_constructor`; it fills memory the caller has.

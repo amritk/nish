@@ -229,7 +229,7 @@ loop-push src/codegen/arrays.ts 8
 loop-push src/codegen/builtins.ts 2
 loop-push src/codegen/classes.ts 9
 loop-push src/codegen/emit.ts 10
-loop-push src/codegen/ir.ts 7
+loop-push src/codegen/ir.ts 6
 loop-push src/codegen/strings.ts 1
 loop-push src/codegen/util.ts 1
 loop-push src/compile.ts 11
@@ -318,6 +318,7 @@ loop-push std/regex.ts 3
 loop-push std/term-io.ts 3
 loop-push std/term-probe.ts 1
 loop-push std/term.ts 1
+loop-push std/ui/import-tokens.ts 3
 stem-prefix std/bytes.ts 8
 stem-prefix std/compress/checksum.ts 2
 stem-prefix std/compress/deflate.ts 17
@@ -383,9 +384,9 @@ stem-prefix std/net/http-fields.ts 19
 stem-prefix std/net/http-server.ts 19
 stem-prefix std/net/http1-client-codec.ts 39
 stem-prefix std/net/http1-codec.ts 51
-stem-prefix std/net/http1-server.ts 20
-stem-prefix std/net/http2-frame.ts 10
-stem-prefix std/net/http2.ts 12
+stem-prefix std/net/http1-server.ts 18
+stem-prefix std/net/http2-frame.ts 8
+stem-prefix std/net/http2.ts 11
 stem-prefix std/net/http3-server.ts 6
 stem-prefix std/net/http3.ts 9
 stem-prefix std/net/multipart.ts 3
@@ -403,7 +404,7 @@ stem-prefix std/net/quic-packet.ts 34
 stem-prefix std/net/quic-recovery.ts 8
 stem-prefix std/net/quic-stream.ts 17
 stem-prefix std/net/quic.ts 19
-stem-prefix std/net/router.ts 13
+stem-prefix std/net/router.ts 12
 stem-prefix std/net/serve.ts 25
 stem-prefix std/net/static.ts 20
 stem-prefix std/net/tls-tcp.ts 2
@@ -436,4 +437,4 @@ stem-prefix std/text.ts 2
 stem-prefix std/yaml-json.ts 7
 stem-prefix std/yaml-lines.ts 2
 stem-prefix std/yaml-write.ts 10
-stem-prefix std/yaml.ts 38
+stem-prefix std/yaml.ts 37

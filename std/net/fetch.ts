@@ -3,9 +3,9 @@
  * `fetchSync(request, options)` is the blocking one for command-line programs:
  * it dials, sends, and answers the response's head with a reader for its body,
  * and a `FetchSyncClient` does the same while keeping one connection alive
- * between fetches. `await fetch(url, init)` is the async one: it parks its task
- * on `nish:async` instead of the thread, so `awaitAll(fetch(a), fetch(b))`
- * overlaps the two.
+ * between fetches. `await fetch(url, init)` is the async one: it parks its task,
+ * not the thread, so `awaitAll(fetch(a), fetch(b))` overlaps the two, and the
+ * first to fail cancels the other (`HTTP_E_CANCELLED` at its next wait).
  *
  *     import { fetch } from "nish/net/fetch";
  *
@@ -192,7 +192,7 @@ import {
   tcpConnect,
   unixSocketPair,
 } from "nish:net"
-import { cancelled, readable, readableWithin, sleep, writable, writableWithin } from "nish:async"
+import { cancelled, readable, readableWithin, sleep, WaitOutcome, writable, writableWithin } from "nish:async"
 import { wrappingAdd } from "nish:unsafe"
 import { readFileSync } from "nish:fs"
 import { getenv, monotonicNanos, wallClockNanos } from "nish:process"
@@ -4885,38 +4885,36 @@ export class RequestInit {
  */
 const httpClientWaitAsync = async (fd: i32, write: boolean, until: i64, code: i32): Promise<i32> => {
   while (true) {
-    let ready: boolean = false
-    let bounded: boolean = false
-    let sliceEnd: i64 = 0
+    let outcome: WaitOutcome = WaitOutcome.Failed
     if (until >= HTTP_CLIENT_NEVER) {
+      let ready: boolean = false
       if (write) {
         ready = await writable(fd)
       } else {
         ready = await readable(fd)
       }
+      outcome = ready ? WaitOutcome.Ready : WaitOutcome.Failed
     } else {
       const ms: i64 = httpClientWaitMs(until, monotonicNanos())
       if (ms <= toI64(0)) {
         return code
       }
-      bounded = true
       // ms is at most HTTP_CLIENT_MAX_WAIT_MS, so it fits an i32.
-      sliceEnd = httpClientAfter(monotonicNanos(), toI32(ms))
       if (write) {
-        ready = await writableWithin(fd, toI32(ms))
+        outcome = await writableWithin(fd, toI32(ms))
       } else {
-        ready = await readableWithin(fd, toI32(ms))
+        outcome = await readableWithin(fd, toI32(ms))
       }
     }
-    if (ready) {
+    if (outcome === WaitOutcome.Ready) {
       return HTTP_E_NONE
     }
     if (cancelled()) {
       return HTTP_E_CANCELLED
     }
-    if (!bounded || monotonicNanos() < sliceEnd) {
-      // The wait failed before its time was up (a descriptor the poller
-      // refused): waiting again would fail again at once, and spin.
+    if (outcome === WaitOutcome.Failed) {
+      // The wait could not be made (a descriptor the poller refused): waiting
+      // again would fail again at once, and spin.
       return HTTP_E_IO
     }
     // The timer fired: the deadline, or one slice of a far one.
@@ -6418,14 +6416,14 @@ const httpClientFetchAsync = async (
 }
 
 /**
- * Fetches `url` without blocking the process: the task waits on the
- * executor while the connection is made, the request written and the
- * response read, so other tasks run meanwhile and `awaitAll(fetch(a),
- * fetch(b))` overlaps the two. The name lookup does not block either: it
- * runs on non-blocking sockets within `connectTimeoutMs`. An https URL gets
- * the TLS handshake and checks `fetchSync` gives it. The body is read whole,
- * up to `maxBodyBytes`, before the answer comes. Policy, proxy, redirect and
- * error rules are `fetchSync`'s.
+ * Fetches `url` without blocking the process: the task waits on the executor
+ * for the connect, the request and the response, so other tasks run meanwhile
+ * and `awaitAll(fetch(a), fetch(b))` overlaps the two. If one fails, the other
+ * answers `HTTP_E_CANCELLED` at its next wait. The name lookup does not block
+ * either: it runs on non-blocking sockets within `connectTimeoutMs`. An https
+ * URL gets the TLS handshake and checks `fetchSync` gives it. The body is read
+ * whole, up to `maxBodyBytes`, before the answer comes. Policy, proxy, redirect
+ * and error rules are `fetchSync`'s.
  *
  * @param url The absolute `http://` or `https://` URL to fetch.
  * @param init The method, fields, body, options and pool; null for a plain `GET`.

@@ -1,0 +1,186 @@
+PASS  cou offers counter: the count
+PASS  cou offers counter
+PASS  gC offers getCount: the count
+PASS  gC offers getCount
+PASS  c offers names, then words: the count
+PASS  c offers names, then words
+PASS  nothing typed: the count
+PASS  nothing typed
+PASS  nothing typed after a space: the count
+PASS  nothing typed after a space
+PASS  before a word: the count
+PASS  before a word
+PASS  after a bracket: the count
+PASS  after a bracket
+PASS  an empty file: the count
+PASS  an empty file
+PASS  a line comment: the count
+PASS  a line comment
+PASS  a block comment: the count
+PASS  a block comment
+PASS  a block comment over lines: the count
+PASS  a block comment over lines
+PASS  after a comment: the count
+PASS  after a comment
+PASS  a string: the count
+PASS  a string
+PASS  a string in single quotes: the count
+PASS  a string in single quotes
+PASS  a string with no end: the count
+PASS  a string with no end
+PASS  a template string: the count
+PASS  a template string
+PASS  a template string over lines: the count
+PASS  a template string over lines
+PASS  the code in one: the count
+PASS  the code in one
+PASS  a regular expression: the count
+PASS  a regular expression
+PASS  a number: the count
+PASS  a number
+PASS  a number in base 16: the count
+PASS  a number in base 16
+PASS  a word that touches a number: the count
+PASS  a word that touches a number
+PASS  a word after a number: the count
+PASS  a word after a number
+PASS  lines in a comment and a template: the count
+PASS  lines in a comment and a template
+PASS  names in a comment and a string: the count
+PASS  names in a comment and a string
+PASS  the nearest first: the count
+PASS  the nearest first
+PASS  the one before wins a tie: the count
+PASS  the one before wins a tie
+PASS  each name once: the count
+PASS  each name once
+PASS  over the lines: the count
+PASS  over the lines
+PASS  distance is from the ends: the count
+PASS  distance is from the ends
+PASS  every kind of name: the count
+PASS  every kind of name
+PASS  a type of the file is there once: the count
+PASS  a type of the file is there once
+PASS  words, then types: the count
+PASS  words, then types
+PASS  a word that a word starts with: the count
+PASS  a word that a word starts with
+PASS  a whole word: the count
+PASS  a whole word
+PASS  a word of the language: the count
+PASS  a word of the language
+PASS  a word that is called: the count
+PASS  a word that is called
+PASS  a word in the file is no name: the count
+PASS  a word in the file is no name
+PASS  a refused word in the file: the count
+PASS  a refused word in the file
+PASS  a refused word that is not in it: the count
+PASS  a refused word that is not in it
+PASS  a letter that no word starts with: the count
+PASS  a letter that no word starts with
+PASS  the words of each letter
+PASS  after a dot: the count
+PASS  after a dot
+PASS  after a dot and a line: the count
+PASS  after a dot and a line
+PASS  after ?.: the count
+PASS  after ?.
+PASS  after ...: the count
+PASS  after ...
+PASS  after a colon: the count
+PASS  after a colon
+PASS  after a dot and a comment: the count
+PASS  after a dot and a comment
+PASS  after a dot, blanks and two comments: the count
+PASS  after a dot, blanks and two comments
+PASS  after a dot and a comment that ends its line: the count
+PASS  after a dot and a comment that ends its line
+PASS  after a dot and a comment over lines: the count
+PASS  after a dot and a comment over lines
+PASS  after ?. and a comment: the count
+PASS  after ?. and a comment
+PASS  after ... and a comment: the count
+PASS  after ... and a comment
+PASS  after a comment that ends in a dot: the count
+PASS  after a comment that ends in a dot
+PASS  after a line comment that ends in a dot: the count
+PASS  after a line comment that ends in a dot
+PASS  after a number that ends in a dot: the count
+PASS  after a number that ends in a dot
+PASS  after text that ends in a dot: the count
+PASS  after text that ends in a dot
+PASS  the case counts: the count
+PASS  the case counts
+PASS  a small letter is not a capital: the count
+PASS  a small letter is not a capital
+PASS  a later part: the count
+PASS  a later part
+PASS  a part with no first letter: the count
+PASS  a part with no first letter
+PASS  more of that part: the count
+PASS  more of that part
+PASS  two parts: the count
+PASS  two parts
+PASS  parts out of order: the count
+PASS  parts out of order
+PASS  small letters and parts: the count
+PASS  small letters and parts
+PASS  the first capital of several: the count
+PASS  the first capital of several
+PASS  and of the rest: the count
+PASS  and of the rest
+PASS  several in the middle: the count
+PASS  several in the middle
+PASS  several in another: the count
+PASS  several in another
+PASS  a letter inside of several: the count
+PASS  a letter inside of several
+PASS  after an underscore: the count
+PASS  after an underscore
+PASS  a capital that starts no part: the count
+PASS  a capital that starts no part
+PASS  a capital that is next: the count
+PASS  a capital that is next
+PASS  after a digit: the count
+PASS  after a digit
+PASS  not the middle: the count
+PASS  not the middle
+PASS  longer than the name: the count
+PASS  longer than the name
+PASS  shorter than one before it: the count
+PASS  shorter than one before it
+PASS  one that starts another: the count
+PASS  one that starts another
+PASS  the start of the word it is in: the count
+PASS  the start of the word it is in
+PASS  a dollar: the count
+PASS  a dollar
+PASS  letters that are not ASCII: the count
+PASS  letters that are not ASCII
+PASS  a cursor in a word
+PASS  takes the place of all of it
+PASS  a length
+PASS  no length past the last
+PASS  a byte
+PASS  no byte past the end
+PASS  no byte past the last name
+PASS  no text past the last name
+PASS  a place with no word
+PASS  a place past the file
+PASS  an edit
+PASS  a name that was typed since
+PASS  no more than it holds: the count
+PASS  no more than it holds
+PASS  words fill what is left: the count
+PASS  words fill what is left
+PASS  the longest name: the count
+PASS  the longest name
+PASS  a longer one is left out: the count
+PASS  a longer one is left out
+PASS  what is typed is longer: the count
+PASS  what is typed is longer
+PASS  it finds names all over
+PASS  a completion allocates nothing
+ui editor tokens names: 185 passed, 0 failed, 0 skipped

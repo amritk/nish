@@ -155,8 +155,8 @@ const accepted = new Set([
 
 // Every `nish:` export renames a builtin: itself when it is a plain one, and
 // the `process.` one of its name otherwise (`exit`, `argv`, ...). The one
-// exception is `nish:async`: `spawn` and `awaitAll` are operators on a direct
-// async call, which `src/features/async/check.ts` holds, not builtins a value or the
+// exception is `nish:async`: `spawn`, `awaitAll` and `raceAll` are operators on a
+// direct async call, which `src/features/async/check.ts` holds, not builtins a value or the
 // capability walk could reach. What such a call does is its callee's, so they
 // carry no row. Its waits, `sleep`, `readable` and `writable`, park the task on
 // the executor: a timer, or the readiness of a descriptor some other builtin
@@ -167,9 +167,10 @@ const accepted = new Set([
 // and touch nothing outside it, so they carry no row. `lend` hands a task its
 // spawner's object to read in place: it lowers to its argument and reads no
 // byte outside the program, so it carries no row either. The check is that the
-// list is exactly those twelve.
+// list is exactly those thirteen and `WaitOutcome`, the enum a bounded wait answers
+// with, which is a type and calls nothing.
 const ASYNC_EXPORTS =
-  "spawn, awaitAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend"
+  "spawn, awaitAll, raceAll, sleep, readable, writable, readableWithin, writableWithin, taskId, cancel, cancelled, cancelAfter, lend, WaitOutcome"
 const moduleExports = declaration(modules, "nishModuleExports", "nish-modules.ts")
 const asyncList = /ASYNC_SPECIFIER\) \{\s*return "([^"]+)"/.exec(moduleExports)
 if (asyncList === null) {

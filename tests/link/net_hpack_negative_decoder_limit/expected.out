@@ -1,1 +1,3 @@
-a table of 0 octets
+a table of 0 octets: 0
+a table of -1 octets: -11, 0 fields
+and again: -11

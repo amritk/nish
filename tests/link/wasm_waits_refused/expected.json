@@ -1,0 +1,2 @@
+{"file":"tests/link/wasm_waits_refused/main.ts","line":1,"column":21,"endLine":1,"endColumn":28,"severity":"error","code":"NL2959","doc":"docs/reference/diagnostics/nl2xxx.md#nl2959","message":"`nish/threads` reaches a `Channel`'s wait, and a freestanding wasm32 build links none"}
+{"file":"tests/link/wasm_waits_refused/main.ts","line":1,"column":30,"endLine":1,"endColumn":35,"severity":"error","code":"NL2959","doc":"docs/reference/diagnostics/nl2xxx.md#nl2959","message":"`nish/threads` reaches a `Mutex`'s wait, and a freestanding wasm32 build links none"}

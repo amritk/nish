@@ -89,8 +89,8 @@ global too ([`nish:term`](#nishterm-terminal-input)).
 ([`nish:unsafe`](#nishunsafe-unchecked-access-and-defined-wrapping)).
 
 **[`nish:async`](../nish-async.md)** exports `spawn`, `awaitAll`,
-`sleep`, `readable`, `writable`, `readableWithin`, `writableWithin`,
-`taskId`, `cancel`, `cancelled`, `cancelAfter`.
+`raceAll`, `sleep`, `readable`, `writable`, `readableWithin`, `writableWithin`,
+`taskId`, `cancel`, `cancelled`, `cancelAfter`, `lend`, `WaitOutcome`.
 They are **reached only through the import**
 ([Async functions](declarations.md#async-functions-async-and-await)).
 
@@ -280,7 +280,7 @@ floats they give JavaScript's answer for a NaN and for `-0`.
   wasm build keeps `llvm.minimum/maximum.<f32|f64>`, which are wasm's
   `f64.min`/`f64.max`, so no libm is linked for them.
 - *Tests:* `math_i32`, `math_intrinsics`, `math_minmax_float`,
-  `math_minmax_nan`; `reject_math_min_arity`
+  `math_minmax_nan`, `math_minmax_literal_first`; `reject_math_min_arity`
   (`` `Math.min` expects exactly 2 arguments, got 1 ``).
 
 **`Math.clz32`, `Math.ctz32`, `Math.popcount32`** answer an `integer<0, 32>`
@@ -1919,7 +1919,7 @@ also free the builders its callee left, and the key does not list those calls.
 | `new Builder()`, a field's initializer included, and an object literal typed as a `Builder` | **NL2912** (`builder_reject_new`, `reject_builder_field_initializer`, `reject_builder_literal`) |
 | an import of the module as `nish/string` | **NL2917** (`builder_reject_std_name`) |
 | a function that makes a builder, directly or through a callee, run on another thread: a parallel body, or a task of a `scope()` | **NL2913** (`builder_reject_thread_maker`, `reject_builder_scope_maker`) |
-| a function that makes a builder, directly or through a callee, handed to `spawn` or `awaitAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`) |
+| a function that makes a builder, directly or through a callee, handed to `spawn`, `awaitAll` or `raceAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`, `reject_builder_race_all_maker`) |
 | a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
 | the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
 | an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
@@ -1994,7 +1994,8 @@ supplies the arguments (`examples/wasi-host.mjs`).
   (`` `process.argv` is read-only ``).
 
 **`process.platform` and `process.arch`** describe the machine the **program**
-runs on, so a cross build reports the *target*. Each is `"unknown"` for
+runs on, so a cross build reports the *target*. On Android `process.platform`
+is `"android"`, not `"linux"`. Each is `"unknown"` for
 anything this compiler has no target triple for, every WASI and every
 `--target wasm32` build included. Neither can be assigned to. Unlike
 `process.argv` they carry no rule about the entry point: a wasm or N-API
@@ -3958,7 +3959,7 @@ when a key arrives early and the frame rate holds when none does.
 ```ts
 import { readStdin, setRawMode, waitStdin } from "nish:term";
 
-export const main = (): number => {
+export const main = (): i32 => {
   setRawMode(true);
   const keys: u8[] = new Array<u8>(16);
   let running = true;
@@ -4098,7 +4099,7 @@ These are all of them; any other name is refused
   `fill`, `sort`, `map`, `filter`, `some`, `every`, `find`, `findIndex`,
   `forEach`, `reduce`, `slice`;
 - on a string: `length`, `charCodeAt`, `substring`, `slice`, `indexOf`,
-  `includes`, `startsWith`, `endsWith`;
+  `includes`, `startsWith`, `endsWith`, `toUpperCase`, `toLowerCase`;
 - on `String`: `fromCharCode`, `fromBytes`.
 
 **`a.length`** is read-only.
@@ -4344,6 +4345,30 @@ refused under NL2955, whose message gives the test to write,
 
 - *Lowering:* `nish_str_at`.
 - *Tests:* `str_search`.
+
+**`s.toUpperCase()`, `s.toLowerCase()`** answer `s` with every character
+mapped by Unicode 17.0.0's default case mapping, special casings included:
+`"ß".toUpperCase()` is `"SS"`, and `"ΟΔΟΣ".toLowerCase()` is `"οδος"`, whose
+last letter is the final sigma. The result may be longer or shorter than `s` in
+bytes. Bytes that are not UTF-8 are copied as they are. When nothing changes
+the answer is `s` itself, and nothing is allocated.
+
+Neither takes an argument, and there is no locale: `toLocaleUpperCase` and
+`toLocaleLowerCase` are refused, and the message names the method to write. The
+answers are Node's where Node carries the same Unicode version. Under Node, and
+in the output of `--emit-ts`, a method call is JavaScript's own and follows that
+Node's version; `toUpperCase` and `toLowerCase` imported from `nish/case` keep
+the module's tables there too.
+
+- *Lowering:* a call of `toUpperCase` or `toLowerCase` of `nish/case`
+  (`std/case.ts`), a module the checker adds to a program that calls one of the
+  methods. A program that neither calls one nor imports the module links none of
+  it.
+- *Tests:* `tests/link/str_case`; `reject_str_case_arity`,
+  `reject_str_case_locale`, `reject_str_case_locale_upper`; the `case mapping`
+  checks of `tests/run.js`, which compare with Node every scalar value, a
+  capital sigma with each of them beside it, and a capital sigma between up to
+  two characters on either side from a list of each kind.
 
 **`String.fromCharCode(c)`** keeps the low byte, `c & 0xFF`, and nothing
 validates it as UTF-8.
@@ -4801,7 +4826,7 @@ The fixpoint is not consulted for a `readonly T[]`: it is a conservative
 `` `process.argv` is read-only ``.
 
 There are no other array or string methods (`shift`, `unshift`,
-`toUpperCase`, `charAt`, ...) and no
+`charAt`, ...) and no
 `toString` (template literals and `console.log` convert numbers);
 string-to-number parsing is the bare
 `Number(s)` / `parseInt(s)` / `parseFloat(s)` under
@@ -5080,9 +5105,20 @@ before `main`, so a program's input cannot choose keys that share a bucket.
 of one program hash under two keys. Iteration is still insertion order, so
 nothing a program prints depends on the key. When the entropy source fails
 the program panics before `main`: `` Map: the system's entropy source
-failed ``. On wasm32 the key comes from WASI's `random_get`, and a reactor
-module is keyed only once its host calls `_initialize`
-(docs/security/json.md, JSON-13).
+failed ``. Under `--target wasm32-wasi` the key comes from WASI's
+`random_get`, and a reactor module is keyed only once its host calls
+`_initialize` (docs/security/json.md, JSON-13). Under `--target wasm32` the
+module asks its host for it: it imports `nish.entropy`, a function of no
+arguments that answers 32 random bits, and calls it four times for each of
+the two keys its programs use, once, before the first export it runs. The
+loader `--emit-dts` writes answers it from `crypto.getRandomValues`. There is
+no fixed key to fall back to: a host that leaves the import out cannot
+instantiate the module, and an exception the import throws ends the call that
+asked, or the load of a module that links C. A module with no keyed `Map` or
+`Set` does not have the import (`tests/host-import/hash-seed`;
+docs/security/wasm-host.md, "A map's hash key comes from the host"). A
+compile without `--target wasm32` reads `getentropy` whatever its `.ll` is
+linked as, so `scripts/build.sh` cannot link that `.ll` for a page.
 
 **An integer, `boolean` or enum key is hashed under a per-process random
 key too**, drawn the same way: a key of 32 bits or fewer by
@@ -5091,7 +5127,7 @@ folded 128-bit multiply. 8192 `i32` keys built to collide under 0.28's
 unkeyed `fmix32` run within 8 times of as many ordinary keys, where 0.28
 ran them about 215 times slower (`tests/cases/map_key_int_collide`). The
 `i64` hash is keyed but not provably universal, and before `_initialize` a
-wasm32 reactor hashes every key of 32 bits or fewer to one bucket
+WASI reactor hashes every key of 32 bits or fewer to one bucket
 (docs/security/json.md, JSON-15). **A float key and a class instance key
 are not keyed**: a float hashes its canonical bits with `fmix64` and an
 instance its address, so a program keying a table by floats a peer chose
@@ -6597,7 +6633,9 @@ or the signal and socket scopes (ABI 6); best-effort names them.
 and emit no call, since the host already holds a module to its imports;
 `--profile wasm` refuses IR built with `--sandbox` for the host. A `.ll`
 built with `--sandbox` and linked on a platform other than Linux refuses to
-run, exit 126.
+run, exit 126. The Android targets (`aarch64-linux-android`,
+`x86_64-linux-android`) refuse the flag, exit 2, since Android confines each
+app itself.
 
 **No byte of a program's IR moves without the flag**: the entry, its
 `@llvm.used` slot and the two declarations are emitted only under

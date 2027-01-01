@@ -270,6 +270,75 @@ The two alternatives each keep "no copies" and each lose something else:
 S-copy changes neither the language nor any IR outside the crossings. It is
 the proposal, unless S3's numbers say no (§8).
 
+**Four of the arrays `std/gfx` records a pass in are copied only where a call
+touches them (WP114 S7).** Every other storage is copied whole at every edge, as
+above, whatever its size, the recorder's other arrays (`GFX_PASS_STATE` and the
+rest) included. The four, all in `nish/gfx/pass`, have a **hull**, `[lo, hi)`:
+the bytes of one that this call has brought into memory 0. A function that names
+such an array touches it first, at its entry, and only the hull is synced, so a
+call pays nothing for the length of one that no function it runs names. A name
+in a branch the call does not take still counts: the touch is at the function's
+entry. The compiler writes the touches
+(`src/features/module-storage/mirror.ts`), and `nish_touch` widens a hull
+(`runtime/runtime-wasm.c`). `scripts/build.sh` compiles the code for hulls only
+into a page that has one.
+
+| Array | Bytes | Touched |
+| --- | --- | --- |
+| `GFX_PASS_COMMANDS` | 24,576 | by element |
+| `GFX_PASS_UNIFORMS` | 16,384 | by element |
+| `GFX_PASS_SHADER_BYTES` | 262,144 | whole |
+| `GFX_PASS_WRITES` | 262,144 | whole |
+
+| Rule | What breaks without it |
+| --- | --- |
+| The end of a call copies its hulls out and empties them; bytes outside a hull are never copied out | a write the page made between two calls is lost to the module's stale copy |
+| Widening copies in the bytes between the hull and the new range, and no byte the hull already held | the gap goes out stale, or the module's own write is undone |
+| A touch comes before every use: in a branch, in a loop, in a compound assignment, and where the array is passed to a function or lent to a window | the module reads the last call's bytes |
+| A hull goes out before a host import and comes back in after it, and is kept | a function given the array before the import reads old bytes after it, having no name to touch |
+| A touch is a write effect, so no function that touches is `readonly` | LLVM keeps an element across the host import that changed it |
+| A hull's edges are rounded outward to 4 KiB, and the storage is a whole number of 4 KiB, so they never leave it | the page is shown bytes of memory 0 that belong to a neighbour |
+
+`.length` is in the array's header, which is not mirrored, so it touches
+nothing. The two touched by element are sized for the largest frame and mostly
+empty: an indexed read or write of one touches that element, after its bounds
+check, and any other use touches the whole. An array of one of these names in
+another module has no hull.
+
+**Why a list, and not every large storage.** A touch is paid each time a function
+runs, and nothing hoists it out of a loop. A touch of the whole array costs one
+load and one compare once the array is in, and a touch of an element two loads,
+two subtractions and a compare. A page loop that calls a small function for each
+element of a storage pays it every time, which can cost more than copying the
+whole. So a hull is only for the pass recorder's arrays. A frame makes few passes
+and draws, and most of each array is empty, so the touches cost less than the
+copy did, although some functions touch several elements: the twelve fields of a
+command, or each uniform of a draw. A program's own small function that indexes
+one of the four in a loop does pay for it.
+
+**The sprite recorder's arrays have none.** `GFX_INSTANCES`, `GFX_RUNS` and
+`GFX_STAGE` were tried with one. Batches of 10 to 4,000 sprites were faster for
+it, but one sprite went through several touches, and the full batch of 16,384 was
+about 3% slower. They are copied whole.
+
+The other large arrays of `std/gfx` have none either, because a program has a
+reason to index them itself: `GFX_FRAMEBUFFER` a pixel at a time,
+`GFX_MESH_INSTANCES` an instance, `GFX_TEXELS` a texel and `GFX_SOUND_POOL` a
+sample. An array added to `std/gfx` has none until `isHulled` names it.
+`wasm-memories` compiles every module of `std/gfx`, compares the hulls it finds
+with the four, and checks that the size of each is a whole number of 4 KiB.
+
+The page sees a difference where a call dies with a write of the page's own
+not yet brought in. There are two ways: a host function writes a storage and
+then throws, or an `onPanic` handler writes one. If the hull held the bytes
+written, the write is overwritten as the call ends, as before. If it did not,
+the write now stays, which is what a one-memory build does. The module is dead
+either way. In `GFX_PASS_COMMANDS[7] = f()` the element is touched after `f`
+has run or thrown. In `GFX_PASS_COMMANDS[7] += f()` it is touched before, where
+the old value is read.
+`tests/module-storage/lazy.ts` and `tests/host-import/wasm-memories/hosted/`
+hold a program for each rule, driven over one memory and two.
+
 ### 4.2 How memory 1 is sized, and what a grow does
 
 WP50 §5 promises a view that is never detached only under
@@ -343,6 +412,11 @@ Under WP59:
 
 The cost is one extra copy of the elements. The JavaScript `set` it follows
 already costs the same order.
+
+A string argument (WP97 S10) crosses the same way, through
+`nish_string_from(offset, n)`. Its block is three bytes for each UTF-16 unit,
+the most `encodeInto` can need, so the module gives it back as it copies, and
+the next string argument of the call reuses it.
 
 ### 5.2 An export's array result, and copy-back
 
@@ -442,7 +516,7 @@ it is fixed (§4.2). `__builtin_wasm_memory_grow(1, n)` emits
 | Region | Placed and sized by | Lives | Reset |
 | --- | --- | --- | --- |
 | `[0, lowest mirror)` | nothing; these are the offsets of memory 0's static data and stack | the module's life | never written |
-| each storage mirror | the rewrite: `at` from the `<name>.data` export, the size from `llvm-nm -S` over the objects (§4.2) | the module's life | never; synced at every edge of a call (§4.1) |
+| each storage mirror | the rewrite: `at` from the `<name>.data` export, the size from `llvm-nm -S` over the objects (§4.2) | the module's life | never; synced at every edge of a call, an array of the pass recorder by its hull (§4.1) |
 | export blocks: array arguments, results, copy-back | the runtime, bumped up from the exchange area's base | one export call | at the bracket, after the loader has read them |
 | import blocks: strings to an import, non-storage windows | the runtime, bumped above the export's blocks | one import call | when the import returns, after copy-back |
 | the panic reserve, the top 4 KiB of the exchange area | the rewrite, inside the exchange size | from a panic on | never; no call follows a panic |
@@ -491,8 +565,10 @@ the same order as the JavaScript that reads or writes that value today. The
 last row also uses the same exchange bytes on every call, so its footprint is
 one literal, not a thousand (§5.6). The storage sync
 does not. An export over 64 KiB of storage pays about a thousand times a bare
-call, every call, whether or not anything changed. An import called in a loop
-multiplies that. So the storage sync is the one cost that can decide §8.1,
+call, every call, whether or not anything changed. Since WP114 S7 the
+four arrays of the pass recorder cost a call only the bytes it touched (§4.1);
+every other storage is still copied whole. An import called in a loop multiplies that.
+So the storage sync is the one cost that can decide §8.1,
 and §10.3 is how it would be cut. §5.8 has S3's measurement of real
 modules.
 
@@ -837,6 +913,10 @@ What S2 built differs from the plan above in these places:
   `nish_string_out` only the returned string, each once; anything else, and
   a second copy of the same value, panics (S3 shortens the text to "not
   lent to the page", to save its bytes in every module that crosses values).
+  An export that returns a `Result<string, E>` names it with
+  `nish_lend_arms(r, shape)` instead, which keeps a copy of the live arm for
+  `nish_arms_out(r)` and lends the string or array that arm holds. The other
+  arm is arena memory nothing wrote, so the object itself is never copied out.
   `nish_exchange_reset` clears the record when the call
   ends. `nish_alloc_array_from` refuses a block below the exchange area or
   past its mark, an element size of 0 or over 16, and a length whose bytes
@@ -861,6 +941,8 @@ What S2 built differs from the plan above in these places:
   and in after it, whether or not the call touches storage: a program with
   N bytes of exported storage moves 2N bytes per export call and 2N per
   import call. S2 does not measure it; S3's budget does (§9).
+  WP114 S7 later cut this for four arrays of the pass recorder, which are copied
+  only where a call touches them (§4.1).
 
 The checks are the `wasm-memories crossings` and `wasm-memories hosted`
 groups of `node tests/run.js wasm-memories`. Each program compiles and links

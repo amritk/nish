@@ -17,18 +17,16 @@ native only.
 
 ## A first server
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `nish/net/http-server`
-keeps panic sites no proof removes yet, so a call to it is refused by default
-until the standard library is made panic-free. The code around the calls
-builds under the default: it makes the router with `routerChecked`, which gives
-`Err` for a limit outside its range where `new Router` panics.
+The examples on this page build without a flag: nothing the server does can
+panic on a misuse. A call it cannot serve changes nothing and says so in its
+result, and `server.whyRefused()` names the reason. `routerChecked` gives `Err`
+for a limit outside its range, where a `new Router` takes no route.
 `openHttpServer(limits, router)` does the same for the server: it gives `Err`
 for a limit outside its range, or for a poll set the system would not create,
-where `new HttpServer` panics.
+where a `new HttpServer` listens on nothing and its `wait` answers
+`HANDLER_REFUSED`.
 
-<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { HttpServer, HttpServerLimits } from "nish/net/http-server";
 import { Http1Config } from "nish/net/http1-server";
@@ -62,13 +60,19 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenHttp1(listener, new Http1Config(), 256);
+  if (!server.listenHttp1(listener, new Http1Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   const text = bytesOf("text/plain");
   const hello = bytesOf("hello\n");
   while (true) {
     server.wait(1000);
     while (server.ready()) {
       const r = server.take();
+      if (r === null) {
+        break;
+      }
       switch (r.route) {
         case HELLO:
           server.send(r, 200, text, hello, 0, toI32(hello.length));
@@ -102,8 +106,8 @@ answers 404 and a known path with another method 405, both as
 ## Adding HTTP/2 and HTTP/3
 
 HTTP/2 is served over TLS (ALPN `h2`) on a TCP socket, and HTTP/3 over QUIC on
-a UDP socket. Each listener takes the socket you made, and stays yours to
-close:
+a UDP socket. Each listener takes the socket you made, which stays yours to
+close, and answers `false` when the server refuses it, as in the program above:
 
 ```ts
 server.listenHttp1(tcpFd, new Http1Config(), 256);
@@ -112,7 +116,11 @@ server.listenHttp3(udpFd, quic, new Http3Config(), 64, entropy);
 for (;;) {
   server.waitSigned(1000, key); // signs each handshake with the certificate's key
   while (server.ready()) {
-    answer(server, server.take());
+    const r = server.take();
+    if (r === null) {
+      break;
+    }
+    answer(server, r);
   }
 }
 ```
@@ -126,8 +134,8 @@ for (;;) {
   `signatureScheme` says ([TLS certificates](tls-certificates.md#on-the-server-side)), a
   [`Secret`](standard-library.md#nishsecret). `waitSigned` borrows it for the
   call; it stays yours to wipe. A server with only HTTP/1.1 and h2c
-  listeners calls `wait`, which takes no key; `wait` panics once a TLS or
-  QUIC listener is configured.
+  listeners calls `wait`, which takes no key; `wait` answers
+  `HANDLER_REFUSED` once a TLS or QUIC listener is configured.
 
 The `Alt-Svc` field reads `h3=":<port>"; ma=86400`: the UDP socket's own
 port, or `HttpServerLimits.altSvcPort` when a proxy in front of you
@@ -168,8 +176,8 @@ server.listenHttp1(tcpFd, new Http1Config(), 256, new Http2Config());
 - A client that sends part of the preface and then nothing is closed
   `prefaceTimeout` after it connected.
 - Up to `slots` h2c connections are held beside the `slots` HTTP/1.1 ones.
-  The call panics as `listenH2c` does on the `Http2Config`, and when the
-  server already has an h2c listener.
+  The call gives `false`, and listens on nothing, on an `Http2Config`
+  `listenH2c` would refuse, and when the server already has an h2c listener.
 - Without the fourth argument nothing is read ahead, and an h2c client
   gets `505 HTTP Version Not Supported`.
 - There is still no `Upgrade: h2c`, and the h2c warning above applies.
@@ -193,7 +201,7 @@ server.listenHttp2Tls(h2Fd, tls, new Http2Config(), 64);
   its own port; there is no ALPN fallback on one port.
 - Its requests say `r.version` 1 and `r.secure` true, and its responses
   carry `Alt-Svc` as HTTP/2 over TLS ones do.
-- It panics as `listenHttp1` does, on a second call, or when its `slots`,
+- It gives `false` as `listenHttp1` does, on a second call, or when its `slots`,
   with `listenHttp1`'s if there is one, pass 1048576: a server holds at most
   1048576 HTTP/1.1 connections over both listeners. Serve it with
   `waitSigned`.
@@ -364,8 +372,8 @@ returns while the body waits for the client's window. Give each answer
 arrays you do not change or reuse for another request.
 
 Start with `HTTP1_CHUNKED` or a length you then write in full. A body
-short of its declared length is a bug in your program, and `trailers` can
-panic on it on any version, as `end` can. An answer to a HEAD request, or a
+short of its declared length is a bug in your program, and `trailers`
+answers `HANDLER_REFUSED` on it, as `end` does. An answer to a HEAD request, or a
 204 or 304, ends with its head, needs no body written and sends no trailers.
 
 On HTTP/2, a declared length of 0 ends the response with its head, so there is
@@ -394,8 +402,9 @@ if (r.version !== 2) {
 On HTTP/2 and HTTP/3, field names are lowercase. The server writes the
 length and connection fields itself. A status outside 200 to 599, more or
 less body than the length said, a request answered twice, or one answered
-through another server, is a bug in your program, and the server can panic
-on it.
+through another server, is a bug in your program: the call answers
+`HANDLER_REFUSED`, sends nothing and leaves the request as it was, and
+`server.whyRefused()` names the mistake.
 
 ### Reading a body in pieces on HTTP/2
 
@@ -422,6 +431,9 @@ request between turns, and answer it once:
 ```ts
 while (server.ready()) {
   const r = server.take()
+  if (r === null) {
+    break
+  }
   if (server.hungUp(r)) {
     server.refuse(r)
   } else if (r.route === upload.id) {
@@ -484,8 +496,7 @@ once: one sent before `server.received(r)` can go with it, so that an echo of
 several messages is one write, and any other, such as a push no message asked
 for, leaves with the next `server.wait`.
 
-<!-- allow-panics: calls `std/net/http-server.ts` code that keeps panic sites, and reaches those of `std/net/router.ts` and `std/net/http2.ts`, that no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server";
 import { Http1Config } from "nish/net/http1-server";
@@ -523,11 +534,17 @@ export const main = (): i32 => {
     return 1;
   }
   const server = new HttpServer(new HttpServerLimits(), router);
-  server.listenHttp1(listener, new Http1Config(), 256);
+  if (!server.listenHttp1(listener, new Http1Config(), 256)) {
+    console.error(server.whyRefused());
+    return 1;
+  }
   while (true) {
     server.wait(1000);
     while (server.ready()) {
       const r = server.take();
+      if (r === null) {
+        break;
+      }
       if (r.socket) {
         echo(server, r);
       } else if (r.route !== 0) {
@@ -590,7 +607,7 @@ and no later step runs (an after-step answers in the body's place, so `after`
 answers `HANDLER_ANSWERED` and the body's answer is not sent), or it adds a field with `server.field(r, name,
 value)`. Added fields follow the answer's own on every version, count against
 `maxResponseFields`, and are kept by reference until the answer starts; more
-than `HANDLER_MAX_ADDED` (16) panics. A route bound to no step gets
+than `HANDLER_MAX_ADDED` (16) are not added, and `field` gives `false`. A route bound to no step gets
 `HANDLER_NEXT` at once. Only a request `take` hands over runs steps, never an
 answer the server sends itself. [An API server](api-server.md#steps-before-and-after-a-route)
 has a whole program that uses them.
@@ -598,8 +615,9 @@ has a whole program that uses them.
 ## Limits
 
 `HttpServerLimits` holds what the server refuses past. Each listener checks
-its carrier's own caps against them when you configure it, and panics on one
-that would let in more:
+its carrier's own caps against them when you configure it. On one that would
+let in more it gives `false`, listens on nothing, and `server.whyRefused()`
+names the two limits:
 
 | Field | Default | Past it |
 | --- | --- | --- |

@@ -8,4 +8,5 @@ PASS  a connection under a chunk size of 0 is refused
 PASS  a connection whose target and header caps sum past 2^30 is refused
 PASS  a cap set bad after the check reaches no connection
 PASS  an unchecked pool with a bad cap gives no connection
-http1-server-checked: 10 passed, 0 failed, 0 skipped
+PASS  its connection names the cap
+http1-server-checked: 11 passed, 0 failed, 0 skipped

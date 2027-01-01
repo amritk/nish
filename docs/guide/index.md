@@ -141,6 +141,9 @@ To see Nish draw, the [gfx demos](https://demos.nishlang.com/) run Nish
 programs compiled to WebAssembly in the browser, on WebGPU.
 To try a program of your own without installing anything, open
 [the playground](using-nish/playground.md).
+To see a page run a C library, look at
+[the Box3D example](https://github.com/amritk/nish/tree/main/examples/box3d-page):
+a physics engine bound by [`nish c-import`](using-nish/c-import.md).
 
 ## Every page
 
@@ -178,6 +181,7 @@ To try a program of your own without installing anything, open
   [signals](using-nish/signals.md),
   [native UI](using-nish/ui.md),
   [text in your own font](using-nish/ui-text.md),
+  [themes and design tokens](using-nish/ui-theming.md),
   [drawing with the GPU](using-nish/gpu.md),
   [terminal programs](using-nish/terminal.md),
   [the sandbox](using-nish/sandbox.md),

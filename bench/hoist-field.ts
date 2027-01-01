@@ -131,7 +131,7 @@ const hoistedPasses = (dst: f64[], src: f64[], h: Holder, passes: i32): f64 => {
   return acc
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const N: i32 = 8192 // L2-resident, the size §2b and §2c both measured
   const PASSES: i32 = 150000
   const REPS: i32 = 7

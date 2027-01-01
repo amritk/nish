@@ -95,7 +95,7 @@ const scene = (alpha: f64): void => {
   gfxDraw(IDS[0], 3)
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const app = new App(draw)
   app.setup = setup
   app.scene = scene
@@ -298,7 +298,7 @@ export const start = (): i32 => {
   return runApp(app)
 }
 
-export const main = (): number => start()
+export const main = (): i32 => start()
 ```
 
 The path and the kinds of file depend on where the program runs:

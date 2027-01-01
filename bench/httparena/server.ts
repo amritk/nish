@@ -14,7 +14,13 @@ import { JsonDocument, JsonValue } from "nish/json-value"
 import { JsonLimits } from "nish/json-tokenizer"
 import { GRPC_CALL, GRPC_INVALID_ARGUMENT, GRPC_OUT_OF_RANGE, GrpcLimits, GrpcServer } from "nish/net/grpc"
 import { HANDLER_ABSENT } from "nish/net/handler"
-import { HTTP_CODING_GZIP, HTTP_OFFER_GZIP, HttpCompressor, httpAcceptEncoding } from "nish/net/http-compress"
+import {
+  HTTP_CODING_GZIP,
+  HTTP_ENCODER_SMALL,
+  HTTP_OFFER_GZIP,
+  HttpCompressor,
+  httpAcceptEncoding,
+} from "nish/net/http-compress"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { H1_AGAIN, H1_CLOSED, Http1Config } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
@@ -432,11 +438,10 @@ export class ArenaServer {
     this.data = data
     this.db = db
     this.enc = new HttpCompressor(DEFLATE_FAST, 1, 1048576)
-    // json-comp scores the rate times the square of the size, so
-    // `HTTP_ENCODER_SMALL` would pay for its time: built with it set, this
-    // entry sent bodies 1.35 times smaller at 0.70 times the rate. The released
-    // compiler nish.dockerfile installs has no such encoder, so this keeps the
-    // default.
+    // json-comp scores the rate over the square of the body's size, so the
+    // smaller bodies `HTTP_ENCODER_SMALL` writes are worth more than the
+    // request rate they cost.
+    this.enc.encoder = HTTP_ENCODER_SMALL
     this.out = new JsonWriter(new Array<u8>(JSON_BYTES), 0)
     this.scratch = new Array<u8>(64)
     this.digits = new Array<u8>(24)
@@ -507,7 +512,10 @@ export class ArenaServer {
       return false
     }
     while (this.h.ready()) {
-      const r: HttpServerRequest = this.h.take()
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
       if (r.socket) {
         this.socket(r)
       } else {
@@ -907,7 +915,8 @@ export const arenaMain = (
     // No worker is pinned. A pinned worker whose CPU another process is using
     // waits for it while other CPUs sit idle: beside a load generator on the same
     // CPUs that cost request rate, and tail latency at 40,000 requests a second.
-    // `config.pin` would also steer by CPU, which leaves whole workers idle.
+    // Unless `config.steer` is off, `config.pin` also steers each connection to
+    // the worker of the CPU it arrived on, which leaves whole workers idle.
     worker = preforkWith(args, config)
     if (worker < 0) {
       return worker === -1 ? 0 : 1
@@ -1001,6 +1010,15 @@ export const arenaMain = (
     server.listenH3(h3Fd, quic, slots > 0 && slots < H3_SLOTS ? slots : H3_SLOTS, entropy)
   }
   server.h.watch(signalFd(), SIGNAL_ID)
+  // A listener or a watch the server refused leaves its reason here.
+  const refused: string = server.h.whyRefused()
+  if (refused.length > 0) {
+    console.log(`server refused: ${refused}`)
+    if (key !== null) {
+      wipe(key)
+    }
+    return 1
+  }
   listening(worker, portOf(h1), portOf(h2c), portOf(tlsFd), portOf(h2Fd))
   while (server.turn(key)) {
     // Each turn serves one poll's worth of events; the loop ends on SIGTERM.

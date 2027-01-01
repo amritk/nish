@@ -27,7 +27,7 @@ in each of four places.
 - **The C boundary refuses common shapes.** A struct passed by value, an
   `int16_t`, a `signed char`, a union, a bitfield, a variadic call, a C global
   and a stored callback are all refused. §3 counts how many functions each
-  refusal costs in real headers.
+  refusal costs in real headers. (S5 lifted the first of these, §6.3.)
 - **c-import cannot reach a whole library.** It passes clang no `-I` or `-D`,
   so `pcre2.h` fails outright. It binds only the named file, so the umbrella
   header `lzma.h` binds 0 functions. A function-like macro such as zlib's
@@ -38,8 +38,8 @@ in each of four places.
   `.a` or a plain `.so`/`.dylib`. A panic inside an exported function exits
   the host's process (`runtime/runtime.c:141`, `runtime/nish.h:274`). The
   header left out enums, handle classes and `declare class` structs until S15.
-- **Rust has no route of its own.** It reaches Nish only through the C header,
-  by hand. There is no `--emit-rust` and no cargo helper. C++ had none
+- **Rust had no route of its own** until `--emit-rust` and `--emit-cargo` came
+  with S16. It reached Nish only through the C header, by hand. C++ had none
   until `--emit-hpp` came with S18. `nish c-import --lang c++` and the `.cpp` and
   `.cc` sources of `nish.link` came with S19; its include paths, defines,
   search paths, static archives, frameworks and `pkg-config` with S11.
@@ -68,13 +68,14 @@ What is refused today, and the refusal's tests, is in
 [WP53 §8](wp53-ffi-buffers-handles.md) and LANGUAGE.md's `reject_ffi_*`
 cases (411 `tests/cases/reject_ffi_*` directories).
 
-Three of today's answers are not refusals, and they are the most dangerous
-ones.
+Three of the answers when this was written were not refusals, and they were
+the most dangerous ones.
 
-- **A fixed-arity declaration of a variadic C function compiles.** On x86-64
+- **A fixed-arity declaration of a variadic C function compiled.** On x86-64
   SysV it happens to work for integer arguments. On Apple arm64 the variadic
-  arguments go on the stack, so the same program passes garbage. That is
-  undefined behaviour the compiler cannot see (S7).
+  arguments go on the stack, so the same program passes garbage. S7 refuses it
+  (NL2986) for the C library's functions and for any the program also declares
+  variadic, which is how a c-import module names one.
 - **`owned` in an override only writes a comment** (`src/tools/c-import/c-import.ts:3156`).
   The generated module returns a bare `CPtr`, so a leak or a double free is
   the user's problem (S9). The override is also unchecked: nothing compares
@@ -304,6 +305,69 @@ What the sections before this one count under callbacks and arrays describes
 the compiler before S25, §3's 95 callback entries among them. A callback C
 keeps and a function-pointer field are still S10's.
 
+#### After S5
+
+The survey with S25's compiler and with S5's, on the same machine type and
+clang 18.1.3. A function that takes or returns a struct by value binds, with
+the struct written `ByValue<T>`. The rows of the other ten headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `expat.h` | 67 → 68 | 32 → 33 | 41 | 36 | 8 → 7 |
+| `tests/c-import/survey.h` (fixture) | 30 → 32 | 22 → 24 | 10 | 28 → 29 | 11 → 9 |
+
+- **A struct argument is at C's cost.** Its fields are loaded into the
+  registers C reads, or copied to the memory it reads, as clang does.
+- **A struct result is not.** `XML_ExpatVersionInfo` and the fixture's
+  function copy the result into an object the caller owns, which is one
+  allocation in the caller's arena.
+
+#### After S6
+
+The survey with S5's compiler and with S6's, on the same machine type and
+clang 18.1.3. The rows of the other ten headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `yaml.h` | 48 | 2 → 33 | 73 → 22 | 45 | 11 → 21 |
+| `tests/c-import/survey.h` (fixture) | 32 | 24 → 26 | 10 → 8 | 29 | 9 → 5 |
+
+- **`yaml.h`'s six unnamed members are read.** The structs around them are
+  classes now, so their functions take the class where they took a `CPtr`.
+- **`yaml.h` lists more, not less, as not bound.** Its unions carry no
+  annotation, so each member that holds a pointer is named on its own, where
+  one line stood for the whole struct.
+- **Clang decides every layout.** c-import asks clang for the offsets of a
+  struct that holds a union or a bitfield, or is packed or over-aligned. It
+  writes the markers `CPacked`, `CAligned`, `CSized`, `CAt` and `CBits`
+  ([LANGUAGE.md](LANGUAGE.md#c-struct-layouts)) only where they are needed.
+- **Bitfields on Windows follow Microsoft's rule**, not the Itanium one §6.3
+  names, because clang does so for both Windows triples.
+- **An enum member of an untagged union is its integer**, as an enum is
+  everywhere else in an import, so a read of it has no range check.
+
+#### After S7
+
+The survey with S6's compiler and with S7's, on the same machine type and
+clang 18.1.3. A variadic function binds, with C's `...` written
+`...args: CVarArg[]`. The rows of the other seven headers do not move:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `zlib.h` | 79 → 80 | 57 → 58 | 30 | 75 → 76 | 11 → 10 |
+| `sqlite3.h` | 280 → 288 | 66 → 70 | 383 → 388 | 215 → 223 | 30 → 22 |
+| `ncurses.h` | 440 → 452 | 372 → 381 | 72 → 75 | 431 → 443 | 223 → 211 |
+| `openssl/evp.h` | 733 → 734 | 9 | 1262 → 1264 | 637 → 638 | 139 → 138 |
+| `sqlite/sqlite3.h` (vendored) | 289 → 297 | 69 → 73 | 394 → 399 | 222 → 230 | 30 → 22 |
+
+The fixture `tests/c-import/survey.h` moves too: 32 → 33 bound, 26 → 27 typed,
+29 → 30 at C's cost and 5 → 4 not bound.
+
+- **Every variadic function is at C's cost.** The survey calls each with its
+  named arguments alone. A variable argument is passed as it is, or widened by
+  the one instruction C's promotion is.
+- **The functions with a `va_list` stay in the lists**, as §6.4 says.
+
 ## 4. What "first-class" means here
 
 A library author in C, C++ or Rust should be able to do all of these.
@@ -393,7 +457,7 @@ other.
 
 ### 6.3 Structs by value, unions, bitfields, packed and aligned
 
-- **By value.** A `declare class` parameter is a pointer today. A by-value
+- **By value (built, S5).** A `declare class` parameter is a pointer. A by-value
   one is spelled `ByValue<T>` (D2, decided), a global type in
   `runtime/nish.d.ts` beside `CPtr` and `CountedBy`, not in `nish:unsafe`. A
   by-value crossing is a copy of the fields, with no pointer, alias or
@@ -418,8 +482,8 @@ other.
   crossing is a copy, reading the tag to choose the variant, as `ByValue<T>`
   is. A union whose header names no tag binds only its members that hold no
   pointer, each as a copying accessor (a wrong read swaps bits, as `f64` to
-  `u64` does, and cannot reach memory; an enum member is range-checked on
-  read). A member holding a pointer is not bound: a wrong read would make
+  `u64` does, and cannot reach memory; an enum member is read as its integer,
+  with no range check). A member holding a pointer is not bound: a wrong read would make
   one up.
 - **Packed** and **aligned** are layout flags, spelled `CPacked` and
   `CAligned<N>` on the generated `declare class` and read by
@@ -429,8 +493,8 @@ other.
   spelling today (NL4009). S26 writes it as the same tag-plus-union struct,
   so the copy runs both ways.
 - **Bitfields** become accessor properties that mask and shift on read and
-  write. They follow the target's bitfield layout (the Itanium rule on every
-  target Nish has), and c-import reads the offsets clang reports rather than
+  write. They follow the target's bitfield layout (Microsoft's rule on Windows,
+  the Itanium rule on every other target), and c-import reads the offsets clang reports rather than
   recomputing them.
 - **Anonymous nested structs and unions** (`yaml.h`'s six) are flattened
   into the parent with their offsets, as C does.
@@ -445,7 +509,9 @@ other.
   so LLVM's backend lays out the variadic part correctly on Apple arm64.
   `va_list` stays refused. Where the header says
   `__attribute__((format(printf, m, n)))`, the format must be a literal and
-  each conversion must match its argument (S7).
+  each conversion must match its argument (S7). As built, the mark is a type on
+  the format parameter, `CFormat<"printf">`, which c-import writes; the C
+  library's own functions need none.
 - **The hole S7 closes.** A fixed-arity `declare function` whose name is a
   known variadic is refused with a new diagnostic. Known variadics are the
   ones c-import saw and the libc ones `src/capabilities/c-symbols.ts` lists. This turns a
@@ -597,8 +663,10 @@ of the root package (S11):
   - for each handle class, an owned newtype whose `Drop` calls `<name>_free`;
   - safe wrappers taking `&str` and `&[u8]`.
 
-  A generated `build.rs` fragment runs `nish build --lib static` and prints
-  `cargo:rustc-link-lib=static=…` (D7: no helper crate is published). In the other direction, a Rust crate built as a `staticlib`
+  A generated `build.rs` module, which `--emit-cargo <file.rs>` writes, runs
+  the compile with `--lib static` and prints `cargo:rustc-link-lib=static=…`
+  (D7: no helper crate is published). As built:
+  [wp8-interop.md](wp8-interop.md#--emit-rust-filers). In the other direction, a Rust crate built as a `staticlib`
   links into a Nish program through `nish.link.staticLibraries`, and c-import
   reads the header that cbindgen writes for it.
 - **S17**, cross-language LTO: Nish's IR and rustc's bitcode inline into each
@@ -796,7 +864,7 @@ beside it, then S18, then S16. S26 is what S15 leaves for after S6 and S10.
   even for the root, and no `pkg-config` at all.
 - **D7, Rust in CI and how cargo gets the helper. Decided:** stable rustc
   is installed in one CI job that runs only the S16 and S17 checks, and
-  `--emit-rust` generates the `build.rs` fragment; no crate is published.
+  `--emit-cargo` generates the `build.rs` fragment; no crate is published.
   The rejected alternatives were a published `nish-build` crate, and rustc
   on every job.
 - **D8, the C++ subset and its exception rule. Decided:** free functions,

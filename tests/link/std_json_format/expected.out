@@ -43,12 +43,15 @@ PASS  hostname: a label of 64
 PASS  hostname: an empty label
 PASS  hostname: a trailing dot
 PASS  hostname: empty
-PASS  hostname: a reserved label that is no A-label
+PASS  hostname: -- third and fourth, and no A-label
 PASS  hostname: x, then not n
 PASS  hostname: n second, but not x
-PASS  hostname: a reserved label later on
-PASS  hostname: a reserved label last
-PASS  hostname: a reserved label DNS can hold
+PASS  hostname: n second, but not x, and one unit last
+PASS  hostname: the same later on
+PASS  hostname: -- third and fourth later on
+PASS  hostname: -- third and fourth in the last label
+PASS  hostname: a name in use with -- third and fourth
+PASS  hostname: one unit after -- third and fourth
 PASS  hostname: -- second and third
 PASS  hostname: -- fourth and fifth
 PASS  hostname: an A-label
@@ -57,7 +60,17 @@ PASS  hostname: an A-label of one digit
 PASS  hostname: an A-label of one digit after ASCII
 PASS  hostname: a label after an A-label
 PASS  hostname: the Punycode is not decoded
-PASS  email: a domain with a reserved label
+PASS  hostname: the dotted-decimal form
+PASS  hostname: a last label of digits
+PASS  hostname: digits alone
+PASS  hostname: a first label of digits
+PASS  hostname: a last label that ends with a digit
+PASS  hostname: a last label that starts with a digit
+PASS  hostname: an A-label last
+PASS  email: a domain with -- third and fourth
+PASS  email: a domain with n second, but not x, and one unit last
+PASS  email: a domain in the dotted-decimal form
+PASS  email: a domain whose last label is digits
 PASS  ipv4: 255
 PASS  ipv4: 256
 PASS  ipv4: a fifth part
@@ -164,4 +177,4 @@ PASS  suite: iri-reference 15/15
 PASS  suite: uri-template 42/42
 PASS  suite: regex 12/12
 PASS  suite: the unchecked formats are unknown in 198 cases
-std/json-format: 166 passed, 0 failed, 0 skipped
+std/json-format: 179 passed, 0 failed, 0 skipped

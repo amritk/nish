@@ -281,7 +281,7 @@ const packagesIn = (paths) =>
   ].sort()
 
 /** Library modules that carry their data's licence in their own header, and ship whole. */
-const SELF_LICENSED = ["std/collate.ts", "std/regex.ts"]
+const SELF_LICENSED = ["std/case.ts", "std/collate.ts", "std/regex.ts"]
 
 /**
  * `licenses/`: the text of every licence the site's files are under, and a
@@ -300,7 +300,7 @@ const licenses = (out, bundled) => {
   const packages = [...new Set([...bundled, "@yowasp/clang", ...nested])].sort()
   const texts = [
     ["nish.txt", join(root, "LICENSE")],
-    ["fonts/LICENSE-jetbrains-mono.txt", join(here, "fonts", "LICENSE-jetbrains-mono")],
+    ["fonts/LICENSE-cousine.txt", join(here, "fonts", "LICENSE-cousine")],
     ...walk(join(here, "licenses")).map((file) => [file, join(here, "licenses", file)]),
   ]
   for (const name of packages) {

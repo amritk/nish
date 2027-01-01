@@ -131,7 +131,10 @@ export const main = (): i32 => {
   limits.minEvents = minEvents
   limits.maxWaitUs = maxWaitUs
   const server = new HttpServer(limits, router)
-  server.listenHttp1(listener, new Http1Config(), slots)
+  if (!server.listenHttp1(listener, new Http1Config(), slots)) {
+    console.log(`listen refused: ${server.whyRefused()}`)
+    return 1
+  }
   console.log(`listening ${port} rings ${netRingState()}`)
   const textPlain: u8[] = bytes("text/plain")
   const value: u8[] = new Array<u8>(16)
@@ -140,7 +143,10 @@ export const main = (): i32 => {
   while (true) {
     server.wait(WAIT_MS)
     while (server.ready()) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       if (r.route === BASELINE || r.route === UPLOAD) {
         const a: i32 = decimal(value, r.query("a", value))
         const b: i32 = decimal(value, r.query("b", value))

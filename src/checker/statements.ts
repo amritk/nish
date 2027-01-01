@@ -46,6 +46,7 @@ import {
   WANT_MAYBE,
 } from "./expressions"
 import { isMaybeAnnotation } from "./validator"
+import { foreignRest } from "./variadic"
 import { syntaxKindName } from "./checker"
 import { awaitPatternMessage, checkAwaitAllDeclaration, isAwaitAllShape } from "../features/async/check"
 import { CheckContext, LOOP_BLOCK, LOOP_ITERATION, LOOP_SWITCH, SwitchFrame } from "./context"
@@ -632,7 +633,7 @@ const declareSlots = (
 }
 
 /**
- * WP49: `const [a, b] = await awaitAll(f(x), g(y))`, the one pattern a
+ * WP49: `const [a, b] = await awaitAll(f(x), g(y))`, or `raceAll`'s, the one pattern a
  * declaration takes (the sweep refused every other). Each name is a `const`
  * of its call's answer type; a refused declarator still declares them, as
  * `T_ERROR`, so later uses stay silent (#275).
@@ -1123,6 +1124,9 @@ const sweepForms = (ctx: CheckContext, node: Node, owner: Node | null): void => 
  * NL2192, NL2233).
  */
 const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
+  if (node.kind === NodeKind.FunctionDecl) {
+    ctx.variadicParam = foreignRest(node)
+  }
   if (node.kind === NodeKind.FunctionDecl && node.children[0].kind === NodeKind.Empty) {
     ctx.error(node, "Functions must be named")
   } else if (node.kind === NodeKind.FunctionDecl && (node.flags & FLAG_DEFAULT) !== 0) {
@@ -1145,7 +1149,7 @@ const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
         node,
         "Parameter properties (`constructor(public x: number)`) are not supported; declare the field and assign it"
       )
-    } else if ((node.flags & (FLAG_REST | FLAG_SIGNATURE)) === FLAG_REST) {
+    } else if ((node.flags & (FLAG_REST | FLAG_SIGNATURE)) === FLAG_REST && node.id !== ctx.variadicParam) {
       ctx.error(node, parameterFormHereMessage(true))
     } else if (node.children[0].kind === NodeKind.BindingPattern) {
       ctx.error(node, "Destructured parameters are not supported")
@@ -1295,7 +1299,7 @@ const refuseStructHeader = (ctx: CheckContext, node: Node): void => {
  * (NL2273).
  */
 const refuseDeclarator = (ctx: CheckContext, owner: Node, decl: Node): void => {
-  // WP49: `const [a, b] = await awaitAll(...)` is the checker's to decide.
+  // WP49: `const [a, b] = await awaitAll(...)`, or `raceAll`'s, is the checker's to decide.
   const awaitAll = owner.kind === NodeKind.Var && (owner.flags & FLAG_CONST) !== 0 && isAwaitAllShape(decl)
   const pattern = patternOf(decl)
   if (pattern !== null && !awaitAll) {

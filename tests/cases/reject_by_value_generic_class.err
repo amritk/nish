@@ -1,0 +1,1 @@
+Parameter `box` of `declare function take` is ByValue<i32>, and a declared C function takes scalars

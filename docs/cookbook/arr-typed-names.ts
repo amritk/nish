@@ -4,7 +4,7 @@ const append = (xs: f64[], v: f64): void => {
   xs.push(v)
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const t = new Float64Array(2)
   append(t, 1.5)
   return t.length

@@ -107,9 +107,13 @@ instance reaches and whose body copies or zero-fills an element, NL4014,
 though `new Array<T>(0)` and a pushed literal such as `"seen"` are no such
 choice; a
 module that imports `nish:region`, whose regions the TypeScript runtime does
-not answer yet, NL4015; an `await` of `readable` or `writable` from
-`nish:async`, NL4017; and a call of `readableWithin`, `writableWithin`,
-`taskId`, `cancel`, `cancelled` or `cancelAfter`, NL4018).
+not answer yet, NL4015).
+
+Two more are about `nish:async`: an `await` of `readable` or `writable`
+(NL4017), and anything that cancels a task (NL4018). The second is a call of
+`readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled`,
+`cancelAfter` or `raceAll`, an import of `WaitOutcome`, or an `awaitAll` whose every call
+answers a `Result`, which cancels the others when one fails.
 
 An `async` program is written as the async/await it already is and runs on
 Node's own, so its tasks resume in Node's order: see

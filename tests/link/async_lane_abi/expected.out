@@ -1,0 +1,6 @@
+arms, at the call: err -1, err -2
+arms, at a resume: err -1, err -3
+arms, none failed: ok 2, ok 2
+word, at the call: err -4, err -5
+word, at a resume: err -4, err -6
+word, none failed: ok 2, ok 5

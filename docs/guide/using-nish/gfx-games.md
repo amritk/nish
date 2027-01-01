@@ -83,7 +83,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 `runApp` opens the window and the GPU, runs the loop until the window
@@ -283,7 +283,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 A touch's time can be later than the `input.at` of the step that reads it. A
@@ -360,7 +360,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 Escape gives the pointer back, and so does a window that loses the focus.
@@ -747,7 +747,7 @@ const scene = (alpha: f64): void => {
   gfxDrawMesh(IDS[0], IDS[1], 0, COUNT)
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const app = new App(draw)
   app.setup = setup
   app.scene = scene
@@ -886,7 +886,7 @@ const scene = (alpha: f64): void => {
   gfxPassPresent(IDS[0])
 }
 
-export const main = (): number => {
+export const main = (): i32 => {
   const app = new App(draw)
   app.setup = setup
   app.scene = scene
@@ -1055,7 +1055,7 @@ export const start = (): i32 => {
   return runApp(app)
 }
 
-export const main = (): number => start()
+export const main = (): i32 => start()
 ```
 
 The shader compares against `s.z - 0.01`, a little nearer to the sun than the
@@ -1959,6 +1959,28 @@ if (support.ok) {
 `startGfx` rejecting with `"no-adapter"` carries the same `reason` and
 `advice`, so a page that skips the check can still say why.
 
+For more than a sentence, `nish/page/gfx-help` fills an element with a
+screen. Where the viewer's browser can run WebGPU but has it off or is too old,
+the screen numbers the steps that turn it on, with a button that copies each
+settings address (a page may not link to `chrome://` or `about:`) and one that
+reloads the page. Where the browser cannot run it, the screen lists the
+browsers that do, those for the viewer's system first:
+
+```js
+const support = await gfxSupport();
+if (!support.ok) {
+  const { showGfxHelp } = await import("nish/page/gfx-help");
+  showGfxHelp(document.querySelector("#screen"), support);
+}
+```
+
+Import it like this, after the refusal, so a page that runs never downloads it.
+Its elements have `gfx-help-*` classes and no styles, so they take your
+page's. `gfxHelpOf(reason, userAgent, touchPoints)` answers the same words as
+an object, for a page that draws its own. Both go by the user agent, which does
+not name the GPU, so a step may not apply to every machine. The
+[demos](https://demos.nishlang.com) show it in a browser with WebGPU off.
+
 A game that imports [`nish/host/socket`](standard-library.md#nishhostsocket)
 has one WebSocket under `startGfx` as under `startGame`, with nothing more in
 the page, and `stop()` closes it. The timing differs: `startGame` carries
@@ -2146,7 +2168,7 @@ export const start = (): i32 => {
   return runApp(app);
 };
 
-export const main = (): number => start();
+export const main = (): i32 => start();
 ```
 
 An iPhone does less than an Android phone, so a game for both has to work

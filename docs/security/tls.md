@@ -218,11 +218,15 @@ Fuzzed by `tests/fuzz/targets/tls-client-hello.ts`, `tests/fuzz/targets/tls-reco
 | --- | --- | ---: |
 | `tls-client-hello` | `tlsReadClientHello` and `tlsParseClientHello` (the two must agree on the alert), `tlsWindowHasU16`, `tlsWindowString` and `tlsSelectPskIdentity` over the body at offsets and trims the first two bytes choose, checking every window lies inside the input | 266,879,554 |
 | `tls-record` | `TlsRecordReader` and `TlsRecordProtection` under the clear state and each of the three suites with RFC 8448's or a synthetic secret: raw bytes in chunks, or a script the writer seals (KeyUpdate included), checking `next()` against `tlsRecordLength` and what `open` answers | 395,065 (16 KiB buffers and a key install per input make it the slowest target) |
-| `tls-server-flight` | The client's readers into a `TlsServerFlightView` (`tlsReadServerHello`, `tlsReadEncryptedExtensions`, `tlsReadCertificate`, `tlsReadCertificateVerify`, `tlsReadNewSessionTicket`) at the offset and trim the first bytes choose, checking every window lies inside the input; and `TlsClient` fed a server's flight in chunks the input sizes, at the levels it chooses, checking a refusal is an alert and leaves the client failed | not yet run under libFuzzer; CI's fuzz smoke replays its 12-seed corpus |
+| `tls-server-flight` | The client's readers into a `TlsServerFlightView` (`tlsReadServerHello`, `tlsReadEncryptedExtensions`, `tlsReadCertificate`, `tlsReadCertificateVerify`, `tlsReadNewSessionTicket`) at the offset and trim the first bytes choose, checking every window lies inside the input; and `TlsClient` fed a server's flight in chunks the input sizes, at the levels it chooses, checking a refusal is an alert and leaves the client failed | 2,752,727 |
 
-`tls-client-hello` and `tls-record` each ran for 31 minutes (1,861 s, one core each, four at a time) on a commit of #910's branch that `main` does not hold (the PR squashed, so no SHA names it), starting from its seed corpus in `tests/fuzz/corpus/<target>/`, with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding; `tls-server-flight`, added with the client, came later and has had only CI's replay.
+`tls-client-hello` and `tls-record` each ran for 31 minutes (1,861 s, one core each, four at a time) on a commit of #910's branch that `main` does not hold (the PR squashed, so no SHA names it), starting from its seed corpus in `tests/fuzz/corpus/<target>/`, with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding.
 
-**None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). The libFuzzer harness these targets build against lands with the harness stage of #888; a new finding adds a row to Findings above, with its input kept as a regression and a link check that replays it.
+`tls-server-flight`, added later with the client, ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the job `fuzz (tls-server-flight)` of the scheduled `fuzz.yml` run of 2026-12-12 ([48924976867](https://github.com/amritk/nish/actions/runs/48924976867)) on commit `bb38e84b`, starting from its 12 seeds in `tests/fuzz/corpus/tls-server-flight/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`. That job ended with no crash, sanitizer report, timeout or OOM, and the table gives its executions.
+
+The same job also ran for 30 minutes from the same seeds, without a finding, in the nine other `fuzz.yml` runs up to 2026-12-26: [41088949452](https://github.com/amritk/nish/actions/runs/41088949452) (2026-10-30, started by hand), [41163861432](https://github.com/amritk/nish/actions/runs/41163861432) (10-31), [42333459360](https://github.com/amritk/nish/actions/runs/42333459360) (11-07), [43551037262](https://github.com/amritk/nish/actions/runs/43551037262) (11-14), [44860632868](https://github.com/amritk/nish/actions/runs/44860632868) (11-21), [46102417150](https://github.com/amritk/nish/actions/runs/46102417150) (11-28), [47472758347](https://github.com/amritk/nish/actions/runs/47472758347) (12-05), [50436829392](https://github.com/amritk/nish/actions/runs/50436829392) (12-19) and [51889481639](https://github.com/amritk/nish/actions/runs/51889481639) (12-26). Each of the ten runs failed as a whole, on other targets' jobs.
+
+**None found**: no crash, timeout or OOM (a target's own contract check fails by panicking, so it counts too). The libFuzzer harness these targets build against landed with the harness stage of #888; a new finding adds a row to Findings above, with its input kept as a regression and a link check that replays it.
 
 ## Properties verified
 
@@ -1034,10 +1038,12 @@ Evidence:
   has used slot 0 alone, and slot 1's connection is not made (1 made)", "and
   a second fills the pool, accepted into slot 1", "and has made one slot's
   connection, slot 0's (1)" and "and names slot 0's connection, making none
-  for itself". The bad config is refused in the constructor:
-  `net_http2_bad_config_tls` makes a server on the defaults, then one with a
-  `maxFrameSize` of 1,024, which panics there and exits 1 with no socket to
-  accept on.
+  for itself". A bad config is known in the constructor and answered, not a
+  panic: `net_http2_bad_config_tls` makes a server on the defaults, whose
+  `whyRefused` is empty, then one with a `maxFrameSize` of 1,024, whose
+  `whyRefused` names the cap. A client that connects to it is sent
+  `close_notify` and closed, `accept` answers `TLS_TCP_POOL_FULL`, and no slot
+  is taken.
 - Start-up is a ceiling, `tests/run.js`'s templated check "`${unit}: a
   16,384-slot ${name} takes at most ${ceilingName} before its first
   connection`", run for `TlsTcpServer` under `TLS_TCP_START_BYTES` (41,728

@@ -10,7 +10,7 @@ import { parseCodesRegistry } from "../../scripts/codes-registry.js"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
 import { resolveSeed, spawnSeed } from "../self/seed.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
-import { programs as corpusPrograms, extraArgs as corpusArgs } from "../self/corpus.js"
+import { programs as corpusPrograms, extraArgs as corpusArgs, tsUnder } from "../self/corpus.js"
 import * as ciScope from "../../scripts/ci-scope.mjs"
 import {
   ACCEPTED_ROWS as emitTsAcceptedRows,
@@ -1814,16 +1814,18 @@ export const diagnosticsSections = async () => {
     // refusal for any other reason still fails, and a listed program that starts
     // compiling fails too, until it comes off the list and the gate holds it.
     const PERF_GATE_REFUSED = new Map([
-      ["examples/argv.ts f64", "NL2140"], // `main` answers `number`, which is f64 there
+      ["examples/argv.ts f64", "NL2236"], // `main` answers an i32, and `args.length - 1` is f64 there
       ["examples/arrays.ts f64", "NL2100"], // `squares`' `i` is f64 there, and its bound `len` an i32
-      ["examples/hello.ts f64", "NL2140"],
-      ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
+      ["examples/nbody.ts i32", "NL2071"], // written for f64 (its `// smoke: args` line): `365.24` is no i32
       // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
       // x25519.ts:544, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
       ["examples/http-get-json.ts f64", "NL2458"],
       // The same gap: under f64 the relay reaches std/crypto/sha256.ts:773, sha512.ts:487, std/net/qpack.ts:1165 and
       // quic.ts:5053. Its f64 warnings are still read, by the `relay` check after the loop below.
       ["examples/relay/main.ts f64", "NL2458"],
+      // The same gap (#3307): under f64 the TLS handshake reaches std/crypto/sha3.ts:443. Its default build is strict, and
+      // its f64 warnings are still read, by the `game-net-chat` check after the loop below.
+      ["examples/game-net-chat/main.ts f64", "NL2458"],
     ])
     // The walker the gate reads `std/` through reaches a module in a subdirectory,
     // proven on a tree of its own so the claim does not wait for one to exist.
@@ -1962,6 +1964,21 @@ export const diagnosticsSections = async () => {
       const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
       check(
         `performance gate: ${relay} compiles with no performance warning with its panics allowed (--number-mode f64)`,
+        result.status === 0 && warnings.length === 0,
+        `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
+      )
+    }
+
+    // game-net-chat's f64 build is refused strict for the same gap (#3307), so
+    // its performance warnings are read the way the relay's are.
+    {
+      const chat = "examples/game-net-chat/main.ts"
+      const out = path.join(buildDir, "perf_gate", "f64_allowed", "game-net-chat")
+      const args = [chat, ALLOW_PANICS, "-o", `${out}/`, "--number-mode", "f64", "--json"]
+      const result = await spawnAsync(NISH, withAllowPanics(NISH, args), { cwd: root, encoding: "utf8" })
+      const warnings = diagnosticsOf(result.stdout).filter((d) => d.severity === "performance")
+      check(
+        `performance gate: ${chat} compiles with no performance warning with its panics allowed (--number-mode f64)`,
         result.status === 0 && warnings.length === 0,
         `exit ${result.status}\n${warnings.map(diagnosticLine).join("\n")}${result.stderr}`
       )
@@ -2298,6 +2315,27 @@ export const diagnosticsSections = async () => {
   /** The keys of `closed` not in `open`, sorted: sites a `--link` build leaves open that the open-world build of the same program proves or never reaches. */
   const weakerUnderLink = (open, closed) => [...closed].filter((key) => !open.has(key)).sort()
   if (dealtHere("stdPanics")) {
+    /** How many `.ts` files git tracks under each of `dirs`, as the tree-scanning scripts report it. */
+    const trackedCounts = (dirs) =>
+      dirs.map(
+        (d) =>
+          `${
+            spawnSync("git", ["ls-files", "--", `${d}/*.ts`], { cwd: root, encoding: "utf8" })
+              .stdout.split("\n")
+              .filter((f) => f.endsWith(".ts")).length
+          } ${d}/`
+      )
+    /** A copy of `dirs` under `build/<name>`, to plant in, and `script --root` run on it. */
+    const scannedCopy = (script, name, dirs) => {
+      const dir = path.join(buildDir, name)
+      fs.rmSync(dir, { recursive: true, force: true })
+      for (const d of dirs) {
+        fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true })
+      }
+      const scanCopy = () =>
+        spawnSync(process.execPath, [script, "--root", dir], { cwd: root, encoding: "utf8" })
+      return { dir, scanCopy }
+    }
     // ---- std-panics: no cast wrap in std/, src/ or examples/ ----------------------
     //
     // CLAUDE.md's "A wrap is spelled, never cast": scripts/wrap-casts.mjs (in
@@ -2313,14 +2351,7 @@ export const diagnosticsSections = async () => {
       const live = spawnSync(process.execPath, [wrapCasts], { cwd: root, encoding: "utf8" })
       // The live run lists the tree with git, which no planted copy exercises: the count it reports per
       // directory must match git's own, so a listing that found nothing cannot pass the tree.
-      const tracked = ["std", "src", "examples"].map(
-        (d) =>
-          `${
-            spawnSync("git", ["ls-files", "--", `${d}/*.ts`], { cwd: root, encoding: "utf8" })
-              .stdout.split("\n")
-              .filter((f) => f.endsWith(".ts")).length
-          } ${d}/`
-      )
+      const tracked = trackedCounts(["std", "src", "examples"])
       check(
         "std-panics: scripts/wrap-casts.mjs passes the tree, with no cast wrap in std/, src/ or examples/",
         live.status === 0 &&
@@ -2335,13 +2366,7 @@ export const diagnosticsSections = async () => {
         shown(update)
       )
       // One copy of the scanned tree under build/; each cast is planted in it, scanned and taken out again.
-      const dir = path.join(buildDir, "wrap_casts")
-      fs.rmSync(dir, { recursive: true, force: true })
-      for (const d of ["std", "src", "examples"]) {
-        fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true })
-      }
-      const scanCopy = () =>
-        spawnSync(process.execPath, [wrapCasts, "--root", dir], { cwd: root, encoding: "utf8" })
+      const { dir, scanCopy } = scannedCopy(wrapCasts, "wrap_casts", ["std", "src", "examples"])
       const same = scanCopy()
       const plantedIn = [
         "std/compress/deflate.ts",
@@ -2367,6 +2392,52 @@ export const diagnosticsSections = async () => {
         "std-panics: scripts/wrap-casts.mjs --root fails on a cast wrap planted in std/compress/deflate.ts, src/ or examples/, and passes the unplanted copy",
         same.status === 0 && planted.every((r, at) => r.status === 1 && r.stderr.includes(plantedIn[at])),
         [same, ...planted].map(shown).join("\n")
+      )
+    }
+    // ---- std-panics: no unlisted `number` in std/ or src/ -------------------------
+    //
+    // scripts/bare-number.mjs (in `npm run lint`) refuses a `number` type in
+    // src/, one in std/ its `kept` list does not name, and a listed one that
+    // is gone. This runs it on the tree, then on a copy with one of each
+    // planted: it must fail and name all three.
+    {
+      const bareNumber = path.join(root, "scripts", "bare-number.mjs")
+      const live = spawnSync(process.execPath, [bareNumber], { cwd: root, encoding: "utf8" })
+      const tracked = trackedCounts(["std", "src"])
+      check(
+        "std-panics: scripts/bare-number.mjs passes the tree, with no unlisted `number` in std/ or src/",
+        live.status === 0 &&
+          live.stdout.includes(`in ${tracked.join(", ")} files`) &&
+          !tracked.some((t) => t.startsWith("0 ")),
+        shown(live)
+      )
+      const { dir, scanCopy } = scannedCopy(bareNumber, "bare_number", ["std", "src"])
+      const plant = (file, edit) => {
+        const at = path.join(dir, file)
+        fs.writeFileSync(at, edit(fs.readFileSync(at, "utf8")))
+      }
+      // The word where it is no type, then one of each refusal: a run reports them all.
+      plant("src/syntax/lexer.ts", (s) => `${s}\n// a number: number\nexport const kind = ": number"\n`)
+      const same = scanCopy()
+      plant("src/syntax/lexer.ts", (s) => `${s}\nexport const planted = (n: number): i32 => 0\n`)
+      plant("std/array.ts", (s) => `${s}\nexport const planted = (): number => 0\n`)
+      plant("std/map.ts", (s) => s.replace("_n: number", "_n: i32"))
+      const refused = scanCopy()
+      check(
+        "std-panics: scripts/bare-number.mjs --root fails on a `number` planted in src/ or unlisted in std/ and on a listed one that is gone, and passes a comment or a string",
+        same.status === 0 &&
+          refused.status === 1 &&
+          /^ {2}src\/syntax\/lexer\.ts:\d+: planted\.n$/m.test(refused.stderr) &&
+          /^ {2}std\/array\.ts:\d+: planted$/m.test(refused.stderr) &&
+          /^ {2}std\/map\.ts reserve\._n$/m.test(refused.stderr),
+        [same, refused].map(shown).join("\n")
+      )
+      fs.rmSync(path.join(dir, "src"), { recursive: true })
+      const partial = scanCopy()
+      check(
+        "std-panics: scripts/bare-number.mjs --root refuses a copy with no src/, rather than passing it unread",
+        partial.status === 2 && partial.stderr.includes("has no src/ directory"),
+        shown(partial)
       )
     }
     const baselineName = "tests/std-panics.json"
@@ -3177,7 +3248,7 @@ export const portabilitySections = () => {
     const bothSrc = path.join(buildDir, "port_class_both.ts")
     fs.writeFileSync(
       bothSrc,
-      'export const main = (): number => {\n  let s = "";\n  for (let i = 0; i < 3; i = i + 1) {\n    s = s + "x";\n  }\n  const xs = new Array<f64>(3);\n  return s.length + xs.length;\n};\n'
+      'export const main = (): i32 => {\n  let s = "";\n  for (let i = 0; i < 3; i = i + 1) {\n    s = s + "x";\n  }\n  const xs = new Array<f64>(3);\n  return s.length + xs.length;\n};\n'
     )
     const both = compile(bothSrc, "port_class_both.ll", ["--warn-portability"])
     const bothJson = compile(bothSrc, "port_class_both_json.ll", ["--warn-portability", "--json"])
@@ -3240,7 +3311,7 @@ export const portabilitySections = () => {
       "const half = (a: i32): i32 => a / 2;\n" +
         "const twice = (b: u8): u8 => b + b;\n" +
         "const shifted = (k: i32, n: i32): i32 => k >>> n;\n\n" +
-        "export const main = (): number => {\n" +
+        "export const main = (): i32 => {\n" +
         "  console.log(half(7) + toI32(twice(250)) + shifted(-8, 0));\n" +
         "  return 0;\n" +
         "};\n"
@@ -3574,6 +3645,13 @@ export const main = (): i32 => {
       ["NL4014", "refused/uncalled-wide-zero", 5],
       ["NL4017", "async/refused-readable", 8],
       ["NL4018", "async/refused-cancel", 7],
+      ["NL4018", "async/refused-outcome", 4],
+      ["NL4018", "async/refused-await-all", 24],
+      ["NL4018", "async/refused-race-all", 12],
+      ["NL4018", "async/refused-generic-await-all", 12],
+      ["NL4018", "async/refused-generic-await-all-swapped", 12],
+      ["NL4012", "refused/generic-compound", 16],
+      ["NL4012", "refused/generic-compound-swapped", 16],
     ]) {
       // A `refused/` or `async/` name is a program under tests/emit-ts, which
       // has no `.out` and so is no fixture.
@@ -4584,6 +4662,46 @@ export const selfHostingSections = async () => {
       )
     }
 
+    // The editor's lexer (`std/ui/editor/tokens.ts`) against the compiler's, over every
+    // program that is in this repository, the refused ones too. The files with what the
+    // comparison lets through are pinned, because a division that the editor coloured as a
+    // regular expression would be let through as one.
+    const differ = path.join(buildDir, "self", "editor_lexer_diff")
+    const linked = spawnNish(
+      [path.join(root, "tests", "self", "editor-lexer-diff.ts"), "--link", differ, "--allow-panics"],
+      { cwd: root, encoding: "utf8" }
+    )
+    if (check("tests/self/editor-lexer-diff.ts links", linked.status === 0, linked.stderr)) {
+      const programs = ["tests/cases", "std", "src"].flatMap((dir) =>
+        fs
+          .readdirSync(path.join(root, dir), { recursive: true })
+          .filter((name) => name.endsWith(".ts"))
+          .map((name) => `${dir}/${name}`)
+      )
+      const run = spawnSync(differ, programs, { cwd: root, encoding: "utf8" })
+      const [regExps = "", mistakes = "", total = ""] = run.stdout.trim().split("\n").slice(-3)
+      check(
+        `std/ui/editor/tokens.ts agrees with src/syntax/lexer.ts (${total})`,
+        run.status === 0 && programs.length > 5000,
+        `${run.stdout}${run.stderr}`
+      )
+      const refused = regExps.split(" ").slice(2)
+      check(
+        "std/ui/editor/tokens.ts reads a regular expression only in the cases that are refused for one",
+        refused.sort().join(" ") === "tests/cases/reject_regex.ts tests/cases/reject_regex_class.ts",
+        regExps
+      )
+      const others = mistakes
+        .split(" ")
+        .slice(1)
+        .filter((name) => !/^tests\/cases\/reject_(leading_zero|separator|surrogate_escape)_/.test(name))
+      check(
+        "a literal the compiler splits is in a case that is refused for it",
+        others.length === 0,
+        others.join("\n")
+      )
+    }
+
     // S2: the same shape one level up. Every positive program in the corpus
     // must parse to the tree the `typescript` parser builds, span for span;
     // the files the oracle skips are the forbidden constructs Nish-0 has
@@ -5228,7 +5346,7 @@ export const selfHostingSections = async () => {
     // has the section, which `scope` says by a need (`NEEDS`). In a full run
     // that is the shard the harness pins the section to.
     const needing = (need) =>
-      `contains(fromJSON(needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
+      `contains(fromJSON(needs.moved.outputs.plan || needs.scope.outputs.plan)[format('s{0}', matrix.shard)].needs, '${need}')`
     const pinnedAs = (need, key) =>
       ciScope.NEEDS[need].sections.includes(key) && ciScope.NEEDS[need].shard === DEALT_SECTIONS[key].pinned
 
@@ -5303,6 +5421,30 @@ export const selfHostingSections = async () => {
         ]
           .filter(Boolean)
           .join("\n") || "the run step does not run from the artifact's root"
+      )
+      // `actions/download-artifact` opens every entry's file at once, and Node on
+      // Windows holds at most 8,192 open files. The artifact has more entries
+      // than that, so the action must leave it zipped for tar (#4389).
+      const downloadStep = nativeJob
+        .split(/\n(?= {6}- )/)
+        .filter((step) => /uses: actions\/download-artifact@/.test(step))
+      check(
+        "ci.yml: the windows-native job unpacks the windows-exe artifact with tar, not in the download action",
+        downloadStep.length === 1 &&
+          /^ {10}skip-decompress: true$/m.test(downloadStep[0]) &&
+          /^ +"\$SYSTEMROOT\/System32\/tar\.exe" -xf windows-exe-zip\/windows-exe\.zip -C windows-exe$/m.test(
+            nativeJob
+          ),
+        "the download step lacks `skip-decompress: true`, or no step unpacks its zip with tar"
+      )
+      // The shards upload the artifact, and a red `quick` skips them. A shard that
+      // failed may still have uploaded it, so only a skipped `test` keeps the job off.
+      const nativeIf = /^ {4}if: (.*)$/m.exec(nativeJob)?.[1] ?? ""
+      check(
+        "ci.yml: the windows-native job does not start when the shards that link its programs were skipped",
+        / && needs\.test\.result != 'skipped' /.test(nativeIf) &&
+          /^ {4}needs: \[(?:.*, )?test(?:, .*)?\]$/m.test(nativeJob),
+        nativeIf
       )
     }
 
@@ -6425,12 +6567,11 @@ export const faultEvalSections = async () => {
           }
           return reaching.get(spec)
         }
-        const tsIn = (at) => fs.readdirSync(at, { recursive: true }).filter((f) => f.endsWith(".ts"))
         const swept = fs
           .readdirSync(linkDir)
           .filter((name) => fs.existsSync(path.join(linkDir, name, "main.ts")))
           .filter((name) =>
-            tsIn(path.join(linkDir, name)).some((f) => {
+            tsUnder(path.join(linkDir, name)).some((f) => {
               const text = fs.readFileSync(path.join(linkDir, name, f), "utf8")
               return (
                 /Fault\b/.test(text) || [...text.matchAll(/from "(nish\/[^"]+)"/g)].some((m) => reaches(m[1]))
@@ -6567,7 +6708,7 @@ export const faultEvalSections = async () => {
               if (!copied.has(next) && fs.existsSync(path.join(linkDir, next))) {
                 copied.add(next)
                 fs.cpSync(path.join(linkDir, next), path.join(tree, next), { recursive: true })
-                for (const f of tsIn(path.join(linkDir, next))) {
+                for (const f of tsUnder(path.join(linkDir, next))) {
                   for (const m of fs
                     .readFileSync(path.join(linkDir, next, f), "utf8")
                     .matchAll(/from "\.\.\/([^/"]+)\//g)) {

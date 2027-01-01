@@ -15,8 +15,8 @@ added, never resolved by the order routes came in; a refused `add` changes
 nothing. Every target, however long, deep or malformed, answers a route index
 or `ROUTER_NOT_FOUND` / `ROUTER_METHOD_NOT_ALLOWED`, or
 `ROUTER_TOO_MANY_PARAMS` when the caller's `params` holds too few pairs;
-none panics. `match` panics only on caller misuse: a method or target range
-outside the array it indexes.
+none panics. A method or target range outside the array it indexes, a mistake
+of the caller, is `ROUTER_NOT_FOUND` too.
 
 A lookup splits the path once and enters each node of the table at most once, so its
 cost is bounded by the target's length plus the table's size, whatever the
@@ -56,7 +56,8 @@ own length and the table's size, a write outside `params`, a request routed to
 a route its path does not spell, or two programs with the same routes routing
 one target differently because they added the routes in a different order. The
 route table is the program's and is trusted; its mistakes are refusal codes
-from `add`, or a panic in the constructor for a limit out of range.
+from `add`, or a refused table, which takes no route and says why in
+`whyRefused`, for a limit out of range.
 
 ## Findings
 
@@ -64,8 +65,8 @@ Rows ROUTE-1 to ROUTE-7 are the shapes an attacker's target can take, each
 checked and found to hold; they are recorded so that the audit can see what
 was tried. ROUTE-8 and ROUTE-9 are accepted. ROUTE-10 to ROUTE-12 are what the
 exact-path table adds to the surface, and ROUTE-13 what the packed method
-compare adds, checked the same way, and ROUTE-14 what the step table adds. None is counted as
-fixed or open in the index.
+compare adds, checked the same way, and ROUTE-14 what the step table adds. None is a
+fixed or open finding.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
@@ -82,19 +83,16 @@ fixed or open in the index.
 | ROUTE-11 | Medium if it failed | `staticRoute`, `fileStatic`, `growStatic` | A client must not be able to make the table slow: paths chosen to collide, a very long path, many requests. | **Holds.** The client adds nothing to the table: it holds only routes `add` filed, at most `maxRoutes`. A lookup reads the path once, 16 bytes at a time where a whole block of the target fits and a byte at a time for the rest, and only when the target is no longer than the longest filed path, then at most `ROUTER_PROBES` (8) slots, stopping at the first empty one; each slot costs a comparison of at most that length. `add` keeps four slots a route and files a route only within eight slots of its home, leaving it to the tree otherwise, so no run a lookup follows is longer. The hash is not keyed and need not be: a chosen path can reach a full run. What a miss costs is stated plainly: a target no longer than the longest static route that the table does not hold now pays one hash pass over its path and up to eight slots, each a length compare and at most one byte comparison of that length, and then the tree walk, which starts from the segments that same pass recorded and so reads no byte of the path again. That is more than before by a bounded amount the server's own routes set, never by one the client sets; a target longer than the longest static route pays nothing new. |
 | ROUTE-12 | High if it failed | `routerSameBytes`, `routerMethodKey`, `enter`, `staticRoute`, `walk` | The comparison and the method packing that read without a bounds check (`nish:unsafe`) must not read outside either array, whatever the ranges its caller hands it. | **Holds.** `routerSameBytes` checks first that both ranges, `a[at .. at + length)` and `b[from .. from + length)`, start at 0 or past it and end inside their arrays, written as `length > a.length - at` so that no sum can overflow, and compares unequal otherwise; only then does it read, with two cursors that run from those starts to `at + length`, which the check has put inside `a`. A negative length puts `at + length` below `at`, so the loop reads nothing and the closing test, that the cursor reached `at + length`, compares it unequal too. So no caller can make it read outside an array, and none relies on another's check: `staticRoute` hands it the private `staticPaths` and a target range `enter` checked, `walk` a label and a segment, and `enter` the public `methodBytes`, `methodStart` and `methodEnd`, which a program can rewrite. `routerMethodKey` reads the same way: it checks first that its range is one to seven bytes, starts at 0 or past it and ends inside `bytes` (again `length > bytes.length - at`), returns 0 otherwise, and only then reads with one cursor from `at` to `at + length`. Before this stage the compare was checked and the unchecked one (`routerSameRange`) relied on its one caller's checks; now the check travels with the read. `staticRoute` reads the target 16 bytes at a time with `nish:simd` loads, each only while its block ends at or before `tEnd`, which its first test puts inside `target`, and at or before the end of `target` itself, which the loop's test repeats for the panic prover; a static route's path is still compared by `routerSameBytes`. Those loads are checked: `loadU8x16` panics on a lane past the end of `target`, as `target[i]` does, so they cannot read outside it whatever the loop's test says. That the test keeps every load in range, so that the scan never panics, is read from the code and the panic prover only: no `tests/run.js` check or `tests/link` case fails with it removed, so it is untested. |
 | ROUTE-13 | Medium if it failed | `routerMethodKey`, `enter`, `add` | A method of one to seven bytes is matched by comparing one 64-bit word, its bytes and its length packed by `routerMethodKey`, with each known method's word, which `add` stores in the private `methodKey`. Two different methods must never share a word, a method must not match a prefix or an extension of itself, and no request may reach a route by a method `add` was not given. | **Holds.** The key puts byte `k` of the method in bits `8k` to `8k + 7` and the length in the top byte, so a key of up to seven bytes is a one-to-one encoding of the bytes and their count: methods of different lengths differ in the top byte, and of one length in the byte where they differ. 0 is no packed method's key (the length byte is at least 1), and a method that is not packed, longer than seven bytes or a range outside its buffer, takes the byte compare of ROUTE-12 instead, as every method did before. `methodKey` is private and written only by `add`, beside the public arrays it is made from; a program that rewrites `methodBytes` after `add` (an `@internal` field) changes what the byte compare reads and not the key, so for a method of up to seven bytes the table keeps answering the method `add` was given. |
-| ROUTE-14 | Medium if it failed | `step`, `use`, `steps`, `add` | A step bound to one route must not run for another route, for a request no route matches of the other kind, or for a route added later; and step ids must stay inside the bits an `i32` holds, so that a set is never negative and never mistaken for a `ROUTER_*` code. | **Holds.** Each route keeps its own set (`routeSteps`), which `add` starts at 0; the requests no route matches keep theirs apart (`missSteps` for 404 and every other negative code, `refusedSteps` for 405), and `steps` answers 0 for an index past the table. `step` answers `ROUTER_FULL` once the table names `ROUTER_MAX_STEPS` (31), so the highest id is 30 and bit 31, the sign, is never set. `use` panics on a step `step` never handed out (`tests/link/net_router_use_unknown`) and on a route the table does not hold, while the table is built. The table holds only what the program bound: a request reads its set and changes nothing. |
+| ROUTE-14 | Medium if it failed | `step`, `use`, `steps`, `add` | A step bound to one route must not run for another route, for a request no route matches of the other kind, or for a route added later; and step ids must stay inside the bits an `i32` holds, so that a set is never negative and never mistaken for a `ROUTER_*` code. | **Holds.** Each route keeps its own set (`routeSteps`), which `add` starts at 0; the requests no route matches keep theirs apart (`missSteps` for 404 and every other negative code, `refusedSteps` for 405), and `steps` answers 0 for an index past the table. `step` answers `ROUTER_FULL` once the table names `ROUTER_MAX_STEPS` (31), so the highest id is 30 and bit 31, the sign, is never set. `use` answers false, binding nothing, for a step `step` never handed out, another router's handle and a route the table does not hold; a step outside 0 to 30 breaks its caller contract, refused at build time where the caller cannot prove it (`tests/link/net_router_use_step_refused`). The table holds only what the program bound: a request reads its set and changes nothing. |
 
 `add`'s refusals are the program's, not the attacker's, and are listed under
 the properties below.
 
-**`routerOutside` still panics for every caller of `match`** (#2296). It is
-a bare `panic` a check in `match` reaches, not the window guard shape the
-checker reads as a contract a caller proves
-([`window`](../reference/language/semantics-decisions/panic-sites.md)), so a
-program that calls `match` builds with `--allow-panics`. A window contract
-read on a `start`/`end` pair rather than `off`/`len` would prove it; no stage
-adds it yet. Untested: this route was read from `--emit-panics` on
-`examples/http-app/main.ts` and is pinned by no check. `routerNoRoute` is gone
+**A misuse of `Router` panics nowhere but in `use`** (#2296, #3907). `match` answers
+`ROUTER_NOT_FOUND` for a range outside its array, and a limit out of range
+makes a table that takes no route, so a program that builds and asks a table
+builds without `--allow-panics`. What is left is the step contract of `use`,
+which its caller proves. `routerNoRoute` is gone
 (#2399). `paramCount` and `use` take the `RouteHandle` that `addRoute`
 answers (#2535), so a bare `i32` route is a type error at build time
 (``link/net_router_param_count_refused: rejected with "main.ts:15:36: error: Argument 1 of `Router.paramCount`: expected RouteHandle, got i32"``,
@@ -156,9 +154,9 @@ it".
 Each refusal also ends a program that checks it, with exit 1 and the message
 its own `panic` gives: `link/net_router_negative_duplicate`, `_ambiguous`,
 `_too_long` and `_too_many_params`, each `exits with 1 and stdout matches
-expected.out`. A limit out of range panics in the constructor
-(`link/net_router_negative_limits: exits with 1 and stdout matches
-expected.out`).
+expected.out`. A limit out of range makes a table that
+names it, takes no route and matches none (`link/net_router_negative_limits:
+exits with 0 and stdout matches expected.out`).
 
 **Unmatched and unrooted targets** (ROUTE-1, ROUTE-2): "a path that only
 other methods match is 405", "and so is one whose method the table has never
@@ -233,10 +231,11 @@ allocates nothing: "1000 matches from the table move the arena by nothing (0
 bytes)".
 
 **The unchecked comparison** (ROUTE-12): the ranges are the ones the checks
-above pass, and a target range that ends past its array panics before any
-read, the table's included (`link/net_router_negative_range: exits with 1 and
-stdout matches expected.out`: a static route's own path, asked for with one
-byte more than the buffer holds); the comparison's callers are named in the module's header, under
+above pass, and a range that starts before its array, ends past it or runs
+backwards is not found before any read, the table's included
+(`link/net_router_negative_range: exits with 0 and stdout matches
+expected.out`: a static route's own path, asked for with one byte more than
+the buffer holds, among others); the comparison's callers are named in the module's header, under
 "What is unchecked", and it checks its own ranges before it reads, so a
 method range inside a larger buffer is compared on that range alone: "a
 method mid-buffer is read from its range alone, short or long".

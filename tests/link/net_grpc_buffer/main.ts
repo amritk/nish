@@ -103,7 +103,10 @@ class BufferRig {
   step(): void {
     this.h.wait(5)
     while (this.h.ready()) {
-      const r: HttpServerRequest = this.h.take()
+      const r: HttpServerRequest | null = this.h.take()
+      if (r === null) {
+        break
+      }
       if (this.open.length === 0) {
         if (this.grpc.open(r) !== GRPC_CALL) {
           continue
@@ -266,7 +269,7 @@ class BufferClient {
   }
 }
 
-declare function open(path: string, flags: i32): i32
+declare function open(path: string, flags: i32, ...args: CVarArg[]): i32
 declare function read(fd: i32, buf: u8[], n: u64): i64
 declare function close(fd: i32): i32
 

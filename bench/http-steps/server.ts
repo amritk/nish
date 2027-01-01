@@ -38,7 +38,10 @@ export const main = (): i32 => {
   const PLAINTEXT: i32 = router.add("GET", "/plaintext")
   const ID: i32 = router.add("GET", "/id/:id")
   const server = new HttpServer(new HttpServerLimits(), router)
-  server.listenHttp1(listener, new Http1Config(), 16)
+  if (!server.listenHttp1(listener, new Http1Config(), 16)) {
+    console.log(`listen refused: ${server.whyRefused()}`)
+    return 1
+  }
   console.log(`listening ${args.port}`)
   const textPlain: u8[] = bytes("text/plain")
   const hello: u8[] = bytes("Hello, World!")
@@ -49,7 +52,10 @@ export const main = (): i32 => {
   while (answered < args.requests) {
     server.wait(WAIT_MS)
     while (server.ready() && answered < args.requests) {
-      const r: HttpServerRequest = server.take()
+      const r: HttpServerRequest | null = server.take()
+      if (r === null) {
+        break
+      }
       answered += 1
       let s: i32 = HANDLER_NEXT
       if (args.steps) {
