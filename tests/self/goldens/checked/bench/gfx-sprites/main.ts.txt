@@ -344,11 +344,11 @@ const GFX_PASS_GROUPS: i32 = 16
 const GFX_PASS_GROUP_KEYS: i32[] = new Array<i32>(97)
 const GFX_PASS_GROUP_KEY_INTS: i32 = 6
 const GFX_PASS_GROUP_CURSOR: i32 = 96
-const GFX_PASS_LAST_COMMAND: i32 = 3060
+const GFX_PASS_LAST_COMMAND: i32 = 24564
 const GFX_PASS_SLOT_BYTES: i32 = 256
-const GFX_PASS_UNIFORM_BUFFER_BYTES: i32 = 16384
+const GFX_PASS_UNIFORM_BUFFER_BYTES: i32 = 131072
 const GFX_PASS_FRAME_BYTES: i32 = 1024
-const GFX_PASS_UNIFORM_FLOATS: i32 = 4096
+const GFX_PASS_UNIFORM_FLOATS: i32 = 32768
 const GFX_PASS_COPY_DST: i32 = 8
 const GFX_PASS_BLOCK_BYTES: i32 = 128
 const GFX_PASS_PLACEHOLDER_STORAGE_BYTES: i32 = 256
@@ -1188,17 +1188,17 @@ function GfxNative.countCreated(this: GfxNative, gpu: GpuContext, app: App): voi
 function GfxNative.writePassUniforms(this: GfxNative, gpu: GpuContext, kit: GfxPassKit, staged: f32[], draws: i32): void -> @nish.GfxNative.writePassUniforms [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nishgfx_queue_write_f32
+  calls: nishgfx_queue_write_f32_first
   pointer this: size=16 writesThrough=false captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   pointer kit: size=56 writesThrough=false captured=false
-  pointer staged: size=0 writesThrough=true captured=false passedTo=nishgfx_queue_write_f32#3
+  pointer staged: size=0 writesThrough=true captured=false passedTo=nishgfx_queue_write_f32_first#3
   stackSites=0 stackLocals=0
   local -7:11 d: NishGfxDevice | null (const)
   local -6:11 u: NishGfxBuffer | null (const)
   local -2:11 n: i32 (const)
   local -1:14 i: i32 (let)
-  callee +4:5 nishgfx_queue_write_f32 -> @nishgfx_queue_write_f32
+  callee +3:5 nishgfx_queue_write_f32_first -> @nishgfx_queue_write_f32_first
 function GfxNative.refreshMillihz(this: GfxNative, gpu: GpuContext): u32 -> @nish.GfxNative.refreshMillihz [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:12
@@ -5545,8 +5545,8 @@ function gfxPackTexels(rgba: u8[], first: i32, n: i32): void -> @nish.gfxPackTex
 module std/gfx/pass.ts [package nish]
 const GFX_MAX_TARGETS: i32 = 8 [exported]
 const GFX_MAX_SHADERS: i32 = 32 [exported]
-const GFX_MAX_COMMANDS: i32 = 256 [exported]
-const GFX_MAX_DRAWS: i32 = 64 [exported]
+const GFX_MAX_COMMANDS: i32 = 2048 [exported]
+const GFX_MAX_DRAWS: i32 = 512 [exported]
 const GFX_MAX_TARGET_SIDE: i32 = 16384 [exported]
 const GFX_MAX_PASS_VERTICES: i32 = 65536 [exported]
 const GFX_MAX_INSTANCES: i32 = 4194304 [exported]
@@ -5649,8 +5649,8 @@ const GFX_PASS_STORAGES: f64[] = new Array<f64>(8) [exported]
 const GFX_PASS_SHADER_BYTES: i32[] = new Array<i32>(65536) [exported]
 const GFX_PASS_SHADER_ERRORS: i32[] = new Array<i32>(8192) [exported]
 const GFX_PASS_COMPUTE_ERRORS: i32[] = new Array<i32>(2048) [exported]
-const GFX_PASS_COMMANDS: f64[] = new Array<f64>(3072) [exported]
-const GFX_PASS_UNIFORMS: f32[] = new Array<f32>(4096) [exported]
+const GFX_PASS_COMMANDS: f64[] = new Array<f64>(24576) [exported]
+const GFX_PASS_UNIFORMS: f32[] = new Array<f32>(32768) [exported]
 const GFX_PASS_PENDING: f32[] = new Array<f32>(32)
 const GFX_PASS_WRITES: f32[] = new Array<f32>(65536) [exported]
 const GFX_PASS_BINDS: i32[] = new Array<i32>(6)

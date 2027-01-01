@@ -412,15 +412,15 @@ export const main = (): i32 => start()
   does.
 
 More levels make the glow wider and brighter, and cost more of what a program
-may have, 8 targets, 32 shaders and 64 draws a frame:
+may have, 8 targets, 32 shaders and 512 draws a frame:
 
 | Levels | Targets | Targets left | Shaders | Draws a frame | Draws left |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 1 | 7 | 2 | 1 | 63 |
-| 2 | 2 | 6 | 2 | 3 | 61 |
-| 3 | 3 | 5 | 2 | 5 | 59 |
-| 4 | 4 | 4 | 2 | 7 | 57 |
-| 5 | 5 | 3 | 2 | 9 | 55 |
+| 1 | 1 | 7 | 2 | 1 | 511 |
+| 2 | 2 | 6 | 2 | 3 | 509 |
+| 3 | 3 | 5 | 2 | 5 | 507 |
+| 4 | 4 | 4 | 2 | 7 | 505 |
+| 5 | 5 | 3 | 2 | 9 | 503 |
 
 Your own source is one target more, and your own shaders and draws come out of
 what is left. The first level's target is half the scene's width and height, and
