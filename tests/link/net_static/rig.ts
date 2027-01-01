@@ -46,6 +46,8 @@ export class StaticRig {
   last: i32 = 0
   /** How many requests either server's program refused as not found. */
   missing: i32 = 0
+  /** The bytes `serve` has left in the arena, over every request the server took. */
+  kept: i64 = 0
   /** How many of those `files` refused as a path that leaves the root or names what it hides. */
   refused: i32 = 0
   /** Whether the handler's program answers through `tryServeHandler`. */
@@ -112,7 +114,11 @@ export class StaticRig {
       this.h.refuse(r)
       return
     }
+    const before: i64 = Arena.used()
     this.last = this.files.serve(this.h, r, start.value, end.value)
+    // `Arena.used()` is a place in the current chunk: it falls when a call takes the next one.
+    const left: i64 = Arena.used() - before
+    this.kept += left > 0 ? left : 0
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1
       this.refused += this.files.refused ? 1 : 0
