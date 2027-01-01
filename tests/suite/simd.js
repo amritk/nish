@@ -335,6 +335,112 @@ export const simdSections = () => {
         )
       }
 
+      // What the kernel leaves below the stack pointer: under HMAC and HKDF the block and the
+      // state are secret, and the callers wipe only the arrays they own.
+      // tests/simd/sha256-dead-stack.c runs each body twice over the same painted stack with
+      // other secrets. It is linked with -flto, at every level a profile of scripts/build.sh
+      // ships and for each CPU this one can run, because the register allocator decides what
+      // is spilled, and -Oz and -O3 with AVX2 decide differently from -O2.
+      const shaFile = path.join(root, "runtime", "runtime-sha256.c")
+      const shaV3 = cpuHasShaAvx2 && ["fma", "f16c", "movbe", "abm"].every((name) => cpuFeatures.has(name))
+      const shaV4 =
+        shaV3 &&
+        ["avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl"].every((name) => cpuFeatures.has(name))
+      const shaMarches = [
+        "",
+        ...(shaV3 ? ["x86-64-v3", "haswell"] : []),
+        ...(shaV3 && cpuHasSha && cpuFeatures.has("vaes") && cpuFeatures.has("vpclmulqdq") ? ["znver3"] : []),
+        ...(shaV4 ? ["x86-64-v4"] : []),
+      ]
+      const shaPaths = [...(cpuHasSha ? ["sha"] : []), ...(cpuHasShaAvx2 ? ["avx2"] : [])]
+      /** Builds the dead-stack program from `kernel` and gives one line per body this CPU runs. */
+      const shaDeadStack = (kernel, level, march, name) => {
+        const exe = path.join(simdDir, `sha256-dead-stack-${name}`)
+        const flags = [level, "-flto", "-fuse-ld=lld", "-I", path.join(root, "runtime"), kernel]
+        const cc = build(
+          march === "" ? flags : [...flags, `-march=${march}`],
+          exe,
+          "tests/simd/sha256-dead-stack.c"
+        )
+        return shaPaths.map((body) => {
+          if (cc.status !== 0) {
+            return [body, String(cc.stderr)]
+          }
+          const env = { ...process.env, NISH_SHA256: body === "avx2" ? "avx2" : "" }
+          return [body, String(spawnSync(exe, [], { encoding: "utf8", env }).stdout ?? "").trim()]
+        })
+      }
+      for (const level of ["-Oz", "-O2", "-O3"]) {
+        for (const march of shaMarches) {
+          const name = `${level.slice(1)}-${march === "" ? "base" : march}`
+          for (const [body, said] of shaDeadStack(shaFile, level, march, name)) {
+            check(
+              `simd: sha256's ${body} body leaves nothing of its state or block on the stack at ${level}${march === "" ? "" : ` for ${march}`}`,
+              said === `sha256-dead-stack: path ${body} block 0`,
+              said
+            )
+          }
+        }
+      }
+      // The controls: a copy that parks one message vector in memory, and one that does not
+      // overwrite the AVX2 body's spills. Each has to be seen, or a 0 above proves nothing.
+      const shaSource = fs.readFileSync(shaFile, "utf8")
+      const turn = "    w0 = w1, w1 = w2, w2 = w3, w3 = next;"
+      const burn = "    nish_sha256_burn();\n"
+      const shaControls = [
+        [
+          "sha",
+          "parks a message vector",
+          turn,
+          `    volatile __typeof__(w0) park = w0;\n    (void)park;\n${turn}`,
+        ],
+        ["avx2", "keeps its spills", burn, "    (void)nish_sha256_burn;\n"],
+      ]
+      for (const [body, what, from, to] of shaControls.filter(([needs]) => shaPaths.includes(needs))) {
+        const twin = path.join(simdDir, `runtime-sha256-${body}-control.c`)
+        fs.writeFileSync(twin, shaSource.replaceAll(from, to))
+        const said = shaDeadStack(twin, "-Oz", "", `${body}-control`).find(([ran]) => ran === body)?.[1] ?? ""
+        check(
+          `simd: sha256-dead-stack reports a ${body} body that ${what}`,
+          shaSource.includes(from) && new RegExp(`path ${body} block [1-9]`).test(said),
+          said
+        )
+      }
+      // `nish_sha256_burn` covers the AVX2 body's frame only while that frame is smaller than
+      // its area: the pushes, the return address, what `sub` takes and what the red zone holds.
+      const burnBytes = Number(shaSource.match(/#define NISH_SHA256_BURN (\d+)/)?.[1] ?? 0)
+      for (const level of ["-Oz", "-O2", "-O3"]) {
+        for (const target of [CT_TARGETS[0], ctAtLevel("x86-64-v3"), ctAtLevel("x86-64-v4")]) {
+          const cc = spawnSync(
+            "clang",
+            [
+              level,
+              "-S",
+              "-ffreestanding",
+              `--target=${target.triple}`,
+              ...(target.flags ?? []),
+              "-I",
+              path.join(root, "runtime"),
+              shaFile,
+              "-o",
+              "-",
+            ],
+            { encoding: "utf8", maxBuffer: 1 << 26 }
+          )
+          const body = functionBody(String(cc.stdout).split("\n"), "nish_sha256_block_avx2", target)
+          const listing = (body ?? []).join("\n")
+          const pushed = 8 * (listing.match(/\bpush[q]?\b/g) ?? []).length
+          const taken = Number(listing.match(/\bsubq?\s+\$(\d+), %rsp/)?.[1] ?? 0)
+          const below = Math.max(0, ...[...listing.matchAll(/-(\d+)\(%rsp\)/g)].map((m) => Number(m[1])))
+          const frame = 8 + pushed + taken + below
+          check(
+            `simd: nish_sha256_burn is at least twice the AVX2 body's frame at ${level} for ${ctTargetName(target)}`,
+            pushed > 0 && burnBytes >= 2 * frame,
+            `the frame is ${frame} bytes and the area ${burnBytes}`
+          )
+        }
+      }
+
       // WP38 S10: runtime/runtime-chacha20.c runs ChaCha20's keystream eight blocks at
       // once on AVX2, or four on NEON, in place of std/crypto/chacha20poly1305.ts's
       // `chacha20XorInto`. tests/simd/chacha20.c includes the file and holds the kernel to
