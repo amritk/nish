@@ -216,13 +216,19 @@ constant-time check does not pass the code clang 18 makes for that CPU, so
 binary built with it **crashes with `SIGILL` on a CPU without AVX2**, so use it only for binaries
 that stay on machines you know; ship anything else without it.
 
-**`--cpu simd128`** — the level for a page's module, so it needs
-`--target wasm32`; any other target exits 2. It marks every function as free to
-use wasm's vector instructions, which lets a short C function
-[inline into your Nish](c-in-a-page.md#speed). Pass it to `scripts/build.sh`
-too, with that script's own `--opt speed`:
-[Interop](interop.md#in-a-browser) covers both, and which browsers run the
-module.
+**`--cpu simd128`** — the level for wasm: a page's module
+(`--target wasm32`) or a WASI build (`--profile wasi`, or
+`--target wasm32-wasi` without `--link`). A native build and `nish run` exit 2.
+It marks every function as free to use wasm's vector instructions.
+
+- **For WASI**, `nish app.ts --cpu simd128 --profile wasi --link app.wasm` is the
+  whole build. [Interop](interop.md#simd-in-a-wasi-build) says which programs
+  gain and which hosts run the module.
+- **For a page**, it lets a short C function
+  [inline into your Nish](c-in-a-page.md#speed). Pass it to `scripts/build.sh`
+  too, with that script's own `--opt speed`:
+  [Interop](interop.md#in-a-browser) covers both, and which browsers run the
+  module.
 
 **`--debug-arena`** — links a runtime that catches a stale reference to
 arena memory. Every allocation gets memory pages of its own, and when the
