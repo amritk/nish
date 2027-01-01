@@ -33,7 +33,7 @@ slow:
   ret i8* %grown
 }
 
-define noundef nonnull align 8 dereferenceable(24) %struct.nish_result.str.i32* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
+define { i1, i8*, i64 } @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
   %label.addr = alloca i8*, align 8
   %read.out = alloca i8*, align 8
@@ -52,7 +52,17 @@ entry:
   store i8* %3, i8** %8, align 8
   %9 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %5, i32 0, i32 2
   store i32 %2, i32* %9, align 4
-  ret %struct.nish_result.str.i32* %5
+  %10 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %5, i32 0, i32 0
+  %11 = load i1, i1* %10, align 1
+  %12 = insertvalue { i1, i8*, i64 } undef, i1 %11, 0
+  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %5, i32 0, i32 2
+  %14 = load i32, i32* %13, align 4
+  %15 = zext i32 %14 to i64
+  %16 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %5, i32 0, i32 1
+  %17 = load i8*, i8** %16, align 8
+  %18 = insertvalue { i1, i8*, i64 } %12, i8* %17, 1
+  %19 = insertvalue { i1, i8*, i64 } %18, i64 %15, 2
+  ret { i1, i8*, i64 } %19
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

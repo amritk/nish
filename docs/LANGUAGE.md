@@ -284,8 +284,13 @@ Every other type is a pointer, 8 bytes and 8-aligned, to:
   functions of one module. One whose payloads are both scalars but too wide
   for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
   `{ i1, i64, i64 }` between any two Nish functions, across modules and into
-  `std/` included, so it is never allocated in an arena; only a host boundary
-  keeps the pointer for it: a root-package export the build describes to a
+  `std/` included, so it is never allocated in an arena. One with exactly one
+  pointer payload (a string, array, class, nullable or nested `Result`) is
+  passed the same way with a pointer in that arm's slot, `{ i1, i64, i8* }` or
+  `{ i1, i8*, i64 }`: the `Result` itself is not allocated, and what the pointer
+  refers to is. One whose payloads are both pointers is allocated and passed as
+  a pointer. Only a host boundary
+  keeps the pointer for the first two: a root-package export the build describes to a
   host (`--emit-header`, `--emit-napi`, a wasm module's exports), every
   function under `--no-strict-exports`, and a foreign function. A `std/`
   export is never described, so it passes the arms in those builds too, and a
@@ -1512,7 +1517,7 @@ still costs something against C and Rust, are in
 | `r.orReturn()` | `T` when ok; otherwise `return Err(r.error)` from the enclosing function — Rust's `?` | `res_propagate`, `res_by_value_propagate`; `reject_result_propagate_plain`, `reject_result_propagate_error_type` |
 | `r.unwrapOr(d)` | `T` when ok, `d` otherwise | `res_unwrap` |
 | `r.expect(message)` | `T` when ok; otherwise `message: ` and the error on stderr, then one `caused by: ` line per further [cause](#the-error-base-and-failure), rendered as `errorText` renders a link, and exit 1, the same ending `panic` has. An error that is neither text nor an error object (`Result<T, i32>`) prints `message` alone, as `--emit-ts` does for every error. The printing allocates nothing, though a computed `message` is built before it; the walk stops at a visited link or after 64 with `(cause chain truncated)` | `res_unwrap`, `res_void`, `res_expect_chain` |
-| `r.context(code, message)`, `r.context(message)` | the same `Result` when ok, handed through without an allocation when `E` is boxed (a packed `Result`, whose error is an enum, builds the boxed Ok its new error type needs) (#2702); otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
+| `r.context(code, message)`, `r.context(message)` | the same `Result` when ok, handed through without an allocation (#2702), except in a function a host may call, where an `E` that is an enum builds the boxed Ok its new error type needs; otherwise `Err` of a new [`Failure`](#the-error-base-and-failure) with `code` and `message` whose `cause` is the error, so the original is kept. `E` must be an [error type](#the-error-base-and-failure); the one-argument form's code is `FailureCode.Internal` | `res_context_string`, `res_context_enum`, `res_context_class`, `res_context_failure`, `res_context_code`, `res_context_ok` |
 
 There is deliberately no `unwrap()`: `expect(message)` says the same thing and
 insists on a reason. There is no `map` / `andThen` / `orElse` either — they
@@ -16825,7 +16830,7 @@ when the rule fails.
   | stored into an element, `xs[i] = v` | likewise | NL2420 | `reject_using_arena_element` |
   | stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | always: the escape analysis stops following a stored value | NL2421 | `reject_using_arena_stored` |
   | `push` onto an array | the array is not a `const` the block binds to a fresh array, whatever is pushed: a `push` moves the array's storage into the arena | NL2422 | `reject_using_arena_push` |
-  | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns its `Result` by value: both payloads numbers, booleans or enums, and, for an `i64`, `u64` or `f64` payload, a function no host boundary exports | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
+  | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns a `Result` that holds no pointer: both payloads numbers, booleans or enums, and, for an `i64`, `u64` or `f64` payload, a function no host boundary exports | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
   | a call to a function that stores an allocation into memory | always | NL2424 | `reject_using_arena_callee_stores` |
   | a call the analysis has no facts for | always; every callee has facts today | NL2425 | — |
   | `s.spawn(...)` on a scope declared outside the block | always: the task runs, and stores, when that scope joins, after the release | NL2427 | `reject_using_arena_spawn` |

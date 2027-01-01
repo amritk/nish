@@ -192,42 +192,51 @@ cond.end:
   ret %struct.nish_result.un2.$Circle.$Square.str* %15
 }
 
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.un2.$Circle.$Square* @check(i32 noundef %n) #1 {
+define internal { i1, i64, i8* } @check(i32 noundef %n) #1 {
 entry:
+  %nish_result.i32.un2.$Circle.$Square.obj = alloca %struct.nish_result.i32.un2.$Circle.$Square, align 8
+  %nish_result.i32.un2.$Circle.$Square.obj.1 = alloca %struct.nish_result.i32.un2.$Circle.$Square, align 8
   %0 = icmp sgt i32 %n, 0
   br i1 %0, label %cond.true, label %cond.false
 
 cond.true:
-  %1 = call i8* @nish_alloc_struct(i64 16)
-  %2 = bitcast i8* %1 to %struct.nish_result.i32.un2.$Circle.$Square*
-  %3 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %2, i32 0, i32 0
-  store i1 true, i1* %3, align 1
-  %4 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %2, i32 0, i32 1
-  store i32 %n, i32* %4, align 4
+  %1 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %nish_result.i32.un2.$Circle.$Square.obj, i32 0, i32 0
+  store i1 true, i1* %1, align 1
+  %2 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %nish_result.i32.un2.$Circle.$Square.obj, i32 0, i32 1
+  store i32 %n, i32* %2, align 4
   br label %cond.end
 
 cond.false:
-  %5 = call i8* @nish_alloc_struct(i64 8)
-  %6 = bitcast i8* %5 to %struct.Square*
-  %7 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %n)
-  %8 = extractvalue { i32, i1 } %7, 0
-  %9 = extractvalue { i32, i1 } %7, 1
-  br i1 %9, label %ovf.fail, label %ovf.ok
+  %3 = call i8* @nish_alloc_struct(i64 8)
+  %4 = bitcast i8* %3 to %struct.Square*
+  %5 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %n)
+  %6 = extractvalue { i32, i1 } %5, 0
+  %7 = extractvalue { i32, i1 } %5, 1
+  br i1 %7, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  call void @Square.constructor(%struct.Square* %6, i32 %8)
-  %10 = bitcast %struct.Square* %6 to %union.tagged*
-  %11 = call i8* @nish_alloc_struct(i64 16)
-  %12 = bitcast i8* %11 to %struct.nish_result.i32.un2.$Circle.$Square*
-  %13 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %12, i32 0, i32 0
-  store i1 false, i1* %13, align 1
-  %14 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %12, i32 0, i32 2
-  store %union.tagged* %10, %union.tagged** %14, align 8
+  call void @Square.constructor(%struct.Square* %4, i32 %6)
+  %8 = bitcast %struct.Square* %4 to %union.tagged*
+  %9 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %nish_result.i32.un2.$Circle.$Square.obj.1, i32 0, i32 0
+  store i1 false, i1* %9, align 1
+  %10 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %nish_result.i32.un2.$Circle.$Square.obj.1, i32 0, i32 2
+  store %union.tagged* %8, %union.tagged** %10, align 8
   br label %cond.end
 
 cond.end:
-  %15 = phi %struct.nish_result.i32.un2.$Circle.$Square* [ %2, %cond.true ], [ %12, %ovf.ok ]
-  ret %struct.nish_result.i32.un2.$Circle.$Square* %15
+  %11 = phi %struct.nish_result.i32.un2.$Circle.$Square* [ %nish_result.i32.un2.$Circle.$Square.obj, %cond.true ], [ %nish_result.i32.un2.$Circle.$Square.obj.1, %ovf.ok ]
+  %12 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %11, i32 0, i32 0
+  %13 = load i1, i1* %12, align 1
+  %14 = insertvalue { i1, i64, i8* } undef, i1 %13, 0
+  %15 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %11, i32 0, i32 2
+  %16 = load %union.tagged*, %union.tagged** %15, align 8
+  %17 = bitcast %union.tagged* %16 to i8*
+  %18 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %11, i32 0, i32 1
+  %19 = load i32, i32* %18, align 4
+  %20 = zext i32 %19 to i64
+  %21 = insertvalue { i1, i64, i8* } %14, i64 %20, 1
+  %22 = insertvalue { i1, i64, i8* } %21, i8* %17, 2
+  ret { i1, i64, i8* } %22
 
 ovf.fail:
   call void @nish_panic_overflow(i32 3)
@@ -273,6 +282,7 @@ entry:
   %shape.addr = alloca %union.tagged*, align 8
   %z.addr = alloca %struct.nish_result.un2.$Circle.$Square.str*, align 8
   %e.addr = alloca %struct.nish_result.i32.un2.$Circle.$Square*, align 8
+  %nish_result.i32.un2.$Circle.$Square.obj = alloca %struct.nish_result.i32.un2.$Circle.$Square, align 8
   %p.addr = alloca %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square*, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call %struct.nish_result.un2.$Circle.$Square.str* @measure(i32 3)
@@ -336,55 +346,66 @@ if.then.1:
   br label %if.end.1
 
 if.end.1:
-  %28 = call %struct.nish_result.i32.un2.$Circle.$Square* @check(i32 -6)
-  store %struct.nish_result.i32.un2.$Circle.$Square* %28, %struct.nish_result.i32.un2.$Circle.$Square** %e.addr, align 8
-  %29 = load %struct.nish_result.i32.un2.$Circle.$Square*, %struct.nish_result.i32.un2.$Circle.$Square** %e.addr, align 8
-  %30 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %29, i32 0, i32 0
-  %31 = load i1, i1* %30, align 1
-  %32 = xor i1 %31, true
-  br i1 %32, label %if.then.2, label %if.end.2
+  %28 = call { i1, i64, i8* } @check(i32 -6)
+  %29 = extractvalue { i1, i64, i8* } %28, 0
+  %30 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %nish_result.i32.un2.$Circle.$Square.obj, i32 0, i32 0
+  store i1 %29, i1* %30, align 1
+  %31 = extractvalue { i1, i64, i8* } %28, 1
+  %32 = trunc i64 %31 to i32
+  %33 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %nish_result.i32.un2.$Circle.$Square.obj, i32 0, i32 1
+  store i32 %32, i32* %33, align 4
+  %34 = extractvalue { i1, i64, i8* } %28, 2
+  %35 = bitcast i8* %34 to %union.tagged*
+  %36 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %nish_result.i32.un2.$Circle.$Square.obj, i32 0, i32 2
+  store %union.tagged* %35, %union.tagged** %36, align 8
+  store %struct.nish_result.i32.un2.$Circle.$Square* %nish_result.i32.un2.$Circle.$Square.obj, %struct.nish_result.i32.un2.$Circle.$Square** %e.addr, align 8
+  %37 = load %struct.nish_result.i32.un2.$Circle.$Square*, %struct.nish_result.i32.un2.$Circle.$Square** %e.addr, align 8
+  %38 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %37, i32 0, i32 0
+  %39 = load i1, i1* %38, align 1
+  %40 = xor i1 %39, true
+  br i1 %40, label %if.then.2, label %if.end.2
 
 if.then.2:
-  %33 = load %struct.nish_result.i32.un2.$Circle.$Square*, %struct.nish_result.i32.un2.$Circle.$Square** %e.addr, align 8
-  %34 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %33, i32 0, i32 2
-  %35 = load %union.tagged*, %union.tagged** %34, align 8
-  %36 = call i32 @area(%union.tagged* %35)
-  %37 = call i8* @nish_str_from_i32(i32 %36)
-  call void @nish_print(i8* %37)
+  %41 = load %struct.nish_result.i32.un2.$Circle.$Square*, %struct.nish_result.i32.un2.$Circle.$Square** %e.addr, align 8
+  %42 = getelementptr inbounds %struct.nish_result.i32.un2.$Circle.$Square, %struct.nish_result.i32.un2.$Circle.$Square* %41, i32 0, i32 2
+  %43 = load %union.tagged*, %union.tagged** %42, align 8
+  %44 = call i32 @area(%union.tagged* %43)
+  %45 = call i8* @nish_str_from_i32(i32 %44)
+  call void @nish_print(i8* %45)
   br label %if.end.2
 
 if.end.2:
-  %38 = call %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* @pass(i32 -2)
-  store %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* %38, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square** %p.addr, align 8
-  %39 = load %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square*, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square** %p.addr, align 8
-  %40 = getelementptr inbounds %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* %39, i32 0, i32 0
-  %41 = load i1, i1* %40, align 1
-  br i1 %41, label %cond.true, label %cond.false
+  %46 = call %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* @pass(i32 -2)
+  store %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* %46, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square** %p.addr, align 8
+  %47 = load %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square*, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square** %p.addr, align 8
+  %48 = getelementptr inbounds %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* %47, i32 0, i32 0
+  %49 = load i1, i1* %48, align 1
+  br i1 %49, label %cond.true, label %cond.false
 
 cond.true:
-  %42 = load %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square*, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square** %p.addr, align 8
-  %43 = getelementptr inbounds %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* %42, i32 0, i32 1
-  %44 = load %union.tagged*, %union.tagged** %43, align 8
-  %45 = call i32 @area(%union.tagged* %44)
+  %50 = load %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square*, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square** %p.addr, align 8
+  %51 = getelementptr inbounds %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* %50, i32 0, i32 1
+  %52 = load %union.tagged*, %union.tagged** %51, align 8
+  %53 = call i32 @area(%union.tagged* %52)
   br label %cond.end
 
 cond.false:
-  %46 = load %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square*, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square** %p.addr, align 8
-  %47 = getelementptr inbounds %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* %46, i32 0, i32 2
-  %48 = load %union.tagged*, %union.tagged** %47, align 8
-  %49 = call i32 @area(%union.tagged* %48)
-  %50 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %49)
-  %51 = extractvalue { i32, i1 } %50, 0
-  %52 = extractvalue { i32, i1 } %50, 1
-  br i1 %52, label %ovf.fail, label %ovf.ok
+  %54 = load %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square*, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square** %p.addr, align 8
+  %55 = getelementptr inbounds %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square, %struct.nish_result.un2.$Circle.$Square.un2.$Circle.$Square* %54, i32 0, i32 2
+  %56 = load %union.tagged*, %union.tagged** %55, align 8
+  %57 = call i32 @area(%union.tagged* %56)
+  %58 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %57)
+  %59 = extractvalue { i32, i1 } %58, 0
+  %60 = extractvalue { i32, i1 } %58, 1
+  br i1 %60, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
   br label %cond.end
 
 cond.end:
-  %53 = phi i32 [ %45, %cond.true ], [ %51, %ovf.ok ]
-  %54 = call i8* @nish_str_from_i32(i32 %53)
-  call void @nish_print(i8* %54)
+  %61 = phi i32 [ %53, %cond.true ], [ %59, %ovf.ok ]
+  %62 = call i8* @nish_str_from_i32(i32 %61)
+  call void @nish_print(i8* %62)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 

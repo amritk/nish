@@ -196,8 +196,8 @@ call in its caller's arena until that caller returned: 231,024 kB peak RSS over
 
 A `Result` whose payloads are both scalars (`void`, `boolean`, any integer,
 `f32`, `f64`, an enum) that the word cannot hold now crosses every boundary
-between Nish functions as its arms, `{ i1, i64, i64 }` (`RESULT_WIDE_ARMS`,
-an `f32`/`f64` arm through a bitcast): the callee builds the aggregate where it
+between Nish functions as its arms, `{ i1, i64, i64 }` (an `f32`/`f64` arm
+through a bitcast): the callee builds the aggregate where it
 would have allocated, and the caller unpacks it into the entry-block `alloca`
 the rest of the lowering already reads. `TypeTable.passesResultByValue` and
 `travelsAsArms` in `src/checker/types.ts` decide, from the type and the function's
@@ -240,6 +240,45 @@ Measured on Linux x64, `--profile speed`, 10M calls (`leak6` / `ctl6`):
 | `nextRowid` before | 231,024 kB | 152.80 |
 | `nextRowid` after | 2,664 kB | 138.69 |
 | `next()` + `rowid()` | 2,728 kB | 141.30 |
+
+### One pointer arm: the arms, with the pointer still a pointer (#4629)
+
+Until #4629 a `Result` with a string, array, class, nullable or nested
+`Result` in either arm stayed the arena pointer everywhere. `tryGetU64LE`
+answers `Result<u64, string>`, so a loop that read a buffer through it kept one
+struct per read in its caller's arena, on the path where nothing failed.
+
+A `Result` with **exactly one** pointer arm now crosses every boundary between
+Nish functions as `{ i1, i64, i8* }` or `{ i1, i8*, i64 }`
+(`TypeTable.resultOnePointer`, `resultArmsType`). The scalar arm is widened as
+the wide arms are. The pointer arm is a `bitcast` to `i8*`, never a `ptrtoint`,
+so the optimiser keeps what it knows about where the pointer came from. An
+`ABI_HOST` boundary keeps the arena pointer, so the C header, the N-API shim, a
+wasm module's exports and `--no-strict-exports` are what they were.
+
+What differs from an all-scalar `Result` is lifetime. Three registers are the
+whole of a `Result<i64, i32>`; here the pointer arm refers to memory that must
+outlive the crossing. The escape analysis (`src/analysis/escape.ts`) follows
+it, and where it cannot prove an answer it keeps the memory:
+
+| question | answer |
+| --- | --- |
+| may the callee rewind its arena? | not when the pointer arm it returns may be memory it allocated: the `return` counts as returning that allocation, although no `Result` object was allocated |
+| is the caller's copy of the `Result` the callee's memory? | no, they are two: the caller's object is a stack slot, and what the pointer arm refers to is judged apart from it |
+| `r.value` or `r.error` outlives the caller's object | the slot may still be a stack one, and the memory behind the arm is kept |
+| a by-value parameter with a pointer arm is stored or returned | the argument's arm is kept, as a stored or returned pointer is |
+| `return r` or `r.orReturn()` inside `using a = arena()` | refused (NL2423) when the pointer arm may be the block's, as before |
+
+Every `Result` still on the arena pointer, and so still allocated by the
+function that builds it:
+
+- one whose arms are **both** pointers (`Result<string, string>`,
+  `Result<User, HttpError>`);
+- any wide or pointer-armed one at a host boundary;
+- one stored in a field, an array element or a nullable (§5).
+
+What an arm refers to is allocated as it always was: an
+`` Err(`offset ${n}`) `` still builds its string.
 
 ### The module ABI takes the arms too (#3293)
 
@@ -440,10 +479,11 @@ separate change.
 
 ## 5. What is *not* by value
 
-- **A `Result` with a pointer payload** (a string, array, class, nullable or
-  nested `Result`) in either arm. It stays the arena pointer, and
-  `--emit-header` declares the in-memory struct and a pointer to it. A wide
-  all-scalar one stays the pointer only at a host boundary (§4).
+- **A `Result` with a pointer payload in both arms** (a string, array, class,
+  nullable or nested `Result`). It stays the arena pointer. One with a single
+  pointer arm, and a wide all-scalar one, stay the pointer only at a host
+  boundary (§4), where `--emit-header` declares the in-memory struct and a
+  pointer to it.
 - **A `Result` in a field or an array element**, which has to outlive the
   frame. That is why a by-value *parameter* is not trivial: the callee unpacks
   the word into an object, and if any use stores that pointer somewhere
@@ -462,13 +502,12 @@ arena:
 | --- | --- | --- |
 | `Cursor.nextRowid`, `previousRowid` (`steppedRowid`) | `Result<i64, i32>` | was the arena pointer; now the wide arms (§4) in every build: 231,024 kB → 2,664 kB over 10M calls |
 | the other `Database`, `Statement` and `Cursor` methods | `Result<void \| boolean \| i32, i32>` | no allocation; the packed word until #3293, now the arms (§4, "The module ABI takes the arms too") |
-| `Cursor.withRecord<R>` | `Result<R, i32>` | by value when `R` is a scalar; the pointer otherwise |
-| `tryGetU32LE`, `tryGetU64LE`, `tryGetI32LE`, `tryGetI64LE` (`std/bytes.ts`) | `Result<…, string>` | **still the arena pointer**: the string error arm is a pointer. 10M calls each of `tryGetU64LE` and `tryGetI64LE` in one frame peak at 705,072 kB, before and after this change |
+| `Cursor.withRecord<R>` | `Result<R, i32>` | by value for every `R`: the arms, with a pointer slot for `R` when it is not a scalar (#4629) |
+| `tryGetU32LE`, `tryGetU64LE`, `tryGetI32LE`, `tryGetI64LE` (`std/bytes.ts`) | `Result<…, string>` | the arena pointer until #4629 (10M calls each of `tryGetU64LE` and `tryGetI64LE` in one frame peaked at 705,072 kB); now the arms, with a pointer slot for the string (§4) |
 | any `Result<f64, …>` or `Result<f32, …>` in `std/` | — | none exists |
 
-The `tryGet*` family is the next shape (a pointer arm by value) and is left to a
-later stage; a caller in a hot loop reads through `getU64LE` after its own
-bounds test meanwhile.
+A loop over `tryGetU64LE` now allocates nothing while the offsets are in range.
+Each offset out of range builds its message, which the caller's frame keeps.
 
 ## 6. Both compilers
 

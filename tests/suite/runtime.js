@@ -1865,56 +1865,43 @@ export const arrayChecksSections = async () => {
       }
     }
 
-    // #2702: `r.context(...)` on an `Ok` hands `r` through under its new error
-    // type. For a boxed `Result` the Ok arm allocates nothing: it answers `r`
-    // retyped. A packed one (an enum error) still allocates the boxed Ok its
-    // new error type needs, but `r` itself stays a frame object
-    // that the return no longer forces onto the heap.
+    // #2702, #4629: `r.context(...)` on an `Ok` hands `r` through under its new
+    // error type. Both types travel by value (one pointer arm at most), so the
+    // parameter is unpacked into the frame and the Ok arm repacks it: nothing
+    // is allocated before the function knows that `r` failed. `if.then` is the
+    // Ok arm, and the entry block holds the unpacking.
     if (!only || "res_context".includes(only)) {
       const contextBody = (ir, fn) => {
         const at = ir.search(new RegExp(`^define [^\\n]*@nish\\.${fn}\\$`, "m"))
         const end = ir.indexOf("\n}\n", at)
         return at < 0 || end < 0 ? "" : ir.slice(at, end)
       }
-      const okArm = (body) => {
-        const at = body.indexOf("\nif.then:")
-        const end = body.indexOf("\nif.end:", at)
-        return at < 0 || end < 0 ? "" : body.slice(at, end)
-      }
-      // Each boxed body, from the case that instantiates it.
+      // Each body, from the case that instantiates it.
       for (const [name, fn] of [
         ["res_context_ok", "resultContextText"],
         ["res_context_class", "resultContext"],
         ["res_context_failure", "resultContextVoid"],
         ["res_context_generic_void", "resultContextTextVoid"],
+        ["res_context_enum", "resultContextEnum"],
       ]) {
         const ll = caseLl(name)
         if (!fs.existsSync(ll)) {
           continue
         }
-        const arm = okArm(contextBody(fs.readFileSync(ll, "utf8"), fn))
+        const body = contextBody(fs.readFileSync(ll, "utf8"), fn)
+        const arm = body.indexOf("\nif.then:")
+        const end = body.indexOf("\nif.end:", arm)
+        const entry = arm < 0 ? "" : body.slice(0, arm)
+        const okArm = arm < 0 || end < 0 ? "" : body.slice(arm, end)
         check(
-          `${name}: \`${fn}\`'s Ok arm returns \`r\` retyped, with no nish_alloc_struct`,
-          arm.includes("bitcast %struct.nish_result.") && !arm.includes("nish_alloc_struct"),
-          arm
-        )
-      }
-      const enumLl = caseLl("res_context_enum")
-      if (fs.existsSync(enumLl)) {
-        const body = contextBody(fs.readFileSync(enumLl, "utf8"), "resultContextEnum")
-        const entry = body.slice(0, body.indexOf("\nif.then:"))
-        check(
-          "res_context_enum: a packed `r` handed through stays a frame object, not a heap one",
-          body !== "" &&
-            entry.includes("= alloca %struct.nish_result.") &&
-            !entry.includes("nish_alloc_struct"),
+          `${name}: \`${fn}\` unpacks \`r\` into its frame, with no nish_alloc_struct`,
+          entry.includes("= alloca %struct.nish_result.") && !entry.includes("nish_alloc_struct"),
           entry
         )
-        const arm = okArm(body)
         check(
-          "res_context_enum: a packed `r`'s Ok arm allocates the one boxed Ok its new error type needs",
-          arm.split("@nish_alloc_struct(").length === 2,
-          arm
+          `${name}: \`${fn}\`'s Ok arm returns \`r\` by value, with no nish_alloc_struct`,
+          okArm.includes("ret { i1, ") && !okArm.includes("nish_alloc_struct"),
+          okArm
         )
       }
     }
@@ -5503,6 +5490,82 @@ export const arrayChecksSections = async () => {
             JSON.stringify({ kind: res.kind, detail: res.detail, error: res.error, stdout: res.stdout })
           )
         }
+      }
+    }
+
+    // ---- A `Result` with one pointer arm allocates no object of its own (#4629) ------------
+    // `tryGetU64LE` answers `Result<u64, string>`. Each of 10,000,000 calls from
+    // one frame kept a 24-byte struct in that frame's arena while it crossed as
+    // a pointer, so the loop peaked near 236,000 kB; by value it holds nothing.
+    // The bound is a megabyte over the same program reading with `getU64LE`,
+    // which has no `Result`: about 43,000 structs held anywhere exceed it. The
+    // offsets are all in range, since an error builds a string, which is kept.
+    if (!only || "result pointer arm".includes(only)) {
+      if (process.platform !== "linux") {
+        skip("result pointer arm: the peak is read from /proc, which only Linux has")
+      } else {
+        const dir = path.join(buildDir, "result-pointer-arm")
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(dir, { recursive: true })
+        const peakOf = (name, read) => {
+          const src = path.join(dir, `${name}.ts`)
+          const exe = path.join(dir, name)
+          fs.writeFileSync(
+            src,
+            `import { getU64LE, tryGetU64LE } from "nish/bytes"
+import { readFileSync } from "nish:fs"
+
+/** What /proc/self/status says from VmHWM on. */
+const peak = (): string => {
+  const status = readFileSync("/proc/self/status").unwrapOr("")
+  const at = status.indexOf("VmHWM:")
+  return at < 0 ? "none" : status.slice(at, at + 24)
+}
+
+export const main = (): i32 => {
+  const b: u8[] = []
+  for (let i: i32 = 0; i < 16; i++) {
+    b.push(toU8(i))
+  }
+  let total: u64 = 0
+  let bad: i32 = 0
+  for (let i: i32 = 0; i < 10000000; i++) {
+${read}
+  }
+  console.log(\`\${total} \${bad}\`)
+  console.log(peak())
+  return 0
+}
+`
+          )
+          const built = spawnNish([src, "-o", dir + path.sep, "--link", exe, "--profile", "speed"], {
+            cwd: root,
+            encoding: "utf8",
+            env: env(),
+          })
+          const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120_000 }) : null
+          const out = /^(\d+ 0)\nVmHWM:\s+(\d+) kB/.exec(ran?.stdout ?? "")
+          return {
+            answer: out?.[1] ?? "",
+            kb: Number(out?.[2] ?? 0),
+            detail: `${built.stderr.slice(-2000)} ${ran ? `exit ${ran.status} ${ran.stdout} ${ran.stderr}` : ""}`,
+          }
+        }
+        const plain = peakOf("plain", "    total = total + getU64LE(b, i & 7)")
+        const tried = peakOf(
+          "tried",
+          `    const r = tryGetU64LE(b, i & 7)
+    if (r.isOk()) {
+      total = total + r.value
+    } else {
+      bad = bad + 1
+    }`
+        )
+        check(
+          "result pointer arm: 10,000,000 tryGetU64LE calls in one frame peak within a megabyte of getU64LE",
+          plain.kb > 0 && tried.kb > 0 && plain.answer === tried.answer && tried.kb < plain.kb + 1024,
+          JSON.stringify({ plain, tried })
+        )
       }
     }
 

@@ -1,0 +1,1 @@
+error: `half(n).orReturn()` may be allocated inside the `using arena()` block at 7:3 and is handed back by `orReturn()`

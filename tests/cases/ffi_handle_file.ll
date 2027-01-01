@@ -1,24 +1,19 @@
 %struct.File = type { i8*, i32 }
 %struct.nish_result.str.i32 = type { i1, i8*, i32 }
 %struct.nish_result.i32.i32 = type { i1, i32, i32 }
-%struct.nish_arena = type { i8*, i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [97 x i8] } { i64 96, [97 x i8] c"`counted_fopen`: argument 1 (path) holds a NUL byte, which C would read as the end of the string\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"r\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"data\00" }, align 8
-@nish_arena = external global %struct.nish_arena, align 8
 
 declare i8* @counted_fopen(i8*, i8*)
 declare i32 @counted_fclose(i8*)
 declare i32 @fgetc(i8*)
 declare i8* @strchr(i8*, i32)
-declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
-declare noundef i64 @nish_arena_mark() #1
-declare void @nish_arena_release(i64 noundef) #1
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
-declare extern_weak void @nish_panic_overflow(i32 noundef) #3
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
-declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #4
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #3
 
 define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
 entry:
@@ -94,30 +89,6 @@ clean:
   ret i1 false
 }
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
-entry:
-  %size.p7 = add i64 %size, 7
-  %size.aligned = and i64 %size.p7, -8
-  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  %off = load i64, i64* %off.ptr, align 8
-  %new.off = add i64 %off, %size.aligned
-  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
-  %cap = load i64, i64* %cap.ptr, align 8
-  %fits = icmp ule i64 %new.off, %cap
-  br i1 %fits, label %fast, label %slow
-
-fast:
-  store i64 %new.off, i64* %off.ptr, align 8
-  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %buf = load i8*, i8** %buf.ptr, align 8
-  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
-  ret i8* %obj
-
-slow:
-  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
-  ret i8* %grown
-}
-
 define internal void @File.constructor(%struct.File* noundef nonnull noalias align 8 dereferenceable(16) nocapture %this, i8* noundef nonnull noalias readonly align 8 %path) #0 {
 entry:
   %0 = getelementptr inbounds %struct.File, %struct.File* %this, i32 0, i32 1
@@ -175,32 +146,40 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_result.str.i32* @pathFor(i32 noundef %fail) #1 {
+define internal { i1, i8*, i64 } @pathFor(i32 noundef %fail) #1 {
 entry:
+  %nish_result.str.i32.obj = alloca %struct.nish_result.str.i32, align 8
+  %nish_result.str.i32.obj.1 = alloca %struct.nish_result.str.i32, align 8
   %0 = icmp eq i32 %fail, 0
   br i1 %0, label %cond.true, label %cond.false
 
 cond.true:
-  %1 = call i8* @nish_alloc_struct(i64 24)
-  %2 = bitcast i8* %1 to %struct.nish_result.str.i32*
-  %3 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %2, i32 0, i32 0
-  store i1 true, i1* %3, align 1
-  %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %2, i32 0, i32 1
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8** %4, align 8
+  %1 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  store i1 true, i1* %1, align 1
+  %2 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8** %2, align 8
   br label %cond.end
 
 cond.false:
-  %5 = call i8* @nish_alloc_struct(i64 24)
-  %6 = bitcast i8* %5 to %struct.nish_result.str.i32*
-  %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %6, i32 0, i32 0
-  store i1 false, i1* %7, align 1
-  %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %6, i32 0, i32 2
-  store i32 %fail, i32* %8, align 4
+  %3 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj.1, i32 0, i32 0
+  store i1 false, i1* %3, align 1
+  %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj.1, i32 0, i32 2
+  store i32 %fail, i32* %4, align 4
   br label %cond.end
 
 cond.end:
-  %9 = phi %struct.nish_result.str.i32* [ %2, %cond.true ], [ %6, %cond.false ]
-  ret %struct.nish_result.str.i32* %9
+  %5 = phi %struct.nish_result.str.i32* [ %nish_result.str.i32.obj, %cond.true ], [ %nish_result.str.i32.obj.1, %cond.false ]
+  %6 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %5, i32 0, i32 0
+  %7 = load i1, i1* %6, align 1
+  %8 = insertvalue { i1, i8*, i64 } undef, i1 %7, 0
+  %9 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %5, i32 0, i32 2
+  %10 = load i32, i32* %9, align 4
+  %11 = zext i32 %10 to i64
+  %12 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %5, i32 0, i32 1
+  %13 = load i8*, i8** %12, align 8
+  %14 = insertvalue { i1, i8*, i64 } %8, i8* %13, 1
+  %15 = insertvalue { i1, i8*, i64 } %14, i64 %11, 2
+  ret { i1, i8*, i64 } %15
 }
 
 define noundef i32 @fallThrough() #0 {
@@ -366,71 +345,79 @@ entry:
   %File.obj = alloca %struct.File, align 8
   %b.addr = alloca %struct.File*, align 8
   %File.obj.1 = alloca %struct.File, align 8
-  %arena.mark = call i64 @nish_arena_mark()
+  %nish_result.str.i32.obj = alloca %struct.nish_result.str.i32, align 8
   call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   store %struct.File* %File.obj, %struct.File** %a.addr, align 8
   %0 = load %struct.File*, %struct.File** %a.addr, align 8
-  %1 = call %struct.nish_result.str.i32* @pathFor(i32 %fail)
-  %2 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %1, i32 0, i32 0
-  %3 = load i1, i1* %2, align 1
-  br i1 %3, label %res.ok, label %res.propagate
+  %1 = call { i1, i8*, i64 } @pathFor(i32 %fail)
+  %2 = extractvalue { i1, i8*, i64 } %1, 0
+  %3 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  store i1 %2, i1* %3, align 1
+  %4 = extractvalue { i1, i8*, i64 } %1, 1
+  %5 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  store i8* %4, i8** %5, align 8
+  %6 = extractvalue { i1, i8*, i64 } %1, 2
+  %7 = trunc i64 %6 to i32
+  %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  store i32 %7, i32* %8, align 4
+  %9 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  br i1 %10, label %res.ok, label %res.propagate
 
 res.propagate:
-  %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %1, i32 0, i32 2
-  %5 = load i32, i32* %4, align 4
-  %6 = insertvalue { i1, i32, i32 } { i1 false, i32 undef, i32 undef }, i32 %5, 2
-  %7 = getelementptr inbounds %struct.File, %struct.File* %0, i32 0, i32 0
-  %8 = load i8*, i8** %7, align 8, !tbaa !6
-  %9 = icmp eq i8* %8, null
-  br i1 %9, label %handle.closed, label %handle.close
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  %12 = load i32, i32* %11, align 4
+  %13 = insertvalue { i1, i32, i32 } { i1 false, i32 undef, i32 undef }, i32 %12, 2
+  %14 = getelementptr inbounds %struct.File, %struct.File* %0, i32 0, i32 0
+  %15 = load i8*, i8** %14, align 8, !tbaa !6
+  %16 = icmp eq i8* %15, null
+  br i1 %16, label %handle.closed, label %handle.close
 
 handle.close:
-  %10 = call i32 @counted_fclose(i8* %8)
+  %17 = call i32 @counted_fclose(i8* %15)
   br label %handle.closed
 
 handle.closed:
-  call void @nish_arena_release(i64 %arena.mark)
-  ret { i1, i32, i32 } %6
+  ret { i1, i32, i32 } %13
 
 res.ok:
-  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %1, i32 0, i32 1
-  %12 = load i8*, i8** %11, align 8
-  call void @File.constructor(%struct.File* %File.obj.1, i8* %12)
+  %18 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  %19 = load i8*, i8** %18, align 8
+  call void @File.constructor(%struct.File* %File.obj.1, i8* %19)
   store %struct.File* %File.obj.1, %struct.File** %b.addr, align 8
-  %13 = load %struct.File*, %struct.File** %b.addr, align 8
-  %14 = load %struct.File*, %struct.File** %a.addr, align 8
-  %15 = call i32 @File.read(%struct.File* %14)
-  %16 = load %struct.File*, %struct.File** %b.addr, align 8
-  %17 = call i32 @File.read(%struct.File* %16)
-  %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %15, i32 %17)
-  %19 = extractvalue { i32, i1 } %18, 0
-  %20 = extractvalue { i32, i1 } %18, 1
-  br i1 %20, label %ovf.fail, label %ovf.ok
+  %20 = load %struct.File*, %struct.File** %b.addr, align 8
+  %21 = load %struct.File*, %struct.File** %a.addr, align 8
+  %22 = call i32 @File.read(%struct.File* %21)
+  %23 = load %struct.File*, %struct.File** %b.addr, align 8
+  %24 = call i32 @File.read(%struct.File* %23)
+  %25 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %22, i32 %24)
+  %26 = extractvalue { i32, i1 } %25, 0
+  %27 = extractvalue { i32, i1 } %25, 1
+  br i1 %27, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %21 = insertvalue { i1, i32, i32 } { i1 true, i32 undef, i32 undef }, i32 %19, 1
-  %22 = getelementptr inbounds %struct.File, %struct.File* %13, i32 0, i32 0
-  %23 = load i8*, i8** %22, align 8, !tbaa !6
-  %24 = icmp eq i8* %23, null
-  br i1 %24, label %handle.closed.1, label %handle.close.1
+  %28 = insertvalue { i1, i32, i32 } { i1 true, i32 undef, i32 undef }, i32 %26, 1
+  %29 = getelementptr inbounds %struct.File, %struct.File* %20, i32 0, i32 0
+  %30 = load i8*, i8** %29, align 8, !tbaa !6
+  %31 = icmp eq i8* %30, null
+  br i1 %31, label %handle.closed.1, label %handle.close.1
 
 handle.close.1:
-  %25 = call i32 @counted_fclose(i8* %23)
+  %32 = call i32 @counted_fclose(i8* %30)
   br label %handle.closed.1
 
 handle.closed.1:
-  %26 = getelementptr inbounds %struct.File, %struct.File* %0, i32 0, i32 0
-  %27 = load i8*, i8** %26, align 8, !tbaa !6
-  %28 = icmp eq i8* %27, null
-  br i1 %28, label %handle.closed.2, label %handle.close.2
+  %33 = getelementptr inbounds %struct.File, %struct.File* %0, i32 0, i32 0
+  %34 = load i8*, i8** %33, align 8, !tbaa !6
+  %35 = icmp eq i8* %34, null
+  br i1 %35, label %handle.closed.2, label %handle.close.2
 
 handle.close.2:
-  %29 = call i32 @counted_fclose(i8* %27)
+  %36 = call i32 @counted_fclose(i8* %34)
   br label %handle.closed.2
 
 handle.closed.2:
-  call void @nish_arena_release(i64 %arena.mark)
-  ret { i1, i32, i32 } %21
+  ret { i1, i32, i32 } %28
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)
@@ -596,10 +583,8 @@ ovf.fail:
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
-attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!7, !8, !9, !10, !11}
 !0 = !{!"nish TBAA"}

@@ -1,0 +1,1 @@
+error: `` Err(`${n} is odd`) `` may be allocated inside the `using arena()` block at 4:3 and is handed back by `return`

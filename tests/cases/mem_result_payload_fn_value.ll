@@ -128,7 +128,7 @@ for.end:
   ret i32 %25
 }
 
-define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_result.str.i32* @readIt(i8* noundef nonnull noalias readonly align 8 nocapture %p) #1 {
+define internal { i1, i8*, i64 } @readIt(i8* noundef nonnull noalias readonly align 8 nocapture %p) #1 {
 entry:
   %read.out = alloca i8*, align 8
   %0 = call i32 @nish_read_file(i8* %p, i8** %read.out)
@@ -142,7 +142,17 @@ entry:
   store i8* %1, i8** %6, align 8
   %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 2
   store i32 %0, i32* %7, align 4
-  ret %struct.nish_result.str.i32* %3
+  %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 0
+  %9 = load i1, i1* %8, align 1
+  %10 = insertvalue { i1, i8*, i64 } undef, i1 %9, 0
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 2
+  %12 = load i32, i32* %11, align 4
+  %13 = zext i32 %12 to i64
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
+  %16 = insertvalue { i1, i8*, i64 } %10, i8* %15, 1
+  %17 = insertvalue { i1, i8*, i64 } %16, i64 %13, 2
+  ret { i1, i8*, i64 } %17
 }
 
 define internal noundef nonnull align 8 i8* @textOf(i8* noundef nonnull noalias readonly align 8 nocapture %p) #1 {
@@ -155,43 +165,54 @@ define internal noundef nonnull align 8 i8* @fieldResult(i8* noundef nonnull noa
 entry:
   %key.addr = alloca i8*, align 8
   %t.addr = alloca i8*, align 8
+  %nish_result.str.i32.obj = alloca %struct.nish_result.str.i32, align 8
   %0 = call i8* @nish_str_concat(i8* %p, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*))
   store i8* %0, i8** %key.addr, align 8
   %1 = getelementptr inbounds %struct.Ops, %struct.Ops* %o, i32 0, i32 0
   %2 = load i32, i32* %1, align 4
-  %3 = call %struct.nish_result.str.i32* @$ref.0.fr1.str.res.str.i32.0(i32 %2, i8* %p)
-  %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 0
-  %5 = load i1, i1* %4, align 1
-  br i1 %5, label %res.ok, label %res.alt
+  %3 = call { i1, i8*, i64 } @$ref.0.fr1.str.res.str.i32.0(i32 %2, i8* %p)
+  %4 = extractvalue { i1, i8*, i64 } %3, 0
+  %5 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  store i1 %4, i1* %5, align 1
+  %6 = extractvalue { i1, i8*, i64 } %3, 1
+  %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  store i8* %6, i8** %7, align 8
+  %8 = extractvalue { i1, i8*, i64 } %3, 2
+  %9 = trunc i64 %8 to i32
+  %10 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  store i32 %9, i32* %10, align 4
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  %12 = load i1, i1* %11, align 1
+  br i1 %12, label %res.ok, label %res.alt
 
 res.ok:
-  %6 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 1
-  %7 = load i8*, i8** %6, align 8
+  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  %14 = load i8*, i8** %13, align 8
   br label %res.end
 
 res.alt:
   br label %res.end
 
 res.end:
-  %8 = phi i8* [ %7, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %res.alt ]
-  store i8* %8, i8** %t.addr, align 8
-  %9 = load i8*, i8** %key.addr, align 8
-  %10 = bitcast i8* %9 to i64*
-  %11 = load i64, i64* %10, align 8
-  %12 = trunc i64 %11 to i32
-  %13 = icmp eq i32 %12, 0
-  br i1 %13, label %cond.true, label %cond.false
+  %15 = phi i8* [ %14, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %res.alt ]
+  store i8* %15, i8** %t.addr, align 8
+  %16 = load i8*, i8** %key.addr, align 8
+  %17 = bitcast i8* %16 to i64*
+  %18 = load i64, i64* %17, align 8
+  %19 = trunc i64 %18 to i32
+  %20 = icmp eq i32 %19, 0
+  br i1 %20, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %14 = load i8*, i8** %t.addr, align 8
+  %21 = load i8*, i8** %t.addr, align 8
   br label %cond.end
 
 cond.end:
-  %15 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %cond.true ], [ %14, %cond.false ]
-  ret i8* %15
+  %22 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %cond.true ], [ %21, %cond.false ]
+  ret i8* %22
 }
 
 define internal noundef nonnull align 8 i8* @fieldText(i8* noundef nonnull noalias readonly align 8 %p, %struct.Ops* noundef nonnull readonly align 4 dereferenceable(8) nocapture %o) #1 {
@@ -228,32 +249,43 @@ cond.end:
 define internal noundef i32 @storeResult(%struct.Box* noundef nonnull align 8 dereferenceable(8) nocapture %b, i8* noundef nonnull noalias readonly align 8 %p, %struct.Ops* noundef nonnull readonly align 4 dereferenceable(8) nocapture %o) #1 {
 entry:
   %key.addr = alloca i8*, align 8
+  %nish_result.str.i32.obj = alloca %struct.nish_result.str.i32, align 8
   %0 = call i8* @nish_str_concat(i8* %p, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*))
   store i8* %0, i8** %key.addr, align 8
   %1 = getelementptr inbounds %struct.Ops, %struct.Ops* %o, i32 0, i32 0
   %2 = load i32, i32* %1, align 4
-  %3 = call %struct.nish_result.str.i32* @$ref.0.fr1.str.res.str.i32.0(i32 %2, i8* %p)
-  %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 0
-  %5 = load i1, i1* %4, align 1
-  br i1 %5, label %res.ok, label %res.alt
+  %3 = call { i1, i8*, i64 } @$ref.0.fr1.str.res.str.i32.0(i32 %2, i8* %p)
+  %4 = extractvalue { i1, i8*, i64 } %3, 0
+  %5 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  store i1 %4, i1* %5, align 1
+  %6 = extractvalue { i1, i8*, i64 } %3, 1
+  %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  store i8* %6, i8** %7, align 8
+  %8 = extractvalue { i1, i8*, i64 } %3, 2
+  %9 = trunc i64 %8 to i32
+  %10 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  store i32 %9, i32* %10, align 4
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  %12 = load i1, i1* %11, align 1
+  br i1 %12, label %res.ok, label %res.alt
 
 res.ok:
-  %6 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 1
-  %7 = load i8*, i8** %6, align 8
+  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  %14 = load i8*, i8** %13, align 8
   br label %res.end
 
 res.alt:
   br label %res.end
 
 res.end:
-  %8 = phi i8* [ %7, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %res.alt ]
-  %9 = getelementptr inbounds %struct.Box, %struct.Box* %b, i32 0, i32 0
-  store i8* %8, i8** %9, align 8, !tbaa !4
-  %10 = load i8*, i8** %key.addr, align 8
-  %11 = bitcast i8* %10 to i64*
-  %12 = load i64, i64* %11, align 8
-  %13 = trunc i64 %12 to i32
-  ret i32 %13
+  %15 = phi i8* [ %14, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %res.alt ]
+  %16 = getelementptr inbounds %struct.Box, %struct.Box* %b, i32 0, i32 0
+  store i8* %15, i8** %16, align 8, !tbaa !4
+  %17 = load i8*, i8** %key.addr, align 8
+  %18 = bitcast i8* %17 to i64*
+  %19 = load i64, i64* %18, align 8
+  %20 = trunc i64 %19 to i32
+  ret i32 %20
 }
 
 define internal noundef i32 @storeText(%struct.Box* noundef nonnull align 8 dereferenceable(8) nocapture %b, i8* noundef nonnull noalias readonly align 8 %p, %struct.Ops* noundef nonnull readonly align 4 dereferenceable(8) nocapture %o) #1 {
@@ -384,41 +416,52 @@ define internal noundef nonnull align 8 i8* @paramResult$fn.6.readIt(i8* noundef
 entry:
   %key.addr = alloca i8*, align 8
   %t.addr = alloca i8*, align 8
+  %nish_result.str.i32.obj = alloca %struct.nish_result.str.i32, align 8
   %0 = call i8* @nish_str_concat(i8* %p, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*))
   store i8* %0, i8** %key.addr, align 8
-  %1 = call %struct.nish_result.str.i32* @readIt(i8* %p)
-  %2 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %1, i32 0, i32 0
-  %3 = load i1, i1* %2, align 1
-  br i1 %3, label %res.ok, label %res.alt
+  %1 = call { i1, i8*, i64 } @readIt(i8* %p)
+  %2 = extractvalue { i1, i8*, i64 } %1, 0
+  %3 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  store i1 %2, i1* %3, align 1
+  %4 = extractvalue { i1, i8*, i64 } %1, 1
+  %5 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  store i8* %4, i8** %5, align 8
+  %6 = extractvalue { i1, i8*, i64 } %1, 2
+  %7 = trunc i64 %6 to i32
+  %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  store i32 %7, i32* %8, align 4
+  %9 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  br i1 %10, label %res.ok, label %res.alt
 
 res.ok:
-  %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %1, i32 0, i32 1
-  %5 = load i8*, i8** %4, align 8
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  %12 = load i8*, i8** %11, align 8
   br label %res.end
 
 res.alt:
   br label %res.end
 
 res.end:
-  %6 = phi i8* [ %5, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %res.alt ]
-  store i8* %6, i8** %t.addr, align 8
-  %7 = load i8*, i8** %key.addr, align 8
-  %8 = bitcast i8* %7 to i64*
-  %9 = load i64, i64* %8, align 8
-  %10 = trunc i64 %9 to i32
-  %11 = icmp eq i32 %10, 0
-  br i1 %11, label %cond.true, label %cond.false
+  %13 = phi i8* [ %12, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %res.alt ]
+  store i8* %13, i8** %t.addr, align 8
+  %14 = load i8*, i8** %key.addr, align 8
+  %15 = bitcast i8* %14 to i64*
+  %16 = load i64, i64* %15, align 8
+  %17 = trunc i64 %16 to i32
+  %18 = icmp eq i32 %17, 0
+  br i1 %18, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %12 = load i8*, i8** %t.addr, align 8
+  %19 = load i8*, i8** %t.addr, align 8
   br label %cond.end
 
 cond.end:
-  %13 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %cond.true ], [ %12, %cond.false ]
-  ret i8* %13
+  %20 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), %cond.true ], [ %19, %cond.false ]
+  ret i8* %20
 }
 
 define internal noundef nonnull align 8 i8* @paramText$fn.6.textOf(i8* noundef nonnull noalias readonly align 8 %p) #1 {
@@ -450,10 +493,31 @@ cond.end:
   ret i8* %10
 }
 
-define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_result.str.i32* @$ref.0.fr1.str.res.str.i32.0(i32 noundef %$t, i8* noundef nonnull noalias readonly align 8 %$a0) #1 {
+define internal { i1, i8*, i64 } @$ref.0.fr1.str.res.str.i32.0(i32 noundef %$t, i8* noundef nonnull noalias readonly align 8 %$a0) #1 {
 entry:
-  %0 = call %struct.nish_result.str.i32* @readIt(i8* %$a0)
-  ret %struct.nish_result.str.i32* %0
+  %nish_result.str.i32.obj = alloca %struct.nish_result.str.i32, align 8
+  %0 = call { i1, i8*, i64 } @readIt(i8* %$a0)
+  %1 = extractvalue { i1, i8*, i64 } %0, 0
+  %2 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  store i1 %1, i1* %2, align 1
+  %3 = extractvalue { i1, i8*, i64 } %0, 1
+  %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  store i8* %3, i8** %4, align 8
+  %5 = extractvalue { i1, i8*, i64 } %0, 2
+  %6 = trunc i64 %5 to i32
+  %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  store i32 %6, i32* %7, align 4
+  %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  %9 = load i1, i1* %8, align 1
+  %10 = insertvalue { i1, i8*, i64 } undef, i1 %9, 0
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  %12 = load i32, i32* %11, align 4
+  %13 = zext i32 %12 to i64
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
+  %16 = insertvalue { i1, i8*, i64 } %10, i8* %15, 1
+  %17 = insertvalue { i1, i8*, i64 } %16, i64 %13, 2
+  ret { i1, i8*, i64 } %17
 }
 
 define internal noundef nonnull align 8 i8* @$ref.0.fr1.str.str.1(i32 noundef %$t, i8* noundef nonnull noalias readonly align 8 %$a0) #1 {

@@ -44,7 +44,7 @@ slow:
   ret i8* %grown
 }
 
-define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_result.str.i32* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
+define internal { i1, i8*, i64 } @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
   %read.out = alloca i8*, align 8
   %0 = call i32 @nish_read_file(i8* %path, i8** %read.out)
@@ -58,7 +58,17 @@ entry:
   store i8* %1, i8** %6, align 8
   %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 2
   store i32 %0, i32* %7, align 4
-  ret %struct.nish_result.str.i32* %3
+  %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 0
+  %9 = load i1, i1* %8, align 1
+  %10 = insertvalue { i1, i8*, i64 } undef, i1 %9, 0
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 2
+  %12 = load i32, i32* %11, align 4
+  %13 = zext i32 %12 to i64
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
+  %16 = insertvalue { i1, i8*, i64 } %10, i8* %15, 1
+  %17 = insertvalue { i1, i8*, i64 } %16, i64 %13, 2
+  ret { i1, i8*, i64 } %17
 }
 
 define internal { i1, i32, i32 } @save(i8* noundef nonnull noalias readonly align 8 nocapture %path, i8* noundef nonnull noalias readonly align 8 nocapture %text) #0 {
@@ -119,6 +129,7 @@ entry:
   %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %nish_result.void.i32.obj.1 = alloca %struct.nish_result.void.i32, align 8
   %text.addr = alloca i8*, align 8
+  %nish_result.str.i32.obj = alloca %struct.nish_result.str.i32, align 8
   %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [38 x i8] }* @.str.0 to i8*), i8** %path.addr, align 8
   %0 = load i8*, i8** %path.addr, align 8
@@ -163,30 +174,40 @@ if.then:
 
 if.end:
   %24 = load i8*, i8** %path.addr, align 8
-  %25 = call %struct.nish_result.str.i32* @load(i8* %24)
-  %26 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %25, i32 0, i32 0
-  %27 = load i1, i1* %26, align 1
-  br i1 %27, label %res.ok, label %res.alt
+  %25 = call { i1, i8*, i64 } @load(i8* %24)
+  %26 = extractvalue { i1, i8*, i64 } %25, 0
+  %27 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  store i1 %26, i1* %27, align 1
+  %28 = extractvalue { i1, i8*, i64 } %25, 1
+  %29 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  store i8* %28, i8** %29, align 8
+  %30 = extractvalue { i1, i8*, i64 } %25, 2
+  %31 = trunc i64 %30 to i32
+  %32 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  store i32 %31, i32* %32, align 4
+  %33 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  %34 = load i1, i1* %33, align 1
+  br i1 %34, label %res.ok, label %res.alt
 
 res.ok:
-  %28 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %25, i32 0, i32 1
-  %29 = load i8*, i8** %28, align 8
+  %35 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  %36 = load i8*, i8** %35, align 8
   br label %res.end
 
 res.alt:
   br label %res.end
 
 res.end:
-  %30 = phi i8* [ %29, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.4 to i8*), %res.alt ]
-  store i8* %30, i8** %text.addr, align 8
-  %31 = load i8*, i8** %text.addr, align 8
-  call void @nish_print(i8* %31)
-  %32 = load i8*, i8** %text.addr, align 8
-  %33 = bitcast i8* %32 to i64*
-  %34 = load i64, i64* %33, align 8
-  %35 = trunc i64 %34 to i32
+  %37 = phi i8* [ %36, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.4 to i8*), %res.alt ]
+  store i8* %37, i8** %text.addr, align 8
+  %38 = load i8*, i8** %text.addr, align 8
+  call void @nish_print(i8* %38)
+  %39 = load i8*, i8** %text.addr, align 8
+  %40 = bitcast i8* %39 to i64*
+  %41 = load i64, i64* %40, align 8
+  %42 = trunc i64 %41 to i32
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %35
+  ret i32 %42
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

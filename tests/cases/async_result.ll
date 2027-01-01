@@ -1,53 +1,26 @@
 %struct.nish_result.i32.str = type { i1, i32, i8* }
-%frame.total = type { i32, i8*, i8*, %struct.nish_result.i32.str*, %frame.total.rest }
-%frame.total.rest = type { [0 x <2 x i64>], %struct.nish_result.i32.str*, %struct.nish_result.i32.str* }
+%frame.total = type { i32, i8*, i8*, { i1, i64, i8* }, %frame.total.rest }
+%frame.total.rest = type { [0 x <2 x i64>], %struct.nish_result.i32.str*, %struct.nish_result.i32.str, %struct.nish_result.i32.str*, %struct.nish_result.i32.str }
 %frame.nish_main = type { i32, i32, %frame.nish_main.rest }
-%frame.nish_main.rest = type { [3 x <2 x i64>], %struct.nish_result.i32.str*, %struct.nish_result.i32.str*, i64 }
-%struct.nish_arena = type { i8*, i64, i64, i8* }
+%frame.nish_main.rest = type { [6 x <2 x i64>], %struct.nish_result.i32.str*, %struct.nish_result.i32.str, %struct.nish_result.i32.str*, %struct.nish_result.i32.str, i64 }
 
 @.str.0 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"empty\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"ab\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"cde\00" }, align 8
 @.str.3 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
-@nish_arena = external global %struct.nish_arena, align 8
 
 declare i1 @llvm.expect.i1(i1, i1)
 declare void @llvm.trap()
-declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
-declare void @nish_free_arena() #2
-declare noundef i64 @nish_arena_mark() #2
-declare void @nish_arena_release(i64 noundef) #2
-declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
-declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
-declare extern_weak void @nish_panic_overflow(i32 noundef) #3
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
-declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #4
+declare void @nish_free_arena() #1
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
+declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #3
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
-entry:
-  %size.p7 = add i64 %size, 7
-  %size.aligned = and i64 %size.p7, -8
-  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  %off = load i64, i64* %off.ptr, align 8
-  %new.off = add i64 %off, %size.aligned
-  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
-  %cap = load i64, i64* %cap.ptr, align 8
-  %fits = icmp ule i64 %new.off, %cap
-  br i1 %fits, label %fast, label %slow
-
-fast:
-  store i64 %new.off, i64* %off.ptr, align 8
-  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %buf = load i8*, i8** %buf.ptr, align 8
-  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
-  ret i8* %obj
-
-slow:
-  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
-  ret i8* %grown
-}
-
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @parse(i8* noundef nonnull noalias readonly align 8 nocapture %s) #0 {
+define internal { i1, i64, i8* } @parse(i8* noundef nonnull noalias readonly align 8 nocapture %s) #0 {
 entry:
   %0 = bitcast i8* %s to i64*
   %1 = load i64, i64* %0, align 8
@@ -56,31 +29,22 @@ entry:
   br i1 %3, label %if.then, label %if.end
 
 if.then:
-  %4 = call i8* @nish_alloc_struct(i64 16)
-  %5 = bitcast i8* %4 to %struct.nish_result.i32.str*
-  %6 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %5, i32 0, i32 0
-  store i1 false, i1* %6, align 1
-  %7 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %5, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.0 to i8*), i8** %7, align 8
-  ret %struct.nish_result.i32.str* %5
+  %4 = insertvalue { i1, i64, i8* } { i1 false, i64 undef, i8* undef }, i8* bitcast ({ i64, [6 x i8] }* @.str.0 to i8*), 2
+  ret { i1, i64, i8* } %4
 
 if.end:
-  %8 = bitcast i8* %s to i64*
-  %9 = load i64, i64* %8, align 8
-  %10 = trunc i64 %9 to i32
-  %11 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %10, i32 10)
-  %12 = extractvalue { i32, i1 } %11, 0
-  %13 = extractvalue { i32, i1 } %11, 1
-  br i1 %13, label %ovf.fail, label %ovf.ok
+  %5 = bitcast i8* %s to i64*
+  %6 = load i64, i64* %5, align 8
+  %7 = trunc i64 %6 to i32
+  %8 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %7, i32 10)
+  %9 = extractvalue { i32, i1 } %8, 0
+  %10 = extractvalue { i32, i1 } %8, 1
+  br i1 %10, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %14 = call i8* @nish_alloc_struct(i64 16)
-  %15 = bitcast i8* %14 to %struct.nish_result.i32.str*
-  %16 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %15, i32 0, i32 0
-  store i1 true, i1* %16, align 1
-  %17 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %15, i32 0, i32 1
-  store i32 %12, i32* %17, align 4
-  ret %struct.nish_result.i32.str* %15
+  %11 = zext i32 %9 to i64
+  %12 = insertvalue { i1, i64, i8* } { i1 true, i64 undef, i8* undef }, i64 %11, 1
+  ret { i1, i64, i8* } %12
 
 ovf.fail:
   call void @nish_panic_overflow(i32 2)
@@ -99,78 +63,86 @@ async.entry:
   %async.rest = getelementptr inbounds %frame.total, %frame.total* %async.frame, i32 0, i32 4
   %async.kids = bitcast %frame.total.rest* %async.rest to i8*
   %x.addr = getelementptr inbounds %frame.total.rest, %frame.total.rest* %async.rest, i32 0, i32 1
-  %y.addr = getelementptr inbounds %frame.total.rest, %frame.total.rest* %async.rest, i32 0, i32 2
+  %nish_result.i32.str.obj = getelementptr inbounds %frame.total.rest, %frame.total.rest* %async.rest, i32 0, i32 2
+  %y.addr = getelementptr inbounds %frame.total.rest, %frame.total.rest* %async.rest, i32 0, i32 3
+  %nish_result.i32.str.obj.1 = getelementptr inbounds %frame.total.rest, %frame.total.rest* %async.rest, i32 0, i32 4
   %async.at = load i32, i32* %async.state
   switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished ]
 
 entry:
-  %0 = call %struct.nish_result.i32.str* @parse(i8* %a)
-  store %struct.nish_result.i32.str* %0, %struct.nish_result.i32.str** %x.addr, align 8
-  %1 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %x.addr, align 8
-  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %1, i32 0, i32 0
-  %3 = load i1, i1* %2, align 1
-  %4 = xor i1 %3, true
-  %5 = call i1 @llvm.expect.i1(i1 %4, i1 false)
-  br i1 %5, label %if.then, label %if.end
+  %0 = call { i1, i64, i8* } @parse(i8* %a)
+  %1 = extractvalue { i1, i64, i8* } %0, 0
+  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj, i32 0, i32 0
+  store i1 %1, i1* %2, align 1
+  %3 = extractvalue { i1, i64, i8* } %0, 1
+  %4 = trunc i64 %3 to i32
+  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj, i32 0, i32 1
+  store i32 %4, i32* %5, align 4
+  %6 = extractvalue { i1, i64, i8* } %0, 2
+  %7 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj, i32 0, i32 2
+  store i8* %6, i8** %7, align 8
+  store %struct.nish_result.i32.str* %nish_result.i32.str.obj, %struct.nish_result.i32.str** %x.addr, align 8
+  %8 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %x.addr, align 8
+  %9 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %8, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  %11 = xor i1 %10, true
+  %12 = call i1 @llvm.expect.i1(i1 %11, i1 false)
+  br i1 %12, label %if.then, label %if.end
 
 if.then:
-  %6 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %x.addr, align 8
-  %7 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %6, i32 0, i32 2
-  %8 = load i8*, i8** %7, align 8
-  %9 = call i8* @nish_alloc_struct(i64 16)
-  %10 = bitcast i8* %9 to %struct.nish_result.i32.str*
-  %11 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 0
-  store i1 false, i1* %11, align 1
-  %12 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 2
-  store i8* %8, i8** %12, align 8
-  store %struct.nish_result.i32.str* %10, %struct.nish_result.i32.str** %async.answer
+  %13 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %x.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %13, i32 0, i32 2
+  %15 = load i8*, i8** %14, align 8
+  %16 = insertvalue { i1, i64, i8* } { i1 false, i64 undef, i8* undef }, i8* %15, 2
+  store { i1, i64, i8* } %16, { i1, i64, i8* }* %async.answer
   store i32 -1, i32* %async.state
   ret i1 true
 
 if.end:
-  %13 = call %struct.nish_result.i32.str* @parse(i8* %b)
-  store %struct.nish_result.i32.str* %13, %struct.nish_result.i32.str** %y.addr, align 8
-  %14 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %y.addr, align 8
-  %15 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %14, i32 0, i32 0
-  %16 = load i1, i1* %15, align 1
-  %17 = xor i1 %16, true
-  %18 = call i1 @llvm.expect.i1(i1 %17, i1 false)
-  br i1 %18, label %if.then.1, label %if.end.1
+  %17 = call { i1, i64, i8* } @parse(i8* %b)
+  %18 = extractvalue { i1, i64, i8* } %17, 0
+  %19 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 0
+  store i1 %18, i1* %19, align 1
+  %20 = extractvalue { i1, i64, i8* } %17, 1
+  %21 = trunc i64 %20 to i32
+  %22 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 1
+  store i32 %21, i32* %22, align 4
+  %23 = extractvalue { i1, i64, i8* } %17, 2
+  %24 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 2
+  store i8* %23, i8** %24, align 8
+  store %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, %struct.nish_result.i32.str** %y.addr, align 8
+  %25 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %y.addr, align 8
+  %26 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %25, i32 0, i32 0
+  %27 = load i1, i1* %26, align 1
+  %28 = xor i1 %27, true
+  %29 = call i1 @llvm.expect.i1(i1 %28, i1 false)
+  br i1 %29, label %if.then.1, label %if.end.1
 
 if.then.1:
-  %19 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %y.addr, align 8
-  %20 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %19, i32 0, i32 2
-  %21 = load i8*, i8** %20, align 8
-  %22 = call i8* @nish_alloc_struct(i64 16)
-  %23 = bitcast i8* %22 to %struct.nish_result.i32.str*
-  %24 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %23, i32 0, i32 0
-  store i1 false, i1* %24, align 1
-  %25 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %23, i32 0, i32 2
-  store i8* %21, i8** %25, align 8
-  store %struct.nish_result.i32.str* %23, %struct.nish_result.i32.str** %async.answer
+  %30 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %y.addr, align 8
+  %31 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %30, i32 0, i32 2
+  %32 = load i8*, i8** %31, align 8
+  %33 = insertvalue { i1, i64, i8* } { i1 false, i64 undef, i8* undef }, i8* %32, 2
+  store { i1, i64, i8* } %33, { i1, i64, i8* }* %async.answer
   store i32 -1, i32* %async.state
   ret i1 true
 
 if.end.1:
-  %26 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %x.addr, align 8
-  %27 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %26, i32 0, i32 1
-  %28 = load i32, i32* %27, align 4
-  %29 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %y.addr, align 8
-  %30 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %29, i32 0, i32 1
-  %31 = load i32, i32* %30, align 4
-  %32 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %28, i32 %31)
-  %33 = extractvalue { i32, i1 } %32, 0
-  %34 = extractvalue { i32, i1 } %32, 1
-  br i1 %34, label %ovf.fail, label %ovf.ok
+  %34 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %x.addr, align 8
+  %35 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %34, i32 0, i32 1
+  %36 = load i32, i32* %35, align 4
+  %37 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %y.addr, align 8
+  %38 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %37, i32 0, i32 1
+  %39 = load i32, i32* %38, align 4
+  %40 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %36, i32 %39)
+  %41 = extractvalue { i32, i1 } %40, 0
+  %42 = extractvalue { i32, i1 } %40, 1
+  br i1 %42, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %35 = call i8* @nish_alloc_struct(i64 16)
-  %36 = bitcast i8* %35 to %struct.nish_result.i32.str*
-  %37 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %36, i32 0, i32 0
-  store i1 true, i1* %37, align 1
-  %38 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %36, i32 0, i32 1
-  store i32 %33, i32* %38, align 4
-  store %struct.nish_result.i32.str* %36, %struct.nish_result.i32.str** %async.answer
+  %43 = zext i32 %41 to i64
+  %44 = insertvalue { i1, i64, i8* } { i1 true, i64 undef, i8* undef }, i64 %43, 1
+  store { i1, i64, i8* } %44, { i1, i64, i8* }* %async.answer
   store i32 -1, i32* %async.state
   ret i1 true
 
@@ -196,20 +168,22 @@ async.entry:
   %async.rest = getelementptr inbounds %frame.nish_main, %frame.nish_main* %async.frame, i32 0, i32 2
   %async.kids = bitcast %frame.nish_main.rest* %async.rest to i8*
   %good.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 1
-  %bad.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 2
-  %async.spill.0 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 3
+  %nish_result.i32.str.obj = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 2
+  %bad.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 3
+  %nish_result.i32.str.obj.1 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 4
+  %async.spill.0 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 5
   %async.at = load i32, i32* %async.state
   switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %await.poll i32 2, label %await.poll.1 ]
 
 entry:
   %arena.mark = call i64 @nish_arena_mark()
   store i64 %arena.mark, i64* %async.spill.0
-  %0 = bitcast i8* %async.kids to { i32, i8*, i8*, %struct.nish_result.i32.str* }*
-  %1 = getelementptr inbounds { i32, i8*, i8*, %struct.nish_result.i32.str* }, { i32, i8*, i8*, %struct.nish_result.i32.str* }* %0, i32 0, i32 0
+  %0 = bitcast i8* %async.kids to { i32, i8*, i8*, { i1, i64, i8* } }*
+  %1 = getelementptr inbounds { i32, i8*, i8*, { i1, i64, i8* } }, { i32, i8*, i8*, { i1, i64, i8* } }* %0, i32 0, i32 0
   store i32 0, i32* %1
-  %2 = getelementptr inbounds { i32, i8*, i8*, %struct.nish_result.i32.str* }, { i32, i8*, i8*, %struct.nish_result.i32.str* }* %0, i32 0, i32 1
+  %2 = getelementptr inbounds { i32, i8*, i8*, { i1, i64, i8* } }, { i32, i8*, i8*, { i1, i64, i8* } }* %0, i32 0, i32 1
   store i8* bitcast ({ i64, [3 x i8] }* @.str.1 to i8*), i8** %2
-  %3 = getelementptr inbounds { i32, i8*, i8*, %struct.nish_result.i32.str* }, { i32, i8*, i8*, %struct.nish_result.i32.str* }* %0, i32 0, i32 2
+  %3 = getelementptr inbounds { i32, i8*, i8*, { i1, i64, i8* } }, { i32, i8*, i8*, { i1, i64, i8* } }* %0, i32 0, i32 2
   store i8* bitcast ({ i64, [4 x i8] }* @.str.2 to i8*), i8** %3
   br label %await.poll
 
@@ -222,59 +196,79 @@ await.pending:
   br label %async.suspend
 
 await.ready:
-  %5 = bitcast i8* %async.kids to { i32, i8*, i8*, %struct.nish_result.i32.str* }*
-  %6 = getelementptr inbounds { i32, i8*, i8*, %struct.nish_result.i32.str* }, { i32, i8*, i8*, %struct.nish_result.i32.str* }* %5, i32 0, i32 3
-  %7 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %6
-  store %struct.nish_result.i32.str* %7, %struct.nish_result.i32.str** %good.addr, align 8
-  %8 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
-  %9 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %8, i32 0, i32 0
-  %10 = load i1, i1* %9, align 1
-  %11 = call i1 @llvm.expect.i1(i1 %10, i1 true)
-  br i1 %11, label %if.then, label %if.end
+  %5 = bitcast i8* %async.kids to { i32, i8*, i8*, { i1, i64, i8* } }*
+  %6 = getelementptr inbounds { i32, i8*, i8*, { i1, i64, i8* } }, { i32, i8*, i8*, { i1, i64, i8* } }* %5, i32 0, i32 3
+  %7 = load { i1, i64, i8* }, { i1, i64, i8* }* %6
+  %8 = extractvalue { i1, i64, i8* } %7, 0
+  %9 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj, i32 0, i32 0
+  store i1 %8, i1* %9, align 1
+  %10 = extractvalue { i1, i64, i8* } %7, 1
+  %11 = trunc i64 %10 to i32
+  %12 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj, i32 0, i32 1
+  store i32 %11, i32* %12, align 4
+  %13 = extractvalue { i1, i64, i8* } %7, 2
+  %14 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj, i32 0, i32 2
+  store i8* %13, i8** %14, align 8
+  store %struct.nish_result.i32.str* %nish_result.i32.str.obj, %struct.nish_result.i32.str** %good.addr, align 8
+  %15 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
+  %16 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %15, i32 0, i32 0
+  %17 = load i1, i1* %16, align 1
+  %18 = call i1 @llvm.expect.i1(i1 %17, i1 true)
+  br i1 %18, label %if.then, label %if.end
 
 if.then:
-  %12 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
-  %13 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %12, i32 0, i32 1
-  %14 = load i32, i32* %13, align 4
-  %15 = call i8* @nish_str_from_i32(i32 %14)
-  call void @nish_print(i8* %15)
+  %19 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
+  %20 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %19, i32 0, i32 1
+  %21 = load i32, i32* %20, align 4
+  %22 = call i8* @nish_str_from_i32(i32 %21)
+  call void @nish_print(i8* %22)
   br label %if.end
 
 if.end:
-  %16 = bitcast i8* %async.kids to { i32, i8*, i8*, %struct.nish_result.i32.str* }*
-  %17 = getelementptr inbounds { i32, i8*, i8*, %struct.nish_result.i32.str* }, { i32, i8*, i8*, %struct.nish_result.i32.str* }* %16, i32 0, i32 0
-  store i32 0, i32* %17
-  %18 = getelementptr inbounds { i32, i8*, i8*, %struct.nish_result.i32.str* }, { i32, i8*, i8*, %struct.nish_result.i32.str* }* %16, i32 0, i32 1
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.1 to i8*), i8** %18
-  %19 = getelementptr inbounds { i32, i8*, i8*, %struct.nish_result.i32.str* }, { i32, i8*, i8*, %struct.nish_result.i32.str* }* %16, i32 0, i32 2
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), i8** %19
+  %23 = bitcast i8* %async.kids to { i32, i8*, i8*, { i1, i64, i8* } }*
+  %24 = getelementptr inbounds { i32, i8*, i8*, { i1, i64, i8* } }, { i32, i8*, i8*, { i1, i64, i8* } }* %23, i32 0, i32 0
+  store i32 0, i32* %24
+  %25 = getelementptr inbounds { i32, i8*, i8*, { i1, i64, i8* } }, { i32, i8*, i8*, { i1, i64, i8* } }* %23, i32 0, i32 1
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.1 to i8*), i8** %25
+  %26 = getelementptr inbounds { i32, i8*, i8*, { i1, i64, i8* } }, { i32, i8*, i8*, { i1, i64, i8* } }* %23, i32 0, i32 2
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.3 to i8*), i8** %26
   br label %await.poll.1
 
 await.poll.1:
-  %20 = call i1 @total.resume(i8* %async.kids)
-  br i1 %20, label %await.ready.1, label %await.pending.1
+  %27 = call i1 @total.resume(i8* %async.kids)
+  br i1 %27, label %await.ready.1, label %await.pending.1
 
 await.pending.1:
   store i32 2, i32* %async.state
   br label %async.suspend
 
 await.ready.1:
-  %21 = bitcast i8* %async.kids to { i32, i8*, i8*, %struct.nish_result.i32.str* }*
-  %22 = getelementptr inbounds { i32, i8*, i8*, %struct.nish_result.i32.str* }, { i32, i8*, i8*, %struct.nish_result.i32.str* }* %21, i32 0, i32 3
-  %23 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %22
-  store %struct.nish_result.i32.str* %23, %struct.nish_result.i32.str** %bad.addr, align 8
-  %24 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
-  %25 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %24, i32 0, i32 0
-  %26 = load i1, i1* %25, align 1
-  %27 = xor i1 %26, true
-  %28 = call i1 @llvm.expect.i1(i1 %27, i1 false)
-  br i1 %28, label %if.then.1, label %if.end.1
+  %28 = bitcast i8* %async.kids to { i32, i8*, i8*, { i1, i64, i8* } }*
+  %29 = getelementptr inbounds { i32, i8*, i8*, { i1, i64, i8* } }, { i32, i8*, i8*, { i1, i64, i8* } }* %28, i32 0, i32 3
+  %30 = load { i1, i64, i8* }, { i1, i64, i8* }* %29
+  %31 = extractvalue { i1, i64, i8* } %30, 0
+  %32 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 0
+  store i1 %31, i1* %32, align 1
+  %33 = extractvalue { i1, i64, i8* } %30, 1
+  %34 = trunc i64 %33 to i32
+  %35 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 1
+  store i32 %34, i32* %35, align 4
+  %36 = extractvalue { i1, i64, i8* } %30, 2
+  %37 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, i32 0, i32 2
+  store i8* %36, i8** %37, align 8
+  store %struct.nish_result.i32.str* %nish_result.i32.str.obj.1, %struct.nish_result.i32.str** %bad.addr, align 8
+  %38 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
+  %39 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %38, i32 0, i32 0
+  %40 = load i1, i1* %39, align 1
+  %41 = xor i1 %40, true
+  %42 = call i1 @llvm.expect.i1(i1 %41, i1 false)
+  br i1 %42, label %if.then.1, label %if.end.1
 
 if.then.1:
-  %29 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
-  %30 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %29, i32 0, i32 2
-  %31 = load i8*, i8** %30, align 8
-  call void @nish_print(i8* %31)
+  %43 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
+  %44 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %43, i32 0, i32 2
+  %45 = load i8*, i8** %44, align 8
+  call void @nish_print(i8* %45)
   br label %if.end.1
 
 if.end.1:
@@ -323,11 +317,9 @@ async.done:
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
-attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}

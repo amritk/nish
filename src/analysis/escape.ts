@@ -1342,7 +1342,9 @@ class EscapeAnalysis {
   /**
    * Whether a by-value copy of a `Result` of `type` leaves the value being
    * decided behind: always for scalar arms, and with a pointer arm only when
-   * that value is the `Result` object rather than what the arm refers to.
+   * that value is the `Result` object rather than what the arm refers to. An
+   * argument whose arm refers to fresh memory is answered before this is asked,
+   * so the pointer half is a guard: it keeps the value if a new caller asks.
    */
   copiesRoot(type: i32): boolean {
     const root = this.pointerArmRoot(type)

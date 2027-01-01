@@ -66,7 +66,7 @@ if.end:
   ret { i1, i32, i32 } { i1 true, i32 undef, i32 undef }
 }
 
-define noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$IoError* @openFile(i8* noundef nonnull noalias readonly align 8 %path) #0 {
+define { i1, i64, i8* } @openFile(i8* noundef nonnull noalias readonly align 8 %path) #0 {
 entry:
   %problem.addr = alloca %struct.IoError*, align 8
   %0 = call zeroext i1 @nish_str_eq(i8* %path, i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*))
@@ -81,22 +81,14 @@ if.then:
   store i8* %path, i8** %4, align 8
   store %struct.IoError* %2, %struct.IoError** %problem.addr, align 8
   %5 = load %struct.IoError*, %struct.IoError** %problem.addr, align 8
-  %6 = call i8* @nish_alloc_struct(i64 16)
-  %7 = bitcast i8* %6 to %struct.nish_result.i32.$IoError*
-  %8 = getelementptr inbounds %struct.nish_result.i32.$IoError, %struct.nish_result.i32.$IoError* %7, i32 0, i32 0
-  store i1 false, i1* %8, align 1
-  %9 = getelementptr inbounds %struct.nish_result.i32.$IoError, %struct.nish_result.i32.$IoError* %7, i32 0, i32 2
-  store %struct.IoError* %5, %struct.IoError** %9, align 8
-  ret %struct.nish_result.i32.$IoError* %7
+  %6 = bitcast %struct.IoError* %5 to i8*
+  %7 = insertvalue { i1, i64, i8* } { i1 false, i64 undef, i8* undef }, i8* %6, 2
+  ret { i1, i64, i8* } %7
 
 if.end:
-  %10 = call i8* @nish_alloc_struct(i64 16)
-  %11 = bitcast i8* %10 to %struct.nish_result.i32.$IoError*
-  %12 = getelementptr inbounds %struct.nish_result.i32.$IoError, %struct.nish_result.i32.$IoError* %11, i32 0, i32 0
-  store i1 true, i1* %12, align 1
-  %13 = getelementptr inbounds %struct.nish_result.i32.$IoError, %struct.nish_result.i32.$IoError* %11, i32 0, i32 1
-  store i32 3, i32* %13, align 4
-  ret %struct.nish_result.i32.$IoError* %11
+  %8 = zext i32 3 to i64
+  %9 = insertvalue { i1, i64, i8* } { i1 true, i64 undef, i8* undef }, i64 %8, 1
+  ret { i1, i64, i8* } %9
 }
 
 define noundef i32 @describe({ i1, i32, i32 } %r) #1 {
