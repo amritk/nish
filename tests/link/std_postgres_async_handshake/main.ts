@@ -162,7 +162,7 @@ const iterationsFor = (breaks: string): i32 => {
  * left. What follows a bad nonce or count is computed over what was sent, so
  * nothing else about it is wrong.
  */
-async function scram(fd: i32, w: Wire, o: Out, breaks: string, seen: Seen): Promise<boolean> {
+const scram = async (fd: i32, w: Wire, o: Out, breaks: string, seen: Seen): Promise<boolean> => {
   authentication(o, 10, breaks === "SASL without SCRAM-SHA-256" ? "SCRAM-SHA-256-PLUS\0\0" : "SCRAM-SHA-256\0\0")
   const asked: boolean = await flush(fd, o)
   const first: i32 = await nextMessage(fd, w, true)
@@ -217,10 +217,10 @@ async function scram(fd: i32, w: Wire, o: Out, breaks: string, seen: Seen): Prom
     authentication(o, 12, `v=${base64StdPadEncode(new Array<u8>(32))}`)
   }
   return true
-}
+};
 
 /** Accepts one connection on `listen`, answers it, and waits for the peer to leave. */
-async function serve(listen: i32, trust: boolean, breaks: string, seen: Seen): Promise<void> {
+const serve = async (listen: i32, trust: boolean, breaks: string, seen: Seen): Promise<void> => {
   const peer: u8[] = new Array<u8>(32)
   let fd: i32 = tcpAccept(listen, peer)
   while (fd === -11) {
@@ -252,7 +252,7 @@ async function serve(listen: i32, trust: boolean, breaks: string, seen: Seen): P
   seen.proof = mine.proof
   seen.gone = true
   netClose(fd)
-}
+};
 
 /** The first `n` bytes of a sequence that `seed` starts. */
 const sequence = (seed: i32, n: i32): u8[] => {
@@ -316,7 +316,7 @@ const prove = (): i32 => {
 }
 
 /** Connects to a server that breaks the rule `breaks` names, and prints how it went. */
-async function attempt(
+const attempt = async (
   listen: i32,
   pool: PgAsyncPool,
   config: PgConfig,
@@ -324,7 +324,7 @@ async function attempt(
   target: PgTarget,
   trust: boolean,
   breaks: string,
-): Promise<void> {
+): Promise<void> => {
   const seen = new Seen()
   spawn(serve(listen, trust, breaks, seen))
   const live: i32 = await pgAsyncConnect(pool, config, password, target)
@@ -337,9 +337,9 @@ async function attempt(
   }
   const how: string = `${seen.messages} sent${seen.proof ? "" : ", a proof nish/crypto/scram does not make"}`
   console.log(`${trust ? "trust" : "scram"}, ${breaks}: ${live > 0 ? "connected" : "refused"}, ${how}`)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -408,4 +408,4 @@ export async function main(): Promise<i32> {
   netClose(listen)
   console.log(`PgScramScratch: ${prove()} of 675 as nish/crypto/scram`)
   return 0
-}
+};

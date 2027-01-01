@@ -2,7 +2,7 @@
 // `readable` has no translation, and `--emit-ts` refuses it at the wait.
 import { readable } from "nish:async"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const ok = await readable(0)
   return ok ? 0 : 1
-}
+};

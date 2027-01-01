@@ -41,6 +41,8 @@ import {
   NISHGFX_EVENT_RESIZED,
   NISHGFX_EVENT_RING,
   NISHGFX_EVENT_SAFE_AREA_CHANGED,
+  NISHGFX_EVENT_TEXT,
+  NISHGFX_EVENT_TEXT_EDITING,
   NISHGFX_EVENT_TOUCH_DOWN,
   NISHGFX_EVENT_TOUCH_MOVE,
   NISHGFX_EVENT_TOUCH_UP,
@@ -51,6 +53,7 @@ import {
   NISHGFX_FILTER_NEAREST,
   NISHGFX_PADS,
   NISHGFX_PASS_FRAME_BYTES,
+  NISHGFX_PASS_JOINT_BYTES,
   NISHGFX_PASS_UNIFORM_BYTES,
   NISHGFX_READ_ALIGN,
   NISHGFX_READ_FAILED,
@@ -1466,7 +1469,7 @@ the group, or null for a null argument
 An empty bind group on the device's pass layout
 (nishgfx_pipeline_desc_pass_layout()), filled and rebuilt as a group from
 nishgfx_bind_group_new() is, and set with
-nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 14: the
+nishgfx_pass_set_bind_group_offset(). Fill every binding from 0 to 15: the
 device refuses a group with one missing. 10 to 14 are
 nishgfx_bind_group_images()'s, which answers -1 until `nish/gfx` has lent
 the shim its device, so this layout is for `nish/gfx` alone.
@@ -3834,7 +3837,8 @@ least NISHGFX_PASS_UNIFORM_BYTES at 4 set with a dynamic offset
 (nishgfx_pass_set_bind_group_offset()), a filtering sampler at 5, a
 uniform buffer of at least NISHGFX_PASS_FRAME_BYTES at 7, a depth 2D texture
 at 8, a comparison sampler at 9, a float 2D array texture at each of 10 to
-13 and a filtering sampler at 14, each seen by both stages, and a read-only
+13, a filtering sampler at 14 and a uniform buffer of at least
+NISHGFX_PASS_JOINT_BYTES at 15, each seen by both stages, and a read-only
 storage buffer at 6, seen by the stages the device allows one in. The device
 makes the layout the first time it is asked for and keeps it until it is
 released.
@@ -5306,6 +5310,14 @@ The smallest uniform block binding 7 of the pass layout takes, in bytes: the 256
 
 </scalar-card>
 
+<scalar-card title="49,152" icon="phosphor/regular/hash">
+
+`NISHGFX_PASS_JOINT_BYTES: i32`
+
+The smallest uniform block binding 15 of the pass layout takes, in bytes: the 1,024 joints of 12 floats `nish/gfx/skin` poses.
+
+</scalar-card>
+
 <scalar-card title="128" icon="phosphor/regular/hash">
 
 `NISHGFX_PASS_UNIFORM_BYTES: i32`
@@ -5606,6 +5618,22 @@ The event ring's size, per window.
 `NISHGFX_EVENT_SAFE_AREA_CHANGED: i32`
 
 What covers the window's edges changed: nishgfx_window_safe_area() reads it.
+
+</scalar-card>
+
+<scalar-card title="26" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_TEXT: i32`
+
+Text was typed: `key` is how many bytes of it nishgfx_event_text copies.
+
+</scalar-card>
+
+<scalar-card title="27" icon="phosphor/regular/hash">
+
+`NISHGFX_EVENT_TEXT_EDITING: i32`
+
+An input method is composing: `key` as above, `x` and `y` the characters before its cursor and those it marks.
 
 </scalar-card>
 

@@ -253,6 +253,8 @@ import {
   GFX_PASS_COMPUTES_AT,
   GFX_PASS_DRAWS_AT,
   GFX_PASS_MESHES_AT,
+  GFX_PASS_SKELETONS_AT,
+  GFX_PASS_SKIN_JOINTS_AT,
   GFX_PASS_MESH_INSTANCE_FLOATS_AT,
   GFX_PASS_PRESENT_AT,
   GFX_PASS_READY_AT,
@@ -305,6 +307,7 @@ import {
   GFX_MESH_FRAME,
   GFX_MESH_INSTANCES,
 } from "nish/gfx/mesh"
+import { GFX_MAX_JOINTS, GFX_SKIN_JOINT_FLOATS, GFX_SKIN_JOINTS } from "nish/gfx/skin"
 import {
   GFX_FRAMEBUFFER,
   GFX_FRAMEBUFFER_LENT,
@@ -338,6 +341,28 @@ import {
   gfxPushMotion,
   gfxPushWindowEvent,
 } from "nish/gfx/input"
+import {
+  GFX_TEXT,
+  GFX_TEXT_ASKER,
+  GFX_TEXT_ASKS,
+  GFX_TEXT_CLIP,
+  GFX_TEXT_COPIED,
+  GFX_TEXT_COPIES,
+  GFX_TEXT_HEIGHT,
+  GFX_TEXT_LINE,
+  GFX_TEXT_MASKED,
+  GFX_TEXT_ON,
+  GFX_TEXT_TURNS,
+  GFX_TEXT_WIDTH,
+  GFX_TEXT_X,
+  GFX_TEXT_Y,
+  GFX_WROTE_PASTED,
+  GFX_WROTE_REFUSED,
+  GFX_WROTE_TYPED,
+  gfxListenText,
+  gfxPushComposed,
+  gfxPushText,
+} from "nish/gfx/text"
 
 /** A hook that takes nothing: `step`. */
 export type GfxHook = () => void
@@ -925,6 +950,8 @@ export const runApp = (app: App): i32 => {
   // The lock went with the window, and the next window's program asks anew.
   gfxLockPointer(false)
   gfxPointerLocked(false)
+  // So did text input. A field that still has the focus gets it again in the next window.
+  gfxListenText(false, false, false)
   if (r.isErr()) {
     const e = r.error
     console.error(`nish/gfx: gpu error ${e.kind}: ${e.message}`)
@@ -1199,6 +1226,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   using passComputes = new GfxPassComputes(gpu, passStorages, passKit, message)
   passComputes.attach(passStorages)
   const passMeshes = new GfxPassMeshes(hooks)
+  const passJoints = new GfxPassJoints(hooks)
   using passTargets = new GfxPassTargets(gpu, hooks)
   const built = native.drainErrors(gpu, message)
   if (built !== null) {
@@ -1441,6 +1469,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
           if (ready) {
             native.writePassUniforms(gpu, passKit, uniformData, toI32(GFX_PASS_STATE[GFX_PASS_DRAWS_AT]))
             passMeshes.writeFrame(gpu, passKit)
+            passJoints.writeFrame(gpu, passKit)
             // A window frame has no scene pass to split its own passes around.
             const split: i32 = toI32(
               direct ? GFX_PASS_STATE[GFX_PASS_COMMANDS_AT] : GFX_PASS_STATE[GFX_PASS_SPLIT_AT]
@@ -2056,6 +2085,7 @@ class GfxNative {
           event[time] = gfxEventTime(gfxNow(app, turn, opened) - toF64(event[time]) / toF64(GFX_TIME_FIXED))
         }
         const pushed = gfxPushWindowEvent(event)
+        hearText(event)
         if (pushed === GFX_WINDOW_QUIT) {
           quit = true
         } else if (pushed === GFX_WINDOW_RESIZED && last < toI32(event.length)) {
@@ -2074,6 +2104,9 @@ class GfxNative {
     this.safeEdges(gpu)
     gfxPushMotion()
     if (playLock()) {
+      sched.request()
+    }
+    if (playText()) {
       sched.request()
     }
     gfxPlayRumble()
@@ -2576,6 +2609,12 @@ const GFX_PASS_UNIFORM_BUFFER_BYTES: i32 = 131072
 
 /** The bytes of binding 7's block, `GFX_FRAME_UNIFORM_FLOATS` floats. */
 const GFX_PASS_FRAME_BYTES: i32 = 1024
+
+/** The binding `WGSL_SKIN` of `nish/gfx/skin` reads its joints at. */
+const GFX_JOINT_BINDING: i32 = 15
+
+/** The bytes of binding 15's block, `GFX_MAX_JOINTS` joints of `GFX_SKIN_JOINT_FLOATS` floats. */
+const GFX_PASS_JOINT_BYTES: i32 = 49152
 
 /** The floats of the pass uniform buffer, staged to be written. */
 const GFX_PASS_UNIFORM_FLOATS: i32 = 32768
@@ -3637,7 +3676,8 @@ class GfxPassTargets {
  * buffer of one 256 byte slot a draw or dispatch, the 256 byte storage
  * binding 6 reads for a draw with no `gfxStorageBind`, the block of
  * `gfxFrameUniform` every draw reads at 7, the 1 by 1 depth of 1 binding 8
- * reads with no `gfxBindDepth`, and binding 9's comparison sampler.
+ * reads with no `gfxBindDepth`, binding 9's comparison sampler, and the joints
+ * of `nish/gfx/skin` binding 15 reads.
  */
 class GfxPassKit {
   /** The placeholder texture, or null without passes. */
@@ -3654,9 +3694,11 @@ class GfxPassKit {
   readonly depth: NishGfxOffscreen | null
   /** Binding 9's sampler, or null without passes. */
   readonly compare: NishGfxSampler | null
+  /** Binding 15's joints, zero until a game poses them, or null without passes. */
+  readonly joints: NishGfxBuffer | null
 
   /**
-   * Makes all seven when `on`.
+   * Makes all eight when `on`.
    *
    * @param gpu the context
    * @param on whether the game draws passes
@@ -3708,6 +3750,16 @@ class GfxPassKit {
           )
         : null
     this.compare = on && d !== null ? nishgfx_sampler_create(d, toU32(NISHGFX_FILTER_COMPARE)) : null
+    this.joints =
+      on && d !== null
+        ? nishgfx_buffer_new(
+            d,
+            toU64(GFX_PASS_JOINT_BYTES),
+            toU32(GPU_BUFFER_UNIFORM) | toU32(GFX_PASS_COPY_DST),
+            toU32(0),
+            null
+          )
+        : null
     // A new texture reads zero, which would put everything in shadow: a pass
     // with no draw clears it to 1, the far side.
     const o = this.depth
@@ -3723,7 +3775,7 @@ class GfxPassKit {
   }
 
   /**
-   * Whether the device gave it all seven.
+   * Whether the device gave it all eight.
    *
    * @returns false when it refused one, or without passes
    */
@@ -3735,11 +3787,25 @@ class GfxPassKit {
     const f = this.frame
     const o = this.depth
     const c = this.compare
-    return t !== null && n !== null && u !== null && st !== null && f !== null && o !== null && c !== null
+    const j = this.joints
+    return (
+      t !== null &&
+      n !== null &&
+      u !== null &&
+      st !== null &&
+      f !== null &&
+      o !== null &&
+      c !== null &&
+      j !== null
+    )
   }
 
   /** Releases what was made. */
   [Symbol.dispose](): void {
+    const j = this.joints
+    if (j !== null) {
+      nishgfx_buffer_release(j)
+    }
     const c = this.compare
     if (c !== null) {
       nishgfx_sampler_release(c)
@@ -4395,7 +4461,8 @@ class GfxPassComputes {
 /**
  * One cached pass group: the samplers and the uniform block bound once, and
  * the three textures, the storage at 6, the depth at 8, the images at 10 to
- * 13 and their sampler at 14 bound when a draw takes it.
+ * 13 and their sampler at 14 bound when a draw takes it, with the joints at 15
+ * bound once as well.
  */
 class GfxPassGroup {
   /** The group, or null without passes. */
@@ -4407,7 +4474,7 @@ class GfxPassGroup {
    * @param gpu the context
    * @param on whether the game draws passes
    * @param linear binding 0's sampler
-   * @param kit binding 5's sampler, the uniform blocks, bound at 4 with an offset a draw, binding 7's block and binding 9's sampler
+   * @param kit binding 5's sampler, the uniform blocks, bound at 4 with an offset a draw, binding 7's block, binding 9's sampler and binding 15's joints
    */
   constructor(gpu: GpuContext, on: boolean, linear: Sampler, kit: GfxPassKit) {
     const d = gpu.device
@@ -4417,17 +4484,36 @@ class GfxPassGroup {
     const st = kit.storage
     const f = kit.frame
     const cs = kit.compare
+    const js = kit.joints
     this.group =
-      on && d !== null && ls !== null && ns !== null && u !== null && st !== null && f !== null && cs !== null
+      on &&
+      d !== null &&
+      ls !== null &&
+      ns !== null &&
+      u !== null &&
+      st !== null &&
+      f !== null &&
+      cs !== null &&
+      js !== null
         ? nishgfx_bind_group_new_pass(d)
         : null
     const g = this.group
-    if (g !== null && ls !== null && ns !== null && u !== null && st !== null && f !== null && cs !== null) {
+    if (
+      g !== null &&
+      ls !== null &&
+      ns !== null &&
+      u !== null &&
+      st !== null &&
+      f !== null &&
+      cs !== null &&
+      js !== null
+    ) {
       nishgfx_bind_group_sampler(g, 0, ls)
       nishgfx_bind_group_sampler(g, 5, ns)
       nishgfx_bind_group_buffer(g, 4, u, toU64(0), toU64(GFX_PASS_BLOCK_BYTES))
       nishgfx_bind_group_buffer(g, toU32(GFX_STORAGE_BINDING), st, toU64(0), toU64(0))
       nishgfx_bind_group_buffer(g, 7, f, toU64(0), toU64(0))
+      nishgfx_bind_group_buffer(g, toU32(GFX_JOINT_BINDING), js, toU64(0), toU64(0))
       nishgfx_bind_group_sampler(g, toU32(GFX_DEPTH_SAMPLER_BINDING), cs)
     }
   }
@@ -5429,6 +5515,53 @@ class GfxPassMeshes {
 }
 
 /**
+ * What a frame sends of `GFX_SKIN_JOINTS` to binding 15. A program whose
+ * `setup` declared a skeleton has the copy before its first frame, one whose
+ * first skeleton comes later has it made by the first frame that poses, and one
+ * with none has neither a copy nor a write.
+ */
+class GfxPassJoints {
+  /** `GFX_SKIN_JOINTS` is copied here to be sent: module storage does not lend. */
+  private staged: f32[]
+
+  /**
+   * Makes the copy when `on` and `setup` declared a skeleton.
+   *
+   * @param on whether the game draws passes
+   */
+  constructor(on: boolean) {
+    this.staged =
+      on && GFX_PASS_STATE[GFX_PASS_SKELETONS_AT] > 0.0 ? new Array<f32>(12288) : new Array<f32>(0)
+  }
+
+  /**
+   * Sends the block up to the highest joint posed since it was last sent, in
+   * one write, and marks it sent.
+   *
+   * @param gpu the context
+   * @param kit the passes' resources, which hold binding 15's buffer
+   */
+  writeFrame(gpu: GpuContext, kit: GfxPassKit): void {
+    const d = gpu.device
+    const buffer = kit.joints
+    const joints: i32 = toI32(GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT])
+    if (d === null || buffer === null || joints < 1 || joints > GFX_MAX_JOINTS) {
+      return
+    }
+    if (this.staged.length === 0) {
+      this.staged = new Array<f32>(12288)
+    }
+    const staged = this.staged
+    const used: i32 = joints * GFX_SKIN_JOINT_FLOATS
+    for (let i: i32 = 0; i < used && i < toI32(staged.length) && i < toI32(GFX_SKIN_JOINTS.length); i++) {
+      staged[i] = GFX_SKIN_JOINTS[i]
+    }
+    nishgfx_queue_write_f32_first(d, buffer, toU64(0), staged, toU64(staged.length), toU64(toI64(used)))
+    GFX_PASS_STATE[GFX_PASS_SKIN_JOINTS_AT] = 0.0
+  }
+}
+
+/**
  * Whether the frame's recorded passes can all be drawn: every pass's
  * target, every draw follows a pass whose attachments its shader's formats
  * fit, every draw's pipeline, bound targets, storage and sampled depth and
@@ -5984,6 +6117,122 @@ const playLock = (): boolean => {
     return false
   }
   gfxPointerLocked(nishgfx_relative_mouse(change) === 1 && change === 1)
+  return true
+}
+
+/** nish-gfx.c's NISHGFX_EVENT_TEXT: a text was typed, or an input method is done with one. */
+const GFX_WINDOW_TYPED: i32 = 26
+
+/** nish-gfx.c's NISHGFX_EVENT_TEXT_EDITING: an input method is making a text. */
+const GFX_WINDOW_COMPOSED: i32 = 27
+
+/**
+ * nish-gfx.c's: copies the text of the event that was read last into `out`, of
+ * `n` bytes. Answers its bytes, or -1 when `out` is shorter.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_event_text(out: u8[], n: u64): i32
+
+/**
+ * nish-gfx.c's: starts text input in the window polled last, for a field that is
+ * one `line` or `masked` when they are 1, or stops it with an `on` of 0. Answers
+ * 0, or -1 when the window refuses.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_text_listen(on: i32, line: i32, masked: i32): i32
+
+/** nish-gfx.c's: says where the cursor is, in pixels. Answers 0, or -1 when the window refuses. */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_text_area(x: i32, y: i32, width: i32, height: i32): i32
+
+/** nish-gfx.c's: puts the first `length` of `text`'s `n` bytes on the clipboard. Answers 0, or -1 when it cannot. */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_clipboard_set(text: u8[], n: u64, length: i32): i32
+
+/**
+ * nish-gfx.c's: copies the clipboard's text into `out`, of `n` bytes. Answers its
+ * bytes, 0 when there is none, or -1 for one that is too long.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_clipboard_get(out: u8[], n: u64): i32
+
+/** The text that came from the window or the clipboard last: GFX_CLIPBOARD_BYTES long. */
+const GFX_NATIVE_TEXT = new Array<u8>(65536)
+
+/** What was done of what `GFX_TEXT` asks: its turn, its field, its copies and its asks. */
+const GFX_NATIVE_TEXT_DONE = new Int32Array(4)
+
+// The rooms are module storage, whose length the compiler proves only through a parameter.
+const heardIn = (room: u8[]): i32 => nishgfx_event_text(room, toU64(room.length))
+
+const clipboardIn = (room: u8[]): i32 => nishgfx_clipboard_get(room, toU64(room.length))
+
+const copyFrom = (room: u8[], length: i32): void => {
+  nishgfx_clipboard_set(room, toU64(room.length), length)
+}
+
+/** Puts the text a window event brought among the keys, for the field that takes text. */
+const hearText = (event: readonly i32[]): void => {
+  if (toI32(event.length) === 0 || GFX_TEXT[GFX_TEXT_ON] === 0) {
+    return
+  }
+  const kind = event[0]
+  if (kind !== GFX_WINDOW_TYPED && kind !== GFX_WINDOW_COMPOSED) {
+    return
+  }
+  const length = heardIn(GFX_NATIVE_TEXT)
+  if (kind === GFX_WINDOW_TYPED) {
+    gfxPushText(GFX_WROTE_TYPED, 0, 0, GFX_NATIVE_TEXT, length)
+  } else if (toI32(event.length) > 5) {
+    gfxPushComposed(GFX_NATIVE_TEXT, length, event[4], event[5])
+  }
+}
+
+/**
+ * Does what `GFX_TEXT` asks of the window and the clipboard. Answers whether it
+ * brought a text, which a frame has to read.
+ */
+const playText = (): boolean => {
+  const turn = GFX_TEXT[GFX_TEXT_TURNS]
+  if (GFX_NATIVE_TEXT_DONE[0] !== turn) {
+    GFX_NATIVE_TEXT_DONE[0] = turn
+    const field = GFX_TEXT[GFX_TEXT_ON]
+    if (GFX_NATIVE_TEXT_DONE[1] !== field) {
+      GFX_NATIVE_TEXT_DONE[1] = field
+      nishgfx_text_listen(field, GFX_TEXT[GFX_TEXT_LINE], GFX_TEXT[GFX_TEXT_MASKED])
+    }
+    if (field !== 0) {
+      nishgfx_text_area(
+        GFX_TEXT[GFX_TEXT_X],
+        GFX_TEXT[GFX_TEXT_Y],
+        GFX_TEXT[GFX_TEXT_WIDTH],
+        GFX_TEXT[GFX_TEXT_HEIGHT]
+      )
+    }
+  }
+  const copies = GFX_TEXT[GFX_TEXT_COPIES]
+  if (GFX_NATIVE_TEXT_DONE[2] !== copies) {
+    GFX_NATIVE_TEXT_DONE[2] = copies
+    copyFrom(GFX_TEXT_CLIP, GFX_TEXT[GFX_TEXT_COPIED])
+  }
+  const asks = GFX_TEXT[GFX_TEXT_ASKS]
+  if (GFX_NATIVE_TEXT_DONE[3] === asks) {
+    return false
+  }
+  // A full ring can put the answer off until another field takes text, which did not ask.
+  if (GFX_TEXT[GFX_TEXT_ASKER] !== GFX_TEXT[GFX_TEXT_ON]) {
+    GFX_NATIVE_TEXT_DONE[3] = asks
+    return false
+  }
+  const length = clipboardIn(GFX_NATIVE_TEXT)
+  // With no room for the answer, the next turn asks again.
+  if (
+    length > 0
+      ? gfxPushText(GFX_WROTE_PASTED, 0, 0, GFX_NATIVE_TEXT, length)
+      : gfxPushText(GFX_WROTE_REFUSED, 0, 0, GFX_NATIVE_TEXT, 0)
+  ) {
+    GFX_NATIVE_TEXT_DONE[3] = asks
+  }
   return true
 }
 

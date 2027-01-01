@@ -9,7 +9,7 @@ import { Request, Response, ServeLimits, ServeStats, refuse, serveOn } from "nis
 import { Conn, dial, hangUp, headerOf, readResponse, sendText } from "../net_serve/client"
 
 // biome-ignore lint/suspicious/useAwait: `serveOn` takes an async handler, and these answers wait on nothing
-async function answer(req: Request): Promise<Response> {
+const answer = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     return new Response(200).text("hello")
   }
@@ -17,10 +17,10 @@ async function answer(req: Request): Promise<Response> {
     return new Response(204)
   }
   return refuse(req)
-}
+};
 
 /** Asks `path` on a fresh connection and prints the answer and its `server` field. */
-async function ask(port: i32, label: string, path: string): Promise<void> {
+const ask = async (port: i32, label: string, path: string): Promise<void> => {
   const conn: Conn = new Conn(8192)
   await dial(conn, port)
   await sendText(conn, `GET ${path} HTTP/1.1\r\nhost: t\r\n\r\n`)
@@ -30,18 +30,18 @@ async function ask(port: i32, label: string, path: string): Promise<void> {
   const server: string = headerOf(raw, "server")
   console.log(`${label} ${path}: ${r} | server=${server.length > 0 ? server : "(none)"}`)
   hangUp(conn)
-}
+};
 
-async function client(port: i32, label: string, doneFd: i32): Promise<void> {
+const client = async (port: i32, label: string, doneFd: i32): Promise<void> => {
   await ask(port, label, "/text")
   await ask(port, label, "/empty")
   await ask(port, label, "/nope")
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
 /** Serves three answers, the last a `refuse`, with `server` as `ServeLimits.server`. */
-async function round(label: string, server: string): Promise<void> {
+const round = async (label: string, server: string): Promise<void> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/text")
   router.add("GET", "/empty")
@@ -62,10 +62,10 @@ async function round(label: string, server: string): Promise<void> {
   netClose(fds[0])
   netClose(fds[1])
   netClose(listener)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await round("named", "nish")
   await round("unnamed", "")
   return 0
-}
+};

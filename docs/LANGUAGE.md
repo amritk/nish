@@ -1887,6 +1887,13 @@ or queue the call, or cancels it. No memory for the copy of the *result* is foun
 out after the function has run, so what the function did stays done
 (`tests/link/napi_async_bytes`).
 
+An exported `async` function crosses by both forms too. Each runs the task, and every
+task it spawned, to the end before it answers: `<name>` on the calling thread and
+`<name>Async` on a pool thread, where each thread has an executor of its own. An
+addon built with threads that exports such a function stays loaded until the process
+ends, because a pool thread keeps its executor for the next call
+(`tests/link/napi_async_export`).
+
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
 `TextEncoder` into a string of the call's arena, so its `length` in the module
@@ -5163,7 +5170,10 @@ const run = async (): Promise<void> => {
   task a call `spawn`ed, even one that returns before the `await` it holds. A
   spawned function with no `await` in it is a plain call and not a task, so it
   reads its spawner's cancel (all three
-  `tests/link/async_lane_spawn`). A deadline a cancelled call set with
+  `tests/link/async_lane_spawn`). One exception: in a Node addon an exported
+  `async` function that itself `spawn`s is a task, with or without an `await`,
+  so spawned from Nish it has a `taskId()` of its own and does not read its
+  spawner's cancel. A deadline a cancelled call set with
   `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 - **`orReturn()` is refused in the arguments of every call of an `awaitAll` or
   a `raceAll` but the first** (NL2962, `reject_async_await_all_or_return`,
@@ -10214,8 +10224,8 @@ compiled for one. What the page sees in each case is stated below.
 // host.ts, the page's
 import type { f64, u32 } from "nish";
 export type Canvas = HostHandle<"canvas">;
-export function fill(c: Canvas, rgb: u32): void { canvases[c].fill(rgb); }
-export function nowMs(): f64 { return performance.now(); }
+export const fill = (c: Canvas, rgb: u32): void => { canvases[c].fill(rgb); };
+export const nowMs = (): f64 => { return performance.now(); };
 ```
 
 ```llvm
@@ -10223,13 +10233,19 @@ declare void @fill(i32, i32) #1
 attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
 ```
 
-- **Only the exported signatures are read.** Each `export function`'s
+- **Only the exported signatures are read.** Each exported function's
   parameter and result types, each exported `enum`, and each
-  `export type X = HostHandle<"kind">`. A function body is skipped as a
+  `export type X = HostHandle<"kind">`. The function is an arrow with a
+  written result type, `export const f = (x: i32): i32 => ...`, or an
+  `export function`; both read the same. A function body is skipped as a
   balanced run of tokens, so it may use anything TypeScript has. Text the
   lexer cannot skip, a regex literal or JSX, refuses the file with
   `` move that code into a module the host file imports `` (NL3049); other
   statements are skipped unread.
+- **An unimported export is read too.** The signature of an exported function
+  is read whether or not the program imports it, and may refuse the file: one
+  with an optional parameter or no written result type does. A page-only helper
+  whose signature is refused goes unexported, or into another module.
 - **What crosses.** The integer and float widths, `boolean`, a ranged integer,
   an enum, a `HostHandle`, a `string` parameter, and `void` as a result. `i64`
   and `u64` are a `bigint` on the page's side
@@ -10252,7 +10268,7 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
 
   ```ts
   // web/host.ts
-  export function say(s: string): void { console.log(s); }
+  export const say = (s: string): void => { console.log(s); };
   // app.ts
   say(`hello ${n}`);
   ```
@@ -10340,9 +10356,9 @@ writes there is copied back when the host function returns; with
 // host.ts, the page's
 import type { u32 } from "nish";
 
-export function doubleF32(xs: Float32Array, at: u32, n: u32): void {
+export const doubleF32 = (xs: Float32Array, at: u32, n: u32): void => {
   for (let i = at; i < at + n; i++) xs[i] *= 2;
-}
+};
 ```
 
 ```ts
@@ -19427,6 +19443,29 @@ caller that allows every instruction the function does, so with this flag, and
 into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
 browser with wasm SIMD.
 
+#### The same level for a WASI build
+
+**A WASI build takes `--cpu simd128` too**, as the exception to the usage error
+above: with `--profile wasi`, with or without `--link`, and with
+`--target wasm32-wasi` when there is no `--link`. It writes the same attribute on
+every function, and `--link` passes the level to `scripts/build.sh`, so the
+runtime is compiled with it as well. Three uses stay a usage error (exit 2):
+
+- a native target, `nish run` included;
+- `--link` without `--profile wasi`, whatever the `--target`;
+- `x86-64-v3` with `--profile wasi` or a wasm target.
+
+**The module runs only on a host with wasm SIMD.** Any other host refuses to
+compile the whole module, and wasm has no way to ask at run time, so the choice
+is made here. `--emit-capabilities` records it as `"cpu": "simd128"`.
+
+**The level does not make every program faster.** It sped up most of the byte
+scans S15 timed under Node, by up to 8.5x, and made `mat-vec-checked` about 8%
+slower. `regex-property` kept its speed, and was 0.6% slower under Node's
+`--no-liftoff`, which skips the baseline compiler
+([the figures](wp38-simd.md#7-stages-and-the-bar-each-must-clear)). Time your own program with
+and without it.
+
 #### What stays the same
 
 **`x86-64-v3` changes the link and nothing else.** The IR is byte for byte the IR
@@ -19484,8 +19523,11 @@ llvm-profdata merge -o build/app.profdata build/app.profraw
 nish app.ts -o build/app.ir/ --link build/app --pgo-use build/app.profdata
 ```
 
-Run step 1 on work that looks like the real thing. The program gets faster at what
-it was recorded doing. The program's answers do not change, only its speed.
+Run step 1 on work that looks like the real thing, and on all of it. The profile
+helps with what the program was recorded doing. Code that the recording never
+reached can become slower than in a build with no profile, so record every route
+and every kind of message the program serves. The program's answers do not change,
+only its speed.
 
 The [CLI guide](guide/using-nish/cli.md) has advice on choosing a run to
 record.

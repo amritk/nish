@@ -97,6 +97,10 @@ static int32_t ring_pop(NishGfxRing *ring, void *msg, size_t cap) {
 
 /* ---- the handles ------------------------------------------------------- */
 
+/* The bytes of text a window's queued events hold. Each of a full ring's 64 can
+ * be 256 long, which is more than an input method shows at once. */
+#define NISHGFX_TEXT_BYTES 16384
+
 struct NishGfxInstance {
   WGPUInstance instance;
   NishGfxRing errors;
@@ -110,6 +114,10 @@ struct NishGfxWindow {
   SDL_Gamepad *pads[NISHGFX_PADS];
   SDL_JoystickID pad_ids[NISHGFX_PADS];
   int32_t edges[4]; /* the safe area the last event told of; 0s before one */
+  /* The texts of the queued NISHGFX_EVENT_TEXT and _EDITING, one after another. */
+  char text[NISHGFX_TEXT_BYTES];
+  uint32_t text_used;
+  uint32_t said, said_length; /* where the text of the event read last is */
 };
 
 struct NishGfxSurface {
@@ -351,8 +359,8 @@ NishGfxWindow *nishgfx_window_create(const char *title, uint32_t width, uint32_t
 }
 
 /* The window whose events were polled last: nishgfx_pad_rumble rumbles its
- * pads and nishgfx_relative_mouse locks its pointer, since std/gfx.ts asks for
- * both right after that window's turn. */
+ * pads, nishgfx_relative_mouse locks its pointer and the nishgfx_text_ calls
+ * write in it, since std/gfx.ts asks for each right after that window's turn. */
 static NishGfxWindow *rumble_window = NULL;
 
 void nishgfx_window_release(NishGfxWindow *w) {
@@ -376,6 +384,14 @@ void nishgfx_window_release(NishGfxWindow *w) {
 #define NISHGFX_EVENT_FOCUS_GAINED 18
 #endif
 
+/* The longest text copied or pasted: std/gfx/text.ts's GFX_CLIPBOARD_BYTES. */
+#define NISHGFX_CLIPBOARD_BYTES 65536
+
+int32_t nishgfx_event_text(uint8_t *out, size_t n);
+int32_t nishgfx_text_listen(int32_t on, int32_t line, int32_t masked);
+int32_t nishgfx_text_area(int32_t x, int32_t y, int32_t width, int32_t height);
+int32_t nishgfx_clipboard_set(const uint8_t *text, size_t n, int32_t length);
+int32_t nishgfx_clipboard_get(uint8_t *out, size_t n);
 int32_t nishgfx_pad_rumble(int32_t slot, int32_t low, int32_t high, int32_t ms);
 int32_t nishgfx_relative_mouse(int32_t on);
 
@@ -394,6 +410,25 @@ static void event_push(NishGfxWindow *w, const NishGfxEvent *e) {
   }
   w->events[(w->head + w->count) % NISHGFX_EVENT_RING] = *e;
   w->count++;
+}
+
+/* Keeps an event's text with the window until the event is read. An SDL event's
+ * text can have any length: one the window has no room for is left out whole,
+ * and answers false. */
+static bool text_keep(NishGfxWindow *w, const char *text, NishGfxEvent *e) {
+  if (text == NULL) text = "";
+  if (w->count == 0) w->text_used = 0;
+  const uint32_t room = NISHGFX_TEXT_BYTES - w->text_used;
+  const size_t length = SDL_strnlen(text, (size_t)room + 1);
+  if (length > room) {
+    if (w->dropped != UINT32_MAX) w->dropped++;
+    return false;
+  }
+  memcpy(w->text + w->text_used, text, length);
+  e->width = w->text_used;
+  e->key = (uint32_t)length;
+  w->text_used += (uint32_t)length;
+  return true;
 }
 
 /* Device pixels to one of the window's points; 1 for an answer no display has. */
@@ -424,6 +459,16 @@ static bool event_take(NishGfxWindow *w, const SDL_Event *evp) {
       e.dx = (float)ev.key.scancode;
       e.button = ev.type == SDL_EVENT_KEY_DOWN && ev.key.repeat ? 1 : 0;
       e.modifiers = ev.key.mod;
+      break;
+    case SDL_EVENT_TEXT_INPUT:
+      e.kind = NISHGFX_EVENT_TEXT;
+      if (!text_keep(w, ev.text.text, &e)) return false;
+      break;
+    case SDL_EVENT_TEXT_EDITING:
+      e.kind = NISHGFX_EVENT_TEXT_EDITING;
+      e.x = (float)ev.edit.start;
+      e.y = (float)ev.edit.length;
+      if (!text_keep(w, ev.edit.text, &e)) return false;
       break;
     case SDL_EVENT_MOUSE_MOTION:
       e.kind = NISHGFX_EVENT_MOUSE_MOVE;
@@ -581,6 +626,10 @@ int32_t nishgfx_event_read(NishGfxWindow *w, int32_t *out, size_t n) {
   NishGfxEvent e;
   memset(&e, 0, sizeof e);
   uint32_t kind = nishgfx_event_next(w, &e);
+  if (kind == NISHGFX_EVENT_TEXT || kind == NISHGFX_EVENT_TEXT_EDITING) {
+    w->said = e.width;
+    w->said_length = e.key;
+  }
   out[0] = (int32_t)e.kind;
   out[1] = (int32_t)(e.key & 0x7fffffff);
   out[2] = (int32_t)(e.button & 0x7fffffff);
@@ -593,6 +642,80 @@ int32_t nishgfx_event_read(NishGfxWindow *w, int32_t *out, size_t n) {
   out[9] = (int32_t)(e.height & 0x7fffffff);
   out[10] = kind == NISHGFX_EVENT_NONE ? 0 : event_age(e.time);
   return (int32_t)kind;
+}
+
+/* ---- text and the clipboard ------------------------------------------- */
+
+/* Copies the text of the NISHGFX_EVENT_TEXT or _EDITING that was read last,
+ * before the next events are polled. Answers its bytes, or -1 when `n` is less. */
+int32_t nishgfx_event_text(uint8_t *out, size_t n) {
+  const NishGfxWindow *w = rumble_window;
+  if (w == NULL || out == NULL || n < w->said_length) return -1;
+  memcpy(out, w->text + w->said, w->said_length);
+  return (int32_t)w->said_length;
+}
+
+/* Starts text input for a field, or stops it. What an input method was making
+ * for the field before is given up: the field has kept its text. */
+int32_t nishgfx_text_listen(int32_t on, int32_t line, int32_t masked) {
+  if (rumble_window == NULL) return -1;
+  SDL_Window *window = rumble_window->window;
+  if (SDL_TextInputActive(window)) {
+    SDL_ClearComposition(window);
+    SDL_StopTextInput(window);
+  }
+  if (on == 0) return 0;
+  /* No properties is 0, which SDL takes as its defaults. */
+  const SDL_PropertiesID props = SDL_CreateProperties();
+  SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_TYPE_NUMBER,
+                        masked != 0 ? SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN : SDL_TEXTINPUT_TYPE_TEXT);
+  SDL_SetBooleanProperty(props, SDL_PROP_TEXTINPUT_MULTILINE_BOOLEAN, line == 0);
+  if (masked != 0) {
+    SDL_SetBooleanProperty(props, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, false);
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER, SDL_CAPITALIZE_NONE);
+  }
+  const bool started = SDL_StartTextInputWithProperties(window, props);
+  SDL_DestroyProperties(props);
+  return started ? 0 : -1;
+}
+
+/* Says where the cursor is, in the window's device pixels, so that an input
+ * method opens its list beside it. */
+int32_t nishgfx_text_area(int32_t x, int32_t y, int32_t width, int32_t height) {
+  if (rumble_window == NULL) return -1;
+  const float density = window_density(rumble_window);
+  const SDL_Rect area = {
+      round_i32((float)x / density),
+      round_i32((float)y / density),
+      round_i32((float)width / density),
+      round_i32((float)height / density),
+  };
+  return SDL_SetTextInputArea(rumble_window->window, &area, 0) ? 0 : -1;
+}
+
+/* Puts the first `length` of `text`'s `n` bytes on the clipboard. */
+int32_t nishgfx_clipboard_set(const uint8_t *text, size_t n, int32_t length) {
+  if (text == NULL || length < 0 || length > NISHGFX_CLIPBOARD_BYTES || (size_t)length > n) return -1;
+  char *copy = malloc((size_t)length + 1);
+  if (copy == NULL) return -1;
+  memcpy(copy, text, (size_t)length);
+  copy[length] = '\0';
+  const bool set = SDL_SetClipboardText(copy);
+  free(copy);
+  return set ? 0 : -1;
+}
+
+/* Copies the clipboard's text. Answers its bytes, 0 when it has none, or -1 for
+ * one longer than `n` or NISHGFX_CLIPBOARD_BYTES, which copies nothing. */
+int32_t nishgfx_clipboard_get(uint8_t *out, size_t n) {
+  if (out == NULL) return -1;
+  char *text = SDL_GetClipboardText();
+  if (text == NULL) return 0;
+  const size_t most = n < NISHGFX_CLIPBOARD_BYTES ? n : NISHGFX_CLIPBOARD_BYTES;
+  const size_t length = SDL_strnlen(text, most + 1);
+  if (length <= most) memcpy(out, text, length);
+  SDL_free(text);
+  return length <= most ? (int32_t)length : -1;
 }
 
 int32_t nishgfx_window_set_fullscreen(NishGfxWindow *w, int32_t on) {
@@ -1412,14 +1535,14 @@ static WGPUShaderStage pass_storage_stages(WGPUDevice device) {
  * seen by each stage the device allows a storage buffer in
  * (`pass_storage_stages`), and a uniform block of NISHGFX_PASS_FRAME_BYTES
  * or more at 7, a depth 2D texture at 8, a comparison sampler at 9, a float
- * 2D array texture at each of 10 to 13 and a filtering sampler at 14, each
- * seen by both stages. Null when the device refuses it, which its error ring
- * reports. */
+ * 2D array texture at each of 10 to 13, a filtering sampler at 14 and a uniform
+ * block of NISHGFX_PASS_JOINT_BYTES or more at 15, each seen by both stages.
+ * Null when the device refuses it, which its error ring reports. */
 static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
   if (dev->pass_layout != NULL) return dev->pass_layout;
   if (dev->pass_group_layout == NULL) {
-    WGPUBindGroupLayoutEntry entries[15];
-    for (uint32_t i = 0; i < 15; i++) {
+    WGPUBindGroupLayoutEntry entries[16];
+    for (uint32_t i = 0; i < 16; i++) {
       WGPUBindGroupLayoutEntry init = WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
       entries[i] = init;
       entries[i].binding = i;
@@ -1448,8 +1571,10 @@ static WGPUPipelineLayout pass_layout(NishGfxDevice *dev) {
       entries[i].texture.viewDimension = WGPUTextureViewDimension_2DArray;
     }
     entries[14].sampler.type = WGPUSamplerBindingType_Filtering;
+    entries[15].buffer.type = WGPUBufferBindingType_Uniform;
+    entries[15].buffer.minBindingSize = NISHGFX_PASS_JOINT_BYTES;
     WGPUBindGroupLayoutDescriptor desc = WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT;
-    desc.entryCount = 15;
+    desc.entryCount = 16;
     desc.entries = entries;
     dev->pass_group_layout = wgpuDeviceCreateBindGroupLayout(dev->device, &desc);
     if (dev->pass_group_layout == NULL) return NULL;
@@ -2905,8 +3030,8 @@ int32_t nishgfx_bind_group_images(NishGfxBindGroup *g, uint32_t packed) {
 
 /* nish/gfx/mesh hands its meshes to nishPageGfxMeshNew and the two that fill
  * one, on a lend like the images': outside it they answer 0. A mesh is filled
- * front to back and draws once every element it declared has come, after
- * which no write reaches it. */
+ * front to back and draws once every element it declared has come. After
+ * that a write reaches only the floats of a moving one. */
 void *nishgfx_meshes_bind(NishGfxDevice *dev);
 void nishgfx_meshes_unbind(void *lend);
 int32_t nishgfx_meshes_drawable(int32_t mesh, uint32_t stride);
@@ -2942,6 +3067,7 @@ typedef struct NishGfxMesh {
   uint32_t floats, indices;           /* what it declared */
   uint32_t sent_floats, sent_indices; /* what has come */
   uint32_t largest;                   /* the largest index that has come */
+  int32_t moving;                     /* 1 when its floats may be written again */
 } NishGfxMesh;
 
 /* The buffer the next small mesh goes into, and how much of it is taken. */
@@ -3026,7 +3152,7 @@ void nishgfx_meshes_unbind(void *lend) {
 }
 
 int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags) {
-  if (mesh_device == NULL || flags != 0 || mesh_count >= MESHES_MAX || floats == 0 || indices == 0) return 0;
+  if (mesh_device == NULL || flags > 1 || mesh_count >= MESHES_MAX || floats == 0 || indices == 0) return 0;
   if (floats > MESH_FLOATS_MAX - mesh_floats) return 0;
   /* Two indices a word; a last odd one takes a whole word. */
   uint32_t words = indices / 2 + indices % 2;
@@ -3040,6 +3166,9 @@ int32_t nishPageGfxMeshNew(uint32_t floats, uint32_t indices, uint32_t flags) {
   }
   m->floats = floats;
   m->indices = indices;
+  m->moving = flags == 1;
+  /* A new buffer is zeroes, so all a moving mesh's floats have come. */
+  m->sent_floats = flags == 1 ? floats : 0;
   mesh_floats += floats;
   mesh_words += words;
   return ++mesh_count;
@@ -3058,10 +3187,11 @@ static NishGfxMesh *mesh_written(int32_t mesh, const void *data, uint32_t n) {
 int32_t nishPageGfxMeshVertices(int32_t mesh, uint32_t to, const float *data, uint32_t at, uint32_t n) {
   NishGfxMesh *m = mesh_written(mesh, data, n);
   if (m == NULL) return 0;
-  if (to != m->sent_floats || n > m->floats - to) return 0;
+  if (m->moving ? to > m->floats : to != m->sent_floats) return 0;
+  if (n > m->floats - to) return 0;
   wgpuQueueWriteBuffer(mesh_device->queue, m->vertex.buffer, (uint64_t)m->vertex.offset + (uint64_t)to * 4, data + at,
                        (size_t)n * 4);
-  m->sent_floats += n;
+  if (!m->moving) m->sent_floats += n;
   return 1;
 }
 

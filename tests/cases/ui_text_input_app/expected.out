@@ -1,0 +1,12 @@
+PASS  a page with no field in use asks the host for no text
+PASS  a click in the field asks for it in the same frame
+PASS  text and keys of one frame come in the order they were made
+PASS  with the cursor where the last of them left it
+PASS  and onEvent has the keys, and nothing of the text
+PASS  one frame is enough for them
+PASS  the host knows where the cursor went
+PASS  its place is in pixels of the window
+PASS  also of one that the picture is stretched over
+PASS  a field that is left asks for no more
+PASS  and takes none
+ui_text_input_app: 11 passed, 0 failed, 0 skipped

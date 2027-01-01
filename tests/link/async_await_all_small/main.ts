@@ -9,7 +9,7 @@ import { awaitAll } from "nish:async"
 
 import { lane, maybe, wrong } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   let bad = 0
   let r = 0
   while (r < 200) {
@@ -26,4 +26,4 @@ export async function main(): Promise<i32> {
   }
   console.log(`200 rounds of five small lanes: ${bad} wrong`)
   return bad
-}
+};

@@ -34,24 +34,24 @@ class Badge {
   }
 }
 
-async function first(b: Board): Promise<Holder> {
+const first = async (b: Board): Promise<Holder> => {
   await sleep(1)
   return new Holder(b.tallies[0])
-}
+};
 
 const badge = (t: Tally): Badge => {
   return new Badge(t)
 };
 
-async function work(board: Board, ms: i32): Promise<void> {
+const work = async (board: Board, ms: i32): Promise<void> => {
   const h = await first(board)
   h.t.label = `h ${ms}`
   const g = badge(board.tallies[0])
   g.n.label = `g ${ms}`
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const board = new Board()
   spawn(work(board, 1))
   return 0
-}
+};

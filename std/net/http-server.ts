@@ -104,6 +104,7 @@ import {
   Http1Connection,
   Http1Server,
   Http1TlsServer,
+  HttpDate,
 } from "nish/net/http1-server"
 import {
   H2_AGAIN,
@@ -574,7 +575,26 @@ export class HttpServerRequest {
   }
 
   /**
+   * Where parameter `k` starts in `head`, or -1 when the route has no parameter `k`.
+   * @param k the parameter's position in the route pattern, from 0
+   * @returns the byte offset in `head` of the parameter's first raw byte, or -1 when the route has no parameter `k`
+   */
+  paramStart(k: i32): i32 {
+    return this.paramAt(k, HTTP_SERVER_PARAM_START)
+  }
+
+  /**
+   * Where parameter `k` ends in `head`, or -1 when the route has no parameter `k`.
+   * @param k the parameter's position in the route pattern, from 0
+   * @returns the byte offset in `head` just past the parameter's last raw byte, or -1 when the route has no parameter `k`
+   */
+  paramEnd(k: i32): i32 {
+    return this.paramAt(k, HTTP_SERVER_PARAM_END)
+  }
+
+  /**
    * Where parameter `k` starts in `head`, or an error naming the parameter the route does not have.
+   * The `Result` is an allocation that stays after the request; `paramStart` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the byte offset in `head` of the parameter's first raw byte, or `Err` when the route has no parameter `k`
    */
@@ -584,6 +604,7 @@ export class HttpServerRequest {
 
   /**
    * Where parameter `k` ends in `head`, or an error naming the parameter the route does not have.
+   * The `Result` is an allocation that stays after the request; `paramEnd` keeps nothing.
    * @param k the parameter's position in the route pattern, from 0
    * @returns `Ok` with the byte offset in `head` just past the parameter's last raw byte, or `Err` when the route has no parameter `k`
    */
@@ -1097,6 +1118,10 @@ const httpServerFeedHead = (conn: Http1Connection, buf: u8[], off: i32, end: i32
   }
   return toI32(-1)
 }
+
+/** The connection at `at`, or null outside `connections`. It reads no clock, and builds none. */
+const h2ConnAt = (connections: Http2Connection[], at: i32): Http2Connection | null =>
+  at >= 0 && at < toI32(connections.length) ? connections[at] : null
 
 /**
  * What of a response waits for its client: the bytes the carrier had no room
@@ -2049,6 +2074,35 @@ export class HttpServer {
   http3ClockReads(): i64 {
     const h3: Http3Server | null = this.h3
     return h3 !== null ? h3.date.clockReads() : 0
+  }
+
+  /**
+   * How many times one HTTP/2 listener's date has read the wall clock.
+   *
+   * @param secure true for the listener over TLS, false for the cleartext one
+   * @returns the count, for a test that checks a serve call reads once; 0 without that listener
+   * @internal Read by the tests.
+   */
+  http2ClockReads(secure: boolean): i64 {
+    const { h2c, h2 } = this
+    if (secure) {
+      return h2 !== null ? h2.date.clockReads() : 0
+    }
+    return h2c !== null ? h2c.date.clockReads() : 0
+  }
+
+  /**
+   * Fixes the date both HTTP/2 listeners' responses carry, as `HttpDate.pin` does.
+   *
+   * @param unixMs the instant every later response names, in milliseconds since 1970
+   * @returns true once pinned; false with no HTTP/2 listener, or for an instant `HttpDate.pin` refuses
+   * @internal Read by the tests.
+   */
+  pinHttp2Date(unixMs: i64): boolean {
+    const { h2c, h2 } = this
+    const clear: boolean = h2c === null || h2c.date.pin(unixMs)
+    const secure: boolean = h2 === null || h2.date.pin(unixMs)
+    return clear && secure && (h2c !== null || h2 !== null)
   }
 
   /**
@@ -3925,7 +3979,9 @@ export class HttpServer {
     let sent: i32 = -1
     if (r.kind === HttpVersion.H2) {
       const conn: Http2Connection | null = this.h2Conn(r.slot)
-      if (conn !== null) {
+      const date: HttpDate | null = this.h2Date(r.slot)
+      if (conn !== null && date !== null) {
+        date.current()
         sent = conn.respond(toI32(r.stream), status, this.outNames, this.outValues, endNow)
         if (sent === H2_AGAIN) {
           // As on HTTP/1.1: what is held for the turn goes, then the head has the output.
@@ -5271,18 +5327,25 @@ export class HttpServer {
     return h2 !== null && h2.holds(at)
   }
 
-  /** HTTP/2 slot `v`'s connection, or null with no carrier for its kind of slot or outside the table. */
+  /**
+   * HTTP/2 slot `v`'s connection, or null with no carrier for its kind of
+   * slot or outside the table. It reads no clock, where the carrier's own
+   * `connection` reads one per call: whoever writes a head brings the date up
+   * to now first, `h2Serve` by holding it and `startHead` by asking for it.
+   */
   private h2Conn(v: i32): Http2Connection | null {
     const at: i32 = this.h2Local(v)
-    if (at < 0) {
-      return null
-    }
+    const { h2c, h2 } = this
     if (this.h2IsClear(v)) {
-      const h2c: Http2CleartextServer | null = this.h2c
-      return h2c?.connection(at) ?? null
+      return h2c === null ? null : h2ConnAt(h2c.connections, at)
     }
-    const h2: Http2TlsServer | null = this.h2
-    return h2?.connection(at) ?? null
+    return h2 === null ? null : h2ConnAt(h2.connections, at)
+  }
+
+  /** The `date` HTTP/2 slot `v`'s responses carry, or null with no carrier for its kind of slot. */
+  private h2Date(v: i32): HttpDate | null {
+    const { h2c, h2 } = this
+    return this.h2IsClear(v) ? (h2c?.date ?? null) : (h2?.date ?? null)
   }
 
   /** HTTP/2 slot `v`'s connection once it has its preface (a TLS slot has it at once), or null before. */
@@ -5368,6 +5431,11 @@ export class HttpServer {
         wants = h2.signP256(slot, key)
       }
     }
+    // The events of this call share one clock read: the program answers after it, where `startHead` takes its own.
+    const date: HttpDate | null = this.h2Date(v)
+    if (date !== null) {
+      date.hold()
+    }
     const conn: Http2Connection | null = this.h2Holds(v) ? this.h2Conn(v) : null
     if (conn !== null) {
       let event: i32 = this.h2Next(v)
@@ -5378,6 +5446,9 @@ export class HttpServer {
       if (conn.inputEnded) {
         this.h2Ended(v)
       }
+    }
+    if (date !== null) {
+      date.unhold()
     }
     this.h2Settle(v)
   }

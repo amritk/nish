@@ -21,7 +21,7 @@ const ALONE: i32 = 20
 const ROUNDS: i32 = 10
 
 /** 1 when a GET of `url` in `pool` is answered 200, else 0. */
-async function answered(url: string, pem: string, pool: FetchPool | null): Promise<i32> {
+const answered = async (url: string, pem: string, pool: FetchPool | null): Promise<i32> => {
   const init: RequestInit = new RequestInit()
   init.options = trusting(pem)
   init.pool = pool
@@ -30,19 +30,19 @@ async function answered(url: string, pem: string, pool: FetchPool | null): Promi
     return 0
   }
   return res.value.status === 200 ? 1 : 0
-}
+};
 
 /** How many of eight at once are. */
-async function eight(url: string, pem: string, pool: FetchPool): Promise<i32> {
+const eight = async (url: string, pem: string, pool: FetchPool): Promise<i32> => {
   const [a, b, c, d, e, f, g, h] = await awaitAll(
     answered(url, pem, pool), answered(url, pem, pool), answered(url, pem, pool), answered(url, pem, pool),
     answered(url, pem, pool), answered(url, pem, pool), answered(url, pem, pool), answered(url, pem, pool),
   )
   return a + b + c + d + e + f + g + h
-}
+};
 
 /** How many of `ALONE` fetches one after another and `ROUNDS` rounds of eight at once, all in one pool, are. */
-async function batch(url: string, pem: string): Promise<i32> {
+const batch = async (url: string, pem: string): Promise<i32> => {
   const pool: FetchPool = new FetchPool()
   let ok: i32 = 0
   for (let i: i32 = 0; i < ALONE; i += 1) {
@@ -55,9 +55,9 @@ async function batch(url: string, pem: string): Promise<i32> {
   }
   pool.close()
   return ok
-}
+};
 
-async function client(port: i32, pem: string): Promise<i32> {
+const client = async (port: i32, pem: string): Promise<i32> => {
   const url: string = `https://127.0.0.1:${port}/flat`
   let ok: i32 = 0
   let used: i64 = 0
@@ -82,9 +82,9 @@ async function client(port: i32, pem: string): Promise<i32> {
   const comma: i32 = said.indexOf(",")
   console.log(comma > 0 ? said.substring(0, comma) : said)
   return ok === (WARM + BATCHES) * (ALONE + ROUNDS * 8) && after === used ? 0 : 1
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   if (process.argv.length > 3 && process.argv[1] === "client") {
     const code: i32 = await client(parsePort(process.argv[2]), process.argv[3])
     return code
@@ -96,4 +96,4 @@ export async function main(): Promise<i32> {
   }
   const servers: PoolServers = new PoolServers()
   return servers.serve(spawnProcess([self, "client", `${servers.sites[0].port}`, pem]))
-}
+};

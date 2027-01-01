@@ -21,12 +21,12 @@ class Tally {
   missing: i32 = 0
 }
 
-async function show(c: Conn, label: string): Promise<void> {
+const show = async (c: Conn, label: string): Promise<void> => {
   const r: string = await readResponse(c)
   console.log(`${label}: ${r}`)
-}
+};
 
-async function client(port: i32, doneFd: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32): Promise<void> => {
   const c: Conn = new Conn(8192)
   await dial(c, port)
   await sendText(c, "GET /quick HTTP/1.1\r\nhost: t\r\n\r\n")
@@ -40,9 +40,9 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   hangUp(c)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const pgListen: i32 = tcpListen("127.0.0.1", 0, 16)
   const board = new Board()
   spawn(backend(pgListen, board))
@@ -109,4 +109,4 @@ export async function main(): Promise<i32> {
   netClose(pgListen)
   console.log(`serve: ${done}, answered ${stats.answered}; the handler served ${tally.served}, missed ${tally.missing}; statements seen ${board.seen}`)
   return 0
-}
+};

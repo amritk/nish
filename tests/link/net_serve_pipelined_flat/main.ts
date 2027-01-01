@@ -11,14 +11,14 @@ import { Conn, dial, hangUp, readResponse, sendText } from "../net_serve/client"
 const ROUNDS: i32 = 80
 const BATCH: i32 = 50
 
-async function handle(req: Request): Promise<Response> {
+const handle = async (req: Request): Promise<Response> => {
   if (req.route === 0) {
     return new Response(200).text(`item ${req.paramNumber(0)}`)
   }
   return refuse(req)
-}
+};
 
-async function client(port: i32, doneFd: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32): Promise<void> => {
   const c: Conn = new Conn(65536)
   await dial(c, port)
   let ok: i32 = 0
@@ -42,9 +42,9 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   console.log(`client: ${ok} answered in order, ${bad} not`)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/items/:n")
   const limits: ServeLimits = new ServeLimits()
@@ -67,4 +67,4 @@ export async function main(): Promise<i32> {
   console.log(`arena flat: ${stats.usedEnd === stats.usedWarm}`)
   console.error(`arena used: ${stats.usedWarm} after ${stats.warmAfter}, ${stats.usedEnd} after ${stats.answered}`)
   return 0
-}
+};

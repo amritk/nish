@@ -301,6 +301,7 @@ shown).
 | [`nish/term-io`](terminal.md) | `runTerminal` and `openTerminal`: open the terminal, find out what it can draw, and run a frame loop whose rate and detail adapt to the link; `nish/term-probe`, `nish/term-rate` and [`nish/term-pixels`](#nishterm-pixels) are its pure parts |
 | [`nish/input`](#nishinput) | `StepInput`: what one fixed step reads from its player, the events since the last step and the keys held down, with no terminal, I/O or clock; `isDown` reads a key |
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
+| [`nish/gfx/drawing`](gfx-drawing.md) | `GfxDrawing`: a picture with transparency painted from shapes, curves, lines and gradients, the same bytes natively and on a page, for an image of `nish/gfx/image` |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/sound/ambience`](game-sound.md#a-place-that-is-never-silent) | Wind, rain, a stream, a fire, thunder, a machine, ventilation and a distant battle, made as they play, at a strength the game changes |
 | [`nish/sound/effects`](game-sound.md#effects) | The short sounds a game answers with, lifelike and arcade: a knife, a door, a hit, a headshot, a laser, a pickup, a menu. Each is a set of numbers you can change |
@@ -3908,6 +3909,13 @@ both, so most programs import only the controls. See
 moves it with the wheel, a finger, the keys or two signals of yours. A
 `virtualList` shows any number of items with the nodes of the rows in view. See
 [Scrolling and long lists](ui.md#scrolling-and-long-lists).
+
+## `nish/ui/text-input`
+
+`textInput(ui, value)` is a field that a user types in, of one line or of many. It
+edits a `Text` of yours in place and has a cursor, a selection, undo, the clipboard,
+and the input methods for Japanese, Chinese and Korean. See
+[A field to type in](ui-text.md#a-field-to-type-in).
 
 ## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
 

@@ -20,7 +20,7 @@ export class Conn {
 }
 
 /** Connects to the loopback port; the connection's descriptor, or -1. */
-export async function dial(conn: Conn, port: i32): Promise<boolean> {
+export const dial = async (conn: Conn, port: i32): Promise<boolean> => {
   const addr: u8[] = new Array<u8>(18)
   netAddress(addr, "127.0.0.1", port)
   const fd: i32 = tcpConnect(addr)
@@ -37,10 +37,10 @@ export async function dial(conn: Conn, port: i32): Promise<boolean> {
   conn.end = 0
   conn.closed = false
   return true
-}
+};
 
 /** Writes all of `text`, waiting while the socket is full. */
-export async function sendText(conn: Conn, text: string): Promise<void> {
+export const sendText = async (conn: Conn, text: string): Promise<void> => {
   const bytes: u8[] = new Array<u8>(text.length)
   for (let i: i32 = 0; i < text.length; i += 1) {
     bytes[i] = toU8(text.charCodeAt(i))
@@ -56,10 +56,10 @@ export async function sendText(conn: Conn, text: string): Promise<void> {
       at += n
     }
   }
-}
+};
 
 /** Reads more bytes into the buffer, compacting it first; false when the peer has closed. */
-async function fill(conn: Conn): Promise<boolean> {
+const fill = async (conn: Conn): Promise<boolean> => {
   if (conn.start > 0) {
     for (let i: i32 = conn.start; i < conn.end; i++) {
       conn.buf[i - conn.start] = conn.buf[i]
@@ -80,7 +80,7 @@ async function fill(conn: Conn): Promise<boolean> {
     conn.end += n
     return true
   }
-}
+};
 
 /** Where `\r\n\r\n` ends in the unread bytes, or -1. */
 const headEnd = (conn: Conn): i32 => {
@@ -122,7 +122,7 @@ export const headerOf = (head: string, name: string): string => {
 };
 
 /** One whole response as `status body`, or "closed" when the peer closed first. */
-export async function readResponse(conn: Conn): Promise<string> {
+export const readResponse = async (conn: Conn): Promise<string> => {
   let end: i32 = headEnd(conn)
   while (end < 0) {
     const more: boolean = await fill(conn)
@@ -148,7 +148,7 @@ export async function readResponse(conn: Conn): Promise<string> {
   const type: string = headerOf(head, "content-type")
   const tail: string = body.length > 0 ? ` ${body}` : ""
   return `${status} [${type}]${allow.length > 0 ? ` allow=${allow}` : ""}${tail}`
-}
+};
 
 /** Closes the connection. */
 export const hangUp = (conn: Conn): void => {
@@ -164,7 +164,7 @@ export const hangUp = (conn: Conn): void => {
  * the same. A `bodiless` response (to a HEAD) has no body, whatever its
  * `Content-Length` says.
  */
-export async function readRaw(conn: Conn, bodiless: boolean): Promise<string> {
+export const readRaw = async (conn: Conn, bodiless: boolean): Promise<string> => {
   let end: i32 = headEnd(conn)
   while (end < 0) {
     const more: boolean = await fill(conn)
@@ -197,4 +197,4 @@ export async function readRaw(conn: Conn, bodiless: boolean): Promise<string> {
     crlf = toI32(masked.indexOf("\r\n", from))
   }
   return `${out}${masked.substring(from, toI32(masked.length))}`
-}
+};
