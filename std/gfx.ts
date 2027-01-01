@@ -341,6 +341,28 @@ import {
   gfxPushMotion,
   gfxPushWindowEvent,
 } from "nish/gfx/input"
+import {
+  GFX_TEXT,
+  GFX_TEXT_ASKER,
+  GFX_TEXT_ASKS,
+  GFX_TEXT_CLIP,
+  GFX_TEXT_COPIED,
+  GFX_TEXT_COPIES,
+  GFX_TEXT_HEIGHT,
+  GFX_TEXT_LINE,
+  GFX_TEXT_MASKED,
+  GFX_TEXT_ON,
+  GFX_TEXT_TURNS,
+  GFX_TEXT_WIDTH,
+  GFX_TEXT_X,
+  GFX_TEXT_Y,
+  GFX_WROTE_PASTED,
+  GFX_WROTE_REFUSED,
+  GFX_WROTE_TYPED,
+  gfxListenText,
+  gfxPushComposed,
+  gfxPushText,
+} from "nish/gfx/text"
 
 /** A hook that takes nothing: `step`. */
 export type GfxHook = () => void
@@ -928,6 +950,8 @@ export const runApp = (app: App): i32 => {
   // The lock went with the window, and the next window's program asks anew.
   gfxLockPointer(false)
   gfxPointerLocked(false)
+  // So did text input. A field that still has the focus gets it again in the next window.
+  gfxListenText(false, false, false)
   if (r.isErr()) {
     const e = r.error
     console.error(`nish/gfx: gpu error ${e.kind}: ${e.message}`)
@@ -2061,6 +2085,7 @@ class GfxNative {
           event[time] = gfxEventTime(gfxNow(app, turn, opened) - toF64(event[time]) / toF64(GFX_TIME_FIXED))
         }
         const pushed = gfxPushWindowEvent(event)
+        hearText(event)
         if (pushed === GFX_WINDOW_QUIT) {
           quit = true
         } else if (pushed === GFX_WINDOW_RESIZED && last < toI32(event.length)) {
@@ -2079,6 +2104,9 @@ class GfxNative {
     this.safeEdges(gpu)
     gfxPushMotion()
     if (playLock()) {
+      sched.request()
+    }
+    if (playText()) {
       sched.request()
     }
     gfxPlayRumble()
@@ -6089,6 +6117,122 @@ const playLock = (): boolean => {
     return false
   }
   gfxPointerLocked(nishgfx_relative_mouse(change) === 1 && change === 1)
+  return true
+}
+
+/** nish-gfx.c's NISHGFX_EVENT_TEXT: a text was typed, or an input method is done with one. */
+const GFX_WINDOW_TYPED: i32 = 26
+
+/** nish-gfx.c's NISHGFX_EVENT_TEXT_EDITING: an input method is making a text. */
+const GFX_WINDOW_COMPOSED: i32 = 27
+
+/**
+ * nish-gfx.c's: copies the text of the event that was read last into `out`, of
+ * `n` bytes. Answers its bytes, or -1 when `out` is shorter.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_event_text(out: u8[], n: u64): i32
+
+/**
+ * nish-gfx.c's: starts text input in the window polled last, for a field that is
+ * one `line` or `masked` when they are 1, or stops it with an `on` of 0. Answers
+ * 0, or -1 when the window refuses.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_text_listen(on: i32, line: i32, masked: i32): i32
+
+/** nish-gfx.c's: says where the cursor is, in pixels. Answers 0, or -1 when the window refuses. */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_text_area(x: i32, y: i32, width: i32, height: i32): i32
+
+/** nish-gfx.c's: puts the first `length` of `text`'s `n` bytes on the clipboard. Answers 0, or -1 when it cannot. */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_clipboard_set(text: u8[], n: u64, length: i32): i32
+
+/**
+ * nish-gfx.c's: copies the clipboard's text into `out`, of `n` bytes. Answers its
+ * bytes, 0 when there is none, or -1 for one that is too long.
+ */
+// biome-ignore lint/style/useNamingConvention: the C symbol's own name
+declare function nishgfx_clipboard_get(out: u8[], n: u64): i32
+
+/** The text that came from the window or the clipboard last: GFX_CLIPBOARD_BYTES long. */
+const GFX_NATIVE_TEXT = new Array<u8>(65536)
+
+/** What was done of what `GFX_TEXT` asks: its turn, its field, its copies and its asks. */
+const GFX_NATIVE_TEXT_DONE = new Int32Array(4)
+
+// The rooms are module storage, whose length the compiler proves only through a parameter.
+const heardIn = (room: u8[]): i32 => nishgfx_event_text(room, toU64(room.length))
+
+const clipboardIn = (room: u8[]): i32 => nishgfx_clipboard_get(room, toU64(room.length))
+
+const copyFrom = (room: u8[], length: i32): void => {
+  nishgfx_clipboard_set(room, toU64(room.length), length)
+}
+
+/** Puts the text a window event brought among the keys, for the field that takes text. */
+const hearText = (event: readonly i32[]): void => {
+  if (toI32(event.length) === 0 || GFX_TEXT[GFX_TEXT_ON] === 0) {
+    return
+  }
+  const kind = event[0]
+  if (kind !== GFX_WINDOW_TYPED && kind !== GFX_WINDOW_COMPOSED) {
+    return
+  }
+  const length = heardIn(GFX_NATIVE_TEXT)
+  if (kind === GFX_WINDOW_TYPED) {
+    gfxPushText(GFX_WROTE_TYPED, 0, 0, GFX_NATIVE_TEXT, length)
+  } else if (toI32(event.length) > 5) {
+    gfxPushComposed(GFX_NATIVE_TEXT, length, event[4], event[5])
+  }
+}
+
+/**
+ * Does what `GFX_TEXT` asks of the window and the clipboard. Answers whether it
+ * brought a text, which a frame has to read.
+ */
+const playText = (): boolean => {
+  const turn = GFX_TEXT[GFX_TEXT_TURNS]
+  if (GFX_NATIVE_TEXT_DONE[0] !== turn) {
+    GFX_NATIVE_TEXT_DONE[0] = turn
+    const field = GFX_TEXT[GFX_TEXT_ON]
+    if (GFX_NATIVE_TEXT_DONE[1] !== field) {
+      GFX_NATIVE_TEXT_DONE[1] = field
+      nishgfx_text_listen(field, GFX_TEXT[GFX_TEXT_LINE], GFX_TEXT[GFX_TEXT_MASKED])
+    }
+    if (field !== 0) {
+      nishgfx_text_area(
+        GFX_TEXT[GFX_TEXT_X],
+        GFX_TEXT[GFX_TEXT_Y],
+        GFX_TEXT[GFX_TEXT_WIDTH],
+        GFX_TEXT[GFX_TEXT_HEIGHT]
+      )
+    }
+  }
+  const copies = GFX_TEXT[GFX_TEXT_COPIES]
+  if (GFX_NATIVE_TEXT_DONE[2] !== copies) {
+    GFX_NATIVE_TEXT_DONE[2] = copies
+    copyFrom(GFX_TEXT_CLIP, GFX_TEXT[GFX_TEXT_COPIED])
+  }
+  const asks = GFX_TEXT[GFX_TEXT_ASKS]
+  if (GFX_NATIVE_TEXT_DONE[3] === asks) {
+    return false
+  }
+  // A full ring can put the answer off until another field takes text, which did not ask.
+  if (GFX_TEXT[GFX_TEXT_ASKER] !== GFX_TEXT[GFX_TEXT_ON]) {
+    GFX_NATIVE_TEXT_DONE[3] = asks
+    return false
+  }
+  const length = clipboardIn(GFX_NATIVE_TEXT)
+  // With no room for the answer, the next turn asks again.
+  if (
+    length > 0
+      ? gfxPushText(GFX_WROTE_PASTED, 0, 0, GFX_NATIVE_TEXT, length)
+      : gfxPushText(GFX_WROTE_REFUSED, 0, 0, GFX_NATIVE_TEXT, 0)
+  ) {
+    GFX_NATIVE_TEXT_DONE[3] = asks
+  }
   return true
 }
 

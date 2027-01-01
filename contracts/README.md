@@ -127,3 +127,8 @@ bash scripts/build-spec.sh --check specs/hex.md
 build/vector/dist/vector spec extract --check specs/hex.xml -o contracts/hex.json
 build/vector/dist/vector spec stale test/spec/hex.ts contracts/hex.json
 ```
+
+CI's `claims` job builds vector and runs `node scripts/claims.mjs exports <base>`
+on a pull request: vector's `spec exports` over every contract here whose module
+is in `std/`, which fails when a new export is in no contract. The same job runs
+`prove`, over the claims in [`claims/`](../claims/README.md).

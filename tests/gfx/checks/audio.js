@@ -1436,8 +1436,8 @@ const GESTURE_MUTANTS = [
   {
     site: "down",
     guard: "a pointer press's unlock",
-    was: "    audio.unlock();\n    canvas.focus",
-    to: "    canvas.focus",
+    was: "    audio.unlock();\n    if (text?.hold() !== true) {",
+    to: "    if (text?.hold() !== true) {",
   },
   {
     site: "up",
