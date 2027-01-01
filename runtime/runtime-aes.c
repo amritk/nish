@@ -220,9 +220,10 @@ NISH_AES_INLINE nish_aes_u8x16 nish_aes_encrypt(const char *k, int32_t rounds, n
 
 /* Four blocks at once: AESENC's latency is several cycles and one issues a
    cycle, so four independent blocks keep the unit busy where one would wait. */
-NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u8x16 *s) {
+NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u8x16 *s0, nish_aes_u8x16 *s1,
+                                       nish_aes_u8x16 *s2, nish_aes_u8x16 *s3) {
   __m128i k0 = (__m128i)nish_aes_load(k);
-  __m128i a = (__m128i)s[0] ^ k0, b = (__m128i)s[1] ^ k0, c = (__m128i)s[2] ^ k0, d = (__m128i)s[3] ^ k0;
+  __m128i a = (__m128i)*s0 ^ k0, b = (__m128i)*s1 ^ k0, c = (__m128i)*s2 ^ k0, d = (__m128i)*s3 ^ k0;
   for (int32_t r = 1; r < rounds; r++) {
     __m128i kr = (__m128i)nish_aes_load(k + 16 * r);
     a = _mm_aesenc_si128(a, kr);
@@ -231,10 +232,10 @@ NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u
     d = _mm_aesenc_si128(d, kr);
   }
   __m128i kl = (__m128i)nish_aes_load(k + 16 * rounds);
-  s[0] = (nish_aes_u8x16)_mm_aesenclast_si128(a, kl);
-  s[1] = (nish_aes_u8x16)_mm_aesenclast_si128(b, kl);
-  s[2] = (nish_aes_u8x16)_mm_aesenclast_si128(c, kl);
-  s[3] = (nish_aes_u8x16)_mm_aesenclast_si128(d, kl);
+  *s0 = (nish_aes_u8x16)_mm_aesenclast_si128(a, kl);
+  *s1 = (nish_aes_u8x16)_mm_aesenclast_si128(b, kl);
+  *s2 = (nish_aes_u8x16)_mm_aesenclast_si128(c, kl);
+  *s3 = (nish_aes_u8x16)_mm_aesenclast_si128(d, kl);
 }
 
 /* SubWord (FIPS 197 §5.2) of one key word, in the order its bytes sit in
@@ -262,8 +263,9 @@ NISH_AES_INLINE nish_aes_u8x16 nish_aes_encrypt(const char *k, int32_t rounds, n
   return (nish_aes_u8x16)x ^ nish_aes_load(k + 16 * rounds);
 }
 
-NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u8x16 *s) {
-  uint8x16_t a = (uint8x16_t)s[0], b = (uint8x16_t)s[1], c = (uint8x16_t)s[2], d = (uint8x16_t)s[3];
+NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u8x16 *s0, nish_aes_u8x16 *s1,
+                                       nish_aes_u8x16 *s2, nish_aes_u8x16 *s3) {
+  uint8x16_t a = (uint8x16_t)*s0, b = (uint8x16_t)*s1, c = (uint8x16_t)*s2, d = (uint8x16_t)*s3;
   for (int32_t r = 0; r < rounds - 1; r++) {
     uint8x16_t kr = (uint8x16_t)nish_aes_load(k + 16 * r);
     a = vaesmcq_u8(vaeseq_u8(a, kr));
@@ -273,10 +275,10 @@ NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u
   }
   uint8x16_t kp = (uint8x16_t)nish_aes_load(k + 16 * (rounds - 1));
   nish_aes_u8x16 kl = nish_aes_load(k + 16 * rounds);
-  s[0] = (nish_aes_u8x16)vaeseq_u8(a, kp) ^ kl;
-  s[1] = (nish_aes_u8x16)vaeseq_u8(b, kp) ^ kl;
-  s[2] = (nish_aes_u8x16)vaeseq_u8(c, kp) ^ kl;
-  s[3] = (nish_aes_u8x16)vaeseq_u8(d, kp) ^ kl;
+  *s0 = (nish_aes_u8x16)vaeseq_u8(a, kp) ^ kl;
+  *s1 = (nish_aes_u8x16)vaeseq_u8(b, kp) ^ kl;
+  *s2 = (nish_aes_u8x16)vaeseq_u8(c, kp) ^ kl;
+  *s3 = (nish_aes_u8x16)vaeseq_u8(d, kp) ^ kl;
 }
 
 /* SubWord from AESE with a zero key: with the word in all four columns,
@@ -404,16 +406,22 @@ NISH_AES_TARGET void nish_aes_ctr(const nish_array *rk, int32_t rounds, const ni
   const uint32_t counter = __builtin_bswap32(*(const nish_aes_u32u *)(j0->data + 12));
   const uint32_t blocks = (uint32_t)length >> 4;
   uint32_t n = 0;
-  /* Four blocks a pass, each read before its own block is written, so `dst`
-     may be `src`. */
+  /* Four blocks a pass, all four read before any is written, so `dst` may be
+     `src`. The keystream is four variables and not an array: where a loop over
+     an array is not unrolled (`-Oz`, `-Os`, `-O1`), the array is on the stack. */
   for (; n + 4 <= blocks; n += 4) {
-    nish_aes_u8x16 s[4];
-    for (uint32_t j = 0; j < 4; j++) s[j] = nish_aes_counter(iv, counter, n + j + 1);
-    nish_aes_encrypt4(k, rounds, s);
-    for (uint32_t j = 0; j < 4; j++) {
-      const uint64_t at = 16 * (uint64_t)(n + j);
-      nish_aes_store(out + at, nish_aes_load(in + at) ^ s[j]);
-    }
+    nish_aes_u8x16 a = nish_aes_counter(iv, counter, n + 1), b = nish_aes_counter(iv, counter, n + 2);
+    nish_aes_u8x16 c = nish_aes_counter(iv, counter, n + 3), d = nish_aes_counter(iv, counter, n + 4);
+    nish_aes_encrypt4(k, rounds, &a, &b, &c, &d);
+    const uint64_t at = 16 * (uint64_t)n;
+    a ^= nish_aes_load(in + at);
+    b ^= nish_aes_load(in + at + 16);
+    c ^= nish_aes_load(in + at + 32);
+    d ^= nish_aes_load(in + at + 48);
+    nish_aes_store(out + at, a);
+    nish_aes_store(out + at + 16, b);
+    nish_aes_store(out + at + 32, c);
+    nish_aes_store(out + at + 48, d);
   }
   for (; n < blocks; n++) {
     const uint64_t at = 16 * (uint64_t)n;
