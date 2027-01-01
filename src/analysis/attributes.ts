@@ -5960,12 +5960,12 @@ const collectFacts = (
   // `NISH_SIMULATE_ICE=nostance:<name>` forgets one instance's stance. Stances
   // only add, and the unknown one adds everything, so applying it over the
   // stated one is what a missing stance would have given.
-  const forgotten = opts.statelessInstance !== "" && sig.sourceName === opts.statelessInstance
-  if ((!facts.stanceStated || forgotten) && needsStance(unit.program, sig)) {
-    assumeUnknownStance(facts)
-  }
   facts.unit = unit
   facts.hasStance = needsStance(unit.program, sig)
+  const forgotten = opts.statelessInstance !== "" && sig.sourceName === opts.statelessInstance
+  if ((!facts.stanceStated || forgotten) && facts.hasStance) {
+    assumeUnknownStance(facts)
+  }
   return facts
 }
 
