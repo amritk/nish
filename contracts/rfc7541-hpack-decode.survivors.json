@@ -1,0 +1,259 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/net/hpack.ts",
+      "line": 201,
+      "reason": "Equivalent: the per-length arrays hold 31 rows, so a length of 31 stops at their bounds, and thirty bits always end a symbol."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 486,
+      "reason": "Equivalent for the answer: hpackDecodeInteger refuses a position below 0 or not before the window's end, so a window this line lets through or turns away wrongly still answers HPACK_ERR_TRUNCATED."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 487,
+      "reason": "Equivalent: a window's end of 0 leaves no position before it, and any negative end is read as no window, so both answer HPACK_ERR_TRUNCATED."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 546,
+      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, a length and an entry that no code uses."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 547,
+      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, a length and an entry that no code uses."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 548,
+      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, a length and an entry that no code uses."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 549,
+      "reason": "Equivalent: Appendix B's longest code is 30 bits, and both loops over the lengths and the decoder stop at 30, so a row past it is never read."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 550,
+      "reason": "Equivalent: Appendix B's longest code is 30 bits, and both loops over the lengths and the decoder stop at 30, so a row past it is never read."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 551,
+      "reason": "Equivalent: Appendix B's longest code is 30 bits, and both loops over the lengths and the decoder stop at 30, so a row past it is never read."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 555,
+      "reason": "Equivalent: the array and the table are both 257 long, so either bound alone stops the loop at the same symbol."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 562,
+      "reason": "Equivalent: Appendix B's lengths are 5 to 30, which are all rows of the 31-row array, so the test is true for every symbol."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 573,
+      "reason": "Equivalent: no code of Appendix B has 4 bits, so a pass for that length adds nothing to the code or the rank."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 574,
+      "reason": "Equivalent: the longest code is 30 bits and each array has 31 rows, so each bound stops the loop after the same length."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 575,
+      "reason": "Equivalent: the longest code is 30 bits and each array has 31 rows, so each bound stops the loop after the same length."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 576,
+      "reason": "Equivalent: the longest code is 30 bits and each array has 31 rows, so each bound stops the loop after the same length."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 577,
+      "reason": "Equivalent: the longest code is 30 bits and each array has 31 rows, so each bound stops the loop after the same length."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 591,
+      "reason": "Equivalent: both arrays are 257 long, so either bound alone stops the loop at the same symbol."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 593,
+      "reason": "Equivalent: Appendix B's lengths are 5 to 30, which are all rows of both arrays, so the test is true for every symbol."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 596,
+      "reason": "Equivalent: the slots are 0 to 256 and every code is below 2^30, so the test is true for every symbol."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 609,
+      "reason": "Equivalent: no code of Appendix B has 4 bits, so a pass for that length adds nothing to the code or the rank."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 610,
+      "reason": "Equivalent: the longest code is 30 bits and each array has 31 rows, so each bound stops the loop after the same length."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 624,
+      "reason": "Equivalent: symbol 0's code is 13 bits, and only a code of 8 bits or fewer has entries here."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 625,
+      "reason": "Equivalent: symbols 255 and 256 have codes of 26 and 30 bits, and only a code of 8 bits or fewer has entries here."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 629,
+      "reason": "Equivalent: no code of Appendix B has 4 bits or 9."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 634,
+      "reason": "Equivalent: no code of 8 bits or fewer starts the octet 255, and every octet is below both 256 and the array's 257, so the test is true for every entry."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 784,
+      "reason": "Equivalent: a bit set here stays above the bits read and not yet decoded, and every read masks those off."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 791,
+      "reason": "Equivalent: the position starts at 0 or more, the window ends inside the array, and a refill that stops at 55, 56 or 64 bits still holds the 30 that the longest code needs."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 796,
+      "reason": "Equivalent: no code of Appendix B has 4 bits, so a walk that starts there finds nothing before 5."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 797,
+      "reason": "Equivalent: with exactly 8 bits left, the walk over the lengths finds the same code as the table."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 798,
+      "reason": "Equivalent for the status: an octet and the even one below it start codes of the same length, or neither starts one of 8 bits or fewer. Which symbol was found is appended and not answered; tests/link/net_hpack holds it."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 799,
+      "reason": "Equivalent: an octet is always below the array's 257."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 802,
+      "reason": "Not answered: this line only appends an octet to the caller's array, which a vector cannot read; tests/link/net_hpack holds the octets."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 805,
+      "reason": "Equivalent: no code of 8 bits or fewer matches here, and no code of Appendix B has 9 bits."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 808,
+      "reason": "Equivalent: only the sign is read, and any negative value means that no symbol was found."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 811,
+      "reason": "Equivalent: thirty bits always end a symbol, so the walk never goes past 30, where every one of these tests is false."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 812,
+      "reason": "Equivalent: thirty bits always end a symbol, so the walk never goes past 30, where every one of these tests is false."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 813,
+      "reason": "Equivalent: thirty bits always end a symbol, so the walk never goes past 30, where every one of these tests is false."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 814,
+      "reason": "Equivalent: thirty bits always end a symbol, so the walk never goes past 30, where every one of these tests is false."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 823,
+      "reason": "Equivalent: a code one below a length's first code begins with a shorter code, which the table or an earlier step of the walk has already found."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 825,
+      "reason": "Equivalent: a slot is a symbol's rank, at most 256, below the array's 257."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 828,
+      "reason": "Equivalent for the status: the EOS symbol, 256, is even and no symbol is 257, so the string is refused as before. The low bit of any other symbol is appended and not answered; tests/link/net_hpack holds it."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 841,
+      "reason": "Not answered: this line only appends an octet to the caller's array, which a vector cannot read; tests/link/net_hpack holds the octets."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 875,
+      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and for one outside the array no position is both 0 or more and before the end, so either answers HPACK_ERR_TRUNCATED."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 876,
+      "reason": "Equivalent for the answer: a window that ends at 0 starts at 0, and for one outside the array no position is both 0 or more and before the end, so either answers HPACK_ERR_TRUNCATED."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 886,
+      "reason": "Not reached: neither function of this contract calls reset. Only HpackDecoder.decode does, which is out of scope and held by tests/link/net_hpack."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 887,
+      "reason": "Not reached: neither function of this contract calls reset. Only HpackDecoder.decode does, which is out of scope and held by tests/link/net_hpack."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 888,
+      "reason": "Not reached: neither function of this contract calls reset. Only HpackDecoder.decode does, which is out of scope and held by tests/link/net_hpack."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 889,
+      "reason": "Not reached: neither function of this contract calls reset. Only HpackDecoder.decode does, which is out of scope and held by tests/link/net_hpack."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 958,
+      "reason": "Equivalent: a cursor's position starts at 0 or more, and its end is at most the array's length, so the first test alone refuses the same positions."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 969,
+      "reason": "Equivalent: the shift is a multiple of 7, so a bound of 29 stops where 28 does."
+    },
+    {
+      "file": "std/net/hpack.ts",
+      "line": 971,
+      "reason": "Equivalent: one byte is already read, so the position is 1 or more, and the cursor's end is at most the array's length, so the first test alone refuses the same positions."
+    }
+  ]
+}

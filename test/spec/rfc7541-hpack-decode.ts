@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: cbf9dfaba4169ce6d2d5598cbb87c540572a251d66c6dd43899892894be3929c
+// vector-contract-sha256: 145f089b0163be659ecd6ab20f2ba8442d15a31f9eb3e73181110805a4a601e9
 
 import { Suite } from "nish/testing";
 import { HpackCursor, HpackHuffman, hpackDecodeInteger, hpackHuffmanDecode } from "nish/net/hpack";
@@ -732,6 +732,46 @@ const clause_HUF_NO_PADDING = (t: Suite): boolean => {
 };
 
 /**
+ * the lowest 6-bit code, then two 5-bit codes, and no padding
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
+ *   codes of Appendix B, none of them the EOS symbol's, followed by at most
+ *   7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ */
+const clause_HUF_SIX_BITS = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-SIX-BITS] the lowest 6-bit code, then two 5-bit codes, and no padding (R-HUFFMAN-OK, R-HUFFMAN-CODES)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-SIX-BITS] the lowest 6-bit code, then two 5-bit codes, and no padding (R-HUFFMAN-OK, R-HUFFMAN-CODES)", hpackHuffmanDecode(obj_h, unhex("5000"), 0, 2, unhex("")), 0);
+};
+
+/**
+ * five 5-bit codes, then a 7-bit code in the last 7 bits, and no padding
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
+ *   codes of Appendix B, none of them the EOS symbol's, followed by at most
+ *   7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ */
+const clause_HUF_SEVEN_BITS = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-SEVEN-BITS] five 5-bit codes, then a 7-bit code in the last 7 bits, and no padding (R-HUFFMAN-OK, R-HUFFMAN-CODES)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-SEVEN-BITS] five 5-bit codes, then a 7-bit code in the last 7 bits, and no padding (R-HUFFMAN-OK, R-HUFFMAN-CODES)", hpackHuffmanDecode(obj_h, unhex("0000005c"), 0, 4, unhex("")), 0);
+};
+
+/**
  * five 5-bit codes and the longest padding, 7 ones
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
@@ -804,7 +844,7 @@ const clause_HUF_LAST_CODES = (t: Suite): boolean => {
 };
 
 /**
- * no-cache in the middle of an array
+ * no-cache in the middle of an array, and ones after it that are not its padding
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
  *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window holds whole
@@ -822,9 +862,9 @@ const clause_HUF_LAST_CODES = (t: Suite): boolean => {
 const clause_HUF_WINDOW = (t: Suite): boolean => {
   const obj_h: HpackHuffman | null = new HpackHuffman();
   if (obj_h === null) {
-    return t.fail("[HUF-WINDOW] no-cache in the middle of an array (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
+    return t.fail("[HUF-WINDOW] no-cache in the middle of an array, and ones after it that are not its padding (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
   }
-  return t.eqI32("[HUF-WINDOW] no-cache in the middle of an array (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("ffa8eb10649cbf00"), 1, 6, unhex("")), 0);
+  return t.eqI32("[HUF-WINDOW] no-cache in the middle of an array, and ones after it that are not its padding (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("ffa8eb10649cbfff"), 1, 6, unhex("")), 0);
 };
 
 /**
@@ -1078,6 +1118,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_HUF_C43_VALUE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_NO_PADDING(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_SIX_BITS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_SEVEN_BITS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_7(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_FIRST_CODES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_LAST_CODES(t) ? "1" : "0"}`;

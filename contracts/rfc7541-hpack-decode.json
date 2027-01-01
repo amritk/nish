@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/net/hpack — HPACK Integer and Huffman Decoding",
     "main": "rfc7541-hpack-decode",
-    "sha256": "7f498b5904750c45355c0136f9526cc262e568db858c9fab797dd22e4dff49aa"
+    "sha256": "899c8d50cdee7a3b280cb5bacdc4fc4cc9d385aa17f57ed6184c1b4c3973f586"
   },
   "sources": [
     {
@@ -1241,6 +1241,62 @@
     },
     {
       "kind": "vector",
+      "id": "HUF-SIX-BITS",
+      "title": "the lowest 6-bit code, then two 5-bit codes, and no padding",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 5000"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "5000"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 2
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "HUF-SEVEN-BITS",
+      "title": "five 5-bit codes, then a 7-bit code in the last 7 bits, and no padding",
+      "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES"],
+      "source": {
+        "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 0000005c"
+      },
+      "section": "8",
+      "call": "hpackHuffmanDecode",
+      "args": [
+        {
+          "hex": "0000005c"
+        },
+        {
+          "int": 0
+        },
+        {
+          "int": 4
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "int": 0
+      }
+    },
+    {
+      "kind": "vector",
       "id": "HUF-PADDING-7",
       "title": "five 5-bit codes and the longest padding, 7 ones",
       "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
@@ -1326,7 +1382,7 @@
     {
       "kind": "vector",
       "id": "HUF-WINDOW",
-      "title": "no-cache in the middle of an array",
+      "title": "no-cache in the middle of an array, and ones after it that are not its padding",
       "covers": ["R-HUFFMAN-OK", "R-HUFFMAN-CODES", "R-HUFFMAN-PADDING"],
       "source": {
         "command": "python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman a8eb10649cbf"
@@ -1335,7 +1391,7 @@
       "call": "hpackHuffmanDecode",
       "args": [
         {
-          "hex": "ffa8eb10649cbf00"
+          "hex": "ffa8eb10649cbfff"
         },
         {
           "int": 1
