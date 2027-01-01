@@ -3802,6 +3802,229 @@ clang -c ${work}/pad.s -o ${work}/pad.o && exec clang ${work}/pad.o "$@"
 fs.rmSync(work, { recursive: true })
 ```
 
+**S18: fast-math as the default, measured.** Nish emits strict float
+operations, so a reduction stays scalar unless the source spells its lanes, and
+a multiply and an add never fuse. S18 asks what LLVM's fast-math flags would
+buy if the default build carried them, and how many programs would stop
+printing what Node prints. **Verdict: the bar is missed. Neither set ships, S16
+is not built, and §9's decline stands with these figures.**
+
+| Set | Flags | What it is |
+| --- | --- | --- |
+| R | `reassoc contract` | reductions vectorise, and a multiply and an add fuse where the level has FMA |
+| F | `reassoc contract arcp afn nsz` | `fast` without `nnan` and `ninf`, and the set that had to clear the bar |
+| X | `fast` | the ceiling, for information only |
+
+`bench/fast-math.mjs` writes a set into the emitted `.ll` just before clang
+reads it: on every `fadd`, `fsub`, `fmul`, `fdiv`, `frem` and `fneg`, and on
+every float intrinsic call. It leaves alone every operation of a `std/`
+function, in its own module or copied into a program's, and the `fadd x, 0.0`
+that stores a `-0` key as `+0`. The bar was at least 10% at the minimum on
+one float program in both samples, and no program slower than the copy's band.
+
+What the two samples say:
+
+- **The gains are real, and R has most of them.** At the baseline, R and F
+  alike take 37% off spectral and 74% off the sum and dot reductions of
+  `bench/fast-math.ts`, the loops a strict build cannot vectorise. At
+  `x86-64-v3`, spectral is 49% faster, `par-nbody` 50% on one thread and 46% to
+  48% on all of them, and the reductions 82% to 90%.
+- **F adds to R on vec3**: -9% against no change at the baseline, and -29% against
+  -15% at `x86-64-v3`. That is beyond the band, so F is the set the bar judges,
+  and R is not the fallback. Bounce is also 5% to 6% faster under F, but it runs
+  the strict build's instruction count, so that is not counted as the flags' gain.
+- **F is slower on nbody**: 4.7% and 5.5% at the baseline against bands of 0.5%
+  and 0.2%. At `x86-64-v3` it is 0.4% and 0.3% slower, just past bands of
+  0.4% and 0.2%.
+- **F breaks a program.** Mandelbrot of Are We Fast Yet checks its own answer
+  and fails that check under F at both levels, and under R at `x86-64-v3`. So R
+  would miss at that level too.
+- **X would add** vec3, 43% faster at the baseline and 56% at `x86-64-v3`, and
+  4% to 5% on three `math` rows: `round` at the baseline, `tan` and `hypot` at
+  `x86-64-v3`. On `max` at the baseline it adds 1%. At `x86-64-v3` it is also 19% to 22% slower on `atan2` and `round`.
+  It pays with answers wrong in the third digit on
+  `par-nbody` (5.3e-3) and on the dot product (3.2e-3) at `x86-64-v3`, where R
+  and F stay within 2.6e-11 on every float row.
+
+The tables give, for each side, the median in ms and its spread, then the change
+of the minimum from the strict build. The first line of a cell is sample 1 and
+the second is sample 2. The band is a byte-identical copy's distance from the
+strict build, at the minimum or at the median, whichever is more. Intel(R) Xeon(R) Processor @ 2.30GHz, Ubuntu clang 18.1.3, 10
+interleaved rounds after one warm-up, single-threaded rows under
+`taskset -c 2`, with the compiler of b29ba072d. A row is held to its band
+before either is rounded, so a cell can print the same figure as its band and
+still be past it. The bench's process helpers were refactored after these
+samples. A `--suite --runs 1` run at the baseline then gave the same verdicts,
+and `--drift` at the baseline the same output; the tables were not timed again.
+X is in every table for information: the bar does not judge it.
+
+Float programs, baseline:
+
+| Row | strict | band | R | F | X |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `nbody` | 788.5 (1.7%)<br>782.4 (0.9%) | 0.5%<br>0.2% | 786.8 (1.2%), 0.0%<br>782.9 (1.1%), +0.5% | 825.3 (8.7%), +4.7%<br>822.2 (0.4%), +5.5% | 823.0 (1.1%), +4.9%<br>821.9 (7.1%), +5.3% |
+| `spectral` | 380.7 (0.8%)<br>380.1 (0.3%) | 0.1%<br>0.1% | 241.0 (0.5%), -36.7%<br>240.8 (0.4%), -36.8% | 241.0 (0.4%), -36.7%<br>241.3 (0.5%), -36.6% | 241.2 (0.9%), -36.7%<br>241.1 (0.3%), -36.6% |
+| `vec3` | 256.6 (1.0%)<br>255.5 (0.4%) | 0.1%<br>0.1% | 256.2 (6.1%), -0.4%<br>255.5 (1.2%), +0.1% | 232.8 (2.7%), -9.4%<br>231.9 (0.3%), -9.1% | 145.9 (3.2%), -43.4%<br>145.1 (0.4%), -43.2% |
+| `par-nbody/seq` | 143.4 (1.2%)<br>143.6 (8.9%) | 0.1%<br>0.2% | 143.5 (0.9%), -0.4%<br>142.9 (7.0%), -0.4% | 142.8 (1.3%), -0.4%<br>142.8 (2.5%), -0.5% | 143.2 (14.7%), -0.7%<br>143.1 (3.6%), -0.7% |
+| `par-nbody/par` | 46.3 (62.3%)<br>64.5 (44.7%) | 19.0%<br>9.7% | 47.0 (40.8%), -0.2%<br>70.3 (48.6%), -7.9% | 48.3 (65.6%), -4.6%<br>67.5 (50.2%), -7.8% | 43.8 (76.4%), -4.8%<br>66.9 (50.9%), -6.9% |
+| `fast-math/sum` | 621.4 (0.3%)<br>621.2 (4.1%) | 0.1%<br>0.1% | 162.3 (0.6%), -73.9%<br>162.4 (8.5%), -73.9% | 162.4 (1.0%), -74.0%<br>161.9 (1.3%), -73.9% | 162.3 (1.4%), -73.9%<br>162.6 (6.8%), -73.9% |
+| `fast-math/dot` | 631.9 (1.3%)<br>633.2 (4.8%) | 0.4%<br>0.3% | 166.1 (1.2%), -73.8%<br>166.0 (77.5%), -73.7% | 165.3 (0.8%), -73.8%<br>166.4 (64.0%), -73.7% | 166.4 (3.4%), -73.8%<br>167.2 (53.6%), -73.8% |
+
+Float programs, `x86-64-v3`:
+
+| Row | strict | band | R | F | X |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `nbody` | 787.5 (6.5%)<br>783.3 (0.8%) | 0.4%<br>0.2% | 755.8 (0.6%), -3.5%<br>756.3 (1.4%), -3.5% | 789.1 (1.5%), +0.4%<br>792.2 (1.8%), +0.3% | 786.9 (2.4%), +0.3%<br>789.3 (3.0%), +0.4% |
+| `spectral` | 381.9 (30.2%)<br>381.5 (1.3%) | 0.1%<br>0.1% | 193.7 (0.9%), -49.3%<br>194.0 (4.3%), -49.2% | 193.3 (0.9%), -49.3%<br>193.6 (0.6%), -49.2% | 194.4 (16.7%), -49.4%<br>193.7 (1.4%), -49.2% |
+| `vec3` | 259.3 (23.0%)<br>259.0 (1.4%) | 0.3%<br>0.1% | 220.4 (7.3%), -15.4%<br>219.3 (8.9%), -15.5% | 183.5 (6.2%), -29.4%<br>187.2 (7.5%), -29.2% | 114.5 (8.9%), -56.0%<br>114.8 (6.3%), -55.8% |
+| `par-nbody/seq` | 143.0 (0.9%)<br>143.1 (44.2%) | 0.1%<br>0.2% | 71.4 (33.0%), -50.0%<br>71.3 (21.5%), -50.1% | 71.4 (5.8%), -50.3%<br>71.4 (1.4%), -50.4% | 71.6 (0.9%), -50.1%<br>71.6 (3.9%), -50.2% |
+| `par-nbody/par` | 44.7 (76.8%)<br>60.1 (57.7%) | 5.1%<br>5.5% | 28.7 (58.9%), -46.6%<br>29.2 (61.4%), -46.2% | 25.5 (66.0%), -47.7%<br>36.6 (45.3%), -46.6% | 23.4 (67.6%), -47.9%<br>37.0 (40.7%), -43.2% |
+| `fast-math/sum` | 624.0 (3.6%)<br>625.7 (6.1%) | 0.1%<br>0.3% | 66.0 (0.8%), -89.5%<br>66.2 (22.9%), -89.5% | 66.1 (1.0%), -89.4%<br>66.3 (29.4%), -89.4% | 66.5 (1.2%), -89.4%<br>66.2 (49.2%), -89.4% |
+| `fast-math/dot` | 636.4 (0.7%)<br>637.4 (0.8%) | 0.6%<br>0.1% | 117.0 (2.5%), -81.7%<br>116.9 (2.2%), -81.7% | 115.7 (4.8%), -81.9%<br>115.8 (2.9%), -81.9% | 117.0 (1.9%), -81.7%<br>116.7 (0.8%), -81.7% |
+
+The `math` bench calls `std/math.ts`, which stays strict, so R and F leave its
+executable as it was. X does not, and it adds only `nnan` and `ninf` to F.
+Baseline:
+
+| Row | strict | band | R | F | X |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `math/atan2` | 335.4 (5.9%)<br>333.2 (5.4%) | 1.2%<br>2.0% | 332.7 (13.0%), +0.7%<br>331.0 (1.7%), +2.7% | 333.8 (19.4%), +1.3%<br>333.7 (2.1%), +2.6% | 335.4 (3.3%), +1.4%<br>332.4 (2.3%), +2.7% |
+| `math/tan` | 259.8 (6.1%)<br>261.2 (6.6%) | 4.3%<br>1.0% | 261.4 (20.6%), +2.3%<br>261.7 (5.2%), +0.1% | 260.7 (4.2%), +1.4%<br>257.1 (4.8%), +1.0% | 259.2 (9.3%), -1.4%<br>258.6 (3.2%), +2.2% |
+| `math/hypot` | 69.3 (10.1%)<br>69.7 (3.0%) | 0.1%<br>0.6% | 70.0 (15.8%), +0.4%<br>69.8 (9.6%), -0.1% | 69.6 (3.4%), -0.5%<br>69.0 (2.8%), +0.1% | 68.8 (1.8%), -0.4%<br>69.0 (16.6%), 0.0% |
+| `math/sign-int` | 171.6 (1.3%)<br>171.8 (1.2%) | 0.1%<br>0.3% | 171.5 (2.0%), 0.0%<br>171.5 (0.5%), 0.0% | 171.9 (1.4%), -0.2%<br>171.5 (6.7%), 0.0% | 171.6 (0.9%), 0.0%<br>171.4 (5.6%), 0.0% |
+| `math/sign-float` | 173.9 (3.6%)<br>174.1 (1.0%) | 0.1%<br>0.1% | 174.0 (3.5%), 0.0%<br>173.7 (4.9%), -0.1% | 173.7 (0.8%), -0.1%<br>173.8 (0.7%), -0.1% | 174.3 (5.6%), +0.1%<br>174.6 (2.2%), +0.3% |
+| `math/imul` | 171.4 (0.6%)<br>171.5 (0.4%) | 0.1%<br>0.1% | 171.7 (0.8%), 0.0%<br>171.4 (0.8%), -0.2% | 171.6 (0.9%), +0.1%<br>171.6 (1.3%), -0.3% | 171.7 (1.1%), -0.1%<br>171.5 (0.6%), -0.2% |
+| `math/round` | 290.0 (1.1%)<br>291.6 (5.7%) | 0.1%<br>0.3% | 290.5 (0.8%), 0.0%<br>293.5 (50.0%), -0.1% | 290.4 (0.9%), 0.0%<br>292.8 (50.2%), 0.0% | 279.0 (0.7%), -3.7%<br>281.2 (49.3%), -3.8% |
+| `math/min` | 176.5 (115.1%)<br>179.2 (84.0%) | 0.3%<br>2.1% | 176.5 (0.9%), +0.3%<br>178.8 (26.7%), -0.1% | 176.5 (0.5%), +0.2%<br>182.4 (15.9%), +0.3% | 176.4 (1.0%), +0.2%<br>179.9 (9.6%), -0.3% |
+| `math/max` | 178.8 (1.1%)<br>181.5 (13.4%) | 0.2%<br>0.4% | 178.8 (1.5%), 0.0%<br>181.4 (3.4%), -0.1% | 179.0 (0.9%), -0.1%<br>180.8 (100.6%), +0.2% | 176.8 (0.9%), -1.1%<br>179.7 (102.6%), -0.6% |
+| `math/f32-to-bits` | 174.5 (0.9%)<br>175.9 (54.0%) | 0.2%<br>0.4% | 174.5 (0.9%), +0.1%<br>176.4 (54.7%), -0.1% | 174.3 (1.5%), +0.1%<br>175.1 (49.6%), -0.4% | 174.3 (1.2%), 0.0%<br>174.5 (5.0%), -0.4% |
+
+`x86-64-v3`:
+
+| Row | strict | band | R | F | X |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `math/atan2` | 257.5 (11.7%)<br>254.5 (6.8%) | 1.3%<br>2.1% | 254.2 (18.4%), -0.4%<br>260.8 (29.4%), +1.0% | 253.9 (2.4%), -0.5%<br>259.2 (5.4%), +1.4% | 303.8 (3.2%), +19.8%<br>304.0 (3.4%), +18.8% |
+| `math/tan` | 250.6 (15.6%)<br>250.3 (4.9%) | 2.1%<br>1.5% | 252.8 (64.9%), +0.4%<br>253.1 (30.0%), +0.3% | 250.6 (3.9%), -0.9%<br>252.0 (17.4%), +0.9% | 240.8 (1.9%), -3.8%<br>240.8 (43.7%), -4.9% |
+| `math/hypot` | 77.3 (11.7%)<br>76.1 (16.2%) | 2.1%<br>1.7% | 76.0 (7.1%), +2.6%<br>74.6 (11.8%), +1.7% | 77.7 (100.1%), +2.6%<br>76.8 (17.8%), +3.9% | 68.9 (3.4%), -4.8%<br>68.9 (3.7%), -4.5% |
+| `math/sign-int` | 171.5 (2.8%)<br>171.5 (1.1%) | 0.1%<br>0.1% | 171.9 (18.7%), 0.0%<br>171.4 (2.5%), -0.2% | 172.2 (25.3%), +0.2%<br>171.5 (1.4%), 0.0% | 172.8 (3.0%), +0.2%<br>171.6 (7.9%), -0.2% |
+| `math/sign-float` | 172.3 (38.4%)<br>172.5 (29.7%) | 0.2%<br>0.6% | 172.6 (26.9%), +0.1%<br>171.8 (34.8%), +0.1% | 172.1 (2.1%), 0.0%<br>172.3 (82.2%), 0.0% | 172.1 (3.0%), -0.1%<br>171.8 (1.4%), +0.1% |
+| `math/imul` | 171.5 (1.3%)<br>171.5 (1.2%) | 0.1%<br>0.2% | 171.9 (3.2%), -0.1%<br>171.7 (1.2%), +0.1% | 171.7 (2.0%), +0.1%<br>171.4 (1.3%), +0.2% | 171.9 (2.3%), 0.0%<br>171.4 (0.8%), 0.0% |
+| `math/round` | 225.5 (1.9%)<br>224.8 (53.2%) | 0.3%<br>0.7% | 223.8 (15.3%), -0.2%<br>223.4 (2.1%), +0.1% | 228.0 (27.1%), +0.1%<br>223.3 (1.1%), 0.0% | 272.5 (0.9%), +21.9%<br>272.6 (2.0%), +21.9% |
+| `math/min` | 177.7 (28.7%)<br>177.1 (81.4%) | 0.3%<br>0.2% | 177.0 (12.7%), -0.2%<br>177.7 (31.6%), 0.0% | 177.0 (45.2%), 0.0%<br>177.5 (40.8%), +0.4% | 176.6 (75.8%), -0.1%<br>177.2 (2.9%), -0.3% |
+| `math/max` | 175.5 (10.2%)<br>176.1 (6.9%) | 0.1%<br>0.6% | 175.8 (1.9%), 0.0%<br>175.9 (65.1%), 0.0% | 175.5 (1.5%), -0.2%<br>175.3 (1.7%), 0.0% | 177.7 (21.8%), +0.9%<br>177.3 (92.4%), +0.9% |
+| `math/f32-to-bits` | 173.9 (1.1%)<br>173.6 (0.8%) | 0.2%<br>0.2% | 173.9 (3.8%), 0.0%<br>173.4 (1.5%), -0.1% | 174.4 (5.1%), -0.1%<br>173.7 (1.2%), -0.1% | 173.8 (1.4%), +0.2%<br>173.6 (3.6%), 0.0% |
+
+The other programs `node bench/run.mjs` times. 30 of them have
+byte-identical IR under every set, so they are not timed: the integer, string,
+`Map`, `Result` and crypto programs. Baseline:
+
+| Row | strict | band | R | F | X |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `par-compute/seq` | 661.4 (0.6%)<br>667.1 (17.9%) | 0.8%<br>0.4% | 660.2 (0.7%), -0.1%<br>661.9 (7.0%), -0.1% | 660.2 (0.7%), -0.2%<br>663.2 (6.4%), 0.0% | 660.3 (0.8%), -0.2%<br>663.1 (16.3%), -0.4% |
+| `par-compute/par` | 177.8 (23.9%)<br>212.9 (11.3%) | 0.3%<br>2.6% | 175.7 (13.1%), -0.4%<br>213.4 (9.3%), -2.5% | 176.2 (24.9%), -0.3%<br>217.7 (7.8%), -0.6% | 175.9 (25.9%), -0.4%<br>218.8 (8.7%), +1.5% |
+| `awfy/Permute` | 561.8 (26.5%)<br>606.1 (22.5%) | 0.4%<br>6.8% | 560.3 (13.7%), -0.2%<br>565.0 (21.7%), 0.0% | 559.0 (0.4%), -0.2%<br>568.8 (21.4%), 0.0% | 558.8 (2.0%), -0.4%<br>563.5 (44.7%), -0.2% |
+| `awfy/Queens` | 193.3 (4.0%)<br>194.2 (4.3%) | 0.7%<br>0.4% | 192.8 (2.5%), +0.2%<br>193.9 (10.6%), +1.4% | 190.8 (6.1%), -2.0%<br>191.3 (3.8%), -0.9% | 189.9 (4.7%), -2.7%<br>191.1 (24.1%), -2.2% |
+| `awfy/Towers` | 383.5 (15.0%)<br>385.4 (4.4%) | 3.4%<br>0.8% | 383.6 (30.5%), +3.5%<br>389.0 (9.3%), +0.3% | 385.4 (1.1%), +4.0%<br>387.5 (7.4%), +0.2% | 384.6 (3.0%), +1.6%<br>387.7 (23.2%), +0.2% |
+| `awfy/List` | 495.4 (2.1%)<br>497.3 (3.9%) | 0.6%<br>0.5% | 491.3 (1.8%), 0.0%<br>496.5 (10.3%), -0.5% | 484.2 (1.4%), -1.0%<br>504.7 (30.1%), -0.8% | 484.6 (1.1%), -0.7%<br>485.9 (36.0%), -0.8% |
+| `awfy/Bounce` | 424.9 (3.3%)<br>432.5 (3.8%) | 0.2%<br>0.5% | 425.0 (3.9%), -1.1%<br>430.4 (23.7%), -0.1% | 405.1 (17.7%), -5.7%<br>409.9 (5.6%), -5.0% | 406.8 (3.8%), -5.0%<br>411.6 (40.8%), -5.0% |
+| `awfy/Mandelbrot` | 960.0 (1.1%)<br>962.7 (6.6%) | 4.4%<br>0.5% | 960.9 (1.1%), 0.0%<br>963.9 (1.2%), 0.0% | fails its check<br>fails its check | fails its check<br>fails its check |
+| `awfy/Storage` | 1869.3 (45.0%)<br>1886.1 (16.4%) | 2.5%<br>0.7% | 1858.9 (45.0%), +0.3%<br>1904.9 (21.1%), -0.6% | 1916.2 (44.3%), +1.0%<br>1890.4 (3.2%), 0.0% | 1897.8 (44.3%), +1.1%<br>1901.9 (9.4%), +1.0% |
+
+`x86-64-v3`:
+
+| Row | strict | band | R | F | X |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `par-compute/seq` | 659.3 (4.5%)<br>658.4 (7.1%) | 0.2%<br>1.1% | 464.8 (0.4%), -29.5%<br>466.4 (11.6%), -28.6% | 465.2 (0.5%), -29.4%<br>473.0 (16.8%), -28.6% | 464.9 (0.8%), -29.5%<br>466.5 (4.7%), -28.5% |
+| `par-compute/par` | 64.4 (27.4%)<br>66.2 (11.7%) | 1.4%<br>13.9% | 54.2 (49.9%), -24.4%<br>67.6 (21.8%), -16.3% | 54.2 (50.4%), -25.0%<br>54.7 (48.2%), -33.4% | 54.3 (48.7%), -24.7%<br>64.4 (22.9%), -16.4% |
+| `awfy/Permute` | 561.0 (17.6%)<br>560.3 (2.4%) | 0.5%<br>0.1% | 562.4 (1.6%), +0.2%<br>561.5 (9.2%), +0.1% | 562.6 (1.6%), +0.1%<br>561.5 (14.3%), +0.1% | 562.3 (7.9%), +0.1%<br>560.7 (26.6%), 0.0% |
+| `awfy/Queens` | 189.2 (8.5%)<br>189.0 (26.5%) | 0.2%<br>0.4% | 190.3 (5.9%), +0.4%<br>189.4 (12.9%), +0.8% | 189.8 (37.4%), +0.4%<br>189.2 (13.7%), +0.3% | 191.3 (29.4%), +0.6%<br>188.6 (6.6%), +0.1% |
+| `awfy/Towers` | 385.1 (8.3%)<br>381.0 (56.2%) | 0.7%<br>0.2% | 384.4 (2.7%), +0.1%<br>381.1 (3.6%), +0.5% | 387.5 (3.6%), -0.1%<br>381.1 (1.0%), +0.3% | 383.6 (4.9%), -0.2%<br>381.4 (38.9%), +0.5% |
+| `awfy/List` | 498.7 (48.8%)<br>493.4 (3.4%) | 0.4%<br>0.3% | 497.9 (23.3%), -0.3%<br>490.7 (3.1%), +1.2% | 493.1 (44.3%), +0.3%<br>493.7 (10.2%), +0.1% | 494.9 (16.5%), +0.7%<br>491.7 (7.4%), -0.1% |
+| `awfy/Bounce` | 432.3 (11.0%)<br>418.4 (2.4%) | 0.9%<br>0.2% | 430.7 (4.3%), -0.2%<br>418.9 (5.2%), +0.5% | 413.2 (20.9%), -5.2%<br>397.9 (3.2%), -4.9% | 411.5 (66.5%), -5.0%<br>397.1 (3.0%), -5.5% |
+| `awfy/Mandelbrot` | 972.3 (9.2%)<br>971.1 (10.0%) | 0.1%<br>0.4% | fails its check<br>fails its check | fails its check<br>fails its check | fails its check<br>fails its check |
+| `awfy/Storage` | 1864.7 (11.1%)<br>1913.1 (26.1%) | 0.1%<br>1.2% | 1863.2 (3.7%), -0.2%<br>1895.5 (5.6%), +0.4% | 1878.9 (5.5%), +0.3%<br>1866.3 (46.8%), +0.2% | 1867.9 (9.2%), -0.3%<br>1906.8 (8.0%), 0.0% |
+
+**The regressions, by name:**
+
+- **nbody under F, both samples and both levels.** At the baseline `nsz` causes
+  it: timed alone in two more samples of 12 rounds, R with `nsz` is 3.6% and
+  4.2% slower and F 4.8% and 4.2%, while R, and R with `arcp` and `afn`, stay
+  within the copy's 1.2%. The flag was not isolated at `x86-64-v3`. Under cachegrind the baseline
+  build runs the same instructions under R, and under R
+  with `arcp` and `afn`, as it does strictly (93.9M at 200,000 steps), and 90.5M once `nsz`
+  is added. So it runs 3.6% fewer instructions in more time. At the
+  baseline it is not placement: with 16 to 2064 bytes of padding ahead of the code, F is 4% to 5%
+  slower at all six addresses. The likely mechanism is a longer dependency
+  chain. The unrolled loop falls from 467 to 450 instructions, its stack loads
+  rise from 11 to 21, and `llvm-mca` gives its Ice Lake model 27% more cycles
+  while the block's throughput improves. The model overstates the size, and it
+  orders the two the other way if it may assume no aliasing, so it supports the
+  chain and does not prove it. At `x86-64-v3`, F runs 25% fewer instructions than
+  strict (5.16G against 6.88G) and 10% more data references (3.34G against
+  3.04G).
+- **Mandelbrot has no time under F.** At the baseline `arcp`, which
+  lets a division become a multiply by the reciprocal, fails its check alone. At
+  `x86-64-v3` `contract`, which lets a multiply and an add fuse, does.
+- **Four more cells are past the band in both samples, and no flag explains
+  them.** They are `math/atan2` under F at the baseline (1.3% and 2.6%),
+  `math/hypot` at `x86-64-v3` under R (2.6% and 1.7%) and F (2.6% and 3.9%), and
+  Queens at `x86-64-v3` under R (0.4% and 0.8%). The `math` executables hold the
+  strict build's instructions at the strict build's addresses under R and F at
+  both levels. Queens runs within 14 instructions and 2 mispredictions of strict
+  in 13.4M.
+- **The rows past it in one sample** are at most 4.0% (Towers at the baseline).
+  The Are We Fast Yet ones run within 60 instructions of strict in 13M to 40M
+  at both levels. At the baseline R leaves that executable as it was, and its
+  Towers row is still 3.5% slower in sample 1. That is the machine's movement,
+  and one copy understates it.
+
+**The outputs that move.** `--drift` compiles the 1225 programs the differential
+harness runs, from `tests/cases` and its own corpus. The rewrite changes the IR
+of 149, and each of those prints the same in two strict runs. The counts are the
+same at both levels:
+
+| Set | Print something else | Moved away from Node | Already differed from Node | No Node recording |
+| --- | ---: | ---: | ---: | ---: |
+| R | 2 | 1 | 0 | 1 |
+| F | 3 | 1 | 0 | 2 |
+| X | 6 | 1 | 1 | 4 |
+
+Built strictly, 20 of the 149 agree with Node, 4 do not, and 125 have no
+recording, so "moved away" is a count out of 20. The one program is
+`corpus/f64_arith`. Under F, `0.20000000000000004` prints as `0.2`. Under R,
+`7.485470860550343` prints as `7.4854708605503415` at the baseline and as
+`7.485470860550345` at `x86-64-v3`: one source gives two answers by CPU level,
+which is what §9 declines. Under X, `math_round_negzero` prints `Infinity 0 0`
+where it printed `Infinity NaN -Infinity`: `Math.round` loses `NaN` and the
+negative infinity. Two programs built with `--deterministic`
+are set aside, and `ffi_handle_positions` did not compile here and is not counted.
+
+S17's recipe above was written for a build that S16 would change. It will not,
+so its float rows hold for every build.
+
+The commands, two samples of each timing:
+
+```sh
+npm run build
+node bench/fast-math.mjs --suite --pin 2   # every table above
+node bench/fast-math.mjs --drift           # the outputs that move
+```
+
+The side measurements on nbody and the suite's rows were made by hand:
+
+- **One flag at a time.** Build `bench/nbody.ts` with `--number-mode f64
+  --allow-panics --profile speed --link <program>` and `CC` set to a script that passes each
+  `.ll` through `withFastMath(text, flags)`, which `bench/fast-math.mjs`
+  exports, before it calls clang. The timings use the program as it is.
+- **Instructions.** The same build with `N` at 200,000, under `valgrind
+  --tool=cachegrind --cache-sim=yes --branch-sim=yes`. For a suite row, run it
+  over the executables the bench leaves in `build/bench/fast-math/`.
+- **Placement.** The script also links an object ahead of the program whose
+  `.text.pad` section is `.skip <bytes>,0xcc`, with `N` at 2,000,000.
+- **The chain.** Cut the loop with the ten `sqrtsd` out of `objdump -d
+  --no-show-raw-insn`, and run `llvm-mca -mcpu=icelake-server -iterations=200`
+  on it with `-noalias=true` and with `-noalias=false`.
+
 #### S20: one 256-bit vector against a pair of 128-bit ones, the bar missed
 
 Q4 (§8) fixed `nish:simd` at 128 bits. S20 measures what that costs, in C's
@@ -3898,7 +4121,7 @@ x86-64 machines were not measured. `nish:simd` itself was not, since it has no
 
 ## 8. Decisions
 
-Q1 to Q4 were accepted on 2026-10-09, each as recommended. Q5 and Q6 came with S6. Q6 was accepted on 2026-10-23 and Q5 on 2026-10-24, each as recommended; Q5's callgrind gate then found the bar out of reach, so S6c is not built. Q7 to Q9 came with §7's measurement of what S2's flag costs, and the owner took them on 2026-10-16, each as recommended; Q9's stage turned out to be built already. Q10 came with S3a's figures, and the owner took it on 2026-10-30. Q11 came with S2's later levels, and the owner took it on 2026-11-12. The reason
+Q1 to Q4 were accepted on 2026-10-09, each as recommended. Q5 and Q6 came with S6. Q6 was accepted on 2026-10-23 and Q5 on 2026-10-24, each as recommended; Q5's callgrind gate then found the bar out of reach, so S6c is not built. Q7 to Q9 came with §7's measurement of what S2's flag costs, and the owner took them on 2026-10-16, each as recommended; Q9's stage turned out to be built already. Q10 came with S3a's figures, and the owner took it on 2026-10-30. Q11 came with S2's later levels, and the owner took it on 2026-11-12. Q12 is what S16 would have built on, answered on 2026-11-24 before S18 measured it. The reason
 beside each is the one the recommendation gave, and it is the reason the
 decision stands on: a stage that finds it untrue comes back here before it
 builds anything else.
@@ -3916,6 +4139,7 @@ builds anything else.
 | Q9 | S7, the offset-index credit | build it ahead of S2 and S3; leave it to WP15 | **Ahead of both** (2026-10-16), and found built: #561 had landed it on 2026-10-10 (§7, S7). |
 | Q10 | S3, `nish:simd`, on S3a's figures | build it with §3.2's surface; decline it into §9 | **Build it** (2026-10-30). Both bar kernels cleared 1.5x in S3a (#658), and the byte half is not reachable by S6c's runtime classifier (§7, S6c). The surface is §3.2 as revised: `u16x8` for `i16x8`, four value-only mask types and the operation table. Built in three stages, the last measuring S3's bar (§7, S3). |
 | Q11 | `x86-64-v4` for `--cpu`, which clears S2's bar against the baseline but not against `x86-64-v3` | build it; keep it out | **Keep it out** (2026-11-12). A level must add over the one already shipped, and v4 is 3.6–7.4% slower than `x86-64-v3` on spectral and gains on neither nbody nor vec3 (§7, *S2's later levels*). |
+| Q12 | Fast-math as the default ([#2232](https://github.com/amritk/nish/issues/2232)): which flags, and what turns them off | `reassoc contract` (R); `reassoc contract arcp afn nsz` (F); `fast` (X). Off under `--deterministic` only, or under a flag of its own | **F, falling back to R if F adds nothing over R beyond the band, and a new `--strict-float`, implied by `--deterministic` and passed by the differential harness** (2026-11-24). `nnan` and `ninf` are never emitted: they make an operation on NaN or infinity poison, so `x !== x`, `Number.isNaN` and `isFinite` fold to constants, and the bounds prover's guarantees would rest on user floats. **Both lapsed on 2027-01-01**: S18 missed the bar (§7, *S18*), so neither is built and §9's decline stands. |
 
 **Q4, measured in S20: 128 only stands.** One 256-bit vector was timed against
 a pair of 128-bit ones, in C, on mat-vec, the byte-depth scan and mandelbrot
@@ -3937,7 +4161,10 @@ figures in S20.
 - **A wider default target** (§5). It breaks the release binary on older
   machines, and the instruction gate and constant-time checker with it.
 - **`-ffast-math` or contraction under any flag.** Its answers change with the
-  optimiser, which no TypeScript reading can match.
+  optimiser, which no TypeScript reading can match. S18 measured it as the
+  default (§7): at the baseline spectral is 37% faster and a plain sum 74%, but
+  nbody is 5% slower under the set the owner chose, Mandelbrot fails its own check, and one
+  of the 20 test programs that agree with Node stops agreeing.
 - **A C JSON parser in the runtime.** The kernels in §3.1 are byte primitives
   any scanner can use. A whole parser in C would put `std/json` beside the
   language rather than in it, and help nothing else.

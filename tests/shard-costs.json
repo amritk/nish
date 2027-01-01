@@ -977,6 +977,8 @@
     "gfx_picture": 0.5,
     "gfx_shapes": 2.2,
     "gfx_shapes_wasm": 2.2,
+    "gfx_skin": 2.2,
+    "gfx_skin_wasm": 2.2,
     "gfx_stream": 0,
     "httparena_entry": 132.4,
     "hygiene_fix_closure_read": 0,
