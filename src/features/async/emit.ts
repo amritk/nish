@@ -84,7 +84,7 @@ export class AsyncRegistry {
   module: i32
   /** The module holding an async `main`, which the driver goes into; -1 for none. */
   host: i32
-  /** The first module that spawns, which holds the driver when there is no async `main`. */
+  /** The first module that spawns or has an addon entry, which holds the driver when there is no async `main`. */
   driverModule: i32
   usesDriver: boolean
   json: boolean
@@ -122,6 +122,14 @@ export class AsyncRegistry {
     this.laneRecords = []
     this.laneCalls = []
     this.raceWinner = ""
+  }
+
+  /** The module being emitted calls the driver, which goes into the first such one. */
+  needDriver(): void {
+    this.usesDriver = true
+    if (this.driverModule < 0) {
+      this.driverModule = this.module
+    }
   }
 
   idOf(name: string): i32 {
@@ -559,10 +567,7 @@ const emitSpawnedFrame = (
   const registry = emitter.asyncRegistry
   const fn = emitter.fn
   const kind = registry.spawnKindOf(id)
-  registry.usesDriver = true
-  if (registry.driverModule < 0) {
-    registry.driverModule = registry.module
-  }
+  registry.needDriver()
   const attrs = emitter.module.definitionAttrs.length > 0 ? ` ${emitter.module.definitionAttrs}` : ""
   emitter.module.addRawDefinition(
     `define weak_odr hidden i1 @nish.async.task.${kind}(i8* %frame) nounwind${attrs} {\nentry:\n  %done = call i1 @${sig.name}.resume(i8* %frame)\n  ret i1 %done\n}`
@@ -921,6 +926,46 @@ const bindAwaitAllName = (emitter: Emitter, local: Local, value: string, name: N
 }
 
 /**
+ * Run the suspending `sig` in `fn`, which is not a task, until it finishes:
+ * the frame is the alloca `slot`, whose state and arguments are stored, and
+ * the loop runs while it waits. Then run the loop until nothing is ready and
+ * nothing waits, so the tasks it spawned end too.
+ */
+const emitRunToEnd = (fn: IRFunction, sig: FunctionSig, slot: string): void => {
+  const raw = fn.emitValue(`bitcast %frame.${sig.name}* ${slot} to i8*`)
+  const poll = fn.newBlock("async.poll")
+  const wait = fn.newBlock("async.wait")
+  const stuck = fn.newBlock("async.stuck")
+  const done = fn.newBlock("async.done")
+  fn.emit(`br label %${poll.label}`)
+  fn.placeBlock(poll)
+  const finished = fn.emitValue(`call i1 @${sig.name}.resume(i8* ${raw})`)
+  fn.emit(`br i1 ${finished}, label %${done.label}, label %${wait.label}`)
+  fn.placeBlock(wait)
+  // The loop runs tasks until one of this function's own waits is over (true),
+  // or answers false with nothing left to wait for, which its wait is: a wait
+  // that is never answered cannot be made, so this traps on a bug only.
+  const woke = fn.emitValue("call i1 @nish.async.run()")
+  fn.emit(`br i1 ${woke}, label %${poll.label}, label %${stuck.label}`)
+  fn.placeBlock(stuck)
+  fn.emit("call void @llvm.trap()")
+  fn.emit("unreachable")
+  fn.placeBlock(done)
+  fn.emit("call void @nish.async.drain()")
+}
+
+/** The declarations `emitRunToEnd` calls by. */
+const declareRunToEnd = (emitter: Emitter): void => {
+  emitter.declare(DRAIN_DECL)
+  emitter.declare(RUN_DECL)
+  emitter.declare("declare void @llvm.trap()")
+}
+
+/** The address of field `index` of `sig`'s frame at `slot`. */
+const frameField = (fn: IRFunction, sig: FunctionSig, slot: string, index: i32): string =>
+  fn.emitValue(`getelementptr inbounds %frame.${sig.name}, %frame.${sig.name}* ${slot}, i32 0, i32 ${index}`)
+
+/**
  * An async `main`: run it, with the loop, until it finishes, then run the
  * loop until nothing is ready and nothing waits, and answer its exit code.
  * Emitted into the C `main` wrapper. A `main` that awaits nothing is called
@@ -933,8 +978,8 @@ export const emitAsyncMain = (emitter: Emitter, fn: IRFunction, userMain: Functi
   const registry = emitter.asyncRegistry
   registry.host = registry.module
   registry.usesDriver = true
-  emitter.declare(DRAIN_DECL)
   if (!suspends(userMain)) {
+    emitter.declare(DRAIN_DECL)
     let code = "0"
     if (emitter.llvm(userMain.returnType) === "void") {
       fn.emit(`call void @${userMain.name}()`)
@@ -944,37 +989,59 @@ export const emitAsyncMain = (emitter: Emitter, fn: IRFunction, userMain: Functi
     fn.emit("call void @nish.async.drain()")
     return code
   }
-  emitter.declare(RUN_DECL)
-  emitter.declare("declare void @llvm.trap()")
-  const type = `%frame.${userMain.name}`
-  const slot = fn.emitAlloca("async.main", type, 16)
-  const state = fn.emitValue(`getelementptr inbounds ${type}, ${type}* ${slot}, i32 0, i32 0`)
+  declareRunToEnd(emitter)
+  const slot = fn.emitAlloca("async.main", `%frame.${userMain.name}`, 16)
+  const state = frameField(fn, userMain, slot, 0)
   fn.emit(`store i32 0, i32* ${state}`)
-  const raw = fn.emitValue(`bitcast ${type}* ${slot} to i8*`)
-  const poll = fn.newBlock("async.poll")
-  const wait = fn.newBlock("async.wait")
-  const stuck = fn.newBlock("async.stuck")
-  const done = fn.newBlock("async.done")
-  fn.emit(`br label %${poll.label}`)
-  fn.placeBlock(poll)
-  const finished = fn.emitValue(`call i1 @${userMain.name}.resume(i8* ${raw})`)
-  fn.emit(`br i1 ${finished}, label %${done.label}, label %${wait.label}`)
-  fn.placeBlock(wait)
-  // The loop runs tasks until one of main's own waits is over (true), or
-  // answers false with nothing left to wait for, which main's wait is: a
-  // wait that is never answered cannot be made, so this traps on a bug only.
-  const woke = fn.emitValue("call i1 @nish.async.run()")
-  fn.emit(`br i1 ${woke}, label %${poll.label}, label %${stuck.label}`)
-  fn.placeBlock(stuck)
-  fn.emit("call void @llvm.trap()")
-  fn.emit("unreachable")
-  fn.placeBlock(done)
-  fn.emit("call void @nish.async.drain()")
+  emitRunToEnd(fn, userMain, slot)
   if (emitter.llvm(userMain.returnType) === "void") {
     return "0"
   }
-  const at = fn.emitValue(`getelementptr inbounds ${type}, ${type}* ${slot}, i32 0, i32 1`)
+  const at = frameField(fn, userMain, slot, 1)
   return fn.emitValue(`load i32, i32* ${at}`)
+}
+
+/**
+ * The plain C function an addon's shim calls for the exported suspending
+ * `sig` (WP97 S15): under the export's own name, with its own signature, it
+ * runs the task and what the task spawned to their end on the calling thread,
+ * and answers what the task answered. Made from the function `emitFunction`
+ * just emitted, so before `transformAsync` takes its signature.
+ *
+ * It lends the parameters no attribute: those are facts of the body, which
+ * reads them back from the frame. The answer's hold for the value loaded.
+ */
+export const emitAsyncEntry = (emitter: Emitter, sig: FunctionSig): IRFunction => {
+  const registry = emitter.asyncRegistry
+  registry.needDriver()
+  declareRunToEnd(emitter)
+  const body = emitter.fn
+  const params = body.params.map((param) => new IRParam(param.name, param.type, []))
+  const fn = new IRFunction(sig.name, params, body.returnType)
+  fn.returnAttrs = body.returnAttrs
+  fn.linkage = body.linkage
+  const group = resumeGroup(emitter)
+  if (group !== "") {
+    fn.attrGroup = group
+  }
+  const slot = fn.emitAlloca("async.frame", `%frame.${sig.name}`, 16)
+  const state = frameField(fn, sig, slot, 0)
+  fn.emit(`store i32 0, i32* ${state}`)
+  let field = 1
+  for (const param of params) {
+    const at = frameField(fn, sig, slot, field)
+    fn.emit(`store ${param.type} %${param.name}${paramSuffix(param.name)}, ${param.type}* ${at}`)
+    field = field + 1
+  }
+  emitRunToEnd(fn, sig, slot)
+  if (fn.returnType === "void") {
+    fn.emit("ret void")
+    return fn
+  }
+  const at = frameField(fn, sig, slot, field)
+  const answer = fn.emitValue(`load ${fn.returnType}, ${fn.returnType}* ${at}`)
+  fn.emit(`ret ${fn.returnType} ${answer}`)
+  return fn
 }
 
 // ---- Text helpers ---------------------------------------------------------
