@@ -199,8 +199,8 @@ const listed = [
   generic_two_importers gfx_stream httparena_entry identity_symlink_dotdot map_own_class
   map_private_beside_global misuse_contract module_private_generic module_private_helpers
   module_private_mixed module_private_outside module_private_spawn module_stem_clash
-  module_target_std_twin module_target_twin named_files_contract named_files_ir
-  named_files_result napi_async_bytes net_buffer_pool_misgiven net_buffer_pool_spent
+  module_target_std_twin module_target_twin named_files_callback named_files_contract
+  named_files_forward named_files_import_back named_files_ir named_files_result napi_async_bytes net_buffer_pool_misgiven net_buffer_pool_spent
   net_fetch_async net_fetch_async_coding net_fetch_async_dns_slow net_fetch_async_flat
   net_fetch_async_h2_pool net_fetch_async_h2_pool_flat net_fetch_async_https
   net_fetch_async_https_flat net_fetch_async_overlap net_fetch_async_policy net_grpc
@@ -401,6 +401,7 @@ export const declared = [
   ...sidecars(listed, [".d.ts", ".h", ".mjs", ".napi.c"], unlisted),
   ...sidecars(listedButNotLoaded, [".d.ts", ".h", ".napi.c"], unlisted),
   ...sidecars(links("ffi_handle_lent ffi_handle_owned"), [".h"], unlisted),
+  ...sidecars(links("napi_async_export"), [".h", ".napi.c"], unlisted),
   ...rows(["examples/multi/main"], ["main.ll", "math.ll"], byValue),
   ...rows(links("async_lane_abi"), ["lib.ll", "main.ll"], byValue),
   ...rows(links("named_files_result"), ["main.ll", "util.ll"], byValue),
