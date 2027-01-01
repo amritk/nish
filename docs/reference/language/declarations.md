@@ -1385,9 +1385,9 @@ nothing about an exported function's arguments from the program's own calls
 (`tests/cases/arr_range_call_exported`, where a C host's `pick(7)` panics).
 An export of a file of the package the command line does not name is
 importable and nothing more: no sidecar lists it, no rule about the types that
-may cross to a host refuses it, and its symbol is `hidden` and ends in a `$`, so
-no C name spells it (`tests/link/named_files_ir`, `named_files_header`,
-`named_files_type_only`). Naming the file too, `nish api.ts util.ts …`, hands
+may cross to a host refuses it, and its symbol is `hidden` and one no C name
+spells: a function's takes a final `$`, and a method's (`C.m`) already holds a
+`.` (`tests/link/named_files_ir`, `named_files_header`, `named_files_type_only`). Naming the file too, `nish api.ts util.ts …`, hands
 a host its exports under their own names, in whichever order the files are
 named (`named_files_both`, `named_files_reached_first`).
 `--no-strict-exports` keeps every function of the package public, whichever
