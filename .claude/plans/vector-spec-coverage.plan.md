@@ -331,7 +331,7 @@ S3, S4, S10a, S12, S14 and S15 merged in run 2, and S9 stays deferred. Eleven st
 
 ## Run 4 — checked against `main` at c752df88 (2027-01-01)
 
-S8d (#3030) is the only stage of this run. S9 (#3029) and #2682 stay deferred. The two decoders still exist under the same names, and S8d's line references are now where they are on `main`. vector is still pinned at 0.8.1. Run 2's and Run 3's rules on survivors, failing rows, CI, claims, pushing early and the baseline still apply.
+S8d (#3030) is the only stage of this run. S8c (#3029) and S9 (#2682) stay deferred. The two decoders still exist under the same names, and S8d's line references are now where they are on `main`. vector is still pinned at 0.8.1. Run 2's and Run 3's rules on survivors, failing rows, CI, claims, pushing early and the baseline still apply.
 
 - **The pin may move.** #4567 plans a newer vector and is not merged. If the pin moves before S8d merges, S8d merges `main` and generates its files again with the new version.
 - **Only one baseline line goes.** S8d drops `std/net/hpack.ts RFC7541`. `std/net/hpack.ts RFC9113` and `std/net/http2-client.ts RFC7541` stay.
