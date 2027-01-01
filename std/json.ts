@@ -1269,13 +1269,13 @@ export class JsonWriter {
    * `key` for a name that is quoted and escaped already, its colon with it:
    * when the writer is minified, in an object, owes a key and has room for all
    * of it, `quoted` goes in as one copy after the comma's one byte. Every
-   * other state is `writeQuotedKeySlow`'s, which leaves the bytes, the cursor
-   * and the `failed` that `key` leaves.
+   * other state is `writeQuotedKeySlow`'s, which fails as `key` fails.
    *
-   * @internal Called by the code `jsonEncode` writes for a class
-   * (src/features/json/emit.ts), and by the compiler in place of a `key` whose
-   * name is a string literal (src/features/json/literal-key.ts).
-   * @param quoted - the key, quoted and escaped as `key` escapes it, then a colon.
+   * @internal For the compiler: a class's fields in `jsonEncode` (emit.ts in
+   * src/features/json), and a `key` that is a string literal (literal-key.ts).
+   * @param quoted - the key, quoted and escaped as `key` escapes it, then a
+   * colon. Its bytes go in raw in every state and nothing checks them, so a
+   * caller must never pass text that is not escaped already.
    */
   keyQuoted(quoted: string): void {
     const buf: u8[] = this.buf

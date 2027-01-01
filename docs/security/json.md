@@ -948,11 +948,20 @@ which would end the string early or make the text invalid.
 position of every length from 0 to 36 as `string` and `key`, with exact room and
 with 1 to 8 bytes too few, and compares a hash of the text with one of
 `JSON.stringify`'s. `keyQuoted`, which copies what its caller has escaped, is
-held there on plain names of those lengths only. Its callers are the compiler's
-two: a class's field names in `jsonEncode`, and a `key` whose argument is a
-string literal (`quotedKeyOf`, `src/features/json/literal-key.ts`). Both escape
-with `jsonQuote` at compile time, so no run-time string reaches it unescaped: a
-key that is not a literal is scanned by `key`.
+held there on plain names of those lengths only. The compiler calls it in two
+places: for a class's field names in `jsonEncode`, and for a `key` whose
+argument is a string literal (`quotedKeyOf`,
+`src/features/json/literal-key.ts`). Both pass only constants that `jsonQuote`
+escaped at compile time, and a key that is not a literal is scanned by `key`.
+
+`keyQuoted` is a public method, and nothing enforces its `@internal`. Its bytes
+go in raw, on every path: the indented and the nearly full ones too, which
+went through `key` and were escaped while `keyQuoted` still took the plain name
+beside the quoted one. A program that calls it
+itself must pass only a name that is quoted and escaped already. Nothing checks
+that, at compile time or at run time, so an untrusted string given to it can
+end the key early and add fields of its own.
+
 `tests/link/json_writer_literal_keys` writes 25 keys, with quotes, backslashes,
 control bytes, a NUL, DEL, non-ASCII, U+2028, U+2029 and unpaired surrogates,
 as a literal and as a variable, in seven states of the writer, minified and

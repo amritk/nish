@@ -745,42 +745,39 @@ callgrind_annotate --inclusive=yes citm-10.out    # and --tree=caller for call c
 
 `writer.key("name")` now takes the path a key of `jsonEncode` takes: the compiler quotes and escapes the literal once, and the writer copies that one constant. A key that is not a string literal is still scanned when it is written. The same change makes the writer test and copy the plain part of any string eight bytes at a time after its first four, where it went four at a time. The output is byte-identical.
 
-Each program writes one document at a time into a reused buffer. The times are medians of eleven interleaved rounds on one CPU, the ratio is the median of the per-round ratios, and the last column is the base binary against its own copy.
+`bench/json-writer/documents.ts` writes one document at a time into a reused buffer. "Before" is the compiler and library of `30b9ea6ba`; "after", and the bench program both compile, are this change's own. The times are medians of twelve interleaved rounds on one CPU with [min to max], "faster" is the ratio of the two medians, and the last column is how far the base binary's median is from its own copy's.
 
-| Document | Ir per document, before | After | ns, before | After | Ratio | Base against its copy |
+| Document | Ir per document, before | After | ns, before | After | Faster | Base against its copy |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `page`: 50 products, ten keys each | 146,544 | 125,449 | 10,040 | 8,705 | 1.138x | 0.998x |
-| `keys`: five keys a row, all `null` | 52,306 | 42,909 | 3,373 | 2,729 | 1.235x | 0.995x |
-| `strings`: short strings, no keys | 17,593 | 15,971 | 1,156 | 1,132 | 1.021x | 1.002x |
-| `notes`: 60-word texts, two keys each | 150,412 | 97,402 | 9,152 | 6,958 | 1.321x | 1.013x |
-| `ints`: integers, no keys | 32,359 | 32,360 | 2,404 | 2,395 | 1.003x | 1.009x |
-| `floats`: decimals, no keys | 39,162 | 39,064 | 4,017 | 3,937 | 1.002x | 1.000x |
-| `nested`: arrays in objects | 29,184 | 25,986 | 1,983 | 1,741 | 1.139x | 1.010x |
-| `small`: one object, two keys | 737 | 675 | 47 | 43 | 1.085x | 0.998x |
-| `latin`: `page` with non-ASCII text | 151,518 | 130,405 | 10,107 | 9,056 | 1.110x | 0.998x |
-| `latinnotes`: `notes` with non-ASCII text | 229,875 | 144,351 | 13,524 | 10,384 | 1.293x | 1.001x |
-| `escaped`: `page` with text that needs escapes | 194,912 | 174,528 | 12,902 | 11,458 | 1.118x | 1.002x |
-| `escapednotes`: `notes` with text that needs escapes | 615,758 | 610,481 | 55,655 | 50,537 | 1.107x | 0.991x |
-| `pretty`: `page`, indented | 218,860 | 200,404 | 14,872 | 14,480 | 1.031x | 0.986x |
+| `page`: 50 products, ten keys each | 145,475 | 124,330 | 9,598 [9,349 to 10,288] | 8,300 [8,068 to 8,664] | x1.16 | 0.4% |
+| `keys`: five keys a row, all `null` | 56,522 | 45,472 | 3,780 [3,676 to 4,067] | 3,151 [3,055 to 4,597] | x1.20 | 0.7% |
+| `strings`: short strings, no keys | 18,458 | 16,833 | 1,196 [1,156 to 1,247] | 1,151 [1,126 to 1,247] | x1.04 | 0.5% |
+| `notes`: 60-word texts, two keys each | 153,026 | 99,213 | 9,577 [9,302 to 9,766] | 6,965 [6,838 to 9,474] | x1.37 | 0.9% |
+| `ints`: integers, no keys | 32,386 | 32,386 | 2,342 [2,277 to 2,590] | 2,394 [2,275 to 3,014] | x0.98 | 2.2% |
+| `floats`: decimals, no keys | 39,040 | 39,040 | 3,967 [3,842 to 5,456] | 3,900 [3,806 to 4,870] | x1.02 | 1.2% |
+| `nested`: arrays in objects | 29,061 | 25,861 | 1,900 [1,861 to 2,207] | 1,696 [1,661 to 1,825] | x1.12 | 0.9% |
+| `small`: one object, two keys | 766 | 703 | 49.5 [48.8 to 51.1] | 45.7 [44.1 to 51.8] | x1.08 | 0.4% |
+| `latin`: `page` with non-ASCII text | 150,448 | 129,285 | 9,907 [9,582 to 10,804] | 8,593 [8,323 to 8,836] | x1.15 | 1.0% |
+| `latinnotes`: `notes` with non-ASCII text | 232,489 | 146,162 | 14,224 [13,830 to 17,040] | 10,681 [10,399 to 11,825] | x1.33 | 0.5% |
+| `escaped`: `page` with text that needs escapes | 193,754 | 173,320 | 12,398 [11,936 to 12,884] | 11,376 [11,047 to 11,954] | x1.09 | 1.1% |
+| `escapednotes`: `notes` with text that needs escapes | 618,419 | 612,389 | 51,500 [49,909 to 54,698] | 51,826 [49,627 to 57,363] | x0.99 | 0.3% |
+| `pretty`: `page`, indented | 217,537 | 199,031 | 15,099 [14,694 to 16,082] | 14,955 [14,073 to 15,905] | x1.01 | 0.0% |
 
-`ints` and `floats` write no keys and no strings, and their instruction counts barely move: their ratios are what two different binaries of the same work read here.
+`ints` and `floats` write no keys and no strings, and their instruction counts do not move: what their times show is two different binaries doing the same work.
 
-Long text was measured in two more programs, because where a loop lands in the binary moves its time:
+```bash
+taskset -c 2 node bench/json-writer/run.mjs --documents --rounds 12 --base <30b9ea6ba's build/nish>
+cd build/bench/json-writer    # app is this build, app-base the base
+valgrind --tool=callgrind --callgrind-out-file=page-N.out ./app page N    # N = 20, 120; Ir per document is the difference over 100
+```
 
-| Program | Document | ns, before | After | Ratio | Base against its copy |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Writes only these documents | `notes` | 9,395 | 6,920 | 1.350x | 1.002x |
-| Writes only these documents | `latinnotes` | 13,734 | 10,416 | 1.321x | 1.005x |
-| Inside `examples/http-app`'s program | `notes` | 9,072 | 6,968 | 1.303x | 0.997x |
-| Inside `examples/http-app`'s program | `latinnotes` | 13,620 | 10,512 | 1.291x | 1.010x |
+**Long text moves with the address of the loop**, so one binary is not enough to judge it. These readings are one-offs: the padded programs are not in the tree. Linked in eight random layouts, `notes` is 1.448x faster and `escapednotes` 1.018x: the table's 0.6% slower `escapednotes`, past its 0.3%, runs 6,030 fewer instructions and is this same placement. With the literal keys alone, `notes` read 0.94x to 0.96x in two programs of three while running fewer instructions, which is why the eight-byte copy is part of the same change.
 
-The eight-byte copy is here because the literal keys alone read slower on long text in two of these three programs (`notes` at 0.94x to 0.96x), with fewer instructions. Padding that moved nothing but the address of the code showed the cause. At four offsets, `notes` read 0.906x to 1.015x of the base with the base's own code, and 0.947x to 1.063x with the literal keys. With the eight-byte copy it reads 1.333x to 1.468x at the same four offsets.
+`jsonEncode` writes its strings through the same loop. Over `bench/json-api`'s page (`node bench/json-api/run.mjs --base <nish>`, 21 rounds) it is 6.9% faster at the minimum and 0.7% at the median, with the base 0.9% and 0.0% from its own copy.
 
-`jsonEncode` writes its strings through the same loop. Over `bench/json-api`'s page (21 rounds) it is 6.9% faster at the minimum and 0.7% at the median, with the base 0.9% and 0.0% from its own copy.
+`JsonWriter.stringBytes` is not changed, and callgrind counts the same instructions for it in both builds. In `bench/json-writer` its 8 to 16 byte strings still read up to 5.5% slower at the median, and its 64-byte ones up to 3.8%. Moving only the address of that function, at four offsets, its ratio read 0.911x to 1.115x at 8 and 15 bytes and 0.973x to 1.001x at 16 (a one-off too): placement again, not work.
 
-`JsonWriter.stringBytes` is not changed, and callgrind counts the same instructions for it in both builds. In `bench/json-writer` its 8 to 16 byte strings still read up to 5.5% slower at the median, and its 64-byte ones up to 3.8%. Moving only the address of that function, at four offsets, its ratio read 0.911x to 1.115x at 8 and 15 bytes and 0.973x to 1.001x at 16: placement again, not work.
-
-Toolchain: Xeon @ 2.60GHz (4 cores), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
+Toolchain: Intel Xeon @ 2.60GHz (4 cores, a shared container), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
 <!-- json-literal-keys:end -->
 
 <!-- json-feed-writer:begin -->
