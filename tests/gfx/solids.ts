@@ -376,11 +376,9 @@ export const report = (frames: i32, flipped: i32): string => {
   }
   const pixels = app.pixels
   const holes: string[] = []
-  for (let pair: i32 = 0; pair < PAIRS; pair++) {
-    holes.push(`${holesIn(pixels, pair * 2) + holesIn(pixels, pair * 2 + 1)}`)
-  }
   const triangles: string[] = []
   for (let pair: i32 = 0; pair < PAIRS; pair++) {
+    holes.push(`${holesIn(pixels, pair * 2) + holesIn(pixels, pair * 2 + 1)}`)
     triangles.push(`${TRIANGLES[pair]}`)
   }
   const lines: string[] = [counts(), `holes ${holes.join(" ")}`, `triangles ${triangles.join(" ")}`]

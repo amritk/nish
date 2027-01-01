@@ -78,9 +78,11 @@ export const openCylinderShape = (top: f32, bottom: f32, height: f32, around: i3
 
 /**
  * Part of `torusShape`: `angle` radians of it, from the +x axis round towards -z,
- * the way `mat4RotateY` turns. The middle of the ring is at 0, 0, 0. Its two ends are closed with flat discs, also when it
- * goes all the way round. It has `(around + 1) * (along + 1) + 2 * (along + 1)`
- * vertices and `6 * around * along + 6 * along` indices.
+ * the way `mat4RotateY` turns. The middle of the ring is at 0, 0, 0. Its two ends
+ * are closed with flat discs, also when it goes all the way round. It has
+ * `(around + 3) * (along + 1)` vertices and `6 * around * along + 6 * along`
+ * indices. 256 by 252 is the largest of 256 steps that `gfxMesh` takes, at 65527
+ * vertices.
  *
  * The picture goes once along the part and once round the tube, its upper and
  * lower edges meeting on the inside. Each end shows the disc that fits in the
@@ -139,8 +141,8 @@ export const torusPartShape = (radius: f32, tube: f32, around: i32, along: i32, 
  * `2 * around + 2 * down * (around + 1)` vertices and `12 * around * down` indices:
  * 592 and 3072 at 32 by 8.
  *
- * 256 by 126 is the largest of 256 columns that `gfxMesh` takes, at 65276
- * vertices: one more row takes its indices past 65535.
+ * `gfxMesh` takes a shape of at most 65536 vertices, which the largest counts
+ * together pass: at 256 columns, 126 rows are the most that fit.
  *
  * The picture goes once round it, its middle at +z and its two sides meeting at
  * -z, and runs evenly from the top to the bottom along the surface.
@@ -208,8 +210,8 @@ export const capsuleShape = (radius: f32, height: f32, around: i32, down: i32): 
  * It has `around + 1` vertices for each point, or `around` for a point on the
  * axis, and `6 * around` indices for each step between two points, or `3 * around`
  * when one of them is on the axis. A step between two equal points, or along the
- * axis, has none. `gfxMesh` refuses a shape of more than 65536 vertices, which is
- * 255 points at 256 columns. The picture goes once round, its middle at +z and its two
+ * axis, has none. `gfxMesh` takes a shape of at most 65536 vertices: at 256
+ * columns, 255 points off the axis are the most that fit. The picture goes once round, its middle at +z and its two
  * sides meeting at -z, and its lower edge is at the first point.
  *
  * @param profile x, y pairs from the bottom up, each x at least 0
@@ -249,6 +251,9 @@ export const latheShape = (profile: f64[], around: i32): GfxShape => {
   let index: i32 = 0
   let before: i32 = 0
   let gone: f64 = 0.0
+  // Which way the step before this point faces, and then the one after it.
+  let ax: f64 = 0.0
+  let ay: f64 = 0.0
   for (let at: i32 = 0; at < length; at += 2) {
     const x = numberAt(profile, at)
     const y = numberAt(profile, at + 1)
@@ -258,8 +263,6 @@ export const latheShape = (profile: f64[], around: i32): GfxShape => {
     const v = 1.0 - gone / whole
     // The normal is between those of the two steps that meet here, each across
     // its own step. A step that makes no surface has no say.
-    const ax = faceOut(profile, at - 2)
-    const ay = faceUp(profile, at - 2)
     const bx = faceOut(profile, at)
     const by = faceUp(profile, at)
     const size = Math.hypot(ax + bx, ay + by)
@@ -285,6 +288,8 @@ export const latheShape = (profile: f64[], around: i32): GfxShape => {
     } else if (sides === 1) {
       fan(shape, index, columns, before, first, false)
     }
+    ax = bx
+    ay = by
     index += columns * sides
     before = first
     first += x === 0.0 ? columns : columns + 1
@@ -371,11 +376,14 @@ export const ballShape = (radius: f32, detail: i32, lumps: f32, seed: i32): GfxS
  * @returns the shape, or one with empty arrays when `depth` is not a positive finite number, or `flatShape` would refuse the outline
  */
 export const extrudeShape = (outline: f64[], depth: f32): GfxShape => {
+  if (!isSize(depth)) {
+    return emptyShape()
+  }
   const points = outlineOf(outline)
   const count = toI32(points.length) / 2
   const ears = earsOf(points)
   const flats = toI32(ears.length) / 3
-  if (!isSize(depth) || flats === 0 || count > OUTLINE || flats > OUTLINE) {
+  if (flats === 0 || count > OUTLINE || flats > OUTLINE) {
     return emptyShape()
   }
   const shape = blank(count * 6, flats * 2 + count * 2)
@@ -396,7 +404,7 @@ export const extrudeShape = (outline: f64[], depth: f32): GfxShape => {
     const next: i32 = point + 1 === count ? 0 : point + 1
     const toX = numberAt(points, next * 2)
     const toY = numberAt(points, next * 2 + 1)
-    const edge = edgeOf(points, point, count)
+    const edge = Math.hypot(toX - x, toY - y)
     const nx = (toY - y) / edge
     const ny = (x - toX) / edge
     const from = gone / round
@@ -473,13 +481,13 @@ export const ringShape = (inner: f32, outer: f32, around: i32): GfxShape => {
   }
   const columns: Steps = around
   const shape = blank(columns * 2, columns * 2)
-  const hole = toF64(inner) / toF64(outer)
+  const near = toF64(inner)
+  const far = toF64(outer)
+  const hole = near / far
   for (let column: i32 = 0; column < columns; column++) {
     const turn = (toF64(column) / toF64(columns)) * 2.0 * Math.PI
     const x = -Math.sin(turn)
     const z = -Math.cos(turn)
-    const far = toF64(outer)
-    const near = toF64(inner)
     const next: i32 = column + 1 === columns ? 0 : column + 1
     vertex(
       shape,

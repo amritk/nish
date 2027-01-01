@@ -12,6 +12,7 @@ const INDICES: i32 = 33554432
 const SHAPE_FLOATS: i32 = 8
 const MERGE_FLOATS: i32 = 11
 const FLOATS: i32 = 720896
+const NOISE: f64 = 9.5367431640625e-7
 struct GfxMerge (class) size=24 align=8 exported
   field floats: f32[] index=0 offset=0
   field corners: i32[] index=1 offset=8
@@ -68,40 +69,41 @@ function mergeShape(mesh: GfxMerge, shape: GfxShape, place: f32[], low: i32, hig
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: high low
-  calls: llvm.maximum.f64 llvm.minimum.f64 llvm.sqrt.f64 nish.Light.constructor nish.cornersRoomFor nish.floatAt nish.put nish.roomFor
+  calls: llvm.fabs.f64 llvm.maximum.f64 llvm.minimum.f64 llvm.sqrt.f64 nish.Light.constructor nish.cornersRoomFor nish.floatAt nish.put nish.roomFor
   pointer mesh: size=24 writesThrough=true captured=false
   pointer shape: size=16 writesThrough=false captured=false
   pointer place: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=2
-  local -110:9 from: f32[] (const)
-  local -109:9 length: i32 (const)
-  local -108:9 corners: i32 (const)
-  local -101:9 added: i32 (const)
-  local -100:9 first: i32 (const)
-  local -100:25 start: i32 (const)
-  local -95:9 full: i32 (const)
-  local -91:9 m0: f64 (const)
-  local -90:9 m1: f64 (const)
-  local -89:9 m2: f64 (const)
-  local -88:9 m4: f64 (const)
-  local -87:9 m5: f64 (const)
-  local -86:9 m6: f64 (const)
-  local -85:9 m8: f64 (const)
-  local -84:9 m9: f64 (const)
-  local -83:9 m10: f64 (const)
-  local -82:9 m12: f64 (const)
-  local -81:9 m13: f64 (const)
-  local -80:9 m14: f64 (const)
-  local -75:9 c0: f64 (const)
-  local -74:9 c1: f64 (const)
-  local -73:9 c2: f64 (const)
-  local -72:9 c4: f64 (const)
-  local -71:9 c5: f64 (const)
-  local -70:9 c6: f64 (const)
-  local -69:9 c8: f64 (const)
-  local -68:9 c9: f64 (const)
-  local -67:9 c10: f64 (const)
-  local -66:9 det: f64 (const)
+  local -119:9 from: f32[] (const)
+  local -118:9 length: i32 (const)
+  local -117:9 corners: i32 (const)
+  local -110:9 added: i32 (const)
+  local -109:9 first: i32 (const)
+  local -109:25 start: i32 (const)
+  local -104:9 full: i32 (const)
+  local -100:9 m0: f64 (const)
+  local -99:9 m1: f64 (const)
+  local -98:9 m2: f64 (const)
+  local -97:9 m4: f64 (const)
+  local -96:9 m5: f64 (const)
+  local -95:9 m6: f64 (const)
+  local -94:9 m8: f64 (const)
+  local -93:9 m9: f64 (const)
+  local -92:9 m10: f64 (const)
+  local -91:9 m12: f64 (const)
+  local -90:9 m13: f64 (const)
+  local -89:9 m14: f64 (const)
+  local -84:9 c0: f64 (const)
+  local -83:9 c1: f64 (const)
+  local -82:9 c2: f64 (const)
+  local -81:9 c4: f64 (const)
+  local -80:9 c5: f64 (const)
+  local -79:9 c6: f64 (const)
+  local -78:9 c8: f64 (const)
+  local -77:9 c9: f64 (const)
+  local -76:9 c10: f64 (const)
+  local -75:9 det: f64 (const)
+  local -71:9 scale: f64 (const)
   local -61:9 way: f64 (const)
   local -60:7 bottom: f64 (let)
   local -59:7 top: f64 (let)
@@ -2504,7 +2506,7 @@ function latheShape(profile: f64[], around: i32): GfxShape -> @nish.latheShape [
   sharedWrite: via nish.tips
   escaping: around
   calls: nish.blank nish.distance nish.emptyShape nish.faceOut nish.faceUp nish.fan nish.hypotF64 nish.isPlace nish.numberAt nish.ring nish.sidesOf nish.strip nish.tips
-  pointer profile: size=0 writesThrough=false captured=false passedTo=nish.numberAt#0 nish.numberAt#0 nish.distance#0 nish.sidesOf#0 nish.numberAt#0 nish.numberAt#0 nish.distance#0 nish.faceOut#0 nish.faceUp#0 nish.faceOut#0 nish.faceUp#0 nish.sidesOf#0
+  pointer profile: size=0 writesThrough=false captured=false passedTo=nish.numberAt#0 nish.numberAt#0 nish.distance#0 nish.sidesOf#0 nish.numberAt#0 nish.numberAt#0 nish.distance#0 nish.faceOut#0 nish.faceUp#0 nish.sidesOf#0
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   callee +2:12 emptyShape -> @nish.emptyShape
@@ -2529,33 +2531,31 @@ function latheShape(profile: f64[], around: i32): GfxShape -> @nish.latheShape [
   local +29:7 index: i32 (let)
   local +30:7 before: i32 (let)
   local +31:7 gone: f64 (let)
-  local +32:12 at: i32 (let)
-  local +33:11 x: f64 (const)
-  callee +33:15 numberAt -> @nish.numberAt
-  local +34:11 y: f64 (const)
-  callee +34:15 numberAt -> @nish.numberAt
-  callee +36:15 distance -> @nish.distance
-  local +38:11 v: f64 (const)
-  local +41:11 ax: f64 (const)
-  callee +41:16 faceOut -> @nish.faceOut
-  local +42:11 ay: f64 (const)
-  callee +42:16 faceUp -> @nish.faceUp
-  local +43:11 bx: f64 (const)
-  callee +43:16 faceOut -> @nish.faceOut
-  local +44:11 by: f64 (const)
-  callee +44:16 faceUp -> @nish.faceUp
-  local +45:11 size: f64 (const)
-  callee +45:18 hypotF64 -> @nish.hypotF64
-  local +46:9 out: f64 (let)
-  local +47:9 up: f64 (let)
-  callee +56:7 tips -> @nish.tips
-  callee +58:7 ring -> @nish.ring
-  local +60:11 sides: integer<0, 2> (const)
-  callee +60:43 sidesOf -> @nish.sidesOf
-  callee +62:7 strip -> @nish.strip
-  callee +64:7 fan -> @nish.fan
-  callee +66:7 fan -> @nish.fan
-  callee +73:14 emptyShape -> @nish.emptyShape
+  local +33:7 ax: f64 (let)
+  local +34:7 ay: f64 (let)
+  local +35:12 at: i32 (let)
+  local +36:11 x: f64 (const)
+  callee +36:15 numberAt -> @nish.numberAt
+  local +37:11 y: f64 (const)
+  callee +37:15 numberAt -> @nish.numberAt
+  callee +39:15 distance -> @nish.distance
+  local +41:11 v: f64 (const)
+  local +44:11 bx: f64 (const)
+  callee +44:16 faceOut -> @nish.faceOut
+  local +45:11 by: f64 (const)
+  callee +45:16 faceUp -> @nish.faceUp
+  local +46:11 size: f64 (const)
+  callee +46:18 hypotF64 -> @nish.hypotF64
+  local +47:9 out: f64 (let)
+  local +48:9 up: f64 (let)
+  callee +57:7 tips -> @nish.tips
+  callee +59:7 ring -> @nish.ring
+  local +61:11 sides: integer<0, 2> (const)
+  callee +61:43 sidesOf -> @nish.sidesOf
+  callee +63:7 strip -> @nish.strip
+  callee +65:7 fan -> @nish.fan
+  callee +67:7 fan -> @nish.fan
+  callee +76:14 emptyShape -> @nish.emptyShape
 function ballShape(radius: f32, detail: i32, lumps: f32, seed: i32): GfxShape -> @nish.ballShape [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
   escaping: radius
@@ -2595,63 +2595,64 @@ function extrudeShape(outline: f64[], depth: f32): GfxShape -> @nish.extrudeShap
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.vertex
   escaping: depth
-  calls: nish.Bounds.across nish.Bounds.down nish.blank nish.boundsOf nish.earsOf nish.edgeOf nish.emptyShape nish.isSize nish.numberAt nish.outlineOf nish.strip nish.triangle nish.vertex nish.wholeAt
-  pointer outline: size=0 writesThrough=false captured=false passedTo=nish.outlineOf#0 nish.earsOf#0 nish.boundsOf#0 nish.edgeOf#0 nish.numberAt#0 nish.numberAt#0 nish.numberAt#0 nish.numberAt#0 nish.edgeOf#0
+  calls: nish.Bounds.across nish.Bounds.down nish.blank nish.boundsOf nish.earsOf nish.edgeOf nish.emptyShape nish.hypotF64 nish.isSize nish.numberAt nish.outlineOf nish.strip nish.triangle nish.vertex nish.wholeAt
+  pointer outline: size=0 writesThrough=false captured=false passedTo=nish.outlineOf#0 nish.earsOf#0 nish.boundsOf#0 nish.edgeOf#0 nish.numberAt#0 nish.numberAt#0 nish.numberAt#0 nish.numberAt#0
   stackSites=0 stackLocals=0
-  local +0:9 points: f64[] (const)
-  callee +0:18 outlineOf -> @nish.outlineOf
-  local +1:9 count: i32 (const)
-  local +2:9 ears: i32[] (const)
-  callee +2:16 earsOf -> @nish.earsOf
-  local +3:9 flats: i32 (const)
-  callee +4:8 isSize -> @nish.isSize
-  callee +5:12 emptyShape -> @nish.emptyShape
-  local +7:9 shape: GfxShape (const)
-  callee +7:17 blank -> @nish.blank
-  local +8:9 z: f64 (const)
-  local +9:9 box: Bounds (const)
-  callee +9:15 boundsOf -> @nish.boundsOf
-  local +10:7 round: f64 (let)
-  local +11:12 point: i32 (let)
-  callee +12:14 edgeOf -> @nish.edgeOf
-  local +14:7 gone: f64 (let)
-  local +15:12 point: i32 (let)
-  local +16:11 x: f64 (const)
-  callee +16:15 numberAt -> @nish.numberAt
-  local +17:11 y: f64 (const)
-  callee +17:15 numberAt -> @nish.numberAt
-  local +18:11 u: f64 (const)
-  callee +18:15 Bounds.across -> @nish.Bounds.across
-  local +19:11 v: f64 (const)
-  callee +19:15 Bounds.down -> @nish.Bounds.down
-  callee +20:5 vertex -> @nish.vertex
-  callee +21:5 vertex -> @nish.vertex
-  local +22:11 next: i32 (const)
-  local +23:11 toX: f64 (const)
-  callee +23:17 numberAt -> @nish.numberAt
-  local +24:11 toY: f64 (const)
-  callee +24:17 numberAt -> @nish.numberAt
-  local +25:11 edge: f64 (const)
-  callee +25:18 edgeOf -> @nish.edgeOf
-  local +26:11 nx: f64 (const)
-  local +27:11 ny: f64 (const)
-  local +28:11 from: f64 (const)
-  local +30:11 to: f64 (const)
-  local +31:11 first: i32 (const)
-  callee +32:5 vertex -> @nish.vertex
-  callee +33:5 vertex -> @nish.vertex
-  callee +34:5 vertex -> @nish.vertex
+  callee +0:8 isSize -> @nish.isSize
+  callee +1:12 emptyShape -> @nish.emptyShape
+  local +3:9 points: f64[] (const)
+  callee +3:18 outlineOf -> @nish.outlineOf
+  local +4:9 count: i32 (const)
+  local +5:9 ears: i32[] (const)
+  callee +5:16 earsOf -> @nish.earsOf
+  local +6:9 flats: i32 (const)
+  callee +8:12 emptyShape -> @nish.emptyShape
+  local +10:9 shape: GfxShape (const)
+  callee +10:17 blank -> @nish.blank
+  local +11:9 z: f64 (const)
+  local +12:9 box: Bounds (const)
+  callee +12:15 boundsOf -> @nish.boundsOf
+  local +13:7 round: f64 (let)
+  local +14:12 point: i32 (let)
+  callee +15:14 edgeOf -> @nish.edgeOf
+  local +17:7 gone: f64 (let)
+  local +18:12 point: i32 (let)
+  local +19:11 x: f64 (const)
+  callee +19:15 numberAt -> @nish.numberAt
+  local +20:11 y: f64 (const)
+  callee +20:15 numberAt -> @nish.numberAt
+  local +21:11 u: f64 (const)
+  callee +21:15 Bounds.across -> @nish.Bounds.across
+  local +22:11 v: f64 (const)
+  callee +22:15 Bounds.down -> @nish.Bounds.down
+  callee +23:5 vertex -> @nish.vertex
+  callee +24:5 vertex -> @nish.vertex
+  local +25:11 next: i32 (const)
+  local +26:11 toX: f64 (const)
+  callee +26:17 numberAt -> @nish.numberAt
+  local +27:11 toY: f64 (const)
+  callee +27:17 numberAt -> @nish.numberAt
+  local +28:11 edge: f64 (const)
+  callee +28:18 hypotF64 -> @nish.hypotF64
+  local +29:11 nx: f64 (const)
+  local +30:11 ny: f64 (const)
+  local +31:11 from: f64 (const)
+  local +33:11 to: f64 (const)
+  local +34:11 first: i32 (const)
   callee +35:5 vertex -> @nish.vertex
-  callee +36:5 strip -> @nish.strip
-  local +38:12 flat: i32 (let)
-  local +39:11 a: i32 (const)
-  callee +39:15 wholeAt -> @nish.wholeAt
-  local +40:11 b: i32 (const)
-  callee +40:15 wholeAt -> @nish.wholeAt
-  local +41:11 c: i32 (const)
-  callee +41:15 wholeAt -> @nish.wholeAt
-  callee +44:7 triangle -> @nish.triangle
-  callee +45:7 triangle -> @nish.triangle
+  callee +36:5 vertex -> @nish.vertex
+  callee +37:5 vertex -> @nish.vertex
+  callee +38:5 vertex -> @nish.vertex
+  callee +39:5 strip -> @nish.strip
+  local +41:12 flat: i32 (let)
+  local +42:11 a: i32 (const)
+  callee +42:15 wholeAt -> @nish.wholeAt
+  local +43:11 b: i32 (const)
+  callee +43:15 wholeAt -> @nish.wholeAt
+  local +44:11 c: i32 (const)
+  callee +44:15 wholeAt -> @nish.wholeAt
+  callee +47:7 triangle -> @nish.triangle
+  callee +48:7 triangle -> @nish.triangle
 function flatShape(outline: f64[]): GfxShape -> @nish.flatShape [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.vertex
@@ -2694,13 +2695,13 @@ function ringShape(inner: f32, outer: f32, around: i32): GfxShape -> @nish.ringS
   local +3:9 columns: integer<0, 256> (const)
   local +4:9 shape: GfxShape (const)
   callee +4:17 blank -> @nish.blank
-  local +5:9 hole: f64 (const)
-  local +6:12 column: i32 (let)
-  local +7:11 turn: f64 (const)
-  local +8:11 x: f64 (const)
-  local +9:11 z: f64 (const)
-  local +10:11 far: f64 (const)
-  local +11:11 near: f64 (const)
+  local +5:9 near: f64 (const)
+  local +6:9 far: f64 (const)
+  local +7:9 hole: f64 (const)
+  local +8:12 column: i32 (let)
+  local +9:11 turn: f64 (const)
+  local +10:11 x: f64 (const)
+  local +11:11 z: f64 (const)
   local +12:11 next: i32 (const)
   callee +13:5 vertex -> @nish.vertex
   callee +25:5 vertex -> @nish.vertex

@@ -85,8 +85,9 @@ Each call gives a `GfxShape` in the layout `shapeAttributes` tells a shader, and
 follows the rules of `nish/gfx/shapes`: y up, every triangle
 counter-clockwise from the side its surface faces, and picture coordinates
 with v down from the top. Every call makes new arrays, so a shape is built
-once, in `App.setup`. An outline stays where its points put it. Every other
-shape has its middle at 0, 0, 0.
+once, in `App.setup`. An outline or a profile stays where its points put it.
+Every other shape has its middle at 0, 0, 0, which for part of a torus is the
+middle of its ring.
 
 </scalar-callout>
 
@@ -173,6 +174,9 @@ A capsule standing up: a cylinder with half a ball on each end, so it is
 `height + 2 * radius` high in all. It has
 `2 * around + 2 * down * (around + 1)` vertices and `12 * around * down` indices:
 592 and 3072 at 32 by 8.
+
+`gfxMesh` takes a shape of at most 65536 vertices, which the largest counts
+together pass: at 256 columns, 126 rows are the most that fit.
 
 The picture goes once round it, its middle at +z and its two sides meeting at
 -z, and runs evenly from the top to the bottom along the surface.
@@ -288,7 +292,8 @@ sharp edge there. To close an end, start or finish on the axis, at x 0.
 It has `around + 1` vertices for each point, or `around` for a point on the
 axis, and `6 * around` indices for each step between two points, or `3 * around`
 when one of them is on the axis. A step between two equal points, or along the
-axis, has none. The picture goes once round, its middle at +z and its two
+axis, has none. `gfxMesh` takes a shape of at most 65536 vertices: at 256
+columns, 255 points off the axis are the most that fit. The picture goes once round, its middle at +z and its two
 sides meeting at -z, and its lower edge is at the first point.
 
 ```ts
@@ -403,9 +408,11 @@ the shape, or one with empty arrays when a size is not a positive finite number,
 ### torusPartShape
 
 Part of `torusShape`: `angle` radians of it, from the +x axis round towards -z,
-the way `mat4RotateY` turns. Its two ends are closed with flat discs, also when it
-goes all the way round. It has `(around + 1) * (along + 1) + 2 * (along + 1)`
-vertices and `6 * around * along + 6 * along` indices.
+the way `mat4RotateY` turns. The middle of the ring is at 0, 0, 0. Its two ends
+are closed with flat discs, also when it goes all the way round. It has
+`(around + 3) * (along + 1)` vertices and `6 * around * along + 6 * along`
+indices. 256 by 252 is the largest of 256 steps that `gfxMesh` takes, at 65527
+vertices.
 
 The picture goes once along the part and once round the tube, its upper and
 lower edges meeting on the inside. Each end shows the disc that fits in the

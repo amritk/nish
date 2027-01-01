@@ -6,7 +6,7 @@
 // storage between two exported calls, as a page does between two frames.
 //
 // The wasm32 half, tests/link/gfx_merge_wasm, is the same program.
-import { mat4Compose, mat4Multiply, mat4Rotate, mat4RotateY, mat4Scale, mat4Translate } from "nish/gfx/mat4"
+import { mat4Compose, mat4Identity, mat4Multiply, mat4Rotate, mat4RotateY, mat4Scale, mat4Translate } from "nish/gfx/mat4"
 import { GfxMerge, mergeAttributes, mergeShape } from "nish/gfx/merge"
 import { GfxShaderDesc } from "nish/gfx/mesh"
 import { boxShape, GfxShape, planeShape, sphereShape } from "nish/gfx/shapes"
@@ -29,7 +29,7 @@ const verdict = (name: string, ok: boolean): void => {
 
 const near = (got: f64, want: f64): boolean => Math.abs(got - want) <= 0.000001
 
-const still = (): void => mat4Translate(PLACE, 0.0, 0.0, 0.0)
+const still = (): void => mat4Identity(PLACE)
 
 /** The float at a place in an array, or NaN past its ends. */
 const float = (floats: Float32Array, at: i32): f64 => (at >= 0 && at < floats.length ? toF64(floats[at]) : 0.0 / 0.0)

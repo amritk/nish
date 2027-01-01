@@ -308,7 +308,9 @@ it again. All the meshes of a program share one amount of room on the GPU, which
 [Meshes](gfx-games.md#meshes) states.
 
 `mergeShape` also answers `false` for an empty shape, and for a `place` that
-has fewer than 16 numbers, has one that is not finite, or squashes the shape flat.
+has fewer than 16 numbers, has one that is not finite, or is a projection such
+as `mat4Perspective` writes. A `place` that squashes the shape flat, or nearly
+flat, is refused too.
 
 ## A shape that cannot be made
 

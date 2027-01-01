@@ -156,7 +156,7 @@ how many times the picture shows from top to bottom
 
 <scalar-field name="returns" type="boolean">
 
-whether the copy was added. `false` changes nothing in the mesh. It is for an empty shape or one that `gfxMesh` would refuse, a place with fewer than 16 numbers, one that is not finite, no inverse or a last row other than 0, 0, 0, 1, a vertex that would hold a number that is not finite, or a mesh that would pass 65536 vertices: give `gfxMesh` what it has, `clear` it and add the shape again
+whether the copy was added. `false` changes nothing in the mesh. It is for an empty shape or one that `gfxMesh` would refuse, a place with fewer than 16 numbers, one that is not finite, that flattens the shape or comes close to it, as a stretch of some thousands one way between two turns can, or that has a last row other than 0, 0, 0, 1, a vertex that would hold a number that is not finite, or a mesh that would pass 65536 vertices: give `gfxMesh` what it has, `clear` it and add the shape again
 
 </scalar-field>
 
