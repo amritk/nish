@@ -257,7 +257,6 @@ only.
 | MLKEM-6 | Low | `std/crypto/mlkem.ts` (`mlkemEncaps`, `mlkemDecapsExposed`, `mlkemSampleNtt`) | That the data-dependent branches see public data only is read, not checked | — |
 | MLKEM-7 | Low | `std/crypto/mlkem.ts` | Which array each wipe reaches is read, not checked: the `-O2` check counts wipes for each function | — |
 | PKI-R10 | Low | `std/crypto/pki-roots-host.ts` and its platform readers | The bounds of the store readers are untested | — |
-| SHA3-4 | Low | `std/crypto/sha3.ts` (`sha3AbsorbWhole`) | The path for an array over 2^31 − 1 bytes is untested | — |
 | SHA3-6 | Low | `std/crypto/sha3.ts` (`sha3OneShot`) | `shake128` and `shake256` allocate the length the caller asks for, up to 2 GiB. No test asks for a large one | — |
 | SHA3-7 | Low | `std/crypto/sha3.ts` | The sponge around the permutation is constant time by reading only | — |
 | CT-24 | Low | `tests/cases/ct_asm_p256.ts` | Seven P-256 kernels read above the timing threshold twice on one Ice Lake CPU, and no reading has been taken on it since: no verdict | — |
