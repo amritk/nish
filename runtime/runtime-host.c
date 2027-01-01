@@ -82,6 +82,9 @@ int32_t nish_random_fill(nish_array *bytes) {
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/random.h>
+#if defined(__linux__)
+#include <sys/syscall.h>
+#endif
 
 #include "nish.h"
 
@@ -128,6 +131,15 @@ int32_t nish_random_fill(nish_array *bytes) {
   return 0;
 }
 
+static double nish_mtime_ms(const struct stat *st) {
+#if defined(__APPLE__)
+  struct timespec t = st->st_mtimespec;
+#else
+  struct timespec t = st->st_mtim;
+#endif
+  return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+}
+
 /* `statMtimeSync(path)`: the modification time in milliseconds, with the
    sub-millisecond part the file system keeps, or NaN when `stat` fails. The
    arithmetic is Node's `mtimeMs` operation for operation — seconds times 1e3
@@ -144,12 +156,47 @@ double nish_stat_mtime(const nish_str *path) {
 int32_t nish_stat_mtime_into(const nish_str *path, double *out) {
   struct stat st;
   if (stat(nish_cpath(path), &st) != 0) return errno > 0 ? errno : EIO;
-#if defined(__APPLE__)
-  struct timespec t = st.st_mtimespec;
+  *out = nish_mtime_ms(&st);
+  return 0;
+}
+
+/* `fileOpenNoLinks(path)`: `nish_file_open` for a path the caller believes
+   names a file directly. `openat2` (Linux 5.6) resolves the whole path and
+   fails with `ELOOP` at the first symbolic link in any component, in one
+   lookup, so the file it opens is at exactly the path it was given. Nothing
+   else is decided here: a kernel without the call, and every host that is not
+   Linux, answers -38 (`ENOSYS`), a seccomp filter may answer -1 (`EPERM`),
+   and the caller takes its other way. Android never makes the call: an app's
+   filter may kill the process for one it does not list. The three constants
+   are the kernel's interface and are spelled here because a libc's headers may
+   predate them. */
+int32_t nish_file_open_no_links(const nish_str *path) {
+#if defined(__linux__) && !defined(__ANDROID__)
+  const char *p = nish_cpath(path);
+  if (p != path->data || path->len == 0) return -ENOENT;
+  /* struct open_how: flags, mode, and resolve, which is
+     RESOLVE_NO_SYMLINKS (4) | RESOLVE_NO_MAGICLINKS (2). */
+  uint64_t how[3] = { O_RDONLY | O_CLOEXEC | O_NONBLOCK, 0, 6 };
+  int fd = (int)syscall(437 /* SYS_openat2 */, AT_FDCWD, p, how, sizeof how);
+  if (fd < 0) return errno > 0 ? -errno : -EIO;
+  struct stat st;
+  int32_t r = fstat(fd, &st) != 0 ? -EIO : S_ISREG(st.st_mode) ? 0 : S_ISDIR(st.st_mode) ? -EISDIR : -EINVAL;
+  if (r == 0) return fd;
+  close(fd);
+  return r;
 #else
-  struct timespec t = st.st_mtim;
+  (void)path;
+  return -38;
 #endif
-  *out = (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+}
+
+/* `fileMtime(fd)`: `nish_stat_mtime_into`'s reading of the open file, so it
+   is the time of the file the bytes come from whatever its name leads to now.
+   0, or the positive errno, leaving `*out` unwritten. */
+int32_t nish_file_mtime(int32_t fd, double *out) {
+  struct stat st;
+  if (fstat(fd, &st) != 0) return errno > 0 ? errno : EIO;
+  *out = nish_mtime_ms(&st);
   return 0;
 }
 

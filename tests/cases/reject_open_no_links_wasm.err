@@ -1,0 +1,2 @@
+reject_open_no_links_wasm.ts:4:14: error: `fileOpenNoLinks` reaches the operating system, and a wasm32 build has none to reach
+reject_open_no_links_wasm.ts:5:14: error: `fileMtime` reaches the operating system, and a wasm32 build has none to reach
