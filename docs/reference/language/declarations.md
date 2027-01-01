@@ -786,14 +786,14 @@ refuses any program of two modules.
 | a method over numbers, booleans and strings | a function; its writes are one batch |
 | a `private` or `protected` member | nothing: the loader and the `.d.ts` do not name it |
 
-- **An enum does not cross, and a ranged integer only goes out.** An enum is
-  refused wherever a number is taken, as it is
+- **An enum does not cross.** It is refused wherever a number is taken, as it is
   [anywhere at the JavaScript boundary](#enums) (`tests/wordings/nl4027_store_enum`,
-  `nl4029_store_item_enum`, `nl4032_store_enum`). An `integer<lo, hi>` is a
-  number the page reads, as a signal's value, an item's field or a method's
-  result. A signal of one needs `--allow-panics`, because making it and its
-  `set` check the range (`tests/link/store_class/panics.ts`). As a method's
-  parameter it is NL4036
+  `nl4029_store_item_enum`, `nl4032_store_enum`).
+- **A ranged integer only goes out.** An `integer<lo, hi>` is a number the page
+  reads, as a signal's value, an item's field or a method's result. A signal of
+  one needs `--allow-panics`, because making it and its `set` check the range
+  (`tests/link/store_class/panics.ts`, whose `pick` needs the flag for its index
+  too). As a method's parameter it is NL4036
   (`tests/wordings/nl4036_store_ranged_parameter`), because the page could pass
   a number outside the range: take an `i32` and check it in the method.
 - **The constructor takes stores and nothing else.** After the `Rt` come

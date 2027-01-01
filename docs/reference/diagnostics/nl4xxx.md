@@ -511,7 +511,7 @@ Parameter `boxes` of the store class `Counter` is `Store<Box<i32>>`, which the m
 The message of an error contains:
 
 ```log
-…, and the runtime moves what a store reaches, so no field of one, `private` or not, reaches a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr` or a handle — keep an array of a class instead
+…, and the runtime moves what a store reaches, so no field of one, `private` or not, reaches a `Map`, a `Set`, an interface a class implements, a `Secret`, a `CPtr` or a handle — keep an array of a class instead
 ```
 
 [`nl4026_store_map.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4026_store_map.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4026_store_map.d.ts`):
@@ -532,7 +532,7 @@ export class Counter {
 ```
 
 ```log
-`seen` of the store class `Counter` cannot be kept between two calls from the page: `seen` is `Map<string, i32>`, and the runtime moves what a store reaches, so no field of one, `private` or not, reaches a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr` or a handle — keep an array of a class instead
+`seen` of the store class `Counter` cannot be kept between two calls from the page: `seen` is `Map<string, i32>`, and the runtime moves what a store reaches, so no field of one, `private` or not, reaches a `Map`, a `Set`, an interface a class implements, a `Secret`, a `CPtr` or a handle — keep an array of a class instead
 ```
 
 ## NL4027

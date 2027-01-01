@@ -556,7 +556,7 @@ export class StoreRecogniser {
     }
     this.report(
       node,
-      `\`${name}\` of the store class \`${this.className}\` cannot be kept between two calls from the page: ${fault}, and the runtime moves what a store reaches, so no field of one, \`private\` or not, reaches a \`Map\`, a \`Set\`, an interface a class implements, a \`Region\`, a \`Secret\`, a \`CPtr\` or a handle — keep an array of a class instead`
+      `\`${name}\` of the store class \`${this.className}\` cannot be kept between two calls from the page: ${fault}, and the runtime moves what a store reaches, so no field of one, \`private\` or not, reaches a \`Map\`, a \`Set\`, an interface a class implements, a \`Secret\`, a \`CPtr\` or a handle — keep an array of a class instead`
     )
     return false
   }

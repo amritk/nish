@@ -2710,14 +2710,14 @@ refuses any program of two modules.
 | a method over numbers, booleans and strings | a function; its writes are one batch |
 | a `private` or `protected` member | nothing: the loader and the `.d.ts` do not name it |
 
-- **An enum does not cross, and a ranged integer only goes out.** An enum is
-  refused wherever a number is taken, as it is
+- **An enum does not cross.** It is refused wherever a number is taken, as it is
   [anywhere at the JavaScript boundary](#enums) (`tests/wordings/nl4027_store_enum`,
-  `nl4029_store_item_enum`, `nl4032_store_enum`). An `integer<lo, hi>` is a
-  number the page reads, as a signal's value, an item's field or a method's
-  result. A signal of one needs `--allow-panics`, because making it and its
-  `set` check the range (`tests/link/store_class/panics.ts`). As a method's
-  parameter it is NL4036
+  `nl4029_store_item_enum`, `nl4032_store_enum`).
+- **A ranged integer only goes out.** An `integer<lo, hi>` is a number the page
+  reads, as a signal's value, an item's field or a method's result. A signal of
+  one needs `--allow-panics`, because making it and its `set` check the range
+  (`tests/link/store_class/panics.ts`, whose `pick` needs the flag for its index
+  too). As a method's parameter it is NL4036
   (`tests/wordings/nl4036_store_ranged_parameter`), because the page could pass
   a number outside the range: take an `i32` and check it in the method.
 - **The constructor takes stores and nothing else.** After the `Rt` come
@@ -19535,6 +19535,29 @@ caller that allows every instruction the function does, so with this flag, and
 `--opt speed --cpu simd128` on `scripts/build.sh`, a short C function is inlined
 into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
 browser with wasm SIMD.
+
+#### The same level for a WASI build
+
+**A WASI build takes `--cpu simd128` too**, as the exception to the usage error
+above: with `--profile wasi`, with or without `--link`, and with
+`--target wasm32-wasi` when there is no `--link`. It writes the same attribute on
+every function, and `--link` passes the level to `scripts/build.sh`, so the
+runtime is compiled with it as well. Three uses stay a usage error (exit 2):
+
+- a native target, `nish run` included;
+- `--link` without `--profile wasi`, whatever the `--target`;
+- `x86-64-v3` with `--profile wasi` or a wasm target.
+
+**The module runs only on a host with wasm SIMD.** Any other host refuses to
+compile the whole module, and wasm has no way to ask at run time, so the choice
+is made here. `--emit-capabilities` records it as `"cpu": "simd128"`.
+
+**The level does not make every program faster.** It sped up most of the byte
+scans S15 timed under Node, by up to 8.5x, and made `mat-vec-checked` about 8%
+slower. `regex-property` kept its speed, and was 0.6% slower under Node's
+`--no-liftoff`, which skips the baseline compiler
+([the figures](wp38-simd.md#7-stages-and-the-bar-each-must-clear)). Time your own program with
+and without it.
 
 #### What stays the same
 

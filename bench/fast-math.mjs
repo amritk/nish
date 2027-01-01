@@ -1,0 +1,680 @@
+#!/usr/bin/env node
+// WP38 S18: what LLVM's fast-math flags would buy a Nish program, and how many
+// test programs would stop printing what Node prints (docs/wp38-simd.md §7).
+// Nish emits strict float operations, so nothing here ships: the flags are
+// written into the `.ll` the compiler already emits, just before clang reads it.
+//
+//   npm run build && node bench/fast-math.mjs [options]
+//     --runs N          timed rounds per row after one warm-up (default 10), rounded
+//                       up to a multiple of the builds, so each goes first equally often
+//     --level L         `baseline` or `x86-64-v3`; repeat for more (default: both)
+//     --sets R,F,X      the flag sets to build (default: all three)
+//     --only a,b        only the rows whose name starts with one of these
+//     --pin C           run the single-threaded rows under `taskset -c C`
+//     --suite           every program `node bench/run.mjs` times, not only the float rows
+//     --drift           time nothing: count the programs whose output moves
+//     --compiler <nish> the compiler (default build/nish)
+//
+// The sets:
+//
+//   R   reassoc contract                 reductions vectorise, and a multiply and an
+//                                        add fuse where the CPU level has FMA
+//   F   reassoc contract arcp afn nsz    `fast` without `nnan` and `ninf`, which make
+//                                        an operation on NaN or infinity poison
+//   X   fast                             the ceiling, for information only
+//
+// A set goes on every `fadd`, `fsub`, `fmul`, `fdiv`, `frem` and `fneg` and on every
+// float intrinsic call, and leaves alone what a shipped emitter would:
+//
+//   - every operation of a `std/` module, whose answers are the library's contract,
+//     in its own `.ll` or copied into a program's: `std/math.ts` rounds by adding
+//     and subtracting 6755399441055744, which `reassoc` folds to nothing
+//   - `fadd x, 0.0`, which a `Map` and a `Set` use to store the key `-0` as `+0`:
+//     `nsz` would fold it away. A program's own `x + 0` is spelled the same, so it
+//     is left alone too, and a set's figure is a little low rather than unsound
+//
+// `nish --link` chooses the units, the flags and the runtime, as it does for a
+// user; `CC` is a wrapper that rewrites each `.ll` it is handed. A row times the
+// strict build, a byte-identical copy of it and one build per set, in rotating
+// rounds, each run from spawn to exit. The band is the copy's distance from the
+// strict build at the minimum or at the median, whichever is more.
+//
+// The bar: at least 10% at the minimum on a float row, and no row slower at the
+// minimum by more than its band. A program that checks its own answer and exits
+// non-zero under a set did not do the strict build's work, so it has no time under
+// that set, and the set misses.
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
+import { defaultJobs, pool, run as runChild } from "../tests/pool.js"
+import { extraArgs } from "../tests/self/corpus.js"
+import { compileArgv, compilerFrom } from "./compiler.mjs"
+import { cpuModel, headCommit } from "./headline/gate.mjs"
+import { copyBand, medianOf, timeSpread } from "./par-reading.mjs"
+
+const self = fileURLToPath(import.meta.url)
+const benchDir = path.dirname(self)
+const root = path.join(benchDir, "..")
+const outDir = path.join(root, "build", "bench", "fast-math")
+
+/** The flag sets, as they are written into the IR. */
+export const SETS = {
+  R: "reassoc contract",
+  F: "reassoc contract arcp afn nsz",
+  X: "fast",
+}
+
+/** The clang flags of each CPU level. */
+const LEVELS = { baseline: [], "x86-64-v3": ["-march=x86-64-v3"] }
+
+const fail = (message) => {
+  console.error(`fast-math: ${message}`)
+  process.exit(2)
+}
+
+// ---- The rewrite --------------------------------------------------------------------
+
+const FLOAT = String.raw`(?:<\d+ x (?:double|float)>|double|float)`
+const OPERATION = new RegExp(String.raw`^(\s*%\S+ = (?:fadd|fsub|fmul|fdiv|frem|fneg) )(?=${FLOAT} )`)
+// The intrinsics left out only move lanes or read memory.
+const INTRINSIC = new RegExp(
+  String.raw`^(\s*%\S+ = (?:tail |musttail |notail )?call )(?=${FLOAT} @llvm\.(?!masked\.|vector\.(?!reduce\.)))`
+)
+const PLUS_ZERO = new RegExp(String.raw`^\s*%\S+ = fadd ${FLOAT} \S+, 0\.0+e\+00$`)
+const STD_MODULE = /^source_filename = "std\//m
+// The compiler copies some `std/` code (`std/math.ts`, `std/sort.ts`, a `Map`) into
+// the module that uses it, and names a function by its package, so a `std/` one starts
+// `nish.`. A program's own `class nish` has methods named the same way: they stay
+// strict too, which can only make a set's figure low.
+const FUNCTION = /^define /
+const STD_FUNCTION = /^define [^@]*@"?nish\./
+
+/** `ir` with `flags` on each operation a shipped emitter would put them on. */
+export const withFastMath = (ir, flags) => {
+  if (STD_MODULE.test(ir)) {
+    return ir
+  }
+  let strict = false
+  return ir
+    .split("\n")
+    .map((line) => {
+      if (FUNCTION.test(line)) {
+        strict = STD_FUNCTION.test(line)
+      }
+      return strict || PLUS_ZERO.test(line)
+        ? line
+        : line.replace(OPERATION, `$1${flags} `).replace(INTRINSIC, `$1${flags} `)
+    })
+    .join("\n")
+}
+
+// ---- The compiler wrapper -----------------------------------------------------------
+
+const SET_VARIABLE = "NISH_BENCH_FAST_MATH"
+const REWRITTEN = ".fast-math.ll"
+
+/**
+ * One `CC` per level. `nish` caches the runtime units it builds by the path of
+ * `CC`, so the level is in the name, and the set, which the C units never see,
+ * is in the environment. With a set chosen, a command that names a `.ll` comes
+ * back to this file (`--cc`); every other goes straight to clang.
+ */
+const wrapperFor = (level) => {
+  const file = path.join(outDir, `cc-${level}`)
+  const clang = [process.env.CC || "clang", ...LEVELS[level], "-Wno-unused-command-line-argument"].join(" ")
+  const script = `#!/bin/sh
+if [ -n "$${SET_VARIABLE}" ]; then
+  for arg in "$@"; do
+    case "$arg" in
+      *.ll) exec "${process.execPath}" "${self}" --cc ${clang} -- "$@" ;;
+    esac
+  done
+fi
+exec ${clang} "$@"
+`
+  fs.mkdirSync(outDir, { recursive: true })
+  fs.writeFileSync(file, script, { mode: 0o755 })
+  return file
+}
+
+/** The `--cc` half of the wrapper: clang, over the rewritten copy of each `.ll` the set changes. */
+const compileRewritten = (argv) => {
+  const at = argv.indexOf("--")
+  const [clang, ...flags] = argv.slice(0, at)
+  const args = argv.slice(at + 1).map((arg) => {
+    if (!arg.endsWith(".ll")) {
+      return arg
+    }
+    const ir = fs.readFileSync(arg, "utf8")
+    const fast = withFastMath(ir, SETS[process.env[SET_VARIABLE]])
+    if (fast === ir) {
+      return arg
+    }
+    fs.writeFileSync(arg + REWRITTEN, fast)
+    return arg + REWRITTEN
+  })
+  process.exit(spawnSync(clang, [...flags, ...args], { stdio: "inherit" }).status ?? 1)
+}
+
+// ---- Processes ----------------------------------------------------------------------
+
+const RUN_TIMEOUT_MS = 60_000
+const BUILD_TIMEOUT_MS = 600_000
+
+/** One child from the repository's root. Its stdout is latin1, so that two outputs compare byte for byte. */
+const run = async (cmd, args, options = {}) => {
+  const r = await runChild(cmd, args, {
+    cwd: root,
+    timeout: RUN_TIMEOUT_MS,
+    killSignal: "SIGKILL",
+    ...options,
+  })
+  return { ...r, stdout: r.stdout.toString("latin1"), stderr: r.stderr.toString() }
+}
+
+const pooled = (items, work) => pool(items, defaultJobs(), work)
+
+/** `pooled` with the first item alone, so the runtime units it builds are cached before the rest ask for them. */
+const warmed = async (items, work) => [await work(items[0]), ...(await pooled(items.slice(1), work))]
+
+/** The environment of one build: the level's wrapper, and the set it writes (none for strict). */
+const buildEnv = (cc, set) => ({ ...process.env, CC: cc, [SET_VARIABLE]: set ?? "" })
+
+/** Every `.ll` under `dir` that the compiler wrote. */
+const irFiles = (dir) =>
+  fs
+    .readdirSync(dir, { recursive: true })
+    .filter((f) => f.endsWith(".ll") && !f.endsWith(REWRITTEN))
+    .map((f) => path.join(dir, f))
+
+/** Whether the rewrite changes any of the IR under `dir`. */
+const rewriteChanges = (dir) =>
+  irFiles(dir).some((file) => {
+    const ir = fs.readFileSync(file, "utf8")
+    return withFastMath(ir, SETS.X) !== ir
+  })
+
+const freshDir = (...names) => {
+  const dir = path.join(outDir, ...names)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** `entry` linked with `set` into `dir`, its IR in `dir`/ir: the executable. */
+const linkBuild = async (nish, { name, entry, args, cc, set, dir }) => {
+  const exe = path.join(dir, "app")
+  const argv = [entry, ...args, "-o", `${path.join(dir, "ir")}${path.sep}`, "--link", exe]
+  const r = await run(nish.cmd, compileArgv(nish, argv), {
+    env: buildEnv(cc, set),
+    timeout: BUILD_TIMEOUT_MS,
+  })
+  if (r.status !== 0) {
+    fail(`${name} (${set ?? "strict"}, ${path.basename(cc)}) did not build\n${r.stdout}${r.stderr}`)
+  }
+  return exe
+}
+
+// ---- The programs -------------------------------------------------------------------
+
+/** The flags a program is compiled with. */
+const argsOf = (file) => extraArgs(path.join(benchDir, file))
+
+const own = (name, rows) => ({ name, file: `${name}.ts`, rows })
+const kernels = (name, ids) =>
+  own(
+    name,
+    ids.map((id) => ({ name: `${name}/${id}`, argv: [id] }))
+  )
+const parallel = (name) =>
+  own(name, [
+    { name: `${name}/seq`, argv: ["seq"] },
+    { name: `${name}/par`, argv: ["par"], threads: true },
+  ])
+
+/** The float programs the plan names: what the bar's 10% is read from. */
+const FLOAT_PROGRAMS = [
+  own("nbody", [{ name: "nbody", argv: [] }]),
+  own("spectral", [{ name: "spectral", argv: [] }]),
+  own("vec3", [{ name: "vec3", argv: [] }]),
+  kernels("math", [
+    "atan2",
+    "tan",
+    "hypot",
+    "sign-int",
+    "sign-float",
+    "imul",
+    "round",
+    "min",
+    "max",
+    "f32-to-bits",
+  ]),
+  parallel("par-nbody"),
+  kernels("fast-math", ["sum", "dot"]),
+]
+
+/** What `bench/run.mjs` times besides, and the rewrite changes. AWFY's seven share one binary. */
+const OTHER_TIMED = [
+  parallel("par-compute"),
+  {
+    name: "awfy",
+    file: "awfy/main.ts",
+    rows: [
+      ["Permute", 1000],
+      ["Queens", 1000],
+      ["Towers", 600],
+      ["List", 1500],
+      ["Bounce", 1500],
+      ["Mandelbrot", 500],
+      ["Storage", 1000],
+    ].map(([name, inner]) => ({ name: `awfy/${name}`, argv: [name, "30", String(inner)] })),
+  },
+]
+
+/**
+ * What `bench/run.mjs` times besides, and the rewrite leaves byte for byte as
+ * it was, so there is nothing to time. `--suite` emits each and fails when one
+ * has gained a float operation, which then needs a row above. Nothing ties these
+ * lists to `bench/run.mjs`: a program added there is added here by hand.
+ */
+const UNCHANGED = [
+  ...["fib", "sieve", "strbuild", "result", "treesum"],
+  ...["par-alloc", "par-json-lines", "par-short", "par-regions", "par-histogram", "par-histogram-atomic"],
+  ...["par-heavy", "par-heavy-fold", "par-heavy4", "par-scale", "par-single"],
+  ...["map-proto-ordered", "map-proto-ordered-fp", "map-proto-ordered-fp32", "map-proto-unordered"],
+  ...["map-wordcount", "map-presize", "map-vs-stringmap"],
+  ...["aead", "hash", "curves", "handshake", "x509", "kem", "mldsa"].map((f) => `crypto/${f}/main`),
+]
+
+// ---- Timing -------------------------------------------------------------------------
+
+/** One build of `program`: its executable, in a directory of its own. */
+const buildProgram = async (nish, program, level, cc, set) => {
+  const dir = freshDir(level, program.name, set ?? "strict")
+  const exe = await linkBuild(nish, {
+    name: program.name,
+    entry: `bench/${program.file}`,
+    args: [...argsOf(program.file), "--profile", "speed"],
+    cc,
+    set,
+    dir,
+  })
+  const rewritten = fs
+    .readdirSync(path.join(dir, "ir"), { recursive: true })
+    .some((f) => f.endsWith(REWRITTEN))
+  if (rewritten !== (set !== null)) {
+    fail(`${program.name}: the ${set ?? "strict"} build ${rewritten ? "was" : "was not"} rewritten`)
+  }
+  return exe
+}
+
+/** What a run printed, less the times an AWFY harness prints beside its answer. */
+const answerOf = (stdout) => stdout.replace(/\d+us/g, "us")
+
+/** The largest relative gap between the numbers of two answers, or null when they differ in shape. */
+const relativeGap = (a, b) => {
+  const number = /-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g
+  if (a.replace(number, "#") !== b.replace(number, "#")) {
+    return null
+  }
+  const xs = (a.match(number) ?? []).map(Number)
+  const ys = (b.match(number) ?? []).map(Number)
+  return Math.max(
+    0,
+    ...xs.map((x, i) => (x === ys[i] ? 0 : Math.abs(x - ys[i]) / Math.max(Math.abs(x), Math.abs(ys[i]))))
+  )
+}
+
+/** `row` timed for `rounds` over `builds` ({ id, exe }, strict and its copy first): { times, answers } by id, a null answer for a set that failed. */
+const timeRow = (row, builds, rounds, pin) => {
+  const times = Object.fromEntries(builds.map((b) => [b.id, []]))
+  const answers = {}
+  const prefix = pin === null || row.threads ? [] : ["taskset", "-c", pin]
+  for (let round = 0; round <= rounds; round++) {
+    for (let j = 0; j < builds.length; j++) {
+      const { id, exe } = builds[(round + j) % builds.length]
+      if (answers[id] === null) {
+        continue
+      }
+      const [cmd, ...args] = [...prefix, exe, ...row.argv]
+      const t0 = process.hrtime.bigint()
+      const r = spawnSync(cmd, args, {
+        cwd: root,
+        encoding: "utf8",
+        timeout: RUN_TIMEOUT_MS,
+        killSignal: "SIGKILL",
+      })
+      const ms = Number(process.hrtime.bigint() - t0) / 1e6
+      if (r.status > 0 && id in SETS) {
+        answers[id] = null
+        continue
+      }
+      if (r.status !== 0) {
+        fail(`${row.name} (${id}) exited with ${r.status ?? r.signal}\n${r.stdout}${r.stderr}`)
+      }
+      const answer = answerOf(r.stdout)
+      answers[id] ??= answer
+      if (answers[id] !== answer) {
+        fail(`${row.name} (${id}) printed two answers: ${answers[id]} and ${answer}`)
+      }
+      if (round > 0) {
+        times[id].push(ms)
+      }
+    }
+  }
+  if (answers.copy !== answers.strict) {
+    fail(`${row.name}: the strict build and its copy disagree`)
+  }
+  return { times, answers }
+}
+
+const percent = (x) => `${(x * 100).toFixed(1)}%`
+const signed = (x) => `${x < 0 ? "-" : "+"}${percent(Math.abs(x))}`
+
+/** One row read: the band, and each set's change at the minimum and the median. */
+export const readRow = (row, { times, answers }, sets) => {
+  const low = (id) => Math.min(...times[id])
+  const band = Math.max(Math.abs(low("copy") / low("strict") - 1), copyBand([[times.copy, times.strict]]))
+  const cells = sets.map((set) => ({
+    failed: answers[set] === null,
+    atMin: low(set) / low("strict") - 1,
+    atMedian: medianOf(times[set]) / medianOf(times.strict) - 1,
+    min: low(set),
+    median: medianOf(times[set]),
+    spread: timeSpread(times[set]),
+    gap: answers[set] === answers.strict ? 0 : relativeGap(answers.strict, answers[set] ?? ""),
+  }))
+  return {
+    name: row.name,
+    min: low("strict"),
+    median: medianOf(times.strict),
+    spread: timeSpread(times.strict),
+    band,
+    cells,
+  }
+}
+
+const gapText = (gap) => {
+  if (gap === null) {
+    return "other text"
+  }
+  return gap === 0 ? "same" : gap.toExponential(1)
+}
+
+/** One side's times as a table cell. */
+const timesText = ({ min, median, spread }) => `${min.toFixed(1)}, ${median.toFixed(1)} (${percent(spread)})`
+
+const printTable = (rows, sets) => {
+  const heads = sets.flatMap((s) => [
+    `${s} ms: min, median (spread)`,
+    `${s} at min`,
+    `${s} at median`,
+    `${s} answer`,
+  ])
+  console.log(`| Row | strict ms: min, median (spread) | band | ${heads.join(" | ")} |`)
+  console.log(`| --- | --- | --- | ${heads.map(() => "---").join(" | ")} |`)
+  for (const r of rows) {
+    const cells = r.cells.flatMap((c) =>
+      c.failed
+        ? ["-", "-", "-", "fails its own check"]
+        : [timesText(c), signed(c.atMin), signed(c.atMedian), gapText(c.gap)]
+    )
+    console.log(`| \`${r.name}\` | ${timesText(r)} | ${percent(r.band)} | ${cells.join(" | ")} |`)
+  }
+}
+
+/** The bar, read for each set over `rows`. */
+export const verdictsOf = (rows, sets) => {
+  const floats = new Set(FLOAT_PROGRAMS.flatMap((p) => p.rows.map((r) => r.name)))
+  return sets.map((set, i) => {
+    const list = (kept) =>
+      kept.length === 0 ? "none" : kept.map((r) => `${r.name} ${signed(r.cells[i].atMin)}`).join(", ")
+    const timed = rows.filter((r) => !r.cells[i].failed)
+    const failed = rows.filter((r) => r.cells[i].failed).map((r) => r.name)
+    const faster = timed.filter((r) => floats.has(r.name) && r.cells[i].atMin <= -0.1)
+    const slower = timed.filter((r) => r.cells[i].atMin > r.band)
+    const verdict = faster.length > 0 && slower.length + failed.length === 0 ? "clears" : "misses"
+    return (
+      `${set} ${verdict} the bar. At least 10% faster: ${list(faster)}. Slower past the band: ${list(slower)}.` +
+      (failed.length > 0 ? ` Fails its own check: ${failed.join(", ")}.` : "")
+    )
+  })
+}
+
+/**
+ * The verdicts as a run prints them. The bar asks about every program
+ * `bench/run.mjs` times, at both levels, so a run of fewer says it is partial.
+ */
+export const verdictText = (rows, options) => {
+  const whole =
+    options.suite &&
+    options.only === null &&
+    Object.keys(LEVELS).every((level) => options.levels.includes(level))
+  return [
+    ...verdictsOf(rows, options.sets),
+    ...(whole ? [] : ["These verdicts are partial. The bar needs --suite, without --only or --level."]),
+  ].join("\n")
+}
+
+/** Emit each `UNCHANGED` program and fail on one the rewrite would change. */
+const holdUnchanged = async (nish) => {
+  const changed = await pooled(UNCHANGED, async (name) => {
+    const dir = freshDir("unchanged", name)
+    const args = [`bench/${name}.ts`, ...argsOf(`${name}.ts`), "-o", `${dir}${path.sep}`]
+    const r = await run(nish.cmd, compileArgv(nish, args), { timeout: BUILD_TIMEOUT_MS })
+    if (r.status !== 0 || irFiles(dir).length === 0) {
+      fail(`${name} did not compile\n${r.stderr}`)
+    }
+    return rewriteChanges(dir)
+  })
+  const moved = UNCHANGED.filter((_, i) => changed[i])
+  if (moved.length > 0) {
+    fail(`the rewrite changes ${moved.join(", ")}, which --suite has no row for`)
+  }
+  console.log(`Byte-identical IR under every set, so not timed: ${UNCHANGED.join(", ")}.\n`)
+}
+
+const timeAll = async (nish, options) => {
+  const wanted = (name) => options.only === null || options.only.some((o) => name.startsWith(o))
+  const programs = (options.suite ? [...FLOAT_PROGRAMS, ...OTHER_TIMED] : FLOAT_PROGRAMS)
+    .map((p) => ({ ...p, rows: p.rows.filter((r) => wanted(r.name)) }))
+    .filter((p) => p.rows.length > 0)
+  if (programs.length === 0) {
+    fail("--only names no row")
+  }
+  if (options.suite) {
+    await holdUnchanged(nish)
+  }
+  // Whole turns of the rotation, over the strict build, its copy and each set.
+  const columns = options.sets.length + 2
+  const rounds = Math.ceil(options.runs / columns) * columns
+  for (const level of options.levels) {
+    const cc = wrapperFor(level)
+    const jobs = programs.flatMap((program) => [null, ...options.sets].map((set) => ({ program, set })))
+    const built = await warmed(jobs, async ({ program, set }) => ({
+      program,
+      id: set ?? "strict",
+      exe: await buildProgram(nish, program, level, cc, set),
+    }))
+    console.log(`### ${level}: ${rounds} rounds\n`)
+    const rows = []
+    for (const program of programs) {
+      const [strict, ...fast] = built.filter((b) => b.program === program)
+      const copy = { id: "copy", exe: `${strict.exe}-copy` }
+      fs.copyFileSync(strict.exe, copy.exe)
+      for (const row of program.rows) {
+        rows.push(readRow(row, timeRow(row, [strict, copy, ...fast], rounds, options.pin), options.sets))
+      }
+    }
+    printTable(rows, options.sets)
+    console.log("")
+    console.log(`${verdictText(rows, options)}\n`)
+  }
+}
+
+// ---- Drift --------------------------------------------------------------------------
+
+/**
+ * A directory that stands in for the repository's root, as the differential
+ * harness makes one: the programs write by relative path and run in parallel,
+ * so each run gets a `build/` of its own and links to the rest.
+ */
+const standInRoot = (dir) => {
+  fs.mkdirSync(path.join(dir, "build", "test", "differential"), { recursive: true })
+  for (const entry of fs.readdirSync(root)) {
+    if (entry !== "build") {
+      fs.symlinkSync(path.join(root, entry), path.join(dir, entry))
+    }
+  }
+  return dir
+}
+
+const sameRun = (a, b) => a.status === b.status && a.signal === b.signal && a.stdout === b.stdout
+
+/**
+ * How many of the differential harness's programs (`tests/cases` and
+ * `tests/differential/corpus`) print something else under each set. The harness
+ * says which of them agree with Node when built strictly; one of those that
+ * then prints something else has moved away from Node.
+ */
+const countDrift = async (nish, options) => {
+  const lib = await import("../tests/differential/lib.js")
+  const context = { compiler: nish, rewriter: lib.rewriterFor() }
+  if (context.rewriter.error !== undefined) {
+    fail(context.rewriter.error)
+  }
+  const all = lib.discoverPrograms({ cases: true, corpus: true })
+  const open = all.filter((p) => !p.args.includes("--deterministic"))
+  const dirOf = (prog, ...rest) => ["drift", prog.name.replaceAll("/", "_"), ...rest]
+  const emitted = await pooled(open, async (prog) => {
+    const dir = freshDir(...dirOf(prog))
+    const r = await run(nish.cmd, compileArgv(nish, [prog.entry, "-o", `${dir}${path.sep}`, ...prog.args]))
+    const compiled = r.status === 0 && irFiles(dir).length > 0
+    return { prog, compiled, changed: compiled && rewriteChanges(dir) }
+  })
+  const failed = emitted.filter((e) => !e.compiled)
+  const changed = emitted.filter((e) => e.changed).map((e) => e.prog)
+  console.log(
+    `${all.length} programs, ${all.length - open.length} of them built with --deterministic and set aside.`
+  )
+  console.log(`The rewrite changes the IR of ${changed.length}.`)
+  if (failed.length > 0) {
+    console.log(`Did not compile here, so not counted: ${failed.map((e) => e.prog.name).join(", ")}.`)
+  }
+  const judged = await pooled(changed, async (prog) => ({
+    prog,
+    verdict: (await lib.runProgram(prog, context)).verdict,
+  }))
+  const count = (records, verdict) => records.filter((r) => r.verdict === verdict).length
+  console.log(
+    `Built strictly, ${count(judged, "match")} agree with Node, ${count(judged, "mismatch")} do not, ` +
+      `and ${count(judged, "unfrozen")} have no Node recording.`
+  )
+  const broken = judged.filter((j) => !["match", "mismatch", "unfrozen"].includes(j.verdict))
+  if (broken.length > 0) {
+    fail(`no verdict for ${broken.map((j) => `${j.prog.name} (${j.verdict})`).join(", ")}`)
+  }
+
+  for (const level of options.levels) {
+    const cc = wrapperFor(level)
+    /** `prog` built with `set` and run `times` times. */
+    const outcomes = async (prog, set, times) => {
+      const dir = freshDir(...dirOf(prog, level, set ?? "strict"))
+      const exe = await linkBuild(nish, { ...prog, cc, set, dir })
+      const runs = []
+      for (let i = 0; i < times; i++) {
+        runs.push(await run(exe, prog.argv, { cwd: standInRoot(path.join(dir, `cwd${i}`)), env: prog.env }))
+      }
+      return runs
+    }
+    const strict = await warmed(judged, async (j) => {
+      const [before, again] = await outcomes(j.prog, null, 2)
+      return { ...j, before, again }
+    })
+    // A program that prints a clock or an address answers differently every time.
+    const steady = strict.filter((s) => sameRun(s.before, s.again))
+    const unsteady = strict.filter((s) => !sameRun(s.before, s.again))
+    console.log(`\n### ${level}\n`)
+    if (unsteady.length > 0) {
+      console.log(`Two strict runs differ, so not counted: ${unsteady.map((s) => s.prog.name).join(", ")}.\n`)
+    }
+    for (const set of options.sets) {
+      const reruns = await pooled(steady, async (s) => ({ ...s, now: (await outcomes(s.prog, set, 1))[0] }))
+      const moved = reruns.filter((m) => !sameRun(m.now, m.before))
+      console.log(
+        `${set}: ${moved.length} of ${steady.length} print something else. ${count(moved, "match")} moved away from Node, ` +
+          `${count(moved, "mismatch")} already differed from Node, ${count(moved, "unfrozen")} have no Node recording.`
+      )
+      for (const { prog, verdict, now, before } of moved) {
+        const was = before.stdout.split("\n")
+        const is = now.stdout.split("\n")
+        const at = was.findIndex((line, i) => line !== is[i])
+        const how =
+          at < 0
+            ? `exit ${now.status ?? now.signal}, was ${before.status ?? before.signal}`
+            : `line ${at + 1}: ${is[at]}, was ${was[at]}`
+        console.log(`  - ${prog.name} (${verdict}): ${how}`)
+      }
+    }
+  }
+}
+
+// ---- The command line ---------------------------------------------------------------
+
+const optionsOf = (argv) => {
+  const options = {
+    runs: 10,
+    levels: [],
+    sets: Object.keys(SETS),
+    only: null,
+    pin: null,
+    suite: false,
+    drift: false,
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i]
+    if (flag === "--suite" || flag === "--drift") {
+      options[flag.slice(2)] = true
+      continue
+    }
+    const value = argv[++i]
+    if (value === undefined) {
+      fail(`${flag} is no option, or needs a value`)
+    }
+    if (flag === "--runs" && /^[1-9]\d*$/.test(value)) {
+      options.runs = Number(value)
+    } else if (flag === "--level" && Object.hasOwn(LEVELS, value)) {
+      options.levels.push(value)
+    } else if (flag === "--sets" && value.split(",").every((s) => Object.hasOwn(SETS, s))) {
+      options.sets = value.split(",")
+    } else if (flag === "--only") {
+      options.only = value.split(",")
+    } else if (flag === "--pin" && /^\d+$/.test(value)) {
+      options.pin = value
+    } else {
+      fail(`cannot read ${flag} ${value}`)
+    }
+  }
+  if (options.levels.length === 0) {
+    options.levels = Object.keys(LEVELS)
+  }
+  return options
+}
+
+const main = async () => {
+  if (process.argv[2] === "--cc") {
+    compileRewritten(process.argv.slice(3))
+  }
+  const { rest, ...nish } = compilerFrom(process.argv.slice(2))
+  const options = optionsOf(rest)
+  const pinned = options.pin === null ? "" : `, single-threaded rows on CPU ${options.pin} (taskset)`
+  console.log(`${cpuModel()}, commit ${headCommit(root)}${pinned}\n`)
+  await (options.drift ? countDrift(nish, options) : timeAll(nish, options))
+}
+
+// tests/run.js imports the rewrite and must not start a measurement.
+if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === self) {
+  await main()
+}

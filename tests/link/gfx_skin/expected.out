@@ -1,0 +1,62 @@
+PASS the first skeleton is 0
+PASS a pose is taken
+PASS the shoulder stays
+PASS the elbow swings
+PASS the wrist swings
+PASS a finger past the wrist swings
+PASS a pose from the middle of an array is taken
+PASS the elbow swings as before
+PASS the wrist hangs
+PASS the first character keeps its pose
+PASS the frame reaches joint 8
+PASS a frame that was not sent keeps its reach
+PASS a lower pose leaves the reach
+PASS a joint is found
+PASS the wrist's own matrix
+PASS the resting pose is the identity
+PASS the last joints of the block are posed
+PASS the wrist swings there too
+PASS the frame is still ready
+PASS the second skeleton is 1
+PASS an uneven resting pose is the identity
+PASS a joint under an uneven parent
+PASS the child stays in place
+PASS a point on it turns and keeps the parent's size
+PASS halfway
+PASS halfway, the second joint
+PASS below 0 is the first pose
+PASS above 1 is the second pose
+PASS into the first pose
+PASS a part of a joint is left alone
+PASS the first pose's length is kept to
+PASS the second pose's length is kept to
+PASS no joints
+PASS a root that is its own parent
+PASS a parent after its child
+PASS a parent below -1
+PASS a resting pose too short
+PASS a joint of size 0
+PASS a joint whose inverse an f32 cannot hold
+PASS pose: a skeleton below 0
+PASS pose: a skeleton no one declared
+PASS pose: a skeleton past the table
+PASS pose: too few floats
+PASS pose: too few floats from where it starts
+PASS pose: a start below 0
+PASS pose: a first joint below 0
+PASS pose: joints past the block
+PASS pose: a first joint past the block
+PASS joint: a skeleton below 0
+PASS joint: a skeleton no one declared
+PASS joint: below 0
+PASS joint: one it does not have
+PASS joint: an out too short
+PASS joint: a first joint below 0
+PASS joint: a character past the block
+PASS 64 skeletons are taken
+PASS a skeleton too many
+PASS 1,023 joints are taken
+PASS a joint too many
+PASS the last joint is taken
+PASS a joint past the last
+all passed
