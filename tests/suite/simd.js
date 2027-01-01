@@ -4256,10 +4256,14 @@ export const cpuLevelSections = () => {
     // WP38 S19: `simd128` is wasm32's level. A native build, `nish run` and a
     // `--link` without the WASI profile, which makes a native executable, refuse it.
     const simd128 = ["--cpu", "simd128"]
-    const level = "--cpu simd128 is a wasm32 level"
+    const wasmOnly = "--cpu simd128 is a wasm32 level"
     for (const [what, args, says] of [
-      ["a native --link", ["examples/hello.ts", "--link", path.join(cpuDir, "refused"), ...simd128], level],
-      ["nish run", ["run", ...simd128, "examples/hello.ts"], level],
+      [
+        "a native --link",
+        ["examples/hello.ts", "--link", path.join(cpuDir, "refused"), ...simd128],
+        wasmOnly,
+      ],
+      ["nish run", ["run", ...simd128, "examples/hello.ts"], wasmOnly],
       [
         "nish run --profile wasi",
         ["run", ...simd128, "--profile", "wasi", "examples/hello.ts"],
