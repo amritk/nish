@@ -16,14 +16,14 @@ Anchors are at the change that adds the kernel.
 | `runtime/runtime-chacha20.c` | the kernel `nish_chacha20_xor`, its loops, its tail, its wipe and the CPU questions; not `nish_dit_enter` and `nish_dit_leave`, which are [ct-verification.md](ct-verification.md#the-bit-around-stdcrypto)'s |
 
 - **`runtime/runtime-chacha20.c`**:
-  - the kernel `nish_chacha20_xor` (`:291`) and its guard (`:293` to `:302`);
-  - the four-block minimum (`NISH_CHACHA20_MIN`, `:85`) and the volatile wipe (`:88`);
-  - the one-block tail (`:110`);
-  - the AVX2 eight-block and 128-bit four-block loop (`NISH_CHACHA20_LOOP`, `:178`, run at `:213`);
-  - the NEON four-block loop (`:235`);
-  - the CPU question (`:311` CPUID and XGETBV), and the AArch64 verdict `NISH_CHACHA20_ARM_ON` (`:326`);
-  - the resolver `nish_chacha20_hw` (`:338`, which reads `NISH_CHACHA20` at `:343`);
-  - the stubs for wasm32 and other targets (`:356`, `:360`).
+  - the kernel `nish_chacha20_xor` (`:434`) and its guard (`:436` to `:446`);
+  - the four-block minimum (`NISH_CHACHA20_MIN`, `:97`), the volatile wipe (`:116`), the stack burn (`:126`) and the register clear (`:170`);
+  - the one-block tail (`:241`);
+  - the AVX2 eight-block and 128-bit four-block loop (`NISH_CHACHA20_LOOP`, `:321`, run at `:357`);
+  - the NEON four-block loop (`:386`);
+  - the CPU question (`:458`, CPUID and XGETBV), and the AArch64 verdict `NISH_CHACHA20_ARM_ON` (`:473`);
+  - the resolver `nish_chacha20_hw` (`:485`, which reads `NISH_CHACHA20` at `:490`);
+  - the stubs for wasm32 and other targets (`:503`, `:507`).
   - Its contract in `runtime/nish.h`.
   - Not covered here: `nish_dit_enter` and `nish_dit_leave`, last in the unit, which set PSTATE.DIT around `std/crypto`. They are [ct-verification.md](ct-verification.md#the-bit-around-stdcrypto)'s.
 - **The lowering**:
@@ -71,22 +71,24 @@ The attacker cannot read the process's memory while it runs. A memory disclosure
 
    It ran natively on x86-64, and on AArch64 through qemu-user where binfmt is registered.
 3. **Read the assembly with `tests/ct-asm-runtime.js`.** Read the `clang -O2` assembly of the unit for x86-64 at the baseline and at `x86-64-v3`, and for aarch64. The contents of the kernel's arguments are taken as secret, and the headers, offsets and length as public. Every branch, call, load and store address and variable-latency instruction was checked.
-4. **Compiled the unit twice and counted the wipes' stores.** Compiled the unit at `clang -O2` for both targets, once as written and once with the wipe's `volatile` removed. Counted the zero stores each leaves in `nish_chacha20_xor`. The one as written must keep a volatile 8-byte store for every word of every buffer it wipes. The twin shows what the optimiser deletes without `volatile`.
+4. **Compiled the unit twice and counted the wipes' stores.** Compiled the unit at `clang -O2` for both targets, once as written and once with the wipe's `volatile` removed. Counted the zero stores each leaves in `nish_chacha20_blocks`. The one as written must keep a volatile zero vector for each of its wipes. The twin shows what the optimiser deletes without `volatile`.
 5. **Ran `chacha20_hw_agree` with the kernel wrapped by a counter.** Linked it with `-Wl,--wrap`, then ran it with `NISH_CHACHA20` unset and set to `soft`. Compared the two stdouts with each other and with `expected.out`, and the call counts with what `/proc/cpuinfo` says the CPU has.
 6. **Checked the wasm32 builds.** Linked a ChaCha20 module for wasm32 under `--profile wasi` and read its IR and link for `nish_chacha20_` references. Linked it under the freestanding `--profile wasm` and compared its keystream with Node's `chacha20` cipher.
-7. **Measured the unit's size.** Measured the unit's `.text*` at `-Oz` against its 3840-byte budget.
+7. **Measured the unit's size.** Measured the unit's `.text*` at `-Oz` against its 4096-byte budget.
+8. **Read the dead stack after the kernel returned.** Ran the kernel through `tests/simd/chacha20-dead-stack.c` at `-Oz`, `-O2` and `-O3`, linked with `-flto`, for baseline x86-64, `x86-64-v3`, `x86-64-v4`, `haswell` and `znver3`, with two different keys, and counted the bytes of the dead stack that differ. Ran it again without the burn, where bytes must differ on baseline x86-64, and with the stack painted before the burn, where no painted byte of the area may remain and some must remain past it.
+9. **Read the frame and the returns in the assembly.** Compared the kernel's frame (its pushes, its stack adjustment and its return address) with the burned area, and read each `ret` for a cleared register file, for the same x86-64 levels and for aarch64.
 
 ## Findings
 
 | Id | Severity | Where (before the fix) | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| CHACHAHW-1 | Low | `runtime/runtime-chacha20.c:293` to `:294` (before the fix, a window was checked only against its array's length) | The Nish function sums `srcAt + i` and `dstAt + i` as i32, so on an array longer than 2^31 bytes a window ending past `INT32_MAX - 64` panics on the overflow. The kernel computed the same window in 64 bits and ran it. The two paths disagreed, which the seam's contract forbids, and the edge cases segfaulted (exit 139) in the test harness. No caller in `std/` reaches it: the AEAD passes offset 0 and a length below 2^31. | **Fixed**: the guard refuses a window ending past `INT32_MAX - 64` (`:298`), so the Nish function runs and panics as it would have. *Since changed (CHACHAHW-3): the Nish function no longer panics on such a window; its loop stops at the first byte whose source or destination cursor reaches `toI32` of its array's length (2^31 − 1 for a longer array), so on a window the guard refuses the Nish function writes the bytes before that point and returns. No test drives the Nish function on an array past 2^31 bytes; this is read from the code.* Pinned by `tests/simd/chacha20.c`'s refusal rows "a source window past INT32_MAX - 64 in an array past 2^31 bytes, where the Nish sums overflow" and "a destination window past INT32_MAX - 64 in an array past 2^31 bytes". Both faulted before the fix. |
-| CHACHAHW-2 | Low | `runtime/runtime-chacha20.c` (`nish_chacha20_xor`, the inlined loops) | **What the kernel cannot wipe.** On the kernel path, the state words, every round's working words and the keystream pass through YMM, XMM or NEON registers, and `clang -O2` spills some of them to the stack on both targets. When the kernel returns, they stay there until later code overwrites them, and a later memory disclosure could read them. No store from C or the language reaches a register or a spill slot that the compiler chose. The buffers the kernel names itself are wiped (below). | Open, recorded: neither the language nor C has a way to reach it, as for AEAD-4 ([crypto-aead.md](crypto-aead.md)) and SHA256HW-2 ([crypto-sha256-hw.md](crypto-sha256-hw.md)). |
+| CHACHAHW-1 | Low | `runtime/runtime-chacha20.c:436` to `:437` (before the fix, a window was checked only against its array's length) | The Nish function sums `srcAt + i` and `dstAt + i` as i32, so on an array longer than 2^31 bytes a window ending past `INT32_MAX - 64` panics on the overflow. The kernel computed the same window in 64 bits and ran it. The two paths disagreed, which the seam's contract forbids, and the edge cases segfaulted (exit 139) in the test harness. No caller in `std/` reaches it: the AEAD passes offset 0 and a length below 2^31. | **Fixed**: the guard refuses a window ending past `INT32_MAX - 64` (`:441`), so the Nish function runs and panics as it would have. *Since changed (CHACHAHW-3): the Nish function no longer panics on such a window; its loop stops at the first byte whose source or destination cursor reaches `toI32` of its array's length (2^31 − 1 for a longer array), so on a window the guard refuses the Nish function writes the bytes before that point and returns. No test drives the Nish function on an array past 2^31 bytes; this is read from the code.* Pinned by `tests/simd/chacha20.c`'s refusal rows "a source window past INT32_MAX - 64 in an array past 2^31 bytes, where the Nish sums overflow" and "a destination window past INT32_MAX - 64 in an array past 2^31 bytes". Both faulted before the fix. |
+| CHACHAHW-2 | Low | `runtime/runtime-chacha20.c` (`nish_chacha20_xor`, the inlined loops) | **What the kernel leaves behind.** *Stack:* the state words, every round's working words and the keystream pass through vector registers, and the compiler spills some of them. For a message of 256 bytes or more the kernel used to return with them in its dead frame: all eight key words at `-O2` and `-O3`, and keystream words and other working words at `-Oz`. A later memory disclosure on that thread could read them until other code overwrote them. An earlier version of this row said that no store reaches a spill slot, which was wrong: a function called from the same frame after the kernel has returned covers the same bytes. `nish_chacha20_burn` now zeroes the 4,096 bytes below the kernel's return address. It is naked assembly, so the area starts at that address whatever frame the compiler picks. *Registers:* `nish_chacha20_forget` zeroes every vector register and the caller-saved general registers before `nish_chacha20_xor` returns. | **Fixed** for the compilers the suite runs. `tests/simd/chacha20-dead-stack.c` and the four "chacha20's" checks under "Properties verified" fail on the kernel as it was. The cost and the limits are under "What a wipe cannot reach". |
 | CHACHAHW-3 | None (a change after this audit, recorded) | `std/crypto/chacha20poly1305.ts` (`chacha20XorInto`, the function the kernel replaces) | **`chacha20XorInto` walks three cursors under guards** (WP83 S5). Its keystream loop counts bytes done and the source and destination positions in three cursors, each moved under a test that bounds it, where it summed `srcAt + i` and `dstAt + i`; the range prover discharges every index and sum in it, in the open-world and the `--link` builds `node tests/run.js std-panics` counts (AEAD-5 in [crypto-aead.md](crypto-aead.md)), and a window that runs short ends the loop there. The signature, which `isChacha20Seam` in `src/features/simd/kernels.ts` matches and the kernel shares, is unchanged, and so is the kernel. On a window the caller checked, both paths write the same bytes. | **Recorded.** `chacha20_hw_agree`, which holds the kernel's output to the Nish function's, and `crypto_chacha20poly1305` and `crypto_chacha20poly1305_f64` pass unchanged; `tests/simd/chacha20.c` is unchanged and passes. The cursors' sites are counted by "std-panics: no std/ module has more panic sites of a kind than tests/std-panics.json allows (…)", which fails when a guard is removed, and under `--link` by "std-panics: under --link, no std/ module gains its first panic site" ([crypto-aead.md](crypto-aead.md), AEAD-5). |
 
 The kernel's round counter is a `decl; jne` after a secret add. The constant-time checker gave CF and the other flags one taint, so it read that `jne` as a branch on a secret. The checker now follows CF on its own, because `inc` and `dec` leave it (described in [ct-verification.md](ct-verification.md#the-runtimes-aes-kernels)). That change made the checker more precise without opening a gap: two `AUDIT_CORNERS` rows pin both sides, a `sete` that must pass and a `setb` that must be refused.
 
-No Critical, High or Medium finding. CHACHAHW-2 is open: it is recorded rather than fixed.
+No Critical, High or Medium finding. CHACHAHW-2, which was recorded as open, is fixed.
 
 ## Constant time
 
@@ -109,7 +111,7 @@ All of these are on public values. Which body runs depends on the CPU, the pin a
 
 **What it does not model.** The vector instructions' own timing is taken as data-independent: AVX2's `vpaddd`, `vpxor`, `vpslld`, `vpsrld`, `vpor` and `vpshufb`, and NEON's `add`, `eor`, `shl`, `sri` and `rev32`. The kernel does not set PSTATE.DIT itself. On Linux aarch64 where the kernel reports FEAT_DIT, the functions of `std/crypto/chacha20poly1305.ts` that reach it do, which makes that the architecture's guarantee for the NEON path; elsewhere it is the cores' behaviour ([ct-verification.md](ct-verification.md#the-bit-around-stdcrypto)). Also outside this check:
 - a build other than `clang -O2` at the levels read (CT-16);
-- what the register allocator spills, which CHACHAHW-2 records.
+- what the register allocator spills, which CHACHAHW-2 covers.
 
 ## What a wipe cannot reach
 
@@ -118,11 +120,25 @@ All of these are on public values. Which body runs depends on the CPU, the pin a
 - the input block copy `in`;
 - the keystream `ks`.
 
-On NEON there are also the row vectors. Before it returns, each loop and the tail zeroes every one of these with volatile 8-byte stores, the mechanism `nish:secret`'s `wipe` and `runtime-aes.c` use. A check in `tests/run.js` holds this under `clang -O2`.
+On NEON there are also the row vectors. Before it returns, each loop and the tail zeroes every one of these with volatile stores as wide as a vector register, the mechanism `nish:secret`'s `wipe` and `runtime-aes.c` use. A check in `tests/run.js` holds this under `clang -O2`.
 
 **What the caller wipes.** The kernel writes the counter word into the caller's `state` and the output into `dst`. The state is the caller's to wipe, as on the Nish path ([crypto-aead.md](crypto-aead.md)). The Nish function's own keystream array, which it wipes, is never allocated on the kernel path.
 
-**What stays.** The registers and spill slots are CHACHAHW-2. The resolver holds no secret.
+**Spill slots and registers.** After the loops return, the kernel zeroes the 4,096 bytes of stack they ran in and clears the registers (CHACHAHW-2). The resolver holds no secret.
+
+**What that rests on.** The 4,096 bytes are a measured bound, not a guarantee from the C language, which promises nothing about the size of a frame. With clang 18.1.3 the largest frame is four saved registers and 2,624 bytes, at `-O3`. The suite reads the frame with the clang it runs with and fails when it is larger than the area. A build made with another clang is not covered by that reading, which is a stated limit. On aarch64 the frame and the returns are read from the assembly on every host, and the dead stack is read only where the suite runs on an arm64 machine.
+
+**What it costs.** Zeroing and clearing take about 20 to 30 ns a call, which shows only on short messages. In nanoseconds a call, medians of 25 interleaved rounds with clang 18.1.3 on linux-x64, with the middle half of the paired ratios in brackets:
+
+| build | length | before | after | ratio |
+| --- | --- | --- | --- | --- |
+| `-O3` | 256 | 248.4 | 266.8 | 1.07 (1.06 to 1.08) |
+| `-O3` | 1,200 | 897.5 | 886.3 | 0.99 |
+| `-O3` | 16,384 | 8,202.5 | 8,156.0 | 0.99 |
+| `-O2` | 256 | 265.3 | 283.1 | 1.07 (1.06 to 1.07) |
+| `-Oz` | 256 | 350.5 | 335.3 | 0.96 (0.95 to 0.96) |
+
+The same build against itself stayed within 0.996 to 1.003. The worst run seen was 1.12 (1.07 to 1.16) at `-O3` and 256 bytes, over 31 rounds of an earlier form of the burn, so 1.12 is the figure to plan with. Below 256 bytes the kernel does not run.
 
 ## Properties verified
 
@@ -134,11 +150,15 @@ On NEON there are also the row vectors. Before it returns, each loop and the tai
 | Each refused shape, CHACHAHW-1's included, leaves every array untouched and answers 0 | `tests/simd/chacha20.c`'s `refuses(...)` rows, in the same `simd:` check |
 | The kernel branches only on public values and loads and stores only at public addresses, on both targets and both x86-64 levels | `ct_asm: runtime-chacha20.c nish_chacha20_xor on ${target}: no branch on a secret, call, secret-indexed access or secret-dependent latency` |
 | The unit exports nothing the reading leaves out | `ct_asm: runtime-chacha20.c exports on ${target}: exports exactly the kernels read here and nish_chacha20_hw` |
-| The stack buffers' wipes survive the optimiser | `runtime-chacha20.c on ${target.name}: the wipes survive clang -O2 (a volatile zero of 8 bytes for each of nish_chacha20_xor's ${want} wipes), where a twin without volatile keeps fewer zero stores` |
+| The stack buffers' wipes survive the optimiser | `runtime-chacha20.c on ${target.name}: the wipes survive clang -O2 (a volatile zero vector for each of nish_chacha20_blocks's ${want} wipes), where a twin without volatile keeps fewer zero stores` |
 | The kernel and the Nish function print the same bytes, end to end, and those are the expected ones | `chacha20 kernel: ${program} prints the same bytes with NISH_CHACHA20 unset and with NISH_CHACHA20=soft, and they are its expected.out` |
 | `NISH_CHACHA20=soft` pins the Nish path | `chacha20 kernel: ${program} under NISH_CHACHA20=soft calls no kernel` |
 | Unset, the kernel runs where the CPU has the vectors | `chacha20 kernel: ${program} with NISH_CHACHA20 unset calls the kernel, whose vectors this CPU has` |
 | A program that never uses ChaCha20 links none of the unit; one that does keeps it | `simd: --profile ${profile} links hello with runtime-chacha20.c to the same bytes as without it, and a program that calls the kernel runs it` |
 | A wasm32 build references no kernel and runs the Nish path | `chacha20 kernel: --profile wasi compiles ${program} to IR and a .wasm that reference no nish_chacha20_ symbol, and it prints its expected.out`; `simd: --profile wasi links runtime-chacha20.c, and nish_chacha20_hw answers 0 there`; `chacha20 kernel: the freestanding --profile wasm link of a ChaCha20 module compiled for the host adds runtime-chacha20.c once, and its keystream is Node's` |
-| The unit stays small | `${label}: .text* at -Oz fits the ${budget} byte budget` with label `runtime-chacha20.c` (3840-byte budget) |
+| The unit stays small | `${label}: .text* at -Oz fits the ${budget} byte budget` with label `runtime-chacha20.c` (4096-byte budget) |
+| Nothing of the key or the keystream is in the dead stack after the kernel returns, at each level of step 8 | `simd: chacha20's kernel leaves nothing of the key or keystream in the dead stack ${at}`, where the kernel without its burn leaves some on baseline x86-64 |
+| The burn reaches every byte of its area, from the return address down | `simd: chacha20's burn reaches every one of the ${chachaBurn} bytes below the kernel's return address ${at}`, with `simd: the stain check sees bytes the burn does not reach` as its control |
+| The area is larger than the kernel's frame | `simd: chacha20's burn is larger than the kernel's frame at ${where}, where a twin with 512 bytes is refused` |
+| The kernel returns with its registers cleared | `simd: chacha20's kernel returns with its registers cleared at ${where}, where a twin without the clear is refused` |
 | `dec` and `inc` leave CF's taint, and a condition that reads CF still sees it | `AUDIT_CORNERS` in `tests/ct-asm.js` (the two carry-flag rows) |
