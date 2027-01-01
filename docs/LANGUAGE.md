@@ -1389,13 +1389,13 @@ compatibility dialect's [`labels`](#labels) feature (`--compat` or
 
 **Across a sidecar.** A union has no C spelling yet, so a function that a
 file the command line names exports through `--emit-header` or `--emit-napi`
-is refused when a parameter or its return holds a union (every function of
-the package, under `--no-strict-exports`), and so is a union-holding field of any class or interface
-the compilation declares, exported or not, under a flag that lays the classes
-out as C structs (`--emit-header`, `--emit-napi`, `--emit-napi-async`): a
-header lays out every class and interface of the program, a private one too
-(`reject_union_private_field`). A build with `--emit-dts` alone describes no
-class, so there a union field of a class only the module reads — root
+is refused when a parameter or its return holds a union (every function of the
+package, under `--no-strict-exports`), and so is a union-holding field of any
+class or interface the compilation declares, exported or not, under a flag
+that lays the classes out as C structs (`--emit-header`, `--emit-napi`,
+`--emit-napi-async`): a header lays out every class and interface of the
+program, a private one too (`reject_union_private_field`). A build with
+`--emit-dts` alone describes no class, so there a union field of a class only the module reads — root
 storage's graph among them — is accepted; a union in the parameter or result
 of such a function is still refused under every sidecar flag. The message is
 `` `tagOf`'s parameter `s` is `Circle | Square`, which holds a union no sidecar can describe: a union has no C spelling in this version ``
@@ -3020,8 +3020,7 @@ and their `.ll` goldens are byte-identical files.
   is written first).
 - **A numeric enum crosses to C, and no enum crosses to JavaScript.**
   `--emit-header` writes each numeric enum that an export of a file the
-  command line names reaches, through its
-  parameters, its result or a field of a class it names, as
+  command line names reaches, through its parameters, its result or a field of a class it names, as
   `typedef int32_t Kind;` beside a C `enum` of its members, `Kind_If`
   (`tests/interop/header-enums`). The typedef is the fixed-width integer
   because that is what the function takes; C chooses the width of an `enum`
@@ -8938,13 +8937,14 @@ before code that may panic when those bytes matter.
   opens, lends, closes and owns it as its own module does: the close is the
   exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
 - **It crosses an export to C with its close.** `--emit-header` writes a
-  handle class that an export of a file the command line names mentions as an opaque `typedef struct File File;` beside
+  handle class that an export of a file the command line names mentions as an
+  opaque `typedef struct File File;` beside
   `void File_free(struct File *handle);`, which runs what leaving a `using`
   block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
   (`tests/interop/header-handles`). A handle a function returns is the host's
   to free once; one the host passes stays the host's, unless the function keeps
-  it in a handle it makes or fills, whose free then closes both. Only a class such an export
-  names has a `File_free`. One whose `File_free` is already another function
+  it in a handle it makes or fills, whose free then closes both. Only a class
+  such an export names has a `File_free`. One whose `File_free` is already another function
   is refused (`tests/link/reject_header_handle_free_name`), and so is one
   that shares its C name with a function the header declares
   (`tests/link/reject_header_handle_typedef_name`).
@@ -22472,8 +22472,8 @@ signatures: a call through a function value is held to the implementation alone.
 
 A function with signatures that a file the command line names exports (any of
 the package, under `--no-strict-exports`) is refused by `--emit-header`,
-`--emit-napi` and `--emit-dts`, NL2802, since the file would spell only the implementation
-(`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic
+`--emit-napi` and `--emit-dts`, NL2802, since the file would spell
+only the implementation (`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic
 function or class keeps the strict refusal.
 
 ##### `date`
