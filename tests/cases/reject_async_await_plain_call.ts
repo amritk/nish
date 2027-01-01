@@ -3,8 +3,8 @@ const plain = (x: i32): i32 => {
   return x
 };
 
-async function run(): Promise<void> {
+const run = async (): Promise<void> => {
   const a = await plain(1)
-}
+};
 
 export const main = (): i32 => 0

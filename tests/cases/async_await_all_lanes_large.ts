@@ -3,7 +3,7 @@
 // answer does not free the chunks its sibling still reads.
 import { awaitAll, sleep } from "nish:async"
 
-async function lane(n: i32, seed: i32, ms: i32): Promise<i32> {
+const lane = async (n: i32, seed: i32, ms: i32): Promise<i32> => {
   const xs = new Array<i32>(n)
   let i = 0
   while (i < xs.length) {
@@ -25,9 +25,9 @@ async function lane(n: i32, seed: i32, ms: i32): Promise<i32> {
     i = i + 1
   }
   return sum + xs[xs.length - 1]
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const [a, b] = await awaitAll(lane(200000, 1, 2), lane(200000, 1000, 1))
   console.log(a)
   console.log(b)
@@ -35,4 +35,4 @@ export async function main(): Promise<i32> {
   console.log(c)
   console.log(d)
   return 0
-}
+};

@@ -56,7 +56,7 @@ export const helpText = (style: Style, guide: string): string => {
   menu.row("--link", "<exe>", "link a native binary; the entry exports main")
   menu.row("--lib", "static|shared", "--link a C library; needs --emit-header")
   menu.row("--profile", "speed|size|debug|wasi", "the link recipe; speed is -O3 with LTO")
-  menu.row("--cpu", "x86-64-v3|simd128", "allow AVX2, or a page's wasm vectors")
+  menu.row("--cpu", "x86-64-v3|simd128", "allow AVX2, or wasm's 128-bit vectors")
   menu.row("--pgo-generate", "", "link a binary that writes a .profraw per run")
   menu.row("--pgo-use", "<file.profdata>", "optimise the link with a merged profile")
   menu.row("--target", "<triple>|host", "the IR's data layout; --link cross-links")

@@ -24,7 +24,7 @@ const WARM: i32 = 200
 const RUNS: i32 = 2000
 
 /** Sets `marks[n]` to 2 when an `echo` of `n` and a NULL came back whole on a reusable connection, else 1. */
-async function one(pool: PgAsyncPool, marks: u8[], n: i32): Promise<void> {
+const one = async (pool: PgAsyncPool, marks: u8[], n: i32): Promise<void> => {
   const ticket: i32 = await pgAsyncClaim(pool)
   if (ticket < 0) {
     marks[n] = 1
@@ -36,9 +36,9 @@ async function one(pool: PgAsyncPool, marks: u8[], n: i32): Promise<void> {
   const r = await pgAsyncQuery(pool, ticket, "echo", params)
   pgAsyncRelease(pool, ticket, r.reusable)
   marks[n] = r.ok() && r.reusable && r.int(0, 0, -1) === n && r.isNull(0, 1) ? 2 : 1
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -75,4 +75,4 @@ export async function main(): Promise<i32> {
   }
   pool.close()
   return 0
-}
+};

@@ -11774,6 +11774,7 @@
     "cpuLevel": {
       "files": [
         "examples/hello.ts",
+        "examples/wasi-host.mjs",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -11799,7 +11800,10 @@
         "runtime/sqlite/*.c",
         "runtime/sqlite/sqlite3.h",
         "scripts/build.sh",
-        "tests/link/sqlite_link/*.ts"
+        "tests/cases/simd_access.out",
+        "tests/cases/simd_access.ts",
+        "tests/link/sqlite_link/*.ts",
+        "tests/speed-link.txt"
       ],
       "lists": [
         "runtime/sqlite"
