@@ -589,7 +589,7 @@ node docs/check-links.mjs
 
 ## Acceptance criteria
 
-1. `.vector-version` reads `0.8.1`, and `vector spec extract --check` passes on every `specs/*.xml` that has a contract, `rfc9636-tzif` included.
+1. `.vector-version` names at least `0.8.1`, and `vector spec extract --check` passes on every `specs/*.xml` that has a contract, `rfc9636-tzif` included.
 2. Each new spec (rfc1950-adler32, rfc1952-crc32, rfc9000-quic-varint, rfc6901-json-pointer, rfc3986-percent-decode, rfc9001-quic-initial, rfc3339-temporal, rfc7515-jws-hs256, rfc8037-jws-ed25519, rfc7541-hpack-decode, rfc8448-tls-schedule, rfc9110-http-fields, rfc3629-websocket-utf8, rfc9557-temporal, rfc7515-base64url) has a contract that passes `spec check --run-sources --nish-root .`, and its emitted test passes in `node tests/run.js spec` on merged `main`.
 3. `scripts/rfc-unspecified.txt` on merged `main` no longer lists: checksum.ts RFC1950 and RFC1952; quic-packet.ts RFC9000 and RFC9001; json-pointer.ts RFC6901; url.ts RFC3986; hmac.ts RFC2104 and RFC8018; temporal.ts RFC3339; jwt.ts RFC7515 and RFC8037; hpack.ts RFC7541; tls/schedule.ts RFC5869, RFC8446 and RFC8448; http-fields.ts RFC9110; websocket.ts RFC3629; temporal.ts RFC9557; base64url.ts RFC7515 — and `node scripts/rfc-specs.mjs` passes.
 4. The HMAC, HKDF, P-256 and RSA specs each test their class export, or name it in `Out of scope:` with the vector refusal that keeps it out and an amritk/vector issue for that form.
