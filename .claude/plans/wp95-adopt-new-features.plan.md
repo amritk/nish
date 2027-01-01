@@ -97,8 +97,8 @@ stages:
         status: completed
   - id: s5-destructuring
     title: WP95 S5 — destructuring declarations in place of consecutive field and index loads
-    goal: Runs of `const a = o.a; const b = o.b` and `const a = xs[0]; const b = xs[1]` are destructuring declarations in src/, std/, examples/ and bench/, where S1 rules them identical or better.
-    verification: scripts/old-idioms.txt holds no destructuring row for the directories this stage covers; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; no instruction row rises; the std line pins in tests/link/*/expected.caps.json, tests/wordings/*.err and docs/reference/diagnostics/ are regenerated. node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    goal: Runs of `const a = o.a; const b = o.b` and `const a = xs[0]; const b = xs[1]` are destructuring declarations in the src/, std/, examples/ and bench/ files the stage's Owns names, where S1 rules them identical or better.
+    verification: scripts/old-idioms.txt holds no consecutive-loads row except for the files listed under "Left out of S5", whose counts are unchanged; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; no instruction row rises; the std line pins in tests/link/*/expected.caps.json, tests/wordings/*.err and docs/reference/diagnostics/ are regenerated. node scripts/no-regress.mjs --base $(git merge-base origin/main HEAD) exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2482
     todos:
       - id: s5-std
@@ -203,7 +203,7 @@ The performance machinery already exists for std/ and bench/: [`bench/instructio
 
 **Shared (append-only):** `tests/nish-cmp/` (a file of the PR's own), `docs/wp95-adoption.md` (one section per stage).
 
-Stages run one at a time, in order S0 → S8, then S10, then S9: each one touches the whole corpus, so no two can share a tree. S0–S4 have merged. S5 is held until the pull requests that edit its files have merged: #4447 first, then the other runs its ledger names.
+Stages run one at a time, in order S0 → S8, then S10, then S9: each one touches the whole corpus, so no two can share a tree. S0–S4 have merged. S5 runs beside other packages, so it edits only the files its `Owns` names and leaves out those an open pull request or a live stage was editing when it started. S7, whose `Owns` covers all four directories, rewrites the left-out files first. S9 does not start while a `consecutive-loads` row is left.
 
 **In every sweep stage** (S4–S7 and S10):
 
@@ -276,11 +276,36 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 
 ## WP95 S5 — destructuring
 
-**Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/suite/**`, `tests/ct-*.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `docs/security/**`, `docs/LANGUAGE.md`
+**Owns:** `bench/http-app-carrier.ts`, `bench/map-proto-unordered.ts`, `bench/par-nbody.ts`, `bench/treesum.ts`, `examples/break-web/game.ts`, `examples/gfx/demos/arena-draw.ts`, `examples/gfx/demos/fluid-reference.ts`, `examples/gfx/demos/fluid-step.ts`, `examples/gfx/demos/nave-motion.ts`, `examples/gfx/demos/raytrace-kernel.ts`, `examples/gfx/demos/trails-draw.ts`, `examples/http-app/app.ts`, `examples/relay/grant.ts`, `src/analysis/arena-report.ts`, `src/analysis/compact-rule.ts`, `src/analysis/panics.ts`, `src/analysis/ranges.ts`, `src/break/break.ts`, `src/break/director.ts`, `src/break/menu.ts`, `src/checker/constants.ts`, `src/checker/hygiene.ts`, `src/contracts/window.ts`, `src/dump/dump.ts`, `src/emit-ts/numbers.ts`, `src/emit-ts/strings.ts`, `src/features/accumulate/check.ts`, `src/features/async/emit.ts`, `src/features/collections/emit.ts`, `src/features/failure/failure.ts`, `src/features/fnrefs/places.ts`, `src/features/module-storage/storage.ts`, `src/features/parallel/emit.ts`, `src/features/secret/emit.ts`, `src/features/simd/hints.ts`, `src/features/simd/simd.ts`, `src/portability/numbers.ts`, `src/syntax/parser.ts`, `src/tools/schema/emit.ts`, `std/cli-args.ts`, `std/cli-flags.ts`, `std/compress/deflate.ts`, `std/crypto/aes.ts`, `std/crypto/bcrypt-batch.ts`, `std/crypto/bcrypt.ts`, `std/crypto/chacha20poly1305.ts`, `std/crypto/hmac.ts`, `std/crypto/jwt.ts`, `std/crypto/p256.ts`, `std/crypto/p384.ts`, `std/crypto/pki.ts`, `std/crypto/rsa-sign.ts`, `std/crypto/sha1.ts`, `std/crypto/x509.ts`, `std/gpu/context.ts`, `std/gpu/context.wasm32.ts`, `std/gpu/frame.ts`, `std/gpu/pipeline.ts`, `std/json-value.ts`, `std/net/buffer-pool.ts`, `std/net/dns-config.ts`, `std/net/dns-message.ts`, `std/net/dns-resolver.ts`, `std/net/dns.ts`, `std/net/fetch.ts`, `std/net/grpc.ts`, `std/net/hpack.ts`, `std/net/http2-cleartext.ts`, `std/net/http2-tls.ts`, `std/net/http2.ts`, `std/net/http3-frame.ts`, `std/net/http3-server.ts`, `std/net/http3.ts`, `std/net/multipart.ts`, `std/net/oidc.ts`, `std/net/postgres-async.ts`, `std/net/postgres-carrier.ts`, `std/net/prefork.ts`, `std/net/protobuf.ts`, `std/net/quic-datagram.ts`, `std/net/quic-listener.ts`, `std/net/quic-recovery.ts`, `std/net/static.ts`, `std/net/tls-tcp.ts`, `std/net/tls.ts`, `std/net/tls/client.ts`, `std/net/tls/codec.ts`, `std/net/tls/record-client.ts`, `std/net/tls/record-server.ts`, `std/net/tls/record.ts`, `std/net/upstream.ts`, `std/net/url.ts`, `std/net/webtransport.ts`, `std/raster.ts`, `std/regex.ts`, `std/release.ts`, `std/sqlite.ts`, `std/temporal-tzif.ts`, `std/term-io.ts`, `std/term-pixels.ts`, `std/term-probe.ts`, `std/term-rate.ts`, `std/term.ts`, `std/yaml-json.ts`, `std/yaml.ts`, new files `bench/std-*.ts`, `bench/instructions.json`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/suite/**`, `tests/ct-*.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `docs/security/**`, `docs/LANGUAGE.md`
 
-- Applies to src/, std/, examples/ and bench/. The src/ PR is gated by the `self-compile` row.
+- Applies to the src/, std/, examples/ and bench/ files named above. The src/ PR is gated by the `self-compile` row.
 - A run collapses lines, so each std/ file's line pins move. Regenerate them from the compiler's output in the same PR, never by hand.
 - [WP91](wp91-wrap-casts.plan.md) has closed, so nothing else sweeps these files.
+- **Left out of S5** (60 files at c752df88e, by who was editing them). Their rows stay in `scripts/old-idioms.txt`, and S7 rewrites them:
+  - #4285: `std/net/http1-server.ts`
+  - #4337 s13-text-input: `std/gfx.wasm32.ts`, `std/gfx/framebuffer.ts`
+  - #4398: `src/analysis/bounds.ts`, `src/contracts/caller.ts`, `src/features/secret/secret.ts`
+  - #4457 s3-flat-writer: `src/checker/generics.ts`, `src/features/json/emit.ts`, `std/json-typed.ts`
+  - #4457 s3-flat-writer, #4597 s1-named-files, #4598 s3-files-from-builder: `src/codegen/emit.ts`
+  - #4457 s3-flat-writer, #4598 s3-files-from-builder, #4598 s5-arena-graphs: `src/analysis/attributes.ts`
+  - #4578 s5-json-escape: `std/json-tokenizer.ts`
+  - #4578 s8-grow: `std/net/quic-stream.ts`
+  - #4578 s9-fnv: `std/net/postgres.ts`
+  - #4582, #4337 s13-text-input: `std/gfx/input.ts`
+  - #4582, #4361, #4325 big3d-s2-draws, #4337 s13-text-input: `std/gfx.ts`
+  - #4584, #4581 s3-atomic-array-acceptance: `src/features/parallel/parallel.ts`
+  - #4585: `std/crypto/sha256.ts`, `std/crypto/sha3.ts`, `std/crypto/sha512.ts`, `std/net/http-server.ts`, `std/net/qpack.ts`, `std/net/quic-packet.ts`, `std/net/quic.ts`
+  - #4587, #4578 s8-grow: `std/net/handler.ts`, `std/net/http1-client-codec.ts`, `std/net/http1-codec.ts`, `std/net/websocket.ts`
+  - #4587, #4578 s8-grow, #4596 s2-dispatch: `std/net/serve.ts`
+  - #4588, #4455 lang4-union-loop-gaps: `src/checker/annotations.ts`, `src/checker/expressions.ts`, `src/checker/loop-flow.ts`
+  - #4589, #4578 s5-json-escape: `std/json.ts`
+  - #4590, #4578 s9-fnv: `std/net/tls/ticket.ts`
+  - #4593 d-arrow-tooling: `bench/chacha20/aead.ts`, `bench/crypto/aead/main.ts`, `bench/gfx-idle/main.ts`, `bench/gfx-raytrace/main.ts`, `bench/gfx-sprites/main.ts`, `bench/goose/bintrees.ts`, `bench/http1-parse/old-copy.ts`, `bench/http1-parse/old.ts`, `bench/httparena/server.ts`, `bench/sqlite-feed/main.ts`, `bench/sqlite-feed/out.ts`, `bench/sqlite-feed/rec.ts`, `bench/sqlite/main.ts`, `bench/techempower/async-db-server.ts`, `bench/techempower/db-server.ts`, `bench/web-frameworks/nish/http-server/server.ts`, `src/checker/checker.ts`
+  - #4593 d-arrow-tooling, #4596 s12-store-class, #4597 s1-named-files: `src/interop/abi.ts`
+  - #4596 s12-store-class, #4597 s1-named-files: `src/features/fnrefs/fnrefs.ts`
+  - #4597 s1-named-files, #4598 s3-files-from-builder: `src/features/handles/handles.ts`
+  - #4598 s3-files-from-builder: `src/capabilities/report.ts`, `src/codegen/arrays.ts`, `src/codegen/control.ts`, `src/emit-ts/edits.ts`, `src/tools/c-import/c-import.ts`
+  - #4598 s3-files-from-builder, #4598 s5-arena-graphs: `src/analysis/escape.ts`
 
 ## WP95 S6 — module-scoped private names
 
@@ -296,6 +321,7 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 
 **Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/suite/**`, `tests/ct-*.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `tests/self/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `docs/security/**`, `docs/LANGUAGE.md`
 
+- First rewrite the `consecutive-loads` runs in the files S5 left out (the list at the end of S5), under S5's rules, and take their rows out of `scripts/old-idioms.txt`. A file another open pull request still edits waits, and S9 waits with it.
 - Apply only the shapes S1 ruled identical or better. Each callee is its own instantiation, so a shape S1 did not measure is not rewritten.
 - Hot loops a bench row reaches need that row's count to fall or stay put. Everything kept is listed in `docs/wp95-adoption.md` with its S1 verdict.
 
