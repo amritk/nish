@@ -362,6 +362,7 @@ nothing for it.
 fails closed: an import that is neither `nish.panic` nor declared by the
 program's own IR is refused by its name, a WASI call it has never heard of
 included, and so is a module it cannot read; the module is then removed.
+
 The one C whose imports count as the program's, by their names, is the
 companion file `nish c-import` wrote for a `c:` import (WP99 S12). The compiler marks it with
 `--link-host-imports`, which must name the source it follows, and its imports

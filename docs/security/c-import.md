@@ -717,8 +717,8 @@ generator. Each property below names the check that fails without it: the
 - **A header can ask the page's host for a function, and other C only for one
   a header names.** For wasm, a function with `import_module` and `import_name` is called
   through the companion, which includes the header, so clang applies the two
-  names and none of their text is copied (`tests/c-import/host-wasm32.h`). A
-  page's link lets through the companion's imports and no others ("the
+  names and none of their text is copied (`tests/c-import/host-wasm32.h`).
+- **A page's link checks those imports by name.** It lets through the companion's imports and no others ("the
   same C with nothing to say c-import wrote it may not ask the page for
   anything"). The link compares names, not files: once a header declares an
   import, C of the program that asks for the same module and name is let
@@ -731,7 +731,8 @@ generator. Each property below names the check that fails without it: the
   in a system or `pkg-config` directory. From any other header it is refused
   unless a file of the package's `nish.link.sources` defines the function
   (`c_import_note_elsewhere`), so a package cannot restate what `free` or
-  `memcpy` of another library does. The definition must be there in each of a
+  `memcpy` of another library does.
+- **That definition must be in the program, not only in the check.** It must be there in each of a
   few compiles that between them turn on and off every flag `scripts/build.sh`
   gives a package's C that the C can test, so an `#ifdef` of `__OPTIMIZE__` or
   `NDEBUG` cannot show it to the check and hide it from the link
