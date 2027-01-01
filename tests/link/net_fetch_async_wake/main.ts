@@ -23,7 +23,7 @@ const LANES_CANCELLED: i32 = 5
 const NO_HAND_OFF: i32 = 6
 
 /** Waits until task `me` has its frame, reading the socket for everyone while nobody else does. */
-async function waiter(w: Wire, me: i32, ms: i32): Promise<boolean> {
+const waiter = async (w: Wire, me: i32, ms: i32): Promise<boolean> => {
   w.ids[me] = taskId()
   while (w.got[me] === 0) {
     w.passes += 1
@@ -48,15 +48,15 @@ async function waiter(w: Wire, me: i32, ms: i32): Promise<boolean> {
   }
   w.answered += 1
   return true
-}
+};
 
 /** `waiter` as a task of its own, which answers nothing. */
-async function alone(w: Wire, me: i32, ms: i32): Promise<void> {
+const alone = async (w: Wire, me: i32, ms: i32): Promise<void> => {
   await waiter(w, me, ms)
-}
+};
 
 /** Tasks 0 to 3 as the lanes of one `awaitAll`. */
-async function lanes(w: Wire): Promise<void> {
+const lanes = async (w: Wire): Promise<void> => {
   w.group = taskId()
   const [a, b, c, d] = await awaitAll(
     waiter(w, 0, PATIENCE_MS),
@@ -65,17 +65,17 @@ async function lanes(w: Wire): Promise<void> {
     waiter(w, 3, PATIENCE_MS),
   )
   w.lanesLeft = !a && !b && !c && !d
-}
+};
 
 /** The peer sends task `id` its frame, waiting for room: a socket holds fewer than `TASKS` unread ones. */
-async function send(w: Wire, id: i32): Promise<void> {
+const send = async (w: Wire, id: i32): Promise<void> => {
   const frame: u8[] = [toU8(id % 256), toU8(id / 256)]
   while (netWrite(w.far, frame, 0, 2) !== 2 && w.answered + w.gone < TASKS) {
     await sleep(1)
   }
-}
+};
 
-async function trial(name: string, mode: i32): Promise<void> {
+const trial = async (name: string, mode: i32): Promise<void> => {
   const w: Wire = new Wire()
   const pair: i32[] = [-1, -1]
   unixSocketPair(NET_UNIX_STREAM, pair)
@@ -141,9 +141,9 @@ async function trial(name: string, mode: i32): Promise<void> {
   netClose(w.far)
   netClose(w.wakeRead)
   netClose(w.wakeWrite)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await trial("the reader is answered first", FIRST_FINISHES)
   await trial("the reader is cancelled", FIRST_CANCELLED)
   await trial("the reader times out", FIRST_TIMES_OUT)
@@ -152,4 +152,4 @@ export async function main(): Promise<i32> {
   await trial("four are lanes of a cancelled awaitAll", LANES_CANCELLED)
   await trial("no wake at all", NO_HAND_OFF)
   return 0
-}
+};

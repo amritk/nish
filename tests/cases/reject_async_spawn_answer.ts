@@ -2,12 +2,12 @@
 // it reports itself (NL2646).
 import { spawn } from "nish:async"
 
-async function load(x: i32): Promise<i32> {
+const load = async (x: i32): Promise<i32> => {
   return x
-}
+};
 
-async function run(): Promise<void> {
+const run = async (): Promise<void> => {
   spawn(load(1))
-}
+};
 
 export const main = (): i32 => 0

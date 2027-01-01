@@ -23,13 +23,13 @@ class Query {
   }
 }
 
-async function serveOne(handle: (q: Query) => Promise<i32>, n: i32, ms: i32): Promise<void> {
+const serveOne = async (handle: (q: Query) => Promise<i32>, n: i32, ms: i32): Promise<void> => {
   await sleep(ms)
   const answer = await handle(new Query(n))
   console.log(`task ${n}: answer ${answer}`)
-}
+};
 
-async function start(): Promise<Board> {
+const start = async (): Promise<Board> => {
   const board = new Board()
   const scale = 10
   for (let i = 1; i <= 2; i++) {
@@ -42,11 +42,11 @@ async function start(): Promise<Board> {
   }
   console.log("start returns")
   return board
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const board = await start()
   await sleep(40)
   console.log(`main: hits ${board.hits} total ${board.total}`)
   return 0
-}
+};

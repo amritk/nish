@@ -1,1 +1,1 @@
-async function f(): number { return 1; }
+const f = async (): number => { return 1; };
