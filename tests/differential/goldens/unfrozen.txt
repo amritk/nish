@@ -733,6 +733,7 @@ cases/mem_scope_tail_call_guards stale since R6: tests/cases/mem_scope_tail_call
 cases/mem_spawn_piped_scope added after R6: no rewriter to freeze it with
 cases/mem_terminal_size_scope added after R6: no rewriter to freeze it with
 cases/mem_using_arena added after R6: no rewriter to freeze it with
+cases/mem_using_arena_graph added after R6: no rewriter to freeze it with
 cases/mem_using_arena_or_return added after R6: no rewriter to freeze it with
 cases/mem_using_arena_tail added after R6: no rewriter to freeze it with
 cases/mem_wait_pid_scope added after R6: no rewriter to freeze it with

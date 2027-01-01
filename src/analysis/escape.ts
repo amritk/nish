@@ -4173,7 +4173,7 @@ class GraphWalk {
       return this.tableCall(node, target.text, receiver, args)
     }
     if (callee !== null && isMapRoute(callee)) {
-      return args.length > 0 ? this.tableCall(node, "", args[0], args.slice(1)) : this.giveUp()
+      return args.length > 0 ? this.tableCall(node, "", args[0], args) : this.giveUp()
     }
     if (callee === null) {
       return this.builtin(node)
@@ -4204,6 +4204,10 @@ class GraphWalk {
     const callee = this.program.nodeCallees[node.id]
     const named = callee === null ? name : callee.sourceName
     for (const arg of args) {
+      // A map route's first argument is the receiver itself.
+      if (arg === receiver) {
+        continue
+      }
       const value = this.value(arg)
       if (keeps) {
         this.store(into, value, this.isText(arg), ScopeBar.LoopStored, arg, "")
@@ -4600,7 +4604,14 @@ class ArenaGraphs {
    */
   judge(unit: AnalysisUnit, sig: FunctionSig, block: Node, from: i32, returnsByValue: boolean): GraphWalk {
     const instance = sig.instance
-    const opened = block.children.slice(from)
+    const opened: Node[] = []
+    let at = 0
+    for (const statement of block.children) {
+      if (at >= from) {
+        opened.push(statement)
+      }
+      at++
+    }
     let walk = new GraphWalk(this, unit, null, returnsByValue)
     let known = -1
     while (known !== this.summaries.length) {

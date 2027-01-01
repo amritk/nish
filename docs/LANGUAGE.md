@@ -16822,8 +16822,9 @@ when the rule fails.
   into one: a constructor may fill a field with a new array, a method may push
   onto a nested object's array, and a `Map` field may take fresh strings. The
   release frees all of it, so `Arena.mark()` reads the same after 2,000 such
-  blocks as after one (`mem_using_arena_graph`). A call is followed through the
-  functions it reaches, and it is admitted when every allocation it stores
+  blocks as after one (`mem_using_arena_graph`).
+
+  A call is followed through the functions it reaches, and it is admitted when every allocation it stores
   lands in that graph. A member leaves only by the routes above, whether it is
   the object itself or something read back out of it
   (`reject_using_arena_graph_map_get`, `reject_using_arena_graph_alias`).
