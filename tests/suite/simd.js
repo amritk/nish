@@ -4029,6 +4029,16 @@ export const nishSimdSections = () => {
         wasm.every((x) => x.r.status === 0 && x.line === ""),
         wasm.map((x) => `${x.name}: ${shown(x.r)}\nfound ${x.line}`).join("\n")
       )
+      // WP38 S19: the hints do not read the level, so turning it on adds none.
+      const levelled = ["simd_hint_sum", "simd_hint_find"].map((name) => ({
+        name,
+        ...hinted(name, ["--target", "wasm32", "--cpu", "simd128"]),
+      }))
+      check(
+        "simd hints: wasm32 built with --cpu simd128 gets neither NL9029 nor NL9030 either",
+        levelled.every((x) => x.r.status === 0 && x.line === ""),
+        levelled.map((x) => `${x.name}: ${shown(x.r)}\nfound ${x.line}`).join("\n")
+      )
     }
 
     // WP38 S17: the loop recipe the guide teaches ("Writing loops that
@@ -4164,6 +4174,15 @@ const simd128WasiChecks = (dir, nish) => {
     "cpu level: the --cpu simd128 module holds the program's vector as a v128.const, and the one without the level does not",
     level.bytes.includes(v128Const) && base.bytes.length > 0 && !base.bytes.includes(v128Const),
     `${level.bytes.length} and ${base.bytes.length} bytes`
+  )
+  const named = build("simd128-named", "--target", "wasm32-wasi", "--cpu", "simd128")
+  check(
+    "cpu level: --target wasm32-wasi beside --profile wasi --link --cpu simd128 is accepted, and its module runs and holds the v128.const",
+    named.made.status === 0 &&
+      named.ran.status === 0 &&
+      named.ran.stdout === expected &&
+      named.bytes.includes(v128Const),
+    shown(named.made) + shown(named.ran)
   )
   check(
     "cpu level: --link --cpu simd128 compiles the runtime with -msimd128, and a link without the level does not",
