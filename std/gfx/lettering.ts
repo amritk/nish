@@ -207,7 +207,9 @@ export class GfxLettering {
       return most
     }
     const less = (most * room) / wide
-    return this.width(text, less) <= room ? less : less * A_BIT_LESS
+    // The line still holds the text.
+    this.line.fit(less, ANY_ROOM, 1)
+    return this.line.width <= room ? less : less * A_BIT_LESS
   }
 
   /**

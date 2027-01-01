@@ -207,43 +207,44 @@ const fillUp = (words: GfxLettering, picture: GfxDrawing): f64 => {
   return NONE
 }
 
-const triangle = (picture: GfxDrawing): void => {
+const openTriangle = (picture: GfxDrawing): void => {
   picture.moveTo(140, 10)
   picture.lineTo(180, 10)
+}
+
+const closeTriangle = (picture: GfxDrawing): void => {
+  picture.lineTo(180, 50)
+  picture.close()
 }
 
 // What a text that is refused part of the way leaves of the path before it.
 const fullPath = (words: GfxLettering): void => {
   const alone = board()
   words.add(alone, "O", 60, 50, 56, LETTERING_MIDDLE)
-  triangle(alone)
-  alone.lineTo(180, 50)
-  alone.close()
+  openTriangle(alone)
+  closeTriangle(alone)
   alone.fill()
 
   const full = board()
   words.add(full, "O", 60, 50, 56, LETTERING_MIDDLE)
   verdict("a path that is full refuses a text", fillUp(words, full) > 0)
-  triangle(full)
+  openTriangle(full)
   verdict("and the next one", !words.add(full, WORDS, 0, 50, 56, LETTERING_LEFT))
   // The part that was open goes on from its own last point, and closes at its own first.
-  full.lineTo(180, 50)
-  full.close()
+  closeTriangle(full)
   verdict("the path before a full one still fills", full.fill() && near(ink(full), ink(alone), 0.1))
 
   const nowhere = board()
   words.add(nowhere, "O", 60, 50, 56, LETTERING_MIDDLE)
-  triangle(nowhere)
+  openTriangle(nowhere)
   verdict("no place that is no number", !words.add(nowhere, "O", 0 / 0, 50, 56, LETTERING_LEFT))
-  nowhere.lineTo(180, 50)
-  nowhere.close()
+  closeTriangle(nowhere)
   verdict("the path before no place still fills", nowhere.fill() && near(ink(nowhere), ink(alone), 0.1))
 
   // A line after a closed part starts again at the first point of that part.
   const closed = board()
-  triangle(closed)
-  closed.lineTo(180, 50)
-  closed.close()
+  openTriangle(closed)
+  closeTriangle(closed)
   words.add(closed, "O", 0 / 0, 50, 56, LETTERING_LEFT)
   closed.lineTo(140, 50)
   closed.lineTo(150, 30)
@@ -338,13 +339,17 @@ const addLarge = (words: GfxLettering): boolean => {
   return isTaken
 }
 
+const largeGlyphs = (words: GfxLettering, added: string, room: string): void => {
+  const before = toF64(Arena.mark())
+  verdict(added, addLarge(words))
+  verdict(room, toF64(Arena.mark()) - before < ODD_MEMORY)
+}
+
 // Glyphs that the font reads all the points of and then refuses are left out of the
 // text, and the room they took counts.
 const cutFont = (font: Font): void => {
   const words = new GfxLettering(new Face(font))
-  const before = toF64(Arena.mark())
-  verdict("large glyphs that are cut short are left out", addLarge(words))
-  verdict("and not all of their room is kept", toF64(Arena.mark()) - before < ODD_MEMORY)
+  largeGlyphs(words, "large glyphs that are cut short are left out", "and not all of their room is kept")
 }
 
 const oddFont = (font: Font): void => {
@@ -357,9 +362,7 @@ const oddFont = (font: Font): void => {
   verdict("a part of control points only", isSame(written(words, "c"), ring))
 
   const full = new GfxLettering(face)
-  const before = toF64(Arena.mark())
-  verdict("large glyphs are written", addLarge(full))
-  verdict("and not all of them are kept", toF64(Arena.mark()) - before < ODD_MEMORY)
+  largeGlyphs(full, "large glyphs are written", "and not all of them are kept")
   // These are not kept, so each takes the place of the one before it.
   const isRing = isSame(written(full, "d"), ring)
   const isOther = isSame(written(full, "a"), written(words, "a"))
