@@ -3398,7 +3398,10 @@ and what they await: not the caller, not a call joined elsewhere, and not a
 task a call `spawn`ed, even one that returns before the `await` it holds. A
 spawned function with no `await` in it is a plain call and not a task, so it
 reads its spawner's cancel (all three
-`tests/link/async_lane_spawn`). A deadline a cancelled call set with
+`tests/link/async_lane_spawn`). One exception: in a Node addon an exported
+`async` function that itself `spawn`s is a task, with or without an `await`,
+so spawned from Nish it has a `taskId()` of its own and does not read its
+spawner's cancel. A deadline a cancelled call set with
 `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 
 **`orReturn()` is refused in the arguments of every call of an `awaitAll` or

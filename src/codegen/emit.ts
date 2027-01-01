@@ -59,6 +59,7 @@ import {
   ASYNC_AWAIT,
   AsyncRegistry,
   emitAsyncCall,
+  emitAsyncEntry,
   emitAsyncMain,
   emitAwaitAll,
   emitKernelWait,
@@ -69,6 +70,7 @@ import {
   suspends,
   transformAsync,
 } from "../features/async/emit"
+import { writesAddonShim } from "../features/async/check"
 import { jsonRouteOf } from "../features/json/typed"
 import { isExecutorCall } from "../checker/nish-modules"
 import {
@@ -1033,6 +1035,9 @@ export class Emitter {
       this.fn.emit("ret void")
     }
     if (suspends(sig)) {
+      if (writesAddonShim(this.opts) && handedToHost(this.program, this.opts.strictExports, sig)) {
+        this.module.addFunction(emitAsyncEntry(this, sig))
+      }
       transformAsync(this, sig)
     }
     return this.fn

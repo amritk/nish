@@ -20,6 +20,8 @@ import { AwaitEdge, CheckedProgram, FunctionSig } from "../../checker/program"
 import { recordRegionCall } from "../region/rules"
 import { Scope } from "../../checker/symbols"
 import { T_BOOL, T_ERROR, T_I32, T_I64, T_STRING, T_VOID, TypeTable, isNumeric } from "../../checker/types"
+import { handedToHost } from "../../checker/visibility"
+import { Options } from "../../driver/options"
 import { Node, NodeKind, isPlainSlot } from "../../syntax/nodes"
 
 /** The arity of `awaitAll` and `raceAll`, WP24 §9.3's fixed-arity join. */
@@ -689,4 +691,37 @@ const cycleMessage = (path: FunctionSig[], back: FunctionSig): string => {
     }
   }
   return `\`${back.sourceName}\` awaits itself (${names.join("")}\`${back.sourceName}\`): an awaited call's frame is nested in its caller's, so recursion through \`await\` has no size — write it as a loop`
+}
+
+/**
+ * Whether the build writes the shim of a Node addon, which calls each exported
+ * `async` function by its own name and wants its answer, not a frame
+ * (`emitAsyncEntry` in `./emit.ts`).
+ */
+export const writesAddonShim = (opts: Options): boolean =>
+  opts.emitNapi.length > 0 || opts.emitNapiAsync.length > 0
+
+/**
+ * Make every exported `async` function of `program` that calls `spawn` a
+ * suspending one, whether or not it waits. In an addon the tasks it starts
+ * have to end before its call returns, and only the entry a suspending
+ * function gets runs the loop: a plain function of that name could not, as
+ * another `async` function awaits it from inside a task. The spawns are found
+ * by where they are written, so an export around an `async` arrow that spawns
+ * counts as well, which costs it a frame.
+ *
+ * One answer differs from the executable's: where another function `spawn`s
+ * such an export, it is a task, with a `taskId()` of its own and no cancel
+ * from its spawner, and not the plain call LANGUAGE.md describes.
+ */
+export const waitForSpawned = (program: CheckedProgram, opts: Options): void => {
+  for (const sig of program.functions) {
+    if (!sig.isAsync() || !handedToHost(program, opts.strictExports, sig)) {
+      continue
+    }
+    const { start, end } = sig.decl
+    if (program.asyncSpawns.some((call) => call.node.start >= start && call.node.end <= end)) {
+      sig.waits = true
+    }
+  }
 }
