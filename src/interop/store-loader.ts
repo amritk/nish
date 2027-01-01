@@ -264,9 +264,15 @@ export const storeLoaderMembers = (plan: StorePlan): string[] => {
 
 /** A type that crosses, as the page writes it. */
 const pageType = (type: i32): string => {
-  if (type === T_VOID) return "void"
-  if (type === T_BOOL) return "boolean"
-  if (type === T_STRING) return "string"
+  if (type === T_VOID) {
+    return "void"
+  }
+  if (type === T_BOOL) {
+    return "boolean"
+  }
+  if (type === T_STRING) {
+    return "string"
+  }
   return type === T_I64 || type === T_U64 ? "bigint" : "number"
 }
 
