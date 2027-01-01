@@ -18,17 +18,17 @@
     {
       "file": "std/net/hpack.ts",
       "line": 546,
-      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, a length and an entry that no code uses."
+      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, a code that no symbol uses."
     },
     {
       "file": "std/net/hpack.ts",
       "line": 547,
-      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, a length and an entry that no code uses."
+      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, a length that no symbol uses."
     },
     {
       "file": "std/net/hpack.ts",
       "line": 548,
-      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, a length and an entry that no code uses."
+      "reason": "Equivalent: Appendix B has 257 symbols, and a slot past them keeps the 0 the array is built with, an entry that no code reaches."
     },
     {
       "file": "std/net/hpack.ts",
@@ -133,7 +133,7 @@
     {
       "file": "std/net/hpack.ts",
       "line": 791,
-      "reason": "Equivalent: the position starts at 0 or more, the window ends inside the array, and a refill that stops at 55, 56 or 64 bits still holds the 30 that the longest code needs."
+      "reason": "Equivalent: the position starts at 0 or more, the window ends inside the array, and a refill that stops anywhere from 55 to 64 bits fits the accumulator and holds the 30 that the longest code needs."
     },
     {
       "file": "std/net/hpack.ts",
@@ -238,7 +238,7 @@
     {
       "file": "std/net/hpack.ts",
       "line": 889,
-      "reason": "Not reached: neither function of this contract calls reset. Only HpackDecoder.decode does, which is out of scope and held by tests/link/net_hpack."
+      "reason": "Not reached: neither function of this contract calls reset. Only HpackDecoder.decode does, which is out of scope and held by tests/link/net_hpack and tests/link/net_hpack_bad_window."
     },
     {
       "file": "std/net/hpack.ts",

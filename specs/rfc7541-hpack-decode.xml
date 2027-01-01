@@ -50,6 +50,11 @@ its expected value from a program written from the RFC,
 specs/rfc7541-hpack-decode.ref.py, which <tt>spec check --run-sources</tt> runs. It
 reads the Huffman code from Appendix B itself. A refused input cites the
 section below that refuses it.</t>
+      <t>The RFC gives the integers, which strings a decoder accepts and that it refuses
+the rest. The rest is the module's own: the window, the prefixBits argument, the
+limits of five octets after the prefix and 2^31-1, and every negative code. A row
+that expects one of those codes holds the module's documented answer, and the RFC
+at most that the input is an error.</t>
     </section>
     <section anchor="interface">
       <name>Interface</name>
@@ -109,6 +114,16 @@ past = 1fe1ffffff07
 flags = 1fffffffffff
 zeros = 1f808080808000
 small = 0a
+cut-two = 1f8080
+cut-three = 1f808080
+cut-four = 1f80808080
+one-bit = 01
+eight-bits = ff
+past-one = 01ffffffff07
+past-eight = ff81feffff07
+wrap = 1f8080808010
+zero-run = 1f8080808080
+one-after = 1f808080808001
 ]]></sourcecode>
     </section>
     <section anchor="huffman">
@@ -160,6 +175,18 @@ eos = fffffffc
 eos-ones = ffffffff
 eos-after = 1fffffffff
 no-cache = a8eb10649cbf
+long-after = 1fff
+longest = 000000001fffffff
+long-zero = fe
+zero-one = 1b
+one-zero-one = 1d
+one-bit = 0000
+seven-bits = 0000007e
+eos-end = 003fffffff
+eos-codes = fffffffc0000
+eos-valid = fffffffc1f
+eos-long = ffffffffffffff
+eos-twice = ffffffffffffffff
 ]]></sourcecode>
     </section>
     <section anchor="out-of-scope">
@@ -167,6 +194,9 @@ no-cache = a8eb10649cbf
       <t>This contract tests the two functions above. Its vectors make an HpackHuffman
 and an HpackCursor to call them with, and test nothing else of the two classes.
 Every other function and class of nish/net/hpack is declared out of scope below.</t>
+      <t>The octets hpackHuffmanDecode appends, and so the decoded strings of Appendix C.4,
+are not tested here either: vector has no form for an array that a function
+appends to (amritk/vector#277). tests/link/net_hpack holds them.</t>
       <t>Out of scope: hpackDecodeString, whose answer is a status and whose decoded octets are appended to an array a vector cannot read, held by tests/link/net_hpack</t>
       <t>Out of scope: hpackHuffmanLength, part of encoding a string, held by tests/link/net_hpack</t>
       <t>Out of scope: hpackHuffmanEncode, part of encoding a string, held by tests/link/net_hpack</t>
@@ -241,6 +271,39 @@ are this document's.</t>
             <td align="left">the bits above the prefix are set and are not read</td>
           </tr>
           <tr>
+            <td align="left">INT-FLAGS-LIST</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([ff 9a 0a], 0, 3, 5)</tt></td>
+            <td align="left">
+              <tt>1337</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer ff9a0a 5</tt></td>
+            <td align="left">1337 with the bits above a full prefix set</td>
+          </tr>
+          <tr>
+            <td align="left">INT-AFTER</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([0a 00], 0, 2, 5)</tt></td>
+            <td align="left">
+              <tt>10</tt></td>
+            <td align="left">R-INTEGER</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 0a00 5</tt></td>
+            <td align="left">10, and a byte after it in the window that is not read</td>
+          </tr>
+          <tr>
+            <td align="left">INT-AFTER-LIST</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([1f 9a 0a ff], 0, 4, 5)</tt></td>
+            <td align="left">
+              <tt>1337</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f9a0aff 5</tt></td>
+            <td align="left">1337, and a byte after it in the window that is not read</td>
+          </tr>
+          <tr>
             <td align="left">INT-BELOW-LIST</td>
             <td align="left">
               <tt>hpackDecodeInteger([1e], 0, 1, 5)</tt></td>
@@ -285,6 +348,61 @@ are this document's.</t>
             <td align="left">1 with a 1-bit prefix</td>
           </tr>
           <tr>
+            <td align="left">INT-PREFIX-2-LIST</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([ff 9a 0a], 0, 3, 2)</tt></td>
+            <td align="left">
+              <tt>1309</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer ff9a0a 2</tt></td>
+            <td align="left">1309 with a 2-bit prefix, the bits above it set</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PREFIX-3-LIST</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([ff 9a 0a], 0, 3, 3)</tt></td>
+            <td align="left">
+              <tt>1313</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer ff9a0a 3</tt></td>
+            <td align="left">1313 with a 3-bit prefix, the bits above it set</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PREFIX-4-LIST</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([ff 9a 0a], 0, 3, 4)</tt></td>
+            <td align="left">
+              <tt>1321</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer ff9a0a 4</tt></td>
+            <td align="left">1321 with a 4-bit prefix, the bits above it set</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PREFIX-6-LIST</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([ff 9a 0a], 0, 3, 6)</tt></td>
+            <td align="left">
+              <tt>1369</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer ff9a0a 6</tt></td>
+            <td align="left">1369 with a 6-bit prefix, the bits above it set</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PREFIX-7-LIST</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([ff 9a 0a], 0, 3, 7)</tt></td>
+            <td align="left">
+              <tt>1433</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer ff9a0a 7</tt></td>
+            <td align="left">1433 with a 7-bit prefix, the bits above it set</td>
+          </tr>
+          <tr>
             <td align="left">INT-PREFIX-8</td>
             <td align="left">
               <tt>hpackDecodeInteger([fe], 0, 1, 8)</tt></td>
@@ -316,6 +434,28 @@ are this document's.</t>
             <td align="left">
               <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f8000 5</tt></td>
             <td align="left">31 in one octet more than it needs</td>
+          </tr>
+          <tr>
+            <td align="left">INT-THREE-OCTETS</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([1f 80 80 01], 0, 4, 5)</tt></td>
+            <td align="left">
+              <tt>16415</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f808001 5</tt></td>
+            <td align="left">31 + 2^14, in three octets after the prefix</td>
+          </tr>
+          <tr>
+            <td align="left">INT-FOUR-OCTETS</td>
+            <td align="left">
+              <tt>hpackDecodeInteger([1f 80 80 80 01], 0, 5, 5)</tt></td>
+            <td align="left">
+              <tt>2097183</tt></td>
+            <td align="left">R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py integer 1f80808001 5</tt></td>
+            <td align="left">31 + 2^21, in four octets after the prefix</td>
           </tr>
           <tr>
             <td align="left">INT-MAX</td>
@@ -384,6 +524,61 @@ are this document's.</t>
             <td align="left">an octet with its continuation flag set is the last</td>
           </tr>
           <tr>
+            <td align="left">INT-CUT-2</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(cut-two = 1f8080, 0, 3, 5)</tt></td>
+            <td align="left">
+              <tt>-1</tt></td>
+            <td align="left">R-INTEGER-TRUNCATED</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">the window ends after two octets, each with its continuation flag set</td>
+          </tr>
+          <tr>
+            <td align="left">INT-CUT-3</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(cut-three = 1f808080, 0, 4, 5)</tt></td>
+            <td align="left">
+              <tt>-1</tt></td>
+            <td align="left">R-INTEGER-TRUNCATED</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">the same after three octets</td>
+          </tr>
+          <tr>
+            <td align="left">INT-CUT-4</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(cut-four = 1f80808080, 0, 5, 5)</tt></td>
+            <td align="left">
+              <tt>-1</tt></td>
+            <td align="left">R-INTEGER-TRUNCATED</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">the same after four octets</td>
+          </tr>
+          <tr>
+            <td align="left">INT-CUT-PREFIX-1</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(one-bit = 01, 0, 1, 1)</tt></td>
+            <td align="left">
+              <tt>-1</tt></td>
+            <td align="left">R-INTEGER-TRUNCATED</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">a full 1-bit prefix and nothing after it</td>
+          </tr>
+          <tr>
+            <td align="left">INT-CUT-PREFIX-8</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(eight-bits = ff, 0, 1, 8)</tt></td>
+            <td align="left">
+              <tt>-1</tt></td>
+            <td align="left">R-INTEGER-TRUNCATED</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">a full 8-bit prefix and nothing after it</td>
+          </tr>
+          <tr>
             <td align="left">INT-WINDOW-CUT</td>
             <td align="left">
               <tt>hpackDecodeInteger(whole = 1f9a0a, 0, 2, 5)</tt></td>
@@ -439,6 +634,17 @@ are this document's.</t>
             <td align="left">a window of a negative length</td>
           </tr>
           <tr>
+            <td align="left">INT-WINDOW-START</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(small = 0a, 2, 0, 5)</tt></td>
+            <td align="left">
+              <tt>-1</tt></td>
+            <td align="left">R-INTEGER-TRUNCATED</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">an empty window that starts one past the end of the array</td>
+          </tr>
+          <tr>
             <td align="left">INT-WINDOW-PAST</td>
             <td align="left">
               <tt>hpackDecodeInteger(small = 0a, 0, 2, 5)</tt></td>
@@ -483,6 +689,39 @@ are this document's.</t>
             <td align="left">2^31, one above the largest integer</td>
           </tr>
           <tr>
+            <td align="left">INT-PAST-MAX-1</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(past-one = 01ffffffff07, 0, 6, 1)</tt></td>
+            <td align="left">
+              <tt>-2</tt></td>
+            <td align="left">R-INTEGER-OVERFLOW, R-INTEGER-LIMITS</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">2^31 with a 1-bit prefix</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PAST-MAX-8</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(past-eight = ff81feffff07, 0, 6, 8)</tt></td>
+            <td align="left">
+              <tt>-2</tt></td>
+            <td align="left">R-INTEGER-OVERFLOW, R-INTEGER-LIMITS</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">2^31 with an 8-bit prefix</td>
+          </tr>
+          <tr>
+            <td align="left">INT-WRAP</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(wrap = 1f8080808010, 0, 6, 5)</tt></td>
+            <td align="left">
+              <tt>-2</tt></td>
+            <td align="left">R-INTEGER-OVERFLOW, R-INTEGER-LIMITS</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">2^32+31, which is 31 in 32 bits</td>
+          </tr>
+          <tr>
             <td align="left">INT-FLAG-RUN</td>
             <td align="left">
               <tt>hpackDecodeInteger(flags = 1fffffffffff, 0, 6, 5)</tt></td>
@@ -494,6 +733,17 @@ are this document's.</t>
             <td align="left">five octets after the prefix, every bit set</td>
           </tr>
           <tr>
+            <td align="left">INT-ZERO-RUN-END</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(zero-run = 1f8080808080, 0, 6, 5)</tt></td>
+            <td align="left">
+              <tt>-2</tt></td>
+            <td align="left">R-INTEGER-OVERFLOW, R-INTEGER-LIMITS</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">five octets after the prefix that add nothing, each with its continuation flag set, where the window ends</td>
+          </tr>
+          <tr>
             <td align="left">INT-ZERO-RUN</td>
             <td align="left">
               <tt>hpackDecodeInteger(zeros = 1f808080808000, 0, 7, 5)</tt></td>
@@ -503,6 +753,17 @@ are this document's.</t>
             <td align="left">
               <xref target="refused-integers"/></td>
             <td align="left">31 in six octets after the prefix</td>
+          </tr>
+          <tr>
+            <td align="left">INT-ONE-AFTER</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(one-after = 1f808080808001, 0, 7, 5)</tt></td>
+            <td align="left">
+              <tt>-2</tt></td>
+            <td align="left">R-INTEGER-OVERFLOW, R-INTEGER-LIMITS</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">a sixth octet after the prefix that adds 2^35</td>
           </tr>
           <tr>
             <td align="left">INT-PREFIX-0</td>
@@ -527,6 +788,28 @@ are this document's.</t>
             <td align="left">a prefix of 9 bits</td>
           </tr>
           <tr>
+            <td align="left">INT-PREFIX-NEGATIVE</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(small = 0a, 0, 1, -1)</tt></td>
+            <td align="left">
+              <tt>-11</tt></td>
+            <td align="left">R-INTEGER-ARGUMENT, R-PREFIX-SIZE</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">a prefix of -1 bits</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PREFIX-LARGE</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(small = 0a, 0, 1, 2147483647)</tt></td>
+            <td align="left">
+              <tt>-11</tt></td>
+            <td align="left">R-INTEGER-ARGUMENT, R-PREFIX-SIZE</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">a prefix of 2^31-1 bits</td>
+          </tr>
+          <tr>
             <td align="left">INT-PREFIX-FIRST</td>
             <td align="left">
               <tt>hpackDecodeInteger([], 0, 0, 0)</tt></td>
@@ -536,6 +819,39 @@ are this document's.</t>
             <td align="left">
               <xref target="refused-integers"/></td>
             <td align="left">a prefix of 0 bits and an empty array</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PREFIX-PAST</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(small = 0a, 0, 2, 9)</tt></td>
+            <td align="left">
+              <tt>-11</tt></td>
+            <td align="left">R-INTEGER-ARGUMENT, R-PREFIX-SIZE</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">a prefix of 9 bits and a window one byte past the array</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PREFIX-CUT</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(cut = 1f9a, 0, 2, 9)</tt></td>
+            <td align="left">
+              <tt>-11</tt></td>
+            <td align="left">R-INTEGER-ARGUMENT, R-PREFIX-SIZE</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">a prefix of 9 bits and a window that ends before the integer</td>
+          </tr>
+          <tr>
+            <td align="left">INT-PREFIX-OVERFLOW</td>
+            <td align="left">
+              <tt>hpackDecodeInteger(large = 1fffffffff0f, 0, 6, 0)</tt></td>
+            <td align="left">
+              <tt>-11</tt></td>
+            <td align="left">R-INTEGER-ARGUMENT, R-PREFIX-SIZE</td>
+            <td align="left">
+              <xref target="refused-integers"/></td>
+            <td align="left">a prefix of 0 bits and octets that exceed 2^31-1</td>
           </tr>
           <tr>
             <td align="left">HUF-C41</td>
@@ -593,6 +909,28 @@ are this document's.</t>
             <td align="left">no octets are the empty string</td>
           </tr>
           <tr>
+            <td align="left">HUF-EMPTY-WINDOW</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([a8 eb 10 64 9c bf], 1, 0, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman ""</tt></td>
+            <td align="left">an empty window in an array that holds a string</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-EMPTY-AT-END</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([a8 eb 10 64 9c bf], 6, 0, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman ""</tt></td>
+            <td align="left">an empty window at the end of the array</td>
+          </tr>
+          <tr>
             <td align="left">HUF-NO-PADDING</td>
             <td align="left">
               <tt>hpackHuffmanDecode([00 00 00 00 00], 0, 5, [])</tt></td>
@@ -626,6 +964,72 @@ are this document's.</t>
             <td align="left">five 5-bit codes, then a 7-bit code in the last 7 bits, and no padding</td>
           </tr>
           <tr>
+            <td align="left">HUF-PADDING-1</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([00 01], 0, 2, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 0001</tt></td>
+            <td align="left">three 5-bit codes and a padding of one one</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-2</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([00 00 00 03], 0, 4, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 00000003</tt></td>
+            <td align="left">six 5-bit codes and a padding of two ones</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-3</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([07], 0, 1, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 07</tt></td>
+            <td align="left">a 5-bit code and a padding of three ones</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-4</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([00 00 0f], 0, 3, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 00000f</tt></td>
+            <td align="left">four 5-bit codes and a padding of four ones</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-5</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([00 00 00 00 1f], 0, 5, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 000000001f</tt></td>
+            <td align="left">seven 5-bit codes and a padding of five ones</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-6</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([00 3f], 0, 2, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 003f</tt></td>
+            <td align="left">two 5-bit codes and a padding of six ones</td>
+          </tr>
+          <tr>
             <td align="left">HUF-PADDING-7</td>
             <td align="left">
               <tt>hpackHuffmanDecode([00 00 00 7f], 0, 4, [])</tt></td>
@@ -657,6 +1061,17 @@ are this document's.</t>
             <td align="left">
               <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman 4dbeff7fcff9ff7ffdfff7fff7fff2fffedffff47fffd7ffffd3ffffd7ffffdffffff77fffff0ffffffefffffffb</tt></td>
             <td align="left">the highest code of each length of Appendix B but the EOS symbol's, shortest first</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-ALL-CODES</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode([ff c7 ff fd 8f ff ff e2 ff ff fe 3f ff ff e4 ff ff fe 5f ff ff e6 ff ff fe 7f ff ff e8 ff ff ea ff ff ff f3 ff ff fa 7f ff ff ab ff ff ff df ff ff eb ff ff fe cf ff ff ed ff ff fe ef ff ff ef ff ff ff 0f ff ff f1 ff ff ff 2f ff ff ff bf ff ff cf ff ff fd 3f ff ff d7 ff ff fd bf ff ff df ff ff fe 3f ff ff e7 ff ff fe bf ff ff ed 4f e3 f9 ff af fc ab f1 fe bf af ef e7 fd fd 2c bb 00 08 99 69 b7 1d 79 fb 9f 7f ff 20 ff bf f3 ff 50 dd bd 7f 06 1c 58 f2 65 cd 9f 46 9d 5a f6 6d dd bf 87 1e 5f 9c ff 7f f7 ff fc 3f f9 ff e4 5f ff 47 19 24 2c b3 4e 6e 9d 68 a6 a3 d7 da c4 26 de fe 3c fa f7 ff fb fe 7f fb ff df ff ff fc ff fe 6f ff f4 bf ff 9f ff fa 3f ff d3 ff ff 53 ff fd 5f ff fb 3f ff eb 7f ff da ff ff b7 ff ff 73 ff fe ef ff fd ef ff fe bf ff fb ff ff fd 9f ff fd bf ff eb ff ff e0 ff ff ee ff ff c3 ff ff 8b ff ff 1f ff fe 4f ff ee 7f ff b1 ff ff 97 ff fd 9f ff fc df ff f9 ff ff fb ff ff da ff fe ef ff f4 ff ff b7 ff fe e7 ff fe 8f ff fd 3f ff de ff ff d5 ff fe ef ff fb df ff fe 1f ff df ff ff 7f ff ff 5f ff fe cf ff f0 7f ff 87 ff fe 0f ff f1 7f ff ed ff ff 87 ff ff 77 ff fe ff ff ea ff ff 8b ff fe 3f ff f9 3f ff f8 7f ff cb ff ff 37 ff ff 1f ff ff 83 ff ff e1 ff fe bf ff e3 ff ff 3f ff ff 2f ff fa 3f ff fd 9f ff ff 17 ff ff c7 ff ff f2 7f ff fd ef ff ff bf ff ff f2 ff ff f8 ff ff fb 7f ff 97 ff f8 ff ff fe 6f ff ff c1 ff ff f8 7f ff fe 7f ff ff c5 ff ff e5 ff fe 4f ff f2 ff ff fd 1f ff ff 4f ff ff fe ff ff fe 3f ff ff c9 ff ff f9 7f ff b3 ff ff cf ff fb 7f ff cd ff ff 4f ff f9 ff ff d1 ff ff cf ff fe af ff fa ff ff fd df ff fe ff ff ff 4f ff ff 5f ff ff ab ff ff a7 ff ff d7 ff ff f9 bf ff fe cf ff ff b7 ff ff f3 ff ff fe 8f ff ff d3 ff ff fa bf ff ff 5f ff ff ff 7f ff fe cf ff ff db ff ff fb bf ff ff 7f ff ff f0 ff ff fb bf], 0, 583, [])</tt></td>
+            <td align="left">
+              <tt>0</tt></td>
+            <td align="left">R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING</td>
+            <td align="left">
+              <tt>python3 -I ../specs/rfc7541-hpack-decode.ref.py huffman ffc7fffd8fffffe2fffffe3fffffe4fffffe5fffffe6fffffe7fffffe8ffffeafffffff3fffffa7fffffabffffffdfffffebfffffecfffffedfffffeefffffefffffff0ffffff1ffffff2fffffffbfffffcffffffd3fffffd7fffffdbfffffdffffffe3fffffe7fffffebfffffed4fe3f9ffaffcabf1febfafefe7fdfd2cbb00089969b71d79fb9f7fff20ffbff3ff50ddbd7f061c58f265cd9f469d5af66dddbf871e5f9cff7ff7fffc3ff9ffe45fff4719242cb34e6e9d68a6a3d7dac426defe3cfaf7fffbfe7ffbffdffffffcfffe6ffff4bfff9ffffa3fffd3ffff53fffd5ffffb3fffeb7fffdaffffb7ffff73fffeeffffdeffffebffffbfffffd9ffffdbfffebffffe0ffffeeffffc3ffff8bffff1ffffe4fffee7fffb1ffff97fffd9ffffcdffff9fffffbffffdafffeeffff4ffffb7fffee7fffe8ffffd3fffdeffffd5fffeeffffbdffffe1fffdfffff7fffff5ffffecffff07fff87fffe0ffff17fffedffff87ffff77fffeffffeaffff8bfffe3ffff93ffff87fffcbffff37ffff1fffff83ffffe1fffebfffe3ffff3fffff2ffffa3ffffd9fffff17ffffc7fffff27ffffdefffffbffffff2fffff8fffffb7fff97fff8fffffe6fffffc1fffff87ffffe7fffffc5ffffe5fffe4ffff2fffffd1fffff4ffffffefffffe3fffffc9fffff97fffb3ffffcffffb7fffcdffff4ffff9ffffd1ffffcffffeaffffafffffddffffeffffff4fffff5fffffabffffa7ffffd7fffff9bffffecfffffb7fffff3fffffe8fffffd3fffffabfffff5fffffff7ffffecfffffdbfffffbbfffff7ffffff0fffffbbf</tt></td>
+            <td align="left">every code of Appendix B but the EOS symbol's, in the order of its octets</td>
           </tr>
           <tr>
             <td align="left">HUF-WINDOW</td>
@@ -703,6 +1118,50 @@ are this document's.</t>
             <td align="left">a padding of 24 ones</td>
           </tr>
           <tr>
+            <td align="left">HUF-PADDING-LONG-AFTER</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(long-after = 1fff, 0, 2, [])</tt></td>
+            <td align="left">
+              <tt>-4</tt></td>
+            <td align="left">R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">a 5-bit code and a padding of 11 ones</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-29</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(longest = 000000001fffffff, 0, 8, [])</tt></td>
+            <td align="left">
+              <tt>-4</tt></td>
+            <td align="left">R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">seven 5-bit codes and a padding of 29 ones, one short of the EOS symbol</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-LONG-ZERO</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(long-zero = fe, 0, 1, [])</tt></td>
+            <td align="left">
+              <tt>-4</tt></td>
+            <td align="left">R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG, R-PADDING-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">a padding of 8 bits whose last is 0</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-CUT-EOS</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(eos = fffffffc, 0, 3, [])</tt></td>
+            <td align="left">
+              <tt>-4</tt></td>
+            <td align="left">R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">a window of 24 ones, which ends before the EOS symbol does</td>
+          </tr>
+          <tr>
             <td align="left">HUF-PADDING-ZEROS</td>
             <td align="left">
               <tt>hpackHuffmanDecode(zero-pad = 18, 0, 1, [])</tt></td>
@@ -723,6 +1182,50 @@ are this document's.</t>
             <td align="left">
               <xref target="refused-strings"/></td>
             <td align="left">a 5-bit code and a padding whose last bit is 0</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-ZERO-FIRST</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(zero-one = 1b, 0, 1, [])</tt></td>
+            <td align="left">
+              <tt>-4</tt></td>
+            <td align="left">R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">a 5-bit code and a padding whose first bit is 0</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-ZERO-MIDDLE</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(one-zero-one = 1d, 0, 1, [])</tt></td>
+            <td align="left">
+              <tt>-4</tt></td>
+            <td align="left">R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">a 5-bit code and a padding whose middle bit is 0</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-1-ZERO</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(one-bit = 0000, 0, 2, [])</tt></td>
+            <td align="left">
+              <tt>-4</tt></td>
+            <td align="left">R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">three 5-bit codes and a padding of one 0</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-PADDING-7-ZERO</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(seven-bits = 0000007e, 0, 4, [])</tt></td>
+            <td align="left">
+              <tt>-4</tt></td>
+            <td align="left">R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">five 5-bit codes and a padding of 7 bits whose last is 0</td>
           </tr>
           <tr>
             <td align="left">HUF-EOS</td>
@@ -756,6 +1259,61 @@ are this document's.</t>
             <td align="left">
               <xref target="refused-strings"/></td>
             <td align="left">the EOS symbol after a 5-bit code</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-EOS-END</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(eos-end = 003fffffff, 0, 5, [])</tt></td>
+            <td align="left">
+              <tt>-5</tt></td>
+            <td align="left">R-HUFFMAN-EOS-REFUSED, R-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">the EOS symbol after two 5-bit codes, and nothing after it</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-EOS-THEN-CODES</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(eos-codes = fffffffc0000, 0, 6, [])</tt></td>
+            <td align="left">
+              <tt>-5</tt></td>
+            <td align="left">R-HUFFMAN-EOS-REFUSED, R-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">the EOS symbol, then three 5-bit codes and a padding of zeros</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-EOS-THEN-VALID</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(eos-valid = fffffffc1f, 0, 5, [])</tt></td>
+            <td align="left">
+              <tt>-5</tt></td>
+            <td align="left">R-HUFFMAN-EOS-REFUSED, R-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">the EOS symbol, then a 5-bit code and a padding of ones</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-EOS-THEN-ONES</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(eos-long = ffffffffffffff, 0, 7, [])</tt></td>
+            <td align="left">
+              <tt>-5</tt></td>
+            <td align="left">R-HUFFMAN-EOS-REFUSED, R-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">the EOS symbol, then 26 ones</td>
+          </tr>
+          <tr>
+            <td align="left">HUF-EOS-TWICE</td>
+            <td align="left">
+              <tt>hpackHuffmanDecode(eos-twice = ffffffffffffffff, 0, 8, [])</tt></td>
+            <td align="left">
+              <tt>-5</tt></td>
+            <td align="left">R-HUFFMAN-EOS-REFUSED, R-EOS</td>
+            <td align="left">
+              <xref target="refused-strings"/></td>
+            <td align="left">the EOS symbol twice, then four ones</td>
           </tr>
           <tr>
             <td align="left">HUF-WINDOW-AT</td>
@@ -861,117 +1419,169 @@ are this document's.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-H4sIAAAAAAAAA81c/XbTSJb/X09RG/5outcy8lds50wzxyQO5HRis4kD09PN
-QFkuxTrYklclYzJAn3mIeYB9ln2UfZK991aVviyZQBJoOgSpLFX97vetW9dt
-27YV+/FCHLC9wJfzR4GIH81X3H3L/u9f/2bPng8Of2EnQSyuRMR4MGPP1p63
-5AE7Em4484OrPYtPp5F4d8AKr8/0A9YsdAO+hAVmEfdiO/LcbqfdsOkpm54S
-tuNYLodFwuj6gPmBF1r+KjpgcbSWcdNx+k7Tkuvp0pfSD4P4eiXwqZlYCfgV
-xBas3rJmMMEBazrNru004Mfi63geRgcWYzZTCEYAkQ1oWMIwY2F0pYBbQRgt
-eey/E/j8+fEhYjywbNtmfCrjiLuxZV3EPF7LA7aKwlUoxazOzsLZGnkn41lK
-ej2W7GGeGz/W2WTuS+YCepprHi5mkvnwpK+ZqzgRsTjE5Rmuzy6EGwPBrFNv
-EPMHK6TYf88O640ajcRzYUmCxUKP5jMCysyXTtOs4RsMP8Hnk/meJJPp1218
-ZAZ0RSBCmXv2sN6uW8SZpT+bLYRlPUANiYAVtIxlTWCJt+KabcIIiNw7u7yY
-7NXUv2w0puvz4X9dnpwPj/D64tng9DS5sPQTF8/Gl6dH6VX65uH47Gw4OlIv
-wyjLDVl7Z4Nf9xR39sbPJyfj0eB0D9gM5IEEQBvXS9AZxiOBvJkKkkC0ikQM
-BHNpzYR0I38KN/DOk8Pn//s/jTb78OE/QCrNRqP/6ZO+6TW6bbjZzEWgVguD
-xbW+BU5eWxw4xiOchS8WzOUrP+YLCc9KJufhJmBzEQlg5U+/IWdeHbC/TN1V
-o/1YDyDBuUHDs9wg8Wx7ZOtlxcSSoZJlEm7mxguczuMd/Jq7N3zPDP7lrws/
-EMxu9P762LKsAVsJ0E53HoIlSSbeieiaTa9jgbyTgnnrgLRJskjwWY3JkAnu
-zoHJApgtNyKSjLNAXJHRGhvwQvRSwPLVOgZrgHe9NUyv5BPgImzFA9+VdaWl
-RWPhpOSSjCR0Y4H2GetPJaoLPMujiF8rMwK5wktXAEBauEIKTOGps0Fi8kQH
-fmQo+0Hq5xW4MGZyDQTywKIViGTO3oHtAlGoKqQ1iI3HiEMEysEy0GruumKF
-+guPbubXCNqXlqJ+VksW2Mx9ZKEizAWXyMJ1DKwYhSAIAU7bDZcrMAypmKgc
-08aP50Qu6DxgjsX7WImDRJasrHge87fAC/RD4v0KoMMH7/hiDfKMwiWQA67z
-KuJLton8OBaBGtaT1ywJr8hHZRGiDrTUV8AURcIbfFJjtu1oHdgyXEeukG8Y
-3ADfT2JL8TvOSJncHq2YcXyAVSw8lJRml6bE9WMhlX/V7nMqFuFGsV/rFbxc
-1+5PRB53wRf+8ccfLJa2n4w8esSWOkrkY4IFHAqjGBVExoyGKKgKE25/Zg/d
-A/YMPzhcRxJE++gntgQGgyZvsuMPp2vvgK17v72qgaeGS78Fjn4hArr6kf30
-qAaMF57//glQqwbpdwkEzSuFBCHMNQTDxC0M+oOHah0ZudVQaqhv6mMNANil
-LNHzI4AQzyMB9h1dkY+muANLlvBGmwU5cbRE4sMPQFtqPhuyGfx0A7kCSA5s
-MqKAC2JTNgH2BMQEyvHI7LMUn0EpAquEK3rxheDv9Fsm2QH9ny5gDMg0qooQ
-p2t/EZPmQZ4BYSi4UuuTr0nsK3Us2kLxVeWRQCvj0Myo6RDLVXydqN8V+p0P
-D7TRyk+W9ZiNYa5o40tRowiEM099xVW8VipBq0gRo3dLkwpltTUkDOwIrWJ6
-zZr/GNnwCPgb8j0wuJZINGcLH4QH06J3Bs4sw8gQUQccHz5kExl4TOdXnz5Z
-Hw7Yg3P7ZDQZPh2e26cnEPau/J/3povQffvf6zAWe0QJakgkltwPcL0sERlW
-gRZjEhnA31lKCHiz9SLG15Qj8lEDikQh8eE05pQliMT10RtfRMGLwenlsISE
-lyhknrFCnISW7RFSbhTPD6Q/E6k+1Eq036L0ABKWdZTHS75JqweP6SNlVxRY
-NcfUQjWKR0r5uKVVAZ7IIEQ21yikKlefW4VUNwPWzDqH7Ga9soAwD8JiIh4v
-phdTpQOafQK5DAFf8x+tht1Atw0JGtgPBivCZ3QWdhnhO5GdIVTzKctN59cg
-63m5fEIzOdf+PWMu2uXbObOZpItI/59gBCPSeb7Y8Gvgiog3AiKXysh7hO5G
-KvL8fHh88jf74uTvZQryONllmbiuI7147woMSsvVQqBT5LTGwl+iiCAJB5VV
-ig0MIW6jt70CqcJnpCeQ4cbAS5Xdpp5KRBHsgr7QPM9OJhdfpt1l+suy+gse
-xaJt5u+vh+fnv7+enF+ODgeT4RF58CDrlEnnpsILtV9Ptk6oMqTJnoB8ygK+
-BTvVT09NWZLyo8pfZEZRA5V6W4ktFpTKTqDeq4HbEDazDNKr//56/GJ4fnw6
-fqlslGs1UIaiDCqlylK+wIt1+rdtkTL2IUag+SJ4zFr9YK2UzVvwKwwRxDaM
-KaBrGMi2ZBNTyKXI9g45mXfRtCJwl88oG8UwWOSoIQkY+lm1aeTZMjh/egk7
-k4mWbUYQkAlDPCauG53cgGXRbiBDgS+LaMyUn1SKQuJS8V5lAJJSfyIp0vsW
-xXHMzlGrMB7W2Ju9vTcHOjOE5Nk4259Zw7NcyDTxos+tDeQcQt843FpAFqRu
-zR/Hs1ZcqueFHna6FkpH5h70POufIgrVYM8x/zmOJZeYCPzMYH7KvB6Y3Ng+
-pHh+off7Hx7M1XjiEE3En/GYo31ox4zZRSbworboMKO2TG4YQQBehYHKjswm
-jlRQP6hqDODRQD34ouiQmmUO6dnl8fHZYGQfjo+GZf7oMbuEJRNfV1PbGdzc
-LGCXr/YBOj4K3Lh7+rJAIlUHMDcG1YmU+1yB8lLKA6/NfOnyCN74IszPB0dH
-J6OnJahLMs2sxjuJvo9/2faNvtzyLJZKcbHQpHRLiSRX96mBJQYmNVA7seH4
-gsnr5TRc/EDhfwG7HkqVLBOtuyoDUxtRNHjQKZiF8mWt+Ckq4iyNKUHXC/wY
-/5ILzqkGmtisa1Ak1kEiABx148U1W4SBTkoCA6wk7PFC4LuRyLSo7NNxqbyy
-cNAbbuk6kk4Mk/5V4Hu+y4M4l7yqDanOZFK+3zkBOHU5fmP+RvfzxkhhQCfd
-9wSxHFpmf07VleLqPClhQhiJlKOVVJVA7hZ5bhHPc5qaBOzdUbnaGu12Pm3R
-6vz7a81zE5Q1Q8lWktQWjdKQZBmSKFKH4E6NToHxlCg3zIpTpJSUuhcbks3L
-i2xm8tWEdioIBexlRCqHk5dXJuAqf6IqJ3nk8HgG9edQNZx8+H95MjrCVKjE
-LwK7rCLZxcXV618c6NNtO35miodhmlZaxeAv/Ks5hnCI0dJ/H+NOAm/gFmWt
-r3UAt0ETMIb3LJC0jSN4JyxBoV2HehdvbVSFdMyjMZVwZRMDSNpsFwIw5hW8
-J6YNZ7/dd6eeSQbGa4rKF264EsiKzIkFoJex4km8CTPlWco3cecmE2ZRfQg0
-Nlse0vXRXDkLGOXqwsSS8nfNVFjJJIhMLGSyc8WF3QWXEtV+SHvSkNJRg4Ze
-pyfwlcKBlE+bH0irsEyqCJVIqKrrgUcYZwYPslm5ikk1bZ66aOunZd6M7apq
-5ayigpOWj5PCLvgns9kFUxQLqkkQrx8t/OAt4n+tyoVl+DRzT2nHVwPPEdEj
-SWnYmObXTz2kwHAvUysn/9VTY7EwXF/NS+CWrqo+0nsJU0tTcU9+BRFqulQ1
-7mY2SKHdYx/evtWUZGQTLEWq877ZdcCXvquqkzoK508Ym/UWHg5+8SIvw+ht
-TdfZwFmtQuknhhinrvRZakwRHgu+ldrebyTg7NulKPRnNQxzlOnOAQysREmF
-qjWBMea48BW0KhndTnVoonOxgqTJzPNWiJVyrDnUEg8pF7jfo3OgiN4xlQmT
-rvEryM52I3it3kT3PkHH+kI5aRXpjMfG4/EZBfP0mFfFvMwGXuX75vMVKH4s
-67o0K2NLhcbMEesPmGZ9ZCcz9pEdop//yIbmUAhGIGzAyh/ZBZ3cwMUE+xDY
-R3gFD5c/8xsnHk3sw0YDRt5sFwse/ubwVzXcNDVqrPPjG3yq4eA/yf4eh1bX
-8TwMWsw+YfX6o8+ePyUlJ4ezDk6WPZGvNw5Yw9ElVdaxIV0zxZUUbrMKbsNj
-fc4M6FYKutXq5mDXWL5gnr1X5edb0KWKDyW0NYE2QPIZ6lpV1DVTYfQUXe3m
-nQmjyVlvC3DrgLWbGm7AemV4j08HTy+qEIv7VB+hWZwcyWyVt82pDKVNcJ1U
-xA34J8PT8Ut1YlKlUaJIQevuKGgIRUHLUe6fylUyTj4vqIjaFRjsO1F7zHEU
-8GYKvPEtTcBxNG2NWuYMJXceDipVUUc1NOpyf7V7chLpNBSRd+idHEYMS5xR
-o0z9DcKd4nAaWXFopN9QGk7DENO4CTG9Kjo8UXRAzU77zhjuCeWBYM4Kcyi4
-oLw9GPA7JeHlDCMhovPtZOGhZWg6O7td69+H52N7fDgZ7rLznpNQ1PpOpo5V
-cWPseJRGxVAy7KU6ZeJ0IBQIkRHX2eBvO6gSDjBK/zhdRd5+Ql6z0e62e639
-9jcN6sIxxwWKWHM85O8+J0sj5cmLIcm0MlwqcSY/Rq77302u5swjK90b0apK
-QTus0GRqIOBX5FD+DMkaJWe6fUH1ZermGVVvMMQNz55Pfq2iTYnMSaix8yJL
-zzth9MOHrbPzTzCcnHzll9UObjw6rVo8cyhWSFq+BgXz1rDfyPQamHJScgiZ
-5KyXVR4qPZorJCNfxxblVchpVh6wmvMS2vbl9XEH0PzB4e3B3uDEPV/7TOra
-Bci7lC09ibxDpUtq3Nk+zaQmnelpLAAdgGGMjm6AtHHHSLcPIfN2o/GNhk8H
-E3DBN0CIXv2WtqOxZZuJVOujU8R1Ohw9nTy7mYTtu0GFTi1p+zWtLgVYzweV
-WVQB1O2MOsEUqD4kRsfzlVKkY8SbmTDwKk0U7gSjKk8L3XaV6xHBQkzSAclN
-uzOWq5v76ZZtcP60Sv/KWhUK0d/O7/bttHdlq72okhbA2/xP3G9m4achBoS+
-IzMr6Zy4H4jI0EBkNvTFrUC2+mCDBCsAl7V13APi3W1Sui0f4iVGp1xyX428
-vPeEsHfvFLtK6iQ2A34mp9P5h3Mzr4Be3lhcweTSLqN8Q98OA0x7Kx1V6ymA
-6t8YVP8+QPVLQR2fnFfvRJM88T65lOujSv3ps8tj+7CdVlVyR8SQnjeYaDG3
-yUSHeU3W4mx/yrgD5sj6sC9rq5wd2Qmu/7dXucJL2pFSY4Ueo+yAaeD5isRd
-N1UxryFablN0vGaL70/B40/7jtf2vEIRs40V5c1mUxfvObYu1d1wmWFCs4oJ
-vMfEFEvR+23Wd9nUS/Zi343i7GnzFpXNA5YcTKfktezR4GxYRWOzA3Oydp+J
-PuuAiPusO2NdTWnvO1La7PBeuy/6nSnvd2fdbWpbB8xdyzhc2vgduSy9yYbw
-BgRPQcY9Nm0n0u3/KWie9kRv2i6RcUq1alM1dOf3CAWaE0dTSdltUO/t4WxB
-mD2sL3arJThH4yyjysA6WPVIfhT0zpcI5Ta0OMkfXEY1magCvGr6ox1GkClb
-0/fhBG6Mk34jQ+oFuOsnKvCWEtpxsoXIb0NfR1NGCVW4wXxqPyGPSq4BtYdk
-aDZfe9umb/hiONpJYSLHjqvobH9bOXbcNyY1yxFEZHLWTcZMxYcKBl39jY0K
-sk1nWPezVBs3+kVU37FLUYxQ7rPIiKT8QO1xQLkmFfJL6olLSKYsJhVKKdFN
-1u+ylmAtj/U85nWwbNuBix6VcFv4W3TpWtV1Bdun0q4QwCe84B1d7N1v6QtI
-NtTFrG9KwY5+2JsxYYrDopkWir2WZvn3DNJOs99tiZbX87wO/cCF1/I80aUt
-HVzs4y+65R3ckOy38Def4u9ZX++r6EbQjWjqnUurYLymfZPawfUuvtCYLOdh
-RK1g6vjNyPR08DmRtmfYmApMBZa7wNq+vgbeI6e7md9NLdKZEkJbS2nWNQI0
-Ik1HEol1jUghZU0GRUak0z+BSNuzKUii67me18d/vZlH/9BfFI7AAa+NtzMl
-ORKpvlbC63b1pl7JVIt0akQ6h2hzI5my6TouaTGvEHShDl9M9D22leYmBfk/
-U6abZLaVxXnzfw8Qme/IJL319D2kWFZ6814Fg9I+U7N7NByx23mWFDqGac+W
-bXzPbtpML77es2lMQEsv73jNBI39Cnj53tdiLnEvEAFLKcZmuwJjriHXnFLe
-K0SAUgoxf/KWR5lrFL6FrIfjix0g0+irv82WQa3qPWWYyVlX4M61NH973Koe
-SnnTVH3jz0n3JJXMzndeF5Mku5NHneloR8S7kBa/34AJDqSzxKCkPqOx2eNR
-ZfAr6QW/f5Q5ncXpBscT1U9RgXC7M724W7pDkLRWThPyEcYeVKloRbe8OsvI
-xBi7UYgySeiqUsvPHLFkwBWOWG4IUJ+33Bpg5WlLBuHFZHD+xRzs5rb1d8JA
-rLonBzClJ2oZ0M+rHVMl5jsS+q7Toqzgx5Wlhl0Is8dGt4ZaeWgEYP8f8OSy
-STpMAAA=
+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
+lfRCZRtqFU7nkfxgqDrjIThXiaPAGsHQ61UGjIZ4ATIhIDIEmly84sOYcF8U
+R/0wCGDWMZlOx9PAcyNvGgdTTpV6NDZ0OupFUQBD9sZuOJrE/fEohMx3OJ5G
+Iz8ejyO4Gk88Fzg0DSnNwsfDAeVfcjiiZMud9ocw1mAox3IajSf+2B9EXuSH
+w/4YMmc5CIEoj+AigMCgCg3Th4iIMm5/YFgxoo8km2BAsEmQJBH6GHsDw2lO
+0ZkzinVTw0du5nNGfHtII0wCIxRSBZ4MBNQw9UwfIdE7LUVGNHBHQ0MNP8xq
+QwCYJALA9wbUD+0BZA6wOAkhaw9NNyaeIdalj3TzhBFTAz3gGwSsHdOBuS0k
+KgeeQRdPBmZoWT7CWtU3fNezHhqW7QYu21MgpfiswGxSBJ64pUyMzShUA9PT
+SnFDhjrS/Fb9RHwrG6MyGaXxIRNE3ZMSsLXQmCwWempadhOWzGHbjaKyVzUG
+2ztbMZu0sropK0pYAtNMYrlqI1UOgPtRclRPKcMNgvKKNv+AV9N4T5ueX9w4
+oVDl5zTDt1apv0xmnc7AycXmxSwMFvXlH6GPh/2elpLN0nHrUTH918HMX09I
+ivL9x/T2+yJvLcpPWhhU7hyt13K7wypLam91pf0R9suJ7Q0S+n3Jan9EWcqa
+NBey3LZaXfX9pPWS3aOQCLQ00thvKxZXXvdZrxc/ColASiOJ2ENtq+E6qZV3
+rD4eRzdV5F23hcXTDXQ3vwm2vlHioQBsUXkGavmVz7hCRJUPvbJrvSW6UUS4
+h3WThMyLbe9pk/b32fHptiZKe5j42AKt+yW5OjFjA8EjZ7PjtopO9fXAj2cU
+5WEaZRPlqxOrG8gskdAprzqc6hHqKpjKe5DvIZLNIthkMLyruYlmKqK20F15
+Y/PT021pUJC0aBFBqO7zbOC9frPzp8Kg/iTTRhBvDl68OGzb9rT2RupPhURl
+Fa1Q3E2+qfoW7XuEjk0QtlyVXyfd20R64xu/6ytjD4SgcY2rAsDb7GJv5VZt
++kdV+q232SPtm7le/dsGuCp3lZLfKbdmK9rwQMMGAuvvgX98Kiu5BHa3KQVq
+fit9fd37AYmksSqGaZPavm2t6XX0j01myw6nhgPdmv6z17OjjWs7bS/Qr+/l
+fTAoerPWzX6kGlUNmm/3Dg82CWX9rf+PJhazI2tTcrCm/oTiBiNt/BsF+rzR
+Y+HojxuI/e5gvy1sbvqTCWuJ/4OZAo2oKF7fUWNO2rfQ3PLnLfjcuK3vbq3k
+YOoYN+S6bcfZLeJqx9m3JFCdbb83ga0n2y0KqyfbtyTQq+zZfRAG3ny63SL6
+bXuq3UrzAwl904EeW/DHrduHN1Fon3i/N6mt592B2P8Hvyy/hieCAAA=
 
 -->
 

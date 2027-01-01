@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 38a18f20ddae0cd228bc06f6cbc4cd262ba60ece7884277d18d1ebdc9fdad528
+// vector-contract-sha256: 9e75c62f9878cab2f568badcbf7cd5af95f7aca260a8f354e5396ad75a9fe29a
 
 import { Suite } from "nish/testing";
 import { HpackCursor, HpackHuffman, hpackDecodeInteger, hpackHuffmanDecode } from "nish/net/hpack";
@@ -114,6 +114,76 @@ const clause_INT_FLAGS = (t: Suite): boolean => {
 };
 
 /**
+ * 1337 with the bits above a full prefix set
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_FLAGS_LIST = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("ff9a0a"), 0, 3);
+  if (obj_c === null) {
+    return t.fail("[INT-FLAGS-LIST] 1337 with the bits above a full prefix set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-FLAGS-LIST] 1337 with the bits above a full prefix set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 5), 1337);
+};
+
+/**
+ * 10, and a byte after it in the window that is not read
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ */
+const clause_INT_AFTER = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("0a00"), 0, 2);
+  if (obj_c === null) {
+    return t.fail("[INT-AFTER] 10, and a byte after it in the window that is not read (R-INTEGER)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-AFTER] 10, and a byte after it in the window that is not read (R-INTEGER)", hpackDecodeInteger(obj_c, 5), 10);
+};
+
+/**
+ * 1337, and a byte after it in the window that is not read
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_AFTER_LIST = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f9a0aff"), 0, 4);
+  if (obj_c === null) {
+    return t.fail("[INT-AFTER-LIST] 1337, and a byte after it in the window that is not read (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-AFTER-LIST] 1337, and a byte after it in the window that is not read (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 5), 1337);
+};
+
+/**
  * 30, the largest integer a 5-bit prefix holds
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
@@ -202,6 +272,136 @@ const clause_INT_PREFIX_1_LIST = (t: Suite): boolean => {
 };
 
 /**
+ * 1309 with a 2-bit prefix, the bits above it set
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_PREFIX_2_LIST = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("ff9a0a"), 0, 3);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-2-LIST] 1309 with a 2-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-2-LIST] 1309 with a 2-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 2), 1309);
+};
+
+/**
+ * 1313 with a 3-bit prefix, the bits above it set
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_PREFIX_3_LIST = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("ff9a0a"), 0, 3);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-3-LIST] 1313 with a 3-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-3-LIST] 1313 with a 3-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 3), 1313);
+};
+
+/**
+ * 1321 with a 4-bit prefix, the bits above it set
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_PREFIX_4_LIST = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("ff9a0a"), 0, 3);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-4-LIST] 1321 with a 4-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-4-LIST] 1321 with a 4-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 4), 1321);
+};
+
+/**
+ * 1369 with a 6-bit prefix, the bits above it set
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_PREFIX_6_LIST = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("ff9a0a"), 0, 3);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-6-LIST] 1369 with a 6-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-6-LIST] 1369 with a 6-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 6), 1369);
+};
+
+/**
+ * 1433 with a 7-bit prefix, the bits above it set
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_PREFIX_7_LIST = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("ff9a0a"), 0, 3);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-7-LIST] 1433 with a 7-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-7-LIST] 1433 with a 7-bit prefix, the bits above it set (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 7), 1433);
+};
+
+/**
  * 254, the largest integer an 8-bit prefix holds
  *
  * R-INTEGER — rfc7541-hpack-decode §3, MUST:
@@ -269,6 +469,58 @@ const clause_INT_ZERO_OCTET = (t: Suite): boolean => {
     return t.fail("[INT-ZERO-OCTET] 31 in one octet more than it needs (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
   }
   return t.eqI32("[INT-ZERO-OCTET] 31 in one octet more than it needs (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 5), 31);
+};
+
+/**
+ * 31 + 2^14, in three octets after the prefix
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_THREE_OCTETS = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f808001"), 0, 4);
+  if (obj_c === null) {
+    return t.fail("[INT-THREE-OCTETS] 31 + 2^14, in three octets after the prefix (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-THREE-OCTETS] 31 + 2^14, in three octets after the prefix (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 5), 16415);
+};
+
+/**
+ * 31 + 2^21, in four octets after the prefix
+ *
+ * R-INTEGER — rfc7541-hpack-decode §3, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return the integer that starts at the first byte
+ *   of the window, read with a prefix of prefixBits bits, for every integer
+ *   that ends inside the window, has up to five octets after the prefix and
+ *   is at most 2^31-1.
+ *
+ * R-INTEGER-LIST — RFC 7541 §5.1, DEFINITION:
+ *   Otherwise, all the bits of the prefix are set to 1, and the value,
+ *   decreased by 2^N-1, is encoded using a list of one or more octets.
+ *
+ * R-INTEGER-VALUE — RFC 7541 §5.1, DEFINITION:
+ *   The remaining bits of the octets are concatenated, and the resulting
+ *   value is increased by 2^N-1 to obtain the integer value.
+ */
+const clause_INT_FOUR_OCTETS = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f80808001"), 0, 5);
+  if (obj_c === null) {
+    return t.fail("[INT-FOUR-OCTETS] 31 + 2^21, in four octets after the prefix (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-FOUR-OCTETS] 31 + 2^21, in four octets after the prefix (R-INTEGER, R-INTEGER-LIST, R-INTEGER-VALUE)", hpackDecodeInteger(obj_c, 5), 2097183);
 };
 
 /**
@@ -401,6 +653,91 @@ const clause_INT_CUT = (t: Suite): boolean => {
 };
 
 /**
+ * the window ends after two octets, each with its continuation flag set
+ *
+ * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
+ */
+const clause_INT_CUT_2 = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f8080"), 0, 3);
+  if (obj_c === null) {
+    return t.fail("[INT-CUT-2] the window ends after two octets, each with its continuation flag set (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-CUT-2] the window ends after two octets, each with its continuation flag set (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 5), -1);
+};
+
+/**
+ * the same after three octets
+ *
+ * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
+ */
+const clause_INT_CUT_3 = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f808080"), 0, 4);
+  if (obj_c === null) {
+    return t.fail("[INT-CUT-3] the same after three octets (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-CUT-3] the same after three octets (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 5), -1);
+};
+
+/**
+ * the same after four octets
+ *
+ * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
+ */
+const clause_INT_CUT_4 = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f80808080"), 0, 5);
+  if (obj_c === null) {
+    return t.fail("[INT-CUT-4] the same after four octets (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-CUT-4] the same after four octets (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 5), -1);
+};
+
+/**
+ * a full 1-bit prefix and nothing after it
+ *
+ * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
+ */
+const clause_INT_CUT_PREFIX_1 = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("01"), 0, 1);
+  if (obj_c === null) {
+    return t.fail("[INT-CUT-PREFIX-1] a full 1-bit prefix and nothing after it (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-CUT-PREFIX-1] a full 1-bit prefix and nothing after it (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 1), -1);
+};
+
+/**
+ * a full 8-bit prefix and nothing after it
+ *
+ * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
+ */
+const clause_INT_CUT_PREFIX_8 = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("ff"), 0, 1);
+  if (obj_c === null) {
+    return t.fail("[INT-CUT-PREFIX-8] a full 8-bit prefix and nothing after it (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-CUT-PREFIX-8] a full 8-bit prefix and nothing after it (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 8), -1);
+};
+
+/**
  * the window ends before the integer and the array does not
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
@@ -486,6 +823,23 @@ const clause_INT_WINDOW_LENGTH = (t: Suite): boolean => {
 };
 
 /**
+ * an empty window that starts one past the end of the array
+ *
+ * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8, hpackDecodeInteger MUST return -1,
+ *   HPACK_ERR_TRUNCATED, when the window ends before the integer does with
+ *   fewer than five octets after the prefix, when it is empty, and when it
+ *   is not inside the array.
+ */
+const clause_INT_WINDOW_START = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 2, 0);
+  if (obj_c === null) {
+    return t.fail("[INT-WINDOW-START] an empty window that starts one past the end of the array (R-INTEGER-TRUNCATED)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-WINDOW-START] an empty window that starts one past the end of the array (R-INTEGER-TRUNCATED)", hpackDecodeInteger(obj_c, 5), -1);
+};
+
+/**
  * a window one byte past the array
  *
  * R-INTEGER-TRUNCATED — rfc7541-hpack-decode §4, MUST:
@@ -564,6 +918,72 @@ const clause_INT_PAST_MAX = (t: Suite): boolean => {
 };
 
 /**
+ * 2^31 with a 1-bit prefix
+ *
+ * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
+ *   value above 2^31-1, and when the fifth octet after the prefix still has
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
+ *
+ * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
+ *   Integer encodings that exceed implementation limits -- in value or octet
+ *   length -- MUST be treated as decoding errors.
+ */
+const clause_INT_PAST_MAX_1 = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("01ffffffff07"), 0, 6);
+  if (obj_c === null) {
+    return t.fail("[INT-PAST-MAX-1] 2^31 with a 1-bit prefix (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PAST-MAX-1] 2^31 with a 1-bit prefix (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", hpackDecodeInteger(obj_c, 1), -2);
+};
+
+/**
+ * 2^31 with an 8-bit prefix
+ *
+ * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
+ *   value above 2^31-1, and when the fifth octet after the prefix still has
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
+ *
+ * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
+ *   Integer encodings that exceed implementation limits -- in value or octet
+ *   length -- MUST be treated as decoding errors.
+ */
+const clause_INT_PAST_MAX_8 = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("ff81feffff07"), 0, 6);
+  if (obj_c === null) {
+    return t.fail("[INT-PAST-MAX-8] 2^31 with an 8-bit prefix (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PAST-MAX-8] 2^31 with an 8-bit prefix (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", hpackDecodeInteger(obj_c, 8), -2);
+};
+
+/**
+ * 2^32+31, which is 31 in 32 bits
+ *
+ * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
+ *   value above 2^31-1, and when the fifth octet after the prefix still has
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
+ *
+ * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
+ *   Integer encodings that exceed implementation limits -- in value or octet
+ *   length -- MUST be treated as decoding errors.
+ */
+const clause_INT_WRAP = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f8080808010"), 0, 6);
+  if (obj_c === null) {
+    return t.fail("[INT-WRAP] 2^32+31, which is 31 in 32 bits (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-WRAP] 2^32+31, which is 31 in 32 bits (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", hpackDecodeInteger(obj_c, 5), -2);
+};
+
+/**
  * five octets after the prefix, every bit set
  *
  * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
@@ -586,6 +1006,28 @@ const clause_INT_FLAG_RUN = (t: Suite): boolean => {
 };
 
 /**
+ * five octets after the prefix that add nothing, each with its continuation flag set, where the window ends
+ *
+ * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
+ *   value above 2^31-1, and when the fifth octet after the prefix still has
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
+ *
+ * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
+ *   Integer encodings that exceed implementation limits -- in value or octet
+ *   length -- MUST be treated as decoding errors.
+ */
+const clause_INT_ZERO_RUN_END = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f8080808080"), 0, 6);
+  if (obj_c === null) {
+    return t.fail("[INT-ZERO-RUN-END] five octets after the prefix that add nothing, each with its continuation flag set, where the window ends (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-ZERO-RUN-END] five octets after the prefix that add nothing, each with its continuation flag set, where the window ends (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", hpackDecodeInteger(obj_c, 5), -2);
+};
+
+/**
  * 31 in six octets after the prefix
  *
  * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
@@ -605,6 +1047,28 @@ const clause_INT_ZERO_RUN = (t: Suite): boolean => {
     return t.fail("[INT-ZERO-RUN] 31 in six octets after the prefix (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", "new HpackCursor returned null for c");
   }
   return t.eqI32("[INT-ZERO-RUN] 31 in six octets after the prefix (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", hpackDecodeInteger(obj_c, 5), -2);
+};
+
+/**
+ * a sixth octet after the prefix that adds 2^35
+ *
+ * R-INTEGER-OVERFLOW — rfc7541-hpack-decode §4, MUST:
+ *   With a prefixBits of 1 to 8 and a window inside the array,
+ *   hpackDecodeInteger MUST return -2, HPACK_ERR_INTEGER_OVERFLOW, for a
+ *   value above 2^31-1, and when the fifth octet after the prefix still has
+ *   its continuation flag set, whether or not the window ends there and even
+ *   if the octets after it add nothing.
+ *
+ * R-INTEGER-LIMITS — RFC 7541 §5.1, MUST:
+ *   Integer encodings that exceed implementation limits -- in value or octet
+ *   length -- MUST be treated as decoding errors.
+ */
+const clause_INT_ONE_AFTER = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f808080808001"), 0, 7);
+  if (obj_c === null) {
+    return t.fail("[INT-ONE-AFTER] a sixth octet after the prefix that adds 2^35 (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-ONE-AFTER] a sixth octet after the prefix that adds 2^35 (R-INTEGER-OVERFLOW, R-INTEGER-LIMITS)", hpackDecodeInteger(obj_c, 5), -2);
 };
 
 /**
@@ -644,6 +1108,42 @@ const clause_INT_PREFIX_9 = (t: Suite): boolean => {
 };
 
 /**
+ * a prefix of -1 bits
+ *
+ * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
+ *   hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits
+ *   is outside 1 to 8, whatever the window is.
+ *
+ * R-PREFIX-SIZE — RFC 7541 §5.1, DEFINITION:
+ *   The prefix size, N, is always between 1 and 8 bits.
+ */
+const clause_INT_PREFIX_NEGATIVE = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 0, 1);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-NEGATIVE] a prefix of -1 bits (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-NEGATIVE] a prefix of -1 bits (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", hpackDecodeInteger(obj_c, (-1)), -11);
+};
+
+/**
+ * a prefix of 2^31-1 bits
+ *
+ * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
+ *   hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits
+ *   is outside 1 to 8, whatever the window is.
+ *
+ * R-PREFIX-SIZE — RFC 7541 §5.1, DEFINITION:
+ *   The prefix size, N, is always between 1 and 8 bits.
+ */
+const clause_INT_PREFIX_LARGE = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 0, 1);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-LARGE] a prefix of 2^31-1 bits (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-LARGE] a prefix of 2^31-1 bits (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", hpackDecodeInteger(obj_c, 2147483647), -11);
+};
+
+/**
  * a prefix of 0 bits and an empty array
  *
  * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
@@ -659,6 +1159,60 @@ const clause_INT_PREFIX_FIRST = (t: Suite): boolean => {
     return t.fail("[INT-PREFIX-FIRST] a prefix of 0 bits and an empty array (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", "new HpackCursor returned null for c");
   }
   return t.eqI32("[INT-PREFIX-FIRST] a prefix of 0 bits and an empty array (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", hpackDecodeInteger(obj_c, 0), -11);
+};
+
+/**
+ * a prefix of 9 bits and a window one byte past the array
+ *
+ * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
+ *   hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits
+ *   is outside 1 to 8, whatever the window is.
+ *
+ * R-PREFIX-SIZE — RFC 7541 §5.1, DEFINITION:
+ *   The prefix size, N, is always between 1 and 8 bits.
+ */
+const clause_INT_PREFIX_PAST = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("0a"), 0, 2);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-PAST] a prefix of 9 bits and a window one byte past the array (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-PAST] a prefix of 9 bits and a window one byte past the array (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", hpackDecodeInteger(obj_c, 9), -11);
+};
+
+/**
+ * a prefix of 9 bits and a window that ends before the integer
+ *
+ * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
+ *   hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits
+ *   is outside 1 to 8, whatever the window is.
+ *
+ * R-PREFIX-SIZE — RFC 7541 §5.1, DEFINITION:
+ *   The prefix size, N, is always between 1 and 8 bits.
+ */
+const clause_INT_PREFIX_CUT = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1f9a"), 0, 2);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-CUT] a prefix of 9 bits and a window that ends before the integer (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-CUT] a prefix of 9 bits and a window that ends before the integer (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", hpackDecodeInteger(obj_c, 9), -11);
+};
+
+/**
+ * a prefix of 0 bits and octets that exceed 2^31-1
+ *
+ * R-INTEGER-ARGUMENT — rfc7541-hpack-decode §4, MUST:
+ *   hpackDecodeInteger MUST return -11, HPACK_ERR_ARGUMENT, when prefixBits
+ *   is outside 1 to 8, whatever the window is.
+ *
+ * R-PREFIX-SIZE — RFC 7541 §5.1, DEFINITION:
+ *   The prefix size, N, is always between 1 and 8 bits.
+ */
+const clause_INT_PREFIX_OVERFLOW = (t: Suite): boolean => {
+  const obj_c: HpackCursor | null = new HpackCursor(unhex("1fffffffff0f"), 0, 6);
+  if (obj_c === null) {
+    return t.fail("[INT-PREFIX-OVERFLOW] a prefix of 0 bits and octets that exceed 2^31-1 (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", "new HpackCursor returned null for c");
+  }
+  return t.eqI32("[INT-PREFIX-OVERFLOW] a prefix of 0 bits and octets that exceed 2^31-1 (R-INTEGER-ARGUMENT, R-PREFIX-SIZE)", hpackDecodeInteger(obj_c, 0), -11);
 };
 
 /**
@@ -774,6 +1328,38 @@ const clause_HUF_EMPTY = (t: Suite): boolean => {
 };
 
 /**
+ * an empty window in an array that holds a string
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ */
+const clause_HUF_EMPTY_WINDOW = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-EMPTY-WINDOW] an empty window in an array that holds a string (R-HUFFMAN-OK)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-EMPTY-WINDOW] an empty window in an array that holds a string (R-HUFFMAN-OK)", hpackHuffmanDecode(obj_h, unhex("a8eb10649cbf"), 1, 0, unhex("")), 0);
+};
+
+/**
+ * an empty window at the end of the array
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ */
+const clause_HUF_EMPTY_AT_END = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-EMPTY-AT-END] an empty window at the end of the array (R-HUFFMAN-OK)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-EMPTY-AT-END] an empty window at the end of the array (R-HUFFMAN-OK)", hpackHuffmanDecode(obj_h, unhex("a8eb10649cbf"), 6, 0, unhex("")), 0);
+};
+
+/**
  * eight 5-bit codes end on an octet and need no padding
  *
  * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
@@ -831,6 +1417,150 @@ const clause_HUF_SEVEN_BITS = (t: Suite): boolean => {
     return t.fail("[HUF-SEVEN-BITS] five 5-bit codes, then a 7-bit code in the last 7 bits, and no padding (R-HUFFMAN-OK, R-HUFFMAN-CODES)", "new HpackHuffman returned null for h");
   }
   return t.eqI32("[HUF-SEVEN-BITS] five 5-bit codes, then a 7-bit code in the last 7 bits, and no padding (R-HUFFMAN-OK, R-HUFFMAN-CODES)", hpackHuffmanDecode(obj_h, unhex("0000005c"), 0, 4, unhex("")), 0);
+};
+
+/**
+ * three 5-bit codes and a padding of one one
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ *
+ * R-HUFFMAN-PADDING — RFC 7541 §5.2, DEFINITION:
+ *   Upon decoding, an incomplete code at the end of the encoded data is to
+ *   be considered as padding and discarded.
+ */
+const clause_HUF_PADDING_1 = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-1] three 5-bit codes and a padding of one one (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-1] three 5-bit codes and a padding of one one (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("0001"), 0, 2, unhex("")), 0);
+};
+
+/**
+ * six 5-bit codes and a padding of two ones
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ *
+ * R-HUFFMAN-PADDING — RFC 7541 §5.2, DEFINITION:
+ *   Upon decoding, an incomplete code at the end of the encoded data is to
+ *   be considered as padding and discarded.
+ */
+const clause_HUF_PADDING_2 = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-2] six 5-bit codes and a padding of two ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-2] six 5-bit codes and a padding of two ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("00000003"), 0, 4, unhex("")), 0);
+};
+
+/**
+ * a 5-bit code and a padding of three ones
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ *
+ * R-HUFFMAN-PADDING — RFC 7541 §5.2, DEFINITION:
+ *   Upon decoding, an incomplete code at the end of the encoded data is to
+ *   be considered as padding and discarded.
+ */
+const clause_HUF_PADDING_3 = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-3] a 5-bit code and a padding of three ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-3] a 5-bit code and a padding of three ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("07"), 0, 1, unhex("")), 0);
+};
+
+/**
+ * four 5-bit codes and a padding of four ones
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ *
+ * R-HUFFMAN-PADDING — RFC 7541 §5.2, DEFINITION:
+ *   Upon decoding, an incomplete code at the end of the encoded data is to
+ *   be considered as padding and discarded.
+ */
+const clause_HUF_PADDING_4 = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-4] four 5-bit codes and a padding of four ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-4] four 5-bit codes and a padding of four ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("00000f"), 0, 3, unhex("")), 0);
+};
+
+/**
+ * seven 5-bit codes and a padding of five ones
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ *
+ * R-HUFFMAN-PADDING — RFC 7541 §5.2, DEFINITION:
+ *   Upon decoding, an incomplete code at the end of the encoded data is to
+ *   be considered as padding and discarded.
+ */
+const clause_HUF_PADDING_5 = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-5] seven 5-bit codes and a padding of five ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-5] seven 5-bit codes and a padding of five ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("000000001f"), 0, 5, unhex("")), 0);
+};
+
+/**
+ * two 5-bit codes and a padding of six ones
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ *
+ * R-HUFFMAN-PADDING — RFC 7541 §5.2, DEFINITION:
+ *   Upon decoding, an incomplete code at the end of the encoded data is to
+ *   be considered as padding and discarded.
+ */
+const clause_HUF_PADDING_6 = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-6] two 5-bit codes and a padding of six ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-6] two 5-bit codes and a padding of six ones (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("003f"), 0, 2, unhex("")), 0);
 };
 
 /**
@@ -903,6 +1633,30 @@ const clause_HUF_LAST_CODES = (t: Suite): boolean => {
     return t.fail("[HUF-LAST-CODES] the highest code of each length of Appendix B but the EOS symbol's, shortest first (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
   }
   return t.eqI32("[HUF-LAST-CODES] the highest code of each length of Appendix B but the EOS symbol's, shortest first (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("4dbeff7fcff9ff7ffdfff7fff7fff2fffedffff47fffd7ffffd3ffffd7ffffdffffff77fffff0ffffffefffffffb"), 0, 46, unhex("")), 0);
+};
+
+/**
+ * every code of Appendix B but the EOS symbol's, in the order of its octets
+ *
+ * R-HUFFMAN-OK — rfc7541-hpack-decode §5, MUST:
+ *   hpackHuffmanDecode MUST return 0, HPACK_OK, when the window is inside
+ *   the array and holds whole codes of Appendix B, none of them the EOS
+ *   symbol's, followed by at most 7 bits that are all ones.
+ *
+ * R-HUFFMAN-CODES — RFC 7541 §5.2, DEFINITION:
+ *   The encoded data is the bitwise concatenation of the codes corresponding
+ *   to each octet of the string literal.
+ *
+ * R-HUFFMAN-PADDING — RFC 7541 §5.2, DEFINITION:
+ *   Upon decoding, an incomplete code at the end of the encoded data is to
+ *   be considered as padding and discarded.
+ */
+const clause_HUF_ALL_CODES = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-ALL-CODES] every code of Appendix B but the EOS symbol's, in the order of its octets (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-ALL-CODES] every code of Appendix B but the EOS symbol's, in the order of its octets (R-HUFFMAN-OK, R-HUFFMAN-CODES, R-HUFFMAN-PADDING)", hpackHuffmanDecode(obj_h, unhex("ffc7fffd8fffffe2fffffe3fffffe4fffffe5fffffe6fffffe7fffffe8ffffeafffffff3fffffa7fffffabffffffdfffffebfffffecfffffedfffffeefffffefffffff0ffffff1ffffff2fffffffbfffffcffffffd3fffffd7fffffdbfffffdffffffe3fffffe7fffffebfffffed4fe3f9ffaffcabf1febfafefe7fdfd2cbb00089969b71d79fb9f7fff20ffbff3ff50ddbd7f061c58f265cd9f469d5af66dddbf871e5f9cff7ff7fffc3ff9ffe45fff4719242cb34e6e9d68a6a3d7dac426defe3cfaf7fffbfe7ffbffdffffffcfffe6ffff4bfff9ffffa3fffd3ffff53fffd5ffffb3fffeb7fffdaffffb7ffff73fffeeffffdeffffebffffbfffffd9ffffdbfffebffffe0ffffeeffffc3ffff8bffff1ffffe4fffee7fffb1ffff97fffd9ffffcdffff9fffffbffffdafffeeffff4ffffb7fffee7fffe8ffffd3fffdeffffd5fffeeffffbdffffe1fffdfffff7fffff5ffffecffff07fff87fffe0ffff17fffedffff87ffff77fffeffffeaffff8bfffe3ffff93ffff87fffcbffff37ffff1fffff83ffffe1fffebfffe3ffff3fffff2ffffa3ffffd9fffff17ffffc7fffff27ffffdefffffbffffff2fffff8fffffb7fff97fff8fffffe6fffffc1fffff87ffffe7fffffc5ffffe5fffe4ffff2fffffd1fffff4ffffffefffffe3fffffc9fffff97fffb3ffffcffffb7fffcdffff4ffff9ffffd1ffffcffffeaffffafffffddffffeffffff4fffff5fffffabffffa7ffffd7fffff9bffffecfffffb7fffff3fffffe8fffffd3fffffabfffff5fffffff7ffffecfffffdbfffffbbfffff7ffffff0fffffbbf"), 0, 583, unhex("")), 0);
 };
 
 /**
@@ -990,6 +1744,90 @@ const clause_HUF_PADDING_24 = (t: Suite): boolean => {
 };
 
 /**
+ * a 5-bit code and a padding of 11 ones
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-LONG — RFC 7541 §5.2, MUST:
+ *   A padding strictly longer than 7 bits MUST be treated as a decoding
+ *   error.
+ */
+const clause_HUF_PADDING_LONG_AFTER = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-LONG-AFTER] a 5-bit code and a padding of 11 ones (R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-LONG-AFTER] a 5-bit code and a padding of 11 ones (R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG)", hpackHuffmanDecode(obj_h, unhex("1fff"), 0, 2, unhex("")), -4);
+};
+
+/**
+ * seven 5-bit codes and a padding of 29 ones, one short of the EOS symbol
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-LONG — RFC 7541 §5.2, MUST:
+ *   A padding strictly longer than 7 bits MUST be treated as a decoding
+ *   error.
+ */
+const clause_HUF_PADDING_29 = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-29] seven 5-bit codes and a padding of 29 ones, one short of the EOS symbol (R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-29] seven 5-bit codes and a padding of 29 ones, one short of the EOS symbol (R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG)", hpackHuffmanDecode(obj_h, unhex("000000001fffffff"), 0, 8, unhex("")), -4);
+};
+
+/**
+ * a padding of 8 bits whose last is 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-LONG — RFC 7541 §5.2, MUST:
+ *   A padding strictly longer than 7 bits MUST be treated as a decoding
+ *   error.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_LONG_ZERO = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-LONG-ZERO] a padding of 8 bits whose last is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-LONG-ZERO] a padding of 8 bits whose last is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("fe"), 0, 1, unhex("")), -4);
+};
+
+/**
+ * a window of 24 ones, which ends before the EOS symbol does
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-LONG — RFC 7541 §5.2, MUST:
+ *   A padding strictly longer than 7 bits MUST be treated as a decoding
+ *   error.
+ */
+const clause_HUF_PADDING_CUT_EOS = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-CUT-EOS] a window of 24 ones, which ends before the EOS symbol does (R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-CUT-EOS] a window of 24 ones, which ends before the EOS symbol does (R-HUFFMAN-PADDING-REFUSED, R-PADDING-LONG)", hpackHuffmanDecode(obj_h, unhex("fffffffc"), 0, 3, unhex("")), -4);
+};
+
+/**
  * a 5-bit code and a padding of zeros
  *
  * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
@@ -1027,6 +1865,86 @@ const clause_HUF_PADDING_ZERO_LAST = (t: Suite): boolean => {
     return t.fail("[HUF-PADDING-ZERO-LAST] a 5-bit code and a padding whose last bit is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
   }
   return t.eqI32("[HUF-PADDING-ZERO-LAST] a 5-bit code and a padding whose last bit is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("1e"), 0, 1, unhex("")), -4);
+};
+
+/**
+ * a 5-bit code and a padding whose first bit is 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_ZERO_FIRST = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-ZERO-FIRST] a 5-bit code and a padding whose first bit is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-ZERO-FIRST] a 5-bit code and a padding whose first bit is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("1b"), 0, 1, unhex("")), -4);
+};
+
+/**
+ * a 5-bit code and a padding whose middle bit is 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_ZERO_MIDDLE = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-ZERO-MIDDLE] a 5-bit code and a padding whose middle bit is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-ZERO-MIDDLE] a 5-bit code and a padding whose middle bit is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("1d"), 0, 1, unhex("")), -4);
+};
+
+/**
+ * three 5-bit codes and a padding of one 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_1_ZERO = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-1-ZERO] three 5-bit codes and a padding of one 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-1-ZERO] three 5-bit codes and a padding of one 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("0000"), 0, 2, unhex("")), -4);
+};
+
+/**
+ * five 5-bit codes and a padding of 7 bits whose last is 0
+ *
+ * R-HUFFMAN-PADDING-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -4,
+ *   HPACK_ERR_HUFFMAN_PADDING, for a string that does not hold the EOS
+ *   symbol and whose padding is longer than 7 bits or not all ones.
+ *
+ * R-PADDING-EOS — RFC 7541 §5.2, MUST:
+ *   A padding not corresponding to the most significant bits of the code for
+ *   the EOS symbol MUST be treated as a decoding error.
+ */
+const clause_HUF_PADDING_7_ZERO = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-PADDING-7-ZERO] five 5-bit codes and a padding of 7 bits whose last is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-PADDING-7-ZERO] five 5-bit codes and a padding of 7 bits whose last is 0 (R-HUFFMAN-PADDING-REFUSED, R-PADDING-EOS)", hpackHuffmanDecode(obj_h, unhex("0000007e"), 0, 4, unhex("")), -4);
 };
 
 /**
@@ -1087,6 +2005,106 @@ const clause_HUF_EOS_AFTER = (t: Suite): boolean => {
     return t.fail("[HUF-EOS-AFTER] the EOS symbol after a 5-bit code (R-HUFFMAN-EOS-REFUSED, R-EOS)", "new HpackHuffman returned null for h");
   }
   return t.eqI32("[HUF-EOS-AFTER] the EOS symbol after a 5-bit code (R-HUFFMAN-EOS-REFUSED, R-EOS)", hpackHuffmanDecode(obj_h, unhex("1fffffffff"), 0, 5, unhex("")), -5);
+};
+
+/**
+ * the EOS symbol after two 5-bit codes, and nothing after it
+ *
+ * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -5,
+ *   HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever
+ *   follows it.
+ *
+ * R-EOS — RFC 7541 §5.2, MUST:
+ *   A Huffman-encoded string literal containing the EOS symbol MUST be
+ *   treated as a decoding error.
+ */
+const clause_HUF_EOS_END = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-EOS-END] the EOS symbol after two 5-bit codes, and nothing after it (R-HUFFMAN-EOS-REFUSED, R-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-EOS-END] the EOS symbol after two 5-bit codes, and nothing after it (R-HUFFMAN-EOS-REFUSED, R-EOS)", hpackHuffmanDecode(obj_h, unhex("003fffffff"), 0, 5, unhex("")), -5);
+};
+
+/**
+ * the EOS symbol, then three 5-bit codes and a padding of zeros
+ *
+ * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -5,
+ *   HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever
+ *   follows it.
+ *
+ * R-EOS — RFC 7541 §5.2, MUST:
+ *   A Huffman-encoded string literal containing the EOS symbol MUST be
+ *   treated as a decoding error.
+ */
+const clause_HUF_EOS_THEN_CODES = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-EOS-THEN-CODES] the EOS symbol, then three 5-bit codes and a padding of zeros (R-HUFFMAN-EOS-REFUSED, R-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-EOS-THEN-CODES] the EOS symbol, then three 5-bit codes and a padding of zeros (R-HUFFMAN-EOS-REFUSED, R-EOS)", hpackHuffmanDecode(obj_h, unhex("fffffffc0000"), 0, 6, unhex("")), -5);
+};
+
+/**
+ * the EOS symbol, then a 5-bit code and a padding of ones
+ *
+ * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -5,
+ *   HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever
+ *   follows it.
+ *
+ * R-EOS — RFC 7541 §5.2, MUST:
+ *   A Huffman-encoded string literal containing the EOS symbol MUST be
+ *   treated as a decoding error.
+ */
+const clause_HUF_EOS_THEN_VALID = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-EOS-THEN-VALID] the EOS symbol, then a 5-bit code and a padding of ones (R-HUFFMAN-EOS-REFUSED, R-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-EOS-THEN-VALID] the EOS symbol, then a 5-bit code and a padding of ones (R-HUFFMAN-EOS-REFUSED, R-EOS)", hpackHuffmanDecode(obj_h, unhex("fffffffc1f"), 0, 5, unhex("")), -5);
+};
+
+/**
+ * the EOS symbol, then 26 ones
+ *
+ * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -5,
+ *   HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever
+ *   follows it.
+ *
+ * R-EOS — RFC 7541 §5.2, MUST:
+ *   A Huffman-encoded string literal containing the EOS symbol MUST be
+ *   treated as a decoding error.
+ */
+const clause_HUF_EOS_THEN_ONES = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-EOS-THEN-ONES] the EOS symbol, then 26 ones (R-HUFFMAN-EOS-REFUSED, R-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-EOS-THEN-ONES] the EOS symbol, then 26 ones (R-HUFFMAN-EOS-REFUSED, R-EOS)", hpackHuffmanDecode(obj_h, unhex("ffffffffffffff"), 0, 7, unhex("")), -5);
+};
+
+/**
+ * the EOS symbol twice, then four ones
+ *
+ * R-HUFFMAN-EOS-REFUSED — rfc7541-hpack-decode §6, MUST:
+ *   With a window inside the array, hpackHuffmanDecode MUST return -5,
+ *   HPACK_ERR_HUFFMAN_EOS, for a string that holds the EOS symbol, whatever
+ *   follows it.
+ *
+ * R-EOS — RFC 7541 §5.2, MUST:
+ *   A Huffman-encoded string literal containing the EOS symbol MUST be
+ *   treated as a decoding error.
+ */
+const clause_HUF_EOS_TWICE = (t: Suite): boolean => {
+  const obj_h: HpackHuffman | null = new HpackHuffman();
+  if (obj_h === null) {
+    return t.fail("[HUF-EOS-TWICE] the EOS symbol twice, then four ones (R-HUFFMAN-EOS-REFUSED, R-EOS)", "new HpackHuffman returned null for h");
+  }
+  return t.eqI32("[HUF-EOS-TWICE] the EOS symbol twice, then four ones (R-HUFFMAN-EOS-REFUSED, R-EOS)", hpackHuffmanDecode(obj_h, unhex("ffffffffffffffff"), 0, 8, unhex("")), -5);
 };
 
 /**
@@ -1171,53 +2189,101 @@ export const main = (): i32 => {
   ran = `${ran}${clause_INT_C12(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_C13(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_FLAGS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_FLAGS_LIST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_AFTER_LIST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_BELOW_LIST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_LIST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_1_LIST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_2_LIST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_3_LIST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_4_LIST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_6_LIST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_7_LIST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_8(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_8_LIST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_ZERO_OCTET(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_THREE_OCTETS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_FOUR_OCTETS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_MAX(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_FIVE_ZEROS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_ONLY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_CUT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_CUT_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_CUT_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_CUT_4(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_CUT_PREFIX_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_CUT_PREFIX_8(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_CUT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_AT_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_NEGATIVE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_LENGTH(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_WINDOW_START(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_PAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_WINDOW_LONG(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_LARGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PAST_MAX(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PAST_MAX_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PAST_MAX_8(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_WRAP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_FLAG_RUN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_ZERO_RUN_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_ZERO_RUN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_ONE_AFTER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_0(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_9(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_NEGATIVE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_LARGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_INT_PREFIX_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_PAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_CUT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_INT_PREFIX_OVERFLOW(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_C41(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_C42(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_C43_NAME(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_C43_VALUE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_EMPTY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_EMPTY_WINDOW(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_EMPTY_AT_END(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_NO_PADDING(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_SIX_BITS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_SEVEN_BITS(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_1(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_2(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_3(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_4(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_5(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_6(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_7(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_FIRST_CODES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_LAST_CODES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_ALL_CODES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_WINDOW(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_8(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_16(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_24(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_LONG_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_29(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_LONG_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_CUT_EOS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_ZEROS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_PADDING_ZERO_LAST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_ZERO_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_ZERO_MIDDLE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_1_ZERO(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_PADDING_7_ZERO(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_EOS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_EOS_ONES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_EOS_AFTER(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_EOS_END(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_EOS_THEN_CODES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_EOS_THEN_VALID(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_EOS_THEN_ONES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_HUF_EOS_TWICE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_WINDOW_AT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_WINDOW_LENGTH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_HUF_WINDOW_START(t) ? "1" : "0"}`;
