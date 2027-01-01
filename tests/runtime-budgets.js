@@ -1973,9 +1973,9 @@ export const WASM_THREADS_CODE_FLAGS = [
  * generated one 10 % more. That same hand-written program links to 36,280 (gzip 9,626)
  * against the `nish/signals`, compiler and runtime of this commit, so the row is over
  * the plan's figure because of what both programs link, not because of the generated
- * module, which comes out 110 bytes under the hand-written one. Of the code section's
- * 33,381 bytes, the bridge is 8,198, the store with its instances of `ListSignal` and
- * `Store` 6,990, the runtime 4,767 and the rest of `nish/signals` 13,426.
+ * module, which comes out 76 bytes under the hand-written one. Of the code section's
+ * 33,118 bytes, the bridge is 6,646, the store with its instances of `ListSignal` and
+ * `Store` 5,434, the runtime 4,767 and the rest of `nish/signals` 16,271.
  *
  * A row's own `wasm`, `loader` and `inline` are of the `--memories 1` build, the
  * Safari fallback (WP59 S3). Its `two` holds the same three files of the default
@@ -2057,13 +2057,13 @@ export const WASM_HOST_SIZE_BUDGETS = [
     modules: true,
     crosses: true,
     runtime: true,
-    wasm: [36170, 9612, 8495],
-    loader: [13985, 4673, 4163],
-    inline: [99084, 11567, 9763],
+    wasm: [36204, 9640, 8521],
+    loader: [14075, 4703, 4187],
+    inline: [99190, 11590, 9779],
     two: {
-      wasm: [38049, 10498, 9265],
-      loader: [15206, 4914, 4397],
-      inline: [104687, 12632, 10656],
+      wasm: [38083, 10525, 9284],
+      loader: [15296, 4943, 4406],
+      inline: [104793, 12659, 10696],
     },
   },
 ]

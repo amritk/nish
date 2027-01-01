@@ -216,9 +216,11 @@ Nish module the checker, the panic prover and the root rules hold to what they
 hold any module to, so an index it cannot prove is a compile error and not a
 trap. The page sends three kinds of number. A handle is read in `Nb0at`, a
 signal number in `Nb0watch`, and an item index by the item functions, through
-the list's own bounded `at(i)`. A page that instantiates the bytes itself and
-calls the raw exports gets the same answers, and a handle of one class given to
-another class's export gets the empty one.
+the list's own bounded `at(i)`.
+
+A page that instantiates the bytes itself and calls the raw exports gets the
+same answers, and a handle of one class given to another class's export gets the
+empty one.
 The loader never keeps a pointer between calls, which a root compaction would
 leave dangling.
 

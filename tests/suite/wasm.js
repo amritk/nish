@@ -2869,7 +2869,9 @@ export const wasiLinksSections = async () => {
       ])
       check(
         "store_class: --warn-portability reports the program's own lines and none of the module Nish writes",
-        warned.status === 0 && warned.stderr.includes("portability:") && !warned.stderr.includes("kinds.store:"),
+        warned.status === 0 &&
+          warned.stderr.includes("portability:") &&
+          !warned.stderr.includes("kinds.store:"),
         shown(warned)
       )
     }
