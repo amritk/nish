@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 145f089b0163be659ecd6ab20f2ba8442d15a31f9eb3e73181110805a4a601e9
+// vector-contract-sha256: cd24e67423dbab46b2769c4d0827ba6cf05af3d88c2a2c087317ebedb3cf28cd
 
 import { Suite } from "nish/testing";
 import { HpackCursor, HpackHuffman, hpackDecodeInteger, hpackHuffmanDecode } from "nish/net/hpack";
