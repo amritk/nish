@@ -106,8 +106,10 @@
  * Written from RFC 9110, RFC 9112 and RFC 9457, not ported from another
  * implementation.
  */
+import { growDoubled } from "nish/atoms/grow"
 import { tryCopyBytes } from "nish/bytes"
 import { JsonWriter } from "nish/json"
+import { growBytes } from "nish/molecules/grow"
 import { httpFieldBytes } from "nish/net/http-fields"
 import { HTTP1_CHUNKED, HTTP1_NO_BODY, http1HexValue } from "nish/net/http1-codec"
 import {
@@ -214,6 +216,8 @@ const HANDLER_LISTENER: i32 = -1
 /** Read, error and hang-up: the readiness bits that mean the socket has something for `readable`. */
 const HANDLER_READ_BITS: i32 = 5
 const HANDLER_ZERO: i32 = 0
+/** The least a head, span or body buffer is allocated at; `growDoubled` doubles from it. */
+const HANDLER_FIRST_SIZE: i32 = 64
 const HANDLER_ONE_MIB: i32 = 1048576
 /** `tcpAccept`: none is waiting (EAGAIN), or the one that was left before it was taken (ECONNABORTED). */
 const HANDLER_ACCEPT_NONE: i32 = -11
@@ -1721,7 +1725,7 @@ export class HttpHandler {
     const p = conn.parser
     const length: i32 = p.headLength
     if (toI32(r.head.length) < length) {
-      r.head = handlerBytes(handlerGrown(toI32(r.head.length), length))
+      r.head = handlerBytes(growDoubled(toI32(r.head.length), length, HANDLER_FIRST_SIZE))
     }
     // `r.head` was grown to `length` above and the parser's head holds it,
     // so the copy fits; were it refused, the request goes back unread and
@@ -1735,7 +1739,7 @@ export class HttpHandler {
     // are ever read, so only those are copied.
     const spanCount: i32 = handlerSpanSlot(p.headerCount, 0)
     if (toI32(r.spans.length) < spanCount) {
-      r.spans = handlerInts(handlerGrown(toI32(r.spans.length), spanCount), HANDLER_ZERO)
+      r.spans = handlerInts(growDoubled(toI32(r.spans.length), spanCount, HANDLER_FIRST_SIZE), HANDLER_ZERO)
     }
     for (let k: i32 = 0; k < spanCount && k < toI32(r.spans.length) && k < toI32(p.spans.length); k++) {
       r.spans[k] = p.spans[k]
@@ -1819,10 +1823,15 @@ export class HttpHandler {
       return
     }
     if (toI32(r.body.length) < need) {
-      const grown: u8[] = handlerBytes(handlerGrown(toI32(r.body.length), need))
+      const grown: u8[] = growBytes(
+        r.body,
+        HANDLER_ZERO,
+        r.bodyLength,
+        growDoubled(toI32(r.body.length), need, HANDLER_FIRST_SIZE)
+      )
       // `grown` holds `need`, past `bodyLength`, so the copy fits; were it
-      // refused, the body is lost, so the connection closes.
-      if (!tryCopyBytes(grown, HANDLER_ZERO, r.body, HANDLER_ZERO, r.bodyLength)) {
+      // refused, `grown` is empty and the body is lost, so the connection closes.
+      if (toI32(grown.length) < need) {
         this.closeSlot(slot)
         return
       }
@@ -3219,15 +3228,6 @@ const handlerSub = (a: i32, b: i32): i32 => toI32(toI64(a) - toI64(b))
 const handlerSpanSlot = (i: i32, part: i32): i32 => {
   const at: i64 = toI64(i) * toI64(4) + toI64(part)
   return at < toI64(0) || at > toI64(2147483647) ? -1 : toI32(at)
-}
-
-/** A buffer size of at least `need`: `have` doubled until it is, starting from 64. */
-const handlerGrown = (have: i32, need: i32): i32 => {
-  let size: i32 = have < 64 ? 64 : have
-  while (size < need && size < 1073741824) {
-    size = handlerAdd(size, size)
-  }
-  return size < need ? need : size
 }
 
 /** Whether `bytes[start .. end)` is exactly `text`. */
