@@ -66,7 +66,7 @@ const isHiddenMember = (source: SourceFile, member: Node): boolean => {
       ) {
         stop++
       }
-      const word = text.substring(i, stop)
+      const word = stop <= text.length ? text.substring(i, stop) : ""
       if (word === "private" || word === "protected") {
         return true
       }
@@ -181,15 +181,15 @@ export class StorePlan {
 const anyContains = (sources: SourceFile[], text: string): boolean =>
   sources.some((source) => source.text.indexOf(text) >= 0)
 
+const prefixNumbered = (tries: i32): string => (tries === 0 ? "Nb" : `Nb${tries}_`)
+
 /** A prefix no source of the program contains, so that no name made from it is taken. */
 const freePrefix = (sources: SourceFile[]): string => {
-  let prefix = "Nb"
   let tries = 0
-  while (tries < 64 && anyContains(sources, prefix)) {
-    prefix = `${prefix}_`
+  while (anyContains(sources, prefixNumbered(tries))) {
     tries++
   }
-  return prefix
+  return prefixNumbered(tries)
 }
 
 /** Whether a value of `type` crosses to the page on its own. */
@@ -468,31 +468,36 @@ export class StoreRecogniser {
     const types = ctor.paramTypes
     // `types` starts with `this` and the written list does not.
     for (let i = 1; i < params.length && i + 1 < types.length; i++) {
-      const type = types[i + 1]
-      if (type < 0) {
-        continue
-      }
-      const name = params[i].children.length > 0 ? params[i].children[0].text : ""
-      if (this.signalsClass(type) !== "Store") {
-        this.report(
-          params[i],
-          `Parameter \`${name}\` of the store class \`${this.className}\` is \`${this.table.typeName(type)}\`: the page creates a store without arguments, so its constructor takes the \`Rt\` and then only \`Store<X>\` from \`nish/signals\` — take the value in a method the page calls after \`createStore\``
-        )
-        continue
-      }
-      const context = this.typeArgument(type)
-      const fault = keepFault(this.table, this.programs, [], context, name, false)
-      const spelled = this.spell(context)
-      if (fault !== "") {
-        this.reportKept(params[i], name, fault)
-      } else if (spelled === "") {
-        this.report(
-          params[i],
-          `Parameter \`${name}\` of the store class \`${this.className}\` is \`${this.table.typeName(type)}\`, which the module made for the page cannot name: the \`X\` of a \`Store<X>\` is a number, a boolean, a string, an array or a class, and a generic class is exported — put the value in a field of a class and take a \`Store\` of that class`
-        )
-      } else {
-        store.stores.push(this.contextIndex(spelled))
-      }
+      const param = params[i]
+      this.readParameter(store, param, types[i + 1])
+    }
+  }
+
+  /** One parameter of the constructor after its `Rt`: a `Store<X>` whose `X` a root can hold. */
+  readParameter(store: StoreClass, param: Node, type: i32): void {
+    if (type < 0) {
+      return
+    }
+    const name = param.children.length > 0 ? param.children[0].text : ""
+    if (this.signalsClass(type) !== "Store") {
+      this.report(
+        param,
+        `Parameter \`${name}\` of the store class \`${this.className}\` is \`${this.table.typeName(type)}\`: the page creates a store without arguments, so its constructor takes the \`Rt\` and then only \`Store<X>\` from \`nish/signals\` — take the value in a method the page calls after \`createStore\``
+      )
+      return
+    }
+    const context = this.typeArgument(type)
+    const fault = keepFault(this.table, this.programs, [], context, name, false)
+    const spelled = this.spell(context)
+    if (fault !== "") {
+      this.reportKept(param, name, fault)
+    } else if (spelled === "") {
+      this.report(
+        param,
+        `Parameter \`${name}\` of the store class \`${this.className}\` is \`${this.table.typeName(type)}\`, which the module made for the page cannot name: the \`X\` of a \`Store<X>\` is a number, a boolean, a string, an array or a class, and a generic class is exported — put the value in a field of a class and take a \`Store\` of that class`
+      )
+    } else {
+      store.stores.push(this.contextIndex(spelled))
     }
   }
 
@@ -564,25 +569,35 @@ export class StoreRecogniser {
       return fields
     }
     for (const field of struct.fields) {
-      const decl = fieldNode(struct, field.name)
-      if (field.type < 0 || (decl !== null && isHiddenMember(struct.origin, decl))) {
-        continue
-      }
-      if (!crosses(field.type)) {
-        this.report(
-          member,
-          `\`${field.name}\` of \`${struct.name}\`, the item of \`${list}\`, is \`${this.table.typeName(field.type)}\`, which does not reach the page: a public field of an item is a number, a boolean or a string — make it \`private\`, or give the item a field of a type that crosses`
-        )
-      } else if (!field.readonly) {
-        this.report(
-          member,
-          `\`${field.name}\` of \`${struct.name}\`, the item of \`${list}\`, is not \`readonly\`: the page keeps an item until the list replaces it, and would not see the field change — mark it \`readonly\` and replace the item with \`set(i, new ${struct.name}(…))\``
-        )
-      } else {
-        fields.push(new StoreItemField(field.name, field.type))
-      }
+      this.readItemField(member, list, struct, field, fields)
     }
     return fields
+  }
+
+  readItemField(
+    member: Node,
+    list: string,
+    struct: StructInfo,
+    field: FieldInfo,
+    fields: StoreItemField[]
+  ): void {
+    const decl = fieldNode(struct, field.name)
+    if (field.type < 0 || (decl !== null && isHiddenMember(struct.origin, decl))) {
+      return
+    }
+    if (!crosses(field.type)) {
+      this.report(
+        member,
+        `\`${field.name}\` of \`${struct.name}\`, the item of \`${list}\`, is \`${this.table.typeName(field.type)}\`, which does not reach the page: a public field of an item is a number, a boolean or a string — make it \`private\`, or give the item a field of a type that crosses`
+      )
+    } else if (!field.readonly) {
+      this.report(
+        member,
+        `\`${field.name}\` of \`${struct.name}\`, the item of \`${list}\`, is not \`readonly\`: the page keeps an item until the list replaces it, and would not see the field change — mark it \`readonly\` and replace the item with \`set(i, new ${struct.name}(…))\``
+      )
+    } else {
+      fields.push(new StoreItemField(field.name, field.type))
+    }
   }
 
   readMethod(store: StoreClass, member: Node, name: string): void {
@@ -722,7 +737,8 @@ export const recheckStores = (reader: StoreRecogniser): void => {
     const params = ctor.decl.children[0].children
     const types = ctor.paramTypes
     for (let i = 1; i < params.length && i + 1 < types.length; i++) {
-      const name = params[i].children.length > 0 ? params[i].children[0].text : ""
+      const param = params[i]
+      const name = param.children.length > 0 ? param.children[0].text : ""
       const fault = keepFault(
         reader.table,
         reader.programs,
@@ -732,7 +748,7 @@ export const recheckStores = (reader: StoreRecogniser): void => {
         true
       )
       if (fault !== "") {
-        reader.reportKept(params[i], name, fault)
+        reader.reportKept(param, name, fault)
       }
     }
   }
@@ -764,31 +780,7 @@ export const storeModuleText = (reader: StoreRecogniser): string => {
     )
   )
   for (let k = 0; k < plan.classes.length && k < classes.length; k++) {
-    const q = plan.classes[k].prefix
-    out.push(`class ${q}Watch {
-  readonly handle: i32
-  readonly id: i32
-  readonly store: ${classes[k]}
-  armed: boolean
-  constructor(handle: i32, id: i32, store: ${classes[k]}) {
-    this.handle = handle
-    this.id = id
-    this.store = store
-    this.armed = false
-  }
-}
-class ${q}Slot {
-  readonly store: ${classes[k]}
-  readonly scope: ${scope}
-  readonly watches: (${effect} | null)[]
-  entered: boolean
-  constructor(store: ${classes[k]}, scope: ${scope}) {
-    this.store = store
-    this.scope = scope
-    this.watches = [${nulls(plan.classes[k].signals.length)}]
-    this.entered = false
-  }
-}`)
+    out.push(slotText(plan.classes[k], classes[k], scope, effect))
   }
   out.push(`class ${p}App {
   readonly rt: ${rt}
@@ -834,10 +826,40 @@ export const ${p}dirty = (): i32[] => {
 }`)
   pushAll(out, updaters)
   for (let k = 0; k < plan.classes.length && k < classes.length; k++) {
+    const cls = classes[k]
     out.push(updaterText(p, rt, `w${k}`))
-    out.push(classText(reader, k, classes[k], scope))
+    out.push(classText(reader, k, cls, scope))
   }
   return `${out.join("\n")}\n`
+}
+
+/** The classes that hold one instance of a store class, and one watched signal of it. */
+const slotText = (made: StoreClass, cls: string, scope: string, effect: string): string => {
+  const q = made.prefix
+  return `class ${q}Watch {
+  readonly handle: i32
+  readonly id: i32
+  readonly store: ${cls}
+  armed: boolean
+  constructor(handle: i32, id: i32, store: ${cls}) {
+    this.handle = handle
+    this.id = id
+    this.store = store
+    this.armed = false
+  }
+}
+class ${q}Slot {
+  readonly store: ${cls}
+  readonly scope: ${scope}
+  readonly watches: (${effect} | null)[]
+  entered: boolean
+  constructor(store: ${cls}, scope: ${scope}) {
+    this.store = store
+    this.scope = scope
+    this.watches = [${nulls(made.signals.length)}]
+    this.entered = false
+  }
+}`
 }
 
 const nulls = (count: i32): string => {
@@ -999,8 +1021,9 @@ const memberName = (sig: FunctionSig): string =>
 const methodText = (table: TypeTable, q: string, i: i32, sig: FunctionSig): string => {
   const params: string[] = ["h: i32"]
   const args: string[] = []
-  for (let a = 1; a < sig.paramTypes.length; a++) {
-    params.push(`a${a}: ${table.typeName(sig.paramTypes[a])}`)
+  const types = sig.paramTypes.map((type) => table.typeName(type))
+  for (let a = 1; a < types.length; a++) {
+    params.push(`a${a}: ${types[a]}`)
     args.push(`a${a}`)
   }
   const call = `s.store.${memberName(sig)}(${args.join(", ")})`
@@ -1021,6 +1044,20 @@ const methodText = (table: TypeTable, q: string, i: i32, sig: FunctionSig): stri
   return r
 }`
 }
+
+/** The export that reads one field of the item at an index of a list. */
+const itemFieldText = (
+  table: TypeTable,
+  name: string,
+  at: string,
+  read: string,
+  field: StoreItemField
+): string => `export const ${name} = (h: i32, i: i32): ${table.typeName(field.type)} => {
+  const s = ${at}(h)
+  if (s === null) return ${emptyValue(field.type)}
+  const t = ${read}.at(i)
+  return t === null ? ${emptyValue(field.type)} : t.${field.name}
+}`
 
 /** What the page reads of one signal: its value, or a list's epoch, stamps and items. */
 const signalText = (table: TypeTable, q: string, j: i32, signal: StoreSignal): string => {
@@ -1055,13 +1092,7 @@ export const ${q}t${j} = (h: i32): i32[] => {
 }`)
   }
   for (let f = 0; f < signal.fields.length; f++) {
-    const field = signal.fields[f]
-    out.push(`export const ${q}i${j}_${f} = (h: i32, i: i32): ${table.typeName(field.type)} => {
-  const s = ${q}at(h)
-  if (s === null) return ${emptyValue(field.type)}
-  const t = ${read}.at(i)
-  return t === null ? ${emptyValue(field.type)} : t.${field.name}
-}`)
+    out.push(itemFieldText(table, `${q}i${j}_${f}`, `${q}at`, read, signal.fields[f]))
   }
   return out.join("\n")
 }
