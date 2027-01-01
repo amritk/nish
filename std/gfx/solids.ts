@@ -12,8 +12,9 @@
  * follows the rules of `nish/gfx/shapes`: y up, every triangle
  * counter-clockwise from the side its surface faces, and picture coordinates
  * with v down from the top. Every call makes new arrays, so a shape is built
- * once, in `App.setup`. An outline stays where its points put it. Every other
- * shape has its middle at 0, 0, 0.
+ * once, in `App.setup`. An outline or a profile stays where its points put it.
+ * Every other shape has its middle at 0, 0, 0, which for part of a torus is the
+ * middle of its ring.
  *
  * **What cannot be built is refused, never mended.** A size that is not a positive
  * finite number, a count outside its range, an array of an odd length or over its
@@ -77,7 +78,7 @@ export const openCylinderShape = (top: f32, bottom: f32, height: f32, around: i3
 
 /**
  * Part of `torusShape`: `angle` radians of it, from the +x axis round towards -z,
- * the way `mat4RotateY` turns. Its two ends are closed with flat discs, also when it
+ * the way `mat4RotateY` turns. The middle of the ring is at 0, 0, 0. Its two ends are closed with flat discs, also when it
  * goes all the way round. It has `(around + 1) * (along + 1) + 2 * (along + 1)`
  * vertices and `6 * around * along + 6 * along` indices.
  *
@@ -137,6 +138,9 @@ export const torusPartShape = (radius: f32, tube: f32, around: i32, along: i32, 
  * `height + 2 * radius` high in all. It has
  * `2 * around + 2 * down * (around + 1)` vertices and `12 * around * down` indices:
  * 592 and 3072 at 32 by 8.
+ *
+ * 256 by 126 is the largest of 256 columns that `gfxMesh` takes, at 65276
+ * vertices: one more row takes its indices past 65535.
  *
  * The picture goes once round it, its middle at +z and its two sides meeting at
  * -z, and runs evenly from the top to the bottom along the surface.
@@ -204,7 +208,8 @@ export const capsuleShape = (radius: f32, height: f32, around: i32, down: i32): 
  * It has `around + 1` vertices for each point, or `around` for a point on the
  * axis, and `6 * around` indices for each step between two points, or `3 * around`
  * when one of them is on the axis. A step between two equal points, or along the
- * axis, has none. The picture goes once round, its middle at +z and its two
+ * axis, has none. `gfxMesh` refuses a shape of more than 65536 vertices, which is
+ * 255 points at 256 columns. The picture goes once round, its middle at +z and its two
  * sides meeting at -z, and its lower edge is at the first point.
  *
  * @param profile x, y pairs from the bottom up, each x at least 0

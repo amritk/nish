@@ -45,7 +45,7 @@ export const LARGEST: f64 = 3.4028234663852886e38
 /** A step count: the range is what proves the sums and products below stay in an `i32`. */
 type Steps = integer<0, 256>
 
-/** @internal Past every vertex and triangle a shape can have, which `Steps` holds to 66049 and 131072. */
+/** @internal The most vertices, and the most triangles, of a shape. `Steps` holds those here to 66049 and 131072. */
 export const MOST: i32 = 200000
 
 /** What each shape function gives: the two arrays `gfxMesh` takes. */

@@ -44,7 +44,8 @@ shader how a vertex is laid out.
 | `flatShape(outline)` | the outline alone, facing `+Z` |
 | `ringShape(inner, outer, around)` | a flat ring, facing `+Y` |
 
-The middle of a shape is at 0, 0, 0. An outline and a profile stay at the
+The middle of a shape is at 0, 0, 0. For part of a torus, that is the middle of
+the ring. An outline and a profile stay at the
 coordinates you give them. An open cylinder, a flat outline and a ring have one
 side, so they are not there from behind when you draw with `GFX_CULL_BACK`.
 
@@ -184,8 +185,8 @@ export function main(): i32 {
 0
 ```
 
-An outline may bend inward, as the star does, but its edges must not cross.
-Some outlines that cross give an empty shape, and others give one with parts
+An outline may bend inward, as the star does, but its edges must not
+cross or touch. Some outlines that cross give an empty shape, and others give one with parts
 missing or drawn twice. There are no holes and no rounded edges.
 
 ## Many shapes in one mesh
@@ -200,6 +201,7 @@ import { mat4Translate } from "nish/gfx/mat4"
 import { GfxMerge, mergeAttributes, mergeShape } from "nish/gfx/merge"
 import { GFX_CULL_BACK, GfxShaderDesc, gfxMesh } from "nish/gfx/mesh"
 import { ballShape, openCylinderShape } from "nish/gfx/solids"
+import { WGSL_SRGB } from "nish/gfx/wgsl"
 
 const WGSL: string = `
 struct Out { @builtin(position) at: vec4<f32>, @location(0) colour: vec3<f32> };
@@ -209,7 +211,7 @@ struct Out { @builtin(position) at: vec4<f32>, @location(0) colour: vec3<f32> };
   return Out(vec4<f32>(place.xy * 0.25, 0.5 - place.z * 0.1, 1.0), colour * light);
 }
 @fragment fn fs(in: Out) -> @location(0) vec4<f32> {
-  return vec4<f32>(in.colour, 1.0);
+  return vec4<f32>(gfxToSrgb(in.colour), 1.0);
 }
 `
 
@@ -227,7 +229,7 @@ export function main(): i32 {
   mergeShape(tree, ballShape(1.0, 2, 0.25, 7), PLACE, 0x1f4a26, 0x4f9a4a, 1.0, 1.0)
   console.log(tree.vertexCount())
 
-  const desc = new GfxShaderDesc(WGSL)
+  const desc = new GfxShaderDesc(WGSL_SRGB + WGSL)
   mergeAttributes(desc)
   desc.cull = GFX_CULL_BACK
   console.log(desc.vertexStride)
@@ -258,7 +260,8 @@ export function main(): i32 {
 coordinates and the colour, as locations 0 to 3. The attributes of an
 [instance](gfx-games.md#meshes) start at 4, so a wood of these trees is still one mesh.
 The colour is in linear light, which is what a shader adds and multiplies. If
-your shader writes straight to the screen, turn the result back with `gfxToSrgb` from
+your shader writes straight to the screen, turn the result back with `gfxToSrgb`, as
+this one does. It is in `WGSL_SRGB` of
 [`nish/gfx/wgsl`](../../reference/gfx/wgsl.md).
 
 ### When the mesh is full
@@ -304,8 +307,8 @@ full with 64960 vertices
 it again. All the meshes of a program share one amount of room on the GPU, which
 [Meshes](gfx-games.md#meshes) states.
 
-`mergeShape` also answers `false` for an empty shape, and for a `place` that is
-not 16 finite numbers or that squashes the shape flat.
+`mergeShape` also answers `false` for an empty shape, and for a `place` that
+has fewer than 16 numbers, has one that is not finite, or squashes the shape flat.
 
 ## A shape that cannot be made
 

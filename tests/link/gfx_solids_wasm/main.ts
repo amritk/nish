@@ -716,6 +716,8 @@ const checkRefusals = (): void => {
   const holed: f64[] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0 / 0.0]
   const far: f64[] = [0.0, 0.0, 1.0e39, 0.0, 1.0, 1.0]
   const twice: f64[] = [0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0]
+  // These two are one point as `f32`, which is what a vertex holds.
+  const close: f64[] = [0.0, 0.0, 1.0, 0.0, 1.000000000001, 0.0, 1.0, 1.0]
   const closed: f64[] = [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0]
   const line: f64[] = [0.0, 0.0, 1.0, 0.0, 2.0, 0.0]
   const bow: f64[] = [0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0]
@@ -725,6 +727,7 @@ const checkRefusals = (): void => {
   badOutline("with a number that is NaN", holed)
   badOutline("with a number past an f32", far)
   badOutline("with a point given twice", twice)
+  badOutline("with two points that round to one", close)
   badOutline("that ends where it begins", closed)
   badOutline("with no area", line)
   badOutline("of two equal halves that cross", bow)

@@ -38,6 +38,9 @@ const MERGE_FLOATS: i32 = 11
 /** The most floats a folded mesh holds: `VERTICES` of `MERGE_FLOATS`. */
 const FLOATS: i32 = 720896
 
+/** How small a determinant is, next to the products it sums, when rounding to `f32` alone explains it: 2^-20. */
+const NOISE: f64 = 0.00000095367431640625
+
 /**
  * A mesh being folded together, empty to begin with. `mergeShape` adds to it. It
  * can be kept from one frame of a page to the next.
@@ -137,7 +140,7 @@ export const mergeAttributes = (desc: GfxShaderDesc): void => {
  * @param high the colour at its highest point as `0xRRGGBB`; higher bits are ignored
  * @param across how many times the picture shows from left to right
  * @param down how many times the picture shows from top to bottom
- * @returns whether the copy was added. `false` changes nothing in the mesh. It is for an empty shape or one that `gfxMesh` would refuse, a place with fewer than 16 numbers, one that is not finite, no inverse or a last row other than 0, 0, 0, 1, a vertex that would hold a number that is not finite, or a mesh that would pass 65536 vertices: give `gfxMesh` what it has, `clear` it and add the shape again
+ * @returns whether the copy was added. `false` changes nothing in the mesh. It is for an empty shape or one that `gfxMesh` would refuse, a place with fewer than 16 numbers, one that is not finite, that is flat to within the rounding of an `f32`, or that has a last row other than 0, 0, 0, 1, a vertex that would hold a number that is not finite, or a mesh that would pass 65536 vertices: give `gfxMesh` what it has, `clear` it and add the shape again
  */
 export const mergeShape = (
   mesh: GfxMerge,
@@ -193,8 +196,17 @@ export const mergeShape = (
   const c9 = m2 * m4 - m0 * m6
   const c10 = m0 * m5 - m1 * m4
   const det = m0 * c0 + m1 * c1 + m2 * c2
-  // One that is not finite goes on, and no normal it gives can be put in the mesh.
-  if (det === 0.0) {
+  // What rounding can move `det` by grows with the products it sums, so that is its
+  // measure: a flat place that was turned has a tiny determinant, not one of 0. One that
+  // is NaN goes on, and no normal it gives can be put in the mesh.
+  const scale =
+    Math.abs(m0 * m5 * m10) +
+    Math.abs(m0 * m6 * m9) +
+    Math.abs(m1 * m6 * m8) +
+    Math.abs(m1 * m4 * m10) +
+    Math.abs(m2 * m4 * m9) +
+    Math.abs(m2 * m5 * m8)
+  if (Math.abs(det) <= scale * NOISE) {
     return false
   }
   const way: f64 = det < 0.0 ? -1.0 : 1.0

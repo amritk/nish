@@ -151,6 +151,7 @@ PASS refused: an outline of an odd length
 PASS refused: an outline with a number that is NaN
 PASS refused: an outline with a number past an f32
 PASS refused: an outline with a point given twice
+PASS refused: an outline with two points that round to one
 PASS refused: an outline that ends where it begins
 PASS refused: an outline with no area
 PASS refused: an outline of two equal halves that cross

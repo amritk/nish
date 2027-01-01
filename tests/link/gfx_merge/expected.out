@@ -62,6 +62,8 @@ PASS full: the room grew by doubling
 PASS full: the 65537th vertex is refused
 PASS full: the mesh is as it was
 PASS full: after clear it goes on
+PASS full: the room stops at 65536 vertices
+PASS full: and at the indices gfxMesh holds
 PASS full: one shape may fill it
 PASS full: and no larger one
 PASS refused: an empty shape
@@ -77,6 +79,11 @@ PASS refused: a place with any one number that is NaN or infinite
 PASS refused: a place flat along x
 PASS refused: a place flat along y
 PASS refused: a place flat along z
+PASS refused: a place with two equal columns
+PASS refused: a place flat at any turn
+PASS a place that is only thin will do, at any turn
+PASS a place that is only small will do
+PASS and so will a place that is small one way
 PASS refused: a place that sees in perspective
 PASS refused: a place whose last number is 2
 PASS refused: a corner past an f32

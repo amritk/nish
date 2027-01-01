@@ -6,7 +6,7 @@
 // storage between two exported calls, as a page does between two frames.
 //
 // The wasm32 half, tests/link/gfx_merge_wasm, is the same program.
-import { mat4Compose, mat4Multiply, mat4RotateY, mat4Scale, mat4Translate } from "nish/gfx/mat4"
+import { mat4Compose, mat4Multiply, mat4Rotate, mat4RotateY, mat4Scale, mat4Translate } from "nish/gfx/mat4"
 import { GfxMerge, mergeAttributes, mergeShape } from "nish/gfx/merge"
 import { GfxShaderDesc } from "nish/gfx/mesh"
 import { boxShape, GfxShape, planeShape, sphereShape } from "nish/gfx/shapes"
@@ -305,6 +305,19 @@ const checkFull = (): void => {
   verdict("full: the mesh is as it was", mesh.vertexCount() === 65536 && indices.length === 98304 && most === 65535)
   mesh.clear()
   verdict("full: after clear it goes on", mergeShape(mesh, plane, PLACE, 0, 0, 1.0, 1.0) && mesh.vertexCount() === 4)
+  // 24 vertices doubled over and over would pass the most there can be.
+  const boxes = new GfxMerge()
+  const box = boxShape(1.0, 1.0, 1.0)
+  while (mergeShape(boxes, box, PLACE, 0, 0, 1.0, 1.0)) {}
+  verdict("full: the room stops at 65536 vertices", boxes.vertexCount() === 65520 && boxes.floats.length === 720896)
+  const many = new GfxMerge()
+  const heap = new GfxShape(new Float32Array(8), new Int32Array(16777218))
+  verdict(
+    "full: and at the indices gfxMesh holds",
+    mergeShape(many, heap, PLACE, 0, 0, 1.0, 1.0) &&
+      mergeShape(many, triangle(), PLACE, 0, 0, 1.0, 1.0) &&
+      many.corners.length === 33554432
+  )
   const whole = new GfxMerge()
   verdict("full: one shape may fill it", mergeShape(whole, points(65536), PLACE, 0, 0, 1.0, 1.0))
   verdict("full: and no larger one", !mergeShape(new GfxMerge(), points(65537), PLACE, 0, 0, 1.0, 1.0))
@@ -347,6 +360,28 @@ const but = (index: i32, value: f32): Float32Array => {
   return out
 }
 
+/** A place whose first two columns are both `twice`, and whose third is `once`. */
+const columns = (twice: f64[], once: f64[]): Float32Array => {
+  const out = identity(16)
+  for (let row = 0; row < 3 && row < twice.length && row < once.length && row + 8 < out.length; row++) {
+    out[row] = toF32(twice[row])
+    out[row + 4] = toF32(twice[row])
+    out[row + 8] = toF32(once[row])
+  }
+  return out
+}
+
+/** A place that turns, makes the turned shape `height` times as high, and turns it again. */
+const squashed = (step: f64, height: f32): Float32Array => {
+  const out = new Float32Array(16)
+  mat4Rotate(TURN, 0.36, 0.48, 0.8, toF32(step * 0.37))
+  mat4Scale(MOVE, 1.0, height, 1.0)
+  mat4Multiply(PLACE, TURN, MOVE)
+  mat4Rotate(TURN, 0.8, 0.36, 0.48, toF32(step * 0.59))
+  mat4Multiply(out, PLACE, TURN)
+  return out
+}
+
 /** The triangle with one index changed. */
 const pointing = (index: i32): GfxShape => {
   const shape = triangle()
@@ -375,6 +410,20 @@ const checkRefusals = (): void => {
   refused("a place flat along x", shape, but(0, 0.0))
   refused("a place flat along y", shape, but(5, 0.0))
   refused("a place flat along z", shape, but(10, 0.0))
+  // Flat, but turned first, so its numbers are rounded and it has an inverse of noise.
+  refused("a place with two equal columns", shape, columns([-1.2435654401779175, -1.4797255992889404, -0.4632604420185089], [0.3388895094394684, -1.424857258796692, 1.7572156190872192]))
+  let flattened = true
+  let thin = true
+  for (let step = 1; step < 100; step++) {
+    flattened = flattened && refuses(shape, squashed(toF64(step), 0.0), 1.0, 1.0)
+    thin = thin && mergeShape(new GfxMerge(), shape, squashed(toF64(step), 0.0001), 0, 0, 1.0, 1.0)
+  }
+  verdict("refused: a place flat at any turn", flattened)
+  verdict("a place that is only thin will do, at any turn", thin)
+  mat4Scale(PLACE, 0.000000001, 0.000000001, 0.000000001)
+  verdict("a place that is only small will do", mergeShape(new GfxMerge(), shape, PLACE, 0, 0, 1.0, 1.0))
+  mat4Scale(PLACE, 1.0, 0.000000001, 1.0)
+  verdict("and so will a place that is small one way", mergeShape(new GfxMerge(), shape, PLACE, 0, 0, 1.0, 1.0))
   refused("a place that sees in perspective", shape, but(11, -1.0))
   refused("a place whose last number is 2", shape, but(15, 2.0))
   refused("a corner past an f32", new GfxShape(floatsOf([1.0e38, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]), new Int32Array(3)), but(0, 1.0e10))
