@@ -1047,7 +1047,8 @@ freely, as does a value older than it.
 
 An object, array or `Map` allocated inside is the block's own, and so is
 whatever is stored into one, by the block or by a constructor or method it
-calls. These routes are refused for anything else allocated inside:
+calls. One that holds an object older than the block counts as older too.
+These routes are refused for anything else allocated inside:
 - assigning it to a local declared outside the block (NL2418),
 - storing it into a field (NL2419) or an element (NL2420) of something that
   is not the block's own,

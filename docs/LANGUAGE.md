@@ -16835,11 +16835,19 @@ when the rule fails.
   when every allocation it stores lands in that graph. A member leaves only by
   the routes above, whether it is the object itself or something read back out
   of it (`reject_using_arena_graph_map_get`, `reject_using_arena_graph_alias`).
+  What a loop over `keys()` or `values()` reads is as old as the table it came
+  from (`reject_using_arena_graph_values`).
 - **A call the analysis cannot follow costs the block its graph.** One is a call
-  through a closure, or of an `async`, parallel or foreign function, or of one
-  with a rest parameter or more than 30 parameters. So is an array method
-  other than `push`, `pop`, `slice`, `join`, `indexOf` and `includes`, and a
-  second `using` resource costs the same (`reject_using_arena_graph_lock`).
+  through a closure, or of a function specialised for an arrow that captured
+  memory (`reject_using_arena_graph_capture_push`), or of an `async`, parallel or
+  foreign function (`reject_using_arena_graph_parallel`,
+  `reject_using_arena_graph_foreign`), or of one with a rest parameter or more
+  than 30 parameters besides `this` (`reject_using_arena_graph_params`).
+- **Some library calls cost it too.** They are array methods other than
+  `push`, `pop`, `slice`, `join`, `indexOf` and `includes`
+  (`reject_using_arena_graph_fill`), and functions whose own bodies make a call
+  the analysis cannot follow, such as `builder()`. A second `using`
+  resource costs the same (`reject_using_arena_graph_lock`).
 - **A block that holds such a call keeps the narrower rule.** A `push` onto an
   array that a `const` of the block binds fresh is still admitted, and any other
   store of something fresh is refused, as NL2419 to NL2422 or NL2424

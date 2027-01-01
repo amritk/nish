@@ -223,11 +223,12 @@ export const main = (): i32 => {
 ```
 
 An object made inside the block belongs to the block, with everything its
-constructor and methods store into it, so a file can be built by a class of your
-own here. The check is cautious: a call that may store into something older
-than the block is refused, and so is a block that stores what it made in an
-object and also calls a closure ([NL2424](../../reference/diagnostics/nl2xxx.md#nl2424)). Move such a file
-into a function of its own, as in the first shape. The other rules are under
+constructor and methods store into it, so a class of your own that gathers
+lines in an array can build the file. The check is cautious, and not every class
+passes it: one that holds a `builder()` or calls a closure is refused
+([NL2424](../../reference/diagnostics/nl2xxx.md#nl2424)), and so is a call that
+may store into something older than the block. Move such a file into a function
+of its own, as in the first shape. The other rules are under
 [Memory](../language/memory.md).
 
 ## A region per target

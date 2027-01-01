@@ -1,2 +1,3 @@
-`new Section()` may be allocated inside the `using arena()` block
-where this analysis stops following it
+reject_using_arena_graph_params.ts:21:18: error:
+`new Grid()` may be allocated inside the `using arena()` block
+is stored into memory

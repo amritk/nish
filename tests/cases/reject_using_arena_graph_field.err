@@ -1,2 +1,3 @@
+reject_using_arena_graph_field.ts:44:5: error:
 `s` may be allocated inside the `using arena()` block
 and is stored into a field of `kept`

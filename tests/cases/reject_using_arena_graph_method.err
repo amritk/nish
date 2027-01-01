@@ -1,2 +1,3 @@
+reject_using_arena_graph_method.ts:42:5: error:
 `Report.open` is called inside the `using arena()` block
 stores an allocation into memory, where this analysis stops following it
