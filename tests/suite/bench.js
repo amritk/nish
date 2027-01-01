@@ -303,7 +303,7 @@ export const benchSections = async () => {
     // docs/wp38-simd.md §7 S18 measured: the operations of a program, never those
     // of a `std/` module, copied into a program or not, or the `+ 0.0` that stores a
     // key `-0` as `+0`.
-    const { SETS, partialNote, readRow, verdictsOf, withFastMath } = await import("../../bench/fast-math.mjs")
+    const { SETS, readRow, verdictsOf, verdictText, withFastMath } = await import("../../bench/fast-math.mjs")
     const floatIr = (flags) => `declare double @llvm.sqrt.f64(double)
 declare double @llvm.vector.reduce.fadd.v2f64(double, <2 x double>)
 declare <2 x double> @llvm.masked.load.v2f64.p0(ptr, i32, <2 x i1>, <2 x double>)
@@ -389,15 +389,14 @@ entry:
       verdicts.every((text, i) => text.startsWith(`R ${barCases[i][0]} the bar.`)),
       verdicts.join("\n")
     )
-    const notes = [
-      partialNote({ suite: true, only: null }),
-      partialNote({ suite: false, only: null }),
-      partialNote({ suite: true, only: ["nbody"] }),
-    ]
+    const whole = { suite: true, only: null, levels: ["baseline", "x86-64-v3"], sets: ["R"] }
+    const printed = [{}, { suite: false }, { only: ["nbody"] }, { levels: ["baseline"] }].map((part) =>
+      verdictText(barCases[0][1], { ...whole, ...part })
+    )
     check(
-      "bench: fast-math says its verdicts are partial unless it timed every row",
-      notes[0] === null && notes.slice(1).every((note) => note?.includes("only the rows above")),
-      JSON.stringify(notes)
+      "bench: fast-math says its verdicts are partial unless it timed every row at both levels",
+      printed.every((text, i) => text.startsWith("R clears the bar.") && text.includes("partial") === i > 0),
+      printed.join("\n")
     )
     const targetLl = caseLl("opt_target_triple")
     if (has("opt") && fs.existsSync(targetLl)) {

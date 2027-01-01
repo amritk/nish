@@ -4000,7 +4000,7 @@ node bench/fast-math.mjs --drift           # the outputs that move
 The side measurements on nbody and the suite's rows were made by hand:
 
 - **One flag at a time.** Build `bench/nbody.ts` with `--number-mode f64
-  --allow-panics --profile speed` and `CC` set to a script that passes each
+  --allow-panics --profile speed --link <program>` and `CC` set to a script that passes each
   `.ll` through `withFastMath(text, flags)`, which `bench/fast-math.mjs`
   exports, before it calls clang. The timings use the program as it is.
 - **Instructions.** The same build with `N` at 200,000, under `valgrind

@@ -444,13 +444,19 @@ export const verdictsOf = (rows, sets) => {
 }
 
 /**
- * What a partial run's verdicts leave out, or `null` for a run the bar can be
- * read from: it asks about every program `bench/run.mjs` times.
+ * The verdicts as a run prints them. The bar asks about every program
+ * `bench/run.mjs` times, at both levels, so a run of fewer says it is partial.
  */
-export const partialNote = (options) =>
-  options.suite && options.only === null
-    ? null
-    : "These verdicts cover only the rows above. The bar needs every row: --suite without --only."
+export const verdictText = (rows, options) => {
+  const whole =
+    options.suite &&
+    options.only === null &&
+    Object.keys(LEVELS).every((level) => options.levels.includes(level))
+  return [
+    ...verdictsOf(rows, options.sets),
+    ...(whole ? [] : ["These verdicts are partial. The bar needs --suite, without --only or --level."]),
+  ].join("\n")
+}
 
 /** Emit each `UNCHANGED` program and fail on one the rewrite would change. */
 const holdUnchanged = async (nish) => {
@@ -504,8 +510,7 @@ const timeAll = async (nish, options) => {
     }
     printTable(rows, options.sets)
     console.log("")
-    const note = partialNote(options)
-    console.log(`${[...verdictsOf(rows, options.sets), ...(note === null ? [] : [note])].join("\n")}\n`)
+    console.log(`${verdictText(rows, options)}\n`)
   }
 }
 
