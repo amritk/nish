@@ -4113,6 +4113,12 @@ suite.
   `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
   sides' sizes. It needs `WASI_SYSROOT`. Results in
   [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
+- `fast-math.mjs`, `fast-math.ts`: what LLVM's fast-math flags would buy the
+  float programs, written into the emitted `.ll` just before clang reads it,
+  against the strict build and a byte-identical copy at two CPU levels. `--suite`
+  adds every other program `run.mjs` times, and `--drift` counts the test
+  programs whose output moves away from Node's. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S18.
 - `simd-s3a.mjs`: the SIMD bar kernels in `simd-s3a/`, as C vectors, C scalar
   and Nish, and one 256-bit vector against a pair of 128-bit ones in C, at the
   default target and at `x86-64-v3` (`--width` runs that half alone). `--self`

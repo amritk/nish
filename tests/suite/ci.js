@@ -1815,6 +1815,7 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
         "fs.readdirSync(root)",
         "symlinks each top-level entry, reading none",
       ],
+      ["bench/fast-math.mjs", "fs.readdirSync(root)", "symlinks each top-level entry, reading none"],
       ["scripts/arrow-verify.mjs", '["ls-files", "-z"]', "copies the tree and compiles src/ in the copy"],
       [
         "scripts/check-filenames.mjs",
