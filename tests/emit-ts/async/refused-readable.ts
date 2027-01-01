@@ -3,8 +3,8 @@
 // the wait and writes nothing. `sleep` beside it would translate.
 import { readable, sleep } from "nish:async"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await sleep(1)
   const ok = await readable(0)
   return ok ? 0 : 1
-}
+};

@@ -6164,14 +6164,14 @@ export const run = (x: i32): i32 => {
           ],
           [
             "arrow-none",
-            "a constant that holds no arrow",
-            "export const first = pick(1)\n",
+            "a parameter list with no parentheses",
+            "export const first = x => (y: i32): i32 => y\n",
             "has no exported function `first`",
           ],
           [
             "arrow-async-call",
             "a call of a function named `async`",
-            "export const first = async\n  (1)\n",
+            "export const first = async(1)\nexport const second = (x: i32): i32 => x\n",
             "has no exported function `first`",
           ],
         ]) {

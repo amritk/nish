@@ -8134,7 +8134,7 @@ export const licencesSections = async () => {
       // edit by `indexOf` put the splice inside the comment and wrote back a file that no
       // longer parses, with exit 0 -- the worst thing a codemod can do to a file nobody is
       // reading line by line. Where the comment sits in the one region the rewrite discards
-      // -- between `function` and the parameter list, which becomes `const NAME = ` -- there
+      // -- from `async` or `function` to the parameter list, which becomes `const NAME = ` -- there
       // is nowhere to put it, so the declaration is refused instead of quietly losing it.
       // nish-function: arrowify's own unit cases
       for (const [what, source, expected] of [
@@ -8152,6 +8152,16 @@ export const licencesSections = async () => {
         [
           "a comment between the name and the `(`",
           "function g /* ( a ) */ (): i32 {\n  return 1;\n}\n",
+          "refused",
+        ],
+        [
+          "`async`, which moves in front of the signature",
+          "export async function w(): Promise<i32> {\n  return 1;\n}\n",
+          "rewritten",
+        ],
+        [
+          "a comment between `async` and `function`",
+          "async /* later */ function w(): Promise<i32> {\n  return 1;\n}\n",
           "refused",
         ],
       ]) {

@@ -99,7 +99,7 @@
 //
 // `main` is not reserved. The entry module's `main` is emitted as `@nish_main`
 // behind the `@main` wrapper, and any other module's is refused already
-// ("Only the entry module may declare `export function main`").
+// ("Only the entry module may declare `export const main`").
 
 /** Whether a symbol of this name is reserved to C: a listed name, or one of the reserved prefixes. */
 export const isCReservedSymbol = (name: string): boolean =>

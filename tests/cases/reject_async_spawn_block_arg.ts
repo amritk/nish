@@ -25,19 +25,19 @@ class Tally {
   }
 }
 
-async function each(f: (t: Tally) => void, tally: Tally, ms: i32): Promise<void> {
+const each = async (f: (t: Tally) => void, tally: Tally, ms: i32): Promise<void> => {
   await sleep(ms)
   f(tally)
-}
+};
 
-async function work(tally: Tally, ms: i32): Promise<void> {
+const work = async (tally: Tally, ms: i32): Promise<void> => {
   const step = `s${ms}`
   spawn(each((t: Tally): void => {
     t.hits = t.hits + step.length
   }, tally, ms))
-}
-export async function main(): Promise<i32> {
+};
+export const main = async (): Promise<i32> => {
   const tally = new Tally()
   await work(tally, 1)
   return 0
-}
+};

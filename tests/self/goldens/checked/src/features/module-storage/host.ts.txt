@@ -247,20 +247,19 @@ function opensFunctionType(tokens: Tokens, i: i32): boolean -> @opensFunctionTyp
   callee +3:17 kindAt -> @kindAt
   local +7:9 next: i32 (const)
   callee +7:16 kindAt -> @kindAt
-function arrowParameters(text: string, tokens: Tokens, i: i32): i32 -> @arrowParameters
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: i text
-  calls: isWord kindAt lineBreakBefore nish_panic_overflow
-  pointer tokens: size=32 writesThrough=false captured=false passedTo=isWord#0 lineBreakBefore#1 kindAt#0 kindAt#0 kindAt#0
+function arrowParameters(tokens: Tokens, i: i32): i32 -> @arrowParameters
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: isWord kindAt nish_panic_overflow
+  pointer tokens: size=32 writesThrough=false captured=false passedTo=isWord#0 kindAt#0 kindAt#0 kindAt#0
   stackSites=0 stackLocals=0
   local +0:7 k: i32 (let)
-  callee +1:7 isWord -> @isWord
-  callee +4:41 lineBreakBefore -> @lineBreakBefore
-  callee +9:7 kindAt -> @kindAt
-  local +10:9 angles: i32 (let)
-  local +12:13 kind: i32 (const)
-  callee +12:20 kindAt -> @kindAt
-  callee +28:10 kindAt -> @kindAt
+  callee +0:11 isWord -> @isWord
+  callee +1:7 kindAt -> @kindAt
+  local +2:9 angles: i32 (let)
+  local +5:13 kind: i32 (const)
+  callee +5:20 kindAt -> @kindAt
+  callee +18:10 kindAt -> @kindAt
 function arrowToken(tokens: Tokens, close: i32): i32 -> @arrowToken
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: closing kindAt nish_panic_overflow opens opensFunctionType typePosition
@@ -268,21 +267,29 @@ function arrowToken(tokens: Tokens, close: i32): i32 -> @arrowToken
   stackSites=0 stackLocals=0
   local +0:7 k: i32 (let)
   callee +1:7 kindAt -> @kindAt
-  callee +4:7 kindAt -> @kindAt
-  local +8:11 kind: i32 (const)
-  callee +8:18 kindAt -> @kindAt
-  callee +12:32 typePosition -> @typePosition
-  callee +12:45 kindAt -> @kindAt
-  callee +12:71 opensFunctionType -> @opensFunctionType
-  callee +13:11 closing -> @closing
-  callee +15:11 opens -> @opens
-  callee +15:25 closing -> @closing
-function keepArrow(text: string, tokens: Tokens, i: i32, kept: Kept): i32 -> @keepArrow
+  callee +1:42 kindAt -> @kindAt
+  local +5:11 kind: i32 (const)
+  callee +5:18 kindAt -> @kindAt
+  callee +9:32 typePosition -> @typePosition
+  callee +9:45 kindAt -> @kindAt
+  callee +9:71 opensFunctionType -> @opensFunctionType
+  callee +10:11 closing -> @closing
+  callee +12:11 opens -> @opens
+  callee +12:25 closing -> @closing
+function firstBrace(tokens: Tokens, from: i32, to: i32): i32 -> @firstBrace
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: kindAt
+  pointer tokens: size=32 writesThrough=false captured=false passedTo=kindAt#0
+  stackSites=0 stackLocals=0
+  local +0:7 k: i32 (let)
+  callee +2:9 kindAt -> @kindAt
+function keepArrow(tokens: Tokens, i: i32, kept: Kept): i32 -> @keepArrow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Kept.refuseObject
-  escaping: i text
-  calls: Kept.keep Kept.refuseObject Kept.stub arrowParameters arrowToken closing kindAt nish_panic_index nish_panic_overflow opens
-  pointer tokens: size=32 writesThrough=false captured=false passedTo=kindAt#0 kindAt#0 arrowParameters#1 closing#0 arrowToken#0 kindAt#0 Kept.refuseObject#1 closing#0 kindAt#0 closing#0 kindAt#0 kindAt#0 kindAt#0 closing#0
+  escaping: i
+  calls: Kept.keep Kept.refuseObject Kept.stub arrowParameters arrowToken closing firstBrace kindAt nish_panic_index nish_panic_overflow opens
+  pointer tokens: size=32 writesThrough=false captured=false passedTo=kindAt#0 kindAt#0 arrowParameters#0 closing#0 arrowToken#0 firstBrace#0 Kept.refuseObject#1 closing#0 kindAt#0 closing#0 kindAt#0 kindAt#0 kindAt#0 closing#0
   pointer kept: size=32 writesThrough=false captured=false passedTo=Kept.refuseObject#0 Kept.keep#0 Kept.keep#0 Kept.keep#0 Kept.stub#0 Kept.keep#0
   stackSites=0 stackLocals=0
   callee +0:7 kindAt -> @kindAt
@@ -294,34 +301,29 @@ function keepArrow(text: string, tokens: Tokens, i: i32, kept: Kept): i32 -> @ke
   local +8:9 arrow: i32 (const)
   callee +8:17 arrowToken -> @arrowToken
   local +9:9 body: i32 (const)
-  local +13:7 k: i32 (let)
-  callee +15:9 kindAt -> @kindAt
-  local +16:13 where: string (const)
-  callee +17:7 Kept.refuseObject -> @Kept.refuseObject
-  callee +17:65 closing -> @closing
-  callee +22:7 kindAt -> @kindAt
+  local +13:9 brace: i32 (const)
+  callee +13:17 firstBrace -> @firstBrace
+  local +15:11 where: string (const)
+  callee +16:5 Kept.refuseObject -> @Kept.refuseObject
+  callee +16:67 closing -> @closing
+  local +19:7 k: i32 (let)
+  callee +20:7 kindAt -> @kindAt
+  callee +21:5 Kept.keep -> @Kept.keep
+  callee +22:9 closing -> @closing
   callee +23:5 Kept.keep -> @Kept.keep
-  callee +24:9 closing -> @closing
-  callee +25:5 Kept.keep -> @Kept.keep
-  callee +28:5 Kept.keep -> @Kept.keep
-  callee +29:5 Kept.stub -> @Kept.stub
-  callee +35:37 kindAt -> @kindAt
-  callee +36:9 kindAt -> @kindAt
-  callee +37:7 Kept.keep -> @Kept.keep
-  callee +40:9 opens -> @opens
-  callee +40:15 kindAt -> @kindAt
-  callee +40:36 closing -> @closing
-function lineBreakBefore(text: string, tokens: Tokens, i: i32): boolean -> @lineBreakBefore
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  escaping: i
-  calls: nish_arena_mark nish_arena_release nish_panic_index nish_str_index_of nish_str_index_of_from nish_str_new
-  pointer tokens: size=32 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  callee +26:5 Kept.keep -> @Kept.keep
+  callee +27:5 Kept.stub -> @Kept.stub
+  callee +32:37 kindAt -> @kindAt
+  callee +33:9 kindAt -> @kindAt
+  callee +34:7 Kept.keep -> @Kept.keep
+  callee +37:9 opens -> @opens
+  callee +37:15 kindAt -> @kindAt
+  callee +37:36 closing -> @closing
 function keepExports(text: string, tokens: Tokens): HostText -> @keepExports
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=32
   escaping: text
-  calls: HostText.constructor Kept.constructor Kept.keep StringBuilder.add StringBuilder.constructor StringBuilder.toText blank closing isWord keepArrow keepFunction lineBreakBefore nish_alloc_struct nish_panic_index nish_panic_overflow nish_panic_slice nish_str_new opens
-  pointer tokens: size=32 writesThrough=false captured=false passedTo=isWord#0 keepFunction#0 keepArrow#1 isWord#0 closing#0 isWord#0 isWord#0 lineBreakBefore#1 closing#0
+  calls: HostText.constructor Kept.constructor Kept.keep StringBuilder.add StringBuilder.constructor StringBuilder.toText blank closing isWord keepArrow keepFunction nish_alloc_struct nish_panic_index nish_panic_overflow nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new opens
+  pointer tokens: size=32 writesThrough=false captured=false passedTo=isWord#0 keepFunction#0 keepArrow#0 isWord#0 closing#0 isWord#0 isWord#0 closing#0
   stackSites=2 stackLocals=2
   local +0:9 kept: Kept (const)
   callee +0:16 new Kept -> @Kept.constructor
@@ -345,26 +347,25 @@ function keepExports(text: string, tokens: Tokens): HostText -> @keepExports
   callee +38:9 isWord -> @isWord
   local +45:15 next: i32 (const)
   local +46:15 lineEnds: boolean (const)
-  callee +46:39 lineBreakBefore -> @lineBreakBefore
-  callee +48:11 Kept.keep -> @Kept.keep
-  callee +53:11 Kept.keep -> @Kept.keep
-  callee +59:9 opens -> @opens
-  callee +59:23 closing -> @closing
-  local +61:9 out: StringBuilder (const)
-  callee +61:15 new StringBuilder -> @StringBuilder.constructor
-  local +62:7 at: i32 (let)
-  local +63:7 k: i32 (let)
-  local +65:11 from: i32 (const)
-  local +66:11 stub: boolean (const)
-  local +67:11 to: i32 (const)
-  callee +68:5 StringBuilder.add -> @StringBuilder.add
-  callee +68:13 blank -> @blank
+  callee +49:11 Kept.keep -> @Kept.keep
+  callee +54:11 Kept.keep -> @Kept.keep
+  callee +60:9 opens -> @opens
+  callee +60:23 closing -> @closing
+  local +62:9 out: StringBuilder (const)
+  callee +62:15 new StringBuilder -> @StringBuilder.constructor
+  local +63:7 at: i32 (let)
+  local +64:7 k: i32 (let)
+  local +66:11 from: i32 (const)
+  local +67:11 stub: boolean (const)
+  local +68:11 to: i32 (const)
   callee +69:5 StringBuilder.add -> @StringBuilder.add
-  callee +73:3 StringBuilder.add -> @StringBuilder.add
-  callee +73:11 blank -> @blank
-  local +74:9 read: HostText (const)
-  callee +74:16 new HostText -> @HostText.constructor
-  callee +74:29 StringBuilder.toText -> @StringBuilder.toText
+  callee +69:13 blank -> @blank
+  callee +70:5 StringBuilder.add -> @StringBuilder.add
+  callee +74:3 StringBuilder.add -> @StringBuilder.add
+  callee +74:11 blank -> @blank
+  local +75:9 read: HostText (const)
+  callee +75:16 new HostText -> @HostText.constructor
+  callee +75:29 StringBuilder.toText -> @StringBuilder.toText
 function blank(text: string, from: i32, to: i32): string -> @blank
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: from

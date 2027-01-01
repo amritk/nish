@@ -10,41 +10,41 @@ import { awaitAll, cancelled, sleep, spawn } from "nish:async"
 
 import { fails } from "./lib"
 
-async function child(name: string, ms: i32): Promise<void> {
+const child = async (name: string, ms: i32): Promise<void> => {
   const before = cancelled()
   const slept = await sleep(ms)
   console.log(`${name}: slept ${slept}, cancelled() ${before} then ${cancelled()}`)
-}
+};
 
-async function hasNoAwait(): Promise<void> {
+const hasNoAwait = async (): Promise<void> => {
   console.log(`no await: cancelled() ${cancelled()}`)
-}
+};
 
-async function returnsFirst(early: boolean): Promise<void> {
+const returnsFirst = async (early: boolean): Promise<void> => {
   if (early) {
     console.log(`returns before its await: cancelled() ${cancelled()}`)
     return
   }
   await sleep(1)
-}
+};
 
-async function spawns(): Promise<Result<i32, string>> {
+const spawns = async (): Promise<Result<i32, string>> => {
   spawn(child("early", 100))
   const slept = await sleep(60000)
   spawn(child("late", 400))
   spawn(hasNoAwait())
   spawn(returnsFirst(true))
   return slept ? Ok(1) : Err("spawner cancelled")
-}
+};
 
-async function joins(): Promise<void> {
+const joins = async (): Promise<void> => {
   const [a, b] = await awaitAll(spawns(), fails())
   console.log(`join: ${a.isErr() ? a.error : "ok"}, ${b.isErr() ? b.error : "ok"}`)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await joins()
   const slept = await sleep(1000)
   console.log(`main: slept ${slept}`)
   return 0
-}
+};

@@ -664,7 +664,7 @@ export const checkNamespaceProperty = (
     if (!ctx.entryHasMain) {
       return ctx.errorType(
         expr,
-        "`process.argv` requires a `main` entry point (this program has no `export function main`)"
+        "`process.argv` requires a `main` entry point (this program has no `export const main`)"
       )
     }
     ctx.program.usesArgv = true

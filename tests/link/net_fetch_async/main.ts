@@ -6,16 +6,16 @@ import { netLocalPort, tcpListen } from "nish:net"
 import { fetch } from "nish/net/fetch"
 import { serve } from "./server"
 
-async function get(label: string, url: string): Promise<void> {
+const get = async (label: string, url: string): Promise<void> => {
   const res = await fetch(url)
   if (res.isErr()) {
     console.log(`${label}: ${res.error.text}`)
     return
   }
   console.log(`${label}: ${res.value.status} ${res.value.text()}`)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -25,4 +25,4 @@ export async function main(): Promise<i32> {
   spawn(get("slow", `http://127.0.0.1:${port}/slow/one`))
   await get("fast", `http://127.0.0.1:${port}/fast/two`)
   return 0
-}
+};

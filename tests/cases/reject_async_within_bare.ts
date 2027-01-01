@@ -2,8 +2,8 @@
 // is awaited (NL2671), as `readable` is.
 import { writableWithin } from "nish:async"
 
-async function run(): Promise<void> {
+const run = async (): Promise<void> => {
   writableWithin(1, 10)
-}
+};
 
 export const main = (): i32 => 0

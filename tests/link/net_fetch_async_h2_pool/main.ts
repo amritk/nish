@@ -16,7 +16,7 @@ import { Batch, arrived, ask, descriptors, one, only, said, small, timesIn, toge
 import { edges } from "./edges"
 import { PoolServers } from "./pool-site"
 
-async function sharing(t: Tally, wide: string, narrow: string, options: HttpOptions): Promise<void> {
+const sharing = async (t: Tally, wide: string, narrow: string, options: HttpOptions): Promise<void> => {
   const b: Batch = new Batch(`${wide}/hold-50/`, options, new FetchPool())
   const all: i32 = await together(b, 50)
   const stats: string = await ask(`${wide}/stats`, options)
@@ -32,9 +32,9 @@ async function sharing(t: Tally, wide: string, narrow: string, options: HttpOpti
   const seen: string = await ask(`${narrow}/stats`, options)
   t.check(done === 28 && capped.links() === 1, "28 fetches past a cap of 4 streams are all answered, by one connection")
   t.check(said(seen, seen === "1 connections, peak 4"), "the server never saw more than its 4 streams")
-}
+};
 
-async function parking(t: Tally, narrow: string, options: HttpOptions): Promise<void> {
+const parking = async (t: Tally, narrow: string, options: HttpOptions): Promise<void> => {
   const pool: FetchPool = new FetchPool()
   pool.maxParked = 2
   const first: Batch = new Batch(`${narrow}/echo/`, options, pool)
@@ -67,10 +67,10 @@ async function parking(t: Tally, narrow: string, options: HttpOptions): Promise<
   const all: i32 = await together(c, 28)
   await ask(`${narrow}/keep`, options)
   t.check(said(`${turned} refused, then ${all} answered`, turned === 22 && all === 28 && c.links() === 1), "a maxParked raised on a pool in use counts from the next fetch on")
-}
+};
 
 /** A pool with no connection yet: the fetches behind the one that opens it wait too. */
-async function opening(t: Tally, wide: string, options: HttpOptions): Promise<void> {
+const opening = async (t: Tally, wide: string, options: HttpOptions): Promise<void> => {
   const cold: FetchPool = new FetchPool()
   cold.maxParked = 2
   const b: Batch = new Batch(`${wide}/echo/`, options, cold)
@@ -100,9 +100,9 @@ async function opening(t: Tally, wide: string, options: HttpOptions): Promise<vo
   }
   const after: i32 = descriptors()
   t.check(said(`${before} descriptors, then ${after}`, before > 0 && before === after), "a pool that lets none wait leaves no descriptor open")
-}
+};
 
-async function leaving(t: Tally, wide: string, options: HttpOptions): Promise<void> {
+const leaving = async (t: Tally, wide: string, options: HttpOptions): Promise<void> => {
   const b: Batch = new Batch(`${wide}/leave-20/`, options, new FetchPool())
   b.method = "POST"
   b.body = small()
@@ -112,9 +112,9 @@ async function leaving(t: Tally, wide: string, options: HttpOptions): Promise<vo
   t.check(done === 20 && b.links() === 2, "after a GOAWAY mid-flight every fetch is answered, by two connections")
   t.check(said(stats, stats.startsWith("2 connections")), "the unprocessed ones shared one fresh connection")
   t.check(arrived(log, b, "/leave-20/", 20, 10), "only the 10 the GOAWAY left unprocessed were sent again, POSTs, once each")
-}
+};
 
-async function refusing(t: Tally, wide: string, options: HttpOptions): Promise<void> {
+const refusing = async (t: Tally, wide: string, options: HttpOptions): Promise<void> => {
   const b: Batch = new Batch(`${wide}/refuse-once/`, options, new FetchPool())
   b.method = "POST"
   b.body = small()
@@ -128,20 +128,20 @@ async function refusing(t: Tally, wide: string, options: HttpOptions): Promise<v
   const tries: string = await ask(`${wide}/log`, options)
   t.check(none === 0 && never.ended(HTTP_E_NONE) === 0, "one refused twice is an error")
   t.check(arrived(tries, never, "/refuse/", 3, 3), "and is not sent a third time")
-}
+};
 
 /** Fetches that failed after the server took them, GETs and POSTs: each is an error, sent once. */
-async function failing(t: Tally, url: string, path: string, method: string, options: HttpOptions): Promise<void> {
+const failing = async (t: Tally, url: string, path: string, method: string, options: HttpOptions): Promise<void> => {
   const b: Batch = new Batch(`${url}${path}`, options, new FetchPool())
   b.method = method
   const done: i32 = await together(b, 6)
   const log: string = await ask(`${url}/log`, options)
   t.check(done === 0 && b.ended(HTTP_E_POOL_FULL) === 0, `${method} ${path}: all six are errors`)
   t.check(arrived(log, b, path, 6, 0), `${method} ${path}: none is sent twice`)
-}
+};
 
 /** Whether a fetch under `other` opens its own connection in a pool that holds one of `options`, and each then finds its own again. */
-async function apart(t: Tally, url: string, what: string, options: HttpOptions, other: HttpOptions): Promise<void> {
+const apart = async (t: Tally, url: string, what: string, options: HttpOptions, other: HttpOptions): Promise<void> => {
   const pool: FetchPool = new FetchPool()
   const a: Batch = new Batch(`${url}/echo/`, options, pool)
   const b: Batch = new Batch(`${url}/echo/`, other, pool)
@@ -154,9 +154,9 @@ async function apart(t: Tally, url: string, what: string, options: HttpOptions, 
   t.check(said(`${first} and ${second}: ${a.texts[0]}, ${b.texts[0]}`, first !== "" && second !== "" && first !== second), `${what}: another setting opens its own connection`)
   t.check(a.conns[0] === first && b.conns[0] === second, `${what}: each setting reuses its own`)
   pool.close()
-}
+};
 
-async function keys(t: Tally, port: i32, narrow: string, pem: string, otherPem: string): Promise<void> {
+const keys = async (t: Tally, port: i32, narrow: string, pem: string, otherPem: string): Promise<void> => {
   const url: string = `https://127.0.0.1:${port}`
   const pool: FetchPool = new FetchPool()
   const here: Batch = new Batch(`${url}/echo/`, trusting(pem), pool)
@@ -185,10 +185,10 @@ async function keys(t: Tally, port: i32, narrow: string, pem: string, otherPem: 
   const proxied: HttpOptions = trusting(pem)
   proxied.useEnvProxy = true
   await apart(t, `https://localhost:${port}`, "proxy", trusting(pem), proxied)
-}
+};
 
 /** A pool that keeps no idle connection still shares one among fetches that run together. */
-async function unkept(t: Tally, wide: string, options: HttpOptions): Promise<void> {
+const unkept = async (t: Tally, wide: string, options: HttpOptions): Promise<void> => {
   const pool: FetchPool = new FetchPool(0)
   const b: Batch = new Batch(`${wide}/echo/`, options, pool)
   const done: i32 = await together(b, 8)
@@ -196,10 +196,10 @@ async function unkept(t: Tally, wide: string, options: HttpOptions): Promise<voi
   t.check(done === 8 && b.links() === 1 && pool.idle() === 0, "with maxIdlePerOrigin 0, 8 fetches share a connection that is not kept")
   await together(b, 1)
   t.check(b.conns[0] !== "" && b.conns[0] !== first, "and the next opens its own")
-}
+};
 
 /** Answers of `b` one after another for as long as the stalled fetch waits; how many. */
-async function busy(b: Batch, stalled: Batch): Promise<i32> {
+const busy = async (b: Batch, stalled: Batch): Promise<i32> => {
   let n: i32 = 0
   while (n < 100000 && stalled.codes[0] < 0) {
     n = n < 100000 ? n + 1 : n
@@ -209,9 +209,9 @@ async function busy(b: Batch, stalled: Batch): Promise<i32> {
     }
   }
   return n
-}
+};
 
-async function stalling(t: Tally, wide: string, pem: string): Promise<void> {
+const stalling = async (t: Tally, wide: string, pem: string): Promise<void> => {
   const pool: FetchPool = new FetchPool()
   const options: HttpOptions = trusting(pem)
   options.readTimeoutMs = 300
@@ -256,20 +256,20 @@ async function stalling(t: Tally, wide: string, pem: string): Promise<void> {
   await together(gone, 1)
   await together(fine, 1)
   t.check(said(`${early} ${gone.codes[0]} ${fine.texts[0]}`, early === 1 && gone.ended(HTTP_E_TOTAL_TIMEOUT) === 1 && fine.codes[0] === HTTP_E_NONE && fine.conns[0] !== first), "short deadlines give up a connection silent for readTimeoutMs")
-}
+};
 
 /** Asks for the second record of `/split` once the first has been read. */
-async function rest(url: string, options: HttpOptions): Promise<i32> {
+const rest = async (url: string, options: HttpOptions): Promise<i32> => {
   let text: string = "-"
   while (text === "-") {
     await sleep(200)
     text = await ask(url, options)
   }
   return 0
-}
+};
 
 /** One record that ends an answer and holds the next one whole, read by the fetch that is then done. */
-async function splitting(t: Tally, wide: string, pem: string): Promise<void> {
+const splitting = async (t: Tally, wide: string, pem: string): Promise<void> => {
   const options: HttpOptions = trusting(pem)
   options.readTimeoutMs = 4000
   const pool: FetchPool = new FetchPool()
@@ -283,17 +283,17 @@ async function splitting(t: Tally, wide: string, pem: string): Promise<void> {
   const mine: boolean = only(first, 97) && only(second, 98)
   const whole: i32 = toI32(first.length) + toI32(second.length)
   t.check(said(`${done} answered, ${whole} bytes, ${ms} ms`, done === 2 && whole === 24365 && mine && ms < toI64(3000)), "an answer read by the fetch that leaves wakes the one it is for")
-}
+};
 
 /** Asks for `url` on a connection of its own, once a fetch with a shorter deadline has given up. */
-async function later(url: string, options: HttpOptions): Promise<string> {
+const later = async (url: string, options: HttpOptions): Promise<string> => {
   await sleep(600)
   const text: string = await ask(url, options)
   return text
-}
+};
 
 /** The fetch that waits on the socket gives up, having read nothing, while another is parked. */
-async function abandoning(t: Tally, wide: string, pem: string): Promise<void> {
+const abandoning = async (t: Tally, wide: string, pem: string): Promise<void> => {
   const options: HttpOptions = trusting(pem)
   options.readTimeoutMs = 4000
   const short: HttpOptions = trusting(pem)
@@ -308,9 +308,9 @@ async function abandoning(t: Tally, wide: string, pem: string): Promise<void> {
   const [_a, _b, _c] = await awaitAll(one(reader, 0), one(parked, 0), later(`${wide}/hold-2/1`, options))
   const ms: i64 = (monotonicNanos() - start) / toI64(1000000)
   t.check(said(`${reader.codes[0]} ${parked.codes[0]} ${parked.texts[0]}, ${ms} ms`, reader.codes[0] === HTTP_E_TOTAL_TIMEOUT && parked.codes[0] === HTTP_E_NONE && ms < toI64(3000)), "a fetch that gives up its wait on the socket hands it to one that is parked")
-}
+};
 
-async function bodies(t: Tally, wide: string, options: HttpOptions): Promise<void> {
+const bodies = async (t: Tally, wide: string, options: HttpOptions): Promise<void> => {
   const b: Batch = new Batch(`${wide}/big-1000000/`, options, new FetchPool())
   const done: i32 = await together(b, 8)
   let whole: i32 = 0
@@ -339,9 +339,9 @@ async function bodies(t: Tally, wide: string, options: HttpOptions): Promise<voi
     right += up.texts[i] === `POST /echo/${i} 300000 bytes sum ${sum}` ? 1 : 0
   }
   t.check(echoed === 8 && right === 8 && up.links() === 1, "8 POST bodies of 300 kB arrive whole over one connection")
-}
+};
 
-async function client(widePort: i32, narrowPort: i32, singlePort: i32, roomyPort: i32, pem: string, otherPem: string): Promise<i32> {
+const client = async (widePort: i32, narrowPort: i32, singlePort: i32, roomyPort: i32, pem: string, otherPem: string): Promise<i32> => {
   const t: Tally = new Tally()
   const wide: string = `https://127.0.0.1:${widePort}`
   const narrow: string = `https://127.0.0.1:${narrowPort}`
@@ -367,9 +367,9 @@ async function client(widePort: i32, narrowPort: i32, singlePort: i32, roomyPort
   await bodies(t, wide, options)
   console.log(`${t.passed} checks passed, ${t.failed} failed`)
   return t.failed === 0 ? 0 : 1
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   if (process.argv.length > 7 && process.argv[1] === "client") {
     const code: i32 = await client(parsePort(process.argv[2]), parsePort(process.argv[3]), parsePort(process.argv[4]), parsePort(process.argv[5]), process.argv[6], process.argv[7])
     return code
@@ -386,4 +386,4 @@ export async function main(): Promise<i32> {
     self, "client", `${servers.sites[0].port}`, `${servers.sites[1].port}`, `${servers.sites[2].port}`, `${servers.sites[3].port}`, pem, otherPem,
   ])
   return servers.serve(pid)
-}
+};

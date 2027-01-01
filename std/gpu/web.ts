@@ -23,7 +23,6 @@
  * The bodies below are TypeScript's, never compiled: a `--host` file is read
  * for its exported signatures only.
  */
-// biome-ignore-all lint/plugin: a host module's functions are read from `export function` declarations (docs/LANGUAGE.md, "Host modules")
 
 /** The page's `navigator.gpu`. */
 export type GpuHostInstance = HostHandle<"GPU">

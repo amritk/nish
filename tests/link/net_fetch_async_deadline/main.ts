@@ -10,7 +10,7 @@ import { netLocalPort, tcpListen } from "nish:net"
 import { monotonicNanos } from "nish:process"
 import { RequestInit, fetch, httpErrorName } from "nish/net/fetch"
 
-async function get(label: string, url: string, init: RequestInit): Promise<void> {
+const get = async (label: string, url: string, init: RequestInit): Promise<void> => {
   const start: i64 = monotonicNanos()
   const res = await fetch(url, init)
   const ms: i64 = (monotonicNanos() - start) / toI64(1000000)
@@ -20,17 +20,17 @@ async function get(label: string, url: string, init: RequestInit): Promise<void>
     return
   }
   console.log(`${label}: answered ${res.value.status}`)
-}
+};
 
-async function cancelledGet(url: string): Promise<void> {
+const cancelledGet = async (url: string): Promise<void> => {
   // The deadline is the task's, not the fetch's: no timeout of its own.
   cancelAfter(taskId(), 100)
   const init: RequestInit = new RequestInit()
   init.options.readTimeoutMs = 0
   await get("cancelled", url, init)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const listen: i32 = tcpListen("127.0.0.1", 0, 16)
   if (listen < 0) {
     return 1
@@ -51,5 +51,5 @@ export async function main(): Promise<i32> {
   const ok = await sleep(400)
   console.log(`main: still running, ${ok}`)
   return 0
-}
+};
 

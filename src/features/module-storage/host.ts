@@ -416,19 +416,12 @@ const opensFunctionType = (tokens: Tokens, i: i32): boolean => {
 }
 
 /** The `(` that opens the parameters of the arrow whose initialiser starts at `i`, or -1 when none can. */
-const arrowParameters = (text: string, tokens: Tokens, i: i32): i32 => {
-  let k = i
-  if (isWord(tokens, k, "async")) {
-    // The modifier only with no line break after it; otherwise a name, and a
-    // call of it is a call.
-    if (k + 1 >= tokens.kinds.length || lineBreakBefore(text, tokens, k + 1)) {
-      return -1
-    }
-    k = k + 1
-  }
+const arrowParameters = (tokens: Tokens, i: i32): i32 => {
+  let k = isWord(tokens, i, "async") ? i + 1 : i
   if (kindAt(tokens, k) === TOK_LT) {
-    let angles = 0
-    while (k < tokens.kinds.length) {
+    let angles = 1
+    k = k + 1
+    while (angles > 0 && k < tokens.kinds.length) {
       const kind = kindAt(tokens, k)
       if (kind === TOK_LT) {
         angles = angles + 1
@@ -440,9 +433,6 @@ const arrowParameters = (text: string, tokens: Tokens, i: i32): i32 => {
         angles = angles - 3
       }
       k = k + 1
-      if (angles <= 0) {
-        break
-      }
     }
   }
   return kindAt(tokens, k) === TOK_LPAREN ? k : -1
@@ -451,10 +441,7 @@ const arrowParameters = (text: string, tokens: Tokens, i: i32): i32 => {
 /** The `=>` of the arrow whose parameters close at `close`, past a return type's own, or -1 when no arrow follows. */
 const arrowToken = (tokens: Tokens, close: i32): i32 => {
   let k = close + 1
-  if (kindAt(tokens, k) === TOK_ARROW) {
-    return k
-  }
-  if (kindAt(tokens, k) !== TOK_COLON) {
+  if (kindAt(tokens, k) !== TOK_ARROW && kindAt(tokens, k) !== TOK_COLON) {
     return -1
   }
   while (k < tokens.kinds.length) {
@@ -471,6 +458,18 @@ const arrowToken = (tokens: Tokens, close: i32): i32 => {
   return -1
 }
 
+/** The first `{` from token `from` up to `to`, or -1 when there is none. */
+const firstBrace = (tokens: Tokens, from: i32, to: i32): i32 => {
+  let k = from
+  while (k < to) {
+    if (kindAt(tokens, k) === TOK_LBRACE) {
+      return k
+    }
+    k = k + 1
+  }
+  return -1
+}
+
 /**
  * An `export const f = [async] (…): T => …` at token `i`: keep its signature
  * and the braces of its body, or a stub for a concise one, and answer the
@@ -478,11 +477,11 @@ const arrowToken = (tokens: Tokens, close: i32): i32 => {
  * function. An object type in the signature leaves it blank and refused, as
  * `keepFunction` does.
  */
-const keepArrow = (text: string, tokens: Tokens, i: i32, kept: Kept): i32 => {
+const keepArrow = (tokens: Tokens, i: i32, kept: Kept): i32 => {
   if (kindAt(tokens, i + 2) !== TOK_IDENT || kindAt(tokens, i + 3) !== TOK_ASSIGN) {
     return -1
   }
-  const open = arrowParameters(text, tokens, i + 4)
+  const open = arrowParameters(tokens, i + 4)
   if (open < 0) {
     return -1
   }
@@ -492,15 +491,13 @@ const keepArrow = (text: string, tokens: Tokens, i: i32, kept: Kept): i32 => {
   if (arrow < 0 || body >= tokens.kinds.length) {
     return -1
   }
-  let k = open
-  while (k < arrow) {
-    if (kindAt(tokens, k) === TOK_LBRACE) {
-      const where = k < close ? "A parameter" : "The result"
-      kept.refuseObject(tokens, tokens.values[i + 2], where, k, closing(tokens, k))
-      return body
-    }
-    k = k + 1
+  const brace = firstBrace(tokens, open, arrow)
+  if (brace >= 0) {
+    const where = brace < close ? "A parameter" : "The result"
+    kept.refuseObject(tokens, tokens.values[i + 2], where, brace, closing(tokens, brace))
+    return body
   }
+  let k = body
   if (kindAt(tokens, body) === TOK_LBRACE) {
     kept.keep(i, body)
     k = closing(tokens, body)
@@ -509,7 +506,6 @@ const keepArrow = (text: string, tokens: Tokens, i: i32, kept: Kept): i32 => {
   } else {
     kept.keep(i, arrow)
     kept.stub(body)
-    k = body
   }
   // The `;` that ends the statement is kept, for a line that holds another
   // export after it. A statement that ends without one is over by the next
@@ -523,10 +519,6 @@ const keepArrow = (text: string, tokens: Tokens, i: i32, kept: Kept): i32 => {
   }
   return k
 }
-
-/** Whether a line break stands between the token at `i` and the one before it. */
-const lineBreakBefore = (text: string, tokens: Tokens, i: i32): boolean =>
-  text.substring(tokens.ends[i - 1], tokens.starts[i]).indexOf("\n") >= 0
 
 /**
  * The spans of `text` the parser reads: each exported function's signature,
@@ -547,7 +539,7 @@ const keepExports = (text: string, tokens: Tokens): HostText => {
         continue
       }
       if (tokens.kinds[i + 1] === TOK_CONST) {
-        const next = keepArrow(text, tokens, i, kept)
+        const next = keepArrow(tokens, i, kept)
         if (next >= 0) {
           i = next
           continue
@@ -580,7 +572,8 @@ const keepExports = (text: string, tokens: Tokens): HostText => {
         // Followed by `;`, the end of the file or a new line; anything else
         // (`| null`, `& X`) makes it a different type, and it is not read.
         const next = i + 8
-        const lineEnds = next >= n || lineBreakBefore(text, tokens, next)
+        const lineEnds =
+          next >= n || text.substring(tokens.ends[i + 7], tokens.starts[next]).indexOf("\n") >= 0
         if (next < n && tokens.kinds[next] === TOK_SEMICOLON) {
           kept.keep(i, next)
           i = next + 1

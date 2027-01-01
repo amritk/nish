@@ -112,55 +112,38 @@ is the checker's business, and its message names the rewrite:
 
 ## 7. The surfaces, measured
 
-> **Recount, 2026-12-21** (plan review, same pattern): `src std tests bench
-> examples docs` hold **689** definitions, **190** not `async`. The new ones
-> are `std/gpu/web.ts` (54, a host module), `tests/cases` (253, 32 not
-> `async`) and `tests/link` (206, 24 not `async`, most of them WP28 compat
-> overloads). `tests/function-spelling-allowlist.txt` has 59 entries. The
-> table below is the 2026-11-18 count. Its premise that `async` has no arrow
-> spelling is also stale: seed 0.73.0 compiles `const g = async (x: i32):
-> Promise<i32> => x + 1`, and only `scripts/arrowify.mjs` still refuses
-> `async function`. A host module, though, is read only as `export function`
-> (`src/features/module-storage/host.ts`). An arrow there fails with `Module
-> \`./host.ts\` has no exported function`, so stage D teaches that reader the
-> arrow form first ([the plan](../.claude/plans/wp22-arrow-functions.plan.md)).
+> **Recount, 2027-01-01**, after stage D's tooling half: 61 definitions, one of
+> them `async`. Before it, the same pattern found 932, of which 735 were `async`.
+> The codemod rewrites `async function` now, and a host module may export arrows
+> (`src/features/module-storage/host.ts` reads `export const f = (...): T => ...`
+> as it reads `export function f`), so neither keeps a definition any more.
 
 A *definition* is a top-level `function` with a body. `declare function` lines
-are not counted, and are not stage D's to take (§9). Counted on 2026-11-18 with
-`grep -rhE --include=*.ts '^(export )?(default )?(async )?function\b' <dir> | wc -l`.
-The pattern takes `async function` too, which has no arrow spelling yet and which
-the codemod refuses; the third column counts the definitions without it:
+are not counted, and are not stage D's to take (§9). Counted on 2027-01-01 with
+`grep -rhE --include=*.ts '^(export )?(default )?(async )?function\b' <dir> | wc -l`:
 
-| Surface | `function` definitions | not `async` | Note |
-| --- | ---: | ---: | --- |
-| `src/`, `std/`, `tests/self/`, `tests/nish/`, `tests/differential/corpus/`, `tests/layout/`, the JavaScript tooling the plugin lists | **0** | **0** | done, and the Biome plugin (or, for `tests/`, the `arrow-corpus` check) keeps it that way |
-| `runtime/**/*.mjs`, `bin/launcher.js` (JavaScript, outside the plugin's list) | 197, 1 | | not Nish programs; counted with the same pattern over `.mjs` and `.js` and not in the total below |
-| `bench/` | 39 | 0 | all `async` |
-| `examples/` | 2 | 2 | `wasm-arena/host.ts`, a host module: `src/features/module-storage/host.ts` reads `export function` |
-| `docs/cookbook/` | 2 | 2 | `fn-add-function.ts`, which exists *to be* the `function` spelling and is excluded from the plugin in `biome.json` (§9a), and the host module `host/scale.ts` |
-| `tests/cases/` | 221 | 24 | 197 `async`; 18 on the allowlist, 6 refused forms (`export default`, `function*`, a bodiless signature) |
-| `tests/link/` | 154 | 0 | all `async` |
-| `tests/emit-ts/`, `tests/postgres/` | 40, 1 | 0 | all `async` |
-| `tests/parser/` | 21 | 21 | parser fixtures: `function` parsing and recovery, and `catch` names the codemod cannot parse |
-| `tests/wordings/` | 25 | 16 | 14 host-module wordings, 2 refused forms (NL2203, NL2204), and 9 `async` |
-| `tests/host-import/`, `tests/host-window/`, `tests/panic/` | 22, 6, 2 | 21, 6, 2 | host modules, and one `async` |
-| `tests/fix/` | 4 | 4 | `nish --fix` fixtures whose declaration kind is the subject |
-| `tests/differential/arrow-parity/` | 3 | 3 | `declared.ts` |
+| Surface | `function` definitions | Note |
+| --- | ---: | --- |
+| `src/`, `std/`, `bench/`, `tests/self/`, `tests/nish/`, `tests/differential/corpus/`, `tests/layout/`, the JavaScript tooling the plugin lists | **0** | done, and the Biome plugin (or, for `tests/`, the `arrow-corpus` check) keeps it that way |
+| `tests/emit-ts/`, `tests/postgres/`, `tests/host-window/`, `tests/panic/` | **0** | done |
+| `runtime/**/*.mjs`, `bin/launcher.js` (JavaScript, outside the plugin's list) | 197, 1 | not Nish programs; counted on 2026-11-18 with the same pattern over `.mjs` and `.js`, and not in the total below |
+| `examples/` | 2 | the host module `wasm-arena/host.ts`, left to the stage that refuses the spelling |
+| `docs/cookbook/` | 1 | `fn-add-function.ts`, which exists *to be* the `function` spelling and is excluded from the plugin in `biome.json` (§9a) |
+| `tests/cases/` | 16 | 10 on the allowlist, 6 refused forms (`export default`, `function*`, a bodiless signature) |
+| `tests/link/` | 25 | WP28 overload signatures, and programs about how a `function` declaration behaves |
+| `tests/parser/` | 5 | `function` parsing and recovery |
+| `tests/wordings/` | 2 | refused forms (NL2203, NL2204) |
+| `tests/host-import/` | 2 | `unimported/counter.ts`, a host module in the `function` form, which is still read |
+| `tests/fix/` | 4 | `nish --fix` fixtures whose declaration kind is the subject |
+| `tests/differential/arrow-parity/` | 4 | `declared.ts`, one of them `async` |
 
-That is **542** definitions in all, against 1,034 when this table was first
-counted and 1,664 when stage C's docs half was finished. Only **101** are not
-`async`. Four are the `examples/` and `docs/cookbook/` rows above. Of the 97
-under `tests/`, 8 are forms the codemod refuses by design, each the subject of
-its rejection case or wording (4 `export default`, 2 `function*`, 2 bodiless
-signatures), and the other 89 are on `tests/function-spelling-allowlist.txt`
-with their reasons. Of those 89, **14** (in
-6 files: `dbg_enum`, `dbg_locals`, `dbg_result`, `opt_target_triple`,
-`dump_ast`, `reject_type_mismatch`) are plain programs whose spelling is not
-the subject but whose rewrite would move a position something else pins: a
-`-g` golden's DILocation columns, an AST-dump golden, or a line:col the docs
-quote. The allowlist groups them as pinned positions; one leaves it only
-together with the regenerated golden or the doc edit. §10 argues stage D from
-these numbers.
+That is **61** definitions in all, against 1,034 when this table was first
+counted and 1,664 when stage C's docs half was finished. Three are the
+`examples/` and `docs/cookbook/` rows above. Of the 58 under `tests/`, 8 are
+forms the codemod refuses by design, each the subject of its rejection case or
+wording, and the other 50, in 26 files, are on
+`tests/function-spelling-allowlist.txt` with their reasons. In every one of them
+the `function` spelling is the subject.
 
 The Nish programs the JavaScript harnesses carry as string literals
 (`tests/run.js`, `tests/ffi-*.js`, ...) are not `tests/**/*.ts` files, so the
@@ -168,8 +151,7 @@ allowlist cannot see them; #1743 and #1748 spelled such programs as arrows by
 hand after #1722. `node scripts/inline-functions.mjs`, which the
 `arrow-corpus` check runs, reads every `tests/**/*.{js,mjs,cjs}` file and fails
 on a literal whose text opens a top-level `function` definition. A literal that
-must keep the spelling (a host module, which `src/features/module-storage/host.ts` reads as
-`export function`; arrowify's own unit cases; a syntax-error source) is exempt
+must keep the spelling (arrowify's own unit cases; a syntax-error source) is exempt
 only under a `// nish-function: <reason>` comment that leads it or its
 statement, and a marker with no reason, or one that covers no definition, fails
 too.
@@ -185,7 +167,7 @@ stages:
 | **A** | the first compiler accepts arrows: §5's rules, the concise body, negative tests | **done** |
 | **B** | the self-hosted compiler accepts arrows, and the parser oracle builds the same tree | **done**, with `tests/cases/fn_arrow` |
 | **C** | the migration: docs and `examples/`, then `src/`, then the corpus | **done** (§7): the corpus is arrows but for the reasoned allowlist the `arrow-corpus` check in `tests/run.js` holds it to |
-| **D** | a `function` *definition* is refused with §6's message and a `reject_function_declaration` case; `declare function` stays legal (§9) | **open** (§10) |
+| **D** | a `function` *definition* is refused with §6's message and a `reject_function_declaration` case; `declare function` stays legal (§9) | **open** (§10): the tooling and the sweep are done, the refusal is not |
 
 The docs were converted first because they were the cheapest surface to verify.
 `regen.sh` compiles every cookbook listing, so a byte diff of the emitted
@@ -225,7 +207,7 @@ node scripts/arrow-verify.mjs [--applied] [--debug] <dirs>
 - **`arrowify.mjs` is textual and driven by the parse tree.** Every span comes
   from the tree, so comments and formatting survive, and a block-bodied rewrite
   keeps the file's line count. It recognises each form it leaves alone
-  (`declare function`, `function*`, `export default`, `async`) by the syntax
+  (`declare function`, `function*`, `export default`) by the syntax
   that makes it that form, not by something that usually goes with it (§8c).
 - **`arrow-verify.mjs` compiles the corpus before and after a rewrite and
   compares every output.** It covers emitted `.ll` files and sidecars, the
@@ -312,7 +294,6 @@ the spelling. Each is a decision stage D owes an answer to:
 | --- | --- | --- |
 | `tests/cases/reject_fn_nested.ts` | a `function` inside a body, refused as `Unsupported statement in Phase 1: FunctionDeclaration` | **scope §6's rule to the top level.** A nested declaration is already refused by a rule with its own registry code; a stage D rejection that fired first would shadow that wording and `tests/diagnostic-coverage.js` would then have a code no program provokes |
 | `tests/cases/reject_fn_anonymous.ts` | `export default function ()`, refused as `Functions must be named` | **name the function before refusing the spelling.** §6's message interpolates the name, so there is nothing for it to say here; the existing rule has to keep firing first |
-| `tests/cases/reject_arrow_annotated.ts`, `reject_arrow_let.ts` | the arrow rules, whose `main` is still a `function` | mechanical, but **before** stage D rather than with it: each case pins a *first* diagnostic, and a rejection of its entry point would become the first |
 | `docs/cookbook/fn-add-function.ts` | the listing that exists to be the legacy spelling, beside `fn-add` | the listing is the evidence for §2, so deleting it removes the demonstration that the two spellings compile identically. Either the section goes with the spelling, or the pair moves somewhere the rejection does not reach |
 | `tests/differential/arrow-parity/declared.ts` | half of the guard that the two spellings rewrite to the same JavaScript (§8b) | the same question, and it is the sharper one: the guard *is* a pair of spellings, so stage D removes one of its halves. The guard has value after D only if a `function` program can still be checked somewhere |
 
@@ -331,35 +312,28 @@ refusal. It must not fire for a `declare function`. That ordering gives the
 first two rows above for free. `reject_fn_nested` is untouched, because a
 nested declaration is refused as a statement before it reaches either check.
 So stage D is one flag, one refusal, the `reject_function_declaration` case and
-its wording, and the 101 definitions §7 still counts: a subject, a host
-module, a fixture or a pinned position the allowlist names, or a refused form
-that is its rejection case's subject.
+its wording, and the 61 definitions §7 still counts.
 
-**The two entry-point wordings §10 names are `NL2149` and `NL2229`**:
-`` `process.argv` requires a `main` entry point (this program has no `export
-function main`) `` and `` Only the entry module may declare `export function
-main` ``. A code is keyed on its words, so rewording either retires its number.
-That is why they are stage D's to change, together with the rejection that
-makes the spelling they name wrong.
+**The two entry-point wordings are `NL2149` and `NL2229`**, and they name the
+arrow since 2027-01-01: `` `process.argv` requires a `main` entry point (this
+program has no `export const main`) `` and `` Only the entry module may declare
+`export const main` ``. Both kept their numbers. A code stands for a rule, and
+neither rule moved: each is reported for the same programs as before.
 
 ## 10. Open
 
 - ~~**The entry point.**~~ **Settled, and taken.** `export const main =
   (): number => ...` is the consequence of §1 and is now the first line of
   every example, of the README quickstart, of `docs/INSTALL.md`'s hello world
-  and of `decl-main` in the cookbook. The diagnostics that name the entry still
-  say `export function main`: their text is what keys a stable code, so
-  rewording them retires `NL2229` and `NL2149` for a spelling change. They are
-  stage D's to change, alongside the rejection that makes the other spelling
-  wrong.
+  and of `decl-main` in the cookbook. The diagnostics that name the entry (`NL2229`
+  and `NL2149`) say `export const main` too (§9a).
 - **Whether stage D happens at all.** A, B and C are done. New code outside
   the test corpus cannot use `function` (the Biome plugin), and a new test
   cannot either (the `arrow-corpus` check, which also reads the programs the
-  JavaScript harnesses carry as strings). What is left is 101 non-`async`
-  definitions, each a refused form under test or kept for a reason the
-  allowlist records, and the `async` ones, which have no arrow spelling to
-  move to (§7). **Decided by the owner on 2026-11-23 ([#1923](https://github.com/amritk/nish/issues/1923)): do stage D now.** The
-  `async` ones turned out to need only the codemod (§7's recount).
+  JavaScript harnesses carry as strings). **Decided by the owner on 2026-11-23 ([#1923](https://github.com/amritk/nish/issues/1923)): do stage D now.** Its
+  tooling half is done: host modules and the codemod take arrows, `async` ones
+  included, and what is left is the 61 definitions of §7. `function` still
+  compiles until the refusal lands.
   The alternative is to leave D undone. D withdraws an accepted
   construct. On 0.x that is a breaking minor, and after 1.0 it would need a
   major ([LANGUAGE.md](LANGUAGE.md)'s head), so it is cheaper while the project

@@ -2520,7 +2520,7 @@ export class CheckedProgram {
    */
   typeImports: ImportBinding[]
 
-  /** Set when this module declares `export function main`; the entry wrapper wraps it. */
+  /** Set when this module declares `export const main`; the entry wrapper wraps it. */
   entryMain: FunctionSig | null
   /** Some function reads `process.argv`, so the `@main` wrapper calls `nish_argv_init`. */
   usesArgv: boolean

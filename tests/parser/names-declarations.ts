@@ -61,7 +61,7 @@ class keyof {
 
 const pick = (k: keyof, ks: keyof[]): i32 => k.v + ks.length
 
-function made(): keyof {
+const made = (): keyof => {
   return new keyof()
 }
 

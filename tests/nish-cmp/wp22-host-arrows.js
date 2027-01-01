@@ -9,4 +9,10 @@ export const declared = [
     changelog: "arrows in host modules",
     why: "the host module this program imports is written in arrows, which the reference does not read as host functions, so only the candidate compiles it",
   },
+  {
+    program: "docs/cookbook/storage-window.ts",
+    file: "exit",
+    changelog: "arrows in host modules",
+    why: "the host module this program imports is written in arrows, which the reference does not read as host functions, so only the candidate compiles it",
+  },
 ]
