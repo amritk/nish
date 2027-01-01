@@ -1076,7 +1076,9 @@ export class JsonDocument {
 
   /** The tokenizer's current token as written, a number's text, onto the end of `bytes`; answers its length, or `-1` as `storeString` does. Keep in step with `storeSourceRanged`. */
   private storeSource(tok: JsonTokenizer): i32 {
-    const { src, tokStart: start, tokEnd: stop } = tok
+    const src: u8[] = tok.src
+    const start: i32 = tok.tokStart
+    const stop: i32 = tok.tokEnd
     // The token lies in the text, `start <= stop`, so its length and the
     // store's end are found; `-1` as `storeString` has it.
     const n: i32 = jsonValueSpan(start, stop)
@@ -1106,7 +1108,9 @@ export class JsonDocument {
    * Keep in step with `storeSource`.
    */
   private storeSourceRanged(tok: JsonTokenizer): i32 {
-    const { src, tokStart: start, tokEnd: stop } = tok
+    const src: u8[] = tok.src
+    const start: i32 = tok.tokStart
+    const stop: i32 = tok.tokEnd
     // The token lies in the text, `start <= stop`, so its length and the
     // store's end are found; `-1` as `storeString` has it.
     const n: i32 = jsonValueSpan(start, stop)
@@ -1317,7 +1321,8 @@ export class JsonDocument {
     }
     const start: i32 = jsonValueGet(this.first, x)
     const end: i32 = jsonValueEnd(start, jsonValueGet(this.count, x))
-    const { slotKeyAt: keyAt, slotKeyLength: keyLength } = this
+    const keyAt: i32[] = this.slotKeyAt
+    const keyLength: i32[] = this.slotKeyLength
     // The object's run of slots lies inside both slot arrays, as `slotAt`
     // says, so the loop's last three tests never end it; they are what proves
     // the two reads. A `-1` end reads no key.
@@ -2224,7 +2229,8 @@ export class JsonDocument {
    * reading them here, not through `rangeArrays`, keeps `append` small.
    */
   private moveKeyRanges(from: i32, to: i32, n: i32): void {
-    const { ranges: r, slotRangeTop: top } = this
+    const r: JsonValueRanges | null = this.ranges
+    const top: i32 = this.slotRangeTop
     if (r !== null) {
       for (let t: i32 = top; t < to; t += 1) {
         jsonValuePut(r.slotKeyStart, t, -1)

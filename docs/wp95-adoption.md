@@ -1137,9 +1137,13 @@ all seven sites together added 16 bytes to the self-compile `.text`.
 | `consecutive-loads` | `src/syntax/parser.ts` | `Parser.parseFunctionBlock` | 1 | +424 bytes of self-compile peak heap, +88 allocated |
 | `consecutive-loads` | `src/tools/schema/emit.ts` | `SchemaGen.annotated` | 1 | +448 bytes of self-compile peak heap, +352 allocated |
 | `consecutive-loads` | `std/json-value.ts` | `JsonDocument.newNode` | 1 | +589,168 bytes allocated by the self-compile, which reads this module |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.storeSource` | 1 | +392,848 bytes allocated by the self-compile, all four sites of this module below `newNode` together |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.storeSourceRanged` | 1 | +392,848 bytes allocated by the self-compile, all four sites of this module below `newNode` together |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.keys` | 1 | +392,848 bytes allocated by the self-compile, all four sites of this module below `newNode` together |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.moveKeyRanges` | 1 | +392,848 bytes allocated by the self-compile, all four sites of this module below `newNode` together |
 | `consecutive-loads` | `std/regex.ts` | `Regex.dfaInit` | 1 | +196,656 bytes allocated by the self-compile, with `newNode` and `acked` kept |
 | `consecutive-loads` | `std/term-io.ts` | `Terminal.acked` | 1 | +327,760 bytes allocated by the self-compile, with `newNode` kept |
-| `consecutive-loads` | `std/term-io.ts` | `Terminal.lateReply` | 1 | +262,208 bytes allocated by the self-compile at one of four checkout path lengths, +65,552 at another, and 0 at the other two, with the three rows above kept |
+| `consecutive-loads` | `std/term-io.ts` | `Terminal.lateReply` | 1 | +262,208 bytes allocated by the self-compile at one of four checkout path lengths, +65,552 at another, and 0 at the other two, with `newNode`, `dfaInit` and `acked` kept |
 
 <!-- kept-sites:end -->
 
@@ -1171,7 +1175,7 @@ No row needs a stage the plan does not have.
 
 ### Rewritten
 
-353 runs in 91 files are destructuring declarations: 305 in 66 files of
+349 runs in 90 files are destructuring declarations: 301 in 65 files of
 `std/`, 28 in 15 of `src/`, 14 in 6 of `examples/` and 6 in 4 of `bench/`. Each
 was `const a = o.a` lines over one receiver, or `const a = xs[0]` lines over one array, and is
 now one `const { a, b: c } = o` or `const [a, b] = xs`. S1 found the two
@@ -1194,9 +1198,9 @@ spellings identical, and the IR of every function here bears that out
 
 ### Kept because the pattern costs the compiler memory
 
-25 sites in 24 functions of `src/` and 4 in 4 functions of `std/` stay as they
+25 sites in 24 functions of `src/` and 8 in 8 functions of `std/` stay as they
 were, in the `consecutive-loads` rows of [the kept-sites table](#sites-kept-from-every-rule).
-The four in `std/` are in modules the compiler reads while it compiles itself. The generated code
+Those in `std/` are in modules the compiler reads while it compiles itself. The generated code
 is the same either way; what rises is the heap the compiler needs to compile
 itself. The parser builds a `BindingPattern` node, and for an object pattern a
 `Property` node and its child for each name, and `lowerPattern` then writes one ordinary
@@ -1212,11 +1216,19 @@ counter around `malloc`, `realloc` and `free`, not from dhat, so they can
 differ from dhat's by a few bytes a block. `checkSearch` raised nothing alone
 and is measured with the 28 rewritten sites in.
 
-The four `std/` sites came later, when a merge of `main` moved the total: with
-them rewritten it stood 906,496 bytes above the base. The total moves in steps
-of 65,552 bytes, one arena chunk, and where the steps fall depends on the length of the
-checkout's path. So the four were chosen to hold the total at four path
-lengths, not only at the one `no-regress` measured.
+The `std/` sites came later, as merges of `main` moved the total. At one merge
+it stood 906,496 bytes above the base, and keeping `newNode`, `dfaInit`, `acked`
+and `lateReply` brought it back. At the next it stood 251,776 above, and
+keeping the other four sites of `std/json-value.ts` took it to 141,072 below.
+
+The total moves in steps of 65,552 bytes, one arena chunk, and where the steps
+fall depends on the length of the checkout's path. So the second choice was also
+measured at 13 path lengths, from 1 to 32 characters. The total fell at 12 of
+them, `no-regress`'s own among them, and rose by 55,584 bytes at 11 characters. Peak heap fell
+by 1,768 bytes at 12 of them and rose by 63,784 at 1 character. With the four
+sites rewritten, the total rose at 12 of the 13. Keeping
+the site in `summedInto` (`src/features/simd/hints.ts`) as well failed at the
+same two lengths, so it stays rewritten.
 
 S3's citations of its own kept sites by line moved with this rewrite:
 `std/cli-args.ts:1743` and `std/term.ts:1754`, `:1870`, `:2585` and
