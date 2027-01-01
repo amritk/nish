@@ -1114,6 +1114,7 @@
     "mul_high_reject_operand": 0,
     "mul_high_reject_signed": 0,
     "napi_async_bytes": 0,
+    "napi_async_export": 0.1,
     "net_buffer_pool": 0.2,
     "net_buffer_pool_bad_ceiling": 0.1,
     "net_buffer_pool_bad_give": 0,

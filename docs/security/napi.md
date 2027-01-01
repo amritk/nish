@@ -29,7 +29,7 @@ made rejects the promise. Four Low findings are recorded:
 
 | File | Functions |
 | --- | --- |
-| `src/interop/napi.ts` | `generateNapiShim`, `napiWrapper`, `napiAsyncWrapper`, `napiPlan`, `napiSkipReason`, the argument readers and result boxers they write, and the helpers of the generated C: `nish_napi_array_arg`, `nish_napi_string_arg`, `nish_napi_string_own`, `nish_napi_string_copy`, `nish_napi_array_copy`, `nish_napi_reject`, `nish_napi_reject_at`, `nish_napi_range_reject`, and the `nish_shim_*_<name>` of each export |
+| `src/interop/napi.ts` | `generateNapiShim`, `napiWrapper`, `napiAsyncWrapper`, `napiPlan`, `napiSkipReason`, the argument readers and result boxers they write, and the helpers of the generated C: `nish_napi_array_arg`, `nish_napi_string_arg`, `nish_napi_string_own`, `nish_napi_string_copy`, `nish_napi_array_copy`, `nish_napi_reject`, `nish_napi_reject_at`, `nish_napi_range_reject`, and the `nish_shim_*_<name>` of each export; `nish_napi_end_async`, in an addon with an `async` export |
 
 Out of scope:
 
@@ -37,6 +37,7 @@ Out of scope:
   [`bytes.md`](bytes.md);
 - what the exported function does with its arguments, and the arena it
   allocates from ([`runtime.md`](runtime.md));
+- the executor an exported `async` function runs on ([`async.md`](async.md));
 - Node itself, and any other code loaded into the same process.
 
 ## Threat model
@@ -70,6 +71,27 @@ item without any is freed as it stands. A pointer the call never filled is
 NULL, because the item is `calloc`ed, and freeing NULL does nothing. An array
 copy is one block, its elements after its header, so freeing the header frees
 both even if the function replaced `data` by pushing.
+
+An exported `async` function is called through an entry the compiler emits beside
+it (`emitAsyncEntry`), which has the C signature a function without `async` would
+have. The entry holds the task's frame on its own stack, runs the executor until
+the task has ended, drains the tasks it spawned, and returns the plain result. So
+both wrappers treat it as any other export, and the table above holds for it: when
+`nish_shim_exec_<name>` copies the result out and releases the arena, no task is
+left that could read it.
+
+The executor's own tables and its poller belong to the
+thread, not to the call. `nish_napi_end_async` releases them when the Node
+environment of the thread that loaded the addon ends. The shim registers it once
+however often that environment loads the addon, because Node aborts on a hook it
+already has. That takes one environment per thread, as Node's main thread and its
+workers have: where an embedder runs a second on the same thread, what an export
+allocates after the first has ended is kept until the process ends. A pool thread has no
+environment and keeps them for its next call.
+
+So that the next call finds them again, the shim keeps the addon loaded after the last environment that used it
+has ended: `nish_napi_stay_loaded` opens the addon's own file once more and never
+closes it (ASYNC-30 in [`async.md`](async.md)).
 
 ## Findings
 
@@ -116,6 +138,11 @@ their own answer ("64 at once").
 **A wrong argument rejects and names itself**, also when an earlier argument
 was right ("bad after good").
 
+**An exported `async` function has ended, with all it spawned, before its answer is
+copied.** `tests/link/napi_async_export` returns `void`, a number, a string, a
+`u8[]` and both arms of a `Result`, each after a real wait, and the answer of its
+spawning exports (`drained`, `nested`) holds what the spawned tasks wrote.
+
 **A scalar call is unchanged by the copies.** Its twin is the text it was
 before they existed, apart from the names of its functions, its struct and the
 wrapper's own variables ("a
@@ -155,3 +182,10 @@ cross with`;
 `napi_async_bytes: the napi profile builds the addon`;
 `napi_async_bytes: strings and arrays cross <name>Async by a copy, a failed
 copy rejects, and every copy is freed` (NAPI-1, NAPI-4).
+
+For an exported `async` function:
+`napi_async_export: every export has both forms`;
+`napi_async_export: the shim compiles under -std=c11 -Wall -Wextra -Werror`;
+`napi_async_export: the napi profile builds the addon`;
+`napi_async_export: an exported async function runs to its end, on each thread's
+own executor`.

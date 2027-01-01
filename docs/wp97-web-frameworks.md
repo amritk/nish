@@ -190,13 +190,20 @@ one user's data into it.
 A server entry exports one function named `dispatch`:
 
 ```ts
-export const dispatch = (input: u8[]): u8[] => …
+export const dispatch = async (input: u8[]): Promise<u8[]> => …
 ```
 
 `input` is one whole HTTP/1.1 request, and the result is one whole HTTP/1.1
 response. A program writes it as a call of `nish/net/dispatch` (S2), passing
 its router, its `ServeLimits` and its handler. `--emit-napi-async` gives it
-the twin `dispatchAsync` (S3), which is what the adapter calls.
+the twin `dispatchAsync` (S3), which is the form the adapter calls.
+
+It is `async` because a handler may wait, on a database or on another server.
+An exported `async` function runs to its end in an addon (S15): the addon's
+entry for it runs the executor on the calling thread until the task and all it
+spawned have ended, and returns the plain bytes. `dispatchAsync` does that on a
+pool thread, each with its own executor, so a handler that waits holds one pool
+thread. `dispatch` itself would hold the event loop for as long.
 
 Bytes were chosen over an object of fields because the format is specified
 elsewhere, the Nish side already has a parser for it, and the same handler is
