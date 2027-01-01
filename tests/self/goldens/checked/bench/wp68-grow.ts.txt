@@ -48180,10 +48180,12 @@ function quicRetryVerify(odcid: u8[], datagram: u8[], header: QuicHeader): boole
 module std/net/serve.ts [package nish]
 import growDoubled from "nish/atoms/grow" -> function @nish.growDoubled
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import JsonWriter from "nish/json" -> struct JsonWriter
 import growBytes from "nish/molecules/grow" -> function @nish.growBytes
 import HttpRequest from "nish/net/handler" -> struct HttpRequest
 import HTTP1_NO_BODY from "nish/net/http1-codec" -> const HTTP1_NO_BODY
+import Http1Parser from "nish/net/http1-codec" -> struct Http1Parser
 import H1_AGAIN from "nish/net/http1-server" -> const H1_AGAIN
 import H1_BODY from "nish/net/http1-server" -> const H1_BODY
 import H1_DONE from "nish/net/http1-server" -> const H1_DONE
@@ -48221,10 +48223,10 @@ import pollWait from "nish:net" -> builtin pollWait
 import tcpListen from "nish:net" -> builtin tcpListen
 import unixSocketPair from "nish:net" -> builtin unixSocketPair
 const SERVE_BACKLOG: i32 = 1024
-const SERVE_TYPE_BYTES: i32 = 128
+const SERVE_TYPE_BYTES: i32 = 128 [exported]
 const SERVE_MAX_TYPES: i32 = 64
 const SERVE_TICK_MS: i32 = 1000
-const SERVE_REFUSE: i32 = -1
+const SERVE_REFUSE: i32 = -1 [exported]
 const SERVE_LISTENER: i32 = -1
 const SERVE_WAKE: i32 = -2
 const SERVE_READ_BITS: i32 = 5
@@ -48703,16 +48705,16 @@ function serveType(st: ServeState, type: u8[], len: i32): i32 -> @nish.serveType
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: len
-  calls: nish.serveText nish.serveU8s nish_array_grow
+  calls: nish.serveText nish.serveTypeIsText nish.serveU8s nish_array_grow
   pointer st: size=240 writesThrough=false captured=false
-  pointer type: size=0 writesThrough=false captured=false
+  pointer type: size=0 writesThrough=false captured=false passedTo=nish.serveTypeIsText#0
   stackSites=0 stackLocals=0
-  local -28:9 cache: u8[][] (const)
-  local -24:12 i: i32 (let)
-  local -23:11 c: u8[] (const)
-  local -21:11 same: boolean (let)
-  local -20:16 j: i32 (let)
-  local -7:12 j: i32 (let)
+  local -26:9 cache: u8[][] (const)
+  local -22:12 i: i32 (let)
+  local -21:11 c: u8[] (const)
+  local -19:11 same: boolean (let)
+  local -18:16 j: i32 (let)
+  callee -5:8 serveTypeIsText -> @nish.serveTypeIsText
   local -2:9 copy: u8[] (const)
   callee -2:22 serveU8s -> @nish.serveU8s
   local -1:12 j: i32 (let)
@@ -48734,7 +48736,7 @@ function serveSpanBuffer(start: i32, end: i32): u8[] -> @nish.serveSpanBuffer
   stackSites=0 stackLocals=0
   local +0:9 n: i64 (const)
   callee +4:10 serveU8s -> @nish.serveU8s
-function serveParamSlots(maxParams: i32): i32 -> @nish.serveParamSlots
+function serveParamSlots(maxParams: i32): i32 -> @nish.serveParamSlots [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function serveBelow2p63(x: u64): u64 -> @nish.serveBelow2p63
@@ -48742,11 +48744,11 @@ function serveBelow2p63(x: u64): u64 -> @nish.serveBelow2p63
   escaping: x
   stackSites=0 stackLocals=0
   local +0:9 most: u64 (const)
-function serveU8s(n: i32): u8[] -> @nish.serveU8s
+function serveU8s(n: i32): u8[] -> @nish.serveU8s [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
   stackSites=0 stackLocals=0
-function serveI32s(n: i32): i32[] -> @nish.serveI32s
+function serveI32s(n: i32): i32[] -> @nish.serveI32s [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
   stackSites=0 stackLocals=0
@@ -48754,7 +48756,7 @@ function serveFlags(n: i32): boolean[] -> @nish.serveFlags
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
   stackSites=0 stackLocals=0
-function serveBytes(s: string): u8[] -> @nish.serveBytes
+function serveBytes(s: string): u8[] -> @nish.serveBytes [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.serveU8s
@@ -48768,11 +48770,11 @@ function serveTick(st: ServeState): void -> @nish.serveTick
   calls: nish_net_write nish_panic_slice
   pointer st: size=240 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function serveProblem(status: i32, title: string): u8[] -> @nish.serveProblem
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function serveProblem(status: i32, title: string): u8[] -> @nish.serveProblem [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonWriter.beginObject
   escaping: status title
-  calls: nish.JsonWriter.beginObject nish.JsonWriter.constructor nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string nish.copyBytes nish.serveU8s
+  calls: nish.JsonWriter.beginObject nish.JsonWriter.constructor nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string nish.serveU8s nish.tryCopyBytes
   stackSites=1 stackLocals=1
   local +0:9 buf: u8[] (const)
   local +1:9 w: JsonWriter (const)
@@ -48788,7 +48790,7 @@ function serveProblem(status: i32, title: string): u8[] -> @nish.serveProblem
   local +10:9 end: i32 (const)
   local +11:9 out: u8[] (const)
   callee +11:21 serveU8s -> @nish.serveU8s
-  callee +12:3 copyBytes -> @nish.copyBytes
+  callee +13:10 tryCopyBytes -> @nish.tryCopyBytes
 function serveCountFailed(stats: ServeStats): void -> @nish.serveCountFailed
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -48811,6 +48813,64 @@ function serveAllowAppend(value: u8[], bytes: u8[], start: i32, end: i32): void 
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +3:12 k: i32 (let)
+function serveTypeIsText(type: u8[], len: i32): boolean -> @nish.serveTypeIsText [exported]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer type: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:12 j: i32 (let)
+function serveRoute(router: Router, p: Http1Parser, r: HttpRequest): void -> @nish.serveRoute [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  calls: nish.HttpRequest.methodIs nish.Router.match nish.Router.methodIndex nish.Router.tryParamCount
+  pointer router: size=200 writesThrough=true captured=false passedTo=nish.Router.match#0 nish.Router.methodIndex#0 nish.Router.match#0 nish.Router.tryParamCount#0
+  pointer p: size=232 writesThrough=false captured=false
+  pointer r: size=168 writesThrough=true captured=false passedTo=nish.HttpRequest.methodIs#0
+  stackSites=0 stackLocals=0
+  local +8:7 route: i32 (let)
+  callee +8:20 Router.match -> @nish.Router.match
+  callee +17:46 HttpRequest.methodIs -> @nish.HttpRequest.methodIs
+  local +18:11 get: i32 (const)
+  callee +18:22 Router.methodIndex -> @nish.Router.methodIndex
+  local +19:11 starts: i32[] (const)
+  local +19:34 ends: i32[] (const)
+  local +21:13 viaGet: i32 (const)
+  callee +21:27 Router.match -> @nish.Router.match
+  callee +36:31 Router.tryParamCount -> @nish.Router.tryParamCount
+function serveAllowMask(router: Router, bytes: u8[], targetStart: i32, targetEnd: i32, probe: i32[]): i64 -> @nish.serveAllowMask [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Router.match
+  escaping: targetEnd targetStart
+  calls: nish.Router.match
+  pointer router: size=200 writesThrough=true captured=false passedTo=nish.Router.match#0
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.Router.match#4
+  pointer probe: size=0 writesThrough=true captured=false passedTo=nish.Router.match#7
+  stackSites=0 stackLocals=0
+  local +0:9 starts: i32[] (const)
+  local +1:9 ends: i32[] (const)
+  local +2:7 mask: i64 (let)
+  local +3:12 m: i32 (let)
+  local +4:11 route: i32 (const)
+  callee +4:24 Router.match -> @nish.Router.match
+function serveAllowValue(router: Router, mask: i64): u8[] -> @nish.serveAllowValue [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.serveBytes
+  calls: nish.serveAllowAppend nish.serveBytes nish.serveSpanIs
+  pointer router: size=200 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 starts: i32[] (const)
+  local +1:9 ends: i32[] (const)
+  local +2:7 get: boolean (let)
+  local +3:7 head: boolean (let)
+  local +4:9 value: u8[] (const)
+  local +5:12 m: i32 (let)
+  local +7:13 start: i32 (const)
+  local +8:13 end: i32 (const)
+  callee +9:20 serveSpanIs -> @nish.serveSpanIs
+  callee +10:22 serveSpanIs -> @nish.serveSpanIs
+  callee +11:7 serveAllowAppend -> @nish.serveAllowAppend
+  local +15:11 name: u8[] (const)
+  callee +15:24 serveBytes -> @nish.serveBytes
+  callee +16:5 serveAllowAppend -> @nish.serveAllowAppend
 function ServeExchange.constructor(this: ServeExchange, conn: Http1Connection, none: HttpRequest, noBytes: u8[]): void -> @nish.ServeExchange.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: conn noBytes none
@@ -48820,7 +48880,7 @@ function ServeExchange.constructor(this: ServeExchange, conn: Http1Connection, n
   pointer noBytes: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function ServeConns.constructor(this: ServeConns, limits: ServeLimits, listener: i32, router: Router): void -> @nish.ServeConns.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish.serveBytes
   escaping: listener router
   calls: nish.Http1Server.constructor nish.HttpRequest.constructor nish.serveBytes nish.serveFlags nish.serveI32s nish.serveParamSlots nish.serveProblem nish_alloc_struct nish_poll_add nish_poll_create
@@ -49088,7 +49148,7 @@ function ServeConns.begin(this: ServeConns, s: i32, conn: Http1Connection): void
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: s
-  calls: nish.HttpRequest.methodIs nish.Router.match nish.Router.methodIndex nish.Router.tryParamCount nish.ServeConns.acquire
+  calls: nish.ServeConns.acquire nish.serveRoute
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.acquire#0
   pointer conn: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -49098,18 +49158,7 @@ function ServeConns.begin(this: ServeConns, s: i32, conn: Http1Connection): void
   local +11:11 e: ServeExchange (const)
   callee +13:15 ServeConns.acquire -> @nish.ServeConns.acquire
   local +16:11 r: HttpRequest (const)
-  local +17:11 p: Http1Parser (const)
-  local +33:11 router: Router (const)
-  local +34:9 route: i32 (let)
-  callee +34:22 Router.match -> @nish.Router.match
-  callee +43:48 HttpRequest.methodIs -> @nish.HttpRequest.methodIs
-  local +44:13 get: i32 (const)
-  callee +44:24 Router.methodIndex -> @nish.Router.methodIndex
-  local +45:13 starts: i32[] (const)
-  local +46:13 ends: i32[] (const)
-  local +48:15 viaGet: i32 (const)
-  callee +48:29 Router.match -> @nish.Router.match
-  callee +64:33 Router.tryParamCount -> @nish.Router.tryParamCount
+  callee +24:5 serveRoute -> @nish.serveRoute
 function ServeConns.enqueue(this: ServeConns, s: i32): void -> @nish.ServeConns.enqueue [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -49269,33 +49318,18 @@ function ServeConns.allowFor(this: ServeConns, bytes: u8[], targetStart: i32, ta
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: targetEnd targetStart
-  calls: nish.Router.match nish.serveAllowAppend nish.serveBytes nish.serveSpanIs nish_array_grow
+  calls: nish.serveAllowMask nish.serveAllowValue nish_array_grow
   pointer this: size=264 writesThrough=false captured=false
-  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.Router.match#4
+  pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.serveAllowMask#1
   stackSites=0 stackLocals=0
-  local -42:11 router: Router (const)
-  local -41:11 starts: i32[] (const)
-  local -40:11 ends: i32[] (const)
-  local -39:11 methods: i32 (const)
-  local -38:9 mask: i64 (let)
-  local -37:14 m: i32 (let)
-  local -36:13 route: i32 (const)
-  callee -36:26 Router.match -> @nish.Router.match
-  local -23:11 masks: i64[] (const)
-  local -22:11 known: u8[][] (const)
-  local -21:14 k: i32 (let)
-  local -16:9 get: boolean (let)
-  local -15:9 head: boolean (let)
-  local -14:11 value: u8[] (const)
-  local -13:14 m: i32 (let)
-  local -11:15 start: i32 (const)
-  local -10:15 end: i32 (const)
-  callee -9:22 serveSpanIs -> @nish.serveSpanIs
-  callee -8:24 serveSpanIs -> @nish.serveSpanIs
-  callee -7:9 serveAllowAppend -> @nish.serveAllowAppend
-  local -3:13 name: u8[] (const)
-  callee -3:26 serveBytes -> @nish.serveBytes
-  callee -2:7 serveAllowAppend -> @nish.serveAllowAppend
+  local -10:11 router: Router (const)
+  local -9:11 mask: i64 (const)
+  callee -9:23 serveAllowMask -> @nish.serveAllowMask
+  local -8:11 masks: i64[] (const)
+  local -7:11 known: u8[][] (const)
+  local -6:14 k: i32 (let)
+  local -1:11 value: u8[] (const)
+  callee -1:25 serveAllowValue -> @nish.serveAllowValue
 function serveLater(a: i64, b: i64): i64 -> @nish.serveLater
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.serveBelow2p63
