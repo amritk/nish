@@ -3970,7 +3970,8 @@ export class Regex {
     const classes: i32 = toI32(this.clsFrom.length)
     const seenCls: u8[] = regexZeroBytes(classes)
     const points: i32[] = []
-    const { clsLo, clsHi } = this
+    const clsLo: i32[] = this.clsLo
+    const clsHi: i32[] = this.clsHi
     // A code point is at most U+10FFFF, so the tests on the top below hold
     // for every one.
     pc = 0

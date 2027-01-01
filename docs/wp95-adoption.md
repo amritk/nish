@@ -1136,5 +1136,9 @@ all seven sites together added 16 bytes to the self-compile `.text`.
 | `consecutive-loads` | `src/features/simd/hints.ts` | `checkSearch` | 1 | +262,208 bytes allocated by the self-compile once the 28 rewritten sites are in |
 | `consecutive-loads` | `src/syntax/parser.ts` | `Parser.parseFunctionBlock` | 1 | +424 bytes of self-compile peak heap, +88 allocated |
 | `consecutive-loads` | `src/tools/schema/emit.ts` | `SchemaGen.annotated` | 1 | +448 bytes of self-compile peak heap, +352 allocated |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.newNode` | 1 | +589,168 bytes allocated by the self-compile, which reads this module |
+| `consecutive-loads` | `std/regex.ts` | `Regex.dfaInit` | 1 | +196,656 bytes allocated by the self-compile, with `newNode` and `acked` kept |
+| `consecutive-loads` | `std/term-io.ts` | `Terminal.acked` | 1 | +327,760 bytes allocated by the self-compile, with `newNode` kept |
+| `consecutive-loads` | `std/term-io.ts` | `Terminal.lateReply` | 1 | +262,208 bytes allocated by the self-compile at one of four checkout path lengths, +65,552 at another, and 0 at the other two, with the three rows above kept |
 
 <!-- kept-sites:end -->

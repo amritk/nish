@@ -2208,11 +2208,11 @@ function Terminal.acked(this: Terminal, count: i32, nowMs: f64): void -> @nish.T
   calls: nish.KeyState.delivered nish.RateController.ackReceived nish.Terminal.dropLost nish.termIoAckNext
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.Terminal.dropLost#0
   stackSites=0 stackLocals=0
-  local -6:14 k: i32 (let)
-  callee -5:7 Terminal.dropLost -> @nish.Terminal.dropLost
-  local -4:13 head: i32 (const)
-  local -4:30 pending: i32 (const)
-  local -4:49 sent: f64[] (const)
+  local -8:14 k: i32 (let)
+  callee -7:7 Terminal.dropLost -> @nish.Terminal.dropLost
+  local -6:13 head: i32 (const)
+  local -5:13 pending: i32 (const)
+  local -4:13 sent: f64[] (const)
   local -2:15 sentAtMs: f64 (const)
   callee -1:9 KeyState.delivered -> @nish.KeyState.delivered
   callee +1:24 termIoAckNext -> @nish.termIoAckNext
@@ -2224,14 +2224,14 @@ function Terminal.lateReply(this: Terminal, e: TermEvent): void -> @nish.Termina
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.Terminal.turnOn#0
   pointer e: size=80 writesThrough=false captured=false passedTo=nish.termIoParam#0 nish.termIoParam#0 nish.termIoParam#0 nish.termIoParam#0 nish.termIoParam#0 nish.termIoParam#0
   stackSites=0 stackLocals=0
-  local -14:9 w: i32 (let)
-  local -13:9 h: i32 (let)
-  callee -12:9 termIoParam -> @nish.termIoParam
+  local -15:9 w: i32 (let)
+  local -14:9 h: i32 (let)
+  callee -13:9 termIoParam -> @nish.termIoParam
+  callee -12:11 termIoParam -> @nish.termIoParam
   callee -11:11 termIoParam -> @nish.termIoParam
-  callee -10:11 termIoParam -> @nish.termIoParam
-  callee -9:16 termIoParam -> @nish.termIoParam
-  local -7:13 cols: i32 (const)
-  local -7:31 rows: i32 (const)
+  callee -10:16 termIoParam -> @nish.termIoParam
+  local -8:13 cols: i32 (const)
+  local -7:13 rows: i32 (const)
   callee -5:14 termIoParam -> @nish.termIoParam
   callee -4:14 termIoParam -> @nish.termIoParam
   callee -1:9 termIoCellPx -> @nish.termIoCellPx

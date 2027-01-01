@@ -640,7 +640,9 @@ export class Terminal {
   private acked(count: i32, nowMs: f64): void {
     for (let k: i32 = 0; k < count; k++) {
       this.dropLost()
-      const { ackHead: head, ackCount: pending, ackSent: sent } = this
+      const head: i32 = this.ackHead
+      const pending: i32 = this.ackCount
+      const sent: f64[] = this.ackSent
       if (this.rate.stale === 0 && pending > 0 && head >= 0 && head < toI32(sent.length)) {
         const sentAtMs: f64 = sent[head]
         this.keys.delivered(sentAtMs)
@@ -673,7 +675,8 @@ export class Terminal {
       w = termIoParam(e, 2)
     } else if (termIoParam(e, 0) === 4) {
       // Read into locals: the prover clears a divisor that is a local behind `d > 0`.
-      const { sizeCols: cols, sizeRows: rows } = this
+      const cols: i32 = this.sizeCols
+      const rows: i32 = this.sizeRows
       if (cols > 0 && rows > 0) {
         h = (termIoParam(e, 1) / rows) | 0
         w = (termIoParam(e, 2) / cols) | 0

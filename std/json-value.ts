@@ -1145,7 +1145,11 @@ export class JsonDocument {
     // value is added and longer when a cleared document reuses its slots. A
     // column of any other length would leave the handle naming a slot nobody
     // wrote, so it answers `JSON_VALUE_ERR_VALUES` instead of a made-up value.
-    const { kinds, first: firsts, count: counts, room: rooms, parent: parents } = this
+    const kinds: u8[] = this.kinds
+    const firsts: i32[] = this.first
+    const counts: i32[] = this.count
+    const rooms: i32[] = this.room
+    const parents: i32[] = this.parent
     if (
       v === toI32(kinds.length) &&
       v === toI32(firsts.length) &&

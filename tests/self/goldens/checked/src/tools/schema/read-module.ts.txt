@@ -3347,13 +3347,13 @@ function JsonDocument.newNode(this: JsonDocument, kind: i32, first: i32, count: 
   calls: nish_array_grow
   pointer this: size=248 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -17:11 v: i32 (const)
-  local -16:11 cap: i32 (const)
-  local -8:11 kinds: u8[] (const)
-  local -8:20 firsts: i32[] (const)
-  local -8:35 counts: i32[] (const)
-  local -8:50 rooms: i32[] (const)
-  local -8:63 parents: i32[] (const)
+  local -21:11 v: i32 (const)
+  local -20:11 cap: i32 (const)
+  local -12:11 kinds: u8[] (const)
+  local -11:11 firsts: i32[] (const)
+  local -10:11 counts: i32[] (const)
+  local -9:11 rooms: i32[] (const)
+  local -8:11 parents: i32[] (const)
 function JsonDocument.index(this: JsonDocument, v: i32): i32 -> @nish.JsonDocument.index [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=248 writesThrough=false captured=false
@@ -8133,103 +8133,103 @@ function Regex.dfaInit(this: Regex): void -> @nish.Regex.dfaInit [exported metho
   callee +37:27 regexZeroBytes -> @nish.regexZeroBytes
   local +38:11 points: i32[] (const)
   local +39:11 clsLo: i32[] (const)
-  local +39:20 clsHi: i32[] (const)
-  local +44:13 o: i32 (const)
-  local +45:13 a: i32 (const)
-  callee +45:22 regexItem -> @nish.regexItem
-  local +46:13 b: i32 (const)
+  local +40:11 clsHi: i32[] (const)
+  local +45:13 o: i32 (const)
+  local +46:13 a: i32 (const)
   callee +46:22 regexItem -> @nish.regexItem
-  local +57:15 k: i32 (const)
-  local +61:15 r: i32 (let)
-  callee +61:24 regexItem -> @nish.regexItem
-  local +62:17 to: i32 (const)
-  callee +62:27 regexItem -> @nish.regexItem
-  local +64:19 hi: i32 (const)
-  local +65:19 lo: i32 (const)
-  callee +86:5 regexSortPoints -> @nish.regexSortPoints
-  local +87:11 lows: i32[] (const)
-  local +88:9 last: i32 (let)
-  local +89:9 i: i32 (let)
-  local +91:13 v: i32 (const)
-  local +98:11 wide: i32 (const)
-  local +104:11 units: i32 (const)
-  local +107:11 rep: i32[] (const)
-  local +108:9 u: i32 (let)
-  local +114:16 low: i32 (const)
-  local +119:11 cls: i32[] (const)
-  callee +119:24 regexZeros -> @nish.regexZeros
-  local +120:11 hit: u8[] (const)
-  callee +120:23 regexZeroBytes -> @nish.regexZeroBytes
-  local +121:11 remap: i32[] (const)
-  callee +121:26 regexZeros -> @nish.regexZeros
-  local +122:9 n: i32 (let)
-  local +123:9 work: i32 (let)
-  callee +129:9 Regex.dRefine -> @nish.Regex.dRefine
-  local +130:11 pairs: u8[] (const)
-  callee +130:25 regexZeroBytes -> @nish.regexZeroBytes
-  local +138:13 o: i32 (const)
-  local +139:13 a: i32 (const)
-  callee +139:22 regexItem -> @nish.regexItem
-  local +140:13 b: i32 (const)
+  local +47:13 b: i32 (const)
+  callee +47:22 regexItem -> @nish.regexItem
+  local +58:15 k: i32 (const)
+  local +62:15 r: i32 (let)
+  callee +62:24 regexItem -> @nish.regexItem
+  local +63:17 to: i32 (const)
+  callee +63:27 regexItem -> @nish.regexItem
+  local +65:19 hi: i32 (const)
+  local +66:19 lo: i32 (const)
+  callee +87:5 regexSortPoints -> @nish.regexSortPoints
+  local +88:11 lows: i32[] (const)
+  local +89:9 last: i32 (let)
+  local +90:9 i: i32 (let)
+  local +92:13 v: i32 (const)
+  local +99:11 wide: i32 (const)
+  local +105:11 units: i32 (const)
+  local +108:11 rep: i32[] (const)
+  local +109:9 u: i32 (let)
+  local +115:16 low: i32 (const)
+  local +120:11 cls: i32[] (const)
+  callee +120:24 regexZeros -> @nish.regexZeros
+  local +121:11 hit: u8[] (const)
+  callee +121:23 regexZeroBytes -> @nish.regexZeroBytes
+  local +122:11 remap: i32[] (const)
+  callee +122:26 regexZeros -> @nish.regexZeros
+  local +123:9 n: i32 (let)
+  local +124:9 work: i32 (let)
+  callee +130:9 Regex.dRefine -> @nish.Regex.dRefine
+  local +131:11 pairs: u8[] (const)
+  callee +131:25 regexZeroBytes -> @nish.regexZeroBytes
+  local +139:13 o: i32 (const)
+  local +140:13 a: i32 (const)
   callee +140:22 regexItem -> @nish.regexItem
-  local +141:11 use: boolean (let)
-  local +145:17 key: i32 (const)
-  local +170:19 r: i32 (const)
-  local +171:19 has: boolean (const)
-  callee +171:47 Regex.classHas -> @nish.Regex.classHas
-  callee +189:13 Regex.dRefine -> @nish.Regex.dRefine
-  local +196:15 r: i32 (const)
-  callee +200:11 Regex.dRefine -> @nish.Regex.dRefine
-  local +205:15 r: i32 (const)
-  local +206:15 word: boolean (const)
-  callee +207:33 isRegexWordByte -> @nish.isRegexWordByte
-  callee +213:11 Regex.dRefine -> @nish.Regex.dRefine
-  local +219:9 shift: i32 (let)
-  local +227:11 dcls: i32[] (const)
-  callee +227:25 regexZeros -> @nish.regexZeros
-  callee +235:17 regexItem -> @nish.regexItem
-  local +238:11 wcls: i32[] (const)
-  callee +238:25 regexZeros -> @nish.regexZeros
-  callee +241:17 regexItem -> @nish.regexItem
-  callee +246:19 regexContextMask -> @nish.regexContextMask
+  local +141:13 b: i32 (const)
+  callee +141:22 regexItem -> @nish.regexItem
+  local +142:11 use: boolean (let)
+  local +146:17 key: i32 (const)
+  local +171:19 r: i32 (const)
+  local +172:19 has: boolean (const)
+  callee +172:47 Regex.classHas -> @nish.Regex.classHas
+  callee +190:13 Regex.dRefine -> @nish.Regex.dRefine
+  local +197:15 r: i32 (const)
+  callee +201:11 Regex.dRefine -> @nish.Regex.dRefine
+  local +206:15 r: i32 (const)
+  local +207:15 word: boolean (const)
+  callee +208:33 isRegexWordByte -> @nish.isRegexWordByte
+  callee +214:11 Regex.dRefine -> @nish.Regex.dRefine
+  local +220:9 shift: i32 (let)
+  local +228:11 dcls: i32[] (const)
+  callee +228:25 regexZeros -> @nish.regexZeros
+  callee +236:17 regexItem -> @nish.regexItem
+  local +239:11 wcls: i32[] (const)
+  callee +239:25 regexZeros -> @nish.regexZeros
+  callee +242:17 regexItem -> @nish.regexItem
   callee +247:19 regexContextMask -> @nish.regexContextMask
-  callee +249:7 regexMaskOf -> @nish.regexMaskOf
+  callee +248:19 regexContextMask -> @nish.regexContextMask
   callee +250:7 regexMaskOf -> @nish.regexMaskOf
   callee +251:7 regexMaskOf -> @nish.regexMaskOf
-  local +252:11 dRep: i32[] (const)
-  callee +252:25 regexZeros -> @nish.regexZeros
-  local +253:11 dNextK: i32[] (const)
-  callee +253:27 regexZeros -> @nish.regexZeros
-  local +254:11 dCtxF: i32[] (const)
-  callee +254:26 regexZeros -> @nish.regexZeros
-  local +255:11 dCtxR: i32[] (const)
+  callee +252:7 regexMaskOf -> @nish.regexMaskOf
+  local +253:11 dRep: i32[] (const)
+  callee +253:25 regexZeros -> @nish.regexZeros
+  local +254:11 dNextK: i32[] (const)
+  callee +254:27 regexZeros -> @nish.regexZeros
+  local +255:11 dCtxF: i32[] (const)
   callee +255:26 regexZeros -> @nish.regexZeros
-  local +260:11 done: u8[] (const)
-  callee +260:24 regexZeroBytes -> @nish.regexZeroBytes
-  local +263:13 c: i32 (const)
-  local +264:13 r: i32 (const)
-  callee +268:9 regexPut -> @nish.regexPut
-  local +269:13 kind: i32 (let)
-  callee +274:32 isRegexWordByte -> @nish.isRegexWordByte
-  callee +277:9 regexPut -> @nish.regexPut
+  local +256:11 dCtxR: i32[] (const)
+  callee +256:26 regexZeros -> @nish.regexZeros
+  local +261:11 done: u8[] (const)
+  callee +261:24 regexZeroBytes -> @nish.regexZeroBytes
+  local +264:13 c: i32 (const)
+  local +265:13 r: i32 (const)
+  callee +269:9 regexPut -> @nish.regexPut
+  local +270:13 kind: i32 (let)
+  callee +275:32 isRegexWordByte -> @nish.isRegexWordByte
   callee +278:9 regexPut -> @nish.regexPut
-  callee +278:28 regexMaskOf -> @nish.regexMaskOf
   callee +279:9 regexPut -> @nish.regexPut
   callee +279:28 regexMaskOf -> @nish.regexMaskOf
-  callee +283:19 regexZeros -> @nish.regexZeros
-  callee +284:18 regexZeros -> @nish.regexZeros
-  callee +285:17 regexZeros -> @nish.regexZeros
+  callee +280:9 regexPut -> @nish.regexPut
+  callee +280:28 regexMaskOf -> @nish.regexMaskOf
+  callee +284:19 regexZeros -> @nish.regexZeros
+  callee +285:18 regexZeros -> @nish.regexZeros
   callee +286:17 regexZeros -> @nish.regexZeros
-  callee +289:19 regexZeros -> @nish.regexZeros
+  callee +287:17 regexZeros -> @nish.regexZeros
   callee +290:19 regexZeros -> @nish.regexZeros
-  callee +291:17 regexZeros -> @nish.regexZeros
-  callee +292:19 regexZeros -> @nish.regexZeros
-  callee +293:18 regexZeros -> @nish.regexZeros
-  callee +293:29 Regex.dHashSize -> @nish.Regex.dHashSize
-  local +294:11 pool: i32 (const)
-  callee +296:18 regexZeros -> @nish.regexZeros
-  callee +301:22 regexZeros -> @nish.regexZeros
-  callee +303:75 isRegexAscii -> @nish.isRegexAscii
+  callee +291:19 regexZeros -> @nish.regexZeros
+  callee +292:17 regexZeros -> @nish.regexZeros
+  callee +293:19 regexZeros -> @nish.regexZeros
+  callee +294:18 regexZeros -> @nish.regexZeros
+  callee +294:29 Regex.dHashSize -> @nish.Regex.dHashSize
+  local +295:11 pool: i32 (const)
+  callee +297:18 regexZeros -> @nish.regexZeros
+  callee +302:22 regexZeros -> @nish.regexZeros
+  callee +304:75 isRegexAscii -> @nish.isRegexAscii
 function Regex.dRefine(this: Regex, cls: i32[], hit: u8[], units: i32, n: i32, remap: i32[]): i32 -> @nish.Regex.dRefine [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

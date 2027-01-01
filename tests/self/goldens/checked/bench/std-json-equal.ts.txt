@@ -1225,13 +1225,13 @@ function JsonDocument.newNode(this: JsonDocument, kind: i32, first: i32, count: 
   calls: nish_array_grow
   pointer this: size=248 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -17:11 v: i32 (const)
-  local -16:11 cap: i32 (const)
-  local -8:11 kinds: u8[] (const)
-  local -8:20 firsts: i32[] (const)
-  local -8:35 counts: i32[] (const)
-  local -8:50 rooms: i32[] (const)
-  local -8:63 parents: i32[] (const)
+  local -21:11 v: i32 (const)
+  local -20:11 cap: i32 (const)
+  local -12:11 kinds: u8[] (const)
+  local -11:11 firsts: i32[] (const)
+  local -10:11 counts: i32[] (const)
+  local -9:11 rooms: i32[] (const)
+  local -8:11 parents: i32[] (const)
 function JsonDocument.index(this: JsonDocument, v: i32): i32 -> @nish.JsonDocument.index [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=248 writesThrough=false captured=false
