@@ -178,11 +178,11 @@ export const jsonViewsSections = () => {
     fs.writeFileSync(path.join(dir, "table", "only-random.ts"), RANDOM_PROGRAM)
     fs.writeFileSync(path.join(dir, "index.ts"), INDEX_PROGRAM)
     const link = (nish, entry, exe) =>
-      spawnSync(
-        nish,
-        withAllowPanics(nish, [path.join(dir, entry), "--link", exe, "--profile", "debug"]),
-        { cwd: root, encoding: "utf8", ...NATIVE_RUN_LIMIT }
-      )
+      spawnSync(nish, withAllowPanics(nish, [path.join(dir, entry), "--link", exe, "--profile", "debug"]), {
+        cwd: root,
+        encoding: "utf8",
+        ...NATIVE_RUN_LIMIT,
+      })
     const run = (exe) => spawnSync(exe, [], { encoding: "utf8", ...NATIVE_RUN_LIMIT })
 
     for (const [n, mutant] of MUTANTS.entries()) {
