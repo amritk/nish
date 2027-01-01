@@ -1112,12 +1112,14 @@ const reachForeignSymbols = (ctx: CheckContext, held: StructInfo): void => {
 
 /**
  * `reachForeignLayout` for `info`, queueing it on `pending` when its members
- * have to be walked: when it is new here, or when another module defines it.
+ * have to be walked: when it is new here, or when a request with `symbols`
+ * meets a layout another module defines, which an earlier request may have
+ * registered layout-only along with every struct its fields reach (#613).
+ * `walked` stops the second walk at a cycle.
  *
- * A layout already held is walked again because the request that registered it
- * may have stopped early: layout-only where this one wants `symbols` (#613), or
- * from an annotation, which is resolved before the asker's own registry holds
- * the types the fields name. `walked` stops the second walk at a cycle.
+ * `nish/json-typed` always walks again, because the code it writes reads every
+ * type under `T`, and a `JsonTable<T>` annotation may have registered `T` before
+ * the asker's own registry held the types its fields name.
  */
 const reachForeignMember = (
   ctx: CheckContext,
@@ -1129,7 +1131,8 @@ const reachForeignMember = (
   if (!walked.add(info.symbol)) {
     return
   }
-  if (reachForeignLayout(ctx, info, symbols) || info.origin !== ctx.program.source) {
+  const again = symbols || ctx.program.isJsonTyped()
+  if (reachForeignLayout(ctx, info, symbols) || (again && info.origin !== ctx.program.source)) {
     pending.push(info)
   }
 }
