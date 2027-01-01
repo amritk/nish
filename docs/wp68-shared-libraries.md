@@ -1353,14 +1353,19 @@ copy of the base binary. Median ns, with the least and greatest:
 | --- | ---: | --- | --- | --- | ---: |
 | `bench/router.ts`, a routed path | 5 | 172.4 (171.5-172.9) | 171.6 (170.6-275.1) | 159.0 (158.3-161.0) | -7.8% |
 | `bench/router.ts`, a static path | 5 | 42.0 (41.8-42.1) | 41.9 (41.9-63.4) | 40.9 (40.6-41.3) | -2.6% |
-| `home` of a 12-byte ticket id | 15 | 7.414 (7.331-10.653) | 7.429 (7.343-7.607) | 7.403 (7.353-7.700) | -0.1% |
-@@ROW@@
-The last two are `bench/wp68-fnv-callers.ts`, whose head gives the commands. The
+| `TlsTicketStrikes.home`, a 12-byte ticket id | 15 | 7.070 (7.035-12.912) | 7.072 (7.032-7.218) | 7.078 (7.042-7.128) | +0.1% |
+| `PgBatcher.addText`, a 64-byte key | 15 | 204.1 (203.2-206.2) | 203.8 (202.7-204.3) | 203.8 (203.3-205.8) | -0.1% |
+
+The last two are `bench/wp68-fnv-callers.ts`, whose head gives the commands. One
+compiler built both of their sides, and the base differs only in the `ticket.ts`
+of `118895ce` and the step written out in `addText`. The
 router's lower time has no cause established. The step compiles to the same
 arithmetic and `std-router` counts 0.1% fewer instructions (below), so where the
 code lands is the likely one, and no gain is claimed.
 
-@@ADD@@
+A second run of the last two read +0.1% for `addText` and +0.2% for `home`, with
+every median inside the other sides' spread. Callgrind counts the same
+instructions a call on both sides: 1,952.5 for `addText` and 70.0 for `home`.
 
 Instructions a run under `bench/run.mjs --instructions`, base and new compiler
 in one container, for the counted programs that reach the atom:
@@ -1375,6 +1380,6 @@ in one container, for the counted programs that reach the atom:
 **What a new atom renumbers.** `std/atoms/hash.ts` has no storage, and the
 storage and constant symbols of the modules after it in a link are still
 numbered one higher, in every program that reaches the router or the TLS server.
-`tests/nish-cmp/fnv-atom.js` declares those files beside the two callers'.
+`tests/nish-cmp/fnv-atom.js` declares those files beside the four callers'.
 
 @@SIZES@@
