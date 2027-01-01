@@ -355,6 +355,14 @@ nish app.ts -o build/app.ir/ --link build/app --pgo-use build/app.profdata
   So send the instrumented binary every route and every kind of message the
   program serves, in sizes like the real ones. Each run writes one
   `.profraw` (`%p` puts the process id in the name); merge them all.
+- **When you can't train on everything.** Merge with
+  `llvm-profdata merge --sparse`. Code the training never reached is then
+  compiled as if there were no profile, and the POST above was no slower. It
+  costs the whole size saving: the server came out 3% to 9% larger than with
+  no profile, where the plain merge made it 20% to 27% smaller. Trained on
+  every route, it gained nothing more from `--sparse`. The penalty was seen
+  on that one server with LLVM 18; a SQLite program did not show it
+  ([the figures](../../BENCHMARKS.md#http-pgo-narrow)).
 - **A profile belongs to one machine and one LLVM.** Train and link on the
   same toolchain; `llvm-profdata` and `clang` of another LLVM version may
   refuse the file. Don't commit a `.profdata`: regenerate it.
