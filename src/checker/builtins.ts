@@ -37,7 +37,7 @@ import {
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
-import { EnumInfo, FunctionSig } from "./program"
+import { callsLocal, EnumInfo, FunctionSig } from "./program"
 import { checkSimdCall } from "../features/simd/simd"
 import { opaqueReferenceMessage } from "../features/fnrefs/fnrefs"
 import { routedBuiltinLocal } from "./std-modules"
@@ -1868,16 +1868,22 @@ const checkBuffer = (
  * function end with one.
  *
  * Only the builtins count, and the call is asked how the checker resolved
- * it rather than how it is spelled: `nodeCallees` is `null` only for a
- * builtin, so `process.exit(3)` on a parameter `process: Proc`, or `panic(3)`
- * through a function parameter called `panic`, is the user call it is and
- * falls through. The bounds proof drops a check behind a path this answers
+ * it rather than how it is spelled: `process.exit(3)` on a parameter
+ * `process: Proc`, or `panic(3)` through a function parameter called `panic`,
+ * has a callee, and a call of a local arrow called `panic`, or of one that
+ * shadows an imported `exit`, is a `callsLocal`. Each is the user call it is
+ * and falls through. The bounds proof drops a check behind a path this answers
  * `true` for, so a spelling match here would be an out-of-bounds read
- * (`tests/cases/bounds_guard_shadowed_exit`, `bounds_guard_shadowed_panic`).
+ * (`tests/cases/bounds_guard_shadowed_exit`, `bounds_guard_shadowed_panic`,
+ * `bounds_guard_local_panic`, `bounds_guard_local_exit`).
  * Every caller asks after the expression has been checked.
  */
 export const terminatesControlFlow = (ctx: CheckContext, expr: Node): boolean => {
-  if (expr.kind !== NodeKind.Call || ctx.program.nodeCallees[expr.id] !== null) {
+  if (
+    expr.kind !== NodeKind.Call ||
+    ctx.program.nodeCallees[expr.id] !== null ||
+    callsLocal(ctx.program, expr)
+  ) {
     return false
   }
   const callee = expr.children[0]
@@ -1898,7 +1904,11 @@ export const terminatesControlFlow = (ctx: CheckContext, expr: Node): boolean =>
   if (callee.kind !== NodeKind.Member || callee.children[0].kind !== NodeKind.Ident) {
     return false
   }
-  return callee.children[0].text === "process" && callee.text === "exit"
+  return (
+    callee.children[0].text === "process" &&
+    callee.text === "exit" &&
+    ctx.program.nodeLocals[callee.children[0].id] === null
+  )
 }
 
 /**

@@ -142,7 +142,10 @@ from its tag every week and compares it with what was published (SC-28);
 ([wp12-release.md](wp12-release.md#release-procedure)); `pr-title.yml`, which
 checks a pull request title with `changelog-gen.mjs --check-subject`;
 `ct-timing.yml`, a weekly dudect-style timing test of the constant-time crypto
-code that files an issue rather than failing a pull request; and
+code that files an issue rather than failing a pull request;
+`llvm-next.yml`, the whole suite on the LLVM release this project moves to
+next, weekly and on demand, which blocks nothing
+([wp94-llvm21.md](wp94-llvm21.md)); and
 `nish-cmp-main.yml`, which compares `main` with a release that was just
 published ([below](#main-against-a-new-release)).
 

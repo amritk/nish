@@ -37,6 +37,7 @@ import {
   emitCGlobalIncDec,
   emitCGlobalRead,
 } from "../features/module-storage/c-globals"
+import { touchStorage } from "../features/module-storage/mirror"
 import { RootTraces } from "../features/module-storage/root"
 import { emitWipeBody } from "../features/secret/emit"
 import { SecretCall, secretRoleOf } from "../features/secret/secret"
@@ -91,7 +92,7 @@ import {
   emitForOf,
   emitJsonPutF64Kernel,
   emitJsonPutStringKernel,
-  storageDeclaration,
+  storageHeader,
   storageGlobals,
   tableDeclaration,
   tableGlobals,
@@ -2470,10 +2471,8 @@ export class Emitter {
     const constant = this.program.nodeConstants[expr.id]
     if (constant !== null && constant.storage) {
       // WP50 S3: module storage is its static header, declared where imported.
-      if (constant.origin !== this.program.source) {
-        storageDeclaration(this, constant)
-      }
-      return `@${constant.storageSymbol}`
+      touchStorage(this, constant)
+      return storageHeader(this, constant)
     }
     if (constant !== null && constant.table) {
       // A constant table is its constant header, declared where imported.
