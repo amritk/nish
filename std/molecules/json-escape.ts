@@ -39,10 +39,10 @@ const JSON_DECIMAL_BASE: i32 = 10
 
 /**
  * The shortest window `putJsonBytes` hands to `skipJsonPlain` and
- * `tryCopyBytes`; a shorter one keeps the byte loop, where the two calls cost
- * more than the bytes they would save (docs/wp38-simd.md, "JsonWriter's byte
- * writers"). The length alone decides: a test of how many escapes there are
- * gained nothing (docs/wp68-shared-libraries.md, section 16).
+ * `tryCopyBytes`; a shorter one keeps the byte loop. Runs were slower at 8
+ * bytes, within 5% at 13 and 1.8x faster at 16 with few escapes. Turning back
+ * to single bytes where escapes are close together was slower than runs at 16,
+ * 64 and 1024 bytes (docs/wp68-shared-libraries.md, section 16).
  */
 const JSON_PLAIN_RUN_MIN: i32 = 16
 

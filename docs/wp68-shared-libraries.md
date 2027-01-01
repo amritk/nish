@@ -1335,21 +1335,26 @@ node bench/wp68-run.mjs --compiler build/seed/bin/nish --runs 12 json-escape
 
 | Input | Twin | Runs | Density | Words |
 | --- | --- | --- | --- | --- |
-| 8 bytes, 1 in 256 | 0.99 (0.88-1.01) | 1.16 (1.04-1.18) | 1.54 (1.49-1.62) | 0.69 (0.60-0.71) |
-| 13 bytes, 1 in 256 | 0.97 (0.95-1.02) | 0.99 (0.94-1.05) | 2.01 (1.87-2.09) | 0.67 (0.63-0.75) |
-| 16 bytes, 1 in 256 | 0.99 (0.94-1.00) | 0.59 (0.56-0.61) | 0.58 (0.54-0.60) | 0.59 (0.55-0.61) |
-| 16 bytes, 1 in 16 | 1.00 (0.96-1.05) | 1.38 (1.18-1.43) | 1.36 (1.17-1.39) | 1.31 (1.12-1.35) |
-| 32 bytes, 1 in 256 | 0.99 (0.92-1.01) | 0.36 (0.33-0.38) | 0.39 (0.37-0.42) | 0.47 (0.44-0.49) |
-| 64 bytes, 1 in 256 | 0.99 (0.91-1.03) | 0.30 (0.29-0.33) | 0.32 (0.30-0.33) | 0.52 (0.47-0.54) |
-| 64 bytes, 1 in 16 | 0.99 (0.96-1.03) | 1.15 (1.12-1.28) | 1.37 (1.33-1.65) | 1.33 (1.30-1.58) |
-| 100 bytes, 1 in 256 | 0.98 (0.92-1.03) | 0.30 (0.29-0.33) | 0.32 (0.30-0.35) | 0.62 (0.58-0.66) |
-| 1024 bytes, 1 in 256 | 0.97 (0.91-0.99) | 0.23 (0.22-0.25) | 0.24 (0.21-0.25) | 0.59 (0.51-0.63) |
-| 1024 bytes, 1 in 16 | 0.99 (0.98-1.01) | 1.06 (1.04-1.25) | 1.38 (1.32-1.40) | 1.41 (1.38-1.44) |
+| 8 bytes, 1 in 256 | 1.01 (0.93-1.07) | 1.12 (1.07-1.14) | 0.95 (0.92-0.98) | 0.68 (0.64-0.70) |
+| 13 bytes, 1 in 256 | 0.99 (0.97-1.03) | 0.95 (0.92-0.99) | 0.93 (0.90-0.98) | 0.69 (0.66-0.72) |
+| 16 bytes, 1 in 256 | 1.00 (0.95-1.05) | 0.56 (0.54-0.59) | 0.59 (0.57-0.65) | 0.61 (0.58-0.64) |
+| 16 bytes, 1 in 16 | 1.02 (0.99-1.05) | 1.29 (1.25-1.31) | 1.35 (1.28-1.37) | 1.29 (1.23-1.32) |
+| 32 bytes, 1 in 256 | 0.99 (0.93-1.07) | 0.40 (0.38-0.44) | 0.44 (0.40-0.46) | 0.48 (0.46-0.51) |
+| 64 bytes, 1 in 256 | 0.99 (0.93-1.01) | 0.35 (0.32-0.39) | 0.36 (0.33-0.39) | 0.55 (0.49-0.57) |
+| 64 bytes, 1 in 16 | 0.99 (0.94-1.04) | 1.08 (1.02-1.12) | 1.32 (1.24-1.36) | 1.29 (1.23-1.35) |
+| 100 bytes, 1 in 256 | 1.00 (0.94-1.06) | 0.32 (0.30-0.33) | 0.33 (0.32-0.35) | 0.62 (0.58-0.63) |
+| 1024 bytes, 1 in 256 | 0.97 (0.92-0.99) | 0.26 (0.23-0.27) | 0.26 (0.23-0.26) | 0.59 (0.54-0.61) |
+| 1024 bytes, 1 in 16 | 1.00 (0.98-1.08) | 1.02 (0.99-1.08) | 1.34 (1.31-1.43) | 1.40 (1.34-1.51) |
+| empty | 0.95 (0.93-0.97) | 1.11 (1.04-1.14) | 0.98 (0.97-1.01) | 0.91 (0.85-0.92) |
 
 **The density switch is not made.** On text with one escape in 16, where it
-should help, it is slower than plain runs at 64 and 1024 bytes and level at
-16. The length alone decides, as before. Words are faster than the byte loop at
-8 and 13 bytes; no stage has measured that in the writer.
+should help, it is slower than plain runs at 16, 64 and 1024 bytes, by the
+medians. On text with one in 256 it is level with them or slower from 16 bytes.
+The length alone decides, as before. It decides at 16 because "runs" are slower
+than the byte loop at 8 bytes, within 5% of it at 13, and 1.8x faster at 16 where
+escapes are rare. Where one byte in 16 is escaped they are slower at 16 and 64
+bytes. Words are faster than the byte loop at 8 and 13 bytes; no stage has
+measured that in the writer.
 
 **Runs over a `string` are not made either.** The same table for a `string`,
 against `putEscaped`'s loop. These sides leave out `putPlain`, which the shipped
@@ -1358,20 +1363,21 @@ writer tries first, and the writer itself, and no density switch was tried over 
 
 | Input | Twin | Runs |
 | --- | --- | --- |
-| 8 bytes, 1 in 256 | 0.98 (0.92-1.01) | 0.97 (0.83-1.04) |
-| 13 bytes, 1 in 256 | 0.99 (0.91-1.07) | 1.10 (0.85-1.22) |
-| 16 bytes, 1 in 256 | 0.99 (0.93-1.04) | 0.99 (0.68-1.07) |
-| 16 bytes, 1 in 16 | 0.99 (0.97-1.09) | 1.06 (0.94-1.12) |
-| 32 bytes, 1 in 256 | 0.97 (0.91-1.02) | 0.76 (0.67-0.83) |
-| 64 bytes, 1 in 256 | 1.19 (1.03-1.36) | 1.06 (0.93-1.44) |
-| 64 bytes, 1 in 16 | 1.00 (0.97-1.02) | 1.06 (0.95-1.14) |
-| 100 bytes, 1 in 256 | 0.97 (0.63-1.06) | 0.92 (0.68-1.32) |
-| 1024 bytes, 1 in 256 | 0.98 (0.95-1.03) | 1.24 (1.11-1.30) |
-| 1024 bytes, 1 in 16 | 1.02 (1.01-1.04) | 1.18 (1.16-1.28) |
-| empty | 1.06 (1.01-1.11) | 0.74 (0.66-0.78) |
+| 8 bytes, 1 in 256 | 0.99 (0.90-1.03) | 1.02 (0.93-1.10) |
+| 13 bytes, 1 in 256 | 1.03 (0.89-1.13) | 1.16 (0.99-1.20) |
+| 16 bytes, 1 in 256 | 1.10 (0.93-1.20) | 1.08 (1.03-1.18) |
+| 16 bytes, 1 in 16 | 0.98 (0.91-1.05) | 1.11 (0.97-1.15) |
+| 32 bytes, 1 in 256 | 1.02 (0.96-1.17) | 1.03 (0.90-1.08) |
+| 64 bytes, 1 in 256 | 1.24 (1.06-1.31) | 1.55 (1.22-1.67) |
+| 64 bytes, 1 in 16 | 0.99 (0.94-1.03) | 1.10 (1.08-1.12) |
+| 100 bytes, 1 in 256 | 0.99 (0.65-1.23) | 1.45 (0.84-1.69) |
+| 1024 bytes, 1 in 256 | 0.97 (0.96-0.99) | 1.29 (1.24-1.32) |
+| 1024 bytes, 1 in 16 | 0.96 (0.85-0.99) | 1.16 (1.01-1.18) |
+| empty | 1.07 (1.02-1.12) | 0.98 (0.93-1.01) |
 
-They lose at 1024 bytes and win only at 32 bytes and on the empty string, and
-the shipped writer first tries `putPlain`, which this bench leaves out.
+They are faster than the byte loop on no row past its twin's band, and slower at
+64 and 1024 bytes at both densities. An earlier 12 runs of the same sides read
+0.76 at 32 bytes and 0.74 on the empty string, which these do not repeat.
 
 ### The callers
 
