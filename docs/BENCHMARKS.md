@@ -780,6 +780,42 @@ valgrind --tool=callgrind --callgrind-out-file=page-N.out ./app page N    # N = 
 Toolchain: Intel Xeon @ 2.60GHz (4 cores, a shared container), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
 <!-- json-literal-keys:end -->
 
+<!-- json-short-copies:begin -->
+### A quoted key, `true`, `false` and `null` copied in whole words
+
+`JsonWriter` copies a quoted key of four bytes or more as words, and ends with one word that overlaps the last, where it finished byte by byte. Counting its quotes and colon, a key of five to seven bytes is two four-byte stores, and one of nine to sixteen is two eight-byte stores. `boolean` and `nullValue` store their word at once instead of going through the string copy. Every store stays inside the bytes the room test covered, and the output is byte-identical.
+
+`bench/json-writer/documents.ts` writes one document at a time into a reused buffer. "Before" is the compiler and library of the section above, and "after" is this change's. The times are medians of twelve interleaved rounds on one CPU (CPU 2) with [min to max], "faster" is the ratio of the two medians, and "base against its copy" is how far the base binary's median is from its own copy's. The last column is the ratio of the medians over 32 random code layouts of the same program, five rounds each.
+
+| Document | Ir per document, before | After | ns, before | After | Faster | Base against its copy | Over 32 layouts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `page`: 50 products, ten keys each | 124,330 | 111,465 | 8,460 [7,929 to 16,397] | 7,797 [7,220 to 10,836] | x1.09 | 1.3% | x1.08 |
+| `keys`: five keys a row, all `null` | 45,472 | 37,172 | 3,270 [3,013 to 4,629] | 2,928 [2,704 to 3,055] | x1.12 | 1.2% | x1.15 |
+| `strings`: short strings, no keys | 16,833 | 16,833 | 1,190 [1,130 to 1,266] | 1,188 [1,110 to 1,555] | x1.00 | 0.3% | x0.99 |
+| `notes`: 60-word texts, two keys each | 99,213 | 97,363 | 7,365 [7,001 to 11,836] | 6,523 [6,271 to 10,110] | x1.13 | 1.0% | x1.03 |
+| `ints`: integers, no keys | 32,386 | 32,386 | 2,510 [2,314 to 4,933] | 2,446 [2,321 to 4,304] | x1.03 | 4.1% | x1.05 |
+| `floats`: decimals, no keys | 39,040 | 39,040 | 4,051 [3,888 to 6,684] | 3,985 [3,852 to 6,878] | x1.02 | 0.2% | x1.01 |
+| `nested`: arrays in objects | 25,861 | 23,646 | 1,750 [1,691 to 4,072] | 1,714 [1,593 to 3,861] | x1.02 | 0.7% | x1.06 |
+| `small`: one object, two keys | 703 | 600 | 46.1 [44.1 to 107.9] | 39.6 [38.3 to 95.5] | x1.16 | 1.5% | x1.16 |
+| `latin`: `page` with non-ASCII text | 129,285 | 116,420 | 8,848 [8,294 to 21,668] | 8,075 [7,595 to 19,795] | x1.10 | 1.8% | x1.08 |
+| `latinnotes`: `notes` with non-ASCII text | 146,162 | 144,312 | 10,915 [10,342 to 11,870] | 9,794 [9,252 to 10,387] | x1.11 | 0.8% | x1.00 |
+| `escaped`: `page` with text that needs escapes | 173,320 | 160,455 | 11,838 [11,100 to 20,527] | 10,712 [10,130 to 23,730] | x1.11 | 1.2% | x1.08 |
+| `escapednotes`: `notes` with text that needs escapes | 612,389 | 610,539 | 51,646 [49,545 to 62,854] | 57,664 [54,557 to 63,096] | x0.90 | 2.3% | x1.00 |
+| `pretty`: `page`, indented | 199,031 | 197,016 | 14,845 [13,947 to 18,051] | 14,867 [13,922 to 30,692] | x1.00 | 0.3% | x1.02 |
+
+```bash
+taskset -c 2 node bench/json-writer/run.mjs --documents --rounds 12 --base <the build/nish before this change>
+cd build/bench/json-writer    # app is this build, app-base the base
+valgrind --tool=callgrind --callgrind-out-file=page-N.out ./app page N    # N = 20, 120; Ir per document is the difference over 100
+```
+
+**The gain is in keys, short objects and booleans.** For long text, trust the last column. `escapednotes` is slower in the default layout, past its band, while it runs 1,850 fewer instructions; over 32 layouts of that same program the difference is gone, so the cause is where the functions land, not the work they do. The faster `notes` and `latinnotes` of the default layout are mostly the same effect the other way, and neither is claimed. `ints`, `floats` and `strings` run the same instructions in both builds. The layouts are one-offs on CPUs 1 to 3, and the padded programs are not in the tree.
+
+**Tried and left out: short strings in overlapping words as well.** Text has to be tested for escapes as it is copied, and a version that did so with overlapping words was slower. Over eight layouts of a scratch copy of the program, `strings` read 0.956x and `page` 0.981x of the base's speed, so strings keep their loop.
+
+Toolchain: Intel Xeon @ 2.60GHz (4 cores, a shared container), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
+<!-- json-short-copies:end -->
+
 <!-- json-feed-writer:begin -->
 
 ### A JSON feed written from pre-encoded pieces
