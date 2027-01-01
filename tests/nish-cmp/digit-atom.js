@@ -477,6 +477,7 @@ const MOVED = [
       "tests/link/net_relay_f64/main.ts",
       "tests/link/net_relay_forged/main.ts",
       "tests/link/net_relay_no_poll/main.ts",
+      "tests/link/net_request_memory/main.ts",
       "tests/link/net_serve/main.ts",
       "tests/link/net_serve_bad_limit/main.ts",
       "tests/link/net_serve_burst/main.ts",
