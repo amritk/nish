@@ -616,9 +616,9 @@ export const main = (): i32 => {
 A record the pass API refuses answers false (or -1) and marks the frame not
 ready: a draw with no pass open, of a shader that did not compile or whose
 format is not its target's, of 0 or more than 65536 vertices, or sampling
-the target its own pass draws into; a bind past 1 to 3; or a frame past 256
-records or 64 draws. A frame that is not ready draws none of its passes:
-the sprites go into a cleared scene and the window shows it.
+the target its own pass draws into; a bind past 1 to 3; or a frame past
+2,048 records or 512 draws. A frame that is not ready draws none of its
+passes: the sprites go into a cleared scene and the window shows it.
 `gfxPassesReady()` says whether this frame's passes will be drawn.
 
 WGSL that does not compile does not end the game: the shader is dead, a draw
@@ -770,7 +770,7 @@ export const main = (): i32 => {
 - `gfxDrawMesh(shader, mesh, first, count)` draws `count` instances, starting
   at instance `first`. It goes into the open pass, so `gfxPass`, `gfxBind` and
   `gfxUniform` work as they do for `gfxDraw`, and it counts as one of the
-  frame's 64 draws.
+  frame's 512 draws.
 - `gfxFrameUniform(index, value)` sets float 0 to 255 of a block that every
   draw of the frame shares: `@binding(7) var<uniform> f: array<vec4<f32>, 64>`.
   Put the camera and the lights there.
@@ -1116,7 +1116,7 @@ In `scene`, `gfxDispatch(compute, x, y, z)` records a dispatch of 1 to
 runs every dispatch of the frame, in the order recorded, before any pass,
 so the frame's draws read what they wrote. Each dispatch reads the uniform
 block as `gfxUniform` left it at that dispatch, never a draw's, and counts
-against the 64 draws a frame.
+against the 512 draws a frame.
 
 To draw it, `gfxStorageBind(storage)` names the storage the next draws
 read at binding 6, in the vertex stage, the fragment stage or both, and `gfxDrawInstanced(shader, vertexCount, instances)`
@@ -1297,7 +1297,7 @@ frame not ready for a storage never declared, an offset that is negative or
 not a multiple of 4, a count below 1 or above `data.length`, a range that
 ends past the storage, a frame whose writes would carry more than
 `GFX_MAX_WRITE_FLOATS` floats, a write recorded after a dispatch or a
-pass, and a write past the frame's 256 commands. In a browser the page
+pass, and a write past the frame's 2,048 commands. In a browser the page
 checks each write again before it draws the frame.
 
 A native build counts what its device makes: `app.buffersCreated` and
