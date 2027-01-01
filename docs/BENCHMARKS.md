@@ -10932,6 +10932,95 @@ under Node, so **the target of 2x is not met on that row**. Before
 the scans, `nish/yaml` was 1.27x as fast there in the earlier run.
 <!-- yaml-compare:end -->
 
+## WebSocket: what decoding a masked frame costs
+
+`WsDecoder` now unmasks a payload 16 bytes at a time, then four, then one, and
+skips the UTF-8 check for a text payload whose bytes were all ASCII. Every frame
+a client sends is masked (RFC 6455 §5.3), so this is on the path of every message
+a WebSocket server receives.
+
+Measured on 2027-01-01 with
+`node bench/websocket-decode/run.mjs --base <nish>`: 15 interleaved rounds after
+one warm-up, on an `Intel(R) Xeon(R) Processor @ 2.30GHz` with 4 logical cores,
+Linux. A figure is nanoseconds to decode one masked frame that arrives whole, as
+the median of the rounds with their lowest and highest. The bench code is the
+squash commit on `main` that adds this section, and the base is `main` at
+`e155b476`. The band is the gap between the medians of the base and a
+byte-identical copy of it in the same rounds. Accented text is two-byte
+characters, so it never takes the ASCII shortcut.
+
+For the default CPU:
+
+| payload, bytes | base | build | base / build | band (base against its copy) |
+| --- | ---: | ---: | ---: | ---: |
+| ascii 7 | 22.7 [21.9-23.4] | 16.0 [15.7-16.4] | 1.42x | 2.2% |
+| accented 7 | 22.9 [22.3-23.7] | 22.5 [22.0-23.1] | 1.02x | 1.5% |
+| binary 7 | 13.7 [13.4-14.4] | 14.8 [14.4-15.2] | 0.93x | 0.0% |
+| ascii 15 | 30.7 [29.7-31.9] | 17.7 [17.3-18.1] | 1.74x | 0.6% |
+| accented 15 | 31.7 [30.8-32.5] | 27.9 [27.3-28.3] | 1.14x | 0.3% |
+| binary 15 | 17.9 [17.5-18.9] | 16.5 [16.2-16.9] | 1.08x | 0.8% |
+| ascii 40 | 58.7 [57.7-60.6] | 16.7 [16.3-16.9] | 3.51x | 0.7% |
+| accented 40 | 80.6 [78.5-83.8] | 45.4 [44.4-47.5] | 1.77x | 0.5% |
+| binary 40 | 44.4 [43.3-45.5] | 15.4 [15.0-15.8] | 2.89x | 0.4% |
+| ascii 125 | 130.7 [127.2-134.8] | 22.0 [21.6-22.8] | 5.94x | 0.2% |
+| accented 125 | 196.9 [192.5-202.9] | 100.0 [96.6-103.0] | 1.97x | 0.2% |
+| binary 125 | 100.0 [97.9-103.7] | 20.9 [20.3-21.6] | 4.78x | 0.4% |
+| ascii 1024 | 820.6 [800.7-852.6] | 69.1 [67.1-71.3] | 11.87x | 0.0% |
+| accented 1024 | 1449.4 [1412.8-1488.5] | 703.5 [685.7-734.9] | 2.06x | 0.1% |
+| binary 1024 | 677.8 [660.9-709.6] | 68.1 [65.7-70.1] | 9.96x | 0.0% |
+| ascii 16384 | 12686.8 [12488.0-13417.9] | 779.1 [758.9-839.8] | 16.28x | 0.3% |
+| accented 16384 | 22298.7 [21727.8-23464.7] | 10506.6 [10283.0-10980.1] | 2.12x | 0.7% |
+| binary 16384 | 10546.9 [10274.4-10917.2] | 775.1 [748.9-830.7] | 13.61x | 0.2% |
+
+With `--cpu x86-64-v3`:
+
+| payload, bytes | base | build | base / build | band (base against its copy) |
+| --- | ---: | ---: | ---: | ---: |
+| ascii 7 | 22.1 [21.5-22.8] | 16.6 [16.1-17.2] | 1.33x | 0.1% |
+| accented 7 | 22.8 [22.3-23.5] | 22.9 [22.3-23.9] | 1.00x | 1.1% |
+| binary 7 | 14.2 [13.8-15.1] | 15.1 [14.8-15.8] | 0.94x | 2.0% |
+| ascii 15 | 28.8 [28.1-32.0] | 18.5 [18.0-19.2] | 1.56x | 0.5% |
+| accented 15 | 31.1 [30.3-32.1] | 29.0 [28.6-30.1] | 1.07x | 0.5% |
+| binary 15 | 18.5 [17.8-19.3] | 17.3 [16.7-18.1] | 1.07x | 1.3% |
+| ascii 40 | 59.3 [57.6-61.3] | 16.8 [16.4-17.8] | 3.52x | 0.0% |
+| accented 40 | 82.6 [80.9-89.7] | 46.0 [44.8-47.7] | 1.80x | 1.3% |
+| binary 40 | 44.6 [43.7-51.7] | 15.4 [15.0-16.0] | 2.90x | 0.2% |
+| ascii 125 | 127.9 [125.9-136.6] | 22.1 [21.5-22.8] | 5.78x | 0.2% |
+| accented 125 | 208.0 [205.4-217.3] | 113.9 [111.0-117.7] | 1.83x | 0.2% |
+| binary 125 | 99.1 [97.9-103.4] | 20.7 [20.2-21.7] | 4.78x | 0.0% |
+| ascii 1024 | 817.7 [803.4-847.9] | 65.7 [63.6-68.6] | 12.45x | 0.7% |
+| accented 1024 | 1576.7 [1540.4-1629.6] | 835.8 [811.8-861.4] | 1.89x | 0.3% |
+| binary 1024 | 675.4 [661.3-694.7] | 64.0 [61.8-66.4] | 10.56x | 0.7% |
+| ascii 16384 | 12816.1 [12517.2-13212.5] | 751.8 [723.7-779.6] | 17.05x | 0.1% |
+| accented 16384 | 25041.8 [24259.6-26191.9] | 13068.1 [12583.8-13541.4] | 1.92x | 0.6% |
+| binary 16384 | 10558.3 [10296.0-11295.4] | 753.1 [730.3-777.4] | 14.02x | 0.7% |
+
+**A 7-byte binary frame is slower**, by about a nanosecond and past its band in
+both builds. Counted with callgrind over 100,000 such frames, it went from 355 to
+397 instructions: the copy is now large enough that the optimiser calls it
+rather than inlining it, and it ORs each byte into the answer that text frames
+use.
+
+Two ways to win it back were tried and dropped. A vector loop moved to a helper
+of its own did not speed up the short frames and made the long ones slower. The
+old byte loop kept inline for payloads under 16 bytes brought 0 to 7 bytes back
+to within half a nanosecond of the base, but made 8 to 15 bytes slower than both
+(12 bytes: base 15.3, this change 14.5, that one 16.7 ns).
+
+These are the decoder alone. **A server echoing 7-byte messages is no faster**:
+HttpArena's pipelined echo test with 512 connections, 16 frames at a time and the
+load on the same 4 cores, five interleaved rounds of 3 seconds, gave
+
+| build | messages a second, median | lowest to highest | user CPU a message |
+| --- | ---: | ---: | ---: |
+| base | 7,190,928 | 7,054,858–7,419,232 | 0.1117 µs |
+| base, run again | 7,310,741 | 6,774,266–7,404,794 | 0.1139 µs |
+| this change | 7,296,144 | 6,900,586–7,617,834 | 0.1086 µs |
+
+The change lies between two runs of one binary. At that size nearly all the CPU
+is in the kernel and in the server's own per-event work, so the gain is for
+servers that receive larger messages.
+
 ## WP56 S3: a file generator that writes as it builds
 
 The generator of
