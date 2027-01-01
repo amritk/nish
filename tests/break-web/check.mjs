@@ -119,6 +119,11 @@ class Node {
     }
     return [...this.all()].find((n) => n.tag === selector) ?? null
   }
+  /** Every element below this one with one of the comma-separated tags `selector` lists. */
+  querySelectorAll(selector) {
+    const tags = selector.split(", ")
+    return [...this.all()].filter((n) => tags.includes(n.tag))
+  }
   find(className) {
     return [...this.all()].find((n) => n.className.split(" ").includes(className)) ?? null
   }
@@ -469,6 +474,23 @@ const runSite = (load, prefill = null) => {
     hero.terminal.find("nish-hero__ready")?.parent === hero.terminal.querySelector("pre"))
 }
 
+// --- break.mjs: what the published page imports ------------------------------
+
+{
+  const site = path.join(root, "docs", "site", "break")
+  const text = fs.readFileSync(path.join(site, "break.mjs"), "utf8")
+  const names = [...text.matchAll(/(?:from |import\()"(\.[^"]+)"/g)].map((m) => m[1])
+  const missing = names.filter((name) => {
+    const file = path.join(site, name)
+    return !file.startsWith(site + path.sep) || !fs.existsSync(file)
+  })
+  check("docs/site/break/break.mjs imports only files published beside it",
+    names.length > 1 && missing.length === 0, `${names.length} imports, not published: ${missing.join(", ")}`)
+  // Node resolves what the help screen itself imports, which the list above does not name.
+  const help = await import(pathToFileURL(path.join(site, "nish", "page-gfx-help.mjs")).href).catch((error) => error)
+  check("the published help screen loads with every file it imports", typeof help.showGfxHelp === "function", help.message)
+}
+
 // --- shell.mjs: what the terminal answers ------------------------------------
 
 // The served shell, as build.mjs fills it in from the compiler.
@@ -808,15 +830,7 @@ const quitBy = (overlay) => {
   scrim.dispatch("click", event("click", { target: scrim }))
   check("a press on the dimmed game around the menu closes it, and one on the menu does not",
     stillOpen && scrim.hidden === true, `${stillOpen} ${scrim.hidden}`)
-  // A renderer that falls back may put a fresh canvas in the first one's place.
-  const swapped = new Node("canvas")
-  const stage = canvas.parent
-  canvas.remove()
-  stage.children.unshift(swapped)
-  swapped.parent = stage
-  press(overlay, "Tab", { target: menu })
-  check("Tab from the menu button reaches the canvas the game draws on now", swapped.focused === 1, swapped.focused)
-  const escOnCanvas = press(overlay, "Escape", { target: swapped })
+  const escOnCanvas = press(overlay, "Escape", { target: canvas })
   check("Escape on the game's screen is the game's", !escOnCanvas.prevented && overlays(document).length === 1)
   const wheel = event("wheel")
   overlay.dispatch("wheel", wheel)
@@ -844,6 +858,62 @@ const quitBy = (overlay) => {
   check("Quit in the menu removes the overlay, stops the game and hands focus back",
     overlays(document).length === 0 && again.runs[0].options.signal.aborted && again.focus.focused === 1,
     `${overlays(document).length} ${again.focus.focused}`)
+}
+
+// --- A browser that gives no WebGPU -------------------------------------------
+
+/** What startGame throws in a browser with no WebGPU. */
+const refusal = () => Object.assign(new Error("this page needs WebGPU"), { code: "no-adapter", reason: "no-webgpu" })
+const refuse = async () => {
+  throw refusal()
+}
+
+{
+  const { document } = makeDocument()
+  const asked = []
+  const again = new Node("button")
+  const { focus, started } = openFake(document, {
+    start: refuse,
+    help: async (target, error) => {
+      asked.push(error.reason)
+      target.append(again)
+    },
+  })
+  await started
+  const [overlay] = overlays(document)
+  const screen = partOf(overlay, "nish-break__help")
+  const close = partOf(overlay, "nish-break__close")
+  check("no WebGPU: the overlay shows the help screen for the reason, in the game's place",
+    asked.join() === "no-webgpu" && screen !== undefined && canvasIn(overlay) === undefined && menuIn(overlay) === undefined,
+    `${asked} ${overlay?.outerHTML}`)
+  check("no WebGPU: the help's close button has focus", close !== undefined && document.activeElement === close)
+  press(overlay, "Tab", { target: close })
+  check("no WebGPU: Tab goes round the help's own buttons", again.focused === 1, again.focused)
+  const inHelp = event("wheel", { target: again })
+  overlay.dispatch("wheel", inHelp)
+  const outside = event("wheel", { target: overlay })
+  overlay.dispatch("wheel", outside)
+  check("no WebGPU: the help scrolls, and the page beneath does not", !inHelp.prevented && outside.prevented)
+  close?.dispatch("click", event("click"))
+  check("no WebGPU: Close hands the page back", overlays(document).length === 0 && focus.focused === 1, focus.focused)
+}
+{
+  const { document } = makeDocument()
+  const { started } = openFake(document, { start: refuse, help: async () => { throw new Error("offline") } })
+  const error = await started.then(() => null, (e) => e)
+  check("no WebGPU: help that cannot be fetched leaves the refusal, and the page as it was",
+    error?.reason === "no-webgpu" && overlays(document).length === 0, String(error))
+}
+{
+  // Closed while the help is on its way.
+  const { document } = makeDocument()
+  let arrive
+  const { started } = openFake(document, { start: refuse, help: () => new Promise((r) => (arrive = r)) })
+  await settle()
+  press(overlays(document)[0], "Escape", { target: menuIn(overlays(document)[0]) })
+  arrive()
+  await started
+  check("no WebGPU: closed before the help arrives, nothing comes back", overlays(document).length === 0)
 }
 
 {

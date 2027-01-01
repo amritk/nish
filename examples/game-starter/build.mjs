@@ -6,8 +6,9 @@
 //                   linked --profile wasm-host with memory fixed at --memory MiB
 // <out>/game.mjs    its generated loader, which startGame finds beside the .wasm
 // <out>/game.d.ts   the loader's typings
-// <out>/nish/       nish/page/game and the two files it imports, as they ship
-// <out>/index.html  the page: one startGame call
+// <out>/nish/       nish/page/game and the files it imports, as they ship, and
+//                   nish/page/gfx-help, which the page asks for with no WebGPU
+// <out>/index.html  the page: one startGame call, and the help where it refuses
 // <out>/manifest.webmanifest and its icons, from install/: what a phone's home
 //                   screen shows for the game
 // <out>/sw.js       the worker of install/sw.mjs, which keeps every file here and
@@ -185,7 +186,7 @@ process.stdout.write(
 )
 fs.rmSync(ll, { recursive: true })
 
-// The page: nish/page/game with its siblings, and index.html.
+// The page: nish/page/game with its siblings, the help screen, and index.html.
 for (const file of [
   "page-game.mjs",
   "page-frame.mjs",
@@ -195,6 +196,8 @@ for (const file of [
   "page-fetch.mjs",
   "page-device.mjs",
   "page-save.mjs",
+  "page-gfx-help.mjs",
+  "page-gfx-advice.mjs",
   "page.mjs",
 ]) {
   fs.copyFileSync(path.join(pkg, "runtime", file), path.join(out, "nish", file))
