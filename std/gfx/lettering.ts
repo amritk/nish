@@ -73,8 +73,12 @@ const trace = (drawing: GfxDrawing, outline: Outline, scale: f64, dx: f64, dy: f
     // A contour can start at a control point. The curve then starts at the last point,
     // or halfway to it when that is a control point too.
     const isLastOn = outline.isOn(last)
-    const x0 = isOn ? sx : isLastOn ? ex : (sx + ex) / 2
-    const y0 = isOn ? sy : isLastOn ? ey : (sy + ey) / 2
+    let x0 = sx
+    let y0 = sy
+    if (!isOn) {
+      x0 = isLastOn ? ex : (sx + ex) / 2
+      y0 = isLastOn ? ey : (sy + ey) / 2
+    }
     drawing.moveTo(x0, y0)
     let cx = x0
     let cy = y0

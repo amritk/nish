@@ -1316,7 +1316,8 @@ const STD_COUNTED = [
   },
   {
     name: "std-gfx-drawing",
-    what: "nish/gfx/drawing painting a grass texture: 15,000 short strokes on a 1,024 by 1,024 picture under 90 radial gradients",
+    what: "nish/gfx/drawing painting a grass texture: 15,000 short strokes on a 1,024 by 1,024 picture under 90 radial gradients, and a scoreboard of four lines of text repainted 20 times",
+    fixture: fontFile,
   },
   {
     name: "std-signals",
