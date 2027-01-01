@@ -5935,13 +5935,19 @@ export class Compilation {
   /** The `--emit-panics` file, from the sites `check` settled (`panicsJson`). */
   panicsText(): string {
     const facts = this.analyze() // fills `analysisUnits` when nothing has yet
-    return panicsJson(this.analysisUnits, facts)
+    const spelled = this.spellProgramOnly(facts)
+    const text = panicsJson(this.analysisUnits, facts)
+    this.unspell(spelled)
+    return text
   }
 
   /** The `--emit-arena` file: every allocation site and its placement (`arenaJson`). */
   arenaText(): string {
     const facts = this.analyze()
-    return arenaJson(this.analysisUnits, facts, this.table)
+    const spelled = this.spellProgramOnly(facts)
+    const text = arenaJson(this.analysisUnits, facts, this.table)
+    this.unspell(spelled)
+    return text
   }
 
   /**
@@ -6263,15 +6269,32 @@ export class Compilation {
    * It runs long after the names C reserves and the ones a `declare function`
    * binds are refused, which holds for an export of any root-package file:
    * naming that file on the command line makes its exports C symbols.
+   *
+   * Answers the functions it respelled. A report that prints a function's LLVM
+   * name is written before `emit`, and so before `--emit-checked` and
+   * `narrowSandbox` read the old one, so it gives them to `unspell` once it is
+   * done.
    */
-  spellProgramOnly(facts: FactsTable): void {
+  spellProgramOnly(facts: FactsTable): FunctionSig[] {
+    const spelled: FunctionSig[] = []
     for (const unit of this.modules) {
       for (const sig of unit.checker.program.functions) {
         const at = facts.indexOf(sig.name)
-        if (sig.programOnly && spellApart(sig) && at >= 0) {
-          facts.index.set(sig.name, at)
+        if (sig.programOnly && spellApart(sig)) {
+          spelled.push(sig)
+          if (at >= 0) {
+            facts.index.set(sig.name, at)
+          }
         }
       }
+    }
+    return spelled
+  }
+
+  /** Take back the `$` `spellProgramOnly` put at the end of each of these symbols. */
+  unspell(spelled: FunctionSig[]): void {
+    for (const sig of spelled) {
+      sig.name = sig.name.slice(0, sig.name.length - 1)
     }
   }
 

@@ -2286,8 +2286,10 @@ export const main = (): i32 => {
   name is unique.
 - **A host sees the exports of the files the command line names.** Each is an
   external C-ABI symbol. In a build for a host (`-o`, a sidecar, wasm), an
-  `export` of a file they only import is importable and nothing more: it is in
-  no sidecar and its symbol is `hidden`, spelled as no C name is. To hand it out, name its
+  exported function of a file they only import is importable inside the program:
+  no sidecar declares it and its symbol is `hidden`, spelled as no C name is. The
+  header may still define the struct of a class or interface that file declares.
+  To hand the function out, name its
   file too (`nish api.ts util.ts …`) or export a function that calls it from a
   named file. Every other function gets `internal` linkage so LLVM may inline or
   drop it.

@@ -1,0 +1,3 @@
+define noundef i32 @base(i32 noundef %n)
+declare noundef i32 @base(i32 noundef)
+define hidden noundef i32 @above$(i32 noundef %n)

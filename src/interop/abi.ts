@@ -38,6 +38,7 @@ import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { StringMap, StringSet } from "../support/map"
 import { hasFunctionParameter, isCollectionStruct } from "../checker/generics"
 import { handedToHost, offersToHost } from "../checker/visibility"
+import { ROOT_PACKAGE } from "../driver/packages"
 import { basename } from "../support/paths"
 import { Node, NodeKind } from "../syntax/nodes"
 import { EnumInfo, FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "../checker/program"
@@ -445,20 +446,55 @@ const addLayout = (unit: ModuleUnit, info: StructInfo, seen: StringSet, out: Hea
   out.push(new HeaderRecord(unit, info))
 }
 
-/** The names of the records behind each export that names or holds a `declare class`, that layout included. */
+/**
+ * The names of the records behind each export that names or holds a `declare class`, that layout included.
+ * An export of a root file the command does not name counts only when a signature a host is offered reaches
+ * its record: the host then needs the struct, whichever file declares it.
+ */
 const exportedRecords = (compilation: Compilation): StringSet => {
   const table = compilation.table
+  const handed = signatureRecords(compilation)
   const reached = new StringSet()
-  let grew = false
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    if (!offersToHost(program, compilation.opts.strictExports)) {
+    if (program.packageName !== ROOT_PACKAGE || program.source.host) {
       continue
     }
+    const offered = offersToHost(program, compilation.opts.strictExports)
     for (const use of program.exportedLayouts) {
-      grew = addRecordsIn(table, use.type, reached) || grew
+      if (offered || holdsRecordIn(table, use.type, handed)) {
+        addRecordsIn(table, use.type, reached)
+      }
     }
   }
+  addHeldRecords(compilation, reached)
+  return reached
+}
+
+/** The names of the records the signatures a host is offered name, and of those they hold. */
+const signatureRecords = (compilation: Compilation): StringSet => {
+  const table = compilation.table
+  const reached = new StringSet()
+  for (const unit of compilation.modules) {
+    const program = unit.checker.program
+    for (const sig of program.functions) {
+      if (!handedToHost(program, compilation.opts.strictExports, sig)) {
+        continue
+      }
+      addRecordsIn(table, sig.returnType, reached)
+      for (const type of sig.paramTypes) {
+        addRecordsIn(table, type, reached)
+      }
+    }
+  }
+  addHeldRecords(compilation, reached)
+  return reached
+}
+
+/** Adds to `reached` every record a field of one already there names, through any depth. */
+const addHeldRecords = (compilation: Compilation, reached: StringSet): void => {
+  const table = compilation.table
+  let grew = true
   while (grew) {
     grew = false
     for (const unit of compilation.modules) {
@@ -475,7 +511,6 @@ const exportedRecords = (compilation: Compilation): StringSet => {
       }
     }
   }
-  return reached
 }
 
 /** Adds every record `t` names, itself or inside it, to `reached`; true when one was new. */

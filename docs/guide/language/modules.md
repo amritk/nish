@@ -165,8 +165,8 @@ Rename it (`writeLine`, say), or drop the `export` if no other module needs it.
 
 `export` lets another file of the program import a name. When you build
 something a C or JavaScript host calls, such as a library, a header or a wasm
-module, the host gets the exports of the files you name on the command, and
-nothing of the files those import:
+module, the host gets the functions exported by the files you name on the
+command, and none of the functions of the files those import:
 
 ```sh
 nish api.ts --emit-header api.h -o out/           # the exports of api.ts

@@ -1,0 +1,8 @@
+{
+  "name": "named-files-callback-refused",
+  "private": true,
+  "nish": {
+    "noPanic": ["util.ts"],
+    "link": { "sources": ["c/run.c"] }
+  }
+}

@@ -43,10 +43,11 @@ A host calls the exported function as it is compiled, with every argument: a
 JavaScript or C caller passes it, and a rest parameter `...xs: f64[]` takes one
 plain `Float64Array`.
 
-**A host gets the exports of the files you name on the command.** An export of
-a file yours only imports stays inside the program: it is in no file the flags
-below write, and C code that calls it does not link. To hand it
-out too, name its file as well, `nish api.ts util.ts …`, or export a function that calls it from a file
+**A host gets the functions exported by the files you name on the command.** An
+exported function of a file yours only imports stays inside the program: no file
+the flags below write declares it, and C code that calls it does not link. The
+header may still define the struct of a class or interface from that file. To
+hand the function out too, name its file as well, `nish api.ts util.ts …`, or export a function that calls it from a file
 you name.
 
 A compile writes the IR and, with these flags, the file each host needs:
@@ -1331,9 +1332,10 @@ does.
   what it owns is outside.
 - **Get one from a function that returns it.** The header declares the
   constructor too, but it fills in an object only Nish can allocate.
-- **Name the file that declares the handle.** With `Log` in `log.ts`, compile
-  `nish api.ts log.ts …`: a class of a file you do not name has no `Log_free`
-  in the header.
+- **Name the file that declares the handle to get its methods.** With `Log` in
+  `log.ts`, compile `nish api.ts log.ts …`. Without `log.ts`, the header has
+  `Log_free` when a function of `api.ts` takes or returns a `Log`, and no other
+  method of it.
 
 ## Calling C from Nish: `declare function`
 

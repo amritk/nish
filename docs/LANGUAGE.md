@@ -3268,10 +3268,16 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   nothing about an exported function's arguments from the program's own calls
   (`tests/cases/arr_range_call_exported`, where a C host's `pick(7)` panics).
   An export of a file of the package the command line does not name is
-  importable and nothing more: no sidecar lists it, no rule about the types that
-  may cross to a host refuses it, and its symbol is `hidden` and one no C name
-  spells: a function's takes a final `$`, and a method's (`C.m`) already holds a
-  `.` (`tests/link/named_files_ir`, `named_files_header`, `named_files_type_only`). Naming the file too, `nish api.ts util.ts …`, hands
+  importable inside the program. No sidecar declares its functions or its
+  methods, and the symbol of each is `hidden` and one no C name spells: a
+  function's takes a final `$`, and a method's (`C.m`) already holds a `.`
+  (`tests/link/named_files_ir`, `named_files_header`, `named_files_type_only`).
+  Its types are another matter. A header still defines the struct of a class or
+  an interface such a file declares, and a handle an offered signature names
+  keeps its `_free` (`named_files_held_layout`, `named_files_type_only`).
+  A `--emit-dts` or wasm build still refuses a `declare class` held as a field
+  of such a class, and that class as a parameter or a return type of an exported
+  function, in whichever file each is. Naming the file too, `nish api.ts util.ts …`, hands
   a host its exports under their own names, in whichever order the files are
   named (`named_files_both`, `named_files_reached_first`).
   `--no-strict-exports` keeps every function of the package public, whichever

@@ -1,0 +1,7 @@
+{
+  "name": "named-files-callback",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/run.c"] }
+  }
+}

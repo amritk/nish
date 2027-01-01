@@ -1,0 +1,7 @@
+{
+  "name": "named-files-held-layout",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/probe.c"] }
+  }
+}

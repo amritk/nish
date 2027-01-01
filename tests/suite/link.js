@@ -9183,6 +9183,48 @@ export const main = (): i32 => {
         `${confined}\n${shown(built)}`
       )
     }
+
+    // A report gives each function its LLVM name, so an unnamed file's is the one the IR defines.
+    const reports = path.join(work, "reports")
+    fs.mkdirSync(reports)
+    fs.writeFileSync(
+      path.join(reports, "main.ts"),
+      `import { fill } from "./util";
+
+export const total = (n: i32): i32 => fill(n).length;
+`
+    )
+    fs.writeFileSync(
+      path.join(reports, "util.ts"),
+      `export const fill = (n: i32): i32[] => {
+  if (n < 0) {
+    panic("negative");
+  }
+  const xs: i32[] = [];
+  xs.push(n);
+  return xs;
+};
+`
+    )
+    const arena = path.join(reports, "arena.json")
+    const panics = path.join(reports, "panics.json")
+    const reported = spawnNish(
+      [path.join(reports, "main.ts"), "--emit-arena", arena, "--emit-panics", panics, "-o", `${reports}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    const util = path.join(reports, "util.ll")
+    const defined = reported.status === 0 && /^define .*@fill\$\(/m.test(fs.readFileSync(util, "utf8"))
+    for (const [flag, file] of [
+      ["--emit-arena", arena],
+      ["--emit-panics", panics],
+    ]) {
+      const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+      check(
+        `named_files ${flag}: an unnamed file's function is listed under the symbol its IR defines`,
+        defined && text.includes('"fill$"') && !text.includes('"fill"'),
+        `defined: ${defined}\n${text}\n${shown(reported)}`
+      )
+    }
   }
   // --- WP99 S14: a library a C host links, `--lib static|shared` ---
   // The library is written here and its host is tests/interop/lib-output/host.c.
@@ -9432,7 +9474,7 @@ int main(void) {
         declared === named &&
           (named
             ? linked.status === 0 && spawnSync(exe, [], limit).status === 0
-            : linked.status !== 0 && /\btwice\b/.test(linked.stderr)),
+            : linked.status !== 0 && /undefined (reference to|symbol:?) [`'"]?_?twice\b/.test(linked.stderr)),
         `declared: ${declared}\n${shown(linked)}`
       )
     }
