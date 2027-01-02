@@ -241,6 +241,8 @@ export class ServeStats {
   usedWarm: i64 = 0
   /** `Arena.used()` in the server's loop once `maxRequests` were answered, before draining. */
   usedEnd: i64 = 0
+  /** `Arena.used()` in the server's loop as it returned, once the last connection had closed. */
+  usedStop: i64 = 0
   /** The writes the server began to send answers, counted at the end of each loop turn: a pipelined burst that fits the output is one. */
   sends: i64 = 0
 }
@@ -1474,6 +1476,11 @@ class ServeConns {
   driveOn(s: i32, e: ServeExchange): void {
     // A slot's connection is lent to it while it is busy and given back when
     // it rests, so the exchange takes the one it holds now.
+    if (this.draining && this.server.resting(s)) {
+      // It lingers, and needs no connection lent to throw its input away.
+      this.settle(s, e.conn)
+      return
+    }
     const conn: Http1Connection = this.server.connection(s)
     e.conn = conn
     let event: i32 = this.server.next(s)
@@ -2250,6 +2257,7 @@ export const serveOn = async (
       }
     }
     if (draining && c.server.busy() === 0 && !serveAnyBusy(st)) {
+      stats.usedStop = Arena.used()
       break
     }
     if (c.ready()) {

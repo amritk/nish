@@ -74,6 +74,11 @@ PASS  the one request the program may hold
 PASS  another client's waits its turn
 PASS  its connection goes at lingerBytes, not at lingerTimeout
 PASS  and the first client has its answer
+PASS  clients answered and at rest
+PASS  the stop waits for every one
+PASS  arena bytes another request from each costs
+PASS  and none of them is taken
+PASS  every slot goes once its client does
 PASS  a connection that has sent nothing is at rest
 PASS  a stop is taken
 PASS  and leaves it at rest
@@ -84,4 +89,4 @@ PASS  finish begins a stop
 PASS  which abort ends
 PASS  a connection used again can be stopped again
 PASS  and a restart ends that
-http-server drain: the lingering close: 86 passed, 0 failed, 0 skipped
+http-server drain: the lingering close: 91 passed, 0 failed, 0 skipped

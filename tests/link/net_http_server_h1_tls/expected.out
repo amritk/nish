@@ -66,6 +66,16 @@ PASS  then close_notify
 PASS  and the half request is not taken
 PASS  the server closes at lingerTimeout and the sweep after it
 PASS  the slot closes once the client hangs up
+PASS  lingerTimeout 300: a handshake, then nothing, and a longer quiet
+PASS  the client is still connected
+PASS  the drain ends it at once
+PASS  and it is closed by lingerTimeout and the sweep after it
+PASS  with close_notify
+PASS  lingerTimeout 300: a handshake, then part of a record, and a longer quiet
+PASS  the client is still connected
+PASS  the drain waits for the rest
+PASS  and it is closed by lingerTimeout and the sweep after it
+PASS  with close_notify
 PASS  lingerBytes 0: a request asking Connection: close
 PASS  what the client sends after the answer does not end it
 PASS  200 hello
@@ -111,4 +121,4 @@ PASS  then shut down with close_notify
 PASS  a cleartext GET, on the records after the TLS ones: 200 hello
 PASS  3 taken, the 2 over TLS secure
 PASS  drain closes the idle TLS connection left
-net_http_server_h1_tls: 113 passed, 0 failed, 0 skipped
+net_http_server_h1_tls: 123 passed, 0 failed, 0 skipped

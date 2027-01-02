@@ -21,7 +21,9 @@
 //   5. a connection that owes nothing is not waited for: one the sniffer
 //      still holds, and one whose client left while the program held every
 //      request it may.
-//   6. `Http1Connection` and `Http1Server` on their own: what starts a stop,
+//   6. a crowd of clients at rest that all ask again during the stop costs no
+//      memory: none is lent a connection to have its request thrown away.
+//   7. `Http1Connection` and `Http1Server` on their own: what starts a stop,
 //      what ends it, and a slot at rest that lingers.
 import { netLocalPort, netRead, tcpListen } from "nish:net"
 import { monotonicNanos } from "nish:process"
@@ -67,8 +69,8 @@ class Rig {
   text: u8[]
   body: u8[]
 
-  /** `requests` is how many the program may hold; `sniff` has the HTTP/1.1 listener take h2c as well. */
-  constructor(linger: i32, requests: i32 = 1024, sniff: boolean = false) {
+  /** `requests` is how many the program may hold; `sniff` has the HTTP/1.1 listener take h2c as well; `slots` is how many clients that one takes. */
+  constructor(linger: i32, requests: i32 = 1024, sniff: boolean = false, slots: i32 = 8) {
     const router = new Router(new RouterLimits())
     router.add("GET", "/")
     const limits = new HttpServerLimits()
@@ -76,8 +78,8 @@ class Rig {
     this.h = new HttpServer(limits, router)
     const config = new Http1Config()
     config.lingerTimeout = linger
-    const plain: i32 = tcpListen("127.0.0.1", 0, 16)
-    this.h.listenHttp1(plain, config, 8, sniff ? new Http2Config() : null)
+    const plain: i32 = tcpListen("127.0.0.1", 0, 128)
+    this.h.listenHttp1(plain, config, slots, sniff ? new Http2Config() : null)
     this.port = netLocalPort(plain)
     const clear: i32 = tcpListen("127.0.0.1", 0, 16)
     this.h.listenH2c(clear, new Http2Config(), 8)
@@ -491,7 +493,7 @@ const owesStarved = (t: Suite, hangs: boolean): void => {
   a.conn.close()
 }
 
-/** 6: the two classes below `HttpServer`, driven by hand. */
+/** 7: the two classes below `HttpServer`, driven by hand. */
 const direct = (t: Suite): void => {
   const config = new Http1Config()
   config.lingerTimeout = LONG
@@ -531,6 +533,45 @@ const direct = (t: Suite): void => {
   c.conn.close()
 }
 
+/** How many clients rest in `crowd`. */
+const CROWD: i32 = 200
+
+/** 6: clients at rest, still inside `lingerTimeout`, that each send another request once the stop has begun. */
+const crowd = (t: Suite): void => {
+  const rig = new Rig(LONG, 1024, false, CROWD)
+  const get: u8[] = ascii(GET)
+  const clients: Client[] = []
+  let answered: i32 = 0
+  for (let k: i32 = 0; k < CROWD; k++) {
+    const c = new Client(rig.port)
+    if (c.conn.say(get) && rig.hold(1)) {
+      rig.answer(5)
+      rig.turns(2)
+      c.now()
+      answered = answered + c.answers
+    }
+    clients.push(c)
+  }
+  t.eqI32("clients answered and at rest", answered, CROWD)
+  rig.h.drain()
+  rig.turns(5)
+  t.eqI32("the stop waits for every one", rig.h.connections(), CROWD)
+  const before: i32 = toI32(Arena.used())
+  for (const c of clients) {
+    c.conn.say(get)
+  }
+  rig.turns(20)
+  t.eqI32("arena bytes another request from each costs", toI32(Arena.used()) - before, 0)
+  t.eqI32("and none of them is taken", toI32(rig.held.length), 0)
+  for (const c of clients) {
+    c.conn.close()
+  }
+  for (let k: i32 = 0; k < 400 && rig.h.connections() > 0; k++) {
+    rig.step(5)
+  }
+  t.eqI32("every slot goes once its client does", rig.h.connections(), 0)
+}
+
 export const main = (): i32 => {
   const t = new Suite("http-server drain: the lingering close")
   late(t)
@@ -541,6 +582,7 @@ export const main = (): i32 => {
   cut(t)
   others(t)
   owesNothing(t)
+  crowd(t)
   direct(t)
   return t.done()
 }

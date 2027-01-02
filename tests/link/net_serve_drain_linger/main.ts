@@ -4,7 +4,8 @@
 // next request before reading it. Closed at once, that connection was reset
 // and the rest of the answer lost. The next request is neither handled nor
 // answered, whether it comes before the drain or after it. Last, what
-// `ServeStats.sends` counts at a stop with many clients idle.
+// `ServeStats.sends` counts at a stop with many clients idle, and what another
+// request from each of them costs the server's arena: no connection is built for it.
 import { sleep, spawn } from "nish:async"
 import { netClose, netLocalPort, tcpListen } from "nish:net"
 import { Router, RouterLimits } from "nish/net/router"
@@ -71,10 +72,11 @@ const run = async (gap: i32): Promise<void> => {
 
 /**
  * `IDLE` clients answered one after another and left open, so that each was
- * lent the same connection, then one that asks for `/huge` on it and reads
- * nothing: the drain begins with that connection's output waiting.
+ * lent the same connection, then one that asks for `path` on it and reads
+ * nothing: for `/huge`, the drain begins with that connection's output waiting.
+ * Each idle client then sends another request to the server that is stopping.
  */
-const crowd = async (port: i32): Promise<void> => {
+const crowd = async (port: i32, path: string): Promise<void> => {
   const conns: Conn[] = []
   for (let i: i32 = 0; i < IDLE; i++) {
     const conn: Conn = new Conn(1024)
@@ -85,7 +87,11 @@ const crowd = async (port: i32): Promise<void> => {
   }
   const last: Conn = new Conn(1024)
   await dial(last, port)
-  await sendText(last, "GET /huge HTTP/1.1\r\nhost: t\r\n\r\n")
+  await sendText(last, `GET ${path} HTTP/1.1\r\nhost: t\r\n\r\n`)
+  await sleep(100)
+  for (const conn of conns) {
+    await sendText(conn, "GET /small HTTP/1.1\r\nhost: t\r\n\r\n")
+  }
   await sleep(100)
   hangUp(last)
   for (const conn of conns) {
@@ -94,7 +100,7 @@ const crowd = async (port: i32): Promise<void> => {
 };
 
 /** An idle client's slot, settled as the drain begins, sends nothing and is not counted. */
-const idle = async (): Promise<void> => {
+const idle = async (path: string): Promise<void> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/big")
   router.add("GET", "/small")
@@ -104,11 +110,17 @@ const idle = async (): Promise<void> => {
   limits.responseBytes = HUGE + 8192
   const listener: i32 = tcpListen("127.0.0.1", 0, 16)
   const stats: ServeStats = new ServeStats()
-  spawn(crowd(netLocalPort(listener)))
+  spawn(crowd(netLocalPort(listener), path))
   const done: i32 = await serveOn(listener, router, limits, handle, stats)
   // One for each answer, and a few more for the one that did not fit.
   const few: boolean = stats.sends > toI64(IDLE) && stats.sends < toI64(IDLE) + toI64(10)
   console.log(`serve: ${done}, answered ${stats.answered}, sends ${few ? "one an answer" : `${stats.sends}`}`)
+  // The arena gives the 8 MiB answer back as the server stops, which would hide the rest.
+  if (path === "/small") {
+    const cost: i64 = stats.usedStop - stats.usedEnd
+    // One connection built for each idle client would be about 40 KB.
+    console.log(`arena the stop cost: ${cost < toI64(1024) ? "under 1 KB" : `${cost} bytes`}`)
+  }
   netClose(listener)
 };
 
@@ -117,6 +129,7 @@ export const main = async (): Promise<i32> => {
   await run(0)
   // Long after the drain began.
   await run(100)
-  await idle()
+  await idle("/huge")
+  await idle("/small")
   return 0
 };

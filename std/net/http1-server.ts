@@ -177,12 +177,14 @@ import {
   websocketWriteUpgradeResponse,
 } from "nish/net/websocket"
 import { TlsServerConfig } from "nish/net/tls"
+import { TLS_MAX_RECORD } from "nish/net/tls/record"
 import { HTTP_DATE_LAST_SECOND, HTTP_DATE_SIZE, httpDateWrite } from "nish/net/http-fields"
 import {
   TLS_RECORD_DATA,
   TLS_RECORD_DONE,
   TLS_RECORD_STATE_OPEN,
   TLS_RECORD_WANT_WRITE,
+  TlsRecordServer,
 } from "nish/net/tls/record-server"
 import { TLS_TCP_POOL_FULL, TlsTcpServer } from "nish/net/tls-tcp"
 import { any, loadU8x16, ne } from "nish:simd"
@@ -4362,7 +4364,8 @@ export class Http1TlsServer {
    * `close_notify` are sent, and then the slot lingers. A slot whose
    * handshake is not finished, or chose another protocol, is the program's
    * to close, and so is one that is quiet with nothing of the client's waiting
-   * to be read and no part of a head read, which is sent `close_notify` here.
+   * to be read and no part of a head or a record read, which is sent
+   * `close_notify` here, one that has yet to ask for anything included.
    * A client that has sent half a head will send the other half, and a closed
    * socket would answer that with a reset.
    *
@@ -4378,12 +4381,17 @@ export class Http1TlsServer {
     if (conn.isFinishing()) {
       return true
     }
-    if (this.tls.connection(slot).state !== TLS_RECORD_STATE_OPEN || this.refused(slot)) {
+    const tls: TlsRecordServer = this.tls.connection(slot)
+    if (tls.state !== TLS_RECORD_STATE_OPEN || this.refused(slot)) {
       return false
     }
-    const sent: boolean = !conn.wantsWrite() && (this.tls.interest(slot) & TLS_RECORD_WANT_WRITE) === 0
+    const sent: boolean = !conn.wantsWrite() && (tls.interest() & TLS_RECORD_WANT_WRITE) === 0
+    // Not `headTimed`, which starts with the client's Finished as well, and so
+    // says nothing about one that has yet to ask for anything.
+    const asked: boolean =
+      tls.space() < TLS_MAX_RECORD || (tls.interest() & TLS_RECORD_DATA) !== 0 || !conn.parser.resting()
     const quiet: boolean = http1ServerPast(monotonicNanos(), conn.lastActive, this.config.lingerTimeout)
-    if (sent && quiet && !conn.headTimed) {
+    if (sent && quiet && !asked) {
       // `shutdown` has read what the client sent meanwhile: nothing, or a
       // linger already over, closes now. Anything else says that the client is
       // still there, and a close here would answer its next byte with a reset.

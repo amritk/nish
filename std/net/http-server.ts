@@ -2225,9 +2225,10 @@ export class HttpServer {
    * closing after a `Connection: close` answer. A program that must stop
    * sooner leaves its loop at a deadline of its own.
    *
-   * An HTTP/2 connection over TLS is waited for until its client closes, or
-   * for `HttpServerLimits.idleTimeout`: no `lingerTimeout` applies to it. One
-   * over cleartext has no such wait: a client still sending can be reset.
+   * An HTTP/2 connection over TLS is waited for until its client closes or has
+   * sent `TLS_TCP_LINGER_LIMIT` (65,536) bytes more, or until
+   * `HttpServerLimits.idleTimeout` has passed: no `lingerTimeout` applies to
+   * it. One over cleartext has no such wait: a client still sending can be reset.
    */
   drain(): void {
     if (this.draining) {
@@ -2462,6 +2463,10 @@ export class HttpServer {
         } else {
           h1.writable(s.carrier)
         }
+      }
+      // On a server that is stopping, before `drive` lends it a connection.
+      if (this.h1Ended(s)) {
+        return
       }
     }
     // A WebSocket message is most often answered and let go within the turn,

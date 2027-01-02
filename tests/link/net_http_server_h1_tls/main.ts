@@ -254,6 +254,37 @@ const drainsHalfHead = (t: Suite, key: Secret<u8[]>, rest: boolean): void => {
   t.ok("the slot closes once the client hangs up", settles(rig, key))
 }
 
+/**
+ * 6: a drain that finds a client whose handshake is done, quiet for longer than
+ * `lingerTimeout`, with no request asked: a browser's spare connection. It is
+ * waited for only when it has sent `part` of a record.
+ */
+const drainsSpare = (t: Suite, key: Secret<u8[]>, part: boolean): void => {
+  const config = new Http1Config()
+  config.lingerTimeout = 300
+  const rig = new Rig(new HttpServerLimits(), [H1_ALPN], config, 4, false)
+  const c = new H1TlsClient(rig)
+  const what: string = part ? "part of a record" : "nothing"
+  t.ok(`lingerTimeout 300: a handshake, then ${what}, and a longer quiet`, c.handshake(rig.port, [H1_ALPN], key))
+  if (part) {
+    c.send([23, 3, 3, 0, 60, 1, 2, 3], key)
+  }
+  const until: i64 = monotonicNanos() + 700000000
+  while (monotonicNanos() < until) {
+    rig.step(20, key)
+  }
+  t.eqI32("the client is still connected", rig.h.connections(), 1)
+  const from: i64 = monotonicNanos()
+  rig.h.drain()
+  t.eqI32(part ? "the drain waits for the rest" : "the drain ends it at once", rig.h.connections(), part ? 1 : 0)
+  while (rig.h.connections() > 0 && (monotonicNanos() - from) / 1000000 < STOPPED) {
+    rig.step(20, key)
+  }
+  t.eqI32("and it is closed by lingerTimeout and the sweep after it", rig.h.connections(), 0)
+  t.ok("with close_notify", c.untilClosed(key) && c.alerts.join(",") === "1 0")
+  c.hangUp()
+}
+
 /** 6: `lingerBytes: 0` turns off the drain's wait alone: a `Connection: close` answer still has the 64 KiB of `TlsTcpServer` behind it. */
 const closesWithNoLinger = (t: Suite, key: Secret<u8[]>): void => {
   const config = new Http1Config()
@@ -514,6 +545,8 @@ export const main = (): i32 => {
   drainsQuietLate(t, key, true)
   drainsHalfHead(t, key, true)
   drainsHalfHead(t, key, false)
+  drainsSpare(t, key, false)
+  drainsSpare(t, key, true)
   closesWithNoLinger(t, key)
   drainsUnread(t, key)
   drainsRecords(t, key, 16384)
