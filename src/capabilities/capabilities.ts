@@ -360,6 +360,7 @@ export const builtinCapability = (name: string): i32 => {
     // WP44 Q8: `fileSize` and `fileClose` too, so a program denied `fs.read`
     // holds no descriptor and closes none.
     name === "fileOpen" ||
+    name === "fileOpenNoLinks" ||
     name === "fileReadAt" ||
     name === "fileSize" ||
     name === "fileClose"
@@ -416,12 +417,14 @@ export const builtinCapability = (name: string): i32 => {
   if (name === "geteuid") {
     return CAP_ENV
   }
-  // `statMtimeSync` reads the file system, but what it answers is a time.
+  // `statMtimeSync` and `fileMtime` read the file system, but what they answer
+  // is a time.
   if (
     name === "Date.now" ||
     name === "monotonicNanos" ||
     name === "wallClockNanos" ||
-    name === "statMtimeSync"
+    name === "statMtimeSync" ||
+    name === "fileMtime"
   ) {
     return CAP_CLOCK
   }

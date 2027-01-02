@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "entry": "caps_file_open_no_links.ts",
+  "deterministic": false,
+  "capabilities": ["clock", "fs.read"],
+  "packages": [
+    {
+      "name": "<root>",
+      "capabilities": ["clock", "fs.read"],
+      "modules": [
+        {
+          "path": "caps_file_open_no_links.ts",
+          "capabilities": ["clock", "fs.read"],
+          "functions": [
+            {
+              "name": "main",
+              "exported": true,
+              "capabilities": ["clock", "fs.read"],
+              "witnesses": {
+                "clock": [
+                  { "function": "main", "at": "caps_file_open_no_links.ts:9:24", "calls": "timeOf" },
+                  { "function": "timeOf", "at": "caps_file_open_no_links.ts:5:54", "calls": "fileMtime" }
+                ],
+                "fs.read": [
+                  { "function": "main", "at": "caps_file_open_no_links.ts:8:14", "calls": "openPlain" },
+                  { "function": "openPlain", "at": "caps_file_open_no_links.ts:3:62", "calls": "fileOpenNoLinks" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "caps_file_open_no_links.ts:9:15", "allowed": true }
+              ]
+            },
+            {
+              "name": "openPlain",
+              "exported": true,
+              "capabilities": ["fs.read"],
+              "witnesses": {
+                "fs.read": [
+                  { "function": "openPlain", "at": "caps_file_open_no_links.ts:3:62", "calls": "fileOpenNoLinks" }
+                ]
+              },
+              "panics": []
+            },
+            {
+              "name": "timeOf",
+              "exported": true,
+              "capabilities": ["clock"],
+              "witnesses": {
+                "clock": [
+                  { "function": "timeOf", "at": "caps_file_open_no_links.ts:5:54", "calls": "fileMtime" }
+                ]
+              },
+              "panics": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

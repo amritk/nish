@@ -175,9 +175,10 @@ the application writes allocates.
 <scalar-detail title="Receiving">
 
 **Receiving** (§3.2, §2.2). Data lands in the receive buffer at its offset
-modulo the buffer's size, in any order and overlapping, with a bit set per
-byte; what continues the stream from the last byte read is what `read` hands
-out. The credit this side gives a stream (MAX_STREAM_DATA) is never more than
+modulo the buffer's size, in any order and overlapping. While it comes in
+order a count says what arrived; from the first byte past a missing one, a
+bit per byte does. What continues the stream from the last byte read is what
+`read` hands out. The credit this side gives a stream (MAX_STREAM_DATA) is never more than
 what the buffer can hold past the last byte read, so a byte beyond it is
 FLOW_CONTROL_ERROR and the buffer cannot overflow; it is raised by a whole
 buffer once the application has read half of one.
@@ -195,15 +196,17 @@ connection's credit.
 **Sending** (§3.1). The application writes into the send buffer as far as
 it has room, a chunk at a time: what `write` takes is its back-pressure,
 and the stream's event fires again once acknowledgements free room. Bytes
-stay in the buffer until acknowledged: the acknowledged bits move the
-buffer's start, and a range a lost packet carried is sent again from it.
+stay in the buffer until acknowledged: what is acknowledged without a gap
+moves the buffer's start, a bit per byte marks what is past a gap, and a
+range a lost packet carried is sent again from the buffer.
+
+</scalar-detail>
+
 New bytes go out only within both the stream's credit and the
 connection's; at either limit the stream owes STREAM_DATA_BLOCKED or the
 connection DATA_BLOCKED, once per limit. A STOP_SENDING from the peer is
 answered with RESET_STREAM (§3.5), and RESET_STREAM from the application
 gives up what was not sent; either is sent until acknowledged.
-
-</scalar-detail>
 
 <scalar-callout type="warning">
 
@@ -365,19 +368,19 @@ class QuicStream
 | --- | --- |
 | `new QuicStream(bufferSize: i32, none: u8[])` | A slot for buffers of `bufferSize` bytes, holding none: each side starts as `none`, the table's empty array. |
 | `id: i64` | The stream ID (RFC 9000 §2.1), or -1 while the slot is free. |
-| `recvBuf: u8[]` | The receive buffer: byte `o` of the stream at `o % size`, its bit in `recvHave` set while unread. Both are the table's empty array until the first byte arrives and after the side is done, and borrowed in between. |
+| `recvBuf: u8[]` | The receive buffer: byte `o` of the stream at `o % size`. It and `recvHave` are the table's empty array until the first byte arrives and after the side is done, and borrowed in between. |
 | `recvContiguous: i64` | Every byte below this has arrived. |
 | `recvFinal: i64` | The final size once a FIN or RESET_STREAM fixed it, or -1. |
-| `recvHave: u8[]` | The bitmap beside `recvBuf`: a bit per buffer byte, set while that byte has arrived and is unread. |
+| `recvHave: u8[]` | The bitmap beside `recvBuf`: a bit per buffer byte, set only for a byte that arrived past a missing one, so only from `recvContiguous` to `recvHighest`. Each is cleared as `recvContiguous` passes it. |
 | `recvHighest: i64` | The highest offset any frame reached, which flow control counts. |
 | `recvLimit: i64` | The credit this side gave: no byte at or past this offset may arrive. |
 | `recvState: i32` | The receive side's state (RFC 9000 §3.2), a `QUIC_RECV_*` constant. |
 | `resendHigh: i64` | One past the last byte to send again, or -1 when nothing is owed; see `resendLow`. |
 | `resendLow: i64` | Bytes a lost packet carried, `[resendLow, resendHigh)`, or -1; `resendFin` when the FIN was among them. |
 | `resetCode: i64` | The peer's RESET_STREAM error code, or -1. |
-| `sendAcked: u8[]` | The bitmap beside `sendBuf`: a bit per buffer byte, set once acknowledged and not yet released. |
+| `sendAcked: u8[]` | The bitmap beside `sendBuf`: a bit per buffer byte, set only for a byte acknowledged past one still owed, so only from `sendBase` to `ackedTop`. Each is cleared as `sendBase` passes it. |
 | `sendBase: i64` | Every byte below this was acknowledged, and its room released. |
-| `sendBuf: u8[]` | The send buffer: byte `o` at `o % size`, its bit in `sendAcked` set once acknowledged and not yet released. Borrowed by the first write, and kept until every byte is acknowledged or the side is reset, since a lost packet is sent again from it. |
+| `sendBuf: u8[]` | The send buffer: byte `o` at `o % size`. Borrowed by the first write, and kept until every byte is acknowledged or the side is reset, since a lost packet is sent again from it. |
 | `sendEnd: i64` | One past the last byte written. |
 | `sendNext: i64` | The next byte never sent: the stream's credit and the connection's count up to here. |
 | `sendState: i32` | The send side's state (RFC 9000 §3.1), a `QUIC_SEND_*` constant. |
@@ -423,7 +426,7 @@ class QuicStreamPools
 | Member | |
 | --- | --- |
 | `new QuicStreamPools(bufferSize: i32, streams: i32, connections: i32)` | Pools for `connections` connections of `streams` stream slots each, `bufferSize` bytes each way. |
-| `bits: BufferPool` | The pool of bitmaps beside them, a bit per buffer byte: which bytes are unread or acknowledged. |
+| `bits: BufferPool` | The pool of bitmaps beside them, a bit per buffer byte: which arrived, or were acknowledged, past a missing one. |
 | `data: BufferPool` | The pool of stream buffers, `bufferSize` bytes each, that the send and receive sides borrow. |
 | `ready: i32` | How many buffers the reserve holds. |
 | `readyBits: u8[][]` | The reserve's bitmaps, one beside each `readyData` buffer at the same index. |
@@ -466,7 +469,7 @@ class QuicStreams
 | `windowData: i64` | The connection's receive window in bytes: how far past what was read the credit is raised. |
 | `writtenTotal: i64` | Bytes the application wrote to every stream, sent or not; a write may not take it past `sendMaxData`. |
 | `beginPacket(): void` | Starts a packet: the next `putNextChunk` calls look at each stream's new bytes at most once. |
-| `chunkAcked(id: i64, offset: i64, length: i32, fin: boolean): void` | A packet that carried bytes `[offset, offset + length)` of stream `id`, and its FIN when `fin`, was acknowledged: the bytes are marked, the buffer's start moves past every acknowledged one, and once all of them and the FIN are, the sending side is done (§3.1 "Data Recvd"). |
+| `chunkAcked(id: i64, offset: i64, length: i32, fin: boolean): void` | A packet that carried bytes `[offset, offset + length)` of stream `id`, and its FIN when `fin`, was acknowledged: the buffer's start moves past every byte acknowledged without a gap, bytes past a gap are marked, and once all of them and the FIN are, the sending side is done (§3.1 "Data Recvd"). |
 | `chunkLost(id: i64, offset: i64, length: i32, fin: boolean): void` | A packet that carried those bytes was lost: they are queued to go again, unless the side is done or reset. |
 | `find(id: i64): QuicStream \| null` | The stream `id`, or `null` when it is not open. |
 | `giveBack(): void` | Gives every slot's borrowed buffers back, each with its used extent zeroed. If a pool refuses one, the next frame for a stream fails the connection with INTERNAL_ERROR. |
