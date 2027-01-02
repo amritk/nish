@@ -5309,19 +5309,19 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/base64url.ts:430:12", "allowed": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:433:13", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:433:29", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:434:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:434:33", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:446:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:446:23", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/base64url.ts:447:21", "proven": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:447:21", "allowed": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:447:35", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:432:12", "allowed": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:435:13", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:435:29", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:436:17", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:436:33", "proven": true },
                 { "kind": "overflow", "at": "std/crypto/base64url.ts:448:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:455:61", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:456:47", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:448:23", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/base64url.ts:449:21", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:449:21", "allowed": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:449:35", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:450:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:457:61", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:458:47", "proven": true }
               ]
             },
             {
@@ -5330,20 +5330,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:552:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:556:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:562:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:562:21", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:564:69", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:565:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:565:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:567:27", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:567:27", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:568:56", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:571:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:578:71", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:579:47", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:580:5", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:554:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:558:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:564:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:564:21", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:566:69", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:567:17", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:567:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:569:27", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:569:27", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:570:56", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:573:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:580:71", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:581:47", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:582:5", "proven": true }
               ]
             },
             {
@@ -5352,19 +5352,19 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:366:41", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:371:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:378:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:378:21", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:380:69", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:381:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:381:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:368:41", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:373:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:380:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:380:21", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:382:69", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:383:17", "proven": true },
                 { "kind": "overflow", "at": "std/crypto/base64url.ts:383:22", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:388:71", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:389:47", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:390:5", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:402:10", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:402:10", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:385:22", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:390:71", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:391:47", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:392:5", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:404:10", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:404:10", "proven": true }
               ]
             },
             {
@@ -5373,16 +5373,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/crypto/base64url.ts:297:5", "proven": false },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:302:48", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:303:31", "proven": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:307:7", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:307:18", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:311:5", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:311:16", "allowed": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:313:21", "proven": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:315:5", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:317:10", "allowed": true }
+                { "kind": "panic", "at": "std/crypto/base64url.ts:299:5", "proven": false },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:304:48", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:305:31", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:309:7", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:309:18", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:313:5", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:313:16", "allowed": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:315:21", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:317:5", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:319:10", "allowed": true }
               ]
             },
             {
@@ -5391,14 +5391,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/crypto/base64url.ts:335:5", "proven": false },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:337:42", "proven": true },
-                { "kind": "panic", "at": "std/crypto/base64url.ts:338:5", "proven": false },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:341:27", "proven": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:341:28", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:341:29", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:342:56", "proven": true },
-                { "kind": "panic", "at": "std/crypto/base64url.ts:343:5", "proven": false }
+                { "kind": "panic", "at": "std/crypto/base64url.ts:337:5", "proven": false },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:339:42", "proven": true },
+                { "kind": "panic", "at": "std/crypto/base64url.ts:340:5", "proven": false },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:343:27", "proven": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:343:28", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:343:29", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:344:56", "proven": true },
+                { "kind": "panic", "at": "std/crypto/base64url.ts:345:5", "proven": false }
               ]
             },
             {
@@ -5407,20 +5407,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:492:42", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:496:27", "proven": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:496:28", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:496:29", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:497:56", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:506:72", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:507:31", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:508:5", "proven": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:520:25", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:520:26", "proven": true },
-                { "kind": "divide", "at": "std/crypto/base64url.ts:520:27", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:521:73", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:522:5", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:523:5", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:494:42", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:498:27", "proven": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:498:28", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:498:29", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:499:56", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:508:72", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:509:31", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:510:5", "proven": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:522:25", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:522:26", "proven": true },
+                { "kind": "divide", "at": "std/crypto/base64url.ts:522:27", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:523:73", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:524:5", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:525:5", "proven": true }
               ]
             },
             {
@@ -5429,18 +5429,18 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:190:13", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:192:22", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/base64url.ts:193:21", "proven": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:193:21", "allowed": true },
-                { "kind": "overflow", "at": "std/crypto/base64url.ts:193:35", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:215:65", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:216:65", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:192:13", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:194:22", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/base64url.ts:195:21", "proven": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:195:21", "allowed": true },
+                { "kind": "overflow", "at": "std/crypto/base64url.ts:195:35", "proven": true },
                 { "kind": "index", "at": "std/crypto/base64url.ts:217:65", "proven": true },
                 { "kind": "index", "at": "std/crypto/base64url.ts:218:65", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:232:65", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:233:65", "proven": true },
-                { "kind": "index", "at": "std/crypto/base64url.ts:236:79", "proven": true }
+                { "kind": "index", "at": "std/crypto/base64url.ts:219:65", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:220:65", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:234:65", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:235:65", "proven": true },
+                { "kind": "index", "at": "std/crypto/base64url.ts:238:79", "proven": true }
               ]
             },
             {
@@ -5449,12 +5449,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "panic", "at": "std/crypto/base64url.ts:131:5", "proven": false },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:145:7", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:145:18", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:151:5", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:151:16", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/base64url.ts:153:10", "allowed": true }
+                { "kind": "panic", "at": "std/crypto/base64url.ts:133:5", "proven": false },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:147:7", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:147:18", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:153:5", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:153:16", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/base64url.ts:155:10", "allowed": true }
               ]
             }
           ]
@@ -5632,9 +5632,9 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "ed25519PublicKey", "at": "std/crypto/ed25519.ts:800:28", "calls": "expose<u8[], u8[] | null, ed25519PublicKeyExposed>" },
+                  { "function": "ed25519PublicKey", "at": "std/crypto/ed25519.ts:804:28", "calls": "expose<u8[], u8[] | null, ed25519PublicKeyExposed>" },
                   { "function": "expose<u8[], u8[] | null, ed25519PublicKeyExposed>", "at": "std/secret.ts:49:70", "calls": "ed25519PublicKeyExposed" },
-                  { "function": "ed25519PublicKeyExposed", "at": "std/crypto/ed25519.ts:811:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519PublicKeyExposed", "at": "std/crypto/ed25519.ts:815:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
@@ -5648,9 +5648,9 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "ed25519Sign", "at": "std/crypto/ed25519.ts:839:34", "calls": "exposeWith<u8[], u8[], u8[] | null, ed25519SignExposed>" },
+                  { "function": "ed25519Sign", "at": "std/crypto/ed25519.ts:843:34", "calls": "exposeWith<u8[], u8[], u8[] | null, ed25519SignExposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, ed25519SignExposed>", "at": "std/secret.ts:59:93", "calls": "ed25519SignExposed" },
-                  { "function": "ed25519SignExposed", "at": "std/crypto/ed25519.ts:854:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519SignExposed", "at": "std/crypto/ed25519.ts:858:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
@@ -5664,19 +5664,19 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:923:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:927:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/ed25519.ts:916:32", "proven": true },
-                { "kind": "index", "at": "std/crypto/ed25519.ts:917:5", "proven": true },
-                { "kind": "index", "at": "std/crypto/ed25519.ts:917:12", "proven": true },
-                { "kind": "index", "at": "std/crypto/ed25519.ts:918:5", "proven": true },
-                { "kind": "index", "at": "std/crypto/ed25519.ts:918:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/ed25519.ts:918:21", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/ed25519.ts:920:32", "proven": true },
+                { "kind": "index", "at": "std/crypto/ed25519.ts:921:5", "proven": true },
+                { "kind": "index", "at": "std/crypto/ed25519.ts:921:12", "proven": true },
+                { "kind": "index", "at": "std/crypto/ed25519.ts:922:5", "proven": true },
+                { "kind": "index", "at": "std/crypto/ed25519.ts:922:17", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/ed25519.ts:922:21", "proven": true }
               ]
             }
           ]
@@ -6894,7 +6894,7 @@
                   { "function": "pkiIssuerCode", "at": "std/crypto/pki.ts:1142:26", "calls": "pkiCheckSignature" },
                   { "function": "pkiCheckSignature", "at": "std/crypto/pki.ts:737:10", "calls": "pkiSignatureCode" },
                   { "function": "pkiSignatureCode", "at": "std/crypto/pki.ts:693:7", "calls": "ed25519Verify" },
-                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:923:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:927:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
@@ -6931,7 +6931,7 @@
                 "unsafe": [
                   { "function": "pkiVerifySignature", "at": "std/crypto/pki.ts:727:3", "calls": "pkiSignatureCode" },
                   { "function": "pkiSignatureCode", "at": "std/crypto/pki.ts:693:7", "calls": "ed25519Verify" },
-                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:923:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:927:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
@@ -7560,14 +7560,14 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "f25519Decode", "at": "std/crypto/x25519.ts:526:3", "calls": "f25519DecodeInto" },
-                  { "function": "f25519DecodeInto", "at": "std/crypto/x25519.ts:551:25", "calls": "f25519LimbMask" },
+                  { "function": "f25519Decode", "at": "std/crypto/x25519.ts:528:3", "calls": "f25519DecodeInto" },
+                  { "function": "f25519DecodeInto", "at": "std/crypto/x25519.ts:553:25", "calls": "f25519LimbMask" },
                   { "function": "f25519LimbMask", "at": "std/crypto/x25519.ts:166:41", "calls": "f25519Sub64" },
                   { "function": "f25519Sub64", "at": "std/crypto/x25519.ts:147:53", "calls": "wrappingSub" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/crypto/x25519.ts:522:20", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/x25519.ts:524:20", "allowed": true }
               ]
             },
             {
@@ -7576,13 +7576,13 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "f25519Encode", "at": "std/crypto/x25519.ts:580:3", "calls": "f25519EncodeInto" },
-                  { "function": "f25519EncodeInto", "at": "std/crypto/x25519.ts:594:16", "calls": "f25519Add64" },
+                  { "function": "f25519Encode", "at": "std/crypto/x25519.ts:582:3", "calls": "f25519EncodeInto" },
+                  { "function": "f25519EncodeInto", "at": "std/crypto/x25519.ts:596:16", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/crypto/x25519.ts:579:21", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/x25519.ts:581:21", "allowed": true }
               ]
             },
             {
@@ -7718,18 +7718,18 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "f25519Swap", "at": "std/crypto/x25519.ts:499:21", "calls": "f25519Sub64" },
+                  { "function": "f25519Swap", "at": "std/crypto/x25519.ts:501:42", "calls": "f25519Sub64" },
                   { "function": "f25519Sub64", "at": "std/crypto/x25519.ts:147:53", "calls": "wrappingSub" }
                 ]
               },
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/x25519.ts:500:32", "proven": true },
-                { "kind": "index", "at": "std/crypto/x25519.ts:501:28", "proven": true },
-                { "kind": "index", "at": "std/crypto/x25519.ts:501:35", "proven": true },
-                { "kind": "index", "at": "std/crypto/x25519.ts:502:5", "proven": true },
-                { "kind": "index", "at": "std/crypto/x25519.ts:502:12", "proven": true },
-                { "kind": "index", "at": "std/crypto/x25519.ts:503:5", "proven": true },
-                { "kind": "index", "at": "std/crypto/x25519.ts:503:12", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/x25519.ts:502:32", "proven": true },
+                { "kind": "index", "at": "std/crypto/x25519.ts:503:28", "proven": true },
+                { "kind": "index", "at": "std/crypto/x25519.ts:503:35", "proven": true },
+                { "kind": "index", "at": "std/crypto/x25519.ts:504:5", "proven": true },
+                { "kind": "index", "at": "std/crypto/x25519.ts:504:12", "proven": true },
+                { "kind": "index", "at": "std/crypto/x25519.ts:505:5", "proven": true },
+                { "kind": "index", "at": "std/crypto/x25519.ts:505:12", "proven": true }
               ]
             },
             {
@@ -7747,10 +7747,10 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -7763,16 +7763,16 @@
               "capabilities": ["unsafe"],
               "witnesses": {
                 "unsafe": [
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
               },
               "panics": [
-                { "kind": "index", "at": "std/crypto/x25519.ts:1266:3", "proven": true }
+                { "kind": "index", "at": "std/crypto/x25519.ts:1270:3", "proven": true }
               ]
             }
           ]
@@ -11734,10 +11734,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -12172,10 +12172,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -12269,10 +12269,10 @@
                   { "function": "TlsRecordClient.constructor", "at": "std/net/tls/record-client.ts:322:15", "calls": "TlsClient.start" },
                   { "function": "TlsClient.start", "at": "std/net/tls/client.ts:647:22", "calls": "TlsClient.writeHello" },
                   { "function": "TlsClient.writeHello", "at": "std/net/tls/client.ts:669:15", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -15681,10 +15681,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -15801,10 +15801,10 @@
                 "unsafe": [
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -15842,10 +15842,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -15882,10 +15882,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -15952,10 +15952,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16310,10 +16310,10 @@
                 "unsafe": [
                   { "function": "TlsClient.answerTls12", "at": "std/net/tls/client.ts:1786:24", "calls": "Tls12ClientHandshake.secondFlight" },
                   { "function": "Tls12ClientHandshake.secondFlight", "at": "std/net/tls/client12.ts:542:41", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16331,10 +16331,10 @@
                   { "function": "TlsClient.authenticate", "at": "std/net/tls/client.ts:1764:28", "calls": "TlsClient.answerTls12" },
                   { "function": "TlsClient.answerTls12", "at": "std/net/tls/client.ts:1786:24", "calls": "Tls12ClientHandshake.secondFlight" },
                   { "function": "Tls12ClientHandshake.secondFlight", "at": "std/net/tls/client12.ts:542:41", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16403,10 +16403,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16426,10 +16426,10 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "TlsClient.exchangeHybrid", "at": "std/net/tls/client.ts:1414:44", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16445,10 +16445,10 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16520,10 +16520,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16538,10 +16538,10 @@
                 "unsafe": [
                   { "function": "TlsClient.handleRetry", "at": "std/net/tls/client.ts:1338:9", "calls": "TlsClient.writeHello" },
                   { "function": "TlsClient.writeHello", "at": "std/net/tls/client.ts:669:15", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16558,10 +16558,10 @@
                 "unsafe": [
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16598,10 +16598,10 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "TlsClient.hybridShare", "at": "std/net/tls/client.ts:735:32", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16656,10 +16656,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16738,10 +16738,10 @@
                 "unsafe": [
                   { "function": "TlsClient.start", "at": "std/net/tls/client.ts:647:22", "calls": "TlsClient.writeHello" },
                   { "function": "TlsClient.writeHello", "at": "std/net/tls/client.ts:669:15", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -16849,10 +16849,10 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "TlsClient.writeHello", "at": "std/net/tls/client.ts:669:15", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17060,10 +17060,10 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "Tls12ClientHandshake.secondFlight", "at": "std/net/tls/client12.ts:542:41", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17661,10 +17661,10 @@
                   { "function": "TlsClient.authenticate", "at": "std/net/tls/client.ts:1764:28", "calls": "TlsClient.answerTls12" },
                   { "function": "TlsClient.answerTls12", "at": "std/net/tls/client.ts:1786:24", "calls": "Tls12ClientHandshake.secondFlight" },
                   { "function": "Tls12ClientHandshake.secondFlight", "at": "std/net/tls/client12.ts:542:41", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17694,10 +17694,10 @@
                   { "function": "TlsRecordClient.constructor", "at": "std/net/tls/record-client.ts:322:15", "calls": "TlsClient.start" },
                   { "function": "TlsClient.start", "at": "std/net/tls/client.ts:647:22", "calls": "TlsClient.writeHello" },
                   { "function": "TlsClient.writeHello", "at": "std/net/tls/client.ts:669:15", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17751,10 +17751,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17797,10 +17797,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17837,10 +17837,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17859,10 +17859,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17884,10 +17884,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -17917,10 +17917,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18028,10 +18028,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18060,10 +18060,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18089,10 +18089,10 @@
                   { "function": "TlsClient.handleMessage", "at": "std/net/tls/client.ts:1066:13", "calls": "TlsClient.handleServerHello" },
                   { "function": "TlsClient.handleServerHello", "at": "std/net/tls/client.ts:1252:24", "calls": "TlsClient.exchangeKeys" },
                   { "function": "TlsClient.exchangeKeys", "at": "std/net/tls/client.ts:1383:52", "calls": "x25519" },
-                  { "function": "x25519", "at": "std/crypto/x25519.ts:1248:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519", "at": "std/crypto/x25519.ts:1252:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18399,10 +18399,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18469,10 +18469,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18512,10 +18512,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18640,10 +18640,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18673,10 +18673,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18702,10 +18702,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18805,10 +18805,10 @@
                   { "function": "TlsServer.answerHello", "at": "std/net/tls.ts:2164:32", "calls": "TlsServer.exchangeKeys" },
                   { "function": "TlsServer.exchangeKeys", "at": "std/net/tls.ts:2493:87", "calls": "tlsExchange" },
                   { "function": "tlsExchange", "at": "std/net/tls.ts:993:65", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -18933,9 +18933,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:702:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:704:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:704:19", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:701:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:703:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:703:19", "proven": true }
               ]
             },
             {
@@ -18965,15 +18965,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
+                { "kind": "oom", "at": "std/net/tls/record.ts:553:18", "allowed": true },
                 { "kind": "oom", "at": "std/net/tls/record.ts:554:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:555:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:557:15", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:556:15", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:557:19", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:557:34", "allowed": true },
                 { "kind": "oom", "at": "std/net/tls/record.ts:558:19", "allowed": true },
                 { "kind": "oom", "at": "std/net/tls/record.ts:558:34", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:559:19", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:559:34", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:560:17", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:561:16", "allowed": true }
+                { "kind": "oom", "at": "std/net/tls/record.ts:559:17", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:560:16", "allowed": true }
               ]
             },
             {
@@ -19010,11 +19010,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:786:99", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:787:27", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:787:27", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:789:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:789:29", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:785:99", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:786:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:786:27", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:788:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:788:29", "proven": true }
               ]
             },
             {
@@ -19023,36 +19023,36 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:924:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:931:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:940:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:944:14", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:946:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:947:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:950:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:953:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:956:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:959:20", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:923:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:930:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:939:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:943:14", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:945:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:946:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:949:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:952:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:955:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:958:20", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:961:9", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record.ts:962:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:963:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:965:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:965:18", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:966:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:972:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:974:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:975:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:980:14", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:983:26", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:984:42", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:985:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:992:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:994:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:994:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:995:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:1004:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:1012:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:1018:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:1023:14", "proven": true }
+                { "kind": "index", "at": "std/net/tls/record.ts:964:9", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:964:18", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:965:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:971:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:973:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:974:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:979:14", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:982:26", "allowed": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:983:42", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:984:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:991:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:993:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:993:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:994:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1003:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1011:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1017:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1022:14", "proven": true }
               ]
             },
             {
@@ -19068,32 +19068,32 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:816:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:829:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:837:53", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:839:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:845:22", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:815:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:828:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:836:53", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:838:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:844:22", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:845:9", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record.ts:846:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:847:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:849:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:849:18", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:850:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:852:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:856:19", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:856:19", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:857:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:859:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:859:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:860:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:861:53", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:862:14", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:865:29", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:867:14", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:869:5", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:882:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:886:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:887:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:891:12", "proven": true }
+                { "kind": "index", "at": "std/net/tls/record.ts:848:9", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:848:18", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:849:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:851:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:855:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:855:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:856:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:858:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:858:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:859:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:860:53", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:861:14", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:864:29", "allowed": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:866:14", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:868:5", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:881:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:885:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:886:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:890:12", "proven": true }
               ]
             },
             {
@@ -19109,8 +19109,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/tls/record.ts:333:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:335:17", "allowed": true }
+                { "kind": "oom", "at": "std/net/tls/record.ts:332:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:334:17", "allowed": true }
               ]
             },
             {
@@ -19119,8 +19119,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:490:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:496:21", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:489:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:495:21", "proven": true }
               ]
             },
             {
@@ -19136,8 +19136,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:469:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:471:24", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:468:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:470:24", "proven": true }
               ]
             },
             {
@@ -19146,23 +19146,23 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:401:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:410:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:420:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:422:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:424:22", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:426:97", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:427:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:427:21", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:428:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:437:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:439:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:400:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:409:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:419:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:421:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:423:22", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:425:97", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:426:9", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:426:21", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:427:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:436:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:438:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:445:7", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record.ts:446:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:447:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:449:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:449:19", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:450:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:453:12", "proven": true }
+                { "kind": "index", "at": "std/net/tls/record.ts:448:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:448:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:449:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:452:12", "proven": true }
               ]
             },
             {
@@ -19178,8 +19178,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:383:12", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:383:30", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:382:12", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:382:30", "proven": true }
               ]
             },
             {
@@ -19195,17 +19195,17 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:281:12", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:288:38", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:289:12", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:291:27", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:293:12", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:295:30", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:295:34", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:295:58", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:295:62", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:298:12", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:300:10", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:280:12", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:287:38", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:288:12", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:290:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:292:12", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:294:30", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:294:34", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:294:58", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:294:62", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:297:12", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:299:10", "proven": true }
               ]
             },
             {
@@ -19903,10 +19903,10 @@
                   { "function": "TlsClient.authenticate", "at": "std/net/tls/client.ts:1764:28", "calls": "TlsClient.answerTls12" },
                   { "function": "TlsClient.answerTls12", "at": "std/net/tls/client.ts:1786:24", "calls": "Tls12ClientHandshake.secondFlight" },
                   { "function": "Tls12ClientHandshake.secondFlight", "at": "std/net/tls/client12.ts:542:41", "calls": "x25519Base" },
-                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1268:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
+                  { "function": "x25519Base", "at": "std/crypto/x25519.ts:1272:31", "calls": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>" },
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
@@ -19925,7 +19925,7 @@
                   { "function": "pkiIssuerCode", "at": "std/crypto/pki.ts:1142:26", "calls": "pkiCheckSignature" },
                   { "function": "pkiCheckSignature", "at": "std/crypto/pki.ts:737:10", "calls": "pkiSignatureCode" },
                   { "function": "pkiSignatureCode", "at": "std/crypto/pki.ts:693:7", "calls": "ed25519Verify" },
-                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:923:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:927:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
@@ -19981,7 +19981,7 @@
                   { "function": "pkiIssuerCode", "at": "std/crypto/pki.ts:1142:26", "calls": "pkiCheckSignature" },
                   { "function": "pkiCheckSignature", "at": "std/crypto/pki.ts:737:10", "calls": "pkiSignatureCode" },
                   { "function": "pkiSignatureCode", "at": "std/crypto/pki.ts:693:7", "calls": "ed25519Verify" },
-                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:923:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519Verify", "at": "std/crypto/ed25519.ts:927:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
@@ -21528,7 +21528,7 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "expose<u8[], u8[] | null, ed25519PublicKeyExposed>", "at": "std/secret.ts:49:70", "calls": "ed25519PublicKeyExposed" },
-                  { "function": "ed25519PublicKeyExposed", "at": "std/crypto/ed25519.ts:811:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519PublicKeyExposed", "at": "std/crypto/ed25519.ts:815:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
@@ -21732,7 +21732,7 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "exposeWith<u8[], u8[], u8[] | null, ed25519SignExposed>", "at": "std/secret.ts:59:93", "calls": "ed25519SignExposed" },
-                  { "function": "ed25519SignExposed", "at": "std/crypto/ed25519.ts:854:13", "calls": "Ed25519Scratch.constructor" },
+                  { "function": "ed25519SignExposed", "at": "std/crypto/ed25519.ts:858:13", "calls": "Ed25519Scratch.constructor" },
                   { "function": "Ed25519Scratch.constructor", "at": "std/crypto/ed25519.ts:252:5", "calls": "f25519Add" },
                   { "function": "f25519Add", "at": "std/crypto/x25519.ts:275:14", "calls": "f25519Add64" },
                   { "function": "f25519Add64", "at": "std/crypto/x25519.ts:137:53", "calls": "wrappingAdd" }
@@ -21796,8 +21796,8 @@
               "witnesses": {
                 "unsafe": [
                   { "function": "exposeWith<u8[], u8[], u8[] | null, x25519Exposed>", "at": "std/secret.ts:59:93", "calls": "x25519Exposed" },
-                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1219:64", "calls": "x25519Ladder" },
-                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:743:3", "calls": "f25519Mul" },
+                  { "function": "x25519Exposed", "at": "std/crypto/x25519.ts:1223:64", "calls": "x25519Ladder" },
+                  { "function": "x25519Ladder", "at": "std/crypto/x25519.ts:745:3", "calls": "f25519Mul" },
                   { "function": "f25519Mul", "at": "std/crypto/x25519.ts:347:18", "calls": "f25519Mul64" },
                   { "function": "f25519Mul64", "at": "std/crypto/x25519.ts:157:53", "calls": "wrappingMul" }
                 ]
