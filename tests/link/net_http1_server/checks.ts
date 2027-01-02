@@ -204,6 +204,72 @@ class Driven {
   }
 }
 
+/** Feeds `frame` to `conn` as its room allows, taking events until one is for the program; that event, or `H1_NEED_MORE`. */
+const feedFrame = (conn: Http1Connection, frame: u8[]): i32 => {
+  let at: i32 = 0;
+  let event: i32 = H1_NEED_MORE;
+  // Each turn takes a byte or ends the loop: a stalled connection takes none.
+  for (let k: i32 = 0; k < toI32(frame.length) && event === H1_NEED_MORE && at < toI32(frame.length); k++) {
+    const took: i32 = conn.feed(frame, at, toI32(frame.length) - at);
+    if (took < 1) {
+      break;
+    }
+    at = at + took;
+    event = conn.next();
+  }
+  return event;
+};
+
+/**
+ * H1-12: a control frame may carry 125 bytes whatever `maxMessage` is, so a
+ * small cap must not leave one waiting for room that never comes. The cap on
+ * messages stays where it was set.
+ */
+const controlsFit = (t: Suite, handshake: string, cap: i32): void => {
+  const config: Http1Config = testConfig();
+  config.maxMessage = cap;
+  const ws = new Driven(config, handshake);
+  ws.conn.acceptWebSocket("");
+  ws.conn.next();
+  ws.conn.next();
+  sent(ws.conn);
+  let answered: i32 = 0;
+  for (let n: i32 = 0; n <= 125; n++) {
+    const quiet: boolean = feedFrame(ws.conn, clientFrame(WS_OP_PING, patterned(n))) === H1_NEED_MORE;
+    if (quiet && ws.conn.outputEnd - ws.conn.outputStart === n + 2) {
+      answered += 1;
+    }
+    sentHex(ws.conn);
+  }
+  t.eqI32(`maxMessage ${cap}: a ping of each length from 0 to 125 is answered`, answered, toI32(126));
+  const first: u8[] | null = websocketFrame(false, WS_OP_BINARY, patterned(cap), ZERO, cap, [toU8(1), toU8(2), toU8(3), toU8(4)]);
+  const part: i32 = feedFrame(ws.conn, first === null ? [] : first);
+  const between: i32 = feedFrame(ws.conn, clientFrame(WS_OP_PING, patterned(toI32(125))));
+  t.ok(
+    `maxMessage ${cap}: and so is one of 125 between a message's fragments`,
+    part === H1_NEED_MORE && between === H1_NEED_MORE && sentHex(ws.conn).length === 254
+  );
+  const last: i32 = feedFrame(ws.conn, clientFrame(toI32(0), []));
+  t.ok(`maxMessage ${cap}: a message of ${cap} bytes still arrives`, last === H1_WS_MESSAGE && ws.conn.dataLength === cap);
+  feedFrame(ws.conn, clientFrame(WS_OP_BINARY, patterned(cap + 1)));
+  t.ok(`maxMessage ${cap}: one a byte longer is still refused with 1009`, sentHex(ws.conn) === "880203f1");
+
+  const closing = new Driven(config, handshake);
+  closing.conn.acceptWebSocket("");
+  closing.conn.next();
+  closing.conn.next();
+  sent(closing.conn);
+  const reason: u8[] = patterned(toI32(125));
+  reason.fill(toU8(97));
+  reason[0] = toU8(3);
+  reason[1] = toU8(232);
+  const ended: i32 = feedFrame(closing.conn, clientFrame(WS_OP_CLOSE, reason));
+  t.ok(
+    `maxMessage ${cap}: a close of 125 bytes ends the WebSocket with its status`,
+    ended === H1_WS_CLOSE && closing.conn.status === 1000 && sentHex(closing.conn) === "880203e8"
+  );
+};
+
 /**
  * H1-3: after a slot's first WebSocket accept, accepting again (a thousand
  * handshakes on the one connection, restarted between them) leaves
@@ -1760,6 +1826,9 @@ export const serverChecks = (): i32 => {
   endsFlat(t, config, handshake);
   reasonOptIn(t, config, handshake);
   abandonedAccepts(t, config, handshake);
+  controlsFit(t, handshake, ZERO);
+  controlsFit(t, handshake, toI32(45));
+  controlsFit(t, handshake, toI32(116));
 
   const wsEnd = new Driven(config, handshake);
   wsEnd.conn.acceptWebSocket("");

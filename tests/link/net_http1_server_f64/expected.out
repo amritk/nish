@@ -282,6 +282,21 @@ PASS  H1-11: nor does a subprotocol that is no token
 PASS  H1-11: nor does an accept whose 101 has no room yet
 PASS  H1-11: a thousand clients gone between the accept and the switch are each accepted
 PASS  H1-11: and keep nothing after the slot's first
+PASS  maxMessage 0: a ping of each length from 0 to 125 is answered
+PASS  maxMessage 0: and so is one of 125 between a message's fragments
+PASS  maxMessage 0: a message of 0 bytes still arrives
+PASS  maxMessage 0: one a byte longer is still refused with 1009
+PASS  maxMessage 0: a close of 125 bytes ends the WebSocket with its status
+PASS  maxMessage 45: a ping of each length from 0 to 125 is answered
+PASS  maxMessage 45: and so is one of 125 between a message's fragments
+PASS  maxMessage 45: a message of 45 bytes still arrives
+PASS  maxMessage 45: one a byte longer is still refused with 1009
+PASS  maxMessage 45: a close of 125 bytes ends the WebSocket with its status
+PASS  maxMessage 116: a ping of each length from 0 to 125 is answered
+PASS  maxMessage 116: and so is one of 125 between a message's fragments
+PASS  maxMessage 116: a message of 116 bytes still arrives
+PASS  maxMessage 116: one a byte longer is still refused with 1009
+PASS  maxMessage 116: a close of 125 bytes ends the WebSocket with its status
 PASS  a WebSocket whose stream ends is done
 PASS  a close with no status is H1_WS_CLOSE with 1005, answered with an empty close
 PASS  the largest maxMessage and maxTarget + maxHeaderBytes are accepted
@@ -298,4 +313,4 @@ PASS  so do they while a byte of the next request is unread
 PASS  which is read whole
 PASS  and once nothing is open or unread both go back
 PASS  the next byte takes them again, making none
-http1 server: 300 passed, 0 failed, 0 skipped
+http1 server: 315 passed, 0 failed, 0 skipped

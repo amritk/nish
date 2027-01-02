@@ -243,6 +243,9 @@ const H1_LINE_OVERHEAD: i32 = 44
 /** The longest WebSocket frame header, which `WsDecoder` buffers with its whole frame: 2, 8 of length, 4 of mask. */
 const H1_FRAME_HEADER: i32 = 14
 
+/** The longest payload a WebSocket control frame may carry (RFC 6455 §5.5). */
+const H1_CONTROL_MAX: i32 = 125
+
 // The connection's states.
 const H1_S_HTTP: i32 = 0
 const H1_S_WEBSOCKET: i32 = 1
@@ -1431,10 +1434,16 @@ export class Http1Connection {
   /**
    * The most input the connection holds unread: what `inputRoom` counts against.
    *
-   * @returns the cap in bytes on unread input: the buffer limit for HTTP, the message cap plus a frame header for WebSocket
+   * @returns the cap in bytes on unread input: the buffer limit for HTTP, the message cap (125 if it is less) plus a frame header for WebSocket
    */
   inputLimit(): i32 {
-    return this.state === H1_S_WEBSOCKET ? http1ServerAdd(this.config.maxMessage, 14) : this.bufferLimit
+    if (this.state !== H1_S_WEBSOCKET) {
+      return this.bufferLimit
+    }
+    // A control frame is read whole and `maxMessage` does not bound it, so a
+    // lower limit would leave a long ping waiting for room that never comes.
+    const cap: i32 = this.config.maxMessage
+    return http1ServerAdd(cap > H1_CONTROL_MAX ? cap : H1_CONTROL_MAX, H1_FRAME_HEADER)
   }
 
   /**

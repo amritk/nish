@@ -7269,6 +7269,7 @@ const H1_CONTROL_RESERVE: i32 = 256
 const H1_CHUNK_OVERHEAD: i32 = 12
 const H1_LINE_OVERHEAD: i32 = 44
 const H1_FRAME_HEADER: i32 = 14
+const H1_CONTROL_MAX: i32 = 125
 const H1_S_HTTP: i32 = 0
 const H1_S_WEBSOCKET: i32 = 1
 const H1_S_CLOSING: i32 = 2
@@ -7877,7 +7878,8 @@ function Http1Connection.inputLimit(this: Http1Connection): i32 -> @nish.Http1Co
   calls: nish.http1ServerAdd
   pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:44 http1ServerAdd -> @nish.http1ServerAdd
+  local +0:11 cap: i32 (const)
+  callee +1:12 http1ServerAdd -> @nish.http1ServerAdd
 function Http1Connection.inputRoom(this: Http1Connection): i32 -> @nish.Http1Connection.inputRoom [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Connection.inputLimit nish.Http1Parser.buffered nish.http1ServerSub

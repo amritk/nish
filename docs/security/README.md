@@ -309,7 +309,6 @@ only.
 | HTTPSRV-31 | Low | `std/net/http-server.ts` (`drawHandshake`) | The branch for a draw that fails after the client random, and the wipe of its key share, are untested | — |
 | HTTPSRV-34 | Low | `std/net/http-server.ts` (`h2TakeTable`, `h2Opened`) | Closing a connection for which no stream table can be made is untested | — |
 | H1-7 | Low | `std/net/http1-server.ts` (`Http1Connection.sameHead`) | How long `respond` takes can tell a peer whether two of its own responses share a head | — |
-| H1-12 | Low | `std/net/http1-server.ts` (`Http1Connection.inputLimit`) | With `maxMessage` under 117, a control frame longer than `maxMessage` + 14 bytes stalls the peer's own WebSocket until the idle timeout | — |
 | H3-11 | Low | `std/net/http3-server.ts` (`build`, `unowned`) | A built slot's connection holds all-zero entropy until an accept seeds it. Untested | — |
 | JSON-16 | Low | `src/features/collections/emit.ts` (`hashOf`) | A `Map` or `Set` keyed by an `f64` or `f32` hashes without a key, so a peer that chooses the floats can make them collide | — |
 | JSON-43 | Low | `std/json-schema-file.ts` (`readFile`) | A file replaced with a symbolic link between the root check and the open is followed out of the root | — |
