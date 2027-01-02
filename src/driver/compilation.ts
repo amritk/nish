@@ -90,7 +90,12 @@ import { codeFor } from "../diagnostics/codes"
 import { isCLibrarySymbol, isCReservedSymbol } from "../capabilities/c-symbols"
 import { AsyncRegistry, finalizeAsync } from "../features/async/emit"
 import { emitProgram } from "../codegen/emit"
-import { implementsDeclaration, spellCSymbolsApart, templateSymbol } from "../checker/generics"
+import {
+  implementsDeclaration,
+  sharedFunctionNames,
+  spellCSymbolsApart,
+  templateSymbol,
+} from "../checker/generics"
 import { StringMap, StringSet } from "../support/map"
 import {
   isBuiltinSpecifier,
@@ -2641,8 +2646,10 @@ export class Compilation {
     for (const unit of this.modules) {
       peers.push(unit.checker.ctx)
     }
+    const sharedNames = sharedFunctionNames(peers)
     for (const unit of this.modules) {
       unit.checker.ctx.peers = peers
+      unit.checker.ctx.sharedNames = sharedNames
     }
     this.qualifyClashingSymbols(peers)
     for (const unit of this.modules) {

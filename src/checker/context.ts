@@ -296,6 +296,11 @@ export class CheckContext {
    * before bodies are checked; empty for a single module.
    */
   peers: CheckContext[]
+  /**
+   * The names more than one free function or template of the program declares
+   * (`sharedFunctionNames`), one set for every context, filled with `peers`.
+   */
+  sharedNames: StringSet
   /** The function whose body is being checked, for `return` and `this`. */
   current: FunctionSig | null
   /**
@@ -495,6 +500,7 @@ export class CheckContext {
     this.sigs = new StringMap()
     this.entryHasMain = false
     this.peers = []
+    this.sharedNames = new StringSet()
     this.current = null
     this.loopKinds = []
     this.loopBreaks = []
