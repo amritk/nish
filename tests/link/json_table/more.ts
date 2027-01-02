@@ -199,6 +199,8 @@ const strict = (json: u8[]): Outcome => {
   const code = jsonDecode(d, object);
   const expected = `${code} at ${d.errorAt}, keyword ${d.failedKeyword}\n${code === 0 ? moreObject(object) : ""}`;
   d.reset(json, 0, toI32(json.length));
+  // `reset` leaves it, and the table has to say it again.
+  d.failedKeyword = 0;
   const out = new JsonTable<More>();
   const answer = jsonDecodeTable(d, out);
   const v = new View(out.words, out.used, json, moreTexts());

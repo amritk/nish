@@ -897,7 +897,7 @@ decode into objects with `jsonDecode` when this program uses the values.
   before you decode a body you do not trust: past it the answer is
   `JSON_DECODE_TABLE_LIMIT`. While it runs, the decoder can use as many words
   again, and up to eight times as many more for a body that gives a map key
-  twice or has more keys in one map than `maxMapKeys`.
+  twice or whose maps have more keys between them than `maxMapKeys`.
 - **A table can be decoded into again**, and reuses its words.
 
 The compiler refuses two kinds of table (NL2919):
@@ -905,12 +905,11 @@ The compiler refuses two kinds of table (NL2919):
 - **A root that has no row**: a tagged union, a `JsonRaw` or a `JsonNumber`.
   Wrap the union in a class with one field.
 - **An optional field whose default needs a constructor to run**: `new C(...)`
-  with arguments, or `new C()` where a field of `C` starts as anything but a
-  literal, an enum member, `[]`, `new Map()` or a `new` with no arguments. A
-  constructor that gives a field its value is refused, whether that is `7`,
-  `"x"` or `null`, and so is the initializer
-  `n: i32 = LIMIT` or `n: i32 = 3 + 4`. Write the value there as a literal,
-  `n: i32 = 7`.
+  with arguments, or `new C()` of a class the compiler cannot write down
+  without running it. The error names the field or the constructor in the way.
+  A constructor that assigns a number or calls a function is refused, and so are
+  `n: i32 = LIMIT` and `d: D | null = new D()`. The usual fix is to leave the
+  constructor out and start each field as a literal, `n: i32 = 7`.
 
 ## Limits
 

@@ -2192,11 +2192,12 @@ function JsonTableWriter.begin(this: JsonTableWriter, d: JsonDecoder, to: i32, m
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.room#0 nish.JsonTableWriter.start#0
   pointer d: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +7:11 bytes: i64 (const)
-  local +8:11 first: i64 (const)
-  local +9:11 most: i64 (const)
-  callee +18:18 JsonTableWriter.room -> @nish.JsonTableWriter.room
-  callee +20:5 JsonTableWriter.start -> @nish.JsonTableWriter.start
+  local +5:11 failed: boolean (const)
+  local +12:11 bytes: i64 (const)
+  local +13:11 first: i64 (const)
+  local +14:11 most: i64 (const)
+  callee +23:18 JsonTableWriter.room -> @nish.JsonTableWriter.room
+  callee +25:5 JsonTableWriter.start -> @nish.JsonTableWriter.start
 function JsonTableWriter.start(this: JsonTableWriter): void -> @nish.JsonTableWriter.start [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

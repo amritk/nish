@@ -4768,9 +4768,10 @@ export class JsonTableWriter {
   // The runs.
 
   /**
-   * Starts a table for the input `d` is at the start of.
+   * Starts a table for what `d` has left of its input.
    *
-   * @param d The decoder, new or just `reset`.
+   * @param d The decoder, in any state: one that failed already answers that
+   *   failure, as `jsonDecode` does.
    * @param to Where its input ends.
    * @param maxWords The most words the table may take.
    *
@@ -4782,10 +4783,15 @@ export class JsonTableWriter {
     this.from = d.tok.tokStart
     this.to = to
     this.maxWords = maxWords
-    this.exact = false
+    // A window or a size `reset` refused is the tokenizer's alone until a read.
+    const failed: boolean = d.failed !== JSON_DECODE_OK || d.tok.failed !== 0
+    // A second run resets the decoder to `from`, which takes back only a whole
+    // decoding: any other looks each key up in its one run.
+    this.exact = failed || d.tok.tokEnd !== d.tok.tokStart || d.mapKeys !== 0
     this.full = false
-    // A table is near half its input's size, so this seldom grows twice.
-    const bytes: i64 = toI64(to) - toI64(this.from)
+    // A table is near half its input's size, so this seldom grows twice. An
+    // input nobody will read says nothing: a refused window may start at -2^31.
+    const bytes: i64 = failed ? toI64(0) : toI64(to) - toI64(this.from)
     const first: i64 = bytes / toI64(4) + toI64(64)
     const most: i64 = toI64(maxWords)
     // An earlier decoding may have had a higher limit, and `room` asks about

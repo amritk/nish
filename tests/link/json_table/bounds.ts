@@ -223,6 +223,122 @@ const restAgain = (text: string): void => {
   agreeSoft(`coerce, ${text}`, text, 99, 1000);
 };
 
+/** The decoder was only given its input. */
+const FRESH: i32 = 0;
+/** `fail` was called on it. */
+const TOLD: i32 = 1;
+/** It decoded the input once already, and nobody reset it. */
+const USED: i32 = 2;
+/** `USED`, with room for more map keys since. */
+const RAISED: i32 = 3;
+/** Its first two tokens were read, so the object is a value inside another. */
+const STEPPED: i32 = 4;
+/** Its count of map keys does not start at 0. */
+const COUNTED: i32 = 5;
+
+/** A decoder that reached `before`. */
+const spoilt = (json: u8[], off: i32, len: i32, limits: JsonLimits, before: i32): JsonDecoder => {
+  const d = new JsonDecoder(json, 0, 0, limits);
+  d.reset(json, off, len);
+  d.maxMapKeys = 1;
+  if (before === TOLD) {
+    d.fail(-99, 3);
+  } else if (before === USED || before === RAISED) {
+    jsonDecode(d, new Keys());
+  } else if (before === STEPPED) {
+    d.tok.next();
+    d.tok.next();
+  } else if (before === COUNTED) {
+    d.mapKeys = 1;
+  }
+  if (before === RAISED) {
+    d.maxMapKeys = 9;
+  }
+  return d;
+};
+
+/** `spoilt` under `coerce`. */
+const spoiltSoft = (json: u8[], off: i32, len: i32, limits: JsonLimits, before: i32): JsonCoerceDecoder => {
+  const c = new JsonCoerceDecoder(json, 0, 0, limits);
+  c.reset(json, off, len);
+  c.d.maxMapKeys = 1;
+  if (before === TOLD) {
+    c.d.fail(-99, 3);
+  } else if (before === USED || before === RAISED) {
+    jsonDecodeCoerce(c, new SoftKeys());
+  } else if (before === STEPPED) {
+    c.d.tok.next();
+    c.d.tok.next();
+  } else if (before === COUNTED) {
+    c.d.mapKeys = 1;
+  }
+  if (before === RAISED) {
+    c.d.maxMapKeys = 9;
+  }
+  return c;
+};
+
+/** A table's room, which an input nobody reads must not set. */
+const room = (words: i32): string => (words <= 128 ? "little room" : `ROOM FOR ${words}`);
+
+/** Decodes with a decoder that can no longer read its input from the start, strict and under `coerce`. */
+const refused = (name: string, json: u8[], off: i32, len: i32, limits: JsonLimits, before: i32): void => {
+  const d = spoilt(json, off, len, limits, before);
+  const code = jsonDecode(d, new Keys());
+  const object = `${code} at ${d.errorAt}`;
+  const e = spoilt(json, off, len, limits, before);
+  const out = new JsonTable<Keys>();
+  const answer = jsonDecodeTable(e, out);
+  const table = `${answer} at ${e.errorAt}`;
+  console.log(`${name}: ${table}, ${room(toI32(out.words.length))}`);
+  if (table !== object) {
+    console.log(`  DIFFERS: ${object}`);
+  }
+  const c = spoiltSoft(json, off, len, limits, before);
+  const softCode = jsonDecodeCoerce(c, new SoftKeys());
+  const softObject = `${softCode}, stopped ${c.stopped} at ${c.errorAt}, repairs ${c.repairCount}`;
+  const f = spoiltSoft(json, off, len, limits, before);
+  const soft = new JsonTable<SoftKeys>();
+  const softAnswer = jsonDecodeTableCoerce(f, soft);
+  const softTable = `${softAnswer}, stopped ${soft.words[AT_STOPPED]} at ${f.errorAt}, repairs ${f.repairCount}`;
+  console.log(`  coerce: ${softTable}, ${room(toI32(soft.words.length))}`);
+  if (softTable !== softObject) {
+    console.log(`  DIFFERS: ${softObject}`);
+  }
+};
+
+/** Every way a decoder can have failed, or moved on, before it is given a table. */
+const failedFirst = (): void => {
+  const limits = new JsonLimits();
+  const small = bytes("{}");
+  refused("a window before the input", small, -40000000, 2, limits, FRESH);
+  refused("a window at the lowest offset", small, -2147483648, 2, limits, FRESH);
+  refused("a window past the input", small, 2000000000, 2, limits, FRESH);
+  refused("a window of a negative length", small, 0, -2000000000, limits, FRESH);
+  refused("a window whose end overflows", small, 2, 2147483647, limits, FRESH);
+  const large = bytes("{}");
+  for (let i: i32 = 0; i < 400000; i += 1) {
+    large.push(32);
+  }
+  const tight = new JsonLimits();
+  tight.maxTotalBytes = 1024;
+  refused("more bytes than maxTotalBytes", large, 0, toI32(large.length), tight, FRESH);
+  refused("failed by its caller", large, 0, toI32(large.length), limits, TOLD);
+  const keys = bytes('{"m":{"p":1,"q":{"m":{"r":1,"r":2}}}}');
+  const n = toI32(keys.length);
+  refused("stopped at the key limit before", keys, 0, n, limits, USED);
+  refused("stopped at the key limit before, now raised", keys, 0, n, limits, RAISED);
+  const inner = bytes('{"x":{"m":{},"p":1,"p":2}}');
+  refused("inside another object, at the key limit", inner, 0, toI32(inner.length), limits, STEPPED);
+  const rest = bytes('{"m":{},"p":1,"p":2}');
+  refused("one map key counted before", rest, 0, toI32(rest.length), limits, COUNTED);
+  const cut = bytes('{"m":{"p":tru}}');
+  refused("stopped by a broken token before", cut, 0, toI32(cut.length), limits, USED);
+  const typed = bytes('{"m":{"p":"x"}}');
+  refused("stopped by a wrong type before", typed, 0, toI32(typed.length), limits, USED);
+  refused("decoded to its end before", small, 0, 2, limits, USED);
+};
+
 /** Runs every check of this file. */
 export const bounds = (): void => {
   agree("rest key repeated at the key limit", '{"m":{},"p":1,"p":2}', 1, 1000);
@@ -247,4 +363,5 @@ export const bounds = (): void => {
   loose('{"raw":[1],"held":{"v":true,"k":2}}');
   repeated(30000);
   windows(4000);
+  failedFirst();
 };

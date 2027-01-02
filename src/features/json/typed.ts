@@ -594,7 +594,7 @@ const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[], ra
       const value = assigned.kind === NodeKind.Binary ? assigned.children[1] : assigned
       problem = jsonDefaultProblem(ctx, field.type, value, path, rawToo)
       if (problem === JSON_NOT_DEFAULT) {
-        problem = `\`${cls.name}.${field.name}\`'s default is not \`[]\`, \`new Map()\` or a \`new\` with no arguments`
+        problem = `\`${cls.name}.${field.name}\`'s default is not \`[]\`, \`new Map()\` or a \`new\` with no arguments in a field that is not \`| null\``
       }
     }
   }

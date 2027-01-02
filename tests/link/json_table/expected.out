@@ -152,6 +152,34 @@ a raw default, {"raw":[1],"held":{"v":true,"k":2}}: 0 [1] true 2
   jsonDecode: 0 [1] true 2
 one key 30000 times: -23, in time true
 4000 windows: -24, in time true
+a window before the input: -13 at -40000000, little room
+  coerce: 0, stopped -13 at -40000000, repairs 0, little room
+a window at the lowest offset: -13 at -2147483648, little room
+  coerce: 0, stopped -13 at -2147483648, repairs 0, little room
+a window past the input: -13 at 2000000000, little room
+  coerce: 0, stopped -13 at 2000000000, repairs 0, little room
+a window of a negative length: -13 at 0, little room
+  coerce: 0, stopped -13 at 0, repairs 0, little room
+a window whose end overflows: -13 at 2, little room
+  coerce: 0, stopped -13 at 2, repairs 0, little room
+more bytes than maxTotalBytes: -12 at 1024, little room
+  coerce: 0, stopped -12 at 1024, repairs 0, little room
+failed by its caller: -99 at 3, little room
+  coerce: 0, stopped -99 at 3, repairs 0, little room
+stopped at the key limit before: -25 at 12, little room
+  coerce: 0, stopped -25 at 22, repairs 0, little room
+stopped at the key limit before, now raised: -25 at 12, little room
+  coerce: 0, stopped -23 at 28, repairs 0, little room
+inside another object, at the key limit: -23 at 19, little room
+  coerce: 0, stopped -20 at 19, repairs 2, little room
+one map key counted before: -25 at 8, little room
+  coerce: 0, stopped -25 at 8, repairs 0, little room
+stopped by a broken token before: -1 at 13, little room
+  coerce: 0, stopped -1 at 13, repairs 0, little room
+stopped by a wrong type before: -20 at 10, little room
+  coerce: 0, stopped 0 at 14, repairs 1, little room
+decoded to its end before: -24 at 1, little room
+  coerce: 0, stopped 0 at 1, repairs 1, little room
 named: 18 words, 0 and 18, 0 and 3, 0
 tags: 0, 0 and 0, hashes differ true
 more soft: four defaults agree true

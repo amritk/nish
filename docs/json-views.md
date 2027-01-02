@@ -219,9 +219,10 @@ repair gives up on.
 `new C()` is a record of `C`'s own defaults. `new C(1)` is not in the table: what
 a constructor makes of an argument is known only by running it, so
 `jsonDecodeTable` refuses an `optional` field with such a default (NL2919). It
-refuses one of `new C()` too where a field of `C` starts as a computed value,
-such as `n: i32 = LIMIT`, or as a number, a string,
-a `boolean` or a `null` its constructor assigns.
+refuses one of `new C()` too where the compiler cannot tell what `C` holds
+without running it: a field that starts as a computed value, such as
+`n: i32 = LIMIT`, or a constructor that assigns a number or calls a function,
+for example.
 
 The numbers follow the walk the [layout hash](#the-header) takes. Each field
 with such a text takes the next number, and equal texts in two fields take two.
