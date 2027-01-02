@@ -22,6 +22,8 @@
 // ct-check: aesUnpack secret=contents branches
 // ct-check: aesEncryptBatch secret=contents loops
 // ct-check: aesSubWord secret=w,contents branches
+// ct-check: gcmHashKeySet secret=contents branches
+// ct-check: gcmHashKeySetByBranch secret=contents branches expect=branch
 // ct-check: aesPackToZeroByte secret=contents loops expect=branch
 // ct-check: aesSubWordsByTable secret=contents loops expect=load
 
@@ -450,11 +452,14 @@ export const aesSubWord = (w: u32, q: u64[]): u32 => {
   return out
 }
 
+export const gcmHashKeySet = (h: u64[]): u64 => (toI32(h.length) < 2 ? toU64(0) : ~ctEq(h[0] | h[1], toU64(0)))
+
 // ---- Written to fail ----------------------------------------------------------
 // The loop checks' refusals. `aesPackToZeroByte` stops packing at the first
 // zero byte of the block, a secret-bound loop the reading refuses as a
 // branch; `aesSubWordsByTable` is SubWord through a table, each word's low
-// byte an index, which it refuses as a load.
+// byte an index, which it refuses as a load. `gcmHashKeySetByBranch` is the zero-H
+// mask with the early return its module copy must not have.
 export const aesPackToZeroByte = (q: u64[], buf: u8[]): void => {
   for (let i: i32 = 0; i < 8 && uncheckedGet(buf, i) !== 0; i++) {
     uncheckedSet(q, i, toU64(uncheckedGet(buf, i)))
@@ -465,4 +470,12 @@ export const aesSubWordsByTable = (w: u32[], table: u8[], out: u32[], n: i32): v
   for (let i: i32 = 0; i < n; i++) {
     uncheckedSet(out, i, toU32(uncheckedGet(table, toI32(uncheckedGet(w, i) & toU32(0xff)))))
   }
+}
+
+export const gcmHashKeySetByBranch = (h: u64[], seen: u8[]): u64 => {
+  if (toI32(h.length) < 2 || uncheckedGet(h, 0) !== toU64(0)) {
+    return ~toU64(0)
+  }
+  uncheckedSet(seen, 0, toU8(1))
+  return uncheckedGet(h, 1)
 }

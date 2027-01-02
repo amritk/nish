@@ -884,6 +884,9 @@ const RUNTIME_SIMD_TEXT_BUDGET = 2560
  * Measured **2,650 bytes** on 2027-01-01 with the same clang, after AEAD-4's second
  * fix: GCTR keeps its four blocks in named vectors (692) and GHASH takes its group
  * of four one product at a time (1,062), so neither spills at `-Oz`.
+ *
+ * Measured **2,704 bytes** on 2027-01-02 with the same clang: GCTR starts on a
+ * 64-byte line, which is padding and no instruction.
  */
 const RUNTIME_AES_TEXT_BUDGET = 2816
 /**

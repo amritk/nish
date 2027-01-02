@@ -446,6 +446,19 @@ export const runSuite = (): i32 => {
   edited.h[1] = toU64(0);
   t.eqStr("an AesKey whose H is set to 0 opens no forgery", openWith(edited, IV, A, `${flip(C4, 0, 0)}${handTag}`), "null");
   t.eqStr("an AesKey whose H is not set to 0 still opens", openWith(real, IV, A, `${C4}${T4}`), P60);
+  // The record the key itself sealed has a tag that matches, so only the mask
+  // over both words of H refuses it, on the kernel's path and the walker's.
+  t.eqStr("an AesKey whose H is set to 0 does not open what it sealed", openWith(edited, IV, A, toHex(aesGcmSeal(edited, fromHex(IV), fromHex(A), fromHex(P60)))), "null");
+  for (let word: i32 = 0; word < 2; word++) {
+    const half: AesKey = keyOf(K);
+    half.h[word] = toU64(0);
+    const halfSealed: string = toHex(aesGcmSeal(half, fromHex(IV), fromHex(A), fromHex(P60)));
+    const halfAt: string = `an AesKey with only word ${word} of H set to 0`;
+    t.eqStr(`${halfAt} opens what it sealed`, openWith(half, IV, A, halfSealed), P60);
+    t.eqStr(`${halfAt} refuses a flipped tag bit`, openWith(half, IV, A, flip(halfSealed, 75, 0)), "null");
+    t.eqStr(`${halfAt} refuses a flipped ciphertext bit`, openWith(half, IV, A, flip(halfSealed, 30, 3)), "null");
+    t.eqStr(`${halfAt} refuses a flipped AAD bit`, openWith(half, IV, flip(A, 19, 0), halfSealed), "null");
+  }
   const wrongRounds: AesKey = new AesKey(14, real.roundKeys);
   t.eqStr("seal under an AesKey with 14 rounds and 11 round keys answers null", toHex(aesGcmSeal(wrongRounds, fromHex(IV), fromHex(A), fromHex(P60))), "null");
   t.eqStr("open under it answers null", openWith(wrongRounds, IV, A, `${C4}${T4}`), "null");

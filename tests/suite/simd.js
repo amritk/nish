@@ -340,6 +340,50 @@ export const simdSections = () => {
           noWipes !== aesText && /ctr [1-9]/.test(residue),
           residue
         )
+
+        // The kernels can be clean and the key still be left behind: a caller that keeps H in
+        // a register across a call has the callee push it, and nothing wipes that push.
+        // tests/simd/aes-gcm-dead-stack.c paints the stack below its own frame, runs
+        // std/crypto/aes.ts's seal, a good open and a refused open, and looks there for
+        // H to H^8, plain and multiplied or divided by x, in either byte order. `planted 2`
+        // is its control: the two words of H it put there itself, found by the same scan.
+        const gcm = compileLinkModules("crypto_aes_short", path.join(simdDir, "aes-gcm-modules"), [])
+        const gcmUnits = [
+          ...gcm.lls.filter((f) => ["aes.ll", "ct.ll"].includes(path.basename(f))),
+          ...["runtime.c", "runtime-aes.c", "runtime-chacha20.c"].map((f) => path.join(runtimeDir, f)),
+        ]
+        check(
+          "simd: nish/crypto/aes compiles to the two modules the stack scan links",
+          gcmUnits.length === 5,
+          gcm.why
+        )
+        for (const level of ["-Oz", "-O2", "-O3"]) {
+          for (const march of marches) {
+            const on = march === "" ? process.arch : march
+            const exe = path.join(simdDir, `aes-gcm-dead-stack-${level.slice(1)}-${on}`)
+            const flags = [
+              level,
+              "-flto",
+              "-fuse-ld=lld",
+              "-Wno-override-module",
+              "-I",
+              runtimeDir,
+              ...gcmUnits,
+              "-lm",
+            ]
+            const cc = build(
+              march === "" ? flags : [...flags, `-march=${march}`],
+              exe,
+              "tests/simd/aes-gcm-dead-stack.c"
+            )
+            const said = cc.status === 0 ? String(native(exe).stdout ?? "").trim() : String(cc.stderr)
+            check(
+              `simd: aesGcmSeal and aesGcmOpen leave no power of H on the stack (linked ${level} -flto, ${on})`,
+              said === "aes-gcm-dead-stack: seal 0 open 0 refused 0 planted 2",
+              said
+            )
+          }
+        }
       }
 
       // runtime/runtime-sha256.c runs SHA-256's block on SHA-NI or the ARMv8 SHA-256

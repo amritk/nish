@@ -197,7 +197,7 @@ file's cost is paid only by programs that use it: `examples/hello.ts` at the
 | `runtime/runtime-net.c` | `nish:net` sockets, `SO_REUSEPORT` listeners and their CPU steering, UDP, the readiness loop, Unix-domain sockets and descriptor passing | 17,920 (`NET_TEXT_BUDGET`) | 17,536 (2026-12-23) |
 | `runtime/runtime-uring.c` | the io_uring ring set under `nish:net` ([wp63](wp63-iouring-net.md) S1): the probe, rings with registered files and provided buffers, the bounded accept, multishot recv, the completion drain with its DEFER_TASKRUN re-entry and overflow catch-up, the send queue, the close, `nish_uring_sleep_ms`, the bound on every sleep (NURING-8), the accept back-off after a memory-short accept (NURING-28), and the restricted rings `--sandbox` premakes for a program granted `net` without `process.spawn` (S3), and the rings a listener reserves at startup (NURING-62), and the keep and give of a received buffer `runtime-net.c` reads in place (NURING-63), and the retry after the bound of a TASKRUN an enter found stale (NURING-65), and the poll that services the rings without reading their eventfds and the read before a sleep on `nish_uring_fd` (NURING-54), and the per-ring arena pages that hold a small write's send record (NURING-70), and the 128-byte slot records whose user area holds `runtime-net.c`'s connection state (NURING-71) | 14,848 (`RUNTIME_URING_TEXT_BUDGET`) | 14,694 (2026-12-21) |
 | `runtime/runtime-simd.c` | byte searches a vector at a time: `nish_str_index_of_any`'s and `nish_regex_scan`'s scalar, base and AVX2 paths and their resolvers ([wp38](wp38-simd.md) S1) | 2,560 (`RUNTIME_SIMD_TEXT_BUDGET`) | 2,337 (2026-10-23) |
-| `runtime/runtime-aes.c` | AES-GCM on AES-NI and PCLMULQDQ: the key schedule with H's powers, one block, GCTR, GHASH and `nish_aes_hw` ([wp38](wp38-simd.md) S5) | 2,816 (`RUNTIME_AES_TEXT_BUDGET`) | 2,650 (2027-01-01) |
+| `runtime/runtime-aes.c` | AES-GCM on AES-NI and PCLMULQDQ: the key schedule with H's powers, one block, GCTR, GHASH and `nish_aes_hw` ([wp38](wp38-simd.md) S5) | 2,816 (`RUNTIME_AES_TEXT_BUDGET`) | 2,704 (2027-01-02) |
 | `runtime/runtime-sha256.c` | The SHA-256 block on SHA-NI, on AVX2 and BMI2 where x86-64 has no SHA-NI, or on the ARMv8 SHA-256 instructions: `nish_sha256_compress` and `nish_sha256_hw` | 4864 (`RUNTIME_SHA256_TEXT_BUDGET`) | 4666 (2027-01-01; 495 before the AVX2 block) |
 | `runtime/runtime-chacha20.c` | ChaCha20's keystream, eight blocks at once on AVX2 or four on NEON: `nish_chacha20_xor` and `nish_chacha20_hw`; and `nish_dit_enter` and `nish_dit_leave`, the PSTATE.DIT pair around `std/crypto` | 4,096 (`RUNTIME_CHACHA20_TEXT_BUDGET`) | 4,063 (2027-01-02) |
 | `runtime/runtime-bytes.c` | the byte-class runs of `nish/bytes`: JSON's blanks, the digits and a JSON string's plain bytes, their scalar, SSE2 and AVX2 paths, the UTF-8 step and their resolver ([wp38](wp38-simd.md) S6a) | 5,504 (`RUNTIME_BYTES_TEXT_BUDGET`) | 5,442 (2026-12-15) |
@@ -378,6 +378,7 @@ linked by a program that never spawns.
 | 2027-01-01 | the SHA-256 block leaves nothing derived from its input on the stack (SHA256HW-2, [security/crypto-sha256-hw.md](security/crypto-sha256-hw.md)): the SHA-NI and ARMv8 bodies keep the message in four vectors that turn, `nish_sha256_burn` overwrites the AVX2 body's frame, and `nish_sha256_forget` zeroes the registers before each return: `runtime-sha256.c` 4,478 → 4,666 (clang 18.1.3 on linux-x64, `-Oz`), past the old ceiling: 4608 → 4864 |
 | 2027-01-01 | the ChaCha20 kernel leaves nothing of the key or keystream on the stack or in registers (CHACHAHW-2, [security/crypto-chacha20-hw.md](security/crypto-chacha20-hw.md)): `nish_chacha20_burn` zeroes the 4,096 bytes its loops ran in and `nish_chacha20_forget` clears the registers: `runtime-chacha20.c` 3,797 → 4,017 (clang 18.1.3 on linux-x64, `-Oz`) | chacha20 3,840 → 4,096 |
 | 2027-01-02 | the ChaCha20 kernel takes buffers under 256 bytes as well, so the Poly1305 key and short messages leave no key words behind (CHACHAHW-4, [security/crypto-chacha20-hw.md](security/crypto-chacha20-hw.md)): the one-block loop gets a frame and a 512-byte burn of its own: `runtime-chacha20.c` 4,017 → 4,063 (clang 18.1.3 on linux-x64, `-Oz`), 33 bytes under the budget | does not move |
+| 2027-01-02 | `nish_aes_ctr` starts on a 64-byte line, so that the loop over its rounds stays in one place in the line whatever is linked before it ([crypto-aead.md](security/crypto-aead.md)): no instruction is added, and the padding takes `runtime-aes.c` 2,650 → 2,704 (clang 18.1.3 on linux-x64, `-Oz`) | aes does not move, 2,816 |
 
 **What the split costs a program.** `nish_readdir` now calls the arena across a
 translation-unit boundary. With `-flto`, which both the `speed` and `size`
@@ -424,9 +425,10 @@ AES-128 and AES-256 in counter mode and GHASH on AES-NI and PCLMULQDQ, or on
 the ARMv8 AES and PMULL instructions: four kernels the compiler calls in
 place of four private functions of `std/crypto/aes.ts`, behind `nish_aes_hw`.
 It has no portable path of its own; a machine without the instructions, and
-`NISH_AES=soft`, run the bitsliced Nish code. Its 2,650 bytes are the key
-schedule with H and its powers 595, one block 88, GCTR 692, GHASH 1,062,
-`nish_aes_clear` 95 and `nish_aes_hw` 118.
+`NISH_AES=soft`, run the bitsliced Nish code. Its 2,704 bytes are the key
+schedule with H and its powers 598, one block 88, GCTR 692, GHASH 1,062,
+`nish_aes_clear` 95, `nish_aes_hw` 118 and 51 of padding, which is GCTR
+starting on a 64-byte line.
 
 It is a seventh unit rather than more of `runtime-simd.c`, because the rule
 above decides it: folded in, the two measured 3,207 bytes against

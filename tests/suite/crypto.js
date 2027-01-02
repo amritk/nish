@@ -1920,6 +1920,7 @@ export const cryptoChecksSections = async () => {
           "aesUnpack",
           "aesEncryptBatch",
           "aesSubWord",
+          "gcmHashKeySet",
         ].filter((name) => {
           const copy = bodyOf(aesFixture, name)
           return copy === undefined || copy !== bodyOf(aesSource, name)
