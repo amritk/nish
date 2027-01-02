@@ -299,6 +299,7 @@ entry:
   %arr.data.1 = alloca [3 x i32], align 8
   %i.addr.3 = alloca i32, align 4
   %x.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   call void @nish.Rng.constructor(%struct.Rng* %Rng.obj, i32 42)
   store %struct.Rng* %Rng.obj, %struct.Rng** %d.addr, align 8
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
@@ -791,6 +792,7 @@ for.end.3:
   %287 = select i1 %286, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*)
   %288 = call i8* @nish_str_concat(i8* %284, i8* %287)
   call void @nish_print(i8* %288)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:

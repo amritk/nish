@@ -732,8 +732,10 @@ cases/mem_loop_scope_threads added after R6: no rewriter to freeze it with
 cases/mem_read_value_scope added after R6: no rewriter to freeze it with
 cases/mem_readdir_scope stale since R6: tests/cases/mem_readdir_scope.ts changed since the rewrite was frozen (01b245394bb86557 -> 8755257eafe33841)
 cases/mem_reclaim_guards stale since R6: tests/cases/mem_reclaim_guards.ts changed since the rewrite was frozen (e4af7d4a1888fb72 -> 034139e9618f89a5)
+cases/mem_result_payload_captured added after R6: no rewriter to freeze it with
 cases/mem_result_payload_confined added after R6: no rewriter to freeze it with
 cases/mem_result_payload_confined_kept added after R6: no rewriter to freeze it with
+cases/mem_result_payload_ctor added after R6: no rewriter to freeze it with
 cases/mem_result_payload_elements added after R6: no rewriter to freeze it with
 cases/mem_result_payload_expect added after R6: no rewriter to freeze it with
 cases/mem_result_payload_fn_value added after R6: no rewriter to freeze it with
@@ -747,12 +749,14 @@ cases/mem_result_payload_holder_kept added after R6: no rewriter to freeze it wi
 cases/mem_result_payload_loop added after R6: no rewriter to freeze it with
 cases/mem_result_payload_old added after R6: no rewriter to freeze it with
 cases/mem_result_payload_old_kept added after R6: no rewriter to freeze it with
+cases/mem_result_payload_old_string added after R6: no rewriter to freeze it with
 cases/mem_result_payload_or_return added after R6: no rewriter to freeze it with
 cases/mem_result_payload_outlives added after R6: no rewriter to freeze it with
 cases/mem_result_payload_read added after R6: no rewriter to freeze it with
 cases/mem_result_payload_release added after R6: no rewriter to freeze it with
 cases/mem_result_payload_shapes added after R6: no rewriter to freeze it with
 cases/mem_result_payload_unwrap_or added after R6: no rewriter to freeze it with
+cases/mem_result_payload_user_made added after R6: no rewriter to freeze it with
 cases/mem_result_payload_value added after R6: no rewriter to freeze it with
 cases/mem_return_array_callee added after R6: no rewriter to freeze it with
 cases/mem_return_array_caller added after R6: no rewriter to freeze it with

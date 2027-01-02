@@ -5745,6 +5745,57 @@ export const main = (): i32 => read(new Kept())
         within
       )
       check("result payload held: a chain of 1,100 holders is kept", past === "kept", past)
+
+      // Each call is handed what the one before it answered, twice: asked about
+      // again at every mention, its age doubled the work at each link, and 24
+      // links took seconds. Asked once, 200 take well under one. The string is
+      // there to be released: the walk runs for a pass that allocates.
+      const links = Array.from({ length: 200 }, (_, at) => at + 1)
+      const aged = `class Box {
+  x: i32
+  constructor(x: i32) {
+    this.x = x
+  }
+}
+const older = (a: Box, b: Box): Result<Box, i32> => (a.x > b.x ? Ok(a) : Ok(b))
+const run = (n: i32): i32 => {
+  const old = new Box(3)
+  let keep = old
+  for (let i = 0; i < n; i++) {
+    const s = \`i\${i}\`
+    if (s.length > 90) {
+      return 2
+    }
+    const r0 = older(old, old)
+    if (r0.isErr()) {
+      return 1
+    }
+${links
+  .map(
+    (at) =>
+      `    const r${at} = older(r${at - 1}.value, r${at - 1}.value)\n    if (r${at}.isErr()) {\n      return 1\n    }\n`
+  )
+  .join("")}    keep = r${links.length}.value
+  }
+  return keep.x
+}
+export const main = (): i32 => run(3)
+`
+      const agedReport = path.join(dir, "aged.json")
+      const agedBuilt = build("aged", aged, ["--emit-arena", agedReport], 20_000)
+      const agedSites =
+        agedBuilt.status === 0
+          ? JSON.parse(fs.readFileSync(agedReport, "utf8"))
+              .functions.filter((fn) => fn.name === "run")
+              .flatMap((fn) => fn.sites.filter((site) => site.kind === "string"))
+              .map((site) => site.placement)
+              .join(" ")
+          : `${agedBuilt.error ?? ""} ${agedBuilt.stderr.slice(-1000)}`
+      check(
+        "result payload held: the age of a payload handed through 200 calls is settled within 20 seconds",
+        agedSites === "pass",
+        agedSites
+      )
     }
 
     // ---- A compact class under AddressSanitizer (WP48 stage 2a) ----------------------------

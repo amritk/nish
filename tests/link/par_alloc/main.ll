@@ -76,6 +76,7 @@ entry:
   %dst.addr = alloca %struct.nish_array*, align 8
   %sum.addr = alloca i64, align 8
   %i.addr.1 = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 1000000, i32* %n.addr, align 4
   %0 = load i32, i32* %n.addr, align 4
   %1 = sext i32 %0 to i64
@@ -237,6 +238,7 @@ bounds.ok.2:
   %91 = call i8* @nish_str_from_i64(i64 %90)
   %92 = call i8* @nish_str_concat(i8* %89, i8* %91)
   call void @nish_print(i8* %92)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 ovf.fail:

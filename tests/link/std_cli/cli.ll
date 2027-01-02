@@ -760,15 +760,19 @@ land.end:
 
 define internal noundef zeroext i1 @nish.envSaysNo(i8* noundef nonnull noalias readonly align 8 nocapture %name) #1 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_getenv(i8* %name)
   %1 = call i1 @nish.saysNo(i8* %0)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i1 %1
 }
 
 define internal noundef zeroext i1 @nish.envSaysYes(i8* noundef nonnull noalias readonly align 8 nocapture %name) #1 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_getenv(i8* %name)
   %1 = call i1 @nish.saysYes(i8* %0)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i1 %1
 }
 
@@ -777,6 +781,7 @@ entry:
   %tty.addr = alloca i8*, align 8
   %find.addr = alloca i8*, align 8
   %count.addr = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_str_from_i32(i32 %fd)
   %1 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8* %0)
   %2 = call i8* @nish_str_concat(i8* %1, i8* bitcast ({ i64, [15 x i8] }* @.str.48 to i8*))
@@ -808,6 +813,7 @@ entry:
   %20 = getelementptr inbounds i8*, i8** %17, i64 2
   store i8* %10, i8** %20, align 8, !alias.scope !21, !noalias !20, !tbaa !29
   %21 = call i32 @nish_spawn(%struct.nish_array* %12)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %21
 }
 
@@ -832,14 +838,12 @@ if.end:
 
 define noundef zeroext i1 @nish.agentDriven() #1 {
 entry:
-  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i1 @nish.envIsSet(i8* bitcast ({ i64, [11 x i8] }* @.str.54 to i8*))
   br i1 %0, label %if.then, label %if.end
 
 if.then:
   %1 = call i1 @nish.envSaysNo(i8* bitcast ({ i64, [11 x i8] }* @.str.54 to i8*))
   %2 = xor i1 %1, true
-  call void @nish_arena_release(i64 %arena.mark)
   ret i1 %2
 
 if.end:
@@ -852,7 +856,6 @@ lor.rhs:
 
 lor.end:
   %5 = phi i1 [ true, %if.end ], [ %4, %lor.rhs ]
-  call void @nish_arena_release(i64 %arena.mark)
   ret i1 %5
 }
 

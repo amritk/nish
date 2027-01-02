@@ -83,6 +83,7 @@ entry:
   %t.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %s.addr = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -159,6 +160,7 @@ for.end:
 
 ovf.ok.1:
   %39 = sub nsw i32 %37, 4000
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %39
 
 ovf.fail:

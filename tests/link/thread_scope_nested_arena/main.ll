@@ -327,6 +327,7 @@ define noundef i32 @nish_main() #1 {
 entry:
   %last.addr = alloca i32, align 4
   %round.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %last.addr, align 4
   store i32 0, i32* %round.addr, align 4
   br label %for.cond
@@ -351,6 +352,7 @@ for.end:
   %5 = load i32, i32* %last.addr, align 4
   %6 = call i8* @nish_str_from_i32(i32 %5)
   call void @nish_print(i8* %6)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

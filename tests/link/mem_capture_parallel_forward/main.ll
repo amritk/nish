@@ -125,6 +125,7 @@ define noundef i32 @nish_main() #1 {
 entry:
   %arr.hdr = alloca %struct.nish_array, align 8
   %arr.data = alloca [3 x i32], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 3, i64* %0, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -145,6 +146,7 @@ entry:
   %10 = call i32 @scaleAll(%struct.nish_array* %arr.hdr, %struct.Scale* %9)
   %11 = call i8* @nish_str_from_i32(i32 %10)
   call void @nish_print(i8* %11)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 
