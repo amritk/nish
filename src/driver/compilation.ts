@@ -2297,7 +2297,7 @@ export class Compilation {
    * every `declare` of it agree. The marking may name more than the listing
    * (an `internal` or handle-naming function), which only keeps the pointer
    * where nothing needed it; a std or dependency function is never marked, so
-   * its all-scalar `Result` crosses by value in a wasi, N-API or
+   * its `Result` with at most one pointer arm crosses by value in a wasi, N-API or
    * `--emit-header` build as in any other.
    */
   private markHostDescribed(): void {

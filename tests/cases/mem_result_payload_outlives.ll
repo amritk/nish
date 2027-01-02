@@ -647,35 +647,56 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef nonnull align 8 i8* @deep(%struct.nish_result.str.i32* noundef nonnull align 8 dereferenceable(24) readonly nocapture %r, %struct.Kept* noundef nonnull align 8 dereferenceable(8) nocapture %k, i32 noundef %d) #1 {
+define internal noundef nonnull align 8 i8* @deep({ i1, i8*, i64 } %r, %struct.Kept* noundef nonnull align 8 dereferenceable(8) nocapture %k, i32 noundef %d) #1 {
 entry:
-  %0 = icmp sgt i32 %d, 0
-  br i1 %0, label %if.then, label %if.end
+  %nish_result.str.i32.obj = alloca %struct.nish_result.str.i32, align 8
+  %0 = extractvalue { i1, i8*, i64 } %r, 0
+  %1 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  store i1 %0, i1* %1, align 1
+  %2 = extractvalue { i1, i8*, i64 } %r, 1
+  %3 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  store i8* %2, i8** %3, align 8
+  %4 = extractvalue { i1, i8*, i64 } %r, 2
+  %5 = trunc i64 %4 to i32
+  %6 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  store i32 %5, i32* %6, align 4
+  %7 = icmp sgt i32 %d, 0
+  br i1 %7, label %if.then, label %if.end
 
 if.then:
-  %1 = sub nsw i32 %d, 1
-  %2 = call i8* @deep(%struct.nish_result.str.i32* %r, %struct.Kept* %k, i32 %1)
-  %3 = getelementptr inbounds %struct.Kept, %struct.Kept* %k, i32 0, i32 0
-  store i8* %2, i8** %3, align 8, !tbaa !6
+  %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  %9 = load i1, i1* %8, align 1
+  %10 = insertvalue { i1, i8*, i64 } undef, i1 %9, 0
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 2
+  %12 = load i32, i32* %11, align 4
+  %13 = zext i32 %12 to i64
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
+  %16 = insertvalue { i1, i8*, i64 } %10, i8* %15, 1
+  %17 = insertvalue { i1, i8*, i64 } %16, i64 %13, 2
+  %18 = sub nsw i32 %d, 1
+  %19 = call i8* @deep({ i1, i8*, i64 } %17, %struct.Kept* %k, i32 %18)
+  %20 = getelementptr inbounds %struct.Kept, %struct.Kept* %k, i32 0, i32 0
+  store i8* %19, i8** %20, align 8, !tbaa !6
   ret i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*)
 
 if.end:
-  %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %r, i32 0, i32 0
-  %5 = load i1, i1* %4, align 1
-  %6 = call i1 @llvm.expect.i1(i1 %5, i1 true)
-  br i1 %6, label %cond.true, label %cond.false
+  %21 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 0
+  %22 = load i1, i1* %21, align 1
+  %23 = call i1 @llvm.expect.i1(i1 %22, i1 true)
+  br i1 %23, label %cond.true, label %cond.false
 
 cond.true:
-  %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %r, i32 0, i32 1
-  %8 = load i8*, i8** %7, align 8
+  %24 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %nish_result.str.i32.obj, i32 0, i32 1
+  %25 = load i8*, i8** %24, align 8
   br label %cond.end
 
 cond.false:
   br label %cond.end
 
 cond.end:
-  %9 = phi i8* [ %8, %cond.true ], [ bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), %cond.false ]
-  ret i8* %9
+  %26 = phi i8* [ %25, %cond.true ], [ bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), %cond.false ]
+  ret i8* %26
 }
 
 define internal noundef i32 @byDeep(i8* noundef nonnull noalias readonly align 8 nocapture %path, %struct.Kept* noundef nonnull align 8 dereferenceable(8) nocapture %k) #1 {
@@ -692,11 +713,21 @@ entry:
   store i8* %1, i8** %6, align 8
   %7 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 2
   store i32 %0, i32* %7, align 4
-  %8 = call i8* @deep(%struct.nish_result.str.i32* %3, %struct.Kept* %k, i32 1)
-  %9 = bitcast i8* %8 to i64*
-  %10 = load i64, i64* %9, align 8
-  %11 = trunc i64 %10 to i32
-  ret i32 %11
+  %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 0
+  %9 = load i1, i1* %8, align 1
+  %10 = insertvalue { i1, i8*, i64 } undef, i1 %9, 0
+  %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 2
+  %12 = load i32, i32* %11, align 4
+  %13 = zext i32 %12 to i64
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %3, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
+  %16 = insertvalue { i1, i8*, i64 } %10, i8* %15, 1
+  %17 = insertvalue { i1, i8*, i64 } %16, i64 %13, 2
+  %18 = call i8* @deep({ i1, i8*, i64 } %17, %struct.Kept* %k, i32 1)
+  %19 = bitcast i8* %18 to i64*
+  %20 = load i64, i64* %19, align 8
+  %21 = trunc i64 %20 to i32
+  ret i32 %21
 }
 
 define internal void @show(i8* noundef nonnull noalias readonly align 8 nocapture %label, i8* noundef nonnull noalias readonly align 8 nocapture %text) #1 {

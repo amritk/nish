@@ -2618,7 +2618,9 @@ const isPointerParam = (table: TypeTable, type: i32): boolean => {
   const inner = pointerTarget(table, table.stripNull(type))
   if (table.isResult(inner)) {
     // An all-scalar `Result` travels by value everywhere but a host boundary,
-    // so no pointer fact is claimed for it on either side.
+    // so no pointer fact is claimed for it on either side. One with a pointer
+    // arm keeps its facts: the escape proof reads them for that arm's pointer,
+    // and `paramAttributes` drops them where the `Result` is its arms.
     return !table.resultByValue(inner) && !table.resultAllScalar(inner)
   }
   // A `Dyn<I>` of several classes is `{ i32, I* }`: its facts are for the
@@ -7186,7 +7188,7 @@ const scopeParallelBodies = (units: AnalysisUnit[], facts: FactsTable): void => 
  * through `makeList` and keeps one `i32`, and every list lived until the
  * harness released its own mark. This adds a second way to earn the bracket:
  *
- *     contained && returnsScalar && some callee net-allocates
+ *     contained && returnsScalar && (it or some callee net-allocates)
  *
  * **Why it is sound.** The release rewinds the arena to where it stood on
  * entry, freeing exactly what was allocated while the function ran, by it or
@@ -7200,6 +7202,13 @@ const scopeParallelBodies = (units: AnalysisUnit[], facts: FactsTable): void => 
  * `Arena.used`) is allowed, exactly as the WP6 rule allows it: it answers a
  * smaller number after a scope reclaimed memory, which is the point, and
  * `readsArenaState` keeps a release from moving ahead of a tail call to one.
+ *
+ * A function's *own* allocation counts as well as a callee's. WP6 gives no
+ * scope to a function with any site it cannot follow (a string held in an
+ * array and read back into a local that changes, say), and `contained` still
+ * shows that the memory reaches nothing older than the call, so the function
+ * releases it. Without this a caller would lose its scope when a helper it
+ * calls stops allocating.
  *
  * **Why "net-allocates".** That clause is profit rather than proof. A callee
  * with a scope of its own gives its memory back before it returns, so a scope
@@ -7270,7 +7279,7 @@ const settleScope = (facts: FactsTable, i: i32, state: i32[], before: boolean[])
     }
     c = c + 1
   }
-  if (!f.arenaScope && calleeAllocates && f.contained && f.returnsScalar) {
+  if (!f.arenaScope && (calleeAllocates || f.allocatesItself) && f.contained && f.returnsScalar) {
     f.arenaScope = true
   }
   f.netAllocates = !f.arenaScope && (f.allocatesItself || calleeAllocates)
@@ -9953,8 +9962,8 @@ export const paramAttributes = (
     return attrs
   }
   if (kind === K_RESULT && table.passesResultByValue(type, abi)) {
-    // WP17: a small `Result` arrives packed in an `i64`, and an all-scalar one
-    // as its arms, so none of the pointer facts are about it; `noundef` alone,
+    // WP17: a small `Result` arrives packed in an `i64`, and one with at most
+    // one pointer arm as its arms, so none of the pointer facts are about it; `noundef` alone,
     // as for any scalar — or nothing at all for the arms, as above.
     return attrs
   }

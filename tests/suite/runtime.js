@@ -5502,25 +5502,21 @@ export const arrayChecksSections = async () => {
     // offsets are all in range, since an error builds a string, which is kept.
     if (!only || "result pointer arm".includes(only)) {
       if (process.platform !== "linux") {
-        skip("result pointer arm: the peak is read from /proc, which only Linux has")
+        skip("result pointer arm: bench/rss.c reads the peak in kB, as Linux counts it")
       } else {
         const dir = path.join(buildDir, "result-pointer-arm")
         fs.rmSync(dir, { recursive: true, force: true })
         fs.mkdirSync(dir, { recursive: true })
+        const rssExe = path.join(dir, "rss")
+        const rssBuilt = spawnSync("clang", ["-O2", path.join(root, "bench", "rss.c"), "-o", rssExe], {
+          encoding: "utf8",
+        })
         const peakOf = (name, read) => {
           const src = path.join(dir, `${name}.ts`)
           const exe = path.join(dir, name)
           fs.writeFileSync(
             src,
             `import { getU64LE, tryGetU64LE } from "nish/bytes"
-import { readFileSync } from "nish:fs"
-
-/** What /proc/self/status says from VmHWM on. */
-const peak = (): string => {
-  const status = readFileSync("/proc/self/status").unwrapOr("")
-  const at = status.indexOf("VmHWM:")
-  return at < 0 ? "none" : status.slice(at, at + 24)
-}
 
 export const main = (): i32 => {
   const b: u8[] = []
@@ -5533,7 +5529,6 @@ export const main = (): i32 => {
 ${read}
   }
   console.log(\`\${total} \${bad}\`)
-  console.log(peak())
   return 0
 }
 `
@@ -5541,14 +5536,14 @@ ${read}
           const built = spawnNish([src, "-o", dir + path.sep, "--link", exe, "--profile", "speed"], {
             cwd: root,
             encoding: "utf8",
-            env: env(),
           })
           const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120_000 }) : null
-          const out = /^(\d+ 0)\nVmHWM:\s+(\d+) kB/.exec(ran?.stdout ?? "")
+          const peak =
+            ran?.status === 0 ? spawnSync(rssExe, [exe], { encoding: "utf8", timeout: 120_000 }) : null
           return {
-            answer: out?.[1] ?? "",
-            kb: Number(out?.[2] ?? 0),
-            detail: `${built.stderr.slice(-2000)} ${ran ? `exit ${ran.status} ${ran.stdout} ${ran.stderr}` : ""}`,
+            answer: ran?.stdout ?? "",
+            kb: peak?.status === 0 ? Number(peak.stdout.trim()) : 0,
+            detail: `${rssBuilt.stderr} ${built.stderr.slice(-2000)} ${ran ? `exit ${ran.status} ${ran.stderr}` : ""}`,
           }
         }
         const plain = peakOf("plain", "    total = total + getU64LE(b, i & 7)")
@@ -5563,7 +5558,11 @@ ${read}
         )
         check(
           "result pointer arm: 10,000,000 tryGetU64LE calls in one frame peak within a megabyte of getU64LE",
-          plain.kb > 0 && tried.kb > 0 && plain.answer === tried.answer && tried.kb < plain.kb + 1024,
+          plain.kb > 0 &&
+            tried.kb > 0 &&
+            /^\d+ 0\n$/.test(plain.answer) &&
+            plain.answer === tried.answer &&
+            tried.kb < plain.kb + 1024,
           JSON.stringify({ plain, tried })
         )
       }

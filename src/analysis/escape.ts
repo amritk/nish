@@ -440,8 +440,8 @@ const outlivesCall = (g: FunctionFacts | null, index: i32): boolean => {
 
 /**
  * Whether a value of `type` is a pointer into the arena. For a `Result` it
- * answers by type alone, so it is true of an all-scalar one too wide for
- * the word: whether that one crosses a call by value depends on the
+ * answers by type alone, so it is true of one that crosses as its arms (all
+ * scalar but too wide for the word, or with one pointer arm): whether that one crosses a call by value depends on the
  * callee's ABI (`passesResultByValue`), which a caller asks first, as
  * `visitCall` does.
  */
@@ -2466,8 +2466,7 @@ class EscapeAnalysis {
       // A call that answers a by-value `Result` is two sites: the object this
       // function unpacks, which is stackable, and the callee's memory.
       const unpacked = site.stackable && this.unit.program.nodeCallees[site.node.id] !== null
-      this.carriesPayload =
-        !unpacked && isPayloadCall(this.unit.program, this.table, this.facts, site.node)
+      this.carriesPayload = !unpacked && isPayloadCall(this.unit.program, this.table, this.facts, site.node)
       if (site.stackable && !this.carriesPayload) {
         this.objectRoot = this.pointerArmRoot(this.unit.program.nodeTypes[site.node.id])
       }
@@ -3799,14 +3798,7 @@ export const decideLoopScopes = (
   // A function that allocates nothing, itself or through a callee, has no
   // pass to reclaim and no loop the arena-loop diagnostic could name.
   if (body !== null && f.allocates) {
-    collectLoopScopes(
-      unit,
-      table,
-      f,
-      facts,
-      returnsScalarArms(table, sig),
-      body
-    )
+    collectLoopScopes(unit, table, f, facts, returnsScalarArms(table, sig), body)
   }
 }
 
