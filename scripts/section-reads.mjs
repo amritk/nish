@@ -89,6 +89,7 @@ export const BY_HAND = {
       "bench/gfx-idle/**",
       "bench/gfx-raytrace/**",
       "bench/gfx-sprites/**",
+      "bench/realtime/big.ts",
       "bin/**",
       "docs/.npmignore",
       "docs/AI.md",
