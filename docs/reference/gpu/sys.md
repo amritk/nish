@@ -65,6 +65,10 @@ import {
   NISHGFX_STEP_INSTANCE,
   NISHGFX_STEP_VERTEX,
   NISHGFX_TEXTURE_MAX,
+  NISHGFX_UI_FRAME_MAX,
+  NISHGFX_UI_QUADS_MAX,
+  NISHGFX_UI_QUAD_BYTES,
+  NISHGFX_UI_TEXTURES,
   NishGfxAdapter,
   NishGfxBindGroup,
   NishGfxBindGroupDesc,
@@ -191,6 +195,10 @@ import {
   nishgfx_texture_release,
   nishgfx_texture_write,
   nishgfx_texture_write_part,
+  nishgfx_ui_begin,
+  nishgfx_ui_open,
+  nishgfx_ui_texture,
+  nishgfx_ui_texture_write,
   nishgfx_window_create,
   nishgfx_window_keep_awake,
   nishgfx_window_release,
@@ -837,6 +845,30 @@ Copy a texture's every pixel from data, top row first with no bytes between the 
 <scalar-card title="nishgfx_​texture_​write_​part" icon="phosphor/regular/function" href="#nishgfx_texture_write_part">
 
 Copy the width x height pixels of a texture whose top left is (x, y) from data[at] on, each row of them row bytes after the one above it.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​ui_​begin" icon="phosphor/regular/function" href="#nishgfx_ui_begin">
+
+Name the device, and the view, that the nishgfx_ui_* calls after this one are for, until the next call or until the device is released.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​ui_​open" icon="phosphor/regular/function" href="#nishgfx_ui_open">
+
+Make what nish/ui's GPU painter draws with: its pipeline, its two buffers and its first two textures.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​ui_​texture" icon="phosphor/regular/function" href="#nishgfx_ui_texture">
+
+Make a texture of the UI pass again at a size, empty.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​ui_​texture_​write" icon="phosphor/regular/function" href="#nishgfx_ui_texture_write">
+
+Write a rectangle of a UI texture from rows with no bytes between them: one byte a pixel for the glyph atlas and four for a picture.
 
 </scalar-card>
 
@@ -4912,6 +4944,210 @@ row shorter than width pixels, or rows that end past len (nothing is written)
 
 </scalar-field>
 
+<a id="nishgfx_ui_begin" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_ui_begin
+
+Name the device, and the view, that the nishgfx_ui_* calls after this one
+are for, until the next call or until the device is released.
+
+```ts
+const nishgfx_ui_begin: (
+  device: NishGfxDevice,
+  view: NishGfxView | null,
+) => void
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device drawn with
+
+</scalar-field>
+
+<scalar-field name="view" type="NishGfxView | null" required>
+
+what the next nishgfx_ui_draw() draws into, which then forgets
+it; null for a call that draws nothing
+
+</scalar-field>
+
+<a id="nishgfx_ui_open" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_ui_open
+
+Make what nish/ui's GPU painter draws with: its pipeline, its two buffers
+and its first two textures. The device keeps them and frees them with
+itself; a second call while it has them answers 0 and makes nothing.
+
+```ts
+const nishgfx_ui_open: (
+  wgsl: readonly u8[],
+  len: u64,
+  used: u64,
+  format: u32,
+  quads: u32,
+  frame_bytes: u32,
+) => i32
+```
+
+<scalar-field name="wgsl" type="readonly u8[]" required>
+
+the shader's text, whose entry points are vs and fs
+
+</scalar-field>
+
+<scalar-field name="len" type="u64" required>
+
+the bytes wgsl holds
+
+</scalar-field>
+
+<scalar-field name="used" type="u64" required>
+
+the bytes of it that are the shader, 1 to len
+
+</scalar-field>
+
+<scalar-field name="format" type="u32" required>
+
+the target's color format
+
+</scalar-field>
+
+<scalar-field name="quads" type="u32" required>
+
+the quads the instance buffer holds, 1 to NISHGFX_UI_QUADS_MAX
+
+</scalar-field>
+
+<scalar-field name="frame_bytes" type="u32" required>
+
+the uniform buffer's bytes, 1 to NISHGFX_UI_FRAME_MAX
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a null argument, a size outside those ranges, or when
+the device makes none of them
+
+</scalar-field>
+
+<a id="nishgfx_ui_texture" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_ui_texture
+
+Make a texture of the UI pass again at a size, empty. One that cannot be
+made leaves the slot as it was.
+
+```ts
+const nishgfx_ui_texture: (
+  slot: u32,
+  width: u32,
+  height: u32,
+) => i32
+```
+
+<scalar-field name="slot" type="u32" required>
+
+0 for the glyph atlas, or 1 to NISHGFX_UI_TEXTURES - 1
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a slot or a side outside those, a device
+nishgfx_ui_open() has not made ready, or when the device makes none
+
+</scalar-field>
+
+<a id="nishgfx_ui_texture_write" style="scroll-margin-top: 65px"></a>
+
+### nishgfx_ui_texture_write
+
+Write a rectangle of a UI texture from rows with no bytes between them:
+one byte a pixel for the glyph atlas and four for a picture.
+
+```ts
+const nishgfx_ui_texture_write: (
+  slot: u32,
+  x: u32,
+  y: u32,
+  width: u32,
+  height: u32,
+  data: readonly u8[],
+  len: u64,
+  at: u64,
+) => i32
+```
+
+<scalar-field name="slot" type="u32" required>
+
+the texture, as nishgfx_ui_texture() takes it
+
+</scalar-field>
+
+<scalar-field name="x" type="u32" required>
+
+the rectangle's left, in pixels
+
+</scalar-field>
+
+<scalar-field name="y" type="u32" required>
+
+the rectangle's top, in pixels
+
+</scalar-field>
+
+<scalar-field name="width" type="u32" required>
+
+the rectangle's width, 1 or more, ending inside the texture
+
+</scalar-field>
+
+<scalar-field name="height" type="u32" required>
+
+the rectangle's height, 1 or more, ending inside the texture
+
+</scalar-field>
+
+<scalar-field name="data" type="readonly u8[]" required>
+
+the pixels
+
+</scalar-field>
+
+<scalar-field name="len" type="u64" required>
+
+the bytes data holds
+
+</scalar-field>
+
+<scalar-field name="at" type="u64" required>
+
+the byte of data the rectangle's first pixel starts at
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+0, or -1 for a slot with no texture, a rectangle outside it or rows
+that end past len (nothing is written)
+
+</scalar-field>
+
 <a id="nishgfx_window_create" style="scroll-margin-top: 65px"></a>
 
 ### nishgfx_window_create
@@ -5486,6 +5722,22 @@ How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx sh
 
 </scalar-card>
 
+<scalar-card title="65,536" icon="phosphor/regular/hash">
+
+`NISHGFX_UI_FRAME_MAX: i32`
+
+The most bytes of uniforms nishgfx_ui_open() makes room for: the binding WebGPU promises.
+
+</scalar-card>
+
+<scalar-card title="65,536" icon="phosphor/regular/hash">
+
+`NISHGFX_UI_QUADS_MAX: i32`
+
+The most quads nishgfx_ui_open() makes room for.
+
+</scalar-card>
+
 </scalar-grid>
 
 ## Constants
@@ -5932,6 +6184,22 @@ The vertex buffer advances once a vertex.
 `NISHGFX_TEXTURE_MAX: i32`
 
 The widest or tallest texture, offscreen target or sampled, in pixels.
+
+</scalar-card>
+
+<scalar-card title="128" icon="phosphor/regular/hash">
+
+`NISHGFX_UI_QUAD_BYTES: i32`
+
+The bytes one quad of nishgfx_ui_quads() takes: eight attributes of four floats.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`NISHGFX_UI_TEXTURES: i32`
+
+The textures nishgfx_ui_open() keeps: 0 is the glyph atlas, the rest are pictures.
 
 </scalar-card>
 

@@ -63,6 +63,7 @@
   ],
   "ignoreDependencies": [
     "cookbook-pkg",
+    "ui-shots",
     "elysia",
     "hono",
     "playwright",

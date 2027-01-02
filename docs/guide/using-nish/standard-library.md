@@ -3940,11 +3940,13 @@ a `TextLines` breaks a text into lines, with kerning, and measures it. A
 `GlyphAtlas` keeps the bitmaps of the glyphs that are drawn. See
 [Text in your own font](ui-text.md).
 
-## `nish/ui/paint`, `nish/ui/paint-cpu` and `nish/ui/display-list`
+## `nish/ui/paint`, `nish/ui/paint-cpu`, `nish/ui/paint-gpu` and `nish/ui/display-list`
 
 The picture of that tree, which is what a `UiApp` with no `painter` shows. A
 `Paint` makes a `DisplayList` of what the nodes draw and works out which parts
-changed, and a `CpuPainter` draws the list into memory, with no window. A list
+changed, and a `CpuPainter` draws the list into memory, with no window. In a
+window a `GpuPainter` is asked first: see
+[which renderer draws it](ui.md#which-renderer-draws-it). A list
 can also hold round corners, gradients, shadows, arcs, images and clips of your
 own. See [Drawing a tree](ui.md#drawing-a-tree).
 

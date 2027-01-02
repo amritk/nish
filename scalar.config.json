@@ -2946,6 +2946,21 @@
                               ]
                             }
                           },
+                          "/ui-pass": {
+                            "type": "page",
+                            "title": "ui-pass",
+                            "filepath": "docs/reference/gpu/ui-pass.md",
+                            "head": {
+                              "title": "ui-pass · Nish",
+                              "meta": [{ "property": "og:title", "content": "ui-pass" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gpu/ui-pass"
+                                }
+                              ]
+                            }
+                          },
                           "/web": {
                             "type": "page",
                             "title": "web",
@@ -3465,6 +3480,21 @@
                               ]
                             }
                           },
+                          "/paint-gpu": {
+                            "type": "page",
+                            "title": "paint-gpu",
+                            "filepath": "docs/reference/ui/paint-gpu.md",
+                            "head": {
+                              "title": "paint-gpu · Nish",
+                              "meta": [{ "property": "og:title", "content": "paint-gpu" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/paint-gpu"
+                                }
+                              ]
+                            }
+                          },
                           "/scroll": {
                             "type": "page",
                             "title": "scroll",
@@ -3536,6 +3566,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/tokens"
+                                }
+                              ]
+                            }
+                          },
+                          "/ui-shader": {
+                            "type": "page",
+                            "title": "ui-shader",
+                            "filepath": "docs/reference/ui/ui-shader.md",
+                            "head": {
+                              "title": "ui-shader · Nish",
+                              "meta": [{ "property": "og:title", "content": "ui-shader" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/ui-shader"
                                 }
                               ]
                             }

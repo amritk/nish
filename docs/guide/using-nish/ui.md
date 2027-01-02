@@ -9,7 +9,8 @@ frame redoes only that.
 
 Those three modules have no window of their own and draw nothing, which is also
 what a test of a screen needs. `nish/ui/app` gives the tree
-[a window](#a-tree-in-a-window) and draws it there, and
+[a window](#a-tree-in-a-window) and draws it there, with the GPU
+[where it can](#which-renderer-draws-it), and
 [`nish/ui/paint` and `nish/ui/paint-cpu`](#drawing-a-tree) draw it into memory.
 
 | You need | Reach for |
@@ -34,6 +35,7 @@ what a test of a screen needs. `nish/ui/app` gives the tree
 | a window that sleeps until something changes | [`UiApp`](#a-tree-in-a-window) from `nish/ui/app` |
 | a tree's pixels, with no window | [`Paint` and `CpuPainter`](#drawing-a-tree) |
 | a shape, a shadow or a gradient of your own | [a `DisplayList`](#a-list-of-your-own) |
+| to know what draws the tree, and how often | [which renderer draws it](#which-renderer-draws-it) |
 
 Every declaration is in the library reference, under
 [`nish/ui/node`](../../reference/ui/node.md),
@@ -48,7 +50,8 @@ Every declaration is in the library reference, under
 [`nish/ui/dirty`](../../reference/ui/dirty.md),
 [`nish/ui/layout`](../../reference/ui/layout.md),
 [`nish/ui/paint`](../../reference/ui/paint.md),
-[`nish/ui/paint-cpu`](../../reference/ui/paint-cpu.md) and
+[`nish/ui/paint-cpu`](../../reference/ui/paint-cpu.md),
+[`nish/ui/paint-gpu`](../../reference/ui/paint-gpu.md) and
 [`nish/ui/display-list`](../../reference/ui/display-list.md). The state comes from
 [`nish/signals`](signals.md), so read that page first.
 
@@ -989,7 +992,8 @@ run a program in a web page, where the page calls the exported `start` and `draw
   `background` and this program needs no `paint` of its own.
   `app.paint.backdrop` is the colour behind the tree. A viewport with no
   area draws nothing: that frame is left empty.
-- **A very large window is drawn smaller and stretched to fit.** This
+- **A very large window is drawn smaller and stretched to fit when the
+  [CPU draws it](#which-renderer-draws-it).** This
   starts above 7,864,320 pixels: a window of 3840 x 2160 is drawn at 3739 x 2103.
   The layout, and the numbers in `event.x` and `event.y`, stay those of the
   window. A window with a side of more than 16,384 pixels that is within that
@@ -1016,6 +1020,35 @@ The repository has both kinds, for a window and for a page:
 of every control and
 [a todo list](https://github.com/amritk/nish/blob/main/examples/ui/todos.ts) that
 sleep, and [a health bar over a game](https://github.com/amritk/nish/blob/main/examples/ui/hud.ts).
+
+### Which renderer draws it
+
+With `painter` unset, a `UiApp` has two renderers and picks one for each frame. You
+set nothing.
+
+[`nish/ui/paint-gpu`](../../reference/ui/paint-gpu.md) makes one list of quads, and
+the GPU draws it in the window. It is asked first.
+[`nish/ui/paint-cpu`](../../reference/ui/paint-cpu.md) draws into memory, and the
+window shows that picture. It draws the frames the other cannot. The usual reasons:
+
+- when no `App` runs the tree, as in a test or a terminal;
+- while the `App` has a `scene` or a `post` hook, `dynamicResolution` or a
+  render divisor over 1;
+- in a native window with `windowSamples` over 1 or with `windowDepth`;
+- when `app.ui.viewport` is not the size of the window;
+- when a frame has more than 16,384 quads, 1,023 clips or 256 draw calls. A rounded
+  clip counts, and so does one between two pixels;
+- while a large picture is still on its way to the GPU, a megabyte a frame.
+
+Both use the same formulas. A test holds their pictures to 2 levels of 255 apart in
+each colour, in all but one pixel in 200.
+
+**How often it draws** is for the `App`, whichever renderer it is. Each frame waits for
+the display, so 240 Hz is 240 frames a second at most. Set `run.vsync = false`, before
+`runApp`, to draw without waiting. A native window then uses Mailbox where the display
+offers it, which shows the newest whole frame.
+[Frame rate and resolution](gfx-games.md#frame-rate-and-resolution) has the other modes,
+and how to read the one it got. A page keeps the browser's rate.
 
 ### Without a window
 

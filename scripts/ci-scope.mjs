@@ -175,6 +175,7 @@ const GFX_PATHS = [
   "runtime/page-gfx-sprite.mjs",
   "runtime/page-gfx-stream.mjs",
   "runtime/page-gfx-text.mjs",
+  "runtime/page-gfx-ui.mjs",
   "runtime/page-game.mjs",
   "runtime/page-frame.mjs",
   "runtime/page-parts.mjs",

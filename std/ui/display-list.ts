@@ -132,9 +132,16 @@ export class Picture {
   readonly width: i32
   /** The pixels down. */
   readonly height: i32
+  /**
+   * Where the painter of `nish/ui/paint-gpu` last had it, which spares it a search.
+   *
+   * @internal
+   */
+  slot: i32 = -1
 
   /**
-   * Holds the pixels it is given, without a copy.
+   * Holds the pixels it is given, without a copy. Make another picture to show other
+   * pixels: a painter may keep those it has drawn.
    *
    * @param pixels - `width * height` colours. A painter draws nothing for one that is missing.
    * @param width - the pixels across.

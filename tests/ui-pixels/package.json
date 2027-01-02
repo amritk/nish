@@ -1,0 +1,6 @@
+{
+  "name": "ui-pixels",
+  "private": true,
+  "type": "module",
+  "nish": { "capabilities": { "dependencies": { "ui-shots": ["unsafe"] } } }
+}

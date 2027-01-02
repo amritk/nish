@@ -416,7 +416,11 @@ export class Paint {
     this.spanCount = at + 1
   }
 
-  private whole(): void {
+  /**
+   * Makes the whole window the only damage, for a painter that has no picture of the
+   * last frame to add to. Call it after `update`.
+   */
+  whole(): void {
     this.damageCount = 0
     this.hurt(NOTHING, NOTHING, toF64(this.width), toF64(this.height))
   }

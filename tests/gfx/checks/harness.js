@@ -76,7 +76,7 @@ const ADAPTER_LINES = [
 
 // What a link of the shim needs beside the two archives: tests/gfx.js's
 // systemLibs, which is scripts/build.sh's `gfx_objects` list.
-const systemLibs = () =>
+export const systemLibs = () =>
   os.platform() === "darwin"
     ? [
         ...[

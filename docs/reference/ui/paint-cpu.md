@@ -2,7 +2,7 @@
 
 # nish/ui/paint-cpu
 
-Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. `UiApp` draws with it, and it is the reference that a GPU painter is compared with.
+Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. `UiApp` draws with it where `nish/ui/paint-gpu` cannot take the frame, and it is the reference that painter is compared with.
 
 ```ts
 import {

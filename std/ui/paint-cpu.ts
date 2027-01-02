@@ -1,7 +1,7 @@
 /**
  * `nish/ui/paint-cpu` — draws a `nish/ui/display-list` into a `nish/term-pixels`
- * `Framebuffer`, with no GPU. `UiApp` draws with it, and it is the reference that
- * a GPU painter is compared with.
+ * `Framebuffer`, with no GPU. `UiApp` draws with it where `nish/ui/paint-gpu` cannot
+ * take the frame, and it is the reference that painter is compared with.
  *
  *     import { DisplayList, opaque, Shape } from "nish/ui/display-list"
  *     import { CpuPainter } from "nish/ui/paint-cpu"

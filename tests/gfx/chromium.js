@@ -237,6 +237,74 @@ window.__done = (async () => {
 </script>
 `
 
+// The page of tests/ui-pixels/page.ts: gives the program its font, then asks for each
+// picture in turn and reads it from both painters, as the `picture` and `gpu` lines
+// that tests/ui-pixels/gpu.ts prints. A picture that the GPU painter has not drawn
+// after 8 frames was handed back, and has -1 draw calls.
+const uiPageOf = (font) => `<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+import { startGfx } from "/runtime/page-gfx.mjs";
+import * as loader from "/app/main.mjs";
+${standInSource}
+${readFrameSource}
+globalThis.ResizeObserver = undefined;
+const hex = (value, digits) => value.toString(16).padStart(digits, "0");
+window.__done = (async () => {
+  const { canvas, frame } = standIn(1);
+  canvas.style = { width: "", height: "" };
+  canvas.getBoundingClientRect = () => ({ width: 320, height: 320 });
+  const failures = [];
+  let game;
+  try {
+    game = await startGfx(canvas, "/app/main.wasm", { loader, onError: (e) => failures.push(String(e)) });
+  } catch (e) {
+    if (e && e.code === "no-adapter") return { adapter: false };
+    throw e;
+  }
+  const errors = [];
+  game.device.addEventListener("uncapturederror", (e) => errors.push(String(e.error.message)));
+  const storage = () => game.module.views().storage;
+  const until = async (done) => {
+    const deadline = performance.now() + 20000;
+    while (!done() && game.running && performance.now() < deadline) await new Promise((next) => setTimeout(next, 0));
+    return done();
+  };
+  const bytes = Uint8Array.from(${JSON.stringify([...font])});
+  storage().FONT.set(bytes);
+  storage().TOLD[0] = bytes.length;
+  const lines = [];
+  const count = (await until(() => storage().TOLD[6] > 0)) ? storage().TOLD[6] : 0;
+  for (let at = 1; at <= count; at++) {
+    const told = storage().TOLD;
+    told[5] = 0;
+    told[1] = at;
+    if (!(await until(() => storage().TOLD[2] === at || storage().TOLD[5] >= 8))) break;
+    const [, , drawn, wide, high] = storage().TOLD;
+    const name = game.module.nameOf(at);
+    if (wide * high > storage().PIXELS.length) continue;
+    const kept = storage().PIXELS.slice(0, wide * high);
+    lines.push("picture " + name + " " + wide + " " + high);
+    for (let y = 0; y < high; y++) lines.push(Array.from(kept.subarray(y * wide, (y + 1) * wide), (p) => hex(p & 0xffffff, 6)).join(""));
+    if (drawn !== at) {
+      lines.push("gpu " + name + " " + wide + " " + high + " -1");
+      continue;
+    }
+    const calls = storage().UI_GPU[7];
+    const { width, pixels } = await readFrame(frame);
+    lines.push("gpu " + name + " " + wide + " " + high + " " + calls);
+    for (let y = 0; y < high; y++) {
+      const row = pixels.slice(y * width * 4, (y * width + wide) * 4);
+      lines.push(row.map((v, i) => (i % 4 === 3 ? "" : hex(v, 2))).join(""));
+    }
+  }
+  const { running } = game;
+  game.stop();
+  return { adapter: true, running, count, format: frame.format, errors, failures, text: lines.join("\\n") };
+})().catch((error) => ({ error: String((error && error.stack) || error) }));
+</script>
+`
+
 /**
  * Serves `route` on 127.0.0.1: `route(pathname)` answers `{ html }`, `{ file }`
  * or null (a 404), either with `headers` to send with it. Answers the server,
@@ -288,8 +356,9 @@ const appRoute =
     }
     const name = path.basename(pathname)
     if (pathname === `/runtime/${name}`) {
+      const beside = pageFile === null ? null : path.join(path.dirname(pageFile), name)
       return {
-        file: pageFile !== null && name === "page-gfx.mjs" ? pageFile : path.join(ROOT, "runtime", name),
+        file: beside !== null && fs.existsSync(beside) ? beside : path.join(ROOT, "runtime", name),
       }
     }
     if (pathname === `/app/${name}`) {
@@ -515,7 +584,8 @@ export const inChromium = async ({
  * stack would leave it. `scale` shows the page at that deviceScaleFactor and
  * `box` lays the gfx page's canvas out at `[width, height]` CSS pixels;
  * the gfx answer's `ratio` is the page's devicePixelRatio. `pageFile`
- * names a file to serve in place of runtime/page-gfx.mjs.
+ * names a file to serve in place of runtime/page-gfx.mjs, and the files beside it
+ * are served in place of theirs.
  */
 export const readCanvas = async ({
   dir,
@@ -547,6 +617,21 @@ export const readCanvas = async ({
   return "value" in answer ? (answer.value ?? { error: "the page set no answer" }) : answer
 }
 
+/**
+ * tests/ui-pixels/page.ts, built into `dir`, drawn in headless Chromium: `{ adapter,
+ * running, count, format, errors, failures, text }`, with every picture as its CPU
+ * painter and its GPU painter draw it in `text`, or what `readCanvas` answers where
+ * nothing is drawn. `font` is the bytes of its font.
+ */
+const readUi = async ({ dir, font, pageFile }) => {
+  const answer = await inChromium({
+    route: appRoute(dir, uiPageOf(font), pageFile),
+    expression: "window.__done",
+    timeoutMs: 120000,
+  })
+  return "value" in answer ? (answer.value ?? { error: "the page set no answer" }) : answer
+}
+
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [dir, entry = "run", ...rest] = process.argv.slice(2)
   const option = (name) => {
@@ -557,22 +642,26 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   // `<dir> --gfx [--frames N] [--after name] [--scale R --box WxH]` starts
   // the module as a nish/gfx game through runtime/page-gfx.mjs, with --scale
   // at that devicePixelRatio and --box on a canvas laid out W by H CSS pixels;
-  // --page serves that file in place of runtime/page-gfx.mjs.
+  // --page serves that file, and its siblings, in place of runtime/page-gfx.mjs.
+  // `<dir> --ui <font>` reads the pictures of tests/ui-pixels/page.ts.
   const scale = option("--scale")
   const box = option("--box")
   const pageFile = option("--page")
-  const answer =
-    entry === "--gfx"
-      ? await readCanvas({
-          dir: path.resolve(dir),
-          page: "gfx",
-          after,
-          frames: Number(option("--frames") ?? 3),
-          scale: scale === null ? null : Number(scale),
-          box: box === null ? null : box.split("x").map(Number),
-          pageFile: pageFile === null ? null : path.resolve(pageFile),
-        })
-      : await readCanvas({ dir: path.resolve(dir), entry, after })
+  const page = pageFile === null ? null : path.resolve(pageFile)
+  const read = {
+    "--ui": () => readUi({ dir: path.resolve(dir), font: fs.readFileSync(rest[0]), pageFile: page }),
+    "--gfx": () =>
+      readCanvas({
+        dir: path.resolve(dir),
+        page: "gfx",
+        after,
+        frames: Number(option("--frames") ?? 3),
+        scale: scale === null ? null : Number(scale),
+        box: box === null ? null : box.split("x").map(Number),
+        pageFile: page,
+      }),
+  }[entry]
+  const answer = await (read?.() ?? readCanvas({ dir: path.resolve(dir), entry, after }))
   // Exit once the answer is flushed: a piped stdout is written asynchronously,
   // and a frame's pixels are megabytes of it.
   process.stdout.write(`${JSON.stringify(answer)}\n`, () => process.exit(0))

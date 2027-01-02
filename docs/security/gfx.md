@@ -31,6 +31,7 @@ open ([Findings](#findings)).
 | `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/controls.ts` | `nish/ui/events`, `nish/ui/focus` and `nish/ui/controls` (WP92 S9): which node of the tree an event of that ring is for, which node has the keyboard, and the controls that answer them |
 | `std/ui/scroll.ts`, `std/ui/virtual-list.ts` | `nish/ui/scroll` and `nish/ui/virtual-list` (WP92 S12): how far a view is scrolled by the wheel, a finger or a key of that ring, and which items of a list have a row |
 | `std/ui/text-input.ts` | `nish/ui/text-input` (WP92 S13): the field that edits a text in place, with what is typed, composed by an input method and pasted |
+| `std/ui/paint-gpu.ts`, `std/ui/ui-shader.ts`, `std/gpu/ui-pass.ts` | `nish/ui/paint-gpu`, `nish/ui/ui-shader` and `nish/gpu/ui-pass` (WP92 S14): turns a display list into quads, clips, batches and texture writes in fixed module arrays, and hands those to the native runner |
 | `std/ui/tokens.ts`, `std/ui/import-tokens.ts`, `std/ui/theme.ts` | `nish/ui/tokens`, `nish/ui/import-tokens` and `nish/ui/theme` (WP92 S11): reads a design token file into the theme of a tree while a program runs, or into the source of a module that makes it |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
@@ -42,6 +43,7 @@ open ([Findings](#findings)).
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
 | `runtime/page-gfx-stream.mjs` | The page's half of the live stream (WP112 S2), imported for a module that links `nish/gfx/stream`: the blocks it queues, scheduled with WebAudio |
 | `runtime/page-gfx-text.mjs` | The page's text half (WP92 S13), imported for a module that links `nish/gfx/text`: a hidden text box over the focused field, whose edits, composition and clipboard events it writes into the module's memory |
+| `runtime/page-gfx-ui.mjs` | The page's half of the GPU painter (WP92 S14), imported for a module that links `nish/ui/paint-gpu`: its pipeline and textures, and the draws of the quads the module left in its memory |
 | `runtime/page-gfx-advice.mjs` | The sentence a viewer whose browser cannot run the game reads (WP111 S15), imported once WebGPU has answered nothing |
 | `runtime/page-gfx-help.mjs` | The screen the same viewer sees, over `nish/gfx` or `nish/page/game`: how to turn WebGPU on in their browser, or which browsers run it. A page imports it after a refusal; every word is set as text, and the user agent picks among fixed words and is never shown |
 | `examples/gfx/demos/web/coi-sw.js` | The gallery's service worker (WP89 S19b), which adds the cross-origin isolation headers to the page's same-origin responses so a static host can run the threaded demos |
@@ -1479,6 +1481,37 @@ What this does not promise:
   others, are text like any other. A program that shows a name or an address
   that someone pasted decides about them itself.
 
+## The GPU painter (WP92 S14)
+
+`std/ui/paint-gpu.ts` writes each frame into the module arrays of
+`std/ui/ui-shader.ts`: quads, clips, batches, the sizes of its textures, and
+the parts of them to write. Natively `std/gpu/ui-pass.ts` lends those arrays
+to `runtime/gfx/nish-gfx.c`, and in a page `runtime/page-gfx-ui.mjs` reads
+them. Both readers check each number again, because any code of the program
+can write module memory through `nish:unsafe`. Nothing here reads the
+network, the terminal or another process. The text and the pictures that it
+draws are ones the program put in its tree.
+
+The names in the last column are of checks in `tests/gfx/checks/ui-shim.js`
+("the shim's UI pass"), `ui-page.js` and `ui-gpu.js`. A name in quotes alone,
+such as "quads-short", is that line of `tests/gfx/ui-pass.c`, whose check is
+"gfx: the shim's UI pass: quads-short". Each guard of the C file named here
+has a mutant that removes it under AddressSanitizer, "gfx: the shim's UI pass
+without … fails …", and each guard of the page has one named "ui-page: mutant:
+without …".
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| The shader's text is not read past what the program lent, and the buffers made for it have between 1 and 65,536 quads and between 1 and 65,536 bytes of clips | `nishgfx_ui_open` (`runtime/gfx/nish-gfx.c`), `createGfxUi` (`runtime/page-gfx-ui.mjs`), whose buffer sizes are constants | "no-text", "text-empty", "text-long", "quads-none", "quads-most", "frame-none" and "frame-most"; "ui-page: storage out of range: shader" |
+| No more quads or clips are read than the program lent, or written than the buffer holds. The count is compared with the buffer's before it is multiplied | `nishgfx_ui_quads` and `nishgfx_ui_frame`; `draw` in `createGfxUi` | "quads-null", "quads-room", "quads-short", "uniforms-null", "uniforms-room" and "uniforms-short"; "ui-page: storage out of range: quads" and "… clips" |
+| A texture is one of 16, and its sides are at least 1 and at most what the device takes; a size that is refused leaves the texture that was there | `nishgfx_ui_texture`; `write` in `createGfxUi` | "slot" and "side"; "ui-page: storage out of range: slot" and "… sizes" |
+| A part written to a texture is inside it, and its bytes are inside what was lent | `nishgfx_ui_texture_write`, over `nishgfx_texture_write_part`; `writePart` in `createGfxUi` | "slot-write", "slot-empty" and "part"; "ui-page: storage out of range: negative", "… wide", "… high", "… bytes" and "… uploads" |
+| A batch draws only quads that are in the buffer, with a picture texture that exists. The first quad is compared with what is left after the count, so a sum cannot wrap | `nishgfx_ui_draw`; `draw` in `createGfxUi` | "batches-null", "batches-short", "batch-empty", "batch-many", "batch-past", "batch-wraps", "batch-no-picture", "batch-slot" and "batch-unmade"; "ui-page: storage out of range: batch" and "… batches" |
+| The view of a frame is used once, and not after the frame is presented | `ui_view` in `nishgfx_ui_draw` | "no-view" and "view-once" |
+| A device's pipeline, buffers and textures are released with it, and a later device does not use them | `ui_release`; `destroy` in `createGfxUi` | "released"; "ui-page: storage out of range: destroyed" |
+| A list with more quads, clips, pictures or changed pixels than the arrays hold is handed back to the CPU painter, and not cut short | `GpuPainter` (`std/ui/paint-gpu.ts`), which tests each count before it writes an element | "ui-gpu: a list at each limit is drawn, and one past it is handed back", in a page "ui-page: a list at each limit is drawn, and one past it is handed back", against "ui-gpu: a mutant where a clip past the last is left out fails" |
+| A frame that the GPU painter cannot draw as the CPU painter does is the CPU painter's: one on a target that mixes light and not numbers, one with `scene` or `post`, one that is scaled, and natively one with samples or depth | `UiPass.open` (`std/gpu/ui-pass.ts`) and `isForGpu` (`std/ui/app.ts`) | "ui-gpu: only a plain frame of the first device that is not sRGB is the GPU painter's" and "ui-gpu: on the frame loop each frame has the painter it should, and the last is the CPU painter's picture" |
+
 ## nish/ui/tokens and nish/ui/import-tokens (WP92 S11)
 
 These two read a W3C design token file, which is JSON a design tool wrote and a
@@ -2147,6 +2180,13 @@ Chromium.
 section names: the edit between two texts, twelve cases of a page's field in
 Chromium with thirteen mutants of the page's text file, and a field in a window
 under Xvfb that takes what is typed, composed and pasted.
+
+`tests/gfx/checks/ui-shim.js`, `tests/gfx/checks/ui-gpu.js` and
+`tests/gfx/checks/ui-page.js` add the checks the
+[GPU painter](#the-gpu-painter-wp92-s14) section names: the calls of
+`tests/gfx/ui-pass.c` on the shim under AddressSanitizer, both painters'
+pictures natively and in Chromium, and module storage that is out of range
+handed to the page's half, each with its mutants.
 
 In section `security-scope`, "security-scope: refuses a file in no record's
 scope (std/net, runtime/gfx) and a listed file a record now covers" checks

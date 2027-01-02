@@ -201,6 +201,15 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 /** How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx shader. */
 #define NISHGFX_SHARED_SHADERS 32
 
+/** The textures nishgfx_ui_open() keeps: 0 is the glyph atlas, the rest are pictures. */
+#define NISHGFX_UI_TEXTURES 16
+/** The bytes one quad of nishgfx_ui_quads() takes: eight attributes of four floats. */
+#define NISHGFX_UI_QUAD_BYTES 128
+/** The most quads nishgfx_ui_open() makes room for. */
+#define NISHGFX_UI_QUADS_MAX 65536
+/** The most bytes of uniforms nishgfx_ui_open() makes room for: the binding WebGPU promises. */
+#define NISHGFX_UI_FRAME_MAX 65536
+
 /** nishgfx_device_created()'s kind for the buffers a device made. */
 #define NISHGFX_CREATED_BUFFERS 0
 /** nishgfx_device_created()'s kind for the textures a device made. */
@@ -1190,6 +1199,62 @@ void nishgfx_pass_draw_indexed(NishGfxPass *pass, uint32_t indices, uint32_t ins
  * @param pass the pass, freed by this call
  */
 void nishgfx_pass_end(NishGfxPass *pass);
+
+/* ---- the UI pass -------------------------------------------------------- */
+
+/**
+ * Name the device, and the view, that the nishgfx_ui_* calls after this one
+ * are for, until the next call or until the device is released.
+ *
+ * @param device the device drawn with
+ * @param view what the next nishgfx_ui_draw() draws into, which then forgets
+ *   it; null for a call that draws nothing
+ */
+void nishgfx_ui_begin(NishGfxDevice *device, NishGfxView *view);
+/**
+ * Make what nish/ui's GPU painter draws with: its pipeline, its two buffers
+ * and its first two textures. The device keeps them and frees them with
+ * itself; a second call while it has them answers 0 and makes nothing.
+ *
+ * @param wgsl the shader's text, whose entry points are vs and fs
+ * @param len the bytes wgsl holds
+ * @param used the bytes of it that are the shader, 1 to len
+ * @param format the target's color format
+ * @param quads the quads the instance buffer holds, 1 to NISHGFX_UI_QUADS_MAX
+ * @param frame_bytes the uniform buffer's bytes, 1 to NISHGFX_UI_FRAME_MAX
+ * @returns 0, or -1 for a null argument, a size outside those ranges, or when
+ *   the device makes none of them
+ */
+int32_t nishgfx_ui_open(const void *wgsl, size_t len, size_t used, uint32_t format, uint32_t quads,
+                        uint32_t frame_bytes);
+/**
+ * Make a texture of the UI pass again at a size, empty. One that cannot be
+ * made leaves the slot as it was.
+ *
+ * @param slot 0 for the glyph atlas, or 1 to NISHGFX_UI_TEXTURES - 1
+ * @param width the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param height the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @returns 0, or -1 for a slot or a side outside those, a device
+ *   nishgfx_ui_open() has not made ready, or when the device makes none
+ */
+int32_t nishgfx_ui_texture(uint32_t slot, uint32_t width, uint32_t height);
+/**
+ * Write a rectangle of a UI texture from rows with no bytes between them:
+ * one byte a pixel for the glyph atlas and four for a picture.
+ *
+ * @param slot the texture, as nishgfx_ui_texture() takes it
+ * @param x the rectangle's left, in pixels
+ * @param y the rectangle's top, in pixels
+ * @param width the rectangle's width, 1 or more, ending inside the texture
+ * @param height the rectangle's height, 1 or more, ending inside the texture
+ * @param data the pixels
+ * @param len the bytes data holds
+ * @param at the byte of data the rectangle's first pixel starts at
+ * @returns 0, or -1 for a slot with no texture, a rectangle outside it or rows
+ *   that end past len (nothing is written)
+ */
+int32_t nishgfx_ui_texture_write(uint32_t slot, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                                 const void *data, size_t len, size_t at);
 
 /* ---- offscreen --------------------------------------------------------- */
 

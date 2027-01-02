@@ -168,7 +168,7 @@ class Picture
 
 | Member | |
 | --- | --- |
-| `new Picture(pixels: u32[], width: i32, height: i32)` | Holds the pixels it is given, without a copy. |
+| `new Picture(pixels: u32[], width: i32, height: i32)` | Holds the pixels it is given, without a copy. Make another picture to show other pixels: a painter may keep those it has drawn. |
 | `readonly height: i32` | The pixels down. |
 | `readonly pixels: u32[]` | The colours, `0xAARRGGBB`, row by row from the top. |
 | `readonly width: i32` | The pixels across. |
