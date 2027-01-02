@@ -125,7 +125,7 @@ class MlkemTables {
 /** `r - q` when `r >= q`, else `r`, for `r` in [0, 2q), by a mask and not a branch. */
 const mlkemCsub = (r: u32): u32 => {
   const s: u32 = r - 3329
-  return s + ((toU32(0) - (s >> 31)) & 3329)
+  return s + ctSelect(toU32(0) - (s >> 31), 3329, 0)
 }
 
 /**
@@ -315,7 +315,8 @@ const mlkemCompress = (x: u32, d: u32): u32 => {
   const v: u32 = (x << d) + 1664
   const t: u32 = toU32((toU64(v) * toU64(5039)) >> toU64(24))
   const r: u32 = v - t * 3329
-  return (t + 1 - ((r - 3329) >> 31)) & ((toU32(1) << d) - 1)
+  const below: u32 = toU32(0) - ((r - 3329) >> 31)
+  return ctSelect(below, t, t + 1) & ((toU32(1) << d) - 1)
 }
 
 /** Decompress_d(y) = round(q y / 2^d) (FIPS 203 §4.2.1), for `y` in [0, 2^d). */
@@ -386,6 +387,24 @@ const mlkemCopy = (dst: u8[], dOff: i32, src: u8[], so: i32, len: i32): void => 
 }
 
 /**
+ * Adds `e2` and the message `m` to `v`, a bit of `m` to a coefficient: 1665,
+ * half of q rounded up, where the bit is set. By `ctSelect` and not `bit *
+ * 1665`: the optimizer may turn that product into a choice between 0 and 1665,
+ * and a profile may then turn the choice into a branch on the message (CT-25).
+ */
+const addMessage = (v: u32[], e2: u32[], m: u8[]): void => {
+  let q: i32 = 0
+  for (let b: i32 = 0; b < 32 && b < toI32(m.length); b++) {
+    const byte: u32 = toU32(m[b])
+    for (let c: u32 = 0; c < 8 && q < toI32(v.length) && q < toI32(e2.length); c++) {
+      const bit: u32 = (byte >> c) & 1
+      v[q] = mlkemAdd(mlkemAdd(v[q], e2[q]), ctSelect(toU32(0) - bit, 1665, 0))
+      q++
+    }
+  }
+}
+
+/**
  * K-PKE.Encrypt(ek, m, r) into `ct[0 .. 1088)` (FIPS 203 Algorithm 14).
  * `ek` is 1184 bytes (from Decaps' dk it skips the modulus check: `mlkemMul`
  * reduces any 12-bit value), `m` the 32 bytes at the start of its array and
@@ -430,15 +449,7 @@ const mlkemEncrypt = (tables: MlkemTables, ek: u8[], m: u8[], kr: u8[], ct: u8[]
     mlkemMulAcc(tables, v, 0, t, j * 256, y, j * 256)
   }
   mlkemInvNtt(tables, v, 0)
-  let q: i32 = 0
-  for (let b: i32 = 0; b < 32 && b < toI32(m.length); b++) {
-    const byte: u32 = toU32(m[b])
-    for (let c: u32 = 0; c < 8 && q < toI32(v.length) && q < toI32(e2.length); c++) {
-      const bit: u32 = (byte >> c) & 1
-      v[q] = mlkemAdd(mlkemAdd(v[q], e2[q]), bit * 1665)
-      q++
-    }
-  }
+  addMessage(v, e2, m)
   for (let i: i32 = 0; i < 768; i++) {
     u[i] = mlkemCompress(u[i], 10)
   }

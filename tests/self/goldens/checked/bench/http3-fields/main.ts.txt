@@ -23968,7 +23968,7 @@ function f25519Swap(f: i64[], g: i64[], bit: i64): void -> @nish.f25519Swap [exp
   pointer g: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:9 mask: i64 (const)
-  callee -3:21 f25519Sub64 -> @nish.f25519Sub64
+  callee -3:42 f25519Sub64 -> @nish.f25519Sub64
   local -2:12 i: i32 (let)
   local -1:11 t: i64 (const)
 function f25519Decode(bytes: u8[]): i64[] -> @nish.f25519Decode [exported]
@@ -24282,7 +24282,7 @@ function f25519Swap51(f: u64[], g: u64[], bit: u64): void -> @nish.f25519Swap51
   pointer f: size=0 writesThrough=true captured=false
   pointer g: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -4:9 zero: u64 (const)
+  local -6:9 zero: u64 (const)
   local -3:9 mask: u64 (const)
   local -2:12 i: i32 (let)
   local -1:11 x: u64 (const)
@@ -24697,6 +24697,7 @@ function mlkemCompress(x: u32, d: u32): u32 -> @nish.mlkemCompress
   local +0:9 v: u32 (const)
   local +1:9 t: u32 (const)
   local +2:9 r: u32 (const)
+  local +3:9 below: u32 (const)
 function mlkemDecompress(y: u32, d: u32): u32 -> @nish.mlkemDecompress
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -24735,13 +24736,28 @@ function mlkemCopy(dst: u8[], dOff: i32, src: u8[], so: i32, len: i32): void -> 
   local -3:7 d: i32 (let)
   local -2:7 s: i32 (let)
   local -1:12 i: i32 (let)
+function addMessage(v: u32[], e2: u32[], m: u8[]): void -> @nish.addMessage
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.mlkemAdd
+  pointer v: size=0 writesThrough=true captured=false
+  pointer e2: size=0 writesThrough=true captured=false
+  pointer m: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -5:7 q: i32 (let)
+  local -4:12 b: i32 (let)
+  local -3:11 byte: u32 (const)
+  local -2:14 c: u32 (let)
+  local -1:13 bit: u32 (const)
+  callee +0:14 mlkemAdd -> @nish.mlkemAdd
+  callee +0:23 mlkemAdd -> @nish.mlkemAdd
 function mlkemEncrypt(tables: MlkemTables, ek: u8[], m: u8[], kr: u8[], ct: u8[]): void -> @nish.mlkemEncrypt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.mlkemCbd
-  calls: nish.mlkemAdd nish.mlkemCbd nish.mlkemCompress nish.mlkemCopy nish.mlkemDecode nish.mlkemEncode nish.mlkemInvNtt nish.mlkemMulAcc nish.mlkemNtt nish.mlkemSampleNtt nish.wipe$arr.u32 nish.wipe$arr.u8
+  calls: nish.addMessage nish.mlkemAdd nish.mlkemCbd nish.mlkemCompress nish.mlkemCopy nish.mlkemDecode nish.mlkemEncode nish.mlkemInvNtt nish.mlkemMulAcc nish.mlkemNtt nish.mlkemSampleNtt nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer tables: size=16 writesThrough=false captured=false passedTo=nish.mlkemNtt#0 nish.mlkemMulAcc#0 nish.mlkemInvNtt#0 nish.mlkemMulAcc#0 nish.mlkemInvNtt#0
   pointer ek: size=0 writesThrough=false captured=false passedTo=nish.mlkemDecode#0 nish.mlkemCopy#2
-  pointer m: size=0 writesThrough=false captured=false
+  pointer m: size=0 writesThrough=false captured=false passedTo=nish.addMessage#2
   pointer kr: size=0 writesThrough=false captured=false passedTo=nish.mlkemCopy#2
   pointer ct: size=0 writesThrough=true captured=false passedTo=nish.mlkemEncode#3 nish.mlkemEncode#3
   stackSites=9 stackLocals=9
@@ -24775,26 +24791,20 @@ function mlkemEncrypt(tables: MlkemTables, ek: u8[], m: u8[], kr: u8[], ct: u8[]
   local +34:12 j: i32 (let)
   callee +35:5 mlkemMulAcc -> @nish.mlkemMulAcc
   callee +37:3 mlkemInvNtt -> @nish.mlkemInvNtt
-  local +38:7 q: i32 (let)
-  local +39:12 b: i32 (let)
-  local +40:11 byte: u32 (const)
-  local +41:14 c: u32 (let)
-  local +42:13 bit: u32 (const)
-  callee +43:14 mlkemAdd -> @nish.mlkemAdd
-  callee +43:23 mlkemAdd -> @nish.mlkemAdd
-  local +47:12 i: i32 (let)
-  callee +48:12 mlkemCompress -> @nish.mlkemCompress
-  local +50:12 i: i32 (let)
-  callee +51:5 mlkemEncode -> @nish.mlkemEncode
-  local +53:12 c: i32 (let)
-  callee +54:12 mlkemCompress -> @nish.mlkemCompress
-  callee +56:3 mlkemEncode -> @nish.mlkemEncode
-  callee +57:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +58:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +59:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +60:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +61:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +62:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +38:3 addMessage -> @nish.addMessage
+  local +39:12 i: i32 (let)
+  callee +40:12 mlkemCompress -> @nish.mlkemCompress
+  local +42:12 i: i32 (let)
+  callee +43:5 mlkemEncode -> @nish.mlkemEncode
+  local +45:12 c: i32 (let)
+  callee +46:12 mlkemCompress -> @nish.mlkemCompress
+  callee +48:3 mlkemEncode -> @nish.mlkemEncode
+  callee +49:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +50:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +51:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +52:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +53:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +54:3 wipe<u32[]> -> @nish.wipe$arr.u32
 function mlkemDecrypt(tables: MlkemTables, dk: u8[], ct: u8[], m: u8[]): void -> @nish.mlkemDecrypt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.mlkemEncode
@@ -39350,10 +39360,9 @@ function innerEnd(inner: readonly u8[], length: i32): i32 -> @nish.innerEnd
   local +19:11 word: u64 (const)
   local +20:11 zero: u64 (const)
   local +26:9 base: i32 (const)
-  local +27:7 end: i32 (let)
+  local +27:7 end: u64 (let)
   local +28:12 j: i32 (let)
-  local +29:11 b: i32 (const)
-  local +30:11 keep: i32 (const)
+  local +29:11 b: u64 (const)
 function tlsWriteRecordHeader(out: u8[], at: i32, type: i32, len: i32): void -> @nish.tlsWriteRecordHeader
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -53633,6 +53642,7 @@ function ed25519Blend(dst: i64[], src: i64[], from: i32, mask: i64): void -> @ni
   pointer dst: size=0 writesThrough=true captured=false
   pointer src: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+  local -4:9 hidden: i64 (const)
   local -3:7 k: i32 (let)
   local -2:12 j: i32 (let)
 function ed25519Put(table: i64[], at: i32, src: i64[]): void -> @nish.ed25519Put
@@ -53872,21 +53882,20 @@ function ed25519Reduce(out: u8[], x: u8[]): void -> @nish.ed25519Reduce
   pointer out: size=0 writesThrough=true captured=false
   pointer x: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=2
-  local -29:9 l: u64[] (const)
-  callee -29:20 ed25519Order -> @nish.ed25519Order
-  local -28:9 acc: u64[] (const)
-  local -27:9 diff: u64[] (const)
-  local -23:9 low: u64 (const)
-  local -22:12 i: i32 (let)
-  local -21:11 byte: i32 (const)
-  local -20:9 carry: u64 (let)
-  local -19:14 j: i32 (let)
-  local -18:13 v: u64 (const)
-  local -14:9 borrow: u64 (let)
-  local -13:14 j: i32 (let)
-  local -12:13 v: u64 (const)
-  local -8:11 keep: u64 (const)
-  local -7:11 stay: u64 (const)
+  local -28:9 l: u64[] (const)
+  callee -28:20 ed25519Order -> @nish.ed25519Order
+  local -27:9 acc: u64[] (const)
+  local -26:9 diff: u64[] (const)
+  local -22:9 low: u64 (const)
+  local -21:12 i: i32 (let)
+  local -20:11 byte: i32 (const)
+  local -19:9 carry: u64 (let)
+  local -18:14 j: i32 (let)
+  local -17:13 v: u64 (const)
+  local -13:9 borrow: u64 (let)
+  local -12:14 j: i32 (let)
+  local -11:13 v: u64 (const)
+  local -7:11 keep: u64 (const)
   local -6:14 j: i32 (let)
   local -2:12 j: i32 (let)
   local -1:14 b: i32 (let)

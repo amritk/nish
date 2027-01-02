@@ -3322,10 +3322,9 @@ function innerEnd(inner: readonly u8[], length: i32): i32 -> @nish.innerEnd
   local +19:11 word: u64 (const)
   local +20:11 zero: u64 (const)
   local +26:9 base: i32 (const)
-  local +27:7 end: i32 (let)
+  local +27:7 end: u64 (let)
   local +28:12 j: i32 (let)
-  local +29:11 b: i32 (const)
-  local +30:11 keep: i32 (const)
+  local +29:11 b: u64 (const)
 function tlsWriteRecordHeader(out: u8[], at: i32, type: i32, len: i32): void -> @nish.tlsWriteRecordHeader
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

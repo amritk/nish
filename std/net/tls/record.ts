@@ -239,13 +239,12 @@ const innerEnd = (inner: readonly u8[], length: i32): i32 => {
   }
   // `k` stayed below `length`, so the mask changes nothing; it is the bound the sums below are proven by.
   const base: i32 = toI32(start & 32767)
-  let end: i32 = -1
+  let end: u64 = 0xffffffffffffffff
   for (let j: i32 = 0; j < 8; j++) {
-    const b: i32 = toI32((kept >> toU64(j * 8)) & 255)
-    const keep: i32 = (0 - b) >> 31
-    end = (((base + j) * 256 + b) & keep) | (end & ~keep)
+    const b: u64 = (kept >> toU64(j * 8)) & 255
+    end = ctSelect(ctEq(b, 0), end, (toU64(base + j) << 8) | b)
   }
-  return end
+  return toI32(end)
 }
 
 /** The five header bytes of a record of `type` and body length `len`, written at `out[at]`. */
