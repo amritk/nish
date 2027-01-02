@@ -45,7 +45,7 @@ findings fixed and open, by severity, from the records themselves.
 | HTTP/1.1 client | [http1-client-codec.md](http1-client-codec.md) | `std/net/http1-client-codec.ts` |
 | Blocking HTTP client | [fetch.md](fetch.md) | `std/net/fetch.ts`, on Linux, macOS and Windows |
 | Outbound policy | [outbound.md](outbound.md) | `std/net/outbound.ts` |
-| HTTP/2 | [http2.md](http2.md) | `std/net/http2.ts`, `std/net/http2-tls.ts`, `std/net/hpack.ts` |
+| HTTP/2 | [http2.md](http2.md) | `std/net/http2.ts`, `std/net/http2-stream-index.ts`, `std/net/http2-tls.ts`, `std/net/hpack.ts` |
 | HTTP/2 over cleartext (h2c) | [http2-cleartext.md](http2-cleartext.md) | `std/net/http2-cleartext.ts` |
 | HTTP/2 client connection | [http2-client.md](http2-client.md) | `std/net/http2-client.ts` |
 | HTTP/3 | [http3.md](http3.md) | `std/net/http3.ts`, `std/net/http3-server.ts` |

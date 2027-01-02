@@ -198,6 +198,7 @@ import {
   http2WriteSettingsAck,
   http2WriteWindowUpdate,
 } from "nish/net/http2-frame"
+import { Http2StreamIndex } from "nish/net/http2-stream-index"
 
 /** `next` needs more input, or the output to drain. */
 export const H2_NEED_MORE: i32 = 0
@@ -626,6 +627,8 @@ export class Http2Connection {
    */
   fields: HttpFields
   private streams: Http2Stream[]
+  /** Which of `streams` holds which identifier; it takes and frees their slots. */
+  private index: Http2StreamIndex
   /** The identifiers the server reset most recently, a ring. */
   private resets: i32[]
   /** The identifiers of the streams closed most recently, however they closed, a ring. */
@@ -775,6 +778,7 @@ export class Http2Connection {
     for (let k: i32 = 0; k < streams; k++) {
       this.streams.push(new Http2Stream())
     }
+    this.index = new Http2StreamIndex(streams)
     // http2ConfigFault held maxStreams to [1, 65536], so the first arm is the one taken and cannot wrap.
     const remembered: i32 = streams >= 0 && streams <= 65536 ? streams + H2_RECENT_RESETS : H2_RECENT_RESETS
     this.resets = http2Ring(remembered)
@@ -833,6 +837,7 @@ export class Http2Connection {
     for (const s of this.streams) {
       s.id = 0
     }
+    this.index.clear()
     this.resets.fill(0)
     this.resetAt = 0
     this.closed.fill(0)
@@ -1313,45 +1318,42 @@ export class Http2Connection {
    *   closes; `null` when no open stream has that identifier, and for an `id` of 0 or less
    */
   find(id: i32): Http2Stream | null {
-    if (id <= 0) {
-      return null
-    }
-    for (const s of this.streams) {
-      if (s.id === id) {
-        return s
-      }
-    }
-    return null
+    return this.at(this.index.find(id))
+  }
+
+  /** The stream of slot `slot`, or `null` for the -1 that says there is none. */
+  private at(slot: i32): Http2Stream | null {
+    const streams: Http2Stream[] = this.streams
+    return slot >= 0 && slot < toI32(streams.length) ? streams[slot] : null
   }
 
   /** Opens stream `id` in a free slot and answers it; null, opening nothing, when no slot is free. */
   private open(id: i32): Http2Stream | null {
-    for (const s of this.streams) {
-      if (s.id === 0) {
-        s.id = id
-        s.sendWindow = this.peerInitialWindow
-        s.recvWindow = this.localInitialWindow
-        s.recvUnacked = 0
-        s.contentLength = -1
-        s.received = 0
-        s.remoteEnded = false
-        s.localEnded = false
-        s.responded = false
-        s.blocked = false
-        s.held = false
-        s.owed = 0
-        // At most `maxStreams` slots are in use, so the i64 count fits back in an i32.
-        this.active = toI32(toI64(this.active) + toI64(1))
-        return s
-      }
+    const s: Http2Stream | null = this.at(this.index.take(id))
+    if (s !== null) {
+      s.id = id
+      s.sendWindow = this.peerInitialWindow
+      s.recvWindow = this.localInitialWindow
+      s.recvUnacked = 0
+      s.contentLength = -1
+      s.received = 0
+      s.remoteEnded = false
+      s.localEnded = false
+      s.responded = false
+      s.blocked = false
+      s.held = false
+      s.owed = 0
+      // At most `maxStreams` slots are in use, so the i64 count fits back in an i32.
+      this.active = toI32(toI64(this.active) + toI64(1))
     }
-    return null
+    return s
   }
 
   /** Frees the slot of a stream that is closed. */
   private release(s: Http2Stream): void {
     if (s.id !== 0) {
       this.closedAt = http2Remember(this.closed, this.closedAt, s.id)
+      this.index.drop(s.id)
       s.id = 0
       this.active = toI32(toI64(this.active) - toI64(1))
     }

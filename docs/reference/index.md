@@ -62,7 +62,7 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 68 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 69 modules.
 
 </scalar-card>
 
@@ -333,6 +333,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/net/http2-cleartext`](net/http2-cleartext.md) | HTTP/2 over plain TCP with prior knowledge (h2c, RFC 9113 §3.3): a pool of `Http2Connection`s, one per accepted socket, for a program that owns its readiness loop. |
 | [`nish/net/http2-client`](net/http2-client.md) | The client side of an HTTP/2 connection (RFC 9113): the preface and SETTINGS, streams with odd identifiers, requests encoded and responses decoded by `nish/net/hpack`, flow control in both directions on the connection and on every stream, PING, RST_STREAM and GOAWAY. |
 | [`nish/net/http2-frame`](net/http2-frame.md) | The frames of HTTP/2 (RFC 9113 §4 and §6): the nine-byte header, every one of the ten frame types read and written, and the size, flag, padding and stream-identifier rules each one carries. |
+| [`nish/net/http2-stream-index`](net/http2-stream-index.md) | From an HTTP/2 stream identifier to the slot that holds its state, without a walk over every slot. |
 | [`nish/net/http2-tls`](net/http2-tls.md) | HTTP/2 over TLS 1.3 on TCP: a pool of `Http2Connection`s, one beside each slot of a `TlsTcpServer`, for a program that owns its readiness loop. |
 | [`nish/net/http2`](net/http2.md) | The server side of an HTTP/2 connection (RFC 9113): the connection preface, SETTINGS and their acknowledgement, the stream state machine of §5.1, flow control on the connection and on every stream with WINDOW_UPDATE, PING, RST_STREAM, GOAWAY with the last stream identifier, header blocks across CONTINUATION frames decoded by `nish/net/hpack`, and extended CONNECT (RFC 8441). |
 | [`nish/net/http3-frame`](net/http3-frame.md) | The frames and stream types of HTTP/3 (RFC 9114 §6.2, §7): frame headers, SETTINGS, the one-identifier frames (GOAWAY, MAX_PUSH_ID, CANCEL_PUSH), and which types are HTTP/2's reserved ones or unknown. |

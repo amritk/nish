@@ -4,7 +4,7 @@
 // the program that answers what it takes. `step` has the shape the scripted clients of
 // `tests/link/net_interop_server/client` turn a server's loop with.
 import { Secret } from "nish:secret"
-import { netLocalPort, tcpListen, udpBind } from "nish:net"
+import { netLocalPort, tcpListenFlags, udpBind } from "nish:net"
 import { HANDLER_ABSENT, HANDLER_ANSWERED, HANDLER_SENT } from "nish/net/handler"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { HTTP1_CHUNKED } from "nish/net/http1-codec"
@@ -197,14 +197,14 @@ export class Rig {
     this.h = new HttpServer(limits, router)
     this.signed = signed
     this.h2 = new RigH2()
-    const plain: i32 = tcpListen("127.0.0.1", 0, 16)
+    const plain: i32 = tcpListenFlags("127.0.0.1", 0, 16, 2)
     this.h.listenHttp1(plain, new Http1Config(), slots)
     this.h2.h1Port = netLocalPort(plain)
-    const clear: i32 = tcpListen("127.0.0.1", 0, 16)
+    const clear: i32 = tcpListenFlags("127.0.0.1", 0, 16, 2)
     this.h.listenH2c(clear, new Http2Config(), slots)
     this.h2.h2cPort = netLocalPort(clear)
     if (signed) {
-      const tcp: i32 = tcpListen("127.0.0.1", 0, 16)
+      const tcp: i32 = tcpListenFlags("127.0.0.1", 0, 16, 2)
       this.h.listenHttp2Tls(tcp, tcpConfig([H2_ALPN]), new Http2Config(), slots)
       this.h2.port = netLocalPort(tcp)
       const udp: i32 = udpBind("127.0.0.1", 0, 0)

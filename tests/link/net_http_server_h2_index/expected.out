@@ -1,0 +1,37 @@
+pool full, held: 8
+pool full, stream 1: RST_STREAM 1 7
+pool full, stream 3: RST_STREAM 3 7
+pool full, stream 5: RST_STREAM 5 7
+pool free, stream 7: held
+pool free, stream 9: held
+table full, stream 11: RST_STREAM 11 7
+reset while held, stream 1: held
+reset while held, stream 3: held
+reset while held, stream 5: held
+answered: HEADERS 3 :status=200 content-type=text/plain content-length=6; DATA 3 6 "hello
+" end; HEADERS 5 :status=200 content-type=text/plain content-length=6; DATA 5 6 "hello
+" end
+answered, stream 7: held
+answered, stream 9: held
+answered again: HEADERS 7 :status=200 content-type=text/plain content-length=6; DATA 7 6 "hello
+" end; HEADERS 9 :status=200 content-type=text/plain content-length=6; DATA 9 6 "hello
+" end
+reused, connections: 0
+reused, stream 3: held
+reused, answered late: 3
+reused, answers: 2
+reused, stream 5: held
+reused, stream 7: held
+first table: held
+held before: 100
+widened: true
+body after: HEADERS 1 :status=200 content-type=application/octet-stream content-length=5; DATA 1 5 "hello" end
+held after: 111
+answers: 100
+first answer: HEADERS 1 :status=200 content-type=text/plain content-length=6; DATA 1 6 "hello
+" end
+held again: 100
+answers again: 100
+closed, connections: 0
+handshake: true
+held in a widened table: 101

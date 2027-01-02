@@ -120,6 +120,7 @@ import {
 } from "nish/net/http2"
 import { H2_CANCEL, H2_INTERNAL_ERROR, H2_NO_ERROR, H2_REFUSED_STREAM } from "nish/net/http2-frame"
 import { H2C_POOL_FULL, Http2CleartextServer } from "nish/net/http2-cleartext"
+import { Http2StreamIndex } from "nish/net/http2-stream-index"
 import { Http2TlsServer } from "nish/net/http2-tls"
 import {
   H3_AGAIN,
@@ -1318,12 +1319,17 @@ export class HttpServer {
   /** Whether each slot is on `unsent`, as an HTTP/1.1 slot's `listed`. */
   private h2Listed: boolean[]
   /**
-   * Per entry: its stream, and its request, -1 for a free entry. Table `t`
-   * is entries `[t * perConnection2, (t + 1) * perConnection2)`; there are
-   * as many tables as connections were ever open at once.
+   * Per entry: its request, -1 for a free entry. Table `t` is entries
+   * `[t * perConnection2, (t + 1) * perConnection2)`; there are as many
+   * tables as connections were ever open at once.
    */
-  private h2Streams: i32[]
   private h2Reqs: i32[]
+  /**
+   * Per table: which of its entries is which stream's. An entry is held until
+   * its request is let go, which can be after the connection freed the
+   * stream's slot, so the connection's own index does not answer for it.
+   */
+  private h2Index: Http2StreamIndex[]
   private h2Count: i32[]
   /** Per slot: the stream table its connection holds, -1 while it holds none. */
   private h2Table: i32[]
@@ -1482,8 +1488,8 @@ export class HttpServer {
     this.h2Moved = []
     this.h2Armed = []
     this.h2Listed = []
-    this.h2Streams = []
     this.h2Reqs = []
+    this.h2Index = []
     this.h2Count = []
     this.h2Table = []
     this.h2Free = []
@@ -1787,37 +1793,30 @@ export class HttpServer {
     if (width <= was) {
       return
     }
-    const oldStreams: i32[] = this.h2Streams
     const oldReqs: i32[] = this.h2Reqs
     const tables: i32 = was > 0 ? toI32(oldReqs.length) / was : 0
     const size: i64 = toI64(tables) * toI64(width)
-    const streams: i32[] = httpServerZeros(size, toI32(0))
     const reqs: i32[] = httpServerZeros(size, toI32(-1))
     for (let t: i32 = 0; t < tables; t++) {
       for (let i: i32 = 0; i < was; i++) {
-        const to: i32 = httpServerCell(t, width, i, toI32(streams.length))
-        const from: i32 = httpServerCell(t, was, i, toI32(oldStreams.length))
-        if (
-          to >= 0 &&
-          to < toI32(streams.length) &&
-          to < toI32(reqs.length) &&
-          from >= 0 &&
-          from < toI32(oldStreams.length) &&
-          from < toI32(oldReqs.length)
-        ) {
-          streams[to] = oldStreams[from]
+        const to: i32 = httpServerCell(t, width, i, toI32(reqs.length))
+        const from: i32 = httpServerCell(t, was, i, toI32(oldReqs.length))
+        if (to >= 0 && to < toI32(reqs.length) && from >= 0 && from < toI32(oldReqs.length)) {
           reqs[to] = oldReqs[from]
         }
       }
     }
+    // A stream keeps its place in its table, as it does in the copy above.
+    for (const index of this.h2Index) {
+      index.widen(width)
+    }
     if (was > 0) {
       for (const r of this.requests) {
         if (r.kind === HttpVersion.H2 && r.entry >= 0) {
-          r.entry = httpServerCell(r.entry / was, width, r.entry % was, toI32(streams.length))
+          r.entry = httpServerCell(r.entry / was, width, r.entry % was, toI32(reqs.length))
         }
       }
     }
-    this.h2Streams = streams
     this.h2Reqs = reqs
     this.perConnection2 = width
   }
@@ -3851,6 +3850,7 @@ export class HttpServer {
       const reqs: i32[] = this.h2Reqs
       if (e < toI32(reqs.length) && reqs[e] === r.index && httpServerAt(this.h2Gen, r.slot) === r.gen) {
         reqs[e] = -1
+        this.h2Drop(r.slot, toI32(r.stream))
         if (httpServerAdd(this.h2Count, r.slot, -1) === 0) {
           this.h2Idle(r.slot, this.turnAt)
         }
@@ -5217,7 +5217,6 @@ export class HttpServer {
     }
     const width: i32 = this.perConnection2
     const reqs: i32[] = this.h2Reqs
-    const streams: i32[] = this.h2Streams
     const at: i32 = toI32(reqs.length)
     if (width < 1) {
       return -1
@@ -5225,12 +5224,11 @@ export class HttpServer {
     if (at > 2147483647 - width) {
       return -1
     }
-    const index: i32 = at / width
     for (let i: i32 = 0; i < width; i++) {
-      streams.push(HTTP_SERVER_ZERO)
       reqs.push(toI32(-1))
     }
-    return index
+    this.h2Index.push(new Http2StreamIndex(width))
+    return at / width
   }
 
   /** Marks HTTP/2 slot `v` idle since `since`, or busy for 0; nothing outside the table. */
@@ -5293,6 +5291,10 @@ export class HttpServer {
     const end: i32 = this.h2End(v)
     for (let e: i32 = this.h2Base(v); e >= 0 && e < end && e < toI32(reqs.length); e++) {
       reqs[e] = -1
+    }
+    const index: Http2StreamIndex | null = this.h2IndexOf(v)
+    if (index !== null) {
+      index.clear()
     }
     pollAdd(this.loop, fd, H1_WANT_READ, token)
     return true
@@ -5486,15 +5488,17 @@ export class HttpServer {
         this.h2Direct(slot, conn, id, status, conn.endStream)
         return
       }
-      const e: i32 = this.h2Entry(slot)
+      const e: i32 = this.h2Take(slot, id)
       const r: HttpServerRequest | null = e >= 0 ? this.obtain() : null
       if (r === null) {
+        this.h2Drop(slot, id)
         conn.reset(id, H2_REFUSED_STREAM)
         return
       }
       if (!this.fromFields(r, f)) {
         // Still free: `admit` has not taken it.
         this.free.push(r)
+        this.h2Drop(slot, id)
         conn.reset(id, H2_REFUSED_STREAM)
         return
       }
@@ -5505,11 +5509,9 @@ export class HttpServer {
       r.slot = slot
       r.gen = httpServerAt(this.h2Gen, slot)
       r.entry = e
-      const streams: i32[] = this.h2Streams
       const reqs: i32[] = this.h2Reqs
-      // `h2Entry` found `e` in the table, which `h2TakeTable` grows with `h2Streams`.
-      if (e >= 0 && e < toI32(streams.length) && e < toI32(reqs.length)) {
-        streams[e] = id
+      // `h2Take` gave an entry of the table, all of which `h2TakeTable` made.
+      if (e >= 0 && e < toI32(reqs.length)) {
         reqs[e] = r.index
       }
       httpServerAdd(this.h2Count, slot, 1)
@@ -5652,29 +5654,38 @@ export class HttpServer {
     }
   }
 
-  /** A free entry of `slot`'s stream table, or -1 when it is full. */
-  private h2Entry(slot: i32): i32 {
-    const reqs: i32[] = this.h2Reqs
-    const end: i32 = this.h2End(slot)
-    for (let e: i32 = this.h2Base(slot); e >= 0 && e < end && e < toI32(reqs.length); e++) {
-      if (reqs[e] === -1) {
-        return e
-      }
+  /** The index of `slot`'s stream table, or null while it holds none. */
+  private h2IndexOf(slot: i32): Http2StreamIndex | null {
+    const all: Http2StreamIndex[] = this.h2Index
+    const t: i32 = httpServerAt(this.h2Table, slot)
+    return t >= 0 && t < toI32(all.length) ? all[t] : null
+  }
+
+  /** Takes an entry of `slot`'s stream table for stream `id`: the entry, or -1 when it is full. */
+  private h2Take(slot: i32, id: i32): i32 {
+    const index: Http2StreamIndex | null = this.h2IndexOf(slot)
+    return index === null ? -1 : this.h2At(slot, index.take(id))
+  }
+
+  /** Gives stream `id`'s entry of `slot`'s stream table back, if it has one. */
+  private h2Drop(slot: i32, id: i32): void {
+    const index: Http2StreamIndex | null = this.h2IndexOf(slot)
+    if (index !== null) {
+      index.drop(id)
     }
-    return -1
+  }
+
+  /** The entry at place `at` of `slot`'s stream table, or -1 for no place. */
+  private h2At(slot: i32, at: i32): i32 {
+    return at < 0
+      ? -1
+      : httpServerCell(httpServerAt(this.h2Table, slot), this.perConnection2, at, toI32(this.h2Reqs.length))
   }
 
   /** The request `slot` holds for stream `id`, or -1. */
   private h2Find(slot: i32, id: i32): i32 {
-    const reqs: i32[] = this.h2Reqs
-    const streams: i32[] = this.h2Streams
-    const end: i32 = this.h2End(slot)
-    for (let e: i32 = this.h2Base(slot); e >= 0 && e < end && e < toI32(reqs.length); e++) {
-      if (reqs[e] >= 0 && e < toI32(streams.length) && streams[e] === id) {
-        return reqs[e]
-      }
-    }
-    return -1
+    const index: Http2StreamIndex | null = this.h2IndexOf(slot)
+    return index === null ? -1 : httpServerAt(this.h2Reqs, this.h2At(slot, index.find(id)))
   }
 
   /**
@@ -5802,7 +5813,13 @@ export class HttpServer {
     let moved: boolean = false
     const reqs: i32[] = this.h2Reqs
     const end: i32 = this.h2End(slot)
-    for (let e: i32 = this.h2Base(slot); e >= 0 && e < end && e < toI32(reqs.length); e++) {
+    // A push lets entries go and takes none, so past the last one counted here they are all free.
+    let left: i32 = httpServerAt(this.h2Count, slot)
+    for (let e: i32 = this.h2Base(slot); left > 0 && e >= 0 && e < end && e < toI32(reqs.length); e++) {
+      if (reqs[e] < 0) {
+        continue
+      }
+      left--
       const r: HttpServerRequest | null = this.requestAt(reqs[e])
       if (r !== null && this.moves(r)) {
         moved = true
@@ -6211,17 +6228,16 @@ export class HttpServer {
       this.h2Idle(s, now)
       return
     }
-    const streams: i32[] = this.h2Streams
     const reqs: i32[] = this.h2Reqs
     const end: i32 = this.h2End(s)
     for (let e: i32 = this.h2Base(s); e >= 0 && e < end && e < toI32(reqs.length); e++) {
       const r: HttpServerRequest | null = this.requestAt(reqs[e])
-      if (r === null || e >= toI32(streams.length)) {
+      if (r === null) {
         continue
       }
       let room: boolean = true
       if (this.late(r, now)) {
-        room = conn.reset(streams[e], H2_CANCEL) !== H2_AGAIN
+        room = conn.reset(toI32(r.stream), H2_CANCEL) !== H2_AGAIN
         this.release(r)
       } else if (this.h2Stalled(r, conn, now)) {
         room = this.h2CutOff(r, conn)

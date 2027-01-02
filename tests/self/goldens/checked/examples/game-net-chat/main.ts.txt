@@ -60,6 +60,7 @@ import H2_NO_ERROR from "nish/net/http2-frame" -> const H2_NO_ERROR
 import H2_REFUSED_STREAM from "nish/net/http2-frame" -> const H2_REFUSED_STREAM
 import H2C_POOL_FULL from "nish/net/http2-cleartext" -> const H2C_POOL_FULL
 import Http2CleartextServer from "nish/net/http2-cleartext" -> struct Http2CleartextServer
+import Http2StreamIndex from "nish/net/http2-stream-index" -> struct Http2StreamIndex
 import Http2TlsServer from "nish/net/http2-tls" -> struct Http2TlsServer
 import H3_AGAIN from "nish/net/http3" -> const H3_AGAIN
 import H3_DATA from "nish/net/http3" -> const H3_DATA
@@ -328,8 +329,8 @@ struct HttpServer (class) size=672 align=8 exported
   field h2Moved: i64[] index=53 offset=408
   field h2Armed: i32[] index=54 offset=416
   field h2Listed: boolean[] index=55 offset=424
-  field h2Streams: i32[] index=56 offset=432
-  field h2Reqs: i32[] index=57 offset=440
+  field h2Reqs: i32[] index=56 offset=432
+  field h2Index: Http2StreamIndex[] index=57 offset=440
   field h2Count: i32[] index=58 offset=448
   field h2Table: i32[] index=59 offset=456
   field h2Free: i32[] index=60 offset=464
@@ -548,7 +549,10 @@ struct HttpServer (class) size=672 align=8 exported
   method h2Piece -> @nish.HttpServer.h2Piece
   method keepPiece -> @nish.HttpServer.keepPiece
   method h2Direct -> @nish.HttpServer.h2Direct
-  method h2Entry -> @nish.HttpServer.h2Entry
+  method h2IndexOf -> @nish.HttpServer.h2IndexOf
+  method h2Take -> @nish.HttpServer.h2Take
+  method h2Drop -> @nish.HttpServer.h2Drop
+  method h2At -> @nish.HttpServer.h2At
   method h2Find -> @nish.HttpServer.h2Find
   method h2Settle -> @nish.HttpServer.h2Settle
   method h2CutStuck -> @nish.HttpServer.h2CutStuck
@@ -1072,29 +1076,28 @@ function HttpServer.h2Reach(this: HttpServer, v: i32): void -> @nish.HttpServer.
   pointer this: size=672 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function HttpServer.h2Widen(this: HttpServer, width: i32): void -> @nish.HttpServer.h2Widen [exported method]
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: width
-  calls: nish.httpServerCell nish.httpServerZeros$i32
+  calls: nish.Http2StreamIndex.widen nish.httpServerCell nish.httpServerZeros$i32
   pointer this: size=672 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -22:11 was: i32 (const)
-  local -18:11 oldStreams: i32[] (const)
-  local -17:11 oldReqs: i32[] (const)
-  local -16:11 tables: i32 (const)
-  local -15:11 size: i64 (const)
-  local -14:11 streams: i32[] (const)
-  callee -14:28 httpServerZeros<i32> -> @nish.httpServerZeros$i32
-  local -13:11 reqs: i32[] (const)
-  callee -13:25 httpServerZeros<i32> -> @nish.httpServerZeros$i32
-  local -12:14 t: i32 (let)
-  local -11:16 i: i32 (let)
-  local -10:15 to: i32 (const)
-  callee -10:25 httpServerCell -> @nish.httpServerCell
-  local -9:15 from: i32 (const)
-  callee -9:27 httpServerCell -> @nish.httpServerCell
-  local +6:18 r: HttpServerRequest (const)
-  callee +8:21 httpServerCell -> @nish.httpServerCell
+  local -13:11 was: i32 (const)
+  local -9:11 oldReqs: i32[] (const)
+  local -8:11 tables: i32 (const)
+  local -7:11 size: i64 (const)
+  local -6:11 reqs: i32[] (const)
+  callee -6:25 httpServerZeros<i32> -> @nish.httpServerZeros$i32
+  local -5:14 t: i32 (let)
+  local -4:16 i: i32 (let)
+  local -3:15 to: i32 (const)
+  callee -3:25 httpServerCell -> @nish.httpServerCell
+  local -2:15 from: i32 (const)
+  callee -2:27 httpServerCell -> @nish.httpServerCell
+  local +5:16 index: Http2StreamIndex (const)
+  callee +6:7 Http2StreamIndex.widen -> @nish.Http2StreamIndex.widen
+  local +9:18 r: HttpServerRequest (const)
+  callee +11:21 httpServerCell -> @nish.httpServerCell
 function HttpServer.listenHttp3(this: HttpServer, fd: i32, quic: QuicServerConfig, config: Http3Config, slots: i32, entropy: u8[]): boolean -> @nish.HttpServer.listenHttp3 [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -2318,18 +2321,19 @@ function HttpServer.live(this: HttpServer, r: HttpServerRequest): boolean -> @ni
 function HttpServer.unlink(this: HttpServer, r: HttpServerRequest): void -> @nish.HttpServer.unlink [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.HttpServer.h2Idle nish.httpServerAdd nish.httpServerAt
-  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2Idle#0
+  calls: nish.HttpServer.h2Drop nish.HttpServer.h2Idle nish.httpServerAdd nish.httpServerAt
+  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2Drop#0 nish.HttpServer.h2Idle#0
   pointer r: size=216 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:11 e: i32 (const)
   local +5:13 reqs: i32[] (const)
   callee +6:60 httpServerAt -> @nish.httpServerAt
-  callee +8:13 httpServerAdd -> @nish.httpServerAdd
-  callee +9:11 HttpServer.h2Idle -> @nish.HttpServer.h2Idle
-  local +13:13 reqs: i32[] (const)
-  callee +14:60 httpServerAt -> @nish.httpServerAt
-  callee +16:9 httpServerAdd -> @nish.httpServerAdd
+  callee +8:9 HttpServer.h2Drop -> @nish.HttpServer.h2Drop
+  callee +9:13 httpServerAdd -> @nish.httpServerAdd
+  callee +10:11 HttpServer.h2Idle -> @nish.HttpServer.h2Idle
+  local +14:13 reqs: i32[] (const)
+  callee +15:60 httpServerAt -> @nish.httpServerAt
+  callee +17:9 httpServerAdd -> @nish.httpServerAdd
 function HttpServer.start(this: HttpServer, r: HttpServerRequest, status: i32, names: u8[][], values: u8[][], bodyLength: i32): i32 -> @nish.HttpServer.start [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.mayStart
@@ -3003,9 +3007,9 @@ function HttpServer.h2End(this: HttpServer, v: i32): i32 -> @nish.HttpServer.h2E
   callee +0:20 httpServerAt -> @nish.httpServerAt
   local +1:11 end: i64 (const)
 function HttpServer.h2TakeTable(this: HttpServer): i32 -> @nish.HttpServer.h2TakeTable [exported method]
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish_array_grow
+  calls: nish.Http2StreamIndex.constructor nish_alloc_struct nish_array_grow
   pointer this: size=672 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:11 free: i32[] (const)
@@ -3013,10 +3017,9 @@ function HttpServer.h2TakeTable(this: HttpServer): i32 -> @nish.HttpServer.h2Tak
   local -1:13 t: i32 (const)
   local +3:11 width: i32 (const)
   local +4:11 reqs: i32[] (const)
-  local +5:11 streams: i32[] (const)
-  local +6:11 at: i32 (const)
-  local +13:11 index: i32 (const)
-  local +14:14 i: i32 (let)
+  local +5:11 at: i32 (const)
+  local +12:14 i: i32 (let)
+  callee +15:23 new Http2StreamIndex -> @nish.Http2StreamIndex.constructor
 function HttpServer.h2Idle(this: HttpServer, v: i32, since: i64): void -> @nish.HttpServer.h2Idle [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3028,8 +3031,8 @@ function HttpServer.h2Opened(this: HttpServer, v: i32, fd: i32): boolean -> @nis
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: v
-  calls: nish.HttpServer.h2Base nish.HttpServer.h2End nish.HttpServer.h2Reach nish.HttpServer.h2TakeTable nish_array_grow nish_poll_add
-  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2Reach#0 nish.HttpServer.h2TakeTable#0 nish.HttpServer.h2End#0 nish.HttpServer.h2Base#0
+  calls: nish.Http2StreamIndex.clear nish.HttpServer.h2Base nish.HttpServer.h2End nish.HttpServer.h2IndexOf nish.HttpServer.h2Reach nish.HttpServer.h2TakeTable nish_array_grow nish_poll_add
+  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2Reach#0 nish.HttpServer.h2TakeTable#0 nish.HttpServer.h2End#0 nish.HttpServer.h2Base#0 nish.HttpServer.h2IndexOf#0
   stackSites=0 stackLocals=0
   local -26:11 wide: i64 (const)
   callee -22:5 HttpServer.h2Reach -> @nish.HttpServer.h2Reach
@@ -3046,6 +3049,9 @@ function HttpServer.h2Opened(this: HttpServer, v: i32, fd: i32): boolean -> @nis
   callee +16:22 HttpServer.h2End -> @nish.HttpServer.h2End
   local +17:14 e: i32 (let)
   callee +17:23 HttpServer.h2Base -> @nish.HttpServer.h2Base
+  local +20:11 index: Http2StreamIndex | null (const)
+  callee +20:44 HttpServer.h2IndexOf -> @nish.HttpServer.h2IndexOf
+  callee +22:7 Http2StreamIndex.clear -> @nish.Http2StreamIndex.clear
 function HttpServer.h2IsClear(this: HttpServer, v: i32): boolean -> @nish.HttpServer.h2IsClear [exported method]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=672 writesThrough=false captured=false
@@ -3204,55 +3210,56 @@ function HttpServer.h2Event(this: HttpServer, slot: i32, conn: Http2Connection, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: event slot
-  calls: nish.Http2Connection.hold nish.Http2Connection.reset nish.HttpServer.admit nish.HttpServer.append nish.HttpServer.drop nish.HttpServer.enqueue nish.HttpServer.fromFields nish.HttpServer.h2Direct nish.HttpServer.h2Entry nish.HttpServer.h2Find nish.HttpServer.h2Idle nish.HttpServer.h2IsClear nish.HttpServer.h2Piece nish.HttpServer.obtain nish.HttpServer.release nish.HttpServer.requestAt nish.HttpServer.screen nish.HttpServer.streamsBody nish.HttpServer.unlink nish.httpServerAdd nish.httpServerAt nish_array_grow
-  pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.screen#0 nish.HttpServer.h2Direct#0 nish.HttpServer.h2Entry#0 nish.HttpServer.obtain#0 nish.HttpServer.fromFields#0 nish.HttpServer.h2IsClear#0 nish.HttpServer.h2Idle#0 nish.HttpServer.admit#0 nish.HttpServer.streamsBody#0 nish.HttpServer.release#0 nish.HttpServer.h2Direct#0 nish.HttpServer.enqueue#0 nish.HttpServer.enqueue#0 nish.HttpServer.h2Find#0 nish.HttpServer.requestAt#0 nish.HttpServer.h2Piece#0 nish.HttpServer.append#0 nish.HttpServer.release#0 nish.HttpServer.h2Direct#0 nish.HttpServer.enqueue#0 nish.HttpServer.enqueue#0 nish.HttpServer.drop#0 nish.HttpServer.unlink#0
-  pointer conn: size=376 writesThrough=true captured=false passedTo=nish.HttpServer.h2Direct#2 nish.Http2Connection.reset#0 nish.Http2Connection.reset#0 nish.HttpServer.h2Direct#2 nish.Http2Connection.hold#0 nish.HttpServer.h2Piece#1 nish.HttpServer.h2Direct#2
+  calls: nish.Http2Connection.hold nish.Http2Connection.reset nish.HttpServer.admit nish.HttpServer.append nish.HttpServer.drop nish.HttpServer.enqueue nish.HttpServer.fromFields nish.HttpServer.h2Direct nish.HttpServer.h2Drop nish.HttpServer.h2Find nish.HttpServer.h2Idle nish.HttpServer.h2IsClear nish.HttpServer.h2Piece nish.HttpServer.h2Take nish.HttpServer.obtain nish.HttpServer.release nish.HttpServer.requestAt nish.HttpServer.screen nish.HttpServer.streamsBody nish.HttpServer.unlink nish.httpServerAdd nish.httpServerAt nish_array_grow
+  pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.screen#0 nish.HttpServer.h2Direct#0 nish.HttpServer.h2Take#0 nish.HttpServer.obtain#0 nish.HttpServer.h2Drop#0 nish.HttpServer.fromFields#0 nish.HttpServer.h2Drop#0 nish.HttpServer.h2IsClear#0 nish.HttpServer.h2Idle#0 nish.HttpServer.admit#0 nish.HttpServer.streamsBody#0 nish.HttpServer.release#0 nish.HttpServer.h2Direct#0 nish.HttpServer.enqueue#0 nish.HttpServer.enqueue#0 nish.HttpServer.h2Find#0 nish.HttpServer.requestAt#0 nish.HttpServer.h2Piece#0 nish.HttpServer.append#0 nish.HttpServer.release#0 nish.HttpServer.h2Direct#0 nish.HttpServer.enqueue#0 nish.HttpServer.enqueue#0 nish.HttpServer.drop#0 nish.HttpServer.unlink#0
+  pointer conn: size=384 writesThrough=true captured=false passedTo=nish.HttpServer.h2Direct#2 nish.Http2Connection.reset#0 nish.Http2Connection.reset#0 nish.HttpServer.h2Direct#2 nish.Http2Connection.hold#0 nish.HttpServer.h2Piece#1 nish.HttpServer.h2Direct#2
   stackSites=0 stackLocals=0
-  local -18:11 id: i32 (const)
-  local -16:13 f: HttpFields (const)
-  local -15:13 status: i32 (const)
-  callee -15:27 HttpServer.screen -> @nish.HttpServer.screen
-  local -13:13 long: boolean (const)
-  callee -11:9 HttpServer.h2Direct -> @nish.HttpServer.h2Direct
-  local -8:13 e: i32 (const)
-  callee -8:22 HttpServer.h2Entry -> @nish.HttpServer.h2Entry
-  local -7:13 r: HttpServerRequest | null (const)
-  callee -7:52 HttpServer.obtain -> @nish.HttpServer.obtain
+  local -19:11 id: i32 (const)
+  local -17:13 f: HttpFields (const)
+  local -16:13 status: i32 (const)
+  callee -16:27 HttpServer.screen -> @nish.HttpServer.screen
+  local -14:13 long: boolean (const)
+  callee -12:9 HttpServer.h2Direct -> @nish.HttpServer.h2Direct
+  local -9:13 e: i32 (const)
+  callee -9:22 HttpServer.h2Take -> @nish.HttpServer.h2Take
+  local -8:13 r: HttpServerRequest | null (const)
+  callee -8:52 HttpServer.obtain -> @nish.HttpServer.obtain
+  callee -6:9 HttpServer.h2Drop -> @nish.HttpServer.h2Drop
   callee -5:9 Http2Connection.reset -> @nish.Http2Connection.reset
   callee -2:12 HttpServer.fromFields -> @nish.HttpServer.fromFields
-  callee +1:9 Http2Connection.reset -> @nish.Http2Connection.reset
-  callee +6:19 HttpServer.h2IsClear -> @nish.HttpServer.h2IsClear
-  callee +9:15 httpServerAt -> @nish.httpServerAt
-  local +11:13 streams: i32[] (const)
+  callee +1:9 HttpServer.h2Drop -> @nish.HttpServer.h2Drop
+  callee +2:9 Http2Connection.reset -> @nish.Http2Connection.reset
+  callee +7:19 HttpServer.h2IsClear -> @nish.HttpServer.h2IsClear
+  callee +10:15 httpServerAt -> @nish.httpServerAt
   local +12:13 reqs: i32[] (const)
-  callee +18:7 httpServerAdd -> @nish.httpServerAdd
-  callee +19:7 HttpServer.h2Idle -> @nish.HttpServer.h2Idle
-  callee +20:7 HttpServer.admit -> @nish.HttpServer.admit
-  local +21:13 streaming: boolean (const)
-  callee +21:53 HttpServer.streamsBody -> @nish.HttpServer.streamsBody
-  callee +23:9 HttpServer.release -> @nish.HttpServer.release
-  callee +24:9 HttpServer.h2Direct -> @nish.HttpServer.h2Direct
-  callee +28:9 Http2Connection.hold -> @nish.Http2Connection.hold
-  callee +31:9 HttpServer.enqueue -> @nish.HttpServer.enqueue
-  callee +33:9 HttpServer.enqueue -> @nish.HttpServer.enqueue
-  local +37:11 at: i32 (const)
-  callee +37:21 HttpServer.h2Find -> @nish.HttpServer.h2Find
-  local +38:11 r: HttpServerRequest | null (const)
-  callee +38:41 HttpServer.requestAt -> @nish.HttpServer.requestAt
-  callee +43:7 HttpServer.h2Piece -> @nish.HttpServer.h2Piece
-  callee +50:12 HttpServer.append -> @nish.HttpServer.append
-  callee +51:9 HttpServer.release -> @nish.HttpServer.release
-  callee +52:9 HttpServer.h2Direct -> @nish.HttpServer.h2Direct
-  callee +56:9 HttpServer.enqueue -> @nish.HttpServer.enqueue
-  callee +60:9 HttpServer.enqueue -> @nish.HttpServer.enqueue
-  callee +65:7 HttpServer.drop -> @nish.HttpServer.drop
-  callee +66:7 HttpServer.unlink -> @nish.HttpServer.unlink
+  callee +17:7 httpServerAdd -> @nish.httpServerAdd
+  callee +18:7 HttpServer.h2Idle -> @nish.HttpServer.h2Idle
+  callee +19:7 HttpServer.admit -> @nish.HttpServer.admit
+  local +20:13 streaming: boolean (const)
+  callee +20:53 HttpServer.streamsBody -> @nish.HttpServer.streamsBody
+  callee +22:9 HttpServer.release -> @nish.HttpServer.release
+  callee +23:9 HttpServer.h2Direct -> @nish.HttpServer.h2Direct
+  callee +27:9 Http2Connection.hold -> @nish.Http2Connection.hold
+  callee +30:9 HttpServer.enqueue -> @nish.HttpServer.enqueue
+  callee +32:9 HttpServer.enqueue -> @nish.HttpServer.enqueue
+  local +36:11 at: i32 (const)
+  callee +36:21 HttpServer.h2Find -> @nish.HttpServer.h2Find
+  local +37:11 r: HttpServerRequest | null (const)
+  callee +37:41 HttpServer.requestAt -> @nish.HttpServer.requestAt
+  callee +42:7 HttpServer.h2Piece -> @nish.HttpServer.h2Piece
+  callee +49:12 HttpServer.append -> @nish.HttpServer.append
+  callee +50:9 HttpServer.release -> @nish.HttpServer.release
+  callee +51:9 HttpServer.h2Direct -> @nish.HttpServer.h2Direct
+  callee +55:9 HttpServer.enqueue -> @nish.HttpServer.enqueue
+  callee +59:9 HttpServer.enqueue -> @nish.HttpServer.enqueue
+  callee +64:7 HttpServer.drop -> @nish.HttpServer.drop
+  callee +65:7 HttpServer.unlink -> @nish.HttpServer.unlink
 function HttpServer.h2Piece(this: HttpServer, conn: Http2Connection, r: HttpServerRequest, event: i32): void -> @nish.HttpServer.h2Piece [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http2Connection.consumeBody nish.Http2Connection.reset nish.HttpServer.drop nish.HttpServer.keepPiece nish.HttpServer.requeue nish.HttpServer.unlink
   pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.keepPiece#0 nish.HttpServer.drop#0 nish.HttpServer.unlink#0 nish.HttpServer.requeue#0 nish.HttpServer.drop#0 nish.HttpServer.unlink#0 nish.HttpServer.requeue#0
-  pointer conn: size=376 writesThrough=true captured=false passedTo=nish.HttpServer.keepPiece#1 nish.Http2Connection.reset#0 nish.Http2Connection.consumeBody#0
+  pointer conn: size=384 writesThrough=true captured=false passedTo=nish.HttpServer.keepPiece#1 nish.Http2Connection.reset#0 nish.Http2Connection.consumeBody#0
   pointer r: size=216 writesThrough=true captured=true passedTo=nish.HttpServer.keepPiece#2 nish.HttpServer.drop#1 nish.HttpServer.unlink#1 nish.HttpServer.requeue#1 nish.HttpServer.drop#1 nish.HttpServer.unlink#1 nish.HttpServer.requeue#1
   stackSites=0 stackLocals=0
   local -16:13 n: i32 (const)
@@ -3271,7 +3278,7 @@ function HttpServer.keepPiece(this: HttpServer, conn: Http2Connection, r: HttpSe
   escaping: n
   calls: nish.Http2Connection.streamWindow nish.HttpServer.fill nish.HttpServer.resize
   pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.resize#0 nish.HttpServer.fill#0
-  pointer conn: size=376 writesThrough=false captured=false passedTo=nish.Http2Connection.streamWindow#0
+  pointer conn: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.streamWindow#0
   pointer r: size=216 writesThrough=true captured=false passedTo=nish.HttpServer.resize#1 nish.HttpServer.fill#1
   stackSites=0 stackLocals=0
   local +0:11 wide: i64 (const)
@@ -3289,7 +3296,7 @@ function HttpServer.h2Direct(this: HttpServer, slot: i32, conn: Http2Connection,
   escaping: id slot status
   calls: nish.Http2Connection.reset nish.Http2Connection.respond nish.HttpServer.h2IsClear
   pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2IsClear#0
-  pointer conn: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.respond#0 nish.Http2Connection.reset#0 nish.Http2Connection.reset#0
+  pointer conn: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.respond#0 nish.Http2Connection.reset#0 nish.Http2Connection.reset#0
   stackSites=0 stackLocals=0
   local +0:11 alt: boolean (const)
   callee +0:51 HttpServer.h2IsClear -> @nish.HttpServer.h2IsClear
@@ -3298,29 +3305,55 @@ function HttpServer.h2Direct(this: HttpServer, slot: i32, conn: Http2Connection,
   callee +3:9 Http2Connection.respond -> @nish.Http2Connection.respond
   callee +4:7 Http2Connection.reset -> @nish.Http2Connection.reset
   callee +6:7 Http2Connection.reset -> @nish.Http2Connection.reset
-function HttpServer.h2Entry(this: HttpServer, slot: i32): i32 -> @nish.HttpServer.h2Entry [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+function HttpServer.h2IndexOf(this: HttpServer, slot: i32): Http2StreamIndex | null -> @nish.HttpServer.h2IndexOf [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
-  calls: nish.HttpServer.h2Base nish.HttpServer.h2End
-  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2End#0 nish.HttpServer.h2Base#0
+  calls: nish.httpServerAt
+  pointer this: size=672 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 reqs: i32[] (const)
-  local +1:11 end: i32 (const)
-  callee +1:22 HttpServer.h2End -> @nish.HttpServer.h2End
-  local +2:14 e: i32 (let)
-  callee +2:23 HttpServer.h2Base -> @nish.HttpServer.h2Base
+  local +0:11 all: Http2StreamIndex[] (const)
+  local +1:11 t: i32 (const)
+  callee +1:20 httpServerAt -> @nish.httpServerAt
+function HttpServer.h2Take(this: HttpServer, slot: i32, id: i32): i32 -> @nish.HttpServer.h2Take [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Http2StreamIndex.take
+  escaping: id slot
+  calls: nish.Http2StreamIndex.take nish.HttpServer.h2At nish.HttpServer.h2IndexOf
+  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2IndexOf#0 nish.HttpServer.h2At#0
+  stackSites=0 stackLocals=0
+  local +0:11 index: Http2StreamIndex | null (const)
+  callee +0:44 HttpServer.h2IndexOf -> @nish.HttpServer.h2IndexOf
+  callee +1:34 HttpServer.h2At -> @nish.HttpServer.h2At
+  callee +1:50 Http2StreamIndex.take -> @nish.Http2StreamIndex.take
+function HttpServer.h2Drop(this: HttpServer, slot: i32, id: i32): void -> @nish.HttpServer.h2Drop [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Http2StreamIndex.drop
+  escaping: id slot
+  calls: nish.Http2StreamIndex.drop nish.HttpServer.h2IndexOf
+  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2IndexOf#0
+  stackSites=0 stackLocals=0
+  local +0:11 index: Http2StreamIndex | null (const)
+  callee +0:44 HttpServer.h2IndexOf -> @nish.HttpServer.h2IndexOf
+  callee +2:7 Http2StreamIndex.drop -> @nish.Http2StreamIndex.drop
+function HttpServer.h2At(this: HttpServer, slot: i32, at: i32): i32 -> @nish.HttpServer.h2At [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at slot
+  calls: nish.httpServerAt nish.httpServerCell
+  pointer this: size=672 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:9 httpServerCell -> @nish.httpServerCell
+  callee +0:24 httpServerAt -> @nish.httpServerAt
 function HttpServer.h2Find(this: HttpServer, slot: i32, id: i32): i32 -> @nish.HttpServer.h2Find [exported method]
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: slot
-  calls: nish.HttpServer.h2Base nish.HttpServer.h2End
-  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2End#0 nish.HttpServer.h2Base#0
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: id slot
+  calls: nish.Http2StreamIndex.find nish.HttpServer.h2At nish.HttpServer.h2IndexOf nish.httpServerAt
+  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2IndexOf#0 nish.HttpServer.h2At#0
   stackSites=0 stackLocals=0
-  local +0:11 reqs: i32[] (const)
-  local +1:11 streams: i32[] (const)
-  local +2:11 end: i32 (const)
-  callee +2:22 HttpServer.h2End -> @nish.HttpServer.h2End
-  local +3:14 e: i32 (let)
-  callee +3:23 HttpServer.h2Base -> @nish.HttpServer.h2Base
+  local +0:11 index: Http2StreamIndex | null (const)
+  callee +0:44 HttpServer.h2IndexOf -> @nish.HttpServer.h2IndexOf
+  callee +1:34 httpServerAt -> @nish.httpServerAt
+  callee +1:60 HttpServer.h2At -> @nish.HttpServer.h2At
+  callee +1:76 Http2StreamIndex.find -> @nish.Http2StreamIndex.find
 function HttpServer.h2Settle(this: HttpServer, slot: i32): void -> @nish.HttpServer.h2Settle [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3359,7 +3392,7 @@ function HttpServer.h2CutStuck(this: HttpServer, slot: i32, conn: Http2Connectio
   escaping: slot
   calls: nish.HttpServer.h2Base nish.HttpServer.h2CutOff nish.HttpServer.h2End nish.HttpServer.requestAt nish.HttpServer.waiting
   pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.h2End#0 nish.HttpServer.h2Base#0 nish.HttpServer.requestAt#0 nish.HttpServer.waiting#0 nish.HttpServer.h2CutOff#0
-  pointer conn: size=376 writesThrough=true captured=false passedTo=nish.HttpServer.h2CutOff#2
+  pointer conn: size=384 writesThrough=true captured=false passedTo=nish.HttpServer.h2CutOff#2
   stackSites=0 stackLocals=0
   local +0:9 cut: boolean (let)
   local +1:11 reqs: i32[] (const)
@@ -3377,7 +3410,7 @@ function HttpServer.h2CutOff(this: HttpServer, r: HttpServerRequest, conn: Http2
   calls: nish.Http2Connection.reset nish.HttpServer.drop nish.HttpServer.requeue nish.HttpServer.unlink
   pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.drop#0 nish.HttpServer.unlink#0 nish.HttpServer.requeue#0
   pointer r: size=216 writesThrough=true captured=true passedTo=nish.HttpServer.drop#1 nish.HttpServer.unlink#1 nish.HttpServer.requeue#1
-  pointer conn: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.reset#0
+  pointer conn: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.reset#0
   stackSites=0 stackLocals=0
   local +0:11 sent: i32 (const)
   callee +0:23 Http2Connection.reset -> @nish.Http2Connection.reset
@@ -3408,18 +3441,20 @@ function HttpServer.h2PushAll(this: HttpServer, slot: i32): boolean -> @nish.Htt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.moves
   escaping: slot
-  calls: nish.HttpServer.h2Base nish.HttpServer.h2End nish.HttpServer.moves nish.HttpServer.requestAt
+  calls: nish.HttpServer.h2Base nish.HttpServer.h2End nish.HttpServer.moves nish.HttpServer.requestAt nish.httpServerAt
   pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.h2End#0 nish.HttpServer.h2Base#0 nish.HttpServer.requestAt#0 nish.HttpServer.moves#0
   stackSites=0 stackLocals=0
   local +0:9 moved: boolean (let)
   local +1:11 reqs: i32[] (const)
   local +2:11 end: i32 (const)
   callee +2:22 HttpServer.h2End -> @nish.HttpServer.h2End
-  local +3:14 e: i32 (let)
-  callee +3:23 HttpServer.h2Base -> @nish.HttpServer.h2Base
-  local +4:13 r: HttpServerRequest | null (const)
-  callee +4:43 HttpServer.requestAt -> @nish.HttpServer.requestAt
-  callee +5:25 HttpServer.moves -> @nish.HttpServer.moves
+  local +4:9 left: i32 (let)
+  callee +4:21 httpServerAt -> @nish.httpServerAt
+  local +5:14 e: i32 (let)
+  callee +5:23 HttpServer.h2Base -> @nish.HttpServer.h2Base
+  local +10:13 r: HttpServerRequest | null (const)
+  callee +10:43 HttpServer.requestAt -> @nish.HttpServer.requestAt
+  callee +11:25 HttpServer.moves -> @nish.HttpServer.moves
 function HttpServer.moves(this: HttpServer, r: HttpServerRequest): boolean -> @nish.HttpServer.moves [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.push
@@ -3684,27 +3719,26 @@ function HttpServer.h2Expire(this: HttpServer, s: i32, now: i64): void -> @nish.
   local +4:11 conn: Http2Connection | null (const)
   callee +4:42 HttpServer.h2Prefaced -> @nish.HttpServer.h2Prefaced
   callee +7:7 HttpServer.h2Idle -> @nish.HttpServer.h2Idle
-  local +10:11 streams: i32[] (const)
-  local +11:11 reqs: i32[] (const)
-  local +12:11 end: i32 (const)
-  callee +12:22 HttpServer.h2End -> @nish.HttpServer.h2End
-  local +13:14 e: i32 (let)
-  callee +13:23 HttpServer.h2Base -> @nish.HttpServer.h2Base
-  local +14:13 r: HttpServerRequest | null (const)
-  callee +14:43 HttpServer.requestAt -> @nish.HttpServer.requestAt
-  local +18:11 room: boolean (let)
-  callee +19:11 HttpServer.late -> @nish.HttpServer.late
-  callee +20:16 Http2Connection.reset -> @nish.Http2Connection.reset
-  callee +21:9 HttpServer.release -> @nish.HttpServer.release
-  callee +22:18 HttpServer.h2Stalled -> @nish.HttpServer.h2Stalled
-  callee +23:16 HttpServer.h2CutOff -> @nish.HttpServer.h2CutOff
-  callee +27:9 HttpServer.h2Close -> @nish.HttpServer.h2Close
-  local +31:11 idleSince: i64[] (const)
-  local +32:11 since: i64 (const)
-  callee +33:9 httpServerAt -> @nish.httpServerAt
-  callee +33:61 httpServerPast -> @nish.httpServerPast
-  callee +34:7 HttpServer.h2Close -> @nish.HttpServer.h2Close
-  callee +37:5 HttpServer.h2Settle -> @nish.HttpServer.h2Settle
+  local +10:11 reqs: i32[] (const)
+  local +11:11 end: i32 (const)
+  callee +11:22 HttpServer.h2End -> @nish.HttpServer.h2End
+  local +12:14 e: i32 (let)
+  callee +12:23 HttpServer.h2Base -> @nish.HttpServer.h2Base
+  local +13:13 r: HttpServerRequest | null (const)
+  callee +13:43 HttpServer.requestAt -> @nish.HttpServer.requestAt
+  local +17:11 room: boolean (let)
+  callee +18:11 HttpServer.late -> @nish.HttpServer.late
+  callee +19:16 Http2Connection.reset -> @nish.Http2Connection.reset
+  callee +20:9 HttpServer.release -> @nish.HttpServer.release
+  callee +21:18 HttpServer.h2Stalled -> @nish.HttpServer.h2Stalled
+  callee +22:16 HttpServer.h2CutOff -> @nish.HttpServer.h2CutOff
+  callee +26:9 HttpServer.h2Close -> @nish.HttpServer.h2Close
+  local +30:11 idleSince: i64[] (const)
+  local +31:11 since: i64 (const)
+  callee +32:9 httpServerAt -> @nish.httpServerAt
+  callee +32:61 httpServerPast -> @nish.httpServerPast
+  callee +33:7 HttpServer.h2Close -> @nish.HttpServer.h2Close
+  callee +36:5 HttpServer.h2Settle -> @nish.HttpServer.h2Settle
 function HttpServer.stalled(this: HttpServer, r: HttpServerRequest, now: i64, idle: i64): boolean -> @nish.HttpServer.stalled [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3722,7 +3756,7 @@ function HttpServer.h2Stalled(this: HttpServer, r: HttpServerRequest, conn: Http
   calls: nish.Http2Connection.find nish.HttpServer.stalled nish.httpServerPast
   pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.stalled#0
   pointer r: size=216 writesThrough=false captured=false passedTo=nish.HttpServer.stalled#1
-  pointer conn: size=376 writesThrough=false captured=false passedTo=nish.Http2Connection.find#0
+  pointer conn: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.find#0
   stackSites=0 stackLocals=0
   callee +0:10 HttpServer.stalled -> @nish.HttpServer.stalled
   local +3:11 stream: Http2Stream | null (const)
@@ -50330,6 +50364,7 @@ import http2WriteRstStream from "nish/net/http2-frame" -> function @nish.http2Wr
 import http2WriteSettings from "nish/net/http2-frame" -> function @nish.http2WriteSettings
 import http2WriteSettingsAck from "nish/net/http2-frame" -> function @nish.http2WriteSettingsAck
 import http2WriteWindowUpdate from "nish/net/http2-frame" -> function @nish.http2WriteWindowUpdate
+import Http2StreamIndex from "nish/net/http2-stream-index" -> struct Http2StreamIndex
 const H2_NEED_MORE: i32 = 0 [exported]
 const H2_REQUEST: i32 = 1 [exported]
 const H2_DATA: i32 = 2 [exported]
@@ -50387,7 +50422,7 @@ struct Http2Stream (class) size=56 align=8 exported
   field blocked: boolean index=9 offset=43 initialized
   field held: boolean index=10 offset=44 initialized
   field owed: i32 index=11 offset=48 initialized
-struct Http2Connection (class) size=376 align=8 exported
+struct Http2Connection (class) size=384 align=8 exported
   field config: Http2Config index=0 offset=0
   field frame: Http2Frame index=1 offset=8
   field pools: Http2Pools | null index=2 offset=16 initialized
@@ -50401,61 +50436,62 @@ struct Http2Connection (class) size=376 align=8 exported
   field encoder: HpackEncoder index=10 offset=80
   field fields: HttpFields index=11 offset=88
   field streams: Http2Stream[] index=12 offset=96
-  field resets: i32[] index=13 offset=104
-  field closed: i32[] index=14 offset=112
-  field statusName: u8[] index=15 offset=120
-  field statusValue: u8[] index=16 offset=128
-  field date: u8[] index=17 offset=136
-  field dateName: u8[] index=18 offset=144
-  field empty: u8[] index=19 offset=152
-  field settingIds: i32[] index=20 offset=160
-  field settingValues: i64[] index=21 offset=168
-  field peerInitialWindow: i64 index=22 offset=176 initialized
-  field peerMaxHeaderList: i64 index=23 offset=184 initialized
-  field localInitialWindow: i64 index=24 offset=192 initialized
-  field sendWindow: i64 index=25 offset=200 initialized
-  field recvWindow: i64 index=26 offset=208 initialized
-  field recvUnacked: i64 index=27 offset=216 initialized
-  field data: u8[] index=28 offset=224
-  field errorCode: i64 index=29 offset=232 initialized
-  field lastActive: i64 index=30 offset=240 initialized
-  field settingsSince: i64 index=31 offset=248 initialized
-  field fault: string index=32 offset=256 initialized
-  field inputStart: i32 index=33 offset=264 initialized
-  field inputEnd: i32 index=34 offset=268 initialized
-  field outputStart: i32 index=35 offset=272 initialized
-  field outputEnd: i32 index=36 offset=276 initialized
-  field lastDataOn: i32 index=37 offset=280 initialized
-  field lastDataAt: i32 index=38 offset=284 initialized
-  field blockLength: i32 index=39 offset=288 initialized
-  field blockStream: i32 index=40 offset=292 initialized
-  field blockError: i32 index=41 offset=296 initialized
-  field blockFragments: i32 index=42 offset=300 initialized
-  field resetAt: i32 index=43 offset=304 initialized
-  field closedAt: i32 index=44 offset=308 initialized
-  field state: i32 index=45 offset=312 initialized
-  field lastPeerStream: i32 index=46 offset=316 initialized
-  field active: i32 index=47 offset=320 initialized
-  field peerMaxFrameSize: i32 index=48 offset=324 initialized
-  field resetCredit: i32 index=49 offset=328 initialized
-  field stream: i32 index=50 offset=332 initialized
-  field dataStart: i32 index=51 offset=336 initialized
-  field dataLength: i32 index=52 offset=340 initialized
-  field lastStreamId: i32 index=53 offset=344 initialized
-  field sentLast: i32 index=54 offset=348 initialized
-  field inputUsed: i32 index=55 offset=352 initialized
-  field outputUsed: i32 index=56 offset=356 initialized
-  field blockUsed: i32 index=57 offset=360 initialized
-  field blockEndStream: boolean index=58 offset=364 initialized
-  field settingsAcked: boolean index=59 offset=365 initialized
-  field sendBlocked: boolean index=60 offset=366 initialized
-  field goawaySent: boolean index=61 offset=367 initialized
-  field goawayReceived: boolean index=62 offset=368 initialized
-  field inputEnded: boolean index=63 offset=369 initialized
-  field endStream: boolean index=64 offset=370 initialized
-  field resetByPeer: boolean index=65 offset=371 initialized
-  field prefaceOwed: boolean index=66 offset=372 initialized
-  field owing: boolean index=67 offset=373 initialized
+  field index: Http2StreamIndex index=13 offset=104
+  field resets: i32[] index=14 offset=112
+  field closed: i32[] index=15 offset=120
+  field statusName: u8[] index=16 offset=128
+  field statusValue: u8[] index=17 offset=136
+  field date: u8[] index=18 offset=144
+  field dateName: u8[] index=19 offset=152
+  field empty: u8[] index=20 offset=160
+  field settingIds: i32[] index=21 offset=168
+  field settingValues: i64[] index=22 offset=176
+  field peerInitialWindow: i64 index=23 offset=184 initialized
+  field peerMaxHeaderList: i64 index=24 offset=192 initialized
+  field localInitialWindow: i64 index=25 offset=200 initialized
+  field sendWindow: i64 index=26 offset=208 initialized
+  field recvWindow: i64 index=27 offset=216 initialized
+  field recvUnacked: i64 index=28 offset=224 initialized
+  field data: u8[] index=29 offset=232
+  field errorCode: i64 index=30 offset=240 initialized
+  field lastActive: i64 index=31 offset=248 initialized
+  field settingsSince: i64 index=32 offset=256 initialized
+  field fault: string index=33 offset=264 initialized
+  field inputStart: i32 index=34 offset=272 initialized
+  field inputEnd: i32 index=35 offset=276 initialized
+  field outputStart: i32 index=36 offset=280 initialized
+  field outputEnd: i32 index=37 offset=284 initialized
+  field lastDataOn: i32 index=38 offset=288 initialized
+  field lastDataAt: i32 index=39 offset=292 initialized
+  field blockLength: i32 index=40 offset=296 initialized
+  field blockStream: i32 index=41 offset=300 initialized
+  field blockError: i32 index=42 offset=304 initialized
+  field blockFragments: i32 index=43 offset=308 initialized
+  field resetAt: i32 index=44 offset=312 initialized
+  field closedAt: i32 index=45 offset=316 initialized
+  field state: i32 index=46 offset=320 initialized
+  field lastPeerStream: i32 index=47 offset=324 initialized
+  field active: i32 index=48 offset=328 initialized
+  field peerMaxFrameSize: i32 index=49 offset=332 initialized
+  field resetCredit: i32 index=50 offset=336 initialized
+  field stream: i32 index=51 offset=340 initialized
+  field dataStart: i32 index=52 offset=344 initialized
+  field dataLength: i32 index=53 offset=348 initialized
+  field lastStreamId: i32 index=54 offset=352 initialized
+  field sentLast: i32 index=55 offset=356 initialized
+  field inputUsed: i32 index=56 offset=360 initialized
+  field outputUsed: i32 index=57 offset=364 initialized
+  field blockUsed: i32 index=58 offset=368 initialized
+  field blockEndStream: boolean index=59 offset=372 initialized
+  field settingsAcked: boolean index=60 offset=373 initialized
+  field sendBlocked: boolean index=61 offset=374 initialized
+  field goawaySent: boolean index=62 offset=375 initialized
+  field goawayReceived: boolean index=63 offset=376 initialized
+  field inputEnded: boolean index=64 offset=377 initialized
+  field endStream: boolean index=65 offset=378 initialized
+  field resetByPeer: boolean index=66 offset=379 initialized
+  field prefaceOwed: boolean index=67 offset=380 initialized
+  field owing: boolean index=68 offset=381 initialized
   constructor -> @nish.Http2Connection.constructor
   method whyRefused -> @nish.Http2Connection.whyRefused
   method restart -> @nish.Http2Connection.restart
@@ -50487,6 +50523,7 @@ struct Http2Connection (class) size=376 align=8 exported
   method bodyRoom -> @nish.Http2Connection.bodyRoom
   method wrote -> @nish.Http2Connection.wrote
   method find -> @nish.Http2Connection.find
+  method at -> @nish.Http2Connection.at
   method open -> @nish.Http2Connection.open
   method release -> @nish.Http2Connection.release
   method remoteEnd -> @nish.Http2Connection.remoteEnd
@@ -50656,10 +50693,10 @@ function http2ConfigFault(config: Http2Config): string -> @nish.http2ConfigFault
   callee +16:11 http2CapFault -> @nish.http2CapFault
 function Http2Connection.constructor(this: Http2Connection, config: Http2Config): void -> @nish.Http2Connection.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.Http2Connection.restart
+  sharedWrite: via nish.Http2StreamIndex.constructor
   escaping: config
-  calls: nish.HpackDecoder.constructor nish.HpackEncoder.constructor nish.HpackRepeat.constructor nish.Http2Connection.restart nish.HttpFields.constructor nish.http2ConfigFault nish.http2Ring nish.httpFieldBytes nish_alloc_struct nish_array_grow
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.restart#0
+  calls: nish.HpackDecoder.constructor nish.HpackEncoder.constructor nish.HpackRepeat.constructor nish.Http2Connection.restart nish.Http2StreamIndex.constructor nish.HttpFields.constructor nish.http2ConfigFault nish.http2Ring nish.httpFieldBytes nish_alloc_struct nish_array_grow
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.restart#0
   pointer config: size=48 writesThrough=true captured=true passedTo=nish.http2ConfigFault#0
   stackSites=0 stackLocals=0
   local +0:11 fault: string (const)
@@ -50671,51 +50708,53 @@ function Http2Connection.constructor(this: Http2Connection, config: Http2Config)
   callee +13:19 new HttpFields -> @nish.HttpFields.constructor
   local +16:11 streams: i32 (const)
   local +17:14 k: i32 (let)
-  local +21:11 remembered: i32 (const)
-  callee +22:19 http2Ring -> @nish.http2Ring
+  callee +20:18 new Http2StreamIndex -> @nish.Http2StreamIndex.constructor
+  local +22:11 remembered: i32 (const)
   callee +23:19 http2Ring -> @nish.http2Ring
-  callee +24:23 httpFieldBytes -> @nish.httpFieldBytes
-  callee +27:21 httpFieldBytes -> @nish.httpFieldBytes
-  callee +47:5 Http2Connection.restart -> @nish.Http2Connection.restart
+  callee +24:19 http2Ring -> @nish.http2Ring
+  callee +25:23 httpFieldBytes -> @nish.httpFieldBytes
+  callee +28:21 httpFieldBytes -> @nish.httpFieldBytes
+  callee +48:5 Http2Connection.restart -> @nish.Http2Connection.restart
 function Http2Connection.whyRefused(this: Http2Connection): string -> @nish.Http2Connection.whyRefused [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http2Connection.restart(this: Http2Connection): void -> @nish.Http2Connection.restart [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.HpackTable.resize nish.Http2Connection.drop nish.Http2Connection.fail nish.Http2Connection.giveAll
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.giveAll#0 nish.Http2Connection.drop#0 nish.Http2Connection.fail#0
+  calls: nish.HpackTable.resize nish.Http2Connection.drop nish.Http2Connection.fail nish.Http2Connection.giveAll nish.Http2StreamIndex.clear
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.giveAll#0 nish.Http2Connection.drop#0 nish.Http2Connection.fail#0
   stackSites=0 stackLocals=0
   local -4:11 config: Http2Config (const)
   local -2:11 taken: boolean (const)
   callee -2:28 Http2Connection.giveAll -> @nish.Http2Connection.giveAll
   callee -1:5 Http2Connection.drop -> @nish.Http2Connection.drop
   local +3:16 s: Http2Stream (const)
-  callee +10:5 HpackTable.resize -> @nish.HpackTable.resize
+  callee +6:5 Http2StreamIndex.clear -> @nish.Http2StreamIndex.clear
   callee +11:5 HpackTable.resize -> @nish.HpackTable.resize
-  callee +15:5 HpackTable.resize -> @nish.HpackTable.resize
+  callee +12:5 HpackTable.resize -> @nish.HpackTable.resize
   callee +16:5 HpackTable.resize -> @nish.HpackTable.resize
-  local +40:11 big: i64 (const)
-  callee +53:7 Http2Connection.fail -> @nish.Http2Connection.fail
+  callee +17:5 HpackTable.resize -> @nish.HpackTable.resize
+  local +41:11 big: i64 (const)
+  callee +54:7 Http2Connection.fail -> @nish.Http2Connection.fail
 function Http2Connection.begin(this: Http2Connection, now: i64): void -> @nish.Http2Connection.begin [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: now
-  pointer this: size=376 writesThrough=true captured=false
+  pointer this: size=384 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http2Connection.settingsLate(this: Http2Connection, now: i64): boolean -> @nish.Http2Connection.settingsLate [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.http2Since
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 http2Since -> @nish.http2Since
 function Http2Connection.expired(this: Http2Connection, now: i64): boolean -> @nish.Http2Connection.expired [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.Http2Connection.settingsLate nish.http2Since
-  pointer this: size=376 writesThrough=false captured=false passedTo=nish.Http2Connection.settingsLate#0
+  pointer this: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.settingsLate#0
   stackSites=0 stackLocals=0
   callee +0:7 Http2Connection.settingsLate -> @nish.Http2Connection.settingsLate
   callee +1:7 http2Since -> @nish.http2Since
@@ -50723,7 +50762,7 @@ function Http2Connection.expiresNoSooner(this: Http2Connection, now: i64): i64 -
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: now
   calls: nish.http2After
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 soonest: i64 (let)
   callee +0:24 http2After -> @nish.http2After
@@ -50734,7 +50773,7 @@ function Http2Connection.timeOut(this: Http2Connection, now: i64): void -> @nish
   sharedWrite: via nish.Http2Connection.room
   escaping: now
   calls: nish.Http2Connection.fail nish.Http2Connection.room nish.Http2Connection.settingsLate
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0 nish.Http2Connection.fail#0 nish.Http2Connection.settingsLate#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0 nish.Http2Connection.fail#0 nish.Http2Connection.settingsLate#0
   stackSites=0 stackLocals=0
   callee +0:5 Http2Connection.room -> @nish.Http2Connection.room
   callee +1:5 Http2Connection.fail -> @nish.Http2Connection.fail
@@ -50743,7 +50782,7 @@ function Http2Connection.lender(this: Http2Connection): Http2Pools -> @nish.Http
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:5
   calls: nish.Http2Pools.constructor nish_alloc_struct
-  pointer this: size=376 writesThrough=true captured=false
+  pointer this: size=384 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -5:11 pools: Http2Pools | null (const)
   local -1:11 own: Http2Pools (const)
@@ -50752,7 +50791,7 @@ function Http2Connection.holdInput(this: Http2Connection): boolean -> @nish.Http
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.BufferPool.tryTake nish.Http2Connection.lender
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
   local -4:13 taken: u8[] | null (const)
   callee -4:34 BufferPool.tryTake -> @nish.BufferPool.tryTake
@@ -50761,7 +50800,7 @@ function Http2Connection.holdOutput(this: Http2Connection): void -> @nish.Http2C
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.BufferPool.tryTake nish.Http2Connection.fail nish.Http2Connection.lender nish.Http2Connection.wrote nish.http2WriteSettings nish.http2WriteWindowUpdate
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0 nish.Http2Connection.fail#0 nish.Http2Connection.wrote#0 nish.Http2Connection.wrote#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0 nish.Http2Connection.fail#0 nish.Http2Connection.wrote#0 nish.Http2Connection.wrote#0
   stackSites=0 stackLocals=0
   local -2:13 taken: u8[] | null (const)
   callee -2:34 BufferPool.tryTake -> @nish.BufferPool.tryTake
@@ -50776,7 +50815,7 @@ function Http2Connection.holdBlock(this: Http2Connection): boolean -> @nish.Http
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.BufferPool.tryTake nish.Http2Connection.lender
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
   local -4:13 taken: u8[] | null (const)
   callee -4:34 BufferPool.tryTake -> @nish.BufferPool.tryTake
@@ -50785,7 +50824,7 @@ function Http2Connection.giveInput(this: Http2Connection): boolean -> @nish.Http
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.BufferPool.give nish.Http2Connection.lender
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
   local -3:9 taken: boolean (let)
   callee -1:15 BufferPool.give -> @nish.BufferPool.give
@@ -50794,7 +50833,7 @@ function Http2Connection.giveOutput(this: Http2Connection): boolean -> @nish.Htt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.BufferPool.give nish.Http2Connection.lender
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
   local -3:9 taken: boolean (let)
   callee -1:15 BufferPool.give -> @nish.BufferPool.give
@@ -50803,7 +50842,7 @@ function Http2Connection.giveBlock(this: Http2Connection): boolean -> @nish.Http
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.BufferPool.give nish.Http2Connection.lender
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.lender#0
   stackSites=0 stackLocals=0
   local -3:9 taken: boolean (let)
   callee -1:15 BufferPool.give -> @nish.BufferPool.give
@@ -50812,7 +50851,7 @@ function Http2Connection.giveAll(this: Http2Connection): boolean -> @nish.Http2C
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.giveInput
   calls: nish.Http2Connection.giveBlock nish.Http2Connection.giveInput nish.Http2Connection.giveOutput
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.giveInput#0 nish.Http2Connection.giveOutput#0 nish.Http2Connection.giveBlock#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.giveInput#0 nish.Http2Connection.giveOutput#0 nish.Http2Connection.giveBlock#0
   stackSites=0 stackLocals=0
   local +0:11 input: boolean (const)
   callee +0:28 Http2Connection.giveInput -> @nish.Http2Connection.giveInput
@@ -50823,7 +50862,7 @@ function Http2Connection.rest(this: Http2Connection): void -> @nish.Http2Connect
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.giveInput
   calls: nish.Http2Connection.fail nish.Http2Connection.giveBlock nish.Http2Connection.giveInput nish.Http2Connection.giveOutput
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.giveInput#0 nish.Http2Connection.giveOutput#0 nish.Http2Connection.giveBlock#0 nish.Http2Connection.fail#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.giveInput#0 nish.Http2Connection.giveOutput#0 nish.Http2Connection.giveBlock#0 nish.Http2Connection.fail#0
   stackSites=0 stackLocals=0
   local +0:11 input: boolean (const)
   callee +0:65 Http2Connection.giveInput -> @nish.Http2Connection.giveInput
@@ -50836,7 +50875,7 @@ function Http2Connection.drop(this: Http2Connection): void -> @nish.Http2Connect
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.HpackRepeat.cut nish.Http2Connection.giveAll
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.giveAll#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.giveAll#0
   stackSites=0 stackLocals=0
   callee -1:10 Http2Connection.giveAll -> @nish.Http2Connection.giveAll
   callee +3:5 HpackRepeat.cut -> @nish.HpackRepeat.cut
@@ -50844,7 +50883,7 @@ function Http2Connection.drop(this: Http2Connection): void -> @nish.Http2Connect
 function Http2Connection.inputRoom(this: Http2Connection): i32 -> @nish.Http2Connection.inputRoom [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.http2Minus
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 frame: i64 (const)
   callee +1:18 http2Minus -> @nish.http2Minus
@@ -50853,7 +50892,7 @@ function Http2Connection.feed(this: Http2Connection, buf: u8[], off: i32, len: i
   sharedWrite: +0:5
   escaping: len off
   calls: nish.Http2Connection.inputTail nish.http2FrameHolds nish.tryCopyBytes
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.inputTail#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.inputTail#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http2FrameHolds#0 nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
   callee -18:10 http2FrameHolds -> @nish.http2FrameHolds
@@ -50865,7 +50904,7 @@ function Http2Connection.inputTail(this: Http2Connection): i32 -> @nish.Http2Con
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.fail nish.Http2Connection.holdInput nish.Http2Connection.room nish.http2Compact
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.holdInput#0 nish.Http2Connection.room#0 nish.Http2Connection.fail#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.holdInput#0 nish.Http2Connection.room#0 nish.Http2Connection.fail#0
   stackSites=0 stackLocals=0
   callee -7:10 Http2Connection.holdInput -> @nish.Http2Connection.holdInput
   callee -5:7 Http2Connection.room -> @nish.Http2Connection.room
@@ -50876,7 +50915,7 @@ function Http2Connection.inputTail(this: Http2Connection): i32 -> @nish.Http2Con
 function Http2Connection.received(this: Http2Connection, n: i32): boolean -> @nish.Http2Connection.received [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=376 writesThrough=true captured=false
+  pointer this: size=384 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -9:11 end: i32 (const)
   local -8:11 size: i32 (const)
@@ -50886,7 +50925,7 @@ function Http2Connection.consume(this: Http2Connection, n: i32): void -> @nish.H
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.fail nish.Http2Connection.giveOutput
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.giveOutput#0 nish.Http2Connection.fail#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.giveOutput#0 nish.Http2Connection.fail#0
   stackSites=0 stackLocals=0
   local -4:11 start: i32 (const)
   local -3:11 end: i32 (const)
@@ -50897,14 +50936,14 @@ function Http2Connection.wantsWrite(this: Http2Connection): boolean -> @nish.Htt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.holdOutput
   calls: nish.Http2Connection.holdOutput
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.holdOutput#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.holdOutput#0
   stackSites=0 stackLocals=0
   callee +0:7 Http2Connection.holdOutput -> @nish.Http2Connection.holdOutput
 function Http2Connection.isDone(this: Http2Connection): boolean -> @nish.Http2Connection.isDone [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.wantsWrite
   calls: nish.Http2Connection.wantsWrite
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.wantsWrite#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.wantsWrite#0
   stackSites=0 stackLocals=0
   callee +0:9 Http2Connection.wantsWrite -> @nish.Http2Connection.wantsWrite
   local +3:11 unread: boolean (const)
@@ -50912,13 +50951,13 @@ function Http2Connection.isDone(this: Http2Connection): boolean -> @nish.Http2Co
 function Http2Connection.endInput(this: Http2Connection): void -> @nish.Http2Connection.endInput [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=376 writesThrough=true captured=false
+  pointer this: size=384 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http2Connection.room(this: Http2Connection): i32 -> @nish.Http2Connection.room [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http2Connection.holdOutput nish.http2Compact
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.holdOutput#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.holdOutput#0
   stackSites=0 stackLocals=0
   callee -5:5 Http2Connection.holdOutput -> @nish.Http2Connection.holdOutput
   local -4:11 start: i32 (const)
@@ -50930,14 +50969,14 @@ function Http2Connection.ready(this: Http2Connection): boolean -> @nish.Http2Con
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.room
   calls: nish.Http2Connection.room
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0
   stackSites=0 stackLocals=0
   callee +0:5 Http2Connection.room -> @nish.Http2Connection.room
 function Http2Connection.bodyRoom(this: Http2Connection): i32 -> @nish.Http2Connection.bodyRoom [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.room
   calls: nish.Http2Connection.room
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0
   stackSites=0 stackLocals=0
   local +0:11 r: i32 (const)
   callee +0:20 Http2Connection.room -> @nish.Http2Connection.room
@@ -50945,33 +50984,46 @@ function Http2Connection.wrote(this: Http2Connection, end: i32): boolean -> @nis
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: end
-  pointer this: size=376 writesThrough=true captured=false
+  pointer this: size=384 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Http2Connection.find(this: Http2Connection, id: i32): Http2Stream | null -> @nish.Http2Connection.find [exported method]
-  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=376 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:16 s: Http2Stream (const)
-function Http2Connection.open(this: Http2Connection, id: i32): Http2Stream | null -> @nish.Http2Connection.open [exported method]
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id
-  pointer this: size=376 writesThrough=true captured=false
+  calls: nish.Http2Connection.at nish.Http2StreamIndex.find
+  pointer this: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.at#0
   stackSites=0 stackLocals=0
-  local -2:16 s: Http2Stream (const)
+  callee +0:12 Http2Connection.at -> @nish.Http2Connection.at
+  callee +0:20 Http2StreamIndex.find -> @nish.Http2StreamIndex.find
+function Http2Connection.at(this: Http2Connection, slot: i32): Http2Stream | null -> @nish.Http2Connection.at [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: slot
+  pointer this: size=384 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 streams: Http2Stream[] (const)
+function Http2Connection.open(this: Http2Connection, id: i32): Http2Stream | null -> @nish.Http2Connection.open [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: id
+  calls: nish.Http2Connection.at nish.Http2StreamIndex.take
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.at#0
+  stackSites=0 stackLocals=0
+  local -2:11 s: Http2Stream | null (const)
+  callee -2:35 Http2Connection.at -> @nish.Http2Connection.at
+  callee -2:43 Http2StreamIndex.take -> @nish.Http2StreamIndex.take
 function Http2Connection.release(this: Http2Connection, s: Http2Stream): void -> @nish.Http2Connection.release [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.http2Remember
-  pointer this: size=376 writesThrough=true captured=false
+  calls: nish.Http2StreamIndex.drop nish.http2Remember
+  pointer this: size=384 writesThrough=true captured=false
   pointer s: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +0:23 http2Remember -> @nish.http2Remember
+  callee +1:7 Http2StreamIndex.drop -> @nish.Http2StreamIndex.drop
 function Http2Connection.remoteEnd(this: Http2Connection, s: Http2Stream): void -> @nish.Http2Connection.remoteEnd [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.release
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.release#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.release#0
   pointer s: size=56 writesThrough=true captured=false passedTo=nish.Http2Connection.release#1
   stackSites=0 stackLocals=0
   callee +2:7 Http2Connection.release -> @nish.Http2Connection.release
@@ -50979,24 +51031,24 @@ function Http2Connection.localEnd(this: Http2Connection, s: Http2Stream): void -
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.release
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.release#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.release#0
   pointer s: size=56 writesThrough=true captured=false passedTo=nish.Http2Connection.release#1
   stackSites=0 stackLocals=0
   callee +5:7 Http2Connection.release -> @nish.Http2Connection.release
 function Http2Connection.recentlyReset(this: Http2Connection, id: i32): boolean -> @nish.Http2Connection.recentlyReset [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http2Connection.recentlyClosed(this: Http2Connection, id: i32): boolean -> @nish.Http2Connection.recentlyClosed [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http2Connection.resetStream(this: Http2Connection, id: i32, code: i32): boolean -> @nish.Http2Connection.resetStream [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: id
   calls: nish.Http2Connection.find nish.Http2Connection.release nish.Http2Connection.wrote nish.http2Remember nish.http2WriteRstStream
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.wrote#0 nish.Http2Connection.find#0 nish.Http2Connection.release#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.wrote#0 nish.Http2Connection.find#0 nish.Http2Connection.release#0
   stackSites=0 stackLocals=0
   callee -7:10 Http2Connection.wrote -> @nish.Http2Connection.wrote
   callee -7:21 http2WriteRstStream -> @nish.http2WriteRstStream
@@ -51008,7 +51060,7 @@ function Http2Connection.chargeReset(this: Http2Connection): i32 -> @nish.Http2C
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.fail
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0
   stackSites=0 stackLocals=0
   callee +1:35 Http2Connection.fail -> @nish.Http2Connection.fail
 function Http2Connection.refuseStream(this: Http2Connection, id: i32, code: i32): i32 -> @nish.Http2Connection.refuseStream [exported method]
@@ -51016,7 +51068,7 @@ function Http2Connection.refuseStream(this: Http2Connection, id: i32, code: i32)
   sharedWrite: via nish.Http2Connection.resetStream
   escaping: code id
   calls: nish.Http2Connection.chargeReset nish.Http2Connection.resetStream
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.resetStream#0 nish.Http2Connection.chargeReset#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.resetStream#0 nish.Http2Connection.chargeReset#0
   stackSites=0 stackLocals=0
   callee +0:5 Http2Connection.resetStream -> @nish.Http2Connection.resetStream
   callee +1:12 Http2Connection.chargeReset -> @nish.Http2Connection.chargeReset
@@ -51025,7 +51077,7 @@ function Http2Connection.streamError(this: Http2Connection, s: Http2Stream, code
   sharedWrite: +0:5
   escaping: code
   calls: nish.Http2Connection.refuseStream
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.refuseStream#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.refuseStream#0
   pointer s: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:11 id: i32 (const)
@@ -51035,7 +51087,7 @@ function Http2Connection.sendGoaway(this: Http2Connection, code: i32): boolean -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.wrote nish.http2WriteGoaway
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.wrote#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.wrote#0
   stackSites=0 stackLocals=0
   local -8:11 last: i32 (const)
   callee -6:8 Http2Connection.wrote -> @nish.Http2Connection.wrote
@@ -51045,7 +51097,7 @@ function Http2Connection.fail(this: Http2Connection, code: i32): i32 -> @nish.Ht
   sharedWrite: +0:7
   escaping: code
   calls: nish.Http2Connection.sendGoaway
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.sendGoaway#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.sendGoaway#0
   stackSites=0 stackLocals=0
   callee +2:7 Http2Connection.sendGoaway -> @nish.Http2Connection.sendGoaway
 function Http2Connection.credit(this: Http2Connection, s: Http2Stream | null, n: i32): void -> @nish.Http2Connection.credit [exported method]
@@ -51053,7 +51105,7 @@ function Http2Connection.credit(this: Http2Connection, s: Http2Stream | null, n:
   sharedWrite: +0:5
   escaping: n
   calls: nish.Http2Connection.creditStream nish.Http2Connection.wrote nish.http2Plus nish.http2WriteWindowUpdate
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.wrote#0 nish.Http2Connection.creditStream#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.wrote#0 nish.Http2Connection.creditStream#0
   pointer s: size=56 writesThrough=true captured=false passedTo=nish.Http2Connection.creditStream#1
   stackSites=0 stackLocals=0
   callee +0:24 http2Plus -> @nish.http2Plus
@@ -51067,7 +51119,7 @@ function Http2Connection.creditStream(this: Http2Connection, s: Http2Stream, n: 
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.wrote nish.http2Plus nish.http2WriteWindowUpdate
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.wrote#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.wrote#0
   pointer s: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +2:12 Http2Connection.wrote -> @nish.Http2Connection.wrote
@@ -51077,7 +51129,7 @@ function Http2Connection.settleOwed(this: Http2Connection): void -> @nish.Http2C
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.creditStream
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.creditStream#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.creditStream#0
   stackSites=0 stackLocals=0
   local +1:16 s: Http2Stream (const)
   callee +3:9 Http2Connection.creditStream -> @nish.Http2Connection.creditStream
@@ -51085,7 +51137,7 @@ function Http2Connection.settleCredit(this: Http2Connection): boolean -> @nish.H
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.room
   calls: nish.Http2Connection.room nish.Http2Connection.settleOwed
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0 nish.Http2Connection.settleOwed#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0 nish.Http2Connection.settleOwed#0
   stackSites=0 stackLocals=0
   callee +0:58 Http2Connection.room -> @nish.Http2Connection.room
   callee +3:5 Http2Connection.settleOwed -> @nish.Http2Connection.settleOwed
@@ -51093,7 +51145,7 @@ function Http2Connection.next(this: Http2Connection): i32 -> @nish.Http2Connecti
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.Http2Connection.fail nish.Http2Connection.handleFrame nish.Http2Connection.room nish.Http2Connection.settleOwed nish.http2IsPreface nish.http2ParseFrame nish.http2ReadHeader
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0 nish.Http2Connection.settleOwed#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.handleFrame#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.room#0 nish.Http2Connection.settleOwed#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.handleFrame#0
   stackSites=0 stackLocals=0
   callee -19:11 Http2Connection.room -> @nish.Http2Connection.room
   callee -14:9 Http2Connection.settleOwed -> @nish.Http2Connection.settleOwed
@@ -51115,7 +51167,7 @@ function Http2Connection.handleFrame(this: Http2Connection, f: Http2Frame): i32 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http2Connection.fail nish.Http2Connection.handleContinuation nish.Http2Connection.handleData nish.Http2Connection.handleHeaders nish.Http2Connection.handlePriority nish.Http2Connection.handleRstStream nish.Http2Connection.handleSettings nish.Http2Connection.handleWindowUpdate nish.Http2Connection.wrote nish.Http2Frame.has nish.http2WritePing
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.handleData#0 nish.Http2Connection.handleHeaders#0 nish.Http2Connection.handlePriority#0 nish.Http2Connection.handleRstStream#0 nish.Http2Connection.handleSettings#0 nish.Http2Connection.fail#0 nish.Http2Connection.wrote#0 nish.Http2Connection.handleWindowUpdate#0 nish.Http2Connection.handleContinuation#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.handleData#0 nish.Http2Connection.handleHeaders#0 nish.Http2Connection.handlePriority#0 nish.Http2Connection.handleRstStream#0 nish.Http2Connection.handleSettings#0 nish.Http2Connection.fail#0 nish.Http2Connection.wrote#0 nish.Http2Connection.handleWindowUpdate#0 nish.Http2Connection.handleContinuation#0
   pointer f: size=72 writesThrough=false captured=false passedTo=nish.Http2Frame.has#0 nish.Http2Connection.handleData#1 nish.Http2Connection.handleHeaders#1 nish.Http2Connection.handlePriority#1 nish.Http2Connection.handleRstStream#1 nish.Http2Connection.handleSettings#1 nish.Http2Frame.has#0 nish.Http2Connection.handleWindowUpdate#1 nish.Http2Connection.handleContinuation#1
   stackSites=0 stackLocals=0
   callee -6:14 Http2Connection.fail -> @nish.Http2Connection.fail
@@ -51134,20 +51186,20 @@ function Http2Connection.handleFrame(this: Http2Connection, f: Http2Frame): i32 
   callee +28:16 Http2Connection.handleContinuation -> @nish.Http2Connection.handleContinuation
 function Http2Connection.isIdle(this: Http2Connection, id: i32): boolean -> @nish.Http2Connection.isIdle [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http2Connection.discarded(this: Http2Connection, id: i32): boolean -> @nish.Http2Connection.discarded [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id
   calls: nish.Http2Connection.recentlyReset
-  pointer this: size=376 writesThrough=false captured=false passedTo=nish.Http2Connection.recentlyReset#0
+  pointer this: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.recentlyReset#0
   stackSites=0 stackLocals=0
   callee +0:12 Http2Connection.recentlyReset -> @nish.Http2Connection.recentlyReset
 function Http2Connection.handleData(this: Http2Connection, f: Http2Frame): i32 -> @nish.Http2Connection.handleData [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.credit nish.Http2Connection.creditStream nish.Http2Connection.discarded nish.Http2Connection.fail nish.Http2Connection.find nish.Http2Connection.isIdle nish.Http2Connection.refuseStream nish.Http2Connection.remoteEnd nish.Http2Connection.streamError nish.Http2Frame.has nish.http2Minus nish.http2Plus
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.isIdle#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.credit#0 nish.Http2Connection.discarded#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.credit#0 nish.Http2Connection.streamError#0 nish.Http2Connection.credit#0 nish.Http2Connection.creditStream#0 nish.Http2Connection.credit#0 nish.Http2Connection.remoteEnd#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.isIdle#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.credit#0 nish.Http2Connection.discarded#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.credit#0 nish.Http2Connection.streamError#0 nish.Http2Connection.credit#0 nish.Http2Connection.creditStream#0 nish.Http2Connection.credit#0 nish.Http2Connection.remoteEnd#0
   pointer f: size=72 writesThrough=false captured=false passedTo=nish.Http2Frame.has#0
   stackSites=0 stackLocals=0
   local -9:11 id: i32 (const)
@@ -51178,7 +51230,7 @@ function Http2Connection.gather(this: Http2Connection, f: Http2Frame): boolean -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.fail nish.Http2Connection.holdBlock nish.tryCopyBytes
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.holdBlock#0 nish.Http2Connection.fail#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.holdBlock#0 nish.Http2Connection.fail#0
   pointer f: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -5:10 Http2Connection.holdBlock -> @nish.Http2Connection.holdBlock
@@ -51192,7 +51244,7 @@ function Http2Connection.handleHeaders(this: Http2Connection, f: Http2Frame): i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.handleContinuation nish.Http2Frame.has
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.handleContinuation#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.handleContinuation#0
   pointer f: size=72 writesThrough=false captured=false passedTo=nish.Http2Frame.has#0 nish.Http2Connection.handleContinuation#1
   stackSites=0 stackLocals=0
   callee +1:27 Http2Frame.has -> @nish.Http2Frame.has
@@ -51201,7 +51253,7 @@ function Http2Connection.handleContinuation(this: Http2Connection, f: Http2Frame
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.fail
   calls: nish.Http2Connection.endBlock nish.Http2Connection.fail nish.Http2Connection.gather nish.Http2Frame.has
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0 nish.Http2Connection.gather#0 nish.Http2Connection.fail#0 nish.Http2Connection.endBlock#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0 nish.Http2Connection.gather#0 nish.Http2Connection.fail#0 nish.Http2Connection.endBlock#0
   pointer f: size=72 writesThrough=false captured=false passedTo=nish.Http2Connection.gather#1 nish.Http2Frame.has#0
   stackSites=0 stackLocals=0
   callee +0:14 Http2Connection.fail -> @nish.Http2Connection.fail
@@ -51213,7 +51265,7 @@ function Http2Connection.endBlock(this: Http2Connection): i32 -> @nish.Http2Conn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.HpackDecoder.decode nish.Http2Connection.chargeReset nish.Http2Connection.discarded nish.Http2Connection.fail nish.Http2Connection.find nish.Http2Connection.giveBlock nish.Http2Connection.isIdle nish.Http2Connection.open nish.Http2Connection.recentlyClosed nish.Http2Connection.refuseStream nish.Http2Connection.remoteEnd nish.Http2Connection.tooLarge nish.Http2Connection.trailers nish.HttpFields.clear nish.HttpFields.readRequest
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.giveBlock#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.find#0 nish.Http2Connection.trailers#0 nish.Http2Connection.isIdle#0 nish.Http2Connection.discarded#0 nish.Http2Connection.fail#0 nish.Http2Connection.recentlyClosed#0 nish.Http2Connection.fail#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.tooLarge#0 nish.Http2Connection.chargeReset#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.open#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.remoteEnd#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.giveBlock#0 nish.Http2Connection.fail#0 nish.Http2Connection.fail#0 nish.Http2Connection.find#0 nish.Http2Connection.trailers#0 nish.Http2Connection.isIdle#0 nish.Http2Connection.discarded#0 nish.Http2Connection.fail#0 nish.Http2Connection.recentlyClosed#0 nish.Http2Connection.fail#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.tooLarge#0 nish.Http2Connection.chargeReset#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.open#0 nish.Http2Connection.refuseStream#0 nish.Http2Connection.remoteEnd#0
   stackSites=0 stackLocals=0
   local -1:11 id: i32 (const)
   callee +3:5 HttpFields.clear -> @nish.HttpFields.clear
@@ -51245,7 +51297,7 @@ function Http2Connection.trailers(this: Http2Connection, s: Http2Stream, decoded
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.remoteEnd nish.Http2Connection.streamError nish.HttpFields.readTrailers
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.streamError#0 nish.Http2Connection.streamError#0 nish.Http2Connection.streamError#0 nish.Http2Connection.remoteEnd#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.streamError#0 nish.Http2Connection.streamError#0 nish.Http2Connection.streamError#0 nish.Http2Connection.remoteEnd#0
   pointer s: size=56 writesThrough=true captured=false passedTo=nish.Http2Connection.streamError#1 nish.Http2Connection.streamError#1 nish.Http2Connection.streamError#1 nish.Http2Connection.remoteEnd#1
   stackSites=0 stackLocals=0
   callee -13:14 Http2Connection.streamError -> @nish.Http2Connection.streamError
@@ -51258,7 +51310,7 @@ function Http2Connection.tooLarge(this: Http2Connection, id: i32): void -> @nish
   sharedWrite: via nish.Http2Connection.repeated
   escaping: id
   calls: nish.Http2Connection.encodeBlock nish.Http2Connection.repeated nish.Http2Connection.resetStream nish.Http2Connection.wrote nish.http2WriteHeaders
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.repeated#0 nish.Http2Connection.encodeBlock#0 nish.Http2Connection.wrote#0 nish.Http2Connection.resetStream#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.repeated#0 nish.Http2Connection.encodeBlock#0 nish.Http2Connection.wrote#0 nish.Http2Connection.resetStream#0
   stackSites=0 stackLocals=0
   local +0:11 head: HpackRepeat (const)
   local +1:11 withDate: boolean (const)
@@ -51274,7 +51326,7 @@ function Http2Connection.repeated(this: Http2Connection, kept: HpackRepeat, stat
   sharedWrite: via nish.Http2Connection.spellStatus
   escaping: status
   calls: nish.HpackRepeat.holds nish.Http2Connection.spellStatus
-  pointer this: size=376 writesThrough=false captured=false passedTo=nish.Http2Connection.spellStatus#0
+  pointer this: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.spellStatus#0
   pointer kept: size=48 writesThrough=false captured=false passedTo=nish.HpackRepeat.holds#0 nish.HpackRepeat.holds#0 nish.HpackRepeat.holds#0
   pointer names: size=0 writesThrough=true captured=false
   pointer values: size=0 writesThrough=true captured=false
@@ -51290,7 +51342,7 @@ function Http2Connection.encodeBlock(this: Http2Connection, kept: HpackRepeat, s
   sharedWrite: via nish.HpackRepeat.cut
   escaping: same
   calls: nish.HpackEncoder.encodeField nish.HpackRepeat.cut nish.HpackRepeat.forget nish.HpackRepeat.keep nish.Http2Connection.encodeOne
-  pointer this: size=376 writesThrough=false captured=false passedTo=nish.Http2Connection.encodeOne#0 nish.Http2Connection.encodeOne#0
+  pointer this: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.encodeOne#0 nish.Http2Connection.encodeOne#0
   pointer kept: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.cut#0 nish.HpackRepeat.keep#0 nish.Http2Connection.encodeOne#1 nish.Http2Connection.encodeOne#1 nish.HpackRepeat.forget#0
   pointer names: size=0 writesThrough=true captured=false
   pointer values: size=0 writesThrough=true captured=false
@@ -51308,7 +51360,7 @@ function Http2Connection.encodeOne(this: Http2Connection, kept: HpackRepeat, nam
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HpackRepeat.stop
   calls: nish.HpackEncoder.encodeField nish.HpackRepeat.keep nish.HpackRepeat.stop nish.hpackHuffmanLength nish.httpFieldSensitive
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   pointer kept: size=48 writesThrough=true captured=false passedTo=nish.HpackRepeat.stop#0 nish.HpackRepeat.keep#0
   pointer name: size=0 writesThrough=false captured=false passedTo=nish.hpackHuffmanLength#1 nish.httpFieldSensitive#0 nish.HpackEncoder.encodeField#2 nish.HpackEncoder.encodeField#2 nish.HpackRepeat.keep#1
   pointer value: size=0 writesThrough=false captured=false passedTo=nish.hpackHuffmanLength#1 nish.HpackEncoder.encodeField#3 nish.HpackEncoder.encodeField#3 nish.HpackRepeat.keep#2
@@ -51324,14 +51376,14 @@ function Http2Connection.encodeOne(this: Http2Connection, kept: HpackRepeat, nam
 function Http2Connection.spellStatus(this: Http2Connection, status: i32): void -> @nish.Http2Connection.spellStatus [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 digits: u8[] (const)
 function Http2Connection.handlePriority(this: Http2Connection, f: Http2Frame): i32 -> @nish.Http2Connection.handlePriority [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.streamError
   calls: nish.Http2Connection.find nish.Http2Connection.refuseStream nish.Http2Connection.streamError
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.streamError#0 nish.Http2Connection.refuseStream#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.streamError#0 nish.Http2Connection.refuseStream#0
   pointer f: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 s: Http2Stream | null (const)
@@ -51342,7 +51394,7 @@ function Http2Connection.handleRstStream(this: Http2Connection, f: Http2Frame): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Http2Connection.chargeReset nish.Http2Connection.fail nish.Http2Connection.find nish.Http2Connection.isIdle nish.Http2Connection.release
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.isIdle#0 nish.Http2Connection.fail#0 nish.Http2Connection.find#0 nish.Http2Connection.release#0 nish.Http2Connection.chargeReset#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.isIdle#0 nish.Http2Connection.fail#0 nish.Http2Connection.find#0 nish.Http2Connection.release#0 nish.Http2Connection.chargeReset#0
   pointer f: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee -12:9 Http2Connection.isIdle -> @nish.Http2Connection.isIdle
@@ -51356,7 +51408,7 @@ function Http2Connection.handleSettings(this: Http2Connection, f: Http2Frame): i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: llvm.smin.i64 nish.HpackDecoder.setSettingsLimit nish.HpackEncoder.setMaxTableSize nish.Http2Connection.fail nish.Http2Connection.windowPassesMax nish.Http2Connection.wrote nish.Http2Frame.has nish.http2Minus nish.http2Plus nish.http2SettingCount nish.http2SettingError nish.http2SettingId nish.http2SettingValue nish.http2WriteSettingsAck
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0 nish.Http2Connection.windowPassesMax#0 nish.Http2Connection.windowPassesMax#0 nish.Http2Connection.fail#0 nish.Http2Connection.wrote#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0 nish.Http2Connection.windowPassesMax#0 nish.Http2Connection.windowPassesMax#0 nish.Http2Connection.fail#0 nish.Http2Connection.wrote#0
   pointer f: size=72 writesThrough=false captured=false passedTo=nish.Http2Frame.has#0 nish.http2SettingCount#0 nish.http2SettingId#0 nish.http2SettingValue#0
   stackSites=0 stackLocals=0
   callee -2:9 Http2Frame.has -> @nish.Http2Frame.has
@@ -51393,7 +51445,7 @@ function Http2Connection.windowPassesMax(this: Http2Connection, initial: i64): b
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: initial
   calls: nish.http2Minus nish.http2Plus
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 delta: i64 (const)
   callee +0:24 http2Minus -> @nish.http2Minus
@@ -51403,7 +51455,7 @@ function Http2Connection.handleWindowUpdate(this: Http2Connection, f: Http2Frame
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.Http2Connection.fail nish.Http2Connection.find nish.Http2Connection.isIdle nish.Http2Connection.streamError nish.http2Plus
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0 nish.Http2Connection.find#0 nish.Http2Connection.isIdle#0 nish.Http2Connection.fail#0 nish.Http2Connection.streamError#0 nish.Http2Connection.streamError#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.fail#0 nish.Http2Connection.find#0 nish.Http2Connection.isIdle#0 nish.Http2Connection.fail#0 nish.Http2Connection.streamError#0 nish.Http2Connection.streamError#0
   pointer f: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 inc: i64 (const)
@@ -51420,7 +51472,7 @@ function Http2Connection.writable(this: Http2Connection, id: i32): Http2Stream |
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: id
   calls: nish.Http2Connection.find
-  pointer this: size=376 writesThrough=false captured=false passedTo=nish.Http2Connection.find#0
+  pointer this: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.find#0
   stackSites=0 stackLocals=0
   local +0:11 s: Http2Stream | null (const)
   callee +0:35 Http2Connection.find -> @nish.Http2Connection.find
@@ -51429,7 +51481,7 @@ function Http2Connection.sendHead(this: Http2Connection, s: Http2Stream, status:
   sharedWrite: via nish.Http2Connection.repeated
   escaping: status
   calls: nish.Http2Connection.bodyRoom nish.Http2Connection.encodeBlock nish.Http2Connection.localEnd nish.Http2Connection.repeated nish.Http2Connection.wrote nish.http2NamesHoldDate nish.http2WriteContinuation nish.http2WriteHeaders nish.httpFieldsCheckOutgoing
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.repeated#0 nish.Http2Connection.bodyRoom#0 nish.Http2Connection.encodeBlock#0 nish.Http2Connection.wrote#0 nish.Http2Connection.localEnd#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.repeated#0 nish.Http2Connection.bodyRoom#0 nish.Http2Connection.encodeBlock#0 nish.Http2Connection.wrote#0 nish.Http2Connection.localEnd#0
   pointer s: size=56 writesThrough=true captured=false passedTo=nish.Http2Connection.localEnd#1
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.http2NamesHoldDate#0 nish.Http2Connection.repeated#4 nish.httpFieldsCheckOutgoing#0 nish.Http2Connection.encodeBlock#5
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.Http2Connection.repeated#5 nish.httpFieldsCheckOutgoing#1 nish.Http2Connection.encodeBlock#6
@@ -51469,7 +51521,7 @@ function Http2Connection.respond(this: Http2Connection, id: i32, status: i32, na
   sharedWrite: +0:7
   escaping: endStream id status
   calls: nish.Http2Connection.sendHead nish.Http2Connection.writable
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.writable#0 nish.Http2Connection.sendHead#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.writable#0 nish.Http2Connection.sendHead#0
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.Http2Connection.sendHead#3
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.Http2Connection.sendHead#4
   stackSites=0 stackLocals=0
@@ -51483,7 +51535,7 @@ function Http2Connection.writeTrailers(this: Http2Connection, id: i32, names: u8
   sharedWrite: via nish.Http2Connection.sendHead
   escaping: id
   calls: nish.Http2Connection.sendHead nish.Http2Connection.writable
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.writable#0 nish.Http2Connection.sendHead#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.writable#0 nish.Http2Connection.sendHead#0
   pointer names: size=0 writesThrough=true captured=false passedTo=nish.Http2Connection.sendHead#3
   pointer values: size=0 writesThrough=true captured=false passedTo=nish.Http2Connection.sendHead#4
   stackSites=0 stackLocals=0
@@ -51495,7 +51547,7 @@ function Http2Connection.writeData(this: Http2Connection, id: i32, buf: u8[], of
   sharedWrite: +0:11
   escaping: id off
   calls: llvm.smin.i64 nish.Http2Connection.bodyRoom nish.Http2Connection.endData nish.Http2Connection.localEnd nish.Http2Connection.writable nish.Http2Connection.wrote nish.http2FrameHolds nish.http2Minus nish.http2WriteData
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.writable#0 nish.Http2Connection.bodyRoom#0 nish.Http2Connection.wrote#0 nish.Http2Connection.bodyRoom#0 nish.Http2Connection.endData#0 nish.Http2Connection.wrote#0 nish.Http2Connection.localEnd#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.writable#0 nish.Http2Connection.bodyRoom#0 nish.Http2Connection.wrote#0 nish.Http2Connection.bodyRoom#0 nish.Http2Connection.endData#0 nish.Http2Connection.wrote#0 nish.Http2Connection.localEnd#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.http2FrameHolds#0 nish.http2WriteData#3 nish.http2WriteData#3
   stackSites=0 stackLocals=0
   callee -19:10 http2FrameHolds -> @nish.http2FrameHolds
@@ -51523,20 +51575,20 @@ function Http2Connection.writeData(this: Http2Connection, id: i32, buf: u8[], of
 function Http2Connection.endData(this: Http2Connection, id: i32): boolean -> @nish.Http2Connection.endData [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -10:11 output: u8[] (const)
   local -10:21 at: i32 (const)
 function Http2Connection.streamWindow(this: Http2Connection): i32 -> @nish.Http2Connection.streamWindow [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=376 writesThrough=false captured=false
+  pointer this: size=384 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http2Connection.hold(this: Http2Connection, id: i32): boolean -> @nish.Http2Connection.hold [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: id
   calls: nish.Http2Connection.find
-  pointer this: size=376 writesThrough=false captured=false passedTo=nish.Http2Connection.find#0
+  pointer this: size=384 writesThrough=false captured=false passedTo=nish.Http2Connection.find#0
   stackSites=0 stackLocals=0
   local -4:11 s: Http2Stream | null (const)
   callee -4:35 Http2Connection.find -> @nish.Http2Connection.find
@@ -51545,7 +51597,7 @@ function Http2Connection.consumeBody(this: Http2Connection, id: i32, n: i32): i3
   sharedWrite: +0:5
   escaping: id n
   calls: nish.Http2Connection.creditStream nish.Http2Connection.find nish.Http2Connection.ready
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.ready#0 nish.Http2Connection.creditStream#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.ready#0 nish.Http2Connection.creditStream#0
   stackSites=0 stackLocals=0
   local -6:11 s: Http2Stream | null (const)
   callee -6:35 Http2Connection.find -> @nish.Http2Connection.find
@@ -51558,7 +51610,7 @@ function Http2Connection.reset(this: Http2Connection, id: i32, code: i32): i32 -
   sharedWrite: via nish.Http2Connection.ready
   escaping: code id
   calls: nish.Http2Connection.find nish.Http2Connection.ready nish.Http2Connection.resetStream
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.ready#0 nish.Http2Connection.resetStream#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.find#0 nish.Http2Connection.ready#0 nish.Http2Connection.resetStream#0
   stackSites=0 stackLocals=0
   callee +0:43 Http2Connection.find -> @nish.Http2Connection.find
   callee +3:10 Http2Connection.ready -> @nish.Http2Connection.ready
@@ -51567,7 +51619,7 @@ function Http2Connection.goaway(this: Http2Connection): i32 -> @nish.Http2Connec
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2Connection.ready
   calls: nish.Http2Connection.ready nish.Http2Connection.sendGoaway
-  pointer this: size=376 writesThrough=true captured=false passedTo=nish.Http2Connection.ready#0 nish.Http2Connection.sendGoaway#0
+  pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.ready#0 nish.Http2Connection.sendGoaway#0
   stackSites=0 stackLocals=0
   callee +0:10 Http2Connection.ready -> @nish.Http2Connection.ready
   callee +3:12 Http2Connection.sendGoaway -> @nish.Http2Connection.sendGoaway
@@ -52908,6 +52960,142 @@ function http2WriteContinuation(out: u8[], at: i32, streamId: i32, src: u8[], of
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.http2FrameWritePadded#6
   stackSites=0 stackLocals=0
   callee +0:10 http2FrameWritePadded -> @nish.http2FrameWritePadded
+module std/net/http2-stream-index.ts [package nish]
+const NO_SLOT: i32 = -1
+const H2_INDEX_MAX: i32 = 65536
+const H2_INDEX_HOPS: i32 = 4
+struct Http2StreamIndex (class) size=40 align=8 exported
+  field heads: i32[] index=0 offset=0 initialized
+  field next: i32[] index=1 offset=8 initialized
+  field before: i32[] index=2 offset=16 initialized
+  field ids: i32[] index=3 offset=24 initialized
+  field firstFree: i32 index=4 offset=32
+  constructor -> @nish.Http2StreamIndex.constructor
+  method find -> @nish.Http2StreamIndex.find
+  method take -> @nish.Http2StreamIndex.take
+  method drop -> @nish.Http2StreamIndex.drop
+  method clear -> @nish.Http2StreamIndex.clear
+  method widen -> @nish.Http2StreamIndex.widen
+  method bucket -> @nish.Http2StreamIndex.bucket
+  method head -> @nish.Http2StreamIndex.head
+  method place -> @nish.Http2StreamIndex.place
+  method link -> @nish.Http2StreamIndex.link
+function indexRow(count: i32): i32[] -> @nish.indexRow
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: count
+  calls: nish_array_grow
+  stackSites=0 stackLocals=0
+  local +0:9 head: i32 (const)
+  local +1:9 row: i32[] (const)
+  local +2:12 at: i32 (let)
+function Http2StreamIndex.constructor(this: Http2StreamIndex, width: i32): void -> @nish.Http2StreamIndex.constructor [exported constructor]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  sharedWrite: via nish.Http2StreamIndex.widen
+  escaping: width
+  calls: nish.Http2StreamIndex.widen nish_alloc_struct
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Http2StreamIndex.widen#0
+  stackSites=0 stackLocals=0
+  callee +0:5 Http2StreamIndex.widen -> @nish.Http2StreamIndex.widen
+function Http2StreamIndex.find(this: Http2StreamIndex, id: i32): i32 -> @nish.Http2StreamIndex.find [exported method]
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: id
+  calls: nish.Http2StreamIndex.head
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Http2StreamIndex.head#0
+  stackSites=0 stackLocals=0
+  local +0:11 next: i32[] (const)
+  local +0:19 ids: i32[] (const)
+  local +1:9 at: i32 (let)
+  callee +1:19 Http2StreamIndex.head -> @nish.Http2StreamIndex.head
+  local +2:14 hop: i32 (let)
+function Http2StreamIndex.take(this: Http2StreamIndex, id: i32): i32 -> @nish.Http2StreamIndex.take [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: id
+  calls: nish.Http2StreamIndex.place
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Http2StreamIndex.place#0
+  stackSites=0 stackLocals=0
+  local -8:11 next: i32[] (const)
+  local -8:19 firstFree: i32 (const)
+  local -4:11 after: i32 (const)
+  callee -3:10 Http2StreamIndex.place -> @nish.Http2StreamIndex.place
+function Http2StreamIndex.drop(this: Http2StreamIndex, id: i32): void -> @nish.Http2StreamIndex.drop [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: id
+  calls: nish.Http2StreamIndex.bucket nish.Http2StreamIndex.find
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Http2StreamIndex.find#0 nish.Http2StreamIndex.bucket#0
+  stackSites=0 stackLocals=0
+  local -9:11 heads: i32[] (const)
+  local -9:20 next: i32[] (const)
+  local -9:26 before: i32[] (const)
+  local -9:34 ids: i32[] (const)
+  local -8:11 at: i32 (const)
+  callee -8:21 Http2StreamIndex.find -> @nish.Http2StreamIndex.find
+  local -4:11 ahead: i32 (const)
+  local -3:11 after: i32 (const)
+  local -2:11 bucket: i32 (const)
+  callee -2:25 Http2StreamIndex.bucket -> @nish.Http2StreamIndex.bucket
+function Http2StreamIndex.clear(this: Http2StreamIndex): void -> @nish.Http2StreamIndex.clear [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.Http2StreamIndex.link
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Http2StreamIndex.link#0
+  stackSites=0 stackLocals=0
+  callee +1:5 Http2StreamIndex.link -> @nish.Http2StreamIndex.link
+function Http2StreamIndex.widen(this: Http2StreamIndex, width: i32): void -> @nish.Http2StreamIndex.widen [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: width
+  calls: nish.Http2StreamIndex.link nish.indexRow
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Http2StreamIndex.link#0
+  stackSites=0 stackLocals=0
+  local -5:11 slots: i32 (const)
+  local -4:11 held: i32[] (const)
+  local -2:13 ids: i32[] (const)
+  callee -2:26 indexRow -> @nish.indexRow
+  local -1:16 at: i32 (let)
+  local +2:11 buckets: i32 (let)
+  callee +7:19 indexRow -> @nish.indexRow
+  callee +8:21 indexRow -> @nish.indexRow
+  callee +9:20 indexRow -> @nish.indexRow
+  callee +11:5 Http2StreamIndex.link -> @nish.Http2StreamIndex.link
+function Http2StreamIndex.bucket(this: Http2StreamIndex, id: i32): i32 -> @nish.Http2StreamIndex.bucket [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Http2StreamIndex.head(this: Http2StreamIndex, id: i32): i32 -> @nish.Http2StreamIndex.head [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: id
+  calls: nish.Http2StreamIndex.bucket
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Http2StreamIndex.bucket#0
+  stackSites=0 stackLocals=0
+  local +0:11 heads: i32[] (const)
+  local +1:11 bucket: i32 (const)
+  callee +1:25 Http2StreamIndex.bucket -> @nish.Http2StreamIndex.bucket
+function Http2StreamIndex.place(this: Http2StreamIndex, at: i32, id: i32): boolean -> @nish.Http2StreamIndex.place [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at id
+  calls: nish.Http2StreamIndex.bucket
+  pointer this: size=40 writesThrough=false captured=false passedTo=nish.Http2StreamIndex.bucket#0
+  stackSites=0 stackLocals=0
+  local -10:11 heads: i32[] (const)
+  local -10:20 next: i32[] (const)
+  local -10:26 before: i32[] (const)
+  local -10:34 ids: i32[] (const)
+  local -9:11 bucket: i32 (const)
+  callee -9:25 Http2StreamIndex.bucket -> @nish.Http2StreamIndex.bucket
+  local -2:11 after: i32 (const)
+function Http2StreamIndex.link(this: Http2StreamIndex): void -> @nish.Http2StreamIndex.link [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.Http2StreamIndex.place
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.Http2StreamIndex.place#0
+  stackSites=0 stackLocals=0
+  local -1:11 next: i32[] (const)
+  local -1:19 ids: i32[] (const)
+  local +2:14 at: i32 (let)
+  callee +3:38 Http2StreamIndex.place -> @nish.Http2StreamIndex.place
 module std/net/http2-cleartext.ts [package nish]
 import netClose from "nish:net" -> builtin netClose
 import netRead from "nish:net" -> builtin netRead
@@ -52983,7 +53171,7 @@ function H2cSlot.constructor(this: H2cSlot, at: i32, conn: Http2Connection): voi
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: at conn
   pointer this: size=40 writesThrough=true captured=false
-  pointer conn: size=376 writesThrough=true captured=true
+  pointer conn: size=384 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function H2cSlot.begin(this: H2cSlot, got: i32): void -> @nish.H2cSlot.begin [method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -53012,7 +53200,7 @@ function Http2CleartextServer.whyRefused(this: Http2CleartextServer): string -> 
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http2CleartextServer.build(this: Http2CleartextServer): Http2Connection -> @nish.Http2CleartextServer.build [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=376
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=384
   sharedWrite: +0:5
   calls: nish.Http2Connection.constructor nish.HttpDate.current nish_alloc_struct nish_array_grow
   pointer this: size=88 writesThrough=false captured=false
@@ -53074,7 +53262,7 @@ function Http2CleartextServer.prefaced(this: Http2CleartextServer, slot: i32): b
   stackSites=0 stackLocals=0
   callee +0:12 Http2CleartextServer.live -> @nish.Http2CleartextServer.live
 function Http2CleartextServer.connection(this: Http2CleartextServer, slot: i32): Http2Connection -> @nish.Http2CleartextServer.connection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=376
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=384
   sharedWrite: via nish.HttpDate.current
   escaping: slot
   calls: nish.Http2CleartextServer.build nish.HttpDate.current
@@ -53305,7 +53493,7 @@ function Http2TlsServer.whyRefused(this: Http2TlsServer): string -> @nish.Http2T
   pointer this: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Http2TlsServer.build(this: Http2TlsServer): Http2Connection -> @nish.Http2TlsServer.build [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=376
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=384
   sharedWrite: +0:5
   calls: nish.Http2Connection.constructor nish.HttpDate.current nish_alloc_struct nish_array_grow
   pointer this: size=64 writesThrough=false captured=false
@@ -53347,7 +53535,7 @@ function Http2TlsServer.fd(this: Http2TlsServer, slot: i32): i32 -> @nish.Http2T
   stackSites=0 stackLocals=0
   callee +0:12 TlsTcpServer.fd -> @nish.TlsTcpServer.fd
 function Http2TlsServer.connection(this: Http2TlsServer, slot: i32): Http2Connection -> @nish.Http2TlsServer.connection [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=376
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=384
   sharedWrite: via nish.HttpDate.current
   escaping: slot
   calls: nish.Http2TlsServer.build nish.HttpDate.current

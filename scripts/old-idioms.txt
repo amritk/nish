@@ -113,7 +113,7 @@ consecutive-loads std/net/fetch.ts 8
 consecutive-loads std/net/grpc.ts 2
 consecutive-loads std/net/handler.ts 8
 consecutive-loads std/net/hpack.ts 4
-consecutive-loads std/net/http-server.ts 29
+consecutive-loads std/net/http-server.ts 25
 consecutive-loads std/net/http1-client-codec.ts 10
 consecutive-loads std/net/http1-codec.ts 9
 consecutive-loads std/net/http1-server.ts 16

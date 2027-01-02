@@ -4287,6 +4287,21 @@
                           ]
                         }
                       },
+                      "/http2-stream-index": {
+                        "type": "page",
+                        "title": "http2-stream-index",
+                        "filepath": "docs/reference/net/http2-stream-index.md",
+                        "head": {
+                          "title": "http2-stream-index · Nish",
+                          "meta": [{ "property": "og:title", "content": "http2-stream-index" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/http2-stream-index"
+                            }
+                          ]
+                        }
+                      },
                       "/http2-tls": {
                         "type": "page",
                         "title": "http2-tls",
