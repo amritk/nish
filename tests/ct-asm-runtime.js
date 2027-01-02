@@ -152,14 +152,17 @@ const listed = (found, separator = "\n") => found.map((v) => `${v.kind}: ${v.lin
  * callee is read with its labels too (`loops`), so its loop on a public
  * counter passes as the kernel's own does: runtime-sha256.c's AVX2 block is a
  * `noinline` callee of `nish_sha256_compress`, so the SHA-NI body is not
- * compiled with AVX enabled.
+ * compiled with AVX enabled. Its back edges count as the kernel's:
+ * `nish_chacha20_xor` only checks its arguments, and every loop is in the
+ * callees.
  */
 const runtimeViolations = (body, secretArgs, target, listing = null) => {
   const entry = new Taint({ contents: true, secretArgs, preciseFlags: true }, target)
   entry.listing = listing
   entry.loops = true
-  const { found, backEdges } = settle(entry, body)
-  return { found, backEdges }
+  entry.loopsRead = { backEdges: 0 }
+  const { found } = settle(entry, body)
+  return { found, backEdges: entry.loopsRead.backEdges }
 }
 
 /**

@@ -46,10 +46,15 @@
  *
  * Wiping: the working words, the per-call input block and the keystream
  * buffers on the stack are zeroed by volatile stores before the kernel
- * returns, the mechanism runtime-aes.c and `nish:secret`'s wipe use. The
- * caller's state is the caller's to wipe, as with the Nish function. What
- * the vector registers hold, and what the register allocator spills, no
- * store from C can reach (docs/security/crypto-chacha20-hw.md).
+ * returns, the mechanism runtime-aes.c and `nish:secret`'s wipe use. Sixteen
+ * working vectors, their inputs and the rotate constants do not fit the
+ * registers, so the compiler also keeps copies of its own on the stack, which
+ * no store inside the kernel can name. So the kernel is never inlined, and
+ * `nish_chacha20_burn`, called after it from the same place, zeroes the whole
+ * stretch of stack its frame was in. `nish_chacha20_forget` then zeroes the
+ * vector registers and the general ones a call may change. The caller's state
+ * is the caller's to wipe, as with the Nish function. What these do not cover
+ * is in docs/security/crypto-chacha20-hw.md.
  *
  * Written from RFC 8439 in this file's own structure; the block-a-lane layout
  * is the one §3 of the RFC points at ("SIMD"), and nothing is ported.
@@ -86,14 +91,124 @@ char *getenv(const char *name);
 #define NISH_CHACHA20_TARGET __attribute__((NISH_CHACHA20_NO_LIBC))
 #endif
 #define NISH_CHACHA20_INLINE static inline __attribute__((always_inline)) NISH_CHACHA20_TARGET
+#define NISH_CHACHA20_NOINLINE static __attribute__((noinline)) NISH_CHACHA20_TARGET
 
 /* The buffer a vector loop needs before it runs: four blocks. */
 #define NISH_CHACHA20_MIN 256
 
-/* Zeroes `n` bytes, a multiple of 8, by volatile 8-byte stores. */
+/* The bytes of stack `nish_chacha20_burn` zeroes: more than the largest frame
+   `nish_chacha20_blocks` has at any level a profile ships. C promises nothing
+   about the size of a frame: this is a bound measured with clang 18.1.3, and
+   tests/suite/simd.js reads the frame from the listings of the clang it runs
+   with and fails when it is larger. It costs a 256-byte call about 20 to 30 ns,
+   up to x1.12 (1.07 to 1.16) at -O3 (docs/security/crypto-chacha20-hw.md,
+   CHACHAHW-2). */
+#define NISH_CHACHA20_BURN 4096
+
+/* One register's worth of zeros to store, at any 8-byte address. */
+#if defined(NISH_CHACHA20_X86)
+typedef long long nish_chacha20_zeros __attribute__((vector_size(32), aligned(8)));
+#else
+typedef long long nish_chacha20_zeros __attribute__((vector_size(16), aligned(8)));
+#endif
+
+/* Zeroes `n` bytes, a multiple of a register's width, by volatile stores a register wide. */
 NISH_CHACHA20_INLINE void nish_chacha20_wipe(void *p, size_t n) {
-  volatile uint64_t *v = (volatile uint64_t *)p;
-  for (size_t i = 0; i < n / 8; i++) v[i] = 0;
+  volatile nish_chacha20_zeros *v = (volatile nish_chacha20_zeros *)p;
+  for (size_t i = 0; i < n / sizeof *v; i++) v[i] = (nish_chacha20_zeros){0};
+}
+
+/* Zeroes the NISH_CHACHA20_BURN bytes below its own return address: the stack
+   where the kernel its caller has just called kept what it spilled. In
+   assembly, with no prologue, so that the area starts where the kernel's frame
+   did: as a C array it moved with whatever frame the compiler gave this
+   function, and at -Oz left the top eight bytes. */
+__attribute__((naked, noinline)) static void nish_chacha20_burn(void) {
+#if defined(NISH_CHACHA20_X86)
+  /* The top 32 bytes where they lie, then 128 at a time down from the aligned
+     address under them: half of 128 stores that cross a cache line cost a
+     256-byte call 40 ns. */
+  __asm__ volatile("subq $%c0 + 32, %%rsp\n\t"
+                   "vpxor %%xmm0, %%xmm0, %%xmm0\n\t"
+                   "vmovdqu %%ymm0, %c0(%%rsp)\n\t"
+                   "leaq %c0 + 32(%%rsp), %%rax\n\t"
+                   "andq $-32, %%rax\n\t"
+                   "movl $%c0 / 128, %%ecx\n"
+                   "1:\n\t"
+                   "vmovdqa %%ymm0, -32(%%rax)\n\t"
+                   "vmovdqa %%ymm0, -64(%%rax)\n\t"
+                   "vmovdqa %%ymm0, -96(%%rax)\n\t"
+                   "vmovdqa %%ymm0, -128(%%rax)\n\t"
+                   "addq $-128, %%rax\n\t"
+                   "decl %%ecx\n\t"
+                   "jnz 1b\n\t"
+                   "addq $%c0 + 32, %%rsp\n\t"
+                   "vzeroupper\n\t"
+                   "retq"
+                   :
+                   : "i"(NISH_CHACHA20_BURN));
+#else
+  __asm__ volatile("sub sp, sp, #%c0\n\t"
+                   "movi v0.2d, #0\n\t"
+                   "add x0, sp, #%c0\n\t"
+                   "mov w1, #%c0 / 64\n"
+                   "1:\n\t"
+                   "stp q0, q0, [x0, #-32]\n\t"
+                   "stp q0, q0, [x0, #-64]!\n\t"
+                   "subs w1, w1, #1\n\t"
+                   "b.ne 1b\n\t"
+                   "add sp, sp, #%c0\n\t"
+                   "ret"
+                   :
+                   : "i"(NISH_CHACHA20_BURN));
+#endif
+}
+
+/* Zeroes every vector register and every general one a callee may leave
+   changed: the kernel's last state words and keystream are in them when it
+   returns. By number, so a change of register allocation cannot open a gap. */
+NISH_CHACHA20_INLINE void nish_chacha20_forget(void) {
+#if defined(NISH_CHACHA20_X86)
+  __asm__ volatile("vzeroall\n\t"
+                   "xorl %%eax, %%eax\n\txorl %%ecx, %%ecx\n\txorl %%edx, %%edx\n\txorl %%esi, %%esi\n\t"
+                   "xorl %%edi, %%edi\n\txorl %%r8d, %%r8d\n\txorl %%r9d, %%r9d\n\txorl %%r10d, %%r10d\n\t"
+                   "xorl %%r11d, %%r11d"
+                   :
+                   :
+                   : "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11",
+                     "xmm12", "xmm13", "xmm14", "xmm15", "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11",
+                     "cc", "memory");
+#if defined(__AVX512F__)
+  /* `vzeroall` stops at register 15, and a v4 build allocates past it. */
+#define NISH_CHACHA20_Z(a, b, c, d)                                                                                    \
+  __asm__ volatile("vpxord %%zmm" #a ", %%zmm" #a ", %%zmm" #a "\n\tvpxord %%zmm" #b ", %%zmm" #b ", %%zmm" #b       \
+                   "\n\tvpxord %%zmm" #c ", %%zmm" #c ", %%zmm" #c "\n\tvpxord %%zmm" #d ", %%zmm" #d ", %%zmm" #d \
+                   :                                                                                                   \
+                   :                                                                                                   \
+                   : "xmm" #a, "xmm" #b, "xmm" #c, "xmm" #d)
+  NISH_CHACHA20_Z(16, 17, 18, 19);
+  NISH_CHACHA20_Z(20, 21, 22, 23);
+  NISH_CHACHA20_Z(24, 25, 26, 27);
+  NISH_CHACHA20_Z(28, 29, 30, 31);
+#undef NISH_CHACHA20_Z
+#endif
+#else
+  __asm__ volatile(
+      "movi v0.16b, #0\n\tmovi v1.16b, #0\n\tmovi v2.16b, #0\n\tmovi v3.16b, #0\n\t"
+      "movi v4.16b, #0\n\tmovi v5.16b, #0\n\tmovi v6.16b, #0\n\tmovi v7.16b, #0\n\t"
+      "movi v16.16b, #0\n\tmovi v17.16b, #0\n\tmovi v18.16b, #0\n\tmovi v19.16b, #0\n\t"
+      "movi v20.16b, #0\n\tmovi v21.16b, #0\n\tmovi v22.16b, #0\n\tmovi v23.16b, #0\n\t"
+      "movi v24.16b, #0\n\tmovi v25.16b, #0\n\tmovi v26.16b, #0\n\tmovi v27.16b, #0\n\t"
+      "movi v28.16b, #0\n\tmovi v29.16b, #0\n\tmovi v30.16b, #0\n\tmovi v31.16b, #0\n\t"
+      "mov x0, xzr\n\tmov x1, xzr\n\tmov x2, xzr\n\tmov x3, xzr\n\tmov x4, xzr\n\tmov x5, xzr\n\t"
+      "mov x6, xzr\n\tmov x7, xzr\n\tmov x8, xzr\n\tmov x9, xzr\n\tmov x10, xzr\n\tmov x11, xzr\n\t"
+      "mov x12, xzr\n\tmov x13, xzr\n\tmov x14, xzr\n\tmov x15, xzr\n\tmov x16, xzr\n\tmov x17, xzr"
+      :
+      :
+      : "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24",
+        "v25", "v26", "v27", "v28", "v29", "v30", "v31", "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9",
+        "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory");
+#endif
 }
 
 NISH_CHACHA20_INLINE uint32_t nish_chacha20_rotl(uint32_t x, int n) {
@@ -110,9 +225,19 @@ NISH_CHACHA20_INLINE uint32_t nish_chacha20_rotl(uint32_t x, int n) {
   c += d;                               \
   b = nish_chacha20_rotl(b ^ c, 7)
 
+/* Sixteen bytes of text XORed with sixteen of keystream, at once. */
+NISH_CHACHA20_INLINE void nish_chacha20_row_xor(uint8_t *dst, const uint8_t *src, const uint8_t *ks) {
+  typedef uint32_t row __attribute__((vector_size(16)));
+  row text, key;
+  __builtin_memcpy(&text, src, 16);
+  __builtin_memcpy(&key, ks, 16);
+  text ^= key;
+  __builtin_memcpy(dst, &text, 16);
+}
+
 /* What is left after the vector loops, a block at a time as the Nish loop
    does: `len` bytes under the keystream from `s`'s counter on, the counter
-   moved one a block, the last partial block taken byte by byte. */
+   moved one a block. */
 NISH_CHACHA20_INLINE void nish_chacha20_tail(uint32_t s[16], const uint8_t *src, uint8_t *dst, size_t len) {
   uint32_t x[16];
   /* The block's words, which on these little-endian targets are its
@@ -136,7 +261,19 @@ NISH_CHACHA20_INLINE void nish_chacha20_tail(uint32_t s[16], const uint8_t *src,
     for (int i = 0; i < 16; i++) ks[i] = x[i] + s[i];
     s[12] += 1;
     size_t take = len < 64 ? len : 64;
-    for (size_t i = 0; i < take; i++) dst[i] = src[i] ^ ks_bytes[i];
+    if (take == 64) {
+      nish_chacha20_row_xor(dst, src, ks_bytes);
+      nish_chacha20_row_xor(dst + 16, src + 16, ks_bytes + 16);
+      nish_chacha20_row_xor(dst + 32, src + 32, ks_bytes + 32);
+      nish_chacha20_row_xor(dst + 48, src + 48, ks_bytes + 48);
+    } else {
+      /* A byte at a time, and not made wider by the compiler: eight bytes
+         read from the stack at a counted place could be a saved frame
+         pointer as far as tests/ct-asm.js can tell, and it refuses storing
+         one to `dst`. */
+#pragma clang loop vectorize(disable) interleave(disable)
+      for (size_t i = 0; i < take; i++) dst[i] = src[i] ^ ks_bytes[i];
+    }
     src += take;
     dst += take;
     len -= take;
@@ -216,7 +353,7 @@ typedef uint32_t nish_u32x8 __attribute__((vector_size(32)));
     }                                                                                     \
   }
 
-NISH_CHACHA20_INLINE void nish_chacha20_blocks(uint32_t s[16], const uint8_t *src, uint8_t *dst, size_t len) {
+NISH_CHACHA20_NOINLINE void nish_chacha20_blocks(uint32_t s[16], const uint8_t *src, uint8_t *dst, size_t len) {
   NISH_CHACHA20_LOOP(nish_u32x8, 8, s, src, dst, len, 0, 1, 2, 3, 4, 5, 6, 7)
   NISH_CHACHA20_LOOP(nish_u32x4, 4, s, src, dst, len, 0, 1, 2, 3)
   nish_chacha20_tail(s, src, dst, len);
@@ -238,7 +375,7 @@ NISH_CHACHA20_INLINE void nish_chacha20_blocks(uint32_t s[16], const uint8_t *sr
 
 /* Four blocks at once in NEON, a block a lane; `vst4q` interleaves four
    words so each 16-byte row it stores is one row of one block. */
-NISH_CHACHA20_INLINE void nish_chacha20_blocks(uint32_t s[16], const uint8_t *src, uint8_t *dst, size_t len) {
+NISH_CHACHA20_NOINLINE void nish_chacha20_blocks(uint32_t s[16], const uint8_t *src, uint8_t *dst, size_t len) {
   uint32x4_t x[16];
   uint32x4_t in[16];
   uint32_t rows[16] __attribute__((aligned(16)));
@@ -307,6 +444,10 @@ NISH_CHACHA20_TARGET int32_t nish_chacha20_xor(nish_array *state, const nish_arr
   uintptr_t f = (uintptr_t)from, t = (uintptr_t)to;
   if (f != t && f < t + (uintptr_t)len && t < f + (uintptr_t)len) return 0;
   nish_chacha20_blocks((uint32_t *)(void *)state->data, from, to, (size_t)len);
+  nish_chacha20_burn();
+  /* After the burn, so that the call above is an ordinary one: as a tail call
+     it would start from a different stack address than the kernel did. */
+  nish_chacha20_forget();
   return 1;
 }
 
