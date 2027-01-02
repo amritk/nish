@@ -1236,6 +1236,11 @@ export const cliChecksSections = () => {
           ran.status === 0 && / 0 failed, /.test(report),
           report + String(ran.stderr)
         )
+        // The program counts its own skips, and its report is shown only when it
+        // fails, so each is passed on: a check it did not run is not proved here either.
+        for (const [, reason] of report.matchAll(/^SKIP {2}(.*)$/gm)) {
+          skip(`nish-cli: ${reason}`)
+        }
       }
     }
 

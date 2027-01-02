@@ -2229,6 +2229,13 @@ export const WASM_PLAIN_DIGESTS = [
 ]
 
 /**
+ * What `nish/store` (runtime/store.mjs) may add to a page: the module alone, minified by
+ * the Vite that tests/web-store/ pins, in bytes and after gzip -9. It measured 1,260 and
+ * 695 on 2027-01-02 (WP97 S13), and the ceiling is 10 % above.
+ */
+export const NISH_STORE_SIZE_BUDGET = [1386, 764]
+
+/**
  * A row's name in a check and in the report: the file, and its flags when it has any,
  * so the two rows for `runtime.c` read as the two configurations they are rather than
  * as a repeat. A row measured over a baseline is named for what it subtracts instead of

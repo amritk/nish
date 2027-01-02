@@ -159,6 +159,16 @@ test is **data, not code**: a source file next to the output it must produce.
   `console.log`, so it is counted. The run ends `N passed, M failed, K skipped`
   and prints a `DEGRADED:` banner when the toolchain is what was missing;
   that count is how a reader knows what a green run was worth.
+- **A skip in CI is on a list.** `CI_SKIPS` in `tests/suite/ci-skips.js` names
+  each skip a CI job may print, with the job and the reason it cannot run the
+  check, and a run of `tests/run.js` in CI fails for any other. A new check that
+  skips there either gets what it needs from the job (a package is a workflow
+  change, which the owner approves) or gets an entry in the same pull request.
+  A reason that holds a version or a path is a pattern, kept as narrow as the
+  wording lets it be. Never list a missing tool that the job installs: that skip
+  is the failure the list is for. When a check runs again or goes, take its
+  entry out; nothing finds a stale one for you. `llvm-next.yml` calls its job
+  `test` too, so it is held to the same entries. A local run is held to none.
 - **A delegated check is neither a pass nor a skip.** `delegate(name, job)`
   records a check that another job of the same CI run proves with the same
   inputs on the same platform; the summary then ends `…, K delegated.` and

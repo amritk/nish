@@ -11338,3 +11338,65 @@ One more was designed and not built: lending a file's bytes to the stream, rathe
 than copying what does not fit its buffer. The copy was 0.96 µs of a 50.53 µs
 request in a single profiling round, under 2%, which does not pay for a lifetime
 rule across three modules.
+
+## A store class in a page: a list of 10,000 and a counter
+
+`nish/store` gives a page a store class of Nish as signals it can read and
+subscribe to. Two questions: what one changed item costs in a long list, and
+what the same counter costs as a store class and as the `store` option of
+`nish/vite`.
+
+Measured on 2027-01-02 with `node bench/web-store-list/run.mjs`: 15 interleaved
+rounds after one warm-up, on an `Intel(R) Xeon(R) Processor @ 2.30GHz` with 4
+logical cores, Linux, Node v22.24.0 and Vite 8.4.5. The bench code is the squash
+commit on `main` that adds this section. A time is the median of the rounds with
+their lowest and highest, except a slow read's: a round has about 20 of those, so
+its row is over every slow read of all the rounds. The band is the gap between the medians of a side and
+a second copy of the same built file in the same rounds.
+
+One of 10,000 to-do items is renamed, and then the page reads the list:
+
+| ms for one change of 10000 items | list | list again | A-vs-A band |
+| --- | ---: | ---: | ---: |
+| the action, `rename` | 0.146 (0.145 to 0.264) | 0.146 (0.145 to 0.148) | 0.1% |
+| a usual read of `items.value` | 0.157 (0.153 to 0.287) | 0.157 (0.153 to 0.177) | 0.2% |
+| a slow read of `items.value` | 3.699 (0.852 to 5.612) | 3.713 (1.605 to 5.258) | 0.4% |
+| both, as a mean over every change | 1.030 (1.018 to 1.352) | 1.037 (1.014 to 1.144) | 0.6% |
+
+**One change copies one item**: the other 9,999 are the objects the page
+already had. CI holds the copy count, not the time.
+
+A usual change and its read take about 0.3 ms together, under the 2 ms the plan
+asked for. **One read in five does not meet it**: 20 of every 100 took a median
+of 3.7 ms. The signals of a store live in memory that `runtime/runtime-wasm.c`
+compacts when it has grown past twice what was live at the last compaction, and
+for a list this long that is every fifth change. A page that changes the list once per frame has a frame in five with
+4 ms less to draw in. The mean row spreads that cost over every change.
+
+The counter, from the call of `increment` to the listener that is given the new
+count:
+
+| counter | ns from action to listener |
+| --- | ---: |
+| store class | 535.6 (498.2 to 644.7) |
+| store class again | 523.1 (509.6 to 720.1) |
+| `store` option | 60.8 (58.9 to 101.3) |
+
+The band is 2.3 %, and **the store class is 8.81 times as slow** as the `store`
+option. It is also larger. The wasm is as the compiler wrote it, and each
+JavaScript file is built and minified on its own by `vite build`:
+
+| counter | part | bytes | gzip -9 |
+| --- | --- | ---: | ---: |
+| store class | wasm | 30661 | 9251 |
+| store class | loader | 4560 | 2039 |
+| store class | page module | 89909 | 14198 |
+| `store` option | wasm | 1117 | 744 |
+| `store` option | loader | 2960 | 1322 |
+| `store` option | page module | 6963 | 2748 |
+| store class | `nish/store` alone | 1260 | 695 |
+
+The page module holds the other two, minified, with the wasm written as text.
+For a module that only counts, the option costs less in every row. What the
+class gives for it is a listener for each signal instead of one for the module,
+and as many stores as the page makes.
