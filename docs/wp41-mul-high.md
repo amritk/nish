@@ -185,8 +185,7 @@ the copy's range; two runs of 90 rounds at that size read 1.000x and 1.002x. A
 longer run of the 64-byte messages, where a slower call would show first, reads
 0.991x to 1.001x at the median, against 0.980x to 1.010x for the copy. The RFC
 8439 vectors and the AEAD tests also pass under Node, in both number modes, from
-the TypeScript that `--emit-ts` writes. That was run by hand; no check repeats
-it. A seal
+the TypeScript that `--emit-ts` writes (`node tests/run.js chacha20poly1305`). A seal
 caller is no larger on either target. The wasm32 module is not the same bytes: a
 message part of one block now calls the block function directly, not a loop over
 blocks.

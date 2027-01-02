@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "../ct-asm.js"
 import { ctAtLevel, ctTargetName, moduleReadings, weightedAsm } from "../ct-asm-runtime.js"
 import { missingTools as ctMemcheckMissing, runCtMemcheck } from "../ct-memcheck.js"
+import { NODE_FLAGS as emitTsNodeFlags } from "../differential/emit-ts.js"
 import { runWipeChecks } from "../wipes/index.js"
 import {
   HAS_CLANG,
@@ -881,6 +882,36 @@ export const cryptoChecksSections = () => {
         `link/${program}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints expected.out under Node's WASI`,
         (why) => `skipped: link/${program}: ${why}: the wasi build of ${what} is not run`
       )
+    }
+
+    // The same vectors under Node, from the TypeScript `--emit-ts` writes: Poly1305
+    // takes its 26-bit limbs there too, in JavaScript's arithmetic, which neither
+    // build above runs. Both number modes, as `crypto_chacha20poly1305_f64` is the
+    // same suite. The output lies inside this package, so `nish/runtime` resolves.
+    if (selects("crypto_chacha20poly1305", "emit-ts")) {
+      const dir = path.join(linkDir, "crypto_chacha20poly1305")
+      for (const mode of ["i32", "f64"]) {
+        const out = path.join(buildDir, `chacha20poly1305-node-${mode}`)
+        fs.rmSync(out, { recursive: true, force: true })
+        const emitted = spawnNish([path.join(dir, "main.ts"), "--number-mode", mode, "--emit-ts", out], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 120_000,
+        })
+        const ran =
+          emitted.status === 0
+            ? spawnSync("node", [...emitTsNodeFlags, path.join(out, "entry.ts")], {
+                cwd: root,
+                encoding: "utf8",
+                timeout: 120_000,
+              })
+            : emitted
+        check(
+          `link/crypto_chacha20poly1305: the TypeScript of \`--emit-ts --number-mode ${mode}\` prints expected.out under Node`,
+          ran.status === 0 && ran.stdout === fs.readFileSync(path.join(dir, "expected.out"), "utf8"),
+          shown(ran)
+        )
+      }
     }
 
     // `ct_asm_x25519`'s `main` runs RFC 7748's vectors over its copies of both of
