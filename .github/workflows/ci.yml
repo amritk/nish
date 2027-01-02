@@ -452,7 +452,7 @@ jobs:
       - name: Restore the base commit's compiler
         if: steps.base.outputs.key != ''
         timeout-minutes: 3
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.base.outputs.tree }}/build/cache/compiler-under-test/${{ steps.base.outputs.key }}
           key: nish-cmp-base-${{ runner.os }}-${{ runner.arch }}-${{ steps.base.outputs.key }}
@@ -1765,7 +1765,7 @@ jobs:
       - name: Restore the base commit's compiler
         id: base-restore
         if: steps.base.outputs.key != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.base.outputs.tree }}/build/cache/compiler-under-test/${{ steps.base.outputs.key }}
           key: nish-cmp-base-${{ runner.os }}-${{ runner.arch }}-${{ steps.base.outputs.key }}
@@ -1790,7 +1790,7 @@ jobs:
 
       - name: Save the base commit's compiler
         if: steps.base.outputs.key != '' && steps.base-restore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.base.outputs.tree }}/build/cache/compiler-under-test/${{ steps.base.outputs.key }}
           key: nish-cmp-base-${{ runner.os }}-${{ runner.arch }}-${{ steps.base.outputs.key }}
@@ -3404,7 +3404,7 @@ jobs:
       # them. On a hit the next step finds both there and does nothing.
       - name: Restore vector
         id: vector
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/vector
           key: vector-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.vector-version', 'scripts/fetch-vector.sh') }}
@@ -3417,7 +3417,7 @@ jobs:
 
       - name: Save vector
         if: steps.vector.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/vector
           key: vector-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.vector-version', 'scripts/fetch-vector.sh') }}
