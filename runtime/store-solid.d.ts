@@ -1,10 +1,17 @@
 /**
- * `nish/solid`: a Solid primitive over a `nish/vite` store
+ * `nish/solid`: a Solid primitive over a signal of a `nish/store` store, or over
+ * the store `nish/vite` makes of a whole entry
  * (docs/guide/using-nish/store.md). `solid-js` 1 or 2 is a peer.
  */
 import type { Accessor } from "solid-js";
+import type { PageSignal } from "./store.js";
 import type { NishStore } from "./vite.js";
 
+/**
+ * An accessor of what the signal holds, set again while the component is
+ * mounted each time a method of its store changes it. Call it in a component.
+ */
+export declare function createNish<T>(signal: PageSignal<T>): Accessor<T>;
 /**
  * An accessor of what `read` makes of the store, set again when a call to one
  * of its exports changes the store. Call it in a component. `read` calls only

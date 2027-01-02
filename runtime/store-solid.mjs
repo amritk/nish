@@ -1,6 +1,7 @@
 /**
- * `nish/solid` (WP97 S6): a Solid primitive over the store `nish/vite` makes
- * of an entry (docs/wp97-web-frameworks.md, section 6).
+ * `nish/solid`: a Solid primitive over one signal of a `nish/store` store
+ * (WP97 S13), or over the store `nish/vite` makes of an entry (WP97 S6,
+ * docs/wp97-web-frameworks.md, section 6).
  */
 import * as solid from "solid-js";
 
@@ -30,8 +31,28 @@ function changed(last, next) {
   return !Object.is(last, next) || Object(next) === next;
 }
 
+/**
+ * Subscribes while the component is mounted. Neither version of Solid runs this
+ * in a server render, which would leave a subscription behind on every request.
+ * Subscribing reads again, so a change made before the mount is not lost.
+ */
+function whileMounted(subscribe) {
+  let stop;
+  whenMounted(() => {
+    stop = subscribe();
+  });
+  onCleanup(() => stop?.());
+}
+
+/** An accessor of the value of a signal of a `nish/store` store, which is never a function. */
+function fromSignal(signal) {
+  const [value, setValue] = createSignal(signal.value);
+  whileMounted(() => signal.subscribe((next) => setValue(next)));
+  return value;
+}
+
 /** An accessor of what `read` makes of the store, set again after each change. */
-export function createNish(mod, read) {
+function fromStore(mod, read) {
   let last = readStore(mod, read);
   // The value is boxed: a new box is always a change to Solid, and a value that
   // is a function is not taken for one that computes the signal.
@@ -44,13 +65,11 @@ export function createNish(mod, read) {
     last = next;
     setBox({ value: next });
   };
-  // Neither version runs this in a server render, which would leave a
-  // subscription behind on every request. Subscribing reads again, so a change
-  // made before the mount is not lost.
-  let stop;
-  whenMounted(() => {
-    stop = mod.subscribe(update);
-  });
-  onCleanup(() => stop?.());
+  whileMounted(() => mod.subscribe(update));
   return () => box().value;
+}
+
+/** `createNish(signal)` or `createNish(store, read)`. */
+export function createNish(source, read) {
+  return read === undefined ? fromSignal(source) : fromStore(source, read);
 }

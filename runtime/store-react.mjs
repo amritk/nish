@@ -1,6 +1,7 @@
 /**
- * `nish/react` (WP97 S6): a React hook over the store `nish/vite` makes of an
- * entry (docs/wp97-web-frameworks.md, section 6).
+ * `nish/react`: a React hook over one signal of a `nish/store` store (WP97
+ * S13), or over the store `nish/vite` makes of an entry (WP97 S6,
+ * docs/wp97-web-frameworks.md, section 6).
  */
 import { useMemo, useSyncExternalStore } from "react";
 
@@ -25,8 +26,14 @@ function changed(last, next) {
   return !Object.is(last, next) || Object(next) === next;
 }
 
+/** The value of a signal of a `nish/store` store, and a new render when it changes. */
+function useSignal(signal) {
+  const snapshot = () => signal.value;
+  return useSyncExternalStore(signal.subscribe, snapshot, snapshot);
+}
+
 /** What `read` makes of the store, and a new render when that changes. */
-export function useNish(mod, read) {
+function useStore(mod, read) {
   // React asks for the snapshot several times a render and renders again when
   // two answers differ, so a `read` that builds an array is run once a version.
   // A new `read` is a new cache: it may close over a prop that changed. React
@@ -46,4 +53,9 @@ export function useNish(mod, read) {
     };
   }, [mod, read]);
   return useSyncExternalStore(mod.subscribe, snapshot, snapshot).value;
+}
+
+/** `useNish(signal)` or `useNish(store, read)`. A component keeps to one of them, so its hooks keep their order. */
+export function useNish(source, read) {
+  return read === undefined ? useSignal(source) : useStore(source, read);
 }
