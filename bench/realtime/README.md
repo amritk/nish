@@ -53,7 +53,7 @@ Until then the harness lists it under "No code to run yet".
 | Clients a core holds (`clients-a-core`) | `server` | At 64 Hz before p99 lateness passes 1 ms or the p99 round trip passes a tick, traffic included | 48, S14's baseline; S16 has to raise it | S14 |
 | Big scene: loop-thread time a frame (`big-loop-thread`) | `big` | As `loop-thread`, over 1,000 frames of the big scene and not 2,000 | p50 1.5 ms, p99 4 ms | WP114 S6 |
 | Big scene: garbage a frame (`big-garbage`) | `big` | As `garbage`, on the big scene | 64 B, the small scene's | WP114 S6 |
-| Big scene: start to first frame (`big-start`) | `big` | The page's call of the program's `start` to the GPU finishing the first frame, sending 480 meshes (about 23 MB) included. The download, the compile and the request for a device are `first-frame`'s | 1.5 s | WP114 S6 |
+| Big scene: start to first frame (`big-start`) | `big` | The page's call of the program's `start` to the GPU finishing the first frame, sending 480 meshes (about 22 MB) included. The download, the compile and the request for a device are `first-frame`'s | 1.5 s | WP114 S6 |
 | Big scene: the module's memory (`big-memory`) | `big` | The size of the module's two memories once the first frame is drawn, each left free to grow | recorded, no budget: it shows the meshes are on the GPU | WP114 S6 |
 | Memory (`memory`) | `server` | Peak resident set with 16 clients, then for each further 16 | 12 MB, then 4 MB | S14 |
 
@@ -656,7 +656,7 @@ this machine too:
 
 `big-garbage` and `big-loop-thread` printed what the scene counted in a frame:
 `draws 79 and 121 joints 306 written 600 meshes 480 largest 22500 vertices
-750564 indices 1000494`. The 480 meshes are about 23 MB of vertices and indices,
+750564 indices 1000494`. The 480 meshes are about 22 MB of vertices and indices,
 and the module's two memories hold 9.4 MiB after they are sent, so the meshes are
 on the GPU and not in the module.
 

@@ -1,4 +1,4 @@
-// The scene's meshes are 26 MB, so what is read here says whether they stayed
+// The scene's meshes are about 22 MB, so what is read here says whether they stayed
 // in the module after they were sent. Its two memories are counted apart: the
 // page sees only the one that holds the storage and what crosses.
 import { openBig } from "../big.mjs"
