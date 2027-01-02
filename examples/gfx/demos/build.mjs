@@ -22,6 +22,8 @@
 // <out>/courtyard-sign.png  web/courtyard-sign.png, the picture file the
 //                      courtyard loads as it runs, painted by
 //                      tests/gfx-demos/sign.mjs
+// <out>/LICENSE-roboto.txt  tests/fonts/LICENSE-roboto, the licence of the font
+//                      the ballpark's module holds, which its card links
 // <out>/_headers       web/_headers: the response headers Cloudflare
 //                      sends, COOP and COEP among them
 // <out>/coi-sw.js      web/coi-sw.js, for a host that sends no headers
@@ -133,6 +135,7 @@ const COPIED = [
   ["_headers", path.join(web, "_headers")],
   ["mark.svg", path.join(root, "docs", "site", "mark.svg")],
   ["courtyard-sign.png", path.join(web, "courtyard-sign.png")],
+  ["LICENSE-roboto.txt", path.join(root, "tests", "fonts", "LICENSE-roboto")],
   ...DEMOS.map(({ name }) => [`shots/${name}.jpg`, path.join(web, "shots", `${name}.jpg`)]),
 ]
 
@@ -352,9 +355,10 @@ const SOURCE = "https://github.com/amritk/nish/blob/main/examples/gfx/demos/web"
 
 /**
  * One demo's card: its screenshot, title, line and size, and the name
- * gallery.mjs starts, then a link to its source beside the button.
+ * gallery.mjs starts, then a link to its source beside the button, and one to
+ * the licence of the font a demo with a `fontLicense` hands its visitors.
  */
-const card = ({ name, title, hue, line, threads, maxPixelRatio }, raw, gzip) =>
+const card = ({ name, title, hue, line, threads, maxPixelRatio, fontLicense }, raw, gzip) =>
   [
     `<article class="tile" style="--hue: ${hue}">`,
     `<button class="card" type="button" data-demo="${name}"${capAttribute({ maxPixelRatio })}>`,
@@ -364,7 +368,7 @@ const card = ({ name, title, hue, line, threads, maxPixelRatio }, raw, gzip) =>
     `<span class="size" data-raw="${raw}" data-gzip="${gzip}">${sizeText(raw, gzip)}</span>`,
     ...(threads ? [`<span class="threads" data-threads="">wasm threads: shown when it runs</span>`] : []),
     "</button>",
-    `<p class="tile-links"><a class="source" href="${SOURCE}/${name}.ts">${name}.ts</a><a class="share" href="${name}" title="This demo's own address, to share">/${name}</a></p>`,
+    `<p class="tile-links"><a class="source" href="${SOURCE}/${name}.ts">${name}.ts</a>${fontLicense === undefined ? "" : `<a class="share" href="${fontLicense}">Font licence</a>`}<a class="share" href="${name}" title="This demo's own address, to share">/${name}</a></p>`,
     "</article>",
   ].join("\n")
 

@@ -16,7 +16,7 @@ import { ROBOTO_SUBSET } from "../../../tests/fonts/roboto-subset-base64.ts"
 const PAD: i32 = 61
 
 /** What a character of base64 stands for, by its code: 0 to 63. */
-const valueOf = (code: i32): i32 => {
+const sextet = (code: i32): i32 => {
   if (code >= 65 && code <= 90) {
     return code - 65
   }
@@ -35,7 +35,7 @@ const decode = (text: string): u8[] => {
   let bits: i32 = 0
   for (let i: i32 = 0; i < text.length; i++) {
     const code = text.charCodeAt(i)
-    bits = ((bits & 0xff) << 6) | valueOf(code)
+    bits = ((bits & 0xff) << 6) | sextet(code)
     // Four characters make three bytes, each ready at one of the last three.
     const place = i & 3
     if (place > 0 && code !== PAD) {

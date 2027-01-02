@@ -5,7 +5,14 @@
 // The scoreboard is the only one painted again. It keeps one drawing for that
 // and makes no text, so a repaint leaves the program's memory the size it was.
 // smoke: skip the module has no main; ballpark.ts links it, and tests/gfx.js runs that
-import { DRAWING_ERASE, DRAWING_FLAT, DRAWING_INSIDE, DRAWING_OVER, DRAWING_ROUND, GfxDrawing } from "nish/gfx/drawing"
+import {
+  DRAWING_ERASE,
+  DRAWING_FLAT,
+  DRAWING_INSIDE,
+  DRAWING_OVER,
+  DRAWING_ROUND,
+  GfxDrawing,
+} from "nish/gfx/drawing"
 import { GfxImageDesc, gfxImage, gfxImageWrite } from "nish/gfx/image"
 import { GfxLettering, LETTERING_MIDDLE } from "nish/gfx/lettering"
 import { ballparkLettering } from "./ballpark-font.ts"
@@ -173,7 +180,15 @@ const wire = (to: GfxDrawing): boolean => {
 }
 
 /** Writes `text` with its middle at `x`, `y`, as large as `size` and no wider than `room`. */
-const fitted = (to: GfxDrawing, words: GfxLettering, text: string, x: f64, y: f64, size: f64, room: f64): boolean => {
+const fitted = (
+  to: GfxDrawing,
+  words: GfxLettering,
+  text: string,
+  x: f64,
+  y: f64,
+  size: f64,
+  room: f64
+): boolean => {
   const fits: f64 = words.sizeToFit(text, size, room)
   to.begin()
   return words.add(to, text, x, y + words.drop(fits), fits, LETTERING_MIDDLE) && to.fill()
@@ -215,8 +230,7 @@ const digit = (on: Scoreboard, value: i32, x: f64): boolean => {
 
 /** Paints the board with `runs` on it. */
 const board = (on: Scoreboard, runs: i32): boolean => {
-  const to = on.drawing
-  const words = on.words
+  const { drawing: to, words } = on
   to.mode(DRAWING_OVER)
   to.linear(0.0, 0.0, 0.0, 256.0)
   let good: boolean = to.stop(0.0, 0xff1d3b2f) && to.stop(1.0, 0xff0c1c17)

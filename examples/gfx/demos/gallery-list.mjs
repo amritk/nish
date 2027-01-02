@@ -10,7 +10,9 @@
  * pieces run on a pool of workers, and its card says how many threads ran. A
  * `maxPixelRatio` above 0 caps the device pixel ratio the page backs that
  * demo's canvas at (a fill-rate-bound demo on a dense screen): the trails'
- * ten full-screen bloom and tone-map passes a frame are capped at 1.5.
+ * ten full-screen bloom and tone-map passes a frame are capped at 1.5. A
+ * `fontLicense` is the served licence of the font the demo's module holds,
+ * which its card links.
  */
 export const DEMOS = [
   {
@@ -50,6 +52,13 @@ export const DEMOS = [
     title: "Courtyard",
     hue: "#2a2440",
     line: "A stone courtyard at dusk: brick, tile and stone made from noise as it starts, each with its own bumps, lit by a low sun with one soft shadow map and by lamps that glow through bloom. Objects the camera cannot see are left out of its picture. It turns by itself; drag or touch to turn it, use the wheel or a pinch to move in, and click or tap a metal sphere to make it glow.",
+  },
+  {
+    name: "ballpark",
+    title: "Ballpark",
+    hue: "#1f4a33",
+    line: "A small ballpark at dusk made of nothing but code: it loads no model and no picture. The stands, the crowd, the slide and the trees are shapes built as it starts, the mown grass, the chalk, the wire fence and the signs are pictures it paints itself. Click, tap or press space to hit the ball over the fence, and the scoreboard is painted again with one more home run.",
+    fontLicense: "LICENSE-roboto.txt",
   },
 ]
 

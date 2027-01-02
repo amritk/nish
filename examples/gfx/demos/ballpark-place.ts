@@ -19,7 +19,7 @@ import {
   latheShape,
   openCylinderShape,
   ringShape,
-  torusPartShape
+  torusPartShape,
 } from "nish/gfx/solids"
 import { ribbonShape, troughShape, tubeShape } from "nish/gfx/sweep"
 import {
@@ -29,7 +29,7 @@ import {
   BALLPARK_FIELD_FRONT,
   BALLPARK_FIELD_WIDE,
   BALLPARK_SIGN,
-  BALLPARK_WIRE
+  BALLPARK_WIRE,
 } from "./ballpark-pictures.ts"
 
 /** The parts that cast no shadow come first: the lawn round the park with its path. */
@@ -55,7 +55,7 @@ export const BALLPARK_NET: i32 = 9
 /** How many parts there are. */
 export const BALLPARK_PARTS: i32 = 10
 
-/** The numbers a part is drawn with: x, y, z, its scale, its picture and 1 or 0, its glow, roughness and metal. */
+/** The numbers a part is drawn with: x, y, z, its scale, its picture or -1 for none, its glow, roughness and metal. */
 export const BALLPARK_STRIDE: i32 = 8
 /** Each part's numbers, `BALLPARK_STRIDE` to a part. */
 export const BALLPARK_RECORDS = new Float32Array(80) // BALLPARK_PARTS * BALLPARK_STRIDE
@@ -78,7 +78,9 @@ const WOOD: i32 = 0x8a5a36
 const SKIN: i32 = 0xc98f68
 
 /** The shirts of the crowd. */
-const SHIRTS: readonly i32[] = [0xc8483c, 0xe7b64a, 0x3f78b5, 0xe8e2d2, 0x4b9a78, 0x8a5aa0, 0xe07f3a, 0x35506e]
+const SHIRTS: readonly i32[] = [
+  0xc8483c, 0xe7b64a, 0x3f78b5, 0xe8e2d2, 0x4b9a78, 0x8a5aa0, 0xe07f3a, 0x35506e,
+]
 
 /** Stands what is put next at `x`, `y`, `z`, turned `turn` radians about the vertical. */
 const stand = (x: f64, y: f64, z: f64, turn: f64): void => {
@@ -89,8 +91,8 @@ const stand = (x: f64, y: f64, z: f64, turn: f64): void => {
 
 /** Folds `shape` into `mesh` where PLACE says, with its picture repeated. */
 const fold = (mesh: GfxMerge, shape: GfxShape, low: i32, high: i32, across: f64, down: f64): void => {
-  if (!mergeShape(mesh, shape, PLACE, low, high, across, down)) {
-    LOST[0] = LOST[0] + 1
+  if (!mergeShape(mesh, shape, PLACE, low, high, toF32(across), toF32(down))) {
+    LOST[0] = 1
   }
 }
 
@@ -102,7 +104,16 @@ const put = (mesh: GfxMerge, shape: GfxShape, x: f64, y: f64, z: f64, low: i32, 
 }
 
 /** Puts `shape` as `put` does, first leant `turn` radians about the x axis and then `roll` about the z axis. */
-const lean = (mesh: GfxMerge, shape: GfxShape, x: f64, y: f64, z: f64, turn: f64, roll: f64, color: i32): void => {
+const lean = (
+  mesh: GfxMerge,
+  shape: GfxShape,
+  x: f64,
+  y: f64,
+  z: f64,
+  turn: f64,
+  roll: f64,
+  color: i32
+): void => {
   mat4Translate(MOVE, toF32(x), toF32(y), toF32(z))
   mat4Multiply(PLACE, BASE, MOVE)
   mat4Rotate(MOVE, toF32(0.0), toF32(0.0), toF32(1.0), toF32(roll))
@@ -115,7 +126,8 @@ const lean = (mesh: GfxMerge, shape: GfxShape, x: f64, y: f64, z: f64, turn: f64
 const box = (wide: f64, high: f64, deep: f64): GfxShape => boxShape(toF32(wide), toF32(high), toF32(deep))
 const ball = (radius: f64, around: i32, down: i32): GfxShape => sphereShape(toF32(radius), around, down)
 const capsule = (radius: f64, high: f64): GfxShape => capsuleShape(toF32(radius), toF32(high), 8, 6)
-const post = (radius: f64, high: f64): GfxShape => cylinderShape(toF32(radius), toF32(radius), toF32(high), 10)
+const post = (radius: f64, high: f64): GfxShape =>
+  cylinderShape(toF32(radius), toF32(radius), toF32(high), 10)
 
 /** The outline of a rectangle `wide` by `high`, round its middle. */
 const plate = (wide: f64, high: f64): f64[] => [
@@ -126,7 +138,7 @@ const plate = (wide: f64, high: f64): f64[] => [
   wide * 0.5,
   high * 0.5,
   -wide * 0.5,
-  high * 0.5
+  high * 0.5,
 ]
 
 /** The fence: eight straight panels on a circle round home plate, and the sign on one of them. */
@@ -153,18 +165,24 @@ const fence = (matte: GfxMerge, gloss: GfxMerge, net: GfxMerge, plaque: GfxMerge
       stand(Math.sin(turn) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(turn) * BALLPARK_FENCE_FAR, -turn)
       put(matte, box(wide, 1.5, 0.2), 0.0, 0.75, 0.0, 0x1d4a34, 0x2f7350)
       // A rail runs along z, so the panel's place is turned a quarter for it.
-      stand(Math.sin(turn) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(turn) * BALLPARK_FENCE_FAR, 0.5 * Math.PI - turn)
+      stand(
+        Math.sin(turn) * BALLPARK_FENCE_FAR,
+        0.0,
+        -Math.cos(turn) * BALLPARK_FENCE_FAR,
+        0.5 * Math.PI - turn
+      )
       put(gloss, extrudeShape(rail, toF32(wide)), 0.0, 1.5, 0.0, 0xc7642c, 0xe9b44c)
       stand(Math.sin(turn) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(turn) * BALLPARK_FENCE_FAR, -turn)
       mat4Translate(MOVE, toF32(0.0), toF32(2.45), toF32(-0.1))
       mat4Multiply(PLACE, BASE, MOVE)
       fold(net, box(wide, 1.75, 0.03), 0xffffff, 0xffffff, 12.0, 3.5)
       put(gloss, box(wide, 0.05, 0.05), 0.0, 3.34, -0.1, STEEL, STEEL)
-      if (i === 5) {
-        put(plaque, flatShape(plate(5.2, 1.1)), 0.0, 0.78, 0.13, 0xffffff, 0xffffff)
-      }
     }
   }
+  // The sign hangs on the sixth panel.
+  const turn: f64 = 1.5 * step
+  stand(Math.sin(turn) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(turn) * BALLPARK_FENCE_FAR, -turn)
+  put(plaque, flatShape(plate(5.2, 1.1)), 0.0, 0.78, 0.13, 0xffffff, 0xffffff)
 }
 
 /** One person: `sits` lowers them onto their seat. */
@@ -188,10 +206,12 @@ const seats = (matte: GfxMerge, gloss: GfxMerge, wide: f64, rows: i32, seed: i32
     put(matte, box(wide, high, 1.0), 0.0, high * 0.5, back, 0x4c5a63, 0x73828b)
     put(matte, box(wide, 0.1, 0.45), 0.0, high + 0.3, back - 0.2, WOOD, 0xb07a4c)
     for (let i: i32 = 0; i < places; i = i + 1) {
-      dice = (dice * 137 + 41) % 8191
+      if (dice >= 0 && dice < 8191) {
+        dice = (dice * 137 + 41) % 8191
+      }
       const shirt: i32 = (dice >> 2) % 8
       if (dice % 5 !== 0 && shirt >= 0 && shirt < SHIRTS.length) {
-        const x: f64 = (toF64(i) - toF64(places - 1) * 0.5) * 0.95 + toF64(dice % 7) * 0.03
+        const x: f64 = (toF64(i) - (toF64(places) - 1.0) * 0.5) * 0.95 + toF64(dice % 7) * 0.03
         const lift: f64 = toF64(dice % 11) * 0.02
         person(matte, x, high + 0.1 + lift, back - 0.15, SHIRTS[shirt], dice % 9 !== 0)
       }
@@ -208,7 +228,9 @@ const seats = (matte: GfxMerge, gloss: GfxMerge, wide: f64, rows: i32, seed: i32
 /** A lamp post with one arm over the field, and light `at` of BALLPARK_LIGHTS under it. */
 const lamp = (gloss: GfxMerge, bulbs: GfxMerge, at: i32, x: f64, z: f64): void => {
   // A foot, a taper and a cap: the doubled points are its sharp edges.
-  const profile: f64[] = [0.0, 0.0, 0.32, 0.0, 0.32, 0.0, 0.32, 0.25, 0.14, 0.5, 0.07, 6.4, 0.07, 6.4, 0.0, 6.5]
+  const profile: f64[] = [
+    0.0, 0.0, 0.32, 0.0, 0.32, 0.0, 0.32, 0.25, 0.14, 0.5, 0.07, 6.4, 0.07, 6.4, 0.0, 6.5,
+  ]
   const side: f64 = x > 0.0 ? 1.0 : -1.0
   stand(x, 0.0, z, x > 0.0 ? 0.0 : Math.PI)
   put(gloss, latheShape(profile, 12), 0.0, 0.0, 0.0, 0x39464b, 0x5b6a70)
@@ -245,10 +267,16 @@ const stall = (matte: GfxMerge, gloss: GfxMerge): void => {
 /** The playground behind the fence: a slide that winds down and a pipe to climb through. */
 const playground = (matte: GfxMerge, gloss: GfxMerge): void => {
   stand(0.0, 0.0, 0.0, 0.0)
-  const down = curveThrough(
-    [19.0, 5.0, -41.0, 20.4, 4.7, -40.6, 22.6, 3.5, -39.0, 23.6, 2.2, -36.6, 26.0, 1.0, -35.6, 28.4, 0.5, -36.4],
-    false
-  )
+  // biome-ignore format: a point to a line reads as the path it is.
+  const downPoints: f64[] = [
+    19.0, 5.0, -41.0,
+    20.4, 4.7, -40.6,
+    22.6, 3.5, -39.0,
+    23.6, 2.2, -36.6,
+    26.0, 1.0, -35.6,
+    28.4, 0.5, -36.4,
+  ]
+  const down = curveThrough(downPoints, false)
   put(gloss, troughShape(down, toF32(0.62), 40, 12), 0.0, 0.0, 0.0, 0xd8432e, 0xf0b23c)
   put(matte, box(1.9, 0.16, 1.9), 18.2, 4.42, -41.2, WOOD, WOOD)
   for (let i: i32 = 0; i < 4; i = i + 1) {
@@ -258,14 +286,22 @@ const playground = (matte: GfxMerge, gloss: GfxMerge): void => {
   }
   put(matte, openCylinderShape(toF32(0.05), toF32(1.7), toF32(1.0), 4), 18.2, 6.1, -41.2, 0x2d6fae, 0x4c93d4)
   put(gloss, post(0.07, 2.4), 23.6, 1.0, -36.6, 0x2d6fae, 0x4c93d4)
-  const arch = curveThrough([-1.5, -0.2, -40.0, -0.8, 2.6, -40.4, 1.6, 3.6, -41.0, 3.8, 2.4, -41.6, 4.4, -0.2, -42.0], false)
+  // biome-ignore format: a point to a line reads as the path it is.
+  const archPoints: f64[] = [
+    -1.5, -0.2, -40.0,
+    -0.8, 2.6, -40.4,
+    1.6, 3.6, -41.0,
+    3.8, 2.4, -41.6,
+    4.4, -0.2, -42.0,
+  ]
+  const arch = curveThrough(archPoints, false)
   put(gloss, tubeShape(arch, toF32(0.5), 36, 14), 0.0, 0.0, 0.0, 0x2a8f86, 0x58c4b4)
 }
 
 /** The players, the batter's tee and what lies on the ground round home plate. */
 const players = (matte: GfxMerge, gloss: GfxMerge): void => {
   const spots: f64[] = [0.0, -8.5, 7.2, -11.0, -7.2, -11.0, 3.6, -16.4, -12.0, -22.0, 0.5, -25.0, 12.5, -21.5]
-  for (let i: i32 = 0; i + 1 < spots.length; i = i + 2) {
+  for (let i: i32 = 0; i < spots.length - 1; i = i + 2) {
     stand(spots[i], i === 0 ? 0.12 : 0.0, spots[i + 1], 0.0)
     person(matte, 0.0, 0.0, 0.0, 0x35506e, false)
     lean(matte, capsule(0.07, 0.5), -0.34, 1.05, 0.05, 0.0, -0.5, 0x35506e)
@@ -277,13 +313,16 @@ const players = (matte: GfxMerge, gloss: GfxMerge): void => {
   person(matte, 0.0, 0.0, 0.0, 0xc8483c, false)
   lean(matte, capsule(0.07, 0.5), -0.2, 1.2, 0.3, 1.1, 0.5, 0xc8483c)
   lean(matte, capsule(0.07, 0.5), 0.2, 1.2, 0.3, 1.1, -0.1, 0xc8483c)
-  const bat: f64[] = [0.0, 0.0, 0.05, 0.0, 0.05, 0.04, 0.028, 0.08, 0.03, 0.4, 0.062, 0.8, 0.06, 1.1, 0.0, 1.14]
+  const bat: f64[] = [
+    0.0, 0.0, 0.05, 0.0, 0.05, 0.04, 0.028, 0.08, 0.03, 0.4, 0.062, 0.8, 0.06, 1.1, 0.0, 1.14,
+  ]
   lean(matte, latheShape(bat, 10), 0.3, 1.3, 0.5, -0.5, -0.6, 0xd9a860)
   // Home plate lies face up, its point toward the batter's back.
   stand(0.0, 0.0, 0.0, 0.0)
   const home: f64[] = [-0.32, 0.3, 0.32, 0.3, 0.32, -0.05, 0.0, -0.36, -0.32, -0.05]
   lean(matte, flatShape(home), 0.0, 0.02, 0.0, -0.5 * Math.PI, 0.0, 0xffffff)
-  put(matte, latheShape([0.0, 0.0, 0.2, 0.0, 0.2, 0.05, 0.05, 0.1, 0.045, 0.85, 0.08, 0.92, 0.0, 0.92], 12), 0.0, 0.02, 0.0, 0x22282b, 0x3a4347)
+  const tee: f64[] = [0.0, 0.0, 0.2, 0.0, 0.2, 0.05, 0.05, 0.1, 0.045, 0.85, 0.08, 0.92, 0.0, 0.92]
+  put(matte, latheShape(tee, 12), 0.0, 0.02, 0.0, 0x22282b, 0x3a4347)
   put(matte, box(0.5, 0.1, 0.5), 8.5, 0.05, -8.5, 0xf4f0e4, 0xffffff)
   put(matte, box(0.5, 0.1, 0.5), -8.5, 0.05, -8.5, 0xf4f0e4, 0xffffff)
   put(matte, box(0.5, 0.1, 0.5), 0.0, 0.05, -17.0, 0xf4f0e4, 0xffffff)
@@ -308,17 +347,33 @@ const scoreboard = (gloss: GfxMerge, face: GfxMerge): void => {
 /** The trees beyond the fence: three lumpy balls on a trunk, no two alike. */
 const trees = (wood: GfxMerge): void => {
   const spots: f64[] = [
-    -42.0, -36.0, -34.0, -46.0, -25.0, -52.0, -15.0, -55.0, -5.0, -58.0, 6.0, -54.0, 15.0, -58.0, 25.0, -52.0, 35.0,
-    -47.0, 42.0, -35.0, -30.0, -62.0, 31.0, -64.0
+    -42.0, -36.0, -34.0, -46.0, -25.0, -52.0, -15.0, -55.0, -5.0, -58.0, 6.0, -54.0, 15.0, -58.0, 25.0, -52.0,
+    35.0, -47.0, 42.0, -35.0, -30.0, -62.0, 31.0, -64.0,
   ]
   const trunk = latheShape([0.0, 0.0, 0.5, 0.0, 0.28, 0.6, 0.22, 3.0, 0.0, 3.2], 8)
-  for (let i: i32 = 0; i + 1 < spots.length; i = i + 2) {
-    const size: f64 = 2.3 + toF64((i * 5) % 7) * 0.16
+  for (let tree: i32 = 0; tree < 12; tree = tree + 1) {
+    const i: i32 = tree * 2
+    if (i >= spots.length - 1) {
+      return
+    }
+    const size: f64 = 2.3 + toF64((tree * 10) % 7) * 0.16
     stand(spots[i], 0.0, spots[i + 1], toF64(i))
     put(wood, trunk, 0.0, 0.0, 0.0, 0x4d3524, 0x6b4a30)
     put(wood, ballShape(toF32(size), 2, toF32(0.22), i + 1), 0.0, 3.0 + size * 0.7, 0.0, 0x2c5a2e, 0x6f9a3e)
-    put(wood, ballShape(toF32(size * 0.7), 2, toF32(0.25), i + 2), size * 0.7, 2.6 + size * 0.5, 0.5, 0x2c5a2e, 0x618c3a)
-    put(wood, ballShape(toF32(size * 0.6), 2, toF32(0.25), i + 40), -size * 0.6, 3.6 + size * 0.6, 0.3, 0x35642f, 0x7ba544)
+    const low = ballShape(toF32(size * 0.7), 2, toF32(0.25), i + 2)
+    put(wood, low, size * 0.7, 2.6 + size * 0.5, 0.5, 0x2c5a2e, 0x618c3a)
+    const high = ballShape(toF32(size * 0.6), 2, toF32(0.25), i + 40)
+    put(wood, high, -size * 0.6, 3.6 + size * 0.6, 0.3, 0x35642f, 0x7ba544)
+  }
+}
+
+/** Writes number `slot` of part `at`'s record. */
+const record = (at: i32, slot: i32, value: f64): void => {
+  if (at >= 0 && at < BALLPARK_PARTS && slot >= 0 && slot < BALLPARK_STRIDE) {
+    const i: i32 = at * BALLPARK_STRIDE + slot
+    if (i < BALLPARK_RECORDS.length) {
+      BALLPARK_RECORDS[i] = toF32(value)
+    }
   }
 }
 
@@ -328,14 +383,11 @@ const part = (at: i32, mesh: GfxMerge, picture: i32, glow: f64, rough: f64, meta
   if (at >= 0 && at < BALLPARK_MESHES.length) {
     BALLPARK_MESHES[at] = made
   }
-  const first: i32 = at * BALLPARK_STRIDE
-  if (first >= 0 && first + 7 < BALLPARK_RECORDS.length) {
-    BALLPARK_RECORDS[first + 3] = toF32(1.0)
-    BALLPARK_RECORDS[first + 4] = toF32(picture)
-    BALLPARK_RECORDS[first + 5] = toF32(glow)
-    BALLPARK_RECORDS[first + 6] = toF32(rough)
-    BALLPARK_RECORDS[first + 7] = toF32(metal)
-  }
+  record(at, 3, 1.0)
+  record(at, 4, toF64(picture))
+  record(at, 5, glow)
+  record(at, 6, rough)
+  record(at, 7, metal)
   return made >= 0
 }
 
@@ -346,7 +398,10 @@ const part = (at: i32, mesh: GfxMerge, picture: i32, glow: f64, rough: f64, meta
  */
 export const ballparkPlace = (): boolean => {
   LOST[0] = 0
-  PATH[0] = curveThrough([0.0, 1.05, 0.0, 0.8, 5.5, -8.0, 2.0, 9.0, -17.0, 3.4, 7.5, -27.0, 4.6, 0.25, -36.0], false)
+  PATH[0] = curveThrough(
+    [0.0, 1.05, 0.0, 0.8, 5.5, -8.0, 2.0, 9.0, -17.0, 3.4, 7.5, -27.0, 4.6, 0.25, -36.0],
+    false
+  )
   const lawn = new GfxMerge()
   const ground = new GfxMerge()
   const matte = new GfxMerge()
@@ -359,7 +414,16 @@ export const ballparkPlace = (): boolean => {
   const net = new GfxMerge()
   mat4Identity(BASE)
   put(lawn, planeShape(toF32(260.0), toF32(200.0), 1, 1), 0.0, -0.04, -50.0, 0x4a7a38, 0x4a7a38)
-  const walk = curveThrough([-60.0, 0.0, -44.0, -30.0, 0.0, -41.0, -8.0, 0.0, -45.0, 12.0, 0.0, -43.0, 32.0, 0.0, -44.0, 60.0, 0.0, -38.0], false)
+  // biome-ignore format: a point to a line reads as the path it is.
+  const walkPoints: f64[] = [
+    -60.0, 0.0, -44.0,
+    -30.0, 0.0, -41.0,
+    -8.0, 0.0, -45.0,
+    12.0, 0.0, -43.0,
+    32.0, 0.0, -44.0,
+    60.0, 0.0, -38.0,
+  ]
+  const walk = curveThrough(walkPoints, false)
   put(lawn, ribbonShape(walk, toF32(2.6), 60), 0.0, 0.0, 0.0, 0xc9b184, 0xc9b184)
   const field = planeShape(toF32(BALLPARK_FIELD_WIDE), toF32(BALLPARK_FIELD_WIDE), 1, 1)
   put(ground, field, 0.0, 0.0, BALLPARK_FIELD_FRONT - BALLPARK_FIELD_WIDE * 0.5, 0x4a7a38, 0x4a7a38)
