@@ -4696,12 +4696,7 @@ const firstLeavingCall = (
  * Why `f` has no scope, for `--explain-memory`: `noScopeReason`'s answer
  * where it has one, and the refusals that answer leaves to other rules.
  */
-const keptReason = (
-  unit: AnalysisUnit,
-  facts: FactsTable,
-  f: FunctionFacts,
-  kept: Node
-): string => {
+const keptReason = (unit: AnalysisUnit, facts: FactsTable, f: FunctionFacts, kept: Node): string => {
   if (facts.noElision) {
     return NO_ELISION_REASON
   }
