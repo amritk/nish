@@ -76,8 +76,9 @@ const ADAPTER_LINES = [
 
 /**
  * A root for the compiler in `to`: this checkout's, with `file` edited. Says why not, or "".
- * Each other file of std/ is a hard link to this checkout's: a copy would read them all, and
- * tests/suite/std-reads.js holds a section to the modules its row names.
+ * Each other file of std/ is a hard link to this checkout's, and git names them: a copy would
+ * read them all and a listing every directory, and tests/suite/std-reads.js holds a section to
+ * the modules its row names. So a module that git does not track yet is not in the new root.
  */
 export const mutate = (root, nish, to, { file, edits }) => {
   let text = fs.readFileSync(path.join(root, file), "utf8")
@@ -88,13 +89,10 @@ export const mutate = (root, nish, to, { file, edits }) => {
     text = text.replace(was, () => now)
   }
   fs.mkdirSync(path.join(to, "build"), { recursive: true })
-  for (const entry of fs.readdirSync(path.join(root, "std"), { recursive: true, withFileTypes: true })) {
-    const from = path.join(entry.parentPath, entry.name)
-    const at = path.join(to, path.relative(root, from))
-    if (!entry.isDirectory()) {
-      fs.mkdirSync(path.dirname(at), { recursive: true })
-      fs.linkSync(from, at)
-    }
+  const listed = spawnSync("git", ["ls-files", "std"], { cwd: root, encoding: "utf8", timeout: 60_000 })
+  for (const name of listed.stdout.split("\n").filter((line) => line !== "")) {
+    fs.mkdirSync(path.dirname(path.join(to, name)), { recursive: true })
+    fs.linkSync(path.join(root, name), path.join(to, name))
   }
   fs.unlinkSync(path.join(to, file))
   fs.writeFileSync(path.join(to, file), text)
