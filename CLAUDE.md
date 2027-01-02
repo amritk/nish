@@ -60,6 +60,12 @@ never opened; `npm run lint` passes both.
 pushed**: `build/nish std/<module>.ts --number-mode f64 -o build/f64/` exits 0,
 and so does the same command with `i32`.
 
+**A change that makes a test section read a new file updates that section's row
+in `tests/section-reads.json` in the same PR**:
+`node scripts/section-reads.mjs <section>`, and first its `BY_HAND` entry in
+that script when the row has one. On Linux in CI the section fails on a `std/`
+module its row does not name.
+
 **A wrap is spelled, never cast.** Nish code here (`std/`, `src/`,
 `examples/`) never makes `i32` or `i64` arithmetic wrap by casting it through
 `u32` or `u64` (`toI32(toU32(a) + toU32(b))`). Where the wrap would hide an
