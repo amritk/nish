@@ -2206,11 +2206,29 @@ export class HttpServer {
   }
 
   /**
-   * Begins a graceful stop: the server accepts no more connections, closes
+   * Begins a graceful stop: the server accepts no more connections, ends
    * each idle HTTP/1.1 connection now and each other one once its request is
    * answered, and sends GOAWAY on each HTTP/2 and HTTP/3 connection, which
    * then closes once its streams are done. A request already read is still
-   * handed over and answered. The listeners are the program's to close.
+   * handed over and answered; one that comes later is not, and its client
+   * reads the end of the stream. The listeners are the program's to close.
+   *
+   * An HTTP/1.1 connection that is ended has its write side shut behind the
+   * last answer, and what the client still sends is thrown away until the
+   * client closes, for `lingerTimeout` and `lingerBytes` of its
+   * `Http1Config` at most: closed at once, it would be reset, and the client
+   * would lose the part of that answer it has not read. One that is between
+   * requests, has been quiet for `lingerTimeout` and has sent nothing unread
+   * closes at once. So `connections()` can take `lingerTimeout` and the
+   * one-second sweep after it to reach 0. It can take `idleTimeout` when a
+   * client does not read its answer, or when a TLS connection was already
+   * closing after a `Connection: close` answer. A program that must stop
+   * sooner leaves its loop at a deadline of its own.
+   *
+   * An HTTP/2 connection over TLS is waited for until its client closes or has
+   * sent `TLS_TCP_LINGER_LIMIT` (65,536) bytes more, or until
+   * `HttpServerLimits.idleTimeout` has passed: no `lingerTimeout` applies to
+   * it. One over cleartext has no such wait: a client still sending can be reset.
    */
   drain(): void {
     if (this.draining) {
@@ -2222,13 +2240,13 @@ export class HttpServer {
     this.unlisten(this.h2cFd, HTTP_SERVER_H2C_LISTENER)
     this.unlisten(this.h1TlsFd, HTTP_SERVER_H1_TLS_LISTENER)
     for (const s of this.h1Slots) {
-      const conn: Http1Connection | null = s !== null && s.open ? this.h1Conn(s) : null
+      // Looking a connection up lends a resting slot one, so those go first.
+      const rested: boolean = s !== null && s.open && this.h1Holds(s) && this.h1Ended(s)
+      const conn: Http1Connection | null = s !== null && s.open && !rested ? this.h1Conn(s) : null
       if (s !== null && conn !== null && this.h1Holds(s)) {
-        if (s.tls && s.current === null && !conn.wantsWrite()) {
-          // TLS may still hold sealed records: `settle` closes once they are sent.
+        if (s.current === null) {
+          // `settle` sends what is left, then lingers or closes.
           this.settle(s, conn)
-        } else if (s.current === null && (this.h1Resting(s) || !conn.wantsWrite())) {
-          this.h1Close(s)
         } else {
           conn.closeAfter = true
         }
@@ -2446,6 +2464,10 @@ export class HttpServer {
           h1.writable(s.carrier)
         }
       }
+      // On a server that is stopping, before `drive` lends it a connection.
+      if (this.h1Ended(s)) {
+        return
+      }
     }
     // A WebSocket message is most often answered and let go within the turn,
     // so its slot waits for the turn's flush: settled now, it would stop
@@ -2600,6 +2622,42 @@ export class HttpServer {
     }
     const h1: Http1Server | null = this.h1
     return h1 !== null ? h1.next(s.carrier) : H1_ERROR
+  }
+
+  /**
+   * Ends `s`, between requests on a draining server, the way that keeps its
+   * last answer whole: its carrier's `finish`. False leaves it to be closed:
+   * a slot whose first bytes have not yet chosen a protocol was answered
+   * nothing, and must not be read on as h2c.
+   */
+  private h1Finish(s: HttpServerH1Slot): boolean {
+    if (s.sniff) {
+      return false
+    }
+    if (s.tls) {
+      const h1Tls: Http1TlsServer | null = this.h1Tls
+      return h1Tls !== null && h1Tls.finish(s.carrier)
+    }
+    const h1: Http1Server | null = this.h1
+    return h1 !== null && h1.finish(s.carrier)
+  }
+
+  /**
+   * Ends `s` on a draining server when it rests, without lending it a
+   * connection: one per idle client, all at once, would be memory the stop has
+   * no use for. False, with nothing done, for a slot that does not rest.
+   */
+  private h1Ended(s: HttpServerH1Slot): boolean {
+    if (!this.draining || !this.h1Resting(s)) {
+      return false
+    }
+    const wants: i32 = this.h1Finish(s) ? this.h1Flush(s) : H1_DONE
+    if ((wants & H1_DONE) !== 0) {
+      this.h1Close(s)
+    } else {
+      this.h1Arm(s, wants)
+    }
+    return true
   }
 
   /** What `s`'s carrier sends now and the interest it answers; `H1_DONE` with no carrier. */
@@ -2900,18 +2958,20 @@ export class HttpServer {
 
   /** Sends what `slot` holds and re-arms it, or closes it once it is over; enqueues a parked request once there is room. */
   private settle(s: HttpServerH1Slot, conn: Http1Connection): void {
+    const over: boolean = this.draining && s.current === null
+    const lingers: boolean = over && this.h1Finish(s)
     let wants: i32 = this.h1Flush(s)
     if ((wants & H1_DONE) !== 0) {
       this.h1Close(s)
       return
     }
-    if (this.draining && s.current === null && !conn.wantsWrite() && !this.h1Sealing(s, conn, wants)) {
+    if (over && !lingers && (this.h1Resting(s) || !conn.wantsWrite()) && !this.h1Sealing(s, conn, wants)) {
       this.h1Close(s)
       return
     }
     // A slot that cannot read yet (no free request, or a WebSocket message
     // the program holds) is not woken by input it would leave unread.
-    if (s.starved || this.holding(s, conn)) {
+    if (!lingers && (s.starved || this.holding(s, conn))) {
       wants = wants & ~H1_WANT_READ
     }
     this.h1Arm(s, wants)

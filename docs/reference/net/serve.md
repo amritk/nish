@@ -380,5 +380,6 @@ class ServeStats
 | `sends: i64` | The writes the server began to send answers, counted at the end of each loop turn: a pipelined burst that fits the output is one. |
 | `slots: i32` | How many slots the server made: the most requests ever in flight at once. |
 | `usedEnd: i64` | `Arena.used()` in the server's loop once `maxRequests` were answered, before draining. |
+| `usedStop: i64` | `Arena.used()` in the server's loop as it returned, once the last connection had closed. |
 | `usedWarm: i64` | `Arena.used()` in the server's loop once `warmAfter` requests were answered. |
 | `warmAfter: i32` | After how many answers to read `usedWarm`; 0 reads it never. |
