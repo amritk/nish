@@ -163,7 +163,7 @@ export default ({ check, skip, shown, root, buildDir }) => {
     return text === null ? null : file
   })
   const script =
-    'out="$0"; clang "$@" > "$out.log" 2>&1 || exit 0; timeout 60 "$out" > "$out.txt" 2>> "$out.log"; echo done > "$out.built"'
+    'out="$0"; clang "$@" > "$out.log" 2>&1 || exit 0; timeout 60 "$out" > "$out.txt" 2>> "$out.log"; echo $? > "$out.built"'
   const quote = (word) => `"${word}"`
   spawnSync("xargs", ["-P", String(AT_ONCE), "-L", "1", "sh", "-c", script], {
     env,
@@ -178,10 +178,15 @@ export default ({ check, skip, shown, root, buildDir }) => {
     const file = files[i]
     const isBuilt = file !== null && fs.existsSync(`${file}.built`)
     const said = isBuilt ? fs.readFileSync(`${file}.txt`, "utf8").split("\n") : []
+    const log = isBuilt ? fs.readFileSync(`${file}.log`, "utf8") : ""
+    const status = isBuilt ? Number(fs.readFileSync(`${file}.built`, "utf8")) : 0
+    // The program says bad, or a signal or the sanitizer ends it. One that only ran out of
+    // time (124), or had no adapter (77), shows nothing.
+    const isCaught = said.includes(`${line} bad`) || status > 128 || log.includes("AddressSanitizer")
     check(
       `gfx: the shim's UI pass without "${from}" in ${at.replace("(", "").replace("void ", "")} fails ${line}`,
-      lines.includes(`${line} ok`) && isBuilt && !said.includes(`${line} ok`),
-      isBuilt ? "the line still says ok" : "the mutant was not built"
+      lines.includes(`${line} ok`) && isCaught && !said.includes(`${line} ok`),
+      isBuilt ? `exit status ${status}\n${said.join("\n")}\n${log.slice(-2000)}` : "the mutant was not built"
     )
   }
   fs.rmSync(dir, { recursive: true, force: true })

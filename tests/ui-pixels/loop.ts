@@ -11,6 +11,7 @@ import { argv } from 'nish:process'
 import { wrappingAdd } from 'nish:unsafe'
 import { App, runApp } from 'nish/gfx'
 import { GFX_RUN_WAIT_EVENTS } from 'nish/gfx/clock'
+import { GFX_FRAMEBUFFER, gfxPresent, gfxPresentPixels } from 'nish/gfx/framebuffer'
 import { GFX_FORMAT_DEPTH24 } from 'nish/gfx/pass'
 import { setRenderDivisor } from 'nish/gfx/scale'
 import { Rt, Signal, signal } from 'nish/signals'
@@ -28,6 +29,27 @@ const FULL_TO: i32 = 5
 // A picture of this side is more than the GPU painter uploads in one frame.
 const LARGE: i32 = 600
 
+// The pixels that a game presents after the UI's frame, and their sides.
+const OVER_WIDE: i32 = 32
+const OVER_HIGH: i32 = 24
+const OVER = new Int32Array(768)
+
+const over = (pixels: Int32Array): void => {
+  const n: i32 = OVER_WIDE * OVER_HIGH
+  for (let i: i32 = 0; i < n && i < toI32(pixels.length); i++) {
+    pixels[i] = (i & 7) * 0x200000 + (i >> 5) * 0x400 + 0x40
+  }
+}
+
+const presentLent = (): void => {
+  over(OVER)
+  gfxPresentPixels(OVER, OVER_WIDE, OVER_HIGH)
+}
+
+const paintOver = (ui: Ui): void => {
+  presentLent()
+}
+
 const shades = (): Picture => {
   const pixels: u32[] = []
   for (let i: i32 = 0; i < LARGE * LARGE; i++) {
@@ -42,6 +64,10 @@ class Scene {
   readonly app: UiApp
   // Another UI that draws in the same frame, before `app`.
   under: UiApp | null = null
+  // Another UI whose own painter draws in the same frame, after `app`.
+  above: UiApp | null = null
+  // What is drawn after `app`, if anything is.
+  readonly after: string
   readonly count: Signal<i32>
   readonly crowd: UiNode[] = []
   readonly who: string[] = []
@@ -57,6 +83,12 @@ class Scene {
     this.ui = ui
     this.app = new UiApp(ui)
     this.count = signal(rt, toI32(20))
+    this.after = kind
+    if (kind === 'after-app') {
+      const above = new UiApp(makeUi(new Rt()))
+      above.painter = paintOver
+      this.above = above
+    }
     const page = ui.column().padding(8).gap(6).background(0xf4f1ea)
     page.child(ui.text('Frames of one UI').color(0x202020).fontSize(16))
     const card = ui.row().height(40).padding(6).gap(6).background(0xffffff).rounded(9).border(2)
@@ -114,6 +146,15 @@ class Scene {
       under.draw()
     }
     this.app.draw()
+    const above = this.above
+    if (above !== null) {
+      above.draw()
+    } else if (this.after === 'after-copied') {
+      over(GFX_FRAMEBUFFER)
+      gfxPresent(OVER_WIDE, OVER_HIGH)
+    } else if (this.after.startsWith('after')) {
+      presentLent()
+    }
     this.last = UI_GPU[UI_GPU_SHOW] !== 0 ? 'g' : 'c'
     this.who.push(this.last)
   }

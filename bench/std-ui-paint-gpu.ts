@@ -1,9 +1,11 @@
 // The GPU painter (std/ui/paint-gpu.ts) under an instruction count: the panel
 // of bench/std-ui-paint.ts at the same size, encoded into the tables a window's
 // pass would hand to the GPU. No window and no device is opened: the program
-// marks the pass as ready and as having drawn each frame. A round recolours one
-// row, one in 8 changes a row's text as well, and one in 64 moves the gap. It
-// prints a sum over the quads of each frame, and the draw calls they take.
+// marks the pass as ready and as having drawn each frame. A finger drags down the
+// panel, and a round recolours the row under it. One in 8 changes a row's text as
+// well, and one in 64 moves the gap. It prints a sum over the quads of each frame, and the draw calls they take.
+import { GfxInput } from "nish/gfx/input"
+import { GfxDrag } from "nish/gfx/touch"
 import { Rt, signal, Signal, Store, TextBuf } from "nish/signals"
 import { makeUi, UiError, UiNode } from "nish/ui/node"
 import { Paint } from "nish/ui/paint"
@@ -25,6 +27,9 @@ const ROWS: i32 = 8
 /** The window's size. */
 const WIDE: i32 = 160
 const HIGH: i32 = 120
+
+/** How far down the finger moves in a round is 1 << STRIP pixels. */
+const STRIP: i32 = 4
 
 /** One row's own state. */
 class Row {
@@ -51,8 +56,7 @@ const label = (r: Row, out: TextBuf): void => {
 }
 
 /** One round: a colour, sometimes a text or the gap, and the frame that shows it. */
-const round = (page: UiNode, rows: Row[], k: i32): void => {
-  const at: i32 = k & 7
+const round = (page: UiNode, rows: Row[], at: i32, k: i32): void => {
   const row = rows[at]
   row.ink.set(0x4060a0 + ((k >> 3) & 15) * 4)
   if (at === 0) {
@@ -84,10 +88,17 @@ export const main = (): i32 => {
   if (!painter.resize(WIDE, HIGH)) {
     panic("std-ui-paint-gpu: the size was refused")
   }
+  const input = new GfxInput()
+  const finger = input.touches[0]
+  finger.down = true
+  const drag = new GfxDrag(4.0, 500.0)
   let sum: i32 = 0
   let calls: i32 = 0
   for (let k: i32 = 0; k < n; k++) {
-    round(page, rows, k)
+    finger.x = WIDE >> 1
+    finger.y = ((k & 7) << STRIP) + 4
+    drag.update(input, 4.0)
+    round(page, rows, drag.y >> STRIP, k)
     ui.dirty.frame()
     paint.update(WIDE, HIGH)
     if (!painter.repaint(paint)) {

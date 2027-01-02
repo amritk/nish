@@ -196,7 +196,7 @@ export const NISHGFX_PASS_JOINT_BYTES: i32 = 49152
 export const NISHGFX_SHARED_SHADERS: i32 = 32
 /** The textures nishgfx_ui_open() keeps: 0 is the glyph atlas, the rest are pictures. */
 export const NISHGFX_UI_TEXTURES: i32 = 16
-/** The bytes one quad of nishgfx_ui_quads() takes: eight attributes of four floats. */
+/** The bytes one quad of the UI pass takes: eight attributes of four floats. */
 export const NISHGFX_UI_QUAD_BYTES: i32 = 128
 /** The most quads nishgfx_ui_open() makes room for. */
 export const NISHGFX_UI_QUADS_MAX: i32 = 65536

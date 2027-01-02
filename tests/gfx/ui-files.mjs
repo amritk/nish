@@ -2,8 +2,15 @@
 // for its UI file before the first frame, and only for a game whose frames that
 // file draws. Run by tests/gfx/checks/page-files.js as start-files.mjs is, over
 // the same copies of the page; it prints one JSON line. argv[2] is the page
-// module and argv[3] the scenario.
+// module and argv[3] the scenario. With `sides` the game leaves a UI's frame each
+// time it draws, and presents pixels of those sides after it, none at [0, 0].
 import { fakePage, gfxModule, settle } from "./fake-page.mjs"
+
+/** Where page-gfx-ui.mjs reads whether there is a frame, and the length of the shader it makes at the start. */
+const UI_SHOW = 1
+const UI_SHADER = 10
+/** Where page-gfx.mjs reads the sides of the pixels presented. */
+const FRAME_SIDES = 4
 
 /** Where page-gfx.mjs reads the part of the canvas's size a game is drawn at. */
 const APP_DIVISOR = 14
@@ -13,6 +20,9 @@ const SCENARIOS = {
   none: { plain: true },
   hooks: { passes: true },
   divided: { divisor: 2 },
+  alone: { sides: [0, 0] },
+  over: { sides: [8, 4] },
+  late: { sides: [0, 0], late: true },
 }
 
 const [, , pageUrl, scenario] = process.argv
@@ -55,10 +65,41 @@ if (wanted.divisor !== undefined) {
   module.storage.GFX_APP = app
 }
 // biome-ignore-end lint/style/useNamingConvention: the module's storage names
+// Each render pass of the page: how it starts, and how many draws it has.
+const passes = []
+if (wanted.sides !== undefined) {
+  const { storage, layout } = module
+  const lengths = { QUADS: 64, CLIPS: 16, BATCHES: 3, TEXTURES: 6, UPLOADS: 6 }
+  for (const [name, length] of Object.entries(lengths)) {
+    storage[`UI_GPU_${name}`] = new Int32Array(length)
+  }
+  storage.UI_GPU[UI_SHADER] = wanted.late === true ? 0 : 1
+  layout.GFX_FRAMEBUFFER = { at: 8192, length: 2048 }
+  device.limits = { maxTextureDimension2D: 8192 }
+  const { createCommandEncoder } = device
+  device.createCommandEncoder = () => {
+    const encoder = createCommandEncoder()
+    return {
+      ...encoder,
+      beginRenderPass: (d) => {
+        const pass = encoder.beginRenderPass(d)
+        const { loadOp } = d.colorAttachments[0]
+        const end = () => passes.push([loadOp, pass.calls.filter(([call]) => call === "draw").length])
+        return { ...pass, end }
+      },
+    }
+  }
+}
 const game = {
   start: () => {},
   step: () => {},
-  draw: () => {},
+  draw: () => {
+    if (wanted.sides !== undefined) {
+      module.storage.UI_GPU[UI_SHADER] = 1
+      module.storage.UI_GPU[UI_SHOW] = 1
+      module.storage.GFX_FRAME.set(wanted.sides, FRAME_SIDES)
+    }
+  },
   ...(wanted.passes ? { scene: () => undefined } : {}),
   ...module,
 }
@@ -77,6 +118,7 @@ try {
   answer.threw = { message: String(e?.message ?? e), advice: e.advice ?? null }
 }
 answer.files = files
+answer.passes = passes
 answer.destroyed = device.destroyed
 answer.errors = errors
 console.log(JSON.stringify(answer))

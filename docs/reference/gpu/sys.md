@@ -6237,7 +6237,7 @@ The widest or tallest texture, offscreen target or sampled, in pixels.
 
 `NISHGFX_UI_QUAD_BYTES: i32`
 
-The bytes one quad of nishgfx_ui_quads() takes: eight attributes of four floats.
+The bytes one quad of the UI pass takes: eight attributes of four floats.
 
 </scalar-card>
 

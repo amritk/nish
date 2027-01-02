@@ -3,8 +3,9 @@
 // and needs no GPU library, so the `uiPrograms` section runs it and not `gfx`.
 //
 // An array of Nish does not say how much room it has, so growth is the most memory the
-// process held: 500 rounds of every kind of frame may hold no more than 100 did, but for
-// SLACK. Each of MUTANTS edits a copy of std/, and has to break the one or the other.
+// process held: 2,000 rounds of every kind of frame may hold no more than 100 did, but for
+// SLACK_KB: runs of one length are up to 400 KB apart. Each of MUTANTS edits a copy of
+// std/, and has to break the one or the other.
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
@@ -13,8 +14,8 @@ import { mutate } from "./mutate.js"
 
 const MOST_DRAWS = 3
 const WARM = 100
-const LONG = 500
-const SLACK_KB = 2048
+const LONG = 2000
+const SLACK_KB = 1024
 
 const MUTANTS = [
   {

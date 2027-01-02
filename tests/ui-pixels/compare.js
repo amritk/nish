@@ -65,13 +65,20 @@ const difference = (a, b) => {
 // Each picture that `text` has of both painters which differs, and each that it has of one.
 export const compareAll = (text) => {
   const drawn = readDrawn(text)
+  const pictures = readPictures(text)
   const faults = []
-  for (const [name, picture] of readPictures(text)) {
+  for (const [name, picture] of pictures) {
     const other = drawn.get(name)
     const why =
       other === undefined || other.calls < 0 ? "the GPU painter did not draw it" : difference(picture, other)
     if (why !== null) {
       faults.push(`${name}: ${why}`)
+    }
+  }
+  // gpu.ts draws a `held-` picture with the GPU painter alone.
+  for (const name of drawn.keys()) {
+    if (!name.startsWith("held-") && !pictures.has(name)) {
+      faults.push(`${name}: the CPU painter did not draw it`)
     }
   }
   return faults

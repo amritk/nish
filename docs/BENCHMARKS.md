@@ -9676,7 +9676,7 @@ the change, its layout, and the encoding of the frame into quads. The budget is
 500 microseconds, an eighth of the 4.17 milliseconds a frame has at 240 Hz.
 
 The scene is 2560 by 1440 and has 2,229 nodes: a settings panel, a `virtualList` of
-1,000,000 rows and a HUD over both. `hud` changes the value a HUD label shows,
+1,000,000 rows and a HUD over both. `hud` changes the health a HUD bar shows,
 `theme` swaps the theme, which lays the visible text out again, and `scroll`
 turns the wheel over the list. Building the scene and warming it up are outside
 the clock. There is no window, so the write of the quads to a GPU buffer (128

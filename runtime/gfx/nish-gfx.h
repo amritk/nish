@@ -203,7 +203,7 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 
 /** The textures nishgfx_ui_open() keeps: 0 is the glyph atlas, the rest are pictures. */
 #define NISHGFX_UI_TEXTURES 16
-/** The bytes one quad of nishgfx_ui_quads() takes: eight attributes of four floats. */
+/** The bytes one quad of the UI pass takes: eight attributes of four floats. */
 #define NISHGFX_UI_QUAD_BYTES 128
 /** The most quads nishgfx_ui_open() makes room for. */
 #define NISHGFX_UI_QUADS_MAX 65536

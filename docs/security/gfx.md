@@ -1498,10 +1498,11 @@ draws are ones the program put in its tree.
 The names in the last column are of checks in `tests/gfx/checks/ui-shim.js`
 ("the shim's UI pass"), `ui-page.js` and `ui-gpu.js`. A name in quotes alone,
 such as "quads-short", is that line of `tests/gfx/ui-pass.c`, whose check is
-"gfx: the shim's UI pass: quads-short". Each guard of the C file named here
-has a mutant that removes it under AddressSanitizer, "gfx: the shim's UI pass
-without … fails …", and each guard of the page has one named "ui-page: mutant:
-without …".
+"gfx: the shim's UI pass: quads-short". Each guard of the C file's `nishgfx_ui_`
+functions named here has a mutant that removes it under AddressSanitizer, "gfx: the
+shim's UI pass without … fails …". The bounds of `nishgfx_texture_write_part`, which
+"part" reaches, have none: `tests/gfx/triangle.c` asks for each of them. Each
+guard of the page has one named "ui-page: mutant: without …".
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
@@ -1509,7 +1510,7 @@ without …".
 | No more quads or clips are read than the program lent, or written than the buffer holds. The count is compared with the buffer's before it is multiplied | `nishgfx_ui_quads` and `nishgfx_ui_frame`; `draw` in `createGfxUi` | "quads-null", "quads-room", "quads-short", "uniforms-null", "uniforms-room" and "uniforms-short"; "ui-page: storage out of range: quads" and "… clips" |
 | A texture is one of 16, and its sides are at least 1 and at most what the device takes; a size that is refused leaves the texture that was there | `nishgfx_ui_texture`; `write` in `createGfxUi` | "slot", "side" and "side-device"; "ui-page: storage out of range: slot" and "… sizes" |
 | A part written to a texture is inside it, and its bytes are inside what was lent | `nishgfx_ui_texture_write`, over `nishgfx_texture_write_part`; `writePart` in `createGfxUi` | "slot-write", "slot-empty" and "part"; "ui-page: storage out of range: negative", "… wide", "… high", "… bytes" and "… uploads" |
-| A number below 0 in an upload's record writes nothing: it reaches the shim as a number past every texture, and is not raised to 0 | `writePart` (`std/gpu/ui-pass.ts`) | the pictures `record-0`, `record-1`, `record-2` and `record-5` of `tests/gfx/checks/ui-gpu.js` |
+| A number below 0 in an upload's record writes nothing. A texture, a place or a start reaches the shim as a number past every texture, and is not raised to 0. A width or a height is raised to 0, which is a part of no pixels | `writePart` (`std/gpu/ui-pass.ts`) | the pictures `record-0`, `record-1`, `record-2` and `record-5` of `tests/gfx/checks/ui-gpu.js` |
 | A batch draws only quads that are in the buffer, with a picture texture that exists. The first quad is compared with what is left after the count, so a sum cannot wrap | `nishgfx_ui_batches`, `nishgfx_ui_draw`; `draw` in `createGfxUi` | "batches-null", "batches-short", "batches-most", "batch-empty", "batch-many", "batch-past", "batch-wraps", "batch-no-picture", "batch-slot" and "batch-unmade"; "ui-page: storage out of range: batch" and "… batches" |
 | The shader follows a clip only to one made before it, so a clip that is inside itself ends | the clip loop of `WGSL_UI` (`std/ui/ui-shader.ts`) | "a clip that is inside itself does not hold the frame up" |
 | A device's pipeline, buffers and textures are released with it, and a later device does not use them | `ui_release`; `destroy` in `createGfxUi` | "released"; "ui-page: storage out of range: destroyed" |

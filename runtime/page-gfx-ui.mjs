@@ -20,7 +20,7 @@ const CLIP = 12;
 /** The formats that blend as the CPU painter does: an sRGB one mixes light, not numbers. */
 const FORMATS = ["bgra8unorm", "rgba8unorm"];
 
-const within = (value, most) => Math.min(Math.max(value, 0), most);
+const within = (value, most) => (value < 0 || value > most ? 0 : value);
 
 /**
  * Takes the shader that the painter wrote as the game started, and says in

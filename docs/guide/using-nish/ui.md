@@ -1035,6 +1035,8 @@ window shows that picture. It draws the frames the other cannot. The usual reaso
 - while the `App` has a `scene` or a `post` hook, `dynamicResolution` or a
   render divisor over 1;
 - in a native window with `windowSamples` over 1 or with `windowDepth`;
+- on a page, when the program makes its first `App` in a hook that `runApp` calls each
+  frame, and not before;
 - when `app.ui.viewport` is not the size of the window;
 - when a frame has more than 16,384 quads, 1,023 clips or 256 draw calls. A rounded
   clip counts, and so does one between two pixels;

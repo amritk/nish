@@ -1353,7 +1353,7 @@ const STD_COUNTED = [
   },
   {
     name: "std-ui-paint-gpu",
-    what: "the panel of std-ui-paint over nish/ui/paint-gpu, with no device: one row recoloured and the frame encoded a round, a text one round in 8 and the panel's gap one in 64",
+    what: "the panel of std-ui-paint over nish/ui/paint-gpu, with no device: a finger dragged over nish/gfx/touch to the next row, that row recoloured and the frame encoded a round, a text one round in 8 and the panel's gap one in 64",
   },
   {
     name: "std-ui-controls",

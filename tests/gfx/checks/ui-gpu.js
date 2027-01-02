@@ -63,6 +63,12 @@ const LOOPS = {
   // The UI below is still drawn by the CPU painter when the one above is on the GPU.
   "still 320 240 8 still-over": "gggggggg",
   "still 320 240 8 still-over-samples": "cccccccc",
+  // Pixels presented after the UI's frame are on top of it, whoever drew it: a game's own
+  // buffer, `GFX_FRAMEBUFFER`, and another UI's `painter`.
+  "after 320 240 4 after-lent": "gggg",
+  "after 320 240 4 after-copied": "gggg",
+  "after 320 240 4 after-app": "gggg",
+  "after 320 240 4 after-samples": "cccc",
   // The app runs again, on a second device.
   "again 320 240 2 twice": "ggcc",
   "again 320 240 2 twice-samples": "cccc",
@@ -88,7 +94,7 @@ const MUTANTS = [
     what: "a clip is followed into itself",
     file: SHADER,
     edit: ["select(0u, parent, parent < clip)", "parent"],
-    picture: "no picture",
+    isCycle: true,
     canHang: true,
   },
   ...[
@@ -159,6 +165,15 @@ const MUTANTS = [
     file: LOOP,
     edit: ["            isUiFrame,\n", "            false,\n"],
     args: "turns 320 240 8 plain",
+  },
+  {
+    what: "pixels presented after a frame of the GPU painter are left out",
+    file: LOOP,
+    edit: [
+      "            partBytes,\n            framebuffer,\n            pipeline,\n            overlayGroup,\n",
+      "            partBytes,\n            framebuffer && !isUiFrame,\n            pipeline,\n            overlayGroup,\n",
+    ],
+    args: "after 320 240 4 after-lent",
   },
   {
     what: "a frame that is scaled up is the GPU painter's too",
@@ -322,6 +337,7 @@ const samplesOf = (args, printed) =>
       .replace(/ (srgb|depth|dynamic|scene|post)$/, " other-samples")
       .replace(/ (twice|picture|viewport|still-over)$/, " $1-samples")
       .replace(/ still(-two)?(-wait)?$/, " still-samples")
+      .replace(/ after-(lent|copied|app)$/, " after-samples")
   )
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -427,9 +443,12 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
     isWrong.join("\n").slice(0, 4000)
   )
   const mutants = runMutants(root, nish, dir, env)
-  for (const [i, { what, picture, calls, args, isHeld, canHang }] of MUTANTS.entries()) {
+  for (const [i, { what, picture, calls, args, isHeld, isCycle, canHang }] of MUTANTS.entries()) {
     const { isDone, isHung, text: now, why } = mutants[i]
     const isMoved = () => {
+      if (isCycle) {
+        return /^cycle /m.test(now) && !now.includes(`${CYCLE}\n`)
+      }
       if (isHeld) {
         return /^held /m.test(now) && !now.includes(`${HELD}\n`)
       }

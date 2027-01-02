@@ -179,6 +179,38 @@ const CHECKS = [
     want: { started: [], files: [], errors: [], destroyed: false },
   },
   {
+    what: "pixels presented after a UI's frame are drawn over it, in a pass that keeps it",
+    script: UIS,
+    scenario: "over",
+    want: {
+      passes: [
+        ["clear", 0],
+        ["load", 1],
+      ],
+      errors: [],
+      destroyed: false,
+    },
+  },
+  {
+    what: "a UI's frame with no pixels after it has none drawn over it",
+    script: UIS,
+    scenario: "alone",
+    want: {
+      passes: [
+        ["clear", 0],
+        ["load", 0],
+      ],
+      errors: [],
+      destroyed: false,
+    },
+  },
+  {
+    what: "a UI that a frame makes, after the page looked for a shader, is not drawn by the UI file",
+    script: UIS,
+    scenario: "late",
+    want: { passes: [["clear", 0]], errors: [], destroyed: false },
+  },
+  {
     what: "a program that draws its UI at half the canvas's size asks for no UI file",
     script: UIS,
     scenario: "divided",
@@ -550,6 +582,30 @@ const MUTANTS = [
     script: UIS,
     scenario: "divided",
     moves: "files",
+  },
+  {
+    guard: "draws no pixels over a UI's frame",
+    was: 'drawn ? "load" : "clear", pixels, pipeline',
+    to: 'drawn ? "load" : "clear", pixels && !drawn, pipeline',
+    script: UIS,
+    scenario: "over",
+    moves: "passes",
+  },
+  {
+    guard: "clears a UI's frame under the pixels",
+    was: 'drawn ? "load" : "clear", pixels, pipeline',
+    to: '"clear", pixels, pipeline',
+    script: UIS,
+    scenario: "over",
+    moves: "passes",
+  },
+  {
+    guard: "draws pixels over every UI's frame",
+    was: 'drawn ? "load" : "clear", pixels, pipeline',
+    to: 'drawn ? "load" : "clear", pixels || drawn, pipeline',
+    script: UIS,
+    scenario: "alone",
+    moves: "passes",
   },
   {
     guard: "blames the text file for the UI file's failure",

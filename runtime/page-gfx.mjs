@@ -2737,7 +2737,8 @@ export const createGfxRenderer = ({
     } else if (passes === null) {
       const view = out.createView();
       const drawn = ui?.draw(encoder, view, s);
-      const pass = cleared(encoder, f, view, drawn ? "load" : "clear", pixels && !drawn, pipeline, groups.group);
+      // nish/ui/app presents no pixels with its frame, so any there are came after it and go on top.
+      const pass = cleared(encoder, f, view, drawn ? "load" : "clear", pixels, pipeline, groups.group);
       sprites?.draw(pass, runs, false);
       pass.end();
     } else {
