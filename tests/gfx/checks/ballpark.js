@@ -52,6 +52,7 @@ const STEP = 0.1
 const BAD_FLAGS = [
   ["--play"],
   ["--play", ""],
+  ["--play", "1,"],
   ["--play", "1"],
   ["--play", "1,0,2"],
   ["--play", "1,3"],
