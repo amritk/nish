@@ -1,11 +1,20 @@
 PASS  the fixture is written
 PASS  the file with a coded sibling is written
+PASS  the full-size file is written
 PASS  HTTP/1.1 /static/big.txt: every body arrives
 PASS  HTTP/1.1 /static/big.txt: and the first one's memory serves the rest
 PASS  HTTP/1.1 /made: every body arrives
 PASS  HTTP/1.1 /made: and the first one's memory serves the rest
+PASS  HTTP/1.1 /static/full.txt at 60 MB: every body arrives
+PASS  HTTP/1.1 /static/full.txt at 60 MB: and the process stays under 100 MiB
+PASS  HTTP/1.1 /made at 60 MB: every body arrives
+PASS  HTTP/1.1 /made at 60 MB: and the process stays under 100 MiB
 PASS  HTTP/1.1 client gone: every response ends
 PASS  HTTP/1.1 client gone: and what waited on it is given back
+PASS  HTTP/1.1 client gone part-way: a quarter of the body arrives
+PASS  HTTP/1.1 client gone part-way: every response ends
+PASS  HTTP/1.1 client gone part-way: and what waited on it is given back
+PASS  HTTP/1.1 idle timeout: a quarter of the body arrives
 PASS  HTTP/1.1 idle timeout: every response ends
 PASS  HTTP/1.1 idle timeout: and what waited on it is given back
 PASS  HTTP/1.1 client gone after the end: every response ends
@@ -38,8 +47,16 @@ PASS  h2c /static/big.txt: every body arrives
 PASS  h2c /static/big.txt: and the first one's memory serves the rest
 PASS  h2c /made: every body arrives
 PASS  h2c /made: and the first one's memory serves the rest
+PASS  h2c /static/full.txt at 60 MB: every body arrives
+PASS  h2c /static/full.txt at 60 MB: and the process stays under 100 MiB
+PASS  h2c /made at 60 MB: every body arrives
+PASS  h2c /made at 60 MB: and the process stays under 100 MiB
 PASS  h2c client gone: every response ends
 PASS  h2c client gone: and what waited on it is given back
+PASS  h2c client gone part-way: a quarter of the body arrives
+PASS  h2c client gone part-way: every response ends
+PASS  h2c client gone part-way: and what waited on it is given back
+PASS  h2c idle timeout: a quarter of the body arrives
 PASS  h2c idle timeout: every response ends
 PASS  h2c idle timeout: and what waited on it is given back
 PASS  h2c client gone after the end: every response ends
@@ -72,8 +89,16 @@ PASS  HttpHandler /static/big.txt: every body arrives
 PASS  HttpHandler /static/big.txt: and the first one's memory serves the rest
 PASS  HttpHandler /made: every body arrives
 PASS  HttpHandler /made: and the first one's memory serves the rest
+PASS  HttpHandler /static/full.txt at 60 MB: every body arrives
+PASS  HttpHandler /static/full.txt at 60 MB: and the process stays under 100 MiB
+PASS  HttpHandler /made at 60 MB: every body arrives
+PASS  HttpHandler /made at 60 MB: and the process stays under 100 MiB
 PASS  HttpHandler client gone: every response ends
 PASS  HttpHandler client gone: and what waited on it is given back
+PASS  HttpHandler client gone part-way: a quarter of the body arrives
+PASS  HttpHandler client gone part-way: every response ends
+PASS  HttpHandler client gone part-way: and what waited on it is given back
+PASS  HttpHandler idle timeout: a quarter of the body arrives
 PASS  HttpHandler idle timeout: every response ends
 PASS  HttpHandler idle timeout: and what waited on it is given back
 PASS  HttpHandler client gone after the end: every response ends
@@ -123,4 +148,4 @@ PASS  HttpHandler tryServeHandler 206 GET /static/big.txt range: and none keeps 
 PASS  HttpHandler: two files have two ETags
 PASS  HttpHandler: two clients at once each get their own file and ETag
 PASS  HttpHandler: one client asking for two files in turn gets each one's own file and ETag
-net static memory rounds: 125 passed, 0 failed, 0 skipped
+net static memory rounds: 150 passed, 0 failed, 0 skipped
