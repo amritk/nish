@@ -2300,6 +2300,9 @@ export const classPrivateSections = () => {
     const pairRes = spawnNish(
       [
         renamedPair,
+        // Named, so that the sidecars declare the exports that take a `Point`.
+        path.join(path.dirname(renamedPair), "a.ts"),
+        path.join(path.dirname(renamedPair), "b.ts"),
         "--allow-panics",
         "--emit-header",
         renamedHeader,

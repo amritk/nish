@@ -2188,7 +2188,17 @@ export const runLinkProgram = async (name) => {
       fs.rmSync(warnedDir, { recursive: true, force: true })
       const warned = await spawnAsync(
         NISH,
-        panicScope([side("main.ts"), "-o", warnedDir, ...linkArgs, "--warn-portability", "--json"]),
+        // Linked, as the first build is: what a host is offered decides a symbol's name.
+        panicScope([
+          side("main.ts"),
+          "-o",
+          warnedDir,
+          "--link",
+          path.join(warnedDir, "app"),
+          ...linkArgs,
+          "--warn-portability",
+          "--json",
+        ]),
         {
           cwd: root,
           encoding: "utf8",

@@ -1848,6 +1848,8 @@ export const wasiLinksSections = async () => {
           const compiled = spawnNish(
             [
               at(`${stem}.ts`),
+              // main.ts's page calls exports of page.ts too.
+              ...(stem === "main" ? [at("page.ts")] : []),
               "--allow-panics",
               "--target",
               "wasm32",

@@ -41,8 +41,8 @@
 {"name":"wipe<u64[]>","symbol":"nish.wipe$arr.u64","module":"std/secret.ts","line":68,"panics":[]},
 {"name":"wipe<u8[]>","symbol":"nish.wipe$arr.u8","module":"std/secret.ts","line":68,"panics":[]},
 {"name":"hexNibble","symbol":"hexNibble","module":"tests/link/crypto_mldsa/hex.ts","line":5,"panics":[]},
-{"name":"fromHex","symbol":"fromHex","module":"tests/link/crypto_mldsa/hex.ts","line":8,"panics":[{"kind":"oom","line":9,"column":21,"allowed":true},{"kind":"overflow","line":10,"column":28,"proven":true},{"kind":"overflow","line":10,"column":52,"proven":true},{"kind":"index","line":11,"column":39,"proven":true},{"kind":"oom","line":12,"column":5,"allowed":true},{"kind":"index","line":12,"column":49,"proven":true},{"kind":"overflow","line":12,"column":65,"proven":true}]},
-{"name":"samplePub","symbol":"samplePub","module":"tests/link/crypto_mldsa/sample.ts","line":12,"panics":[]},
-{"name":"sampleMsg","symbol":"sampleMsg","module":"tests/link/crypto_mldsa/sample.ts","line":16,"panics":[]},
-{"name":"sampleSig","symbol":"sampleSig","module":"tests/link/crypto_mldsa/sample.ts","line":19,"panics":[]}
+{"name":"fromHex","symbol":"fromHex$","module":"tests/link/crypto_mldsa/hex.ts","line":8,"panics":[{"kind":"oom","line":9,"column":21,"allowed":true},{"kind":"overflow","line":10,"column":28,"proven":true},{"kind":"overflow","line":10,"column":52,"proven":true},{"kind":"index","line":11,"column":39,"proven":true},{"kind":"oom","line":12,"column":5,"allowed":true},{"kind":"index","line":12,"column":49,"proven":true},{"kind":"overflow","line":12,"column":65,"proven":true}]},
+{"name":"samplePub","symbol":"samplePub$","module":"tests/link/crypto_mldsa/sample.ts","line":12,"panics":[]},
+{"name":"sampleMsg","symbol":"sampleMsg$","module":"tests/link/crypto_mldsa/sample.ts","line":16,"panics":[]},
+{"name":"sampleSig","symbol":"sampleSig$","module":"tests/link/crypto_mldsa/sample.ts","line":19,"panics":[]}
 ]}

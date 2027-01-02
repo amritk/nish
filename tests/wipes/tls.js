@@ -344,7 +344,8 @@ export const wipeChecks = [
   // any one of these four wipes lowers its root's count by 1.
   //
   // `ticketRotationTurns` is the test program's rotation turn, an export of
-  // `checks.ts` and so named without the `nish.` prefix: 55, its own 3 `wipe`s
+  // `checks.ts` and so named without the `nish.` prefix, and with a `$` because
+  // the command line does not name that file: 55, its own 3 `wipe`s
   // (the previous key on each turn, and both keys at the end) besides the 2
   // seals (8 each) and 4 opens (9 each) it calls. It is pinned at its total.
   {
@@ -354,7 +355,7 @@ export const wipeChecks = [
     roots: [
       ["nish.tlsTicketSeal", 8],
       ["nish.tlsTicketOpen", 9],
-      ["ticketRotationTurns", 55],
+      ["ticketRotationTurns$", 55],
     ],
   },
 ]

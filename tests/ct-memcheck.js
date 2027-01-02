@@ -356,8 +356,9 @@ export const runCtMemcheck = ({ nish, workDir, check, note }) => {
     ["address", "Use of uninitialised value", "indexedLookup"],
   ]) {
     const r = memcheck(mode)
-    // The report's first frame names the function the instruction is in.
-    const blamed = new RegExp(`${report}[^\\n]*\\n[^\\n]* at 0x[0-9A-F]+: ${fn} `).test(r.stderr ?? "")
+    // The report's first frame names the function the instruction is in, whose
+    // symbol ends in `$` when the command line does not name its file.
+    const blamed = new RegExp(`${report}[^\\n]*\\n[^\\n]* at 0x[0-9A-F]+: ${fn}\\$? `).test(r.stderr ?? "")
     check(
       `ct_memcheck: the known ${mode} leak in ${fn} is reported on ${process.arch}`,
       r.status === REPORTED && blamed,
