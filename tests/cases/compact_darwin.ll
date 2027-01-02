@@ -10,6 +10,8 @@ target triple = "aarch64-apple-darwin"
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
 
@@ -59,6 +61,7 @@ define noundef i32 @nish_main() #1 {
 entry:
   %cell.addr = alloca %struct.Cell*, align 8
   %next.addr = alloca %struct.Cell*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_ref(i64 8)
   %1 = bitcast i8* %0 to %struct.Cell*
   %2 = call i8* @nish_alloc_ref(i64 8)
@@ -104,6 +107,7 @@ ovf.ok:
 
 cond.end:
   %28 = phi i32 [ %18, %cond.true ], [ %26, %ovf.ok ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %28
 
 ovf.fail:

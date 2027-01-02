@@ -5,6 +5,8 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #5
 
@@ -37,6 +39,7 @@ entry:
   %inner.addr = alloca %struct.Box$i32*, align 8
   %outer.addr = alloca %struct.Box$$Box$i32*, align 8
   %Box$$Box$i32.obj = alloca %struct.Box$$Box$i32, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 4)
   %1 = bitcast i8* %0 to %struct.Box$i32*
   call void @Box$i32.constructor(%struct.Box$i32* %1, i32 21)
@@ -53,6 +56,7 @@ entry:
   br i1 %8, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %7
 
 ovf.fail:

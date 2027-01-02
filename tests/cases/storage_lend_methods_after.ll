@@ -53,6 +53,7 @@ slow:
 
 define void @nish_main() #0 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* @nish_storage_0_BUF, i64 0, i32 2
   %1 = load i8*, i8** %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %2 = bitcast i8* %1 to i32*
@@ -102,6 +103,7 @@ entry:
   %42 = call i8* @nish_str_from_i32(i32 %41)
   %43 = call i8* @nish_str_concat(i8* %36, i8* %42)
   call void @nish_print(i8* %43)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

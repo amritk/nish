@@ -179,9 +179,11 @@ ovf.fail:
 
 define noundef i32 @nish_main() #1 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @twice(i32 10)
   %1 = call i8* @nish_str_from_i32(i32 %0)
   call void @nish_print(i8* %1)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

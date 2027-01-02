@@ -659,6 +659,7 @@ entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %ys.addr = alloca %struct.nish_array*, align 8
   %named.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -867,6 +868,7 @@ bounds.ok.3:
   br i1 %108, label %ovf.fail, label %ovf.ok.5
 
 ovf.ok.5:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %107
 
 ovf.fail:

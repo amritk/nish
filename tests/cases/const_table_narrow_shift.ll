@@ -168,6 +168,7 @@ entry:
   %low.addr = alloca i8, align 1
   %half.addr = alloca i16, align 2
   %seventeen.addr = alloca i16, align 2
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -372,6 +373,7 @@ forof.end.2:
   %109 = call i8* @nish_str_from_u64(i64 %108)
   %110 = call i8* @nish_str_concat(i8* %103, i8* %109)
   call void @nish_print(i8* %110)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

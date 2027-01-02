@@ -2,7 +2,7 @@
 %frame.total.rest = type { [0 x <2 x i64>], i64, i1, i32, i64 }
 %struct.nish_array = type { i64, i64, i8* }
 %frame.nish_main = type { i32, i32, %frame.nish_main.rest }
-%frame.nish_main.rest = type { [4 x <2 x i64>], i8*, i64 }
+%frame.nish_main.rest = type { [4 x <2 x i64>], i8*, i64, i64 }
 
 @.str.0 = private unnamed_addr constant { i64, [87 x i8] } { i64 86, [87 x i8] c"`strlen`: argument 1 (s) holds a NUL byte, which C would read as the end of the string\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"abcd\00" }, align 8
@@ -12,6 +12,8 @@ declare i64 @strlen(i8*)
 declare i8* @strchr(i8*, i32)
 declare void @llvm.trap()
 declare void @nish_free_arena() #1
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare noundef i64 @nish_async_sleep(i32 noundef) #0
 declare noundef i32 @nish_async_poll(i64 noundef) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
@@ -207,10 +209,13 @@ async.entry:
   %async.kids = bitcast %frame.nish_main.rest* %async.rest to i8*
   %word.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 1
   %sum.addr = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 2
+  %async.spill.0 = getelementptr inbounds %frame.nish_main.rest, %frame.nish_main.rest* %async.rest, i32 0, i32 3
   %async.at = load i32, i32* %async.state
   switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %await.poll ]
 
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
+  store i64 %arena.mark, i64* %async.spill.0
   %0 = load %struct.nish_array*, %struct.nish_array** @nish_argv, align 8
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %0, i64 0, i32 0
   %2 = load i64, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -242,6 +247,8 @@ await.ready:
   %14 = load i64, i64* %sum.addr, align 8
   %15 = call i8* @nish_str_from_i64(i64 %14)
   call void @nish_print(i8* %15)
+  %async.reload.0 = load i64, i64* %async.spill.0
+  call void @nish_arena_release(i64 %async.reload.0)
   store i32 0, i32* %async.answer
   store i32 -1, i32* %async.state
   ret i1 true

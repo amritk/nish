@@ -140,6 +140,7 @@ entry:
 define internal noundef i32 @reassigned(i1 noundef zeroext %flag) #0 {
 entry:
   %p.addr = alloca %struct.Point*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Point*
   call void @Point.constructor(%struct.Point* %1, i32 11, i32 12)
@@ -157,6 +158,7 @@ if.end:
   %4 = load %struct.Point*, %struct.Point** %p.addr, align 8
   %5 = getelementptr inbounds %struct.Point, %struct.Point* %4, i32 0, i32 0
   %6 = load i32, i32* %5, align 4, !tbaa !4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %6
 }
 

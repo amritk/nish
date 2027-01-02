@@ -92,6 +92,7 @@ entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %ys.addr = alloca %struct.nish_array*, align 8
   %zs.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -355,6 +356,7 @@ bounds.ok.5:
   %147 = call i8* @nish_str_from_i32(i32 %146)
   %148 = call i8* @nish_str_concat(i8* %137, i8* %147)
   call void @nish_print(i8* %148)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
@@ -369,6 +371,7 @@ entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %ys.addr = alloca %struct.nish_array*, align 8
   %zs.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -668,6 +671,7 @@ bounds.ok.6:
   %172 = call i8* @nish_str_from_i32(i32 %171)
   %173 = call i8* @nish_str_concat(i8* %160, i8* %172)
   call void @nish_print(i8* %173)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
@@ -678,6 +682,7 @@ entry:
   %i.addr = alloca i32, align 4
   %xs.addr = alloca %struct.nish_array*, align 8
   %got.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -849,6 +854,7 @@ bounds.ok.3:
   %90 = call i8* @nish_str_from_i32(i32 %89)
   %91 = call i8* @nish_str_concat(i8* %80, i8* %90)
   call void @nish_print(i8* %91)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
@@ -858,6 +864,7 @@ entry:
   %i.addr = alloca i32, align 4
   %xs.addr = alloca %struct.nish_array*, align 8
   %ys.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -963,6 +970,7 @@ bounds.ok.1:
   %52 = call i8* @nish_str_from_i32(i32 %51)
   %53 = call i8* @nish_str_concat(i8* %42, i8* %52)
   call void @nish_print(i8* %53)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
@@ -1023,6 +1031,7 @@ entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %ys.addr = alloca %struct.nish_array*, align 8
   %got.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -1232,6 +1241,7 @@ bounds.ok.3:
   %115 = call i8* @nish_str_from_i32(i32 %114)
   %116 = call i8* @nish_str_concat(i8* %103, i8* %115)
   call void @nish_print(i8* %116)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
@@ -1889,6 +1899,7 @@ entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %ys.addr = alloca %struct.nish_array*, align 8
   %got.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -2173,6 +2184,7 @@ bounds.ok.5:
   %160 = call i8* @nish_str_from_i32(i32 %159)
   %161 = call i8* @nish_str_concat(i8* %148, i8* %160)
   call void @nish_print(i8* %161)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
@@ -2487,7 +2499,6 @@ for.end:
 
 define noundef i32 @nish_main() #0 {
 entry:
-  %arena.mark = call i64 @nish_arena_mark()
   call void @conciseKept()
   call void @assignedBackKept()
   call void @outerKept()
@@ -2497,7 +2508,6 @@ entry:
   call void @pickedKept()
   call void @madeKept()
   call void @receiverKept()
-  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

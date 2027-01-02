@@ -7,6 +7,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
@@ -90,6 +92,7 @@ define noundef i32 @nish_main() #1 {
 entry:
   %s.addr = alloca %struct.Segment*, align 8
   %Segment.obj = alloca %struct.Segment, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Point*
   call void @Point.constructor(%struct.Point* %1, i32 1, i32 2)
@@ -124,6 +127,7 @@ entry:
   %23 = getelementptr inbounds %struct.Segment, %struct.Segment* %22, i32 0, i32 2
   %24 = load i8*, i8** %23, align 8, !tbaa !10
   call void @nish_print(i8* %24)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

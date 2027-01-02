@@ -386,6 +386,7 @@ entry:
   %forof.idx = alloca i64, align 8
   %x.addr = alloca i32, align 4
   %y.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Point*
   call void @Point.constructor(%struct.Point* %1, i32 %n, i32 2)
@@ -464,6 +465,7 @@ forof.inc:
 
 forof.end:
   %41 = load i32, i32* %total.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %41
 
 ovf.fail:
@@ -482,6 +484,7 @@ entry:
   %forof.idx = alloca i64, align 8
   %x.addr = alloca i32, align 4
   %y.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Point*
   call void @Point.constructor(%struct.Point* %1, i32 %n, i32 2)
@@ -560,6 +563,7 @@ forof.inc:
 
 forof.end:
   %41 = load i32, i32* %total.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %41
 
 ovf.fail:

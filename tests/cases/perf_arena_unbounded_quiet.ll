@@ -222,6 +222,7 @@ define internal noundef i32 @dropped(%struct.Log* noundef nonnull align 8 derefe
 entry:
   %last.addr = alloca i8*, align 8
   %k.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [1 x i8] }* @.str.2 to i8*), i8** %last.addr, align 8
   store i32 0, i32* %k.addr, align 4
   br label %while.cond
@@ -250,6 +251,7 @@ while.end:
   %9 = bitcast i8* %8 to i64*
   %10 = load i64, i64* %9, align 8
   %11 = trunc i64 %10 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %11
 
 ovf.fail:

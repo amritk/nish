@@ -16,6 +16,8 @@ declare i32 @fclose(i8*)
 declare i8* @strchr(i8*, i32)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #1
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
@@ -158,6 +160,7 @@ entry:
   %Box$$Point.obj = alloca %struct.Box$$Point, align 8
   %e.addr = alloca %struct.Empty$str*, align 8
   %Empty$str.obj = alloca %struct.Empty$str, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   call void @Box$i32.constructor(%struct.Box$i32* %Box$i32.obj, i32 40)
   store %struct.Box$i32* %Box$i32.obj, %struct.Box$i32** %a.addr, align 8
   call void @Box$str.constructor(%struct.Box$str* %Box$str.obj, i8* bitcast ({ i64, [4 x i8] }* @.str.2 to i8*))
@@ -195,6 +198,7 @@ ovf.ok:
   %20 = load i32, i32* %19, align 4, !tbaa !9
   %21 = call i8* @nish_str_from_i32(i32 %20)
   call void @nish_print(i8* %21)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 ovf.fail:

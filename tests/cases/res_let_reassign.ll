@@ -643,6 +643,7 @@ res.end:
 define internal noundef i32 @selfAssign(i32 noundef %n) #0 {
 entry:
   %r.addr = alloca %struct.nish_result.i32.str*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 16)
   %1 = bitcast i8* %0 to %struct.nish_result.i32.str*
   %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %1, i32 0, i32 0
@@ -684,6 +685,7 @@ res.alt:
 
 res.end:
   %16 = phi i32 [ %15, %res.ok ], [ -1, %res.alt ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %16
 }
 

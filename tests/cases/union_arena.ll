@@ -281,6 +281,7 @@ entry:
   %p.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
   %arr.data = alloca [1 x %struct.Square*], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %t.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %while.cond
@@ -336,6 +337,7 @@ ovf.ok:
 
 while.end:
   %29 = load i32, i32* %t.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %29
 
 ovf.fail:

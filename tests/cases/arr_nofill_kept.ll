@@ -525,6 +525,7 @@ entry:
   %a.addr = alloca %struct.nish_array*, align 8
   %peek.addr = alloca { i32, [2 x i64] }, align 8
   %i.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = sext i32 %n to i64
   %1 = icmp ule i64 %0, 2147483647
   br i1 %1, label %len.ok, label %len.fail
@@ -607,6 +608,7 @@ bounds.ok.1:
   %37 = bitcast i8* %36 to i32*
   %38 = getelementptr inbounds i32, i32* %37, i64 0
   %39 = load i32, i32* %38, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %39
 }
 

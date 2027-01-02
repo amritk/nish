@@ -43,6 +43,7 @@ slow:
 define internal noundef i32 @run(i8* noundef nonnull noalias readonly align 8 %script) #0 {
 entry:
   %pid.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -99,6 +100,7 @@ bounds.ok:
 
 cond.end:
   %29 = phi i32 [ %18, %cond.true ], [ %28, %bounds.ok ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %29
 }
 

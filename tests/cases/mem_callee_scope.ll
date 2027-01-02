@@ -249,6 +249,7 @@ entry:
   %before.addr = alloca i64, align 8
   %same.addr = alloca i1, align 1
   %i.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   store %struct.List* %List.obj, %struct.List** %list.addr, align 8
   %0 = load %struct.List*, %struct.List** %list.addr, align 8
   %1 = call i32 @List.benchmark(%struct.List* %0)
@@ -295,6 +296,7 @@ for.end:
   %17 = icmp eq i64 %15, %16
   %18 = select i1 %17, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*)
   call void @nish_print(i8* %18)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

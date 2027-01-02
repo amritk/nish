@@ -13,6 +13,8 @@
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
@@ -161,6 +163,7 @@ entry:
   %nish_result.i32.i32.obj.1 = alloca %struct.nish_result.i32.i32, align 8
   %nish_result.i64.i32.obj = alloca %struct.nish_result.i64.i32, align 8
   %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call { i1, i32, i32 } @openFile(i8* bitcast ({ i64, [30 x i8] }* @.str.0 to i8*))
   %1 = extractvalue { i1, i32, i32 } %0, 0
   %2 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
@@ -294,6 +297,7 @@ res.end.2:
   %77 = select i1 %76, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*)
   %78 = call i8* @nish_str_concat(i8* %68, i8* %77)
   call void @nish_print(i8* %78)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

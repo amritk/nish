@@ -54,6 +54,7 @@ define internal noundef i32 @pairSum(i32 noundef %a, i32 noundef %b) #1 {
 entry:
   %cell.addr = alloca %struct.Cell*, align 8
   %next.addr = alloca %struct.Cell*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_ref(i64 8)
   %1 = bitcast i8* %0 to %struct.Cell*
   %2 = call i8* @nish_alloc_ref(i64 8)
@@ -95,6 +96,7 @@ ovf.ok:
 
 cond.end:
   %24 = phi i32 [ %14, %cond.true ], [ %22, %ovf.ok ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 
 ovf.fail:

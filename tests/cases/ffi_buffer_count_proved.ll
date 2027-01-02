@@ -8,6 +8,8 @@
 declare i64 @write(i32, i8*, i64)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
@@ -166,6 +168,7 @@ entry:
   %arr.data.1 = alloca [2 x i8], align 8
   %arr.hdr.2 = alloca %struct.nish_array, align 8
   %arr.data.2 = alloca [2 x i8], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i64 @constLocal()
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 2, i64* %1, align 8, !alias.scope !8, !noalias !9, !tbaa !13
@@ -238,6 +241,7 @@ entry:
   %43 = getelementptr inbounds i8, i8* %41, i64 1
   store i8 0, i8* %43, align 1, !alias.scope !9, !noalias !8, !tbaa !17
   %44 = call i64 @another(%struct.nish_array* %arr.hdr.1, %struct.nish_array* %arr.hdr.2)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

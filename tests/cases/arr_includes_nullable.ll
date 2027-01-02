@@ -8,6 +8,8 @@
 @.str.5 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
 declare zeroext i1 @nish_str_eq(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
@@ -123,6 +125,7 @@ entry:
   %arr.hdr = alloca %struct.nish_array, align 8
   %full.addr = alloca %struct.nish_array*, align 8
   %arr.hdr.1 = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = bitcast i8* bitcast ({ i64, [4 x i8] }* @.str.0 to i8*) to i64*
   %1 = load i64, i64* %0, align 8
   %2 = call i64 @llvm.smin.i64(i64 2, i64 %1)
@@ -301,6 +304,7 @@ push.store.4:
   %117 = call i8* @nish_str_from_i32(i32 %116)
   %118 = call i8* @nish_str_concat(i8* %114, i8* %117)
   call void @nish_print(i8* %118)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

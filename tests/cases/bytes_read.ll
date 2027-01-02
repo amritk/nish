@@ -16,6 +16,8 @@ declare i1 @llvm.expect.i1(i1, i1)
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
@@ -64,6 +66,7 @@ entry:
   %read.out.1 = alloca %struct.nish_array*, align 8
   %dir.addr = alloca %struct.nish_result.arr.u8.i32*, align 8
   %read.out.2 = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @nish_read_bytes(i8* bitcast ({ i64, [27 x i8] }* @.str.0 to i8*), %struct.nish_array** %read.out)
   %1 = load %struct.nish_array*, %struct.nish_array** %read.out, align 8
   %2 = call i8* @nish_alloc_struct(i64 24)
@@ -85,6 +88,7 @@ entry:
 
 if.then:
   call void @nish_print(i8* bitcast ({ i64, [8 x i8] }* @.str.1 to i8*))
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
@@ -310,6 +314,7 @@ cond.false.1:
 cond.end.1:
   %136 = phi i8* [ bitcast ({ i64, [6 x i8] }* @.str.5 to i8*), %cond.true.1 ], [ %135, %cond.false.1 ]
   call void @nish_print(i8* %136)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

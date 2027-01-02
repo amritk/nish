@@ -7,6 +7,7 @@
 @.str.4 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"z\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #2
@@ -24,6 +25,7 @@ entry:
   %j.addr = alloca i32, align 4
   %tail.addr = alloca i8*, align 8
   %k.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), i8** %out.addr, align 8
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -194,6 +196,7 @@ ovf.ok.3:
   br i1 %69, label %ovf.fail, label %ovf.ok.4
 
 ovf.ok.4:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %68
 
 ovf.fail:

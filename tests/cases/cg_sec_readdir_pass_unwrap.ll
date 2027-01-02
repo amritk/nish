@@ -96,6 +96,7 @@ entry:
   %i.addr = alloca i32, align 4
   %junk.addr = alloca i8*, align 8
   %read.out = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -208,6 +209,7 @@ for.inc:
 for.end:
   %47 = load i8*, i8** %keep.addr, align 8
   call void @report(i8* bitcast ({ i64, [9 x i8] }* @.str.10 to i8*), i8* %47)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 
@@ -217,6 +219,7 @@ entry:
   %i.addr = alloca i32, align 4
   %junk.addr = alloca i8*, align 8
   %read.out = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*), i8** %keep.addr, align 8
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -312,6 +315,7 @@ for.inc:
 for.end:
   %37 = load i8*, i8** %keep.addr, align 8
   call void @report(i8* bitcast ({ i64, [7 x i8] }* @.str.12 to i8*), i8* %37)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

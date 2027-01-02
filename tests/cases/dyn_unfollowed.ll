@@ -82,6 +82,7 @@ async.entry:
   switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished ]
 
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 0)
   %1 = bitcast i8* %0 to %struct.A*
   %2 = bitcast %struct.A* %1 to %struct.Shape*
@@ -106,6 +107,7 @@ if.then:
 if.end:
   %13 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %s.addr, align 8
   %14 = call i32 @$dyn.0.Shape.id.0({ i32, %struct.Shape* } %13, i32 2)
+  call void @nish_arena_release(i64 %arena.mark)
   store i32 %14, i32* %async.answer
   store i32 -1, i32* %async.state
   ret i1 true

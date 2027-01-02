@@ -107,6 +107,7 @@ entry:
   %line.addr = alloca i8*, align 8
   %x.addr = alloca i32, align 4
   %forof.idx = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), i8** %line.addr, align 8
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
@@ -142,6 +143,7 @@ forof.inc:
 forof.end:
   %16 = load i8*, i8** %line.addr, align 8
   call void @nish_print(i8* %16)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

@@ -10,6 +10,7 @@
 @.str.6 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"b\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #1
@@ -33,6 +34,7 @@ entry:
   %seen.addr = alloca i32, align 4
   %x.addr = alloca i8*, align 8
   %forof.idx.1 = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 3, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -246,6 +248,7 @@ ovf.ok.4:
   br i1 %109, label %ovf.fail, label %ovf.ok.5
 
 ovf.ok.5:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %108
 
 ovf.fail:

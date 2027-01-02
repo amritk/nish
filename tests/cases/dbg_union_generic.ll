@@ -10,6 +10,8 @@ declare void @llvm.dbg.value(metadata, metadata, metadata)
 declare void @llvm.dbg.declare(metadata, metadata, metadata)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #1
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
@@ -100,6 +102,7 @@ define void @nish_main() #0 !dbg !35 {
 entry:
   %b.addr = alloca %struct.Box$un2.$Circle.$Square*, align 8
   %Box$un2.$Circle.$Square.obj = alloca %struct.Box$un2.$Circle.$Square, align 8
+  %arena.mark = call i64 @nish_arena_mark(), !dbg !36
   %0 = call i8* @nish_alloc_struct(i64 8), !dbg !39
   %1 = bitcast i8* %0 to %struct.Circle*, !dbg !39
   %2 = getelementptr inbounds %struct.Circle, %struct.Circle* %1, i32 0, i32 0, !dbg !39
@@ -129,6 +132,7 @@ entry:
   %17 = call i32 @area(%union.tagged* %16), !dbg !53
   %18 = call i8* @nish_str_from_i32(i32 %17), !dbg !52
   call void @nish_print(i8* %18), !dbg !52
+  call void @nish_arena_release(i64 %arena.mark), !dbg !36
   ret void, !dbg !36
 }
 

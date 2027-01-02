@@ -9,6 +9,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
 
@@ -169,6 +171,7 @@ entry:
   %Holder.obj = alloca %struct.Holder, align 8
   %pn.addr = alloca %struct.Cell*, align 8
   %qn.addr = alloca %struct.Cell*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_ref(i64 8)
   %1 = bitcast i8* %0 to %struct.Cell*
   call void @Cell.constructor(%struct.Cell* %1, i32 3, %struct.Cell* null)
@@ -268,6 +271,7 @@ cond.end.1:
   %60 = load i32, i32* %59, align 4, !tbaa !5
   %61 = call i8* @nish_str_from_i32(i32 %60)
   call void @nish_print(i8* %61)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

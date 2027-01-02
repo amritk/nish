@@ -479,6 +479,7 @@ entry:
   %right.addr = alloca %struct.Box*, align 8
   %Box.obj.1 = alloca %struct.Box, align 8
   %r.addr = alloca %struct.P*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.P, %struct.P* %P.obj, i32 0, i32 0
   store i32 7, i32* %0, align 4
   %1 = call i8* @nish_alloc_struct(i64 24)
@@ -575,6 +576,7 @@ push.store:
   br i1 %59, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %58
 
 ovf.fail:
@@ -1105,6 +1107,7 @@ entry:
   %r.addr = alloca %struct.P*, align 8
   %other.addr = alloca %struct.nish_array*, align 8
   %forof.idx = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.P, %struct.P* %P.obj, i32 0, i32 0
   store i32 14, i32* %0, align 4
   store %struct.P* %P.obj, %struct.P** %next.addr, align 8
@@ -1252,6 +1255,7 @@ bounds.ok:
   br i1 %87, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %86
 
 ovf.fail:
@@ -2032,6 +2036,7 @@ entry:
   %Box.obj.3 = alloca %struct.Box, align 8
   %r.addr = alloca %struct.P*, align 8
   %l.addr = alloca %struct.P*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.P, %struct.P* %P.obj, i32 0, i32 0
   store i32 23, i32* %0, align 4
   store %struct.P* %P.obj, %struct.P** %next.addr, align 8
@@ -2210,6 +2215,7 @@ ovf.ok.1:
   br i1 %108, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %107
 
 ovf.fail:

@@ -205,12 +205,14 @@ ovf.fail:
 
 define void @nish_main() #1 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @f(i32 1)
   %1 = call i8* @nish_str_from_i32(i32 %0)
   call void @nish_print(i8* %1)
   %2 = call i32 @f(i32 5)
   %3 = call i8* @nish_str_from_i32(i32 %2)
   call void @nish_print(i8* %3)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

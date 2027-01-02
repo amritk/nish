@@ -389,6 +389,7 @@ entry:
   %last.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %xs.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %last.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -469,6 +470,7 @@ for.inc:
 
 for.end:
   %37 = load i32, i32* %last.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %37
 }
 
@@ -477,6 +479,7 @@ entry:
   %last.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %xs.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %last.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -565,6 +568,7 @@ for.inc:
 
 for.end:
   %39 = load i32, i32* %last.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %39
 }
 
@@ -573,6 +577,7 @@ entry:
   %last.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %xs.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %last.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -667,6 +672,7 @@ for.inc:
 
 for.end:
   %42 = load i32, i32* %last.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %42
 }
 
@@ -676,6 +682,7 @@ entry:
   %i.addr = alloca i32, align 4
   %xs.addr = alloca %struct.nish_array*, align 8
   %j.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %last.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -788,6 +795,7 @@ for.inc:
 
 for.end:
   %46 = load i32, i32* %last.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %46
 }
 
@@ -797,6 +805,7 @@ entry:
   %i.addr = alloca i32, align 4
   %xs.addr = alloca %struct.nish_array*, align 8
   %ys.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %last.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -882,6 +891,7 @@ for.inc:
 
 for.end:
   %40 = load i32, i32* %last.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %40
 }
 
@@ -1048,6 +1058,7 @@ define internal noundef i32 @chained(%struct.nish_array* noundef nonnull align 8
 entry:
   %ys.addr = alloca %struct.nish_array*, align 8
   %zs.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -1108,6 +1119,7 @@ bounds.ok.1:
   br i1 %32, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %31
 
 ovf.fail:
@@ -1168,7 +1180,6 @@ entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
   %arr.data = alloca [3 x i32], align 8
-  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %last.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -1179,59 +1190,37 @@ for.cond:
   br i1 %1, label %for.body, label %for.end
 
 for.body:
-  %2 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %3 = load i8*, i8** %2, align 8
-  %4 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  %5 = load i64, i64* %4, align 8
-  %6 = load i32, i32* %i.addr, align 4
-  %7 = and i32 %6, 7
-  %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
-  store i64 3, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
-  store i64 3, i64* %9, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %10 = bitcast [3 x i32]* %arr.data to i8*
-  %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
-  store i8* %10, i8** %11, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %12 = bitcast i8* %10 to i32*
-  %13 = getelementptr inbounds i32, i32* %12, i64 0
-  store i32 %7, i32* %13, align 4, !alias.scope !4, !noalias !3, !tbaa !14
-  %14 = getelementptr inbounds i32, i32* %12, i64 1
-  store i32 3, i32* %14, align 4, !alias.scope !4, !noalias !3, !tbaa !14
-  %15 = getelementptr inbounds i32, i32* %12, i64 2
-  store i32 1, i32* %15, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  %2 = load i32, i32* %i.addr, align 4
+  %3 = and i32 %2, 7
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
+  store i64 3, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
+  store i64 3, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %6 = bitcast [3 x i32]* %arr.data to i8*
+  %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
+  store i8* %6, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %8 = bitcast i8* %6 to i32*
+  %9 = getelementptr inbounds i32, i32* %8, i64 0
+  store i32 %3, i32* %9, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  %10 = getelementptr inbounds i32, i32* %8, i64 1
+  store i32 3, i32* %10, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  %11 = getelementptr inbounds i32, i32* %8, i64 2
+  store i32 1, i32* %11, align 4, !alias.scope !4, !noalias !3, !tbaa !14
   store %struct.nish_array* %arr.hdr, %struct.nish_array** %xs.addr, align 8
-  %16 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
-  %17 = call i32 @chained(%struct.nish_array* %16)
-  store i32 %17, i32* %last.addr, align 4
-  %18 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %19 = load i8*, i8** %18, align 8
-  %20 = icmp eq i8* %19, %3
-  br i1 %20, label %pass.rewind, label %pass.free
-
-pass.rewind:
-  %21 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  store i64 %5, i64* %21, align 8
-  br label %pass.done
-
-pass.free:
-  %22 = ptrtoint i8* %3 to i64
-  %23 = add i64 %22, %5
-  call void @nish_arena_release(i64 %23)
-  br label %pass.done
-
-pass.done:
+  %12 = load %struct.nish_array*, %struct.nish_array** %xs.addr, align 8
+  %13 = call i32 @chained(%struct.nish_array* %12)
+  store i32 %13, i32* %last.addr, align 4
   br label %for.inc
 
 for.inc:
-  %24 = load i32, i32* %i.addr, align 4
-  %25 = add nsw i32 %24, 1
-  store i32 %25, i32* %i.addr, align 4
+  %14 = load i32, i32* %i.addr, align 4
+  %15 = add nsw i32 %14, 1
+  store i32 %15, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %26 = load i32, i32* %last.addr, align 4
-  call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %26
+  %16 = load i32, i32* %last.addr, align 4
+  ret i32 %16
 }
 
 define internal noundef i32 @inHeaderInside(i32 noundef %passes) #0 {
@@ -1773,7 +1762,6 @@ ovf.fail:
 
 define noundef i32 @nish_main() #0 {
 entry:
-  %arena.mark = call i64 @nish_arena_mark()
   call void @flat$fn.7.concise(i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*))
   call void @flat$fn.12.conciseNamed(i8* bitcast ({ i64, [13 x i8] }* @.str.1 to i8*))
   call void @flat$fn.13.conciseEither(i8* bitcast ({ i64, [14 x i8] }* @.str.2 to i8*))
@@ -1791,7 +1779,6 @@ entry:
   call void @flat$fn.10.pickedBack(i8* bitcast ({ i64, [11 x i8] }* @.str.14 to i8*))
   call void @flat$fn.14.pickedHandedOn(i8* bitcast ({ i64, [15 x i8] }* @.str.15 to i8*))
   call void @flat$fn.4.made(i8* bitcast ({ i64, [5 x i8] }* @.str.16 to i8*))
-  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 
@@ -2681,6 +2668,7 @@ entry:
   %few.addr = alloca i64, align 8
   %sum.addr = alloca i32, align 4
   %grew.addr = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @assignedInside(i32 2)
   store i32 %0, i32* %first.addr, align 4
   %1 = call i64 @nish_arena_used()
@@ -2721,6 +2709,7 @@ ovf.ok.1:
   %26 = call i8* @nish_str_from_i32(i32 %25)
   %27 = call i8* @nish_str_concat(i8* %24, i8* %26)
   call void @nish_print(i8* %27)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:
@@ -2735,6 +2724,7 @@ entry:
   %few.addr = alloca i64, align 8
   %sum.addr = alloca i32, align 4
   %grew.addr = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @exchangedInside(i32 2)
   store i32 %0, i32* %first.addr, align 4
   %1 = call i64 @nish_arena_used()
@@ -2775,6 +2765,7 @@ ovf.ok.1:
   %26 = call i8* @nish_str_from_i32(i32 %25)
   %27 = call i8* @nish_str_concat(i8* %24, i8* %26)
   call void @nish_print(i8* %27)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:
@@ -2789,6 +2780,7 @@ entry:
   %few.addr = alloca i64, align 8
   %sum.addr = alloca i32, align 4
   %grew.addr = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @chainedInside(i32 2)
   store i32 %0, i32* %first.addr, align 4
   %1 = call i64 @nish_arena_used()
@@ -2829,6 +2821,7 @@ ovf.ok.1:
   %26 = call i8* @nish_str_from_i32(i32 %25)
   %27 = call i8* @nish_str_concat(i8* %24, i8* %26)
   call void @nish_print(i8* %27)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:
@@ -2843,6 +2836,7 @@ entry:
   %few.addr = alloca i64, align 8
   %sum.addr = alloca i32, align 4
   %grew.addr = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @inHeaderInside(i32 2)
   store i32 %0, i32* %first.addr, align 4
   %1 = call i64 @nish_arena_used()
@@ -2883,6 +2877,7 @@ ovf.ok.1:
   %26 = call i8* @nish_str_from_i32(i32 %25)
   %27 = call i8* @nish_str_concat(i8* %24, i8* %26)
   call void @nish_print(i8* %27)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:
@@ -3065,6 +3060,7 @@ entry:
   %few.addr = alloca i64, align 8
   %sum.addr = alloca i32, align 4
   %grew.addr = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @made(i32 2)
   store i32 %0, i32* %first.addr, align 4
   %1 = call i64 @nish_arena_used()
@@ -3105,6 +3101,7 @@ ovf.ok.1:
   %26 = call i8* @nish_str_from_i32(i32 %25)
   %27 = call i8* @nish_str_concat(i8* %24, i8* %26)
   call void @nish_print(i8* %27)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:

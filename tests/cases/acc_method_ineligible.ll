@@ -12,6 +12,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 declare void @nish_free_arena() #1
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
@@ -251,6 +253,7 @@ entry:
   %opt.addr = alloca %struct.Opt*, align 8
   %Indirect.obj = alloca %struct.Indirect, align 8
   %Tail.obj = alloca %struct.Tail, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Pong*
   call void @Pong.constructor(%struct.Pong* %1, %struct.Ping* null)
@@ -301,6 +304,7 @@ entry:
   %34 = call i8* @nish_str_from_i32(i32 %33)
   %35 = call i8* @nish_str_concat(i8* %31, i8* %34)
   call void @nish_print(i8* %35)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

@@ -191,6 +191,7 @@ entry:
   %sum.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %t.addr = alloca { i32, %struct.Shape* }, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 0)
   %1 = bitcast i8* %0 to %struct.A*
   %2 = bitcast %struct.A* %1 to %struct.Shape*
@@ -261,6 +262,7 @@ for.inc:
 
 for.end:
   %31 = load i32, i32* %sum.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %31
 
 ovf.fail:

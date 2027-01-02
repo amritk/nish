@@ -8,6 +8,8 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #4
@@ -87,6 +89,7 @@ entry:
   %Circle.obj = alloca %struct.Circle, align 8
   %Square.obj = alloca %struct.Square, align 8
   %Circle.obj.1 = alloca %struct.Circle, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.Scale, %struct.Scale* %Scale.obj, i32 0, i32 0
   store i32 2, i32* %0, align 4, !tbaa !4
   store %struct.Scale* %Scale.obj, %struct.Scale** %scale.addr, align 8
@@ -116,6 +119,7 @@ ovf.ok:
   br i1 %14, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %13
 
 ovf.fail:

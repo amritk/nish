@@ -112,6 +112,7 @@ entry:
   %join.total = alloca i64, align 8
   %join.at = alloca i64, align 8
   %join.p = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -251,6 +252,7 @@ join.end:
   %69 = bitcast i8* %46 to i64*
   %70 = load i64, i64* %69, align 8
   %71 = trunc i64 %70 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %71
 }
 

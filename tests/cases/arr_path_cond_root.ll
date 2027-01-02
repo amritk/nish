@@ -6,6 +6,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
 declare void @nish_panic_index(i64 noundef, i64 noundef) #3
@@ -99,6 +101,7 @@ if.end:
 
 define noundef i32 @nish_main() #1 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Holder*
   %2 = call i8* @nish_alloc_struct(i64 24)
@@ -142,6 +145,7 @@ entry:
   %25 = call i32 @read$(%struct.Holder* %1, %struct.Holder* %16, i32 5)
   %26 = call i8* @nish_str_from_i32(i32 %25)
   call void @nish_print(i8* %26)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

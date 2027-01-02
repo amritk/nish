@@ -200,6 +200,7 @@ entry:
   %Storage.obj = alloca %struct.Storage, align 8
   %after.addr = alloca i64, align 8
   %i.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.Storage, %struct.Storage* %Storage.obj, i32 0, i32 0
   store i32 0, i32* %0, align 4, !tbaa !9
   store %struct.Storage* %Storage.obj, %struct.Storage** %storage.addr, align 8
@@ -234,6 +235,7 @@ for.end:
   %13 = icmp eq i64 %11, %12
   %14 = select i1 %13, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
   call void @nish_print(i8* %14)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

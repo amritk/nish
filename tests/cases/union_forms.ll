@@ -13,6 +13,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #4
+declare noundef i64 @nish_arena_mark() #4
+declare void @nish_arena_release(i64 noundef) #4
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #2
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #4
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #4
@@ -129,6 +131,7 @@ entry:
   %grid.addr = alloca %struct.nish_array*, align 8
   %arr.hdr.2 = alloca %struct.nish_array, align 8
   %arr.data.2 = alloca [2 x %struct.nish_array*], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Square*
   %2 = getelementptr inbounds %struct.Square, %struct.Square* %1, i32 0, i32 0
@@ -492,6 +495,7 @@ bounds.ok.2:
   %230 = select i1 %229, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*)
   %231 = call i8* @nish_str_concat(i8* %212, i8* %230)
   call void @nish_print(i8* %231)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:

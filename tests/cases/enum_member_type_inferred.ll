@@ -1,6 +1,8 @@
 %struct.Box$em.p1.en$Kind = type { i32 }
 %struct.nish_array = type { i64, i64, i8* }
 
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #2
 declare void @nish_panic_index(i64 noundef, i64 noundef) #3
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
@@ -42,6 +44,7 @@ entry:
   %same.addr = alloca i32, align 4
   %k.addr = alloca i32, align 4
   %forof.idx = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @array()
   store i32 %0, i32* %a.addr, align 4
   %1 = call i32 @array()
@@ -403,6 +406,7 @@ ovf.ok.2:
   br i1 %180, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %179
 
 ovf.fail:

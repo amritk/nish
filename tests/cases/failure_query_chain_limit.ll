@@ -144,6 +144,7 @@ entry:
   %a.addr = alloca %struct.Loop*, align 8
   %b.addr = alloca %struct.Loop*, align 8
   %db.addr = alloca %struct.DbError*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   call void @report(i32 2)
   call void @report(i32 63)
   call void @report(i32 64)
@@ -203,6 +204,7 @@ cond.end:
   %32 = phi i8* [ bitcast ({ i64, [5 x i8] }* @.str.9 to i8*), %cond.true ], [ %31, %cond.false ]
   %33 = call i8* @nish_str_concat(i8* %26, i8* %32)
   call void @nish_print(i8* %33)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

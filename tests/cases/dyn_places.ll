@@ -123,6 +123,7 @@ entry:
 define internal noundef i32 @reassigned(i32 noundef %n) #0 {
 entry:
   %s.addr = alloca { i32, %struct.Shape* }, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 0)
   %1 = bitcast i8* %0 to %struct.A*
   %2 = bitcast %struct.A* %1 to %struct.Shape*
@@ -144,6 +145,7 @@ if.then:
 if.end:
   %11 = load { i32, %struct.Shape* }, { i32, %struct.Shape* }* %s.addr, align 8
   %12 = call i32 @$dyn.0.Shape.id.1({ i32, %struct.Shape* } %11, i32 2)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %12
 }
 

@@ -11,6 +11,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
 declare noundef i32 @nish_spawn(%struct.nish_array* noundef nonnull align 8) #0
@@ -46,6 +48,7 @@ slow:
 define noundef i32 @nish_main() #0 {
 entry:
   %fd.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @nish_read_signal(i32 0)
   %1 = call i8* @nish_str_from_i32(i32 %0)
   call void @nish_print(i8* %1)
@@ -94,6 +97,7 @@ ovf.ok:
   %29 = call i32 @nish_read_signal(i32 %28)
   %30 = call i8* @nish_str_from_i32(i32 %29)
   call void @nish_print(i8* %30)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 ovf.fail:

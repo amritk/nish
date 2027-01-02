@@ -318,6 +318,7 @@ entry:
   %b.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %after.addr = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i64 @nish_arena_used()
   store i64 %0, i64* %before.addr, align 8
   %1 = call i32 @beside(i32 100)
@@ -347,6 +348,7 @@ cond.false:
 cond.end:
   %13 = phi i8* [ bitcast ({ i64, [9 x i8] }* @.str.4 to i8*), %cond.true ], [ bitcast ({ i64, [5 x i8] }* @.str.5 to i8*), %cond.false ]
   call void @nish_print(i8* %13)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

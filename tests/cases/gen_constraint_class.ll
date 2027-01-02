@@ -6,6 +6,8 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #5
 
@@ -62,6 +64,7 @@ define noundef i32 @test() #0 {
 entry:
   %held.addr = alloca %struct.Holder$$Circle*, align 8
   %Holder$$Circle.obj = alloca %struct.Holder$$Circle, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Circle*
   call void @Circle.constructor(%struct.Circle* %1, i32 2)
@@ -69,6 +72,7 @@ entry:
   store %struct.Holder$$Circle* %Holder$$Circle.obj, %struct.Holder$$Circle** %held.addr, align 8
   %2 = load %struct.Holder$$Circle*, %struct.Holder$$Circle** %held.addr, align 8
   %3 = call i32 @Holder$$Circle.area(%struct.Holder$$Circle* %2)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %3
 }
 

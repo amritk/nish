@@ -9,6 +9,7 @@
 declare void @llvm.trap()
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
 declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
@@ -192,6 +193,7 @@ async.entry:
   switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished ]
 
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   call void @Point.constructor(%struct.Point* %Point.obj, i32 3, i32 4)
   store %struct.Point* %Point.obj, %struct.Point** %p.addr, align 8
   %0 = load %struct.Point*, %struct.Point** %p.addr, align 8
@@ -384,6 +386,7 @@ for.inc:
   br label %for.cond
 
 for.end:
+  call void @nish_arena_release(i64 %arena.mark)
   store i32 -1, i32* %async.state
   ret i1 true
 

@@ -203,6 +203,7 @@ entry:
   %line.addr = alloca i8*, align 8
   %x.addr = alloca i8, align 1
   %forof.idx = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_str_concat(i8* %label, i8* bitcast ({ i64, [3 x i8] }* @.str.1 to i8*))
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %xs, i64 0, i32 0
   %2 = load i64, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -247,6 +248,7 @@ forof.end:
   %24 = load i8*, i8** %line.addr, align 8
   %25 = call i8* @nish_str_concat(i8* %24, i8* bitcast ({ i64, [3 x i8] }* @.str.4 to i8*))
   call void @nish_print(i8* %25)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

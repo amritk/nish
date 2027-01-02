@@ -192,6 +192,7 @@ define noundef i32 @nish_main() #0 {
 entry:
   %many.addr = alloca i32, align 4
   %word.addr = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = load %struct.nish_array*, %struct.nish_array** @nish_argv, align 8
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %0, i64 0, i32 0
   %2 = load i64, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -257,6 +258,7 @@ cond.end:
   %42 = load i8*, i8** %word.addr, align 8
   %43 = call i8* @nish_str_concat(i8* %41, i8* %42)
   call void @nish_print(i8* %43)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

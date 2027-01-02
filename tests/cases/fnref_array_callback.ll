@@ -165,6 +165,7 @@ entry:
   %arr.data = alloca [2 x i32], align 8
   %arr.hdr.1 = alloca %struct.nish_array, align 8
   %arr.data.1 = alloca [3 x i32], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 2, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -197,6 +198,7 @@ entry:
   %17 = call i32 @applyAll(%struct.nish_array* %arr.hdr.1)
   %18 = call i8* @nish_str_from_i32(i32 %17)
   call void @nish_print(i8* %18)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

@@ -4,10 +4,12 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
-declare extern_weak void @nish_panic_overflow(i32 noundef) #3
+declare noundef i64 @nish_arena_mark() #3
+declare void @nish_arena_release(i64 noundef) #3
+declare extern_weak void @nish_panic_overflow(i32 noundef) #4
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #0
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #4 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -264,6 +266,7 @@ define noundef i32 @test() #1 {
 entry:
   %arr.hdr = alloca %struct.nish_array, align 8
   %arr.data = alloca [3 x %struct.nish_array*], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @firstPair(i32 10, i32 12)
   %1 = call i8* @nish_alloc_struct(i64 24)
   %2 = bitcast i8* %1 to %struct.nish_array*
@@ -335,6 +338,7 @@ ovf.ok:
   br i1 %43, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %42
 
 ovf.fail:
@@ -345,8 +349,9 @@ ovf.fail:
 attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #1 = { nounwind "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !nish.compat = !{!25}
 !llvm.module.flags = !{!20, !21, !22, !23, !24}

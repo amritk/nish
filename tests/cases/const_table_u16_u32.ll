@@ -14,6 +14,8 @@
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #4
+declare noundef i64 @nish_arena_mark() #4
+declare void @nish_arena_release(i64 noundef) #4
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #2
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #4
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #4
@@ -141,6 +143,7 @@ entry:
   %join.total.1 = alloca i64, align 8
   %join.at.1 = alloca i64, align 8
   %join.p.1 = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -476,6 +479,7 @@ join.end.1:
   %193 = call i8* @nish_str_from_u64(i64 %192)
   %194 = call i8* @nish_str_concat(i8* %185, i8* %193)
   call void @nish_print(i8* %194)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

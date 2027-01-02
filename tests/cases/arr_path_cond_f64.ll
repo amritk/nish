@@ -5,6 +5,8 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_panic_index(i64 noundef, i64 noundef) #3
 declare i32 @llvm.fptosi.sat.i32.f64(double) #4
 
@@ -126,6 +128,7 @@ if.end:
 define noundef i32 @test() #1 {
 entry:
   %Holder.obj = alloca %struct.Holder, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -151,6 +154,7 @@ entry:
   call void @Holder.constructor(%struct.Holder* %Holder.obj, %struct.nish_array* %1)
   %13 = call double @read$(%struct.Holder* %Holder.obj, i32 5)
   %14 = call i32 @llvm.fptosi.sat.i32.f64(double %13)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %14
 }
 

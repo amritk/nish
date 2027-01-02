@@ -5,6 +5,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
@@ -130,6 +132,7 @@ entry:
   %k.addr = alloca i32, align 4
   %r.addr = alloca i32, align 4
   %n.addr = alloca %struct.Node*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 16)
   %1 = bitcast i8* %0 to %struct.Node*
   call void @Node.constructor(%struct.Node* %1, i32 3, %struct.Node* null)
@@ -233,6 +236,7 @@ for.end:
   %40 = load i32, i32* %total.addr, align 4
   %41 = call i8* @nish_str_from_i32(i32 %40)
   call void @nish_print(i8* %41)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 ovf.fail:

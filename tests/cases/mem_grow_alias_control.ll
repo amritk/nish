@@ -257,6 +257,7 @@ define internal noundef i32 @ownLet(i32 noundef %n) #2 {
 entry:
   %t.addr = alloca %struct.nish_array*, align 8
   %k.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -344,6 +345,7 @@ push.store.1:
   %43 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %42, i64 0, i32 0
   %44 = load i64, i64* %43, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %45 = trunc i64 %44 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %45
 }
 

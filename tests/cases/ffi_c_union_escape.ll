@@ -630,6 +630,7 @@ define internal noundef i32 @lastOf(%struct.Reading* noundef nonnull readonly al
 entry:
   %last.addr = alloca %union.tagged*, align 8
   %i.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.Reading, %struct.Reading* %r, i32 0, i32 0, i64 0
   %1 = bitcast i8* %0 to i32*
   %2 = load i32, i32* %1, align 4
@@ -748,6 +749,7 @@ cond.false:
 
 cond.end:
   %52 = phi i32 [ %51, %cond.true ], [ 0, %cond.false ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %52
 }
 

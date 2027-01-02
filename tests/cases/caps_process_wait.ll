@@ -66,6 +66,7 @@ bounds.ok:
 
 define noundef i32 @nish_main() #0 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -84,6 +85,7 @@ entry:
   %10 = call i32 @stop(i32 %9)
   %11 = call i8* @nish_str_from_i32(i32 %10)
   call void @nish_print(i8* %11)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

@@ -9,6 +9,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_panic_index(i64 noundef, i64 noundef) #4
 
@@ -551,6 +553,7 @@ entry:
   %H.obj.3 = alloca %struct.H, align 8
   %arr.hdr.2 = alloca %struct.nish_array, align 8
   %arr.data.2 = alloca [2 x %struct.H*], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   call void @H.constructor(%struct.H* %H.obj, i32 0)
   call void @H.constructor(%struct.H* %H.obj.1, i32 0)
   %0 = call i1 @H.move(%struct.H* %H.obj, %struct.H* %H.obj.1, i32 2)
@@ -666,6 +669,7 @@ entry:
   %68 = call i1 @copied(%struct.H* %65, %struct.H* %67, i32 2)
   %69 = select i1 %68, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %69)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

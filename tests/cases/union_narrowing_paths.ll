@@ -86,6 +86,7 @@ define internal noundef i32 @f(%struct.H* noundef nonnull align 8 dereferenceabl
 entry:
   %n.addr = alloca i32, align 4
   %x.addr = alloca %struct.H*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %n.addr, align 4
   %0 = getelementptr inbounds %struct.H, %struct.H* %h, i32 0, i32 0
   %1 = load i32, i32* %0, align 4, !tbaa !4
@@ -286,6 +287,7 @@ if.end.11:
 
 while.end:
   %84 = load i32, i32* %n.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %84
 
 ovf.fail:

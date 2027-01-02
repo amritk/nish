@@ -7,6 +7,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
@@ -202,6 +204,7 @@ entry:
   %q.addr = alloca %struct.Cell*, align 8
   %arr.hdr.1 = alloca %struct.nish_array, align 8
   %arr.data.1 = alloca [2 x %struct.Cell*], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   call void @Clock.constructor(%struct.Clock* %Clock.obj)
   store %struct.Clock* %Clock.obj, %struct.Clock** %c.addr, align 8
   %0 = load %struct.Clock*, %struct.Clock** %c.addr, align 8
@@ -275,6 +278,7 @@ entry:
   %47 = load i32, i32* %46, align 4, !tbaa !18
   %48 = call i8* @nish_str_from_i32(i32 %47)
   call void @nish_print(i8* %48)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

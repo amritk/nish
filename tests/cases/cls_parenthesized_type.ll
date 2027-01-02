@@ -6,6 +6,8 @@
 
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #2 {
 entry:
@@ -38,6 +40,7 @@ entry:
   %arr.data = alloca [2 x %struct.Node*], align 8
   %first.addr = alloca %struct.Node*, align 8
   %found.addr = alloca %struct.Node*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 2, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -85,6 +88,7 @@ cond.false:
 
 cond.end:
   %27 = phi i32 [ -1, %cond.true ], [ %26, %cond.false ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %27
 }
 

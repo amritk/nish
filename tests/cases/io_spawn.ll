@@ -55,6 +55,7 @@ entry:
 
 define internal noundef i32 @shell(i8* noundef nonnull noalias readonly align 8 %script) #0 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -72,6 +73,7 @@ entry:
   %9 = getelementptr inbounds i8*, i8** %6, i64 2
   store i8* %script, i8** %9, align 8, !alias.scope !4, !noalias !3, !tbaa !14
   %10 = call i32 @run(%struct.nish_array* %1)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %10
 }
 

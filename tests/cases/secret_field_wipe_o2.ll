@@ -169,6 +169,7 @@ entry:
 
 define noundef i32 @nish_main() #0 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = load %struct.nish_array*, %struct.nish_array** @nish_argv, align 8
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %0, i64 0, i32 0
   %2 = load i64, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -176,6 +177,7 @@ entry:
   %4 = call i32 @work(i32 %3)
   %5 = call i8* @nish_str_from_i32(i32 %4)
   call void @nish_print(i8* %5)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

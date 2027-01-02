@@ -101,6 +101,7 @@ define noundef i32 @stack(i32 noundef %early) #0 {
 entry:
   %s.addr = alloca %struct.Stack*, align 8
   %Stack.obj = alloca %struct.Stack, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 16)
   %1 = bitcast i8* %0 to %struct.Pair*
   call void @Pair.constructor(%struct.Pair* %1)
@@ -122,6 +123,7 @@ if.then:
   %12 = getelementptr inbounds %struct.Pair, %struct.Pair* %8, i32 0, i32 0
   %13 = load i8*, i8** %12, align 8, !tbaa !4
   %14 = call i32 @slot_close(i8* %13)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 -1
 
 if.end:
@@ -140,6 +142,7 @@ if.end:
   %27 = getelementptr inbounds %struct.Pair, %struct.Pair* %23, i32 0, i32 0
   %28 = load i8*, i8** %27, align 8, !tbaa !4
   %29 = call i32 @slot_close(i8* %28)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %18
 }
 

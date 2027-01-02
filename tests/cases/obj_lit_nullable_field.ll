@@ -61,6 +61,7 @@ entry:
   %Link.obj = alloca %struct.Link, align 8
   %h.addr = alloca %struct.Holder*, align 8
   %Holder.obj = alloca %struct.Holder, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.E, %struct.E* %E.obj, i32 0, i32 0
   store i32 1, i32* %0, align 4
   call void @show(%struct.E* %E.obj)
@@ -89,6 +90,7 @@ entry:
   %15 = getelementptr inbounds %struct.Holder, %struct.Holder* %14, i32 0, i32 0
   %16 = load %struct.E*, %struct.E** %15, align 8, !tbaa !4
   call void @show(%struct.E* %16)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

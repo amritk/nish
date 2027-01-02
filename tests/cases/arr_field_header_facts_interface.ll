@@ -6,6 +6,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
@@ -90,6 +92,7 @@ define void @nish_main() #0 {
 entry:
   %b.addr = alloca %struct.Bag*, align 8
   %Bag.obj = alloca %struct.Bag, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -115,6 +118,7 @@ entry:
   %13 = call i32 @total(%struct.Bag* %12)
   %14 = call i8* @nish_str_from_i32(i32 %13)
   call void @nish_print(i8* %14)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

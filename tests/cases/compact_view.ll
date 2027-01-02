@@ -7,6 +7,8 @@
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare void @nish_free_arena() #0
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
@@ -60,6 +62,7 @@ define noundef i32 @nish_main() #2 {
 entry:
   %a.addr = alloca %struct.Cell*, align 8
   %b.addr = alloca %struct.Cell*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_ref(i64 8)
   %1 = bitcast i8* %0 to %struct.Cell*
   call void @Cell.constructor(%struct.Cell* %1, i32 4)
@@ -106,6 +109,7 @@ cond.end:
 ovf.ok:
   %27 = call i8* @nish_str_from_i32(i32 %25)
   call void @nish_print(i8* %27)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 ovf.fail:

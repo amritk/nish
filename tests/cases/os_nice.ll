@@ -8,6 +8,8 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare noundef i32 @nish_spawn(%struct.nish_array* noundef nonnull align 8) #1
 declare noundef i32 @nish_set_nice(i32 noundef) #0
 declare noundef i32 @nish_set_idle_priority() #0
@@ -62,6 +64,7 @@ entry:
 
 define noundef i32 @childNice() #1 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -79,6 +82,7 @@ entry:
   %9 = getelementptr inbounds i8*, i8** %6, i64 2
   store i8* bitcast ({ i64, [34 x i8] }* @.str.2 to i8*), i8** %9, align 8, !alias.scope !4, !noalias !3, !tbaa !14
   %10 = call i32 @nish_spawn(%struct.nish_array* %1)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %10
 }
 
@@ -90,6 +94,7 @@ entry:
 
 define noundef i32 @childClass() #1 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -107,6 +112,7 @@ entry:
   %9 = getelementptr inbounds i8*, i8** %6, i64 2
   store i8* bitcast ({ i64, [33 x i8] }* @.str.3 to i8*), i8** %9, align 8, !alias.scope !4, !noalias !3, !tbaa !14
   %10 = call i32 @nish_spawn(%struct.nish_array* %1)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %10
 }
 

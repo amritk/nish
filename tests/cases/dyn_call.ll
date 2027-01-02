@@ -7,6 +7,7 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+declare noundef i64 @nish_arena_mark() #0
 declare void @nish_arena_release(i64 noundef) #0
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
@@ -130,6 +131,7 @@ entry:
   %total.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
   %s.addr = alloca { i32, %struct.Shape* }, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %total.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -226,6 +228,7 @@ for.inc:
 
 for.end:
   %44 = load i32, i32* %total.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %44
 
 ovf.fail:

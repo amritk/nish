@@ -163,6 +163,7 @@ entry:
   %e.addr = alloca %struct.Event*, align 8
   %Event.obj = alloca %struct.Event, align 8
   %d.addr = alloca %struct.IsA*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = bitcast %struct.Event* %Event.obj to i8*
   call void @llvm.memset.p0i8.i64(i8* align 8 %0, i8 0, i64 8, i1 false)
   store %struct.Event* %Event.obj, %struct.Event** %e.addr, align 8
@@ -179,6 +180,7 @@ entry:
   call void @put(%struct.Event* %5, %union.tagged* %7)
   %8 = load %struct.Event*, %struct.Event** %e.addr, align 8
   %9 = call i32 @event_sum(%struct.Event* %8)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %9
 }
 

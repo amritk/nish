@@ -10,6 +10,7 @@
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #3
+declare noundef i64 @nish_arena_mark() #3
 declare void @nish_arena_release(i64 noundef) #3
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #3
@@ -61,6 +62,7 @@ entry:
   %join.total = alloca i64, align 8
   %join.at = alloca i64, align 8
   %join.p = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %row.addr, align 4
   br label %for.cond
 
@@ -248,6 +250,7 @@ for.inc:
   br label %for.cond
 
 for.end:
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

@@ -4,6 +4,8 @@
 @.str.3 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"abcdef\00" }, align 8
 
 declare void @nish_free_arena() #1
+declare noundef i64 @nish_arena_mark() #1
+declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
 declare i64 @nish_str_index_of(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #2
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #1
@@ -34,6 +36,7 @@ entry:
   %other.addr = alloca i8*, align 8
   %codes.addr = alloca i32, align 4
   %i.addr.2 = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [7 x i8] }* @.str.0 to i8*), i8** %word.addr, align 8
   store i32 0, i32* %steps.addr, align 4
   store i32 0, i32* %i.addr, align 4
@@ -484,6 +487,7 @@ ovf.ok.14:
   %217 = load i32, i32* %codes.addr, align 4
   %218 = call i8* @nish_str_from_i32(i32 %217)
   call void @nish_print(i8* %218)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 ovf.fail:

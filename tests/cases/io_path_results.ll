@@ -176,6 +176,7 @@ entry:
   %nish_result.void.i32.obj.14 = alloca %struct.nish_result.void.i32, align 8
   %nish_result.void.i32.obj.15 = alloca %struct.nish_result.void.i32, align 8
   %nish_result.void.i32.obj.16 = alloca %struct.nish_result.void.i32, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [29 x i8] }* @.str.2 to i8*), i8** %dir.addr, align 8
   %0 = load i8*, i8** %dir.addr, align 8
   %1 = call i8* @nish_alloc_struct(i64 24)
@@ -253,6 +254,7 @@ entry:
   br i1 %55, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
@@ -882,6 +884,7 @@ cond.end.6:
   %470 = load i32, i32* %469, align 4
   %471 = insertvalue { i1, i32, i32 } %468, i32 %470, 2
   call void @show(i8* bitcast ({ i64, [13 x i8] }* @.str.49 to i8*), { i1, i32, i32 } %471)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

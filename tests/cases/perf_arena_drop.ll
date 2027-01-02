@@ -8,6 +8,8 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+declare noundef i64 @nish_arena_mark() #0
+declare void @nish_arena_release(i64 noundef) #0
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
@@ -48,6 +50,7 @@ entry:
   %p.addr = alloca %struct.Point*, align 8
   %xs.addr = alloca %struct.nish_array*, align 8
   %s.addr = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 4)
   %1 = bitcast i8* %0 to %struct.Point*
   call void @Point.constructor(%struct.Point* %1, i32 1)
@@ -116,6 +119,7 @@ ovf.ok:
   br i1 %43, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %42
 
 ovf.fail:

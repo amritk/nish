@@ -596,6 +596,7 @@ entry:
   %row.addr = alloca %struct.nish_array*, align 8
   %x.addr = alloca i32, align 4
   %forof.idx = alloca i64, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %n.addr, align 4
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
@@ -691,6 +692,7 @@ forof.inc:
 
 forof.end:
   %50 = load i32, i32* %n.addr, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %50
 
 ovf.fail:

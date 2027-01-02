@@ -431,6 +431,7 @@ cond.end:
 
 define noundef i32 @nish_main() #1 {
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @inOuter(i32 3000)
   %1 = call i8* @nish_str_from_i32(i32 %0)
   %2 = call i8* @nish_str_concat(i8* %1, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
@@ -446,6 +447,7 @@ entry:
   %12 = call i8* @nish_str_from_i32(i32 %11)
   %13 = call i8* @nish_str_concat(i8* %10, i8* %12)
   call void @nish_print(i8* %13)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 

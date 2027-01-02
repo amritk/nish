@@ -6,6 +6,8 @@
 
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #2
 declare void @nish_panic_index(i64 noundef, i64 noundef) #3
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
@@ -54,6 +56,7 @@ entry:
   %i.addr.2 = alloca i32, align 4
   %row.addr = alloca %struct.nish_array*, align 8
   %once.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %total.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -310,6 +313,7 @@ ovf.ok.4:
   br i1 %137, label %ovf.fail, label %ovf.ok.5
 
 ovf.ok.5:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %136
 
 ovf.fail:

@@ -199,6 +199,7 @@ define internal noundef i32 @noise(i32 noundef %n) #1 {
 entry:
   %t.addr = alloca i8*, align 8
   %i.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [1 x i8] }* @.str.0 to i8*), i8** %t.addr, align 8
   store i32 0, i32* %i.addr, align 4
   br label %while.cond
@@ -224,6 +225,7 @@ while.end:
   %9 = bitcast i8* %8 to i64*
   %10 = load i64, i64* %9, align 8
   %11 = trunc i64 %10 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %11
 }
 
@@ -231,7 +233,6 @@ define internal noundef i32 @churn() #1 {
 entry:
   %t.addr = alloca i32, align 4
   %i.addr = alloca i32, align 4
-  %arena.mark = call i64 @nish_arena_mark()
   store i32 0, i32* %t.addr, align 4
   store i32 0, i32* %i.addr, align 4
   br label %while.cond
@@ -242,45 +243,23 @@ while.cond:
   br i1 %1, label %while.body, label %while.end
 
 while.body:
-  %2 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %3 = load i8*, i8** %2, align 8
-  %4 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  %5 = load i64, i64* %4, align 8
-  %6 = load i32, i32* %t.addr, align 4
-  %7 = call i32 @noise(i32 40)
-  %8 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %6, i32 %7)
-  %9 = extractvalue { i32, i1 } %8, 0
-  %10 = extractvalue { i32, i1 } %8, 1
-  br i1 %10, label %ovf.fail, label %ovf.ok
+  %2 = load i32, i32* %t.addr, align 4
+  %3 = call i32 @noise(i32 40)
+  %4 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %2, i32 %3)
+  %5 = extractvalue { i32, i1 } %4, 0
+  %6 = extractvalue { i32, i1 } %4, 1
+  br i1 %6, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %9, i32* %t.addr, align 4
-  %11 = load i32, i32* %i.addr, align 4
-  %12 = add nsw i32 %11, 1
-  store i32 %12, i32* %i.addr, align 4
-  %13 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %14 = load i8*, i8** %13, align 8
-  %15 = icmp eq i8* %14, %3
-  br i1 %15, label %pass.rewind, label %pass.free
-
-pass.rewind:
-  %16 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  store i64 %5, i64* %16, align 8
-  br label %pass.done
-
-pass.free:
-  %17 = ptrtoint i8* %3 to i64
-  %18 = add i64 %17, %5
-  call void @nish_arena_release(i64 %18)
-  br label %pass.done
-
-pass.done:
+  store i32 %5, i32* %t.addr, align 4
+  %7 = load i32, i32* %i.addr, align 4
+  %8 = add nsw i32 %7, 1
+  store i32 %8, i32* %i.addr, align 4
   br label %while.cond
 
 while.end:
-  %19 = load i32, i32* %t.addr, align 4
-  call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %19
+  %9 = load i32, i32* %t.addr, align 4
+  ret i32 %9
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)

@@ -391,6 +391,7 @@ entry:
   %arr.data = alloca [1 x %struct.G*], align 8
   %arr.hdr.1 = alloca %struct.nish_array, align 8
   %arr.data.1 = alloca [1 x %struct.G*], align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 4)
   %1 = bitcast i8* %0 to %struct.G*
   %2 = getelementptr inbounds %struct.G, %struct.G* %1, i32 0, i32 0
@@ -443,6 +444,7 @@ entry:
   %32 = call i1 @nameUsedTwice(i32 2)
   %33 = select i1 %32, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
   call void @nish_print(i8* %33)
+  call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
 

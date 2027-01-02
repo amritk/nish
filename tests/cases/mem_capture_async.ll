@@ -1,6 +1,6 @@
 %struct.Box = type { i32 }
 %frame.total = type { i32, i32, i32, %frame.total.rest }
-%frame.total.rest = type { [3 x <2 x i64>], %struct.Box* }
+%frame.total.rest = type { [3 x <2 x i64>], %struct.Box*, i64 }
 %frame.nish_main = type { i32, %frame.nish_main.rest }
 %frame.nish_main.rest = type { [5 x <2 x i64>], i32, i64 }
 %frame.later$fn.12.total$arrow0 = type { i32, %struct.Box*, i32, %frame.later$fn.12.total$arrow0.rest }
@@ -66,10 +66,13 @@ async.entry:
   %async.rest = getelementptr inbounds %frame.total, %frame.total* %async.frame, i32 0, i32 3
   %async.kids = bitcast %frame.total.rest* %async.rest to i8*
   %b.addr = getelementptr inbounds %frame.total.rest, %frame.total.rest* %async.rest, i32 0, i32 1
+  %async.spill.0 = getelementptr inbounds %frame.total.rest, %frame.total.rest* %async.rest, i32 0, i32 2
   %async.at = load i32, i32* %async.state
   switch i32 %async.at, label %async.bad [ i32 0, label %entry i32 -1, label %async.finished i32 1, label %await.poll ]
 
 entry:
+  %arena.mark = call i64 @nish_arena_mark()
+  store i64 %arena.mark, i64* %async.spill.0
   %0 = call i8* @nish_alloc_struct(i64 4)
   %1 = bitcast i8* %0 to %struct.Box*
   call void @Box.constructor(%struct.Box* %1, i32 %n)
@@ -94,6 +97,8 @@ await.ready:
   %7 = bitcast i8* %async.kids to { i32, %struct.Box*, i32 }*
   %8 = getelementptr inbounds { i32, %struct.Box*, i32 }, { i32, %struct.Box*, i32 }* %7, i32 0, i32 2
   %9 = load i32, i32* %8
+  %async.reload.0 = load i64, i64* %async.spill.0
+  call void @nish_arena_release(i64 %async.reload.0)
   store i32 %9, i32* %async.answer
   store i32 -1, i32* %async.state
   ret i1 true

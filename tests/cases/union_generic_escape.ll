@@ -181,6 +181,7 @@ entry:
   %Box$un2.$Circle.$Square.obj = alloca %struct.Box$un2.$Circle.$Square, align 8
   %v.addr = alloca %union.tagged*, align 8
   %again.addr = alloca %union.tagged*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = srem i32 %n, 2
   %1 = icmp eq i32 %0, 0
   br i1 %1, label %cond.true, label %cond.false
@@ -248,6 +249,7 @@ sw.case:
   %33 = bitcast %union.tagged* %32 to %struct.Circle*
   %34 = getelementptr inbounds %struct.Circle, %struct.Circle* %33, i32 0, i32 1
   %35 = load i32, i32* %34, align 4, !tbaa !5
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %35
 
 sw.case.1:
@@ -261,6 +263,7 @@ sw.case.1:
   br i1 %42, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %41
 
 sw.unreachable:
@@ -423,21 +426,42 @@ for.cond.1:
   br i1 %69, label %for.body.1, label %for.end.1
 
 for.body.1:
-  %70 = load i32, i32* %i.addr.1, align 4
-  %71 = call i8* @nish_str_from_i32(i32 %70)
-  %72 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.4 to i8*), i8* %71)
-  %73 = call i8* @nish_str_concat(i8* %72, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
+  %70 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %71 = load i8*, i8** %70, align 8
+  %72 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %73 = load i64, i64* %72, align 8
   %74 = load i32, i32* %i.addr.1, align 4
-  %75 = call i32 @probe(i32 %74)
-  %76 = call i8* @nish_str_from_i32(i32 %75)
-  %77 = call i8* @nish_str_concat(i8* %73, i8* %76)
-  call void @nish_print(i8* %77)
+  %75 = call i8* @nish_str_from_i32(i32 %74)
+  %76 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.4 to i8*), i8* %75)
+  %77 = call i8* @nish_str_concat(i8* %76, i8* bitcast ({ i64, [2 x i8] }* @.str.5 to i8*))
+  %78 = load i32, i32* %i.addr.1, align 4
+  %79 = call i32 @probe(i32 %78)
+  %80 = call i8* @nish_str_from_i32(i32 %79)
+  %81 = call i8* @nish_str_concat(i8* %77, i8* %80)
+  call void @nish_print(i8* %81)
+  %82 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %83 = load i8*, i8** %82, align 8
+  %84 = icmp eq i8* %83, %71
+  br i1 %84, label %pass.rewind, label %pass.free
+
+pass.rewind:
+  %85 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  store i64 %73, i64* %85, align 8
+  br label %pass.done
+
+pass.free:
+  %86 = ptrtoint i8* %71 to i64
+  %87 = add i64 %86, %73
+  call void @nish_arena_release(i64 %87)
+  br label %pass.done
+
+pass.done:
   br label %for.inc.1
 
 for.inc.1:
-  %78 = load i32, i32* %i.addr.1, align 4
-  %79 = add nsw i32 %78, 1
-  store i32 %79, i32* %i.addr.1, align 4
+  %88 = load i32, i32* %i.addr.1, align 4
+  %89 = add nsw i32 %88, 1
+  store i32 %89, i32* %i.addr.1, align 4
   br label %for.cond.1
 
 for.end.1:
