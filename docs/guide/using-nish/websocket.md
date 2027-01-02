@@ -134,9 +134,10 @@ The client's side is six steps over a connection you opened:
    its head: its first frames, which can come in the same read. Feed them to a
    `new WsDecoder(false, maxMessage)` (false: a server's frames are not
    masked, and a masked one is refused), then feed it every read after.
-   A close's reason is in `closeReason`, one string for each close. A program that
-   reconnects for as long as it runs and has no use for the reason sets
-   `keepCloseReason = false`, or those strings add up.
+   To reconnect, call `reset()` on that decoder instead of making another: each
+   new one keeps about 1.5 KB until its arena is released. A reused decoder
+   still keeps the `closeReason` string of every close, so set its
+   `keepCloseReason = false` if you have no use for the reason.
 6. **Mask every frame.** A client's frames must be masked, each with a fresh
    4-byte key: `websocketFrame(fin, opcode, payload, off, len, mask)` with
    `crypto.getRandomValues` filling `mask` for every frame. Never reuse one.

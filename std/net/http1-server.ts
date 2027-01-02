@@ -2699,8 +2699,8 @@ export class Http1Connection {
     this.response = H1_R_DONE
     this.upgraded = true
     this.closeAfter = false
-    // Made now and not at the first frame: a close can arrive with the
-    // handshake, and a program sets `ws.keepCloseReason` before it is read.
+    // Made here and not at the switch in `nextRequest`, so that the program can
+    // set `ws.keepCloseReason` before the `next` that may already read a close.
     this.decoder()
     return 0
   }
