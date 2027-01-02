@@ -405,9 +405,11 @@ export const main = (): i32 => {
 
 The check is cautious, so it also refuses some blocks that would in fact be
 safe. A call the compiler cannot follow makes the whole block refuse such
-stores. A closure is one, and so are some library calls, such as `builder()`. A
-store into an object of the block's that also holds an older object is refused
-too. When the compiler refuses a block, move that work out of it.
+stores. A closure is one, and so are some library calls, such as `builder()`.
+Reading a constant table or `process.argv` in the block, or in a function it
+calls, costs the same, so read what you need into a local first. Once
+an object holds an older one, storing something made in the block into it is
+refused too. When the compiler refuses a block, move that work out of it.
 
 A `parallelMap`, `parallelFrom` or `parallelMapInto` from `nish/threads` may
 run inside the block when its body answers numbers or strings, and its result

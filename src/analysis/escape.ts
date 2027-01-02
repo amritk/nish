@@ -4036,14 +4036,8 @@ class GraphWalk {
   assign(node: Node): GraphRegion | null {
     const target = unwrapParens(node.children[0])
     const source = node.children[1]
-    const joins = node.text === "+=" && this.isText(target)
-    let value = this.value(source)
-    if (joins) {
-      const made = this.region(true)
-      this.cover(made, value, true)
-      value = made
-    }
-    const text = joins || this.isText(source)
+    const value = this.value(source)
+    const text = this.isText(source)
     if (target.kind === NodeKind.Ident) {
       const local = this.program.nodeLocals[target.id]
       if (local === null) {
@@ -4091,7 +4085,7 @@ class GraphWalk {
     value: GraphRegion | null,
     text: boolean
   ): GraphRegion | null {
-    if (node.text === "=" || node.text === "+=" || this.isBare(node)) {
+    if (node.text === "=" || this.isBare(node)) {
       return value
     }
     const made = this.region(false)
@@ -4121,7 +4115,7 @@ class GraphWalk {
       return null
     }
     const info = this.program.structByType(this.table.stripAbsent(type))
-    if (taggedMember(this.program, this.table, node) !== null || (info !== null && info.layout)) {
+    if (info !== null && info.layout) {
       return this.giveUp()
     }
     return of ?? this.giveUp()
@@ -4189,6 +4183,7 @@ class GraphWalk {
       out.push(new GraphArg(0, self, false, selfNode))
     }
     for (const arg of args) {
+      // The checker refuses a spread here today. One would move every argument after it.
       if (arg.kind === NodeKind.Spread) {
         this.giveUp()
         return out
@@ -4232,6 +4227,8 @@ class GraphWalk {
     const into = this.value(receiver)
     const keeps = name === "" || name === "set" || name === "add"
     const answers = name === "get" || name === "keys" || name === "values"
+    // `forEach` is the only other method, and its callback is refused as well. One
+    // added later is refused until it is modelled.
     if (!keeps && !answers && name !== "has" && name !== "delete" && name !== "clear") {
       return this.giveUp()
     }
@@ -4265,7 +4262,7 @@ class GraphWalk {
     if (target.kind === NodeKind.Ident) {
       const held = program.nodeLocals[target.id]
       const name = builtinNameOf(program, node)
-      if (held !== null || name.startsWith("spawn") || name.startsWith("async.")) {
+      if (held !== null || name.startsWith("async.")) {
         return this.giveUp()
       }
       return this.plainCall(node, name, args)
@@ -4277,6 +4274,7 @@ class GraphWalk {
     const type = program.nodeTypes[receiver.id]
     if (type < 0) {
       const dotted = dottedName(target)
+      // No builtin rewinds the arena today. One added later is refused until it is modelled.
       const rewinds = dotted.startsWith("Arena.") && dotted !== "Arena.mark" && dotted !== "Arena.used"
       return dotted === "" || rewinds ? this.giveUp() : this.plainCall(node, dotted, args)
     }
@@ -4499,11 +4497,14 @@ class ArenaGraphs {
   summaries: GraphSummary[]
   /** Each callee's symbol, with its place in `summaries`. */
   places: StringMap
+  /** How many of `summaries` are final: an earlier block's, which name no callee found since. */
+  settled: i32
 
   constructor(table: TypeTable, facts: FactsTable) {
     this.table = table
     this.facts = facts
     this.summaries = []
+    this.settled = 0
     this.places = new StringMap()
   }
 
@@ -4540,7 +4541,7 @@ class ArenaGraphs {
       const found = this.summaries.length
       moved = false
       let i = found - 1
-      while (i >= 0 && i < this.summaries.length) {
+      while (i >= this.settled && i >= 0 && i < this.summaries.length) {
         if (this.walkCallee(this.summaries[i])) {
           moved = true
         }
@@ -4550,6 +4551,7 @@ class ArenaGraphs {
         moved = true
       }
     }
+    this.settled = this.summaries.length
   }
 
   /** Walk one callee's body, and say whether its summary grew. */

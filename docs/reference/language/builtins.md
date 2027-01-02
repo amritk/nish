@@ -5001,11 +5001,12 @@ release frees all of it, so `Arena.mark()` reads the same after 2,000 such
 blocks as after one (`mem_using_arena_graph`).
 
 **A call is followed through the functions it reaches**, and it is admitted
-when every allocation it stores lands in that graph. A member leaves only by
-the routes above, whether it is the object itself or something read back out
-of it (`reject_using_arena_graph_map_get`, `reject_using_arena_graph_alias`).
-What a loop over `keys()` or `values()` reads is as old as the table it came
-from (`reject_using_arena_graph_values`).
+when the analysis can follow all of them and every allocation they store lands
+in that graph. A member leaves only by the routes above, whether it is the
+object itself or something read back out of it
+(`reject_using_arena_graph_map_get`, `reject_using_arena_graph_alias`). What a
+loop over `keys()` or `values()` reads is as old as the table it came from
+(`reject_using_arena_graph_values`).
 
 **A call the analysis cannot follow costs the block its graph.** One is a call
 through a closure, or of a function specialised for an arrow that captured
@@ -5020,14 +5021,20 @@ than 30 parameters besides `this` (`reject_using_arena_graph_params`).
 the analysis cannot follow, such as `builder()`. A second `using`
 resource costs the same (`reject_using_arena_graph_lock`).
 
-**A block that holds such a call keeps the narrower rule.** A `push` onto an
+**So does a read of a constant table or of `process.argv`**, even of its
+length, in the block or in a function it calls: each is older than the block,
+and the analysis does not follow it (`reject_using_arena_graph_table`,
+`reject_using_arena_graph_argv`). Read it into a local before the block opens.
+
+**A block that holds such a call or read keeps the narrower rule.** A `push` onto an
 array that a `const` of the block binds fresh is still admitted, and any other
 store of something fresh is refused, as NL2419 to NL2422 or NL2424
 (`reject_using_arena_graph_callback`).
 
 **An object that holds an older object counts as older**, even when the block
-allocated it, so storing something fresh into it is refused
-(`reject_using_arena_graph_holder`).
+allocated it, so a later store of something fresh into it is refused
+(`reject_using_arena_graph_holder`). The object itself is still the block's:
+it may not leave by any route above (`reject_using_arena_graph_holder_leaves`).
 
 **A parallel body or a task may not open one**, for the reason it may not
 call `Arena.*` (`reject_using_arena_parallel`, NL2351).

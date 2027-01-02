@@ -223,9 +223,46 @@ export const main = (): i32 => {
 ```
 
 An object made inside the block belongs to the block, with everything its
-constructor and methods store into it, so a class of your own that gathers
-lines in an array can build the file. The check is cautious, and not every class
-passes it: one that holds a `builder()` or calls a closure is refused
+constructor and methods store into it, so a class of your own can build the
+file. Here each `Module` gathers its imports and its lines, and the block
+releases both arrays and every string in them once the file is written:
+
+<!-- nish:ok -->
+```ts
+import { writeFileSync } from "nish:fs";
+
+class Module {
+  imports: string[] = [];
+  lines: string[] = [];
+
+  field(name: string, type: string): void {
+    if (type !== "string") {
+      this.imports.push(`import type { ${type} } from "./${type}";\n`);
+    }
+    this.lines.push(`  ${name}: ${type};\n`);
+  }
+
+  text(name: string): string {
+    return `${this.imports.join("")}export interface ${name} {\n${this.lines.join("")}}\n`;
+  }
+}
+
+export const main = (): i32 => {
+  for (const name of ["Pet", "Toy"]) {
+    using a = arena();
+    const file = new Module();
+    file.field("name", "string");
+    file.field("owner", "Owner");
+    if (writeFileSync(`${name}.ts`, file.text(name)).isErr()) {
+      return 1;
+    }
+  }
+  return 0;
+};
+```
+
+The check is cautious, and not every class passes it: one that holds a
+`builder()` or calls a closure is refused
 ([NL2424](../../reference/diagnostics/nl2xxx.md#nl2424)), and so is a call that
 may store into something older than the block. Move such a file into a function
 of its own, as in the first shape. The other rules are under

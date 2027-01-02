@@ -740,6 +740,7 @@ cases/mem_using_arena added after R6: no rewriter to freeze it with
 cases/mem_using_arena_graph added after R6: no rewriter to freeze it with
 cases/mem_using_arena_graph_nested added after R6: no rewriter to freeze it with
 cases/mem_using_arena_graph_params added after R6: no rewriter to freeze it with
+cases/mem_using_arena_graph_reads added after R6: no rewriter to freeze it with
 cases/mem_using_arena_or_return added after R6: no rewriter to freeze it with
 cases/mem_using_arena_tail added after R6: no rewriter to freeze it with
 cases/mem_wait_pid_scope added after R6: no rewriter to freeze it with
