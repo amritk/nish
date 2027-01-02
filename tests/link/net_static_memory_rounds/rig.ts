@@ -14,7 +14,7 @@ import { STATIC_NOT_FOUND, StaticFiles, StaticLimits } from "nish/net/static"
 /** The directory the program writes and serves, relative to the repository root the suite runs it from. */
 export const WWW: string = "build/link/net_static_memory_rounds/www"
 
-/** The size of every body, sent from the file or written by the program. */
+/** The size of every body but those of `full.ts`, sent from the file or written by the program. */
 export const SIZE: i32 = 16000000
 
 /** One write of the file, which repeats from each to the next. */
@@ -23,8 +23,11 @@ export const FILE_BLOCK: i32 = 1000000
 /** Byte `at` of the file: a letter, where the bodies the program writes are all zero bytes. */
 export const fileByte = (at: i32): i32 => 97 + ((at % FILE_BLOCK) % 26)
 
-/** `maxWaitingBytes`: one body and a little, so no request here is refused for it. */
-const LIMIT: i64 = toI64(SIZE) + 1000000
+/** What `maxWaitingBytes` allows beyond one body, so no request here is refused for it. */
+const SPARE: i64 = 1000000
+
+/** `idleTimeout` where it must not end a case. */
+export const LONG_MS: i32 = 60000
 
 /** How many bytes the program writes at a time, always from the same array. */
 const PIECE: i32 = 65536
@@ -51,6 +54,8 @@ const router = (): Router => {
 
 /** Both servers, their listeners, and the program answering them. */
 export class RoundRig {
+  /** The size of the bodies the program writes, and of the largest file asked for. */
+  size: i32
   h: HttpServer
   handler: HttpHandler
   files: StaticFiles
@@ -74,8 +79,9 @@ export class RoundRig {
   private values: u8[][] = [httpFieldBytes("text/plain")]
   private piece: u8[] = new Array<u8>(PIECE)
 
-  /** `idleMs` is every carrier's timeout for a client that takes nothing. */
-  constructor(idleMs: i32) {
+  /** `idleMs` is every carrier's timeout for a client that takes nothing, and `size` the size of a body. */
+  constructor(idleMs: i32, size: i32) {
+    this.size = size
     const limits = new HttpServerLimits()
     limits.requests = ROOM
     limits.idleTimeout = idleMs
@@ -95,18 +101,18 @@ export class RoundRig {
     handlerLimits.http.idleTimeout = idleMs
     this.handler = new HttpHandler(handlerLimits, own, router())
     const directory = new StaticLimits()
-    directory.maxWaitingBytes = LIMIT
+    directory.maxWaitingBytes = toI64(size) + SPARE
     this.files = new StaticFiles(WWW, directory)
     this.listeners.push(h1)
     this.listeners.push(h2c)
     this.listeners.push(own)
   }
 
-  /** Writes `SIZE` bytes to `r` from one array, and ends it unless the route leaves it open. */
+  /** Writes `size` bytes to `r` from one array, and ends it unless the route leaves it open. */
   private make(r: HttpServerRequest): void {
     const h: HttpServer = this.h
-    h.start(r, 200, this.names, this.values, SIZE)
-    for (let left: i32 = SIZE; left > 0; left -= PIECE) {
+    h.start(r, 200, this.names, this.values, this.size)
+    for (let left: i32 = this.size; left > 0; left -= PIECE) {
       h.write(r, this.piece, 0, left < PIECE ? left : PIECE)
     }
     this.last = r
@@ -118,8 +124,8 @@ export class RoundRig {
   /** `make`, for a request of the `HttpHandler`. */
   private makeOwn(r: HttpRequest): void {
     const handler: HttpHandler = this.handler
-    handler.start(r, 200, this.names, this.values, SIZE)
-    for (let left: i32 = SIZE; left > 0; left -= PIECE) {
+    handler.start(r, 200, this.names, this.values, this.size)
+    for (let left: i32 = this.size; left > 0; left -= PIECE) {
       if (handler.write(r, this.piece, 0, left < PIECE ? left : PIECE) === HANDLER_REFUSED) {
         this.refused += 1
       }

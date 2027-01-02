@@ -95,6 +95,19 @@ export class RoundClient {
     return this.bytes >= size
   }
 
+  /** Turns the servers and reads until `size` bytes are in, leaving the rest unread; whether that many came. */
+  readSome(size: i64): boolean {
+    const until: i64 = monotonicNanos() + WAIT_NANOS
+    while (this.bytes < size && monotonicNanos() < until) {
+      this.rig.step()
+      const n: i32 = netRead(this.fd, this.buf, 0, toI32(this.buf.length))
+      if (n > 0) {
+        this.bytes += toI64(n)
+      }
+    }
+    return this.bytes >= size
+  }
+
   /** Takes a frame header once its last byte is in. */
   private open(): void {
     const h: u8[] = this.header

@@ -1,4 +1,4 @@
-// Item 5 of `net_static_memory_rounds`: one connection that asks for a small
+// Item 6 of `net_static_memory_rounds`: one connection that asks for a small
 // file over and over, in every way a file is answered, while the rig counts
 // what each call into `StaticFiles` leaves in the arena.
 import { netAddress, netClose, netRead, netWrite, tcpConnect } from "nish:net"
@@ -150,7 +150,7 @@ class Asker {
 }
 
 /**
- * Item 5: asks each of `asks` of `port`, and checks that the calls into
+ * Item 6: asks each of `asks` of `port`, and checks that the calls into
  * `StaticFiles` leave at most `most` bytes each behind them.
  */
 export const answers = (t: Suite, label: string, rig: RoundRig, port: i32, most: i64): void => {

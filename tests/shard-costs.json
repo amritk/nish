@@ -1523,7 +1523,7 @@
     "net_sse": 0,
     "net_sse_fetch": 0,
     "net_static": 29.4,
-    "net_static_memory_rounds": 34.8,
+    "net_static_memory_rounds": 50,
     "net_static_slow_reader": 24.2,
     "net_tcp_nodelay_shared": 0,
     "net_tcp_reuseport_spread": 0,
