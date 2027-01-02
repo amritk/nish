@@ -218,9 +218,9 @@ is not tested.</t>
       <t>Out of scope: hkdfExpandLabelSha384, TLS 1.3's HKDF-Expand-Label (RFC 8446 Section 7.1), not a construction of RFC 5869</t>
       <t>Out of scope: hkdfExpandLabelSha256Secret, TLS 1.3's HKDF-Expand-Label (RFC 8446 Section 7.1), not a construction of RFC 5869</t>
       <t>Out of scope: hkdfExpandLabelSha384Secret, TLS 1.3's HKDF-Expand-Label (RFC 8446 Section 7.1), not a construction of RFC 5869</t>
-      <t>Out of scope: hkdfExtractInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a <tt>/* make new HkdfScratch() */</tt>, but its second parameter is the enum HkdfHash, which vector 0.8.1 reads as a class with no make ("<tt>hkdfExtractInto(hash)</tt> is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) <em>/ or /</em> make new HkdfHash(key: u8[]) */"); an enum has none (amritk/vector#305), and an <tt>i32</tt> in its place fails the signatures gate</t>
-      <t>Out of scope: hkdfExpandInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)</t>
-      <t>Out of scope: hkdfExpandLabelInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305), and it is RFC 8446's Expand-Label, not a construction of RFC 5869</t>
+      <t>Out of scope: hkdfExtractInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a <tt>/* make new HkdfScratch() */</tt>, but its second parameter is the enum HkdfHash, which vector 0.9.0 reads as a class with no make ("<tt>hkdfExtractInto(hash)</tt> is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) <em>/ or /</em> make new HkdfHash(key: u8[]) */"); an enum has none (amritk/vector#305), and an <tt>i32</tt> in its place fails the signatures gate</t>
+      <t>Out of scope: hkdfExpandInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.9.0 refuses as it does hkdfExtractInto's (amritk/vector#305)</t>
+      <t>Out of scope: hkdfExpandLabelInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.9.0 refuses as it does hkdfExtractInto's (amritk/vector#305), and it is RFC 8446's Expand-Label, not a construction of RFC 5869</t>
       <t>Out of scope: hkdfExpandLabelSha256Held, Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869</t>
       <t>Out of scope: hkdfExpandLabelSha384Held, Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869</t>
       <t>Out of scope: hkdfExpandLabelHeldInto, Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869</t>
@@ -229,9 +229,9 @@ is not tested.</t>
       <t>Out of scope: tryHkdfExpandLabelSha256Held, hkdfExpandLabelSha256Held under its older name, giving the same answer; likewise RFC 8446, not RFC 5869</t>
       <t>Out of scope: tryHkdfExpandLabelSha384Held, hkdfExpandLabelSha384Held under its older name, giving the same answer; likewise RFC 8446, not RFC 5869</t>
       <t>Out of scope: tryHkdfExpandLabelHeldInto, hkdfExpandLabelHeldInto under its older name, giving the same answer; likewise RFC 8446, not RFC 5869</t>
-      <t>Out of scope: hkdfHashLength, the HashLen of a hash named by the enum HkdfHash, its one parameter, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)</t>
+      <t>Out of scope: hkdfHashLength, the HashLen of a hash named by the enum HkdfHash, its one parameter, which vector 0.9.0 refuses as it does hkdfExtractInto's (amritk/vector#305)</t>
       <t>Out of scope: HkdfHash, the enum that names the hash, not a function</t>
-      <t>Out of scope: HkdfScratch, a class holding reusable buffers, not a construction of RFC 5869: a caller makes one to pass to the Into functions above, and vector 0.8.1 declares none of them</t>
+      <t>Out of scope: HkdfScratch, a class holding the reusable buffers of the Into functions above, not a construction of RFC 5869, held by tests/link/crypto_hkdf_scratch; its one method, wipe(), answers nothing, so no row checks a step, and vector 0.9.0 refuses the class without one ("coverage: no sequence builds HkdfScratch, so nothing here tests it"); every function that takes one also takes the enum HkdfHash, which vector refuses (amritk/vector#305)</t>
     </section>
     <section anchor="test-vectors">
       <name>Test Vectors</name>
@@ -362,121 +362,123 @@ is not tested.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-H4sIAAAAAAAAA91c63LbRpb+j6foUaoSKUVSuBEXOfYUI1ERy5SoJekkrmyq
-3Gg0RIxJgAOAlrWWU/sQ+wD7b99jHmWfZM/pBkCAN5G+TKbWcSSi0Zdz/c7p
-0003m03lG3Iez0PukyCJZ+QdZ1mckONJls3Ts9PTuzCbLLwWi2endJaE2dtT
-2eOkQdI5Z+lpErC2Y7nNyVs/aKYTqret1syHWWlG3qktvaU1yD1MQmhEBouM
-xAEZsXjOSQrzhHEE7T6hZMRZwjNyGSezdPnK97nfkhQ+JOHdJCPH7IToqm6R
-DlJDXtLJNI6wy6sUWFhEPk9INuHkujcm/ZDxKOWw/iROOcn4+4wE8XQa36cw
-Asbc8mQWpikuFaZkwhPuPZC7hEYZ9xsgD86RXDahyR3MksVA6wOZ8ySFAbGX
-0TAKozsgHvh5gOmgbzaBidI4yO5pwiVraRqzkMKMxI/ZYsajjArmgnDKU3KM
-xB6N8hFHJ2IZn9MpzBdGgpXipRBjDCJMeJoloRBRAzqx6cJHOorX03AW5mvg
-cCG3FKaDiRcoDaS2QWaxHwb4mwvm5gtvGqaTBvFDnNxbZNCYYmMuQ+DlFAwj
-5VMkjaHJpJLjJYWiF64zR8FmuahSbAEVzOrchEhTsEgiWJaLUX4MohOr/g0M
-AFtwgNQYMsjiyA+Rr/RMqG8Mb6kXv+OCJWkfUZwBxZIO1MV8qeL8FdjodEo8
-nksOlgY50xpXCdKQZmAHIZ2SeZyIRVe5lTY0vuqS0eBy/Etn2CW9EbkdDn7u
-XXQvyFFnBM9HDfJLb3w1eDUm0GPYuRm/JoNL0rl5TV72bi4apPvr7bA7GpHB
-ECbrXd/2e11o7d2c919d9G5+Ij/CyJsBGHMPTBqmHQ/Ekvlkve4Ip7vuDs+v
-4LHzY6/fG79uwFSXvfENzns5GJIOue0Mx73zV/3OkNy+Gt4ORl0g4QImvund
-XA5hne5192bcgnWhjXR/hgcyuur0+7gYzNZ5BTwMkUpyPrh9Pez9dDUmV4P+
-RRcaf+wCdZ0f+125GLB23u/0rhvkonPd+akrRg1gHuQQO0oayS9XXWzENTvw
-93zcG9wgM+eDm/EQHhvA63BcDv6lN+o2SGfYG6FYLoeDa2QTBQtjBmIaGHnT
-lfOg0Ou6gS74/GrULackF91OH2Yb4WDJaNG9pWRhNuVn5OjqunPe9CjCS/d9
-llCWNcG6mt33czSyl/yBXPAkfCcd7nIRSeg6vnp5cXlypFDPS/i7M4JWfsqS
-h3kWnyJUKgAGEZ3BAn5Cg6y5AUabqqowAI67OHk4AyMNYiWcJ2ckSxZppquq
-q+oK2Glu3tnDnGMvn885/IgyBVY1FB8mOBOI2dS0pqYrb/nDfZz4ZwohzRzt
-mzNAsubw8hwpUOgCYCSR7yWFP8uY0BEvUnhBwEXuzvLRSgSYDdy/4zgmn+VM
-aTab4JypEJiidMg8iRHx0ImgD8FO4NrJmmDOCEoOGMn9D4ETkU0Bc2yCVAAf
-YnJF00mfC9Q29Bx1BFRg9IAVAHuyCQSgSTyVb4BrQBAF6ARdgU/TFGD7jQw6
-bxqCkHx+MRl+NhyzRbrvePIAgPv3RZhwxG7y90WcAUYUPDTE9ChAJY0XCePP
-CBdjPFAFglYKg3jE6owfX78agX3jT3TuhvS1/JciWobdf3vVG3YvTpBJWBHl
-AFTy9zloYbRqKULMs9D3p1xB/IiyJPYXwgQVZSwZJ6jvlBzhagBHR8Wq+LlY
-BT+LxcsPSt5jBNjVv1h+Wo48H1wDaFzIwQhRtSbl6Lrz+kjq5mhwi07Z6R/J
-mAYcFbGQYCgApBd4DMqZg0I4Rk3F5ymDQCTx+cfz23/8t2aSDx/+AkLUNc39
-+DF/cDTbhIf7CY/kanE0fcgfQTcPCp3POU1ylCeMziE6TtMG2kA6ie+jQpTf
-/4aS+f2M/OCxuWa+yBuQ4VpjIbNao5DZesvaYCnEDU0blimlWWtfkXSd3s7r
-2nMh90rjD3+dhhEnTc356wtFUVbdDwwM410qvLCZA54Qa94gUK/iLy0Mwwp4
-N0TaDKMnpIpzodQJn8nMr7bGjDLpMwJXC6dDRaEpKN4inEKSCCmdNGeeBJSB
-bf/xxx8kS5th2XJ6iinMAiF6DVslD5gvpIAB0JLzMRK4Sp6T45ROszOycH77
-HTKotzP58UT+2jQcuV6Onidvy8EAy8XnKY/usgmAsKHnU5FHEi0gtdhBEMDM
-ZxCUj/6SBAGPeTK+iSz56gdseXFSf3yCyy836VIZyzmFBKoDd0mi2m+HRJYy
-/prrHCTyL7Ha/ro4dLVtPgk+v0IJtCzdCWJUsQakK3SX7ctxudXvHAeAgRCS
-m6CivIDM/CWMErCD+YNgHTLtl9cn8PLDh1G+6dRbeh6rMVR//Kh8OCPfDJvd
-X0VSSu7C50feNGZvRSJw9LGEphwCH1AKt0X3Zm/UxBWBfsgKIG0o5/nf//yv
-OsZCUKxBInAHsQ82pAiWSKsCqIsRrKIzcvo90Votra2S708rwIHtatF+Qp6/
-WPfxnH0YAu+fP6+opPJGSvEFCQPcPWEO9y70cW8cCnpTLnZplOCWEXIdEFuR
-mf0HT2LYZe8h2FGnv79Ur2/Hr+WIUqDiCaVJI0w4MadABoQ8K8SQmGUc9sGF
-EA+SVe4da5ISXB6DP9TFhZZGyTzlCx9Wi3zY+mIedlyRj6RmL8uD2Zr97s2+
-Miq6lwIqGlBGaEtIXUU4K3KpG5f62cbVkrAhJGfoS7dEcN0hK5AD5O9TTsHr
-65SS40W6AFIfZBoRL7L5IpPFK3zmuTtBwjxfFa+xTbzXvU3ivYlx74RZNCbu
-sB/BxB/XkGRJxp7B7iBYpLIQBPlkAgmKYEqmPgCLorYU36+lKdAYwZYhBWdq
-bdElpIbDMVJY1yaSi9rMszH8PwTB5KiOuyBJFAeScHBBFuyJolKaJX2l6sss
-ItewoUnFlzEgbzelQUQiFBR91RVrWAZpnFfOAmOkCwmxfPvtlni+ZUDhXf1c
-8qjMXPtye0fK7V24NJYfnhO93f4+53ovi+gfYgtevIj8mhFM4+gOhN0/zAKg
-P4OpgGRJudjnSpiNcEcJP+/ELrsoCwIdz+TsmI3T5fs3oJU3YteIO1MRj7+D
-We+x1Jre86QlEB2kS+I5igHkBdFVVEeFNc3n05DJcgaWeMMgZKK72OVjaYOB
-FXloWwh/zVwZMgTsJd/ezeVAQvkGQb8gg5fX2/SKCNrfgp0bl4K5DsHO7q+3
-nZsLHPHT+Grpc7AzX05Vcbw7EHcKiAN4A1vOgjChjz6pG54QrXTKtGIjm33P
-0Fsty9zf+Zyl9ymEhDNQIE+Po5wE8r0okjzhln+puOUiuk/o/Hj3iBqywwTf
-fltb+8X+SxcOnsfPjZq56f7UGfd+7jb7FbVUdbGUbekI/acw7iA5NzVVhfam
-diDOFbCFZv2cBGECoaM0FTDZ8b52fNkbjjZlSi/I+FiF9QifzbOHIhcTuUmO
-lCeij3ZSS38hMDTkyH9/lHAAv9X3qiZ76xt7a6u99b3ccO8Eb6w1x/pSw+My
-aZFyy+5jImZJRd1I0IPKF+TSlPzjf5AAnwdhJOF5drjitaov7eEJlgmukOI5
-ybHagJnXksSybwtgFoD1+DdV+/0kd5jDFkBngseNKzy9YvGEb06Wr3R4tcPz
-bofdy96vS50sTRF1g1adh5p1044jjubI6YyMzyrpUR+HQNIHPhu+F6leAYgw
-YrvGTGezxsA/t+QjDTLbkqTsIfdZVa+5Q++HjMo9lhSJAOBZkfJWTzg31N3o
-FOJ9UXzjlE3AjMtjBYFjmOKtBsQJn/pKtZgtN+S7Stq/YGGc1pJF6vspnsfd
-h3OYHc9LQ1ifkiA/zYCFsAJNIPDjNjCGXVbyLj9kg/b0FAbyNGen9bdUwbp7
-+kxYRaUyKIQiSvKCv/x8L6WzMounqeByPqWY5NyHUUspa+adOR5sgL10yAT6
-RXHBUkEbnlKmZet3xTTyUABriygsXLXcZuPgfIMtMEMeLsozxfzUugjfptMo
-8mylIro052K2LYNfqQOIJZ+uBWCHkr1qYQCfv2ZhAObfUhiov9mBF8s9ep3Z
-w/bpDZB4acMwz+H7diR4074d2+W+3XROnuRGBKQ6I5KLqooaXyFEmc5nhCjk
-sQJJrlWFMmB7VR4Hh6jtC6CjwOPGFZ5e8dNCVC1trytrLXWv6+0rJ/K7lLgp
-kdd084lMHsW7SxN7ZPJrI/bM5PdY+rBMfkVT29XzKbn9QaLfndtv53MHm2Xp
-ps5ltXyzkdevVcwx7c8v5mwXxFoxpzxk+ATJdc+H3XEZHDdGy21HVii9LSdP
-DeHlsnbSg6xVZE3VV2VxFH6HSSUJScXrz6mQgj9toXgt2u6q0wvH3MLe7on2
-jt6l8AWiYvK4DqXL7H9z/a4qaVHeXZW03C/g1mHtdFW+rjo9du1jJSxv+BJb
-eUPdUTV58ZyoaM8r9ZMtqf8mKz9kr7AGtz/A6o+PZHcFZadv7a/fzaFyi343
-etIh+sXVPlW/h8G50O/WYLpBwRjbtsTKwxS8HlyfVvCmwPq5ChaXqFahc7OC
-NwJo7ZwYE9k8PMFmPUcVcYFmHSrx+kec7kDLQosrYHlImmRsyX83A+u+frkL
-eqtzrCbFm1F4X2PZhdPVkkJeRaheocYbXmEqivdi1yj24hvuuyyD4pLbRq66
-YnsllVdcpEthm13b5YotcXG1LYYuSV6rQGLWahl4v4uzKZiNjzt77JOKO98e
-n8b3+c5a3E3mFO9Sh5mCxxxxll90g830oDLsrEJ9n8IcBQvj/gh2ucZ3afVy
-UlN0IcdYOHBM0yJFbdJuaSBRXIXK6wSJvChXvZn39MIiV/szFq6E1z+J73/2
-8sKGe1EWN0TNYAq7alEOa4qb+e9oEtIoI/dJmGFNLISOhEEvsE1vEQSIfNkk
-iRd34rsHV+ipLKEZmzwTCXYqH/DUberL86w3AC8z+pbDNuO+OuD4BODmTQOm
-zeRQjlfRyZwmdMYxF88roDxazMQ4TMuLMlr+jQq15bQ0NHg/lQET/CNN88Q9
-lsseH71Z4fx4AjOdvJH1UjGiUS7wjKT0QZwr4tqiCIa357CUB0qahjBhwQ/+
-KIYtr80gV3indJXr9V5HJ89QhoI/WXyLgNraF0K+MdT2iayRQc/8DDIqynmM
-k4CG0zRHl7uIZosEgj/s5vh22/t6uv8MBeZbUZQy8WOerhoruMUGyTzhYP+P
-OC3qpLhSAQbQs4oSXwQMr/jUb9SmlScJosqbBy9xaoWiy/CyeJRbopBhWQEX
-h+c1iT4TznMfprxkQFJ8EFr+69KHlEmD+5egLkserlbxfsXS8i92oUHHU/yE
-X0wQew30ifIUQd5vaFS2F/KqctlB5htbCVhxxw0+ehAhny6Jjaa+1Qv+BKJK
-+95q+v9sopZGvcXavy5BkxxK+6KSmt9wL+6tCceCB7FkeXSzAsGCMAirJVR/
-1fizXLckRXxjBimUEWIi3kqgLg4CN82Sh5tGmdLgCR+KNOGLlHpTXsSpp1D/
-bIkkmI5IaeCXCXHS/LBQKLKgpjypQ3+vSSnffeSJivze3gy3T2PMkuT3mVJF
-eSQ9nzySc9yoPiIYwgsuWuTG+ZGMxHd64MMYvw1GHpXHJvwRP8pftY9rH2AI
-6bQ0cYnvkVTzu8omkzwnqqpqqq4aqqm2VUu1VUd1Vap6KhN3lLGHt/9/kDLC
-YvLGs2rbtuoals50buh+oPo+M+AnM23Po5bhqp7FbMPz2mrgMkPTdc7A4Klv
-M90zeBunqpUQigulj5WLH8Bi7eIHjilPblvaWf18c1kkmif4lQ5f1JEKUWHh
-qBRVZYP+ZdiRm2q8iqMGWqAHRmAG7cAK7MAJ3AbpwxtTl/KTV3YM5untAP5S
-yvy2TV3VNMzAMn0ViAh0qvu6r0IrCzTapiZr+56q+22LMwYPXmCYqmrrquO3
-PcexNQdkkst0XDmcqtdmPkW0lZOsqmSRieOcq1zE+pPWaKmWZumWYZlW27Is
-24LFLGqBZC3f4iAs1dZs3TZs027bFmjEsV2b2p7NbN/mIErV0RzdgViA7Dq2
-4ziuQx3PYY7vcBC06mqu7hqu6bZdy7Vdx3Vd6nouc32XuwFVqUZ1alATRGpR
-mzrUpZR6lFGfchqUPrHVa1Rf5aBgVdM0XTM0U2trlgbS11yNap7GNF/joH5V
-BwPRDd3U27ql27qju6BRD4zL1zkYh2pohm4Yhmm0DcuwDcdwDWp4BjN8g4Pp
-qKZm6mAPptk2LdM2HdM1qemZzPRNbgY1P0QBOg5rO23DsDQKIlZN5jLuGW3P
-bDMe2BawY4J9WTYQblLNxRWY1g6Ybpp7+qG+w1j0A/xQf8oPP5Od0g8BrjQP
-XNMzvbZnebbneK5HPc9jnu9xL2AwhOnMQG9i4NrMgVUo8xhjPuMs8FVfAxc0
-fNNv+5Zv+47v+tT3fObjvx8QcJVrHLCCm7zNLW5zh7ucco8z7nPOg004ENAA
-Fg5gcBBITHBqmOBpGjdcx2eOaug21ZgDRm+DMMBLTBfMIVA1nfuADSYPqO9Q
-ME+EA82lAXVt6KeabeoiH7YDZmdrzDM1ZrU5vOEq0A/TtkF+TA9U13MM8DEw
-PBfs3/A96M0MFSSv2S5nBndspplM1fw20wBuAJ0037EPw5j9zOYpjHFKjDG2
-Ywzeyvi8kKa5PNBNkBEDGPI0yw4MEI7mWwDLjucHrgWKsG2LBr4HXmtTBkJB
-K3INxjx1qys1insqddkYO2RjHOBSxhMu9blsNQiKdj2COT41uW23adsymOYE
-Nrigo+rgsgZrU0PzHKppQZu1OdccYVKAZrwdGBBHHXAt19dVzXAxApoeuLpr
-MecJ68KHyj3vT5HnfvHs/wDB49Z+w0QAAA==
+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
 
 -->
 

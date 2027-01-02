@@ -42,8 +42,10 @@ appear in all capitals, as shown here.</t>
       <?line -18?>
 
 <t>nish/crypto/hmac exports one-shot HMAC-SHA-256, HMAC-SHA-384 and
-HMAC-SHA-512 over a key and a message, each as <tt>u8[]</tt>, and
-hmacSha256Verify, which checks an HMAC-SHA-256 tag. The construction is
+HMAC-SHA-512 over a key and a message, each as <tt>u8[]</tt>;
+hmacSha256Verify, which checks an HMAC-SHA-256 tag; and the classes
+HmacSha256, HmacSha384 and HmacSha512, which take the message in pieces.
+The construction is
 <xref target="RFC2104"/>'s; the properties compare it with nish/crypto/sha256 and
 nish/crypto/sha512, the hash functions it is built on. RFC 4231 also
 defines HMAC-SHA-224, which nish/crypto/hmac does not export.</t>
@@ -65,15 +67,12 @@ of that function's loop to no branch on the data after clang -O2.</t>
 given.</t>
       <t>Out of scope: hmacSha384Verify, the same check as hmacSha256Verify over hmacSha384's 48-byte tag; held by tests/link/crypto_hmac and tests/link/crypto_hmac_k1_verify</t>
       <t>Out of scope: hmacSha512Verify, the same check as hmacSha256Verify over hmacSha512's 64-byte tag; tests/link/crypto_hmac holds it for the right tag, a flipped bit, a truncated tag and the HMAC-SHA-384 tag, and no test gives it a tag longer than 64 bytes</t>
-      <t>Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made", "HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a <tt>/* window */</tt> nor an <tt>/* out CAP */</tt> write declares</t>
+      <t>Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made", "HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and with an <tt>i32</tt> in the enum's place its emitter refuses the key beside the window ("hmacKeyedVerify: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); its tag is a (tag, tagAt) pair read in place, which neither a <tt>/* window */</tt> nor an <tt>/* out CAP */</tt> write declares (amritk/vector#289)</t>
       <t>Out of scope: pbkdf2HmacSha256, PBKDF2 (RFC 8018), which uses HMAC-SHA-256 as its PRF but is a different function, with none of its vectors in RFC 4231; specs/rfc7914-pbkdf2-sha256.md specifies it</t>
-      <t>Out of scope: HmacSha256, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)</t>
-      <t>Out of scope: HmacSha384, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)</t>
-      <t>Out of scope: HmacSha512, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)</t>
-      <t>Out of scope: HmacSha256Scratch, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)</t>
-      <t>Out of scope: HmacSha384Scratch, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)</t>
-      <t>Out of scope: HmacKey, a class holding a key already absorbed, whose constructor takes the key as a <tt>Secret&lt;u8[]&gt;</tt>; a <tt>/* make new HmacKey(hash: HmacHash, key: Secret&lt;u8[]&gt;) */</tt> is how a ts-interface block builds one, and vector 0.8.1 refuses both of its arguments ("in /* make <em>/, <tt>hash</tt> is a class, HmacHash: these parameters are plain values", and with <tt>hash: i32</tt>, "in /</em> make */, <tt>key</tt> is a class, Secret: these parameters are plain values"); held by tests/link/crypto_jwt ("HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary")</t>
-      <t>Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedInto answers true for a window that fits"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and it answers a boolean (false on a wiped key or a window outside its array) where an <tt>/* out CAP */</tt> write returns the end offset</t>
+      <t>Out of scope: HmacSha256Scratch, the computation of HmacSha256 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch ("HmacSha256Scratch, RFC 4231 test case 1"); its tag comes out only through finishInto(out, at), which writes it into the caller's array and answers a boolean, and vector 0.9.0 refuses an out buffer on a method ("<tt>finishInto(out)</tt>: a parameter here is one plain value and takes no comment"); with a plain <tt>out</tt> it accepts the class, but a sequence then checks only the boolean and never the tag; an <tt>/* out CAP */</tt> write beside a boolean result waits on amritk/vector#290, and no vector issue is known for one on a method</t>
+      <t>Out of scope: HmacSha384Scratch, the computation of HmacSha384 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch ("HmacSha384Scratch, RFC 4231 test case 1") and refused for the same reason as HmacSha256Scratch (amritk/vector#290)</t>
+      <t>Out of scope: HmacKey, a class holding a key already absorbed, whose constructor takes the enum HmacHash; a <tt>/* make new HmacKey(hash: HmacHash, key: Secret&lt;u8[]&gt;) */</tt> is how a ts-interface block builds one, and vector 0.9.0 refuses its first argument ("in /* make */, <tt>hash</tt> is a class, HmacHash: these parameters are plain values", amritk/vector#305); held by tests/link/crypto_jwt ("HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary")</t>
+      <t>Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedInto answers true for a window that fits"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and it answers a boolean (false on a wiped key or a window outside its array), which vector refuses beside an <tt>/* out CAP */</tt> write ("<tt>hmacKeyedInto(out)</tt> is an out buffer, so <tt>hmacKeyedInto</tt> returns the bytes written into it", amritk/vector#290) or an object argument ("a function with an out buffer takes no object", with no vector issue known)</t>
       <t>Out of scope: hmacCopySha256, copies a hasher's state into another, a helper for the stateful classes that computes no HMAC</t>
       <t>Out of scope: hmacCopySha384, copies a hasher's state into another, a helper for the stateful classes that computes no HMAC</t>
       <t>Out of scope: HmacHash, an enum that names a hash for HmacKey, not a function</t>
@@ -89,6 +88,21 @@ export const hmacSha512 = (key: u8[], data: u8[]): u8[]
 export const hmacSha256Secret = (key: Secret<u8[]>, data: u8[]): u8[]
 export const hmacSha384Secret = (key: Secret<u8[]>, data: u8[]): u8[]
 export const hmacSha512Secret = (key: Secret<u8[]>, data: u8[]): u8[]
+export class HmacSha256 {
+  constructor(key: u8[]);
+  update(data: u8[], off: i32, len: i32): boolean;
+  digest(): u8[];
+}
+export class HmacSha384 {
+  constructor(key: u8[]);
+  update(data: u8[], off: i32, len: i32): boolean;
+  digest(): u8[];
+}
+export class HmacSha512 {
+  constructor(key: u8[]);
+  update(data: u8[], off: i32, len: i32): boolean;
+  digest(): u8[];
+}
 // module: nish/crypto/sha256
 export const sha256 = (data: u8[]): u8[]
 // module: nish/crypto/sha512
@@ -527,6 +541,222 @@ of the whole tag that the function returns.</t>
               <tt>python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700"))).lower())'</tt></td>
             <td align="left">RFC 4231 test case 1, the tag followed by a zero byte</td>
           </tr>
+          <tr>
+            <td align="left">SEQ-TC1-256</td>
+            <td align="left">
+              <tt>new HmacSha256(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-HMAC-SHA256</td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">RFC 4231 test case 1 through HmacSha256, in one update</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC1-256-U1</td>
+            <td align="left">
+              <tt>.update(Data = 4869205468657265, 0, 8)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 0 to 7</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC1-256-TAG</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>HMAC-SHA-256 = b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">the tag RFC 4231 prints</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC1-384</td>
+            <td align="left">
+              <tt>new HmacSha384(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-HMAC-SHA384</td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">RFC 4231 test case 1 through HmacSha384, in one update</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC1-384-U1</td>
+            <td align="left">
+              <tt>.update(Data = 4869205468657265, 0, 8)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 0 to 7</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC1-384-TAG</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>HMAC-SHA-384 = afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">the tag RFC 4231 prints</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC1-512</td>
+            <td align="left">
+              <tt>new HmacSha512(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-HMAC-SHA512</td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">RFC 4231 test case 1 through HmacSha512, in one update</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC1-512-U1</td>
+            <td align="left">
+              <tt>.update(Data = 4869205468657265, 0, 8)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 0 to 7</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC1-512-TAG</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>HMAC-SHA-512 = 87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.2" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">the tag RFC 4231 prints</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-256</td>
+            <td align="left">
+              <tt>new HmacSha256(Key = 131 × aa)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-HMAC-SHA256, R-KEY-DATA-128, R-LONG-KEY</td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">RFC 4231 test case 7 through HmacSha256, in two updates that split a block</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-256-U1</td>
+            <td align="left">
+              <tt>.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 0, 60)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 0 to 59</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-256-U2</td>
+            <td align="left">
+              <tt>.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 60, 92)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 60 to 151</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-256-TAG</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>HMAC-SHA-256 = 9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">the tag RFC 4231 prints</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-384</td>
+            <td align="left">
+              <tt>new HmacSha384(Key = 131 × aa)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-HMAC-SHA384, R-KEY-DATA-128, R-LONG-KEY</td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">RFC 4231 test case 7 through HmacSha384, in two updates that split a block</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-384-U1</td>
+            <td align="left">
+              <tt>.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 0, 100)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 0 to 99</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-384-U2</td>
+            <td align="left">
+              <tt>.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 100, 52)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 100 to 151</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-384-TAG</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>HMAC-SHA-384 = 6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">the tag RFC 4231 prints</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-512</td>
+            <td align="left">
+              <tt>new HmacSha512(Key = 131 × aa)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-HMAC-SHA512, R-KEY-DATA-128, R-LONG-KEY</td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">RFC 4231 test case 7 through HmacSha512, in two updates that split a block</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-512-U1</td>
+            <td align="left">
+              <tt>.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 0, 100)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 0 to 99</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-512-U2</td>
+            <td align="left">
+              <tt>.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 100, 52)</tt></td>
+            <td align="left">not checked</td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">bytes 100 to 151</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-TC7-512-TAG</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>HMAC-SHA-512 = e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <xref section="4.8" sectionFormat="of" target="RFC4231"/></td>
+            <td align="left">the tag RFC 4231 prints</td>
+          </tr>
         </tbody>
       </table>
       <t>Truncate: TC5-256 to 128 bits</t>
@@ -592,155 +822,172 @@ of the whole tag that the function returns.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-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
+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
+VSvn8G3VyNi5/f/d3cVUW3kAAA==
 
 -->
 

@@ -6,10 +6,10 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7751693860617a8053dc5d5f6ccc1851aa2a594414713fbb53491ec22be135a0
+// vector-contract-sha256: 214a8ee7fd6bb851f32b6a49a4bfe676d0ab634812a65d22654a02f8a9475580
 
 import { Suite } from "nish/testing";
-import { hmacSha256, hmacSha256Secret, hmacSha256Verify, hmacSha384, hmacSha384Secret, hmacSha512, hmacSha512Secret } from "nish/crypto/hmac";
+import { HmacSha256, HmacSha384, HmacSha512, hmacSha256, hmacSha256Secret, hmacSha256Verify, hmacSha384, hmacSha384Secret, hmacSha512, hmacSha512Secret } from "nish/crypto/hmac";
 import { sha256 } from "nish/crypto/sha256";
 import { sha384, sha512 } from "nish/crypto/sha512";
 import { Secret, secret, wipe } from "nish:secret";
@@ -187,6 +187,183 @@ const copyBytes = (b: u8[]): u8[] => {
   }
   return out;
 };
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+const shrinkOne = (xs: u64[][], j: i32): u64 => {
+  const x: u64[] = shrinkAt(xs, j);
+  return 0 < x.length ? x[0] : toU64(0);
+};
+
+const shrinkBelow = (s: Shrink, j: i32): boolean => j >= 0 && j < s.below.length && s.below[j];
+
+/** An integer as its distance from `to`, the simplest value of its domain, and back. */
+const shrinkGap = (below: boolean, v: u64, to: i64): u64 => (below ? toU64(to) - v : v - toU64(to));
+const shrinkBack = (below: boolean, gap: u64, to: i64): u64 => (below ? toU64(to) - gap : toU64(to) + gap);
+
+/** Bytes as numbers, and back. */
+const shrinkBytes = (v: u8[]): u64[] => v.map((b: u8): u64 => toU64(b));
+const shrinkToBytes = (x: u64[]): u8[] => x.map((n: u64): u8 => toU8(n));
 
 /** hmacSha256Secret on plain bytes: secrets are copied in, wiped after. */
 const plain_hmacSha256Secret = (a_key: u8[], a_data: u8[]): u8[] => {
@@ -541,6 +718,165 @@ const clause_TC1_VERIFY_SHORT = (t: Suite): boolean => t.eqBool("[TC1-VERIFY-SHO
 const clause_TC1_VERIFY_LONG = (t: Suite): boolean => t.eqBool("[TC1-VERIFY-LONG] RFC 4231 test case 1, the tag followed by a zero byte (R-VERIFY)", hmacSha256Verify(unhex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"), unhex("4869205468657265"), unhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700")), false);
 
 /**
+ * RFC 4231 test case 1 through HmacSha256, in one update
+ *
+ * R-HMAC-SHA256 — RFC 4231 §1, DEFINITION:
+ *   HMAC-SHA-256 is the realization of the HMAC message authentication code
+ *   using the SHA-256 hash function
+ */
+const clause_SEQ_TC1_256 = (t: Suite): boolean => {
+  const seq_o: HmacSha256 = new HmacSha256(unhex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"));
+  // 1. SEQ-TC1-256-U1: bytes 0 to 7
+  seq_o.update(unhex("4869205468657265"), 0, 8);
+  // 2. SEQ-TC1-256-TAG: the tag RFC 4231 prints
+  const seq_2_got: string = hexOf(seq_o.digest());
+  const seq_2_want: string = "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 2 (SEQ-TC1-256-TAG), .digest()";
+    return t.fail("[SEQ-TC1-256] RFC 4231 test case 1 through HmacSha256, in one update (R-HMAC-SHA256)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  return t.pass("[SEQ-TC1-256] RFC 4231 test case 1 through HmacSha256, in one update (R-HMAC-SHA256)");
+};
+
+/**
+ * RFC 4231 test case 1 through HmacSha384, in one update
+ *
+ * R-HMAC-SHA384 — RFC 4231 §1, DEFINITION:
+ *   HMAC-SHA-384 is the realization of the HMAC message authentication code
+ *   using the SHA-384 hash function
+ */
+const clause_SEQ_TC1_384 = (t: Suite): boolean => {
+  const seq_o: HmacSha384 = new HmacSha384(unhex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"));
+  // 1. SEQ-TC1-384-U1: bytes 0 to 7
+  seq_o.update(unhex("4869205468657265"), 0, 8);
+  // 2. SEQ-TC1-384-TAG: the tag RFC 4231 prints
+  const seq_2_got: string = hexOf(seq_o.digest());
+  const seq_2_want: string = "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 2 (SEQ-TC1-384-TAG), .digest()";
+    return t.fail("[SEQ-TC1-384] RFC 4231 test case 1 through HmacSha384, in one update (R-HMAC-SHA384)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  return t.pass("[SEQ-TC1-384] RFC 4231 test case 1 through HmacSha384, in one update (R-HMAC-SHA384)");
+};
+
+/**
+ * RFC 4231 test case 1 through HmacSha512, in one update
+ *
+ * R-HMAC-SHA512 — RFC 4231 §1, DEFINITION:
+ *   HMAC-SHA-512 is the realization of the HMAC message authentication code
+ *   using the SHA-512 hash function
+ */
+const clause_SEQ_TC1_512 = (t: Suite): boolean => {
+  const seq_o: HmacSha512 = new HmacSha512(unhex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"));
+  // 1. SEQ-TC1-512-U1: bytes 0 to 7
+  seq_o.update(unhex("4869205468657265"), 0, 8);
+  // 2. SEQ-TC1-512-TAG: the tag RFC 4231 prints
+  const seq_2_got: string = hexOf(seq_o.digest());
+  const seq_2_want: string = "87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 2 (SEQ-TC1-512-TAG), .digest()";
+    return t.fail("[SEQ-TC1-512] RFC 4231 test case 1 through HmacSha512, in one update (R-HMAC-SHA512)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  return t.pass("[SEQ-TC1-512] RFC 4231 test case 1 through HmacSha512, in one update (R-HMAC-SHA512)");
+};
+
+/**
+ * RFC 4231 test case 7 through HmacSha256, in two updates that split a block
+ *
+ * R-HMAC-SHA256 — RFC 4231 §1, DEFINITION:
+ *   HMAC-SHA-256 is the realization of the HMAC message authentication code
+ *   using the SHA-256 hash function
+ *
+ * R-KEY-DATA-128 — RFC 4231 §4.8, DEFINITION:
+ *   Test with a key and data that is larger than 128 bytes (= block-size of
+ *   SHA-384 and SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
+ */
+const clause_SEQ_TC7_256 = (t: Suite): boolean => {
+  const seq_o: HmacSha256 = new HmacSha256(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+  // 1. SEQ-TC7-256-U1: bytes 0 to 59
+  seq_o.update(unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"), 0, 60);
+  // 2. SEQ-TC7-256-U2: bytes 60 to 151
+  seq_o.update(unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"), 60, 92);
+  // 3. SEQ-TC7-256-TAG: the tag RFC 4231 prints
+  const seq_3_got: string = hexOf(seq_o.digest());
+  const seq_3_want: string = "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 3 (SEQ-TC7-256-TAG), .digest()";
+    return t.fail("[SEQ-TC7-256] RFC 4231 test case 7 through HmacSha256, in two updates that split a block (R-HMAC-SHA256, R-KEY-DATA-128, R-LONG-KEY)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  return t.pass("[SEQ-TC7-256] RFC 4231 test case 7 through HmacSha256, in two updates that split a block (R-HMAC-SHA256, R-KEY-DATA-128, R-LONG-KEY)");
+};
+
+/**
+ * RFC 4231 test case 7 through HmacSha384, in two updates that split a block
+ *
+ * R-HMAC-SHA384 — RFC 4231 §1, DEFINITION:
+ *   HMAC-SHA-384 is the realization of the HMAC message authentication code
+ *   using the SHA-384 hash function
+ *
+ * R-KEY-DATA-128 — RFC 4231 §4.8, DEFINITION:
+ *   Test with a key and data that is larger than 128 bytes (= block-size of
+ *   SHA-384 and SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
+ */
+const clause_SEQ_TC7_384 = (t: Suite): boolean => {
+  const seq_o: HmacSha384 = new HmacSha384(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+  // 1. SEQ-TC7-384-U1: bytes 0 to 99
+  seq_o.update(unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"), 0, 100);
+  // 2. SEQ-TC7-384-U2: bytes 100 to 151
+  seq_o.update(unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"), 100, 52);
+  // 3. SEQ-TC7-384-TAG: the tag RFC 4231 prints
+  const seq_3_got: string = hexOf(seq_o.digest());
+  const seq_3_want: string = "6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 3 (SEQ-TC7-384-TAG), .digest()";
+    return t.fail("[SEQ-TC7-384] RFC 4231 test case 7 through HmacSha384, in two updates that split a block (R-HMAC-SHA384, R-KEY-DATA-128, R-LONG-KEY)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  return t.pass("[SEQ-TC7-384] RFC 4231 test case 7 through HmacSha384, in two updates that split a block (R-HMAC-SHA384, R-KEY-DATA-128, R-LONG-KEY)");
+};
+
+/**
+ * RFC 4231 test case 7 through HmacSha512, in two updates that split a block
+ *
+ * R-HMAC-SHA512 — RFC 4231 §1, DEFINITION:
+ *   HMAC-SHA-512 is the realization of the HMAC message authentication code
+ *   using the SHA-512 hash function
+ *
+ * R-KEY-DATA-128 — RFC 4231 §4.8, DEFINITION:
+ *   Test with a key and data that is larger than 128 bytes (= block-size of
+ *   SHA-384 and SHA-512).
+ *
+ * R-LONG-KEY — RFC 2104 §2, DEFINITION:
+ *   Applications that use keys longer than B bytes will first hash the key
+ *   using H and then use the resultant L byte string as the actual key to
+ *   HMAC.
+ */
+const clause_SEQ_TC7_512 = (t: Suite): boolean => {
+  const seq_o: HmacSha512 = new HmacSha512(unhex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+  // 1. SEQ-TC7-512-U1: bytes 0 to 99
+  seq_o.update(unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"), 0, 100);
+  // 2. SEQ-TC7-512-U2: bytes 100 to 151
+  seq_o.update(unhex("5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e"), 100, 52);
+  // 3. SEQ-TC7-512-TAG: the tag RFC 4231 prints
+  const seq_3_got: string = hexOf(seq_o.digest());
+  const seq_3_want: string = "e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 3 (SEQ-TC7-512-TAG), .digest()";
+    return t.fail("[SEQ-TC7-512] RFC 4231 test case 7 through HmacSha512, in two updates that split a block (R-HMAC-SHA512, R-KEY-DATA-128, R-LONG-KEY)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  return t.pass("[SEQ-TC7-512] RFC 4231 test case 7 through HmacSha512, in two updates that split a block (R-HMAC-SHA512, R-KEY-DATA-128, R-LONG-KEY)");
+};
+
+/**
  * HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256
  *
  * R-HMAC-SHA256 — RFC 4231 §1, DEFINITION:
@@ -553,6 +889,28 @@ const clause_TC1_VERIFY_LONG = (t: Suite): boolean => t.eqBool("[TC1-VERIFY-LONG
  * R-CONSTRUCTION — RFC 2104 §2, DEFINITION:
  *   H(K XOR opad, H(K XOR ipad, text))
  */
+const fails_P_CONSTRUCTION_256 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(hmacSha256(v_key, v_text), sha256(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(64, toI32(v_key.length)))), fillBytes(92, 64), 0), sha256(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(64, toI32(v_key.length)))), fillBytes(54, 64), 0), v_text)))));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_CONSTRUCTION_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_CONSTRUCTION_256(v_key, v_text) === s.why;
+};
+
+const shrink_P_CONSTRUCTION_256 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_CONSTRUCTION_256, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_CONSTRUCTION_256 = (t: Suite): boolean => {
   const table_key: string[] = [
     "c3b5cb6ef4913f37531d7f10",
@@ -629,9 +987,13 @@ const clause_P_CONSTRUCTION_256 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(hmacSha256(v_key, v_text), sha256(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(64, toI32(v_key.length)))), fillBytes(92, 64), 0), sha256(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(64, toI32(v_key.length)))), fillBytes(54, 64), 0), v_text)))));
-    if (!holds) {
-      return t.fail("[P-CONSTRUCTION-256] HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256 (R-HMAC-SHA256, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_CONSTRUCTION_256(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-CONSTRUCTION-256] HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256 (R-HMAC-SHA256, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_CONSTRUCTION_256(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-CONSTRUCTION-256] HMAC-SHA-256 of a key of at most 64 bytes is the RFC 2104 construction over SHA-256 (R-HMAC-SHA256, R-PAD, R-CONSTRUCTION) — 33 samples");
@@ -649,6 +1011,28 @@ const clause_P_CONSTRUCTION_256 = (t: Suite): boolean => {
  *   using H and then use the resultant L byte string as the actual key to
  *   HMAC.
  */
+const fails_P_LONG_KEY_256 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(hmacSha256(v_key, v_text), hmacSha256(sha256(v_key), v_text));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LONG_KEY_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_LONG_KEY_256(v_key, v_text) === s.why;
+};
+
+const shrink_P_LONG_KEY_256 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LONG_KEY_256, why);
+  s.add(shrinkBytes(unhex(r_key)), 65, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_LONG_KEY_256 = (t: Suite): boolean => {
   const table_key: string[] = [
     "1b8450afd58793f2986da910c9cdd76e80dd57721dd66ef3a82da15fc1da27fd36d8a0a7d894ffd7eedf73862b90b3657735220f9ff4bdfb0f45dd9e6a558c1da2fbe535c6a6660bd82a7ef557772b66ca5638f0128ef8db9fe1174f2517d6fe86c586a1c684af836d4af86cbeff483374cbe99ffd8889950306a74e43458270e344b9d2f693834dbed580449570c2ba764ab70d1486df5f7910fb753b6bca6ec11dc2608d0cf47f0e5c4d60c94b67a0b5e4a01dc141c8895d8108e411892f0c7ef5448714122951aa34c1ab2d3e379fe10d4fd035ce1589bf237c021660626f27de6aeedbc702d8954355ca4b26b572e322f7fea6cec922dc54633249f4f708971315e2d539c8372f495acbd80a2537fac70a485fb8be8db1a5d27f",
@@ -725,9 +1109,13 @@ const clause_P_LONG_KEY_256 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(hmacSha256(v_key, v_text), hmacSha256(sha256(v_key), v_text));
-    if (!holds) {
-      return t.fail("[P-LONG-KEY-256] a key longer than 64 bytes gives the tag of its SHA-256 hash (R-HMAC-SHA256, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_LONG_KEY_256(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-LONG-KEY-256] a key longer than 64 bytes gives the tag of its SHA-256 hash (R-HMAC-SHA256, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LONG_KEY_256(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LONG-KEY-256] a key longer than 64 bytes gives the tag of its SHA-256 hash (R-HMAC-SHA256, R-LONG-KEY) — 33 samples");
@@ -740,6 +1128,28 @@ const clause_P_LONG_KEY_256 = (t: Suite): boolean => {
  *   HMAC-SHA-256 is the realization of the HMAC message authentication code
  *   using the SHA-256 hash function
  */
+const fails_P_SECRET_256 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(plain_hmacSha256Secret(v_key, v_text), hmacSha256(v_key, v_text));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SECRET_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_SECRET_256(v_key, v_text) === s.why;
+};
+
+const shrink_P_SECRET_256 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SECRET_256, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_SECRET_256 = (t: Suite): boolean => {
   const table_key: string[] = [
     "19f46b91cabc780d7e1b8ed6f1b14fbb0ba1796cfcee357f5a4cbf072e0083f1deda9d16ca843e51dcd3254453c5c240752d84de5224c5b480fa18284f201d3acdc7c874010ed273a455b8eb0731bc9886ccb32995c49a2ef03eaa144fa467178888bede7f3a02a2060c673c7698624366dda4bc51e40365b1a393623a4f485ead228b47524cc383511c94761b5292e2d4266954324d8e0d2d9f90150acc7173ecafd573dd179984966e751c0ce74af449b69cdfe29c6fa0c72f9f2dcb5751416f708f252a857be522def2c82a17c17feeb4f7186ce12ea49d00015b3cd7febd43b36ca22c2f",
@@ -816,9 +1226,13 @@ const clause_P_SECRET_256 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(plain_hmacSha256Secret(v_key, v_text), hmacSha256(v_key, v_text));
-    if (!holds) {
-      return t.fail("[P-SECRET-256] hmacSha256Secret, given the key as a Secret, gives the tag hmacSha256 gives (R-HMAC-SHA256)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_SECRET_256(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-SECRET-256] hmacSha256Secret, given the key as a Secret, gives the tag hmacSha256 gives (R-HMAC-SHA256)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SECRET_256(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SECRET-256] hmacSha256Secret, given the key as a Secret, gives the tag hmacSha256 gives (R-HMAC-SHA256) — 33 samples");
@@ -837,6 +1251,28 @@ const clause_P_SECRET_256 = (t: Suite): boolean => {
  * R-CONSTRUCTION — RFC 2104 §2, DEFINITION:
  *   H(K XOR opad, H(K XOR ipad, text))
  */
+const fails_P_CONSTRUCTION_384 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(hmacSha384(v_key, v_text), sha384(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(92, 128), 0), sha384(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(54, 128), 0), v_text)))));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_CONSTRUCTION_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_CONSTRUCTION_384(v_key, v_text) === s.why;
+};
+
+const shrink_P_CONSTRUCTION_384 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_CONSTRUCTION_384, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_CONSTRUCTION_384 = (t: Suite): boolean => {
   const table_key: string[] = [
     "e9a65356846c661c4e68a9bd5d00d1c9f62f102e798c991d8dc3cd37ed62b5b332ecf743c348eb7798af2b8c5ae2dbbb19f26391c77293827c971dcad0f1c86f77edf04ce0cc6868d1eaff2a0e3a96e0448ed213e59d0c07bdaa1c9b36dc657fd1211dd915f1ab689e88f636e65bca77a0e759ffde85a71052fd",
@@ -913,9 +1349,13 @@ const clause_P_CONSTRUCTION_384 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(hmacSha384(v_key, v_text), sha384(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(92, 128), 0), sha384(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(54, 128), 0), v_text)))));
-    if (!holds) {
-      return t.fail("[P-CONSTRUCTION-384] HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384 (R-HMAC-SHA384, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_CONSTRUCTION_384(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-CONSTRUCTION-384] HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384 (R-HMAC-SHA384, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_CONSTRUCTION_384(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-CONSTRUCTION-384] HMAC-SHA-384 of a key of at most 128 bytes is the RFC 2104 construction over SHA-384 (R-HMAC-SHA384, R-PAD, R-CONSTRUCTION) — 33 samples");
@@ -933,6 +1373,28 @@ const clause_P_CONSTRUCTION_384 = (t: Suite): boolean => {
  *   using H and then use the resultant L byte string as the actual key to
  *   HMAC.
  */
+const fails_P_LONG_KEY_384 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(hmacSha384(v_key, v_text), hmacSha384(sha384(v_key), v_text));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LONG_KEY_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_LONG_KEY_384(v_key, v_text) === s.why;
+};
+
+const shrink_P_LONG_KEY_384 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LONG_KEY_384, why);
+  s.add(shrinkBytes(unhex(r_key)), 129, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_LONG_KEY_384 = (t: Suite): boolean => {
   const table_key: string[] = [
     "62948db880e68dbbce51af192a309e35b776262d3d17d8b2fe4d8f78c3368f0fa33dd6e31fc9dc621db95f35d26eb52676129c8c4f28ac35c11a1ad2382d35d6f195bcb0c772eb664b922b42e3199d1cd40432ed8c101062751600943dfda9ce22240cab2580c19c7755753913857f5e40bc81324180d9611c2750bbb9a8fe55e431b4d2fc1ed02f3f5f03707ded92515fea405324303027d0d48d1d6c0103cd34b351a1c650ae8cd67d40cd3973459356e6ae1bf48cdc8e970be5a57ba3173a14fa3cb6c2c5d941c049aca402c3be2e00e5552392474550ad4d",
@@ -1009,9 +1471,13 @@ const clause_P_LONG_KEY_384 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(hmacSha384(v_key, v_text), hmacSha384(sha384(v_key), v_text));
-    if (!holds) {
-      return t.fail("[P-LONG-KEY-384] a key longer than 128 bytes gives the tag of its SHA-384 hash (R-HMAC-SHA384, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_LONG_KEY_384(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-LONG-KEY-384] a key longer than 128 bytes gives the tag of its SHA-384 hash (R-HMAC-SHA384, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LONG_KEY_384(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LONG-KEY-384] a key longer than 128 bytes gives the tag of its SHA-384 hash (R-HMAC-SHA384, R-LONG-KEY) — 33 samples");
@@ -1024,6 +1490,28 @@ const clause_P_LONG_KEY_384 = (t: Suite): boolean => {
  *   HMAC-SHA-384 is the realization of the HMAC message authentication code
  *   using the SHA-384 hash function
  */
+const fails_P_SECRET_384 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(plain_hmacSha384Secret(v_key, v_text), hmacSha384(v_key, v_text));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SECRET_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_SECRET_384(v_key, v_text) === s.why;
+};
+
+const shrink_P_SECRET_384 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SECRET_384, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_SECRET_384 = (t: Suite): boolean => {
   const table_key: string[] = [
     "471fc5637c7ca35056e3855c01ca2e7e6a9cecda4bd0302770f10073867b01eeb5a178272c7e58000fc6e83396e2ab257754ff55bac1a3c64e7f6bfe2281576c74efac4818b15b39404f1cd0f92bbc4ae04dcc333920644b8daec15a7eb2470802eab8623e5846a120d60a02c351552205fb35a05eaab04f254e4cffb4acd4bb41724864d4a8e4eecab2e62964880c242ea2f8177d1f9582de085e97cb3ed82c5c7ec8abfd1e4d4976caec04eccd39f3a0806d3fffc6e388d02e1d69aee7ba7b5266c77d209d13baed8170ed1933a0c23ce39f49d5120bfaf94b40de1bc96a203f7460dd7ad1aeb2b7ca0a87d9e0238c2a87256dec57c15cd886362ad540dc92a8a095ae35da3a4ff1053fd978524ea9f6aafabd3fa064b406b2e6146631a718c50c15d783e358b01f7ff25136c4e365fb86a4367c5f6a034187590e43ccd0a4fd6c15747f093cdf62598eca965656c5131b17b1f289f222eb7e85c3d1fc68bd0e5a9ff3a48235706774187bc21d80572c5cadf6339804ecf216959660cca697ae83bb3ae671fdf6b151fe0a",
@@ -1100,9 +1588,13 @@ const clause_P_SECRET_384 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(plain_hmacSha384Secret(v_key, v_text), hmacSha384(v_key, v_text));
-    if (!holds) {
-      return t.fail("[P-SECRET-384] hmacSha384Secret, given the key as a Secret, gives the tag hmacSha384 gives (R-HMAC-SHA384)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_SECRET_384(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-SECRET-384] hmacSha384Secret, given the key as a Secret, gives the tag hmacSha384 gives (R-HMAC-SHA384)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SECRET_384(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SECRET-384] hmacSha384Secret, given the key as a Secret, gives the tag hmacSha384 gives (R-HMAC-SHA384) — 33 samples");
@@ -1121,6 +1613,28 @@ const clause_P_SECRET_384 = (t: Suite): boolean => {
  * R-CONSTRUCTION — RFC 2104 §2, DEFINITION:
  *   H(K XOR opad, H(K XOR ipad, text))
  */
+const fails_P_CONSTRUCTION_512 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(hmacSha512(v_key, v_text), sha512(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(92, 128), 0), sha512(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(54, 128), 0), v_text)))));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_CONSTRUCTION_512 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_CONSTRUCTION_512(v_key, v_text) === s.why;
+};
+
+const shrink_P_CONSTRUCTION_512 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_CONSTRUCTION_512, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_CONSTRUCTION_512 = (t: Suite): boolean => {
   const table_key: string[] = [
     "e7683b",
@@ -1197,9 +1711,13 @@ const clause_P_CONSTRUCTION_512 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(hmacSha512(v_key, v_text), sha512(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(92, 128), 0), sha512(concatBytes(bitwiseBytes(concatBytes(v_key, fillBytes(0, wrappingSub(128, toI32(v_key.length)))), fillBytes(54, 128), 0), v_text)))));
-    if (!holds) {
-      return t.fail("[P-CONSTRUCTION-512] HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512 (R-HMAC-SHA512, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_CONSTRUCTION_512(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-CONSTRUCTION-512] HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512 (R-HMAC-SHA512, R-PAD, R-CONSTRUCTION)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_CONSTRUCTION_512(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-CONSTRUCTION-512] HMAC-SHA-512 of a key of at most 128 bytes is the RFC 2104 construction over SHA-512 (R-HMAC-SHA512, R-PAD, R-CONSTRUCTION) — 33 samples");
@@ -1217,6 +1735,28 @@ const clause_P_CONSTRUCTION_512 = (t: Suite): boolean => {
  *   using H and then use the resultant L byte string as the actual key to
  *   HMAC.
  */
+const fails_P_LONG_KEY_512 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(hmacSha512(v_key, v_text), hmacSha512(sha512(v_key), v_text));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LONG_KEY_512 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_LONG_KEY_512(v_key, v_text) === s.why;
+};
+
+const shrink_P_LONG_KEY_512 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LONG_KEY_512, why);
+  s.add(shrinkBytes(unhex(r_key)), 129, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_LONG_KEY_512 = (t: Suite): boolean => {
   const table_key: string[] = [
     "2bab302224379bbf6b7eaa711fcea3d429901af4accb0c42e4095a18a27d7abee80f9c08cc1cbe17b45af0a55bb2a8b10bb0bac329d91142db2e079021d57469673ab662b1def2fb11fc23770da8b19eb72a659551c46380a27dd8734e31b03909f778ceb6dbf10e4b7ed9b904d9a2c16471d5792c62a787d51a2ce6587eac963d49f0185448aabdb3eb7fa120cb356b86a29f7e20081bb9bd8d3457efe8ed1621d1f55bd00b564046921ddff869ff572d29489737fe88265bdf9bdbff3f979502d6",
@@ -1293,9 +1833,13 @@ const clause_P_LONG_KEY_512 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(hmacSha512(v_key, v_text), hmacSha512(sha512(v_key), v_text));
-    if (!holds) {
-      return t.fail("[P-LONG-KEY-512] a key longer than 128 bytes gives the tag of its SHA-512 hash (R-HMAC-SHA512, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_LONG_KEY_512(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-LONG-KEY-512] a key longer than 128 bytes gives the tag of its SHA-512 hash (R-HMAC-SHA512, R-LONG-KEY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LONG_KEY_512(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LONG-KEY-512] a key longer than 128 bytes gives the tag of its SHA-512 hash (R-HMAC-SHA512, R-LONG-KEY) — 33 samples");
@@ -1308,6 +1852,28 @@ const clause_P_LONG_KEY_512 = (t: Suite): boolean => {
  *   HMAC-SHA-512 is the realization of the HMAC message authentication code
  *   using the SHA-512 hash function
  */
+const fails_P_SECRET_512 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = bytesEq(plain_hmacSha512Secret(v_key, v_text), hmacSha512(v_key, v_text));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SECRET_512 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_SECRET_512(v_key, v_text) === s.why;
+};
+
+const shrink_P_SECRET_512 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SECRET_512, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_SECRET_512 = (t: Suite): boolean => {
   const table_key: string[] = [
     "5214c976bad5058edc72772ff4e6da579b861f31f877a27060ba29127b1d0dfba0c6fedfa87ca6238fae609cbcccf37c07adce1f73656cb8c4a7e154e63db7ecac3cf1d21d944016a51e917ba1c9c0983351808cb0fa5bb98192577e18cd2f1a2f3983ac9c267e2995819d916f67ab6a006dc25d097ec36fe3b6c6350a242c31d53244147c0e3f8e91cf93b8b0b14d9d823af172f2e08565bc0b9377033166893735fa37c53a54024875ea66224287961c5a4cc26a44ca9a6e23bb8a090e550f56e1d083acf742f1bf4d5476e73363e3aed8c1f4f8ba082057d729108cc2f5886cd631cd87b59c6c89516ecf6e051fd2b9a18636b4dcad2915af2a49c1b0a2ed6cd722b4d69b49cb5b78a052dff4ef7aeed6a1d1877c389ff575d9a59c20bb35e394aa4b200443c51b8f3c1cbdfc25018bfc68bdd162d915ac4df7039cd812bcaf",
@@ -1384,9 +1950,13 @@ const clause_P_SECRET_512 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = bytesEq(plain_hmacSha512Secret(v_key, v_text), hmacSha512(v_key, v_text));
-    if (!holds) {
-      return t.fail("[P-SECRET-512] hmacSha512Secret, given the key as a Secret, gives the tag hmacSha512 gives (R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_SECRET_512(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-SECRET-512] hmacSha512Secret, given the key as a Secret, gives the tag hmacSha512 gives (R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SECRET_512(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SECRET-512] hmacSha512Secret, given the key as a Secret, gives the tag hmacSha512 gives (R-HMAC-SHA512) — 33 samples");
@@ -1407,6 +1977,28 @@ const clause_P_SECRET_512 = (t: Suite): boolean => {
  *   HMAC-SHA-512 is the realization of the HMAC message authentication code
  *   using the SHA-512 hash function
  */
+const fails_P_TAG_LEN = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = ((toI32(hmacSha256(v_key, v_text).length) === 32) && (toI32(hmacSha384(v_key, v_text).length) === 48) && (toI32(hmacSha512(v_key, v_text).length) === 64));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_TAG_LEN = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_TAG_LEN(v_key, v_text) === s.why;
+};
+
+const shrink_P_TAG_LEN = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_TAG_LEN, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_TAG_LEN = (t: Suite): boolean => {
   const table_key: string[] = [
     "072495d809db47c3b18c291c19e745afc15f5a576313598ad0217f1187f1ea2e",
@@ -1483,9 +2075,13 @@ const clause_P_TAG_LEN = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = ((toI32(hmacSha256(v_key, v_text).length) === 32) && (toI32(hmacSha384(v_key, v_text).length) === 48) && (toI32(hmacSha512(v_key, v_text).length) === 64));
-    if (!holds) {
-      return t.fail("[P-TAG-LEN] the tags are 32, 48 and 64 bytes, the hash output, for any key and message (R-HMAC-SHA256, R-HMAC-SHA384, R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_TAG_LEN(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-TAG-LEN] the tags are 32, 48 and 64 bytes, the hash output, for any key and message (R-HMAC-SHA256, R-HMAC-SHA384, R-HMAC-SHA512)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_TAG_LEN(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-TAG-LEN] the tags are 32, 48 and 64 bytes, the hash output, for any key and message (R-HMAC-SHA256, R-HMAC-SHA384, R-HMAC-SHA512) — 33 samples");
@@ -1502,6 +2098,28 @@ const clause_P_TAG_LEN = (t: Suite): boolean => {
  *   HMAC also uses a secret key for calculation and verification of the
  *   message authentication values.
  */
+const fails_P_VERIFY_256 = (v_key: u8[], v_text: u8[]): string => {
+  const holds: boolean = (hmacSha256Verify(v_key, v_text, hmacSha256(v_key, v_text)) === true);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_VERIFY_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_VERIFY_256(v_key, v_text) === s.why;
+};
+
+const shrink_P_VERIFY_256 = (r_key: string, r_text: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_VERIFY_256, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}"`;
+};
+
 const clause_P_VERIFY_256 = (t: Suite): boolean => {
   const table_key: string[] = [
     "f95d2b3ba7fb4a",
@@ -1578,9 +2196,13 @@ const clause_P_VERIFY_256 = (t: Suite): boolean => {
     const r_text: string = table_text[i];
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
-    const holds: boolean = (hmacSha256Verify(v_key, v_text, hmacSha256(v_key, v_text)) === true);
-    if (!holds) {
-      return t.fail("[P-VERIFY-256] hmacSha256Verify accepts the tag hmacSha256 gives (R-HMAC-SHA256, R-VERIFY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): the assertion is false`);
+    const why: string = fails_P_VERIFY_256(v_key, v_text);
+    if (why.length > 0) {
+      t.fail("[P-VERIFY-256] hmacSha256Verify accepts the tag hmacSha256 gives (R-HMAC-SHA256, R-VERIFY)", `sample ${i + 1} of 33 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_VERIFY_256(r_key, r_text, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-VERIFY-256] hmacSha256Verify accepts the tag hmacSha256 gives (R-HMAC-SHA256, R-VERIFY) — 33 samples");
@@ -1593,6 +2215,31 @@ const clause_P_VERIFY_256 = (t: Suite): boolean => {
  *   HMAC also uses a secret key for calculation and verification of the
  *   message authentication values.
  */
+const fails_P_VERIFY_FLIP_256 = (v_key: u8[], v_text: u8[], v_bit: i32): string => {
+  const holds: boolean = (hmacSha256Verify(v_key, v_text, flipBit(hmacSha256(v_key, v_text), v_bit)) === false);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_VERIFY_FLIP_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_bit: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_VERIFY_FLIP_256(v_key, v_text, v_bit) === s.why;
+};
+
+const shrink_P_VERIFY_FLIP_256 = (r_key: string, r_text: string, r_bit: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_VERIFY_FLIP_256, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  s.add([shrinkGap(r_bit < 0, toU64(r_bit), toI64(0))], 1, r_bit < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_bit: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}", bit = ${v_bit}`;
+};
+
 const clause_P_VERIFY_FLIP_256 = (t: Suite): boolean => {
   const table_key: string[] = [
     "3f8f118faa15ca004ff5dd15da3da9c12a986a762ce9313424520b6636ada07e04b581feef7d7ba8835ae3ed249aad36d5def3defccb8b93e3646b69a195155fcd796b5db486006ccafad3ac818718ab08fbeece6eb842ac7e39e6d634",
@@ -1680,9 +2327,13 @@ const clause_P_VERIFY_FLIP_256 = (t: Suite): boolean => {
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
     const v_bit: i32 = r_bit;
-    const holds: boolean = (hmacSha256Verify(v_key, v_text, flipBit(hmacSha256(v_key, v_text), v_bit)) === false);
-    if (!holds) {
-      return t.fail("[P-VERIFY-FLIP-256] the tag with any one bit flipped is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, bit = ${v_bit}): the assertion is false`);
+    const why: string = fails_P_VERIFY_FLIP_256(v_key, v_text, v_bit);
+    if (why.length > 0) {
+      t.fail("[P-VERIFY-FLIP-256] the tag with any one bit flipped is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, bit = ${v_bit}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_VERIFY_FLIP_256(r_key, r_text, r_bit, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-VERIFY-FLIP-256] the tag with any one bit flipped is refused (R-VERIFY) — 37 samples");
@@ -1695,6 +2346,31 @@ const clause_P_VERIFY_FLIP_256 = (t: Suite): boolean => {
  *   HMAC also uses a secret key for calculation and verification of the
  *   message authentication values.
  */
+const fails_P_VERIFY_SHORT_256 = (v_key: u8[], v_text: u8[], v_n: i32): string => {
+  const holds: boolean = (hmacSha256Verify(v_key, v_text, sliceBytes(hmacSha256(v_key, v_text), 0, v_n)) === false);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_VERIFY_SHORT_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_VERIFY_SHORT_256(v_key, v_text, v_n) === s.why;
+};
+
+const shrink_P_VERIFY_SHORT_256 = (r_key: string, r_text: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_VERIFY_SHORT_256, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}", n = ${v_n}`;
+};
+
 const clause_P_VERIFY_SHORT_256 = (t: Suite): boolean => {
   const table_key: string[] = [
     "e03e0ef1179c2345b878f71eaf70fec5d50761209a1ebc2ad28bc9cb1c539ae6eda000b18bc6b7fbbc6afeacb04a6aff63ce57bf49f4a6",
@@ -1782,9 +2458,13 @@ const clause_P_VERIFY_SHORT_256 = (t: Suite): boolean => {
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
     const v_n: i32 = r_n;
-    const holds: boolean = (hmacSha256Verify(v_key, v_text, sliceBytes(hmacSha256(v_key, v_text), 0, v_n)) === false);
-    if (!holds) {
-      return t.fail("[P-VERIFY-SHORT-256] a tag cut to fewer than 32 bytes is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, n = ${v_n}): the assertion is false`);
+    const why: string = fails_P_VERIFY_SHORT_256(v_key, v_text, v_n);
+    if (why.length > 0) {
+      t.fail("[P-VERIFY-SHORT-256] a tag cut to fewer than 32 bytes is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_VERIFY_SHORT_256(r_key, r_text, r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-VERIFY-SHORT-256] a tag cut to fewer than 32 bytes is refused (R-VERIFY) — 37 samples");
@@ -1797,6 +2477,31 @@ const clause_P_VERIFY_SHORT_256 = (t: Suite): boolean => {
  *   HMAC also uses a secret key for calculation and verification of the
  *   message authentication values.
  */
+const fails_P_VERIFY_LONG_256 = (v_key: u8[], v_text: u8[], v_extra: u8[]): string => {
+  const holds: boolean = (hmacSha256Verify(v_key, v_text, concatBytes(hmacSha256(v_key, v_text), v_extra)) === false);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_VERIFY_LONG_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_extra: u8[] = shrinkToBytes(shrinkAt(xs, 2));
+  return fails_P_VERIFY_LONG_256(v_key, v_text, v_extra) === s.why;
+};
+
+const shrink_P_VERIFY_LONG_256 = (r_key: string, r_text: string, r_extra: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_VERIFY_LONG_256, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_text)), 0, false);
+  s.add(shrinkBytes(unhex(r_extra)), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_text: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_extra: u8[] = shrinkToBytes(shrinkAt(xs, 2));
+  return `${s.said()}key = hex "${hexOf(v_key)}", text = hex "${hexOf(v_text)}", extra = hex "${hexOf(v_extra)}"`;
+};
+
 const clause_P_VERIFY_LONG_256 = (t: Suite): boolean => {
   const table_key: string[] = [
     "e990bed86a0ec4ca26b80ecf5cacd49f8b321ef2eb3ad631daa9cb81874bdfd38b0d4bf18b58efa61a5b9a819bbd88ef33dd04a3fd053d554f632b0726c50b64ca986b30b206ff0da8d26ac32200741bc3494e2cc6282f09ee8b6b74d98ce8a0",
@@ -1922,9 +2627,13 @@ const clause_P_VERIFY_LONG_256 = (t: Suite): boolean => {
     const v_key: u8[] = unhex(r_key);
     const v_text: u8[] = unhex(r_text);
     const v_extra: u8[] = unhex(r_extra);
-    const holds: boolean = (hmacSha256Verify(v_key, v_text, concatBytes(hmacSha256(v_key, v_text), v_extra)) === false);
-    if (!holds) {
-      return t.fail("[P-VERIFY-LONG-256] the tag followed by one byte or more is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, len(extra) = ${toI32(v_extra.length)}): the assertion is false`);
+    const why: string = fails_P_VERIFY_LONG_256(v_key, v_text, v_extra);
+    if (why.length > 0) {
+      t.fail("[P-VERIFY-LONG-256] the tag followed by one byte or more is refused (R-VERIFY)", `sample ${i + 1} of 37 (len(key) = ${toI32(v_key.length)}, len(text) = ${toI32(v_text.length)}, len(extra) = ${toI32(v_extra.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_VERIFY_LONG_256(r_key, r_text, r_extra, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-VERIFY-LONG-256] the tag followed by one byte or more is refused (R-VERIFY) — 37 samples");
@@ -1958,6 +2667,12 @@ export const main = (): i32 => {
   ran = `${ran}${clause_TC1_VERIFY_FLIPPED(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TC1_VERIFY_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_TC1_VERIFY_LONG(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_TC1_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_TC1_384(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_TC1_512(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_TC7_256(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_TC7_384(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_TC7_512(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CONSTRUCTION_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LONG_KEY_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SECRET_256(t) ? "1" : "0"}`;

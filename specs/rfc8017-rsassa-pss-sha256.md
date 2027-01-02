@@ -93,11 +93,13 @@ bits, with random primes drawn in Python and e = 65537. P-FIRST-E-TOP has the
 m^d mod n: their n is not a product of two primes, or its d is small, so no
 one should sign with such a key. Python's `pow` gave their answers.
 
-Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); its `boolean` result beside the array it writes waits on amritk/vector#290
+Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.9.0 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); with an `/* out 512 */` on that array it is refused earlier ("a function with an out buffer takes no object", with no vector issue known), and its `boolean` result beside the write waits on amritk/vector#290
 
 Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, refused for the same reasons as rsaSignPssSha256Into
 
-Out of scope: RsaSignScratch, the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here
+Out of scope: RsaSignScratch, the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here; its methods, hashInto and saltInto, write into an array the caller passes and answer a boolean, and vector 0.9.0 refuses an out buffer on a method ("`hashInto(out)`: a parameter here is one plain value and takes no comment"); with a plain `out` it accepts the class, but a sequence then checks only the boolean and never the digest or the salt; an `/* out CAP */` write beside a boolean result waits on amritk/vector#290, and no vector issue is known for one on a method
+
+Out of scope: RsaPublicKey, the public key that rsaVerifyPss of nish/crypto/rsa takes, held by tests/link/crypto\_rsa; vector 0.9.0 refuses a property that calls its function ("a property cannot call rsaVerifyPss, which takes or returns an object", amritk/vector#281), so the properties here call rsaVerifyPssDer, which takes the key's DER
 
 Out of scope: RSA\_SIGN\_MIN\_BITS, an `i32` constant a property cannot call (amritk/vector#291); P-KEY-PUBLIC reads a 2048-bit key, which is that minimum
 
@@ -262,7 +264,7 @@ RSASSA-PSS-VERIFY (Section 8.1.2), RSAES (Section 7), RSASSA-PKCS1-v1\_5
 (Section 8.2) and the ASN.1 of the algorithm identifiers (Appendix A.2) are
 nish/crypto/rsa's or not implemented. `rsaVerifyPssDer` is the check here,
 not a function under test. It takes the key's DER where `rsaVerifyPss` takes
-the class RsaPublicKey, and no property can call `rsaVerifyPss` in vector 0.8.1
+the class RsaPublicKey, and no property can call `rsaVerifyPss` in vector 0.9.0
 (rfc8017-rsa-pss-sha256 quotes the refusal); `rsaVerifyPssDer` is that parse
 and then that function.
 

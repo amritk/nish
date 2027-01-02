@@ -250,11 +250,11 @@ Out of scope: hkdfExpandLabelSha256Secret, TLS 1.3's HKDF-Expand-Label (RFC 8446
 
 Out of scope: hkdfExpandLabelSha384Secret, TLS 1.3's HKDF-Expand-Label (RFC 8446 Section 7.1), not a construction of RFC 5869
 
-Out of scope: hkdfExtractInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a `/* make new HkdfScratch() */`, but its second parameter is the enum HkdfHash, which vector 0.8.1 reads as a class with no make ("`hkdfExtractInto(hash)` is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) */ or /* make new HkdfHash(key: u8[]) */"); an enum has none (amritk/vector#305), and an `i32` in its place fails the signatures gate
+Out of scope: hkdfExtractInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its scratch could be a `/* make new HkdfScratch() */`, but its second parameter is the enum HkdfHash, which vector 0.9.0 reads as a class with no make ("`hkdfExtractInto(hash)` is a class, HkdfHash; say how the test builds it, like /* make makeHkdfHash(key: u8[]) */ or /* make new HkdfHash(key: u8[]) */"); an enum has none (amritk/vector#305), and an `i32` in its place fails the signatures gate
 
-Out of scope: hkdfExpandInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)
+Out of scope: hkdfExpandInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.9.0 refuses as it does hkdfExtractInto's (amritk/vector#305)
 
-Out of scope: hkdfExpandLabelInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305), and it is RFC 8446's Expand-Label, not a construction of RFC 5869
+Out of scope: hkdfExpandLabelInto, an allocation-free variant writing into caller buffers through an HkdfScratch; its second parameter is the enum HkdfHash, which vector 0.9.0 refuses as it does hkdfExtractInto's (amritk/vector#305), and it is RFC 8446's Expand-Label, not a construction of RFC 5869
 
 Out of scope: hkdfExpandLabelSha256Held, Expand-Label of a held Secret PRK, written in place into a Secret or a caller buffer; likewise RFC 8446, not RFC 5869
 
@@ -272,11 +272,11 @@ Out of scope: tryHkdfExpandLabelSha384Held, hkdfExpandLabelSha384Held under its 
 
 Out of scope: tryHkdfExpandLabelHeldInto, hkdfExpandLabelHeldInto under its older name, giving the same answer; likewise RFC 8446, not RFC 5869
 
-Out of scope: hkdfHashLength, the HashLen of a hash named by the enum HkdfHash, its one parameter, which vector 0.8.1 refuses as it does hkdfExtractInto's (amritk/vector#305)
+Out of scope: hkdfHashLength, the HashLen of a hash named by the enum HkdfHash, its one parameter, which vector 0.9.0 refuses as it does hkdfExtractInto's (amritk/vector#305)
 
 Out of scope: HkdfHash, the enum that names the hash, not a function
 
-Out of scope: HkdfScratch, a class holding reusable buffers, not a construction of RFC 5869: a caller makes one to pass to the Into functions above, and vector 0.8.1 declares none of them
+Out of scope: HkdfScratch, a class holding the reusable buffers of the Into functions above, not a construction of RFC 5869, held by tests/link/crypto_hkdf_scratch; its one method, wipe(), answers nothing, so no row checks a step, and vector 0.9.0 refuses the class without one ("coverage: no sequence builds HkdfScratch, so nothing here tests it"); every function that takes one also takes the enum HkdfHash, which vector refuses (amritk/vector#305)
 
 # Test Vectors
 
