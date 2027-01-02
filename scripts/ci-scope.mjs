@@ -103,6 +103,8 @@ const INERT = [
   "test/spec/**",
   ".vector-version",
   ".refcache/**",
+  // The `claims` job alone proves these.
+  "claims/**",
 ]
 
 /** The corpus `tests/self/corpus.js` walks, and what nish-cmp's checks open. */
@@ -129,15 +131,32 @@ const CORPUS = [
  * What a lane whose job runs `tests/run.js` reads: all of tests/, because a
  * section can open any fixture there and the lists picked file by file missed
  * one (`runtime_sanitize` compiles tests/runtime/range-test.c). Only
- * tests/ci-scope, which no lane's job opens, is taken back out (`unread`).
+ * tests/ci-scope, which no lane's job opens, and tests/claims, which the
+ * `claims` job alone runs, are taken back out (`unread`).
  */
 const RUN_JS = ["tests/**"]
 
+/** The tests of `scripts/claims.mjs`. */
+const CLAIMS_TESTS = "tests/claims/**"
+
 /** What a `tests/run.js` lane provably skips inside its read set. */
-const RUN_JS_UNREAD = ["tests/ci-scope/**"]
+const RUN_JS_UNREAD = ["tests/ci-scope/**", CLAIMS_TESTS]
 
 /** What every lane that builds a compiler from `src/` reads. */
 const COMPILER = ["src/**", "std/**", "runtime/**", "scripts/**", "bin/**", "nish-capabilities.lock.json"]
+
+/**
+ * What `scripts/claims.mjs` proves and the tests of it. Only the `claims` job
+ * runs them, so {@link CLAIMS_CHECKS} is all the suite owes a change to one.
+ */
+const CLAIMS = ["claims/**", CLAIMS_TESTS]
+
+/**
+ * The sections that read every tracked file's text or name, both in the
+ * `quick` job: `licences` for a copied notice, `ciScope` for the name of a
+ * document.
+ */
+const CLAIMS_CHECKS = ["ciScope", "licences"]
 
 /** What builds the compiler from the seed, or keeps that build: every lane that compiles with it runs these. */
 const SEED_BUILD = ["tests/self/*.js", "tests/allow-panics.js"]
@@ -573,6 +592,32 @@ export const LANES = [
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**", "docs/guide/using-nish/releasing-binaries.md"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
+  {
+    name: "claims",
+    jobs: ["claims"],
+    names: ["claims"],
+    // An estimate until a run records the job: a seed fetch, the stage1 build,
+    // the proofs and the mutants of what the change touched.
+    minutes: 8,
+    // ci.yml holds the job. No test in tests/claims reads the pr-*.yml
+    // workflows yet: they are here for the ones that will, since a change to
+    // them alone turns no other lane on.
+    control: [".github/workflows/ci.yml", ".github/workflows/pr-*.yml"],
+    // vector proves claims/*.ts against std/ and mutates what they cover, and
+    // `scripts/claims.mjs exports` reads contracts/. The script imports
+    // tests/pool.js. tests/self/ and allow-panics.js key the compiler cache. It tests std/ as much as the
+    // compiler, so it takes no `harness`.
+    reads: [
+      ...COMPILER,
+      "tests/self/**",
+      "tests/allow-panics.js",
+      "tests/pool.js",
+      ...CLAIMS,
+      "contracts/**",
+      ".vector-version",
+    ],
+    inert: [...INERT, "tests/**", "examples/**", "bench/**", "CHANGELOG.md", "changelog/**"],
   },
 ]
 
@@ -1782,8 +1827,9 @@ const selectsNothing = (own) => Object.values(own).every((names) => names.length
  * A file nothing is known to read, a deleted one and a renamed one run
  * everything. A section that only lists a directory runs for a file added to
  * it and not for one edited there, and such a listing alone is not a reader.
- * Four kinds of file never reach that: a document no section opens, a
- * reference file, a declared difference and a file of a new link program.
+ * Five kinds of file never reach that: a document no section opens, a
+ * reference file, a declared difference, a file of a new link program and a
+ * claim or a test of one.
  *
  * @typedef {object} Selection
  * @property {string | null} everything why the whole suite runs, or null
@@ -1823,6 +1869,10 @@ const relatedChecks = (files, tree) => {
     if (both.every((f) => matches(f, CONTROL) || matches(f, FOCUS_NOTES))) {
       words = FOCUS
       why.push(`${p}: ${FOCUS.join(", ")}`)
+      continue
+    }
+    if (both.every((f) => matches(f, CLAIMS))) {
+      pick(p, { sections: CLAIMS_CHECKS })
       continue
     }
     const moved = file.status === "removed" || file.status === "renamed" || both.length > 1

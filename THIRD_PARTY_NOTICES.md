@@ -928,6 +928,16 @@ are generated from it.
 Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256.md at v0.2.1, with an Out of Scope section and a Secret Forms section added. Copyright (c) 2026 Amrit Kahlon. Used under the MIT License, whose text follows.
 ```
 
+### `claims/LICENSE-vector`
+
+[vector](https://github.com/amritk/vector), Copyright (c) 2026 Amrit Kahlon,
+under the MIT License. Its text is
+[`claims/LICENSE-vector`](claims/LICENSE-vector).
+
+```notice
+Copied from vector (https://github.com/amritk/vector), tests/fixtures/prove/ at v0.9.0. Copyright (c) 2026 Amrit Kahlon. Used under the MIT License; see claims/LICENSE-vector.
+```
+
 ### `docs/wp92-signals/lib/LICENSE-alien-signals`
 
 [alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
@@ -1079,6 +1089,8 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `scripts/build-spec.sh` | vector v0.2.1 `scripts/build-spec.sh`, verbatim under the notice | MIT | `scripts/build-spec.sh` |
 | `specs/rfc8439-chacha20-poly1305.md` | vector v0.2.1 `specs/rfc8439-chacha20-poly1305.md`: its requirements, properties, test vectors and exclusions, with a dated front matter, a Nish author, an out-of-scope section, the chacha20QuarterRound export with the Section 2.1.1 and 2.2.1 requirements and rows, and rows for the Appendix A.1 to A.4 test vectors | MIT | `specs/rfc8439-chacha20-poly1305.md` |
 | `specs/rfc5869-hkdf-sha256.md` | vector v0.2.1 `specs/rfc5869-hkdf-sha256.md`, with an Out of Scope section and a Secret Forms section added | MIT | `specs/rfc5869-hkdf-sha256.md` |
+| `claims/quic-packet-number.ts` | vector v0.9.0 `tests/fixtures/prove/packet-number.ts`, with the claim `answersTheLarger` added | MIT | `claims/LICENSE-vector` |
+| `claims/quic-packet-round-trip.ts` | vector v0.9.0 `tests/fixtures/prove/round-trip.ts`, verbatim under the notice | MIT | `claims/LICENSE-vector` |
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
 | `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
 | `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |

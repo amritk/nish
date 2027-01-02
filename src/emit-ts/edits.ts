@@ -100,7 +100,8 @@ const AMBIENT_NAMES: string =
   " toF64 f64ToBits f32ToBits bitsToF64 bitsToF32 ctSelect ctEq mulHigh mulHighIsNative parseInt parseFloat secureZero" +
   " Ok Err arena readStdin waitStdin isTerminal terminalSize setRawMode" +
   " setTerminalRestore renameSync unlinkSync writeBytes mkdirSyncMode spawnPiped" +
-  " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync "
+  " spawnPipedWithin spawnWithFds fileOpen fileReadAt fileSize fileClose readBytesSync createFileSync " +
+  " fileOpenNoLinks fileMtime "
 
 /**
  * The width types `nish/runtime` declares (`runtime/core.d.ts`), and the

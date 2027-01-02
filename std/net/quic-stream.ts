@@ -61,9 +61,10 @@
  *  the application writes allocates.
  *
  * **Receiving** (§3.2, §2.2). Data lands in the receive buffer at its offset
- * modulo the buffer's size, in any order and overlapping, with a bit set per
- * byte; what continues the stream from the last byte read is what `read` hands
- * out. The credit this side gives a stream (MAX_STREAM_DATA) is never more than
+ * modulo the buffer's size, in any order and overlapping. While it comes in
+ * order a count says what arrived; from the first byte past a missing one, a
+ * bit per byte does. What continues the stream from the last byte read is what
+ * `read` hands out. The credit this side gives a stream (MAX_STREAM_DATA) is never more than
  * what the buffer can hold past the last byte read, so a byte beyond it is
  * FLOW_CONTROL_ERROR and the buffer cannot overflow; it is raised by a whole
  * buffer once the application has read half of one.
@@ -77,8 +78,10 @@
  * **Sending** (§3.1). The application writes into the send buffer as far as
  * it has room, a chunk at a time: what `write` takes is its back-pressure,
  * and the stream's event fires again once acknowledgements free room. Bytes
- * stay in the buffer until acknowledged: the acknowledged bits move the
- * buffer's start, and a range a lost packet carried is sent again from it.
+ * stay in the buffer until acknowledged: what is acknowledged without a gap
+ * moves the buffer's start, a bit per byte marks what is past a gap, and a
+ * range a lost packet carried is sent again from the buffer.
+ *
  * New bytes go out only within both the stream's credit and the
  * connection's; at either limit the stream owes STREAM_DATA_BLOCKED or the
  * connection DATA_BLOCKED, once per limit. A STOP_SENDING from the peer is
@@ -353,6 +356,30 @@ const quicStreamRingRun = (bits: u8[], size: i32, slot: i32, count: i32, on: boo
 }
 
 /**
+ * Where a side's done prefix ends once `[base, top)` is done too: at `top`, or past it over the bytes
+ * marked in `bits` from there on, `bits` being the ring of `size` bits whose marks all lie in
+ * `[base, marked)`. The bits it passes are cleared, so those left again lie past the new prefix.
+ */
+const passMarks = (bits: u8[], size: i32, base: i64, top: i64, marked: i64): i64 => {
+  // Nothing is marked past `base`, which is all a stream in order ever sees, or a caller broke the
+  // order the offsets keep: `0 <= base <= top`, never taken.
+  if (base < 0 || top < 0 || top < base || marked <= base || size <= 0) {
+    return top
+  }
+  const span: i64 = toI64(size)
+  let end: i64 = top
+  if (top < marked) {
+    const count: i32 = toI32(quicStreamMin(marked - top, span))
+    end = quicStreamSum(top, toI64(quicStreamRingRun(bits, size, toI32(top % span), count, true)))
+  }
+  const passed: i64 = end < marked ? end : marked
+  if (passed > base) {
+    quicStreamMarkRing(bits, size, toI32(base % span), toI32(quicStreamMin(passed - base, span)), false)
+  }
+  return end
+}
+
+/**
  * Copies `count` bytes of `src` from `from` into the ring `ring` at index `slot`, wrapping at its end: at most two slices.
  * Every caller passes `slot` from `QuicStream.at`, so below the ring's length, and a `count` of a ring at most:
  * `onStream` keeps a frame's last ring's worth, and `write` clamps to `room()`. So both slices are in range, and
@@ -490,7 +517,7 @@ const quicStreamMin = (a: i64, b: i64): i64 => (a < b ? a : b)
 export class QuicStreamPools {
   /** The pool of stream buffers, `bufferSize` bytes each, that the send and receive sides borrow. */
   data: BufferPool
-  /** The pool of bitmaps beside them, a bit per buffer byte: which bytes are unread or acknowledged. */
+  /** The pool of bitmaps beside them, a bit per buffer byte: which arrived, or were acknowledged, past a missing one. */
   bits: BufferPool
   /** The reserve: `ready` buffers and their bitmaps, taken from the pools and not lent to a stream; the rest of each list is `none`. */
   readyData: u8[][]
@@ -712,8 +739,8 @@ export class QuicStreamPools {
 
   /**
    * Takes `buf` and its bitmap `have` back into the reserve, zeroing the
-   * first `used` bytes of the buffer and the bits of them. Safe inside an
-   * arena scope. A reserve already full, more given back between two
+   * first `used` bytes of the buffer and, if `marked`, the bits of them. Safe
+   * inside an arena scope. A reserve already full, more given back between two
    * `drain`s than three times one connection's streams, takes nothing and
    * answers false: the caller's stream keeps the pair, zeroed as a fresh
    * loan is, since storing it anywhere else could allocate inside the scope.
@@ -721,15 +748,18 @@ export class QuicStreamPools {
    * @param buf The receive buffer given back.
    * @param have Its bitmap.
    * @param used How many bytes of `buf` a frame reached, the extent zeroed.
+   * @param marked Whether a bit of `have` may be set; its bits are zeroed only then.
    * @returns Whether the reserve took the pair.
    * @internal Read in quic-stream.ts outside the class.
    */
-  keep(buf: u8[], have: u8[], used: i32): boolean {
+  keep(buf: u8[], have: u8[], used: i32, marked: boolean): boolean {
     const data: u8[][] = this.readyData
     const bits: u8[][] = this.readyBits
     const ready: i32 = this.ready
     buf.fill(0, 0, used)
-    have.fill(0, 0, quicStreamBitBytes(used))
+    if (marked) {
+      have.fill(0, 0, quicStreamBitBytes(used))
+    }
     if (ready < 0 || ready >= toI32(data.length) || ready >= toI32(bits.length)) {
       return false
     }
@@ -783,12 +813,15 @@ export class QuicStream {
   /** The stream ID (RFC 9000 §2.1), or -1 while the slot is free. */
   id: i64 = -1
   /**
-   * The receive buffer: byte `o` of the stream at `o % size`, its bit in
-   * `recvHave` set while unread. Both are the table's empty array until the
-   * first byte arrives and after the side is done, and borrowed in between.
+   * The receive buffer: byte `o` of the stream at `o % size`. It and
+   * `recvHave` are the table's empty array until the first byte arrives and
+   * after the side is done, and borrowed in between.
    */
   recvBuf: u8[]
-  /** The bitmap beside `recvBuf`: a bit per buffer byte, set while that byte has arrived and is unread. */
+  /**
+   * The bitmap beside `recvBuf`: a bit per buffer byte, set only for a byte that arrived past a
+   * missing one, so only from `recvContiguous` to `recvHighest`. Each is cleared as `recvContiguous` passes it.
+   */
   recvHave: u8[]
   /**
    * How far the application has read.
@@ -811,16 +844,24 @@ export class QuicStream {
    */
   stopSendingCode: i64 = -1
   /**
-   * The send buffer: byte `o` at `o % size`, its bit in `sendAcked` set once
-   * acknowledged and not yet released. Borrowed by the first write, and kept
-   * until every byte is acknowledged or the side is reset, since a lost
+   * The send buffer: byte `o` at `o % size`. Borrowed by the first write, and
+   * kept until every byte is acknowledged or the side is reset, since a lost
    * packet is sent again from it.
    */
   sendBuf: u8[]
-  /** The bitmap beside `sendBuf`: a bit per buffer byte, set once acknowledged and not yet released. */
+  /**
+   * The bitmap beside `sendBuf`: a bit per buffer byte, set only for a byte acknowledged past one
+   * still owed, so only from `sendBase` to `ackedTop`. Each is cleared as `sendBase` passes it.
+   */
   sendAcked: u8[]
   /** Every byte below this was acknowledged, and its room released. */
   sendBase: i64 = 0
+  /**
+   * One past the highest byte acknowledged past one still owed. No bit of `sendAcked` is set at or
+   * past it, so none is while it is not above `sendBase`.
+   * @internal Read in quic-stream.ts outside the class.
+   */
+  ackedTop: i64 = 0
   /** The next byte never sent: the stream's credit and the connection's count up to here. */
   sendNext: i64 = 0
   /** One past the last byte written. */
@@ -1016,6 +1057,7 @@ export class QuicStream {
     this.resetCode = -1
     this.stopSendingCode = -1
     this.sendBase = 0
+    this.ackedTop = 0
     this.sendNext = 0
     this.sendEnd = 0
     this.sendLimit = sendLimit
@@ -1436,7 +1478,7 @@ export class QuicStreams {
     const pools: QuicStreamPools | null = this.pools
     if (pools !== null && stream.recvBuf.length > 0) {
       const used: i32 = toI32(quicStreamMin(stream.recvHighest, toI64(stream.size)))
-      if (!pools.keep(stream.recvBuf, stream.recvHave, used)) {
+      if (!pools.keep(stream.recvBuf, stream.recvHave, used, stream.recvContiguous < stream.recvHighest)) {
         return
       }
       stream.recvBuf = this.none
@@ -1474,7 +1516,7 @@ export class QuicStreams {
     const pools: QuicStreamPools | null = this.pools
     if (pools !== null && stream.sendBuf.length > 0) {
       const used: i32 = toI32(quicStreamMin(stream.sendEnd, toI64(stream.size)))
-      if (!pools.keep(stream.sendBuf, stream.sendAcked, used)) {
+      if (!pools.keep(stream.sendBuf, stream.sendAcked, used, stream.sendBase < stream.ackedTop)) {
         return
       }
       stream.sendBuf = this.none
@@ -1985,6 +2027,8 @@ export class QuicStreams {
     if (fin && end < stream.recvHighest) {
       return QUIC_ERROR_FINAL_SIZE
     }
+    // One past the highest byte any earlier frame reached: no bit of `recvHave` is set at or past it.
+    const seen: i64 = stream.recvHighest
     const credit: i64 = this.creditReceived(stream, end)
     if (credit !== QUIC_ERROR_NO_ERROR) {
       return credit
@@ -2008,8 +2052,7 @@ export class QuicStreams {
     if (size > 0 && size === stream.size) {
       // The contiguous prefix is never negative nor past the highest byte seen: never taken.
       const contiguous: i64 = stream.recvContiguous
-      const highest: i64 = stream.recvHighest
-      if (contiguous < 0 || highest < 0) {
+      if (contiguous < 0 || seen < 0) {
         return QUIC_ERROR_INTERNAL
       }
       // The frame's bytes from the first not yet contiguous, inside `buf` (the
@@ -2034,20 +2077,25 @@ export class QuicStreams {
       }
       // The clamp leaves `low` at `high - size`, above zero, so `low >= 0` always holds here.
       if (low >= 0 && low < high) {
-        const slot: i32 = stream.at(quicStreamSum(offset, toI64(low)))
+        const start: i64 = quicStreamSum(offset, toI64(low))
+        const slot: i32 = stream.at(start)
         // `from + low` is at most `from + length`, inside `buf`: exact.
         if (!quicStreamRingIn(stream.recvBuf, slot, buf, quicStreamAdd(from, low), high - low)) {
           return QUIC_ERROR_INTERNAL
         }
-        quicStreamMarkRing(stream.recvHave, size, slot, high - low, true)
-      }
-      if (contiguous < highest) {
-        const pending: i64 = highest - contiguous
-        const count: i32 = toI32(quicStreamMin(pending, toI64(size)))
-        stream.recvContiguous = quicStreamSum(
-          stream.recvContiguous,
-          toI64(quicStreamRingRun(stream.recvHave, size, stream.at(stream.recvContiguous), count, true))
-        )
+        if (start > contiguous) {
+          // Bytes before it are still missing: remembered until the contiguous end reaches it.
+          quicStreamMarkRing(stream.recvHave, size, slot, high - low, true)
+        } else {
+          // The contiguous end moves over the frame, then over what arrived past it.
+          stream.recvContiguous = passMarks(
+            stream.recvHave,
+            size,
+            contiguous,
+            quicStreamSum(contiguous, toI64(high - low)),
+            seen
+          )
+        }
       }
     }
     if (stream.recvFinal >= 0 && stream.recvContiguous === stream.recvFinal) {
@@ -2096,10 +2144,11 @@ export class QuicStreams {
       return QUIC_ERROR_INTERNAL
     }
     this.consume(finalSize - read)
+    // Nothing of a reset stream is read again (§3.2 "Reset Recvd"), and which bits are set is said by
+    // how far its bytes are contiguous, so the buffer goes back before that moves.
+    this.giveRecv(stream)
     stream.recvRead = finalSize
     stream.recvContiguous = finalSize
-    // Nothing of a reset stream is read again (§3.2 "Reset Recvd").
-    this.giveRecv(stream)
     stream.recvState = QUIC_RECV_RESET_RECVD
     stream.resetCode = code
     stream.maxDataOwed = false
@@ -2351,7 +2400,6 @@ export class QuicStreams {
       if (!quicStreamRingOut(buf, at, stream.recvBuf, slot, n)) {
         return QUIC_STREAM_ERR_UNKNOWN
       }
-      quicStreamMarkRing(stream.recvHave, size, slot, n, false)
     }
     stream.recvRead = quicStreamSum(stream.recvRead, toI64(n))
     if (n > 0) {
@@ -2569,7 +2617,8 @@ export class QuicStreams {
       if (low < 0 || high < 0 || at < 0 || end < 0 || end < at) {
         return at
       }
-      if (low < high && stream.size > 0) {
+      const marked: i64 = stream.ackedTop
+      if (low < high && low < marked && stream.size > 0) {
         const span: i64 = high - low
         const count: i32 = toI32(quicStreamMin(span, toI64(stream.size)))
         low = quicStreamSum(
@@ -2861,9 +2910,9 @@ export class QuicStreams {
 
   /**
    * A packet that carried bytes `[offset, offset + length)` of stream `id`,
-   * and its FIN when `fin`, was acknowledged: the bytes are marked, the
-   * buffer's start moves past every acknowledged one, and once all of them
-   * and the FIN are, the sending side is done (§3.1 "Data Recvd").
+   * and its FIN when `fin`, was acknowledged: the buffer's start moves past
+   * every byte acknowledged without a gap, bytes past a gap are marked, and once
+   * all of them and the FIN are, the sending side is done (§3.1 "Data Recvd").
    *
    * @param id The stream ID the packet's record names.
    * @param offset The stream offset of the chunk's first byte.
@@ -2887,24 +2936,18 @@ export class QuicStreams {
       const top: i64 = reach < stream.sendEnd ? reach : stream.sendEnd
       const low: i64 = offset < stream.sendBase ? stream.sendBase : offset
       const base: i64 = stream.sendBase
-      const next: i64 = stream.sendNext
       // Stream offsets are never negative, so the first three tests always hold.
       if (low >= 0 && top >= 0 && base >= 0 && low < top) {
         if (low > base) {
           // Bytes before it are still owed: remembered until the base reaches it.
           const count: i32 = toI32(quicStreamMin(top - low, toI64(size)))
           quicStreamMarkRing(stream.sendAcked, size, stream.at(low), count, true)
+          if (top > stream.ackedTop) {
+            stream.ackedTop = top
+          }
         } else {
           // The base moves over the chunk, then over what was acknowledged past it.
-          let run: i32 = 0
-          if (top < next) {
-            const count: i32 = toI32(quicStreamMin(next - top, toI64(size)))
-            run = quicStreamRingRun(stream.sendAcked, size, stream.at(top), count, true)
-          }
-          const span: i64 = quicStreamSum(top - base, toI64(run))
-          const done: i32 = toI32(quicStreamMin(span, toI64(size)))
-          quicStreamMarkRing(stream.sendAcked, size, stream.at(base), done, false)
-          stream.sendBase = quicStreamSum(base, toI64(done))
+          stream.sendBase = passMarks(stream.sendAcked, size, base, top, stream.ackedTop)
         }
       }
     }
