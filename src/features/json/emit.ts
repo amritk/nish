@@ -59,7 +59,7 @@
 // is no more calls: `if (d.keyIs("x")) goto x; else if (d.keyIs("y")) goto y;
 // else goto unknown`.
 //
-// The encoding is `w.beginObject()`, `w.keyQuoted("id", "\"id\":")`
+// The encoding is `w.beginObject()`, `w.keyQuoted("\"id\":")`
 // (`emitJsonFieldKey`) and `w.i32(v.id)` per field in declaration order, then
 // `w.endObject()`. This code only calls the decoder's and the writer's
 // methods, and every error is theirs and sticky, so it has no error path of
@@ -2363,13 +2363,12 @@ const emitJsonDecodeMapBody = (emitter: Emitter, part: JsonPart): void => {
 // ---- Encoding -----------------------------------------------------------------------------
 
 /**
- * `w.keyQuoted(name, quoted)`: the field's key with its quoting and escaping
+ * `w.keyQuoted(quoted)`: the field's key with its quoting and escaping
  * done at compile time, by the rule `JsonWriter.key` applies at run time.
  */
 const emitJsonFieldKey = (emitter: Emitter, part: JsonPart, wireName: string): void => {
-  const name = emitter.stringConstant(wireName)
   const quoted = emitter.stringConstant(`${jsonQuote(wireName)}:`)
-  jsonCallMethod(emitter, part.receiver, "keyQuoted", "%r", [`i8* ${name}`, `i8* ${quoted}`])
+  jsonCallMethod(emitter, part.receiver, "keyQuoted", "%r", [`i8* ${quoted}`])
 }
 
 /**

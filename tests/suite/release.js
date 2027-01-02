@@ -9390,6 +9390,37 @@ export const sandboxSections = () => {
             rEtc.stdout === "open: EACCES\n",
           `${said(rIn)}\n--- outside\n${said(rOut)}\n--- /etc/passwd\n${said(rEtc)}`
         )
+        // `fileOpenNoLinks` makes openat2 itself rather than through libc: the
+        // system-call filter lets it through, Landlock holds it to the scope, and
+        // a scope gives it nothing beyond `fs.read`.
+        const noLinks = build(
+          "nolinks-scoped",
+          "nolinks",
+          ["--sandbox", "--allow", `clock,fs.read=${inside}`],
+          {
+            driver: null,
+          }
+        )
+        const insideLink = path.join(inside, "link.txt")
+        fs.rmSync(insideLink, { force: true })
+        fs.symlinkSync(insideFile, insideLink)
+        const nIn = run(noLinks, [insideFile])
+        const nLink = run(noLinks, [insideLink])
+        const nOut = run(noLinks, [outsideFile])
+        const nEtc = run(noLinks, ["/etc/passwd"])
+        check(
+          "sandbox: fileOpenNoLinks opens inside fs.read=<dir>, refuses a link there, and is EACCES outside",
+          nIn !== null &&
+            nIn.status === 0 &&
+            nIn.stdout === "open: ok, a time true\n" &&
+            nLink !== null &&
+            nLink.stdout === "open: 40\n" &&
+            nOut !== null &&
+            nOut.stdout === "open: 13\n" &&
+            nEtc !== null &&
+            nEtc.stdout === "open: 13\n",
+          `${said(nIn)}\n--- a link\n${said(nLink)}\n--- outside\n${said(nOut)}\n--- /etc/passwd\n${said(nEtc)}`
+        )
         const ffiScoped = build("none-scoped", "none", ["--sandbox", "--allow", `ffi,fs.read=${inside}`])
         const fIn = run(ffiScoped, ["open", insideFile])
         const fOut = run(ffiScoped, ["open", outsideFile])
