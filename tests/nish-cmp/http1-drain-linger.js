@@ -168,6 +168,7 @@ const MOVED = [
     files: ["handler.ll", "http1-server.ll", "main.h", "serve.ll"],
     programs: [
       "bench/serve-plain/main.ts",
+      "tests/link/net_dispatch/main.ts",
       "tests/link/net_serve/main.ts",
       "tests/link/net_serve_bad_limit/main.ts",
       "tests/link/net_serve_burst/main.ts",
@@ -1027,6 +1028,7 @@ const MOVED_TLS = [
       "examples/relay/main.ts",
       "tests/link/net_buffer_pool_misgiven/main.ts",
       "tests/link/net_buffer_pool_spent/main.ts",
+      "tests/link/net_dispatch/main.ts",
       "tests/link/net_handler/main.ts",
       "tests/link/net_handler_batch_limits/main.ts",
       "tests/link/net_handler_bomb/main.ts",
