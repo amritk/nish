@@ -26911,9 +26911,9 @@ function TlsRecordProtection.seal(this: TlsRecordProtection, type: i32, data: u8
   local +26:11 sealed: u8[] | null (const)
   callee +28:11 aesGcmSeal -> @nish.aesGcmSeal
   callee +29:11 chacha20Poly1305Seal -> @nish.chacha20Poly1305Seal
-  local +35:11 ciphertext: u8[] (const)
-  callee +37:10 tryCopyBytes -> @nish.tryCopyBytes
-  callee +40:5 tlsWriteRecordHeader -> @nish.tlsWriteRecordHeader
+  local +37:11 ciphertext: u8[] (const)
+  callee +39:10 tryCopyBytes -> @nish.tryCopyBytes
+  callee +42:5 tlsWriteRecordHeader -> @nish.tlsWriteRecordHeader
 function TlsRecordProtection.open(this: TlsRecordProtection, record: u8[], off: i32, len: i32, out: u8[], at: i32): i32 -> @nish.TlsRecordProtection.open [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -26947,11 +26947,12 @@ function TlsRecordProtection.open(this: TlsRecordProtection, record: u8[], off: 
   callee +36:60 chacha20Poly1305Open -> @nish.chacha20Poly1305Open
   local +41:11 inner: u8[] (const)
   local +45:11 innerLength: i32 (const)
-  local +51:11 end: i32 (const)
-  callee +51:22 innerEnd -> @nish.innerEnd
-  local +55:11 last: i32 (const)
-  callee +57:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  callee +57:63 tryCopyBytes -> @nish.tryCopyBytes
+  local +52:11 end: i32 (const)
+  callee +52:22 innerEnd -> @nish.innerEnd
+  local +57:11 last: i32 (const)
+  local +59:11 copied: boolean (const)
+  callee +60:7 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  callee +60:59 tryCopyBytes -> @nish.tryCopyBytes
 function (bytes) => ...(bytes: u8[]): i32 -> @nish.TlsRecordProtection.installHeld$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false

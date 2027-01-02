@@ -30314,9 +30314,9 @@ function TlsRecordProtection.seal(this: TlsRecordProtection, type: i32, data: u8
   local +26:11 sealed: u8[] | null (const)
   callee +28:11 aesGcmSeal -> @nish.aesGcmSeal
   callee +29:11 chacha20Poly1305Seal -> @nish.chacha20Poly1305Seal
-  local +35:11 ciphertext: u8[] (const)
-  callee +37:10 tryCopyBytes -> @nish.tryCopyBytes
-  callee +40:5 tlsWriteRecordHeader -> @nish.tlsWriteRecordHeader
+  local +37:11 ciphertext: u8[] (const)
+  callee +39:10 tryCopyBytes -> @nish.tryCopyBytes
+  callee +42:5 tlsWriteRecordHeader -> @nish.tlsWriteRecordHeader
 function TlsRecordProtection.open(this: TlsRecordProtection, record: u8[], off: i32, len: i32, out: u8[], at: i32): i32 -> @nish.TlsRecordProtection.open [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -30350,11 +30350,12 @@ function TlsRecordProtection.open(this: TlsRecordProtection, record: u8[], off: 
   callee +36:60 chacha20Poly1305Open -> @nish.chacha20Poly1305Open
   local +41:11 inner: u8[] (const)
   local +45:11 innerLength: i32 (const)
-  local +51:11 end: i32 (const)
-  callee +51:22 innerEnd -> @nish.innerEnd
-  local +55:11 last: i32 (const)
-  callee +57:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  callee +57:63 tryCopyBytes -> @nish.tryCopyBytes
+  local +52:11 end: i32 (const)
+  callee +52:22 innerEnd -> @nish.innerEnd
+  local +57:11 last: i32 (const)
+  local +59:11 copied: boolean (const)
+  callee +60:7 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  callee +60:59 tryCopyBytes -> @nish.tryCopyBytes
 function (bytes) => ...(bytes: u8[]): i32 -> @nish.TlsRecordProtection.installHeld$arrow0
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
@@ -35675,28 +35676,28 @@ function Tls12RecordProtection.seal(this: Tls12RecordProtection, type: i32, data
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0 nish.tryCopyBytes#0
   stackSites=1 stackLocals=1
-  local -42:11 sequence: i64 (const)
-  local -41:11 next: i64 (const)
-  callee -41:23 nextSequence -> @nish.nextSequence
-  callee -38:8 typeAllowed -> @nish.typeAllowed
-  callee -34:8 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  local -28:11 explicit: i32 (const)
-  callee -28:27 Tls12RecordProtection.explicitSize -> @nish.Tls12RecordProtection.explicitSize
-  local -15:11 body: i32 (const)
-  callee -14:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  local -11:11 _scope: i64 (const)
-  local -10:11 plaintext: u8[] (const)
-  callee -9:5 tryCopyBytes -> @nish.tryCopyBytes
-  local -8:11 low: u8[] (const)
-  callee -7:5 sequenceInto -> @nish.sequenceInto
-  local -6:11 aad: u8[] (const)
-  callee -6:23 additionalData -> @nish.additionalData
-  local -5:11 nonce: u8[] (const)
-  callee -5:25 Tls12RecordProtection.nonce -> @nish.Tls12RecordProtection.nonce
-  local -4:11 sealed: u8[] | null (const)
-  callee -2:11 chacha20Poly1305Seal -> @nish.chacha20Poly1305Seal
-  callee -1:11 aesGcmSeal -> @nish.aesGcmSeal
-  callee -1:22 Tls12RecordProtection.aesKey -> @nish.Tls12RecordProtection.aesKey
+  local -44:11 sequence: i64 (const)
+  local -43:11 next: i64 (const)
+  callee -43:23 nextSequence -> @nish.nextSequence
+  callee -40:8 typeAllowed -> @nish.typeAllowed
+  callee -36:8 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  local -30:11 explicit: i32 (const)
+  callee -30:27 Tls12RecordProtection.explicitSize -> @nish.Tls12RecordProtection.explicitSize
+  local -17:11 body: i32 (const)
+  callee -16:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  local -13:11 _scope: i64 (const)
+  local -12:11 plaintext: u8[] (const)
+  callee -11:5 tryCopyBytes -> @nish.tryCopyBytes
+  local -10:11 low: u8[] (const)
+  callee -9:5 sequenceInto -> @nish.sequenceInto
+  local -8:11 aad: u8[] (const)
+  callee -8:23 additionalData -> @nish.additionalData
+  local -7:11 nonce: u8[] (const)
+  callee -7:25 Tls12RecordProtection.nonce -> @nish.Tls12RecordProtection.nonce
+  local -6:11 sealed: u8[] | null (const)
+  callee -4:11 chacha20Poly1305Seal -> @nish.chacha20Poly1305Seal
+  callee -3:11 aesGcmSeal -> @nish.aesGcmSeal
+  callee -3:22 Tls12RecordProtection.aesKey -> @nish.Tls12RecordProtection.aesKey
   local +12:11 to: i32 (const)
   callee +13:5 tryCopyBytes -> @nish.tryCopyBytes
   callee +14:5 tryCopyBytes -> @nish.tryCopyBytes
@@ -35734,7 +35735,8 @@ function Tls12RecordProtection.open(this: Tls12RecordProtection, record: u8[], o
   callee -2:11 chacha20Poly1305Open -> @nish.chacha20Poly1305Open
   callee -1:11 aesGcmOpen -> @nish.aesGcmOpen
   callee -1:22 Tls12RecordProtection.aesKey -> @nish.Tls12RecordProtection.aesKey
-  callee +8:10 tryCopyBytes -> @nish.tryCopyBytes
+  local +8:11 copied: boolean (const)
+  callee +8:29 tryCopyBytes -> @nish.tryCopyBytes
 module std/net/tls/record-client.ts [package nish]
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import TLS_LEVEL_APPLICATION from "nish/net/tls" -> const TLS_LEVEL_APPLICATION
