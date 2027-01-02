@@ -5192,7 +5192,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/aes.ts:169:14", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/aes.ts:168:14", "allowed": true }
               ]
             },
             {
@@ -5208,7 +5208,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/aes.ts:921:21", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/aes.ts:920:21", "allowed": true }
               ]
             },
             {
@@ -5217,14 +5217,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/aes.ts:1355:23", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1365:20", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1366:20", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1376:7", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1377:7", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/aes.ts:1379:25", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/aes.ts:1385:26", "proven": true },
-                { "kind": "oom", "at": "std/crypto/aes.ts:1385:26", "allowed": true }
+                { "kind": "overflow", "at": "std/crypto/aes.ts:1399:23", "proven": true },
+                { "kind": "index", "at": "std/crypto/aes.ts:1418:7", "proven": true },
+                { "kind": "index", "at": "std/crypto/aes.ts:1419:7", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/aes.ts:1421:25", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/aes.ts:1427:26", "proven": true },
+                { "kind": "oom", "at": "std/crypto/aes.ts:1427:26", "allowed": true }
               ]
             },
             {
@@ -5233,14 +5231,18 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/crypto/aes.ts:1314:20", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1315:20", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/aes.ts:1317:23", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/aes.ts:1318:21", "proven": true },
-                { "kind": "oom", "at": "std/crypto/aes.ts:1318:21", "allowed": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1324:29", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/aes.ts:1325:21", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1325:33", "proven": true }
+                { "kind": "array-length", "at": "std/crypto/aes.ts:1349:21", "proven": true },
+                { "kind": "oom", "at": "std/crypto/aes.ts:1349:21", "allowed": true },
+                { "kind": "overflow", "at": "std/crypto/aes.ts:1349:35", "proven": true }
+              ]
+            },
+            {
+              "name": "aesGcmSealInPlace",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/crypto/aes.ts:1369:23", "proven": true }
               ]
             },
             {
@@ -5256,8 +5258,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/aes.ts:942:23", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/aes.ts:944:22", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/aes.ts:941:23", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/aes.ts:943:22", "allowed": true }
               ]
             },
             {
@@ -5266,9 +5268,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/aes.ts:836:44", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/aes.ts:836:65", "allowed": true },
-                { "kind": "oom", "at": "std/crypto/aes.ts:837:28", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/aes.ts:835:44", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/aes.ts:835:65", "allowed": true },
+                { "kind": "oom", "at": "std/crypto/aes.ts:836:28", "allowed": true }
               ]
             },
             {
@@ -5291,10 +5293,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
+                { "kind": "index", "at": "std/crypto/aes.ts:1014:19", "proven": true },
                 { "kind": "index", "at": "std/crypto/aes.ts:1015:19", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1016:19", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1055:3", "proven": true },
-                { "kind": "index", "at": "std/crypto/aes.ts:1056:3", "proven": true }
+                { "kind": "index", "at": "std/crypto/aes.ts:1054:3", "proven": true },
+                { "kind": "index", "at": "std/crypto/aes.ts:1055:3", "proven": true }
               ]
             }
           ]
@@ -5488,7 +5490,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:1038:22", "allowed": true }
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:1074:22", "allowed": true }
               ]
             },
             {
@@ -5497,13 +5499,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:985:20", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:998:32", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:1000:7", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:1000:21", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:1001:11", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:1011:26", "proven": true },
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:1011:26", "allowed": true }
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:1021:20", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:1034:32", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:1036:7", "proven": true },
+                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:1036:21", "proven": true },
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:1037:11", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:1047:26", "proven": true },
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:1047:26", "allowed": true }
               ]
             },
             {
@@ -5512,13 +5514,18 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:942:22", "proven": true },
-                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:945:24", "proven": true },
-                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:945:24", "allowed": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:949:85", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:950:5", "proven": true },
-                { "kind": "index", "at": "std/crypto/chacha20poly1305.ts:950:17", "proven": true },
-                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:951:9", "proven": true }
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:964:22", "proven": true },
+                { "kind": "array-length", "at": "std/crypto/chacha20poly1305.ts:965:24", "proven": true },
+                { "kind": "oom", "at": "std/crypto/chacha20poly1305.ts:965:24", "allowed": true }
+              ]
+            },
+            {
+              "name": "chacha20Poly1305SealInPlace",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/crypto/chacha20poly1305.ts:987:20", "proven": true }
               ]
             },
             {
@@ -18933,9 +18940,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:701:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:703:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:703:19", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:705:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:707:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:707:19", "proven": true }
               ]
             },
             {
@@ -18965,15 +18972,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/tls/record.ts:553:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:554:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:556:15", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:557:19", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:557:34", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:558:19", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:558:34", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:559:17", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:560:16", "allowed": true }
+                { "kind": "oom", "at": "std/net/tls/record.ts:557:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:558:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:560:15", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:561:19", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:561:34", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:562:19", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:562:34", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:563:17", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:564:16", "allowed": true }
               ]
             },
             {
@@ -19010,11 +19017,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:785:99", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:786:27", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:786:27", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:788:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:788:29", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:789:99", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:790:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:790:27", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:792:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:792:29", "proven": true }
               ]
             },
             {
@@ -19023,36 +19030,36 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:923:14", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record.ts:930:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:939:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:943:14", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:945:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:946:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:949:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:952:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:955:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:958:20", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:961:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:962:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:964:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:964:18", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:965:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:971:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:973:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:974:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:979:14", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:982:26", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:983:42", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:984:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:991:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:993:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:993:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:994:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:1003:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:1011:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:1017:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:1022:14", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:937:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:946:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:950:14", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:952:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:953:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:956:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:959:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:962:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:965:20", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:968:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:969:9", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:971:9", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:971:18", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:972:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:978:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:980:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:981:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:986:14", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:989:26", "allowed": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:990:42", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:991:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:998:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:1000:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:1000:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1001:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1010:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1019:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1026:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:1035:14", "proven": true }
               ]
             },
             {
@@ -19068,32 +19075,32 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:815:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:828:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:836:53", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:838:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:844:22", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:845:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:846:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:848:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:848:18", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:819:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:832:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:840:53", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:842:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:848:22", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record.ts:849:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:851:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:855:19", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:855:19", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:856:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:858:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:858:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:859:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:860:53", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:861:14", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:864:29", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:866:14", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:868:5", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:881:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:885:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:886:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:890:12", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:850:9", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:852:9", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:852:18", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:853:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:855:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:859:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:859:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:860:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:862:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:862:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:863:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:864:53", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:865:14", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:870:26", "allowed": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:872:14", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:874:5", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:889:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:892:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:893:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:897:12", "proven": true }
               ]
             },
             {
@@ -19109,8 +19116,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/tls/record.ts:332:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/tls/record.ts:334:17", "allowed": true }
+                { "kind": "oom", "at": "std/net/tls/record.ts:336:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/tls/record.ts:338:17", "allowed": true }
               ]
             },
             {
@@ -19119,8 +19126,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:489:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:495:21", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:493:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:499:21", "proven": true }
               ]
             },
             {
@@ -19136,8 +19143,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:468:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:470:24", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:472:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:474:24", "proven": true }
               ]
             },
             {
@@ -19146,23 +19153,23 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:400:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:409:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:419:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:421:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:423:22", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:425:97", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:426:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:426:21", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:427:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:436:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:438:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:445:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:446:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:448:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:448:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:404:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:413:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:423:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:425:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:427:22", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:429:97", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:430:9", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:430:21", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:431:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:440:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:442:23", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record.ts:449:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:452:12", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:450:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:452:7", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:452:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:453:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:456:12", "proven": true }
               ]
             },
             {
@@ -19178,8 +19185,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:382:12", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:382:30", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:386:12", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:386:30", "proven": true }
               ]
             },
             {
@@ -19195,17 +19202,17 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:280:12", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:287:38", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:288:12", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:290:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:284:12", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:291:38", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record.ts:292:12", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:294:30", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:294:34", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record.ts:294:58", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:294:62", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:297:12", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record.ts:299:10", "proven": true }
+                { "kind": "index", "at": "std/net/tls/record.ts:294:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:296:12", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:298:30", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:298:34", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record.ts:298:58", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:298:62", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:301:12", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record.ts:303:10", "proven": true }
               ]
             },
             {
@@ -19214,7 +19221,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record.ts:195:49", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record.ts:199:49", "proven": true }
               ]
             }
           ]
@@ -19292,29 +19299,29 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:343:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:359:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:365:14", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record12.ts:367:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:347:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:363:7", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record12.ts:369:14", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record12.ts:371:17", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:371:24", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record12.ts:371:48", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:371:55", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:372:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:374:25", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:374:25", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:374:25", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record12.ts:371:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:373:14", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record12.ts:375:17", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:375:24", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record12.ts:375:48", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:375:55", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record12.ts:376:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:379:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:384:23", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/record12.ts:386:26", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:386:46", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:387:47", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:387:64", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:396:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:378:25", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:378:25", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:378:25", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:380:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:383:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:388:23", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/record12.ts:390:26", "allowed": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:390:46", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:391:47", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:391:64", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record12.ts:400:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:403:14", "proven": true }
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:404:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:410:14", "proven": true }
               ]
             },
             {
@@ -19329,23 +19336,23 @@
                 { "kind": "overflow", "at": "std/net/tls/record12.ts:284:23", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record12.ts:285:53", "proven": true },
                 { "kind": "overflow", "at": "std/net/tls/record12.ts:286:14", "proven": true },
-                { "kind": "oom", "at": "std/net/tls/record12.ts:289:29", "allowed": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:300:53", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:301:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:303:9", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record12.ts:304:7", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record12.ts:305:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:305:11", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record12.ts:306:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:306:11", "proven": true },
-                { "kind": "index", "at": "std/net/tls/record12.ts:307:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:307:11", "proven": true },
+                { "kind": "oom", "at": "std/net/tls/record12.ts:291:26", "allowed": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:291:46", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:305:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:307:9", "proven": true },
                 { "kind": "index", "at": "std/net/tls/record12.ts:308:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:308:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:311:21", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:313:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:313:59", "proven": true },
-                { "kind": "overflow", "at": "std/net/tls/record12.ts:315:12", "proven": true }
+                { "kind": "index", "at": "std/net/tls/record12.ts:309:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:309:11", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record12.ts:310:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:310:11", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record12.ts:311:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:311:11", "proven": true },
+                { "kind": "index", "at": "std/net/tls/record12.ts:312:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:312:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:315:21", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:317:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:317:59", "proven": true },
+                { "kind": "overflow", "at": "std/net/tls/record12.ts:319:12", "proven": true }
               ]
             }
           ]
