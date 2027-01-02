@@ -1152,8 +1152,9 @@ all seven sites together added 16 bytes to the self-compile `.text`.
 ### Features released since S4
 
 S4's table stops at 0.76.0. These are the entries of `CHANGELOG.md` for 0.77.0
-and 0.78.0 that a program can spell. The seed is 0.78.0, so `src/` may use
-every row. Counts of old sites are lines that are not comments, on 2027-01-01.
+and 0.78.0 that a program can spell. The seed was 0.78.0 when it was written,
+so `src/` may use every row; 0.79.0 came out during review and is not in it.
+Counts of old sites are lines that are not comments, on 2027-01-01.
 
 | Construct, builtin or module | Release | PR / plan | Use in `src/` / `std/` | Old spelling, and the stage or why it replaces nothing |
 | --- | --- | --- | --- | --- |
@@ -1223,8 +1224,8 @@ keeping the other four sites of `std/json-value.ts` took it to 141,072 below.
 
 The total moves in steps of 65,552 bytes, one arena chunk, and where the steps
 fall depends on the length of the checkout's path. So the second choice was also
-measured at 13 path lengths, from 1 to 32 characters. The total fell at 12 of
-them, `no-regress`'s own among them, and rose by 55,584 bytes at 11 characters. Peak heap fell
+measured at 13 path lengths, from 1 to 32 characters, on base `23ba861c7`. The
+total fell at 12 of them, `no-regress`'s own among them, and rose by 55,584 bytes at 11 characters. Peak heap fell
 by 1,768 bytes at 12 of them and rose by 63,784 at 1 character. With the four
 sites rewritten, the total rose at 12 of the 13. Keeping
 the site in `summedInto` (`src/features/simd/hints.ts`) as well failed at the
@@ -1240,28 +1241,31 @@ That changes the compiler's tree and is not measured here.
 
 ### No-regress
 
-`node scripts/no-regress.mjs`, base `23ba861c7` against this branch after its
-merge of that base. It measured 139 rows. It exits 1, on two rows whose base was
-not repeatable:
+`node scripts/no-regress.mjs --base b41d5cc235f0`, against this branch at
+`0661977f6`, which has merged that base. It measured 140 rows and exits 1 on
+three of them. None is a rise of this branch:
 
-- json-fields: the two base runs read 121,137,358 and 121,137,372 instructions,
-  and this branch read 121,137,372. In three more runs all nine readings were
-  121,137,372.
-- std-net-multipart-random: the two base runs read 108,161,097 and 108,159,971,
-  and this branch read 108,158,943. In three more runs the base read 108,160,659
-  to 108,161,431 and this branch 108,159,889 to 108,161,401. S3 and S4 met the
+- std-net-multipart-random does not repeat. Its base read 108,159,633 to
+  108,161,915 instructions over 14 runs, and this branch 108,158,627 to
+  108,160,985 over 7. It draws a random boundary each round. S3 and S4 met the
   same row.
+- std-net-static: the two base runs read 9,300,307 and 9,300,328, and this
+  branch 9,300,328. In three more runs all nine readings were 9,300,328.
+- std-json-schema-file: the two base runs read 65,241,575 and 65,241,656, and
+  this branch 65,241,656. In three more runs all nine readings were 65,241,656.
 
-Their other three figures are equal.
+Their other three figures are equal in every run. json-fields, which failed
+this way on an older base, repeats here: 14 base runs and 7 of this branch all
+read 121,137,372.
 
 | Row | Instructions | `.text` bytes | Peak heap | Total heap |
 | --- | ---: | ---: | ---: | ---: |
-| self-compile | 12,750,004,544 → 12,749,214,666 (−789,878) | 8,726,597 → 8,726,597 (0) | 2,514,615,817 → 2,514,614,049 (−1,768) | 2,706,735,797 → 2,706,594,725 (−141,072) |
+| self-compile | 12,758,395,995 → 12,757,603,926 (−792,069) | 8,730,197 → 8,730,197 (0) | 2,516,216,961 → 2,516,215,193 (−1,768) | 2,707,812,413 → 2,707,736,893 (−75,520) |
 
 Every other row held on all four figures, apart from the clock noise of the
 rows `NONDETERMINISTIC` names.
 
-`node scripts/same-ir.mjs` against the same base: 3,314 builds of 1,670
-programs, with 133,247 functions identical and none changed. The 10 entries it
+`node scripts/same-ir.mjs` against the same base: 3,316 builds of 1,671
+programs, with 136,421 functions identical and none changed. The 10 entries it
 lists as changed are `wasm32` builds of programs that target refuses on both
 sides, so they have no IR to compare.
