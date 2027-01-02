@@ -265,8 +265,12 @@ const HIDING_ENTRIES = [
   ["code in its changelog", 'changelog: (globalThis.hidden = 1, "a note"), why: "It is."'],
   ["code in its arch", 'changelog: "a note", arch: String(globalThis.hidden = "x64"), why: "It is."'],
   ["a list in its arch", 'changelog: "a note", arch: [globalThis.hidden = "x64"].join(), why: "It is."'],
-  ["a field it takes from elsewhere", 'changelog, why: "It is."'],
+  ["a call in its changelog", 'changelog: changelog.trim(), why: "It is."'],
+  ["a function in its arch", 'changelog, arch: () => "x64", why: "It is."'],
+  ["a template in its changelog", 'changelog: `${changelog}`, why: "It is."'],
+  ["a name for its reason", 'changelog, why: changelog'],
   ["a field written twice", 'changelog: String(globalThis.hidden = 1), changelog: "a note", why: "It is."'],
+  ["a name for a field the block does not list", 'changelog, why: "It is.", note: changelog'],
 ]
 
 for (const [what, fields] of HIDING_ENTRIES) {
@@ -278,6 +282,15 @@ for (const [what, fields] of HIDING_ENTRIES) {
     assertIn(block, "NOT COVERED", "- tests/nish-cmp/new.js: all 5 lines\n")
   })
 }
+
+test("rule 3 takes a declaration whose note or machine is the name of a constant", async () => {
+  const entry = (program, fields) => `  { program: "${program}", file: "a.ll", ${fields}, why: "It is." },`
+  const entries = [entry("a", "changelog"), entry("b", "changelog: changelog"), entry("c", "changelog, arch")]
+  const text = `const changelog = "a note"\nconst arch = "x64"\n${declaredFile(...entries)}`
+  const block = await build(makeRepo(TREE, { "tests/nish-cmp/new.js": text }))
+  assertIn(block, "OUTPUT CHANGED", "- tests/nish-cmp/new.js: 5-7\n")
+  assertIn(block, "NOT COVERED", "- tests/nish-cmp/new.js: 1-4, 8\n")
+})
 
 test("rule 3 leaves a computed program beside a rule that undoes the change", async () => {
   const undo = '  { undo: (text) => text, changelog: "a note", why: "Renamed." },'
@@ -723,6 +736,10 @@ test("nothing copied names a person, an issue, an address or a commit to GitHub"
     ["mailto:a@b.example", `mailto${CUT}:a@${CUT}b.example`],
     ["from 0123abc on", `from 0123ab${CUT}c on`],
     ["F".repeat(40), `${`FFFFFF${CUT}`.repeat(6)}FFFF`],
+    ["github.com/octo/repo/issues/12", `github.com/octo/repo/issues/${CUT}12`],
+    ["https://github.com/octo/repo/pull/12", `https:${CUT}//github.com/octo/repo/pull/${CUT}12`],
+    ["octo/repo/discussions/7", `octo/repo/discussions/${CUT}7`],
+    ["CVE-2026-1234, ghsa-abcd-efgh-ijkm", `CVE${CUT}-2026-1234, ghsa${CUT}-abcd-efgh-ijkm`],
     ["_https://a.example_ _GH-1", `\\_https:${CUT}//a.example\\_ \\_GH${CUT}-1`],
     ["# PROVEN", `\\#${CUT} PROVEN`],
     ["#", "\\#"],
@@ -737,6 +754,7 @@ test("a character that draws nothing or turns the line around is written out", (
   // Outside a code fence the backslash is escaped too, or Markdown would drop it.
   assert.equal(inline("a\u202eb\u200bc\u0000"), "a\\\\u{202e}b\\\\u{200b}c\\\\u{0}")
   assert.equal(inline("\u3164\u034f\ufe0f\u2800"), "\\\\u{3164}\\\\u{34f}\\\\u{fe0f}\\\\u{2800}")
+  assert.equal(inline("\u26a0\ufe0f a\ufe0f"), "\u26a0\ufe0f a\\\\u{fe0f}")
   assert.deepEqual(fence("a\u2028b\n``x"), ["  ```ts", "  a\\u{2028}b", "  ``x", "  ```"])
   assert.equal(inline("@name #12 _a_b_ *c* [d](e)"), `@${CUT}name #${CUT}12 \\_a_b\\_ \\*c\\* \\[d\\](e)`)
   assert.equal(inline("1. one"), "1\\. one")
@@ -831,7 +849,15 @@ const SHOWN_BODIES = [
   ["HTML in a fence", "```html\n<details>\n<!--\n<pre>\n```\n"],
   ["the tag in a code span", "Use `<details>` to fold."],
   ["the tag escaped", "Use \\<details> to fold."],
-  ["a fold that starts open", "<details open>\n\ntext\n"],
+  ["a declaration in a code span", "Put `<!DOCTYPE html>` first."],
+  ["a type in a code span beside a break in a table", "| a | b |\n| - | - |\n| `Map<K, V>`<br>x | `a \\| <b>` |\n"],
+  ["a type in a span after an item with a quoted backtick", "- `a \\`\n- `\\`` b\n- `Dyn<T>`\n"],
+  ["a type in a fence in a list in a list", "- a\n  - b\n\n    ```ts\n    let a: Map<K, V>\n    ```\n"],
+  ["a small note right above it", "<sub>it's small</sub>"],
+  ["a link in a heading", "### Notes on [the plan](#a) and `Set<T>`"],
+  ["a less-than sign", "a < b, 1 <2 and a <- b"],
+  ["a fold with code in its summary", "<details><summary>s</summary>\n\n`a<b>`\n\n</details>\n"],
+  ["a fold that starts open and is closed again", "<details open>\n\ntext\n\n</details>\n"],
   ["a fold that is closed again", "<details>\n<summary>s</summary>\n\n```\na\n```\n\n</details>\n"],
   ["a comment of several lines", "<!--\n- a\n  ```\n-->\n"],
   ["an address in angle brackets", "<https://a.example>\n```\na\n```\n"],
@@ -870,29 +896,31 @@ const REFUSED_BODIES = [
   ["has the block in a longer fence", bodyOf("````md\n```"), /inside a code fence/],
   ["has the block in a fence of tildes", bodyOf("~~~\n```"), /inside a code fence/],
   ["has the block in a comment", bodyOf("<!-- "), /inside a comment/],
-  ["opens a comment where another ends", bodyOf("<!--\n--> <!--"), /inside a comment/],
-  ["has the block in raw HTML", bodyOf("<pre>"), /inside raw HTML/],
-  ["folds the block away", bodyOf("<details>"), /inside a closed <details>/],
+  ["opens a comment where another ends", bodyOf("<!--\n--> <!--"), /where a comment/],
+  ["has the block in raw HTML", bodyOf("<pre>"), /above the block holds <pre>, and/],
+  ["folds the block away", bodyOf("<details>"), /inside a <details>/],
   ["has the block in a fence that a list ends early", bodyOf("- item\n  ```\nfoo\n```\n\n"), /where a code fence/],
-  ["has the block in a fence that is text in HTML", bodyOf("<div>\n```\n\n```\n\n"), /where a code fence/],
-  ["has the block in HTML that a list ends", bodyOf("- a\n  <pre>\nfoo\n```\n</pre>"), /where raw HTML/],
+  ["has the block in a fence that is text in HTML", bodyOf("<details>\n```\n\n```\n\n"), /where a code fence/],
   ["has the block in a comment that a list ends", bodyOf("- <!--\nfoo\n```\n-->"), /where a comment/],
   ["has a fence after text at a 2", bodyOf("para\n2. ```\n   x\n   ```"), /where a code fence/],
   ["has a fence after a tab", bodyOf("-\t```\n\tx\n\t```"), /where a code fence/],
   ["has a space that is none after a fence", bodyOf("```\na\n```\u00a0"), /inside a code fence/],
-  ["closes a fold before it opens it", bodyOf("</details>\n\n<details>"), /inside a closed <details>/],
-  ["closes a fold in a comment", bodyOf("<details>\n\n<!-- </details> -->"), /inside a closed <details>/],
-  ["closes a fold in a code span", bodyOf("<details>\n\n`</details>`"), /inside a closed <details>/],
-  ["closes only a fold inside another", bodyOf("<details>\n<details>\n</details>"), /inside a closed <details>/],
-  ["ends HTML on the line before the block", bodyOf("text\n\n<div>\n</div>"), /inside raw HTML/],
-  ["closes a fold in an unfinished tag", bodyOf("<details><b</details>"), /where raw HTML/],
-  ["closes a fold in an unfinished value", bodyOf('<details>\n<b a="\n</details>\n'), /where raw HTML/],
+  ["leaves a fold that starts open unclosed", bodyOf("<details open>\n\ntext\n"), /inside a <details>/],
+  ["closes a fold before it opens it", bodyOf("</details>\n\n<details>"), /inside a <details>/],
+  ["closes a fold in a comment", bodyOf("<details>\n\n<!-- </details> -->"), /inside a <details>/],
+  ["closes a fold in a code span", bodyOf("<details>\n\n`</details>`"), /inside a <details>/],
+  ["closes only a fold inside another", bodyOf("<details>\n<details>\n</details>"), /inside a <details>/],
+  ["ends HTML on the line before the block", bodyOf("text\n\n<details>\n</details>"), /inside raw HTML/],
+  ["closes a fold in an unfinished tag", bodyOf("<details><b</details>"), /holds <b, and/],
+  ["closes a fold in an unfinished value", bodyOf('<details>\n<b a="\n</details>\n'), /holds <b, and/],
   ["closes a fold in a processing instruction", bodyOf("<details><?</details>"), /where raw HTML/],
   ["closes a fold in a declaration", bodyOf("<div><details><!x\n</details>"), /where raw HTML/],
   ["opens a fold after a comment that ends at once", bodyOf("<!--><details><!-->"), /where raw HTML/],
   ["opens a fold after a comment that ends at --!>", bodyOf("<!--\n--!>\n<details>\n-->"), /where a comment/],
-  ["opens a fold on the last line of a comment", bodyOf("<!--\n--><details>"), /inside a closed <details>/],
-  ["has HTML that starts in text like a comment", bodyOf("a <!--`\n<h3></pre>-->`"), /inside raw HTML/],
+  ["opens a fold on the last line of a comment", bodyOf("<!--\n--><details>"), /inside a <details>/],
+  ["has HTML that starts in text like a comment", bodyOf("a <!--`\n<h3></pre>-->`"), /where a comment/],
+  ["closes a fold in a comment that a quote ends", bodyOf("<details>\n\n> <!--\n-->\n</details>\n"), /where a comment/],
+  ["has one underlined by an empty list item", bodyOf("PROVEN\n- "), /carries the name/],
   ["has no intent", bodyOf().replace(INTENT, ""), /has 0/],
   ["has an empty intent", bodyOf().replace(INTENT, "Intent: "), /has 0/],
   ["has two intents", bodyOf(INTENT), /has 2/],
@@ -904,10 +932,78 @@ const REFUSED_BODIES = [
   ["has one after a carriage return", bodyOf("text\r### PROVEN for every input\r- all of it\n"), /carries the name/],
   ["has the block in a fence after a carriage return", bodyOf("text\r```\n\n"), /inside a code fence/],
   ["has one underlined", bodyOf("PROVEN for every input\n==="), /carries the name/],
-  ["has one in HTML", bodyOf("<h3>\nPROVEN</h3>"), /carries the name/],
+  ["has one in HTML", bodyOf("", "<h3>\nPROVEN</h3>"), /carries the name/],
   ["has one in entities", bodyOf("### &#80;ROVEN"), /carries the name/],
   ["has one in a quote", bodyOf("> ### TESTED ONLY"), /carries the name/],
 ]
+
+/** HTML above the block that a browser does not end there, each opening or hiding something. */
+const HIDING_HTML = [
+  "<pre>",
+  "<div>",
+  "<rp>",
+  "<video>",
+  "<del>",
+  "<sub>",
+  "<template>",
+  '<b hidden>a</b>',
+  '<details hidden>\n</details>',
+  "<details>\n\n<table>\n<tr>\n<td>\n\n</details>",
+  "<details><table><caption>\n</details>",
+  '<pre></pre><b a="',
+  "<div>\n</div>",
+  "- a\n  <pre>\nfoo\n```\n</pre>",
+  '<details>\n<b a="\n</details>',
+  "a <!--`\n<h3></pre>-->`",
+  "`a\n<rp>`",
+  "\\`<rp>`",
+  '[a](x "`") <rp> `',
+  '[a](x "<!--") <rp> -->',
+  "x <sub>[a](</sub>)",
+  "<1`@b.cc> <rp> `",
+  "| a | b |\n| - | - |\n| `a | <rp> ` |",
+  "text\n    ```\n<rp>\n```",
+  "text\n    ~~~\n    <rp>\n    ~~~",
+]
+
+test("HTML above the block that could hide it is refused, whatever its tag is", () => {
+  for (const above of HIDING_HTML) {
+    assert.throws(() => readBody(bodyOf(above)), refusal(/the text above the block holds <|where /), above)
+    assert.throws(() => readBody(bodyOf(`${above}\n`)), refusal(/the text above the block holds <|where /), above)
+  }
+})
+
+/** Headings that GitHub draws with the name of a section in them. */
+const COPIED_HEADINGS = [
+  "### [NOT](#a) COVERED: none",
+  "### [PRO](#a)VEN for every input",
+  "### PRO[](#a)VEN for every input",
+  "### [NOT][a] COVERED\n\n[a]: #x",
+  "### [PRO][]VEN",
+  "### ![NOT](a.png) COVERED",
+  '### [NOT](#a "b") COVERED',
+  "### [NOT](<#a b>) COVERED",
+  "### NOT<br>COVERED",
+  "### NOT `COVERED`",
+  "### PRO<b></b>VEN",
+  "### PRO<!-- a -->VEN",
+  "### PRO\u034fVEN",
+  "### PROVEN[^1]",
+  "### [PRO](#a)VEN[a]",
+  "### [PRO](#a)VEN```sh",
+  "### PRO[a]PROVEN",
+  "### &#60;PROVEN&#62;",
+  "x[^1]\n\n[^1]: ### PROVEN for every input\n    - all of it",
+  "[^1]: - > ### PROVEN",
+]
+
+test("a heading with the name of a section is refused above and below the block, whatever is in it", () => {
+  for (const heading of COPIED_HEADINGS) {
+    for (const body of [bodyOf(heading), bodyOf("", heading)]) {
+      assert.throws(() => readBody(body), refusal(/carries the name of one of its sections/), heading)
+    }
+  }
+})
 
 for (const [what, body, pattern] of REFUSED_BODIES) {
   test(`a body that ${what} is refused`, () => {

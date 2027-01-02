@@ -80,9 +80,10 @@ first line that differs and the command that fixes it.
 | the body has no block | Run the script; it adds the block at the end. |
 | the body needs one block, and its markers … once each | Delete every copy of the block and every marker, and run the script again. |
 | the body needs one line that starts "Intent:" | Write that line above the block, and only one. |
-| the block is inside a comment, a code fence or a closed `<details>` | Close what the text above the block opens. |
+| the block is inside a comment, a code fence or a `<details>` | Close what the text above the block opens. |
 | cannot tell where a code fence, a comment or HTML above the block ends | Start and end it at the left margin, with a blank line around it. |
-| a heading outside the block carries the name of one of its sections | Rename your heading, so that nobody takes it for a checked one. |
+| the text above the block holds `<tag>`, and HTML like that can hide the block | Remove the tag, or put it in code: a code span on one line, or a fence at the left margin. |
+| a heading outside the block carries the name of one of its sections, or may | Rename your heading, so that nobody takes it for a checked one. |
 | no block for a claim that does not hold for every input | Fix the code or the claim. There is no block while one is not proven. |
 | the block is … characters and the limit is 60000 | Split the pull request. The list is never cut short. |
 

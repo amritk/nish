@@ -134,17 +134,30 @@ export const codeLines = (file, text) => {
   return new Set(withCode.map(({ number }) => number))
 }
 
+/** The value of a field that is the name of something else, which runs no code where it stands. */
+export const NAME = Symbol("a name")
+
 const plainValue = (node) => {
   if (ts.isStringLiteralLike(node)) {
     return node.text
   }
+  if (ts.isIdentifier(node)) {
+    return NAME
+  }
   return ts.isNumericLiteral(node) ? Number(node.text) : undefined
 }
 
+const fieldValue = (property) => {
+  if (ts.isShorthandPropertyAssignment(property)) {
+    return NAME
+  }
+  return ts.isPropertyAssignment(property) ? plainValue(property.initializer) : undefined
+}
+
 /**
- * Every object literal of a file whose fields are all written `name: value`, as
- * `{ span, fields }`. A value that is not a plain string or number is undefined,
- * and so is that of a name written twice, as only one of the two is read.
+ * Every object literal of a file whose fields all have a name, as
+ * `{ span, fields }`. A value is a plain string or number, `NAME`, or undefined
+ * for any other code and for a field written twice, as only one of the two is read.
  */
 export const objectLiterals = (file, text) => {
   const source = parse(file, text)
@@ -154,8 +167,7 @@ export const objectLiterals = (file, text) => {
       const fields = new Map()
       for (const property of node.properties) {
         const name = property.name.text
-        const isOnce = ts.isPropertyAssignment(property) && !fields.has(name)
-        fields.set(name, isOnce ? plainValue(property.initializer) : undefined)
+        fields.set(name, fields.has(name) ? undefined : fieldValue(property))
       }
       found.push({ span: { start: node.getStart(source), end: node.end }, fields })
     }

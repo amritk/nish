@@ -8,32 +8,65 @@ import { END, Refusal, START } from "./text.mjs"
 
 const SECTION_NAMES = ["INTENT", "PROVEN", "CLAIMS CHANGED", "OUTPUT CHANGED", "TESTED ONLY", "NOT COVERED"]
 
-/** GitHub ends a line at a carriage return of its own as well. */
-const unify = (body) => body.replace(/\r\n?/g, "\n")
+/** `body` with the line ends GitHub sees, which ends one at a lone carriage return as well. */
+const unify = (body) => body.replace(/\r\n?/g, "\n").replaceAll("\0", "\ufffd")
 
 const isBlank = (line) => /^[ \t]*$/.test(line)
 
-/** What opens a stretch of HTML that Markdown leaves alone, blank lines and all, and what ends it. */
-const RAW_START = /^ {0,3}<(?:pre|script|style|textarea)(?=[\s>]|$)/i
-const RAW_END = /<\/(?:pre|script|style|textarea)>/i
+/** What Markdown allows before a block: spaces, quotes, list items and the label of a footnote. */
+const PREFIX = String.raw`(?:[ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t]|\[\^[^\]]*\]:)*`
 
-/** What opens HTML that goes on to the next blank line, in a list or not. */
-const HTML_START = /^(?:[ \t>]|(?:[-*+]|\d{1,9}[.)])[ \t])*<\/?[a-z][\w-]*(?=[\s/>]|$)/i
+/** What opens HTML that goes on to the next blank line. Of the tags this file allows, only these do. */
+const HTML_START = new RegExp(`^${PREFIX}(?:</?(?:details|summary)(?=[\\s/>]|$)|<br ?/?>\\s*$)`, "i")
+
+/** The same where nothing around the line can make it anything else, so a backtick in it is only a backtick. */
+const SURE_HTML = /^ {0,3}<\/?(?:details|summary)(?=[\s/>]|$)/i
 
 /** HTML that Markdown and a browser end at different places: `<?a?>`, `<!a>`, `<!-->` and `--!>`. */
 const AMBIGUOUS = /<\?|<!(?!--)|<!---?>|--!>/
 
-/** One whole tag, whose values hold no quote that is left open. */
-const TAG = /<\/?[a-z](?:[^<>"'`=]|="[^"]*"|='[^']*'|=)*>/gi
+const TAG = /<[a-z/!?]/i
+
+const COMMENT = /<!--(?!-?>)(?:(?!--!>).)*?-->/
+
+/** A pair that only changes how the text in it looks, with no tag in it and no link, whose address could hold the end. */
+const PAIR = /<(b|code|del|em|i|ins|kbd|s|strong|sub|summary|sup)>((?:(?!\]\()[^<`\\])*)<\/\1>/gi
+const FOLD = /<details(?:\s+open)?>(?:(?!\]\()[^<`\\])*<\/details\s*>/gi
+
+/** A line that starts a list item, and so ends the text above it, and a code span there. */
+const ITEM = /^ {0,3}[-*+] +[^\s]/
 
 const leavesCommentOpen = (line) => line.lastIndexOf("<!--") > line.lastIndexOf("-->")
 
-/** `line` without its code spans. */
-const withoutCode = (line) => line.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, "")
+/** Stands for a code span. `unify` takes the character out of a body. */
+const CODE = "\0"
+
+const CODE_SPAN = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g
+
+/** A link whose address holds nothing that Markdown could read in another way. */
+const PLAIN_LINK = /\]\([^\s()<>"'`\\]*\)/g
+
+/** An address in angle brackets, which is a link wherever a code span could be one. */
+const AUTOLINK = /<https?:\/\/[^\s<>`\\]*>/gi
+
+/**
+ * `line` with each code span as one `CODE`, and whether the spans are surely
+ * those. An escaped backtick, one without a partner and one in an address are not.
+ */
+const spansOf = (line) => {
+  const bare = line.replace(CODE_SPAN, CODE)
+  const isSure = !/\\`/.test(line) && !bare.replace(PLAIN_LINK, "]").match(/`|\]\(|<[^\s<>]*\0/)
+  return { bare, isSure }
+}
 
 const unclear = (what) =>
   new Refusal(
     `cannot tell where ${what} above the block ends. Start and end each code fence, comment and piece of HTML at the left margin, with a blank line around it`
+  )
+
+const notAllowed = (tag) =>
+  new Refusal(
+    `the text above the block holds ${tag}, and HTML like that can hide the block. Remove it, or put it in code: a code span on one line, or a fence at the left margin. Outside code the check knows only comments, <br>, <details> with its end tag on a line of its own, and pairs without attributes on one line, such as <sub>a</sub>`
   )
 
 /** A line that opens a code fence, in a list or not: the column its ticks are in, and the ticks. */
@@ -53,7 +86,9 @@ const openFence = (fence, { isInHtml, isBelowText }) => {
   if (isInHtml || fence.prefix.includes("\t") || (isBelowText && startsAt !== "1")) {
     throw unclear("a code fence")
   }
-  return { ...fence, what: "a code fence" }
+  // Four spaces in, below text, it may be more of that text, and a tag in it a tag.
+  const isText = isBelowText && /^ {4}/.test(fence.prefix)
+  return { ...fence, what: "a code fence", isText }
 }
 
 const endsFence = ({ column, ticks }, line) => {
@@ -68,75 +103,89 @@ const endsFence = ({ column, ticks }, line) => {
   return isLong
 }
 
-/** The HTML or comment `line` leaves open. It is `sure` where no list or HTML around it can end it early. */
-const openHtml = (line, isInHtml) => {
-  if (RAW_START.test(line) && !RAW_END.test(line)) {
-    const sure = !isInHtml && /^<(?!textarea)/i.test(line)
-    return { what: "raw HTML", close: RAW_END, sure }
+/**
+ * The comment `line` leaves open. Only one at the left margin is surely open until
+ * its end: where a list ends first, a browser reads on to the end of another.
+ */
+const openComment = (line, isInHtml) => {
+  // One that starts inside a code span is text, unless the line is HTML from its start.
+  if (!leavesCommentOpen(line.trimStart().startsWith("<") ? line : spansOf(line).bare)) {
+    return undefined
   }
-  // A comment that starts inside a code span is text, unless the line is HTML from its start.
-  if (leavesCommentOpen(line.trimStart().startsWith("<") ? line : withoutCode(line))) {
-    return { what: "a comment", close: /-->/, sure: !isInHtml && line.lastIndexOf("<!--") === 0 }
+  if (isInHtml || line.lastIndexOf("<!--") !== 0) {
+    throw unclear("a comment")
   }
-  return undefined
+  return { what: "a comment" }
 }
 
-const endsHtml = ({ what, close, sure }, line) => {
-  const isNested =
-    (!sure && (fenceAt(line) !== undefined || RAW_START.test(line))) ||
-    (what !== "a comment" && leavesCommentOpen(line))
-  if (isNested) {
-    throw unclear(what)
+/** A row of dashes that makes the line above it, and those below, a table. */
+const TABLE_RULE = new RegExp(`^${PREFIX}\\|?[ \\t]*:?-+:?[ \\t]*(?:\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*$`)
+
+/** Which of `texts` may be in a table, where a `|` ends a cell, and a code span with it. */
+const inTable = (texts) => {
+  const found = new Set()
+  let from = 0
+  for (const [i, text] of [...texts, ""].entries()) {
+    if (isBlank(text)) {
+      const isTable = texts.slice(from, i).some((t) => /[|:]/.test(t) && TABLE_RULE.test(t))
+      for (let j = from; isTable && j < i; j += 1) {
+        found.add(j)
+      }
+      from = i + 1
+    }
   }
-  return close.test(line)
+  return found
 }
 
 /**
- * The `<details>` still open after `lines`. One counts unless it is surely code,
- * and an end counts only where it is surely one: at the start of a line, or on
- * the line of its `<details>`. Each of `lines` is `{ text, canClose }`.
+ * `text` without its code and the HTML that is over where it stands. What
+ * may be code and may be HTML is left in.
  */
-const openDetails = (lines) => {
-  const open = []
-  let isSure = true
-  for (const { text, isInHtml, canClose, isCode } of lines) {
-    const bare = withoutCode(text)
-    const isSplit = /\\`/.test(text) || bare.includes("`")
-    const isText = isSure && !isInHtml && !isSplit && !/(?<!\\)<[a-z/!?]/i.test(bare)
-    isSure = isBlank(text) || (isSure && !isSplit)
-    const shown = (isText ? bare.replace(/(?<!\\)\\</g, "") : text)
-      .replace(/<!--(?!-?>)(?:(?!--!>).)*?-->/g, "")
-      .replace(/<details(?:\s+open)?>(?:[^<`\\]|<\/?(?!details)[a-z]\w*>)*<\/details\s*>/gi, "")
-    if (!isCode && AMBIGUOUS.test(shown)) {
-      throw unclear("raw HTML")
-    }
-    const closed = canClose ? (/^ {0,3}(?:<\/details\s*>\s*)+/i.exec(shown)?.[0].match(/</g).length ?? 0) : 0
-    open.splice(Math.max(0, open.length - closed))
-    open.push(...(shown.match(/<details(?=[\s>/]|$)[^>]*>?/gi) ?? []))
+const markupOf = (text, { isCode, isHtml }) => {
+  const shown = (isCode ? spansOf(text).bare.replace(/(?<!\\)\\</g, "") : text)
+    // A comment that starts a line is one. Another may be in an address, and its text then is not hidden.
+    .replace(new RegExp(`^ {0,3}(?:${COMMENT.source}\\s*)+`), "")
+    .replace(new RegExp(COMMENT.source, "g"), (comment) => (TAG.test(comment.slice(4)) ? comment : ""))
+  let inner = isHtml ? shown.replace(/[`\\]/g, "") : shown.replace(isCode ? AUTOLINK : "", "")
+  for (let before; before !== inner; ) {
+    before = inner
+    inner = inner
+      .replace(PAIR, "$2")
+      .replace(/<br ?\/?>/gi, "")
+      .replace(FOLD, "")
   }
-  return open
+  return inner
 }
 
-/** Refuses a stretch of HTML that ends inside a tag, as a browser goes on reading the tag below it. */
-const refuseOpenTag = (lines) => {
-  const stretches = [[]]
-  for (const { text, isInHtml, isCode } of lines) {
-    if (isInHtml && !isCode) {
-      stretches.at(-1).push(text)
-    } else {
-      stretches.push([])
+/**
+ * How many `<details>` are still open after `lines`, each `{ text, isInHtml, canClose }`.
+ * An end counts only at the start of a line, where it is surely one. Refuses any
+ * tag that is not on the short list above, as a browser may not end it above the block.
+ */
+const openDetails = (lines) => {
+  const cells = inTable(lines.map(({ text }) => text))
+  let open = 0
+  let isSure = true
+  for (const [i, { text, isInHtml, canClose }] of lines.entries()) {
+    const parts = cells.has(i) ? text.split(/(?<!\\)\|/) : [text]
+    const isCode = (isSure || ITEM.test(text)) && !isInHtml && parts.every((part) => spansOf(part).isSure)
+    isSure = isBlank(text) || isInHtml || isCode
+    const shown = parts.map((part) => markupOf(part, { isCode, isHtml: SURE_HTML.test(text) })).join("|")
+    if (AMBIGUOUS.test(shown)) {
+      throw unclear("raw HTML")
+    }
+    const ends = canClose ? (/^ {0,3}(?:<\/details\s*>\s*)+/i.exec(shown)?.[0] ?? "") : ""
+    open = Math.max(0, open - (ends.match(/</g)?.length ?? 0))
+    const rest = shown.slice(ends.length).replace(/<details(?:\s+open)?>|<\/details\s*>|<!--/gi, (tag) => {
+      open += /^<d/i.test(tag) ? 1 : 0
+      return ""
+    })
+    const other = /<[a-z/][^\s<>]*(?:[^<>]*>)?/i.exec(rest)
+    if (other !== null) {
+      throw notAllowed(other[0].replaceAll(CODE, "`…`"))
     }
   }
-  const isOpen = (stretch) =>
-    /<[a-z/]/i.test(
-      stretch
-        .join("\n")
-        .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
-        .replace(TAG, "")
-    )
-  if (stretches.some(isOpen)) {
-    throw unclear("raw HTML")
-  }
+  return open
 }
 
 /** The lines of `text` a reader sees as text, and what is still open at its end. */
@@ -148,47 +197,35 @@ const readAbove = (text) => {
   let isBelowText = false
   for (const line of text.split("\n")) {
     if (open?.ticks !== undefined) {
-      // A fence in a list may be something else, and then a tag in it is a tag.
-      if (open.column > 0) {
-        markup.push({ text: line, isInHtml: true, canClose: false, isCode: true })
+      if (open.isText) {
+        markup.push({ text: line, isInHtml: true, canClose: false })
       }
       open = endsFence(open, line) ? undefined : open
       continue
     }
     if (open !== undefined) {
-      if (open.what !== "a comment") {
-        markup.push({ text: line, isInHtml: true, canClose: false })
-      } else if (AMBIGUOUS.test(line)) {
+      if (AMBIGUOUS.test(line) || leavesCommentOpen(line)) {
         throw unclear("a comment")
-      } else {
-        const rest = open.sure ? (/-->(.*)/.exec(line)?.[1] ?? "") : line
-        markup.push({ text: rest, isInHtml: true, canClose: false })
-        isInHtml = !open.sure && !isBlank(line) && (isInHtml || HTML_START.test(line))
       }
-      // HTML goes on to the end of the line that closes it, and can open a comment there.
-      if (endsHtml(open, line)) {
-        open = leavesCommentOpen(line) ? { what: "a comment", close: /-->/, sure: false } : undefined
-      }
+      // The line that ends a comment is HTML to its end.
+      markup.push({ text: /-->(.*)/.exec(line)?.[1] ?? "", isInHtml: true, canClose: false })
+      open = line.includes("-->") ? undefined : open
       continue
     }
     const fence = fenceAt(line)
-    open = fence === undefined ? openHtml(line, isInHtml) : openFence(fence, { isInHtml, isBelowText })
+    open = fence === undefined ? openComment(line, isInHtml) : openFence(fence, { isInHtml, isBelowText })
     if (open === undefined) {
       plain.push(line)
     }
-    // HTML that starts with any other tag goes on to the next blank line.
-    const isWhole = line.startsWith("<") && RAW_START.test(line)
-    isInHtml = !isBlank(line) && (isInHtml || (!isWhole && HTML_START.test(line)))
+    isInHtml = !isBlank(line) && (isInHtml || HTML_START.test(line))
     isBelowText = !isBlank(line)
-    if (fence === undefined && !(open?.what === "a comment" && open.sure)) {
-      markup.push({ text: line, isInHtml, canClose: true })
-    }
+    // A line of a fence or a comment ends the text above it, and a code span there.
+    markup.push({ text: open === undefined ? line : "", isInHtml, canClose: true })
   }
-  refuseOpenTag(markup)
-  const isFolded = openDetails(markup).some((tag) => !/^<details\s+open\s*>$/i.test(tag))
+  const isFolded = openDetails(markup) > 0
   // HTML right above the block takes the block's first lines with it.
   const last = isInHtml ? "raw HTML" : undefined
-  return { plain, hiddenBy: open?.what ?? (isFolded ? "a closed <details>" : last) }
+  return { plain, hiddenBy: open?.what ?? (isFolded ? "a <details>" : last) }
 }
 
 const NAMED_ENTITIES = new Map([
@@ -197,25 +234,77 @@ const NAMED_ENTITIES = new Map([
   ["NewLine", " "],
 ])
 
-/** A heading as a reader sees it: entities decoded, tags and markup gone. */
-const seen = (text) =>
+const decode = (text) =>
   text
     .replace(/&#(?:x([0-9a-f]{1,6})|(\d{1,7}));/gi, (_, hex, decimal) => {
       const point = hex === undefined ? Number(decimal) : Number.parseInt(hex, 16)
       return point <= 0x10ffff ? String.fromCodePoint(point) : " "
     })
     .replace(/&(\w+);/g, (entity, name) => NAMED_ENTITIES.get(name) ?? entity)
-    .replace(/<[^>]*>/g, "")
-    .replace(/[\p{Cf}\\`*_~[\]]/gu, "")
+
+const WHOLE_TAG = /<\/?[a-z](?:[^<>"'`=]|="[^"]*"|='[^']*'|=)*>/gi
+
+/** Stands for what a heading draws nothing for, or a break: a tag, a link, a mark for bold. */
+const GAP = "\0"
+
+/** A heading as a reader sees it, with a `GAP` for each thing in it that is not text. */
+const seen = (text) =>
+  decode(
+    text
+      .replace(new RegExp(COMMENT.source, "g"), GAP)
+      .replace(WHOLE_TAG, GAP)
+      .replace(/\[\^[^\]]*\]/g, GAP)
+      .replace(PLAIN_LINK, GAP)
+      .replace(/\]\[[^[\]\\]*\]/g, GAP)
+      .replace(/!?\[/g, GAP)
+  )
+    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}\\`*_~[\]]/gu, GAP)
     .normalize("NFKC")
-    .replace(/\s+/g, " ")
+
+/** The name of a section with gaps anywhere in it, and one or a space between its words. */
+const NAMED = SECTION_NAMES.map((name) => {
+  const words = name.split(" ").map((word) => [...word].join(`${GAP}*`))
+  return new RegExp(`\\b${words.join(`[\\s${GAP}]+`)}\\b`, "i")
+})
+
+/** Whether `text` holds the letters of `name` in order, whatever is between them. */
+const mayRead = (text, name) => {
+  let rest = [...name.replaceAll(" ", "")]
+  for (const c of decode(text).normalize("NFKC").toUpperCase()) {
+    rest = c === rest[0] ? rest.slice(1) : rest
+  }
+  return rest.length === 0
+}
+
+/**
+ * Whether a reader could take `heading` for that of a section. One with markup
+ * that `seen` cannot follow counts as soon as it has the letters.
+ */
+const isCopied = (heading) => {
+  const { bare, isSure } = spansOf(heading)
+  const rest = (isSure ? bare : heading)
+    .replace(new RegExp(COMMENT.source, "g"), "")
+    .replace(WHOLE_TAG, "")
+    .replace(PLAIN_LINK, "")
+    .replace(/\]\[[^[\]\\]*\]/g, "")
+  const isOdd = TAG.test(rest) || /\][([]/.test(rest)
+  const shown = seen(heading)
+  return (
+    NAMED.some((name) => name.test(shown)) || (isOdd && SECTION_NAMES.some((name) => mayRead(heading, name)))
+  )
+}
+
+const INNER = new RegExp(`^${PREFIX}`)
+
+/** What makes a heading of the text above it, where "- " could be an empty list item as well. */
+const UNDERLINE = new RegExp(`^${PREFIX}(?:=+|-+)\\s*$`)
 
 /** Every text of `lines` that could be drawn as a heading, wherever it sits. */
 const headingsOf = (lines) => {
-  const inner = lines.map((line) => line.replace(/^(?:\s|>|[-*+]\s|\d{1,9}[.)]\s)+/, ""))
+  const inner = lines.map((line) => line.replace(INNER, "").trimStart())
   const marked = inner.filter((line) => /^#{1,6}(?:\s|$)/.test(line))
-  const underlined = inner.flatMap((line, i) => {
-    if (!/^(?:=+|-+)\s*$/.test(line)) {
+  const underlined = lines.flatMap((line, i) => {
+    if (!UNDERLINE.test(line)) {
       return []
     }
     const from = inner.findLastIndex((above, j) => j < i && above.trim() === "") + 1
@@ -225,10 +314,7 @@ const headingsOf = (lines) => {
   return [...marked, ...underlined, ...tagged]
 }
 
-const copiedHeading = (lines) =>
-  headingsOf(lines)
-    .map(seen)
-    .find((heading) => SECTION_NAMES.some((name) => new RegExp(`\\b${name}\\b`, "i").test(heading)))
+const copiedHeading = (lines) => headingsOf(lines).find(isCopied)
 
 /**
  * Where the block is in `body`: `{ before, block, after }`, the block undefined
@@ -273,7 +359,9 @@ export const readBody = (body) => {
   const { plain, hiddenBy } = readAbove(before)
   const copied = copiedHeading(before.split("\n")) ?? copiedHeading(after.split("\n"))
   if (copied !== undefined) {
-    throw new Refusal(`a heading outside the block carries the name of one of its sections: ${copied.trim()}`)
+    throw new Refusal(
+      `a heading outside the block carries the name of one of its sections, or may: ${copied.trim()}`
+    )
   }
   if (hiddenBy !== undefined) {
     throw new Refusal(

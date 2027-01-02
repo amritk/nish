@@ -12,7 +12,7 @@ import path from "node:path"
 import { addedSince } from "../../tests/nish-cmp-declared.js"
 import { pool, run } from "../../tests/pool.js"
 import { fileAt, listFiles } from "./git.mjs"
-import { objectLiterals } from "./source.mjs"
+import { NAME, objectLiterals } from "./source.mjs"
 import { Refusal } from "./text.mjs"
 
 const DIRECTORY = "tests/nish-cmp"
@@ -87,9 +87,10 @@ export const addedEntries = async (root, base, head) => {
 const SHOWN = ["program", "file", "why"]
 /**
  * Fields a literal may hold beside those: `nish-cmp` reads them, and refuses any
- * other. The block does not show them, so each has to be a string and not code.
+ * other. The block does not show them, so each has to be a string or a name, and
+ * not code.
  */
-const KNOWN = new Set([...SHOWN, "changelog", "arch"])
+const UNSHOWN = ["changelog", "arch"]
 
 /**
  * Where a file spells one of `entries` out. An entry the file computes is still
@@ -99,7 +100,10 @@ export const spansOfEntries = (file, text, entries) =>
   objectLiterals(file, text)
     .filter(
       ({ fields }) =>
-        [...fields].every(([name, value]) => KNOWN.has(name) && typeof value === "string") &&
-        entries.some((e) => e.source === file && SHOWN.every((name) => e[name] === fields.get(name)))
+        [...fields].every(
+          ([name, value]) =>
+            (typeof value === "string" && [...SHOWN, ...UNSHOWN].includes(name)) ||
+            (value === NAME && UNSHOWN.includes(name))
+        ) && entries.some((e) => e.source === file && SHOWN.every((name) => e[name] === fields.get(name)))
     )
     .map(({ span }) => span)

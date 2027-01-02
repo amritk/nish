@@ -24,7 +24,14 @@ const ANY_MARKER = new RegExp(`${MARKER_NAME}\\s*:\\s*(?:start|end)`, "i")
  * U+2800 is a Braille cell without a dot, which Unicode does not count as blank.
  */
 const UNSEEN = /(?!\t)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/gu
-const visible = (text) => text.toWellFormed().replace(UNSEEN, (c) => `\\u{${c.codePointAt(0).toString(16)}}`)
+/** An emoji, and the character after it that asks for its colored form, which is no surprise to a reader. */
+const EMOJI = /(?<=\p{Extended_Pictographic})\ufe0f/u
+const visible = (text) =>
+  text
+    .toWellFormed()
+    .replace(new RegExp(`${EMOJI.source}|(${UNSEEN.source})`, "gu"), (c, unseen) =>
+      unseen === undefined ? c : `\\u{${c.codePointAt(0).toString(16)}}`
+    )
 
 const refuseMarker = (text) => {
   if (ANY_MARKER.test(text)) {
@@ -46,6 +53,8 @@ const ENTITIES = new Map([
 const REFERENCES = [
   /(?<=[@#])(?=.)/g, // @name, #12, owner/name#12, a@b.example
   /(?<=(?<![a-z0-9])GH)(?=-\d)/gi, // GH-12
+  /(?<=(?:issues|pull|discussions)\/)(?=\d)/gi, // github.com/owner/name/issues/12
+  /(?<=(?<![a-z0-9])(?:CVE|GHSA))(?=-)/gi, // CVE-2026-1234
   /(?<=[a-z]:)(?=\/\/)/gi, // https://a.example
   /(?<=mailto|xmpp)(?=:)/gi, // mailto:a@b.example
   /(?<=www)(?=\.)/gi, // www.a.example
