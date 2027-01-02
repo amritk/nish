@@ -2186,9 +2186,9 @@ export const runLinkProgram = async (name) => {
       const warnedDir = path.join(buildDir, "link", `${name}.portability`) + path.sep
       // Named after the program, like `outDir`.
       fs.rmSync(warnedDir, { recursive: true, force: true })
+      // Linked, as the first build is: what a host is offered decides a symbol's name.
       const warned = await spawnAsync(
         NISH,
-        // Linked, as the first build is: what a host is offered decides a symbol's name.
         panicScope([
           side("main.ts"),
           "-o",
