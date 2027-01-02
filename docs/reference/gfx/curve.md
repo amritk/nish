@@ -108,7 +108,8 @@ distance along the curve is a distance along those.
 
 The direction of the curve `distance` along it, of length 1, as x, y, z into
 `out` from element `at`. It takes a distance as `curveAt` does, and is for every
-frame: it allocates nothing. At a corner it is the direction before or after it.
+frame: it allocates nothing, which the same check pins. At a corner
+it is the direction before or after it.
 A curve of length 0 gives zeros.
 
 ```ts
@@ -154,7 +155,8 @@ whether the three numbers were written: `false` when `out` has no room for them 
 
 The place `distance` along the curve, as x, y, z into `out` from element `at`.
 Equal distances are equal steps along the curve, however its points are spaced.
-It is for every frame: it allocates nothing.
+It is for every frame: it allocates nothing, which `tests/run.js`'s
+"nish/gfx/curve: curveAt and curveAlong allocate nothing" pins on the emitted IR.
 
 A distance outside 0 to `length` is held to the nearer end, or goes round
 on a closed curve. One that is not a number is the start, and so is an

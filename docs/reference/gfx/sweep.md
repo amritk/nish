@@ -86,9 +86,13 @@ below, `GFX_CULL_BACK` drops it.
 Where the curve goes straight up or down it has no level side, and the strip keeps
 the one it had. A curve that goes on past straight up does not turn the strip round:
 it goes over on its back, like a track in a loop. On a closed curve that comes home
-with the strip still on its back, it turns over in the last step.
-A loop that drifts to one side as it goes round is never quite upright, so near
-straight up its level side swings half round within a few steps.
+with the strip still on its back, it turns over in the last step. A curve that starts
+straight up or down has no side to keep, and takes the one that has the strip facing
+up where the curve is first not steep.
+
+Where a curve passes close to straight up or down without going through it, as in a
+loop that leans or drifts to one side, the level side swings half round within a few
+steps.
 
 The picture's left side is to the right of someone who travels along the curve, and its
 upper edge is at the start, so it is upright for someone who looks back.
@@ -129,9 +133,9 @@ the shape, or one with empty arrays when the curve has length 0, `width` is not 
 
 The lower half of a pipe along a curve, open at the top and at both ends: a slide, or
 a gutter for a ball. It is seen from inside, and from outside `GFX_CULL_BACK` drops it. The
-curve is the middle of the pipe, so the bottom is `radius` below it. It has
-`(along + 1) * (around + 1)` vertices and `6 * along * around` indices: 1573 and 8640 at
-120 by 12.
+curve is the middle of the pipe: the bottom is `radius` from it, square to the way it goes,
+so straight below it only where it is level. It has `(along + 1) * (around + 1)` vertices
+and `6 * along * around` indices: 1573 and 8640 at 120 by 12.
 
 Its two edges are level with one another, as those of `ribbonShape` are, and it goes over
 on its back where that does. The picture lies as it does there, and goes once from edge
@@ -187,7 +191,8 @@ indices. `gfxMesh` takes a shape of at most 65536 vertices.
 Its rings are carried along with the least turn about the curve, so the picture
 does not twist. On a closed curve, what they are out by at the end is spread
 over the whole of it. The picture goes once round, its two sides meeting
-underneath where the curve starts, and each end shows the disc that fits in the whole picture.
+underneath where the curve starts, or where it is first not steep when it starts straight
+up or down, and each end shows the disc that fits in the whole picture.
 
 ```ts
 const tubeShape: (

@@ -220,7 +220,7 @@ const three = (at: i32): string => {
 }
 
 export function main(): i32 {
-  // Four points, as x, y, z. The second gap is twice as long as the first.
+  // Four points, as x, y, z. The second gap is nearly twice as long as the first.
   const path = curveThrough([0, 1, 0, 6, 9, -20, -4, 14, -60, 2, 0, -95], false)
   console.log(`${short(path.length)} long`)
 
@@ -324,8 +324,12 @@ nothing: 0 vertices, 0 triangles
 ```
 
 `along` is the number of steps, evenly spaced by distance, so give a curve that
-bends a lot more of them. The curve is the middle of a tube and of a trough: a ball
-that runs in a slide is lower than the curve, by the radius of the slide less its own.
+bends a lot more of them.
+
+The curve is the middle of a tube and of a trough. A ball that runs in a slide is off
+the curve by the radius of the slide less its own, square to the way the curve goes.
+That is straight down only where the slide is level: on a slope, a ball moved straight
+down by that much floats above the slide.
 
 The picture coordinates go from 0 to 1 across the shape and from 0 to 1 along it. A
 ribbon and a trough have one side, so draw them without `GFX_CULL_BACK` if they can
@@ -333,15 +337,16 @@ be seen from behind.
 
 Some curves do not suit these shapes:
 
-- A bend tighter than the radius, or than half the width of a ribbon, folds the
-  shape into itself. Use a wider bend or a smaller radius.
+- A bend tighter than the radius folds a tube or a trough into itself. A ribbon folds
+  where it turns to the side more tightly than half its width. Use a wider bend or a
+  smaller shape.
 - A shape is pinched at a corner of `curveLine`, or cuts it off, because each step is
   joined straight to the next. Use `curveThrough` for a bend.
 - A ribbon or a trough that goes past straight up does not turn round: it goes over
   on its back, as a track in a loop does. On a closed curve that comes home with it
   still on its back, it turns over in its last step.
-- In a loop that drifts to one side as it goes round, a ribbon or a trough swings half
-  round within a few steps where the curve is steepest. Keep a loop in one plane while it is steep.
+- In a loop that leans or drifts to one side, a ribbon or a trough swings half round
+  within a few steps where the curve is steepest.
 
 ## Many shapes in one mesh
 

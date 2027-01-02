@@ -208,7 +208,8 @@ export const curveCubic = (points: f64[]): GfxCurve => {
 /**
  * The place `distance` along the curve, as x, y, z into `out` from element `at`.
  * Equal distances are equal steps along the curve, however its points are spaced.
- * It is for every frame: it allocates nothing.
+ * It is for every frame: it allocates nothing, which `tests/run.js`'s
+ * "nish/gfx/curve: curveAt and curveAlong allocate nothing" pins on the emitted IR.
  *
  * A distance outside 0 to `length` is held to the nearer end, or goes round
  * on a closed curve. One that is not a number is the start, and so is an
@@ -236,7 +237,8 @@ export const curveAt = (curve: GfxCurve, distance: f64, out: Float32Array, at: i
 /**
  * The direction of the curve `distance` along it, of length 1, as x, y, z into
  * `out` from element `at`. It takes a distance as `curveAt` does, and is for every
- * frame: it allocates nothing. At a corner it is the direction before or after it.
+ * frame: it allocates nothing, which the same check pins. At a corner
+ * it is the direction before or after it.
  * A curve of length 0 gives zeros.
  *
  * @param curve the curve, from one of the makers
@@ -254,7 +256,8 @@ export const curveAlong = (curve: GfxCurve, distance: f64, out: Float32Array, at
   let y = slopeAt(curve, piece, t, 1)
   let z = slopeAt(curve, piece, t, 2)
   let size = Math.sqrt(x * x + y * y + z * z)
-  if (size === 0.0) {
+  // Not a comparison with 0: where a curve of decimal points stands still, rounding leaves it a slope.
+  if (size <= STILL * curve.length) {
     // The curve stands still here, as at an end whose control point is on it. It has
     // a direction all the same: the one a hair further into the piece.
     const near: f64 = t < 0.5 ? t + NUDGE : t - NUDGE
@@ -268,6 +271,12 @@ export const curveAlong = (curve: GfxCurve, distance: f64, out: Float32Array, at
 
 /** How far into a piece `curveAlong` looks where the curve stands still: too little to see it turn. */
 const NUDGE: f64 = 0.000001
+
+/**
+ * The slope a curve stands still at, as a share of its length: far more than rounding leaves, and
+ * far less than `NUDGE` finds. A slope this small that is real loses nothing by looking there.
+ */
+const STILL: f64 = 0.000000000001
 
 /** Write three numbers at `at`, or nothing and `false` when they do not fit. */
 const put = (out: Float32Array, at: i32, x: f64, y: f64, z: f64): boolean => {
@@ -455,6 +464,10 @@ const thirds = (hull: f64[], places: f64[], from: i32, to: i32, parts: f64): voi
  * `o` and `n`, where `a` and `b` are the knot gaps to them:
  * `(n - p) / b - (n - o) / (a + b) + (p - o) / a`. The control point is a third of
  * `b` along it.
+ *
+ * Where the curve turns straight back the slope is 0, whatever the gaps. Points are rounded
+ * to `f32`, so it comes out as a little in any direction: that little is taken for 0, and
+ * the control point is `p`.
  */
 const handle = (hull: f64[], places: f64[], other: i32, at: i32, next: i32): void => {
   if (other < 0) {
@@ -467,13 +480,28 @@ const handle = (hull: f64[], places: f64[], other: i32, at: i32, next: i32): voi
   // Neither gap is 0: `placesOf` left no point beside its equal.
   const a = Math.sqrt(gapOf(places, other, at))
   const b = Math.sqrt(gapOf(places, at, next))
+  let slope: f64 = 0.0
+  let reach: f64 = 0.0
   for (let axis: i32 = 0; axis < 3; axis++) {
     const o = roundedAt(places, other * 3 + axis)
     const p = roundedAt(places, at * 3 + axis)
     const n = roundedAt(places, next * 3 + axis)
-    hull.push(p + (n - p - ((n - o) * b) / (a + b) + ((p - o) * b) / a) / 3.0)
+    slope += Math.abs(slopeThrough(o, p, n, a, b))
+    reach += Math.abs(o) + Math.abs(p) + Math.abs(n)
+  }
+  // Rounding moves a point by a share of how far out it is, and the slope has that over the gaps.
+  const turnsBack = slope <= (a + b) * (0.000001 + (0.0000001 * reach) / (a * b))
+  for (let axis: i32 = 0; axis < 3; axis++) {
+    const o = roundedAt(places, other * 3 + axis)
+    const p = roundedAt(places, at * 3 + axis)
+    const n = roundedAt(places, next * 3 + axis)
+    hull.push(turnsBack ? p : p + (slopeThrough(o, p, n, a, b) * b) / 3.0)
   }
 }
+
+/** One axis of the slope at `p`, where `a` is the root of the gap from `o` and `b` of that to `n`. */
+const slopeThrough = (o: f64, p: f64, n: f64, a: f64, b: f64): f64 =>
+  (n - p) / b - (n - o) / (a + b) + (p - o) / a
 
 /** What a maker gives for what cannot be a curve. */
 const noCurve = (): GfxCurve => {

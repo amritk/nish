@@ -18,7 +18,7 @@ const HUGE: f32 = 3.0e38
 const I32_MAX: i32 = 2147483647
 const I32_MIN: i32 = -2147483648
 
-/** More vertices than any shape here has. */
+/** The most vertices a shape here has: the largest ribbon has them all. */
 const MOST: i32 = 200000
 
 const failures = new Float64Array(1)
@@ -510,6 +510,16 @@ const checkStraightUp = (): void => {
   checkShape("ribbon straight up", wall, 14, 36)
   verdict("ribbon straight up: lies along x when no part of the curve is level", sidesAre(wall, 6, 2.0, 0.0))
 
+  const almost = ribbonShape(curveLine([0.0, 0.0, 0.0, 0.0, 9.0, 0.000001]), 2.0, 6)
+  verdict("ribbon straight up but for rounding: lies along x too", sidesAre(almost, 6, 2.0, 0.0))
+
+  // Leans back, slopes forward for one ring, then comes straight back down.
+  const hairpin = ribbonShape(curveLine([0.0, 0.0, 0.0, -0.3, 6.0, 0.0, 5.7, 12.0, 0.0, -0.3, 6.0, 0.0]), 2.0, 4)
+  verdict(
+    "ribbon that leans back first: is upright on both sides of a turn straight back",
+    normalOf(hairpin, 4).y > 0.5 && normalOf(hairpin, 6).y > 0.5
+  )
+
   const first = ribbonShape(curveLine([0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 6.0, 6.0, 0.0]), 2.0, 12)
   verdict("ribbon that starts straight up: has the side of the first level part", sidesAre(first, 12, 0.0, 2.0))
 
@@ -566,6 +576,83 @@ const checkStraightUp = (): void => {
 
   const slide = troughShape(loop, 1.0, 200, 4)
   verdict("trough round a loop: does not flip", isSteady(slide, 200, 4))
+}
+
+/** What starts straight up or down, goes on and ends level: each shape is the right way up there. */
+const startsSteep = (name: string, curve: GfxCurve): void => {
+  const road = ribbonShape(curve, 1.0, 40)
+  verdict(`ribbon that starts ${name}: faces up at its end`, normalOf(road, 80).y > 0.9 && normalOf(road, 81).y > 0.9)
+  verdict(`ribbon that starts ${name}: does not flip, and is level`, isSteady(road, 40, 1) && isLevel(road, curve, 40, 1, 1.0))
+  const slide = troughShape(curve, 0.5, 40, 4)
+  verdict(
+    `trough that starts ${name}: is open at the top at its end`,
+    placeOf(slide, 40 * 5 + 2).y < placeOf(slide, 40 * 5).y - 0.4 && placeOf(slide, 40 * 5 + 2).y < placeOf(slide, 40 * 5 + 4).y - 0.4
+  )
+  const pipe = tubeShape(curve, 0.5, 40, 8)
+  verdict(
+    `tube that starts ${name}: its picture meets underneath at its end`,
+    placeOf(pipe, 40 * 9).y < middleOf(curve, 40, 40).y - 0.45
+  )
+}
+
+const checkStartsSteep = (): void => {
+  startsSteep("straight down", curveThrough([0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -10.0], false))
+  startsSteep("straight up", curveThrough([0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 10.0, -10.0], false))
+  startsSteep("as a drop", curveThrough([0.0, 10.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, -4.0, 0.0, 0.0, -12.0], false))
+  startsSteep("as a drop at a slant", curveThrough([0.0, 10.0, 0.0, 0.0, 2.0, 0.0, 3.0, 0.0, -3.0, 9.0, 0.0, -9.0], false))
+  startsSteep("as a drop that leans back first", curveThrough([0.0, 10.0, 0.0, 0.0, 2.0, 0.4, 0.0, 0.0, -4.0, 0.0, 0.0, -12.0], false))
+
+  // It turns to the side as it drops, so the side has to turn with it on the way back to the start.
+  const aside = curveThrough([0.0, 10.0, 0.0, 0.3, 2.0, 0.0, 4.0, 0.0, -4.0, 8.0, 0.0, -12.0], false)
+  verdict("ribbon that drops to the side: is level from its start", isLevel(ribbonShape(aside, 1.0, 40), aside, 40, 1, 1.0))
+  const pipe = tubeShape(aside, 0.5, 40, 8)
+  let isSquare = toI32(pipe.vertices.length) > 0
+  for (let row: i32 = 0; row <= 40; row++) {
+    for (let column: i32 = 0; column < 8; column++) {
+      const out = minus(placeOf(pipe, row * 9 + column), middleOf(aside, row, 40))
+      isSquare = isSquare && Math.abs(dot(out, wayOf(aside, row, 40))) < 0.0001 && Math.abs(lengthOf(out) - 0.5) < 0.0001
+    }
+  }
+  verdict("tube that drops to the side: is round, and square to the curve, from its start", isSquare)
+
+  // The part of an upright loop from 70 degrees up to its top.
+  const points: f64[] = []
+  for (let step: i32 = 0; step <= 11; step++) {
+    const turn = ((70.0 + 10.0 * toF64(step)) * Math.PI) / 180.0
+    points.push(0.0)
+    points.push(5.0 - 5.0 * Math.cos(turn))
+    points.push(-5.0 * Math.sin(turn))
+  }
+  const over = ribbonShape(curveThrough(points, false), 1.0, 40)
+  verdict("ribbon that starts steep and goes over: faces up at its start", normalOf(over, 0).y > 0.25)
+  verdict("ribbon that starts steep and goes over: is on its back at its end", normalOf(over, 80).y < -0.9)
+}
+
+/** Half a loop up and over, then round a wide bend and gently down to where it began. */
+const overAndHome = (): GfxCurve => {
+  const points: f64[] = []
+  for (let step: i32 = 0; step <= 8; step++) {
+    const turn = (toF64(step) / 8.0) * Math.PI
+    points.push(0.0)
+    points.push(5.0 - 5.0 * Math.cos(turn))
+    points.push(-5.0 * Math.sin(turn))
+  }
+  const rest: f64[] = [
+    0.0, 10.0, 8.0, 5.0, 9.5, 18.0, 3.0, 8.5, 27.0, -3.0, 7.0, 27.0, -4.0, 4.5, 18.0, 0.0, 1.0, 8.0
+  ]
+  for (const number of rest) {
+    points.push(number)
+  }
+  return curveThrough(points, true)
+}
+
+const checkHomeOnItsBack = (): void => {
+  const track = ribbonShape(overAndHome(), 1.0, 200)
+  verdict(
+    "ribbon that comes home on its back: is on its back until the last step",
+    normalOf(track, 0).y > 0.9 && normalOf(track, 398).y < -0.9
+  )
+  verdict("ribbon that comes home on its back: ends on the vertices it starts with", comesHome(track, 200, 2))
 }
 
 const checkTrough = (): void => {
@@ -677,6 +764,8 @@ export const main = (): void => {
   checkTubeOver()
   checkRibbon()
   checkStraightUp()
+  checkStartsSteep()
+  checkHomeOnItsBack()
   checkTrough()
   checkRefusals()
   checkLargest()

@@ -62,6 +62,8 @@ PASS ribbon straight up: every triangle faces as its normals do
 PASS ribbon straight up: every normal has length 1, every picture coordinate is in range
 PASS ribbon straight up: every vertex is used
 PASS ribbon straight up: lies along x when no part of the curve is level
+PASS ribbon straight up but for rounding: lies along x too
+PASS ribbon that leans back first: is upright on both sides of a turn straight back
 PASS ribbon that starts straight up: has the side of the first level part
 PASS ribbon that ends straight up: keeps the side it had
 PASS ribbon round a loop: does not flip on the way up, over or down
@@ -74,6 +76,32 @@ PASS ribbon a hair from straight up: keeps the side it had
 PASS ribbon that starts a hair from straight up: has the side of the first level part
 PASS ribbon that climbs steeply: is level across its own way
 PASS trough round a loop: does not flip
+PASS ribbon that starts straight down: faces up at its end
+PASS ribbon that starts straight down: does not flip, and is level
+PASS trough that starts straight down: is open at the top at its end
+PASS tube that starts straight down: its picture meets underneath at its end
+PASS ribbon that starts straight up: faces up at its end
+PASS ribbon that starts straight up: does not flip, and is level
+PASS trough that starts straight up: is open at the top at its end
+PASS tube that starts straight up: its picture meets underneath at its end
+PASS ribbon that starts as a drop: faces up at its end
+PASS ribbon that starts as a drop: does not flip, and is level
+PASS trough that starts as a drop: is open at the top at its end
+PASS tube that starts as a drop: its picture meets underneath at its end
+PASS ribbon that starts as a drop at a slant: faces up at its end
+PASS ribbon that starts as a drop at a slant: does not flip, and is level
+PASS trough that starts as a drop at a slant: is open at the top at its end
+PASS tube that starts as a drop at a slant: its picture meets underneath at its end
+PASS ribbon that starts as a drop that leans back first: faces up at its end
+PASS ribbon that starts as a drop that leans back first: does not flip, and is level
+PASS trough that starts as a drop that leans back first: is open at the top at its end
+PASS tube that starts as a drop that leans back first: its picture meets underneath at its end
+PASS ribbon that drops to the side: is level from its start
+PASS tube that drops to the side: is round, and square to the curve, from its start
+PASS ribbon that starts steep and goes over: faces up at its start
+PASS ribbon that starts steep and goes over: is on its back at its end
+PASS ribbon that comes home on its back: is on its back until the last step
+PASS ribbon that comes home on its back: ends on the vertices it starts with
 PASS trough on a line: has 54 vertices and 240 indices
 PASS trough on a line: every triangle faces as its normals do
 PASS trough on a line: every normal has length 1, every picture coordinate is in range

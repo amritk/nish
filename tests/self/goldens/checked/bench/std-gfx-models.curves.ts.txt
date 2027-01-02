@@ -6,6 +6,7 @@ import LARGEST from "nish/gfx/shapes" -> const LARGEST
 const STEPS: i32 = 128
 const POINTS: i32 = 256
 const NUDGE: f64 = 0.000001
+const STILL: f64 = 1e-12
 struct GfxCurve (class) size=32 align=8 exported
   field length: f64 index=0 offset=0 readonly
   field isClosed: boolean index=1 offset=8 readonly
@@ -127,7 +128,7 @@ function curveAt(curve: GfxCurve, distance: f64, out: f32[], at: i32): boolean -
   callee +7:5 placeAt -> @nish.placeAt
   callee +8:5 placeAt -> @nish.placeAt
 function curveAlong(curve: GfxCurve, distance: f64, out: f32[], at: i32): boolean -> @nish.curveAlong [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.put
   escaping: at distance
   calls: llvm.sqrt.f64 nish.___std_gfx_curve$.held nish.put nish.shareOf nish.slopeAt nish.stepAt
@@ -148,12 +149,12 @@ function curveAlong(curve: GfxCurve, distance: f64, out: f32[], at: i32): boolea
   local +6:7 z: f64 (let)
   callee +6:11 slopeAt -> @nish.slopeAt
   local +7:7 size: f64 (let)
-  local +11:11 near: f64 (const)
-  callee +12:9 slopeAt -> @nish.slopeAt
+  local +12:11 near: f64 (const)
   callee +13:9 slopeAt -> @nish.slopeAt
   callee +14:9 slopeAt -> @nish.slopeAt
-  callee +17:23 put -> @nish.put
-  callee +17:68 put -> @nish.put
+  callee +15:9 slopeAt -> @nish.slopeAt
+  callee +18:23 put -> @nish.put
+  callee +18:68 put -> @nish.put
 function put(out: f32[], at: i32, x: f64, y: f64, z: f64): boolean -> @nish.put
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -170,25 +171,25 @@ function held(curve: GfxCurve, distance: f64): f64 -> @nish.___std_gfx_curve$.he
   local +2:11 over: f64 (const)
 function stepAt(curve: GfxCurve, wanted: f64): integer<0, 32768> -> @nish.stepAt
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.startOf
-  pointer curve: size=32 writesThrough=false captured=false passedTo=nish.startOf#0
+  calls: nish.___std_gfx_curve$.startOf
+  pointer curve: size=32 writesThrough=false captured=false passedTo=nish.___std_gfx_curve$.startOf#0
   stackSites=0 stackLocals=0
   local +0:9 steps: i32 (const)
   local +1:7 low: integer<0, 32768> (let)
   local +3:7 high: integer<0, 32768> (let)
   local +5:11 middle: i32 (const)
-  callee +6:9 startOf -> @nish.startOf
+  callee +6:9 startOf -> @nish.___std_gfx_curve$.startOf
 function shareOf(curve: GfxCurve, step: integer<0, 32768>, wanted: f64): f64 -> @nish.shareOf
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: step
-  calls: nish.startOf
-  pointer curve: size=32 writesThrough=false captured=false passedTo=nish.startOf#0 nish.startOf#0
+  calls: nish.___std_gfx_curve$.startOf
+  pointer curve: size=32 writesThrough=false captured=false passedTo=nish.___std_gfx_curve$.startOf#0 nish.___std_gfx_curve$.startOf#0
   stackSites=0 stackLocals=0
   local +0:9 start: f64 (const)
-  callee +0:17 startOf -> @nish.startOf
+  callee +0:17 startOf -> @nish.___std_gfx_curve$.startOf
   local +1:9 span: f64 (const)
-  callee +1:16 startOf -> @nish.startOf
-function startOf(curve: GfxCurve, step: i32): f64 -> @nish.startOf
+  callee +1:16 startOf -> @nish.___std_gfx_curve$.startOf
+function startOf(curve: GfxCurve, step: i32): f64 -> @nish.___std_gfx_curve$.startOf
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: step
   pointer curve: size=32 writesThrough=false captured=false
@@ -320,15 +321,26 @@ function handle(hull: f64[], places: f64[], other: i32, at: i32, next: i32): voi
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at next other
-  calls: llvm.sqrt.f64 nish.gapOf nish.roundedAt nish.thirds nish_array_grow
+  calls: llvm.fabs.f64 llvm.sqrt.f64 nish.gapOf nish.roundedAt nish.slopeThrough nish.thirds nish_array_grow
   pointer hull: size=0 writesThrough=true captured=false passedTo=nish.thirds#0
-  pointer places: size=0 writesThrough=false captured=false passedTo=nish.thirds#1 nish.gapOf#0 nish.gapOf#0 nish.roundedAt#0 nish.roundedAt#0 nish.roundedAt#0
+  pointer places: size=0 writesThrough=false captured=false passedTo=nish.thirds#1 nish.gapOf#0 nish.gapOf#0 nish.roundedAt#0 nish.roundedAt#0 nish.roundedAt#0 nish.roundedAt#0 nish.roundedAt#0 nish.roundedAt#0
   stackSites=0 stackLocals=0
-  callee -13:5 thirds -> @nish.thirds
-  local -6:9 a: f64 (const)
-  callee -6:23 gapOf -> @nish.gapOf
-  local -5:9 b: f64 (const)
-  callee -5:23 gapOf -> @nish.gapOf
+  callee -24:5 thirds -> @nish.thirds
+  local -17:9 a: f64 (const)
+  callee -17:23 gapOf -> @nish.gapOf
+  local -16:9 b: f64 (const)
+  callee -16:23 gapOf -> @nish.gapOf
+  local -15:7 slope: f64 (let)
+  local -14:7 reach: f64 (let)
+  local -13:12 axis: i32 (let)
+  local -12:11 o: f64 (const)
+  callee -12:15 roundedAt -> @nish.roundedAt
+  local -11:11 p: f64 (const)
+  callee -11:15 roundedAt -> @nish.roundedAt
+  local -10:11 n: f64 (const)
+  callee -10:15 roundedAt -> @nish.roundedAt
+  callee -9:23 slopeThrough -> @nish.slopeThrough
+  local -5:9 turnsBack: boolean (const)
   local -4:12 axis: i32 (let)
   local -3:11 o: f64 (const)
   callee -3:15 roundedAt -> @nish.roundedAt
@@ -336,6 +348,10 @@ function handle(hull: f64[], places: f64[], other: i32, at: i32, next: i32): voi
   callee -2:15 roundedAt -> @nish.roundedAt
   local -1:11 n: f64 (const)
   callee -1:15 roundedAt -> @nish.roundedAt
+  callee +0:36 slopeThrough -> @nish.slopeThrough
+function slopeThrough(o: f64, p: f64, n: f64, a: f64, b: f64): f64 -> @nish.slopeThrough
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function noCurve(): GfxCurve -> @nish.noCurve
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=32
   calls: nish.GfxCurve.constructor nish_alloc_struct
@@ -1787,6 +1803,8 @@ const WAY: i32 = 3
 const SIDE: i32 = 6
 const RING: i32 = 9
 const LEVEL: f64 = 0.000001
+const STEEP: f64 = 0.1
+const SLOPING: f64 = 0.5
 const MOST_LINES: i32 = 100000
 function tubeShape(curve: GfxCurve, radius: f32, along: i32, around: i32): GfxShape -> @nish.tubeShape [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
@@ -1977,7 +1995,7 @@ function spokeOf(rings: f64[], row: i32, right: f64, up: f64, axis: integer<0, 2
 function ringsOf(curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): f64[] -> @nish.ringsOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: along
-  calls: llvm.fabs.f64 llvm.maximum.f64 nish.carry nish.copyOf nish.curveAlong nish.curveAt nish.level nish.startSide nish.untwist nish.write
+  calls: llvm.fabs.f64 llvm.maximum.f64 nish.___std_gfx_sweep$.startOf nish.carry nish.copyOf nish.curveAlong nish.curveAt nish.level nish.untwist nish.write
   pointer curve: size=32 writesThrough=false captured=false passedTo=nish.curveAt#0 nish.curveAlong#0
   stackSites=1 stackLocals=1
   local +0:9 numbers: i32 (const)
@@ -1992,66 +2010,80 @@ function ringsOf(curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): f64
   local +13:11 z: f64 (const)
   callee +17:5 write -> @nish.write
   callee +18:5 write -> @nish.write
-  callee +20:3 startSide -> @nish.startSide
+  local +20:9 from: i32 (const)
+  callee +20:16 startOf -> @nish.___std_gfx_sweep$.startOf
   local +22:7 upright: f64 (let)
-  local +23:12 row: i32 (let)
-  callee +24:5 carry -> @nish.carry
-  callee +26:17 level -> @nish.level
-  callee +31:7 untwist -> @nish.untwist
-  callee +35:5 copyOf -> @nish.copyOf
-  callee +36:5 copyOf -> @nish.copyOf
-function startSide(rings: f64[], along: i32): void -> @nish.startSide
+  local +23:12 next: i32 (let)
+  callee +25:7 carry -> @nish.carry
+  callee +27:19 level -> @nish.level
+  local +32:12 row: i32 (let)
+  callee +34:7 carry -> @nish.carry
+  callee +36:19 level -> @nish.level
+  callee +42:7 untwist -> @nish.untwist
+  callee +46:5 copyOf -> @nish.copyOf
+  callee +47:5 copyOf -> @nish.copyOf
+function startOf(rings: f64[], along: i32): i32 -> @nish.___std_gfx_sweep$.startOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.write
-  calls: llvm.sqrt.f64 nish.___std_gfx_sweep$.numberOf nish.write
-  pointer rings: size=0 writesThrough=true captured=false passedTo=nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.write#0
+  calls: nish.___std_gfx_sweep$.numberOf nish.levelOf nish.write
+  pointer rings: size=0 writesThrough=true captured=false passedTo=nish.levelOf#0 nish.levelOf#0 nish.write#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.write#0
   stackSites=0 stackLocals=0
-  local +0:7 x: f64 (let)
-  local +1:7 z: f64 (let)
-  local +2:12 row: i32 (let)
-  local +3:11 wayX: f64 (const)
-  callee +3:18 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +4:11 wayZ: f64 (const)
-  callee +4:18 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +5:11 size: f64 (const)
-  callee +12:3 write -> @nish.write
-function carry(rings: f64[], row: i32): void -> @nish.carry
+  local +0:7 from: i32 (let)
+  local +1:7 most: f64 (let)
+  callee +1:14 levelOf -> @nish.levelOf
+  local +3:14 row: i32 (let)
+  local +4:13 size: f64 (const)
+  callee +4:20 levelOf -> @nish.levelOf
+  callee +12:5 write -> @nish.write
+  callee +12:31 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  callee +12:74 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  callee +14:5 write -> @nish.write
+function levelOf(rings: f64[], row: i32): f64 -> @nish.levelOf
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: row
+  calls: llvm.sqrt.f64 nish.___std_gfx_sweep$.numberOf
+  pointer rings: size=0 writesThrough=false captured=false passedTo=nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0
+  stackSites=0 stackLocals=0
+  local +0:9 x: f64 (const)
+  callee +0:13 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  local +1:9 z: f64 (const)
+  callee +1:13 numberOf -> @nish.___std_gfx_sweep$.numberOf
+function carry(rings: f64[], row: i32, before: i32): void -> @nish.carry
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.square
-  escaping: row
+  escaping: before row
   calls: nish.___std_gfx_sweep$.numberOf nish.square
   pointer rings: size=0 writesThrough=true captured=false passedTo=nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.square#0
   stackSites=0 stackLocals=0
-  local +0:9 before: i32 (const)
-  local +1:7 sx: f64 (let)
+  local +0:7 sx: f64 (let)
+  callee +0:12 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  local +1:7 sy: f64 (let)
   callee +1:12 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +2:7 sy: f64 (let)
+  local +2:7 sz: f64 (let)
   callee +2:12 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +3:7 sz: f64 (let)
+  local +3:7 wx: f64 (let)
   callee +3:12 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +4:7 wx: f64 (let)
+  local +4:7 wy: f64 (let)
   callee +4:12 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +5:7 wy: f64 (let)
+  local +5:7 wz: f64 (let)
   callee +5:12 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +6:7 wz: f64 (let)
-  callee +6:12 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +7:7 x: f64 (let)
+  local +6:7 x: f64 (let)
+  callee +6:11 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  callee +6:44 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  local +7:7 y: f64 (let)
   callee +7:11 numberOf -> @nish.___std_gfx_sweep$.numberOf
   callee +7:44 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +8:7 y: f64 (let)
+  local +8:7 z: f64 (let)
   callee +8:11 numberOf -> @nish.___std_gfx_sweep$.numberOf
   callee +8:44 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +9:7 z: f64 (let)
-  callee +9:11 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  callee +9:44 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +16:12 mirror: i32 (let)
-  local +17:11 size: f64 (const)
-  local +20:13 side: f64 (const)
-  local +21:13 way: f64 (const)
+  local +15:12 mirror: i32 (let)
+  local +16:11 size: f64 (const)
+  local +19:13 side: f64 (const)
+  local +20:13 way: f64 (const)
+  callee +28:9 numberOf -> @nish.___std_gfx_sweep$.numberOf
   callee +29:9 numberOf -> @nish.___std_gfx_sweep$.numberOf
   callee +30:9 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  callee +31:9 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  callee +33:3 square -> @nish.square
+  callee +32:3 square -> @nish.square
 function square(rings: f64[], row: i32, x: f64, y: f64, z: f64): void -> @nish.square
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.write
@@ -2071,32 +2103,31 @@ function square(rings: f64[], row: i32, x: f64, y: f64, z: f64): void -> @nish.s
   local +6:9 sz: f64 (const)
   local +7:9 size: f64 (const)
   callee +8:3 write -> @nish.write
-function level(rings: f64[], row: i32, upright: f64): f64 -> @nish.level
+function level(rings: f64[], row: i32, before: i32, upright: f64): f64 -> @nish.level
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.copyOf
-  escaping: row upright
+  escaping: before row upright
   calls: llvm.fabs.f64 llvm.sqrt.f64 nish.___std_gfx_sweep$.numberOf nish.copyOf nish.write
   pointer rings: size=0 writesThrough=true captured=false passedTo=nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.copyOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.___std_gfx_sweep$.numberOf#0 nish.write#0
   stackSites=0 stackLocals=0
-  local +0:9 before: i32 (const)
-  local +1:9 x: f64 (const)
-  callee +1:14 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +2:9 z: f64 (const)
-  callee +2:13 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +3:9 size: f64 (const)
-  callee +5:5 copyOf -> @nish.copyOf
-  local +8:9 alike: f64 (const)
-  callee +8:18 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  callee +8:54 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +9:9 turned: f64 (const)
+  local +0:9 x: f64 (const)
+  callee +0:14 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  local +1:9 z: f64 (const)
+  callee +1:13 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  local +2:9 size: f64 (const)
+  callee +4:5 copyOf -> @nish.copyOf
+  local +7:9 alike: f64 (const)
+  callee +7:18 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  callee +7:54 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  local +8:9 turned: f64 (const)
+  callee +9:5 numberOf -> @nish.___std_gfx_sweep$.numberOf
+  callee +9:36 numberOf -> @nish.___std_gfx_sweep$.numberOf
   callee +10:5 numberOf -> @nish.___std_gfx_sweep$.numberOf
   callee +10:36 numberOf -> @nish.___std_gfx_sweep$.numberOf
   callee +11:5 numberOf -> @nish.___std_gfx_sweep$.numberOf
   callee +11:36 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  callee +12:5 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  callee +12:36 numberOf -> @nish.___std_gfx_sweep$.numberOf
-  local +14:7 now: f64 (let)
-  callee +18:3 write -> @nish.write
+  local +13:7 now: f64 (let)
+  callee +17:3 write -> @nish.write
 function untwist(rings: f64[], along: i32): void -> @nish.untwist
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.square

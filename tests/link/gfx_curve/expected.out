@@ -27,7 +27,15 @@ PASS through: it arrives straight from its last but one
 PASS through: 1000 equal steps are within 1% of one another
 PASS through: points in a line give a line
 PASS through: two close points make no loop
+PASS through: near and far neighbours weigh by the root of how far they are
 PASS through: two points are a line
+PASS turns: two decimal points, closed, have a direction at each end
+PASS turns: and just beside it
+PASS turns: and so does one far from the origin
+PASS turns: nor is the rounding out there a direction
+PASS turns: a curve that comes back along a line has a direction where it turns
+PASS turns: one that comes back beside itself goes round its point
+PASS turns: a quadratic that comes back has a direction at its middle
 PASS closed: it is marked so, and ends where it starts
 PASS closed: a quarter of the way is the second point
 PASS closed: past its end it goes round again
@@ -60,6 +68,7 @@ PASS refused: points all in one place
 PASS refused: a number that is not finite
 PASS refused: a number past what an f32 holds
 PASS refused: a curve that bends past it
+PASS refused: a curve that bends past it, on any axis and either way
 PASS quadratic: 3 points and 2 more a piece
 PASS refused: any other count, quadratic
 PASS cubic: 4 points and 3 more a piece

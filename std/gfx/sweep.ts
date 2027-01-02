@@ -52,6 +52,12 @@ const RING: i32 = 9
 /** How much of a direction has to be level before it has a right and a left: an `f32` rounds away less. */
 const LEVEL: f64 = 0.000001
 
+/** A shape starts at a ring this level or more: 6 degrees from straight up or down. */
+const STEEP: f64 = 0.1
+
+/** One that starts steeper goes by the first ring this level: 30 degrees from upright. */
+const SLOPING: f64 = 0.5
+
 /** Half of `MOST`: a ribbon has two vertices on each of its `along + 1` lines. */
 const MOST_LINES: i32 = 100000
 
@@ -65,7 +71,8 @@ const MOST_LINES: i32 = 100000
  * Its rings are carried along with the least turn about the curve, so the picture
  * does not twist. On a closed curve, what they are out by at the end is spread
  * over the whole of it. The picture goes once round, its two sides meeting
- * underneath where the curve starts, and each end shows the disc that fits in the whole picture.
+ * underneath where the curve starts, or where it is first not steep when it starts straight
+ * up or down, and each end shows the disc that fits in the whole picture.
  *
  * @param curve what it follows, from a maker of `nish/gfx/curve`
  * @param radius from the curve to the surface
@@ -135,9 +142,13 @@ export const tubeShape = (curve: GfxCurve, radius: f32, along: i32, around: i32)
  * Where the curve goes straight up or down it has no level side, and the strip keeps
  * the one it had. A curve that goes on past straight up does not turn the strip round:
  * it goes over on its back, like a track in a loop. On a closed curve that comes home
- * with the strip still on its back, it turns over in the last step.
- * A loop that drifts to one side as it goes round is never quite upright, so near
- * straight up its level side swings half round within a few steps.
+ * with the strip still on its back, it turns over in the last step. A curve that starts
+ * straight up or down has no side to keep, and takes the one that has the strip facing
+ * up where the curve is first not steep.
+ *
+ * Where a curve passes close to straight up or down without going through it, as in a
+ * loop that leans or drifts to one side, the level side swings half round within a few
+ * steps.
  *
  * The picture's left side is to the right of someone who travels along the curve, and its
  * upper edge is at the start, so it is upright for someone who looks back.
@@ -185,9 +196,9 @@ export const ribbonShape = (curve: GfxCurve, width: f32, along: i32): GfxShape =
 /**
  * The lower half of a pipe along a curve, open at the top and at both ends: a slide, or
  * a gutter for a ball. It is seen from inside, and from outside `GFX_CULL_BACK` drops it. The
- * curve is the middle of the pipe, so the bottom is `radius` below it. It has
- * `(along + 1) * (around + 1)` vertices and `6 * along * around` indices: 1573 and 8640 at
- * 120 by 12.
+ * curve is the middle of the pipe: the bottom is `radius` from it, square to the way it goes,
+ * so straight below it only where it is level. It has `(along + 1) * (around + 1)` vertices
+ * and `6 * along * around` indices: 1573 and 8640 at 120 by 12.
  *
  * Its two edges are level with one another, as those of `ribbonShape` are, and it goes over
  * on its back where that does. The picture lies as it does there, and goes once from edge
@@ -424,13 +435,24 @@ const ringsOf = (curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): Flo
     write(rings, row, PLACE, x, y, z)
     write(rings, row, WAY, toF64(read[3]), toF64(read[4]), toF64(read[5]))
   }
-  startSide(rings, along)
+  const from = startOf(rings, along)
   // Whether the strip is the right way up, 1, or has gone over on its back, -1.
   let upright: f64 = 1.0
+  for (let next = along; next > 0; next--) {
+    if (next <= from) {
+      carry(rings, next - 1, next)
+      if (isLevel) {
+        upright = level(rings, next - 1, next, upright)
+      }
+    }
+  }
+  upright = 1.0
   for (let row: i32 = 1; row <= along; row++) {
-    carry(rings, row)
-    if (isLevel) {
-      upright = level(rings, row, upright)
+    if (row > from) {
+      carry(rings, row, row - 1)
+      if (isLevel) {
+        upright = level(rings, row, row - 1, upright)
+      }
     }
   }
   if (curve.isClosed) {
@@ -445,30 +467,48 @@ const ringsOf = (curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): Flo
   return rings
 }
 
-/** Give ring 0 the level side of the first ring that has one, or the x axis when none does. */
-const startSide = (rings: Float64Array, along: i32): void => {
-  let x: f64 = 1.0
-  let z: f64 = 0.0
-  for (let row: i32 = 0; row <= along; row++) {
-    const wayX = numberOf(rings, row, WAY, 0)
-    const wayZ = numberOf(rings, row, WAY, 2)
-    const size = Math.sqrt(wayX * wayX + wayZ * wayZ)
-    if (size > LEVEL) {
-      x = -wayZ / size
-      z = wayX / size
-      break
+/**
+ * Give one ring its level side, the right way up, for the others to carry theirs from.
+ * It is ring 0, unless the curve starts straight up or down, or nearly. There a level side
+ * says little about which way up the shape goes on, so it is the first ring that is not
+ * steep, or the least steep when all are. A curve that is straight up all along has the x
+ * axis.
+ *
+ * @returns the ring
+ */
+const startOf = (rings: Float64Array, along: i32): i32 => {
+  let from: i32 = 0
+  let most = levelOf(rings, 0)
+  if (most < STEEP) {
+    for (let row: i32 = 1; row <= along && most < SLOPING; row++) {
+      const size = levelOf(rings, row)
+      if (size > most) {
+        from = row
+        most = size
+      }
     }
   }
-  write(rings, 0, SIDE, x, 0.0, z)
+  if (most > LEVEL) {
+    write(rings, from, SIDE, -numberOf(rings, from, WAY, 2) / most, 0.0, numberOf(rings, from, WAY, 0) / most)
+  } else {
+    write(rings, from, SIDE, 1.0, 0.0, 0.0)
+  }
+  return from
+}
+
+/** How much of the way of ring `row` is level: 1 on the flat, 0 straight up or down. */
+const levelOf = (rings: Float64Array, row: i32): f64 => {
+  const x = numberOf(rings, row, WAY, 0)
+  const z = numberOf(rings, row, WAY, 2)
+  return Math.sqrt(x * x + z * z)
 }
 
 /**
- * Carry the side of the ring before to ring `row` with the least turn about the
+ * Carry the side of ring `before`, the one next to it, to ring `row`, with the least turn about the
  * curve: reflect it in the plane halfway between the two places, then in the one that brings the
  * reflected way onto the way here.
  */
-const carry = (rings: Float64Array, row: i32): void => {
-  const before = row - 1
+const carry = (rings: Float64Array, row: i32, before: i32): void => {
   let sx = numberOf(rings, before, SIDE, 0)
   let sy = numberOf(rings, before, SIDE, 1)
   let sz = numberOf(rings, before, SIDE, 2)
@@ -518,13 +558,12 @@ const square = (rings: Float64Array, row: i32, x: f64, y: f64, z: f64): void => 
 }
 
 /**
- * Level the carried side of ring `row`, or give it that of the ring before where the curve goes
+ * Level the carried side of ring `row`, or give it that of ring `before` where the curve goes
  * straight up or down. Of the two level sides it takes the one nearer the carried one.
  *
  * @returns `upright` for this ring
  */
-const level = (rings: Float64Array, row: i32, upright: f64): f64 => {
-  const before = row - 1
+const level = (rings: Float64Array, row: i32, before: i32, upright: f64): f64 => {
   const x = -numberOf(rings, row, WAY, 2)
   const z = numberOf(rings, row, WAY, 0)
   const size = Math.sqrt(x * x + z * z)

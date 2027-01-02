@@ -232,8 +232,60 @@ const checkThrough = (): void => {
     }
   }
   verdict("through: two close points make no loop", widest < 10.1 && isRising)
+  // At the second point, gaps of 1 and 16 weigh the two ways to it 4 to 1. Equal ones would give (1, 16) and gaps as long as they are (16, 1).
+  const corner = curveThrough([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 16.0, 0.0], false)
+  let at: f64 = 0.0
+  for (let step: i32 = 0; step <= 20000; step++) {
+    const distance = (toF64(step) / 20000.0) * 2.0
+    curveAt(corner, distance, OUT, 0)
+    if (toF64(OUT[0]) < 1.0) {
+      at = distance
+    } else {
+      break
+    }
+  }
+  const even = Math.sqrt(0.5)
+  curveAlong(corner, at, OUT, 0)
+  verdict("through: near and far neighbours weigh by the root of how far they are", near(toF64(OUT[0]), even, 0.001) && near(toF64(OUT[1]), even, 0.001))
   const pair = curveThrough([0.0, 0.0, 0.0, 0.0, 3.0, 4.0], false)
   verdict("through: two points are a line", near(pair.length, 5.0, 0.000001) && goes(pair, 2.0, 0.0, 0.6, 0.8))
+}
+
+/** Whether the curve goes along a line there, whichever way. */
+const lies = (curve: GfxCurve, distance: f64, x: f64, y: f64, z: f64): boolean =>
+  goes(curve, distance, x, y, z) || goes(curve, distance, -x, -y, -z)
+
+/** Where a curve turns straight back its slope is 0, or would be but for the rounding of decimal points. */
+const checkTurns = (): void => {
+  const size = Math.sqrt(0.9 * 0.9 + 1.8 * 1.8 + 2.7 * 2.7)
+  const x = 0.9 / size
+  const y = 1.8 / size
+  const z = 2.7 / size
+  const pair = curveThrough([0.0, 0.0, 0.0, 0.9, 1.8, 2.7], true)
+  const wide = curveThrough([0.0, 0.0, 0.0, 1.7, 3.4, 5.1], true)
+  verdict("turns: two decimal points, closed, have a direction at each end", lies(pair, 0.0, x, y, z) && lies(wide, 0.0, x, y, z) && lies(pair, size, x, y, z))
+  verdict("turns: and just beside it", lies(pair, 0.000001, x, y, z) && lies(wide, 0.000001, x, y, z))
+  const back = curveThrough([0.0, 0.0, 0.0, 1.7, 3.4, 5.1, 0.6, 1.2, 1.8], false)
+  const turn = Math.sqrt(1.7 * 1.7 + 3.4 * 3.4 + 5.1 * 5.1)
+  const far = curveThrough([1000.3, 2000.3, 3000.3, 1002.0, 2003.7, 3005.4, 1000.9, 2001.5, 3002.1], false)
+  // Out here the points themselves are rounded by 0.0001.
+  curveAlong(far, turn, OUT, 0)
+  const toward = Math.abs(toF64(OUT[0]) * x + toF64(OUT[1]) * y + toF64(OUT[2]) * z)
+  verdict("turns: and so does one far from the origin", toward > 0.999)
+  // The first point is a turn too, and distance 0 is exactly there.
+  const round = curveThrough([1000.3, 2000.3, 3000.3, 1002.0, 2003.7, 3005.4, 1000.9, 2001.5, 3002.1], true)
+  curveAlong(round, 0.0, OUT, 0)
+  const from = Math.abs(toF64(OUT[0]) * x + toF64(OUT[1]) * y + toF64(OUT[2]) * z)
+  verdict("turns: nor is the rounding out there a direction", from > 0.999)
+  verdict("turns: a curve that comes back along a line has a direction where it turns", lies(back, turn, x, y, z))
+  // Not quite back: 6 degrees apart, so it goes round the point, across the way it came.
+  const sharp = curveThrough([0.0, 0.0, 0.0, 10.0, 0.5, 0.0, 0.0, 1.0, 0.0], false)
+  curveAlong(sharp, sharp.length / 2.0, OUT, 0)
+  verdict("turns: one that comes back beside itself goes round its point", toF64(OUT[1]) > 0.99)
+  // Out halfway to the control point and back to the start.
+  const bow = curveQuadratic([0.0, 0.0, 0.0, 0.9, 1.8, 2.7, 0.0, 0.0, 0.0])
+  const bent = curveQuadratic([0.1, 0.2, 0.3, 0.9, 1.8, 2.7, 0.1, 0.2, 0.3])
+  verdict("turns: a quadratic that comes back has a direction at its middle", lies(bow, bow.length / 2.0, x, y, z) && lies(bent, bent.length / 2.0, x, y, z))
 }
 
 const checkClosed = (): void => {
@@ -341,6 +393,7 @@ const checkRefusals = (): void => {
   verdict("refused: a number that is not finite", isRefused(curveLine([0.0, 0.0, 0.0, 1.0, NOT_A_NUMBER, 1.0])) && isRefused(curveThrough([0.0, 0.0, 0.0, 1.0, 1.0, ENDLESS], false)) && isRefused(curveCubic([-ENDLESS, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0, 3.0, 0.0, 0.0])))
   verdict("refused: a number past what an f32 holds", isRefused(curveLine([0.0, 0.0, 0.0, 1.0e39, 0.0, 0.0])))
   verdict("refused: a curve that bends past it", isRefused(curveThrough([0.0, 0.0, 0.0, 3.4e38, 0.0, 0.0, 3.4e38, 3.4e38, 0.0], false)))
+  verdict("refused: a curve that bends past it, on any axis and either way", isRefused(curveThrough([0.0, 0.0, 0.0, 0.0, 3.4e38, 0.0, 3.4e38, 3.4e38, 0.0], false)) && isRefused(curveThrough([0.0, 0.0, 0.0, 0.0, 0.0, 3.4e38, 3.4e38, 0.0, 3.4e38], false)) && isRefused(curveThrough([0.0, 0.0, 0.0, -3.4e38, 0.0, 0.0, -3.4e38, 3.4e38, 0.0], false)))
   verdict("quadratic: 3 points and 2 more a piece", curveQuadratic(row(3)).length > 0.0 && curveQuadratic(row(5)).length > 0.0 && near(curveQuadratic(row(255)).length, 254.0, 0.0001))
   verdict("refused: any other count, quadratic", isRefused(curveQuadratic(row(1))) && isRefused(curveQuadratic(row(2))) && isRefused(curveQuadratic(row(4))) && isRefused(curveQuadratic(row(256))) && isRefused(curveQuadratic(row(257))))
   verdict("cubic: 4 points and 3 more a piece", curveCubic(row(4)).length > 0.0 && curveCubic(row(7)).length > 0.0 && near(curveCubic(row(256)).length, 255.0, 0.0001))
@@ -379,6 +432,7 @@ export const main = (): void => {
   checkQuadratic()
   checkStill()
   checkThrough()
+  checkTurns()
   checkClosed()
   checkEnds()
   checkRepeats()
