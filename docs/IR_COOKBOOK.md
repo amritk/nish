@@ -18502,6 +18502,51 @@ the arena and stores into `head` through the header, with no barrier and no
 count. The cost is the keep's, after the call. Golden:
 `tests/cases/root_storage_page.ll`.
 
+### A store class: the module Nish writes for the page
+
+An exported class whose constructor takes an `Rt` first
+([LANGUAGE.md → Store classes](LANGUAGE.md#store-classes-a-class-of-signals-the-page-holds))
+adds one module to a `--target wasm32` build, `<entry>.store.ll`.
+It is Nish source the compiler writes and then checks, proves and emits as it
+does any other, so nothing in it is a new construct. One root slot, the
+storage above, holds an `NbApp`: the `Rt`, each `Store<X>`, the table of
+instances and the list of signals that moved.
+
+`Todos.add(text: string): void` of `tests/link/store_class/todos.ts` is its
+first method, so the page calls `Nb0m0`:
+
+```llvm
+define void @Nb0m0(i32 noundef %h, i8* noundef nonnull noalias readonly align 8 %a1) #1 {
+entry:
+  %s.addr = alloca %struct.Nb0Slot*, align 4
+  %0 = call %struct.Nb0Slot* @Nb0open(i32 %h)
+  store %struct.Nb0Slot* %0, %struct.Nb0Slot** %s.addr, align 4
+  %1 = load %struct.Nb0Slot*, %struct.Nb0Slot** %s.addr, align 4
+  %2 = icmp eq %struct.Nb0Slot* %1, null
+  br i1 %2, label %if.then, label %if.end
+
+if.then:
+  ret void
+
+if.end:
+  %3 = load %struct.Nb0Slot*, %struct.Nb0Slot** %s.addr, align 4
+  %4 = getelementptr inbounds %struct.Nb0Slot, %struct.Nb0Slot* %3, i32 0, i32 0
+  %5 = load %struct.Todos*, %struct.Todos** %4, align 4, !tbaa !11
+  call void @Todos.add(%struct.Todos* %5, i8* %a1)
+  %6 = load %struct.Nb0Slot*, %struct.Nb0Slot** %s.addr, align 4
+  call void @Nb0close(%struct.Nb0Slot* %6)
+  ret void
+}
+```
+
+`%h` is the slot number with the slot's generation above it. `Nb0open` answers
+null for a handle whose store was disposed, and otherwise enters the
+instance's `Scope` and opens a batch on the `Rt`; `Nb0close` ends both, which
+runs the effects that write the list. The class's own methods are not exported
+(`Todos.add` is `hidden` in `todos.ll`), so no pointer to an instance crosses.
+The whole module is the golden `tests/link/store_class/todos.store.ll`, and
+the `store_class` section of `tests/run.js` holds the function above to it.
+
 ### Top-level code
 
 An entry module with no `main` runs its top-level code as one. The compiler
