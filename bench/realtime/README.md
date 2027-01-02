@@ -673,10 +673,13 @@ copies the module's storage from one to the other and back. A frame of this scen
 makes three: the page's calls of `draw` and `post`, and the module's call of the
 host in `gfxMeshWrite`. Four arrays of `std/gfx/pass.ts` have a hull, and of two of
 them, `COMMANDS` and `UNIFORMS`, only what was written moves; `SHADER_BYTES` and
-`WRITES` are touched whole. With the rest, a copy moves 2.81 MB in this scene, and
-a frame six of them, 16.96 MB. Of one copy, 2.36 MB is the storage of sprites
-(`GFX_INSTANCES`, `GFX_STAGE`, `GFX_RUNS` and `GFX_STAGE_TEXTURES`), which this
-scene never draws.
+`WRITES` are touched whole, and a frame of this scene touches neither.
+
+The storage without a hull is 2.81 MB, and every copy moves all of it: six copies a
+frame, 16.89 MB. `COMMANDS` and `UNIFORMS` add 0.07 MB when they are first touched
+and 0.07 MB when they are copied back, so a frame moves 17.04 MB. Of the 2.81 MB,
+2.36 MB is the storage of sprites (`GFX_INSTANCES`, `GFX_STAGE`, `GFX_RUNS` and
+`GFX_STAGE_TEXTURES`), which this scene never draws.
 
 To see what that costs, the same scene was built against a scratch copy of the
 runtime that leaves those four arrays out of the copy. Three runs of 150 frames
