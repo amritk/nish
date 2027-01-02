@@ -47,7 +47,7 @@ export const STRING_LITERAL = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g
  * the code on the next. Anchored to the line rather than to a column, for the
  * reason in the header.
  */
-const PAIR = new RegExp(`^\\s+(${STRING_LITERAL.source}),\\n\\s+"(NL\\d{4})",$`, "gm")
+const PAIR = new RegExp(`^\\s+(${STRING_LITERAL.source}),\\n\\s+"(NL\\d{4,5})",$`, "gm")
 
 /** The text of a string literal in either quote, as JavaScript reads it. */
 const unquote = (literal) =>

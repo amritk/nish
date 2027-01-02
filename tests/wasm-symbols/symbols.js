@@ -71,6 +71,8 @@ export const UNLINKED = {
     "nish_dit_leave",
     "nish_errno_ptr",
     "nish_euid",
+    "nish_file_mtime",
+    "nish_file_open_no_links",
     "nish_getenv",
     "nish_guard_keep",
     "nish_is_dir",
