@@ -208,6 +208,12 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
  * runtime calls. The one place that decides it, so that every analysis that
  * trusts its call sites — the call-site ranges of `src/analysis/ranges.ts` today —
  * asks the same question.
+ *
+ * A store class a `wasm32` entry exports (WP97 S12) is not visible, and nor are
+ * its methods: a page holds a number for an instance and calls the exports of
+ * the module `src/interop/store-class.ts` writes, never the class. That module's
+ * exports are, like any module's. `hideStores` in `src/driver/compilation.ts` clears
+ * `exported` on the class, so the callers here need no rule of their own.
  */
 export const hostVisible = (mode: BuildMode, exported: boolean, isEntry: boolean): boolean =>
   isEntry || (!mode.closedWorld && openWorldVisible(mode, exported))
