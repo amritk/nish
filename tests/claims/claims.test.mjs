@@ -196,6 +196,26 @@ test("a nish that is killed is a failure of the tool, not a mutant that does not
   }
 })
 
+test("a nish that prints something and then crashes is a failure of the tool too", () => {
+  const tree = makeTree({ "a.ts": OWS_CLAIM })
+  const crash = "#!/bin/sh\necho 'warming up' >&2\necho 'error: assertion failed' >&2\nkill -SEGV $$\n"
+  fs.writeFileSync(path.join(tree, "build/nish"), crash)
+  for (const args of [["prove"], ["mutate", "--all"]]) {
+    const { status, stderr } = run("--root", tree, ...args)
+    assert.match(stderr, /vector prove \S+ ended with 2\n/)
+    assert.equal(status, 2)
+  }
+})
+
+test("a type error and a syntax error are refusals of nish, not failures of the tool", () => {
+  for (const broken of ["c === 32 || d === 9", "c === 32 || || c === 9"]) {
+    const edit = ["std/net/http1-codec.ts", OWS_LINE, OWS_LINE.replace("c === 32 || c === 9", broken)]
+    const { status, stderr } = run("--root", makeTree({ "a.ts": OWS_CLAIM }, [edit]), "prove")
+    assert.match(stderr, /^claims: vector: prove: nish refuses \S+:\n/)
+    assert.equal(status, 2)
+  }
+})
+
 test("exports: a new std/ export that its contract does not name fails", () => {
   const tree = makeTree({})
   fs.mkdirSync(path.join(tree, "contracts"))
