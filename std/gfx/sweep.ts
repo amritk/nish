@@ -134,8 +134,8 @@ export const tubeShape = (curve: GfxCurve, radius: f32, along: i32, around: i32)
  *
  * Where the curve goes straight up or down it has no level side, and the strip keeps
  * the one it had. A curve that goes on past straight up does not turn the strip round:
- * it goes over on its back, like a track in a loop. So a closed curve that goes over
- * once and comes home level turns the strip over in its last step.
+ * it goes over on its back, like a track in a loop. On a closed curve that comes home
+ * with the strip still on its back, it turns over in the last step.
  * A loop that drifts to one side as it goes round is never quite upright, so near
  * straight up its level side swings half round within a few steps.
  *
@@ -396,9 +396,7 @@ const ringsOf = (curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): Flo
   const rings = new Float64Array(numbers)
   const read = new Float32Array(6)
   for (let row: i32 = 0; row <= along; row++) {
-    // The last ring of a closed curve is the first again. At `length` the curve may still
-    // go the way it came, so the start is asked for instead.
-    const distance: f64 = curve.isClosed && row === along ? 0.0 : (toF64(row) / toF64(along)) * curve.length
+    const distance = (toF64(row) / toF64(along)) * curve.length
     curveAt(curve, distance, read, 0)
     curveAlong(curve, distance, read, 3)
     const x = toF64(read[0])
@@ -423,6 +421,9 @@ const ringsOf = (curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): Flo
     if (!isLevel) {
       untwist(rings, along)
     }
+    // The last ring is the first again. Its own way, the one the curve comes home by, is not the
+    // first's where the two meet in a corner.
+    write(rings, along, WAY, numberOf(rings, 0, WAY, 0), numberOf(rings, 0, WAY, 1), numberOf(rings, 0, WAY, 2))
     write(
       rings,
       along,

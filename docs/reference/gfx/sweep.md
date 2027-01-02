@@ -85,8 +85,8 @@ below, `GFX_CULL_BACK` drops it.
 
 Where the curve goes straight up or down it has no level side, and the strip keeps
 the one it had. A curve that goes on past straight up does not turn the strip round:
-it goes over on its back, like a track in a loop. So a closed curve that goes over
-once and comes home level turns the strip over in its last step.
+it goes over on its back, like a track in a loop. On a closed curve that comes home
+with the strip still on its back, it turns over in the last step.
 A loop that drifts to one side as it goes round is never quite upright, so near
 straight up its level side swings half round within a few steps.
 

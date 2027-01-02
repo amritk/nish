@@ -338,8 +338,8 @@ Some curves do not suit these shapes:
 - A shape is pinched at a corner of `curveLine`, or cuts it off, because each step is
   joined straight to the next. Use `curveThrough` for a bend.
 - A ribbon or a trough that goes past straight up does not turn round: it goes over
-  on its back, as a track in a loop does. On a closed curve that goes over once, it
-  turns over in its last step.
+  on its back, as a track in a loop does. On a closed curve that comes home with it
+  still on its back, it turns over in its last step.
 - In a loop that drifts to one side as it goes round, a ribbon or a trough swings half
   round within a few steps where the curve is steepest. Keep a loop in one plane while it is steep.
 

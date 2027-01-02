@@ -354,10 +354,14 @@ const checkCarried = (): void => {
   verdict("tube on a bend: 24 rings turn a side as 4000 do", dot(coarse, fine) > 0.99999)
 }
 
-/** Whether column 0 of a tube never turns far from one ring to the next. */
-const isCalm = (shape: GfxShape, rows: i32, columns: i32): boolean => {
+/** Whether one column of a tube never turns far from one ring to the next. */
+const isCalm = (shape: GfxShape, rows: i32, columns: i32, column: i32): boolean => {
+  if (column < 0 || column > columns) {
+    return false
+  }
   for (let row: i32 = 0; row < rows && row < 10000 && columns < 1000; row++) {
-    if (!(dot(normalOf(shape, row * (columns + 1)), normalOf(shape, (row + 1) * (columns + 1))) > 0.9)) {
+    const here = row * (columns + 1) + column
+    if (!(dot(normalOf(shape, here), normalOf(shape, here + columns + 1)) > 0.9)) {
       return false
     }
   }
@@ -373,7 +377,7 @@ const checkFar = (): void => {
     far.push(point + away)
   }
   const tube = tubeShape(curveThrough(far, false), 0.5, 2000, 4)
-  verdict("tube far from the middle: rings in one place do not turn it over", isCalm(tube, 2000, 4))
+  verdict("tube far from the middle: rings in one place do not turn it over", isCalm(tube, 2000, 4, 0))
 }
 
 /** A closed curve that comes back to its start the way it left: it has a cusp there. */
@@ -383,6 +387,12 @@ const checkCusp = (): void => {
   const back = curveThrough([0.0, 0.0, 0.0, 4.0, 0.0, 0.0], true)
   verdict("trough with a cusp at its start: ends on the vertices it starts with", comesHome(troughShape(back, 0.5, 20, 4), 20, 5))
   verdict("tube with a cusp at its start: ends on the vertices it starts with", comesHome(tubeShape(back, 0.5, 20, 6), 20, 7))
+  // Out along a stalk, round a loop and back down the stalk: it turns straight back at its start alone,
+  // and column 1, at the curve's side, has no reason to turn with it.
+  const loop = curveThrough([0.0, 0.0, 0.0, 5.0, 2.0, 1.0, 8.0, 6.0, 3.0, 3.0, 9.0, -2.0, 5.0, 2.0, 1.0], true)
+  const tube = tubeShape(loop, 0.5, 200, 4)
+  verdict("tube with a cusp at its start: comes home on the side it left by", isCalm(tube, 200, 4, 1))
+  verdict("tube with a cusp at its start: ends on the vertices it starts with, out of line", comesHome(tube, 200, 5))
 }
 
 const checkClosedTube = (): void => {
