@@ -20,7 +20,7 @@
 /* What std/gpu/ui-pass.ts calls, and no header has. */
 int32_t nishgfx_ui_quads(const float *data, size_t len, uint32_t quads);
 int32_t nishgfx_ui_frame(const float *data, size_t len, uint32_t floats);
-int32_t nishgfx_ui_draw(uint32_t backdrop, const int32_t *batches, size_t len, uint32_t count);
+int32_t nishgfx_ui_batches(const int32_t *data, size_t len, uint32_t count);
 
 /* A quad is a place, a size and a colour. The uniform, the glyph atlas's first
  * pixel and the picture's are added to the colour. */
@@ -64,8 +64,8 @@ static int open_with(const void *text, size_t len, size_t used, uint32_t quads, 
 /* Draws `count` batches over 0x204060, and answers the middle pixel, or -1. */
 static int drew(const int32_t *batches, size_t len, uint32_t count, int32_t calls) {
   unsigned char pixels[4 * 4 * 4] = {0};
-  nishgfx_ui_begin(dev, nishgfx_offscreen_view(off));
-  if (nishgfx_ui_draw(0x204060, batches, len, count) != calls) return -1;
+  if (nishgfx_ui_batches(batches, len, count) != 0) return -1;
+  if (nishgfx_ui_draw(dev, nishgfx_offscreen_view(off), 0x204060) != calls) return -1;
   if (nishgfx_offscreen_read(off, pixels, sizeof pixels) != 0) return -1;
   const unsigned char *at = pixels + 4 * (4 * 2 + 2);
   return at[0] << 16 | at[1] << 8 | at[2];
@@ -77,7 +77,7 @@ static int none_answer(void) {
   static const int32_t batch[3] = {0, 1, 1};
   return nishgfx_ui_texture(0, 1, 1) == -1 && nishgfx_ui_texture_write(0, 0, 0, 1, 1, "x", 1, 0) == -1 &&
          nishgfx_ui_quads(floats, QUAD_FLOATS, 1) == -1 && nishgfx_ui_frame(floats, FLOATS, FLOATS) == -1 &&
-         nishgfx_ui_draw(0, batch, 3, 1) == -1;
+         nishgfx_ui_batches(batch, 3, 1) == -1 && nishgfx_ui_draw(dev, nishgfx_offscreen_view(off), 0) == -1;
 }
 
 int main(void) {
@@ -89,7 +89,7 @@ int main(void) {
   dev = nishgfx_device_request(inst, adapter);
   off = nishgfx_offscreen_create(dev, 4, 4);
   if (off == NULL) return 1;
-  nishgfx_ui_begin(dev, nishgfx_offscreen_view(off));
+  nishgfx_ui_begin(dev);
   told("not-open", none_answer());
 
   size_t size = sizeof wgsl - 1;
@@ -147,11 +147,12 @@ int main(void) {
   told("glyphs", nishgfx_ui_texture(0, 2, 1) == 0 && nishgfx_ui_texture_write(0, 0, 0, 2, 1, "\xff\0", 2, 0) == 0 &&
                      drew(batch, 3, 1, 1) == 0xffffff && nishgfx_ui_texture(0, 1, 1) == 0);
 
-  nishgfx_ui_begin(dev, NULL);
-  told("no-view", nishgfx_ui_draw(0, batch, 3, 1) == -1);
-  told("view-once", drew(batch, 3, 1, 1) == 0xff0000 && nishgfx_ui_draw(0, batch, 3, 1) == -1);
-  told("batches-null", drew(NULL, 3, 1, -1) >= 0);
-  told("batches-short", drew(batch, 2, 1, -1) >= 0 && drew(batch, 3, 2, -1) >= 0);
+  told("no-view", nishgfx_ui_draw(dev, NULL, 0) == -1);
+  static const int32_t many[(NISHGFX_UI_BATCHES + 1) * 3] = {0};
+  told("batches-null", nishgfx_ui_batches(NULL, 3, 1) == -1);
+  told("batches-short", nishgfx_ui_batches(batch, 2, 1) == -1 && nishgfx_ui_batches(batch, 3, 2) == -1);
+  told("batches-most", nishgfx_ui_batches(many, sizeof many / 4, NISHGFX_UI_BATCHES + 1) == -1 &&
+                           nishgfx_ui_batches(many, sizeof many / 4, NISHGFX_UI_BATCHES) == 0);
   /* Only the first and the last are drawn: of the others, four name quads that
    * are not there and three a picture that is not. */
   const int32_t mixed[] = {0, 1, 1, 1, 0, 1, 0, QUADS + 1, 1, QUADS, 1, 1, -1, 2, 1, 1, 1, 0, 1, 1,
@@ -162,10 +163,10 @@ int main(void) {
     told(each[i].name, drew(mixed + each[i].at * 3, 3, 1, 0) == 0x204060 && drain() == 0);
   told("batches", drew(mixed, sizeof mixed / 4, 9, 2) == 0xff0000 && drain() == 0);
 
-  nishgfx_ui_begin(dev, nishgfx_offscreen_view(off));
   nishgfx_offscreen_release(off);
-  told("view-gone", nishgfx_ui_draw(0, batch, 3, 1) == -1);
   nishgfx_device_release(dev);
+  off = NULL;
+  dev = NULL;
   told("released", none_answer());
   return 0;
 }

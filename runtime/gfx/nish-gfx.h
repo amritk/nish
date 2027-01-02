@@ -209,6 +209,8 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 #define NISHGFX_UI_QUADS_MAX 65536
 /** The most bytes of uniforms nishgfx_ui_open() makes room for: the binding WebGPU promises. */
 #define NISHGFX_UI_FRAME_MAX 65536
+/** The most batches one nishgfx_ui_draw() draws. */
+#define NISHGFX_UI_BATCHES 256
 
 /** nishgfx_device_created()'s kind for the buffers a device made. */
 #define NISHGFX_CREATED_BUFFERS 0
@@ -1203,14 +1205,12 @@ void nishgfx_pass_end(NishGfxPass *pass);
 /* ---- the UI pass -------------------------------------------------------- */
 
 /**
- * Name the device, and the view, that the nishgfx_ui_* calls after this one
+ * Name the device that the nishgfx_ui_* calls after this one that take none
  * are for, until the next call or until the device is released.
  *
  * @param device the device drawn with
- * @param view what the next nishgfx_ui_draw() draws into, which then forgets
- *   it; null for a call that draws nothing
  */
-void nishgfx_ui_begin(NishGfxDevice *device, NishGfxView *view);
+void nishgfx_ui_begin(NishGfxDevice *device);
 /**
  * Make what nish/ui's GPU painter draws with: its pipeline, its two buffers
  * and its first two textures. The device keeps them and frees them with
@@ -1255,6 +1255,18 @@ int32_t nishgfx_ui_texture(uint32_t slot, uint32_t width, uint32_t height);
  */
 int32_t nishgfx_ui_texture_write(uint32_t slot, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
                                  const void *data, size_t len, size_t at);
+
+/**
+ * Clear a view and draw the UI's batches over it, in a pass of their own that
+ * this submits. A batch outside the quads written, or whose picture texture
+ * was never made, is skipped.
+ *
+ * @param device the device nishgfx_ui_open() made the pass on
+ * @param view what is drawn into
+ * @param backdrop the colour it is cleared to, 0xRRGGBB
+ * @returns the draw calls made, or -1 on a device with no UI pass
+ */
+int32_t nishgfx_ui_draw(NishGfxDevice *device, NishGfxView *view, uint32_t backdrop);
 
 /* ---- offscreen --------------------------------------------------------- */
 

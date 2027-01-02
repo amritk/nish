@@ -202,6 +202,8 @@ export const NISHGFX_UI_QUAD_BYTES: i32 = 128
 export const NISHGFX_UI_QUADS_MAX: i32 = 65536
 /** The most bytes of uniforms nishgfx_ui_open() makes room for: the binding WebGPU promises. */
 export const NISHGFX_UI_FRAME_MAX: i32 = 65536
+/** The most batches one nishgfx_ui_draw() draws. */
+export const NISHGFX_UI_BATCHES: i32 = 256
 /** nishgfx_device_created()'s kind for the buffers a device made. */
 export const NISHGFX_CREATED_BUFFERS: i32 = 0
 /** nishgfx_device_created()'s kind for the textures a device made. */
@@ -1144,14 +1146,12 @@ export declare function nishgfx_pass_draw_indexed(pass: NishGfxPass, indices: u3
  */
 export declare function nishgfx_pass_end(pass: NishGfxPass): void
 /**
- * Name the device, and the view, that the nishgfx_ui_* calls after this one
+ * Name the device that the nishgfx_ui_* calls after this one that take none
  * are for, until the next call or until the device is released.
  *
  * @param device the device drawn with
- * @param view what the next nishgfx_ui_draw() draws into, which then forgets
- * it; null for a call that draws nothing
  */
-export declare function nishgfx_ui_begin(device: NishGfxDevice, view: NishGfxView | null): void
+export declare function nishgfx_ui_begin(device: NishGfxDevice): void
 /**
  * Make what nish/ui's GPU painter draws with: its pipeline, its two buffers
  * and its first two textures. The device keeps them and frees them with
@@ -1194,6 +1194,17 @@ export declare function nishgfx_ui_texture(slot: u32, width: u32, height: u32): 
  * that end past len (nothing is written)
  */
 export declare function nishgfx_ui_texture_write(slot: u32, x: u32, y: u32, width: u32, height: u32, data: readonly u8[], len: u64, at: u64): i32
+/**
+ * Clear a view and draw the UI's batches over it, in a pass of their own that
+ * this submits. A batch outside the quads written, or whose picture texture
+ * was never made, is skipped.
+ *
+ * @param device the device nishgfx_ui_open() made the pass on
+ * @param view what is drawn into
+ * @param backdrop the colour it is cleared to, 0xRRGGBB
+ * @returns the draw calls made, or -1 on a device with no UI pass
+ */
+export declare function nishgfx_ui_draw(device: NishGfxDevice, view: NishGfxView, backdrop: u32): i32
 /**
  * A width x height RGBA8Unorm render target with readback; needs no window
  * and initialises no SDL video.

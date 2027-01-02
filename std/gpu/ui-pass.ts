@@ -13,6 +13,7 @@ import {
   nishgfx_offscreen_view,
   nishgfx_surface_acquire,
   nishgfx_ui_begin,
+  nishgfx_ui_draw,
   nishgfx_ui_open,
   nishgfx_ui_texture,
   nishgfx_ui_texture_write,
@@ -48,7 +49,7 @@ declare function nishgfx_ui_quads(data: Float32Array, len: u64, quads: u32): i32
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
 declare function nishgfx_ui_frame(data: Float32Array, len: u64, floats: u32): i32
 // biome-ignore lint/style/useNamingConvention: the C symbol's own name
-declare function nishgfx_ui_draw(backdrop: u32, batches: Int32Array, len: u64, count: u32): i32
+declare function nishgfx_ui_batches(batches: Int32Array, len: u64, count: u32): i32
 
 // WGPUTextureFormat_BGRA8Unorm, which a window's surface has and no target is made in.
 const BGRA8: i32 = 0x1b
@@ -85,8 +86,9 @@ const writeFrame = (clips: Float32Array, floats: i32): void => {
   nishgfx_ui_frame(clips, toU64(clips.length), toU32(floats))
 }
 
-const drawBatches = (batches: Int32Array, count: i32): i32 =>
-  nishgfx_ui_draw(toU32(UI_GPU[UI_GPU_BACKDROP] & 0xffffff), batches, toU64(batches.length), toU32(count))
+const writeBatches = (batches: Int32Array, count: i32): void => {
+  nishgfx_ui_batches(batches, toU64(batches.length), toU32(count))
+}
 
 /**
  * The pass that draws what a `GpuPainter` left, on one device. A program makes one and
@@ -111,7 +113,7 @@ export class UiPass {
     const d = gpu.device
     let isReady = false
     if (d !== null && isPlain && (format === GPU_FORMAT_RGBA8 || format === BGRA8)) {
-      nishgfx_ui_begin(d, null)
+      nishgfx_ui_begin(d)
       isReady = start(UI_GPU_BYTES, larger(UI_GPU[UI_GPU_SHADER]), format)
     }
     if (isReady) {
@@ -126,7 +128,7 @@ export class UiPass {
     if (d === null) {
       return
     }
-    nishgfx_ui_begin(d, null)
+    nishgfx_ui_begin(d)
     const { made } = this
     for (let i: i32 = 0; i < toI32(made.length) && i < 16; i++) {
       const at = i * 3
@@ -206,7 +208,7 @@ export class UiPass {
     if (view === null) {
       return -1
     }
-    nishgfx_ui_begin(d, view)
-    return drawBatches(UI_GPU_BATCHES, batches)
+    writeBatches(UI_GPU_BATCHES, batches)
+    return nishgfx_ui_draw(d, view, toU32(UI_GPU[UI_GPU_BACKDROP] & 0xffffff))
   }
 }

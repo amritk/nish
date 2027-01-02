@@ -838,12 +838,8 @@ NishGfxSurface *nishgfx_surface_create(NishGfxInstance *inst, NishGfxWindow *w) 
   return s;
 }
 
-/* The view the UI pass draws on next, or NULL. Whatever frees a view clears it here. */
-static NishGfxView *ui_view;
-
 static void surface_drop_frame(NishGfxSurface *s) {
   if (s->view != NULL) {
-    if (ui_view == s->view) ui_view = NULL;
     wgpuTextureViewRelease(s->view->view);
     free(s->view);
     s->view = NULL;
@@ -2114,6 +2110,8 @@ typedef struct NishGfxUi {
   NishGfxTexture *textures[NISHGFX_UI_TEXTURES]; /* 0 is the glyph atlas, the rest are pictures */
   uint32_t quad_count, frame_bytes;
   uint32_t bound; /* the picture texture the group holds; 0 is none */
+  uint32_t batch_count;
+  int32_t batches[NISHGFX_UI_BATCHES][3]; /* each its first quad, its quads and its picture texture */
 } NishGfxUi;
 
 /* What nishgfx_ui_begin() named. The calls after it lend module storage, which
@@ -2125,21 +2123,16 @@ static NishGfxDevice *ui_device;
  * - ui_quads writes the first `quads` quads of `data`, which holds `len`
  *   floats; ui_frame the first `floats` uniforms. 0, or -1 for more than
  *   `data` or the buffer holds, and then nothing is written.
- * - ui_draw clears the view nishgfx_ui_begin() was given to `backdrop`, 0xRRGGBB, and draws `count` batches
- *   over it in a pass of their own, which it submits. A batch is three
- *   numbers: its first quad, its quads and its picture texture. One outside
- *   the quads, or whose texture was never made, is skipped. The draw calls
- *   made, or -1 when `batches`, of `len` numbers, holds fewer batches. */
+ * - ui_batches copies the `count` batches nishgfx_ui_draw() draws, each three
+ *   numbers of the `len` in `data`: its first quad, its quads and its picture
+ *   texture. 0, or -1 for more than `data` or NISHGFX_UI_BATCHES holds. */
 int32_t nishgfx_ui_quads(const float *data, size_t len, uint32_t quads);
 int32_t nishgfx_ui_frame(const float *data, size_t len, uint32_t floats);
-int32_t nishgfx_ui_draw(uint32_t backdrop, const int32_t *batches, size_t len, uint32_t count);
+int32_t nishgfx_ui_batches(const int32_t *data, size_t len, uint32_t count);
 
 static void ui_release(NishGfxDevice *dev) {
   NishGfxUi *ui = dev->ui;
-  if (ui_device == dev) {
-    ui_device = NULL;
-    ui_view = NULL;
-  }
+  if (ui_device == dev) ui_device = NULL;
   if (ui == NULL) return;
   dev->ui = NULL;
   nishgfx_bind_group_release(ui->group);
@@ -2161,9 +2154,8 @@ static NishGfxPipeline *ui_pipeline(NishGfxDevice *dev, NishGfxShader *shader, u
   return nishgfx_pipeline_create(dev, d);
 }
 
-void nishgfx_ui_begin(NishGfxDevice *dev, NishGfxView *view) {
+void nishgfx_ui_begin(NishGfxDevice *dev) {
   ui_device = dev;
-  ui_view = view;
 }
 
 int32_t nishgfx_ui_open(const void *wgsl, size_t len, size_t used, uint32_t format, uint32_t quads,
@@ -2254,11 +2246,16 @@ static int ui_bind(NishGfxUi *ui, uint32_t picture) {
   return 1;
 }
 
-int32_t nishgfx_ui_draw(uint32_t backdrop, const int32_t *batches, size_t len, uint32_t count) {
+int32_t nishgfx_ui_batches(const int32_t *data, size_t len, uint32_t count) {
   NishGfxDevice *dev = ui_device;
-  NishGfxView *view = ui_view;
-  ui_view = NULL; /* a window's view is good for one frame */
-  if (dev == NULL || dev->ui == NULL || view == NULL || batches == NULL || count > len / 3) return -1;
+  if (dev == NULL || dev->ui == NULL || data == NULL || count > len / 3 || count > NISHGFX_UI_BATCHES) return -1;
+  memcpy(dev->ui->batches, data, count * sizeof *dev->ui->batches);
+  dev->ui->batch_count = count;
+  return 0;
+}
+
+int32_t nishgfx_ui_draw(NishGfxDevice *dev, NishGfxView *view, uint32_t backdrop) {
+  if (dev == NULL || dev->ui == NULL || view == NULL) return -1;
   NishGfxUi *ui = dev->ui;
   NishGfxEncoder *e = nishgfx_encoder_create(dev);
   NishGfxPass *p = nishgfx_pass_begin(e, view, 0, (backdrop >> 16 & 255) / 255.0, (backdrop >> 8 & 255) / 255.0,
@@ -2266,10 +2263,10 @@ int32_t nishgfx_ui_draw(uint32_t backdrop, const int32_t *batches, size_t len, u
   int32_t drawn = 0;
   nishgfx_pass_set_pipeline(p, ui->pipeline);
   nishgfx_pass_set_vertex_buffer(p, 0, ui->quads, 0, 0);
-  for (uint32_t i = 0; i < count; i++) {
-    uint32_t first = (uint32_t)batches[i * 3];
-    uint32_t quads = (uint32_t)batches[i * 3 + 1];
-    uint32_t picture = (uint32_t)batches[i * 3 + 2];
+  for (uint32_t i = 0; i < ui->batch_count; i++) {
+    uint32_t first = (uint32_t)ui->batches[i][0];
+    uint32_t quads = (uint32_t)ui->batches[i][1];
+    uint32_t picture = (uint32_t)ui->batches[i][2];
     if (quads == 0 || quads > ui->quad_count || first > ui->quad_count - quads) continue;
     if (picture == 0 || picture >= NISHGFX_UI_TEXTURES) continue;
     if (!ui_bind(ui, picture)) continue; /* or a texture never made */
@@ -2420,7 +2417,6 @@ int32_t nishgfx_offscreen_srgb_views(NishGfxOffscreen *o) {
 
 void nishgfx_offscreen_release(NishGfxOffscreen *o) {
   if (o == NULL) return;
-  if (ui_view == &o->view) ui_view = NULL;
   if (o->many != NULL && o->view.view != NULL) wgpuTextureViewRelease(o->view.view);
   if (o->color != NULL) wgpuTextureViewRelease(o->color);
   if (o->view.depth != NULL) wgpuTextureViewRelease(o->view.depth);

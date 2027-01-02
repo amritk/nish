@@ -11,7 +11,6 @@
     "nishgfx_queue_write_u32": { "data": { "buffer": "count" } },
     "nishgfx_texture_write": { "data": { "buffer": "len" } },
     "nishgfx_texture_write_part": { "data": { "buffer": "len" } },
-    "nishgfx_ui_begin": { "view": { "nullable": true } },
     "nishgfx_ui_open": { "wgsl": { "buffer": "len" } },
     "nishgfx_ui_texture_write": { "data": { "buffer": "len" } },
     "nishgfx_offscreen_read": { "dst": { "buffer": "cap" } },
