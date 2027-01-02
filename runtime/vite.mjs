@@ -394,7 +394,9 @@ export default function nish(options = {}) {
       const ll = path.join(fresh, name);
       return { ll, ir: readFileSync(ll, "utf8") };
     });
-    const sources = modules.map(({ ir }) => sourceOf(ir)).filter((source) => path.isAbsolute(source));
+    // The module the compiler writes for an exported store class names no file,
+    // and a dev server fails to resolve a watched file that does not exist.
+    const sources = modules.map(({ ir }) => sourceOf(ir)).filter((source) => path.isAbsolute(source) && kind(source) === "file");
     read.set(entry, new Set([...files, ...sources]));
     for (const source of sources) watch(source);
     return { dir, fresh, stem, modules, sources, link, types: readFileSync(dts, "utf8") };

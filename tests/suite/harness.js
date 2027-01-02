@@ -1556,7 +1556,7 @@ export const DEALT_SECTIONS = {
   sandboxGrants: { name: "the sandbox dependency grants section", selected: true, tail: true },
   wasiLinks: { name: "the link programs' --profile wasi builds", selected: true, tail: true },
   wasmHost: {
-    name: "the wasm-host, vite, web_store, wasm-math, wasm-multi3, host-import, store_class, module-storage, panic and page sections",
+    name: "the wasm-host, vite, web_store, web_signals_store, wasm-math, wasm-multi3, host-import, store_class, module-storage, panic and page sections",
     selected: true,
     tail: true,
   },
