@@ -16,9 +16,6 @@ const KEY_REFUSED =
 const KEY_WRITER =
   "`keyQuoted` writes the quoted key in one copy and leaves every other state to `writeQuotedKeySlow`."
 
-const KEY_ESCAPE =
-  "`std/json.ts` imports `nish/molecules/json-escape`, so a program that reaches the writer emits its IR and the reference emits none."
-
 const STREAM =
   "The QuicStreams of std/net/quic-stream.ts carries one more field, and its receive and acknowledge paths mark only the bytes past a gap, so the IR of every program that reaches it moves. What a stream accepts, refuses and hands out is unchanged: tests/link/net_quic_stream/generated.ts holds it to a byte-by-byte model."
 
@@ -192,6 +189,7 @@ export const declared = [
       "tests/link/net_http_server_ws/main.ts",
       "tests/link/net_prefork_spread/main.ts",
       "tests/link/net_proto_getsum/main.ts",
+      "tests/link/net_request_memory/main.ts",
       "tests/link/net_serve_queued_wait/main.ts",
       "tests/link/net_static/main.ts",
       "tests/link/net_static_memory_rounds/main.ts",
@@ -274,7 +272,6 @@ export const declared = [
     ["handler.ll", "main.ll"],
     ["tests/link/net_handler/main.ts", "tests/link/net_handler_open/main.ts"]
   ),
-  ...moved([KEY], ["handler.ll", "http-server.ll", "main.ll"], ["tests/link/net_request_memory/main.ts"]),
   ...moved(
     [KEY],
     ["checks.ll", "keys.ll", "kinds.ll", "main.ll", "renamed.ll", "support.ll", "tag.ll"],
@@ -409,6 +406,7 @@ export const declared = [
     ["http-server.ll", "net_http_server_carriers_rig.ll"],
     ["tests/link/net_http_server_h2_stall/main.ts", "tests/link/net_static/main.ts"]
   ),
+  ...moved([KEY, STREAM], ["http-server.ll", "main.ll"], ["tests/link/net_request_memory/main.ts"]),
   ...moved(
     [KEY, STREAM],
     ["http-server.ll", "net_http_server_h1_tls_rig.ll"],
@@ -739,7 +737,6 @@ export const declared = [
       "tests/link/wp68_json_escape/main.ts",
     ]
   ),
-  ...moved([KEY_ESCAPE], ["json-escape.ll"], ["tests/link/json_writer_literal_keys/main.ts"]),
   ...moved(
     [STREAM],
     ["grpc.ll", "http3-server.ll", "http3.ll", "quic-listener.ll", "quic-stream.ll", "quic.ll"],
@@ -1427,7 +1424,7 @@ export const declared = [
   ...moved(
     [STREAM],
     ["http3-server.ll", "http3.ll", "main.h", "quic-listener.ll", "quic-stream.ll", "quic.ll"],
-    ["tests/link/net_http_server_send_window/main.ts"]
+    ["tests/link/net_http_server_send_window/main.ts", "tests/link/net_request_memory/main.ts"]
   ),
   ...moved(
     [STREAM],
