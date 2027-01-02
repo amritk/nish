@@ -476,7 +476,7 @@ each bed of `nish/sound/ambience`, `sound-parts` for every part of `nish/sound/p
 blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
 (`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `sound-music` for a whole song of `nish/sound/music`
 played by every instrument of `nish/sound/instruments`, `sound-full` for the full mix, 64 moving
-voices in a room with five walls under that song, `sound-compose` for the bars `nish/sound/compose` writes, `sound-room` for `nish/sound/room` with
+voices in a room with five walls under that song (`sound-wasm.mjs --only full` takes its times), `sound-compose` for the bars `nish/sound/compose` writes, `sound-room` for `nish/sound/room` with
 eight voices that echo off five walls in rooms that change, `std-temporal-arith`, `std-temporal-format` and
 `std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
 `nish/base64`, `std-fsm-step` for a `nish/fsm` machine's `step`, `next` and `effect`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for

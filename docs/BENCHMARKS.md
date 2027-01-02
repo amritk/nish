@@ -10519,8 +10519,9 @@ form of the row, in which two blocks of ten had settled, read 348, 353 and once
 
 The other budget is 3 % of a 3 GHz core, 1,875 cycles, for 64 voices with the
 room and a full song. The dearest row takes 1,550. There is no song in it, only
-16 notes in place of 16 voices in the last two rows, so WP112 S8 has to measure
-that budget again.
+16 notes in place of 16 voices in the last two rows.
+[the full mix](#the-full-mix-64-moving-voices-a-room-and-a-song-against-the-budget)
+measures that budget.
 
 A page with SIMD is to stay under 5 % and takes at most 3.6 % of this core. A
 page without SIMD has no budget and takes 9.8 %.
@@ -10895,6 +10896,8 @@ The budget is 3 % of one core for 64 voices, a room and a full song, which is
 625 ns a frame at 48,000 frames a second. The fourth scene takes 368 ns, or
 1.8 %, and its slowest round of 42 takes 381 ns. `nish/sound` has no room yet, so
 this does not count one. What is left for it is about 257 ns a frame.
+[the full mix](#the-full-mix-64-moving-voices-a-room-and-a-song-against-the-budget)
+counts the room too.
 
 What the modules add to a linked program, built the way
 [WP112 S1](#wp112-s1-what-each-part-of-nishsoundparts-costs-a-sample) built
@@ -11049,6 +11052,62 @@ mixer and the sounds it plays.
 These are file sizes, which are exact and have no band. The first row's three
 files are byte for byte what the compiler at `b7bcd356` builds, before the
 module existed.
+
+## The full mix: 64 moving voices, a room and a song against the budget
+
+The budgets for everything `nish/sound` mixes at once are 3 % of a 3 GHz core
+natively and 5 % as simd128 WebAssembly. `bench/sound-full.ts` is that mix: 64
+voices that move all the time, a hall with its five walls, and the whole song of
+[WP112 S8](#wp112-s8-what-a-whole-song-costs-beside-64-voices), in blocks of 128
+frames. `bench/sound-wasm.mjs` times it natively, as WebAssembly and as
+WebAssembly with `--cpu simd128`, both modules under Node:
+
+```sh
+npm run build
+WASI_SYSROOT=/usr taskset -c 2 node bench/sound-wasm.mjs --only full --runs 20
+```
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 CPUs, `taskset -c 2`, Node
+v26.13.1, 20 interleaved rounds after one that was thrown away. The native and
+the wasm side each have a byte-identical copy, so A-vs-A is the gap between two
+medians of the same code. The bench code is the squash commit on `main` that
+adds this section, on top of `main` at `1afe806a0`. All sides print the same
+checksum of their samples.
+
+The machine does not say what clock it runs at, so a loop of known length runs
+before and after each run and gives the clock that run had: 3.34 GHz, and 2.85 to
+4.09 over the rounds. Each share below is a run's time at that run's own clock, as a
+part of what a 3 GHz core does in the 20,833 ns a frame lasts.
+
+Nanoseconds a frame, the median and then the least and the most:
+
+| scene, in a hall with five walls | native | wasm | simd128 | native A-vs-A | wasm A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| the song, 12 heard on average | 69.14 (54.04 to 120) | 147 (115 to 233) | 107 (81.41 to 164) | 0.0 % | 0.0 % |
+| 64 moving, 64 heard | 487 (391 to 841) | 1789 (1398 to 2884) | 657 (492 to 1089) | 0.2 % | 2.8 % |
+| 64 moving and the song, 64 heard | 483 (379 to 823) | 1646 (1263 to 2760) | 662 (497 to 1070) | 1.1 % | 4.3 % |
+
+Percent of a 3 GHz core, the same way:
+
+| scene, in a hall with five walls | native, budget 3 % | wasm, no budget | simd128, budget 5 % |
+| --- | ---: | ---: | ---: |
+| the song, 12 heard on average | 0.36 (0.31 to 0.66) | 0.76 (0.65 to 1.26) | 0.55 (0.49 to 1.02) |
+| 64 moving, 64 heard | 2.51 (2.23 to 4.20) | 9.63 (7.07 to 14.79) | 3.36 (2.87 to 6.79) |
+| 64 moving and the song, 64 heard | 2.47 (2.26 to 3.76) | 8.83 (6.96 to 15.72) | 3.42 (2.85 to 5.74) |
+
+**The median of the full mix meets both budgets, and its slowest rounds miss
+both**: 2.47 % natively with a round at 3.76 %, and 3.42 % as simd128 with a round
+at 5.74 %. The machine is shared, and this run cannot say how much of a slow round
+is the mix and how much is its neighbours.
+
+An earlier run of 5 rounds, the same command with `--runs 5`, had the same
+answer: 2.68 % (2.45 to 3.56) natively and 3.47 % (2.94 to 4.72) as simd128. Its
+native A-vs-A was 6.1 %, which is why the 20 rounds were run.
+
+The song costs nothing beside 64 voices, because the mixer hears 64 at the most and
+the notes take the places of other sounds. CI does not time any of this: it counts
+the instructions of the same program, natively and as simd128
+([`bench/README.md`](https://github.com/amritk/nish/blob/main/bench/README.md)).
 
 <!-- yaml-compare:begin -->
 ## YAML: what the vector scans of `nish/yaml` gain
