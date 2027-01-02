@@ -907,6 +907,33 @@ const chacha20Poly1305TagMatch = (tag: u8[], sealed: u8[], at: i32): u32 => {
   return ctEq(diff, 0)
 }
 
+/** Whether `len` bytes can be sealed under `key` and `nonce`: both seals' one refusal. */
+const polySealable = (key: u8[], nonce: u8[], len: i32): boolean =>
+  toI32(key.length) === CHACHA20_KEY_SIZE &&
+  toI32(nonce.length) === CHACHA20POLY1305_NONCE_SIZE &&
+  chacha20CounterFits(1, len)
+
+/**
+ * Both seals' body (RFC 8439 §2.8): the ciphertext of `text[0 .. len)` and
+ * then its tag, into `out`, which may be `text`. The caller has asked
+ * `polySealable` and given `out` room for the tag.
+ */
+const polySealInto = (key: u8[], nonce: u8[], aad: u8[], text: u8[], out: u8[], len: i32): void => {
+  const entered: boolean = ditEnter()
+  const state: u32[] = chacha20State(key, 0, nonce, 0)
+  const polyKey: u8[] = chacha20Poly1305Setup(state)
+  chacha20XorInto(state, text, 0, len, out, 0)
+  const tag: u8[] = chacha20Poly1305Tag(polyKey, aad, out, len)
+  let k: i32 = len
+  for (let i: i32 = 0; i < toI32(tag.length) && k >= 0 && k < toI32(out.length); i++) {
+    out[k] = tag[i]
+    k = k + 1
+  }
+  wipe(state)
+  wipe(polyKey)
+  ditLeave(entered)
+}
+
 /**
  * AEAD_CHACHA20_POLY1305 encryption (RFC 8439 §2.8): the ciphertext of
  * `plaintext` followed by the 16-byte tag over it and `aad`. A nonce must
@@ -930,30 +957,39 @@ export const chacha20Poly1305Seal = (key: u8[], nonce: u8[], aad: u8[], plaintex
   if (len > 2147483631) {
     return null
   }
-  if (
-    toI32(key.length) !== CHACHA20_KEY_SIZE ||
-    toI32(nonce.length) !== CHACHA20POLY1305_NONCE_SIZE ||
-    !chacha20CounterFits(1, len)
-  ) {
+  if (!polySealable(key, nonce, len)) {
     return null
   }
-  const entered: boolean = ditEnter()
   // `len` is at most 2^31 - 17, so the sum is at most 2^31 - 1.
   const total: i32 = len + POLY1305_TAG_SIZE
-  const state: u32[] = chacha20State(key, 0, nonce, 0)
-  const polyKey: u8[] = chacha20Poly1305Setup(state)
   const sealed: u8[] = new Array<u8>(total)
-  chacha20XorInto(state, plaintext, 0, len, sealed, 0)
-  const tag: u8[] = chacha20Poly1305Tag(polyKey, aad, sealed, len)
-  let k: i32 = len
-  for (let i: i32 = 0; i < toI32(tag.length) && k >= 0 && k < toI32(sealed.length); i++) {
-    sealed[k] = tag[i]
-    k = k + 1
-  }
-  wipe(state)
-  wipe(polyKey)
-  ditLeave(entered)
+  polySealInto(key, nonce, aad, plaintext, sealed, len)
   return sealed
+}
+
+/**
+ * `chacha20Poly1305Seal` over the caller's own array: the plaintext is every
+ * byte of `text` but the last 16, its ciphertext replaces it, and the tag
+ * goes in those 16. No copy of the plaintext is made, so none is left to
+ * wipe.
+ *
+ * `false`, with `text` as it was and so still holding the plaintext, for an
+ * array shorter than a tag and for a key or nonce of the wrong length.
+ *
+ * @param key The 32-byte key; it is read, not kept, and the caller still wipes
+ *   it.
+ * @param nonce The 12-byte nonce; it must never repeat under one key.
+ * @param aad Data authenticated but not encrypted; may be empty.
+ * @param text The plaintext then 16 bytes of room; sealed in place.
+ * @returns Whether `text` now holds the ciphertext and its tag.
+ */
+export const chacha20Poly1305SealInPlace = (key: u8[], nonce: u8[], aad: u8[], text: u8[]): boolean => {
+  const len: i32 = toI32(text.length) - POLY1305_TAG_SIZE
+  if (len < 0 || !polySealable(key, nonce, len)) {
+    return false
+  }
+  polySealInto(key, nonce, aad, text, text, len)
+  return true
 }
 
 /**

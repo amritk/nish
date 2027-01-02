@@ -13,9 +13,9 @@
 // - the GCM specification's test cases 1–6 and 13–18 (McGrew and Viega,
 //   Appendix B; SP 800-38D's vectors), against their published answers. Cases
 //   5, 6, 17 and 18 have 8- and 60-byte IVs, so J0 is GHASH of the IV: the
-//   GHASH seam (the kernel) absorbs the IV and `ghashLengths` then multiplies
-//   outside the seams (the walker's `ghashMultiply`), which holds only if the
-//   kernel leaves the GHASH state in the walker's two big-endian words;
+//   GHASH seam (the kernel) absorbs the IV and then the lengths block in a
+//   second call, which holds only if the kernel takes up the GHASH state it
+//   left in the walker's two big-endian words;
 // - RFC 9001's AES header-protection samples of Appendix A.2 and A.3 (A.5 is
 //   ChaCha20's packet, which AES does not reach);
 // - every Wycheproof AES-GCM case `tests/link/crypto_aes` runs, sealed and

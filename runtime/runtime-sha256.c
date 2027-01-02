@@ -41,14 +41,16 @@
  * the resolver it calls once, on the CPU's feature bits and `NISH_SHA256`
  * (docs/security/ct-verification.md).
  *
- * Wiping: the SHA-NI and ARMv8 kernels keep no buffer of their own; the state
- * and the message words live in vector registers between the load from `src`
- * and the store to `h`. The AVX2 body writes W + K for the 64 rounds into the
- * caller's schedule array `w`, the same 64 words the Nish body writes W into,
- * so it adds no buffer the callers do not already wipe (std/crypto/hmac.ts
- * wipes each hasher's `schedule` with its state and pending block).
- * What sits in registers, and what the register allocator spills, no store
- * from C can reach (docs/security/crypto-sha256-hw.md).
+ * Wiping: the SHA-NI and ARMv8 kernels keep no buffer of their own: the state
+ * and the message words are six named vectors and two saved ones, few enough
+ * for the registers to hold at every optimisation level. The AVX2 body writes
+ * W + K for the 64 rounds into the caller's schedule array `w`, the same 64
+ * words the Nish body writes W into, so it adds no buffer the callers do not
+ * already wipe (std/crypto/hmac.ts wipes each hasher's `schedule` with its
+ * state and pending block). What the compiler spills of its state words,
+ * `nish_sha256_burn` overwrites before the call returns, and
+ * `nish_sha256_forget` zeroes the registers the last round left its values in
+ * (docs/security/crypto-sha256-hw.md, SHA256HW-2).
  *
  * The algorithm is FIPS 180-4 §6.2.2; the instruction sequences are the ones
  * the instructions are defined for, written here from Intel's "Intel SHA
@@ -127,22 +129,24 @@ NISH_SHA256_INLINE void nish_sha256_block(char *state, const char *in) {
   __m128i cdgh = _mm_blend_epi16(efgh, cdab, 0xf0);
   const __m128i abef0 = abef;
   const __m128i cdgh0 = cdgh;
-  /* W in four-word groups, a ring of the last four: group i is W[4i .. 4i + 4). */
-  __m128i w[4];
+  /* W[4i .. 4i + 16) for round group i, in four named vectors that turn. An
+     array indexed by i is memory whenever the loop is not unrolled, and the last
+     sixteen words give back the whole block. */
+  __m128i w0 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)in), bswap);
+  __m128i w1 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 16)), bswap);
+  __m128i w2 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 32)), bswap);
+  __m128i w3 = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 48)), bswap);
   for (int i = 0; i < 16; i++) {
-    if (i < 4) {
-      w[i] = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i *)(in + 16 * i)), bswap);
-    } else {
-      /* (6.2) for t = 4i .. 4i + 3: msg1 adds σ0 of the next word to W[t - 16],
-         the align brings in W[t - 7], and msg2 adds σ1 of W[t - 2], two of
-         which it computes itself from the words before. */
-      __m128i w7 = _mm_alignr_epi8(w[(i - 1) & 3], w[(i - 2) & 3], 4);
-      w[i & 3] = _mm_sha256msg2_epu32(_mm_add_epi32(_mm_sha256msg1_epu32(w[i & 3], w[(i - 3) & 3]), w7),
-                                      w[(i - 1) & 3]);
-    }
-    __m128i wk = _mm_add_epi32(w[i & 3], _mm_load_si128((const __m128i *)&nish_sha256_k[4 * i]));
+    __m128i wk = _mm_add_epi32(w0, _mm_load_si128((const __m128i *)&nish_sha256_k[4 * i]));
     cdgh = _mm_sha256rnds2_epu32(cdgh, abef, wk);
     abef = _mm_sha256rnds2_epu32(abef, cdgh, _mm_shuffle_epi32(wk, 0x0e));
+    /* (6.2) for t = 4i + 16 .. 4i + 20: msg1 adds σ0 of the next word to
+       W[t - 16], the align brings in W[t - 7], and msg2 adds σ1 of W[t - 2], two
+       of which it computes itself from the words before. */
+    __m128i next = w0;
+    if (i < 12)
+      next = _mm_sha256msg2_epu32(_mm_add_epi32(_mm_sha256msg1_epu32(w0, w1), _mm_alignr_epi8(w3, w2, 4)), w3);
+    w0 = w1, w1 = w2, w2 = w3, w3 = next;
   }
   abef = _mm_add_epi32(abef, abef0);
   cdgh = _mm_add_epi32(cdgh, cdgh0);
@@ -164,6 +168,7 @@ NISH_SHA256_INLINE void nish_sha256_block(char *state, const char *in) {
    would make that function's SHA-NI body VEX-encoded, which a CPU with SHA-NI
    and no AVX (Goldmont) cannot run. */
 #define NISH_SHA256_AVX2 __attribute__((target("avx2,bmi,bmi2"), NISH_SHA256_NO_LIBC))
+#define NISH_SHA256_BURN 256 /* bytes; the body's frame is at most half that (tests/suite/simd.js) */
 #define NISH_SHA256_AVX2_INLINE static inline __attribute__((always_inline)) NISH_SHA256_AVX2
 
 NISH_SHA256_AVX2_INLINE uint32_t nish_sha256_rotr(uint32_t x, int n) {
@@ -258,6 +263,28 @@ static NISH_SHA256_AVX2 __attribute__((noinline)) void nish_sha256_block_avx2(ch
   NISH_SHA256_ROUNDS8(56);
   s[0] += a, s[1] += b, s[2] += c, s[3] += d, s[4] += e, s[5] += f, s[6] += g, s[7] += h;
 }
+
+/* Zeroes the NISH_SHA256_BURN bytes below its own return address: the stack
+   where the AVX2 body, which its caller has just called, kept what did not fit
+   the general registers (eight words of state, two temporaries and three
+   pointers). In assembly, with no prologue, so that the area starts where that
+   body's frame did: as a C array it moved with the frame the compiler gave this
+   function, and left the top eight bytes. SSE stores, since the body ends in
+   `vzeroupper` and a baseline build has no AVX. */
+__attribute__((naked, noinline)) static void nish_sha256_burn(void) {
+  __asm__ volatile("subq $%c0, %%rsp\n\t"
+                   "xorps %%xmm0, %%xmm0\n\t"
+                   "movl $%c0, %%eax\n"
+                   "1:\n\t"
+                   "movups %%xmm0, -16(%%rsp,%%rax)\n\t"
+                   "movups %%xmm0, -32(%%rsp,%%rax)\n\t"
+                   "subl $32, %%eax\n\t"
+                   "jnz 1b\n\t"
+                   "addq $%c0, %%rsp\n\t"
+                   "retq"
+                   :
+                   : "i"(NISH_SHA256_BURN));
+}
 #else
 /* One block. SHA256H and SHA256H2 run four rounds on ABCD and EFGH together,
    each giving one half of the new state, with W + K for the four in their
@@ -267,24 +294,59 @@ NISH_SHA256_INLINE void nish_sha256_block(char *state, const char *in) {
   uint32x4_t efgh = vld1q_u32((const uint32_t *)(state + 16));
   const uint32x4_t abcd0 = abcd;
   const uint32x4_t efgh0 = efgh;
-  uint32x4_t w[4];
+  /* Four named vectors that turn, for the x86-64 body's reason. */
+  uint32x4_t w0 = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8((const uint8_t *)in)));
+  uint32x4_t w1 = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8((const uint8_t *)(in + 16))));
+  uint32x4_t w2 = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8((const uint8_t *)(in + 32))));
+  uint32x4_t w3 = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8((const uint8_t *)(in + 48))));
   for (int i = 0; i < 16; i++) {
-    if (i < 4) {
-      w[i] = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8((const uint8_t *)(in + 16 * i))));
-    } else {
-      /* (6.2) for t = 4i .. 4i + 3: SU0 adds σ0 to W[t - 16], SU1 adds W[t - 7]
-         and σ1 of W[t - 2]. */
-      w[i & 3] = vsha256su1q_u32(vsha256su0q_u32(w[i & 3], w[(i - 3) & 3]), w[(i - 2) & 3], w[(i - 1) & 3]);
-    }
-    uint32x4_t wk = vaddq_u32(w[i & 3], vld1q_u32(&nish_sha256_k[4 * i]));
+    uint32x4_t wk = vaddq_u32(w0, vld1q_u32(&nish_sha256_k[4 * i]));
     uint32x4_t before = abcd;
     abcd = vsha256hq_u32(abcd, efgh, wk);
     efgh = vsha256h2q_u32(efgh, before, wk);
+    /* (6.2) for t = 4i + 16 .. 4i + 20: SU0 adds σ0 to W[t - 16], SU1 adds
+       W[t - 7] and σ1 of W[t - 2]. */
+    uint32x4_t next = w0;
+    if (i < 12) next = vsha256su1q_u32(vsha256su0q_u32(w0, w1), w2, w3);
+    w0 = w1, w1 = w2, w2 = w3, w3 = next;
   }
   vst1q_u32((uint32_t *)state, vaddq_u32(abcd, abcd0));
   vst1q_u32((uint32_t *)(state + 16), vaddq_u32(efgh, efgh0));
 }
 #endif
+
+/* Zeroes every vector register and every general one a callee may leave
+   changed: the last message words and the chaining state are in them when a
+   body returns. By number, so a change of register allocation cannot open a
+   gap. */
+NISH_SHA256_INLINE void nish_sha256_forget(void) {
+#if defined(NISH_SHA256_X86)
+  __asm__ volatile("pxor %%xmm0, %%xmm0\n\tpxor %%xmm1, %%xmm1\n\tpxor %%xmm2, %%xmm2\n\tpxor %%xmm3, %%xmm3\n\t"
+                   "pxor %%xmm4, %%xmm4\n\tpxor %%xmm5, %%xmm5\n\tpxor %%xmm6, %%xmm6\n\tpxor %%xmm7, %%xmm7\n\t"
+                   "pxor %%xmm8, %%xmm8\n\tpxor %%xmm9, %%xmm9\n\tpxor %%xmm10, %%xmm10\n\tpxor %%xmm11, %%xmm11\n\t"
+                   "pxor %%xmm12, %%xmm12\n\tpxor %%xmm13, %%xmm13\n\tpxor %%xmm14, %%xmm14\n\tpxor %%xmm15, %%xmm15\n\t"
+                   "xorl %%eax, %%eax\n\txorl %%ecx, %%ecx\n\txorl %%edx, %%edx\n\txorl %%esi, %%esi\n\t"
+                   "xorl %%edi, %%edi\n\txorl %%r8d, %%r8d\n\txorl %%r9d, %%r9d\n\txorl %%r10d, %%r10d\n\t"
+                   "xorl %%r11d, %%r11d"
+                   :
+                   :
+                   : "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11",
+                     "xmm12", "xmm13", "xmm14", "xmm15", "rax", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11",
+                     "cc", "memory");
+#else
+  __asm__ volatile(
+      "movi v0.16b, #0\n\tmovi v1.16b, #0\n\tmovi v2.16b, #0\n\tmovi v3.16b, #0\n\t"
+      "movi v4.16b, #0\n\tmovi v5.16b, #0\n\tmovi v6.16b, #0\n\tmovi v7.16b, #0\n\t"
+      "movi v16.16b, #0\n\tmovi v17.16b, #0\n\tmovi v18.16b, #0\n\tmovi v19.16b, #0\n\t"
+      "movi v20.16b, #0\n\tmovi v21.16b, #0\n\tmovi v22.16b, #0\n\tmovi v23.16b, #0\n\t"
+      "movi v24.16b, #0\n\tmovi v25.16b, #0\n\tmovi v26.16b, #0\n\tmovi v27.16b, #0\n\t"
+      "movi v28.16b, #0\n\tmovi v29.16b, #0\n\tmovi v30.16b, #0\n\tmovi v31.16b, #0"
+      :
+      :
+      : "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24",
+        "v25", "v26", "v27", "v28", "v29", "v30", "v31", "memory");
+#endif
+}
 
 /* The answer: 0 until the first call, then 1 for the SHA-256 instructions, 2
    for the Nish path or 3 for the AVX2 body, with runtime-aes.c's relaxed
@@ -303,10 +365,13 @@ NISH_SHA256_TARGET int32_t nish_sha256_compress(nish_array *h, const nish_array 
 #if defined(NISH_SHA256_X86)
   if (__atomic_load_n(&nish_sha256_answer, __ATOMIC_RELAXED) == 3) {
     nish_sha256_block_avx2(h->data, (uint32_t *)(void *)w->data, src->data + at);
+    nish_sha256_burn();
+    nish_sha256_forget();
     return 1;
   }
 #endif
   nish_sha256_block(h->data, src->data + at);
+  nish_sha256_forget();
   return 1;
 }
 

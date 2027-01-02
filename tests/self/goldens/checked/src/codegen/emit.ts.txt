@@ -5112,6 +5112,7 @@ struct Emitter (class) size=488 align=8 exported
   method emitUncopied -> @Emitter.emitUncopied
   method emitMember -> @Emitter.emitMember
   method emitCall -> @Emitter.emitCall
+  method askKernel -> @Emitter.askKernel
   method emitKernelArm -> @Emitter.emitKernelArm
   method emitSumKernelArm -> @Emitter.emitSumKernelArm
   method joinSumArms -> @Emitter.joinSumArms
@@ -6524,8 +6525,8 @@ function Emitter.emitMember(this: Emitter, expr: Node): string -> @Emitter.emitM
 function Emitter.emitCall(this: Emitter, expr: Node): string -> @Emitter.emitCall [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: ByValueCall.answersInMemory CaptureSlot.type Emitter.beginReclaim Emitter.captureValue Emitter.emitArgument Emitter.emitExpression Emitter.emitKernelArm Emitter.emitScopeExit Emitter.emitSumKernelArm Emitter.emitVariadicArgument Emitter.endReclaim Emitter.foreignResult Emitter.joinSumArms Emitter.llvmAbi Emitter.marksTailCall Emitter.saveErrno Emitter.typeOf Emitter.useRuntime Emitter.zeroErrno FunctionSig.crossesByValue FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.resultAbi FunctionSig.writtenArity FusionTable.roleOf IRFunction.emit IRFunction.emitValue IRFunction.placeBlock TypeTable.isCallback TypeTable.isOpaque TypeTable.isResult TypeTable.passesResultByValue TypeTable.stripNull TypeTable.typeName abiExtension aesKernelOf answersMaybe byValueCall bytesWalkOf callbackEntry callbackOf capturesOf countCallbacks defaultValue dottedName elementKeepSize emitAsyncCall emitBuiltinCall emitByValueResult emitBytesKernel emitEnumString emitFailureSeam emitFfiNullTest emitForeignBuffers emitForeignString emitForeignStringResult emitFusedCall emitIdentifierBuiltinCall emitIndexOfAnyKernel emitJsonPutF64Kernel emitJsonPutStringKernel emitJsonRoute emitKernelWait emitMapIntrinsic emitMethodCall emitPackedResult emitParallelRegion emitRegexScanKernel emitResultConstructor emitResultMethod emitResultReturningCall emitScopeTryJoin emitSpawn emitSpawnTask emitStoredKey emitTaskCall emitTemplateAppend failureSeamOf foreignVariadicType hostFunction internalErrorFor isAdler32Seam isAesSeam isBoundStaticCall isChacha20Seam isCrc32Seam isEnumStringCall isExecutorCall isIdentifierBuiltinCall isIndexOfAnyWalk isJsonPutF64Walk isJsonPutStringWalk isParallelRegionCall isRegexScanWalk isResultConstructorCall isScopeJoinCall isSha256Seam isSpawnTaskCall isTaskCallName isTemplateAppend isWasmBuild jsonRouteOf keepElement mapIntrinsicOf nish_alloc_struct nish_array_grow nish_exit nish_panic_index nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from receiverIsValue suspends
-  pointer this: size=488 writesThrough=true captured=true passedTo=emitBuiltinCall#0 Emitter.typeOf#0 emitResultMethod#0 emitFusedCall#0 isScopeJoinCall#0 emitScopeTryJoin#0 emitTemplateAppend#0 emitMethodCall#0 emitResultConstructor#0 emitEnumString#0 emitSpawn#0 Emitter.emitExpression#0 emitTaskCall#0 emitKernelWait#0 emitIdentifierBuiltinCall#0 emitBuiltinCall#0 emitIdentifierBuiltinCall#0 emitStoredKey#0 Emitter.emitVariadicArgument#0 callbackOf#0 callbackEntry#0 emitPackedResult#0 Emitter.emitArgument#0 emitForeignString#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 defaultValue#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.captureValue#0 emitAsyncCall#0 emitMapIntrinsic#0 emitSpawnTask#0 emitParallelRegion#0 elementKeepSize#0 Emitter.marksTailCall#0 Emitter.emitScopeExit#0 Emitter.useRuntime#0 emitJsonRoute#0 keepElement#0 Emitter.llvmAbi#0 emitIndexOfAnyKernel#0 emitBytesKernel#0 emitRegexScanKernel#0 emitFailureSeam#0 emitJsonPutF64Kernel#0 emitJsonPutStringKernel#0 Emitter.emitKernelArm#0 Emitter.emitKernelArm#0 Emitter.emitKernelArm#0 Emitter.emitSumKernelArm#0 Emitter.emitSumKernelArm#0 Emitter.beginReclaim#0 emitForeignBuffers#0 Emitter.zeroErrno#0 Emitter.llvmAbi#0 Emitter.foreignResult#0 byValueCall#0 countCallbacks#0 countCallbacks#0 Emitter.saveErrno#0 Emitter.endReclaim#0 emitByValueResult#0 countCallbacks#0 Emitter.saveErrno#0 emitResultReturningCall#0 countCallbacks#0 Emitter.saveErrno#0 Emitter.joinSumArms#0 emitForeignStringResult#0 emitFfiNullTest#0 keepElement#0 Emitter.llvmAbi#0 Emitter.endReclaim#0
+  calls: ByValueCall.answersInMemory CaptureSlot.type Emitter.askKernel Emitter.beginReclaim Emitter.captureValue Emitter.emitArgument Emitter.emitExpression Emitter.emitKernelArm Emitter.emitScopeExit Emitter.emitSumKernelArm Emitter.emitVariadicArgument Emitter.endReclaim Emitter.foreignResult Emitter.joinSumArms Emitter.llvmAbi Emitter.marksTailCall Emitter.saveErrno Emitter.typeOf Emitter.useRuntime Emitter.zeroErrno FunctionSig.crossesByValue FunctionSig.foreign FunctionSig.isCompileTime FunctionSig.resultAbi FunctionSig.writtenArity FusionTable.roleOf IRFunction.emit IRFunction.emitValue IRFunction.placeBlock TypeTable.isCallback TypeTable.isOpaque TypeTable.isResult TypeTable.passesResultByValue TypeTable.stripNull TypeTable.typeName abiExtension aesKernelOf answersMaybe byValueCall bytesWalkOf callbackEntry callbackOf capturesOf countCallbacks defaultValue dottedName elementKeepSize emitAsyncCall emitBuiltinCall emitByValueResult emitBytesKernel emitEnumString emitFailureSeam emitFfiNullTest emitForeignBuffers emitForeignString emitForeignStringResult emitFusedCall emitIdentifierBuiltinCall emitIndexOfAnyKernel emitJsonPutF64Kernel emitJsonPutStringKernel emitJsonRoute emitKernelWait emitMapIntrinsic emitMethodCall emitPackedResult emitParallelRegion emitRegexScanKernel emitResultConstructor emitResultMethod emitResultReturningCall emitScopeTryJoin emitSpawn emitSpawnTask emitStoredKey emitTaskCall emitTemplateAppend failureSeamOf foreignVariadicType hostFunction internalErrorFor isAdler32Seam isAesSeam isBoundStaticCall isChacha20Seam isCrc32Seam isEnumStringCall isExecutorCall isIdentifierBuiltinCall isIndexOfAnyWalk isJsonPutF64Walk isJsonPutStringWalk isParallelRegionCall isRegexScanWalk isResultConstructorCall isScopeJoinCall isSha256Seam isSpawnTaskCall isTaskCallName isTemplateAppend isWasmBuild jsonRouteOf keepElement mapIntrinsicOf nish_alloc_struct nish_array_grow nish_exit nish_panic_index nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from receiverIsValue suspends
+  pointer this: size=488 writesThrough=true captured=true passedTo=emitBuiltinCall#0 Emitter.typeOf#0 emitResultMethod#0 emitFusedCall#0 isScopeJoinCall#0 emitScopeTryJoin#0 emitTemplateAppend#0 emitMethodCall#0 emitResultConstructor#0 emitEnumString#0 emitSpawn#0 Emitter.emitExpression#0 emitTaskCall#0 emitKernelWait#0 emitIdentifierBuiltinCall#0 emitBuiltinCall#0 emitIdentifierBuiltinCall#0 emitStoredKey#0 Emitter.askKernel#0 Emitter.emitVariadicArgument#0 callbackOf#0 callbackEntry#0 emitPackedResult#0 Emitter.emitArgument#0 emitForeignString#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 defaultValue#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.captureValue#0 emitAsyncCall#0 emitMapIntrinsic#0 emitSpawnTask#0 emitParallelRegion#0 elementKeepSize#0 Emitter.marksTailCall#0 Emitter.emitScopeExit#0 Emitter.useRuntime#0 emitJsonRoute#0 keepElement#0 Emitter.llvmAbi#0 emitIndexOfAnyKernel#0 emitBytesKernel#0 emitRegexScanKernel#0 emitFailureSeam#0 emitJsonPutF64Kernel#0 emitJsonPutStringKernel#0 Emitter.emitKernelArm#0 Emitter.emitKernelArm#0 Emitter.askKernel#0 Emitter.emitKernelArm#0 Emitter.askKernel#0 Emitter.emitSumKernelArm#0 Emitter.emitSumKernelArm#0 Emitter.beginReclaim#0 emitForeignBuffers#0 Emitter.zeroErrno#0 Emitter.llvmAbi#0 Emitter.foreignResult#0 byValueCall#0 countCallbacks#0 countCallbacks#0 Emitter.saveErrno#0 Emitter.endReclaim#0 emitByValueResult#0 countCallbacks#0 Emitter.saveErrno#0 emitResultReturningCall#0 countCallbacks#0 Emitter.saveErrno#0 Emitter.joinSumArms#0 emitForeignStringResult#0 emitFfiNullTest#0 keepElement#0 Emitter.llvmAbi#0 Emitter.endReclaim#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=isBoundStaticCall#1 emitBuiltinCall#1 emitResultMethod#1 emitFusedCall#1 isScopeJoinCall#1 emitScopeTryJoin#1 isTemplateAppend#1 emitMethodCall#1 isResultConstructorCall#2 emitResultConstructor#1 isEnumStringCall#2 emitEnumString#1 emitSpawn#1 emitTaskCall#1 emitKernelWait#1 emitIdentifierBuiltinCall#1 emitBuiltinCall#1 isIdentifierBuiltinCall#1 emitIdentifierBuiltinCall#1 emitAsyncCall#1 Emitter.marksTailCall#1 emitForeignBuffers#1 answersMaybe#2 emitResultReturningCall#3
   stackSites=6 stackLocals=5
   local -1:11 asyncMode: i32 (const)
@@ -6565,187 +6566,198 @@ function Emitter.emitCall(this: Emitter, expr: Node): string -> @Emitter.emitCal
   local +64:11 args: Node (const)
   callee +66:9 mapIntrinsicOf -> @mapIntrinsicOf
   callee +67:14 emitStoredKey -> @emitStoredKey
-  local +69:11 operands: string[] (const)
-  local +70:11 operandTypes: string[] (const)
-  local +71:11 operandValues: string[] (const)
-  local +73:11 calleeAbi: i32 (const)
-  callee +73:23 FunctionSig.resultAbi -> @FunctionSig.resultAbi
-  local +74:11 passed: string[] (const)
-  local +76:11 callbacks: FunctionSig[] (const)
-  local +77:9 i: i32 (let)
-  callee +81:11 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
-  callee +87:23 Emitter.emitVariadicArgument -> @Emitter.emitVariadicArgument
-  local +97:13 want: i32 (const)
-  callee +100:11 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +100:28 TypeTable.isCallback -> @TypeTable.isCallback
-  local +102:15 callback: FunctionSig | null (const)
-  callee +102:26 callbackOf -> @callbackOf
-  local +103:13 entry: string (let)
-  callee +105:19 callbackEntry -> @callbackEntry
-  local +115:11 value: string (let)
-  callee +115:19 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
-  callee +116:11 emitPackedResult -> @emitPackedResult
-  callee +117:11 Emitter.emitArgument -> @Emitter.emitArgument
-  callee +121:11 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +121:29 hostFunction -> @hostFunction
-  callee +121:50 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +122:17 emitForeignString -> @emitForeignString
-  local +127:13 operandAbi: string (const)
-  callee +127:26 Emitter.llvmAbi -> @Emitter.llvmAbi
-  local +128:13 widened: string (const)
-  callee +128:23 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +128:39 abiExtension -> @abiExtension
-  callee +130:25 Emitter.llvmAbi -> @Emitter.llvmAbi
-  local +136:11 written: i32 (const)
-  callee +136:21 FunctionSig.writtenArity -> @FunctionSig.writtenArity
-  local +137:14 k: i32 (let)
-  local +138:13 value: string (const)
-  callee +138:21 defaultValue -> @defaultValue
-  local +139:13 type: string (const)
-  callee +139:20 Emitter.llvmAbi -> @Emitter.llvmAbi
-  local +146:11 captures: CaptureSlot[] (const)
-  callee +146:22 capturesOf -> @capturesOf
-  local +147:16 slot: CaptureSlot (const)
-  local +148:13 type: string (const)
-  callee +148:20 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +148:33 CaptureSlot.type -> @CaptureSlot.type
-  local +149:13 value: string (const)
-  callee +149:21 Emitter.captureValue -> @Emitter.captureValue
-  callee +155:9 suspends -> @suspends
-  callee +156:14 emitAsyncCall -> @emitAsyncCall
-  callee +159:9 mapIntrinsicOf -> @mapIntrinsicOf
-  callee +160:14 emitMapIntrinsic -> @emitMapIntrinsic
-  callee +164:9 isSpawnTaskCall -> @isSpawnTaskCall
-  callee +165:7 emitSpawnTask -> @emitSpawnTask
-  callee +170:9 isParallelRegionCall -> @isParallelRegionCall
-  callee +171:7 emitParallelRegion -> @emitParallelRegion
-  local +193:11 keepSize: i32 (const)
-  callee +193:22 elementKeepSize -> @elementKeepSize
-  local +194:11 tail: boolean (const)
-  callee +194:34 Emitter.marksTailCall -> @Emitter.marksTailCall
-  callee +196:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
-  local +198:11 keepMark: string (const)
-  callee +199:23 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +199:53 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +201:9 jsonRouteOf -> @jsonRouteOf
-  local +202:13 routed: string (const)
-  callee +202:22 emitJsonRoute -> @emitJsonRoute
-  callee +206:14 keepElement -> @keepElement
-  callee +206:32 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +210:9 isIndexOfAnyWalk -> @isIndexOfAnyWalk
-  callee +211:14 emitIndexOfAnyKernel -> @emitIndexOfAnyKernel
-  local +215:11 bytesWalk: BytesWalk (const)
-  callee +215:23 bytesWalkOf -> @bytesWalkOf
-  callee +217:14 emitBytesKernel -> @emitBytesKernel
-  callee +219:9 isRegexScanWalk -> @isRegexScanWalk
-  callee +220:14 emitRegexScanKernel -> @emitRegexScanKernel
-  local +224:11 failureSeam: FailureSeam (const)
-  callee +224:25 failureSeamOf -> @failureSeamOf
-  callee +226:14 emitFailureSeam -> @emitFailureSeam
-  callee +230:9 isJsonPutF64Walk -> @isJsonPutF64Walk
-  callee +231:14 emitJsonPutF64Kernel -> @emitJsonPutF64Kernel
-  callee +235:9 isJsonPutStringWalk -> @isJsonPutStringWalk
-  callee +236:14 emitJsonPutStringKernel -> @emitJsonPutStringKernel
-  local +242:9 kernelJoin: IRBlock | null (let)
-  callee +243:10 isWasmBuild -> @isWasmBuild
-  local +244:13 aesSeam: AesSeam (const)
-  callee +244:23 isAesSeam -> @isAesSeam
-  callee +246:22 Emitter.emitKernelArm -> @Emitter.emitKernelArm
-  callee +246:49 aesKernelOf -> @aesKernelOf
-  callee +247:18 isSha256Seam -> @isSha256Seam
-  callee +248:22 Emitter.emitKernelArm -> @Emitter.emitKernelArm
-  callee +249:18 isChacha20Seam -> @isChacha20Seam
-  callee +250:22 Emitter.emitKernelArm -> @Emitter.emitKernelArm
-  local +257:9 sumKernel: string[] (let)
-  callee +258:10 isWasmBuild -> @isWasmBuild
-  callee +259:11 isCrc32Seam -> @isCrc32Seam
-  callee +260:21 Emitter.emitSumKernelArm -> @Emitter.emitSumKernelArm
-  callee +266:18 isAdler32Seam -> @isAdler32Seam
-  callee +267:21 Emitter.emitSumKernelArm -> @Emitter.emitSumKernelArm
-  local +272:11 reclaim: string (const)
-  callee +272:42 Emitter.beginReclaim -> @Emitter.beginReclaim
-  local +273:11 mark: string (const)
-  local +274:11 marker: string (const)
-  callee +275:9 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +276:7 emitForeignBuffers -> @emitForeignBuffers
-  local +280:11 errno: string (const)
-  callee +280:19 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +280:37 hostFunction -> @hostFunction
-  callee +280:87 Emitter.zeroErrno -> @Emitter.zeroErrno
-  local +281:11 returnAbi: string (const)
-  callee +281:23 Emitter.llvmAbi -> @Emitter.llvmAbi
-  local +282:11 callResult: string (const)
-  callee +282:24 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +282:40 Emitter.foreignResult -> @Emitter.foreignResult
-  local +284:11 crossing: ByValueCall | null (const)
-  callee +284:42 FunctionSig.crossesByValue -> @FunctionSig.crossesByValue
-  callee +285:9 byValueCall -> @byValueCall
-  local +287:11 callType: string (const)
-  callee +287:58 foreignVariadicType -> @foreignVariadicType
-  local +288:11 call: string (const)
-  callee +292:5 countCallbacks -> @countCallbacks
-  local +294:11 registers: string (let)
-  callee +295:11 ByValueCall.answersInMemory -> @ByValueCall.answersInMemory
-  callee +296:9 IRFunction.emit -> @IRFunction.emit
-  callee +298:21 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +300:7 countCallbacks -> @countCallbacks
-  callee +301:7 Emitter.saveErrno -> @Emitter.saveErrno
-  callee +302:14 Emitter.endReclaim -> @Emitter.endReclaim
-  callee +302:36 emitByValueResult -> @emitByValueResult
-  callee +305:7 IRFunction.emit -> @IRFunction.emit
-  callee +306:7 countCallbacks -> @countCallbacks
-  callee +307:7 Emitter.saveErrno -> @Emitter.saveErrno
-  callee +309:9 IRFunction.emit -> @IRFunction.emit
-  callee +310:9 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +319:7 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
-  callee +320:8 answersMaybe -> @answersMaybe
-  callee +322:14 emitResultReturningCall -> @emitResultReturningCall
-  local +324:9 answer: string (let)
-  callee +324:18 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +325:5 countCallbacks -> @countCallbacks
-  callee +326:5 Emitter.saveErrno -> @Emitter.saveErrno
-  callee +328:16 Emitter.joinSumArms -> @Emitter.joinSumArms
-  callee +332:9 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +332:26 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +333:16 emitForeignStringResult -> @emitForeignStringResult
-  callee +334:16 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +334:33 TypeTable.isOpaque -> @TypeTable.isOpaque
-  local +338:13 name: string (const)
-  callee +338:20 TypeTable.typeName -> @TypeTable.typeName
-  callee +339:7 emitFfiNullTest -> @emitFfiNullTest
-  callee +346:14 keepElement -> @keepElement
-  callee +346:32 Emitter.llvmAbi -> @Emitter.llvmAbi
-  callee +348:12 Emitter.endReclaim -> @Emitter.endReclaim
-function Emitter.emitKernelArm(this: Emitter, hw: string, kernel: string, prefix: string, operands: string[], answers: boolean): IRBlock -> @Emitter.emitKernelArm [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  local +77:11 aesSeam: AesSeam (const)
+  callee +77:21 isWasmBuild -> @isWasmBuild
+  callee +77:61 isAesSeam -> @isAesSeam
+  local +78:11 aesTaken: string (const)
+  callee +78:54 Emitter.askKernel -> @Emitter.askKernel
+  local +79:11 operands: string[] (const)
+  local +80:11 operandTypes: string[] (const)
+  local +81:11 operandValues: string[] (const)
+  local +83:11 calleeAbi: i32 (const)
+  callee +83:23 FunctionSig.resultAbi -> @FunctionSig.resultAbi
+  local +84:11 passed: string[] (const)
+  local +86:11 callbacks: FunctionSig[] (const)
+  local +87:9 i: i32 (let)
+  callee +91:11 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  callee +97:23 Emitter.emitVariadicArgument -> @Emitter.emitVariadicArgument
+  local +107:13 want: i32 (const)
+  callee +110:11 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +110:28 TypeTable.isCallback -> @TypeTable.isCallback
+  local +112:15 callback: FunctionSig | null (const)
+  callee +112:26 callbackOf -> @callbackOf
+  local +113:13 entry: string (let)
+  callee +115:19 callbackEntry -> @callbackEntry
+  local +125:11 value: string (let)
+  callee +125:19 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  callee +126:11 emitPackedResult -> @emitPackedResult
+  callee +127:11 Emitter.emitArgument -> @Emitter.emitArgument
+  callee +131:11 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +131:29 hostFunction -> @hostFunction
+  callee +131:50 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +132:17 emitForeignString -> @emitForeignString
+  local +137:13 operandAbi: string (const)
+  callee +137:26 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +138:13 widened: string (const)
+  callee +138:23 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +138:39 abiExtension -> @abiExtension
+  callee +140:25 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +146:11 written: i32 (const)
+  callee +146:21 FunctionSig.writtenArity -> @FunctionSig.writtenArity
+  local +147:14 k: i32 (let)
+  local +148:13 value: string (const)
+  callee +148:21 defaultValue -> @defaultValue
+  local +149:13 type: string (const)
+  callee +149:20 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +156:11 captures: CaptureSlot[] (const)
+  callee +156:22 capturesOf -> @capturesOf
+  local +157:16 slot: CaptureSlot (const)
+  local +158:13 type: string (const)
+  callee +158:20 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +158:33 CaptureSlot.type -> @CaptureSlot.type
+  local +159:13 value: string (const)
+  callee +159:21 Emitter.captureValue -> @Emitter.captureValue
+  callee +165:9 suspends -> @suspends
+  callee +166:14 emitAsyncCall -> @emitAsyncCall
+  callee +169:9 mapIntrinsicOf -> @mapIntrinsicOf
+  callee +170:14 emitMapIntrinsic -> @emitMapIntrinsic
+  callee +174:9 isSpawnTaskCall -> @isSpawnTaskCall
+  callee +175:7 emitSpawnTask -> @emitSpawnTask
+  callee +180:9 isParallelRegionCall -> @isParallelRegionCall
+  callee +181:7 emitParallelRegion -> @emitParallelRegion
+  local +203:11 keepSize: i32 (const)
+  callee +203:22 elementKeepSize -> @elementKeepSize
+  local +204:11 tail: boolean (const)
+  callee +204:34 Emitter.marksTailCall -> @Emitter.marksTailCall
+  callee +206:7 Emitter.emitScopeExit -> @Emitter.emitScopeExit
+  local +208:11 keepMark: string (const)
+  callee +209:23 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +209:53 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +211:9 jsonRouteOf -> @jsonRouteOf
+  local +212:13 routed: string (const)
+  callee +212:22 emitJsonRoute -> @emitJsonRoute
+  callee +216:14 keepElement -> @keepElement
+  callee +216:32 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +220:9 isIndexOfAnyWalk -> @isIndexOfAnyWalk
+  callee +221:14 emitIndexOfAnyKernel -> @emitIndexOfAnyKernel
+  local +225:11 bytesWalk: BytesWalk (const)
+  callee +225:23 bytesWalkOf -> @bytesWalkOf
+  callee +227:14 emitBytesKernel -> @emitBytesKernel
+  callee +229:9 isRegexScanWalk -> @isRegexScanWalk
+  callee +230:14 emitRegexScanKernel -> @emitRegexScanKernel
+  local +234:11 failureSeam: FailureSeam (const)
+  callee +234:25 failureSeamOf -> @failureSeamOf
+  callee +236:14 emitFailureSeam -> @emitFailureSeam
+  callee +240:9 isJsonPutF64Walk -> @isJsonPutF64Walk
+  callee +241:14 emitJsonPutF64Kernel -> @emitJsonPutF64Kernel
+  callee +245:9 isJsonPutStringWalk -> @isJsonPutStringWalk
+  callee +246:14 emitJsonPutStringKernel -> @emitJsonPutStringKernel
+  local +252:9 kernelJoin: IRBlock | null (let)
+  callee +253:10 isWasmBuild -> @isWasmBuild
+  callee +255:22 Emitter.emitKernelArm -> @Emitter.emitKernelArm
+  callee +255:51 aesKernelOf -> @aesKernelOf
+  callee +256:18 isSha256Seam -> @isSha256Seam
+  callee +257:22 Emitter.emitKernelArm -> @Emitter.emitKernelArm
+  callee +257:41 Emitter.askKernel -> @Emitter.askKernel
+  callee +258:18 isChacha20Seam -> @isChacha20Seam
+  callee +259:22 Emitter.emitKernelArm -> @Emitter.emitKernelArm
+  callee +260:11 Emitter.askKernel -> @Emitter.askKernel
+  local +272:9 sumKernel: string[] (let)
+  callee +273:10 isWasmBuild -> @isWasmBuild
+  callee +274:11 isCrc32Seam -> @isCrc32Seam
+  callee +275:21 Emitter.emitSumKernelArm -> @Emitter.emitSumKernelArm
+  callee +281:18 isAdler32Seam -> @isAdler32Seam
+  callee +282:21 Emitter.emitSumKernelArm -> @Emitter.emitSumKernelArm
+  local +287:11 reclaim: string (const)
+  callee +287:42 Emitter.beginReclaim -> @Emitter.beginReclaim
+  local +288:11 mark: string (const)
+  local +289:11 marker: string (const)
+  callee +290:9 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +291:7 emitForeignBuffers -> @emitForeignBuffers
+  local +295:11 errno: string (const)
+  callee +295:19 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +295:37 hostFunction -> @hostFunction
+  callee +295:87 Emitter.zeroErrno -> @Emitter.zeroErrno
+  local +296:11 returnAbi: string (const)
+  callee +296:23 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +297:11 callResult: string (const)
+  callee +297:24 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +297:40 Emitter.foreignResult -> @Emitter.foreignResult
+  local +299:11 crossing: ByValueCall | null (const)
+  callee +299:42 FunctionSig.crossesByValue -> @FunctionSig.crossesByValue
+  callee +300:9 byValueCall -> @byValueCall
+  local +302:11 callType: string (const)
+  callee +302:58 foreignVariadicType -> @foreignVariadicType
+  local +303:11 call: string (const)
+  callee +307:5 countCallbacks -> @countCallbacks
+  local +309:11 registers: string (let)
+  callee +310:11 ByValueCall.answersInMemory -> @ByValueCall.answersInMemory
+  callee +311:9 IRFunction.emit -> @IRFunction.emit
+  callee +313:21 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +315:7 countCallbacks -> @countCallbacks
+  callee +316:7 Emitter.saveErrno -> @Emitter.saveErrno
+  callee +317:14 Emitter.endReclaim -> @Emitter.endReclaim
+  callee +317:36 emitByValueResult -> @emitByValueResult
+  callee +320:7 IRFunction.emit -> @IRFunction.emit
+  callee +321:7 countCallbacks -> @countCallbacks
+  callee +322:7 Emitter.saveErrno -> @Emitter.saveErrno
+  callee +324:9 IRFunction.emit -> @IRFunction.emit
+  callee +325:9 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +334:7 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
+  callee +335:8 answersMaybe -> @answersMaybe
+  callee +337:14 emitResultReturningCall -> @emitResultReturningCall
+  local +339:9 answer: string (let)
+  callee +339:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +340:5 countCallbacks -> @countCallbacks
+  callee +341:5 Emitter.saveErrno -> @Emitter.saveErrno
+  callee +343:16 Emitter.joinSumArms -> @Emitter.joinSumArms
+  callee +347:9 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +347:26 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +348:16 emitForeignStringResult -> @emitForeignStringResult
+  callee +349:16 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +349:33 TypeTable.isOpaque -> @TypeTable.isOpaque
+  local +353:13 name: string (const)
+  callee +353:20 TypeTable.typeName -> @TypeTable.typeName
+  callee +354:7 emitFfiNullTest -> @emitFfiNullTest
+  callee +361:14 keepElement -> @keepElement
+  callee +361:32 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +363:12 Emitter.endReclaim -> @Emitter.endReclaim
+function Emitter.askKernel(this: Emitter, hw: string): string -> @Emitter.askKernel [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
-  escaping: hw kernel
-  calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock nish_alloc_struct nish_str_concat
-  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0 Emitter.useRuntime#0
-  pointer operands: size=0 writesThrough=false captured=false
+  escaping: hw
+  calls: Emitter.useRuntime IRFunction.emitValue nish_str_concat
+  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   local +0:11 asked: string (const)
   callee +0:19 IRFunction.emitValue -> @IRFunction.emitValue
   callee +0:49 Emitter.useRuntime -> @Emitter.useRuntime
-  local +1:11 taken: string (const)
-  callee +1:19 IRFunction.emitValue -> @IRFunction.emitValue
-  local +2:11 kernelArm: IRBlock (const)
-  callee +2:23 IRFunction.newBlock -> @IRFunction.newBlock
-  local +3:11 walker: IRBlock (const)
-  callee +3:20 IRFunction.newBlock -> @IRFunction.newBlock
-  local +4:11 join: IRBlock (const)
-  callee +4:18 IRFunction.newBlock -> @IRFunction.newBlock
-  callee +5:5 IRFunction.emit -> @IRFunction.emit
-  callee +6:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +7:11 call: string (const)
-  callee +7:54 Emitter.useRuntime -> @Emitter.useRuntime
-  local +9:13 ran: string (const)
-  callee +9:19 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +9:52 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +1:12 IRFunction.emitValue -> @IRFunction.emitValue
+function Emitter.emitKernelArm(this: Emitter, taken: string, kernel: string, prefix: string, operands: string[], answers: boolean): IRBlock -> @Emitter.emitKernelArm [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via IRFunction.newBlock
+  escaping: kernel
+  calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock nish_alloc_struct nish_str_concat
+  pointer this: size=488 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  pointer operands: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 kernelArm: IRBlock (const)
+  callee +0:23 IRFunction.newBlock -> @IRFunction.newBlock
+  local +1:11 walker: IRBlock (const)
+  callee +1:20 IRFunction.newBlock -> @IRFunction.newBlock
+  local +2:11 join: IRBlock (const)
+  callee +2:18 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +3:5 IRFunction.emit -> @IRFunction.emit
+  callee +4:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +5:11 call: string (const)
+  callee +5:54 Emitter.useRuntime -> @Emitter.useRuntime
+  local +7:13 ran: string (const)
+  callee +7:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +7:52 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +8:7 IRFunction.emit -> @IRFunction.emit
   callee +10:7 IRFunction.emit -> @IRFunction.emit
-  callee +12:7 IRFunction.emit -> @IRFunction.emit
-  callee +13:7 IRFunction.emit -> @IRFunction.emit
-  callee +15:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +11:7 IRFunction.emit -> @IRFunction.emit
+  callee +13:5 IRFunction.placeBlock -> @IRFunction.placeBlock
 function Emitter.emitSumKernelArm(this: Emitter, hw: string, kernel: string, prefix: string, args: string[]): string[] -> @Emitter.emitSumKernelArm [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue

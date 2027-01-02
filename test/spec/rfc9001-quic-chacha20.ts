@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 8b30154c4672a90d6410d70cabe6a4a4f95d0ddc433a17e61b90069671b76027
+// vector-contract-sha256: 627f8f9826d72d6e4c1518cd1ddac2e91bc0c163eef06398dd7866a562ec08c5
 
 import { Suite } from "nish/testing";
 import { chacha20, chacha20HeaderMask, chacha20Poly1305Seal } from "nish/crypto/chacha20poly1305";
@@ -148,6 +148,172 @@ const bytesInt = (u: Unwrap, b: u8[], w: i32, be: boolean): u64 => {
   return v;
 };
 
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** Bytes as numbers, and back. */
+const shrinkBytes = (v: u8[]): u64[] => v.map((b: u8): u64 => toU64(b));
+const shrinkToBytes = (x: u64[]): u8[] => x.map((n: u64): u8 => toU8(n));
+
 /**
  * RFC 9001 A.5: the PING payload sealed under the header as associated data
  *
@@ -214,6 +380,38 @@ const clause_A5_MASK = (t: Suite): boolean => t.eqStr("[A5-MASK] RFC 9001 A.5: t
  *   These cipher suites have a 16-byte authentication tag and produce an
  *   output 16 bytes larger than their input.
  */
+const fails_P_SEAL_LENGTH = (v_key: u8[], v_nonce: u8[], v_aad: u8[], v_p: u8[]): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = (toI32(u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_p)).length) === wrappingAdd(toI32(v_p.length), 16));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SEAL_LENGTH = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_nonce: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_aad: u8[] = shrinkToBytes(shrinkAt(xs, 2));
+  const v_p: u8[] = shrinkToBytes(shrinkAt(xs, 3));
+  return fails_P_SEAL_LENGTH(v_key, v_nonce, v_aad, v_p) === s.why;
+};
+
+const shrink_P_SEAL_LENGTH = (r_key: string, r_nonce: string, r_aad: string, r_p: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SEAL_LENGTH, why);
+  s.add(shrinkBytes(unhex(r_key)), 32, false);
+  s.add(shrinkBytes(unhex(r_nonce)), 12, false);
+  s.add(shrinkBytes(unhex(r_aad)), 0, false);
+  s.add(shrinkBytes(unhex(r_p)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_nonce: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_aad: u8[] = shrinkToBytes(shrinkAt(xs, 2));
+  const v_p: u8[] = shrinkToBytes(shrinkAt(xs, 3));
+  return `${s.said()}key = hex "${hexOf(v_key)}", nonce = hex "${hexOf(v_nonce)}", aad = hex "${hexOf(v_aad)}", p = hex "${hexOf(v_p)}"`;
+};
+
 const clause_P_SEAL_LENGTH = (t: Suite): boolean => {
   const table_key: string[] = [
     "4835c1c4f0850f0d265b7487c4a5c0366539a7a5853b226768f7b4ea0c77cb02",
@@ -372,14 +570,13 @@ const clause_P_SEAL_LENGTH = (t: Suite): boolean => {
     const v_nonce: u8[] = unhex(r_nonce);
     const v_aad: u8[] = unhex(r_aad);
     const v_p: u8[] = unhex(r_p);
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = (toI32(u.get(chacha20Poly1305Seal(v_key, v_nonce, v_aad, v_p)).length) === wrappingAdd(toI32(v_p.length), 16));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_SEAL_LENGTH(v_key, v_nonce, v_aad, v_p);
+    if (why.length > 0) {
+      t.fail("[P-SEAL-LENGTH] the sealed payload is 16 bytes longer than the plaintext (R-TAG)", `sample ${i + 1} of 35 (len(key) = ${toI32(v_key.length)}, len(nonce) = ${toI32(v_nonce.length)}, len(aad) = ${toI32(v_aad.length)}, len(p) = ${toI32(v_p.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SEAL_LENGTH(r_key, r_nonce, r_aad, r_p, why)}`);
       }
-      return t.fail("[P-SEAL-LENGTH] the sealed payload is 16 bytes longer than the plaintext (R-TAG)", `sample ${i + 1} of 35 (len(key) = ${toI32(v_key.length)}, len(nonce) = ${toI32(v_nonce.length)}, len(aad) = ${toI32(v_aad.length)}, len(p) = ${toI32(v_p.length)}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-SEAL-LENGTH] the sealed payload is 16 bytes longer than the plaintext (R-TAG) — 35 samples");
@@ -392,6 +589,36 @@ const clause_P_SEAL_LENGTH = (t: Suite): boolean => {
  *   chacha20Poly1305Seal MUST return null for a key other than 32 bytes or a
  *   nonce other than 12 bytes.
  */
+const where_P_SEAL_SIZES = (v_key: u8[], v_nonce: u8[], v_p: u8[]): boolean => {
+  const holds: boolean = ((toI32(v_key.length) !== 32) || (toI32(v_nonce.length) !== 12));
+  return holds;
+};
+
+const fails_P_SEAL_SIZES = (v_key: u8[], v_nonce: u8[], v_p: u8[]): string => {
+  const holds: boolean = isNullBytes(chacha20Poly1305Seal(v_key, v_nonce, unhex(""), v_p));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SEAL_SIZES = (s: Shrink, xs: u64[][]): boolean => {
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_nonce: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_p: u8[] = shrinkToBytes(shrinkAt(xs, 2));
+  return where_P_SEAL_SIZES(v_key, v_nonce, v_p) && fails_P_SEAL_SIZES(v_key, v_nonce, v_p) === s.why;
+};
+
+const shrink_P_SEAL_SIZES = (r_key: string, r_nonce: string, r_p: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SEAL_SIZES, why);
+  s.add(shrinkBytes(unhex(r_key)), 0, false);
+  s.add(shrinkBytes(unhex(r_nonce)), 0, false);
+  s.add(shrinkBytes(unhex(r_p)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_key: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_nonce: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_p: u8[] = shrinkToBytes(shrinkAt(xs, 2));
+  return `${s.said()}key = hex "${hexOf(v_key)}", nonce = hex "${hexOf(v_nonce)}", p = hex "${hexOf(v_p)}"`;
+};
+
 const clause_P_SEAL_SIZES = (t: Suite): boolean => {
   const table_key: string[] = [
     "cf441f88",
@@ -535,9 +762,13 @@ const clause_P_SEAL_SIZES = (t: Suite): boolean => {
     const v_key: u8[] = unhex(r_key);
     const v_nonce: u8[] = unhex(r_nonce);
     const v_p: u8[] = unhex(r_p);
-    const holds: boolean = isNullBytes(chacha20Poly1305Seal(v_key, v_nonce, unhex(""), v_p));
-    if (!holds) {
-      return t.fail("[P-SEAL-SIZES] a key or a nonce of another length seals nothing (R-SEAL-SIZES)", `sample ${i + 1} of 43 (len(key) = ${toI32(v_key.length)}, len(nonce) = ${toI32(v_nonce.length)}, len(p) = ${toI32(v_p.length)}): the assertion is false`);
+    const why: string = fails_P_SEAL_SIZES(v_key, v_nonce, v_p);
+    if (why.length > 0) {
+      t.fail("[P-SEAL-SIZES] a key or a nonce of another length seals nothing (R-SEAL-SIZES)", `sample ${i + 1} of 43 (len(key) = ${toI32(v_key.length)}, len(nonce) = ${toI32(v_nonce.length)}, len(p) = ${toI32(v_p.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SEAL_SIZES(r_key, r_nonce, r_p, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SEAL-SIZES] a key or a nonce of another length seals nothing (R-SEAL-SIZES) — 43 samples");
@@ -565,6 +796,32 @@ const clause_P_SEAL_SIZES = (t: Suite): boolean => {
  *   The encryption mask is produced by invoking ChaCha20 to protect 5 zero
  *   bytes.
  */
+const fails_P_MASK = (v_hp: u8[], v_sample: u8[]): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = bytesEq(u.get(chacha20HeaderMask(v_hp, v_sample)), u.get(chacha20(v_hp, toU32(bytesInt(u, sliceBytes(v_sample, 0, 4), 4, false)), sliceBytes(v_sample, 4, 16), fillBytes(0, 5))));
+  if (u.sawNull) {
+    return "unwrap met a null, or a read met the wrong number of bytes";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_MASK = (s: Shrink, xs: u64[][]): boolean => {
+  const v_hp: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_sample: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_MASK(v_hp, v_sample) === s.why;
+};
+
+const shrink_P_MASK = (r_hp: string, r_sample: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_MASK, why);
+  s.add(shrinkBytes(unhex(r_hp)), 32, false);
+  s.add(shrinkBytes(unhex(r_sample)), 16, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_hp: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_sample: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}hp = hex "${hexOf(v_hp)}", sample = hex "${hexOf(v_sample)}"`;
+};
+
 const clause_P_MASK = (t: Suite): boolean => {
   const table_hp: string[] = [
     "44fe52424b7a3194b8c1ba86f3b9982402b3873bd05cdcb01dfafc930026277d",
@@ -629,14 +886,13 @@ const clause_P_MASK = (t: Suite): boolean => {
     const r_sample: string = table_sample[i];
     const v_hp: u8[] = unhex(r_hp);
     const v_sample: u8[] = unhex(r_sample);
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = bytesEq(u.get(chacha20HeaderMask(v_hp, v_sample)), u.get(chacha20(v_hp, toU32(bytesInt(u, sliceBytes(v_sample, 0, 4), 4, false)), sliceBytes(v_sample, 4, 16), fillBytes(0, 5))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null, or a read met the wrong number of bytes";
+    const why: string = fails_P_MASK(v_hp, v_sample);
+    if (why.length > 0) {
+      t.fail("[P-MASK] the mask is ChaCha20 under the hp key, counter the sample's first 4 bytes little-endian, nonce its other 12, over 5 zero bytes (R-RAW, R-COUNTER, R-COUNTER-LE, R-NONCE, R-MASK)", `sample ${i + 1} of 27 (len(hp) = ${toI32(v_hp.length)}, len(sample) = ${toI32(v_sample.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_MASK(r_hp, r_sample, why)}`);
       }
-      return t.fail("[P-MASK] the mask is ChaCha20 under the hp key, counter the sample's first 4 bytes little-endian, nonce its other 12, over 5 zero bytes (R-RAW, R-COUNTER, R-COUNTER-LE, R-NONCE, R-MASK)", `sample ${i + 1} of 27 (len(hp) = ${toI32(v_hp.length)}, len(sample) = ${toI32(v_sample.length)}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-MASK] the mask is ChaCha20 under the hp key, counter the sample's first 4 bytes little-endian, nonce its other 12, over 5 zero bytes (R-RAW, R-COUNTER, R-COUNTER-LE, R-NONCE, R-MASK) — 27 samples");
@@ -653,6 +909,33 @@ const clause_P_MASK = (t: Suite): boolean => {
  *   chacha20HeaderMask MUST return null for a key other than 32 bytes or a
  *   sample other than 16 bytes.
  */
+const where_P_MASK_SIZES = (v_hp: u8[], v_sample: u8[]): boolean => {
+  const holds: boolean = ((toI32(v_hp.length) !== 32) || (toI32(v_sample.length) !== 16));
+  return holds;
+};
+
+const fails_P_MASK_SIZES = (v_hp: u8[], v_sample: u8[]): string => {
+  const holds: boolean = isNullBytes(chacha20HeaderMask(v_hp, v_sample));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_MASK_SIZES = (s: Shrink, xs: u64[][]): boolean => {
+  const v_hp: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_sample: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return where_P_MASK_SIZES(v_hp, v_sample) && fails_P_MASK_SIZES(v_hp, v_sample) === s.why;
+};
+
+const shrink_P_MASK_SIZES = (r_hp: string, r_sample: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_MASK_SIZES, why);
+  s.add(shrinkBytes(unhex(r_hp)), 0, false);
+  s.add(shrinkBytes(unhex(r_sample)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_hp: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_sample: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}hp = hex "${hexOf(v_hp)}", sample = hex "${hexOf(v_sample)}"`;
+};
+
 const clause_P_MASK_SIZES = (t: Suite): boolean => {
   const table_hp: string[] = [
     "47ba2adb6dd1539526ea6215e3d7fcfe25d0",
@@ -741,9 +1024,13 @@ const clause_P_MASK_SIZES = (t: Suite): boolean => {
     const r_sample: string = table_sample[i];
     const v_hp: u8[] = unhex(r_hp);
     const v_sample: u8[] = unhex(r_sample);
-    const holds: boolean = isNullBytes(chacha20HeaderMask(v_hp, v_sample));
-    if (!holds) {
-      return t.fail("[P-MASK-SIZES] a key or a sample of another length has no mask (R-SIZES, R-MASK-SIZES)", `sample ${i + 1} of 39 (len(hp) = ${toI32(v_hp.length)}, len(sample) = ${toI32(v_sample.length)}): the assertion is false`);
+    const why: string = fails_P_MASK_SIZES(v_hp, v_sample);
+    if (why.length > 0) {
+      t.fail("[P-MASK-SIZES] a key or a sample of another length has no mask (R-SIZES, R-MASK-SIZES)", `sample ${i + 1} of 39 (len(hp) = ${toI32(v_hp.length)}, len(sample) = ${toI32(v_sample.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_MASK_SIZES(r_hp, r_sample, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-MASK-SIZES] a key or a sample of another length has no mask (R-SIZES, R-MASK-SIZES) — 39 samples");

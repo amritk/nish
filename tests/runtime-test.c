@@ -1363,10 +1363,13 @@ static void sec_par_body(int64_t lo, int64_t hi, void *ctx) {
    straight after the wipe, and the optimiser can see both. That needs the
    runtime's body in view, which is what `-flto` -- the way every program is
    linked -- gives it, and this file is linked without it. So a probe is built
-   here the way `--link` builds, `-O2 -flto` over the runtime's sources, and
-   run three ways. A key is written to a fresh block, used, wiped, and freed,
-   and the block's bytes past the 16 the allocator writes its own list into
-   are read back through a pointer the optimiser cannot follow:
+   here the way `--link` builds, `-flto` over the runtime's sources, at each of
+   the levels a profile links at, and run three ways on a key shorter than one
+   of `nish_wipe`'s wide stores, one of exactly that size, one that leaves a
+   tail and a buffer the size of a TLS record. A key is written inside a fresh
+   block, used, wiped, and freed, and read back through a pointer the optimiser
+   cannot follow. It sits 32 bytes from either end of the block, clear of what
+   the allocator writes into one it has taken back:
 
      - with no wipe, the key is still there: the path can see a secret;
      - with a `memset` wipe in another translation unit, the key is still
@@ -1385,23 +1388,25 @@ static const char wipe_probe[] =
     "#include \"nish.h\"\n"
     "void naive_wipe(nish_array *bytes);\n"
     "static unsigned char *volatile seen;\n"
-    "__attribute__((noinline)) static void seal(char how) {\n"
-    "  unsigned char *key = malloc(64);\n"
-    "  if (!key) exit(99);\n"
-    "  for (int i = 0; i < 64; i++) key[i] = (unsigned char)(0xA5 ^ i);\n"
+    "__attribute__((noinline)) static void seal(char how, size_t n) {\n"
+    "  unsigned char *block = malloc(n + 64);\n"
+    "  if (!block) exit(99);\n"
+    "  unsigned char *key = block + 32;\n"
+    "  for (size_t i = 0; i < n; i++) key[i] = (unsigned char)(1 + i % 255);\n"
     "  __asm__ __volatile__(\"\" : : \"r\"(key) : \"memory\"); /* the key is used */\n"
     "  seen = key;\n"
-    "  nish_array a = {64, 64, (char *)key};\n"
+    "  nish_array a = {n, n, (char *)key};\n"
     "  if (how == 'm') naive_wipe(&a);\n"
     "  if (how == 'w') nish_wipe(&a);\n"
-    "  free(key);\n"
+    "  free(block);\n"
     "}\n"
     "int main(int argc, char **argv) {\n"
-    "  seal(argc > 1 ? argv[1][0] : 'n');\n"
+    "  if (argc < 3) return 99;\n"
+    "  size_t n = strtoul(argv[2], NULL, 10), left = 0;\n"
+    "  seal(argv[1][0], n);\n"
     "  volatile unsigned char *p = seen;\n"
-    "  int left = 0;\n"
-    "  for (int i = 16; i < 64; i++) left += p[i] != 0;\n"
-    "  return left;\n"
+    "  for (size_t i = 0; i < n; i++) left += p[i] != 0;\n"
+    "  return left == 0 ? 0 : left == n ? 1 : 2;\n"
     "}\n";
 static const char wipe_naive[] =
     "#include <string.h>\n"
@@ -1414,11 +1419,11 @@ static int wipe_write(const char *path, const char *text) {
   return f != NULL && fclose(f) == 0 && ok;
 }
 
-/* The probe's answer for one way of running it: how many of its 48 bytes
-   still hold the key. */
-static int32_t wipe_run(const char *how) {
-  nish_str *argv[2] = {lit("build/test/rt_wipe/probe"), lit(how)};
-  nish_array args = {2, 2, (char *)argv};
+/* The probe's answer for one way of running it on a key of `size` bytes: 0
+   when none of them is left, 1 when all are, 2 when some are. */
+static int32_t wipe_run(const char *how, const char *size) {
+  nish_str *argv[3] = {lit("build/test/rt_wipe/probe"), lit(how), lit(size)};
+  nish_array args = {3, 3, (char *)argv};
   return nish_spawn(&args);
 }
 #endif
@@ -1468,15 +1473,25 @@ static void wipe_check(int ok, const char *what) {
 }
 
 static void test_wipe(void) {
-  /* The call itself: every byte of `len`, and not one past it. */
-  unsigned char key[40];
-  memset(key, 0xA5, sizeof key);
-  nish_array a = {37, 37, (char *)key};
-  nish_wipe(&a);
-  int cleared = 1;
-  for (int i = 0; i < 37; i++) cleared &= key[i] == 0;
-  wipe_check(cleared, "a byte inside the array was left");
-  wipe_check(key[37] == 0xA5 && key[38] == 0xA5 && key[39] == 0xA5, "a byte past the array was written");
+  /* The call itself: every byte of `len` and not one on either side of it, for
+     every length around the wide store's 16 bytes from every alignment. */
+  int left = 0, outside = 0;
+  for (uint64_t at = 0; at < 16; at++) {
+    for (uint64_t n = 0; n <= 80; n++) {
+      _Alignas(16) unsigned char key[16 + 16 + 80 + 32];
+      memset(key, 0xA5, sizeof key);
+      const uint64_t from = 16 + at;
+      nish_array a = {n, n, (char *)key + from};
+      nish_wipe(&a);
+      for (uint64_t i = 0; i < sizeof key; i++) {
+        const int inside = i >= from && i < from + n;
+        left += inside && key[i] != 0;
+        outside += !inside && key[i] != 0xA5;
+      }
+    }
+  }
+  wipe_check(left == 0, "a byte inside the array was left");
+  wipe_check(outside == 0, "a byte outside the array was written");
   nish_array empty = {0, 0, NULL};
   nish_wipe(&empty); /* touches nothing, so a null `data` is fine */
 
@@ -1487,33 +1502,41 @@ static void test_wipe(void) {
   wipe_check(wipe_write("build/test/rt_wipe/probe.c", wipe_probe) &&
                  wipe_write("build/test/rt_wipe/naive.c", wipe_naive),
              "could not write the probe");
-  nish_str *cc[] = {
-      lit("clang"), lit("-O2"), lit("-flto"),
+  static const char *const levels[] = {"-Oz", "-O2", "-O3"};
+  static const char *const sizes[] = {"13", "16", "45", "16384"};
+  for (size_t l = 0; l < sizeof levels / sizeof levels[0]; l++) {
+    nish_str *cc[] = {
+        lit("clang"), lit(levels[l]), lit("-flto"),
 #ifdef __linux__
-      lit("-fuse-ld=lld"),
+        lit("-fuse-ld=lld"),
 #endif
-      lit("-Iruntime"), lit("build/test/rt_wipe/probe.c"), lit("build/test/rt_wipe/naive.c"),
-      lit("runtime/runtime.c"), lit("runtime/runtime-os.c"), lit("runtime/runtime-parallel.c"),
-      lit("runtime/runtime-host.c"), lit("runtime/runtime-net.c"), lit("-lm"), lit("-o"),
-      lit("build/test/rt_wipe/probe"),
-  };
-  nish_array cc_args = {sizeof cc / sizeof cc[0], sizeof cc / sizeof cc[0], (char *)cc};
-  int32_t built = nish_spawn(&cc_args);
-  wipe_check(built == 0, "the probe did not build with clang -O2 -flto");
-  if (built == 0) {
-    int32_t none = wipe_run("none");
-    int32_t naive = wipe_run("memset");
-    int32_t wiped = wipe_run("wipe");
-    if (none != 48 || naive != 48) {
-      fprintf(stderr,
-              "runtime_test: secureZero: the probe cannot see a dropped wipe here "
-              "(%d and %d of 48 bytes left with no wipe and with a memset one)\n",
-              none, naive);
+        lit("-Iruntime"), lit("build/test/rt_wipe/probe.c"), lit("build/test/rt_wipe/naive.c"),
+        lit("runtime/runtime.c"), lit("runtime/runtime-os.c"), lit("runtime/runtime-parallel.c"),
+        lit("runtime/runtime-host.c"), lit("runtime/runtime-net.c"), lit("-lm"), lit("-o"),
+        lit("build/test/rt_wipe/probe"),
+    };
+    nish_array cc_args = {sizeof cc / sizeof cc[0], sizeof cc / sizeof cc[0], (char *)cc};
+    int32_t built = nish_spawn(&cc_args);
+    wipe_check(built == 0, "the probe did not build with clang -flto");
+    for (size_t k = 0; built == 0 && k < sizeof sizes / sizeof sizes[0]; k++) {
+      int32_t none = wipe_run("none", sizes[k]);
+      int32_t naive = wipe_run("memset", sizes[k]);
+      int32_t wiped = wipe_run("wipe", sizes[k]);
+      if (none != 1 || naive != 1) {
+        fprintf(stderr,
+                "runtime_test: secureZero: the probe cannot see a dropped wipe at %s, %s bytes "
+                "(answers %d and %d with no wipe and with a memset one)\n",
+                levels[l], sizes[k], none, naive);
 #ifdef __linux__
-      wipe_failed++;
+        wipe_failed++;
 #endif
+      }
+      if (wiped != 0) {
+        fprintf(stderr, "runtime_test: secureZero: %s -flto, %s bytes: answer %d\n", levels[l], sizes[k],
+                wiped);
+      }
+      wipe_check(wiped == 0, "nish_wipe's stores did not survive -flto: the key is still in the freed block");
     }
-    wipe_check(wiped == 0, "nish_wipe's stores did not survive -O2 -flto: the key is still in the freed block");
   }
 #endif
   if (wipe_failed) {

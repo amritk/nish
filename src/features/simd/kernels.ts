@@ -224,7 +224,7 @@ export const CHACHA20_HW: string = "nish_chacha20_hw"
 
 /**
  * The runtime kernel `chacha20XorInto`'s call becomes on the hardware arm,
- * which answers whether it ran: it refuses fewer than four blocks and
+ * which answers whether it ran: it refuses no bytes at all and
  * windows that overlap without being the same bytes, and the walker runs.
  */
 export const CHACHA20_KERNEL: string = "nish_chacha20_xor"

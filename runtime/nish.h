@@ -642,7 +642,7 @@ int32_t nish_chacha20_hw(void);
    dst[dstAt..dstAt + len) (u8[]) under the ChaCha20 state state[0..16) (u32[]),
    whose block counter state[12] advances one per 64-byte block, as
    `chacha20XorInto` does; 1 when it ran. Answers 0 and writes nothing when
-   state.len < 16, len < 256, an offset is negative, a window is outside its
+   state.len < 16, len < 1, an offset is negative, a window is outside its
    array, or the windows overlap without being the same bytes, so the Nish
    function runs as it would have. The keystream it makes is wiped before it
    returns; the state is the caller's. */

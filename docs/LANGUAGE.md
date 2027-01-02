@@ -13161,14 +13161,15 @@ that caller. This builtin is the store that stays (#385).
   declared `nounwind willreturn` and `nocapture` without `readonly` and with no
   memory attribute, so LLVM may not treat it as a store it can drop.
   `nish_wipe` in `runtime/runtime.c` (and in `runtime/runtime-wasm.c` for a
-  `--target wasm32` build) writes each byte through a `volatile`
-  pointer, which the C standard makes behaviour no optimisation may remove
+  `--target wasm32` build) clears the array through a `volatile` pointer, 16
+  bytes a store and then a byte at a time (on wasm32 a byte at a time
+  throughout), which the C standard makes behaviour no optimisation may remove
   even once LTO has inlined the body, and is `noinline` besides, so the call
   stays visible in a disassembly. [IR_COOKBOOK.md](IR_COOKBOOK.md#securezero)
   shows the IR.
-- **It is pinned under `-O2 -flto`, where it matters.** The runtime unit test
-  builds a probe the way `--link` builds, `-O2 -flto` over the runtime's
-  sources: a key written to a block, used, wiped and freed, then read back
+- **It is pinned under `-flto`, where it matters, at `-Oz`, `-O2` and `-O3`.**
+  The runtime unit test builds a probe the way `--link` builds, `-flto` over the
+  runtime's sources at each of the three levels: a key written to a block, used, wiped and freed, then read back
   through a pointer the optimiser cannot follow. With no wipe the key is still
   there, and with a `memset` wipe in another translation unit it is still there
   too, dropped as a store before `free`; with `nish_wipe` nothing is left. The

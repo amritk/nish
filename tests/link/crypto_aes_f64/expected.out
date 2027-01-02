@@ -54,12 +54,28 @@ PASS  a hand-built AesKey with H = 0 opens no forged ciphertext
 PASS  a hand-built AesKey with H = 0 opens no forged AAD
 PASS  an AesKey whose H is set to 0 opens no forgery
 PASS  an AesKey whose H is not set to 0 still opens
+PASS  an AesKey whose H is set to 0 does not open what it sealed
+PASS  an AesKey with only word 0 of H set to 0 opens what it sealed
+PASS  an AesKey with only word 0 of H set to 0 refuses a flipped tag bit
+PASS  an AesKey with only word 0 of H set to 0 refuses a flipped ciphertext bit
+PASS  an AesKey with only word 0 of H set to 0 refuses a flipped AAD bit
+PASS  an AesKey with only word 1 of H set to 0 opens what it sealed
+PASS  an AesKey with only word 1 of H set to 0 refuses a flipped tag bit
+PASS  an AesKey with only word 1 of H set to 0 refuses a flipped ciphertext bit
+PASS  an AesKey with only word 1 of H set to 0 refuses a flipped AAD bit
 PASS  seal under an AesKey with 14 rounds and 11 round keys answers null
 PASS  open under it answers null
 PASS  aesEncryptBlock under it answers null
 PASS  aesHeaderMask under it answers null
 PASS  an AesKey with 12 rounds, AES-192's count, answers null
+PASS  sealed in place, the plaintext and the tag's room become the ciphertext and its tag
+PASS  AES-128: sealed in place equals sealed apart at every length from 0 to 1,100
+PASS  AES-256: and so it is there
+PASS  an array of the tag's room alone takes the tag of nothing
+PASS  15 bytes have no room for a tag: refused, and left as they were
+PASS  an empty IV is refused, and the plaintext is left
+PASS  a key aesKey did not make is refused, and the plaintext is left
 PASS  Wycheproof aes_gcm_test.json: 213 of 316 cases ran (155 valid, 58 invalid), 0 failed; filtered out: 103 with a 192-bit key, 0 with a tag shorter than 128 bits
 PASS  Wycheproof: 24 of 24 cases built for a chosen J0, the 32-bit counter wrapping in several, hold
 PASS  Wycheproof aes_gcm_test.json: aesKey refuses the key of all 103 of 103 cases with a 192-bit key
-aes: 64 passed, 0 failed, 0 skipped
+aes: 80 passed, 0 failed, 0 skipped

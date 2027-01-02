@@ -40,8 +40,8 @@
  * implementation.
  */
 import { tryCopyBytes } from "nish/bytes"
-import { AesKey, aesGcmOpen, aesGcmSeal, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
-import { chacha20Poly1305Open, chacha20Poly1305Seal } from "nish/crypto/chacha20poly1305"
+import { AesKey, aesGcmOpen, aesGcmSealInPlace, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
+import { chacha20Poly1305Open, chacha20Poly1305SealInPlace } from "nish/crypto/chacha20poly1305"
 import {
   TLS_ALERT_INTERNAL_ERROR,
   TLS_ALERT_PROTOCOL_VERSION,
@@ -286,18 +286,22 @@ export class Tls12RecordProtection {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     using _scope = arena()
-    const plaintext: u8[] = new Array<u8>(toU16(len))
-    tryCopyBytes(plaintext, TLS12_START, data, off, len)
+    // The plaintext and room for its tag: sealed where it lies, so the
+    // ciphertext replaces the one copy of the caller's bytes this makes.
+    const sealed: u8[] = new Array<u8>(toU16(len + TLS_RECORD_TAG_SIZE))
+    tryCopyBytes(sealed, TLS12_START, data, off, len)
     const low: u8[] = new Array<u8>(8)
     sequenceInto(sequence, low)
     const aad: u8[] = additionalData(sequence, type, len)
     const nonce: u8[] = this.nonce(low)
-    const sealed: u8[] | null =
+    const done: boolean =
       explicit === 0
-        ? chacha20Poly1305Seal(this.chacha, nonce, aad, plaintext)
-        : aesGcmSeal(this.aesKey(), nonce, aad, plaintext)
+        ? chacha20Poly1305SealInPlace(this.chacha, nonce, aad, sealed)
+        : aesGcmSealInPlace(this.aesKey(), nonce, aad, sealed)
     secureZero(nonce)
-    if (sealed === null || toI32(sealed.length) !== body - explicit) {
+    if (!done) {
+      // Refused, so the plaintext is still there, and nothing else would clear it.
+      secureZero(sealed)
       return -TLS_ALERT_INTERNAL_ERROR
     }
     if (at + 4 < toI32(out.length)) {
@@ -399,7 +403,10 @@ export class Tls12RecordProtection {
     if (length === 0 && type !== TLS_CONTENT_APPLICATION_DATA) {
       return -TLS_ALERT_UNEXPECTED_MESSAGE
     }
-    if (!tryCopyBytes(out, at, opened, TLS12_START, length)) {
+    const copied: boolean = tryCopyBytes(out, at, opened, TLS12_START, length)
+    // The caller has its copy or its refusal: this one is cleared whichever it is.
+    secureZero(opened)
+    if (!copied) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     this.contentType = type

@@ -13,6 +13,7 @@ import {
   aesEncryptBlock,
   aesGcmOpen,
   aesGcmSeal,
+  aesGcmSealInPlace,
   aesGcmTagMask,
   aesHeaderMask,
   aesKey,
@@ -61,6 +62,12 @@ GCM authenticated decryption (SP 800-38D §7.2): `sealed` is the ciphertext foll
 <scalar-card title="aes​Gcm​Seal" icon="phosphor/regular/function" href="#aesgcmseal">
 
 GCM authenticated encryption (SP 800-38D §7.1): the ciphertext followed by the 16-byte tag, in one fresh array.
+
+</scalar-card>
+
+<scalar-card title="aes​Gcm​Seal​In​Place" icon="phosphor/regular/function" href="#aesgcmsealinplace">
+
+`aesGcmSeal` over the caller's own array: the plaintext is every byte of `text` but the last 16, its ciphertext replaces it, and the tag goes in those 16.
 
 </scalar-card>
 
@@ -200,13 +207,13 @@ reads under the one answer `nish_aes_hw` gives it.
 
 </scalar-detail>
 
-What runs outside the seams, and so on the bitsliced code whichever way
-they go: `ghashLengths`, the last GHASH block of every tag, and so the end
-of J0's derivation for an IV that is not 12 bytes, multiplies with
-`ghashMultiply` on the state a seam left; and `aesGcmTag` folds E(K, J0)
-into it. A kernel therefore leaves the GHASH state in this module's own
-form, two big-endian words, and `tests/link/crypto_aes_agree` holds the two
-paths to the same bytes on the IVs that take that road.
+Every GHASH block goes through the seam, the lengths block that ends a tag
+and the blocks of an IV that is not 12 bytes included. On a kernel's path no
+Nish code multiplies by H: the one use of its words is `gcmHashKeySet`,
+which asks whether they are zero. What stays outside is `aesGcmTag` folding
+E(K, J0) into the state. A kernel therefore leaves the GHASH state in this
+module's own form, two big-endian words, and `tests/link/crypto_aes_agree`
+holds the two paths to the same bytes.
 
 <scalar-callout type="warning">
 
@@ -387,6 +394,55 @@ The message to encrypt; it is read, not kept.
 
 A fresh array of ciphertext then tag, `plaintext.length + 16` bytes,
   or `null` for bad input.
+
+</scalar-field>
+
+### aesGcmSealInPlace
+
+`aesGcmSeal` over the caller's own array: the plaintext is every byte of
+`text` but the last 16, its ciphertext replaces it, and the tag goes in
+those 16. No copy of the plaintext is made, so none is left to wipe: that
+is what a caller that already holds its own copy wants.
+
+`false`, with `text` as it was and so still holding the plaintext, for an
+array shorter than a tag, an empty IV, and a key `aesKey` did not make.
+
+```ts
+const aesGcmSealInPlace: (
+  key: AesKey,
+  iv: u8[],
+  aad: u8[],
+  text: u8[],
+) => boolean
+```
+
+<scalar-field name="key" type="AesKey" required>
+
+The expanded key.
+
+</scalar-field>
+
+<scalar-field name="iv" type="u8[]" required>
+
+The nonce, any non-zero length; it must never repeat under one key.
+
+</scalar-field>
+
+<scalar-field name="aad" type="u8[]" required>
+
+Data authenticated but not encrypted; may be empty.
+
+</scalar-field>
+
+<scalar-field name="text" type="u8[]" required>
+
+The plaintext then 16 bytes of room; sealed in place.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+Whether `text` now holds the ciphertext and its tag.
 
 </scalar-field>
 
@@ -616,10 +672,9 @@ because tests build keys by hand and read their words, and a key built or
 edited by hand is not trusted: one whose shape is not what `aesKey` makes
 answers `null` everywhere (`aesKeyUsable`), and one whose H is zero opens
 nothing (`aesGcmOpen`). On the runtime kernels' path GHASH takes H and its
-powers from `roundKeys`, while `ghashLengths` and a non-12-byte IV's J0 take
-it from `h`; `aesKey` writes both from one schedule, so they agree. A key
-edited so that they disagree is outside the contract, and what it seals then
-depends on which path the process runs.
+powers from `roundKeys`, and on the other from `h`; `aesKey` writes both from
+one schedule, so they agree. A key edited so that they disagree is outside
+the contract, and what it seals then depends on which path the process runs.
 
 Both are secret. A holder done with a key hands it to `aesKeyWipe`, whose
 volatile stores zero all of `roundKeys` (the kernels' tail of H's powers

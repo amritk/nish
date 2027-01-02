@@ -129,7 +129,7 @@ docs/security/crypto-k1.md 5
 docs/security/crypto-mlkem.md 1
 docs/security/crypto-pki.md 7
 docs/security/crypto-rsa.md 2
-docs/security/crypto-sha256-hw.md 3
+docs/security/crypto-sha256-hw.md 2
 docs/security/crypto-sha3.md 3
 docs/security/crypto-x509.md 3
 docs/security/ct-verification.md 12

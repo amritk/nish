@@ -44,6 +44,8 @@ Out of scope: aesGcmSeal, the AEAD that protects the payload, which RFC 9001 tak
 
 Out of scope: aesGcmOpen, the AEAD's opening half, for the same reason
 
+Out of scope: aesGcmSealInPlace, aesGcmSeal writing over its own plaintext, out of scope for the same reason; a vector states an answer, not what an argument becomes. tests/link/crypto_aes holds it to aesGcmSeal at every length up to past the widest block loop
+
 # AES-Based Header Protection
 
 > AEAD_AES_128_GCM and AEAD_AES_128_CCM use 128-bit AES in Electronic Codebook (ECB) mode.

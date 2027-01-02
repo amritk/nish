@@ -2461,7 +2461,46 @@ for.end.2:
   ret i32 %65
 }
 
-define void @aesPackToZeroByte(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %q, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf) #2 {
+define noundef i64 @gcmHashKeySet(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %h) #2 {
+entry:
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 0
+  %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !13
+  %2 = trunc i64 %1 to i32
+  %3 = icmp slt i32 %2, 2
+  br i1 %3, label %cond.true, label %cond.false
+
+cond.true:
+  %4 = sext i32 0 to i64
+  br label %cond.end
+
+cond.false:
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %6 = load i8*, i8** %5, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %7 = bitcast i8* %6 to i64*
+  %8 = getelementptr inbounds i64, i64* %7, i64 0
+  %9 = load i64, i64* %8, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %11 = load i8*, i8** %10, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %12 = bitcast i8* %11 to i64*
+  %13 = getelementptr inbounds i64, i64* %12, i64 1
+  %14 = load i64, i64* %13, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %15 = or i64 %9, %14
+  %16 = sext i32 0 to i64
+  %17 = xor i64 %15, %16
+  %18 = sub i64 0, %17
+  %19 = or i64 %17, %18
+  %20 = lshr i64 %19, 63
+  %21 = sub i64 %20, 1
+  %22 = call i64 asm "", "=r,0"(i64 %21) readnone nounwind
+  %23 = xor i64 %22, -1
+  br label %cond.end
+
+cond.end:
+  %24 = phi i64 [ %4, %cond.true ], [ %23, %cond.false ]
+  ret i64 %24
+}
+
+define void @aesPackToZeroByte(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %q, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %buf) #3 {
 entry:
   %i.addr = alloca i32, align 4
   store i32 0, i32* %i.addr, align 4
@@ -2559,9 +2598,52 @@ for.end:
   ret void
 }
 
+define noundef i64 @gcmHashKeySetByBranch(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %h, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %seen) #1 {
+entry:
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 0
+  %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !13
+  %2 = trunc i64 %1 to i32
+  %3 = icmp slt i32 %2, 2
+  br i1 %3, label %lor.end, label %lor.rhs
+
+lor.rhs:
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %5 = load i8*, i8** %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %6 = bitcast i8* %5 to i64*
+  %7 = getelementptr inbounds i64, i64* %6, i64 0
+  %8 = load i64, i64* %7, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %9 = sext i32 0 to i64
+  %10 = icmp ne i64 %8, %9
+  br label %lor.end
+
+lor.end:
+  %11 = phi i1 [ true, %entry ], [ %10, %lor.rhs ]
+  br i1 %11, label %if.then, label %if.end
+
+if.then:
+  %12 = sext i32 0 to i64
+  %13 = xor i64 %12, -1
+  ret i64 %13
+
+if.end:
+  %14 = trunc i32 1 to i8
+  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %seen, i64 0, i32 2
+  %16 = load i8*, i8** %15, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %17 = bitcast i8* %16 to i8*
+  %18 = getelementptr inbounds i8, i8* %17, i64 0
+  store i8 %14, i8* %18, align 1, !alias.scope !4, !noalias !3, !tbaa !15
+  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %h, i64 0, i32 2
+  %20 = load i8*, i8** %19, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %21 = bitcast i8* %20 to i64*
+  %22 = getelementptr inbounds i64, i64* %21, i64 1
+  %23 = load i64, i64* %22, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  ret i64 %23
+}
+
 attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
+attributes #3 = { nounwind "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!18, !19, !20, !21, !22}
 !0 = !{!"nish array"}

@@ -84,6 +84,12 @@ PASS  which opens to nothing, its padding gone
 PASS  seal: the last sequence number is never used, so the counter cannot wrap
 PASS  seal: an AES key aesKey did not make
 PASS  seal: a ChaCha20 key of the wrong length
+PASS  seal: suite 4865 leaves the bytes it was given as they were
+PASS  seal: suite 4865 sends them again after a KeyUpdate
+PASS  seal: suite 4866 leaves the bytes it was given as they were
+PASS  seal: suite 4866 sends them again after a KeyUpdate
+PASS  seal: suite 4867 leaves the bytes it was given as they were
+PASS  seal: suite 4867 sends them again after a KeyUpdate
 PASS  one protection installed under AES-128, AES-256, ChaCha20 and AES-128 again seals under each
 PASS  open: application data in the clear is unexpected_message
 PASS  open: a cleartext body over 2^14 bytes is record_overflow
@@ -228,4 +234,4 @@ PASS  a 50 KB flight is held back and sealed as the output drains
 PASS  in records of at most 2^14 bytes, four in all
 PASS  which join into its four messages
 PASS  and the client that read it finishes the handshake
-tls records refusals: 172 passed, 0 failed, 0 skipped
+tls records refusals: 178 passed, 0 failed, 0 skipped

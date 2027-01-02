@@ -18,6 +18,7 @@ import {
   aesEncryptBlock,
   aesGcmOpen,
   aesGcmSeal,
+  aesGcmSealInPlace,
   aesGcmTagMask,
   aesHeaderMask,
   aesKey,
@@ -54,6 +55,35 @@ const keyOf = (hex: string): AesKey => {
 /** `aesGcmSeal` in hex, or "null". */
 const seal = (key: string, iv: string, aad: string, plaintext: string): string =>
   toHex(aesGcmSeal(keyOf(key), fromHex(iv), fromHex(aad), fromHex(plaintext)));
+
+/** `aesGcmSealInPlace` over `plaintext` and its tag's room: the array afterwards, in hex, "refused" before it if it was. */
+const sealInPlace = (key: AesKey, iv: string, aad: string, text: string): string => {
+  const held: u8[] = fromHex(text);
+  const done: boolean = aesGcmSealInPlace(key, fromHex(iv), fromHex(aad), held);
+  return done ? toHex(held) : `refused ${toHex(held)}`;
+};
+
+/** The lengths from 0 to `most` at which sealing in place and sealing into a fresh array differ. */
+const inPlaceDiffers = (key: AesKey, iv: u8[], aad: u8[], most: i32): i32 => {
+  let differs: i32 = 0;
+  for (let length: i32 = 0; length <= most; length++) {
+    const held: u8[] = [];
+    const plain: u8[] = [];
+    for (let i: i32 = 0; i < length; i++) {
+      plain.push(toU8((i * 7 + length) & 0xff));
+      held.push(toU8((i * 7 + length) & 0xff));
+    }
+    // The tag's room is not zero, so a seal that read it would answer another tag.
+    for (let i: i32 = 0; i < AES_GCM_TAG_SIZE; i++) {
+      held.push(toU8(0xa5));
+    }
+    const done: boolean = aesGcmSealInPlace(key, iv, aad, held);
+    if (!done || toHex(held) !== toHex(aesGcmSeal(key, iv, aad, plain))) {
+      differs++;
+    }
+  }
+  return differs;
+};
 
 /** `aesGcmOpen` in hex, or "null". */
 const open = (key: string, iv: string, aad: string, sealed: string): string =>
@@ -416,12 +446,37 @@ export const runSuite = (): i32 => {
   edited.h[1] = toU64(0);
   t.eqStr("an AesKey whose H is set to 0 opens no forgery", openWith(edited, IV, A, `${flip(C4, 0, 0)}${handTag}`), "null");
   t.eqStr("an AesKey whose H is not set to 0 still opens", openWith(real, IV, A, `${C4}${T4}`), P60);
+  // The record the key itself sealed has a tag that matches, so only the mask
+  // over both words of H refuses it, on the kernel's path and the walker's.
+  t.eqStr("an AesKey whose H is set to 0 does not open what it sealed", openWith(edited, IV, A, toHex(aesGcmSeal(edited, fromHex(IV), fromHex(A), fromHex(P60)))), "null");
+  for (let word: i32 = 0; word < 2; word++) {
+    const half: AesKey = keyOf(K);
+    half.h[word] = toU64(0);
+    const halfSealed: string = toHex(aesGcmSeal(half, fromHex(IV), fromHex(A), fromHex(P60)));
+    const halfAt: string = `an AesKey with only word ${word} of H set to 0`;
+    t.eqStr(`${halfAt} opens what it sealed`, openWith(half, IV, A, halfSealed), P60);
+    t.eqStr(`${halfAt} refuses a flipped tag bit`, openWith(half, IV, A, flip(halfSealed, 75, 0)), "null");
+    t.eqStr(`${halfAt} refuses a flipped ciphertext bit`, openWith(half, IV, A, flip(halfSealed, 30, 3)), "null");
+    t.eqStr(`${halfAt} refuses a flipped AAD bit`, openWith(half, IV, flip(A, 19, 0), halfSealed), "null");
+  }
   const wrongRounds: AesKey = new AesKey(14, real.roundKeys);
   t.eqStr("seal under an AesKey with 14 rounds and 11 round keys answers null", toHex(aesGcmSeal(wrongRounds, fromHex(IV), fromHex(A), fromHex(P60))), "null");
   t.eqStr("open under it answers null", openWith(wrongRounds, IV, A, `${C4}${T4}`), "null");
   t.eqStr("aesEncryptBlock under it answers null", toHex(aesEncryptBlock(wrongRounds, input)), "null");
   t.eqStr("aesHeaderMask under it answers null", toHex(aesHeaderMask(wrongRounds, fromHex("d1b1c98dd7689fb8ec11d242b123dc1d"))), "null");
   t.eqStr("an AesKey with 12 rounds, AES-192's count, answers null", toHex(aesEncryptBlock(new AesKey(12, real.roundKeys), input)), "null");
+
+  // --- Sealing in place --------------------------------------------------------
+  // The ciphertext replaces the plaintext it was made from, so every length up
+  // to past the widest block loop is held to the seal that writes elsewhere.
+  const room: string = "ffffffffffffffffffffffffffffffff";
+  t.eqStr("sealed in place, the plaintext and the tag's room become the ciphertext and its tag", sealInPlace(real, IV, A, `${P60}${room}`), `${C4}${T4}`);
+  t.eqI32("AES-128: sealed in place equals sealed apart at every length from 0 to 1,100", inPlaceDiffers(real, fromHex(IV), fromHex(A), 1100), 0);
+  t.eqI32("AES-256: and so it is there", inPlaceDiffers(keyOf(`${K}${K}`), fromHex(IV), fromHex(A), 1100), 0);
+  t.eqStr("an array of the tag's room alone takes the tag of nothing", sealInPlace(real, IV, A, room), seal(K, IV, A, ""));
+  t.eqStr("15 bytes have no room for a tag: refused, and left as they were", sealInPlace(real, IV, A, P60.substring(0, 30)), `refused ${P60.substring(0, 30)}`);
+  t.eqStr("an empty IV is refused, and the plaintext is left", sealInPlace(real, "", A, `${P60}${room}`), `refused ${P60}${room}`);
+  t.eqStr("a key aesKey did not make is refused, and the plaintext is left", sealInPlace(wrongRounds, IV, A, `${P60}${room}`), `refused ${P60}${room}`);
 
   // --- Wycheproof ----------------------------------------------------------------
   const cases: WycheproofAesGcmCase[] = wycheproofAesGcmCases();

@@ -18,6 +18,7 @@ import {
   chacha20HeaderMask,
   chacha20Poly1305Open,
   chacha20Poly1305Seal,
+  chacha20Poly1305SealInPlace,
   chacha20QuarterRound,
   poly1305,
   poly1305KeyGen,
@@ -64,6 +65,12 @@ AEAD_CHACHA20_POLY1305 decryption (RFC 8439 §2.8): the plaintext of `sealed`, c
 <scalar-card title="chacha20​Poly1305​Seal" icon="phosphor/regular/function" href="#chacha20poly1305seal">
 
 AEAD_CHACHA20_POLY1305 encryption (RFC 8439 §2.8): the ciphertext of `plaintext` followed by the 16-byte tag over it and `aad`.
+
+</scalar-card>
+
+<scalar-card title="chacha20​Poly1305​Seal​In​Place" icon="phosphor/regular/function" href="#chacha20poly1305sealinplace">
+
+`chacha20Poly1305Seal` over the caller's own array: the plaintext is every byte of `text` but the last 16, its ciphertext replaces it, and the tag goes in those 16.
 
 </scalar-card>
 
@@ -386,6 +393,56 @@ The message to encrypt; it is read, not kept.
 
 A fresh array of ciphertext then tag, `plaintext.length + 16` bytes,
   or `null` for bad input.
+
+</scalar-field>
+
+### chacha20Poly1305SealInPlace
+
+`chacha20Poly1305Seal` over the caller's own array: the plaintext is every
+byte of `text` but the last 16, its ciphertext replaces it, and the tag
+goes in those 16. No copy of the plaintext is made, so none is left to
+wipe.
+
+`false`, with `text` as it was and so still holding the plaintext, for an
+array shorter than a tag and for a key or nonce of the wrong length.
+
+```ts
+const chacha20Poly1305SealInPlace: (
+  key: u8[],
+  nonce: u8[],
+  aad: u8[],
+  text: u8[],
+) => boolean
+```
+
+<scalar-field name="key" type="u8[]" required>
+
+The 32-byte key; it is read, not kept, and the caller still wipes
+  it.
+
+</scalar-field>
+
+<scalar-field name="nonce" type="u8[]" required>
+
+The 12-byte nonce; it must never repeat under one key.
+
+</scalar-field>
+
+<scalar-field name="aad" type="u8[]" required>
+
+Data authenticated but not encrypted; may be empty.
+
+</scalar-field>
+
+<scalar-field name="text" type="u8[]" required>
+
+The plaintext then 16 bytes of room; sealed in place.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+Whether `text` now holds the ciphertext and its tag.
 
 </scalar-field>
 

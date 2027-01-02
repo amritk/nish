@@ -290,6 +290,110 @@ export const simdSections = () => {
           new RegExp(`cases agree across ${wantPath};`).test(aesSaid),
           aesSaid
         )
+
+        // What the kernels leave below the stack pointer. tests/simd/aes-dead-stack.c runs
+        // each one over the same painted stack under two keys and counts the bytes it left
+        // that changed with the key, which finds a residue wherever the compiler put it: in
+        // the linked program, after `-flto`, where the assembly check further down reads
+        // one object. It runs at every level `scripts/build.sh` links a native program at,
+        // for each `--cpu` this machine can execute. The twin with the kernels' wipes
+        // removed must report a residue, or the count is not reading the stack.
+        const runtimeDir = path.join(root, "runtime")
+        const aesPath = path.join(runtimeDir, "runtime-aes.c")
+        const cpuHas = (...names) => names.every((name) => features.has(name))
+        const v3 = process.arch === "x64" && cpuHas("avx2", "bmi1", "bmi2", "fma", "f16c", "movbe", "abm")
+        const v4 = v3 && cpuHas("avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl")
+        const variants =
+          process.arch === "x64"
+            ? [
+                { march: "x86-64-v3", runs: v3 },
+                { march: "haswell", runs: v3 },
+                { march: "znver3", runs: v3 && cpuHas("vaes", "vpclmulqdq", "sha_ni") },
+                { march: "x86-64-v4", runs: v4 },
+              ]
+            : []
+        const marches = ["", ...variants.filter((v) => v.runs).map((v) => v.march)]
+        for (const { march } of variants.filter((v) => !v.runs)) {
+          skip(
+            `simd: aes-gcm: this CPU cannot run a ${march} build, so what one leaves on the stack is not read (/proc/cpuinfo)`
+          )
+        }
+        const deadStack = (kernels, level, march, name) => {
+          const exe = path.join(simdDir, `aes-dead-stack-${name}`)
+          const flags = [level, "-flto", "-fuse-ld=lld", "-I", runtimeDir, kernels]
+          const cc = build(
+            march === "" ? flags : [...flags, `-march=${march}`],
+            exe,
+            "tests/simd/aes-dead-stack.c"
+          )
+          return cc.status === 0 ? String(native(exe).stdout ?? "").trim() : String(cc.stderr)
+        }
+        for (const level of ["-Oz", "-O2", "-O3"]) {
+          for (const march of marches) {
+            const on = march === "" ? process.arch : march
+            const said = deadStack(aesPath, level, march, `${level.slice(1)}-${on}`)
+            check(
+              `simd: the AES-GCM kernels leave no byte of the key, the keystream or a power of H on the stack (linked ${level} -flto, ${on})`,
+              said === "aes-dead-stack: schedule 0 block 0 ctr 0 ghash 0",
+              said
+            )
+          }
+        }
+        const unwiped = path.join(simdDir, "runtime-aes-unwiped.c")
+        const aesText = fs.readFileSync(aesPath, "utf8")
+        const noWipes = aesText.replace(/^ +nish_aes_wipe16\(.*\);$/gm, "")
+        fs.writeFileSync(unwiped, `#pragma clang diagnostic ignored "-Wunused-function"\n${noWipes}`)
+        const residue = deadStack(unwiped, "-O2", "", "unwiped")
+        check(
+          "simd: aes-dead-stack reports the keystream once the kernels' wipes are removed",
+          noWipes !== aesText && /ctr [1-9]/.test(residue),
+          residue
+        )
+
+        // The kernels can be clean and the key still be left behind: a caller that keeps H in
+        // a register across a call has the callee push it, and nothing wipes that push.
+        // tests/simd/aes-gcm-dead-stack.c paints the stack below its own frame, runs
+        // std/crypto/aes.ts's seal, its seal in place, a good open and a refused open, each
+        // under IVs of 12, 8 and 60 bytes, and looks there for
+        // H to H^8, plain and multiplied or divided by x, in either byte order. `planted 2`
+        // is its control: the two words of H it put there itself, found by the same scan.
+        const gcm = compileLinkModules("crypto_aes_short", path.join(simdDir, "aes-gcm-modules"), [])
+        const gcmUnits = [
+          ...gcm.lls.filter((f) => ["aes.ll", "ct.ll"].includes(path.basename(f))),
+          ...["runtime.c", "runtime-aes.c", "runtime-chacha20.c"].map((f) => path.join(runtimeDir, f)),
+        ]
+        check(
+          "simd: nish/crypto/aes compiles to the two modules the stack scan links",
+          gcmUnits.length === 5,
+          gcm.why
+        )
+        for (const level of ["-Oz", "-O2", "-O3"]) {
+          for (const march of marches) {
+            const on = march === "" ? process.arch : march
+            const exe = path.join(simdDir, `aes-gcm-dead-stack-${level.slice(1)}-${on}`)
+            const flags = [
+              level,
+              "-flto",
+              "-fuse-ld=lld",
+              "-Wno-override-module",
+              "-I",
+              runtimeDir,
+              ...gcmUnits,
+              "-lm",
+            ]
+            const cc = build(
+              march === "" ? flags : [...flags, `-march=${march}`],
+              exe,
+              "tests/simd/aes-gcm-dead-stack.c"
+            )
+            const said = cc.status === 0 ? String(native(exe).stdout ?? "").trim() : String(cc.stderr)
+            check(
+              `simd: aesGcmSeal, aesGcmSealInPlace and aesGcmOpen leave no power of H on the stack (linked ${level} -flto, ${on})`,
+              said === "aes-gcm-dead-stack: seal 0 in-place 0 open 0 refused 0 planted 2",
+              said
+            )
+          }
+        }
       }
 
       // runtime/runtime-sha256.c runs SHA-256's block on SHA-NI or the ARMv8 SHA-256
@@ -335,11 +439,203 @@ export const simdSections = () => {
         )
       }
 
+      // What the kernel leaves below the stack pointer: under HMAC and HKDF the block and the
+      // state are secret, and the callers wipe only the arrays they own.
+      // tests/simd/sha256-dead-stack.c runs each body twice over the same painted stack with
+      // other secrets. It is linked with -flto, at every level a profile of scripts/build.sh
+      // ships and for each CPU this one can run, because the register allocator decides what
+      // is spilled, and -Oz and -O3 with AVX2 decide differently from -O2.
+      const shaFile = path.join(root, "runtime", "runtime-sha256.c")
+      const shaV3 = cpuHasShaAvx2 && ["fma", "f16c", "movbe", "abm"].every((name) => cpuFeatures.has(name))
+      const shaV4 =
+        shaV3 &&
+        ["avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl"].every((name) => cpuFeatures.has(name))
+      const shaMarches = [
+        "",
+        ...(shaV3 ? ["x86-64-v3", "haswell"] : []),
+        ...(shaV3 && cpuHasSha && cpuFeatures.has("vaes") && cpuFeatures.has("vpclmulqdq") ? ["znver3"] : []),
+        ...(shaV4 ? ["x86-64-v4"] : []),
+      ]
+      const shaPaths = [...(cpuHasSha ? ["sha"] : []), ...(cpuHasShaAvx2 ? ["avx2"] : [])]
+      /** Builds the dead-stack program from `kernel` and gives one line per body this CPU runs. */
+      const shaDeadStack = (kernel, level, march, name, extra = []) => {
+        const exe = path.join(simdDir, `sha256-dead-stack-${name}`)
+        const flags = [level, "-flto", "-fuse-ld=lld", "-I", path.join(root, "runtime"), kernel, ...extra]
+        const cc = build(
+          march === "" ? flags : [...flags, `-march=${march}`],
+          exe,
+          "tests/simd/sha256-dead-stack.c"
+        )
+        return shaPaths.map((body) => {
+          if (cc.status !== 0) {
+            return [body, String(cc.stderr)]
+          }
+          const env = { ...process.env, NISH_SHA256: body === "avx2" ? "avx2" : "" }
+          return [body, String(spawnSync(exe, [], { encoding: "utf8", env }).stdout ?? "").trim()]
+        })
+      }
+      const shaSource = fs.readFileSync(shaFile, "utf8")
+      const shaBurnBytes = Number(shaSource.match(/#define NISH_SHA256_BURN (\d+)/)?.[1] ?? 0)
+      // The same program over a kernel whose AVX2 body is one that fills `bytes` below its
+      // return address, which says how far the burn reaches whatever that body spills.
+      const shaStain = path.join(simdDir, "runtime-sha256-stained.c")
+      const shaAvx2Call =
+        "    nish_sha256_block_avx2(h->data, (uint32_t *)(void *)w->data, src->data + at);\n"
+      fs.writeFileSync(
+        shaStain,
+        `void nish_sha256_stain(void);\n${shaSource.replace(shaAvx2Call, "    (void)nish_sha256_block_avx2;\n    nish_sha256_stain();\n")}`
+      )
+      const shaStained = (level, march, bytes) =>
+        shaDeadStack(shaStain, level, march, "stained", [`-DSTAIN=${bytes}`]).find(
+          ([ran]) => ran === "avx2"
+        )?.[1] ?? ""
+      for (const level of ["-Oz", "-O2", "-O3"]) {
+        for (const march of shaMarches) {
+          const name = `${level.slice(1)}-${march === "" ? "base" : march}`
+          for (const [body, said] of shaDeadStack(shaFile, level, march, name)) {
+            check(
+              `simd: sha256's ${body} body leaves nothing of its state or block on the stack at ${level}${march === "" ? "" : ` for ${march}`}`,
+              said === `sha256-dead-stack: path ${body} block 0`,
+              said
+            )
+          }
+          if (cpuHasShaAvx2) {
+            const left = shaStained(level, march, shaBurnBytes)
+            check(
+              `simd: sha256's burn reaches every one of the ${shaBurnBytes} bytes below the AVX2 body's return address at ${level}${march === "" ? "" : ` for ${march}`}`,
+              left === `sha256-dead-stack: path avx2 0 of ${shaBurnBytes} stained bytes left`,
+              left
+            )
+          }
+        }
+      }
+      // The controls: a copy that parks one message vector in memory, and one that does not
+      // overwrite the AVX2 body's spills. Each has to be seen, or a 0 above proves nothing.
+      if (cpuHasShaAvx2) {
+        const past = shaStained("-O2", "", shaBurnBytes + 64)
+        check(
+          "simd: the sha256 stain check sees bytes the burn does not reach",
+          / [1-9]\d* of \d+ stained bytes left$/.test(past),
+          past
+        )
+      }
+      const turn = "    w0 = w1, w1 = w2, w2 = w3, w3 = next;"
+      const burn = "    nish_sha256_burn();\n"
+      const shaControls = [
+        [
+          "sha",
+          "parks a message vector",
+          turn,
+          `    volatile __typeof__(w0) park = w0;\n    (void)park;\n${turn}`,
+        ],
+        ["avx2", "keeps its spills", burn, "    (void)nish_sha256_burn;\n"],
+      ]
+      for (const [body, what, from, to] of shaControls.filter(([needs]) => shaPaths.includes(needs))) {
+        const twin = path.join(simdDir, `runtime-sha256-${body}-control.c`)
+        fs.writeFileSync(twin, shaSource.replaceAll(from, to))
+        const said = shaDeadStack(twin, "-Oz", "", `${body}-control`).find(([ran]) => ran === body)?.[1] ?? ""
+        check(
+          `simd: sha256-dead-stack reports a ${body} body that ${what}`,
+          shaSource.includes(from) && new RegExp(`path ${body} block [1-9]`).test(said),
+          said
+        )
+      }
+      // `nish_sha256_burn` covers the AVX2 body's frame only while that frame is smaller than
+      // its area: the pushes, the return address, what `sub` takes and what the red zone holds.
+      for (const level of ["-Oz", "-O2", "-O3"]) {
+        for (const target of [CT_TARGETS[0], ctAtLevel("x86-64-v3"), ctAtLevel("x86-64-v4")]) {
+          const cc = spawnSync(
+            "clang",
+            [
+              level,
+              "-S",
+              "-ffreestanding",
+              `--target=${target.triple}`,
+              ...(target.flags ?? []),
+              "-I",
+              path.join(root, "runtime"),
+              shaFile,
+              "-o",
+              "-",
+            ],
+            { encoding: "utf8", maxBuffer: 1 << 26 }
+          )
+          const body = functionBody(String(cc.stdout).split("\n"), "nish_sha256_block_avx2", target)
+          const listing = (body ?? []).join("\n")
+          const pushed = 8 * (listing.match(/\bpush[q]?\b/g) ?? []).length
+          const taken = Number(listing.match(/\bsubq?\s+\$(\d+), %rsp/)?.[1] ?? 0)
+          const below = Math.max(0, ...[...listing.matchAll(/-(\d+)\(%rsp\)/g)].map((m) => Number(m[1])))
+          const frame = 8 + pushed + taken + below
+          check(
+            `simd: nish_sha256_burn is at least twice the AVX2 body's frame at ${level} for ${ctTargetName(target)}`,
+            pushed > 0 && shaBurnBytes >= 2 * frame,
+            `the frame is ${frame} bytes and the area ${shaBurnBytes}`
+          )
+        }
+      }
+      // `nish_sha256_forget` clears the registers after either body. Read from the listings, so
+      // that a target this machine cannot run is held too.
+      const shaNumbers = (from, to) => Array.from({ length: to - from }, (_, i) => from + i)
+      const shaKept = path.join(simdDir, "runtime-sha256-no-forget.c")
+      fs.writeFileSync(shaKept, shaSource.replaceAll(/^ +nish_sha256_forget\(\);\n/gm, ""))
+      for (const target of [...CT_TARGETS, ctAtLevel("x86-64-v3"), ctAtLevel("x86-64-v4")]) {
+        const clears =
+          target.name === "aarch64"
+            ? [...shaNumbers(0, 8), ...shaNumbers(16, 32)].map((n) => `movi v${n}.16b, #0`)
+            : [
+                ...shaNumbers(0, 16).map((n) => `pxor %xmm${n}, %xmm${n}`),
+                ...["eax", "ecx", "edx", "esi", "edi", "r8d", "r9d", "r10d", "r11d"].map(
+                  (r) => `xorl %${r}, %${r}`
+                ),
+              ]
+        /** Whether nothing follows the last use of a vector register, or the burn, but the clear. */
+        const cleared = (file, level) => {
+          const cc = spawnSync(
+            "clang",
+            [
+              level,
+              "-S",
+              "-ffreestanding",
+              `--target=${target.triple}`,
+              ...(target.flags ?? []),
+              "-I",
+              path.join(root, "runtime"),
+              file,
+              "-o",
+              "-",
+            ],
+            { encoding: "utf8", maxBuffer: 1 << 26 }
+          )
+          const body = (
+            functionBody(String(cc.stdout).split("\n"), "nish_sha256_compress", target) ?? []
+          ).map((line) => line.replace(/\s+/g, " "))
+          const clearsAt = (at) => clears.every((line, i) => body[at + i] === line)
+          const starts = body.flatMap((_, at) => (clearsAt(at) ? [at] : []))
+          const inClear = (at) => starts.some((start) => at >= start && at < start + clears.length)
+          const last = body.findLastIndex((line, at) => !inClear(at) && /%[xyz]mm\d|\b[qv]\d/.test(line))
+          const burns = body.flatMap((line, at) => (/^callq? nish_sha256_burn$/.test(line) ? [at] : []))
+          return {
+            ok: last >= 0 && [last, ...burns].every((at) => clearsAt(at + 1)),
+            why: `${cc.stderr}after the last vector register: ${body.slice(last + 1, last + 4).join("; ")}`,
+          }
+        }
+        for (const level of ["-Oz", "-O2", "-O3"]) {
+          const real = cleared(shaFile, level)
+          const kept = cleared(shaKept, level)
+          check(
+            `simd: sha256's kernel returns with its registers cleared at ${level} for ${ctTargetName(target)}, where a twin without the clear is refused`,
+            real.ok && !kept.ok,
+            `${real.why}; the twin: ${kept.why}`
+          )
+        }
+      }
+
       // WP38 S10: runtime/runtime-chacha20.c runs ChaCha20's keystream eight blocks at
       // once on AVX2, or four on NEON, in place of std/crypto/chacha20poly1305.ts's
       // `chacha20XorInto`. tests/simd/chacha20.c includes the file and holds the kernel to
-      // RFC 8439's block function -- §2.4.2's vector, every length 256..4,096 and some up
-      // to 64 KiB at offsets 0..17 in place and apart, 20,000 fuzzed calls and the guard's
+      // RFC 8439's block function -- §2.4.2's vector, every length 1..4,096 and some up
+      // to 64 KiB at offsets 0..17 in place and apart, every length to 1,024 with the counter
+      // about to wrap, 20,000 fuzzed calls and the guard's
       // every edge -- and checks `nish_chacha20_hw` under each `NISH_CHACHA20`. Where
       // /proc/cpuinfo says the x86-64 CPU has AVX2, the line must name the path.
       const chachaSaid = agree(
@@ -359,6 +655,246 @@ export const simdSections = () => {
         skip(
           `simd: chacha20: /proc/cpuinfo names no AVX2 for ${process.platform}-${process.arch}, so no x86-64 kernel path is required to run`
         )
+      }
+
+      // The stack below the kernel's frame holds nothing of the key once it has returned.
+      // `nish_chacha20_blocks` spills state words wherever the register allocator puts them,
+      // so `nish_chacha20_burn` zeroes an area below the same stack pointer, the smaller
+      // NISH_CHACHA20_TAIL_BURN when only `nish_chacha20_tail` ran (under 256 bytes), and
+      // `nish_chacha20_forget` clears the registers. tests/simd/chacha20-dead-stack.c calls
+      // the linked kernel with two keys and compares the dead stack, at every level a profile
+      // ships and every CPU level `--cpu` takes, with `-march=haswell`, `znver3` and
+      // `x86-64-v4` besides.
+      const chachaSource = fs.readFileSync(path.join(root, "runtime", "runtime-chacha20.c"), "utf8")
+      const chachaBurn = Number(chachaSource.match(/^#define NISH_CHACHA20_BURN (\d+)$/m)?.[1] ?? 0)
+      const chachaTailBurn = Number(chachaSource.match(/^#define NISH_CHACHA20_TAIL_BURN (\d+)$/m)?.[1] ?? 0)
+      const chachaLevels = ["-Oz", "-O2", "-O3"]
+      /** A copy of the kernel with `from` replaced by `to`, or null when the source has no `from`. */
+      const chachaTwin = (name, from, to, head = "") => {
+        if (!chachaSource.includes(from)) {
+          return null
+        }
+        const file = path.join(simdDir, `chacha20-${name}.c`)
+        fs.writeFileSync(file, head + chachaSource.replace(from, to))
+        return file
+      }
+      const chachaBurnCall =
+        "  nish_chacha20_burn(wide > 0 ? NISH_CHACHA20_BURN : NISH_CHACHA20_TAIL_BURN);\n"
+      const noBurn = chachaTwin("no-burn", chachaBurnCall, "  (void)nish_chacha20_burn;\n")
+      const noForget = chachaTwin("no-forget", "  nish_chacha20_forget();\n", "")
+      const smallBurn = chachaTwin(
+        "small-burn",
+        `NISH_CHACHA20_BURN ${chachaBurn}\n`,
+        "NISH_CHACHA20_BURN 512\n"
+      )
+      const smallTailBurn = chachaTwin(
+        "small-tail-burn",
+        `NISH_CHACHA20_TAIL_BURN ${chachaTailBurn}\n`,
+        "NISH_CHACHA20_TAIL_BURN 64\n"
+      )
+      const stained = chachaTwin(
+        "stained",
+        `  if (wide > 0) nish_chacha20_blocks(words, from, to, wide);
+  if (rest > 0) nish_chacha20_tail(words, from + wide, to + wide, rest);
+`,
+        `  (void)nish_chacha20_blocks, (void)nish_chacha20_tail, (void)words, (void)rest;
+  nish_chacha20_stain();
+`,
+        "void nish_chacha20_stain(void);\n"
+      )
+      /** What the dead-stack program prints when it is linked with `kernel`. */
+      const chachaDead = (kernel, level, march, extra = []) => {
+        if (kernel === null) {
+          return "the twin's line is not in the source"
+        }
+        const exe = path.join(simdDir, "chacha20-dead")
+        const cc = build(
+          [
+            level,
+            "-flto",
+            "-fuse-ld=lld",
+            "-I",
+            path.join(root, "runtime"),
+            kernel,
+            ...(march === "" ? [] : [`-march=${march}`]),
+            ...extra,
+          ],
+          exe,
+          "tests/simd/chacha20-dead-stack.c"
+        )
+        return cc.status === 0
+          ? String(spawnSync(exe, [], { encoding: "utf8" }).stdout ?? "").trim()
+          : cc.stderr
+      }
+      const chachaKernel = path.join(root, "runtime", "runtime-chacha20.c")
+      const chachaHasV3 = ["avx2", "fma", "f16c", "movbe", "abm", "bmi1", "bmi2"].every((name) =>
+        cpuFeatures.has(name)
+      )
+      const chachaMarches = [
+        "",
+        ...(chachaHasV3 ? ["x86-64-v3", "haswell"] : []),
+        ...(chachaHasV3 && ["sha_ni", "vaes", "vpclmulqdq"].every((name) => cpuFeatures.has(name))
+          ? ["znver3"]
+          : []),
+        ...(chachaHasV3 &&
+        ["avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl"].every((name) => cpuFeatures.has(name))
+          ? ["x86-64-v4"]
+          : []),
+      ]
+      if (/cases agree across (avx2|neon);/.test(chachaSaid)) {
+        for (const march of chachaMarches) {
+          for (const level of chachaLevels) {
+            const at = `at ${level}${march === "" ? "" : ` for ${march}`}`
+            const dead = chachaDead(chachaKernel, level, march)
+            check(
+              `simd: chacha20's kernel leaves nothing of the key or keystream in the dead stack ${at}`,
+              /^chacha20 dead stack:( \d+:0){14} differing bytes$/.test(dead),
+              dead
+            )
+            // A call of 256 bytes takes the kernel's burn and one of 63 the tail's. The stain
+            // is also the control for the line above at this level and CPU: 64 bytes more of it
+            // than the burn reaches must be seen.
+            for (const [length, area] of [
+              [256, chachaBurn],
+              [63, chachaTailBurn],
+            ]) {
+              const stain = (bytes) =>
+                chachaDead(stained, level, march, [`-DSTAIN=${bytes}`, `-DSTAIN_LENGTH=${length}`])
+              const left = stain(area)
+              check(
+                `simd: chacha20's burn after ${length} bytes reaches every one of the ${area} bytes below the kernel's return address ${at}`,
+                left === `chacha20 dead stack: 0 of ${area} stained bytes left`,
+                left
+              )
+              const past = stain(area + 64)
+              check(
+                `simd: the stain check after ${length} bytes sees bytes the burn does not reach ${at}`,
+                /: [1-9]\d* of \d+ stained bytes left$/.test(past),
+                past
+              )
+            }
+          }
+        }
+        // Only x86-64's baseline is known to spill at every level: a v4 build has registers enough.
+        for (const level of process.arch === "x64" ? chachaLevels : []) {
+          const dead = chachaDead(noBurn, level, "")
+          check(
+            `simd: the dead-stack check sees the key words a kernel without the burn leaves at ${level}`,
+            / \d+:[1-9]\d*.* differing bytes$/.test(dead),
+            dead
+          )
+        }
+      } else {
+        skip("simd: chacha20: this CPU runs no kernel path, so there is no dead stack to read")
+      }
+      // The burn is a measured bound, not one C promises: these listings are what holds it
+      // for the clang that runs them, on targets this machine cannot execute as well.
+      for (const target of [
+        ...CT_TARGETS,
+        ...["x86-64-v3", "x86-64-v4", "haswell", "znver3"].map((march) => ctAtLevel(march)),
+      ]) {
+        const arm = target.name === "aarch64"
+        /** What `kernel` uses of the stack, whether the `define` its burn is given is larger, and whether the registers are clear at the return. */
+        const layout = (file, level, kernel = "nish_chacha20_blocks", define = "NISH_CHACHA20_BURN") => {
+          const cc = spawnSync(
+            "clang",
+            [
+              level,
+              "-S",
+              "-ffreestanding",
+              `--target=${target.triple}`,
+              ...(target.flags ?? []),
+              "-I",
+              path.join(root, "runtime"),
+              file ?? "no-such-twin.c",
+              "-o",
+              "-",
+            ],
+            { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
+          )
+          const lines = String(cc.stdout).split("\n")
+          const body = (name) => functionBody(lines, name, target) ?? []
+          const sum = (list, pattern) =>
+            list.reduce((total, line) => {
+              const [, n = 0, shift = 0] = line.match(pattern) ?? []
+              return total + Number(n) * 2 ** Number(shift)
+            }, 0)
+          const blocks = body(kernel)
+          const calls = blocks.filter((line) => /^(callq?|blr?)\b/.test(line)).length
+          const armFrame = /^(?:sub\s+sp, sp, #|st[rp]\s.*\[sp, #-)(\d+)(?:, lsl #(\d+))?/
+          // A frame sized at run time is one the listing cannot answer for.
+          const unsized = blocks.filter((line) => /^sub\s+sp, sp, [xw]|^subq\s+%\w+, %rsp/.test(line)).length
+          const pushes = blocks.filter((line) => /^pushq?\b/.test(line)).length
+          const below = Math.max(0, ...blocks.map((line) => Number(line.match(/-(\d+)\(%rsp\)/)?.[1] ?? 0)))
+          // An aligned x86-64 frame loses up to 31 bytes to the alignment.
+          const frame = arm
+            ? sum(blocks, armFrame)
+            : 8 * pushes + sum(blocks, /^subq\s+\$(\d+), %rsp/) + below + 31
+          const xor = body("nish_chacha20_xor")
+          // The burn takes its size in a register: the source's number, which the listing of
+          // the function that calls it must load.
+          const source = file === null ? "" : fs.readFileSync(file, "utf8")
+          const area = Number(source.match(new RegExp(`^#define ${define} (\\d+)$`, "m"))?.[1] ?? 0)
+          const loads = xor.some((line) => new RegExp(`[$#]${area}\\b|#${area / 4096}, lsl #12`).test(line))
+          const after = xor.slice(
+            xor.findLastIndex((line) => /^(callq?|bl)\s+nish_chacha20_burn$/.test(line)) + 1
+          )
+          const numbers = (from, to) => Array.from({ length: to - from }, (_, i) => from + i)
+          const clears = arm
+            ? [
+                ...[...numbers(0, 8), ...numbers(16, 32)].map((n) => `movi v${n}.16b, #0`),
+                ...numbers(0, 18).map((n) => `mov x${n}, xzr`),
+              ]
+            : [
+                "vzeroall",
+                ...["eax", "ecx", "edx", "esi", "edi", "r8d", "r9d", "r10d", "r11d"].map(
+                  (r) => `xorl %${r}, %${r}`
+                ),
+                ...(target.level === "x86-64-v4"
+                  ? numbers(16, 32).map((n) => `vpxord %zmm${n}, %zmm${n}, %zmm${n}`)
+                  : []),
+              ]
+          const said = after.slice(0, clears.length).map((line) => line.replace(/\s+/g, " "))
+          const clear =
+            after.length < xor.length &&
+            clears.every((line, i) => said[i] === line) &&
+            !after.slice(clears.length).some((line) => /[xyz]mm\d|\b[qv]\d/.test(line))
+          return {
+            fits:
+              cc.status === 0 &&
+              blocks.length > 0 &&
+              calls + unsized === 0 &&
+              frame > 31 &&
+              loads &&
+              area > frame,
+            clear,
+            why: `${cc.stderr}${kernel} uses ${frame} bytes and ${calls} calls, the burn zeroes ${area}${loads ? "" : ", which the listing does not load"}; after it: ${said.slice(0, 4).join("; ")}`,
+          }
+        }
+        for (const level of chachaLevels) {
+          const where = `${level} for ${ctTargetName(target)}`
+          const real = layout(chachaKernel, level)
+          const small = layout(smallBurn, level)
+          const kept = layout(noForget, level)
+          check(
+            `simd: chacha20's burn is larger than the kernel's frame at ${where}, where a twin with 512 bytes is refused`,
+            real.fits && !small.fits && smallBurn !== null,
+            `${real.why}; the twin: ${small.why}`
+          )
+          const tail = (file) => layout(file, level, "nish_chacha20_tail", "NISH_CHACHA20_TAIL_BURN")
+          const short = tail(chachaKernel)
+          const shortSmall = tail(smallTailBurn)
+          check(
+            `simd: chacha20's burn after a short buffer is larger than the one-block loop's frame at ${where}, where a twin with 64 bytes is refused`,
+            short.fits && !shortSmall.fits && smallTailBurn !== null,
+            `${short.why}; the twin: ${shortSmall.why}`
+          )
+          check(
+            `simd: chacha20's kernel returns with its registers cleared at ${where}, where a twin without the clear is refused`,
+            real.clear && !kept.clear && noForget !== null,
+            `${real.why}; the twin: ${kept.why}`
+          )
+        }
       }
 
       // WP38 §3.1: runtime/runtime-checksum.c runs CRC-32 on PCLMULQDQ folding, or on the
@@ -1129,15 +1665,17 @@ export const simdSections = () => {
     // runtime/runtime-aes.c's four kernels end with `nish_aes_clear`, which zeroes every vector
     // register the caller does not keep and every caller-saved general one, so no round key, H
     // power or keystream block outlives the call in a register (docs/security/crypto-aead.md,
-    // AEAD-4). Here each kernel's `clang -O2` assembly, on x86-64, x86-64 at x86-64-v3 and
-    // aarch64, must leave through the clear: every `ret`, and every tail jump, follows only the
+    // AEAD-4). Here each kernel's assembly, at every level a profile compiles it at (`-Oz` by
+    // default, `-O2`, and `-O3` under `--profile speed`) on x86-64, x86-64-v3, x86-64-v4 and
+    // aarch64, and at `-O3` on haswell and znver3, must leave through the clear: every `ret`, and every tail jump, follows only the
     // epilogue (pops, the stack pointer, `vzeroupper`) back to a run of zeroing idioms or to a
     // call of `nish_aes_clear`, or is a jump to it, whose body must be nothing but zeroing
     // idioms and its `ret`. What the exit runs must zero every vector
     // register and caller-saved general register the rest of the body names; and a vector
     // register stored to the stack must land in a buffer the kernel wipes after the store (both
     // 8-byte halves stored zero: ctr's keystream, ghash's padded block), never a spill no clear
-    // reaches. A twin of the file with no call of `nish_aes_clear` must have every kernel
+    // reaches. The levels and CPUs are crossed because the register allocator's answer moves with
+    // both; tests/simd/aes-dead-stack.c asks the same of the linked code by running it. A twin of the file with no call of `nish_aes_clear` must have every kernel
     // refused, and a twin whose clear skips xmm0 and v0 must have nish_aes_block refused at the
     // baseline: the reading is register-exact.
     if (!only || "simd runtime-aes the AES kernels clear their registers".includes(only)) {
@@ -1229,9 +1767,9 @@ export const simdSections = () => {
          * the kernel's result, not a spill.
          */
         const vectorStore = (line, bases) => {
-          let m = /^v?mov\w*\s+%([xy])mm\d+, (-?\d*)\(%rsp\)$/.exec(line)
+          let m = /^v?mov\w*\s+%([xyz])mm\d+, (-?\d*)\(%rsp\)$/.exec(line)
           if (m !== null) {
-            return Array.from({ length: m[1] === "y" ? 4 : 2 }, (_, i) => Number(m[2] || 0) + 8 * i)
+            return Array.from({ length: { x: 2, y: 4, z: 8 }[m[1]] }, (_, i) => Number(m[2] || 0) + 8 * i)
           }
           m = /^str\s+q\d+, \[sp(?:, #(\d+))?\]$/.exec(line)
           if (m !== null) {
@@ -1240,17 +1778,37 @@ export const simdSections = () => {
           // Any other vector store to the stack or the frame (a pair, an unscaled or indexed offset, a
           // register that points into the frame) is read as a spill no wipe reaches.
           if (
-            /^(v?mov\w*\s+%[xy]mm\d+, .*\(%r[sb]p(,[^)]*)?\)|st(r|p|ur)\s+[qd]\d+, .*\[(sp|x29)\b)/.test(line)
+            /^(v?mov\w*\s+%[xyz]mm\d+, .*\(%r[sb]p(,[^)]*)?\)|st(r|p|ur)\s+[qd]\d+, .*\[(sp|x29)\b)/.test(
+              line
+            )
           ) {
             return [Number.NaN]
           }
           m =
-            /^v?mov\w*\s+%[xy]mm\d+, .*\(%(\w+)(?:,[^)]*)?\)$/.exec(line) ??
+            /^v?mov\w*\s+%[xyz]mm\d+, .*\(%(\w+)(?:,[^)]*)?\)$/.exec(line) ??
             /^st(?:r|p|ur)\s+[qd]\d+, .*\[(x\d+)\b/.exec(line)
           return m !== null && bases.has(m[1]) ? [Number.NaN] : null
         }
-        /** The stack offsets a zero store of 8 bytes clears, or null for any other instruction. */
-        const zeroStore = (line) => {
+        /**
+         * The stack offsets the zero store at `body[at]` clears, or null for any other instruction.
+         * `-Oz` zeroes a register once and stores it, so a store of a register counts when nothing but
+         * stores of it stands between it and the `xorl` that zeroed that register.
+         */
+        const zeroStore = (body, at) => {
+          const line = body[at]
+          const stored = /^movq\s+(%r\w+), (-?\d*)\(%rsp\)$/.exec(line)
+          if (stored !== null) {
+            let from = at - 1
+            while (from >= 0 && body[from].startsWith("movq") && body[from].includes(`${stored[1]}, `)) {
+              if (!/^movq\s+%r\w+, -?\d*\(%rsp\)$/.test(body[from])) {
+                return null
+              }
+              from--
+            }
+            return from >= 0 && zeroes(body[from])?.includes(whole(stored[1]))
+              ? [Number(stored[2] || 0)]
+              : null
+          }
           let m = /^movq\s+\$0, (-?\d*)\(%rsp\)$/.exec(line) ?? /^str\s+xzr, \[sp(?:, #(\d+))?\]$/.exec(line)
           if (m !== null) {
             return [Number(m[1] || 0)]
@@ -1261,12 +1819,12 @@ export const simdSections = () => {
           }
           return null
         }
-        /** What is wrong with each kernel of `file` on `target`, by name: an empty list when it clears. */
-        const read = (file, target) => {
+        /** What is wrong with each kernel of `file` on `target` at `level`, by name: an empty list when it clears. */
+        const read = (file, target, level) => {
           const o = spawnSync(
             "clang",
             [
-              "-O2",
+              level,
               "-S",
               "-ffreestanding",
               `--target=${target.triple}`,
@@ -1300,7 +1858,7 @@ export const simdSections = () => {
             const inClear = new Set()
             const bases = frameBases(body)
             body.forEach((line, at) => {
-              const wiped = new Set(body.slice(at + 1).flatMap((later) => zeroStore(later) ?? []))
+              const wiped = new Set(body.slice(at + 1).flatMap((_, n) => zeroStore(body, at + 1 + n) ?? []))
               if ((vectorStore(line, bases) ?? []).some((slot) => !wiped.has(slot))) {
                 faults.push(`a vector spill no wipe reaches: ${line}`)
               }
@@ -1358,19 +1916,24 @@ export const simdSections = () => {
           [...verdicts]
             .map(([kernel, faults]) => `${kernel}: ${faults.length === 0 ? "clears" : faults.join("; ")}`)
             .join("\n")
-        for (const target of [...CT_TARGETS, ctAtLevel("x86-64-v3")]) {
+        const everywhere = [...CT_TARGETS, ctAtLevel("x86-64-v3"), ctAtLevel("x86-64-v4")]
+        const readings = [
+          ...["-O2", "-O3", "-Oz"].flatMap((level) => everywhere.map((target) => ({ level, target }))),
+          ...["haswell", "znver3"].map((cpu) => ({ level: "-O3", target: ctAtLevel(cpu) })),
+        ]
+        for (const { level, target } of readings) {
           const name = ctTargetName(target)
-          const real = read("runtime/runtime-aes.c", target)
-          const bare = read(noClear, target)
+          const real = read("runtime/runtime-aes.c", target, level)
+          const bare = read(noClear, target, level)
           check(
-            `runtime-aes.c on ${name}: the AES kernels clear their registers at clang -O2 (each ret or tail jump reaches, past the epilogue, a run of zeroing idioms or nish_aes_clear that covers every vector and caller-saved register the kernel names, and every vector stored to the stack lands in a wiped buffer), where a twin with no nish_aes_clear call has all four refused`,
+            `runtime-aes.c on ${name}: the AES kernels clear their registers at clang ${level} (each ret or tail jump reaches, past the epilogue, a run of zeroing idioms or nish_aes_clear that covers every vector and caller-saved register the kernel names, and every vector stored to the stack lands in a wiped buffer), where a twin with no nish_aes_clear call has all four refused`,
             source.split(call).length - 1 === kernels.length &&
               [...real.values()].every((faults) => faults.length === 0) &&
               [...bare.values()].every((faults) => faults.length > 0),
             `--- runtime-aes.c:\n${show(real)}\n--- the twin with no clear:\n${show(bare)}`
           )
-          if (target.level === undefined) {
-            const part = read(partClear, target)
+          if (target.level === undefined && level === "-O2") {
+            const part = read(partClear, target, level)
             check(
               `runtime-aes.c on ${name}: a twin whose clear skips the first vector register has nish_aes_block refused`,
               firstZeros.every((line) => source.includes(line)) &&
@@ -1383,12 +1946,12 @@ export const simdSections = () => {
     }
 
     // runtime/runtime-chacha20.c wipes the stack buffers its kernel owns -- each vector
-    // loop's working words, input block and keystream, NEON's row buffer, the tail's block
-    // and keystream -- with volatile 8-byte stores, as runtime-aes.c does (above). Every
-    // buffer is inlined into `nish_chacha20_xor`, and clang keeps some wipes as loops, so
-    // the stores are not counted one a buffer: the unit's `clang -O2` IR for each target must
-    // hold at least one volatile zero for each wipe the source spells on that target (eight on
-    // x86-64, six on aarch64), and a twin of the file without `volatile` must hold fewer zero
+    // loop's working words, input block and keystream, NEON's row buffer, the tail's
+    // keystream -- with volatile vector stores, as runtime-aes.c does (above). Every
+    // buffer is in `nish_chacha20_blocks` or `nish_chacha20_tail`, and clang keeps some wipes
+    // as loops, so the stores are not counted one a buffer: the unit's `clang -O2` IR for each target must
+    // hold at least one volatile zero for each wipe the source spells on that target (seven on
+    // x86-64, five on aarch64), and a twin of the file without `volatile` must hold fewer zero
     // stores than the real one has volatile ones, the proof the compiler drops plain ones.
     if (!only || "simd runtime-chacha20 wipe survives -O2".includes(only)) {
       if (!HAS_CLANG) {
@@ -1398,10 +1961,13 @@ export const simdSections = () => {
         fs.rmSync(wipeDir, { recursive: true, force: true })
         fs.mkdirSync(wipeDir, { recursive: true })
         const source = fs.readFileSync(path.join(root, "runtime", "runtime-chacha20.c"), "utf8")
-        const volatileWipe = "volatile uint64_t *v = (volatile uint64_t *)p;"
+        const volatileWipe = "volatile nish_chacha20_zeros *v = (volatile nish_chacha20_zeros *)p;"
         const twin = path.join(wipeDir, "runtime-chacha20-plain.c")
-        fs.writeFileSync(twin, source.replace(volatileWipe, "uint64_t *v = (uint64_t *)p;"))
-        /** `nish_chacha20_xor`'s body in the `clang -O2` IR of `file` for `triple`. */
+        fs.writeFileSync(
+          twin,
+          source.replace(volatileWipe, "nish_chacha20_zeros *v = (nish_chacha20_zeros *)p;")
+        )
+        /** The bodies of `nish_chacha20_blocks` and `nish_chacha20_tail` in the `clang -O2` IR of `file` for `triple`. */
         const xorBody = (file, triple) => {
           const o = spawnSync(
             "clang",
@@ -1419,22 +1985,23 @@ export const simdSections = () => {
             ],
             { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
           )
-          const m = /^define[^\n]*@nish_chacha20_xor\([\s\S]*?\n\}/m.exec(String(o.stdout))
-          return { ok: o.status === 0 && m !== null, why: o.stderr, body: m === null ? "" : m[0] }
+          const bodies =
+            String(o.stdout).match(/^define[^\n]*@nish_chacha20_(?:blocks|tail)\([\s\S]*?\n\}/gm) ?? []
+          return { ok: o.status === 0 && bodies.length === 2, why: o.stderr, body: bodies.join("\n") }
         }
-        // The wipes the source spells: three in each of x86-64's two vector loops and two in
-        // the tail; four in the NEON loop and two in the tail.
-        const sites = { "x86-64": 8, aarch64: 6 }
+        // The wipes the source spells: three in each of x86-64's two vector loops and one in
+        // the tail; four in the NEON loop and one in the tail.
+        const sites = { "x86-64": 7, aarch64: 5 }
         for (const target of CT_TARGETS) {
           const real = xorBody("runtime/runtime-chacha20.c", target.triple)
           const plain = xorBody(twin, target.triple)
-          const volatileZeros = (real.body.match(/store volatile i64 0,/g) ?? []).length
+          const volatileZeros = (real.body.match(/store volatile <\d+ x i64> zeroinitializer/g) ?? []).length
           const plainZeros = (
             plain.body.match(/store i64 0,|store <\d+ x i\d+> zeroinitializer|@llvm\.memset/g) ?? []
           ).length
           const want = sites[target.name] ?? 0
           check(
-            `runtime-chacha20.c on ${target.name}: the wipes survive clang -O2 (a volatile zero of 8 bytes for each of nish_chacha20_xor's ${want} wipes), where a twin without volatile keeps fewer zero stores`,
+            `runtime-chacha20.c on ${target.name}: the wipes survive clang -O2 (a volatile zero vector for each of the kernel's ${want} wipes), where a twin without volatile keeps fewer zero stores`,
             source.includes(volatileWipe) &&
               real.ok &&
               plain.ok &&

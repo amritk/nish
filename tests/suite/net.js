@@ -10,6 +10,7 @@ import dgram from "node:dgram"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
+import tls from "node:tls"
 import { pathToFileURL } from "node:url"
 import zlib from "node:zlib"
 import {
@@ -57,6 +58,57 @@ import {
   picks,
 } from "./harness.js"
 import { askTree, clearTree, OUTSIDE, raceSwap, treeDifferences } from "../static-tree.js"
+
+// The body the slow-reader checks send: no two records of it are alike, so one
+// sent twice, out of order or from the wrong place changes the digest.
+const patterned = (size) => Buffer.from(Array.from({ length: size }, (_, k) => (7 * k + (k >> 8)) & 255))
+
+const digestOf = (bytes) => `${bytes.length} ${crypto.createHash("sha256").update(bytes).digest("hex")}`
+
+// Reads `socket` to its end and answers the digest of what came, or why it broke.
+// Calls `onAll` once `size` bytes are in.
+const digestReceived = (socket, size, onAll) =>
+  new Promise((resolve) => {
+    const chunks = []
+    let got = 0
+    socket.on("data", (chunk) => {
+      chunks.push(chunk)
+      got += chunk.length
+      if (got >= size && got - chunk.length < size) {
+        onAll()
+      }
+    })
+    socket.on("end", () => resolve(digestOf(Buffer.concat(chunks))))
+    socket.on("error", (e) => resolve(e.message))
+  })
+
+// The port a program prints on its first line, or 0 when it ends without one.
+const firstPort = (child) =>
+  new Promise((resolve) => {
+    let said = ""
+    child.stdout.on("data", (chunk) => {
+      said += chunk
+      const m = /^port (\d+)\n/.exec(said)
+      if (m !== null) {
+        resolve(Number(m[1]))
+      }
+    })
+    child.on("close", () => resolve(0))
+  })
+
+// Starts tests/net/small-window-relay.c in front of `port`, built into `dir`, and
+// answers the port to connect to. It ends with the connection it joins.
+const narrowRelay = (dir, port) => {
+  const relay = path.join(dir, "small-window-relay")
+  const built = spawnSync("clang", ["-O1", path.join(root, "tests/net/small-window-relay.c"), "-o", relay])
+  if (built.status !== 0) {
+    return Promise.resolve(0)
+  }
+  const child = spawn(relay, [String(port)], { stdio: ["ignore", "pipe", "inherit"] })
+  const timer = setTimeout(() => child.kill("SIGKILL"), 60000)
+  child.on("close", () => clearTimeout(timer))
+  return firstPort(child)
+}
 
 // A socket program of the `net_` blocks, run with `args`: `onChunk(out, child)` is
 // called with everything it has printed so far each time it prints, and the answer
@@ -1274,6 +1326,37 @@ export const netTlsTcpSections = async () => {
         ended.code === 0 && body === want,
         `exit ${ended.code} signal ${ended.signal}\nstdout: ${JSON.stringify(body)}\nwant:   ${JSON.stringify(want)}\nstderr: ${serverErr}`
       )
+      // A body echoed through a window too small for one record: the socket
+      // takes part of a write, and the rest is sent again from the server's own
+      // output and has to be the same sealed bytes.
+      const sent = patterned(200000)
+      const slow = spawn(exe, ["serve", "1", "1"], { cwd: root, stdio: ["ignore", "pipe", "inherit"] })
+      const slowTimer = setTimeout(() => slow.kill("SIGKILL"), 60000)
+      let said = ""
+      slow.stdout.on("data", (chunk) => {
+        said += chunk
+      })
+      const slowDone = new Promise((resolve) => slow.on("close", resolve))
+      const slowPort = await narrowRelay(tlsDir, await firstPort(slow))
+      const echoed = await new Promise((resolve) => {
+        const socket = tls.connect({
+          host: "127.0.0.1",
+          port: slowPort,
+          servername: "localhost",
+          rejectUnauthorized: false,
+          minVersion: "TLSv1.3",
+        })
+        const reading = digestReceived(socket, sent.length, () => socket.end())
+        socket.on("secureConnect", () => socket.write(sent))
+        reading.then(resolve)
+      })
+      const status = await slowDone
+      clearTimeout(slowTimer)
+      check(
+        "net_tls_tcp: a 200,000-byte TLS 1.3 echo whose records the socket takes in parts arrives unchanged",
+        status === 0 && echoed === digestOf(sent) && /\npart true\n$/.test(said),
+        `exit ${status}\n${said}\nread: ${echoed}\nwant: ${digestOf(sent)}`
+      )
     }
   }
 
@@ -2310,6 +2393,77 @@ export const netTlsTcpSections = async () => {
           `net_tls_client_tcp: openssl s_server -verify, the client presents ${what}`,
           got.status === 0 && got.stdout === `${want}\n` && saw === given,
           `exit ${got.status}\nstdout: ${JSON.stringify(got.stdout)}\nwant:   ${JSON.stringify(`${want}\n`)}\nstderr: ${got.stderr}\nserver: ${got.server}`
+        )
+      }
+      // Uploads through a window too small for one record, at both versions and
+      // under both kinds of cipher: the socket takes part of a write, and the
+      // rest is sent again from the client's own output and has to be the same
+      // sealed bytes. The last two go straight to the server, which says
+      // nothing until it has the whole body, so a client that waits for it to
+      // speak first times out. In `all` its socket takes all that is sealed at
+      // once; in `full` it reads nothing until the client can write no more,
+      // and then `writeAll`'s first write finds no room and sends everything.
+      // That one is TLS 1.2, where no session ticket comes to wake the client.
+      for (const [version, ciphers, how, size] of [
+        ["TLSv1.3", "TLS_AES_128_GCM_SHA256", "parts", 300000],
+        ["TLSv1.3", "TLS_CHACHA20_POLY1305_SHA256", "parts", 300000],
+        ["TLSv1.2", "ECDHE-ECDSA-AES128-GCM-SHA256", "parts", 300000],
+        ["TLSv1.2", "ECDHE-ECDSA-CHACHA20-POLY1305", "parts", 300000],
+        ["TLSv1.3", "TLS_AES_128_GCM_SHA256", "all", 300000],
+        ["TLSv1.2", "ECDHE-ECDSA-AES128-GCM-SHA256", "full", 900000],
+      ]) {
+        const sent = patterned(size)
+        let startReading = null
+        const mayRead = new Promise((resolve) => {
+          startReading = resolve
+        })
+        if (how !== "full") {
+          startReading()
+        }
+        const server = tls.createServer({
+          key: pem("p256.key"),
+          cert: pem("p256.pem") + issuer,
+          minVersion: version,
+          maxVersion: version,
+          ciphers,
+        })
+        let spoke = ""
+        const read = new Promise((resolve) => {
+          server.on("tlsClientError", (e) => resolve(e.message))
+          server.on("secureConnection", (socket) => {
+            spoke = `${socket.getProtocol()} ${socket.getCipher().name}`
+            mayRead.then(() => digestReceived(socket, sent.length, () => socket.end())).then(resolve)
+          })
+        })
+        await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+        const port = how === "parts" ? await narrowRelay(dir, server.address().port) : server.address().port
+        const c = spawn(exe, ["upload", String(port), String(size), how], {
+          cwd: dir,
+          env: { ...process.env, SSL_CERT_FILE: path.join(dir, "ca.pem") },
+          stdio: ["ignore", "pipe", "inherit"],
+        })
+        const timer = setTimeout(() => c.kill("SIGKILL"), 60000)
+        let said = ""
+        c.stdout.on("data", (chunk) => {
+          said += chunk
+          if (said === "full\n") {
+            startReading()
+          }
+        })
+        const status = await new Promise((resolve) => c.on("close", resolve))
+        clearTimeout(timer)
+        const got = await Promise.race([
+          read,
+          new Promise((resolve) => setTimeout(resolve, 5000, "no end").unref()),
+        ])
+        server.close()
+        check(
+          `net_tls_client_tcp: a ${size}-byte ${version} upload ${{ parts: "whose records the socket takes in parts", all: "to a server that waits for all of it", full: "that fills the socket before the server reads" }[how]} arrives unchanged, ${ciphers}`,
+          status === 0 &&
+            said === `${how === "full" ? "full\n" : ""}${how} true sent ${size} end -32\n` &&
+            spoke === `${version} ${ciphers}` &&
+            got === digestOf(sent),
+          `exit ${status}\n${said}\n${spoke}\nread: ${got}\nwant: ${digestOf(sent)}`
         )
       }
       // OpenSSL's own default groups against the client's: where s_server has

@@ -2683,6 +2683,16 @@ export class Emitter {
     if (mapIntrinsicOf(sig) === MapCall.StoredKey) {
       return emitStoredKey(this, sig, args.children[0])
     }
+    // `nish/crypto/aes`'s seams ask for the kernel before their operands are
+    // evaluated: two of those operands are halves of the GHASH key, and one
+    // loaded ahead of a call is kept across it in a callee-saved register,
+    // which the callee spills to its own stack. The order cannot change which
+    // operand fails: the ask reads a cached answer (`getenv` and the CPU's
+    // feature bits the first time) and never panics, and the seams' callers,
+    // all in that module, pass locals, fields and words of H whose index a
+    // length test has proved.
+    const aesSeam = isWasmBuild(this.opts) ? AesSeam.None : isAesSeam(this.program, sig)
+    const aesTaken = aesSeam === AesSeam.None ? "" : this.askKernel(AES_HW)
     const operands: string[] = []
     const operandTypes: string[] = []
     const operandValues: string[] = []
@@ -2858,13 +2868,18 @@ export class Emitter {
     // not (`src/features/simd/kernels.ts`). Never on wasm32, which has no kernel to branch to.
     let kernelJoin: IRBlock | null = null
     if (!isWasmBuild(this.opts)) {
-      const aesSeam = isAesSeam(this.program, sig)
       if (aesSeam !== AesSeam.None) {
-        kernelJoin = this.emitKernelArm(AES_HW, aesKernelOf(aesSeam), "aes", operands, false)
+        kernelJoin = this.emitKernelArm(aesTaken, aesKernelOf(aesSeam), "aes", operands, false)
       } else if (isSha256Seam(this.program, sig)) {
-        kernelJoin = this.emitKernelArm(SHA256_HW, SHA256_KERNEL, "sha256", operands, true)
+        kernelJoin = this.emitKernelArm(this.askKernel(SHA256_HW), SHA256_KERNEL, "sha256", operands, true)
       } else if (isChacha20Seam(this.program, sig)) {
-        kernelJoin = this.emitKernelArm(CHACHA20_HW, CHACHA20_KERNEL, "chacha20", operands, true)
+        kernelJoin = this.emitKernelArm(
+          this.askKernel(CHACHA20_HW),
+          CHACHA20_KERNEL,
+          "chacha20",
+          operands,
+          true
+        )
       }
     }
     // WP38 CRC and S8: `nish/compress/checksum`'s two walks, the same
@@ -2966,8 +2981,17 @@ export class Emitter {
   }
 
   /**
-   * WP38 S5: the branch in front of a seam's call, and its kernel arm: `hw` is
-   * the resolver and `kernel` the runtime function, named `<prefix>.kernel`
+   * Calls the resolver `hw` and answers the `i1` that says its kernel runs, for
+   * `emitKernelArm` to branch on.
+   */
+  askKernel(hw: string): string {
+    const asked = this.fn.emitValue(`call i32 ${this.useRuntime(hw)}()`)
+    return this.fn.emitValue(`icmp ne i32 ${asked}, 0`)
+  }
+
+  /**
+   * WP38 S5: the branch in front of a seam's call, and its kernel arm: `taken`
+   * is what `askKernel` answered and `kernel` the runtime function, named `<prefix>.kernel`
    * and so on in the IR. The kernel takes the walker's own operands, which is
    * the contract `runtime/nish.h` states for it. With `answers`, the kernel
    * says whether it ran, and the walker runs when it did not. Answers the join
@@ -2975,9 +2999,13 @@ export class Emitter {
    * caller emits next is the original one, unchanged; every seam is `void`,
    * so the join needs no `phi`.
    */
-  emitKernelArm(hw: string, kernel: string, prefix: string, operands: string[], answers: boolean): IRBlock {
-    const asked = this.fn.emitValue(`call i32 ${this.useRuntime(hw)}()`)
-    const taken = this.fn.emitValue(`icmp ne i32 ${asked}, 0`)
+  emitKernelArm(
+    taken: string,
+    kernel: string,
+    prefix: string,
+    operands: string[],
+    answers: boolean
+  ): IRBlock {
     const kernelArm = this.fn.newBlock(`${prefix}.kernel`)
     const walker = this.fn.newBlock(`${prefix}.walker`)
     const join = this.fn.newBlock(`${prefix}.join`)

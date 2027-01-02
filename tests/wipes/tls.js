@@ -53,7 +53,7 @@ export const wipeChecks = [
   // `close`, the flush after it and `wipeKeys`), and its `linger` 43 (the
   // `wipeKeys` once the write side is shut, before the slot drains).
   //
-  // The handshake's own wipes, each a root of its own: a record's `open` 16
+  // The handshake's own wipes, each a root of its own: a record's `open`, 16 then
   // (its nonce, 1, and the AEADs' own wipes), `writeServerFlight` 3 (the
   // plain copy of the handshake secret, 1, and `deriveInto`'s output for each
   // handshake traffic secret, 1 each), `TlsServer.sign` 17 (the `fail` `opt` inlines into it, 6,
@@ -117,6 +117,13 @@ export const wipeChecks = [
   // material, 1 each, and `resume` 75 takes those 3 with the `exchangeKeys`
   // `opt` inlines into it.
   //
+  // The record's own copy of the plaintext moved them again. `seal` encrypts
+  // the copy where it lies, and wipes it when the AEAD refuses, 2 more in every
+  // root that seals: that wipe, and the nonce's, which `opt` lays out once after
+  // each AEAD: `fail` 61, `sealClose` 25 and `close` 26, `start` 79. `open` 20 wipes the copy it opened on each
+  // way out, 4 once `opt` has laid them out. `advance` 801 and the carrier's
+  // `close` 743 rose by 26, through the seals and the `open` they reach.
+  //
   // `fail` calls `sendAlert`, whose seal can call `fail` again, so a root's
   // count depends on which root of this cycle is counted first: the roots are
   // counted in the order below, and each count was read in that order.
@@ -131,25 +138,25 @@ export const wipeChecks = [
       ["nish.TlsRecordServer.wipeTraffic", 18],
       ["nish.TlsRecordServer.wipe", 45],
       ["nish.TlsRecordServer.wipeKeys", 45],
-      ["nish.TlsRecordServer.fail", 59],
+      ["nish.TlsRecordServer.fail", 61],
       ["nish.TlsRecordServer.checkTruncation", 45],
       ["nish.TlsRecordServer.abort", 45],
       ["nish.TlsRecordServer.handleAlert", 54],
-      ["nish.TlsRecordServer.sealClose", 23],
-      ["nish.TlsRecordServer.close", 24],
+      ["nish.TlsRecordServer.sealClose", 25],
+      ["nish.TlsRecordServer.close", 26],
       ["nish.TlsServer.exchangeKeys", 9],
       ["nish.TlsServer.fail", 6],
       ["nish.TlsServer.wipeResumption", 1],
       ["nish.TlsServer.wipe", 27],
       ["nish.TlsServer.restart", 31],
-      ["nish.TlsTcpServer.close", 717],
+      ["nish.TlsTcpServer.close", 743],
       ["nish.TlsTcpServer.linger", 45],
-      ["nish.TlsRecordProtection.open", 16],
+      ["nish.TlsRecordProtection.open", 20],
       ["nish.TlsServer.writeServerFlight", 3],
       ["nish.TlsServer.sign", 17],
       ["nish.TlsServer.handleFinished", 1],
-      ["nish.TlsRecordServer.start", 77],
-      ["nish.TlsRecordServer.advance", 775],
+      ["nish.TlsRecordServer.start", 79],
+      ["nish.TlsRecordServer.advance", 801],
       ["nish.TlsRecordServer.updateReadKeys", 58],
       ["nish.TlsServer.masterSecretStep", 9],
       ["nish.TlsServer.selectTicket", 20],
@@ -198,10 +205,10 @@ export const wipeChecks = [
   // `TlsRecordClient`: `wipeRead` 15 and `wipeWrite` 15 (`tlsZeroHeld`, 2, and
   // the direction's two `clear`s, TLS 1.3's 7 and TLS 1.2's 6), `wipe` 61 (the
   // four traffic secret fields, both directions' `clear`s, the three plaintext
-  // buffers, 1 each, and `TlsClient.wipe`), `fail` 89 (the alert's seal under
-  // either version, 14 each, and `wipe`), `abort` 61 (`wipe`), `handleAlert`
-  // 76 (`wipeRead` and `wipe`), `sealClose` 43 (the `close_notify`'s
-  // seal under either version, 28, and `wipeWrite`), `close` 86 (`sealClose`, and on a
+  // buffers, 1 each, and `TlsClient.wipe`), `fail` 91 (the alert's seal under
+  // either version, 15 each, and `wipe`), `abort` 61 (`wipe`), `handleAlert`
+  // 76 (`wipeRead` and `wipe`), `sealClose` 45 (the `close_notify`'s
+  // seal under either version, 30, and `wipeWrite`), `close` 88 (`sealClose`, and on a
   // close before the client's Finished is sealed `wipeRead` and
   // `TlsClient.wipe`), `tlsClientInstallHeld` 21
   // (the plain copy it installs from, 1, the keys it installs, and the
@@ -209,7 +216,7 @@ export const wipeChecks = [
   // `updateReadKeys` 58 (the plain copy `tlsClientAdvanceHeld` moves on, once
   // for each hash length, the keys it installs, and the `clear`s
   // `advanceHeld` and `installHeld` run when a step or a derivation fails;
-  // 30 before those arms wiped the partly written key) and `advance` 1196
+  // 30 before those arms wiped the partly written key) and `advance` 1223
   // (every install, the client's pool arms and the `fail`s it can reach).
   // Deleting `tlsZeroHeld`'s `wipe` takes 2 from each direction's wipe and
   // every root above it; any of the three buffers' `secureZero`s 1 from
@@ -224,12 +231,15 @@ export const wipeChecks = [
   // is `sealClose`'s 20 more; the queued records' `sealQueue` twice, 41 more
   // each; its two `fail`s, 27 more each, and a third, 89; a third TLS 1.3 seal,
   // 14; the TLS 1.2 `installKeys`, 49; and `sendKeyUpdate`'s 41 more.
+  // Those are the counts from before each seal and `open` wiped its own copy
+  // of the plaintext, which added 2 a seal: 4 to `fail`, `sealClose` and
+  // `close`, and 54 to `advance` with the `open`s it reaches.
   //
   // A seal and the `fail` of a record that cannot be sealed call each other,
   // and this counter gives a call back into a function it is still counting 0.
-  // `fail` is counted first, so a shared `sealRecord` is 14 + 14 with none of
+  // `fail` is counted first, so a shared `sealRecord` is 15 + 15 with none of
   // its `fail`s. Were `opt` to inline it into `sendAlert` or `sealQueue`, each
-  // `fail` there would count 89: a move by a multiple of 89 in `sealClose`,
+  // `fail` there would count 91: a move by a multiple of 91 in `sealClose`,
   // `close` and `advance` alone is that inlining, not a wipe gained or lost.
   {
     name: "tls: the client's wipes survive opt -O2 (both private keys, the ECDHE, early, handshake and traffic secrets, the Finished verify data, the caller's key arrays, the plaintext buffers)",
@@ -248,13 +258,13 @@ export const wipeChecks = [
       ["nish.TlsRecordClient.wipeRead", 15],
       ["nish.TlsRecordClient.wipeWrite", 15],
       ["nish.TlsRecordClient.wipe", 61],
-      ["nish.TlsRecordClient.fail", 89],
+      ["nish.TlsRecordClient.fail", 93],
       ["nish.TlsRecordClient.abort", 61],
       ["nish.TlsRecordClient.handleAlert", 76],
-      ["nish.TlsRecordClient.sealClose", 43],
-      ["nish.TlsRecordClient.close", 86],
+      ["nish.TlsRecordClient.sealClose", 47],
+      ["nish.TlsRecordClient.close", 90],
       ["nish.TlsRecordClient.updateReadKeys", 58],
-      ["nish.TlsRecordClient.advance", 1196],
+      ["nish.TlsRecordClient.advance", 1250],
     ],
   },
   // `nish/net/tls/client12`, `nish/net/tls/prf12` and `nish/net/tls/record12`,
@@ -287,8 +297,9 @@ export const wipeChecks = [
   //
   // `Tls12RecordProtection`: `clear` 6 (the IV and the ChaCha20 key, 1 each,
   // and both AES schedules, 2 each), `install` 12 (`clear` first, then the
-  // schedule's expansion, 6), `seal` 14 and `open` 16 (the nonce, 1, and the
-  // two AEADs' own 6 and 7, or 7 and 8).
+  // schedule's expansion, 6), `seal` 16 (the nonce, once after each AEAD,
+  // 2, the record's copy of the plaintext when one refuses it, 1, and the two AEADs' own 6 and
+  // 7) and `open` 17 (the nonce, 1, the copy, 1, and the AEADs' 7 and 8).
   {
     name: "tls: the TLS 1.2 client's wipes survive opt -O2 (the ECDHE and master secrets, the verify data, the PRF's chain and blocks, the key block, each direction's key, IV, AES schedules and nonces)",
     program: "tests/link/net_tls_client_record/main.ts",
@@ -308,8 +319,8 @@ export const wipeChecks = [
       ["nish.tls12KeysInto", 5],
       ["nish.Tls12RecordProtection.clear", 6],
       ["nish.Tls12RecordProtection.install", 12],
-      ["nish.Tls12RecordProtection.seal", 14],
-      ["nish.Tls12RecordProtection.open", 16],
+      ["nish.Tls12RecordProtection.seal", 16],
+      ["nish.Tls12RecordProtection.open", 17],
     ],
   },
   // `nish/net/tls/schedule`'s one-shot derivations take and answer `Secret`s

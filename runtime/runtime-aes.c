@@ -58,10 +58,13 @@
  * zeroed before return by volatile stores, the mechanism `nish:secret`'s wipe
  * uses, which tests/run.js holds against `clang -O2`. Every kernel ends with
  * `nish_aes_clear`, which zeroes the vector registers and the caller-saved
- * general ones, and no kernel spills a vector register: tests/run.js reads both
- * in the `-O2` assembly. What that cannot reach -- the `debug` profile's `-O0`
- * stack, and a signal frame taken mid-kernel -- is in
- * docs/security/crypto-aead.md, AEAD-4.
+ * general ones. No kernel leaves a secret vector in any other stack slot, which
+ * takes care in the source: an array of vectors stays in memory at `-Oz`, the
+ * default profile's level, and a loop unrolled at `-O3` can hold more than the
+ * registers do. tests/run.js reads the assembly at `-O2`, `-O3` and `-Oz`, and
+ * runs linked binaries at the same levels to search the stack they leave. What
+ * that cannot reach -- the `debug` profile's `-O0` stack, and a signal frame
+ * taken mid-kernel -- is in docs/security/crypto-aead.md, AEAD-4.
  *
  * The algorithms are FIPS 197 (the key expansion, with SubWord taken from the
  * AES instructions) and SP 800-38D (GCTR and GHASH); the GHASH multiply is the
@@ -122,6 +125,13 @@ typedef uint32_t nish_aes_u32u __attribute__((aligned(1), may_alias));
 #else
 #define NISH_AES_TARGET __attribute__((target("+aes"), NISH_AES_NO_LIBC))
 #endif
+/* An asm operand that keeps the 128-bit vector `v` in a register, changed for
+   all the optimiser knows. */
+#if defined(NISH_AES_X86)
+#define NISH_AES_VREG(v) "+x"(v)
+#else
+#define NISH_AES_VREG(v) "+w"(v)
+#endif
 #define NISH_AES_INLINE static inline __attribute__((always_inline)) NISH_AES_TARGET
 
 /* Byte offsets in `rk` (the layout in the header). */
@@ -137,7 +147,7 @@ NISH_AES_INLINE void nish_aes_store(char *p, nish_aes_u8x16 v) {
   *(nish_aes_u8x16u *)p = v;
 }
 
-/* Zeroes sixteen bytes of the stack with stores `-O2` must keep. */
+/* Zeroes sixteen bytes of the stack with stores the optimiser must keep. */
 NISH_AES_INLINE void nish_aes_wipe16(void *p) {
   volatile uint64_t *v = (volatile uint64_t *)p;
   v[0] = 0;
@@ -220,9 +230,10 @@ NISH_AES_INLINE nish_aes_u8x16 nish_aes_encrypt(const char *k, int32_t rounds, n
 
 /* Four blocks at once: AESENC's latency is several cycles and one issues a
    cycle, so four independent blocks keep the unit busy where one would wait. */
-NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u8x16 *s) {
+NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u8x16 *s0, nish_aes_u8x16 *s1,
+                                       nish_aes_u8x16 *s2, nish_aes_u8x16 *s3) {
   __m128i k0 = (__m128i)nish_aes_load(k);
-  __m128i a = (__m128i)s[0] ^ k0, b = (__m128i)s[1] ^ k0, c = (__m128i)s[2] ^ k0, d = (__m128i)s[3] ^ k0;
+  __m128i a = (__m128i)*s0 ^ k0, b = (__m128i)*s1 ^ k0, c = (__m128i)*s2 ^ k0, d = (__m128i)*s3 ^ k0;
   for (int32_t r = 1; r < rounds; r++) {
     __m128i kr = (__m128i)nish_aes_load(k + 16 * r);
     a = _mm_aesenc_si128(a, kr);
@@ -231,10 +242,10 @@ NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u
     d = _mm_aesenc_si128(d, kr);
   }
   __m128i kl = (__m128i)nish_aes_load(k + 16 * rounds);
-  s[0] = (nish_aes_u8x16)_mm_aesenclast_si128(a, kl);
-  s[1] = (nish_aes_u8x16)_mm_aesenclast_si128(b, kl);
-  s[2] = (nish_aes_u8x16)_mm_aesenclast_si128(c, kl);
-  s[3] = (nish_aes_u8x16)_mm_aesenclast_si128(d, kl);
+  *s0 = (nish_aes_u8x16)_mm_aesenclast_si128(a, kl);
+  *s1 = (nish_aes_u8x16)_mm_aesenclast_si128(b, kl);
+  *s2 = (nish_aes_u8x16)_mm_aesenclast_si128(c, kl);
+  *s3 = (nish_aes_u8x16)_mm_aesenclast_si128(d, kl);
 }
 
 /* SubWord (FIPS 197 §5.2) of one key word, in the order its bytes sit in
@@ -262,8 +273,9 @@ NISH_AES_INLINE nish_aes_u8x16 nish_aes_encrypt(const char *k, int32_t rounds, n
   return (nish_aes_u8x16)x ^ nish_aes_load(k + 16 * rounds);
 }
 
-NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u8x16 *s) {
-  uint8x16_t a = (uint8x16_t)s[0], b = (uint8x16_t)s[1], c = (uint8x16_t)s[2], d = (uint8x16_t)s[3];
+NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u8x16 *s0, nish_aes_u8x16 *s1,
+                                       nish_aes_u8x16 *s2, nish_aes_u8x16 *s3) {
+  uint8x16_t a = (uint8x16_t)*s0, b = (uint8x16_t)*s1, c = (uint8x16_t)*s2, d = (uint8x16_t)*s3;
   for (int32_t r = 0; r < rounds - 1; r++) {
     uint8x16_t kr = (uint8x16_t)nish_aes_load(k + 16 * r);
     a = vaesmcq_u8(vaeseq_u8(a, kr));
@@ -273,10 +285,10 @@ NISH_AES_INLINE void nish_aes_encrypt4(const char *k, int32_t rounds, nish_aes_u
   }
   uint8x16_t kp = (uint8x16_t)nish_aes_load(k + 16 * (rounds - 1));
   nish_aes_u8x16 kl = nish_aes_load(k + 16 * rounds);
-  s[0] = (nish_aes_u8x16)vaeseq_u8(a, kp) ^ kl;
-  s[1] = (nish_aes_u8x16)vaeseq_u8(b, kp) ^ kl;
-  s[2] = (nish_aes_u8x16)vaeseq_u8(c, kp) ^ kl;
-  s[3] = (nish_aes_u8x16)vaeseq_u8(d, kp) ^ kl;
+  *s0 = (nish_aes_u8x16)vaeseq_u8(a, kp) ^ kl;
+  *s1 = (nish_aes_u8x16)vaeseq_u8(b, kp) ^ kl;
+  *s2 = (nish_aes_u8x16)vaeseq_u8(c, kp) ^ kl;
+  *s3 = (nish_aes_u8x16)vaeseq_u8(d, kp) ^ kl;
 }
 
 /* SubWord from AESE with a zero key: with the word in all four columns,
@@ -395,8 +407,16 @@ NISH_AES_TARGET void nish_aes_block(const nish_array *rk, int32_t rounds, const 
   nish_aes_clear();
 }
 
-NISH_AES_TARGET void nish_aes_ctr(const nish_array *rk, int32_t rounds, const nish_array *j0, const nish_array *src,
-                                  nish_array *dst, int32_t length) {
+/* The alignment is for the loop over the rounds, not for the entry. An `-Oz`
+   link otherwise puts the function wherever the bytes before it end, and of
+   the eight places in a 64-byte line that leaves the loop, one (62 bytes in)
+   made a 16 KB seal 15% slower than the other seven. That was measured on
+   x86-64 only; the arm64 build takes the attribute too, unmeasured. Fixing the entry fixes the
+   loop only while the code before it keeps its size, so a change above the
+   loop checks where the loop lands. */
+__attribute__((aligned(64))) NISH_AES_TARGET void nish_aes_ctr(const nish_array *rk, int32_t rounds,
+                                                               const nish_array *j0, const nish_array *src,
+                                                               nish_array *dst, int32_t length) {
   const char *k = rk->data;
   const char *in = src->data;
   char *out = dst->data;
@@ -404,16 +424,22 @@ NISH_AES_TARGET void nish_aes_ctr(const nish_array *rk, int32_t rounds, const ni
   const uint32_t counter = __builtin_bswap32(*(const nish_aes_u32u *)(j0->data + 12));
   const uint32_t blocks = (uint32_t)length >> 4;
   uint32_t n = 0;
-  /* Four blocks a pass, each read before its own block is written, so `dst`
-     may be `src`. */
+  /* Four blocks a pass, all four read before any is written, so `dst` may be
+     `src`. The keystream is four variables and not an array: where a loop over
+     an array is not unrolled (`-Oz`, `-Os`, `-O1`), the array is on the stack. */
   for (; n + 4 <= blocks; n += 4) {
-    nish_aes_u8x16 s[4];
-    for (uint32_t j = 0; j < 4; j++) s[j] = nish_aes_counter(iv, counter, n + j + 1);
-    nish_aes_encrypt4(k, rounds, s);
-    for (uint32_t j = 0; j < 4; j++) {
-      const uint64_t at = 16 * (uint64_t)(n + j);
-      nish_aes_store(out + at, nish_aes_load(in + at) ^ s[j]);
-    }
+    nish_aes_u8x16 a = nish_aes_counter(iv, counter, n + 1), b = nish_aes_counter(iv, counter, n + 2);
+    nish_aes_u8x16 c = nish_aes_counter(iv, counter, n + 3), d = nish_aes_counter(iv, counter, n + 4);
+    nish_aes_encrypt4(k, rounds, &a, &b, &c, &d);
+    const uint64_t at = 16 * (uint64_t)n;
+    a ^= nish_aes_load(in + at);
+    b ^= nish_aes_load(in + at + 16);
+    c ^= nish_aes_load(in + at + 32);
+    d ^= nish_aes_load(in + at + 48);
+    nish_aes_store(out + at, a);
+    nish_aes_store(out + at + 16, b);
+    nish_aes_store(out + at + 32, c);
+    nish_aes_store(out + at + 48, d);
   }
   for (; n < blocks; n++) {
     const uint64_t at = 16 * (uint64_t)n;
@@ -444,33 +470,24 @@ NISH_AES_TARGET void nish_aes_ghash(nish_array *y, uint64_t hHi, uint64_t hLo, c
   /* Four blocks a reduction: (Y ⊕ X1)·H^4 ⊕ X2·H^3 ⊕ X3·H^2 ⊕ X4·H is four
      blocks of the serial recurrence, and its products add before the one
      reduction they share. */
-  if (blocks >= 4) {
-    /* The four middle operands packed two to a register, H's and H^2's in
-       `hm[0]`, H^3's and H^4's in `hm[1]`: a middle product reads one lane of
-       each side, and a block's own middle operand holds the same word in both,
-       so the low lane's product or the high lane's picks the power. Six
-       registers rather than eight leave the loop enough to hold every power
-       without a spill, which no wipe could reach, on every target
-       tests/run.js reads ("the AES kernels clear ..."). */
-    nish_aes_u64x2 hp[4], hm[2];
-    for (int32_t i = 0; i < 4; i++) hp[i] = (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW + 16 * i);
-    for (int32_t i = 0; i < 2; i++) {
-      hm[i] = __builtin_shufflevector((nish_aes_u64x2)nish_aes_load(k + NISH_AES_HMID + 32 * i),
-                                      (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HMID + 32 * i + 16), 0, 2);
+  for (; n + 4 <= blocks; n += 4) {
+    /* No wipe could reach a power, or a product of one, that the compiler puts
+       on the stack, so none is ever held: each is read from `k` at its use, and
+       not gathered in an array first. The barrier before each product ties all
+       that product reads, `k`, the block and the three sums, so however far the
+       loop is unrolled only one product is live at a time. That makes the four
+       a chain, so they run from X4 to X1: Y, the one value the round before
+       hands on, then joins at the last product and waits for none of the rest. */
+    nish_aes_u64x2 sum[3] = {{0, 0}, {0, 0}, {0, 0}};
+    for (uint32_t j = 4; j-- > 0;) {
+      nish_aes_u64x2 x = nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)(n + j)));
+      if (j == 0) x ^= acc;
+      __asm__("" : "+r"(k), NISH_AES_VREG(x), NISH_AES_VREG(sum[0]), NISH_AES_VREG(sum[1]), NISH_AES_VREG(sum[2]));
+      const uint64_t power = 16 * (uint64_t)(3 - j);
+      nish_aes_mul_acc(sum, x, (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW + power),
+                       (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HMID + power));
     }
-    for (; n + 4 <= blocks; n += 4) {
-      nish_aes_u64x2 sum[3] = {{0, 0}, {0, 0}, {0, 0}};
-      for (uint32_t j = 0; j < 4; j++) {
-        nish_aes_u64x2 x = nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)(n + j)));
-        if (j == 0) x ^= acc;
-        const uint32_t power = 3 - j;
-        const nish_aes_u64x2 xm = nish_aes_mid(x);
-        sum[0] ^= nish_aes_clmul_lo(x, hp[power]);
-        sum[1] ^= nish_aes_clmul_hi(x, hp[power]);
-        sum[2] ^= (power & 1) != 0 ? nish_aes_clmul_hi(xm, hm[power >> 1]) : nish_aes_clmul_lo(xm, hm[power >> 1]);
-      }
-      acc = nish_aes_mul_finish(sum);
-    }
+    acc = nish_aes_mul_finish(sum);
   }
   const nish_aes_u64x2 h = (nish_aes_u64x2)nish_aes_load(k + NISH_AES_HPOW);
   for (; n < blocks; n++) acc = nish_aes_mul(acc ^ nish_aes_reflect(nish_aes_load(in + 16 * (uint64_t)n)), h);

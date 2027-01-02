@@ -470,8 +470,8 @@ These runtime files each cover one area:
   its blocks to on a CPU with the SHA instructions, or with AVX2 and BMI2
   (`NISH_SHA256=soft` keeps the portable path).
 - `runtime-chacha20.c` holds the ChaCha20 keystream
-  `nish/crypto/chacha20poly1305` hands a message of 256 bytes or more to on a
-  CPU with AVX2 or NEON (`NISH_CHACHA20=soft` keeps the portable path).
+  `nish/crypto/chacha20poly1305` hands every message to on a CPU with AVX2 or
+  NEON (`NISH_CHACHA20=soft` keeps the portable path).
 - `runtime-term.c` holds the stdin reads and terminal calls of `nish:term`.
 - `runtime-bytes.c` holds the byte-class runs of `nish/bytes`, which
   `nish/json` steps over.
