@@ -180,8 +180,9 @@ each render, and each run would make another store.
 
 ## Vue
 
-`nish/vue` works with Vue 3. `useNish` returns a read-only ref. Call it in a
-component's setup:
+`nish/vue` works with Vue 3. `useNish` returns a ref that TypeScript lets you
+only read: change the list with the store's methods. Call it in a component's
+setup:
 
 ```vue src/List.vue
 <script setup>
@@ -247,8 +248,9 @@ todos.items.value = []; // only the store's methods change a signal
 TypeScript reads `todos.ts` itself, so its `compilerOptions` need
 `"types": ["nish"]` and `"allowImportingTsExtensions": true`.
 
-An `i64` or `u64` has the type `number` there, but the page gets a `bigint`.
-Use `i32` or `f64` for a number the page works with.
+An `i64` or `u64` has the type `number` there, but the page gets a `bigint` and
+has to pass one to a method. Use `i32` or `f64` for a number the page works
+with.
 
 ## On a server
 

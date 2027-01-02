@@ -200,6 +200,35 @@ same("a read after two of them changed copies no item between the two", reading(
 many.add("last");
 same("a read after an item was added copies one", reading(), [10001, 1]);
 
+/** A list signal whose stamps the page sets, each item copied from the stamp at its place. */
+let listed = [1, 2, 3, 4, 5];
+const edited = createStore({
+  create: () => ({
+    signals: { items: { epoch: () => 0, stamps: () => listed, item: (i) => ({ stamp: listed[i] }) } },
+    actions: {},
+    dispose() {},
+  }),
+});
+/** The stamps the page reads after the list becomes `next`, and which of its items were there before. */
+const edit = (next) => {
+  const last = new Map(edited.items.value.map((item) => [item.stamp, item]));
+  listed = next;
+  const now = edited.items.value;
+  return [now.map((item) => item.stamp), now.filter((item) => last.get(item.stamp) === item).length];
+};
+for (const [what, next, kept] of [
+  ["an item removed from the middle", [1, 2, 4, 5], 4],
+  ["an item inserted in the middle", [1, 2, 6, 4, 5], 4],
+  ["two items exchanged", [1, 4, 6, 2, 5], 5],
+  ["the first item removed", [4, 6, 2, 5], 4],
+  ["an item inserted at the front", [7, 4, 6, 2, 5], 4],
+  ["the last item removed", [7, 4, 6, 2], 4],
+  ["every item removed", [], 0],
+  ["items added to the empty list", [8, 9], 0],
+]) {
+  same(`a read after ${what} has each item at its place, the unchanged ones the same objects`, edit(next), [next, kept]);
+}
+
 /** A list signal that gives the same stamps again under a new epoch. */
 let epoch = 0;
 const restarted = createStore({

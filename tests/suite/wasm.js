@@ -5356,7 +5356,7 @@ export const run = (x: i32): i32 => {
             .map((line) => JSON.parse(line))
           check(
             "web_signals_store: the page serves, builds and runs every check",
-            ran.status === 0 && results.length === 49,
+            ran.status === 0 && results.length === 57,
             shown(ran)
           )
           for (const [name, ok, detail] of results) {
