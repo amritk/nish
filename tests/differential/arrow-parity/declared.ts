@@ -25,6 +25,10 @@ function firstByte(s: string): i32 {
   return s.charCodeAt(0);
 }
 
+async function later(n: i32): Promise<i32> {
+  return n + 1;
+}
+
 export function main(): number {
   const raw = getenv("NISH_ARROW_PARITY");
   if (raw === null) {

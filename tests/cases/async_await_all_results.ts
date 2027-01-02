@@ -4,19 +4,19 @@
 // says so in its own answer. A join whose calls all answer `Ok` cancels nothing.
 import { awaitAll, sleep } from "nish:async"
 
-async function fails(ms: i32): Promise<Result<i32, string>> {
+const fails = async (ms: i32): Promise<Result<i32, string>> => {
   await sleep(ms)
   return Err("refused")
-}
+};
 
-async function waits(ms: i32): Promise<Result<i32, string>> {
+const waits = async (ms: i32): Promise<Result<i32, string>> => {
   const slept = await sleep(ms)
   return slept ? Ok(ms) : Err("cancelled")
-}
+};
 
 const say = (r: Result<i32, string>): string => (r.isOk() ? `ok ${r.value}` : `err ${r.error}`)
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const [a, b] = await awaitAll(waits(60000), fails(1))
   console.log(say(a))
   console.log(say(b))
@@ -24,4 +24,4 @@ export async function main(): Promise<i32> {
   console.log(say(c))
   console.log(say(d))
   return 0
-}
+};

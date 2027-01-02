@@ -161,7 +161,7 @@ named here, because the plan describes the storage without naming it.
 | --- | --- | --- | --- |
 | `GFX_SPRITES_USED` | `nish/gfx/sprite`, S15 | One word, set by the first `SpriteBatch`, that tells the page to load the sprite file | here |
 | `GFX_MESH_INSTANCES` | `nish/gfx/mesh`, S3 | 65,536 floats the program fills in place, uploaded with one write | plan |
-| `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Each of 1,024 meshes' floats, indices and largest index, and whether all of it was sent, 4 ints a mesh | here |
+| `GFX_MESH_TABLE` | `nish/gfx/mesh`, S3 | Each of 1,024 meshes' floats, indices and largest index, and whether it can be drawn: 0 until all of it was sent, then 1, or 2 for a mesh of `gfxMeshMoving`; 4 ints a mesh | here |
 | `GFX_MESH_ATTRIBUTES` | `nish/gfx/mesh`, S3 | 2,048 ints: each shader's vertex attributes | here |
 | `GFX_MESH_FRAME` | `nish/gfx/mesh`, S3 | The 256 floats every draw of a frame shares, at binding 7 | here |
 | `GFX_SKIN_JOINTS` | `nish/gfx/skin`, WP114 S3 | 12,288 floats: the three rows of each of the 1,024 joints a frame can pose, at binding 15, uploaded up to the last one posed | plan |

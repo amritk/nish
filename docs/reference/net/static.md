@@ -25,9 +25,7 @@ router.add("HEAD", "/assets/*")
 const files = new StaticFiles("./public", new StaticLimits())
 // per request:
 case ASSETS: {
-  const start = r.tryParamStart(0)
-  const end = r.tryParamEnd(0)
-  const sent: i32 = start.isErr() || end.isErr() ? STATIC_NOT_FOUND : files.serve(server, r, start.value, end.value)
+  const sent: i32 = files.serve(server, r, r.paramStart(0), r.paramEnd(0))
   if (sent === STATIC_NOT_FOUND) server.empty(r, 404)
 }
 ```

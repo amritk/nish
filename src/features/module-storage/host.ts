@@ -5,7 +5,8 @@
 // can take.
 //
 // **The file is read without TypeScript's parser.** The compiler lexes it with
-// its own lexer, keeps `export function` signatures, `export enum`s and
+// its own lexer, keeps the signatures of exported functions, each written
+// `export const f = (…) => …` or `export function f`, `export enum`s and
 // `export type X = HostHandle<"k">` aliases, and blanks everything else to
 // spaces, newlines kept, so every offset the parser and the diagnostics see is
 // the one the page wrote. A function body and any code not exported is skipped
@@ -34,6 +35,7 @@ import {
   TOK_CONST,
   TOK_DO,
   TOK_DOT,
+  TOK_DOT_DOT_DOT,
   TOK_ELSE,
   TOK_END,
   TOK_ERROR,
@@ -62,13 +64,16 @@ import {
   TOK_RETURN,
   TOK_RPAREN,
   TOK_SEMICOLON,
+  TOK_SHR,
   TOK_SLASH,
   TOK_SLASH_ASSIGN,
   TOK_STRING,
   TOK_TEMPLATE_HEAD,
   TOK_TEMPLATE_MIDDLE,
   TOK_TEMPLATE_TAIL,
+  TOK_THIS,
   TOK_THROW,
+  TOK_USHR,
   TOK_USHR_ASSIGN,
 } from "../../syntax/tokens"
 
@@ -290,19 +295,46 @@ const closing = (tokens: Tokens, i: i32): i32 => {
 class Kept {
   firsts: i32[]
   lasts: i32[]
+  /** Whether `0` stands in for the range: an arrow's concise body, which the parser wants and nothing reads. */
+  stubs: boolean[]
   refusals: HostRefusal[]
 
   constructor() {
     this.firsts = []
     this.lasts = []
+    this.stubs = []
     this.refusals = []
   }
 
   keep(first: i32, last: i32): void {
     this.firsts.push(first)
     this.lasts.push(last)
+    this.stubs.push(false)
+  }
+
+  /** Keep one character of the token at `i`, as a `0`. */
+  stub(i: i32): void {
+    this.firsts.push(i)
+    this.lasts.push(i)
+    this.stubs.push(true)
+  }
+
+  /** Record that `name`'s signature holds the object type opened at `open`: `where` is the position. */
+  refuseObject(tokens: Tokens, name: string, where: string, open: i32, last: i32): void {
+    this.refusals.push(
+      new HostRefusal(
+        name,
+        hostTypeProblem(where, name, "an object type"),
+        tokens.starts[open],
+        tokens.ends[last]
+      )
+    )
   }
 }
+
+/** The kind of the token at `i`, `TOK_END` outside the file. */
+const kindAt = (tokens: Tokens, i: i32): i32 =>
+  i >= 0 && i < tokens.kinds.length ? tokens.kinds[i] : TOK_END
 
 const isWord = (tokens: Tokens, i: i32, word: string): boolean =>
   i < tokens.kinds.length && tokens.kinds[i] === TOK_IDENT && tokens.values[i] === word
@@ -332,9 +364,7 @@ const keepFunction = (tokens: Tokens, i: i32, kept: Kept): i32 => {
         const last = closing(tokens, k)
         if (!refused) {
           const name = isWord(tokens, i + 1, "async") ? tokens.values[i + 3] : tokens.values[i + 2]
-          const where = depth > 0 ? "A parameter" : "The result"
-          const message = hostTypeProblem(where, name, "an object type")
-          kept.refusals.push(new HostRefusal(name, message, tokens.starts[k], tokens.ends[last]))
+          kept.refuseObject(tokens, name, depth > 0 ? "A parameter" : "The result", k, last)
           refused = true
         }
         k = last + 1
@@ -362,7 +392,136 @@ const keepFunction = (tokens: Tokens, i: i32, kept: Kept): i32 => {
 }
 
 /**
- * The spans of `text` the parser reads: each `export function`'s signature,
+ * Whether the `(` at `i`, written where a type goes, opens a function type's
+ * parameters, `(x: i32) => i32`, rather than a parenthesised type. The
+ * parser's own rule (`Parser.startsFunctionType`), so the two agree on which
+ * `=>` of `(): (x: i32) => i32 => x` is the arrow's.
+ */
+const opensFunctionType = (tokens: Tokens, i: i32): boolean => {
+  if (kindAt(tokens, closing(tokens, i) + 1) !== TOK_ARROW) {
+    return false
+  }
+  const first = kindAt(tokens, i + 1)
+  if (first !== TOK_IDENT && first !== TOK_THIS) {
+    return first === TOK_RPAREN || first === TOK_DOT_DOT_DOT || first === TOK_LBRACE || first === TOK_LBRACKET
+  }
+  const next = kindAt(tokens, i + 2)
+  return (
+    next === TOK_COLON ||
+    next === TOK_COMMA ||
+    next === TOK_QUESTION ||
+    next === TOK_ASSIGN ||
+    next === TOK_RPAREN
+  )
+}
+
+/** The `(` that opens the parameters of the arrow whose initialiser starts at `i`, or -1 when none can. */
+const arrowParameters = (tokens: Tokens, i: i32): i32 => {
+  let k = isWord(tokens, i, "async") ? i + 1 : i
+  if (kindAt(tokens, k) === TOK_LT) {
+    let angles = 1
+    k = k + 1
+    while (angles > 0 && k < tokens.kinds.length) {
+      const kind = kindAt(tokens, k)
+      if (kind === TOK_LT) {
+        angles = angles + 1
+      } else if (kind === TOK_GT) {
+        angles = angles - 1
+      } else if (kind === TOK_SHR) {
+        angles = angles - 2
+      } else if (kind === TOK_USHR) {
+        angles = angles - 3
+      }
+      k = k + 1
+    }
+  }
+  return kindAt(tokens, k) === TOK_LPAREN ? k : -1
+}
+
+/** The `=>` of the arrow whose parameters close at `close`, past a return type's own, or -1 when no arrow follows. */
+const arrowToken = (tokens: Tokens, close: i32): i32 => {
+  let k = close + 1
+  if (kindAt(tokens, k) !== TOK_ARROW && kindAt(tokens, k) !== TOK_COLON) {
+    return -1
+  }
+  while (k < tokens.kinds.length) {
+    const kind = kindAt(tokens, k)
+    if (kind === TOK_ARROW) {
+      return k
+    }
+    if (kind === TOK_LPAREN && typePosition(kindAt(tokens, k - 1)) && opensFunctionType(tokens, k)) {
+      k = closing(tokens, k) + 2
+    } else {
+      k = opens(kind) ? closing(tokens, k) + 1 : k + 1
+    }
+  }
+  return -1
+}
+
+/** The first `{` from token `from` up to `to`, or -1 when there is none. */
+const firstBrace = (tokens: Tokens, from: i32, to: i32): i32 => {
+  let k = from
+  while (k < to) {
+    if (kindAt(tokens, k) === TOK_LBRACE) {
+      return k
+    }
+    k = k + 1
+  }
+  return -1
+}
+
+/**
+ * An `export const f = [async] (…): T => …` at token `i`: keep its signature
+ * and the braces of its body, or a stub for a concise one, and answer the
+ * token the scan goes on from, or -1 when the initialiser is no arrow
+ * function. An object type in the signature leaves it blank and refused, as
+ * `keepFunction` does.
+ */
+const keepArrow = (tokens: Tokens, i: i32, kept: Kept): i32 => {
+  if (kindAt(tokens, i + 2) !== TOK_IDENT || kindAt(tokens, i + 3) !== TOK_ASSIGN) {
+    return -1
+  }
+  const open = arrowParameters(tokens, i + 4)
+  if (open < 0) {
+    return -1
+  }
+  const close = closing(tokens, open)
+  const arrow = arrowToken(tokens, close)
+  const body = arrow + 1
+  if (arrow < 0 || body >= tokens.kinds.length) {
+    return -1
+  }
+  const brace = firstBrace(tokens, open, arrow)
+  if (brace >= 0) {
+    const where = brace < close ? "A parameter" : "The result"
+    kept.refuseObject(tokens, tokens.values[i + 2], where, brace, closing(tokens, brace))
+    return body
+  }
+  let k = body
+  if (kindAt(tokens, body) === TOK_LBRACE) {
+    kept.keep(i, body)
+    k = closing(tokens, body)
+    kept.keep(k, k)
+    k = k + 1
+  } else {
+    kept.keep(i, arrow)
+    kept.stub(body)
+  }
+  // The `;` that ends the statement is kept, for a line that holds another
+  // export after it. A statement that ends without one is over by the next
+  // `export`, a word no expression holds but as a property's name.
+  while (k < tokens.kinds.length && kindAt(tokens, k) !== TOK_EXPORT) {
+    if (kindAt(tokens, k) === TOK_SEMICOLON) {
+      kept.keep(k, k)
+      return k + 1
+    }
+    k = opens(kindAt(tokens, k)) ? closing(tokens, k) + 1 : k + 1
+  }
+  return k
+}
+
+/**
+ * The spans of `text` the parser reads: each exported function's signature,
  * each `export enum` and each `export type X = HostHandle<"k">`, found at the
  * top level by skipping every bracketed group whole.
  */
@@ -378,6 +537,13 @@ const keepExports = (text: string, tokens: Tokens): HostText => {
       if (after < n && tokens.kinds[after] === TOK_FUNCTION) {
         i = keepFunction(tokens, i, kept)
         continue
+      }
+      if (tokens.kinds[i + 1] === TOK_CONST) {
+        const next = keepArrow(tokens, i, kept)
+        if (next >= 0) {
+          i = next
+          continue
+        }
       }
       const enumAt = i + 1 < n && tokens.kinds[i + 1] === TOK_CONST ? i + 2 : i + 1
       if (isWord(tokens, enumAt, "enum") && enumAt + 2 < n && tokens.kinds[enumAt + 2] === TOK_LBRACE) {
@@ -427,9 +593,10 @@ const keepExports = (text: string, tokens: Tokens): HostText => {
   let k = 0
   while (k < kept.firsts.length) {
     const from = tokens.starts[kept.firsts[k]]
-    const to = tokens.ends[kept.lasts[k]]
+    const stub = kept.stubs[k]
+    const to = stub ? from + 1 : tokens.ends[kept.lasts[k]]
     out.add(blank(text, at, from))
-    out.add(text.slice(from, to))
+    out.add(stub ? "0" : text.slice(from, to))
     at = to
     k = k + 1
   }

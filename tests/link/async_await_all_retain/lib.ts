@@ -31,17 +31,17 @@ export const wrong = (xs: i32[], seed: i32): i32 => {
  * A lane: its array made after the first wait, in the lane's own region, and
  * answered after the second.
  */
-export async function lane(seed: i32, ms: i32): Promise<i32[]> {
+export const lane = async (seed: i32, ms: i32): Promise<i32[]> => {
   await sleep(ms)
   const xs = fill(100, seed)
   await sleep(ms)
   return xs
-}
+};
 
 /** A lane that answers a number: its 1000 elements are a temporary. */
-export async function count(seed: i32, ms: i32): Promise<i32> {
+export const count = async (seed: i32, ms: i32): Promise<i32> => {
   await sleep(ms)
   const s = fill(1000, seed)
   await sleep(ms)
   return wrong(s, seed) === 1 ? 0 : 1
-}
+};

@@ -109,7 +109,7 @@ const native = ({ name, source }, compiler) => {
  * directory it lives in, which is the whole point. (It used to be copied into a
  * scratch directory carrying `{"type": "module"}`, because the package was
  * CommonJS and an in-tree `.ts` was read as CommonJS too, making its
- * `export function main` a syntax error before type stripping ever ran.)
+ * `export const main` a syntax error before type stripping ever ran.)
  */
 const unmodified = ({ source }) => {
   // An entry written as top-level code has no `main`: importing it runs it.

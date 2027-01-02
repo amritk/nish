@@ -126,11 +126,11 @@ the Nish module imports them the way any TypeScript module would:
 import type { f64, i32, u32 } from "nish";
 export type GpuBuffer = HostHandle<"gpu_buffer">;
 
-export function hostLog(level: u32, code: i32): void { console.warn(level, code); }
-export function nowMs(): f64 { return performance.now(); }
-export function gpuWrite(b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void {
+export const hostLog = (level: u32, code: i32): void => { console.warn(level, code); };
+export const nowMs = (): f64 => { return performance.now(); };
+export const gpuWrite = (b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void => {
   device.queue.writeBuffer(buffers[b], offset, data, at, n);
-}
+};
 ```
 
 ```ts
@@ -149,7 +149,7 @@ attributes #3 = { "wasm-import-module"="host" "wasm-import-name"="nowMs" }
   in the root `package.json`, or `--host web/host.ts` on the command line, makes
   that file a host module. An import from any other file is an ordinary Nish
   import, as today. The compiler reads only a host module's exported
-  signatures: each `export function`'s parameter and result types, and each
+  signatures: each exported function's parameter and result types, and each
   exported `type` alias of a `HostHandle`. It skips each function body
   unparsed, as a balanced run of tokens, so the body may use the DOM, closures,
   promises and anything else TypeScript has. If the lexer cannot read a token
@@ -230,11 +230,10 @@ export type GpuBuffer = HostHandle<"gpu_buffer">;
 export type GpuTexture = HostHandle<"gpu_texture">;
 
 const buffers = new HostTable<GPUBuffer>(); // nish/page, the page-side helper (§11)
-export function gpuCreateBuffer(bytes: u32, usage: u32): GpuBuffer {
-  return buffers.add(device.createBuffer({ size: bytes, usage }));
-}
-export function gpuDestroyBuffer(b: GpuBuffer): void { buffers.take(b).destroy(); }
-export function gpuBindTexture(slot: u32, t: GpuTexture): void { ... }
+export const gpuCreateBuffer = (bytes: u32, usage: u32): GpuBuffer =>
+  buffers.add(device.createBuffer({ size: bytes, usage }));
+export const gpuDestroyBuffer = (b: GpuBuffer): void => { buffers.take(b).destroy(); };
+export const gpuBindTexture = (slot: u32, t: GpuTexture): void => { ... };
 ```
 
 - **The type.** `HostHandle<K>` takes a string-literal type argument, and
@@ -378,8 +377,8 @@ by convention", and that convention is the host signature:
 
 ```ts
 // web/host.ts
-export function sendDatagram(w: DatagramWriter, bytes: Uint8Array, at: u32, n: u32): void { ... }
-export function gpuWrite(b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void { ... }
+export const sendDatagram = (w: DatagramWriter, bytes: Uint8Array, at: u32, n: u32): void => { ... };
+export const gpuWrite = (b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void => { ... };
 ```
 
 ```ts

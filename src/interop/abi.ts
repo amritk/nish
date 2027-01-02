@@ -197,7 +197,7 @@ export const handedToHost = (opts: Options, program: CheckedProgram, sig: Functi
  * Every function of the *root package* that is an external symbol of the final
  * link, in module and source order: exported functions always, non-exported
  * ones unless `--strict-exports` made them `internal`. The entry
- * `export function main` is excluded: it is emitted as `@nish_main` behind the
+ * `export const main` is excluded: it is emitted as `@nish_main` behind the
  * process entry wrapper and is not a library call, and since WP21 S1 a
  * dependency package's exports are excluded too (`handedToHost`).
  *

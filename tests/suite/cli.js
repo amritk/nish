@@ -1595,7 +1595,7 @@ export const cliChecksSections = () => {
       const entry = emit("examples/multi/main.ts", ["--emit-header", sidecar("multi", "h")], "multi", true)
       const entryHeader = entry.status === 0 ? fs.readFileSync(sidecar("multi", "h"), "utf8") : ""
       check(
-        "the entry `export function main` is omitted; imported modules are listed",
+        "the entry `export const main` is omitted; imported modules are listed",
         !entryHeader.includes("main(") &&
           entryHeader.includes("nish_result_i32_i32_word square(int32_t n);") &&
           entryHeader.includes("/* examples/multi/math.ts */"),
@@ -5248,17 +5248,17 @@ export const main = (): i32 => {
           'import { JsonWriter } from "nish/json"',
           'import { jsonEncode } from "nish/json-typed"',
           'class Tally { name: string = ""; hits: i32 = 0 }',
-          "async function work(tally: Tally, ms: i32): Promise<void> {",
+          "const work = async (tally: Tally, ms: i32): Promise<void> => {",
           "  await sleep(ms)",
           "  const w = new JsonWriter(new Array<u8>(64), 0)",
           "  jsonEncode(w, tally)",
-          "}",
-          "export async function main(): Promise<i32> {",
+          "};",
+          "export const main = async (): Promise<i32> => {",
           "  const tally = new Tally()",
           "  spawn(work(tally, 1))",
           "  await sleep(10)",
           "  return 0",
-          "}",
+          "};",
           "",
         ].join("\n")
       )
@@ -6687,7 +6687,7 @@ export const main = (): i32 => {
           "zlib-each":
             "std/compress/deflate.ts:960:14: layout: Deflater (std): 3 no saving that pays: ZlibCompressor saves 8 → 4, not Deflater itself, 264 → 264 bytes",
           "request-slot":
-            "std/net/http-server.ts:327:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 216 → 216 bytes",
+            "std/net/http-server.ts:328:14: layout: HttpServerRequest (std): 3 no saving that pays: Slot saves 16 → 12, not HttpServerRequest itself, 216 → 216 bytes",
         }
         for (const [base, want] of Object.entries(holderWant)) {
           const file = `tests/layout/compact-bench/${base}.ts`

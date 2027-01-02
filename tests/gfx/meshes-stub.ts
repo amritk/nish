@@ -7,13 +7,17 @@
 const STUB = new Float64Array(4)
 
 /**
- * What the vertex writes held, as `meshStubWrites` answers it, and [3] the
- * newest mesh's elements taken so far.
+ * What the vertex writes held, as `meshStubWrites` answers it, [3] the
+ * element after the last one the newest mesh took, and [4] the highest the
+ * arena stood at one of them.
  */
-const VERTEX_WRITES = new Float64Array(4)
+const VERTEX_WRITES = new Float64Array(5)
 
 /** `VERTEX_WRITES`, of the index writes. */
 const INDEX_WRITES = new Float64Array(4)
+
+/** 1 for each mesh made to change, which takes a write from any of its floats. */
+const MOVING = new Int32Array(1100)
 
 /** Forgets the writes so far. */
 const forget = (): void => {
@@ -29,6 +33,9 @@ const forget = (): void => {
 export const meshStubReset = (): void => {
   for (let i = 0; i < STUB.length; i++) {
     STUB[i] = 0.0
+  }
+  for (let i = 0; i < MOVING.length; i++) {
+    MOVING[i] = 0
   }
   forget()
 }
@@ -66,6 +73,36 @@ export const meshStubWrites = (indices: boolean): string =>
     : `${VERTEX_WRITES[0]} ${VERTEX_WRITES[1]} ${VERTEX_WRITES[2]}`
 
 /**
+ * The most floats a vertex write has held since `meshStubRefuse`, taken or
+ * not: 0 when none crossed.
+ *
+ * @returns the count
+ */
+export const meshStubMost = (): f64 => VERTEX_WRITES[1]
+
+/**
+ * The vertex writes that crossed since `meshStubRefuse`, taken or not.
+ *
+ * @returns the count
+ */
+export const meshStubCalls = (): f64 => VERTEX_WRITES[0]
+
+/**
+ * The highest the arena stood at a vertex write since `meshStubRefuse`: what
+ * it stood at before the write, when nothing was allocated to make it.
+ *
+ * @returns `Arena.mark`, or 0 when none crossed
+ */
+export const meshStubMark = (): f64 => VERTEX_WRITES[4]
+
+/**
+ * Where the vertex writes taken since `meshStubRefuse` ended.
+ *
+ * @returns the float after the last one written, 0 when none was
+ */
+export const meshStubEnd = (): f64 => VERTEX_WRITES[3]
+
+/**
  * The value of the element at `place` of a mesh the program checks the
  * windows of: a prime apart, so no window repeats another.
  *
@@ -77,9 +114,9 @@ export const meshStubPlace = (place: i32): i32 => place % 997
 /**
  * Counts in `kept` a write of `n` elements from `to`, `held` of them in their
  * place, and answers whether it is taken. As a host does, it refuses a window
- * out of turn and one past 65,536 elements.
+ * past 65,536 elements, and one out of turn unless `anywhere`.
  */
-const write = (kept: Float64Array, to: u32, n: u32, held: i32, refused: f64): i32 => {
+const write = (kept: Float64Array, to: u32, n: u32, held: i32, refused: f64, anywhere: boolean): i32 => {
   if (kept.length < 4) {
     return 0
   }
@@ -88,10 +125,16 @@ const write = (kept: Float64Array, to: u32, n: u32, held: i32, refused: f64): i3
     kept[1] = toF64(n)
   }
   kept[2] = kept[2] + toF64(held)
-  if ((STUB[2] === refused && kept[0] === 2.0) || toF64(to) !== kept[3] || toF64(n) > 65536.0) {
+  if ((STUB[2] === refused && kept[0] === 2.0) || toF64(n) > 65536.0) {
     return 0
   }
-  kept[3] = kept[3] + toF64(n)
+  if (!anywhere && toF64(to) !== kept[3]) {
+    return 0
+  }
+  const end = toF64(to) + toF64(n)
+  if (end > kept[3]) {
+    kept[3] = end
+  }
   return 1
 }
 
@@ -100,13 +143,17 @@ const write = (kept: Float64Array, to: u32, n: u32, held: i32, refused: f64): i3
  *
  * @param floats its floats
  * @param indices its indices
- * @param flags its flags
+ * @param flags 0 for a mesh that stays as it is, 1 for one that changes
  * @returns the mesh's id and 1, or 0 when it is refused
  */
 export const nishPageGfxMeshNew = (floats: u32, indices: u32, flags: u32): i32 => {
   STUB[0] = STUB[0] + 1.0
-  if (STUB[2] === 1.0 || floats === 0 || indices === 0 || flags !== 0) {
+  if (STUB[2] === 1.0 || floats === 0 || indices === 0 || flags > 1) {
     return 0
+  }
+  const id: i32 = toI32(STUB[1])
+  if (id >= 0 && id < MOVING.length) {
+    MOVING[id] = toI32(flags)
   }
   STUB[1] = STUB[1] + 1.0
   VERTEX_WRITES[3] = 0.0
@@ -131,7 +178,12 @@ export const nishPageGfxMeshVertices = (mesh: i32, to: u32, data: f32[], at: u32
       held++
     }
   }
-  return at === 0 && toF64(mesh) < STUB[1] ? write(VERTEX_WRITES, to, n, held, 2.0) : toI32(0)
+  const mark: f64 = toF64(Arena.mark())
+  if (mark > VERTEX_WRITES[4]) {
+    VERTEX_WRITES[4] = mark
+  }
+  const moving = mesh >= 0 && mesh < MOVING.length && MOVING[mesh] === 1
+  return at === 0 && toF64(mesh) < STUB[1] ? write(VERTEX_WRITES, to, n, held, 2.0, moving) : toI32(0)
 }
 
 /**
@@ -151,5 +203,5 @@ export const nishPageGfxMeshIndices = (mesh: i32, to: u32, data: i32[], at: u32,
       held++
     }
   }
-  return at === 0 && toF64(mesh) < STUB[1] ? write(INDEX_WRITES, to, n, held, 3.0) : toI32(0)
+  return at === 0 && toF64(mesh) < STUB[1] ? write(INDEX_WRITES, to, n, held, 3.0, false) : toI32(0)
 }

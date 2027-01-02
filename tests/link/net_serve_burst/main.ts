@@ -14,7 +14,7 @@ const BIG: i32 = 128
 const BIG_BYTES: i32 = 60000
 
 /** The answer to `req`; `answered` and `sends` are the server's counts as the task began. */
-async function handle(req: Request, answered: i32, sends: i64): Promise<Response> {
+const handle = async (req: Request, answered: i32, sends: i64): Promise<Response> => {
   if (req.route === 0) {
     return new Response(200).text(`item ${req.paramNumber(0)}`)
   }
@@ -35,7 +35,7 @@ async function handle(req: Request, answered: i32, sends: i64): Promise<Response
     return new Response(200).text("nobody reads this")
   }
   return refuse(req)
-}
+};
 
 /** The two numbers `/stats` answered: what the server had answered and how many sends it had made. */
 const statAt = (r: string, k: i32): i32 => {
@@ -45,13 +45,13 @@ const statAt = (r: string, k: i32): i32 => {
 };
 
 /** Asks `/stats` on `c`: what the server had answered (`k` 0) or how many sends it had made (`k` 1). */
-async function askStats(c: Conn, k: i32): Promise<i32> {
+const askStats = async (c: Conn, k: i32): Promise<i32> => {
   await sendText(c, "GET /stats HTTP/1.1\r\nhost: t\r\n\r\n")
   const r: string = await readResponse(c)
   return statAt(r, k)
-}
+};
 
-async function client(port: i32, doneFd: i32): Promise<void> {
+const client = async (port: i32, doneFd: i32): Promise<void> => {
   // A burst that fits: answered in order, in one write.
   const a: Conn = new Conn(8192)
   await dial(a, port)
@@ -129,9 +129,9 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   hangUp(e)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const router: Router = new Router(new RouterLimits())
   router.add("GET", "/items/:n")
   router.add("GET", "/stats")
@@ -160,4 +160,4 @@ export async function main(): Promise<i32> {
   netClose(listener)
   console.log(`serve: ${done}, answered ${stats.answered}, failed ${stats.failed}`)
   return 0
-}
+};

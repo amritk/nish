@@ -545,8 +545,8 @@ an import from any other file is an ordinary Nish import:
 import type { f64, HostHandle, u32 } from "nish";
 export type Canvas = HostHandle<"canvas">;
 
-export function nowMs(): f64 { return performance.now(); }
-export function fill(c: Canvas, rgb: u32): void { canvases[c].fill(rgb); }
+export const nowMs = (): f64 => { return performance.now(); };
+export const fill = (c: Canvas, rgb: u32): void => { canvases[c].fill(rgb); };
 ```
 
 ```ts
@@ -570,6 +570,9 @@ import { load } from "./draw.mjs";
 
 const draw = await load(await (await fetch("draw.wasm")).arrayBuffer(), { host });
 ```
+
+Write a host function as an arrow with its result type, as above, or as an
+`export function`: the compiler reads both the same.
 
 Each `host` entry is a path relative to the `package.json`, naming a file
 inside the package that exists: a value that is not a list of strings
@@ -601,10 +604,14 @@ Nish and under `tsc` alike; a handle compares with `===` and `!==` against one
 of its kind or `0` ("none"), and supports nothing else. A field or parameter
 of a handle type may only default to `0` (NL2670).
 
-Only the exports the Nish source imports are held to these rules, so a host
-module may export page-only functions beside them, such as create-vite's
-`setupCounter(element: HTMLElement)`: Nish leaves an export no module imports
-unread. An import is a value import, `import { f } from "./web/host.ts"`:
+Only the exports the Nish source imports are checked for what crosses, so a
+host module may export page-only functions beside them, such as create-vite's
+`setupCounter(element: HTMLElement)`. Nish still reads the signature of every
+exported function, in either spelling, and may refuse the file for a signature
+the program never imports, such as one with an optional parameter or no written
+result type. Leave a function it refuses unexported, or put it in another module.
+
+An import is a value import, `import { f } from "./web/host.ts"`:
 `import type` from a host module is refused like any type-only import, so it
 never selects an export either. What an import names and cannot cross is
 refused with the explicit form: an object, a class, a function or `any`
@@ -928,9 +935,9 @@ what it writes there is in the program's array once the host function returns:
 // web/host.ts
 import type { u32 } from "nish";
 
-export function scale(xs: Float32Array, at: u32, n: u32): void {
+export const scale = (xs: Float32Array, at: u32, n: u32): void => {
   for (let i = at; i < at + n; i++) xs[i] *= 2;
-}
+};
 ```
 
 ```ts
@@ -1187,12 +1194,12 @@ import type { HostHandle, u32 } from "nish";
 export type Canvas = HostHandle<"canvas">;
 const canvases = new HostTable<HTMLCanvasElement>();
 
-export function openCanvas(id: u32): Canvas {
+export const openCanvas = (id: u32): Canvas => {
   return canvases.add(document.getElementById(`c${id}`) as HTMLCanvasElement);
-}
-export function closeCanvas(c: Canvas): void {
+};
+export const closeCanvas = (c: Canvas): void => {
   canvases.take(c);
-}
+};
 ```
 
 Only the exported function signatures are read, so the table, the import
