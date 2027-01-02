@@ -321,7 +321,13 @@ const makeDirectoryFor = (file: string): boolean => {
  * that order: the spelling first, because it is an answer about the string and
  * not about the file system, and it is the one every caller in the tree writes.
  */
-const planOutputs = (stems: string[], paths: string[], output: string, link: string): string[] => {
+const planOutputs = (
+  stems: string[],
+  paths: string[],
+  written: string[],
+  output: string,
+  link: string
+): string[] => {
   const out: string[] = []
   if (output.length > 0) {
     if (output.endsWith("/")) {
@@ -334,8 +340,9 @@ const planOutputs = (stems: string[], paths: string[], output: string, link: str
       out.push(output)
       return out
     }
+    const which = written.length === stems.length ? "" : ", and one the compiler adds"
     console.error(
-      `compile: ${stems.length} modules would be written (${paths.join(", ")}); pass \`-o <dir>/\` to write one .ll per module`
+      `compile: ${stems.length} modules would be written (${written.join(", ")}${which}); pass \`-o <dir>/\` to write one .ll per module`
     )
     return out
   }
@@ -2342,13 +2349,18 @@ const commandMain = (): i32 => {
   }
   const stems: string[] = []
   const paths: string[] = []
+  // The modules with a source file, which are the ones a message names.
+  const written: string[] = []
   // One entry per module that writes a `.ll`: `std/collections.ts` writes
   // none, so a one-file program that names `Map` is still one module (WP32).
   for (const module of emitted) {
     stems.push(module.stem)
     paths.push(module.name)
+    if (!module.generated) {
+      written.push(module.name)
+    }
   }
-  const outputs = planOutputs(stems, paths, output, link)
+  const outputs = planOutputs(stems, paths, written, output, link)
   if (outputs.length === 0) {
     return 1
   }

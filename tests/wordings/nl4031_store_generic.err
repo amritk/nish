@@ -1,0 +1,1 @@
+`first` of the store class `Counter` does not reach the page: a public member is a signal or a method without type parameters — make it `private`, or write it for the one type the page uses

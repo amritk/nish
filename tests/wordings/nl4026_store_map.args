@@ -1,0 +1,1 @@
+--target wasm32 --emit-dts build/test/wordings/nl4026_store_map.d.ts
