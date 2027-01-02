@@ -345,6 +345,10 @@ C header, a `string` result needs `nish:string`. A C++ header's `const char *` r
 `string | null` without one. None of the parameters above is null, so the caller cannot pass `NULL` even where the
 library accepts it, until the header marks that parameter `_Nullable`.
 
+Open (CI-A12): a header that says nothing about a `(const char *s, size_t len)`
+function is bound as `(s: string, len: u64)`, so the caller can pass a length
+past the string's end and C reads beyond it.
+
 Tests: `c-import: every tests/c-import header writes its golden module`
 (`basic.h`'s `KE` and `KP`, an escape and two pieces, are listed, not
 copied; `hostile.h`'s `get$value`, `pаss`, `wіdget`, `box.$bad`, `MODE_$B`,
@@ -833,9 +837,7 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   hides from clang 18 (`macroHides`). The header is read with the flags its
   entry and `nish.link` name and none that `scripts/build.sh` adds, so one that
   declares something else under `NDEBUG`, `__OPTIMIZE__` or `__wasi__` is bound
-  as it reads without them. Open: a header that says nothing about a
-  `(const char *s, size_t len)` function is bound as `(s: string, len: u64)`,
-  so the caller can pass a length past the string's end and C reads beyond it.
+  as it reads without them.
 - **CI-A13 (Low). Compiling a package runs clang on it, linked or not.**
   `nish main.ts` without `--link`, and `nish c-import --sync`, start clang on
   the header a repository's `package.json` names, with that repository's include directories and
@@ -874,6 +876,6 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
 | CI-A9 | Low | the header's `ownership_takes` marks | The header's ownership marks are trusted. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A10 | Low | a C++ header | A C++ header is trusted for what C++ does not say. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A11 | Low | the header's `nish:tag` annotations | The header's word for which member of a union is live is trusted. | Accepted: [Accepted limits](#accepted-limits). |
-| CI-A12 | Low | the header's `nish:count`, `nish:size`, `nish:string` and `nish:out` annotations | The header's word for a buffer's length is trusted. | Accepted: [Accepted limits](#accepted-limits). |
+| CI-A12 | Low | the header's `nish:count`, `nish:size`, `nish:string` and `nish:out` annotations | The header's word for a buffer's length is trusted, and an unannotated `const char *` takes any length the caller states. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A13 | Low | `src/driver/c-modules.ts` (`writeCModule`) | A compile that links nothing still starts clang, and `pkg-config`, on what a package's `nish.cImports` names. | Accepted: [Accepted limits](#accepted-limits). |
 | CI-A14 | Low | `src/driver/c-modules.ts` (`checkClaims`) | A memory annotation is checked against where the function is defined, not against what it does. | Accepted: [Accepted limits](#accepted-limits). |
