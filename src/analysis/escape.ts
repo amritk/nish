@@ -3197,6 +3197,16 @@ class PassWalk {
   readSources: Node[]
   /** The body's own locals it binds to a `readdirSync` listing, whose elements are as new as it (CG-5). */
   listingLocals: Local[]
+  /**
+   * What `isOld` and `answersOld` answered for a node, by its id. A `const` is
+   * followed to what it is bound to, so without these a chain in which each
+   * call names the one before it twice is walked once for every path through
+   * it. An answer rests on the locals the walk has met, and a walk in source
+   * order meets a local before any use of it, so only a local that becomes a
+   * listing later (`bindListing`) can change one.
+   */
+  oldNodes: Map<i32, boolean>
+  oldAnswers: Map<i32, boolean>
   /** The pass bumps the arena, itself or through a callee that leaves memory behind. */
   allocates: boolean
   /** WP56: the pass calls a function that makes builders. */
@@ -3230,6 +3240,8 @@ class PassWalk {
     this.allocates = false
     this.makesBuilders = false
     this.listingLocals = []
+    this.oldNodes = new Map<i32, boolean>()
+    this.oldAnswers = new Map<i32, boolean>()
     this.block = false
     this.returnsByValue = false
     this.outer = []
@@ -3288,6 +3300,13 @@ class PassWalk {
       this.scope.at = at
       this.scope.name = name
     }
+  }
+
+  /** `local` holds a listing this pass made from here on, which an answer already given did not know. */
+  bindListing(local: Local): void {
+    this.listingLocals.push(local)
+    this.oldNodes.clear()
+    this.oldAnswers.clear()
   }
 
   declaredInPass(local: Local): boolean {
@@ -3365,6 +3384,18 @@ class PassWalk {
       }
       return false
     }
+    const known = this.oldNodes.get(e.id)
+    if (known !== undefined) {
+      return known
+    }
+    const old = this.isOldRead(e)
+    this.oldNodes.set(e.id, old)
+    return old
+  }
+
+  /** `isOld` for `e`, which is neither a literal nor a name, the first time it is asked. */
+  isOldRead(e: Node): boolean {
+    const program = this.unit.program
     if (e.kind === NodeKind.Member) {
       if (taggedMember(program, this.table, e) !== null) {
         return false
@@ -3442,8 +3473,19 @@ class PassWalk {
    * pass by itself.
    */
   answersOld(expr: Node): boolean {
-    const program = this.unit.program
     const call = this.readSource(expr)
+    const known = this.oldAnswers.get(call.id)
+    if (known !== undefined) {
+      return known
+    }
+    const old = this.answersOldCall(call)
+    this.oldAnswers.set(call.id, old)
+    return old
+  }
+
+  /** `answersOld` for `call`, what the `const` is bound to, the first time it is asked. */
+  answersOldCall(call: Node): boolean {
+    const program = this.unit.program
     if (call.kind === NodeKind.Conditional) {
       return this.answersOld(call.children[1]) && this.answersOld(call.children[2])
     }
@@ -3618,7 +3660,7 @@ class PassWalk {
       if (local !== null) {
         this.locals.push(local)
         if (this.isPassListing(node.children[2])) {
-          this.listingLocals.push(local)
+          this.bindListing(local)
         }
         if (isFindCall(unwrapParens(node.children[2]))) {
           this.elementLocals.push(local)
@@ -3684,7 +3726,7 @@ class PassWalk {
         this.refuse(ScopeBar.LoopOuterLocal, node, local.name)
       }
       if (local !== null && this.declaredInPass(local) && this.isPassListing(node.children[1])) {
-        this.listingLocals.push(local)
+        this.bindListing(local)
       }
       if (this.block && (target.kind === NodeKind.Member || target.kind === NodeKind.Index)) {
         const type = program.nodeTypes[target.id]
