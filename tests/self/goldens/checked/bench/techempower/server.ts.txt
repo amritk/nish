@@ -102,7 +102,7 @@ function TfbServer.answer(this: TfbServer, slot: i32, conn: Http1Connection): vo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: slot
-  calls: TfbServer.resume TfbServer.tracks nish.Http1Parser.methodIs nish.Http1Parser.targetIs nish.JsonWriter.beginObject nish.JsonWriter.endObject nish.JsonWriter.key nish.JsonWriter.reset nish.JsonWriter.string nish_panic_index nish_panic_overflow
+  calls: TfbServer.resume TfbServer.tracks nish.Http1Parser.methodIs nish.Http1Parser.targetIs nish.JsonWriter.beginObject nish.JsonWriter.endObject nish.JsonWriter.key nish.JsonWriter.keyQuoted nish.JsonWriter.reset nish.JsonWriter.string nish_panic_index nish_panic_overflow
   pointer this: size=120 writesThrough=true captured=false passedTo=TfbServer.tracks#0 TfbServer.resume#0
   pointer conn: size=320 writesThrough=true captured=false passedTo=TfbServer.resume#2
   stackSites=0 stackLocals=0

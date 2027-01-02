@@ -5206,6 +5206,7 @@
     "json_rest": 0.5,
     "json_s3_no_panic": 0.4,
     "json_tagged_union": 0.6,
+    "json_writer_literal_keys": 0.9,
     "main_in_import": 0,
     "main_params": 0,
     "map_clash": 0,

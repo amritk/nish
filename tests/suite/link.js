@@ -3307,9 +3307,68 @@ export const stdTextIndexOfSections = async () => {
     }
   }
 
-  // `JsonWriter` packs four bytes of a string into a `u32`, which is a number under
-  // Node, where `toU8` clamps instead of taking the low byte. The case's own
-  // program is run there too, against the expected.out its native build prints.
+  // A literal key of the library's `JsonWriter` is written by `keyQuoted`, and the
+  // library's class is known by its package as well as its path: this program is
+  // compiled from inside its own directory, where its `std/json.ts` has the
+  // library's module name and a `JsonWriter` whose `key` must run as written.
+  // `json_writer_literal_keys` holds the same for a class of that name elsewhere.
+  if (!only || "json_writer_literal_keys".includes(only)) {
+    const dir = path.join(buildDir, "json_writer_own_module")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(path.join(dir, "std"), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, "std", "json.ts"),
+      `export class JsonWriter {
+  text: string = ""
+
+  key(name: string): void {
+    this.text = name
+  }
+
+  keyQuoted(quoted: string): void {
+    this.text = \`quoted \${quoted}\`
+  }
+}
+`
+    )
+    fs.writeFileSync(
+      path.join(dir, "main.ts"),
+      `import { JsonWriter } from "./std/json"
+
+export const main = (): i32 => {
+  const w = new JsonWriter()
+  w.key("id")
+  console.log(w.text)
+  return 0
+}
+`
+    )
+    const link = HAS_CLANG ? ["--link", path.join(dir, "app")] : []
+    const built = spawnNish(["main.ts", "-o", `out${path.sep}`, ...link], { cwd: dir, encoding: "utf8" })
+    const ir = built.status === 0 ? fs.readFileSync(path.join(dir, "out", "main.ll"), "utf8") : ""
+    check(
+      "link/json_writer_literal_keys: a root-package std/json.ts keeps its own JsonWriter.key",
+      built.status === 0 &&
+        /call void @JsonWriter\.key\(/.test(ir) &&
+        !/call [^\n]*JsonWriter\.keyQuoted\(/.test(ir),
+      built.status === 0 ? ir : shown(built)
+    )
+    if (HAS_CLANG) {
+      const run = built.status === 0 ? spawnSync(path.join(dir, "app"), [], { encoding: "utf8" }) : built
+      check(
+        "link/json_writer_literal_keys: the root-package writer's key prints what it was given",
+        run.status === 0 && run.stdout === "id\n",
+        shown(run)
+      )
+    } else {
+      skip("skipped: link/json_writer_literal_keys: no clang, so the root-package writer is not run")
+    }
+  }
+
+  // `JsonWriter` packs four bytes of a string into a `u32` and eight into a `u64`,
+  // which are a number and a `bigint` under Node, where `toU8` clamps instead of
+  // taking the low byte. The case's own program is run there too, against the
+  // expected.out its native build prints.
   if (!only || "std_json_writer_plain".includes(only)) {
     const dir = path.join(linkDir, "std_json_writer_plain")
     const run = runUnderPrelude(path.join(dir, "main.ts"), [])
@@ -3327,10 +3386,10 @@ export const stdTextIndexOfSections = async () => {
       wideEntry,
       `import { JsonWriter } from "nish/json"
 export const main = (): number => {
-  for (const s of ["\\u20ac", "\\u0122", "\\u0122bcd", "abcd\\u0122fghi", "\\n\\u0122bcdefg"]) {
+  for (const s of ["\\u20ac", "\\u0122", "\\u0122bcd", "abcd\\u0122fghi", "abcdefgh\\u0122jklmnopqrs", "\\n\\u0122bcdefg"]) {
     const w = new JsonWriter(new Array<number>(64).fill(0), 0)
     w.beginObject()
-    w.keyQuoted(s, '"' + s + '":')
+    w.keyQuoted('"' + s + '":')
     w.string(s)
     console.log(w.buf.slice(0, w.end).join(" "))
   }
@@ -3339,7 +3398,14 @@ export const main = (): number => {
 `
     )
     const wide = runUnderPrelude(wideEntry, [])
-    const wideText = ["\u20ac", "\u0122", "\u0122bcd", "abcd\u0122fghi", "\n\u0122bcdefg"]
+    const wideText = [
+      "\u20ac",
+      "\u0122",
+      "\u0122bcd",
+      "abcd\u0122fghi",
+      "abcdefgh\u0122jklmnopqrs",
+      "\n\u0122bcdefg",
+    ]
     const clamped = (s) => [...s].map((c) => Math.min(c.charCodeAt(0), 255))
     const wideExpected = wideText
       .map((s) => ["{", '"', s, '"', ":", '"', s.replace("\n", "\\n"), '"'].flatMap(clamped).join(" "))
@@ -3364,7 +3430,7 @@ export const main = (): number => {
       ["JsonWriter.u32", ["putI32", "putDecimalI64"]],
       ["JsonWriter.i64", ["putI32", "putDecimalI64"]],
       ["copyText", ["wordAt", "trySetU32LE"]],
-      ["putPlain", ["wordAt", "wordEscapes", "trySetU32LE"]],
+      ["putPlain", ["longAt", "longEscapes", "trySetU64LE", "wordAt", "wordEscapes", "trySetU32LE"]],
       ["putEscaped", ["wordAt", "wordEscapes", "trySetU32LE"]],
       ["JsonWriter.keyQuoted", ["copyText"]],
       ["jsonWriterPutText", ["copyText"]],
