@@ -5194,7 +5194,7 @@ function foreignRest(decl: Node): i32 -> @foreignRest [exported]
 function isVarArgArray(ctx: CheckContext, annotation: Node): boolean -> @isVarArgArray
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: declaresType nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=declaresType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=declaresType#0
   pointer annotation: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 elem: Node (const)
@@ -5203,7 +5203,7 @@ function collectVariadic(ctx: CheckContext, sig: FunctionSig, param: Node): void
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.error isVarArgArray nish_panic_index nish_str_concat nish_str_eq parameterFormHereMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=isVarArgArray#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=isVarArgArray#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer sig: size=360 writesThrough=true captured=false
   pointer param: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1
   stackSites=0 stackLocals=0
@@ -5217,7 +5217,7 @@ function formatArguments(annotation: Node, ctx: CheckContext): Node | null -> @f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: declaresType nish_panic_index nish_str_eq
   pointer annotation: size=40 writesThrough=false captured=false
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=declaresType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=declaresType#0
   stackSites=0 stackLocals=0
   local +0:9 args: Node (const)
   callee +1:41 declaresType -> @declaresType
@@ -5225,7 +5225,7 @@ function collectFormat(ctx: CheckContext, sig: FunctionSig, args: Node, annotati
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.errorType formatKindOf
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0
   pointer sig: size=360 writesThrough=true captured=false
   pointer args: size=40 writesThrough=false captured=false
   pointer annotation: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
@@ -5242,7 +5242,7 @@ function settleVariadic(ctx: CheckContext, sig: FunctionSig, params: Node): void
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.error nish_panic_index variadicFixed variadicFormat variadicMarkerPlaceMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer sig: size=360 writesThrough=true captured=false
   pointer params: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5260,7 +5260,7 @@ function refuseFixedVariadic(ctx: CheckContext, sig: FunctionSig, decl: Node, na
   sharedWrite: via CheckContext.error
   escaping: name
   calls: CheckContext.error fixedVariadicMessage nish_panic_index variadicFixed
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5303,7 +5303,7 @@ function checkVariadicArguments(ctx: CheckContext, call: Node, sig: FunctionSig,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via variadicConversions
   calls: checkExpression checkVariadicArgument nish_panic_index variadicConversions variadicWant
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=variadicConversions#0 checkExpression#0 checkVariadicArgument#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=variadicConversions#0 checkExpression#0 checkVariadicArgument#0
   pointer call: size=40 writesThrough=false captured=false passedTo=variadicConversions#1
   pointer sig: size=360 writesThrough=false captured=false passedTo=variadicConversions#3 checkVariadicArgument#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
@@ -5341,7 +5341,7 @@ function checkVariadicArgument(ctx: CheckContext, sig: FunctionSig, arg: Node, p
   sharedWrite: +0:7
   escaping: conversion position type
   calls: CheckContext.error FormatUse.constructor TypeTable.typeName badVariadicMessage conversionMismatchMessage floatVariadicMessage isTargetWidth lengthModifier nish_alloc_struct nish_array_grow nish_str_eq promotedType readsType readsWhat scanVariadicMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 readsWhat#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 readsWhat#0 CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 FormatUse.constructor#1 CheckContext.error#1
   stackSites=0 stackLocals=0
@@ -5387,7 +5387,7 @@ function readsWhat(ctx: CheckContext, conversion: string, type: i32): string -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: conversion type
   calls: TypeTable.stripNull conversionLetter integerWords isSignedLetter isUnsignedLetter lengthModifier nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 letter: string (const)
   callee +0:18 conversionLetter -> @conversionLetter
@@ -5505,7 +5505,7 @@ function variadicConversions(ctx: CheckContext, call: Node, args: Node, sig: Fun
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error formatConversions formatCountMessage literalFormat nish_panic_index nish_str_concat nish_str_eq refusedConversion refusedConversionMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer args: size=40 writesThrough=false captured=false
   pointer sig: size=360 writesThrough=false captured=false
@@ -5581,7 +5581,7 @@ function refuseWidth(ctx: CheckContext, use: FormatUse, cAbi: i32): void -> @ref
   sharedWrite: +0:5
   escaping: cAbi
   calls: CheckContext.error TypeTable.typeName lengthModifier lengthModifierBits literalFits narrowLiteral widthMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer use: size=40 writesThrough=false captured=false passedTo=widthMessage#0
   stackSites=0 stackLocals=0
   local -8:9 wide: boolean (const)
@@ -5598,7 +5598,7 @@ function refuseFixedTwins(ctx: CheckContext, variadics: StringMap): void -> @ref
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: CheckContext.error FunctionSig.definedIn FunctionSig.foreign StringMap.get fixedVariadicMessage nish_panic_index
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer variadics: size=40 writesThrough=false captured=false passedTo=StringMap.get#0
   stackSites=0 stackLocals=0
   local -6:14 sig: FunctionSig (const)

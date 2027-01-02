@@ -5211,7 +5211,7 @@ function refuseWhen(ctx: CheckContext, refused: boolean, call: Node, name: strin
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
@@ -5220,7 +5220,7 @@ function refuseOnWasm(ctx: CheckContext, call: Node, name: string): boolean -> @
   sharedWrite: via refuseWhen
   escaping: name
   calls: refuseWhen
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseWhen#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseWhen#0
   pointer call: size=40 writesThrough=false captured=false passedTo=refuseWhen#2
   stackSites=0 stackLocals=0
   callee +0:3 refuseWhen -> @refuseWhen
@@ -5229,7 +5229,7 @@ function refuseOnFreestandingWasm(ctx: CheckContext, call: Node, name: string): 
   sharedWrite: via refuseWhen
   escaping: name
   calls: refuseWhen
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseWhen#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseWhen#0
   pointer call: size=40 writesThrough=false captured=false passedTo=refuseWhen#2
   stackSites=0 stackLocals=0
   callee +0:3 refuseWhen -> @refuseWhen
@@ -5237,7 +5237,7 @@ function refuseFileOnFreestandingWasm(ctx: CheckContext, call: Node, name: strin
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
@@ -5300,7 +5300,7 @@ function checkBuiltinArity(ctx: CheckContext, call: Node, name: string, args: No
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer args: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5310,7 +5310,7 @@ function requireStatementPosition(ctx: CheckContext, call: Node, name: string): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   local +0:9 statement: Node | null (const)
@@ -5320,7 +5320,7 @@ function checkArgumentType(ctx: CheckContext, arg: Node, scope: Scope, name: str
   sharedWrite: via checkExpression
   escaping: want
   calls: CheckContext.error TypeTable.typeName checkExpression nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.error#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
@@ -5334,7 +5334,7 @@ function checkConstantTime(ctx: CheckContext, call: Node, scope: Scope, name: st
   sharedWrite: via checkOneWordType
   escaping: name
   calls: checkOneWordType nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkOneWordType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkOneWordType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkOneWordType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkOneWordType#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkOneWordType#4
@@ -5345,7 +5345,7 @@ function checkMulHigh(ctx: CheckContext, call: Node, scope: Scope, name: string,
   sharedWrite: via checkBuiltinArity
   escaping: name
   calls: checkBuiltinArity checkMulHighOperand nish_panic_index
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkMulHighOperand#0 checkMulHighOperand#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkMulHighOperand#0 checkMulHighOperand#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkMulHighOperand#2 checkMulHighOperand#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
@@ -5359,7 +5359,7 @@ function checkMulHighOperand(ctx: CheckContext, arg: Node, scope: Scope, name: s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   calls: CheckContext.error TypeTable.typeName checkExpression nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.error#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
@@ -5371,7 +5371,7 @@ function enumOfType(ctx: CheckContext, type: i32): EnumInfo | null -> @enumOfTyp
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.enumBase
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 base: i32 (const)
   callee +0:16 TypeTable.enumBase -> @TypeTable.enumBase
@@ -5383,7 +5383,7 @@ function checkEnumBuiltin(ctx: CheckContext, call: Node, scope: Scope, name: str
   sharedWrite: +0:3
   escaping: name
   calls: CheckContext.errorType EnumInfo.distinctValues TypeTable.rangedOf TypeTable.typeName checkBuiltinArity checkExpression enumOfType nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkExpression#0 enumOfType#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkExpression#0 enumOfType#0 CheckContext.errorType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
@@ -5404,7 +5404,7 @@ function checkWrapping(ctx: CheckContext, call: Node, scope: Scope, name: string
   sharedWrite: via checkOneWordType
   escaping: name
   calls: checkOneWordType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkOneWordType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkOneWordType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkOneWordType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkOneWordType#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkOneWordType#4
@@ -5415,7 +5415,7 @@ function checkOneWordType(ctx: CheckContext, call: Node, scope: Scope, name: str
   sharedWrite: via checkBuiltinArity
   escaping: arity name
   calls: CheckContext.error CheckContext.errorType TypeTable.typeName checkBuiltinArity checkExpression literalOperand nish_panic_index nish_panic_overflow nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkExpression#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkExpression#0 CheckContext.errorType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkExpression#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
@@ -5442,7 +5442,7 @@ function checkUncheckedAccess(ctx: CheckContext, call: Node, scope: Scope, name:
   sharedWrite: via checkBuiltinArity
   escaping: name
   calls: CheckContext.error TypeTable.isArray TypeTable.isReadonlyArray TypeTable.refOf TypeTable.typeName checkArgumentType checkBuiltinArity checkExpression isNumeric nish_panic_index nish_str_concat nish_str_eq readonlyWriteMessage requireStatementPosition
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 CheckContext.error#0 readonlyWriteMessage#0 checkArgumentType#0 checkExpression#0 checkArgumentType#0 requireStatementPosition#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 CheckContext.error#0 readonlyWriteMessage#0 checkArgumentType#0 checkExpression#0 checkArgumentType#0 requireStatementPosition#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 requireStatementPosition#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkArgumentType#2 checkExpression#2 checkArgumentType#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
@@ -5481,7 +5481,7 @@ function checkNamespaceProperty(ctx: CheckContext, expr: Node, namespace: string
   sharedWrite: +0:5
   escaping: member namespace
   calls: CheckContext.errorType TypeTable.arrayOf cryptoRefusal dateRefusal isNamespace netOption nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   stackSites=0 stackLocals=0
   callee -5:14 CheckContext.errorType -> @CheckContext.errorType
@@ -5498,7 +5498,7 @@ function namesReference(ctx: CheckContext, arg: Node, scope: Scope): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   calls: CheckContext.signature Scope.lookup Scope.typeOf TypeTable.isFnRef TypeTable.stripNull checkExpression
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.signature#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.signature#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=checkExpression#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 Scope.lookup#0 Scope.typeOf#0
   stackSites=0 stackLocals=0
@@ -5516,7 +5516,7 @@ function unknownBuiltin(ctx: CheckContext, at: Node, name: string): i32 -> @unkn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   calls: CheckContext.errorType nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.errorType -> @CheckContext.errorType
@@ -5525,7 +5525,7 @@ function checkImportedDottedBuiltin(ctx: CheckContext, call: Node, scope: Scope,
   sharedWrite: via checkProcess
   escaping: member
   calls: checkProcess nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkProcess#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkProcess#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkProcess#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkProcess#5
   stackSites=0 stackLocals=0
@@ -5534,7 +5534,7 @@ function checkBuiltinCall(ctx: CheckContext, call: Node, scope: Scope): i32 -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   calls: CheckContext.errorType CheckContext.textOf checkArena checkBuiltinArity checkConsole checkCrypto checkDate checkFromBytes checkIndexArgument checkMath checkProcess isNamespace namesReference nish_panic_index nish_str_concat nish_str_eq opaqueReferenceMessage unknownBuiltin
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 namesReference#0 CheckContext.errorType#0 CheckContext.textOf#0 unknownBuiltin#0 checkConsole#0 checkMath#0 checkProcess#0 checkArena#0 checkDate#0 checkCrypto#0 checkBuiltinArity#0 checkIndexArgument#0 checkFromBytes#0 unknownBuiltin#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 namesReference#0 CheckContext.errorType#0 CheckContext.textOf#0 unknownBuiltin#0 checkConsole#0 checkMath#0 checkProcess#0 checkArena#0 checkDate#0 checkCrypto#0 checkBuiltinArity#0 checkIndexArgument#0 checkFromBytes#0 unknownBuiltin#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 checkConsole#1 checkMath#1 checkProcess#1 checkArena#1 checkDate#1 checkCrypto#1 checkBuiltinArity#1 checkFromBytes#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=namesReference#2 checkConsole#5 checkMath#5 checkProcess#5 checkDate#5 checkCrypto#5 checkIndexArgument#2 checkFromBytes#3
   stackSites=0 stackLocals=0
@@ -5565,7 +5565,7 @@ function checkFromBytes(ctx: CheckContext, call: Node, args: Node, scope: Scope)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
   calls: CheckContext.error TypeTable.arrayOf TypeTable.assignable TypeTable.readonlyArrayOf TypeTable.typeName checkBuiltinArity checkExpression checkIndexArgument nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkIndexArgument#0 checkIndexArgument#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkIndexArgument#0 checkIndexArgument#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkIndexArgument#2 checkIndexArgument#2
@@ -5587,7 +5587,7 @@ function checkConsole(ctx: CheckContext, call: Node, args: Node, name: string, m
   sharedWrite: via unknownBuiltin
   escaping: name
   calls: CheckContext.error CheckContext.errorType CheckContext.textOf TypeTable.isFnRef TypeTable.stripNull TypeTable.typeName checkExpression isStringifiable nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 opaqueReferenceMessage requireStatementPosition unknownBuiltin
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=unknownBuiltin#0 CheckContext.errorType#0 checkExpression#0 CheckContext.error#0 CheckContext.textOf#0 CheckContext.error#0 requireStatementPosition#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=unknownBuiltin#0 CheckContext.errorType#0 checkExpression#0 CheckContext.error#0 CheckContext.textOf#0 CheckContext.error#0 requireStatementPosition#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 requireStatementPosition#1
   pointer args: size=40 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
@@ -5609,7 +5609,7 @@ function checkImulOperand(ctx: CheckContext, arg: Node, scope: Scope): void -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   calls: CheckContext.error TypeTable.baseOf TypeTable.typeName checkExpression nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.error#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
@@ -5624,7 +5624,7 @@ function bindRouted(ctx: CheckContext, call: Node, name: string): void -> @bindR
   sharedWrite: +0:5
   escaping: name
   calls: StringMap.get nish_panic_index routedBuiltinLocal
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:9 at: i32 (const)
@@ -5635,7 +5635,7 @@ function checkMath(ctx: CheckContext, call: Node, args: Node, name: string, memb
   sharedWrite: +0:7
   escaping: member name
   calls: CheckContext.error CheckContext.errorType CheckContext.numberType StringMap.get TypeTable.baseOf TypeTable.rangedOf TypeTable.typeName bitCountTop checkBuiltinArity checkExpression checkImulOperand internalErrorFor isF64Binary isF64Unary isNumeric literalArithmetic nish_exit nish_panic_index nish_str_concat nish_str_eq requireF64 unknownBuiltin
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 requireF64#0 checkBuiltinArity#0 checkExpression#0 CheckContext.numberType#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 CheckContext.numberType#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 checkExpression#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkBuiltinArity#0 checkImulOperand#0 checkImulOperand#0 checkBuiltinArity#0 unknownBuiltin#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 requireF64#0 checkBuiltinArity#0 checkExpression#0 CheckContext.numberType#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 CheckContext.numberType#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 checkExpression#0 CheckContext.errorType#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkBuiltinArity#0 checkImulOperand#0 checkImulOperand#0 checkBuiltinArity#0 unknownBuiltin#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 CheckContext.errorType#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3 checkBuiltinArity#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=requireF64#3 checkExpression#2 checkExpression#2 checkExpression#2 checkExpression#2 checkExpression#2 checkImulOperand#2 checkImulOperand#2
@@ -5706,7 +5706,7 @@ function requireF64(ctx: CheckContext, name: string, arg: Node, scope: Scope): v
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   calls: CheckContext.error TypeTable.typeName checkExpression isNumeric nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0 CheckContext.error#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.error#1 CheckContext.error#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
@@ -5722,7 +5722,7 @@ function checkProcess(ctx: CheckContext, call: Node, args: Node, name: string, m
   sharedWrite: via unknownBuiltin
   escaping: name
   calls: checkArgumentType checkBuiltinArity nish_panic_index nish_str_eq requireStatementPosition unknownBuiltin
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=unknownBuiltin#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=unknownBuiltin#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 requireStatementPosition#1
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkArgumentType#2
@@ -5736,7 +5736,7 @@ function checkArena(ctx: CheckContext, call: Node, args: Node, name: string, mem
   sharedWrite: via checkBuiltinArity
   escaping: name
   calls: checkBuiltinArity nish_str_eq unknownBuiltin
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=checkBuiltinArity#0 unknownBuiltin#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=checkBuiltinArity#0 unknownBuiltin#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
   stackSites=0 stackLocals=0
@@ -5747,7 +5747,7 @@ function checkDate(ctx: CheckContext, call: Node, args: Node, name: string, memb
   sharedWrite: via CheckContext.errorFeature
   escaping: name
   calls: CheckContext.errorFeature CheckContext.errorType StringMap.get checkBoundStatic checkBuiltinArity dateRefusal nish_panic_index nish_str_eq refuseOnWasm
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorFeature#0 checkBoundStatic#0 CheckContext.errorType#0 checkBuiltinArity#0 refuseOnWasm#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorFeature#0 checkBoundStatic#0 CheckContext.errorType#0 checkBuiltinArity#0 refuseOnWasm#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBoundStatic#1 checkBuiltinArity#1 refuseOnWasm#1
   pointer args: size=40 writesThrough=true captured=false passedTo=checkBoundStatic#2 checkBuiltinArity#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkBoundStatic#5
@@ -5766,7 +5766,7 @@ function checkBoundStatic(ctx: CheckContext, call: Node, args: Node, sig: Functi
   sharedWrite: +0:3
   escaping: name sig
   calls: CheckContext.error TypeTable.assignable TypeTable.typeName checkExpression fitArguments nish_panic_index nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=fitArguments#0 checkExpression#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=fitArguments#0 checkExpression#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=fitArguments#1
   pointer args: size=40 writesThrough=true captured=false passedTo=fitArguments#2
   pointer sig: size=360 writesThrough=true captured=true passedTo=fitArguments#3
@@ -5788,7 +5788,7 @@ function checkCrypto(ctx: CheckContext, call: Node, args: Node, name: string, me
   sharedWrite: via CheckContext.errorType
   escaping: name
   calls: CheckContext.errorType TypeTable.arrayOf TypeTable.resultOf checkBuffer checkBuiltinArity cryptoRefusal nish_panic_index nish_str_eq refuseOnWasm
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuffer#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuffer#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 refuseOnWasm#1
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkBuffer#2
@@ -5804,7 +5804,7 @@ function checkReadCString(ctx: CheckContext, call: Node, scope: Scope, args: Nod
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
   calls: checkArgumentType checkBuiltinArity nish_panic_index
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkArgumentType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkArgumentType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkArgumentType#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
@@ -5815,7 +5815,7 @@ function checkReadCBytes(ctx: CheckContext, call: Node, scope: Scope, args: Node
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
   calls: TypeTable.arrayOf checkArgumentType checkBuiltinArity nish_panic_index
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkArgumentType#2 checkArgumentType#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
@@ -5828,7 +5828,7 @@ function checkWriteCBytes(ctx: CheckContext, call: Node, scope: Scope, args: Nod
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkBuiltinArity
   calls: checkArgumentType checkBuffer checkBuiltinArity nish_panic_index requireStatementPosition
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkArgumentType#0 checkBuffer#0 requireStatementPosition#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkArgumentType#0 checkBuffer#0 requireStatementPosition#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 requireStatementPosition#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkArgumentType#2 checkBuffer#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
@@ -5842,7 +5842,7 @@ function checkReadStruct(ctx: CheckContext, call: Node, scope: Scope, args: Node
   sharedWrite: via checkBuiltinArity
   escaping: want
   calls: CheckContext.errorType TypeTable.stripNull TypeTable.typeName checkArgumentType checkBuiltinArity layoutClass nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkArgumentType#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 checkArgumentType#0 CheckContext.errorType#0 CheckContext.errorType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkArgumentType#2
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
@@ -5859,7 +5859,7 @@ function checkCErrno(ctx: CheckContext, call: Node, args: Node): i32 -> @checkCE
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: checkBuiltinArity refuseOnFreestandingWasm
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseOnFreestandingWasm#0 checkBuiltinArity#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseOnFreestandingWasm#0 checkBuiltinArity#0
   pointer call: size=40 writesThrough=false captured=false passedTo=refuseOnFreestandingWasm#1 checkBuiltinArity#1
   pointer args: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#3
   stackSites=0 stackLocals=0
@@ -5869,7 +5869,7 @@ function checkBuiltinFunction(ctx: CheckContext, call: Node, scope: Scope): i32 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   calls: CheckContext.errorType checkBuiltinFunctionNamed isUnsafeExport misuseImportMessage nish_panic_index nish_str_eq unsafeImportMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 checkBuiltinFunctionNamed#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 checkBuiltinFunctionNamed#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinFunctionNamed#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkBuiltinFunctionNamed#2
   stackSites=0 stackLocals=0
@@ -5885,7 +5885,7 @@ function checkBuiltinFunctionNamed(ctx: CheckContext, call: Node, scope: Scope, 
   sharedWrite: via checkSimdCall
   escaping: name want
   calls: CheckContext.error CheckContext.errorType CheckContext.numberType CheckedProgram.noteUnsafeCall TypeTable.arrayOf TypeTable.nullableOf TypeTable.resultOf TypeTable.typeName bindRouted checkArgumentType checkBuffer checkBuiltinArity checkCErrno checkConstantTime checkEnumBuiltin checkExpression checkMulHigh checkNet checkReadCBytes checkReadCString checkReadStruct checkSimdCall checkUncheckedAccess checkWrapping checkWriteCBytes checkWriteFileSync conversionTarget isFdBuiltin isNetExport isNumeric isPathBuiltin isSimdExport isStringifiable isUnsafeExport nish_panic_index nish_str_concat nish_str_eq refuseFileOnFreestandingWasm refuseOnFreestandingWasm refuseOnWasm requireStatementPosition
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkSimdCall#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkBuiltinArity#0 checkArgumentType#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 checkConstantTime#0 checkMulHigh#0 checkBuiltinArity#0 checkEnumBuiltin#0 checkReadCString#0 checkReadStruct#0 checkCErrno#0 checkReadCBytes#0 checkWriteCBytes#0 checkUncheckedAccess#0 checkWrapping#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 bindRouted#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkWriteFileSync#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0 checkBuiltinArity#0 checkArgumentType#0 CheckContext.numberType#0 checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 CheckContext.numberType#0 checkBuiltinArity#0 checkBuiltinArity#0 checkBuiltinArity#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 checkBuffer#0 requireStatementPosition#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuffer#0 checkBuffer#0 checkBuffer#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuffer#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 refuseFileOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkNet#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkSimdCall#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 checkBuiltinArity#0 checkArgumentType#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 checkConstantTime#0 checkMulHigh#0 checkBuiltinArity#0 checkEnumBuiltin#0 checkReadCString#0 checkReadStruct#0 checkCErrno#0 checkReadCBytes#0 checkWriteCBytes#0 checkUncheckedAccess#0 checkWrapping#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 bindRouted#0 checkBuiltinArity#0 checkExpression#0 CheckContext.error#0 bindRouted#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkWriteFileSync#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0 checkBuiltinArity#0 checkArgumentType#0 requireStatementPosition#0 checkBuiltinArity#0 checkArgumentType#0 CheckContext.numberType#0 checkBuiltinArity#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 CheckContext.numberType#0 checkBuiltinArity#0 checkBuiltinArity#0 checkBuiltinArity#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 checkBuffer#0 requireStatementPosition#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuffer#0 checkBuffer#0 checkBuffer#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuffer#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnWasm#0 refuseFileOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 checkBuiltinArity#0 refuseOnFreestandingWasm#0 checkBuffer#0 checkArgumentType#0 checkArgumentType#0 checkNet#0 CheckContext.errorType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkSimdCall#1 checkBuiltinArity#1 checkBuiltinArity#1 bindRouted#1 checkBuiltinArity#1 bindRouted#1 checkBuiltinArity#1 checkConstantTime#1 checkMulHigh#1 checkBuiltinArity#1 checkEnumBuiltin#1 CheckedProgram.noteUnsafeCall#1 checkReadCString#1 checkReadStruct#1 checkCErrno#1 checkReadCBytes#1 checkWriteCBytes#1 checkUncheckedAccess#1 checkWrapping#1 checkBuiltinArity#1 bindRouted#1 checkBuiltinArity#1 bindRouted#1 checkBuiltinArity#1 checkBuiltinArity#1 checkWriteFileSync#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 checkBuiltinArity#1 requireStatementPosition#1 checkBuiltinArity#1 requireStatementPosition#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 requireStatementPosition#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnWasm#1 refuseFileOnFreestandingWasm#1 checkBuiltinArity#1 refuseOnFreestandingWasm#1 checkNet#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkSimdCall#2 checkExpression#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkConstantTime#2 checkMulHigh#2 checkEnumBuiltin#2 checkReadCString#2 checkReadStruct#2 checkReadCBytes#2 checkWriteCBytes#2 checkUncheckedAccess#2 checkWrapping#2 checkExpression#2 checkExpression#2 checkArgumentType#2 checkArgumentType#2 checkWriteFileSync#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkBuffer#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkArgumentType#2 checkNet#2
   stackSites=0 stackLocals=0
@@ -6075,7 +6075,7 @@ function checkNet(ctx: CheckContext, call: Node, scope: Scope, name: string): i3
   sharedWrite: via checkBuiltinArity
   escaping: name
   calls: TypeTable.resultOf checkArgumentType checkBuffer checkBuiltinArity isNetBufferLetter isNetWordsLetter isNetWrittenLetter netAnswersResult netSignature nish_str_eq refuseOnWasm
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkBuiltinArity#0 refuseOnWasm#0 checkBuffer#0 checkArgumentType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkBuiltinArity#0 refuseOnWasm#0 checkBuffer#0 checkArgumentType#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkBuiltinArity#1 refuseOnWasm#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkBuffer#2 checkArgumentType#2
   stackSites=0 stackLocals=0
@@ -6098,7 +6098,7 @@ function checkWriteFileSync(ctx: CheckContext, call: Node, scope: Scope, args: N
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.resultOf
   calls: CheckContext.error TypeTable.isArray TypeTable.refOf TypeTable.resultOf TypeTable.typeName checkArgumentType checkBuffer checkExpression nish_panic_index nish_str_concat nish_str_from_i32 refuseOnFreestandingWasm
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 CheckContext.error#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkExpression#0 refuseOnFreestandingWasm#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=refuseOnFreestandingWasm#0 checkArgumentType#0 checkArgumentType#0 checkArgumentType#0 CheckContext.error#0 refuseOnFreestandingWasm#0 checkArgumentType#0 checkBuffer#0 checkArgumentType#0 checkExpression#0 refuseOnFreestandingWasm#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=refuseOnFreestandingWasm#1 CheckContext.error#1 refuseOnFreestandingWasm#1 refuseOnFreestandingWasm#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkArgumentType#2 checkBuffer#2 checkArgumentType#2 checkExpression#2
   pointer args: size=40 writesThrough=false captured=false
@@ -6128,7 +6128,7 @@ function checkBuffer(ctx: CheckContext, arg: Node, scope: Scope, name: string, e
   sharedWrite: via TypeTable.arrayOf
   escaping: element
   calls: CheckContext.error TypeTable.arrayOf TypeTable.isReadonlyArray TypeTable.refOf TypeTable.typeName checkExpression nish_str_concat nish_str_eq readonlyWriteMessage typedArrayElement typedArraySpelling
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 typedArraySpelling#0 CheckContext.error#0 CheckContext.error#0 readonlyWriteMessage#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkExpression#0 typedArraySpelling#0 CheckContext.error#0 CheckContext.error#0 readonlyWriteMessage#0 CheckContext.error#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=checkExpression#1 typedArraySpelling#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 typedArraySpelling#2
   stackSites=0 stackLocals=0
@@ -6151,7 +6151,7 @@ function checkBuffer(ctx: CheckContext, arg: Node, scope: Scope, name: string, e
 function terminatesControlFlow(ctx: CheckContext, expr: Node): boolean -> @terminatesControlFlow [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckContext.signature CheckedProgram.builtinImport callsLocal nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.signature#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.signature#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=callsLocal#1
   stackSites=0 stackLocals=0
   callee +0:5 callsLocal -> @callsLocal
@@ -6163,7 +6163,7 @@ function isArgvExpression(ctx: CheckContext, expr: Node, scope: Scope): boolean 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: expr
   calls: CheckedProgram.builtinImport CheckedProgram.constant Scope.lookup nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=true captured=true
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 Scope.lookup#0
   stackSites=0 stackLocals=0

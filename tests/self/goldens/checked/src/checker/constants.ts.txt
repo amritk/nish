@@ -5362,7 +5362,7 @@ function isFractional(text: string): boolean -> @isFractional [exported]
 function valueTypeName(ctx: CheckContext, value: ConstValue): string -> @valueTypeName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer value: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:73 TypeTable.typeName -> @TypeTable.typeName
@@ -5371,7 +5371,7 @@ function reject(ctx: CheckContext, info: ConstInfo, node: Node, message: string)
   sharedWrite: via DiagnosticSink.report
   escaping: message
   calls: ConstValue.constructor DiagnosticSink.report nish_alloc_struct
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer info: size=128 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5381,7 +5381,7 @@ function foldConstant(ctx: CheckContext, info: ConstInfo): void -> @foldConstant
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: DiagnosticSink.report TypeTable.typeName fold foldStorage foldTable holdsItself isIntegerConstant nish_panic_index nish_str_concat reject valueTypeName
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=foldStorage#0 foldTable#0 fold#0 reject#0 valueTypeName#0 reject#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=foldStorage#0 foldTable#0 fold#0 reject#0 valueTypeName#0 reject#0
   pointer info: size=128 writesThrough=true captured=true passedTo=foldStorage#1 foldTable#1 fold#1 reject#1 reject#1
   stackSites=0 stackLocals=0
   callee -6:5 DiagnosticSink.report -> @DiagnosticSink.report
@@ -5401,7 +5401,7 @@ function foldStorage(ctx: CheckContext, info: ConstInfo): void -> @foldStorage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: acceptStorageLength checkStorage fold
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=checkStorage#0 fold#0 acceptStorageLength#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=checkStorage#0 fold#0 acceptStorageLength#0
   pointer info: size=128 writesThrough=true captured=true passedTo=checkStorage#1 fold#1 acceptStorageLength#1
   stackSites=0 stackLocals=0
   local +1:9 length: Node | null (const)
@@ -5435,7 +5435,7 @@ function foldTable(ctx: CheckContext, info: ConstInfo): void -> @foldTable
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: TypeTable.typeName fold heldBits namesOtherType nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 nish_str_from_i64 reject unsignedMax unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=fold#0 reject#0 reject#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=fold#0 reject#0 reject#0
   pointer info: size=128 writesThrough=true captured=true passedTo=namesOtherType#0 fold#1 reject#1 reject#1
   stackSites=0 stackLocals=0
   local +1:9 elem: i32 (const)
@@ -5467,7 +5467,7 @@ function fold(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32): Co
   sharedWrite: via reject
   escaping: expected
   calls: boolValue fold foldBinary foldCall foldIdentifier foldNumber foldUnary nish_panic_index reject stringValue
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=reject#0 fold#0 reject#0 foldNumber#0 foldIdentifier#0 foldUnary#0 foldBinary#0 foldCall#0 reject#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=reject#0 fold#0 reject#0 foldNumber#0 foldIdentifier#0 foldUnary#0 foldBinary#0 foldCall#0 reject#0
   pointer info: size=128 writesThrough=true captured=true passedTo=reject#1 fold#1 reject#1 foldNumber#1 foldIdentifier#1 foldUnary#1 foldBinary#1 foldCall#1 reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2 reject#2 foldNumber#2 foldIdentifier#2 foldUnary#2 foldBinary#2 foldCall#2 reject#2
   stackSites=0 stackLocals=0
@@ -5489,7 +5489,7 @@ function foldCall(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32)
   sharedWrite: via foldConversion
   escaping: expected
   calls: CheckedProgram.builtinImport CheckedProgram.noteUnsafeCall ConstValue.constructor conversionTarget declaresFunction fitsWhereRead fold foldConversion intValue nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 reject valueTypeName wrapAdd wrapMul wrapSub
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=foldConversion#0 reject#0 reject#0 fold#0 fold#0 fitsWhereRead#0 fitsWhereRead#0 reject#0 valueTypeName#0 reject#0 valueTypeName#0 valueTypeName#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=foldConversion#0 reject#0 reject#0 fold#0 fold#0 fitsWhereRead#0 fitsWhereRead#0 reject#0 valueTypeName#0 reject#0 valueTypeName#0 valueTypeName#0
   pointer info: size=128 writesThrough=true captured=true passedTo=foldConversion#1 reject#1 reject#1 fold#1 fold#1 fitsWhereRead#1 fitsWhereRead#1 reject#1 reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=foldConversion#2 reject#2 CheckedProgram.noteUnsafeCall#1 reject#2 reject#2
   stackSites=0 stackLocals=0
@@ -5538,7 +5538,7 @@ function fitsWhereRead(ctx: CheckContext, info: ConstInfo, node: Node, value: Co
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reject
   calls: TypeTable.typeName holdsItself isIntegerConstant nish_str_concat reject unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reject#0
   pointer info: size=128 writesThrough=false captured=false passedTo=reject#1
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 reject#2
   pointer value: size=32 writesThrough=false captured=false passedTo=holdsItself#0
@@ -5554,7 +5554,7 @@ function foldConversion(ctx: CheckContext, info: ConstInfo, expr: Node, name: st
   sharedWrite: via reject
   escaping: target
   calls: CheckContext.numberType ConstValue.constructor fitsWhereRead floatOf floatValue fold intValue isIntegerConstant isNarrowSigned llvm.fptosi.sat.i32.f64 llvm.fptosi.sat.i64.f64 llvm.fptoui.sat.i16.f64 llvm.fptoui.sat.i32.f64 llvm.fptoui.sat.i64.f64 llvm.fptoui.sat.i8.f64 narrowSignedMax nish_alloc_struct nish_panic_index nish_str_concat nish_str_from_i32 reject valueTypeName
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=reject#0 CheckContext.numberType#0 fold#0 fitsWhereRead#0 reject#0 valueTypeName#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=reject#0 CheckContext.numberType#0 fold#0 fitsWhereRead#0 reject#0 valueTypeName#0
   pointer info: size=128 writesThrough=true captured=true passedTo=reject#1 fold#1 fitsWhereRead#1 reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2
   stackSites=0 stackLocals=0
@@ -5592,7 +5592,7 @@ function foldNumber(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i3
   sharedWrite: via reject
   escaping: expected
   calls: LiteralBits.constructor TypeTable.typeName floatOf hasExponent isFractional isIntegerConstant literalBits literalOf nish_str_concat numericLiteralValue parseIntegerLiteral reject withoutSeparators
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0 reject#0 literalOf#0 literalOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reject#0 reject#0 literalOf#0 literalOf#0
   pointer info: size=128 writesThrough=false captured=false passedTo=reject#1 reject#1 literalOf#1 literalOf#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2 reject#2 literalOf#2 literalOf#2
   stackSites=1 stackLocals=0
@@ -5618,7 +5618,7 @@ function literalOf(ctx: CheckContext, info: ConstInfo, expr: Node, type: i32, bi
   sharedWrite: via reject
   escaping: type
   calls: ConstValue.constructor TypeTable.typeName bitsFit intBits nish_alloc_struct nish_str_concat reject
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reject#0
   pointer info: size=128 writesThrough=false captured=false passedTo=reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2
   pointer bits: size=16 writesThrough=false captured=false passedTo=bitsFit#0
@@ -5653,7 +5653,7 @@ function reportLateConstants(ctx: CheckContext): void -> @reportLateConstants [e
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: DiagnosticSink.report SourceFile.lineOf nish_panic_index nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -13:14 late: ConstInfo (const)
   local -12:11 reader: ConstInfo | null (const)
@@ -5665,7 +5665,7 @@ function foldIdentifier(ctx: CheckContext, info: ConstInfo, expr: Node): ConstVa
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
   calls: CheckedProgram.constant ConstValue.constructor foldConstant nish_alloc_struct nish_str_concat noteLateRead reject
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=reject#0 foldConstant#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=reject#0 foldConstant#0
   pointer info: size=128 writesThrough=true captured=true passedTo=reject#1 noteLateRead#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2
   stackSites=0 stackLocals=0
@@ -5682,7 +5682,7 @@ function foldUnary(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i32
   sharedWrite: via reject
   escaping: expected
   calls: ConstValue.constructor TypeTable.typeName boolValue fitsWhereRead floatOf fold intValue isI64MinLiteral isIntegerConstant isUnsigned narrowConstant nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq outsideAsyncMessage reject subOverflows valueTypeName wrapSub
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=reject#0 reject#0 fold#0 fitsWhereRead#0 narrowConstant#0 reject#0 valueTypeName#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=reject#0 reject#0 fold#0 fitsWhereRead#0 narrowConstant#0 reject#0 valueTypeName#0
   pointer info: size=128 writesThrough=true captured=true passedTo=reject#1 reject#1 fold#1 fitsWhereRead#1 narrowConstant#1 reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2 isI64MinLiteral#0 reject#2 narrowConstant#2 reject#2
   stackSites=0 stackLocals=0
@@ -5721,7 +5721,7 @@ function foldBinary(ctx: CheckContext, info: ConstInfo, expr: Node, expected: i3
   sharedWrite: via fold
   escaping: expected
   calls: ConstValue.constructor boolValue fitsWhereRead fold foldBits foldComparison foldFloat foldInt foldsToBool isBitwise nish_alloc_struct nish_panic_index nish_str_concat nish_str_eq reject stringValue valueTypeName
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=fold#0 fold#0 fold#0 fold#0 fitsWhereRead#0 fitsWhereRead#0 reject#0 reject#0 valueTypeName#0 valueTypeName#0 reject#0 valueTypeName#0 foldFloat#0 foldInt#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=fold#0 fold#0 fold#0 fold#0 fitsWhereRead#0 fitsWhereRead#0 reject#0 reject#0 valueTypeName#0 valueTypeName#0 reject#0 valueTypeName#0 foldFloat#0 foldInt#0
   pointer info: size=128 writesThrough=true captured=true passedTo=fold#1 fold#1 fold#1 fold#1 fitsWhereRead#1 fitsWhereRead#1 reject#1 reject#1 reject#1 foldFloat#1 foldInt#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2 reject#2 reject#2 foldFloat#3 foldInt#3
   stackSites=0 stackLocals=0
@@ -5810,7 +5810,7 @@ function foldInt(ctx: CheckContext, info: ConstInfo, op: string, expr: Node, a: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
   calls: addOverflows intBits intValue isUnsigned mulOverflows narrowConstant nish_panic_div nish_str_concat nish_str_eq reject subOverflows wrapAdd wrapMul wrapSub
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0 reject#0 narrowConstant#0 narrowConstant#0 narrowConstant#0 reject#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reject#0 reject#0 narrowConstant#0 narrowConstant#0 narrowConstant#0 reject#0
   pointer info: size=128 writesThrough=false captured=false passedTo=reject#1 reject#1 narrowConstant#1 narrowConstant#1 narrowConstant#1 reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2 reject#2 narrowConstant#2 narrowConstant#2 narrowConstant#2 reject#2
   pointer a: size=32 writesThrough=false captured=false
@@ -5847,7 +5847,7 @@ function narrowConstant(ctx: CheckContext, info: ConstInfo, expr: Node, type: i3
   sharedWrite: via reject
   escaping: type wide
   calls: TypeTable.typeName heldBits intValue isNarrowSigned nish_panic_slice nish_str_concat nish_str_new reject
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reject#0
   pointer info: size=128 writesThrough=false captured=false passedTo=reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2
   stackSites=0 stackLocals=0
@@ -5898,7 +5898,7 @@ function foldFloat(ctx: CheckContext, info: ConstInfo, op: string, expr: Node, a
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via reject
   calls: floatOf nish_str_concat nish_str_eq reject valueTypeName
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reject#0 valueTypeName#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reject#0 valueTypeName#0
   pointer info: size=128 writesThrough=false captured=false passedTo=reject#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=reject#2
   pointer a: size=32 writesThrough=false captured=false passedTo=valueTypeName#1
@@ -5942,7 +5942,7 @@ function caseValue(ctx: CheckContext, expr: Node): CaseValue -> @caseValue [expo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via caseValue
   calls: CaseValue.constructor CheckedProgram.isEnumMember caseValue foldConstant isFractional isIntegerConstant nish_alloc_struct nish_panic_index nish_str_eq parseIntegerLiteral wrapSub
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=caseValue#0 caseValue#0 foldConstant#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=caseValue#0 caseValue#0 foldConstant#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=CheckedProgram.isEnumMember#2
   stackSites=0 stackLocals=0
   callee +0:12 caseValue -> @caseValue

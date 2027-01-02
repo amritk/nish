@@ -1128,7 +1128,9 @@ An enumerator or a macro whose value depends on the sign, such as `'\377'` or
 the header picks with `#ifdef __CHAR_UNSIGNED__`, one it takes from `CHAR_MIN` or `CHAR_MAX`,
 and an array length or a `sizeof` of a type whose length is such an expression
 (`int a['\377' < 0 ? 1 : 2]`). Regenerate a module that holds one for each
-target yourself. A pointer to `char` is bound the same on every target, and a
+target yourself.
+
+A pointer to `char` is bound the same on every target, and a
 header that uses `char` nowhere else writes no such line. The exception is a
 plain `char *` marked `nish:out`: it is bound where `char` is unsigned and
 refused where it is signed.

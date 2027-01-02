@@ -5269,7 +5269,7 @@ function RefModule.constructor(this: RefModule, program: CheckedProgram, ctx: Ch
   calls: ParentTable.link copiedBody
   pointer this: size=40 writesThrough=true captured=false
   pointer program: size=1176 writesThrough=true captured=true
-  pointer ctx: size=464 writesThrough=true captured=true
+  pointer ctx: size=472 writesThrough=true captured=true
   pointer file: size=40 writesThrough=true captured=true
   pointer parents: size=8 writesThrough=true captured=true passedTo=ParentTable.link#0
   stackSites=0 stackLocals=0

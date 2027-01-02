@@ -5260,7 +5260,7 @@ function checkValueArrow(ctx: CheckContext, arrow: Node, scope: Scope, want: i32
   sharedWrite: +0:3
   escaping: want
   calls: CheckContext.errorType StringSet.constructor TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.isFnRef TypeTable.stripNull TypeTable.widenFnRef arrowElsewhereMessage asyncReferenceMessage capturingArrowMessage closureFits declaredNames firstCapture genericArrowMessage guardReferenceMessage isGuardType liftValueArrow nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq referenceTypeOf refuseOnce resolveType untypedArrowParamMessage untypedArrowResultMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnce#0 refuseOnce#0 refuseOnce#0 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 liftValueArrow#0 CheckContext.errorType#0 closureFits#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=refuseOnce#0 refuseOnce#0 refuseOnce#0 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 liftValueArrow#0 CheckContext.errorType#0 closureFits#0
   pointer arrow: size=40 writesThrough=true captured=true passedTo=declaredNames#0 firstCapture#0 refuseOnce#1 refuseOnce#1 refuseOnce#1 CheckContext.errorType#1 CheckContext.errorType#1 liftValueArrow#1 CheckContext.errorType#1 closureFits#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=firstCapture#2 liftValueArrow#4
   stackSites=4 stackLocals=3
@@ -5333,7 +5333,7 @@ function closureFits(ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseOnce
   calls: FunctionSig.writtenArity TypeTable.typeName closureSlotMessage closureWidthMessage nish_panic_index nish_panic_overflow refuseOnce slotHolds
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseOnce#0 slotHolds#0 refuseOnce#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseOnce#0 slotHolds#0 refuseOnce#0
   pointer arrow: size=40 writesThrough=false captured=false passedTo=refuseOnce#1 refuseOnce#1
   pointer fn: size=360 writesThrough=false captured=false passedTo=FunctionSig.writtenArity#0
   stackSites=0 stackLocals=0
@@ -5351,7 +5351,7 @@ function slotHolds(ctx: CheckContext, type: i32): boolean -> @slotHolds
   sharedWrite: via TypeTable.llvmType
   escaping: type
   calls: TypeTable.isDyn TypeTable.isFnRef TypeTable.llvmType TypeTable.stripNull closureSlotFits
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:4 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +0:22 TypeTable.stripNull -> @TypeTable.stripNull
@@ -5362,7 +5362,7 @@ function functionReference(ctx: CheckContext, expr: Node): i32 -> @functionRefer
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.errorType CheckContext.signature CheckContext.template FunctionSig.foreign FunctionSig.isAsync FunctionSig.requiredArity FunctionSig.writtenArity asyncReferenceMessage foreignReferenceMessage genericReferenceMessage guardReferenceMessage isGuardType nish_panic_index partialReferenceMessage referenceTypeOf refuseOnce templateReferenceMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.template#0 refuseOnce#0 CheckContext.signature#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.template#0 refuseOnce#0 CheckContext.signature#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=refuseOnce#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   stackSites=0 stackLocals=0
   local -28:9 name: string (const)
@@ -5425,7 +5425,7 @@ function refuseForwardedArrow(ctx: CheckContext, arrow: FunctionSig, callee: str
   sharedWrite: +0:5
   escaping: callee
   calls: DiagnosticSink.report arrowRefused callbackArrowMessage callbackCaptureMessage
-  pointer ctx: size=464 writesThrough=true captured=false
+  pointer ctx: size=472 writesThrough=true captured=false
   pointer arrow: size=360 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -9:9 message: string (const)
@@ -5439,7 +5439,7 @@ function checkCallbackArgument(ctx: CheckContext, arg: Node, scope: Scope, want:
   sharedWrite: +0:3
   escaping: callee want
   calls: CheckContext.capturesOuter CheckContext.errorType CheckContext.signature CheckContext.template CheckContext.textOf FunctionBindings.get FunctionSig.foreign FunctionSig.isAsync FunctionSig.requiredArity FunctionSig.writtenArity Scope.lookup StringSet.constructor TypeTable.assignable asyncReferenceMessage callbackArrowMessage callbackCaptureMessage callbackMethodMessage callbackNamedMessage callbackNullMessage callbackTemplateMessage checkExpression declaredNames firstCapture foreignReferenceMessage guardReferenceMessage isGuardType nish_array_grow nish_panic_index nish_str_eq partialReferenceMessage referenceTypeOf refuseForwardedArrow unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.capturesOuter#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 refuseForwardedArrow#0 CheckContext.template#0 CheckContext.errorType#0 CheckContext.signature#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.capturesOuter#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 refuseForwardedArrow#0 CheckContext.template#0 CheckContext.errorType#0 CheckContext.signature#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 CheckContext.errorType#1 declaredNames#0 firstCapture#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1 checkExpression#1 CheckContext.errorType#1 CheckContext.textOf#1 CheckContext.errorType#1 checkExpression#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=firstCapture#2 checkExpression#2 Scope.lookup#0 checkExpression#2 checkExpression#2
   stackSites=1 stackLocals=1
@@ -5511,7 +5511,7 @@ function nullableReference(ctx: CheckContext, type: i32): boolean -> @nullableRe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isFnRef TypeTable.isNullable TypeTable.stripNull
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 TypeTable.isNullable -> @TypeTable.isNullable
   callee +0:33 TypeTable.isFnRef -> @TypeTable.isFnRef
@@ -5520,7 +5520,7 @@ function refuseNullableCall(ctx: CheckContext, callee: Node, shown: string): i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   calls: CheckContext.errorType nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0
   pointer callee: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   stackSites=0 stackLocals=0
   local +0:9 test: string (const)
@@ -5530,7 +5530,7 @@ function checkReferenceCall(ctx: CheckContext, expr: Node, type: i32, shown: str
   sharedWrite: +0:5
   escaping: expr type
   calls: CheckContext.errorType TypeTable.assignable TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.typeName checkExpression nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
@@ -5557,7 +5557,7 @@ function outerReference(ctx: CheckContext, name: string): boolean -> @outerRefer
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: Scope.lookup Scope.typeOf TypeTable.isFnRef TypeTable.stripNull
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 scope: Scope (const)
   local +1:11 local: Local | null (const)
@@ -5572,7 +5572,7 @@ function hostReferenceMessage(what: string, why: string): string -> @hostReferen
 function hostExportHint(ctx: CheckContext, sig: FunctionSig): string -> @hostExportHint
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.typeName nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer sig: size=360 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 program: CheckedProgram (const)

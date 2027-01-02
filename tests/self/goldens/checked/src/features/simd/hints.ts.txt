@@ -5148,7 +5148,7 @@ function checkSimdHints(ctx: CheckContext, node: Node): void -> @checkSimdHints 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkCountedLoop
   calls: checkCountedLoop
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=checkCountedLoop#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=checkCountedLoop#0
   pointer node: size=40 writesThrough=false captured=false passedTo=checkCountedLoop#1
   stackSites=0 stackLocals=0
   callee +0:5 checkCountedLoop -> @checkCountedLoop
@@ -5156,7 +5156,7 @@ function checkCountedLoop(ctx: CheckContext, loop: Node): void -> @checkCountedL
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reportSum
   calls: checkSearch countedLocal lengthBound nish_panic_index reportSum soleStatement summedInto
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=countedLocal#0 lengthBound#0 summedInto#0 reportSum#0 checkSearch#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=countedLocal#0 lengthBound#0 summedInto#0 reportSum#0 checkSearch#0
   pointer loop: size=40 writesThrough=false captured=false passedTo=countedLocal#1 reportSum#1 checkSearch#1
   stackSites=0 stackLocals=0
   local +0:9 counter: Local | null (const)
@@ -5172,7 +5172,7 @@ function checkCountedLoop(ctx: CheckContext, loop: Node): void -> @checkCountedL
 function countedLocal(ctx: CheckContext, loop: Node): Local | null -> @countedLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: binds boundLocal nish_panic_index nish_str_eq src_features_simd_hints$.isOne
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=boundLocal#0 binds#0 binds#0 binds#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=boundLocal#0 binds#0 binds#0 binds#0
   pointer loop: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 counter: Local | null (const)
@@ -5190,7 +5190,7 @@ function countedLocal(ctx: CheckContext, loop: Node): Local | null -> @countedLo
 function lengthBound(ctx: CheckContext, cond: Node, counter: Local): Local | null -> @lengthBound
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: binds identLocal nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=binds#0 identLocal#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=binds#0 identLocal#0
   pointer cond: size=40 writesThrough=false captured=false
   pointer counter: size=64 writesThrough=false captured=false passedTo=binds#2
   stackSites=0 stackLocals=0
@@ -5200,7 +5200,7 @@ function lengthBound(ctx: CheckContext, cond: Node, counter: Local): Local | nul
 function summedInto(ctx: CheckContext, expr: Node, array: Local, counter: Local): Local | null -> @summedInto
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: binds identLocal isElementAt nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=identLocal#0 isElementAt#0 binds#0 binds#0 isElementAt#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=identLocal#0 isElementAt#0 binds#0 binds#0 isElementAt#0
   pointer expr: size=40 writesThrough=false captured=false
   pointer array: size=64 writesThrough=false captured=false passedTo=isElementAt#2 isElementAt#2
   pointer counter: size=64 writesThrough=false captured=false passedTo=isElementAt#3 isElementAt#3
@@ -5219,7 +5219,7 @@ function checkSearch(ctx: CheckContext, loop: Node, test: Node, array: Local, co
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
   calls: CheckContext.performance branchLeaves isElementAt nish_panic_index nish_str_concat nish_str_eq searchLanes src_features_simd_hints$.isInvariant
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isElementAt#0 isElementAt#0 src_features_simd_hints$.isInvariant#0 CheckContext.performance#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=isElementAt#0 isElementAt#0 src_features_simd_hints$.isInvariant#0 CheckContext.performance#0
   pointer loop: size=40 writesThrough=false captured=false passedTo=CheckContext.performance#1
   pointer test: size=40 writesThrough=false captured=false
   pointer array: size=64 writesThrough=false captured=false passedTo=isElementAt#2 isElementAt#2
@@ -5245,7 +5245,7 @@ function reportSum(ctx: CheckContext, loop: Node, array: Local, acc: Local): voi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
   calls: CheckContext.performance nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.performance#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.performance#0
   pointer loop: size=40 writesThrough=false captured=false passedTo=CheckContext.performance#1
   pointer array: size=64 writesThrough=false captured=false
   pointer acc: size=64 writesThrough=false captured=false
@@ -5256,7 +5256,7 @@ function reportSum(ctx: CheckContext, loop: Node, array: Local, acc: Local): voi
 function isElementAt(ctx: CheckContext, e: Node, array: Local, counter: Local): boolean -> @isElementAt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: binds nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=binds#0 binds#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=binds#0 binds#0
   pointer e: size=40 writesThrough=false captured=false
   pointer array: size=64 writesThrough=false captured=false passedTo=binds#2
   pointer counter: size=64 writesThrough=false captured=false passedTo=binds#2
@@ -5266,7 +5266,7 @@ function isElementAt(ctx: CheckContext, e: Node, array: Local, counter: Local): 
 function isInvariant(ctx: CheckContext, e: Node, counter: Local): boolean -> @src_features_simd_hints$.isInvariant
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: binds identLocal
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=identLocal#0 binds#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=identLocal#0 binds#0
   pointer e: size=40 writesThrough=false captured=false passedTo=identLocal#1 binds#1
   pointer counter: size=64 writesThrough=false captured=false passedTo=binds#2
   stackSites=0 stackLocals=0
@@ -5287,20 +5287,20 @@ function soleStatement(body: Node): Node | null -> @soleStatement
 function boundLocal(ctx: CheckContext, head: Node): Local | null -> @boundLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer head: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 decls: Node (const)
 function identLocal(ctx: CheckContext, e: Node): Local | null -> @identLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer e: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function binds(ctx: CheckContext, e: Node, local: Local): boolean -> @binds
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: identLocal
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=identLocal#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=identLocal#0
   pointer e: size=40 writesThrough=false captured=false passedTo=identLocal#1
   pointer local: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0

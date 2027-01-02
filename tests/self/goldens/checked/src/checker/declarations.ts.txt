@@ -5217,7 +5217,7 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   sharedWrite: +0:5
   escaping: owner sig
   calls: CheckContext.error TypeTable.isOpaque TypeTable.stripNull byValueArguments collectFormat collectOptional collectParamForm collectVariadic deferExportedLayout deferForeignLayout followsDefaultMessage formatArguments functionParameterFormMessage functionTypeHereMessage isCompatOptional isForeignBuffer isFunctionParameter isSqliteSource isThreadsSource lastRest nameLiftedFeature nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new refuseMixedForms rejectForeignPointer rejectOpaque rejectStoredMask resolveByValue resolveType settleVariadic
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=collectVariadic#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 byValueArguments#1 formatArguments#1 collectFormat#0 resolveByValue#2 resolveType#1 CheckContext.error#0 CheckContext.error#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferForeignLayout#0 deferExportedLayout#0 isCompatOptional#0 collectOptional#0 collectParamForm#0 nameLiftedFeature#0 settleVariadic#0 refuseMixedForms#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=collectVariadic#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 byValueArguments#1 formatArguments#1 collectFormat#0 resolveByValue#2 resolveType#1 CheckContext.error#0 CheckContext.error#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferForeignLayout#0 deferExportedLayout#0 isCompatOptional#0 collectOptional#0 collectParamForm#0 nameLiftedFeature#0 settleVariadic#0 refuseMixedForms#0
   pointer sig: size=360 writesThrough=true captured=true passedTo=collectVariadic#1 collectFormat#1 collectOptional#1 collectParamForm#1 settleVariadic#1 refuseMixedForms#1
   pointer list: size=40 writesThrough=false captured=false passedTo=lastRest#0 collectParamForm#4 settleVariadic#2 refuseMixedForms#2
   stackSites=0 stackLocals=0
@@ -5281,7 +5281,7 @@ function collectParamForm(ctx: CheckContext, sig: FunctionSig, param: Node, type
   sharedWrite: +0:7
   escaping: type
   calls: CheckContext.error FieldInfo.constructor FunctionSig.isCompileTime TypeTable.isArray TypeTable.isHostHandle TypeTable.isNullable TypeTable.isRanged TypeTable.typeName checkLiteralInitializer followsDefaultMessage isContextualLiteral isNumeric isScalarDefault mentionsBound nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq spellingOf
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 spellingOf#0 mentionsBound#0 CheckContext.error#0 CheckContext.error#0 spellingOf#0 CheckContext.error#0 spellingOf#0 isScalarDefault#0 CheckContext.error#0 spellingOf#0 CheckContext.error#0 isScalarDefault#0 CheckContext.error#0 CheckContext.error#0 checkLiteralInitializer#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 spellingOf#0 mentionsBound#0 CheckContext.error#0 CheckContext.error#0 spellingOf#0 CheckContext.error#0 spellingOf#0 isScalarDefault#0 CheckContext.error#0 spellingOf#0 CheckContext.error#0 isScalarDefault#0 CheckContext.error#0 CheckContext.error#0 checkLiteralInitializer#0
   pointer sig: size=360 writesThrough=true captured=false passedTo=FunctionSig.isCompileTime#0
   pointer param: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 FieldInfo.constructor#3
   pointer list: size=40 writesThrough=false captured=false
@@ -5329,7 +5329,7 @@ function nameLiftedFeature(ctx: CheckContext, param: Node, before: i32): void ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.compatAllows nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.compatAllows#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.compatAllows#0
   pointer param: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:9 refusal: Diagnostic (const)
@@ -5337,14 +5337,14 @@ function nameLiftedFeature(ctx: CheckContext, param: Node, before: i32): void ->
 function isCompatOptional(ctx: CheckContext, param: Node): boolean -> @isCompatOptional [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckContext.compatAllows
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.compatAllows#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.compatAllows#0
   pointer param: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.compatAllows -> @CheckContext.compatAllows
 function isOptionalParameter(ctx: CheckContext, sig: FunctionSig, at: i32): boolean -> @isOptionalParameter [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer sig: size=360 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
@@ -5353,7 +5353,7 @@ function collectOptional(ctx: CheckContext, sig: FunctionSig, param: Node, type:
   sharedWrite: +0:3
   escaping: sig type
   calls: CheckContext.error FieldInfo.constructor TypeTable.isNullable TypeTable.isPointer TypeTable.isResult TypeTable.nullableOf nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat spellingOf
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=spellingOf#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=spellingOf#0 CheckContext.error#0
   pointer sig: size=360 writesThrough=true captured=true
   pointer param: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 FieldInfo.constructor#3
   stackSites=0 stackLocals=0
@@ -5375,7 +5375,7 @@ function isScalarDefault(ctx: CheckContext, type: i32): boolean -> @isScalarDefa
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isRanged isScalarArgument
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 isScalarArgument -> @isScalarArgument
   callee +0:40 TypeTable.isRanged -> @TypeTable.isRanged
@@ -5383,7 +5383,7 @@ function refuseMixedForms(ctx: CheckContext, sig: FunctionSig, list: Node): void
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.error nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer sig: size=360 writesThrough=true captured=false
   pointer list: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5391,7 +5391,7 @@ function refuseMixedForms(ctx: CheckContext, sig: FunctionSig, list: Node): void
 function mentionsBound(ctx: CheckContext, annotation: Node): boolean -> @mentionsBound
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.has StringMap.size mentionsBound nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=mentionsBound#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=mentionsBound#0
   pointer annotation: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 StringMap.size -> @StringMap.size
@@ -5402,7 +5402,7 @@ function fitArguments(ctx: CheckContext, call: Node, args: Node, sig: FunctionSi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error FunctionSig.requiredArity FunctionSig.writtenArity gatherRest nish_panic_overflow nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 gatherRest#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 gatherRest#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 gatherRest#1 CheckContext.error#1
   pointer args: size=40 writesThrough=true captured=false passedTo=gatherRest#2
   pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.writtenArity#0 FunctionSig.requiredArity#0
@@ -5422,7 +5422,7 @@ function fitTemplateArguments(ctx: CheckContext, call: Node, args: Node, paramet
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error gatherRest nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 gatherRest#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 gatherRest#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 gatherRest#1 CheckContext.error#1
   pointer args: size=40 writesThrough=true captured=false passedTo=gatherRest#2
   pointer parameters: size=40 writesThrough=false captured=false
@@ -5439,7 +5439,7 @@ function gatherRest(ctx: CheckContext, call: Node, args: Node, from: i32): void 
   sharedWrite: +0:3
   escaping: from
   calls: Node.constructor nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer call: size=40 writesThrough=false captured=false
   pointer args: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -5453,7 +5453,7 @@ function gatherRest(ctx: CheckContext, call: Node, args: Node, from: i32): void 
 function spellingOf(ctx: CheckContext, node: Node): string -> @spellingOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_slice nish_str_new
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function followsDefaultMessage(name: string): string -> @followsDefaultMessage
@@ -5467,7 +5467,7 @@ function functionParameterFormMessage(name: string): string -> @functionParamete
 function optionalParameterMessage(ctx: CheckContext, param: Node): string -> @optionalParameterMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_concat spellingOf
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=spellingOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=spellingOf#0
   pointer param: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -5480,7 +5480,7 @@ function collectFunctionSignature(ctx: CheckContext, decl: Node): FunctionSig ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=360
   sharedWrite: via CheckContext.error
   calls: CheckContext.error FunctionSig.constructor FunctionSig.foreign FunctionSig.isAsync annotationSpelling byValueArguments checkForeignSignature checkHostSignature collectParams deferExportedLayout isExported nish_alloc_struct nish_panic_index nish_str_at promiseArgument rejectForeignPointer rejectOpaque rejectStoredMask resolveByValue resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 collectParams#0 CheckContext.error#0 resolveType#1 annotationSpelling#0 byValueArguments#1 resolveByValue#2 resolveType#1 annotationSpelling#0 checkHostSignature#0 checkForeignSignature#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferExportedLayout#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.error#0 collectParams#0 CheckContext.error#0 resolveType#1 annotationSpelling#0 byValueArguments#1 resolveByValue#2 resolveType#1 annotationSpelling#0 checkHostSignature#0 checkForeignSignature#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferExportedLayout#0
   pointer decl: size=40 writesThrough=true captured=true passedTo=FunctionSig.constructor#3 isExported#0 checkHostSignature#2 checkForeignSignature#2
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -5514,7 +5514,7 @@ function checkHostSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, nam
   sharedWrite: via refuseHostParameter
   escaping: name
   calls: CheckContext.error TypeTable.typeName hostTypeProblem isHostType isHostWindow nish_panic_index nish_str_concat refuseHostParameter
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseHostParameter#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseHostParameter#0 CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false passedTo=refuseHostParameter#1
   pointer decl: size=40 writesThrough=false captured=false passedTo=refuseHostParameter#2
   stackSites=0 stackLocals=0
@@ -5532,7 +5532,7 @@ function refuseHostParameter(ctx: CheckContext, sig: FunctionSig, decl: Node, na
   sharedWrite: via CheckContext.error
   escaping: i name
   calls: CheckContext.error TypeTable.typeName hostTypeProblem nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5556,7 +5556,7 @@ function checkCGlobal(ctx: CheckContext, stmt: Node, decl: Node): CGlobalInfo | 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CGlobalInfo.constructor CheckContext.error TypeTable.isOpaque TypeTable.isRanged TypeTable.stripNull TypeTable.typeName isExported isForeignType layoutClass nish_alloc_struct nish_panic_index nish_str_at nish_str_concat nish_str_eq resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer stmt: size=40 writesThrough=false captured=false passedTo=isExported#0
   pointer decl: size=40 writesThrough=true captured=true passedTo=CGlobalInfo.constructor#4 CGlobalInfo.constructor#4
   stackSites=0 stackLocals=0
@@ -5606,7 +5606,7 @@ function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, 
   sharedWrite: via CheckContext.error
   escaping: name
   calls: CheckContext.error FunctionSig.body TypeTable.isFnRef TypeTable.isOpaque TypeTable.isRanged TypeTable.kindOf TypeTable.refOf TypeTable.stripNull TypeTable.typeName checkCountedBuffers deferForeignLayout isCallbackSignature isForeignBuffer isForeignType layoutClass nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq refuseFixedVariadic refuseForeignRange refuseMixedRun
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 refuseFixedVariadic#0 refuseMixedRun#0 refuseForeignRange#0 CheckContext.error#0 CheckContext.error#0 checkCountedBuffers#0 deferForeignLayout#0 CheckContext.error#0 refuseForeignRange#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 refuseFixedVariadic#0 refuseMixedRun#0 refuseForeignRange#0 CheckContext.error#0 CheckContext.error#0 checkCountedBuffers#0 deferForeignLayout#0 CheckContext.error#0 refuseForeignRange#0 CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.body#0 refuseFixedVariadic#1 refuseMixedRun#1 checkCountedBuffers#1
   pointer decl: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 refuseFixedVariadic#2 refuseMixedRun#2 refuseForeignRange#1 CheckContext.error#1 CheckContext.error#1 checkCountedBuffers#2
   stackSites=0 stackLocals=0
@@ -5662,7 +5662,7 @@ function refuseMixedRun(ctx: CheckContext, sig: FunctionSig, decl: Node, name: s
   sharedWrite: via CheckContext.error
   escaping: decl elem i
   calls: CheckContext.error TypeTable.typeName nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
@@ -5676,7 +5676,7 @@ function checkCountedBuffers(ctx: CheckContext, sig: FunctionSig, decl: Node, na
   sharedWrite: via refuseUnknownCount
   escaping: name
   calls: foreignCountWidth nish_panic_index nish_str_eq refuseCountWidth refuseUnknownCount
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseUnknownCount#0 refuseCountWidth#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseUnknownCount#0 refuseCountWidth#0
   pointer sig: size=360 writesThrough=false captured=false passedTo=refuseUnknownCount#1 refuseCountWidth#1
   pointer decl: size=40 writesThrough=false captured=false passedTo=refuseUnknownCount#2 refuseCountWidth#2
   stackSites=0 stackLocals=0
@@ -5690,7 +5690,7 @@ function refuseUnknownCount(ctx: CheckContext, sig: FunctionSig, decl: Node, nam
   sharedWrite: via CheckContext.error
   escaping: k
   calls: CheckContext.error nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
@@ -5700,7 +5700,7 @@ function refuseCountWidth(ctx: CheckContext, sig: FunctionSig, decl: Node, name:
   sharedWrite: via CheckContext.error
   escaping: count k
   calls: CheckContext.error TypeTable.typeName nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer sig: size=360 writesThrough=false captured=false
   pointer decl: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
@@ -5711,7 +5711,7 @@ function refuseForeignRange(ctx: CheckContext, at: Node, name: string, what: str
   sharedWrite: via CheckContext.error
   escaping: type
   calls: CheckContext.error TypeTable.typeName nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
@@ -5721,7 +5721,7 @@ function markEntryMain(ctx: CheckContext, sig: FunctionSig): void -> @markEntryM
   sharedWrite: +0:3
   escaping: sig
   calls: CheckContext.error TypeTable.typeName nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0
   pointer sig: size=360 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -21:5 CheckContext.error -> @CheckContext.error
@@ -5733,7 +5733,7 @@ function markEntryMain(ctx: CheckContext, sig: FunctionSig): void -> @markEntryM
 function typeOnlyImportFix(ctx: CheckContext, decl: Node, defaultName: Node | null): Edit[] -> @typeOnlyImportFix
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckContext.edit Lexer.constructor Lexer.skipTrivia nish_array_grow nish_panic_overflow nish_str_eq nish_str_new skipBlanks
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.edit#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.edit#0
   pointer decl: size=40 writesThrough=false captured=false
   pointer defaultName: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -5749,7 +5749,7 @@ function collectImports(ctx: CheckContext, decl: Node): void -> @collectImports 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.error CheckContext.errorAtSpecifier CheckContext.errorFix ImportBinding.constructor StringSet.add isExported isNishSpecifier nishModuleNames nish_alloc_struct nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq parseBareSpecifier refuseDefaultImport refuseTopLevelForm typeOnlyImportFix unsafeModule
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseTopLevelForm#0 CheckContext.error#0 CheckContext.errorAtSpecifier#0 CheckContext.error#0 CheckContext.errorFix#0 typeOnlyImportFix#0 refuseDefaultImport#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 refuseDefaultImport#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseTopLevelForm#0 CheckContext.error#0 CheckContext.errorAtSpecifier#0 CheckContext.error#0 CheckContext.errorFix#0 typeOnlyImportFix#0 refuseDefaultImport#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 refuseDefaultImport#0 CheckContext.error#0
   pointer decl: size=40 writesThrough=true captured=true passedTo=isExported#0 refuseTopLevelForm#1 CheckContext.error#1 CheckContext.errorAtSpecifier#1 CheckContext.error#1 CheckContext.errorFix#1 typeOnlyImportFix#1 CheckContext.error#1 ImportBinding.constructor#5
   stackSites=0 stackLocals=0
   callee -73:7 isExported -> @isExported
@@ -5782,7 +5782,7 @@ function refuseDefaultImport(ctx: CheckContext, at: Node, name: string, specifie
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
@@ -5790,7 +5790,7 @@ function reportCPtrParams(ctx: CheckContext): void -> @reportCPtrParams [exporte
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rejectForeignPointer
   calls: FunctionSig.definedIn nish_panic_index rejectForeignPointer
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=rejectForeignPointer#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=rejectForeignPointer#0
   stackSites=0 stackLocals=0
   local +0:9 sigs: FunctionSig[] (const)
   local +1:12 i: i32 (let)

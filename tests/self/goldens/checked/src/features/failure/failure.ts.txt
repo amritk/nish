@@ -5185,14 +5185,14 @@ const FIND_CAUSE_RULE: string = "`findCause` takes the class it looks for from t
 function failureError(ctx: CheckContext): StructInfo | null -> @failureError [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.importNamed nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 imp: ImportBinding | null (const)
   callee +0:15 CheckedProgram.importNamed -> @CheckedProgram.importNamed
 function namesFailure(ctx: CheckContext, receiver: Node, scope: Scope): boolean -> @namesFailure
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isFailure CheckedProgram.structTemplate Scope.lookup nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer receiver: size=40 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0
   stackSites=0 stackLocals=0
@@ -5204,7 +5204,7 @@ function namesFailure(ctx: CheckContext, receiver: Node, scope: Scope): boolean 
 function isNewFailure(ctx: CheckContext, expr: Node, scope: Scope): boolean -> @isNewFailure [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: namesFailure nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=namesFailure#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=namesFailure#0
   pointer expr: size=40 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=false captured=false passedTo=namesFailure#2
   stackSites=0 stackLocals=0
@@ -5220,7 +5220,7 @@ function errorKind(ctx: CheckContext, type: i32): ErrorKind -> @errorKind [expor
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.enumStrings TypeTable.isNullable TypeTable.isStruct coercesTo failureError
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=failureError#0 coercesTo#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=failureError#0 coercesTo#0
   stackSites=0 stackLocals=0
   callee +0:28 TypeTable.enumStrings -> @TypeTable.enumStrings
   local +3:9 error: StructInfo | null (const)
@@ -5246,7 +5246,7 @@ function carriesChain(ctx: CheckContext, type: i32): boolean -> @carriesChain [e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isNullable TypeTable.isStruct errorKind reachesFailureError
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=errorKind#0
   stackSites=0 stackLocals=0
   callee +0:7 errorKind -> @errorKind
   callee +3:8 TypeTable.isStruct -> @TypeTable.isStruct
@@ -5258,7 +5258,7 @@ function notErrorMessage(ctx: CheckContext, what: string, type: i32): string -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.typeName nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:16 TypeTable.typeName -> @TypeTable.typeName
 function madeNode(program: CheckedProgram, at: Node, kind: NodeKind, text: string): Node -> @madeNode
@@ -5277,7 +5277,7 @@ function none(): Node[] -> @none
 function siteOf(ctx: CheckContext, at: Node): string -> @siteOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: SourceFile.columnOf SourceFile.lineOf nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer at: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 source: SourceFile (const)
@@ -5286,7 +5286,7 @@ function siteOf(ctx: CheckContext, at: Node): string -> @siteOf
 function isNewError(ctx: CheckContext, expr: Node): boolean -> @isNewError [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: failureError nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=failureError#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=failureError#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
@@ -5295,7 +5295,7 @@ function checkNewError(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @che
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.errorType CheckedProgram.grewNodes Node.constructor callTemplate causeLocal checkExpression madeNode nish_alloc_struct nish_panic_index nish_str_eq notErrorMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 checkExpression#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0 callTemplate#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 checkExpression#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0 callTemplate#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 madeNode#1 checkExpression#1 CheckContext.errorType#1 callTemplate#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 callTemplate#3
   stackSites=0 stackLocals=0
@@ -5323,7 +5323,7 @@ function callTemplate(ctx: CheckContext, call: Node, local: string, scope: Scope
   sharedWrite: +0:3
   escaping: local
   calls: CheckContext.template checkExpression checkGenericCall
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.template#0 checkExpression#0 checkGenericCall#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.template#0 checkExpression#0 checkGenericCall#0
   pointer call: size=40 writesThrough=true captured=true passedTo=checkExpression#1 checkGenericCall#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkGenericCall#3
   stackSites=0 stackLocals=0
@@ -5335,7 +5335,7 @@ function checkCode(ctx: CheckContext, code: Node, scope: Scope): boolean -> @che
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkExpression
   calls: CheckContext.errorType TypeTable.enumStrings TypeTable.typeName checkExpression nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.errorType#0
   pointer code: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
@@ -5347,7 +5347,7 @@ function checkCode(ctx: CheckContext, code: Node, scope: Scope): boolean -> @che
 function isFailureStatic(ctx: CheckContext, expr: Node, scope: Scope): boolean -> @isFailureStatic [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: namesFailure nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=namesFailure#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=namesFailure#0
   pointer expr: size=40 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=false captured=false passedTo=namesFailure#2
   stackSites=0 stackLocals=0
@@ -5357,7 +5357,7 @@ function checkFailureStatic(ctx: CheckContext, expr: Node, scope: Scope): i32 ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   calls: CheckContext.errorType checkCode nish_panic_index nish_str_concat nish_str_eq rewrite wrapCall
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkCode#0 rewrite#0 CheckContext.errorType#0 wrapCall#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkCode#0 rewrite#0 CheckContext.errorType#0 wrapCall#0 CheckContext.errorType#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 rewrite#1 CheckContext.errorType#1 wrapCall#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkCode#2 rewrite#6 wrapCall#7
   stackSites=1 stackLocals=0
@@ -5374,7 +5374,7 @@ function isWrapCall(ctx: CheckContext, expr: Node, receiver: i32): boolean -> @i
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: receiver
   calls: CheckedProgram.structByType StructInfo.method StructInfo.methodTemplate TypeTable.isStruct errorKind nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=errorKind#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 access: Node (const)
@@ -5388,7 +5388,7 @@ function checkWrapCall(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @che
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   calls: CheckContext.errorType nish_panic_index nish_str_concat nish_str_eq wrapCall
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 wrapCall#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 wrapCall#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 wrapCall#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=wrapCall#7
   stackSites=0 stackLocals=0
@@ -5401,7 +5401,7 @@ function wrapCall(ctx: CheckContext, expr: Node, access: Node, cause: Node, code
   sharedWrite: via checkExpression
   escaping: cause code message shown
   calls: CheckContext.errorType causeLocal checkCode checkExpression nish_str_eq notErrorMessage rewrite
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0 rewrite#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkExpression#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0 rewrite#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=rewrite#1
   pointer access: size=40 writesThrough=false captured=false passedTo=rewrite#2
   pointer cause: size=40 writesThrough=true captured=true passedTo=checkExpression#1 CheckContext.errorType#1
@@ -5421,7 +5421,7 @@ function causeLocal(ctx: CheckContext, type: i32, error: boolean): string -> @ca
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: errorKind
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=errorKind#0
   stackSites=0 stackLocals=0
   local +0:9 kind: ErrorKind (const)
   callee +0:16 errorKind -> @errorKind
@@ -5434,7 +5434,7 @@ function rewrite(ctx: CheckContext, expr: Node, access: Node, local: string, wri
   sharedWrite: +0:5
   escaping: local
   calls: CheckedProgram.grewNodes Node.constructor callTemplate madeNode nish_alloc_struct nish_array_grow nish_panic_index siteOf
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=siteOf#0 callTemplate#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=siteOf#0 callTemplate#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=madeNode#1 madeNode#1 siteOf#1 callTemplate#1
   pointer access: size=40 writesThrough=false captured=false
   pointer written: size=0 writesThrough=false captured=false
@@ -5455,7 +5455,7 @@ function handsOkThrough(ctx: CheckContext, value: Node, got: i32, want: i32): bo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: got want
   calls: CheckedProgram.isFailure TypeTable.isResult TypeTable.okOf TypeTable.stateOf
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer value: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
@@ -5470,7 +5470,7 @@ function checkResultContext(ctx: CheckContext, call: Node, receiver: i32, scope:
   sharedWrite: via CheckContext.errorType
   escaping: receiver
   calls: CheckContext.errorType CheckedProgram.newNode TypeTable.errOf checkCode contextLocal nish_panic_index nish_str_eq none notErrorMessage rewrite
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 contextLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0 rewrite#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 contextLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0 rewrite#0
   pointer call: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 rewrite#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkCode#2 rewrite#6
   stackSites=1 stackLocals=0
@@ -5495,7 +5495,7 @@ function contextLocal(ctx: CheckContext, receiver: i32): string -> @contextLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: receiver
   calls: TypeTable.errOf TypeTable.okOf errorKind
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=errorKind#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=errorKind#0
   stackSites=0 stackLocals=0
   local +0:9 error: i32 (const)
   callee +0:17 TypeTable.errOf -> @TypeTable.errOf
@@ -5520,7 +5520,7 @@ function retargetFailure(ctx: CheckContext, call: Node, scope: Scope): boolean -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.errorType TypeTable.errOf TypeTable.isResult TypeTable.typeName causeLocal checkCode checkExpression contextLocal errorKind isContextLocal isErrorLocal nish_panic_index nish_str_concat nish_str_eq notErrorMessage renderLocal renderOf
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkCode#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 checkExpression#0 CheckContext.errorType#0 contextLocal#0 CheckContext.errorType#0 notErrorMessage#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkCode#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 checkExpression#0 CheckContext.errorType#0 contextLocal#0 CheckContext.errorType#0 notErrorMessage#0 causeLocal#0 CheckContext.errorType#0 notErrorMessage#0 checkCode#0
   pointer call: size=40 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkCode#2 checkExpression#2 checkExpression#2 checkExpression#2 checkCode#2
   stackSites=0 stackLocals=0
@@ -5566,7 +5566,7 @@ function failureInstanceOf(ctx: CheckContext, type: i32): StructInfo | null -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isNullable TypeTable.isStruct isFailureInstance
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   callee +0:36 TypeTable.isNullable -> @TypeTable.isNullable
@@ -5577,7 +5577,7 @@ function isFailureQuery(ctx: CheckContext, expr: Node, receiver: i32): boolean -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: receiver
   calls: CheckedProgram.structByType StructInfo.method StructInfo.methodTemplate TypeTable.isStruct errorKind failureInstanceOf isRenderMethod nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=failureInstanceOf#0 errorKind#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=failureInstanceOf#0 errorKind#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 name: string (const)
@@ -5594,7 +5594,7 @@ function checkFailureQuery(ctx: CheckContext, expr: Node, receiver: i32, scope: 
   sharedWrite: via CheckContext.errorType
   escaping: receiver
   calls: CheckContext.errorType errorKind isRenderMethod nish_panic_index nish_str_concat nish_str_eq query refuseOnWasm renderMethodLocal
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 query#0 CheckContext.errorType#0 refuseOnWasm#0 query#0 CheckContext.errorType#0 query#0 CheckContext.errorType#0 errorKind#0 query#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 query#0 CheckContext.errorType#0 refuseOnWasm#0 query#0 CheckContext.errorType#0 query#0 CheckContext.errorType#0 errorKind#0 query#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 query#1 CheckContext.errorType#1 query#1 CheckContext.errorType#1 query#1 CheckContext.errorType#1 query#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=query#5 query#5 query#5 query#5
   stackSites=0 stackLocals=0
@@ -5619,7 +5619,7 @@ function query(ctx: CheckContext, expr: Node, access: Node, local: string, writt
   sharedWrite: +0:5
   escaping: local written
   calls: Node.constructor callTemplate nish_alloc_struct nish_panic_index
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=callTemplate#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=callTemplate#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=callTemplate#1
   pointer access: size=40 writesThrough=false captured=false
   pointer written: size=0 writesThrough=true captured=true
@@ -5632,7 +5632,7 @@ function query(ctx: CheckContext, expr: Node, access: Node, local: string, writt
 function isFindCause(ctx: CheckContext, expr: Node, scope: Scope): boolean -> @isFindCause [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isFreeQuery nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isFreeQuery#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=isFreeQuery#0
   pointer expr: size=40 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=false captured=false passedTo=isFreeQuery#2
   stackSites=0 stackLocals=0
@@ -5643,7 +5643,7 @@ function isFreeQuery(ctx: CheckContext, name: string, scope: Scope): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckContext.capturesOuter CheckContext.signature CheckContext.template FunctionBindings.get Scope.lookup failureError
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=failureError#0 CheckContext.capturesOuter#0 CheckContext.template#0 CheckContext.signature#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=failureError#0 CheckContext.capturesOuter#0 CheckContext.template#0 CheckContext.signature#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0
   stackSites=0 stackLocals=0
   callee +0:3 failureError -> @failureError
@@ -5657,7 +5657,7 @@ function checkFindCause(ctx: CheckContext, expr: Node, scope: Scope, want: i32):
   sharedWrite: +0:5
   escaping: want
   calls: CheckContext.errorType CheckContext.template CheckedProgram.grewNodes CheckedProgram.structByType TypeTable.isStruct TypeTable.stripNull TypeTable.typeName checkExpression checkGenericCallBound errorKind madeNode nish_panic_index nish_str_concat nish_str_eq notErrorMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 CheckContext.template#0 CheckContext.errorType#0 checkGenericCallBound#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 CheckContext.template#0 CheckContext.errorType#0 checkGenericCallBound#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 madeNode#1 CheckContext.errorType#1 checkGenericCallBound#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkGenericCallBound#3
   stackSites=0 stackLocals=0
@@ -5708,7 +5708,7 @@ function renderLocal(render: string, kind: ErrorKind, type: i32): string -> @ren
 function isErrorRender(ctx: CheckContext, expr: Node, scope: Scope): boolean -> @isErrorRender [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isFreeQuery nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isFreeQuery#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=isFreeQuery#0
   pointer expr: size=40 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=false captured=false passedTo=isFreeQuery#2
   stackSites=0 stackLocals=0
@@ -5719,7 +5719,7 @@ function checkErrorRender(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.errorType callTemplate checkExpression errorKind nish_panic_index nish_str_concat notErrorMessage renderLocal
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 callTemplate#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 checkExpression#0 errorKind#0 CheckContext.errorType#0 notErrorMessage#0 callTemplate#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 callTemplate#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 callTemplate#3
   stackSites=0 stackLocals=0
@@ -5739,7 +5739,7 @@ function checkErrorRender(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @
 function isStdError(ctx: CheckContext, iface: StructInfo): boolean -> @isStdError
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isFailure failureError nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=failureError#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=failureError#0
   pointer iface: size=232 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 error: StructInfo | null (const)
@@ -5748,7 +5748,7 @@ function isStdError(ctx: CheckContext, iface: StructInfo): boolean -> @isStdErro
 function implementsStdError(ctx: CheckContext, info: StructInfo): boolean -> @implementsStdError
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isStdError
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isStdError#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=isStdError#0
   pointer info: size=232 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 iface: StructInfo (const)
@@ -5767,7 +5767,7 @@ function errorTagMessage(cls: string, name: string): string -> @errorTagMessage 
 function tagText(ctx: CheckContext, info: StructInfo): string -> @tagText
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isFailure nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer info: size=232 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 CheckedProgram.isFailure -> @CheckedProgram.isFailure
@@ -5776,7 +5776,7 @@ function markErrorTag(ctx: CheckContext, info: StructInfo): void -> @markErrorTa
   sharedWrite: +0:3
   escaping: info
   calls: CheckContext.error StructInfo.field errorTagMessage implementsStdError isFailureInstance nish_panic_index nish_str_concat nish_str_eq tagText
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=implementsStdError#0 CheckContext.error#0 tagText#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=implementsStdError#0 CheckContext.error#0 tagText#0 CheckContext.error#0
   pointer info: size=232 writesThrough=true captured=true passedTo=implementsStdError#1 isFailureInstance#0 StructInfo.field#0 tagText#1
   stackSites=0 stackLocals=0
   callee -23:8 implementsStdError -> @implementsStdError
@@ -5794,7 +5794,7 @@ function markErrorTag(ctx: CheckContext, info: StructInfo): void -> @markErrorTa
 function writableNameMessage(ctx: CheckContext, cls: StructInfo, iface: StructInfo): string | null -> @writableNameMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StructInfo.field TypeTable.typeName implementsStdError isStdError nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isStdError#0 implementsStdError#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=isStdError#0 implementsStdError#0
   pointer cls: size=232 writesThrough=false captured=false passedTo=implementsStdError#1
   pointer iface: size=232 writesThrough=false captured=false passedTo=isStdError#1 StructInfo.field#0
   stackSites=0 stackLocals=0

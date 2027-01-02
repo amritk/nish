@@ -5145,7 +5145,7 @@ function rejectStored(ctx: CheckContext, type: i32, place: string, node: Node): 
   sharedWrite: via rejectStoredMask
   escaping: place type
   calls: CheckContext.error TypeTable.findDyn TypeTable.typeName dynStored rejectStoredMask
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=rejectStoredMask#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=rejectStoredMask#0 CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=rejectStoredMask#3 CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:7 rejectStoredMask -> @rejectStoredMask
@@ -5159,7 +5159,7 @@ function rejectDynAcrossAbi(ctx: CheckContext, type: i32, what: string, node: No
   sharedWrite: via CheckContext.error
   escaping: type what
   calls: CheckContext.error TypeTable.findDyn TypeTable.typeName dynAcrossAbi
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   local +0:9 dyn: i32 (const)

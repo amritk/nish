@@ -5183,21 +5183,21 @@ function markerArguments(ctx: CheckContext, node: Node, name: string): Node | nu
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: declaresType nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=declaresType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=declaresType#0
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:60 declaresType -> @declaresType
 function cAtArguments(ctx: CheckContext, annotation: Node): Node | null -> @cAtArguments [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: markerArguments
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=markerArguments#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=markerArguments#0
   pointer annotation: size=40 writesThrough=false captured=false passedTo=markerArguments#1
   stackSites=0 stackLocals=0
   callee +0:3 markerArguments -> @markerArguments
 function cBitsArguments(ctx: CheckContext, annotation: Node): Node | null -> @cBitsArguments [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: markerArguments
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=markerArguments#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=markerArguments#0
   pointer annotation: size=40 writesThrough=false captured=false passedTo=markerArguments#1
   stackSites=0 stackLocals=0
   callee +0:3 markerArguments -> @markerArguments
@@ -5205,7 +5205,7 @@ function markerNumber(ctx: CheckContext, node: Node, what: string, lo: i32, hi: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error CheckContext.textOf isFractional nish_str_concat nish_str_from_i32 numericLiteralValue parseIntegerLiteral
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.textOf#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.textOf#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.textOf#1
   stackSites=0 stackLocals=0
   callee +0:46 isFractional -> @isFractional
@@ -5218,7 +5218,7 @@ function takeLayoutMarker(ctx: CheckContext, info: StructInfo, iface: Node): boo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: markerArguments readLayoutMarker
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=markerArguments#0 markerArguments#0 markerArguments#0 readLayoutMarker#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=markerArguments#0 markerArguments#0 markerArguments#0 readLayoutMarker#0
   pointer info: size=232 writesThrough=true captured=false passedTo=readLayoutMarker#1
   pointer iface: size=40 writesThrough=false captured=false passedTo=markerArguments#1 readLayoutMarker#3 markerArguments#1 markerArguments#1 readLayoutMarker#2
   stackSites=0 stackLocals=0
@@ -5233,7 +5233,7 @@ function readLayoutMarker(ctx: CheckContext, info: StructInfo, iface: Node, args
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.error markerNumber nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 markerNumber#0 CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 markerNumber#0 CheckContext.error#0 CheckContext.error#0
   pointer info: size=232 writesThrough=true captured=false
   pointer iface: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1
   pointer args: size=40 writesThrough=false captured=false
@@ -5250,7 +5250,7 @@ function cAtOffset(ctx: CheckContext, annotation: Node, args: Node): i32 -> @cAt
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error markerNumber nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 markerNumber#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 markerNumber#0
   pointer annotation: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer args: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5260,7 +5260,7 @@ function cBitsForm(ctx: CheckContext, annotation: Node, args: Node): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer annotation: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer args: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5269,7 +5269,7 @@ function readCBits(ctx: CheckContext, field: FieldInfo, args: Node): boolean -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.error TypeTable.typeName intBits markerNumber nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 markerNumber#0 markerNumber#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 markerNumber#0 markerNumber#0
   pointer field: size=160 writesThrough=true captured=false
   pointer args: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5284,7 +5284,7 @@ function collectTaggedField(ctx: CheckContext, owner: StructInfo, field: FieldIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.error CheckedProgram.structByType FieldInfo.constructor TypeTable.tagsOf TypeTable.variantsOf collectStructMembers isLayoutScalar layoutClass nish.map$i32$i32$fn.25.collectTaggedField$arrow0 nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat numberFieldMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=collectStructMembers#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 collectStructMembers#0 collectTaggedField$arrow0#1
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=collectStructMembers#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 collectStructMembers#0 collectTaggedField$arrow0#1
   pointer owner: size=232 writesThrough=false captured=false
   pointer field: size=160 writesThrough=true captured=false
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1
@@ -5325,7 +5325,7 @@ function resolveTagFields(ctx: CheckContext, info: StructInfo): void -> @resolve
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: CheckContext.error StructInfo.field TypeTable.tagNameOf holdsValues nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0
   pointer info: size=232 writesThrough=false captured=false passedTo=StructInfo.field#0
   stackSites=1 stackLocals=1
   local -22:9 taken: string[] (const)
@@ -5465,7 +5465,7 @@ function refuseMisalignedNested(ctx: CheckContext, arg: Node, type: i32): void -
   sharedWrite: via CheckContext.error
   escaping: type
   calls: CheckContext.error CheckContext.textOf CheckedProgram.structByType TypeTable.stripNull nish_str_concat nish_str_from_i32 placeAlign
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.textOf#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.textOf#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=placeAlign#2 CheckContext.error#1 CheckContext.textOf#1
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
@@ -5480,7 +5480,7 @@ function checkNestedLoan(ctx: CheckContext, arg: Node, type: i32): void -> @chec
   sharedWrite: +0:5
   escaping: type
   calls: NestedLoan.constructor nish_alloc_struct nish_array_grow refuseMisalignedNested unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseMisalignedNested#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseMisalignedNested#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 refuseMisalignedNested#1 NestedLoan.constructor#1
   stackSites=0 stackLocals=0
   callee -2:7 unwrapParens -> @unwrapParens
@@ -5490,7 +5490,7 @@ function refuseMisalignedLoans(ctx: CheckContext): void -> @refuseMisalignedLoan
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: refuseMisalignedNested
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseMisalignedNested#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseMisalignedNested#0
   stackSites=0 stackLocals=0
   local -3:9 program: CheckedProgram (const)
   local -2:9 own: i32[] (const)
@@ -5501,7 +5501,7 @@ function checkMarkedLayout(ctx: CheckContext, info: StructInfo, pointer: i32): v
   sharedWrite: via CheckContext.error
   escaping: pointer
   calls: CheckContext.error carriesCPtr fieldSpan fieldWidth nish_panic_div nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 tagsPointer
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer info: size=232 writesThrough=false captured=false passedTo=tagsPointer#1
   stackSites=0 stackLocals=0
   callee +0:5 CheckContext.error -> @CheckContext.error
@@ -5527,7 +5527,7 @@ function (tag) => ...(tag: i32, ctx: CheckContext): i32 -> @collectTaggedField$a
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: tag
   calls: TypeTable.memberValue
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:39 TypeTable.memberValue -> @TypeTable.memberValue
 function (value) => ...(value: i32, type: i32): boolean -> @holdsValues$arrow0

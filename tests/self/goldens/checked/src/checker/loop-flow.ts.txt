@@ -5221,7 +5221,7 @@ function flowScanNode(ctx: CheckContext, node: Node, top: boolean, scope: Scope,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: flowAddName flowAddPath flowNamesIn flowScanNode flowWrittenName nish_array_grow nish_panic_index nish_str_eq sourceScope writesLeft
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=sourceScope#0 flowScanNode#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=sourceScope#0 flowScanNode#0
   pointer node: size=40 writesThrough=false captured=false passedTo=flowNamesIn#0 sourceScope#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=flowAddPath#1 flowAddPath#1 flowAddPath#1 flowAddPath#1 sourceScope#2 flowScanNode#3
   pointer scan: size=56 writesThrough=true captured=false passedTo=flowNamesIn#1 flowAddPath#2 flowAddPath#2 flowAddPath#2 flowAddPath#2 flowScanNode#4
@@ -5387,7 +5387,7 @@ function flowAddType(ctx: CheckContext, f: LoopFlow, k: i32, type: i32, s: i32[]
   sharedWrite: via flowAdd
   escaping: from k type
   calls: TypeTable.memberValue flowAdd nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer f: size=216 writesThrough=false captured=false
   pointer s: size=0 writesThrough=true captured=false passedTo=flowAdd#0
   stackSites=0 stackLocals=0
@@ -5401,7 +5401,7 @@ function flowRead(ctx: CheckContext, f: LoopFlow, scope: Scope): i32[] -> @flowR
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via flowFill
   calls: Scope.exhausted Scope.heldBy Scope.typeOf TypeTable.hasVariant TypeTable.isNullable TypeTable.isUnion TypeTable.stripNull TypeTable.variantsOf flowAddType flowFill heldMembers nish.map$i32$i32$fn.15.flowRead$arrow0 nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=heldMembers#0 flowAddType#0 flowAddType#0 flowAddType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=heldMembers#0 flowAddType#0 flowAddType#0 flowAddType#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowFill#0 flowAddType#1 flowFill#0 flowAddType#1 flowAddType#1 flowFill#0 flowFill#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.heldBy#0 heldMembers#1 Scope.exhausted#0 Scope.typeOf#0
   stackSites=0 stackLocals=0
@@ -5436,7 +5436,7 @@ function flowImpose(ctx: CheckContext, f: LoopFlow, scope: Scope, s: i32[]): voi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:13
   calls: Scope.hold Scope.narrow TypeTable.stripNull TypeTable.tagsOf flowDead flowHas flowRead flowSame holdKept narrowToVariants nish_array_grow nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowRead#0 holdKept#0 narrowToVariants#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowRead#0 holdKept#0 narrowToVariants#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowRead#1 flowSame#0 flowSame#0 flowSame#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=flowRead#2 Scope.narrow#0 Scope.hold#0 holdKept#1 Scope.narrow#0 narrowToVariants#1
   pointer s: size=0 writesThrough=false captured=false passedTo=flowDead#0 flowSame#1 flowSame#1 flowHas#0 flowSame#1 flowHas#0
@@ -5471,7 +5471,7 @@ function flowImpose(ctx: CheckContext, f: LoopFlow, scope: Scope, s: i32[]): voi
 function flowConstEnum(ctx: CheckContext, f: LoopFlow, node: Node): i32 -> @flowConstEnum
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.enumNamed EnumInfo.hasMember Scope.lookup isOptionalChain nish_panic_index nish_str_eq unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer f: size=216 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isOptionalChain#0
   stackSites=0 stackLocals=0
@@ -5486,7 +5486,7 @@ function flowConstEnum(ctx: CheckContext, f: LoopFlow, node: Node): i32 -> @flow
 function flowConstValue(ctx: CheckContext, node: Node): i32 -> @flowConstValue
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.enumNamed EnumInfo.memberValue nish_panic_index unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
   local +0:9 bare: Node (const)
@@ -5498,7 +5498,7 @@ function flowWant(ctx: CheckContext, f: LoopFlow, k: i32): i32 -> @flowWant
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k
   calls: TypeTable.stripNull TypeTable.tagEnumOf nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer f: size=216 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:35 TypeTable.tagEnumOf -> @TypeTable.tagEnumOf
@@ -5603,7 +5603,7 @@ function flowAddMember(ctx: CheckContext, f: LoopFlow, k: i32, type: i32, into: 
   sharedWrite: via flowAddValue
   escaping: k type
   calls: TypeTable.enumBase TypeTable.isEnumMemberType TypeTable.memberValue flowAddValue flowWant
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowWant#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowWant#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowWant#1 flowAddValue#0
   pointer into: size=0 writesThrough=true captured=false passedTo=flowAddValue#3
   stackSites=0 stackLocals=0
@@ -5619,7 +5619,7 @@ function flowScopeName(node: Node): string -> @flowScopeName
 function flowStructOf(ctx: CheckContext, f: LoopFlow, node: Node): StructInfo | null -> @flowStructOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType Scope.lookup StructInfo.field TypeTable.isStruct TypeTable.stripNull flowScopeName flowStructOf isOptionalChain nish_panic_index nish_str_eq unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowStructOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowStructOf#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowStructOf#1
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 flowScopeName#0 isOptionalChain#0
   stackSites=0 stackLocals=0
@@ -5642,7 +5642,7 @@ function flowIsTag(ctx: CheckContext, type: i32, name: string): boolean -> @flow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: TypeTable.isUnion TypeTable.stripNull TypeTable.tagNameOf nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 union: i32 (const)
   callee +0:17 TypeTable.stripNull -> @TypeTable.stripNull
@@ -5651,7 +5651,7 @@ function flowIsTag(ctx: CheckContext, type: i32, name: string): boolean -> @flow
 function flowIsTagOfLocal(ctx: CheckContext, f: LoopFlow, node: Node): boolean -> @flowIsTagOfLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Scope.lookup flowIsTag nish_panic_index unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowIsTag#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowIsTag#0
   pointer f: size=216 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5663,7 +5663,7 @@ function flowIsTagOfLocal(ctx: CheckContext, f: LoopFlow, node: Node): boolean -
 function flowPathTypes(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] -> @flowPathTypes
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Scope.lookup TypeTable.isArray TypeTable.isUnion TypeTable.refOf TypeTable.stripNull TypeTable.tagEnumOf TypeTable.tagNameOf TypeTable.variantsOf flowAddOnce flowDead flowFieldType flowHas flowIndex flowPathTypes flowScopeName isOptionalChain nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq unwrapParens
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowPathTypes#0 flowFieldType#0 flowFieldType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowPathTypes#0 flowFieldType#0 flowFieldType#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowPathTypes#1 flowIndex#0
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 flowScopeName#0 isOptionalChain#0
   pointer s: size=0 writesThrough=false captured=false passedTo=flowPathTypes#3 flowDead#0 flowHas#0
@@ -5710,7 +5710,7 @@ function flowFieldType(ctx: CheckContext, owner: i32, name: string): i32 -> @flo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name owner
   calls: CheckedProgram.structByType StructInfo.field TypeTable.isStruct
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
@@ -5722,7 +5722,7 @@ function flowTrackPaths(ctx: CheckContext, f: LoopFlow, scan: FlowScan): void ->
   sharedWrite: +0:5
   escaping: ctx
   calls: Scope.lookup flowIsTag flowIsTagOfLocal flowLocalIndex flowPathTypes flowTrackEnum nish.some$$Local$fn.21.flowTrackPaths$arrow0 nish_array_grow nish_panic_slice nish_str_eq nish_str_new pathVariable
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=flowIsTagOfLocal#0 flowPathTypes#0 pathVariable#0 flowTrackEnum#0 flowIsTag#0 flowTrackEnum#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=flowIsTagOfLocal#0 flowPathTypes#0 pathVariable#0 flowTrackEnum#0 flowIsTag#0 flowTrackEnum#0
   pointer f: size=216 writesThrough=true captured=false passedTo=flowIsTagOfLocal#1 flowPathTypes#1 flowLocalIndex#0 flowTrackEnum#1 flowLocalIndex#0 flowTrackEnum#1
   pointer scan: size=56 writesThrough=false captured=false
   stackSites=2 stackLocals=1
@@ -5759,7 +5759,7 @@ function flowPathIndex(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pathVariable
   calls: flowLocalIndex flowPathTypes pathVariable
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowPathTypes#0 pathVariable#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowPathTypes#0 pathVariable#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowPathTypes#1 flowLocalIndex#0
   pointer node: size=40 writesThrough=true captured=true passedTo=flowPathTypes#2 pathVariable#1
   pointer s: size=0 writesThrough=false captured=false passedTo=flowPathTypes#3
@@ -5781,7 +5781,7 @@ function flowKnown(ctx: CheckContext, f: LoopFlow, k: i32, node: Node, s: i32[],
   sharedWrite: via flowAddValue
   escaping: k
   calls: CheckContext.signature Scope.lookup StructInfo.field StructInfo.method TypeTable.stripNull TypeTable.tagEnumOf flowAddHeld flowAddMember flowAddValue flowCond flowConstDecl flowConstEnum flowConstValue flowIndex flowIsTag flowKnown flowPathIndex flowStructOf flowWant isOptionalChain nish_panic_index nish_str_eq unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowWant#0 flowConstEnum#0 flowConstValue#0 flowKnown#0 flowCond#0 flowKnown#0 flowCond#0 flowKnown#0 flowKnown#0 flowAddMember#0 CheckContext.signature#0 flowAddMember#0 flowStructOf#0 flowAddMember#0 flowPathIndex#0 flowIsTag#0 flowStructOf#0 flowAddMember#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowWant#0 flowConstEnum#0 flowConstValue#0 flowKnown#0 flowCond#0 flowKnown#0 flowCond#0 flowKnown#0 flowKnown#0 flowAddMember#0 CheckContext.signature#0 flowAddMember#0 flowStructOf#0 flowAddMember#0 flowPathIndex#0 flowIsTag#0 flowStructOf#0 flowAddMember#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowWant#1 flowConstEnum#1 flowAddValue#0 flowKnown#1 flowCond#1 flowKnown#1 flowCond#1 flowKnown#1 flowIndex#0 flowAddHeld#0 flowConstDecl#0 flowKnown#1 flowAddMember#1 flowAddMember#1 flowStructOf#1 flowAddMember#1 flowPathIndex#1 flowAddHeld#0 flowIndex#0 flowAddHeld#0 flowStructOf#1 flowAddMember#1
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 flowConstEnum#2 flowConstValue#1 flowPathIndex#2 isOptionalChain#0
   pointer s: size=0 writesThrough=true captured=true passedTo=flowCond#3 flowKnown#4 flowCond#3 flowKnown#4 flowKnown#4 flowAddHeld#2 flowPathIndex#3 flowAddHeld#2 flowAddHeld#2
@@ -5844,7 +5844,7 @@ function flowNarrowTo(ctx: CheckContext, f: LoopFlow, k: i32, other: Node, s: i3
   sharedWrite: via flowKnown
   escaping: k s
   calls: flowCopy flowDomainSet flowDrop flowIsOne flowKeep flowKnown
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowKnown#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowKnown#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowDomainSet#0 flowKnown#1 flowIsOne#0 flowKeep#0 flowDrop#0
   pointer other: size=40 writesThrough=true captured=true passedTo=flowKnown#3
   pointer s: size=0 writesThrough=true captured=true passedTo=flowKnown#4 flowCopy#0 flowKeep#1 flowDrop#1
@@ -5862,7 +5862,7 @@ function flowEquality(ctx: CheckContext, f: LoopFlow, test: Node, s: i32[], when
   sharedWrite: via flowRemove
   escaping: s whenTrue
   calls: Scope.lookup TypeTable.isEnum flowConstEnum flowCopy flowEmpty flowIndex flowIsTag flowNarrowTo flowNull flowPathIndex flowRemove flowTestedRead isOptionalChain nish_panic_index nish_str_eq unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowIsTag#0 flowNarrowTo#0 flowNarrowTo#0 flowConstEnum#0 flowPathIndex#0 flowNarrowTo#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowIsTag#0 flowNarrowTo#0 flowNarrowTo#0 flowConstEnum#0 flowPathIndex#0 flowNarrowTo#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowIndex#0 flowIndex#0 flowEmpty#0 flowNull#0 flowNarrowTo#1 flowIndex#0 flowNarrowTo#1 flowConstEnum#1 flowPathIndex#1 flowNarrowTo#1
   pointer test: size=40 writesThrough=false captured=false
   pointer s: size=0 writesThrough=true captured=true passedTo=flowCopy#0 flowRemove#0 flowEmpty#1 flowNull#1 flowNarrowTo#4 flowNarrowTo#4 flowPathIndex#3 flowNarrowTo#4
@@ -5909,7 +5909,7 @@ function flowCond(ctx: CheckContext, f: LoopFlow, cond: Node, s: i32[], whenTrue
   sharedWrite: via flowCond
   escaping: s whenTrue
   calls: flowCond flowDead flowEquality flowJoin nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowCond#0 flowCond#0 flowCond#0 flowCond#0 flowCond#0 flowEquality#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowCond#0 flowCond#0 flowCond#0 flowCond#0 flowCond#0 flowEquality#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowCond#1 flowCond#1 flowCond#1 flowCond#1 flowCond#1 flowJoin#0 flowEquality#1
   pointer cond: size=40 writesThrough=false captured=false passedTo=flowEquality#2
   pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowCond#3 flowCond#3 flowCond#3 flowCond#3 flowJoin#2 flowCond#3 flowJoin#1 flowEquality#3
@@ -5933,7 +5933,7 @@ function flowStore(ctx: CheckContext, f: LoopFlow, k: i32, value: Node, s: i32[]
   sharedWrite: via flowOpen
   escaping: k
   calls: flowDomainSet flowKeep flowKnown flowOpen
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowKnown#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowKnown#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowDomainSet#0 flowOpen#0 flowKnown#1 flowKeep#0
   pointer value: size=40 writesThrough=true captured=true passedTo=flowKnown#3
   pointer s: size=0 writesThrough=true captured=true passedTo=flowOpen#1 flowKeep#1 flowKnown#4
@@ -5949,7 +5949,7 @@ function flowStatements(ctx: CheckContext, f: LoopFlow, block: Node, s: i32[]): 
   sharedWrite: +0:3
   escaping: s
   calls: flowDead flowExec sourceScope
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=sourceScope#0 flowExec#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=sourceScope#0 flowExec#0
   pointer f: size=216 writesThrough=true captured=false passedTo=flowExec#1
   pointer block: size=40 writesThrough=false captured=false passedTo=sourceScope#1
   pointer s: size=0 writesThrough=true captured=true
@@ -5965,7 +5965,7 @@ function flowAssign(ctx: CheckContext, f: LoopFlow, target: Node, value: Node, s
   sharedWrite: via flowPathIndex
   escaping: s
   calls: flowIndex flowLocalIndex flowOpen flowPathIndex flowStore nish_panic_index pathsCovered unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowPathIndex#0 flowStore#0 pathsCovered#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowPathIndex#0 flowStore#0 pathsCovered#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowIndex#0 flowPathIndex#1 flowStore#1 flowOpen#0 flowLocalIndex#0 flowOpen#0
   pointer target: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 flowPathIndex#2 pathsCovered#1
   pointer value: size=40 writesThrough=true captured=true passedTo=flowStore#3
@@ -5990,7 +5990,7 @@ function flowExec(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[] -
   sharedWrite: +0:5
   escaping: s
   calls: flowAssign flowCond flowDead flowExec flowJoin flowNested flowStatements flowSwitch nish_panic_index nish_str_eq unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowStatements#0 flowAssign#0 flowExec#0 flowCond#0 flowCond#0 flowExec#0 flowNested#0 flowSwitch#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowStatements#0 flowAssign#0 flowExec#0 flowCond#0 flowCond#0 flowExec#0 flowNested#0 flowSwitch#0
   pointer f: size=216 writesThrough=true captured=false passedTo=flowStatements#1 flowAssign#1 flowJoin#0 flowJoin#0 flowExec#1 flowCond#1 flowCond#1 flowJoin#0 flowExec#1 flowJoin#0 flowNested#1 flowSwitch#1
   pointer node: size=40 writesThrough=true captured=true passedTo=flowStatements#2 flowNested#2 flowSwitch#2
   pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowStatements#3 flowAssign#4 flowJoin#2 flowJoin#2 flowCond#3 flowExec#3 flowDead#0 flowJoin#1 flowDead#0 flowDead#0 flowJoin#1 flowCond#3 flowJoin#2 flowExec#3 flowDead#0 flowDead#0 flowJoin#2 flowNested#3 flowSwitch#3
@@ -6024,7 +6024,7 @@ function flowSubject(ctx: CheckContext, f: LoopFlow, subject: Node, s: i32[]): i
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via flowPathIndex
   calls: flowIndex flowIsTag flowNull flowPathIndex isOptionalChain nish_panic_index unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowPathIndex#0 flowIsTag#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowPathIndex#0 flowIsTag#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowIndex#0 flowPathIndex#1 flowIndex#0 flowNull#0
   pointer subject: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 flowPathIndex#2 isOptionalChain#0
   pointer s: size=0 writesThrough=false captured=false passedTo=flowPathIndex#3 flowNull#1
@@ -6045,7 +6045,7 @@ function flowAddLabel(ctx: CheckContext, f: LoopFlow, k: i32, label: Node, into:
   sharedWrite: via flowAddValue
   escaping: k
   calls: flowAddValue flowConstEnum flowConstValue flowWant
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowConstEnum#0 flowWant#0 flowConstValue#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowConstEnum#0 flowWant#0 flowConstValue#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowConstEnum#1 flowWant#1 flowAddValue#0
   pointer label: size=40 writesThrough=true captured=true passedTo=flowConstEnum#2 flowConstValue#1
   pointer into: size=0 writesThrough=true captured=false passedTo=flowAddValue#3
@@ -6059,7 +6059,7 @@ function flowSwitch(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
   sharedWrite: +0:3
   escaping: s
   calls: flowAddLabel flowCopy flowDead flowDomainSet flowDrop flowJoin flowKeep flowStatements flowSubject nish_panic_index
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowSubject#0 flowAddLabel#0 flowAddLabel#0 flowStatements#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowSubject#0 flowAddLabel#0 flowAddLabel#0 flowStatements#0
   pointer f: size=216 writesThrough=true captured=false passedTo=flowSubject#1 flowDomainSet#0 flowAddLabel#1 flowDomainSet#0 flowAddLabel#1 flowDrop#0 flowKeep#0 flowStatements#1 flowJoin#0 flowDrop#0 flowJoin#0 flowJoin#0
   pointer node: size=40 writesThrough=false captured=false
   pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowSubject#3 flowCopy#0 flowDrop#1 flowKeep#1 flowStatements#3 flowJoin#2 flowJoin#1 flowJoin#1 flowJoin#1 flowCopy#0 flowCopy#0 flowDrop#1 flowJoin#2
@@ -6100,7 +6100,7 @@ function flowNested(ctx: CheckContext, f: LoopFlow, node: Node, s: i32[]): i32[]
   sharedWrite: +0:3
   escaping: node s
   calls: flowDead flowFixpoint flowKindOf sourceScope
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=sourceScope#0 flowFixpoint#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=sourceScope#0 flowFixpoint#0
   pointer f: size=216 writesThrough=true captured=false passedTo=flowFixpoint#1
   pointer node: size=40 writesThrough=true captured=true passedTo=flowKindOf#0 sourceScope#1
   pointer s: size=0 writesThrough=true captured=true passedTo=flowDead#0 flowFixpoint#2
@@ -6123,7 +6123,7 @@ function flowFixpoint(ctx: CheckContext, f: LoopFlow, before: i32[]): void -> @f
   sharedWrite: +0:5
   escaping: before
   calls: flowCond flowCopy flowExec flowJoin flowStatementOf flowWithin nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=flowExec#0 flowCond#0 flowExec#0 flowExec#0 flowCond#0 flowCond#0 flowCond#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=flowExec#0 flowCond#0 flowExec#0 flowExec#0 flowCond#0 flowCond#0 flowCond#0
   pointer f: size=216 writesThrough=true captured=false passedTo=flowExec#1 flowCond#1 flowExec#1 flowJoin#0 flowJoin#0 flowExec#1 flowJoin#0 flowCond#1 flowJoin#0 flowCond#1 flowJoin#0 flowJoin#0 flowCond#1 flowJoin#0
   pointer before: size=0 writesThrough=true captured=true passedTo=flowExec#3 flowCopy#0 flowExec#3 flowJoin#1 flowJoin#2 flowWithin#0 flowJoin#2 flowExec#3 flowJoin#2 flowJoin#2 flowCond#3 flowJoin#2 flowCond#3 flowJoin#1 flowCond#3 flowWithin#1 flowJoin#1 flowCond#3 flowJoin#1 flowJoin#1 flowJoin#1 flowJoin#1
   stackSites=1 stackLocals=0
@@ -6195,7 +6195,7 @@ function flowValuesOf(ctx: CheckContext, type: i32): i32[] -> @flowValuesOf
   sharedWrite: via enumMembersOf
   escaping: type
   calls: enumMembersOf nish.map$i32$i32$fn.19.flowValuesOf$arrow0
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=enumMembersOf#0 flowValuesOf$arrow0#1
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=enumMembersOf#0 flowValuesOf$arrow0#1
   stackSites=0 stackLocals=0
   callee +0:10 map<i32, i32, (member) => ...> -> @nish.map$i32$i32$fn.19.flowValuesOf$arrow0
   callee +0:10 enumMembersOf -> @enumMembersOf
@@ -6205,7 +6205,7 @@ function flowTagsAt(ctx: CheckContext, union: i32, domain: i32[]): i32[] -> @flo
   sharedWrite: +0:7
   escaping: union
   calls: TypeTable.tagsOf nish.map$i32$i32$fn.17.flowTagsAt$arrow0
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowTagsAt$arrow0#1
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowTagsAt$arrow0#1
   pointer domain: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -6:9 at: i32[] (const)
@@ -6219,7 +6219,7 @@ function flowTrackEnum(ctx: CheckContext, f: LoopFlow, local: Local): void -> @f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via enumMembersOf
   calls: enumMembersOf flowTrack flowValuesOf
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=enumMembersOf#0 flowValuesOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=enumMembersOf#0 flowValuesOf#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowTrack#0
   pointer local: size=64 writesThrough=true captured=true passedTo=flowTrack#1
   stackSites=0 stackLocals=0
@@ -6232,7 +6232,7 @@ function flowBegin(ctx: CheckContext, stmt: Node, scope: Scope, kind: string): L
   sharedWrite: via flowScanNode
   escaping: kind scope
   calls: DiagnosticSink.count FlowScan.constructor LoopFlow.constructor Scope.lookup TypeTable.isEnum TypeTable.isNullable TypeTable.isUnion TypeTable.stripNull TypeTable.tagEnumOf TypeTable.variantsOf flowFixpoint flowRead flowScanNode flowTagsAt flowTrack flowTrackEnum flowTrackPaths flowValuesOf nish_alloc_struct nish_str_eq sourceScope
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=flowScanNode#0 flowValuesOf#0 flowTagsAt#0 flowTrackEnum#0 flowTrackPaths#0 flowRead#0 sourceScope#0 flowFixpoint#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=flowScanNode#0 flowValuesOf#0 flowTagsAt#0 flowTrackEnum#0 flowTrackPaths#0 flowRead#0 sourceScope#0 flowFixpoint#0
   pointer stmt: size=40 writesThrough=true captured=true passedTo=LoopFlow.constructor#1 flowScanNode#1 sourceScope#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=LoopFlow.constructor#3 flowScanNode#3 Scope.lookup#0 flowRead#2 sourceScope#2
   stackSites=1 stackLocals=1
@@ -6269,7 +6269,7 @@ function flowHead(ctx: CheckContext, f: LoopFlow, widenFrom: Scope, target: Scop
   sharedWrite: +0:5
   escaping: f
   calls: flowCopy flowDead flowImpose flowMeet flowRead nish_array_grow
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowRead#0 flowImpose#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowRead#0 flowImpose#0
   pointer f: size=216 writesThrough=true captured=true passedTo=flowRead#1 flowImpose#1
   pointer widenFrom: size=56 writesThrough=false captured=false passedTo=flowRead#2
   pointer target: size=56 writesThrough=false captured=false passedTo=flowImpose#2
@@ -6283,13 +6283,13 @@ function flowHead(ctx: CheckContext, f: LoopFlow, widenFrom: Scope, target: Scop
 function flowTop(ctx: CheckContext): LoopFlow | null -> @flowTop
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function flowNoteBreak(ctx: CheckContext, scope: Scope): void -> @flowNoteBreak [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: flowJoin flowRead flowTop
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowTop#0 flowRead#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowTop#0 flowRead#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=flowRead#2
   stackSites=0 stackLocals=0
   local -2:9 f: LoopFlow | null (const)
@@ -6300,7 +6300,7 @@ function flowNoteBack(ctx: CheckContext, scope: Scope): void -> @flowNoteBack [e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: flowJoin flowRead flowTop
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowTop#0 flowRead#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowTop#0 flowRead#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=flowRead#2
   stackSites=0 stackLocals=0
   local -2:9 f: LoopFlow | null (const)
@@ -6311,7 +6311,7 @@ function flowFail(ctx: CheckContext, f: LoopFlow, what: string): void -> @flowFa
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   calls: internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer f: size=216 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:5 internalErrorFor -> @internalErrorFor
@@ -6319,7 +6319,7 @@ function flowDoCondition(ctx: CheckContext, f: LoopFlow, scope: Scope): void -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via flowFail
   calls: DiagnosticSink.count flowFail flowImpose flowMeet flowWithin
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowFail#0 flowImpose#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowFail#0 flowImpose#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowFail#1 flowImpose#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=flowImpose#2
   stackSites=0 stackLocals=0
@@ -6337,7 +6337,7 @@ function flowForUpdate(ctx: CheckContext, f: LoopFlow, scope: Scope): void -> @f
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via flowFail
   calls: DiagnosticSink.count flowFail flowImpose flowMeet flowWithin
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowFail#0 flowImpose#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowFail#0 flowImpose#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowFail#1 flowImpose#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=flowImpose#2
   stackSites=0 stackLocals=0
@@ -6350,7 +6350,7 @@ function flowUpdated(ctx: CheckContext, f: LoopFlow, scope: Scope): void -> @flo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via flowRead
   calls: DiagnosticSink.count flowDead flowFail flowMeet flowRead flowWithin
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowRead#0 flowFail#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowRead#0 flowFail#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowRead#1 flowFail#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=flowRead#2
   stackSites=0 stackLocals=0
@@ -6364,7 +6364,7 @@ function flowEnd(ctx: CheckContext, f: LoopFlow, scope: Scope): void -> @flowEnd
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: DiagnosticSink.count flowDead flowFail flowForUpdated flowImpose flowMeet flowTop flowWithin nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=flowTop#0 flowImpose#0 flowFail#0 flowFail#0 flowImpose#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=flowTop#0 flowImpose#0 flowFail#0 flowFail#0 flowImpose#0
   pointer f: size=216 writesThrough=false captured=false passedTo=flowImpose#1 flowForUpdated#0 flowFail#1 flowFail#1 flowImpose#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=flowImpose#2 flowImpose#2
   stackSites=0 stackLocals=0
@@ -6396,13 +6396,13 @@ function (member) => ...(member: i32, ctx: CheckContext): i32 -> @flowValuesOf$a
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: member
   calls: TypeTable.memberValue
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:51 TypeTable.memberValue -> @TypeTable.memberValue
 function (tag) => ...(tag: i32, ctx: CheckContext): i32 -> @flowTagsAt$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: tag
   calls: TypeTable.memberValue
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:51 TypeTable.memberValue -> @TypeTable.memberValue

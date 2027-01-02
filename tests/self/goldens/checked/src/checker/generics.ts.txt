@@ -5153,6 +5153,7 @@ import rejectForeignPointer from "./annotations" -> function @rejectForeignPoint
 import rejectHandleArgument from "../features/handles/handles" -> function @rejectHandleArgument
 import CheckContext from "./context" -> struct CheckContext
 import Edit from "../diagnostics/diagnostics" -> struct Edit
+import SourceFile from "../diagnostics/diagnostics" -> struct SourceFile
 import checkSignatureBody from "./checker" -> function @checkSignatureBody
 import collectFunctionSignature from "./declarations" -> function @collectFunctionSignature
 import fitTemplateArguments from "./declarations" -> function @fitTemplateArguments
@@ -5295,7 +5296,7 @@ function collectionArgumentRefusal(ctx: CheckContext, template: StructTemplateIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via instanceDisplayName
   calls: TypeTable.typeName instanceDisplayName isCollectionKey isInterfaceType nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=isCollectionKey#0 isInterfaceType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=isCollectionKey#0 isInterfaceType#0
   pointer template: size=72 writesThrough=false captured=false
   pointer args: size=0 writesThrough=true captured=false passedTo=instanceDisplayName#2
   stackSites=0 stackLocals=0
@@ -5312,7 +5313,7 @@ function isCollectionKey(ctx: CheckContext, type: i32): boolean -> @isCollection
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.enumBase TypeTable.isStruct intBits
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
   callee +6:5 intBits -> @intBits
@@ -5324,7 +5325,7 @@ function isInterfaceType(ctx: CheckContext, type: i32): boolean -> @isInterfaceT
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
   calls: CheckedProgram.structByType TypeTable.isStruct
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
@@ -5404,23 +5405,48 @@ function instanceSymbol(table: TypeTable, base: string, args: i32[]): string -> 
   local +0:7 out: string (let)
   local +1:14 arg: i32 (const)
   callee +2:21 TypeTable.mangle -> @TypeTable.mangle
+function definesFree(sig: FunctionSig, source: SourceFile): boolean -> @definesFree
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FunctionSig.definedIn FunctionSig.foreign
+  pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.foreign#0 FunctionSig.definedIn#0
+  pointer source: size=56 writesThrough=false captured=false passedTo=FunctionSig.definedIn#1
+  stackSites=0 stackLocals=0
+  callee +0:51 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +0:68 FunctionSig.definedIn -> @FunctionSig.definedIn
+function sharedFunctionNames(peers: CheckContext[]): StringSet -> @sharedFunctionNames [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=8
+  calls: StringSet.add StringSet.constructor definesFree nish_alloc_struct
+  pointer peers: size=0 writesThrough=false captured=false
+  stackSites=1 stackLocals=1
+  local +0:9 seen: StringSet (const)
+  callee +0:16 new StringSet -> @StringSet.constructor
+  local +1:9 shared: StringSet (const)
+  callee +1:18 new StringSet -> @StringSet.constructor
+  local +2:14 peer: CheckContext (const)
+  local +3:16 sig: FunctionSig (const)
+  callee +4:11 definesFree -> @definesFree
+  callee +4:45 StringSet.add -> @StringSet.add
+  callee +5:9 StringSet.add -> @StringSet.add
+  local +8:16 template: TemplateInfo (const)
+  callee +9:39 StringSet.add -> @StringSet.add
+  callee +10:9 StringSet.add -> @StringSet.add
 function qualifiesClashing(peers: CheckContext[], home: CheckContext, name: string, exported: boolean): boolean -> @qualifiesClashing [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
-  calls: CheckContext.signature CheckContext.template FunctionSig.definedIn FunctionSig.foreign nish_panic_overflow nish_str_eq
+  calls: CheckContext.signature CheckContext.template StringSet.has definesFree nish_panic_overflow nish_str_eq
   pointer peers: size=0 writesThrough=false captured=false
-  pointer home: size=464 writesThrough=false captured=false
+  pointer home: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 entry: CheckContext (const)
-  local +4:9 prefix: string (const)
-  local +5:7 parties: i32 (let)
-  local +9:14 peer: CheckContext (const)
-  local +13:11 sig: FunctionSig | null (const)
-  callee +13:17 CheckContext.signature -> @CheckContext.signature
-  callee +18:8 FunctionSig.foreign -> @FunctionSig.foreign
-  callee +19:7 FunctionSig.definedIn -> @FunctionSig.definedIn
-  local +24:11 template: TemplateInfo | null (const)
-  callee +24:22 CheckContext.template -> @CheckContext.template
+  callee +5:27 StringSet.has -> @StringSet.has
+  local +8:9 prefix: string (const)
+  local +9:7 parties: i32 (let)
+  local +13:14 peer: CheckContext (const)
+  local +17:11 sig: FunctionSig | null (const)
+  callee +17:17 CheckContext.signature -> @CheckContext.signature
+  callee +18:25 definesFree -> @definesFree
+  local +21:11 template: TemplateInfo | null (const)
+  callee +21:22 CheckContext.template -> @CheckContext.template
 function templateSymbol(peers: CheckContext[], template: TemplateInfo): string -> @templateSymbol [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: moduleSymbolQualifier nish_panic_index nish_str_concat qualifiesClashing
@@ -5473,7 +5499,7 @@ function containsType(ctx: CheckContext, inner: i32, outer: i32): boolean -> @co
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: inner outer
   calls: CheckedProgram.structArguments TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf containsType
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=containsType#0 containsType#0 containsType#0 containsType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=containsType#0 containsType#0 containsType#0 containsType#0
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
   local +1:9 kind: i32 (const)
@@ -5491,7 +5517,7 @@ function containsType(ctx: CheckContext, inner: i32, outer: i32): boolean -> @co
 function growingArgument(ctx: CheckContext, previous: i32[], args: i32[]): i32 -> @growingArgument
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: containsType
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=containsType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=containsType#0
   pointer previous: size=0 writesThrough=true captured=false
   pointer args: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -5500,7 +5526,7 @@ function growingArgument(ctx: CheckContext, previous: i32[], args: i32[]): i32 -
 function growingChainArgument(ctx: CheckContext, template: TemplateInfo, previous: i32[], args: i32[]): i32 -> @growingChainArgument
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: containsType receiverOf
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=containsType#0 containsType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=containsType#0 containsType#0
   pointer template: size=64 writesThrough=false captured=false passedTo=receiverOf#0
   pointer previous: size=0 writesThrough=false captured=false
   pointer args: size=0 writesThrough=true captured=false
@@ -5516,7 +5542,7 @@ function expandingAncestor(ctx: CheckContext, from: Instantiation | null, templa
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: from
   calls: Expansion.constructor chainArguments growingChainArgument nish_alloc_struct
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=growingChainArgument#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=growingChainArgument#0
   pointer from: size=240 writesThrough=true captured=true
   pointer template: size=64 writesThrough=false captured=false passedTo=chainArguments#0
   pointer args: size=0 writesThrough=true captured=true passedTo=chainArguments#1 growingChainArgument#3
@@ -5559,7 +5585,7 @@ function expandingStructAncestor(ctx: CheckContext, from: StructInstantiation | 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: from
   calls: StructExpansion.constructor growingArgument nish_alloc_struct
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=growingArgument#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=growingArgument#0
   pointer from: size=40 writesThrough=true captured=true
   pointer template: size=72 writesThrough=false captured=false
   pointer args: size=0 writesThrough=true captured=false passedTo=growingArgument#2
@@ -5573,8 +5599,8 @@ function unifyAnnotation(ctx: CheckContext, home: CheckContext, annotation: Node
   sharedWrite: via unifyAnnotation
   escaping: arg
   calls: CheckedProgram.alias CheckedProgram.structArguments CheckedProgram.structTemplate StringMap.get StringMap.set StringSet.has TypeTable.errOf TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.isFnRef TypeTable.isRegion TypeTable.isResult TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull canonicalArgument isGenericAlias namesRegion nish_panic_index nish_panic_overflow nish_str_eq unifyAlias unifyAnnotation
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAlias#0 unifyAnnotation#0 namesRegion#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0
-  pointer home: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAlias#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAlias#0 unifyAnnotation#0 namesRegion#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0
+  pointer home: size=472 writesThrough=false captured=false passedTo=unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAlias#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1
   pointer annotation: size=40 writesThrough=false captured=false
   pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 StringSet.has#0 unifyAlias#5 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4
   pointer bindings: size=40 writesThrough=true captured=false passedTo=unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 StringMap.get#0 StringMap.set#0 unifyAlias#6 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5
@@ -5634,8 +5660,8 @@ function unifyAlias(ctx: CheckContext, home: CheckContext, alias: AliasInfo, wri
   sharedWrite: via unifyAnnotation
   escaping: arg
   calls: StringMap.constructor StringMap.get StringSet.add StringSet.constructor nish_panic_index unifyAnnotation
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#0 unifyAnnotation#0
-  pointer home: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#1
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=unifyAnnotation#0 unifyAnnotation#0
+  pointer home: size=472 writesThrough=false captured=false passedTo=unifyAnnotation#1
   pointer alias: size=40 writesThrough=false captured=false
   pointer written: size=40 writesThrough=false captured=false
   pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#4
@@ -5657,7 +5683,7 @@ function unifyAlias(ctx: CheckContext, home: CheckContext, alias: AliasInfo, wri
 function unusedAliasParameter(home: CheckContext, annotation: Node, names: StringSet): string -> @unusedAliasParameter
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.alias StringSet.add StringSet.constructor isGenericAlias mentionsTypeParam nish_panic_index nish_panic_overflow
-  pointer home: size=464 writesThrough=false captured=false
+  pointer home: size=472 writesThrough=false captured=false
   pointer annotation: size=40 writesThrough=false captured=false
   pointer names: size=8 writesThrough=false captured=false passedTo=mentionsTypeParam#1
   stackSites=1 stackLocals=1
@@ -5733,7 +5759,7 @@ function deferInstantiation(ctx: CheckContext, imp: ImportBinding, written: Node
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: DeferredInstance.constructor TypeTable.markSecret instanceStructType isNishSourceModule nish_alloc_struct nish_array_grow nish_str_eq resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveType#1
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=resolveType#1
   pointer imp: size=104 writesThrough=true captured=true passedTo=DeferredInstance.constructor#1
   pointer written: size=40 writesThrough=false captured=false
   pointer at: size=40 writesThrough=true captured=true passedTo=DeferredInstance.constructor#3
@@ -5750,7 +5776,7 @@ function instantiateWritten(ctx: CheckContext, template: StructTemplateInfo, wri
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.error instantiateStruct nish_array_grow nish_panic_index nish_str_concat resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 resolveType#1 instantiateStruct#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.error#0 resolveType#1 instantiateStruct#0
   pointer template: size=72 writesThrough=true captured=true passedTo=instantiateStruct#1
   pointer written: size=40 writesThrough=false captured=false
   pointer at: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 instantiateStruct#3
@@ -5767,13 +5793,13 @@ function RequestSite.constructor(this: RequestSite, asker: CheckContext): void -
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: asker
   pointer this: size=24 writesThrough=true captured=false
-  pointer asker: size=464 writesThrough=true captured=true
+  pointer asker: size=472 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function reachForeignLayout(ctx: CheckContext, info: StructInfo, symbols: boolean): boolean -> @reachForeignLayout
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckedProgram.addReachedStruct CheckedProgram.structByType nish_array_grow reachForeignSymbols
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignSymbols#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reachForeignSymbols#0
   pointer info: size=232 writesThrough=true captured=true passedTo=CheckedProgram.addReachedStruct#1
   stackSites=0 stackLocals=0
   local -8:9 held: StructInfo | null (const)
@@ -5784,7 +5810,7 @@ function reachForeignSymbols(ctx: CheckContext, held: StructInfo): void -> @reac
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckedProgram.structIndex nish_array_grow
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer held: size=232 writesThrough=false captured=false passedTo=CheckedProgram.structIndex#1
   stackSites=0 stackLocals=0
   local -10:9 program: CheckedProgram (const)
@@ -5796,7 +5822,7 @@ function reachForeignMember(ctx: CheckContext, info: StructInfo, symbols: boolea
   sharedWrite: +0:5
   escaping: info symbols
   calls: StringSet.add nish_array_grow reachForeignLayout
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignLayout#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reachForeignLayout#0
   pointer info: size=232 writesThrough=true captured=true passedTo=reachForeignLayout#1
   pointer walked: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
   pointer pending: size=0 writesThrough=true captured=false
@@ -5808,9 +5834,9 @@ function registerForeignLayouts(ctx: CheckContext, root: StructInfo, from: Check
   sharedWrite: via reachForeignMember
   escaping: symbols
   calls: CheckedProgram.structByType StringSet.constructor reachForeignMember referencedStructTypes
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignMember#0 reachForeignMember#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=reachForeignMember#0 reachForeignMember#0
   pointer root: size=232 writesThrough=true captured=true passedTo=reachForeignMember#1
-  pointer from: size=464 writesThrough=false captured=false
+  pointer from: size=472 writesThrough=false captured=false
   stackSites=3 stackLocals=3
   local +0:9 pending: StructInfo[] (const)
   local +1:9 walked: StringSet (const)
@@ -5828,7 +5854,7 @@ function adoptArgumentLayouts(ctx: CheckContext, args: i32[], site: RequestSite)
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via registerForeignLayouts
   calls: CheckedProgram.structByType noteStructTypes registerForeignLayouts
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=registerForeignLayouts#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=registerForeignLayouts#0
   pointer args: size=0 writesThrough=false captured=false
   pointer site: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -5844,7 +5870,7 @@ function useExternalInstance(ctx: CheckContext, sig: FunctionSig): void -> @useE
   sharedWrite: +0:5
   escaping: sig
   calls: StringSet.add nish_array_grow
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer sig: size=360 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -1:7 StringSet.add -> @StringSet.add
@@ -5852,7 +5878,7 @@ function instantiateStruct(ctx: CheckContext, template: StructTemplateInfo, args
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via instantiateStructHere
   calls: RequestSite.constructor instantiateStructHere registerForeignLayouts
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=RequestSite.constructor#1 registerForeignLayouts#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=RequestSite.constructor#1 registerForeignLayouts#0
   pointer template: size=72 writesThrough=true captured=true passedTo=instantiateStructHere#1
   pointer args: size=0 writesThrough=true captured=true passedTo=instantiateStructHere#2
   pointer at: size=40 writesThrough=true captured=true passedTo=instantiateStructHere#3
@@ -5866,7 +5892,7 @@ function instantiateStructHere(ctx: CheckContext, template: StructTemplateInfo, 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: CheckContext.error CheckedProgram.addStruct CheckedProgram.addStructInstance CheckedProgram.isCollections CheckedProgram.structInstance StringMap.constructor StringMap.set StructInfo.constructor StructInstantiation.constructor StructTemplateInfo.qualified TypeTable.markSecret TypeTable.setHome TypeTable.sourceNameOf adoptArgumentLayouts checkStructConstraints collectInstanceMembers collectionArgumentRefusal expandingStructAncestor instanceStructType instanceSymbol isCollectionTemplate isSecretPayload isSecretTemplate nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 nonTerminatingStructMessage rejectForeignPointer rejectHandleArgument rejectOpaque rejectStored secretArgumentRefusal secretShapeMessage
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=adoptArgumentLayouts#0 checkStructConstraints#0 expandingStructAncestor#0 collectInstanceMembers#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=adoptArgumentLayouts#0 checkStructConstraints#0 expandingStructAncestor#0 collectInstanceMembers#0
   pointer template: size=72 writesThrough=true captured=true passedTo=isCollectionTemplate#0 collectionArgumentRefusal#1 isSecretTemplate#0 checkStructConstraints#1 expandingStructAncestor#2 nonTerminatingStructMessage#1 StructTemplateInfo.qualified#0 StructInstantiation.constructor#1 isSecretTemplate#0
   pointer args: size=0 writesThrough=true captured=true passedTo=collectionArgumentRefusal#2 secretArgumentRefusal#2 adoptArgumentLayouts#1 checkStructConstraints#2 instanceSymbol#2 expandingStructAncestor#3 nonTerminatingStructMessage#3 instanceStructType#3 StructInstantiation.constructor#2
   pointer at: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 checkStructConstraints#3 rejectForeignPointer#3 rejectOpaque#3 rejectStored#3 rejectHandleArgument#2 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1
@@ -5926,7 +5952,7 @@ function collectInstanceMembers(ctx: CheckContext, instance: StructInstantiation
   sharedWrite: +0:3
   escaping: instance
   calls: Instantiation.constructor collectStructMembers nish_alloc_struct nish_array_grow nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=collectStructMembers#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=collectStructMembers#0
   pointer instance: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -4:9 savedBindings: StringMap (const)
@@ -5944,7 +5970,7 @@ function instantiate(ctx: CheckContext, template: TemplateInfo, args: i32[], fun
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via instantiateHere
   calls: RequestSite.constructor adoptInstanceLayouts instantiateHere jsonRouteRole mapIntrinsicRole useExternalInstance
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=RequestSite.constructor#1 useExternalInstance#0 adoptInstanceLayouts#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=RequestSite.constructor#1 useExternalInstance#0 adoptInstanceLayouts#0
   pointer template: size=64 writesThrough=true captured=true passedTo=instantiateHere#1 mapIntrinsicRole#0 jsonRouteRole#0
   pointer args: size=0 writesThrough=true captured=true passedTo=instantiateHere#2
   pointer functions: size=0 writesThrough=true captured=true passedTo=instantiateHere#3
@@ -5962,8 +5988,8 @@ function adoptInstanceLayouts(ctx: CheckContext, home: CheckContext, sig: Functi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via registerForeignLayouts
   calls: CheckedProgram.structByType noteStructTypes registerForeignLayouts
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=registerForeignLayouts#0
-  pointer home: size=464 writesThrough=false captured=false passedTo=registerForeignLayouts#2
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=registerForeignLayouts#0
+  pointer home: size=472 writesThrough=false captured=false passedTo=registerForeignLayouts#2
   pointer sig: size=360 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 types: i32[] (const)
@@ -5979,7 +6005,7 @@ function instantiateHere(ctx: CheckContext, template: TemplateInfo, args: i32[],
   sharedWrite: +0:3
   escaping: functions
   calls: CaptureSlot.type CheckContext.error CheckedProgram.addInstantiation CheckedProgram.instantiation Instantiation.constructor StringMap.constructor StringMap.set adoptArgumentLayouts bindFunctionParameters capturesOf chainArguments chainParameters checkConstraints collectFunctionSignature collectMethodSignature copyBody expandingAncestor exposeTo functionInstanceDisplayName instanceSymbol internalErrorFor jsonRouteRole mapIntrinsicRole nish_alloc_struct nish_array_grow nish_exit nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 nonTerminatingMessage parallelRole receiverOf rejectForeignPointer rejectHandleArgument rejectOpaque rejectStored takeReferenceSlots takesReference templateSymbol withFunctionArguments
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=adoptArgumentLayouts#0 adoptArgumentLayouts#0 checkConstraints#1 exposeTo#0 expandingAncestor#0 collectFunctionSignature#0 collectMethodSignature#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=adoptArgumentLayouts#0 adoptArgumentLayouts#0 checkConstraints#1 exposeTo#0 expandingAncestor#0 collectFunctionSignature#0 collectMethodSignature#0
   pointer template: size=64 writesThrough=true captured=true passedTo=templateSymbol#1 expandingAncestor#2 nonTerminatingMessage#1 chainParameters#0 chainArguments#0 Instantiation.constructor#1 receiverOf#0 parallelRole#0 mapIntrinsicRole#0 jsonRouteRole#0
   pointer args: size=0 writesThrough=true captured=true passedTo=adoptArgumentLayouts#1 checkConstraints#5 instanceSymbol#2 expandingAncestor#3 nonTerminatingMessage#3 chainArguments#1 functionInstanceDisplayName#2 Instantiation.constructor#2
   pointer functions: size=0 writesThrough=true captured=true passedTo=withFunctionArguments#1 functionInstanceDisplayName#3 takesReference#0 bindFunctionParameters#1 takeReferenceSlots#2
@@ -6050,7 +6076,7 @@ function checkGenericCall(ctx: CheckContext, expr: Node, template: TemplateInfo,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via checkGenericCallBound
   calls: checkGenericCallBound
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=checkGenericCallBound#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=checkGenericCallBound#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=checkGenericCallBound#1
   pointer template: size=64 writesThrough=true captured=true passedTo=checkGenericCallBound#2
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkGenericCallBound#3
@@ -6061,7 +6087,7 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   sharedWrite: +0:5
   escaping: expr preset presetType
   calls: CheckContext.error CheckContext.errorType CheckContext.textOf CheckedProgram.isEnumMember FunctionSig.isCompileTime StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor TypeTable.assignable TypeTable.isEnumMemberType TypeTable.typeName argumentLead checkExpression enterMember fitTemplateArguments instantiate isContextualLiteral isFunctionParameter isGatheredRest isNumeric isParallelEntry isReduceTemplate isRunnerRole isSpawnTemplate isWithRecordTemplate jsonRefusal jsonRouteOf matchFunctionArguments mentionsTypeParam mentionsUnbound nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 noteJsonRoute recordCoercion recordExposeCall recordMemberEntry recordParallelCall recordRangeEntry recordRegionCall reduceAccumulatorText reduceElementMessage refuseUnawaitedCall regionRoleOf resolveFunctionArgument resolveInTemplate secretArgumentShapeMessage secretRoleOf typeParamSet unifyAnnotation unusedAliasParameter unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseUnawaitedCall#0 fitTemplateArguments#0 checkExpression#0 unifyAnnotation#0 checkExpression#0 unifyAnnotation#0 CheckContext.error#0 resolveFunctionArgument#0 CheckContext.errorType#0 CheckContext.errorType#0 matchFunctionArguments#0 CheckContext.errorType#0 secretArgumentShapeMessage#0 CheckContext.errorType#0 instantiate#0 CheckContext.errorType#0 noteJsonRoute#0 recordRangeEntry#0 recordMemberEntry#0 recordCoercion#0 enterMember#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=refuseUnawaitedCall#0 fitTemplateArguments#0 checkExpression#0 unifyAnnotation#0 checkExpression#0 unifyAnnotation#0 CheckContext.error#0 resolveFunctionArgument#0 CheckContext.errorType#0 CheckContext.errorType#0 matchFunctionArguments#0 CheckContext.errorType#0 secretArgumentShapeMessage#0 CheckContext.errorType#0 instantiate#0 CheckContext.errorType#0 noteJsonRoute#0 recordRangeEntry#0 recordMemberEntry#0 recordCoercion#0 enterMember#0 CheckContext.error#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=refuseUnawaitedCall#1 fitTemplateArguments#1 resolveFunctionArgument#1 matchFunctionArguments#1 reduceElementMessage#5 CheckContext.errorType#1 instantiate#4 argumentLead#0 recordParallelCall#1 recordExposeCall#1 recordRegionCall#1
   pointer template: size=64 writesThrough=true captured=true passedTo=isSpawnTemplate#0 isWithRecordTemplate#0 typeParamSet#0 resolveInTemplate#0 isReduceTemplate#0 resolveFunctionArgument#2 matchFunctionArguments#2 reduceElementMessage#2 secretArgumentShapeMessage#1 instantiate#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkExpression#2 resolveFunctionArgument#7
@@ -6213,7 +6239,7 @@ function refuseNestedFunctionTypes(ctx: CheckContext, decl: Node): boolean -> @r
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error functionTypeHereMessage isFunctionParameter nish_panic_index unwrapTypeParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer decl: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 param: Node (const)
@@ -6301,7 +6327,7 @@ function exposeTo(home: CheckContext, fn: FunctionSig): void -> @exposeTo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: FunctionSig.definedIn FunctionSig.foreign useExternalInstance
-  pointer home: size=464 writesThrough=false captured=false passedTo=useExternalInstance#0
+  pointer home: size=472 writesThrough=false captured=false passedTo=useExternalInstance#0
   pointer fn: size=360 writesThrough=true captured=true passedTo=FunctionSig.definedIn#0 FunctionSig.foreign#0 useExternalInstance#1
   stackSites=0 stackLocals=0
   callee -5:7 FunctionSig.definedIn -> @FunctionSig.definedIn
@@ -6322,8 +6348,8 @@ function noteJsonRoute(ctx: CheckContext, home: CheckContext, sig: FunctionSig):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonRouteCallees
   calls: CheckedProgram.structByType exposeTo jsonRouteCallees noteStructTypes registerForeignLayouts
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=exposeTo#0 registerForeignLayouts#0
-  pointer home: size=464 writesThrough=false captured=false passedTo=registerForeignLayouts#2
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=exposeTo#0 registerForeignLayouts#0
+  pointer home: size=472 writesThrough=false captured=false passedTo=registerForeignLayouts#2
   pointer sig: size=360 writesThrough=false captured=false passedTo=jsonRouteCallees#2
   stackSites=1 stackLocals=1
   local +0:14 fn: FunctionSig (const)
@@ -6428,7 +6454,7 @@ function notFunctionLocal(ctx: CheckContext, lead: string, name: string, type: i
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name type
   calls: TypeTable.isFnRef TypeTable.stripNull TypeTable.typeName nestedCaptureMessage nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +0:21 TypeTable.stripNull -> @TypeTable.stripNull
@@ -6439,7 +6465,7 @@ function resolveFunctionArgument(ctx: CheckContext, call: Node, template: Templa
   sharedWrite: +0:3
   escaping: arg index
   calls: CheckContext.arrowMode CheckContext.capturesOuter CheckContext.signature CheckContext.template CheckContext.textOf CheckedProgram.constant FunctionBindings.get FunctionSig.isAsync FunctionSig.writtenArity Scope.lookup Scope.typeOf TypeTable.isFnRef TypeTable.stripNull TypeTable.typeName answerAnnotation argumentLead argumentOf asyncArgumentMessage calleeSpelling captureMode capturesNothing checkExpression liftArrowArgument mismatchMessage nish_panic_index nish_panic_slice nish_str_concat nish_str_new notFunctionLocal outerFunctionMessage promisesAnswer referenceArgument refuseOnce rootedInLocal unifyAnnotation unwrapTypeParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=liftArrowArgument#0 checkExpression#0 referenceArgument#0 referenceArgument#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 notFunctionLocal#0 CheckContext.capturesOuter#0 CheckContext.arrowMode#0 refuseOnce#0 notFunctionLocal#0 refuseOnce#0 outerFunctionMessage#0 CheckContext.signature#0 CheckContext.template#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 unifyAnnotation#0 refuseOnce#0 unifyAnnotation#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=liftArrowArgument#0 checkExpression#0 referenceArgument#0 referenceArgument#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 notFunctionLocal#0 CheckContext.capturesOuter#0 CheckContext.arrowMode#0 refuseOnce#0 notFunctionLocal#0 refuseOnce#0 outerFunctionMessage#0 CheckContext.signature#0 CheckContext.template#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 unifyAnnotation#0 refuseOnce#0 unifyAnnotation#0
   pointer call: size=40 writesThrough=false captured=false passedTo=liftArrowArgument#1 argumentLead#0 referenceArgument#1 referenceArgument#1 calleeSpelling#0 calleeSpelling#0 argumentOf#0 argumentLead#0 argumentLead#0 argumentLead#0 argumentLead#0
   pointer template: size=64 writesThrough=false captured=false passedTo=liftArrowArgument#2 captureMode#0 referenceArgument#2 referenceArgument#2 calleeSpelling#1 calleeSpelling#1
   pointer arg: size=40 writesThrough=true captured=true passedTo=referenceArgument#4 referenceArgument#4 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1
@@ -6551,7 +6577,7 @@ function referenceArgument(ctx: CheckContext, call: Node, template: TemplateInfo
   sharedWrite: +0:3
   escaping: arg index type
   calls: CheckContext.textOf TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.typeName answerAnnotation argumentLead calleeSpelling captureMode checkExpression laterArgumentAssigns nish_panic_index nish_panic_slice nish_str_concat nish_str_new promisesAnswer referenceStandIn refuseOnce unifyAnnotation unwrapTypeParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnce#0 refuseOnce#0 refuseOnce#0 unifyAnnotation#0 unifyAnnotation#0 checkExpression#0 referenceStandIn#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=refuseOnce#0 refuseOnce#0 refuseOnce#0 unifyAnnotation#0 unifyAnnotation#0 checkExpression#0 referenceStandIn#0
   pointer call: size=40 writesThrough=false captured=false passedTo=calleeSpelling#0 laterArgumentAssigns#0 calleeSpelling#0 argumentLead#0
   pointer template: size=64 writesThrough=false captured=false passedTo=captureMode#0 calleeSpelling#1 calleeSpelling#1
   pointer arg: size=40 writesThrough=true captured=true passedTo=refuseOnce#1 laterArgumentAssigns#1 refuseOnce#1 refuseOnce#1 checkExpression#1
@@ -6591,7 +6617,7 @@ function referenceStandIn(ctx: CheckContext, written: Node, type: i32): Function
   sharedWrite: +0:3
   escaping: type
   calls: FunctionSig.constructor TypeTable.fnRefParamsOf TypeTable.fnRefResultOf nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_panic_slice nish_str_concat nish_str_eq nish_str_from_i32 nish_str_new
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer written: size=40 writesThrough=true captured=true passedTo=FunctionSig.constructor#3
   stackSites=0 stackLocals=0
   local -25:9 instance: Instantiation | null (const)
@@ -6631,7 +6657,7 @@ function liftArrowArgument(ctx: CheckContext, call: Node, template: TemplateInfo
   sharedWrite: via refuseOnce
   escaping: index
   calls: CheckContext.textOf answerAnnotation argumentLead argumentOf asyncArgumentMessage captureMode functionTypeHereMessage isVoidSpawnTemplate liftArrow mentionsUnbound nish_array_grow nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 promiseArgument promisesAnswer refuseOnce resolveInTemplate resolveType rewrittenArrayMethod unifyAnnotation unwrapTypeParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnce#0 refuseOnce#0 refuseOnce#0 resolveType#1 unifyAnnotation#0 refuseOnce#0 refuseOnce#0 resolveType#1 refuseOnce#0 liftArrow#0 unifyAnnotation#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=refuseOnce#0 refuseOnce#0 refuseOnce#0 resolveType#1 unifyAnnotation#0 refuseOnce#0 refuseOnce#0 resolveType#1 refuseOnce#0 liftArrow#0 unifyAnnotation#0
   pointer call: size=40 writesThrough=false captured=false passedTo=argumentLead#0 argumentOf#0
   pointer template: size=64 writesThrough=false captured=false passedTo=resolveInTemplate#0 resolveInTemplate#0 isVoidSpawnTemplate#0 captureMode#0
   pointer arrow: size=40 writesThrough=true captured=true passedTo=refuseOnce#1 refuseOnce#1 refuseOnce#1 liftArrow#1
@@ -6717,7 +6743,7 @@ function reduceStartHint(ctx: CheckContext, left: i32, right: i32): string -> @r
   sharedWrite: via ParentTable.constructor
   escaping: left right
   calls: ParentTable.constructor arrayMethodOfLocal foldStartText isFoldStart linkedParent nish_panic_index nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 current: FunctionSig | null (const)
   local +4:9 accumulator: i32 (const)
@@ -6760,7 +6786,7 @@ function liftArrow(ctx: CheckContext, arrow: Node, types: i32[], returnType: i32
   sharedWrite: +0:3
   escaping: forEach mode outer returnType
   calls: FunctionBindings.constructor FunctionSig.constructor Instantiation.constructor Instantiation.shareTablesOf Local.constructor Scope.constructor Scope.declare StringMap.size annotationSpelling arrowDisplayName arrowElsewhereMessage checkSignatureBody nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 refuseOnce unknownOrigin
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnce#0 annotationSpelling#0 annotationSpelling#0 refuseOnce#0 checkSignatureBody#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=refuseOnce#0 annotationSpelling#0 annotationSpelling#0 refuseOnce#0 checkSignatureBody#0
   pointer arrow: size=40 writesThrough=true captured=true passedTo=refuseOnce#1 arrowDisplayName#0 FunctionSig.constructor#3
   pointer types: size=0 writesThrough=false captured=false
   pointer outer: size=56 writesThrough=true captured=true
@@ -6806,7 +6832,7 @@ function liftValueArrow(ctx: CheckContext, arrow: Node, types: i32[], returnType
   sharedWrite: via liftArrow
   escaping: returnType
   calls: liftArrow
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=liftArrow#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=liftArrow#0
   pointer arrow: size=40 writesThrough=true captured=true passedTo=liftArrow#1
   pointer types: size=0 writesThrough=false captured=false passedTo=liftArrow#2
   pointer outer: size=56 writesThrough=true captured=true passedTo=liftArrow#4
@@ -6817,7 +6843,7 @@ function refuseOnce(ctx: CheckContext, node: Node, message: string): void -> @re
   sharedWrite: via CheckContext.errorOnce
   escaping: message
   calls: CheckContext.errorOnce
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorOnce#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorOnce#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorOnce#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.errorOnce -> @CheckContext.errorOnce
@@ -6846,7 +6872,7 @@ function regionFunctionMessage(name: string, rest: string): string -> @regionFun
 function regionFunctionRemedy(ctx: CheckContext, name: string, fn: FunctionSig, called: boolean): string -> @regionFunctionRemedy
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.size TypeTable.baseOf TypeTable.isEnum isNumeric nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer fn: size=360 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 answer: i32 (const)
@@ -6859,7 +6885,7 @@ function regionOuterFunction(ctx: CheckContext, name: string): FunctionSig | nul
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckContext.arrowMode CheckContext.outerFunction
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.arrowMode#0 CheckContext.outerFunction#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.arrowMode#0 CheckContext.outerFunction#0
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.arrowMode -> @CheckContext.arrowMode
   callee +0:40 CheckContext.outerFunction -> @CheckContext.outerFunction
@@ -6867,7 +6893,7 @@ function uncapturedMessage(ctx: CheckContext, name: string, called: boolean): st
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: called name
   calls: CheckContext.arrowMode noCaptureMessage regionFunctionMessage regionFunctionRemedy regionOuterFunction
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=regionOuterFunction#0 CheckContext.arrowMode#0 regionFunctionRemedy#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=regionOuterFunction#0 CheckContext.arrowMode#0 regionFunctionRemedy#0
   stackSites=0 stackLocals=0
   local +0:9 fn: FunctionSig | null (const)
   callee +0:14 regionOuterFunction -> @regionOuterFunction
@@ -6879,7 +6905,7 @@ function uncapturedWriteMessage(ctx: CheckContext, name: string): string -> @unc
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckContext.arrowMode noCaptureMessage regionFunctionMessage regionOuterFunction
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=regionOuterFunction#0 CheckContext.arrowMode#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=regionOuterFunction#0 CheckContext.arrowMode#0
   stackSites=0 stackLocals=0
   callee +0:3 regionOuterFunction -> @regionOuterFunction
   callee +1:7 regionFunctionMessage -> @regionFunctionMessage
@@ -6899,7 +6925,7 @@ function outerFunctionMessage(ctx: CheckContext, name: string, called: boolean):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: called name
   calls: CheckContext.arrowMode capturesNothing functionParamCaptureMessage uncapturedMessage
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.arrowMode#0 uncapturedMessage#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.arrowMode#0 uncapturedMessage#0
   stackSites=0 stackLocals=0
   callee +0:3 capturesNothing -> @capturesNothing
   callee +0:19 CheckContext.arrowMode -> @CheckContext.arrowMode
@@ -6910,7 +6936,7 @@ function captureOuter(ctx: CheckContext, expr: Node, name: string): Local | null
   sharedWrite: +0:3
   escaping: name
   calls: CheckContext.arrowMode CheckContext.errorOnceFix Local.constructor Scope.declare Scope.lookup Scope.typeOf callLetCaptureMessage captureTypeMessage capturedMessage capturesNothing functionParamCaptureMessage letCaptureEdits letCaptureMessage nestedCaptureMessage nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq refuseOnce taskLetCaptureMessage thisCaptureMessageFor uncapturedMessage valueLetCaptureMessage
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.arrowMode#0 refuseOnce#0 uncapturedMessage#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 CheckContext.errorOnceFix#0 refuseOnce#0 refuseOnce#0 refuseOnce#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.arrowMode#0 refuseOnce#0 uncapturedMessage#0 refuseOnce#0 refuseOnce#0 refuseOnce#0 CheckContext.errorOnceFix#0 refuseOnce#0 refuseOnce#0 refuseOnce#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 CheckContext.errorOnceFix#1 refuseOnce#1 refuseOnce#1 refuseOnce#1
   stackSites=0 stackLocals=0
   local -67:9 depth: i32 (const)
@@ -6957,7 +6983,7 @@ function refuseResolvedMismatch(ctx: CheckContext, arg: Node, lead: string, fn: 
   sharedWrite: via refuseOnce
   escaping: lead returnType
   calls: foldStartText functionTypeText mismatchMessage nish_str_concat refuseOnce
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseOnce#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseOnce#0
   pointer arg: size=40 writesThrough=false captured=false passedTo=refuseOnce#1
   pointer fn: size=360 writesThrough=false captured=false passedTo=mismatchMessage#2
   pointer param: size=40 writesThrough=false captured=false passedTo=mismatchMessage#3
@@ -6974,7 +7000,7 @@ function matchFunctionArguments(ctx: CheckContext, call: Node, template: Templat
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via resolveInTemplate
   calls: FunctionSig.isAsync FunctionSig.writtenArity answerAnnotation argumentLead canonicalArgument isFoldStart isFunctionParameter isReduceTemplate nish_array_grow nish_panic_index nish_panic_overflow promisesAnswer refuseResolvedMismatch resolveInTemplate unwrapTypeParens
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseResolvedMismatch#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=refuseResolvedMismatch#0
   pointer call: size=40 writesThrough=false captured=false passedTo=argumentLead#0
   pointer template: size=64 writesThrough=false captured=false passedTo=resolveInTemplate#0 resolveInTemplate#0 isReduceTemplate#0
   pointer bindings: size=40 writesThrough=true captured=true passedTo=resolveInTemplate#2 resolveInTemplate#2
@@ -7017,7 +7043,7 @@ function rejectDollarInSymbolName(ctx: CheckContext, name: string, what: string,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
@@ -7025,7 +7051,7 @@ function declareMethodTypeParameters(ctx: CheckContext, classDecl: Node): void -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: CheckContext.error CheckedProgram.methodConstraintList collectStructTypeParamNames collectTypeParamNames indexOfName isGenericFunction nish_array_grow nish_panic_index nish_str_concat nish_str_index_of nish_str_index_of_from refuseUninferable rejectDollarInSymbolName resolveConstraints spellsGenericInstance typeParameterList
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=rejectDollarInSymbolName#0 rejectDollarInSymbolName#0 CheckContext.error#0 refuseUninferable#0 resolveConstraints#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=rejectDollarInSymbolName#0 rejectDollarInSymbolName#0 CheckContext.error#0 refuseUninferable#0 resolveConstraints#0
   pointer classDecl: size=40 writesThrough=false captured=false passedTo=collectStructTypeParamNames#0
   stackSites=1 stackLocals=1
   local -7:9 className: string (const)
@@ -7057,7 +7083,7 @@ function refuseUninferable(ctx: CheckContext, decl: Node, typeParams: string[], 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error StringSet.add StringSet.constructor mentionsTypeParam nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer decl: size=40 writesThrough=false captured=false
   pointer typeParams: size=0 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -7090,7 +7116,7 @@ function resolveConstraints(home: CheckContext, constraints: ConstraintList, lis
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: StringMap.constructor StringSet.add StringSet.constructor nish_alloc_struct nish_array_grow resolveConstraint
-  pointer home: size=464 writesThrough=true captured=true passedTo=resolveConstraint#0
+  pointer home: size=472 writesThrough=true captured=true passedTo=resolveConstraint#0
   pointer constraints: size=16 writesThrough=true captured=false
   pointer list: size=40 writesThrough=false captured=false
   pointer typeParams: size=0 writesThrough=false captured=false
@@ -7111,7 +7137,7 @@ function resolveConstraint(ctx: CheckContext, param: Node, names: StringSet): i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error CheckContext.textOf TypeTable.isStruct TypeTable.typeName holdsTypeOperator mentionsTypeParam nish_str_concat resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.textOf#0 resolveType#1 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.textOf#0 resolveType#1 CheckContext.error#0
   pointer param: size=40 writesThrough=false captured=false
   pointer names: size=8 writesThrough=false captured=false passedTo=mentionsTypeParam#1
   stackSites=0 stackLocals=0
@@ -7152,8 +7178,8 @@ function satisfiesConstraint(asker: CheckContext, home: CheckContext, arg: i32, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: arg constraint
   calls: CheckedProgram.structByType TypeTable.isStruct implementsDeclaration
-  pointer asker: size=464 writesThrough=false captured=false
-  pointer home: size=464 writesThrough=false captured=false
+  pointer asker: size=472 writesThrough=false captured=false
+  pointer home: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +3:9 info: StructInfo | null (const)
@@ -7170,8 +7196,8 @@ function checkConstraints(asker: CheckContext, home: CheckContext, templateName:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error CheckedProgram.structByType ConstraintList.at TypeTable.typeName isMethodBearingSelf nish_panic_index nish_str_concat reportMethodBearingSelf satisfiesConstraint
-  pointer asker: size=464 writesThrough=true captured=false passedTo=satisfiesConstraint#0 CheckContext.error#0 isMethodBearingSelf#0 reportMethodBearingSelf#0
-  pointer home: size=464 writesThrough=false captured=false passedTo=satisfiesConstraint#1 isMethodBearingSelf#1 reportMethodBearingSelf#1
+  pointer asker: size=472 writesThrough=true captured=false passedTo=satisfiesConstraint#0 CheckContext.error#0 isMethodBearingSelf#0 reportMethodBearingSelf#0
+  pointer home: size=472 writesThrough=false captured=false passedTo=satisfiesConstraint#1 isMethodBearingSelf#1 reportMethodBearingSelf#1
   pointer typeParams: size=0 writesThrough=true captured=false
   pointer constraints: size=16 writesThrough=false captured=false passedTo=ConstraintList.at#0
   pointer args: size=0 writesThrough=false captured=false
@@ -7196,8 +7222,8 @@ function reportMethodBearingSelf(asker: CheckContext, home: CheckContext, param:
   sharedWrite: via CheckContext.error
   escaping: want
   calls: CheckContext.error TypeTable.typeName nish_str_concat
-  pointer asker: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
-  pointer home: size=464 writesThrough=false captured=false
+  pointer asker: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer home: size=472 writesThrough=false captured=false
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   local +0:9 bound: string (const)
@@ -7207,8 +7233,8 @@ function isMethodBearingSelf(asker: CheckContext, home: CheckContext, arg: i32, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: arg constraint
   calls: CheckedProgram.structByType
-  pointer asker: size=464 writesThrough=false captured=false
-  pointer home: size=464 writesThrough=false captured=false
+  pointer asker: size=472 writesThrough=false captured=false
+  pointer home: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 want: StructInfo | null (const)
   callee +0:16 CheckedProgram.structByType -> @CheckedProgram.structByType
@@ -7218,11 +7244,11 @@ function checkStructConstraints(home: CheckContext, template: StructTemplateInfo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: DeferredConstraint.constructor checkConstraints nish_alloc_struct nish_array_grow resolveStructTemplateConstraints
-  pointer home: size=464 writesThrough=false captured=false passedTo=checkConstraints#1
+  pointer home: size=472 writesThrough=false captured=false passedTo=checkConstraints#1
   pointer template: size=72 writesThrough=true captured=true passedTo=resolveStructTemplateConstraints#0 DeferredConstraint.constructor#1
   pointer args: size=0 writesThrough=true captured=true passedTo=DeferredConstraint.constructor#2 checkConstraints#5
   pointer at: size=40 writesThrough=true captured=true passedTo=DeferredConstraint.constructor#3 checkConstraints#6
-  pointer asker: size=464 writesThrough=true captured=false passedTo=checkConstraints#0
+  pointer asker: size=472 writesThrough=true captured=false passedTo=checkConstraints#0
   stackSites=0 stackLocals=0
   callee -2:3 resolveStructTemplateConstraints -> @resolveStructTemplateConstraints
   callee +0:36 new DeferredConstraint -> @DeferredConstraint.constructor
@@ -7231,7 +7257,7 @@ function checkDeferredConstraints(ctx: CheckContext): void -> @checkDeferredCons
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: checkConstraints
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=checkConstraints#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=checkConstraints#0
   stackSites=0 stackLocals=0
   local +1:14 request: DeferredConstraint (const)
   local +3:11 template: StructTemplateInfo (const)
@@ -7240,7 +7266,7 @@ function elementOrigin(ctx: CheckContext, iterable: Node, scope: Scope): TypeOri
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via originOf
   calls: StringMap.size originElement originOf
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=originOf#0
   pointer iterable: size=40 writesThrough=true captured=true passedTo=originOf#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=originOf#2
   stackSites=0 stackLocals=0
@@ -7251,7 +7277,7 @@ function isParameterValue(ctx: CheckContext, expr: Node, scope: Scope): boolean 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via originOf
   calls: StringMap.has StringMap.size isBareName originOf substituted unwrapOrigin
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=originOf#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=originOf#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=originOf#2
   stackSites=0 stackLocals=0
@@ -7267,7 +7293,7 @@ function genericCallSpelling(ctx: CheckContext, call: Node, callee: FunctionSig,
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via annotationName
   calls: annotationName collectTypeParamNames indexOfName nish_array_grow nish_panic_index peelSpelling spellAnnotation typedArraySpelling
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=typedArraySpelling#0 spellAnnotation#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=typedArraySpelling#0 spellAnnotation#0
   pointer call: size=40 writesThrough=false captured=false
   pointer callee: size=360 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=false captured=false passedTo=typedArraySpelling#2
@@ -7304,7 +7330,7 @@ function constraintInScope(ctx: CheckContext, name: string): i32 -> @constraintI
   facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: ConstraintList.at indexOfName
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)
   local +4:9 template: TemplateInfo | null (const)
@@ -7343,7 +7369,7 @@ function substituted(origin: TypeOrigin | null): TypeOrigin | null -> @substitut
 function originParameter(ctx: CheckContext, origin: TypeOrigin | null, type: i32): string -> @originParameter
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.get StringMap.has StringMap.keyAt StringMap.size isBareName substituted unwrapOrigin
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer origin: size=32 writesThrough=true captured=true passedTo=substituted#0
   stackSites=0 stackLocals=0
   local +0:9 at: TypeOrigin | null (const)
@@ -7382,7 +7408,7 @@ function structShape(ctx: CheckContext, at: TypeOrigin, args: TypeOrigin | null[
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: CheckedProgram.structTemplate TypeOrigin.constructor nish_alloc_struct nish_array_grow nish_panic_index structTypeParameterList unwrapOrigin
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer at: size=32 writesThrough=false captured=false
   pointer args: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -7407,7 +7433,7 @@ function originOfMember(ctx: CheckContext, receiver: Node, name: string, method:
   sharedWrite: via originOf
   escaping: method name
   calls: TypeOrigin.constructor memberAnnotation nish_alloc_struct nish_panic_index nish_str_eq originElement originOf structShape substituted unwrapOrigin unwrapsOk
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0 structShape#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=originOf#0 structShape#0
   pointer receiver: size=40 writesThrough=true captured=true passedTo=originOf#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=originOf#2
   stackSites=0 stackLocals=0
@@ -7431,7 +7457,7 @@ function originOfGenericCall(ctx: CheckContext, call: Node, template: TemplateIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:9
   calls: TypeOrigin.constructor chainParameters isBareName nish_alloc_struct nish_array_grow nish_panic_index nish_str_eq originElement originOf receiverOf structShape substituted unwrapOrigin
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0 structShape#0 originOf#0 originOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=originOf#0 structShape#0 originOf#0 originOf#0
   pointer call: size=40 writesThrough=false captured=false
   pointer template: size=64 writesThrough=false captured=false passedTo=receiverOf#0 chainParameters#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=originOf#2 originOf#2 originOf#2
@@ -7466,7 +7492,7 @@ function functionParameterReturn(ctx: CheckContext, name: string): Node | null -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: FunctionBindings.get isFunctionParameter nish_panic_index nish_str_eq unwrapTypeParens
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 FunctionBindings.get -> @FunctionBindings.get
   local +3:9 instance: Instantiation | null (const)
@@ -7478,7 +7504,7 @@ function originOfArrayLiteral(ctx: CheckContext, expr: Node, scope: Scope): Type
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: TypeOrigin.constructor nish_alloc_struct nish_array_grow originOf
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=originOf#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=TypeOrigin.constructor#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=originOf#2
   stackSites=0 stackLocals=0
@@ -7491,7 +7517,7 @@ function originOf(ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via originOf
   calls: CheckedProgram.template Scope.lookup TypeOrigin.constructor functionParameterReturn nish_alloc_struct nish_panic_index nish_str_eq originElement originOf originOfArrayLiteral originOfGenericCall originOfMember unknownOrigin
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0 originOf#0 originOf#0 originOf#0 originOfMember#0 originOfGenericCall#0 originOfMember#0 functionParameterReturn#0 originOfGenericCall#0 originOfArrayLiteral#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=originOf#0 originOf#0 originOf#0 originOf#0 originOfMember#0 originOfGenericCall#0 originOfMember#0 functionParameterReturn#0 originOfGenericCall#0 originOfArrayLiteral#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unknownOrigin#0 originOfGenericCall#1 originOfGenericCall#1 TypeOrigin.constructor#1 originOfArrayLiteral#1 unknownOrigin#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 originOf#2 originOf#2 originOf#2 originOf#2 originOfMember#4 originOfGenericCall#3 originOfMember#4 Scope.lookup#0 originOfGenericCall#3 originOfArrayLiteral#2
   stackSites=0 stackLocals=0
@@ -7527,7 +7553,7 @@ function declaredOrigin(ctx: CheckContext, annotation: Node, initializer: Node, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via originOf
   calls: StringMap.size TypeOrigin.constructor nish_alloc_struct originOf
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=originOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=originOf#0
   pointer annotation: size=40 writesThrough=true captured=true passedTo=TypeOrigin.constructor#1
   pointer initializer: size=40 writesThrough=true captured=true passedTo=originOf#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=originOf#2
@@ -7539,7 +7565,7 @@ function parameterOrigin(ctx: CheckContext, sig: FunctionSig, index: i32): TypeO
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: index
   calls: StringMap.size TypeOrigin.constructor nish_alloc_struct nish_panic_index nish_panic_overflow
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer sig: size=360 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:7 StringMap.size -> @StringMap.size
@@ -7551,7 +7577,7 @@ function refuseParameterMember(ctx: CheckContext, receiver: Node, receiverType: 
   sharedWrite: via originOf
   escaping: receiverType
   calls: CheckContext.errorOnce CheckedProgram.structByType StringMap.get StringMap.size StructInfo.field StructInfo.method StructInfo.signature TypeTable.isStruct TypeTable.typeName constraintInScope nish_panic_overflow nish_str_concat originOf originParameter
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=originParameter#0 originOf#0 constraintInScope#0 CheckContext.errorOnce#0 CheckContext.errorOnce#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=originParameter#0 originOf#0 constraintInScope#0 CheckContext.errorOnce#0 CheckContext.errorOnce#0
   pointer receiver: size=40 writesThrough=true captured=true passedTo=originOf#1
   pointer member: size=40 writesThrough=false captured=false passedTo=CheckContext.errorOnce#1 CheckContext.errorOnce#1
   pointer scope: size=56 writesThrough=false captured=false passedTo=originOf#2

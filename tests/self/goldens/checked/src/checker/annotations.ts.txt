@@ -5224,7 +5224,7 @@ function rejectLayoutElement(ctx: CheckContext, elem: i32, node: Node): boolean 
   sharedWrite: via CheckContext.error
   escaping: elem
   calls: CheckContext.error TypeTable.stripNull layoutClass nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   local +0:9 layout: StructInfo | null (const)
@@ -5236,7 +5236,7 @@ function elementType(node: Node, ctx: CheckContext): i32 -> @elementType
   sharedWrite: via resolveType
   calls: CheckContext.errorType TypeTable.holdsSecret TypeTable.typeName containerMessage nish_str_concat rejectForeignPointer rejectLayoutElement rejectStored resolveType
   pointer node: size=40 writesThrough=true captured=true passedTo=resolveType#0 rejectForeignPointer#3 rejectStored#3 rejectLayoutElement#2 CheckContext.errorType#1
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveType#1 rejectForeignPointer#0 rejectStored#0 rejectLayoutElement#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=resolveType#1 rejectForeignPointer#0 rejectStored#0 rejectLayoutElement#0 CheckContext.errorType#0
   stackSites=0 stackLocals=0
   local +0:9 elem: i32 (const)
   callee +0:16 resolveType -> @resolveType
@@ -5252,7 +5252,7 @@ function rejectForeignPointer(ctx: CheckContext, type: i32, position: string, no
   sharedWrite: via CheckContext.error
   escaping: type
   calls: CheckContext.error TypeTable.stripNull nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.stripNull -> @TypeTable.stripNull
@@ -5262,7 +5262,7 @@ function deferExportedLayout(ctx: CheckContext, type: i32, position: string, nod
   sharedWrite: +0:3
   escaping: position type
   calls: ExportedLayoutUse.constructor nish_alloc_struct nish_array_grow
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=ExportedLayoutUse.constructor#3
   stackSites=0 stackLocals=0
   callee +0:31 new ExportedLayoutUse -> @ExportedLayoutUse.constructor
@@ -5271,7 +5271,7 @@ function deferForeignLayout(ctx: CheckContext, type: i32, position: string, node
   sharedWrite: +0:3
   escaping: position type
   calls: ExportedLayoutUse.constructor nish_alloc_struct nish_array_grow
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=ExportedLayoutUse.constructor#3
   stackSites=0 stackLocals=0
   callee +0:31 new ExportedLayoutUse -> @ExportedLayoutUse.constructor
@@ -5279,7 +5279,7 @@ function checkExportedLayouts(ctx: CheckContext): void -> @checkExportedLayouts 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: StringSet.constructor TypeTable.stripNull heldLayout layoutClass refuseMarkedExport settleExportedLayout
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=settleExportedLayout#0 refuseMarkedExport#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=settleExportedLayout#0 refuseMarkedExport#0
   stackSites=1 stackLocals=0
   local -1:14 use: ExportedLayoutUse (const)
   local +1:11 direct: StructInfo | null (const)
@@ -5294,7 +5294,7 @@ function settleExportedLayout(ctx: CheckContext, use: ExportedLayoutUse, layout:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.error ExportedLayout.constructor TypeTable.typeName nish_alloc_struct nish_array_grow nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer use: size=24 writesThrough=false captured=false
   pointer layout: size=232 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -5308,7 +5308,7 @@ function refuseMarkedExport(ctx: CheckContext, use: ExportedLayoutUse): void -> 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via heldLayout
   calls: CheckContext.error StringSet.constructor heldLayout nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer use: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   local +0:9 marked: StructInfo | null (const)
@@ -5344,7 +5344,7 @@ function namesRegion(ctx: CheckContext, name: string): boolean -> @namesRegion [
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.importNamed CheckedProgram.isRegionLibrary nish_str_eq
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 imported: ImportBinding | null (const)
   callee +0:20 CheckedProgram.importNamed -> @CheckedProgram.importNamed
@@ -5361,7 +5361,7 @@ function resolveFunctionReference(node: Node, ctx: CheckContext): i32 -> @resolv
   sharedWrite: via CheckContext.errorType
   calls: CheckContext.errorType CheckContext.textOf TypeTable.fnRefOf nish_array_grow nish_panic_index nish_str_concat nish_str_eq resolveType unwrapTypeParen
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.textOf#1
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.textOf#0 CheckContext.errorType#0 CheckContext.errorType#0 resolveType#1 resolveType#1
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.textOf#0 CheckContext.errorType#0 CheckContext.errorType#0 resolveType#1 resolveType#1
   stackSites=1 stackLocals=1
   local +0:9 params: i32[] (const)
   local +1:9 shown: string (const)
@@ -5381,7 +5381,7 @@ function resolveType(node: Node, ctx: CheckContext): i32 -> @resolveType [export
   sharedWrite: via resolveType
   calls: CheckContext.errorType TypeTable.arrayOf elementType isStringLiteralType nish_panic_index nish_str_concat resolveFunctionReference resolveReadonly resolveReference resolveType resolveUnion unsupportedType
   pointer node: size=40 writesThrough=true captured=true passedTo=resolveReadonly#0 resolveUnion#0 resolveReference#0 resolveFunctionReference#0 isStringLiteralType#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 unsupportedType#1
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveType#1 elementType#1 resolveReadonly#1 resolveUnion#1 resolveReference#1 resolveFunctionReference#1 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 unsupportedType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=resolveType#1 elementType#1 resolveReadonly#1 resolveUnion#1 resolveReference#1 resolveFunctionReference#1 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 unsupportedType#0
   stackSites=0 stackLocals=0
   callee +0:14 resolveType -> @resolveType
   callee +2:14 TypeTable.arrayOf -> @TypeTable.arrayOf
@@ -5398,7 +5398,7 @@ function resolveType(node: Node, ctx: CheckContext): i32 -> @resolveType [export
 function unsupportedType(ctx: CheckContext, node: Node): string -> @unsupportedType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckContext.textOf nish_str_concat
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.textOf#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.textOf#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.textOf#1
   stackSites=0 stackLocals=0
   callee +0:25 CheckContext.textOf -> @CheckContext.textOf
@@ -5406,7 +5406,7 @@ function refuseTypeForm(ctx: CheckContext, node: Node): void -> @refuseTypeForm 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error unsupportedType
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 unsupportedType#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 unsupportedType#0 CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 unsupportedType#1 CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:5 CheckContext.error -> @CheckContext.error
@@ -5417,7 +5417,7 @@ function resolveReadonly(node: Node, ctx: CheckContext): i32 -> @resolveReadonly
   sharedWrite: via resolveType
   calls: CheckContext.errorType TypeTable.kindOf TypeTable.readonlyArrayOf TypeTable.refOf TypeTable.typeName nish_panic_index nish_str_concat resolveType
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveType#1 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=resolveType#1 CheckContext.errorType#0
   stackSites=0 stackLocals=0
   local +0:9 inner: i32 (const)
   callee +0:17 resolveType -> @resolveType
@@ -5444,7 +5444,7 @@ function declaresType(ctx: CheckContext, name: string): boolean -> @declaresType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.alias CheckedProgram.enumNamed CheckedProgram.structTemplate StringSet.has
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 StringSet.has -> @StringSet.has
   callee +1:3 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
@@ -5454,7 +5454,7 @@ function byValueArguments(annotation: Node, ctx: CheckContext): Node | null -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: declaresType nish_panic_index nish_str_eq
   pointer annotation: size=40 writesThrough=false captured=false
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=declaresType#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=declaresType#0
   stackSites=0 stackLocals=0
   local +0:9 args: Node (const)
   callee +1:41 declaresType -> @declaresType
@@ -5464,7 +5464,7 @@ function resolveByValue(args: Node, annotation: Node, ctx: CheckContext): i32 ->
   calls: CheckContext.errorType TypeTable.isOpaque layoutClass resolveType
   pointer args: size=40 writesThrough=false captured=false
   pointer annotation: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 CheckContext.errorType#1
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0
   stackSites=0 stackLocals=0
   callee +0:12 CheckContext.errorType -> @CheckContext.errorType
   local +2:9 type: i32 (const)
@@ -5478,7 +5478,7 @@ function resolveReference(node: Node, ctx: CheckContext): i32 -> @resolveReferen
   sharedWrite: +0:7
   calls: CheckContext.errorType CheckContext.textOf CheckedProgram.alias CheckedProgram.enumNamed CheckedProgram.importNamed CheckedProgram.struct CheckedProgram.structTemplate StringMap.get StringSet.add StringSet.has TypeTable.arrayOf TypeTable.maskOf TypeTable.readonlyArrayOf TypeTable.regionOf TypeTable.structOf TypeTable.typeName TypeTable.vectorOf aliasType declaresType deferInstantiation elementType instantiateAlias instantiateWritten isGenericAlias isLayoutMarker isVariadicMarker layoutMarkerPlaceMessage namesRegion nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new resolveDyn resolveEnumMemberType resolveHostHandle resolveRanged resolveResult resolveTemporalType resolveType scalarNamed simdImportMessage simdLaneType simdMaskLane simdMaskWidth typedArrayElement variadicMarkerPlaceMessage
   pointer node: size=40 writesThrough=true captured=true passedTo=resolveResult#0 CheckContext.errorType#1 resolveTemporalType#0 resolveEnumMemberType#0 resolveRanged#0 resolveHostHandle#0 resolveDyn#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateAlias#3 instantiateWritten#3 deferInstantiation#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1 CheckContext.errorType#1 CheckContext.errorType#1 instantiateWritten#3 instantiateAlias#3 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveResult#3 CheckContext.errorType#0 resolveTemporalType#3 resolveEnumMemberType#4 resolveRanged#3 resolveHostHandle#3 resolveDyn#3 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 namesRegion#0 CheckContext.errorType#0 resolveType#1 instantiateAlias#0 instantiateWritten#0 deferInstantiation#0 CheckContext.errorType#0 declaresType#0 CheckContext.errorType#0 declaresType#0 CheckContext.errorType#0 declaresType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.errorType#0 CheckContext.errorType#0 instantiateWritten#0 instantiateAlias#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=resolveResult#3 CheckContext.errorType#0 resolveTemporalType#3 resolveEnumMemberType#4 resolveRanged#3 resolveHostHandle#3 resolveDyn#3 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 elementType#1 CheckContext.errorType#0 namesRegion#0 CheckContext.errorType#0 resolveType#1 instantiateAlias#0 instantiateWritten#0 deferInstantiation#0 CheckContext.errorType#0 declaresType#0 CheckContext.errorType#0 declaresType#0 CheckContext.errorType#0 declaresType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.errorType#0 CheckContext.errorType#0 instantiateWritten#0 instantiateAlias#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
   stackSites=0 stackLocals=0
   local -137:9 name: string (const)
   local -136:9 args: Node (const)
@@ -5586,7 +5586,7 @@ function resolveTemporalType(node: Node, name: string, argc: i32, ctx: CheckCont
   escaping: name
   calls: CheckContext.errorType CheckContext.textOf CheckedProgram.struct StringSet.add StringSet.has TypeTable.structOf nish_str_concat temporalExport temporalOutsideMessage
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
   stackSites=0 stackLocals=0
   callee +0:8 StringSet.has -> @StringSet.has
   callee +1:12 CheckContext.errorType -> @CheckContext.errorType
@@ -5604,7 +5604,7 @@ function resolveEnumMemberType(node: Node, qualifier: string, member: string, ar
   escaping: member qualifier
   calls: CheckContext.errorType CheckContext.textOf CheckedProgram.enumNamed EnumInfo.hasMember EnumInfo.memberNameOf EnumInfo.memberValue TypeTable.enumMemberOf nish_str_concat
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.textOf#1
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.textOf#0
   stackSites=0 stackLocals=0
   local +0:9 info: EnumInfo | null (const)
   callee +0:16 CheckedProgram.enumNamed -> @CheckedProgram.enumNamed
@@ -5623,7 +5623,7 @@ function resolveRanged(node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   calls: CheckContext.errorType TypeTable.rangedOf nish_panic_index nish_str_concat rangedBound
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 CheckContext.errorType#1
   pointer args: size=40 writesThrough=false captured=false
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0 rangedBound#0 rangedBound#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0 rangedBound#0 rangedBound#0 CheckContext.errorType#0
   stackSites=0 stackLocals=0
   callee +0:12 CheckContext.errorType -> @CheckContext.errorType
   local +2:9 loNode: Node (const)
@@ -5641,7 +5641,7 @@ function resolveDyn(node: Node, args: Node, argc: i32, ctx: CheckContext): i32 -
   calls: CheckContext.errorType CheckedProgram.structByType TypeTable.dynOf TypeTable.kindOf nish_array_grow nish_panic_index refuseUndispatchable resolveType
   pointer node: size=40 writesThrough=true captured=true passedTo=CheckContext.errorType#1 refuseUndispatchable#0
   pointer args: size=40 writesThrough=false captured=false
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1 refuseUndispatchable#2
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1 refuseUndispatchable#2
   stackSites=0 stackLocals=0
   callee -9:12 CheckContext.errorType -> @CheckContext.errorType
   local -7:9 iface: i32 (const)
@@ -5658,7 +5658,7 @@ function refuseUndispatchable(node: Node, iface: i32, ctx: CheckContext): boolea
   escaping: iface
   calls: CheckContext.error CheckedProgram.structByType TypeTable.kindOf TypeTable.typeName declaresMethod dynNotDispatchable
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +1:5 TypeTable.kindOf -> @TypeTable.kindOf
@@ -5672,7 +5672,7 @@ function checkDeferredDyn(ctx: CheckContext): void -> @checkDeferredDyn [exporte
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish_panic_index refuseUndispatchable resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveType#1 refuseUndispatchable#2
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=resolveType#1 refuseUndispatchable#2
   stackSites=0 stackLocals=0
   local -5:7 i: i32 (let)
   callee -3:5 refuseUndispatchable -> @refuseUndispatchable
@@ -5694,7 +5694,7 @@ function resolveHostHandle(node: Node, args: Node, argc: i32, ctx: CheckContext)
   calls: CheckContext.errorType TypeTable.hostHandleOf isHandleKind isStringLiteralType nish_panic_index nish_str_new
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   pointer args: size=40 writesThrough=false captured=false
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0
   stackSites=0 stackLocals=0
   local +0:9 kind: string (const)
   callee +0:30 isStringLiteralType -> @isStringLiteralType
@@ -5713,7 +5713,7 @@ function rangedBound(ctx: CheckContext, bound: Node): i64 -> @rangedBound
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error CheckContext.textOf isFractional isStringLiteralType nish_panic_overflow nish_str_at nish_str_concat nish_str_new numericLiteralValue parseIntegerLiteral
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.textOf#0 CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.textOf#0 CheckContext.error#0 CheckContext.error#0
   pointer bound: size=40 writesThrough=false captured=false passedTo=isStringLiteralType#0 CheckContext.error#1 CheckContext.textOf#1 CheckContext.error#1 CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:46 isStringLiteralType -> @isStringLiteralType
@@ -5733,7 +5733,7 @@ function resultArmIsReference(ctx: CheckContext, arm: i32): boolean -> @resultAr
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: arm
   calls: TypeTable.isFnRef TypeTable.isNullable nish_panic_index
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 TypeTable.isFnRef -> @TypeTable.isFnRef
   callee +0:30 TypeTable.isNullable -> @TypeTable.isNullable
@@ -5744,7 +5744,7 @@ function resolveResult(node: Node, args: Node, argc: i32, ctx: CheckContext): i3
   calls: CheckContext.errorType TypeTable.holdsSecret TypeTable.resultOf TypeTable.typeName containerMessage nish_panic_index nish_str_concat rejectForeignPointer rejectOpaque rejectStored resolveType resultArmIsReference
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1
   pointer args: size=40 writesThrough=false captured=false
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1 resolveType#1 rejectForeignPointer#0 rejectForeignPointer#0 rejectOpaque#0 rejectOpaque#0 rejectStored#0 rejectStored#0 CheckContext.errorType#0 resultArmIsReference#0 resultArmIsReference#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1 resolveType#1 rejectForeignPointer#0 rejectForeignPointer#0 rejectOpaque#0 rejectOpaque#0 rejectStored#0 rejectStored#0 CheckContext.errorType#0 resultArmIsReference#0 resultArmIsReference#0 CheckContext.errorType#0 CheckContext.errorType#0
   stackSites=0 stackLocals=0
   callee +0:12 CheckContext.errorType -> @CheckContext.errorType
   local +2:9 ok: i32 (const)
@@ -5777,7 +5777,7 @@ function resolveUnion(node: Node, ctx: CheckContext): i32 -> @resolveUnion
   sharedWrite: via nullableOfChecked
   calls: CheckContext.errorType CheckedProgram.structByType TypeTable.baseOf TypeTable.isStruct TypeTable.isUnion TypeTable.nullableOf TypeTable.stripNull TypeTable.typeName TypeTable.unionOf TypeTable.variantsOf clashingTag nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nullableOfChecked reportTagClash resolveType tagsDisagree variantTagName variantTagOf
   pointer node: size=40 writesThrough=false captured=false passedTo=nullableOfChecked#1 CheckContext.errorType#1 tagsDisagree#1 reportTagClash#1 CheckContext.errorType#1
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=nullableOfChecked#0 resolveType#1 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 CheckContext.errorType#0 variantTagOf#0 tagsDisagree#0 clashingTag#0 reportTagClash#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=nullableOfChecked#0 resolveType#1 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 CheckContext.errorType#0 variantTagOf#0 tagsDisagree#0 clashingTag#0 reportTagClash#0 CheckContext.errorType#0
   stackSites=5 stackLocals=5
   local +0:7 nulls: i32 (let)
   local +1:9 members: Node[] (const)
@@ -5825,7 +5825,7 @@ function refuseVariant(ctx: CheckContext, at: Node, message: string): i32 -> @re
   sharedWrite: via CheckContext.errorOnceAs
   escaping: message
   calls: CheckContext.errorOnceAs nish_str_concat nish_str_from_i32
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorOnceAs#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorOnceAs#0
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.errorOnceAs#1
   stackSites=0 stackLocals=0
   callee +0:5 CheckContext.errorOnceAs -> @CheckContext.errorOnceAs
@@ -5834,7 +5834,7 @@ function variantTagOf(ctx: CheckContext, at: Node, variant: i32, info: StructInf
   sharedWrite: via refuseVariant
   escaping: variant
   calls: TypeTable.isEnumMemberType TypeTable.typeName nish_panic_slice nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new refuseVariant variantTag variantTagName variantTagReadonly wholeEnumTag
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseVariant#0 variantTag#0 wholeEnumTag#0 refuseVariant#0 refuseVariant#0 refuseVariant#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=refuseVariant#0 variantTag#0 wholeEnumTag#0 refuseVariant#0 refuseVariant#0 refuseVariant#0
   pointer at: size=40 writesThrough=false captured=false passedTo=refuseVariant#1 refuseVariant#1 refuseVariant#1 refuseVariant#1
   pointer info: size=232 writesThrough=false captured=false passedTo=variantTag#1 wholeEnumTag#1 variantTagName#0 variantTagName#0 variantTagReadonly#0 variantTagName#0
   stackSites=0 stackLocals=0
@@ -5860,7 +5860,7 @@ function tagsDisagree(ctx: CheckContext, node: Node, first: i32, firstTag: i32, 
   sharedWrite: via CheckContext.error
   escaping: first firstTag tag variant
   calls: CheckContext.error TypeTable.baseOf TypeTable.typeName nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1
   stackSites=0 stackLocals=0
   local +0:9 firstName: string (const)
@@ -5879,7 +5879,7 @@ function clashingTag(ctx: CheckContext, distinct: i32[], tags: i32[], tag: i32):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: tag
   calls: TypeTable.memberValue
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer distinct: size=0 writesThrough=false captured=false
   pointer tags: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -5891,7 +5891,7 @@ function reportTagClash(ctx: CheckContext, node: Node, other: i32, variant: i32,
   sharedWrite: via CheckContext.errorType
   escaping: other tag variant
   calls: CheckContext.errorType TypeTable.typeName nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.errorType -> @CheckContext.errorType
@@ -5913,7 +5913,7 @@ function firstField(info: StructInfo): Node | null -> @firstField
 function wholeEnumTag(ctx: CheckContext, info: StructInfo): string -> @wholeEnumTag
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.enumNamed EnumInfo.hasMember firstField nish_panic_index nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer info: size=232 writesThrough=false captured=false passedTo=firstField#0
   stackSites=0 stackLocals=0
   local +0:9 field: Node | null (const)
@@ -5927,7 +5927,7 @@ function variantTag(ctx: CheckContext, info: StructInfo): i32 -> @variantTag
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via resolveType
   calls: firstField nish_panic_index nish_str_index_of nish_str_index_of_from resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=resolveType#1
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=resolveType#1
   pointer info: size=232 writesThrough=false captured=false passedTo=firstField#0
   stackSites=0 stackLocals=0
   local +0:9 field: Node | null (const)
@@ -5953,7 +5953,7 @@ function nullableOfChecked(ctx: CheckContext, node: Node, inner: i32): i32 -> @n
   sharedWrite: via CheckContext.errorType
   escaping: inner
   calls: CheckContext.errorType TypeTable.isFnRef TypeTable.isPointer TypeTable.isResult TypeTable.nullableOf TypeTable.typeName nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorType#0 CheckContext.errorType#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.errorType#0 CheckContext.errorType#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1 CheckContext.errorType#1
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isResult -> @TypeTable.isResult
@@ -5975,7 +5975,7 @@ function rejectRangedIntegerName(ctx: CheckContext, nameNode: Node, what: string
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.error nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer nameNode: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +1:3 CheckContext.error -> @CheckContext.error
@@ -5998,7 +5998,7 @@ function instantiateAlias(ctx: CheckContext, info: AliasInfo, written: Node, at:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.error CheckContext.errorType StringMap.constructor StringMap.set nish_alloc_struct nish_panic_index nish_panic_overflow nish_str_concat resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.errorType#0 resolveType#1
   pointer info: size=40 writesThrough=true captured=false
   pointer written: size=40 writesThrough=false captured=false
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.errorType#1

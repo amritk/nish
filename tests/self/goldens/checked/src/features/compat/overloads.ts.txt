@@ -5186,7 +5186,7 @@ function recordFrom(ctx: CheckContext, list: Node[], lift: boolean): Node[] -> @
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: implementationAt nish_array_grow
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer list: size=0 writesThrough=false captured=false passedTo=implementationAt#0
   stackSites=0 stackLocals=0
   local -12:9 kept: Node[] (const)
@@ -5199,7 +5199,7 @@ function recordOverloads(ctx: CheckContext, file: Node): void -> @recordOverload
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: CheckContext.compatAllows nish_panic_index recordFrom
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=CheckContext.compatAllows#0 recordFrom#0 recordFrom#0
+  pointer ctx: size=472 writesThrough=false captured=false passedTo=CheckContext.compatAllows#0 recordFrom#0 recordFrom#0
   pointer file: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -1:9 lift: boolean (const)
@@ -5209,7 +5209,7 @@ function recordOverloads(ctx: CheckContext, file: Node): void -> @recordOverload
   callee +3:35 recordFrom -> @recordFrom
 function isOverloadSignature(ctx: CheckContext, node: Node): boolean -> @isOverloadSignature [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function leastOf(ov: FunctionSig): i32 -> @leastOf
@@ -5224,7 +5224,7 @@ function incompatible(ctx: CheckContext, node: Node, shown: string, why: string)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   calls: CheckContext.error nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
@@ -5233,7 +5233,7 @@ function attachOverloads(ctx: CheckContext, sig: FunctionSig, owner: i32, shown:
   sharedWrite: +0:5
   escaping: owner shown
   calls: CheckContext.compatAllows FunctionSig.constructor collectParams holdsTo incompatible nish_alloc_struct nish_array_grow nish_panic_index resolveType
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.compatAllows#0 collectParams#0 incompatible#0 resolveType#1 holdsTo#0
+  pointer ctx: size=472 writesThrough=true captured=true passedTo=CheckContext.compatAllows#0 collectParams#0 incompatible#0 resolveType#1 holdsTo#0
   pointer sig: size=360 writesThrough=false captured=false passedTo=holdsTo#2
   stackSites=0 stackLocals=0
   callee -32:8 CheckContext.compatAllows -> @CheckContext.compatAllows
@@ -5254,7 +5254,7 @@ function holdsTo(ctx: CheckContext, ov: FunctionSig, sig: FunctionSig, skip: i32
   sharedWrite: via incompatible
   escaping: shown skip
   calls: FunctionSig.requiredArity FunctionSig.writtenArity TypeTable.assignable TypeTable.typeName incompatible leastOf nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 src_features_compat_overloads$.indexIn
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=incompatible#0 incompatible#0 incompatible#0 incompatible#0 incompatible#0 incompatible#0 incompatible#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=incompatible#0 incompatible#0 incompatible#0 incompatible#0 incompatible#0 incompatible#0 incompatible#0
   pointer ov: size=360 writesThrough=false captured=false passedTo=leastOf#0 leastOf#0 leastOf#0
   pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.writtenArity#0 FunctionSig.writtenArity#0 FunctionSig.requiredArity#0 FunctionSig.requiredArity#0
   pointer node: size=40 writesThrough=false captured=false passedTo=incompatible#1 incompatible#1 incompatible#1
@@ -5294,7 +5294,7 @@ function checkOverloadCall(ctx: CheckContext, call: Node, sig: FunctionSig, got:
   sharedWrite: via CheckContext.error
   escaping: skip
   calls: CheckContext.error TypeTable.typeName accepts nish_alloc_struct nish_array_grow nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=accepts#0 CheckContext.error#0
+  pointer ctx: size=472 writesThrough=true captured=false passedTo=accepts#0 CheckContext.error#0
   pointer call: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer sig: size=360 writesThrough=false captured=false
   pointer got: size=0 writesThrough=true captured=false passedTo=accepts#2
@@ -5309,7 +5309,7 @@ function checkOverloadCall(ctx: CheckContext, call: Node, sig: FunctionSig, got:
 function accepts(ctx: CheckContext, ov: FunctionSig, got: i32[], skip: i32): boolean -> @accepts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.assignable leastOf nish_panic_index nish_panic_overflow
-  pointer ctx: size=464 writesThrough=false captured=false
+  pointer ctx: size=472 writesThrough=false captured=false
   pointer ov: size=360 writesThrough=false captured=false passedTo=leastOf#0
   pointer got: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
