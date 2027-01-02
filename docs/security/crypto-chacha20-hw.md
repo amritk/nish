@@ -75,7 +75,7 @@ The attacker cannot read the process's memory while it runs. A memory disclosure
 5. **Ran `chacha20_hw_agree` with the kernel wrapped by a counter.** Linked it with `-Wl,--wrap`, then ran it with `NISH_CHACHA20` unset and set to `soft`. Compared the two stdouts with each other and with `expected.out`, and the call counts with what `/proc/cpuinfo` says the CPU has.
 6. **Checked the wasm32 builds.** Linked a ChaCha20 module for wasm32 under `--profile wasi` and read its IR and link for `nish_chacha20_` references. Linked it under the freestanding `--profile wasm` and compared its keystream with Node's `chacha20` cipher.
 7. **Measured the unit's size.** Measured the unit's `.text*` at `-Oz` against its 4096-byte budget.
-8. **Read the dead stack after the kernel returned.** Ran the kernel through `tests/simd/chacha20-dead-stack.c` at `-Oz`, `-O2` and `-O3`, linked with `-flto`, for baseline x86-64, `x86-64-v3`, `x86-64-v4`, `haswell` and `znver3`, with two different keys, and counted the bytes of the dead stack that differ. Ran it again without the burn, where bytes must differ on baseline x86-64, and with the stack painted before the burn, where no painted byte of the area may remain and some must remain past it.
+8. **Read the dead stack after the kernel returned.** Ran the kernel through `tests/simd/chacha20-dead-stack.c` at `-Oz`, `-O2` and `-O3`, linked with `-flto`, for baseline x86-64, `x86-64-v3`, `x86-64-v4`, `haswell` and `znver3`, with two different keys, and counted the bytes of the dead stack that differ. Ran it again without the burn, where bytes must differ on baseline x86-64, and with the stack painted before the burn, where no painted byte of the area may remain and some must remain past it. At `x86-64-v4` with `-O2` and `-O3` the run without the burn differs in no byte either, so a clean run there proves nothing about the burn in either direction.
 9. **Read the frame and the returns in the assembly.** Compared the kernel's frame (its pushes, its stack adjustment and its return address) with the burned area, and read each `ret` for a cleared register file, for the same x86-64 levels and for aarch64.
 
 ## Findings
@@ -126,7 +126,9 @@ On NEON there are also the row vectors. Before it returns, each loop and the tai
 
 **Spill slots and registers.** After the loops return, the kernel zeroes the 4,096 bytes of stack they ran in and clears the registers (CHACHAHW-2). The resolver holds no secret.
 
-**What that rests on.** The 4,096 bytes are a measured bound, not a guarantee from the C language, which promises nothing about the size of a frame. With clang 18.1.3 the largest frame is four saved registers and 2,624 bytes, at `-O3`. The suite reads the frame with the clang it runs with and fails when it is larger than the area. A build made with another clang is not covered by that reading, which is a stated limit. On aarch64 the frame and the returns are read from the assembly on every host, and the dead stack is read only where the suite runs on an arm64 machine.
+**What that rests on.** The 4,096 bytes are a measured bound, not a guarantee from the C language, which promises nothing about the size of a frame. With clang 18.1.3 the largest frame is four saved registers and 2,624 bytes, at `-O3`. The suite reads the frame with the clang it runs with and fails when it is larger than the area. A build made with another clang is not covered by that reading, which is a stated limit.
+
+On aarch64 the frame and the returns are read from the assembly on every host, and the dead stack is read only where the suite runs on an arm64 machine. No such run has been made for this finding, so nothing is claimed for aarch64 beyond that static reading.
 
 **What it costs.** Zeroing and clearing take about 20 to 30 ns a call, which shows only on short messages. In nanoseconds a call, medians of 25 interleaved rounds with clang 18.1.3 on linux-x64, with the middle half of the paired ratios in brackets:
 
