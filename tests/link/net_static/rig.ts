@@ -46,6 +46,8 @@ export class StaticRig {
   last: i32 = 0
   /** How many requests either server's program refused as not found. */
   missing: i32 = 0
+  /** The bytes `serve` has left in the arena, over every request the server took. */
+  kept: i64 = 0
   /** How many of those `files` refused as a path that leaves the root or names what it hides. */
   refused: i32 = 0
   /** Whether the handler's program answers through `tryServeHandler`. */
@@ -54,6 +56,8 @@ export class StaticRig {
   again: string = ""
   /** Out of `tryMode`, what a second `serveHandler` of an answered request gave. */
   againCode: i32 = 0
+  /** Which offsets of the path are -1, as `paramStart` and `paramEnd` answer for a parameter the route does not have: 1 the start, 2 the end, 3 both. */
+  missingParam: i32 = 0
 
   constructor(limits: StaticLimits) {
     const serverLimits = new HttpServerLimits()
@@ -112,7 +116,13 @@ export class StaticRig {
       this.h.refuse(r)
       return
     }
-    this.last = this.files.serve(this.h, r, start.value, end.value)
+    const from: i32 = (this.missingParam & 1) !== 0 ? -1 : start.value
+    const to: i32 = (this.missingParam & 2) !== 0 ? -1 : end.value
+    const before: i64 = Arena.used()
+    this.last = this.files.serve(this.h, r, from, to)
+    // `Arena.used()` is a place in the current chunk: it falls when a call takes the next one.
+    const left: i64 = Arena.used() - before
+    this.kept += left > 0 ? left : 0
     if (this.last === STATIC_NOT_FOUND) {
       this.missing += 1
       this.refused += this.files.refused ? 1 : 0
@@ -141,7 +151,9 @@ export class StaticRig {
         this.again = twice.isErr() ? twice.error : ""
       }
     } else {
-      this.last = this.files.serveHandler(this.handler, r, start.value, end.value)
+      const from: i32 = (this.missingParam & 1) !== 0 ? -1 : start.value
+      const to: i32 = (this.missingParam & 2) !== 0 ? -1 : end.value
+      this.last = this.files.serveHandler(this.handler, r, from, to)
       if (this.last !== STATIC_NOT_FOUND) {
         // Answered: a second answer is a broken contract, `HANDLER_REFUSED`.
         this.againCode = this.files.serveHandler(this.handler, r, start.value, end.value)

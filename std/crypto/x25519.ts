@@ -546,13 +546,13 @@ const f25519DecodeInto = (f: i64[], bytes: u8[]): void => {
       b = b & toI64(0x7f)
     }
     acc = acc | (b << bits)
-    bits = (bits & toI64(0x3f)) + toI64(8)
+    bits = (bits & 0x3f) + 8
     if (limb >= 0 && limb < 10) {
       const width: i64 = f25519Width(limb)
       if (bits >= width) {
         f[limb] = acc & f25519LimbMask(limb)
         acc = acc >> width
-        bits = (bits & toI64(0x3f)) - (width & toI64(0x1f))
+        bits = (bits & 0x3f) - (width & 0x1f)
         limb = limb + 1
       }
     }
@@ -607,7 +607,7 @@ const f25519EncodeInto = (out: u8[], f: i64[]): void => {
   let at: i32 = 0
   for (let i: i32 = 0; i < 10; i++) {
     acc = acc | (h[i] << bits)
-    bits = (bits & toI64(0x3f)) + (f25519Width(i) & toI64(0x1f))
+    bits = (bits & 0x3f) + (f25519Width(i) & 0x1f)
     while (bits >= toI64(8) && at >= 0 && at < 32) {
       out[at] = toU8(acc & toI64(0xff))
       acc = acc >> toI64(8)

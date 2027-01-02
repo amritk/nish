@@ -24,6 +24,7 @@ export const main = (): i32 => {
   // The reads without a `try` answer its absence, and never panic (#2535).
   console.log(`paramIs: ${req.paramIs(ZERO, "")}`)
   console.log(`param absent: ${req.param(ZERO, new Array<u8>(4)) === HANDLER_ABSENT}`)
+  console.log(`start and end absent: ${req.paramStart(ZERO)} ${req.paramEnd(ZERO)}`)
   console.log(`paramDecimal absent: ${req.paramDecimal(ZERO)}`)
 
   // `Host` is the one field the client sent; 7 is no field index.

@@ -216,13 +216,19 @@ constant-time check does not pass the code clang 18 makes for that CPU, so
 binary built with it **crashes with `SIGILL` on a CPU without AVX2**, so use it only for binaries
 that stay on machines you know; ship anything else without it.
 
-**`--cpu simd128`** — the level for a page's module, so it needs
-`--target wasm32`; any other target exits 2. It marks every function as free to
-use wasm's vector instructions, which lets a short C function
-[inline into your Nish](c-in-a-page.md#speed). Pass it to `scripts/build.sh`
-too, with that script's own `--opt speed`:
-[Interop](interop.md#in-a-browser) covers both, and which browsers run the
-module.
+**`--cpu simd128`** — the level for wasm: a page's module
+(`--target wasm32`) or a WASI build (`--profile wasi`, or
+`--target wasm32-wasi` without `--link`). A native build and `nish run` exit 2.
+It marks every function as free to use wasm's vector instructions.
+
+- **For WASI**, `nish app.ts --cpu simd128 --profile wasi --link app.wasm` is the
+  whole build. [Interop](interop.md#simd-in-a-wasi-build) says which programs
+  gain and which hosts run the module.
+- **For a page**, it lets a short C function
+  [inline into your Nish](c-in-a-page.md#speed). Pass it to `scripts/build.sh`
+  too, with that script's own `--opt speed`:
+  [Interop](interop.md#in-a-browser) covers both, and which browsers run the
+  module.
 
 **`--debug-arena`** — links a runtime that catches a stale reference to
 arena memory. Every allocation gets memory pages of its own, and when the
@@ -341,12 +347,22 @@ nish app.ts -o build/app.ir/ --link build/app --pgo-use build/app.profdata
   paths in them are optimised too. Such a link compiles every unit itself
   rather than reusing the runtime cache, so it takes longer, and it never
   leaves an instrumented object behind for a plain link to pick up.
-- **Train on what production sees.** Run the instrumented binary on input
-  shaped like the real thing: the binary is fast where the training was.
-  Each run writes one `.profraw` (`%p` puts the process id in the name);
-  merge them all.
-- **Train at the CPU level you ship.** A profile from a baseline build only
-  partly fits an `x86-64-v3` build, so pass the same `--cpu` to both links.
+- **Train on everything production does.** Code the training never reached
+  can end up slower than in a build with no profile. A server trained only
+  on one GET route used 14.5% more CPU for a JSON POST than the same server
+  built without a profile
+  ([measured](../../BENCHMARKS.md#http-pgo-narrow)).
+  So send the instrumented binary every route and every kind of message the
+  program serves, in sizes like the real ones. Each run writes one
+  `.profraw` (`%p` puts the process id in the name); merge them all.
+- **When you can't train on everything.** Merge with
+  `llvm-profdata merge --sparse`. Code the training never reached is then
+  compiled as if there were no profile, and the POST above was no slower. It
+  costs the whole size saving: the server came out 3% to 9% larger than with
+  no profile, where the plain merge made it 20% to 27% smaller. Trained on
+  every route, it gained nothing more from `--sparse`. The penalty was seen
+  on that one server with LLVM 18; a SQLite program did not show it
+  ([the figures](../../BENCHMARKS.md#http-pgo-narrow)).
 - **A profile belongs to one machine and one LLVM.** Train and link on the
   same toolchain; `llvm-profdata` and `clang` of another LLVM version may
   refuse the file. Don't commit a `.profdata`: regenerate it.

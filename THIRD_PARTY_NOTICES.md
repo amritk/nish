@@ -616,6 +616,7 @@ text and the font come from the `roboto-fontface` npm package at 0.10.0. The
 file here is modified: it is cut to 116 glyphs, its hinting is removed, and its
 name table says so. [`tests/fonts/README.md`](tests/fonts/README.md) has the
 steps. The font tests and the fuzz corpus read it, and it ships in no package.
+`tests/fonts/roboto-subset-base64.ts` holds the same bytes as a base64 string.
 
 ```notice
 Roboto Regular 2.137 (https://github.com/googlefonts/roboto). Copyright 2011 Google Inc. Modified: cut to 116 glyphs, with the hinting removed. Used under the Apache License, Version 2.0; see tests/fonts/LICENSE-roboto.
@@ -928,6 +929,16 @@ are generated from it.
 Copied from vector (https://github.com/amritk/vector), specs/rfc5869-hkdf-sha256.md at v0.2.1, with an Out of Scope section and a Secret Forms section added. Copyright (c) 2026 Amrit Kahlon. Used under the MIT License, whose text follows.
 ```
 
+### `claims/LICENSE-vector`
+
+[vector](https://github.com/amritk/vector), Copyright (c) 2026 Amrit Kahlon,
+under the MIT License. Its text is
+[`claims/LICENSE-vector`](claims/LICENSE-vector).
+
+```notice
+Copied from vector (https://github.com/amritk/vector), tests/fixtures/prove/ at v0.9.0. Copyright (c) 2026 Amrit Kahlon. Used under the MIT License; see claims/LICENSE-vector.
+```
+
 ### `docs/wp92-signals/lib/LICENSE-alien-signals`
 
 [alien-signals](https://github.com/stackblitz/alien-signals) 3.2.1, Copyright
@@ -994,6 +1005,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `bench/spectral.go` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/spectral.rs` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/simd-s3a/mat-vec-vector.c` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/simd-s3a/mat-vec-wide.c` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/simd-s3a/mat-vec-scalar.c` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/simd-s3a/mat-vec-checked.ts` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/simd-s3a/mat-vec-unchecked.ts` | the same, through `bench/spectral.ts` | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
@@ -1013,6 +1025,8 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `bench/blood/fannkuch-redux.ts` | Benchmarks Game fannkuch-redux, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/blood/mandelbrot.ts` | Benchmarks Game mandelbrot, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `bench/blood/binary-trees.ts` | Benchmarks Game binary-trees, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
+| `bench/simd-s3a/mandelbrot-step.h` | Blood's benchmark suite at `0e90979`, `benches/clbg-kernels/mandelbrot/main.blood`, through `bench/blood/mandelbrot.ts` | MIT | `bench/blood/LICENSE` |
+| `bench/simd-s3a/mandelbrot-step.h` | Benchmarks Game mandelbrot, through the Blood program above | BSD-3-Clause | `bench/LICENSE-benchmarksgame.md` |
 | `std/math.ts` | fdlibm (FreeBSD msun) `k_tan.c` `__kernel_tan`, `k_sin.c` `__kernel_sin`, `k_cos.c` `__kernel_cos`, `s_tan.c` `tan`, `s_sin.c` `sin`, `s_cos.c` `cos`, `e_rem_pio2.c`'s Cody-Waite reduction (its refinement thresholds widened to 2^-15 and 2^-48 of the argument), `e_atan2.c` `__ieee754_atan2`, `s_atan.c` `atan`, `e_hypot.c` `__ieee754_hypot`, `e_exp.c` `__ieee754_exp`, `e_log.c` `__ieee754_log`, `e_pow.c` `__ieee754_pow` (with JavaScript's NaN cases), `e_fmod.c`'s shift-and-subtract and `k_rem_pio2.c`'s `ipio2` table; the integer Payne-Hanek reduction `trigLarge`, the double-double quotient in `atan2` and the rescale in `hypot` are not derived from it | fdlibm | `std/LICENSE-fdlibm` |
 | `std/crypto/aes.ts` | BearSSL `src/hash/ghash_ctmul64.c` `bmul64()`, narrowed to 32-bit operands as `ghashMul32`; the rest of the module is not derived from it | MIT | `std/crypto/LICENSE-bearssl` |
 | `tests/cases/ct_asm_aes.ts` | the same, through `std/crypto/aes.ts` (a verbatim copy of `ghashMul32` for the disassembly check) | MIT | `std/crypto/LICENSE-bearssl` |
@@ -1076,6 +1090,8 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `scripts/build-spec.sh` | vector v0.2.1 `scripts/build-spec.sh`, verbatim under the notice | MIT | `scripts/build-spec.sh` |
 | `specs/rfc8439-chacha20-poly1305.md` | vector v0.2.1 `specs/rfc8439-chacha20-poly1305.md`: its requirements, properties, test vectors and exclusions, with a dated front matter, a Nish author, an out-of-scope section, the chacha20QuarterRound export with the Section 2.1.1 and 2.2.1 requirements and rows, and rows for the Appendix A.1 to A.4 test vectors | MIT | `specs/rfc8439-chacha20-poly1305.md` |
 | `specs/rfc5869-hkdf-sha256.md` | vector v0.2.1 `specs/rfc5869-hkdf-sha256.md`, with an Out of Scope section and a Secret Forms section added | MIT | `specs/rfc5869-hkdf-sha256.md` |
+| `claims/quic-packet-number.ts` | vector v0.9.0 `tests/fixtures/prove/packet-number.ts`, with the claim `answersTheLarger` added | MIT | `claims/LICENSE-vector` |
+| `claims/quic-packet-round-trip.ts` | vector v0.9.0 `tests/fixtures/prove/round-trip.ts`, verbatim under the notice | MIT | `claims/LICENSE-vector` |
 | `docs/wp92-signals/lib/graph.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and its flags, ported to flat columns; the owner tree, the free lists and the queue are not derived from it | MIT | `docs/wp92-signals/lib/LICENSE-alien-signals` |
 | `std/signals.ts` | alien-signals 3.2.1 `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate`, `isValidLink` (here `isReadThisRun`) and the flags they read, ported to flat columns; and its `esm/index.mjs`: `purgeDeps` (here `purge`), `notify`, `unwatched`, `run` (here `runEffect`), `flush`, `startBatch` and `endBatch` (here `begin` and `end`), `updateSignal` (here a branch of `refresh`) and `updateComputed` (here `Store.update`); the free lists, the owner tree, the scopes, the handles and the text buffers are not derived from it | MIT | `std/LICENSE-alien-signals` |
 | `tests/cases/signals_upstream/main.ts` | alien-signals 3.2.1 `tests/effect.spec.ts`, `tests/effectScope.spec.ts` and `tests/trigger.spec.ts`, ported to `std/signals.ts`; its header lists the tests it leaves out | MIT | `std/LICENSE-alien-signals` |
@@ -1093,7 +1109,7 @@ Adapted from YoWASP/clang's build.sh (https://github.com/YoWASP/clang, commit 94
 | `tests/cases/ui_layout_measure/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 27 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_mixed/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 35 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
 | `tests/cases/ui_layout_sizes/main.ts` | Taffy `test_fixtures/flex/*.html` at `6552ae5`: 49 fixtures, each tree ported to `std/ui/node` builder calls; the boxes upstream measured in Chrome are in the `expected.out` beside it | MIT | `tests/cases/LICENSE-taffy` |
-| `tests/fonts/roboto-subset.ttf` | Roboto Regular 2.137, `Roboto-Regular`: cut to 116 glyphs, with the hinting removed | Apache-2.0 | `tests/fonts/LICENSE-roboto` |
+| `tests/fonts/roboto-subset.ttf`, and `tests/fonts/roboto-subset-base64.ts`, the same bytes as a string | Roboto Regular 2.137, `Roboto-Regular`: cut to 116 glyphs, with the hinting removed | Apache-2.0 | `tests/fonts/LICENSE-roboto` |
 | `playground/fonts/mono-subset.ttf` | Cousine Regular 1.21, `Cousine-Regular`: cut to 248 glyphs, with the hinting and layout features removed and the box-drawing lines made longer | Apache-2.0 | `playground/fonts/LICENSE-cousine` |
 | `playground/llvm/build.sh` | YoWASP/clang `build.sh` at `944dd7c`, with the changes its header lists | Apache-2.0 | `playground/llvm/LICENSE-yowasp-clang.txt` |
 

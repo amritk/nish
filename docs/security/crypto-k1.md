@@ -409,13 +409,14 @@ Two findings change:
   `sha384`, `hmacSha256`, `hmacSha384` and `hmacSha512`, and HMAC's long-key
   path, no longer panic on an array longer than 2^31 − 1 bytes. They hash it
   whole through `Sha256.updateAll` and `Sha512Engine.absorbAll`, which walk
-  an array that long a block at a time with a `number` offset. No
+  an array that long with `for...of`, a byte at a time. No
   prefix is ever hashed as the whole, so the collision K1-1 found stays
   closed. Tests: `crypto_sha256_long_f64`, `crypto_sha512_long_f64`,
   `crypto_sha384_long_f64`, `crypto_hmac_sha256_long_f64`,
   `crypto_hmac_sha256_long_key_f64` and `crypto_hmac_sha384_long_f64` now
-  print the digest of the whole 2^31-byte message, checked against Python's
-  `hashlib` and `hmac`, and exit 0. Before, they exited 1 on the panic.
+  print the digest of the whole message, of 2^31 bytes or one more, checked
+  against Python's `hashlib` and `hmac`, and exit 0. Before, they exited 1 on
+  the panic.
 - **K1-4, the extract side.** `hkdfExtractInto` MACs the whole IKM through
   the same calls. Before, it panicked past 2^31 − 1 bytes. Test:
   `crypto_hkdf_scratch_long_f64` prints the PRK of a 2^31-byte IKM (checked

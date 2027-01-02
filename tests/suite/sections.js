@@ -32,6 +32,7 @@ export const KEYED_SECTIONS = [
   "hygieneHeld",
   "handleRefusals",
   "computedSkip",
+  "refusedOnce",
   "netTcpConnect",
   "netSetOption",
   "netUdp",

@@ -25,9 +25,7 @@ router.add("HEAD", "/assets/*")
 const files = new StaticFiles("./public", new StaticLimits())
 // per request:
 case ASSETS: {
-  const start = r.tryParamStart(0)
-  const end = r.tryParamEnd(0)
-  const sent: i32 = start.isErr() || end.isErr() ? STATIC_NOT_FOUND : files.serve(server, r, start.value, end.value)
+  const sent: i32 = files.serve(server, r, r.paramStart(0), r.paramEnd(0))
   if (sent === STATIC_NOT_FOUND) server.empty(r, 404)
 }
 ```
@@ -64,9 +62,10 @@ route gave, percent-decodes it strictly (`%00` and a bad escape are
 refused) and splits it on `/`. A segment that is empty (`a//b`), `.`, `..`
 or any other name that starts with a dot, or that holds a backslash or a
 control byte, refuses the whole path. What is left is joined under the
-root and resolved with `realpathSync`, and a result that is not the root's
-own real path or under it is refused too, so a symbolic link that leads
-out is not followed out. A refused path answers `STATIC_NOT_FOUND` with
+root's real path and opened with `fileOpenNoLinks`, which refuses a path
+that holds a symbolic link anywhere; a path it refuses is resolved with
+`realpathSync`, and a result that is not under the root is refused too, so a
+symbolic link that leads out is not followed out. A refused path answers `STATIC_NOT_FOUND` with
 `refused` set; the program answers it, as it answers a missing file.
 
 </scalar-detail>
@@ -75,7 +74,7 @@ out is not followed out. A refused path answers `STATIC_NOT_FOUND` with
 
 Each file of at most
 `StaticLimits.maxCachedBytes` is kept in one of `maxEntries` slots, keyed
-by its decoded path and its coding; every request stats the file again, and
+by its decoded path and its coding; every request opens the file again, and
 a slot whose modification time or size differs is read again before it is
 sent. A larger file is read from disk for each request, a chunk at a time.
 Nothing is cached by URL, and no response is cached.
@@ -171,8 +170,8 @@ class StaticFiles
 | `root: string` | The root's real path, or `""` when it did not resolve (then every request is not found). |
 | `status: i32` | The status the last `serve` sent, or 0 when it sent none. |
 | `serve(server: HttpServer, r: HttpServerRequest, pathStart: i32, pathEnd: i32): i32` | Serves the file `r`'s head names at `[pathStart, pathEnd)`, a path relative to the root (one leading `/` is dropped), through `server`. |
-| `serveHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): i32` | `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It is `tryServeHandler` with each `Err` answered as `HANDLER_REFUSED`, the code the handler's own answer methods give a broken call, and never panics. A refusal before the head (a request not taken or already answered, or a field index the handler gives no value span for) leaves `r` as it was; a body the handler refused has closed the connection and handed `r` back. `tryServeHandler` gives the reason. |
-| `tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string>` | `serveHandler` through the handler's `try` calls: a call `start`, `write` or `end` would answer `HANDLER_REFUSED` comes back as the handler's reason instead, with the file closed; so does a field index the handler gives no value span for, before anything is sent. An `Err` from before the head (that field index, a request not taken) leaves `r` owed an answer; one from after it (`tryWrite` or `tryEnd` refusing the body) has closed the connection and handed `r` back, as `HttpHandler` describes. |
+| `serveHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): i32` | `serve` through `nish/net/handler`'s HTTP/1.1 carrier. It never panics, and once the cache and the field lists are warm an answer keeps nothing in the arena. A call the handler refuses is answered as `HANDLER_REFUSED`, with the file closed. A refusal before the head (a request not taken or already answered, or a field index the handler gives no value span for) leaves `r` as it was; a body the handler refused has closed the connection and handed `r` back. `tryServeHandler` gives the reason. |
+| `tryServeHandler(h: HttpHandler, r: HttpRequest, pathStart: i32, pathEnd: i32): Result<i32, string>` | `serveHandler` with the reason for a refusal: `Err` carries the handler's own words, or says that the handler gives no value span for a field index it answered. An `Err` from before the head (that field index, a request not taken) leaves `r` owed an answer; one from after it (a body refused) has closed the connection and handed `r` back, as `HttpHandler` describes. Each call keeps its `Result`, 16 bytes, in the arena, and the caller cannot give it back: a server that runs for long calls `serveHandler`. |
 
 ### StaticLimits
 

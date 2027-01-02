@@ -1,0 +1,40 @@
+PASS  a frame after nothing
+PASS  a move of the cursor
+PASS  a selection
+PASS  a move that scrolls
+PASS  a move to where it is
+PASS  an undo of nothing
+PASS  a letter marks
+PASS  a letter
+PASS  a write of the program
+PASS  it starts at the top
+PASS  the focus brings the field into the view
+PASS  it can be scrolled away
+PASS  a key brings it back
+PASS  and so does what is typed
+PASS  the field has Home and End, not the view
+PASS  an arrow that it has no use for goes to the view
+PASS  a write of the program shows the cursor too
+PASS  but scrolls nothing without the focus
+PASS  the field writes the text of its item
+PASS  which has nothing of a composition
+PASS  the composition goes into the item it was for
+PASS  which has no letter of the first
+PASS  the cursor is at its end
+PASS  the list has the focus
+PASS  what is typed goes nowhere
+PASS  and the item from before cannot be undone in it
+PASS  one row shows the item, as it was left
+PASS  a finger that lands takes no focus
+PASS  and the host is told that it is on a field
+PASS  a tap does
+PASS  and puts the cursor
+PASS  the finger is off the field
+PASS  a finger that moves scrolls the page
+PASS  and neither moves the cursor nor selects
+PASS  a finger beside the field is on none
+PASS  a finger across the row scrolls it
+PASS  and leaves the cursor
+PASS  it stays there
+PASS  a key that changes nothing scrolls nothing
+ui_text_input_frames: 39 passed, 0 failed, 0 skipped

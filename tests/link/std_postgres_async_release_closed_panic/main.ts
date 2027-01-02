@@ -5,7 +5,7 @@
 import { tcpListen } from "nish:net"
 import { PgAsyncPool, pgAsyncClaim, pgAsyncRelease } from "nish/net/postgres-async"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const pool = new PgAsyncPool(1)
   pool.fds[0] = tcpListen("127.0.0.1", 0, 1)
   const ticket: i32 = await pgAsyncClaim(pool)
@@ -14,4 +14,4 @@ export async function main(): Promise<i32> {
   pgAsyncRelease(pool, ticket, true)
   console.log("not reached")
   return 0
-}
+};

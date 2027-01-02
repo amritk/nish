@@ -93,7 +93,7 @@ import { generateNapiShim, napiBridges } from "./interop/napi"
 import { generateRust } from "./interop/rust"
 import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
-import { buildsPageModule, isFreestandingWasmBuild, linksPageModule } from "./checker/visibility"
+import { buildsPageModule, linksPageModule } from "./checker/visibility"
 import {
   LINK_ENTRY,
   LINK_SHAPE,
@@ -198,14 +198,14 @@ const isProfile = (name: string): boolean =>
 const CPU_LEVEL: string = "x86-64-v3"
 
 /**
- * The wasm32 level: `scripts/build.sh --cpu simd128` compiles a page's C and
- * the runtime with it, and the `.ll` has to say so on each function, or LLVM
- * inlines no such C function into Nish.
+ * The wasm32 level, for a page or for WASI: `scripts/build.sh --cpu simd128`
+ * compiles the C and the runtime with it, and the `.ll` has to say so on each
+ * function, or LLVM inlines no such C function into Nish.
  */
 const CPU_SIMD128: string = "simd128"
 
 /** The levels a refusal of `--cpu` names. */
-const CPU_LEVELS: string = "x86-64-v3, or simd128 for a page"
+const CPU_LEVELS: string = "x86-64-v3, or simd128 for wasm32"
 
 /**
  * Why `--cpu native` is refused (docs/security/ct-verification.md, CT-16):
@@ -318,7 +318,13 @@ const makeDirectoryFor = (file: string): boolean => {
  * that order: the spelling first, because it is an answer about the string and
  * not about the file system, and it is the one every caller in the tree writes.
  */
-const planOutputs = (stems: string[], paths: string[], output: string, link: string): string[] => {
+const planOutputs = (
+  stems: string[],
+  paths: string[],
+  written: string[],
+  output: string,
+  link: string
+): string[] => {
   const out: string[] = []
   if (output.length > 0) {
     if (output.endsWith("/")) {
@@ -331,8 +337,9 @@ const planOutputs = (stems: string[], paths: string[], output: string, link: str
       out.push(output)
       return out
     }
+    const which = written.length === stems.length ? "" : ", and one the compiler adds"
     console.error(
-      `compile: ${stems.length} modules would be written (${paths.join(", ")}); pass \`-o <dir>/\` to write one .ll per module`
+      `compile: ${stems.length} modules would be written (${written.join(", ")}${which}); pass \`-o <dir>/\` to write one .ll per module`
     )
     return out
   }
@@ -942,8 +949,9 @@ const commandMain = (): i32 => {
   let output = ""
   let link = ""
   let profile = runMode ? "debug" : "speed"
-  // `--cpu`: empty for the baseline CPU, else CPU_LEVEL. Driver-level like
-  // the profile: it changes the link, never a byte of the IR.
+  // `--cpu`: empty for the baseline CPU, else one of CPU_LEVELS.
+  // CPU_LEVEL is driver-level like the profile: it changes the link, never a
+  // byte of the IR. CPU_SIMD128 also marks every function (`opts.simd128`).
   let cpu = ""
   // `--pgo-generate` and `--pgo-use <file>`: link an instrumented binary, or
   // one optimised with a merged profile. Driver-level like `--cpu`: the IR
@@ -1479,21 +1487,25 @@ const commandMain = (): i32 => {
     }
   }
   // After the loop, because `--profile` and `--target` may follow `--cpu`.
-  // The level is an x86-64 one, so a module for another machine, or for
-  // wasm32 under `--profile wasi`, is refused rather than handed to a clang
-  // that would fail on it.
+  // Each level is one machine's, so a build for another is refused rather than
+  // handed to a clang that would fail on it.
   if (cpu === CPU_SIMD128) {
-    if (profile === "wasi" || !isFreestandingWasmBuild(opts)) {
-      const what = profile === "wasi" ? "--profile wasi" : "any other target"
+    // A named target decides before the profile does: `--profile wasi` beside a
+    // native one writes native IR, which has no such feature.
+    if (opts.target.length > 0 && !opts.target.startsWith("wasm")) {
+      console.error(`compile: --cpu ${cpu} is a wasm32 level, and the target is ${opts.target}`)
+      return 2
+    }
+    if (opts.target.length === 0 && profile !== "wasi") {
       console.error(
-        `compile: --cpu ${cpu} is for a page's module, so it needs --target wasm32 and cannot be used with ${what}`
+        `compile: --cpu ${cpu} is a wasm32 level, so it needs --target wasm32, --target wasm32-wasi or --profile wasi`
       )
       return 2
     }
-    if (link.length > 0) {
-      console.error(
-        `compile: --cpu ${cpu} is for a page's module, which scripts/build.sh links, so it cannot be used with --link`
-      )
+    // Without `--profile wasi`, `--link` makes a native executable whatever
+    // the target, and a page's module is linked by scripts/build.sh.
+    if (link.length > 0 && profile !== "wasi") {
+      console.error(`compile: --cpu ${cpu} cannot be used with --link unless --profile wasi is given`)
       return 2
     }
     opts.simd128 = true
@@ -2331,13 +2343,18 @@ const commandMain = (): i32 => {
   }
   const stems: string[] = []
   const paths: string[] = []
+  // The modules with a source file, which are the ones a message names.
+  const written: string[] = []
   // One entry per module that writes a `.ll`: `std/collections.ts` writes
   // none, so a one-file program that names `Map` is still one module (WP32).
   for (const module of emitted) {
     stems.push(module.stem)
     paths.push(module.name)
+    if (!module.generated) {
+      written.push(module.name)
+    }
   }
-  const outputs = planOutputs(stems, paths, output, link)
+  const outputs = planOutputs(stems, paths, written, output, link)
   if (outputs.length === 0) {
     return 1
   }

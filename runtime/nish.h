@@ -277,7 +277,12 @@ uint64_t nish_region_lane(void *at);
  * `nish_async_lane_enter` and `nish_async_lane_leave` go around each stretch the
  * call runs, and `nish_async_lane_cancel` ends the running task's waits made in
  * that lane or in one inside it, as `nish_async_cancel` ends a task's; every
- * later wait there, and `nish_async_cancelled`, answers cancelled too. */
+ * later wait there, and `nish_async_cancelled`, answers cancelled too.
+ *
+ * Under `NISH_THREADS` each thread has an executor of its own, and a node, a
+ * token and a handle mean something only on the thread that made them.
+ * `nish_async_end` frees the calling thread's, with no task live; a Node addon's
+ * shim calls it when a thread's environment ends. */
 #define NISH_LANE_CANCELLED ((uint64_t)1)
 typedef struct nish_lane {
   struct nish_lane *parent; /* the lane the join itself runs in, or null */
@@ -304,6 +309,9 @@ int64_t nish_async_task_id(void);
 int32_t nish_async_cancel(int64_t handle);
 int32_t nish_async_cancelled(void);
 int32_t nish_async_cancel_after(int64_t handle, int32_t ms);
+#ifdef NISH_THREADS
+void nish_async_end(void);
+#endif
 
 /* ---- String operations ------------------------------------------------- */
 /* Copy `len` bytes into a new arena string (`bytes` need not be terminated). */
@@ -971,6 +979,17 @@ double nish_stat_mtime(const nish_str *path);
    answering 0, or the positive errno `stat` failed with (`EIO` when it set
    none), `*out` then unwritten. */
 int32_t nish_stat_mtime_into(const nish_str *path, double *out);
+/* `fileOpenNoLinks(path)`: `nish_file_open`, refusing with -40 (`ELOOP`) a
+ * path with a symbolic link in any component (`openat2` with
+ * `RESOLVE_NO_SYMLINKS`). A descriptor, or a negated errno as the kernel gave
+ * it: -21 for a directory and -22 for anything else that is not a regular
+ * file, and -38 (`ENOSYS`) from a kernel before 5.6 and from every host that
+ * is not Linux, where the caller falls back. */
+int32_t nish_file_open_no_links(const nish_str *path);
+/* `fileMtime(fd)`: `nish_stat_mtime_into` for an open file: 0 with the time
+ * in `*out`, or a positive errno (9 for a closed or negative descriptor), and
+ * `*out` then unwritten. */
+int32_t nish_file_mtime(int32_t fd, double *out);
 /* `signalFd()`: a descriptor that becomes readable when SIGTERM or SIGINT
  * arrives: the read end of a pipe that a `sigaction` handler writes each
  * signal's number to, whichever thread the signal lands on. Nothing is

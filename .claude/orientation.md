@@ -106,7 +106,10 @@ longer matches its `// vector-contract-sha256:` line fails (`stale`), and a
 test whose module is in `std/` is built and run (`run`); one whose module is
 not there yet is a SKIP. Each gate prints its own line per test. A clause the
 test skipped, such as a slow iterated vector, is a SKIP line too, and a run
-that passed no clause fails. The rest are run by hand: `build-spec`,
+that passed no clause fails. CI's `claims` job runs two more, with vector:
+`exports`, which fails when a pull request adds an export to a contracted
+module and not to its contract, and `prove`, over the claims in `claims/`
+(`claims/README.md`). The rest are run by hand: `build-spec`,
 `extract`, `check`, `frozen` and `mutate`, with the vector that
 `.vector-version` pins (`bash scripts/fetch-vector.sh`); `contracts/README.md`
 has the commands and names vector's guide to writing a spec; the `vector-spec`

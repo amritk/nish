@@ -77,7 +77,9 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
+import { growDoubled } from "nish/atoms/grow"
 import { putDecimalI64, tryCopyBytes } from "nish/bytes"
+import { growBytes } from "nish/molecules/grow"
 import {
   HTTP1_BODY,
   HTTP1_CLOSED,
@@ -88,6 +90,7 @@ import {
   HTTP1_NO_ROOM,
   HTTP1_REFUSED,
   HTTP1_UPGRADE,
+  HTTP1_FIRST_HEAD,
   HTTP1_FIRST_INPUT,
   http1ChunkExtValid,
   http1HexValue,
@@ -578,6 +581,9 @@ const http1ClientZeros = (n: i32): u8[] => {
 
 // --- The parser -------------------------------------------------------------
 
+/** The most bytes the parser buffers, of input or of head: 2^30. */
+const HTTP1_CLIENT_MOST: u32 = 1073741824
+
 // The parser's states, one per kind of thing it is waiting for.
 enum Http1ClientState {
   StatusLine = 0,
@@ -1007,26 +1013,28 @@ const http1ClientReserve = (p: Http1ResponseParser, len: i32): boolean => {
   if (len < 0 || from < 0 || end < from || end > capacity) {
     return false
   }
-  // Unsigned, as are the sizes below: `from <= end <= capacity` was just
-  // asked, and `size` starts at `capacity` or more, so no difference wraps.
+  // Unsigned, as is the sum below: `from <= end <= capacity` was just asked,
+  // so no difference wraps, and two `i32` counts add up inside a `u32`.
   if (toU32(len) <= toU32(capacity) - toU32(end)) {
     return true
   }
-  const live: u32 = toU32(end) - toU32(from)
-  let size: u32 = toU32(capacity < HTTP1_FIRST_INPUT ? HTTP1_FIRST_INPUT : capacity)
-  while (size - live < toU32(len)) {
-    if (size > toU32(1073741823)) {
-      return false
-    }
-    size = size * toU32(2)
-  }
-  // A fresh array when it has to grow, and the same one otherwise: either way
-  // the live bytes move to the front, and every index into them moves too.
-  const buf: u8[] = size === toU32(capacity) ? old : http1ClientZeros(toI32(size))
-  if (live > toU32(0) && !tryCopyBytes(buf, 0, old, from, toI32(live))) {
+  const live: i32 = end - from
+  const sum: u32 = toU32(live) + toU32(len)
+  if (sum > HTTP1_CLIENT_MOST) {
     return false
   }
-  p.buf = buf
+  const need: i32 = toI32(sum)
+  // A fresh array when it has to grow, and the same one otherwise: either way
+  // the live bytes move to the front, and every index into them moves too.
+  if (need > capacity) {
+    const grown: u8[] = growBytes(old, from, live, growDoubled(capacity, need, HTTP1_FIRST_INPUT))
+    if (toI32(grown.length) < need) {
+      return false
+    }
+    p.buf = grown
+  } else if (!tryCopyBytes(old, 0, old, from, live)) {
+    return false
+  }
   // `scan` and `start` move down together, and `scan` is past `start`
   // whenever it is read. `scan` is an offset into `buf`, never negative, and
   // `from` was asked above not to be, so the difference fits.
@@ -1035,7 +1043,7 @@ const http1ClientReserve = (p: Http1ResponseParser, len: i32): boolean => {
     p.scan = scan - from
   }
   p.start = 0
-  p.end = toI32(live)
+  p.end = live
   return true
 }
 
@@ -1421,19 +1429,16 @@ const http1ClientKeep = (p: Http1ResponseParser, buf: u8[], a: i32, b: i32, lowe
   if (a < 0 || b < a || b > toI32(buf.length) || at < 0 || at > used) {
     return -1
   }
-  // Unsigned, as are the sizes below: `a <= b` and `at <= used` were just
-  // asked, and `size` starts at `used` or more, so no difference wraps.
+  // Unsigned, as is the sum below: `a <= b` and `at <= used` were just asked,
+  // so no difference wraps, and two `i32` counts add up inside a `u32`.
   const n: i32 = b - a
   if (toU32(n) > toU32(used) - toU32(at)) {
-    let size: u32 = used < 256 ? toU32(256) : toU32(used)
-    while (size - toU32(at) < toU32(n)) {
-      if (size > toU32(1073741823)) {
-        return -1
-      }
-      size = size * toU32(2)
+    const need: u32 = toU32(at) + toU32(n)
+    if (need > HTTP1_CLIENT_MOST) {
+      return -1
     }
-    const grown: u8[] = http1ClientZeros(toI32(size))
-    if (!tryCopyBytes(grown, 0, p.head, 0, at)) {
+    const grown: u8[] = growBytes(p.head, 0, at, growDoubled(used, toI32(need), HTTP1_FIRST_HEAD))
+    if (toI32(grown.length) < toI32(need)) {
       return -1
     }
     p.head = grown

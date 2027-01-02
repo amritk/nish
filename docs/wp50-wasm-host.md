@@ -126,11 +126,11 @@ the Nish module imports them the way any TypeScript module would:
 import type { f64, i32, u32 } from "nish";
 export type GpuBuffer = HostHandle<"gpu_buffer">;
 
-export function hostLog(level: u32, code: i32): void { console.warn(level, code); }
-export function nowMs(): f64 { return performance.now(); }
-export function gpuWrite(b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void {
+export const hostLog = (level: u32, code: i32): void => { console.warn(level, code); };
+export const nowMs = (): f64 => { return performance.now(); };
+export const gpuWrite = (b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void => {
   device.queue.writeBuffer(buffers[b], offset, data, at, n);
-}
+};
 ```
 
 ```ts
@@ -149,7 +149,7 @@ attributes #3 = { "wasm-import-module"="host" "wasm-import-name"="nowMs" }
   in the root `package.json`, or `--host web/host.ts` on the command line, makes
   that file a host module. An import from any other file is an ordinary Nish
   import, as today. The compiler reads only a host module's exported
-  signatures: each `export function`'s parameter and result types, and each
+  signatures: each exported function's parameter and result types, and each
   exported `type` alias of a `HostHandle`. It skips each function body
   unparsed, as a balanced run of tokens, so the body may use the DOM, closures,
   promises and anything else TypeScript has. If the lexer cannot read a token
@@ -230,11 +230,10 @@ export type GpuBuffer = HostHandle<"gpu_buffer">;
 export type GpuTexture = HostHandle<"gpu_texture">;
 
 const buffers = new HostTable<GPUBuffer>(); // nish/page, the page-side helper (§11)
-export function gpuCreateBuffer(bytes: u32, usage: u32): GpuBuffer {
-  return buffers.add(device.createBuffer({ size: bytes, usage }));
-}
-export function gpuDestroyBuffer(b: GpuBuffer): void { buffers.take(b).destroy(); }
-export function gpuBindTexture(slot: u32, t: GpuTexture): void { ... }
+export const gpuCreateBuffer = (bytes: u32, usage: u32): GpuBuffer =>
+  buffers.add(device.createBuffer({ size: bytes, usage }));
+export const gpuDestroyBuffer = (b: GpuBuffer): void => { buffers.take(b).destroy(); };
+export const gpuBindTexture = (slot: u32, t: GpuTexture): void => { ... };
 ```
 
 - **The type.** `HostHandle<K>` takes a string-literal type argument, and
@@ -378,8 +377,8 @@ by convention", and that convention is the host signature:
 
 ```ts
 // web/host.ts
-export function sendDatagram(w: DatagramWriter, bytes: Uint8Array, at: u32, n: u32): void { ... }
-export function gpuWrite(b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void { ... }
+export const sendDatagram = (w: DatagramWriter, bytes: Uint8Array, at: u32, n: u32): void => { ... };
+export const gpuWrite = (b: GpuBuffer, offset: u32, data: Float32Array, at: u32, n: u32): void => { ... };
 ```
 
 ```ts
@@ -667,6 +666,26 @@ with the result: `onSnapshot(n)` after writing the bytes into the inbound ring.
   memory the string is encoded where it stands. A `--threads` build encodes
   apart and copies in, because a browser's `encodeInto` refuses a view of shared
   memory. A loader whose exports take no string is byte for byte what it was.
+- **Built (WP97 S12).** A store class, one exported from the entry whose
+  constructor takes `Rt` first, reaches the page through a module the compiler
+  writes. `src/interop/store-class.ts` recognises the class once the
+  signatures are known and refuses what cannot cross;
+  `addStoreBridge` in `src/driver/compilation.ts` then loads the text of the
+  bridge as one more module, which the checker, the panic prover and the root
+  rules treat as any other. Nothing in it is emitted by hand. It holds one
+  `Rt`, one `Store<X>` for each `X`, and a table of instances, each with a
+  `Scope`, in one object behind a root slot.
+  A handle is a slot number in its low 16 bits and the slot's generation
+  above them, so a call on a disposed store never reaches the slot's next one.
+  Every class takes its slots from one set of numbers, so a handle names a
+  store of one class and no other class's functions answer to it. That set is
+  65,536 stores at once for a module.
+  `src/interop/store-loader.ts` writes the loader's half: a descriptor for
+  each class, whose `create()` gives `{ signals, actions, dispose }`. After
+  each action the loader reads the list of dirty signals in one call and runs
+  their listeners. It keeps handles and numbers between calls, never a pointer,
+  because a root compaction moves the objects. An entry with no store class
+  gets the loader it had before.
 
 ## 8. W6. Loading with no fetch
 

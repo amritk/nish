@@ -1065,59 +1065,55 @@ if.end:
   %22 = or i64 %17, %21
   store i64 %22, i64* %acc.addr, align 8
   %23 = load i64, i64* %bits.addr, align 8
-  %24 = sext i32 63 to i64
-  %25 = and i64 %23, %24
-  %26 = sext i32 8 to i64
-  %27 = add nsw i64 %25, %26
-  store i64 %27, i64* %bits.addr, align 8
-  %28 = load i32, i32* %limb.addr, align 4
-  %29 = icmp sge i32 %28, 0
-  br i1 %29, label %land.rhs, label %land.end
+  %24 = and i64 %23, 63
+  %25 = add nsw i64 %24, 8
+  store i64 %25, i64* %bits.addr, align 8
+  %26 = load i32, i32* %limb.addr, align 4
+  %27 = icmp sge i32 %26, 0
+  br i1 %27, label %land.rhs, label %land.end
 
 land.rhs:
-  %30 = load i32, i32* %limb.addr, align 4
-  %31 = icmp slt i32 %30, 10
+  %28 = load i32, i32* %limb.addr, align 4
+  %29 = icmp slt i32 %28, 10
   br label %land.end
 
 land.end:
-  %32 = phi i1 [ false, %if.end ], [ %31, %land.rhs ]
-  br i1 %32, label %if.then.1, label %if.end.1
+  %30 = phi i1 [ false, %if.end ], [ %29, %land.rhs ]
+  br i1 %30, label %if.then.1, label %if.end.1
 
 if.then.1:
-  %33 = load i32, i32* %limb.addr, align 4
-  %34 = call i64 @fieldWidth(i32 %33)
-  store i64 %34, i64* %width.addr, align 8
-  %35 = load i64, i64* %bits.addr, align 8
-  %36 = load i64, i64* %width.addr, align 8
-  %37 = icmp sge i64 %35, %36
-  br i1 %37, label %if.then.2, label %if.end.2
+  %31 = load i32, i32* %limb.addr, align 4
+  %32 = call i64 @fieldWidth(i32 %31)
+  store i64 %32, i64* %width.addr, align 8
+  %33 = load i64, i64* %bits.addr, align 8
+  %34 = load i64, i64* %width.addr, align 8
+  %35 = icmp sge i64 %33, %34
+  br i1 %35, label %if.then.2, label %if.end.2
 
 if.then.2:
-  %38 = load i32, i32* %limb.addr, align 4
-  %39 = sext i32 %38 to i64
-  %40 = load i64, i64* %acc.addr, align 8
-  %41 = load i32, i32* %limb.addr, align 4
-  %42 = call i64 @fieldLimbMask(i32 %41)
-  %43 = and i64 %40, %42
-  %44 = bitcast i8* %3 to i64*
-  %45 = getelementptr inbounds i64, i64* %44, i64 %39
-  store i64 %43, i64* %45, align 8, !alias.scope !4, !noalias !3, !tbaa !12
-  %46 = load i64, i64* %acc.addr, align 8
-  %47 = load i64, i64* %width.addr, align 8
-  %48 = and i64 %47, 63
-  %49 = ashr i64 %46, %48
-  store i64 %49, i64* %acc.addr, align 8
-  %50 = load i64, i64* %bits.addr, align 8
-  %51 = sext i32 63 to i64
-  %52 = and i64 %50, %51
-  %53 = load i64, i64* %width.addr, align 8
-  %54 = sext i32 31 to i64
-  %55 = and i64 %53, %54
-  %56 = sub nsw i64 %52, %55
-  store i64 %56, i64* %bits.addr, align 8
-  %57 = load i32, i32* %limb.addr, align 4
-  %58 = add nsw i32 %57, 1
-  store i32 %58, i32* %limb.addr, align 4
+  %36 = load i32, i32* %limb.addr, align 4
+  %37 = sext i32 %36 to i64
+  %38 = load i64, i64* %acc.addr, align 8
+  %39 = load i32, i32* %limb.addr, align 4
+  %40 = call i64 @fieldLimbMask(i32 %39)
+  %41 = and i64 %38, %40
+  %42 = bitcast i8* %3 to i64*
+  %43 = getelementptr inbounds i64, i64* %42, i64 %37
+  store i64 %41, i64* %43, align 8, !alias.scope !4, !noalias !3, !tbaa !12
+  %44 = load i64, i64* %acc.addr, align 8
+  %45 = load i64, i64* %width.addr, align 8
+  %46 = and i64 %45, 63
+  %47 = ashr i64 %44, %46
+  store i64 %47, i64* %acc.addr, align 8
+  %48 = load i64, i64* %bits.addr, align 8
+  %49 = and i64 %48, 63
+  %50 = load i64, i64* %width.addr, align 8
+  %51 = and i64 %50, 31
+  %52 = sub nsw i64 %49, %51
+  store i64 %52, i64* %bits.addr, align 8
+  %53 = load i32, i32* %limb.addr, align 4
+  %54 = add nsw i32 %53, 1
+  store i32 %54, i32* %limb.addr, align 4
   br label %if.end.2
 
 if.end.2:
@@ -1127,9 +1123,9 @@ if.end.1:
   br label %for.inc
 
 for.inc:
-  %59 = load i32, i32* %i.addr, align 4
-  %60 = add nsw i32 %59, 1
-  store i32 %60, i32* %i.addr, align 4
+  %55 = load i32, i32* %i.addr, align 4
+  %56 = add nsw i32 %55, 1
+  store i32 %56, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
@@ -1290,103 +1286,101 @@ for.body.1:
   %82 = or i64 %73, %81
   store i64 %82, i64* %acc.addr, align 8
   %83 = load i64, i64* %bits.addr, align 8
-  %84 = sext i32 63 to i64
-  %85 = and i64 %83, %84
-  %86 = load i32, i32* %i.addr.1, align 4
-  %87 = call i64 @fieldWidth(i32 %86)
-  %88 = sext i32 31 to i64
-  %89 = and i64 %87, %88
-  %90 = add nsw i64 %85, %89
-  store i64 %90, i64* %bits.addr, align 8
-  %91 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out, i64 0, i32 2
-  %92 = load i8*, i8** %91, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %84 = and i64 %83, 63
+  %85 = load i32, i32* %i.addr.1, align 4
+  %86 = call i64 @fieldWidth(i32 %85)
+  %87 = and i64 %86, 31
+  %88 = add nsw i64 %84, %87
+  store i64 %88, i64* %bits.addr, align 8
+  %89 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out, i64 0, i32 2
+  %90 = load i8*, i8** %89, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   br label %while.cond
 
 while.cond:
-  %93 = load i64, i64* %bits.addr, align 8
-  %94 = sext i32 8 to i64
-  %95 = icmp sge i64 %93, %94
-  br i1 %95, label %land.rhs.1, label %land.end.1
+  %91 = load i64, i64* %bits.addr, align 8
+  %92 = sext i32 8 to i64
+  %93 = icmp sge i64 %91, %92
+  br i1 %93, label %land.rhs.1, label %land.end.1
 
 land.rhs.1:
-  %96 = load i32, i32* %at.addr, align 4
-  %97 = icmp sge i32 %96, 0
+  %94 = load i32, i32* %at.addr, align 4
+  %95 = icmp sge i32 %94, 0
   br label %land.end.1
 
 land.end.1:
-  %98 = phi i1 [ false, %while.cond ], [ %97, %land.rhs.1 ]
-  br i1 %98, label %land.rhs, label %land.end
+  %96 = phi i1 [ false, %while.cond ], [ %95, %land.rhs.1 ]
+  br i1 %96, label %land.rhs, label %land.end
 
 land.rhs:
-  %99 = load i32, i32* %at.addr, align 4
-  %100 = icmp slt i32 %99, 32
+  %97 = load i32, i32* %at.addr, align 4
+  %98 = icmp slt i32 %97, 32
   br label %land.end
 
 land.end:
-  %101 = phi i1 [ false, %land.end.1 ], [ %100, %land.rhs ]
-  br i1 %101, label %while.body, label %while.end
+  %99 = phi i1 [ false, %land.end.1 ], [ %98, %land.rhs ]
+  br i1 %99, label %while.body, label %while.end
 
 while.body:
-  %102 = load i32, i32* %at.addr, align 4
-  %103 = sext i32 %102 to i64
-  %104 = load i64, i64* %acc.addr, align 8
-  %105 = sext i32 255 to i64
-  %106 = and i64 %104, %105
-  %107 = trunc i64 %106 to i8
-  %108 = bitcast i8* %92 to i8*
-  %109 = getelementptr inbounds i8, i8* %108, i64 %103
-  store i8 %107, i8* %109, align 1, !alias.scope !4, !noalias !3, !tbaa !16
-  %110 = load i64, i64* %acc.addr, align 8
-  %111 = sext i32 8 to i64
-  %112 = and i64 %111, 63
-  %113 = ashr i64 %110, %112
-  store i64 %113, i64* %acc.addr, align 8
-  %114 = load i64, i64* %bits.addr, align 8
-  %115 = sext i32 63 to i64
-  %116 = and i64 %114, %115
-  %117 = sext i32 8 to i64
-  %118 = sub nsw i64 %116, %117
-  store i64 %118, i64* %bits.addr, align 8
-  %119 = load i32, i32* %at.addr, align 4
-  %120 = add nsw i32 %119, 1
-  store i32 %120, i32* %at.addr, align 4
+  %100 = load i32, i32* %at.addr, align 4
+  %101 = sext i32 %100 to i64
+  %102 = load i64, i64* %acc.addr, align 8
+  %103 = sext i32 255 to i64
+  %104 = and i64 %102, %103
+  %105 = trunc i64 %104 to i8
+  %106 = bitcast i8* %90 to i8*
+  %107 = getelementptr inbounds i8, i8* %106, i64 %101
+  store i8 %105, i8* %107, align 1, !alias.scope !4, !noalias !3, !tbaa !16
+  %108 = load i64, i64* %acc.addr, align 8
+  %109 = sext i32 8 to i64
+  %110 = and i64 %109, 63
+  %111 = ashr i64 %108, %110
+  store i64 %111, i64* %acc.addr, align 8
+  %112 = load i64, i64* %bits.addr, align 8
+  %113 = sext i32 63 to i64
+  %114 = and i64 %112, %113
+  %115 = sext i32 8 to i64
+  %116 = sub nsw i64 %114, %115
+  store i64 %116, i64* %bits.addr, align 8
+  %117 = load i32, i32* %at.addr, align 4
+  %118 = add nsw i32 %117, 1
+  store i32 %118, i32* %at.addr, align 4
   br label %while.cond
 
 while.end:
   br label %for.inc.1
 
 for.inc.1:
-  %121 = load i32, i32* %i.addr.1, align 4
-  %122 = add nsw i32 %121, 1
-  store i32 %122, i32* %i.addr.1, align 4
+  %119 = load i32, i32* %i.addr.1, align 4
+  %120 = add nsw i32 %119, 1
+  store i32 %120, i32* %i.addr.1, align 4
   br label %for.cond.1
 
 for.end.1:
-  %123 = load i32, i32* %at.addr, align 4
-  %124 = icmp sge i32 %123, 0
-  br i1 %124, label %land.rhs.2, label %land.end.2
+  %121 = load i32, i32* %at.addr, align 4
+  %122 = icmp sge i32 %121, 0
+  br i1 %122, label %land.rhs.2, label %land.end.2
 
 land.rhs.2:
-  %125 = load i32, i32* %at.addr, align 4
-  %126 = icmp slt i32 %125, 32
+  %123 = load i32, i32* %at.addr, align 4
+  %124 = icmp slt i32 %123, 32
   br label %land.end.2
 
 land.end.2:
-  %127 = phi i1 [ false, %for.end.1 ], [ %126, %land.rhs.2 ]
-  br i1 %127, label %if.then, label %if.end
+  %125 = phi i1 [ false, %for.end.1 ], [ %124, %land.rhs.2 ]
+  br i1 %125, label %if.then, label %if.end
 
 if.then:
-  %128 = load i32, i32* %at.addr, align 4
-  %129 = sext i32 %128 to i64
-  %130 = load i64, i64* %acc.addr, align 8
-  %131 = sext i32 255 to i64
-  %132 = and i64 %130, %131
-  %133 = trunc i64 %132 to i8
-  %134 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out, i64 0, i32 2
-  %135 = load i8*, i8** %134, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %136 = bitcast i8* %135 to i8*
-  %137 = getelementptr inbounds i8, i8* %136, i64 %129
-  store i8 %133, i8* %137, align 1, !alias.scope !4, !noalias !3, !tbaa !16
+  %126 = load i32, i32* %at.addr, align 4
+  %127 = sext i32 %126 to i64
+  %128 = load i64, i64* %acc.addr, align 8
+  %129 = sext i32 255 to i64
+  %130 = and i64 %128, %129
+  %131 = trunc i64 %130 to i8
+  %132 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out, i64 0, i32 2
+  %133 = load i8*, i8** %132, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %134 = bitcast i8* %133 to i8*
+  %135 = getelementptr inbounds i8, i8* %134, i64 %127
+  store i8 %131, i8* %135, align 1, !alias.scope !4, !noalias !3, !tbaa !16
   br label %if.end
 
 if.end:

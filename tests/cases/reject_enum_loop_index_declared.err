@@ -1,0 +1,6 @@
+This `===` is always false: `hs[0].k` is `Kind.A | Kind.B` and `Kind.C` is `Kind.C`, which share no member
+This `===` is always false: `hs[0].k` is `Kind.A | Kind.B` and `Kind.C` is `Kind.C`, which share no member
+This `===` is always false: `hs[first].k` is `Kind.A | Kind.B` and `Kind.C` is `Kind.C`, which share no member
+`case Kind.C` can never match: the discriminant is `Kind.A | Kind.B`
+This `===` is always false: `hs[0].k` is `Kind.A | Kind.B` and `Kind.C` is `Kind.C`, which share no member
+This `===` is always false: `hs[0].k` is `Kind.A | Kind.B` and `Kind.C` is `Kind.C`, which share no member

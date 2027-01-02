@@ -1,4 +1,4 @@
-// nish/gfx/mesh's refusals (WP111 S3), without a device: what
+// nish/gfx/mesh's refusals (WP111 S3, WP114 S4), without a device: what
 // tests/gfx/checks/meshes.js reads. It records with nish/gfx/mesh and
 // nish/gfx/pass and stands in for the runner, so it runs wherever a native
 // program does. Every line is one rule: what the call the rule allows
@@ -20,6 +20,8 @@ import {
   gfxDrawMesh,
   gfxFrameUniform,
   gfxMesh,
+  gfxMeshMoving,
+  gfxMeshWrite,
   gfxShaderFrom,
 } from "nish/gfx/mesh"
 import {
@@ -44,6 +46,10 @@ import {
 import { sphereShape } from "nish/gfx/shapes"
 import {
   meshStubAsked,
+  meshStubCalls,
+  meshStubEnd,
+  meshStubMark,
+  meshStubMost,
   meshStubPlace,
   meshStubRefuse,
   meshStubReset,
@@ -277,17 +283,184 @@ const draws = (): void => {
   host(layout)
 }
 
+/** gfxMeshWrite in a frame of its own: its answer, then the frame's. */
+const written = (mesh: i32, to: i32, data: Float32Array, count: i32): string => {
+  frame()
+  const answered = flag(gfxMeshWrite(mesh, to, data, count))
+  return `${answered}${flag(gfxPassesReady())}`
+}
+
+/**
+ * `written`, then the most floats a call to the host held. The host refuses
+ * most of what the module does, so only that number says which of them did.
+ */
+const sent = (mesh: i32, to: i32, data: Float32Array, count: i32): string => {
+  meshStubRefuse(0)
+  const answered = written(mesh, to, data, count)
+  return `${answered}/${meshStubMost()}`
+}
+
+/** What a write of `count` floats of a longer array, from float 5 of `mesh`, crosses as, and where it ends. */
+const part = (mesh: i32, data: Float32Array, count: i32): string => {
+  meshStubRefuse(0)
+  const answered = written(mesh, 5, data, count)
+  return `${answered} ${meshStubWrites(false)} ${meshStubEnd()}`
+}
+
+/**
+ * The calls the writes of 1 to 1,024 floats of a longer array make: the most
+ * one makes, how many they make in all, and how many of them end where they
+ * were asked to. Then the calls of four longer writes, and of the whole of
+ * `whole`.
+ */
+const calls = (mesh: i32, long: Float32Array, whole: Float32Array): string => {
+  let most: f64 = 0.0
+  let all: f64 = 0.0
+  let ended: i32 = 0
+  for (let count: i32 = 1; count <= 1024; count++) {
+    meshStubRefuse(0)
+    frame()
+    gfxMeshWrite(mesh, 5, long, count)
+    const made = meshStubCalls()
+    most = made > most ? made : most
+    all += made
+    if (meshStubEnd() === toF64(count) + 5.0) {
+      ended++
+    }
+  }
+  let line = `${most} ${all} ${ended}`
+  for (const count of [1025, 65536, 65537, 131073]) {
+    meshStubRefuse(0)
+    frame()
+    gfxMeshWrite(mesh, 5, long, count)
+    line = `${line} ${meshStubCalls()}`
+  }
+  meshStubRefuse(0)
+  frame()
+  gfxMeshWrite(mesh, 5, whole, toI32(whole.length))
+  return `${line} ${meshStubCalls()}`
+}
+
+/**
+ * How far the arena's mark moved while the host had `count` floats of `data`.
+ * It can go down, where a copy opened a new chunk.
+ */
+const copied = (mesh: i32, data: Float32Array, count: i32): f64 => {
+  meshStubRefuse(0)
+  frame()
+  const before: f64 = toF64(Arena.mark())
+  gfxMeshWrite(mesh, 0, data, count)
+  return meshStubMark() - before
+}
+
+/**
+ * How many of the writes of 1 to 1,024 floats of a longer array moved the
+ * arena's mark, and how far a whole array of 1,000 floats and one of 65,536
+ * moved it, then whether a write of 1,025 floats of a longer one did.
+ */
+const copies = (mesh: i32, long: Float32Array, whole: Float32Array): string => {
+  let moved: i32 = 0
+  for (let count: i32 = 1; count <= 1024; count++) {
+    if (copied(mesh, long, count) !== 0.0) {
+      moved++
+    }
+  }
+  const largest = new Float32Array(65536)
+  return `${moved} ${copied(mesh, whole, toI32(whole.length))} ${copied(mesh, largest, 65536)} ${flag(copied(mesh, long, 1025) !== 0.0)}`
+}
+
+/** The arena bytes 100 frames leave behind that each write all of `long`. */
+const keeps = (mesh: i32, long: Float32Array): f64 => {
+  const before: f64 = toF64(Arena.mark())
+  for (let i: i32 = 0; i < 100; i++) {
+    frame()
+    gfxMeshWrite(mesh, 0, long, toI32(long.length))
+  }
+  return toF64(Arena.mark()) - before
+}
+
+/** What a write of 140,000 floats from float 5 of a mesh crosses as: three windows. */
+const longWrite = (): string => {
+  const mesh = gfxMeshMoving(150000, [0, 1, 2])
+  const data = new Float32Array(140003)
+  for (let i: i32 = 0; i < 140003 && i < data.length; i++) {
+    data[i] = toF32(meshStubPlace(i + 5))
+  }
+  meshStubRefuse(0)
+  const all = written(mesh, 5, data, 140000)
+  const crossed = meshStubWrites(false)
+  // The second window is refused, and the third is not sent.
+  meshStubRefuse(2)
+  const refused = written(mesh, 5, data, 140000)
+  const after = meshStubWrites(false)
+  meshStubRefuse(0)
+  const whole = new Float32Array(1000)
+  console.log(`write calls ${calls(mesh, data, whole)}`)
+  console.log(`write copies ${copies(mesh, data, whole)}`)
+  console.log(`write keeps ${keeps(mesh, data)}`)
+  return `${all} ${crossed} ${refused} ${after}`
+}
+
+/** Opens a game with nothing declared, over a host that takes everything. */
+const fresh = (): void => {
+  gfxPassReset()
+  gfxPassSceneFormat(GFX_FORMAT_RGBA8)
+  gfxPassSceneSize(64, 36)
+  meshStubReset()
+}
+
+/** Declares, writes and refuses meshes that change, in a game of their own. Three floats a vertex. */
+const moving = (): void => {
+  fresh()
+  const shader = one(false, 12, GFX_VERTEX_F32, 0, 0)
+  gfxPassShaderBuilt(shader, true, [])
+  const data: Float32Array = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
+  const fixed = gfxMesh(data, [0, 1, 2])
+  meshStubRefuse(0)
+  const mesh = gfxMeshMoving(9, [0, 1, 2])
+  const asked = meshStubAsked()
+  console.log(`moving ${toF64(mesh) - toF64(fixed)} ${gfxMeshMoving(0, [0])} ${gfxMeshMoving(-1, [0])} ${gfxMeshMoving(9, [])} ${gfxMeshMoving(9, [9])} ${meshStubAsked() - asked}`)
+  // Nothing of its vertices is sent until the program writes them.
+  console.log(`moving unwritten ${meshStubWrites(false)} ${drawn(shader, mesh, 0, 1)}`)
+  GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = FLOATS - 6.0
+  console.log(`moving floats ${flag(gfxMeshMoving(6, [0]) >= 0)} ${gfxMeshMoving(1, [0])}`)
+  GFX_PASS_STATE[GFX_PASS_MESH_VERTEX_WORDS_AT] = 0.0
+  meshStubRefuse(1)
+  console.log(`moving no device ${gfxMeshMoving(9, [0])}`)
+  meshStubRefuse(0)
+  console.log(`write ${sent(mesh, 0, data, 9)} ${sent(mesh, 0, data, 9)} ${sent(mesh, 8, data, 1)}`)
+  console.log(`write end ${sent(mesh, 0, data, 9)} ${sent(mesh, 0, data, 10)} ${sent(mesh, 1, data, 9)} ${sent(mesh, 9, data, 1)} ${sent(mesh, 2147483647, data, 1)}`)
+  console.log(`write to ${sent(mesh, 0, data, 1)} ${sent(mesh, -1, [1.0], 1)}`)
+  console.log(`write count ${sent(mesh, 0, data, 1)} ${sent(mesh, 0, data, 0)} ${sent(mesh, 0, data, -1)} ${sent(mesh, 0, new Float32Array(0), 0)}`)
+  // Data longer than the 65,536 floats one call may lend.
+  const long = gfxMeshMoving(70000, [0])
+  const floats = new Float32Array(65540)
+  console.log(`write data ${sent(long, 0, floats, 65540)} ${sent(long, 0, floats, 65541)}`)
+  console.log(`write fixed ${sent(mesh, 0, data, 1)} ${sent(fixed, 0, data, 1)} ${drawn(shader, fixed, 0, 1)}`)
+  // The next mesh is not declared, so its row is 0.
+  const next = declared()
+  console.log(`write mesh ${sent(mesh, 0, data, 1)} ${sent(next, 0, data, 1)} ${sent(-1, 0, data, 1)} ${sent(MESHES, 0, data, 1)}`)
+  const some = new Float32Array(1503)
+  for (let i: i32 = 0; i < some.length && i < 1503; i++) {
+    some[i] = toF32(meshStubPlace(i + 5))
+  }
+  console.log(`write parts ${part(long, some, 1500)} ${part(long, some, 1000)} ${part(long, some, 100)} ${part(long, some, 3)}`)
+  // The second of its two windows is refused.
+  meshStubRefuse(2)
+  console.log(`write part refused ${written(long, 5, some, 100)}`)
+  console.log(`write windows ${longWrite()}`)
+}
+
 /** Declares meshes to the cap, then one past it, in a game with nothing else declared. */
 const cap = (): void => {
-  gfxPassReset()
-  meshStubReset()
+  fresh()
   let kept = 0
   for (let i = 0; i < MESHES; i++) {
     if (gfxMesh([0.0], [0]) === i) {
       kept++
     }
   }
-  console.log(`meshes ${kept} ${gfxMesh([0.0], [0])}`)
+  console.log(`meshes ${kept} ${gfxMesh([0.0], [0])} ${gfxMeshMoving(1, [0])}`)
 }
 
 /** Fills the frame block's ends and refuses past them. */
@@ -297,13 +470,12 @@ const block = (): void => {
 
 /** Prints every rule's line. */
 export const main = (): i32 => {
-  gfxPassReset()
-  gfxPassSceneFormat(GFX_FORMAT_RGBA8)
-  gfxPassSceneSize(64, 36)
+  fresh()
   console.log(`instance floats ${GFX_MESH_INSTANCES.length}`)
   shaders()
   meshes()
   draws()
+  moving()
   block()
   cap()
   return 0

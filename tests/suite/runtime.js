@@ -45,7 +45,6 @@ import {
   linkNative,
   linkTests,
   only,
-  optOutArgs,
   panicCount,
   panicsListsRuns,
   root,
@@ -4429,54 +4428,54 @@ export const arrayChecksSections = async () => {
             "",
             "declare function inline_stat(which: i32): i32",
             "",
-            "async function quick(ms: i32): Promise<void> {",
+            "const quick = async (ms: i32): Promise<void> => {",
             "  const s = `task ${ms}`",
             "  if (ms > 0) await sleep(ms)",
             '  if (s.length === 0) console.log("empty")',
-            "}",
+            "};",
             "",
-            "async function outer(i: i32): Promise<void> {",
+            "const outer = async (i: i32): Promise<void> => {",
             "  const before = taskId()",
             "  spawn(quick(0))",
             "  spawn(quick(0))",
             "  if (i === 0) console.log(`nested: the outer task runs again after its inner ones: ${taskId() === before && before !== 0}`)",
             "  if (i < 0) await sleep(1)",
-            "}",
+            "};",
             "",
-            "async function waits(ms: i32): Promise<void> {",
+            "const waits = async (ms: i32): Promise<void> => {",
             "  const s = `waits ${ms}`",
             "  await sleep(ms)",
             '  if (s.length === 0) console.log("empty")',
-            "}",
+            "};",
             "",
-            "async function nestedWaits(ms: i32): Promise<void> {",
+            "const nestedWaits = async (ms: i32): Promise<void> => {",
             "  spawn(waits(ms))",
             "  spawn(quick(0))",
             "  await sleep(ms)",
-            "}",
+            "};",
             "",
-            "async function armedOuter(ms: i32): Promise<void> {",
+            "const armedOuter = async (ms: i32): Promise<void> => {",
             "  cancelAfter(taskId(), 1000)",
             "  spawn(quick(0))",
             "  spawn(waits(ms))",
             "  await sleep(ms)",
-            "}",
+            "};",
             "",
-            "async function unarmed(): Promise<void> {",
+            "const unarmed = async (): Promise<void> => {",
             "  cancelAfter(taskId(), 5)",
             "  cancelAfter(taskId(), -1)",
             "  const slept = await sleep(30)",
             "  console.log(`unarmed: slept ${slept}, cancelled ${cancelled()}`)",
-            "}",
+            "};",
             "",
-            "async function selfCancelled(): Promise<void> {",
+            "const selfCancelled = async (): Promise<void> => {",
             "  cancelAfter(taskId(), 1000)",
             "  cancel(taskId())",
             "  const slept = await sleep(1000)",
             "  console.log(`self-cancelled: slept ${slept}`)",
-            "}",
+            "};",
             "",
-            "export async function main(): Promise<i32> {",
+            "export const main = async (): Promise<i32> => {",
             "  for (let i = 0; i < 20000; i++) spawn(quick(0))",
             "  console.log(`inline: allocated ${inline_stat(0)}, live ${inline_stat(2)}, timers ${inline_stat(3)}`)",
             "  for (let i = 0; i < 20000; i++) spawn(outer(i))",
@@ -4496,7 +4495,7 @@ export const arrayChecksSections = async () => {
             "  await sleep(60)",
             "  console.log(`done: allocated ${inline_stat(0)}, live ${inline_stat(2)}, timers ${inline_stat(3)}, late ${inline_stat(1)}`)",
             "  return 0",
-            "}",
+            "};",
           ].join("\n") + "\n"
         )
         fs.writeFileSync(
@@ -7373,6 +7372,8 @@ export const cSymbolsSections = () => {
     //     leaves undefined and what it defines (`fmin`, `fmaxf`, ...);
     //   - the N-API shim `--emit-napi` writes for `tests/c-symbols/napi.ts`: what
     //     it leaves undefined, apart from the program's own exports it calls;
+    //   - the shim `--emit-napi-async` writes for `tests/link/napi_async_export`, whose
+    //     exports wait, with `-DNISH_THREADS`: the same;
     //   - `tests/c-symbols/math.ts`, which calls every `Math` builtin LLVM can
     //     lower to libm and `%` on `f64` and `f32`, linked with the runtime at `-O0`, and at `-Oz` and `-O3`
     //     with LTO and `--save-temps`: what its LTO object and its executable
@@ -7545,6 +7546,40 @@ export const cSymbolsSections = () => {
             built.error === null ? symbolsIn(["-u"], built.objects) : null,
             built.error,
             new Set(["add", "scale", "greet", "total", "flag"])
+          )
+          // The shim of an addon whose exports wait calls more: what keeps it loaded, and the
+          // work items of the `<name>Async` forms. Its exports are the ones its table names.
+          const asyncShim = path.join(napiDir, "async-shim.c")
+          const asyncGen = spawnNish(
+            [
+              path.join(root, "tests", "link", "napi_async_export", "later.ts"),
+              "-o",
+              `${napiDir}${path.sep}`,
+              "--threads",
+              "--emit-napi-async",
+              asyncShim,
+            ],
+            { cwd: root, encoding: "utf8" }
+          )
+          const asyncBuilt =
+            asyncGen.status === 0
+              ? compileUnits(
+                  [asyncShim],
+                  ["-O2", "-DNISH_THREADS=1", `-I${nodeInclude}`, `-I${path.join(root, "runtime")}`],
+                  "napi-async-obj"
+                )
+              : { objects: [], error: `--emit-napi-async failed:\n${asyncGen.stderr}` }
+          holds(
+            "the N-API shim of an addon that runs tasks leaves undefined",
+            asyncBuilt.error === null ? symbolsIn(["-u"], asyncBuilt.objects) : null,
+            asyncBuilt.error,
+            new Set(
+              asyncGen.status === 0
+                ? [...fs.readFileSync(asyncShim, "utf8").matchAll(/^ {2}\{"(\w+)", nish_shim_sync_/gm)].map(
+                    (m) => m[1]
+                  )
+                : []
+            )
           )
         }
         // LLVM treats a function whose name and type are a C library function's
@@ -8047,7 +8082,6 @@ export const sizeBudgetsSections = () => {
               : spawnNish(
                   [
                     src,
-                    ...optOutArgs(src),
                     "--target",
                     "wasm32",
                     "--memories",
@@ -8130,7 +8164,6 @@ export const sizeBudgetsSections = () => {
             const twoCompiled = spawnNish(
               [
                 src,
-                ...optOutArgs(src),
                 "--target",
                 "wasm32",
                 ...hostArgs,

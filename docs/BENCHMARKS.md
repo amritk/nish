@@ -740,6 +740,46 @@ callgrind_annotate --inclusive=yes citm-10.out    # and --tree=caller for call c
 ```
 <!-- json-encode-keys:end -->
 
+<!-- json-literal-keys:begin -->
+### A literal key given to `JsonWriter.key`, and a string copied eight bytes at a time
+
+`writer.key("name")` now takes the path a key of `jsonEncode` takes: the compiler quotes and escapes the literal once, and the writer copies that one constant. A key that is not a string literal is still scanned when it is written. The same change makes the writer test and copy the plain part of any string eight bytes at a time after its first four, where it went four at a time. The output is byte-identical.
+
+`bench/json-writer/documents.ts` writes one document at a time into a reused buffer. "Before" is the compiler and library of `30b9ea6ba`; "after", and the bench program both compile, are this change's own. The times are medians of twelve interleaved rounds on one CPU with [min to max], "faster" is the ratio of the two medians, and the last column is how far the base binary's median is from its own copy's.
+
+| Document | Ir per document, before | After | ns, before | After | Faster | Base against its copy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `page`: 50 products, ten keys each | 145,475 | 124,330 | 9,598 [9,349 to 10,288] | 8,300 [8,068 to 8,664] | x1.16 | 0.4% |
+| `keys`: five keys a row, all `null` | 56,522 | 45,472 | 3,780 [3,676 to 4,067] | 3,151 [3,055 to 4,597] | x1.20 | 0.7% |
+| `strings`: short strings, no keys | 18,458 | 16,833 | 1,196 [1,156 to 1,247] | 1,151 [1,126 to 1,247] | x1.04 | 0.5% |
+| `notes`: 60-word texts, two keys each | 153,026 | 99,213 | 9,577 [9,302 to 9,766] | 6,965 [6,838 to 9,474] | x1.37 | 0.9% |
+| `ints`: integers, no keys | 32,386 | 32,386 | 2,342 [2,277 to 2,590] | 2,394 [2,275 to 3,014] | x0.98 | 2.2% |
+| `floats`: decimals, no keys | 39,040 | 39,040 | 3,967 [3,842 to 5,456] | 3,900 [3,806 to 4,870] | x1.02 | 1.2% |
+| `nested`: arrays in objects | 29,061 | 25,861 | 1,900 [1,861 to 2,207] | 1,696 [1,661 to 1,825] | x1.12 | 0.9% |
+| `small`: one object, two keys | 766 | 703 | 49.5 [48.8 to 51.1] | 45.7 [44.1 to 51.8] | x1.08 | 0.4% |
+| `latin`: `page` with non-ASCII text | 150,448 | 129,285 | 9,907 [9,582 to 10,804] | 8,593 [8,323 to 8,836] | x1.15 | 1.0% |
+| `latinnotes`: `notes` with non-ASCII text | 232,489 | 146,162 | 14,224 [13,830 to 17,040] | 10,681 [10,399 to 11,825] | x1.33 | 0.5% |
+| `escaped`: `page` with text that needs escapes | 193,754 | 173,320 | 12,398 [11,936 to 12,884] | 11,376 [11,047 to 11,954] | x1.09 | 1.1% |
+| `escapednotes`: `notes` with text that needs escapes | 618,419 | 612,389 | 51,500 [49,909 to 54,698] | 51,826 [49,627 to 57,363] | x0.99 | 0.3% |
+| `pretty`: `page`, indented | 217,537 | 199,031 | 15,099 [14,694 to 16,082] | 14,955 [14,073 to 15,905] | x1.01 | 0.0% |
+
+`ints` and `floats` write no keys and no strings, and their instruction counts do not move: what their times show is two different binaries doing the same work.
+
+```bash
+taskset -c 2 node bench/json-writer/run.mjs --documents --rounds 12 --base <30b9ea6ba's build/nish>
+cd build/bench/json-writer    # app is this build, app-base the base
+valgrind --tool=callgrind --callgrind-out-file=page-N.out ./app page N    # N = 20, 120; Ir per document is the difference over 100
+```
+
+**Long text moves with the address of the loop**, so one binary is not enough to judge it. These readings are one-offs: the padded programs are not in the tree. Linked in eight random layouts, `notes` is 1.448x faster and `escapednotes` 1.018x: the table's 0.6% slower `escapednotes`, past its 0.3%, runs 6,030 fewer instructions and is this same placement. With the literal keys alone, `notes` read 0.94x to 0.96x in two programs of three while running fewer instructions, which is why the eight-byte copy is part of the same change.
+
+`jsonEncode` writes its strings through the same loop. Over `bench/json-api`'s page (`node bench/json-api/run.mjs --base <nish>`, 21 rounds) it is 6.9% faster at the minimum and 0.7% at the median, with the base 0.9% and 0.0% from its own copy.
+
+`JsonWriter.stringBytes` is not changed, and callgrind counts the same instructions for it in both builds. In `bench/json-writer` its 8 to 16 byte strings still read up to 5.5% slower at the median, and its 64-byte ones up to 3.8%. Moving only the address of that function, at four offsets, its ratio read 0.911x to 1.115x at 8 and 15 bytes and 0.973x to 1.001x at 16 (a one-off too): placement again, not work.
+
+Toolchain: Intel Xeon @ 2.60GHz (4 cores, a shared container), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
+<!-- json-literal-keys:end -->
+
 <!-- json-feed-writer:begin -->
 
 ### A JSON feed written from pre-encoded pieces
@@ -4813,6 +4853,144 @@ ns per request, median (min–max) and ratio of medians to `old`; the RSS row is
 
 Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle request misses D1 15.28 times on `main` and 15.27 with the flag: read misses fall from 12.05 to 10.67 and write misses rise from 3.23 to 4.60. The flag spares `inputRoom` its read of the parser, but `unpark` still writes `parser.buf`, so the same line misses one call later as a write. `direct` gives the same totals. In `idle-dram` (20,000 requests) both builds miss LL 33,856,519 times in all. `cold` was not run under cachegrind.
 <!-- http-conn-hot-block:end -->
+
+<!-- http-not-kept:begin -->
+## HTTP/1.1 and WebSocket server: three changes tried and not kept
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Three changes to the plain HTTP/1.1 and WebSocket server, each measured against `main` and an identical copy of `main` (the noise band). None is in the tree: they are recorded so that they are not tried again without a new reason.
+
+| | |
+| --- | --- |
+| Date | 2027-01-01 |
+| nish | `main` at 37f7efa07 for the empty pass and the compressor, `--profile speed` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM, client and server on the same machine, no hardware counters |
+
+**Passing by a finished connection at the end of a turn.** The server goes over each active connection once more at the end of a turn, and most have nothing left to send. A flag that skips them saves instructions: 3,232 to 2,737 for a WebSocket echo (15.3% fewer) and 11,809 to 11,150 for a request to an app (5.6% fewer), under callgrind, with the same system calls. CPU time does not follow. The table is server CPU for one message or request, over 9 interleaved rounds at a fixed 10,000 a second on 16 connections; each change is the median of the rounds' own changes, with its range.
+
+| shape | changed against `main` | copy of `main` against `main` |
+| --- | ---: | ---: |
+| WebSocket, 7 B | -5.1% (-8.1 to 5.1) | -2.2% (-9.9 to 15.1) |
+| WebSocket, 125 B | -1.5% (-12.7 to 14.2) | 0.4% (-7.2 to 32.0) |
+| WebSocket, 1 KiB | 0.5% (-6.9 to 13.6) | 2.7% (-6.4 to 33.2) |
+| WebSocket, 4 KiB | 3.7% (-4.4 to 13.1) | -1.9% (-6.6 to 29.2) |
+| WebSocket, 7 B, 16 at once | -4.9% (-15.0 to 16.3) | -1.5% (-9.9 to 30.6) |
+| GET, browser headers | -3.0% (-10.8 to 17.6) | -2.5% (-5.8 to 13.6) |
+
+Every row is inside the copy's range. The identical copy was the faster side in up to 8 of 9 rounds, so a count of rounds won proves nothing here.
+
+**Looking a connection up once a turn instead of once a step.** Instructions for a request fell from 9,180 to 8,864 (3.4%), and from 6,175 to 5,953 (3.6%) with 16 pipelined. Simulated cache misses did not move. CPU for a request on 128 kept-alive connections at 40,000 a second, with browser headers and mixed routes, was 12.52 µs on `main`, 12.45 on its copy and 12.34 with the change, over 5 rounds. That is inside the noise, and the lookups it removes are the checks that a connection is still alive after a handler has run.
+
+**Allocating a compressor's 1 MiB output buffer at its first use.** A process that builds a compressor and never uses it peaks about 1 MiB lower (1,744 to 1,748 KiB, from 2,768 to 2,772). There is one compressor for a worker, not for a connection, so that is the whole saving. Building one takes 124 µs (108 to 187) instead of 265 (227 to 415), and the first message compressed takes 167 µs (128 to 237) instead of 28 (19 to 79). Two things rule it out:
+
+- A first use inside a `using a = arena()` block no longer compiles, because the allocation would outlive the block. That breaks programs that compile today.
+- A program that compresses in a bounded loop keeps more on each pass. At 20,000 passes it peaked at 13,780 to 13,796 KiB, against 1,744 to 1,784 on `main`.
+
+The server's p99 for a first compressed message, and the worst case a hostile client can cause, were not measured for this one: the two results above had already ruled it out.
+<!-- http-not-kept:end -->
+
+<!-- http-pgo-narrow:begin -->
+<a id="http-pgo-narrow"></a>
+
+## HTTP/1.1 and WebSocket server: a profile trained on part of the traffic
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Does `--pgo-use` make a server faster, and what happens to requests the training run never made? Each of two programs was trained twice, each time on part of what it serves, and then every build was timed on all of it. Work like the training got cheaper in three of eight cases. One kind of request that was not in the training got 14.5% dearer than in a build with no profile. Training on every route removed that penalty, and so did `llvm-profdata merge --sparse`, which gives up the size saving.
+
+| | |
+| --- | --- |
+| Date | 2027-01-01 |
+| nish | `main` at 30b9ea6ba, `--allow-panics --profile speed`, clang and `llvm-profdata` 18.1.3 |
+| CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM, client and server on the same machine, no hardware counters |
+| Server | `taskset` to CPU 3; the client is not pinned |
+| Rounds | 20, interleaved, after 1 uncounted; every build gave the same replies |
+| Programs | `bench/web-frameworks/nish/http-server/main.ts` (64 connections), and a server of one GET route and a WebSocket echo (16 connections) |
+
+**What to read.** Figures are the server's CPU for one request or message at a fixed rate, as a median with its middle half in brackets. A change is the median of the rounds' own changes. The copy is a second file with the same bytes as the build with no profile, so its column is the noise. A change is called clear when at least 16 of 20 rounds fall on one side and its median is outside the copy's middle half. That rule was set while reading the results, not before the run.
+
+**Work like the training.** Three are clear: the GETs at 10,000 and 20,000 a second, and the POST. The rest are not.
+
+| workload | trained on | no profile, µs | with profile, µs | change, rounds lower of 20 | copy, rounds lower of 20 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 2,000/s | GET `/user/:id` | 16.03 (14.75–18.98) | 14.61 (13.90–16.21) | -7.9% (-16.3 to +1.7), 15 | -0.7% (-8.4 to +5.1), 11 |
+| GET `/user/:id`, 20,000/s | GET `/user/:id` | 5.05 (4.89–5.47) | 4.67 (4.52–5.09) | -8.1% (-10.0 to -3.7), 17 | -1.3% (-4.7 to +1.0), 13 |
+| POST JSON, 2,000/s | POST JSON and two more | 36.98 (35.26–41.16) | 33.40 (31.57–36.44) | -11.6% (-13.9 to -6.1), 18 | -0.6% (-6.5 to +6.4), 11 |
+| GET, 10,000/s | GET | 5.90 (5.68–6.30) | 5.65 (5.47–6.01) | -5.7% (-9.3 to -1.3), 16 | +0.2% (-4.5 to +3.6), 9 |
+| WebSocket 125 B, 10,000/s | WebSocket | 4.93 (4.71–5.29) | 4.75 (4.36–5.14) | -7.1% (-11.1 to +1.2), 15 | -0.1% (-6.2 to +5.4), 11 |
+| WebSocket 1 KiB, 10,000/s | WebSocket | 5.33 (4.95–6.29) | 5.11 (4.75–5.51) | -7.5% (-14.5 to +2.1), 13 | -3.5% (-6.8 to +0.7), 13 |
+| WebSocket 125 B, 2,000/s, 4,000 idle | WebSocket | 14.15 (13.18–15.82) | 13.70 (13.33–14.66) | +3.3% (-6.2 to +6.4), 9 | +0.7% (-5.3 to +4.3), 8 |
+| GET, 2,000/s, 4,000 idle | GET | 15.74 (14.71–17.02) | 14.79 (14.21–16.18) | -2.7% (-8.1 to +2.5), 12 | -1.1% (-3.4 to +5.5), 11 |
+
+**Work the training did not have.** Only the POST is clear, and it is slower. Trained on `GET /user/:id` alone, the server uses 41.60 µs for a POST of 100 JSON items, where a build with no profile uses 36.98.
+
+| workload | trained on | no profile, µs | with profile, µs | change, rounds lower of 20 | copy, rounds lower of 20 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 2,000/s | POST JSON and two more | 16.03 (14.75–18.98) | 15.17 (14.24–18.86) | -1.5% (-6.5 to +5.2), 11 | -0.7% (-8.4 to +5.1), 11 |
+| GET `/user/:id`, 20,000/s | POST JSON and two more | 5.05 (4.89–5.47) | 4.77 (4.66–5.17) | -2.9% (-6.1 to +0.6), 14 | -1.3% (-4.7 to +1.0), 13 |
+| POST JSON, 2,000/s | GET `/user/:id` | 36.98 (35.26–41.16) | 41.60 (39.75–43.49) | +14.5% (+3.2 to +17.6), 4 | -0.6% (-6.5 to +6.4), 11 |
+| GET, 10,000/s | WebSocket | 5.90 (5.68–6.30) | 5.82 (5.56–6.40) | -1.2% (-6.0 to +1.1), 12 | +0.2% (-4.5 to +3.6), 9 |
+| WebSocket 125 B, 10,000/s | GET | 4.93 (4.71–5.29) | 5.17 (4.69–5.72) | +4.0% (-7.3 to +10.2), 8 | -0.1% (-6.2 to +5.4), 11 |
+| WebSocket 1 KiB, 10,000/s | GET | 5.33 (4.95–6.29) | 5.27 (4.82–5.70) | -3.3% (-10.2 to +2.3), 14 | -3.5% (-6.8 to +0.7), 13 |
+| WebSocket 125 B, 2,000/s, 4,000 idle | GET | 14.15 (13.18–15.82) | 13.87 (12.88–16.19) | -0.2% (-5.6 to +3.2), 11 | +0.7% (-5.3 to +4.3), 8 |
+| GET, 2,000/s, 4,000 idle | WebSocket | 15.74 (14.71–17.02) | 15.26 (14.37–17.56) | -3.5% (-8.0 to +8.9), 12 | -1.1% (-3.4 to +5.5), 11 |
+
+No p50 or p99 change was clear. "POST JSON and two more" is `POST /deserialization`, `POST /user` and `GET /serialization`. Each training run was 12 seconds on 16 connections with no pacing.
+
+**Instructions agree, and point the same way for the POST.** They were counted afterwards with callgrind, in user space only, once for each build, so they have no spread:
+
+| workload | no profile | trained on it | trained on the other |
+| --- | ---: | ---: | ---: |
+| GET `/user/:id` | 11,270 | 9,867 (-12.4%) | 10,324 (-8.4%) |
+| POST JSON | 342,486 | 303,610 (-11.3%) | 412,150 (+20.3%) |
+| GET | 10,071 | 8,791 (-12.7%) | 9,418 (-6.5%) |
+| WebSocket 125 B | 3,860 | 3,030 (-21.5%) | 3,374 (-12.6%) |
+| WebSocket 1 KiB | 4,910 | 4,064 (-17.2%) | 4,425 (-9.9%) |
+
+**Size.** `.text` is 21.9% to 29.5% smaller with a profile: 745,781 bytes became 544,768 and 582,628, and 637,008 became 468,785 and 449,009.
+
+**Why the POST is slower.** The training never parsed any JSON, so the profile says the parser's functions ran zero times. clang treats such a function as cold, and inlines much less into cold code. In the build with no profile, two functions hold 78% of the POST's instructions; trained on the GET, they are split into more than a dozen functions that call each other. Raising clang's inline limit for cold call sites (`-inline-cold-callsite-threshold=250`) took the POST from 412,150 instructions to 358,661, where the build with no profile needs 342,486. So that limit explains most of the instruction penalty, not all of it. These are one callgrind run each.
+
+**With `llvm-profdata merge --sparse`.** That option leaves functions that never ran out of the profile, so clang compiles them as if there were no profile. A separate run of 20 rounds, with the server trained on `GET /user/:id` alone and the same raw profile merged both ways. Here and in the next two tables, cells are the change and the rounds lower of 20, and the first numeric column is the time for one request:
+
+| workload | no profile, µs | GET only, plain merge | GET only, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 20,000/s (trained) | 4.71 (4.46–4.95) | -4.4% (-11.4 to +1.1), 15 | -3.3% (-10.8 to -1.4), 16 | -2.8% (-5.6 to +7.4), 11 |
+| POST JSON, 2,000/s (not trained) | 35.13 (33.16–38.28) | +13.8% (+8.9 to +20.0), 2 | +0.9% (-5.2 to +5.8), 9 | +0.9% (-4.3 to +2.7), 7 |
+
+The POST's penalty is clear with the plain merge and gone with `--sparse`. The gain on the GET is close to the noise in this run, for both merges: neither is clear, where the first run's was. In the other rows of that run, the second program's GET and WebSocket messages included, `--sparse` made nothing clearly slower.
+
+**With a broad profile.** The same server trained for 15 seconds on every route it serves: `GET /`, `GET /user/:id`, `POST /user`, `GET /serialization`, `POST /deserialization` and a 4 KiB `POST /upload`. Two kinds of request were kept out of the training: a JSON body sent in chunks, and bad requests (an unknown route, a bad id, broken JSON, a bad percent-escape). 20 rounds, 64 connections, and every build gave the same replies:
+
+| workload | no profile, µs | every route, plain merge | every route, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| GET `/user/:id`, 20,000/s (trained) | 5.87 (4.90–6.21) | -6.7% (-15.6 to +3.9), 13 | -7.0% (-15.8 to +1.5), 14 | -2.4% (-11.8 to +4.1), 10 |
+| POST JSON, 2,000/s (trained) | 42.65 (37.17–47.59) | -9.1% (-17.0 to -1.2), 16 | -8.5% (-16.1 to -4.4), 17 | -0.4% (-8.3 to +5.9), 11 |
+| GET `/serialization`, 5,000/s (trained) | 13.97 (12.42–15.96) | -11.4% (-17.7 to -1.9), 17 | -9.3% (-16.6 to -4.3), 18 | -0.7% (-6.4 to +4.3), 12 |
+| `POST /upload` of 4 KiB, 5,000/s (trained) | 24.53 (22.95–26.13) | -2.8% (-10.2 to +2.1), 13 | -4.4% (-10.8 to +4.7), 13 | -2.3% (-8.8 to +4.2), 12 |
+| POST JSON in chunks, 2,000/s (not trained) | 43.48 (37.38–47.54) | -1.0% (-12.2 to +3.7), 11 | -8.6% (-12.3 to +0.3), 15 | -2.9% (-11.6 to +9.0), 12 |
+| bad requests, 5,000/s (not trained) | 15.04 (13.08–17.71) | -6.5% (-13.4 to +4.1), 15 | -8.4% (-13.9 to +2.2), 14 | +2.1% (-10.8 to +12.2), 9 |
+
+Neither merge was clearly slower than no profile on the requests left out. The POST and `GET /serialization` gains are clear for both merges, and nothing else is. Compared round by round, `--sparse` and the plain merge differ by less than the noise on all six rows. This run was noisier than the others, so a small penalty could hide in it. The chunked body reaches the JSON parser, which was trained; only reading the chunks was not.
+
+**SQLite did not show the penalty.** `bench/sqlite/main.ts`, trained on `lookup` alone, 20 rounds for each row:
+
+| workload | no profile, µs | `lookup` only, plain merge | `lookup` only, `--sparse` | copy |
+| --- | ---: | ---: | ---: | ---: |
+| SQLite `lookup` (trained) | 4.58 (4.54–4.66) | -5.5% (-7.7 to -3.6), 19 | -3.8% (-5.2 to -1.6), 18 | +0.0% (-2.4 to +1.4), 10 |
+| SQLite `feed` (not trained) | 15.04 (15.01–15.16) | -15.1% (-15.9 to -13.3), 18 | -14.3% (-14.9 to -12.7), 20 | -0.0% (-0.7 to +0.8), 10 |
+| SQLite `walk-next` (not trained) | 1.98 (1.96–2.02) | -0.7% (-2.1 to +2.0), 12 | -0.4% (-2.4 to +0.6), 14 | +0.4% (-1.1 to +1.7), 8 |
+| SQLite `insert-txn`, database in memory (not trained) | 5.22 (5.16–5.42) | -1.3% (-4.7 to -0.5), 16 | -1.6% (-4.8 to -1.2), 19 | +0.3% (-2.2 to +0.8), 7 |
+
+**What `--sparse` costs.** The size saving. `.text` in bytes:
+
+| program, trained on | no profile | plain merge | `--sparse` |
+| --- | ---: | ---: | ---: |
+| server, GET only | 745,781 | 544,768 | 771,058 |
+| server, every route | 745,781 | 600,004 | 815,757 |
+| SQLite, `lookup` only | 1,119,202 | 879,117 | 1,145,597 |
+
+The penalty was seen on one server and with LLVM 18.1.3 only. `--sparse` is the option for a profile you cannot make broad; a broad profile needs no option and keeps the size saving.
+
+**To see it again.** Build the first program from `main` with `--pgo-generate`, send it only `GET /user/12345678`, stop it with SIGTERM, merge, and link with `--pgo-use` ([the steps](guide/using-nish/cli.md#optimizing-a-build-with-a-profile)). Then compare `POST /deserialization` with a build that has no profile. Add `--sparse` to the merge for the second build. The load client and the second program are not in the repository, so the other rows cannot be rerun from `main` as they stand.
+<!-- http-pgo-narrow:end -->
 
 <!-- http-conn-soa:begin -->
 ## Http1Server with a slot-indexed struct-of-arrays hot block
@@ -10931,3 +11109,92 @@ rows. On `airflow-compose.yaml` `walk` it is 1.91x as fast as `@amritk/yaml`
 under Node, so **the target of 2x is not met on that row**. Before
 the scans, `nish/yaml` was 1.27x as fast there in the earlier run.
 <!-- yaml-compare:end -->
+
+## WebSocket: what decoding a masked frame costs
+
+`WsDecoder` now unmasks a payload 16 bytes at a time, then four, then one, and
+skips the UTF-8 check for a text payload whose bytes were all ASCII. Every frame
+a client sends is masked (RFC 6455 §5.3), so this is on the path of every message
+a WebSocket server receives.
+
+Measured on 2027-01-01 with
+`node bench/websocket-decode/run.mjs --base <nish>`: 15 interleaved rounds after
+one warm-up, on an `Intel(R) Xeon(R) Processor @ 2.30GHz` with 4 logical cores,
+Linux. A figure is nanoseconds to decode one masked frame that arrives whole, as
+the median of the rounds with their lowest and highest. The bench code is the
+squash commit on `main` that adds this section, and the base is `main` at
+`e155b476`. The band is the gap between the medians of the base and a
+byte-identical copy of it in the same rounds. Accented text is two-byte
+characters, so it never takes the ASCII shortcut.
+
+For the default CPU:
+
+| payload, bytes | base | build | base / build | band (base against its copy) |
+| --- | ---: | ---: | ---: | ---: |
+| ascii 7 | 22.7 [21.9-23.4] | 16.0 [15.7-16.4] | 1.42x | 2.2% |
+| accented 7 | 22.9 [22.3-23.7] | 22.5 [22.0-23.1] | 1.02x | 1.5% |
+| binary 7 | 13.7 [13.4-14.4] | 14.8 [14.4-15.2] | 0.93x | 0.0% |
+| ascii 15 | 30.7 [29.7-31.9] | 17.7 [17.3-18.1] | 1.74x | 0.6% |
+| accented 15 | 31.7 [30.8-32.5] | 27.9 [27.3-28.3] | 1.14x | 0.3% |
+| binary 15 | 17.9 [17.5-18.9] | 16.5 [16.2-16.9] | 1.08x | 0.8% |
+| ascii 40 | 58.7 [57.7-60.6] | 16.7 [16.3-16.9] | 3.51x | 0.7% |
+| accented 40 | 80.6 [78.5-83.8] | 45.4 [44.4-47.5] | 1.77x | 0.5% |
+| binary 40 | 44.4 [43.3-45.5] | 15.4 [15.0-15.8] | 2.89x | 0.4% |
+| ascii 125 | 130.7 [127.2-134.8] | 22.0 [21.6-22.8] | 5.94x | 0.2% |
+| accented 125 | 196.9 [192.5-202.9] | 100.0 [96.6-103.0] | 1.97x | 0.2% |
+| binary 125 | 100.0 [97.9-103.7] | 20.9 [20.3-21.6] | 4.78x | 0.4% |
+| ascii 1024 | 820.6 [800.7-852.6] | 69.1 [67.1-71.3] | 11.87x | 0.0% |
+| accented 1024 | 1449.4 [1412.8-1488.5] | 703.5 [685.7-734.9] | 2.06x | 0.1% |
+| binary 1024 | 677.8 [660.9-709.6] | 68.1 [65.7-70.1] | 9.96x | 0.0% |
+| ascii 16384 | 12686.8 [12488.0-13417.9] | 779.1 [758.9-839.8] | 16.28x | 0.3% |
+| accented 16384 | 22298.7 [21727.8-23464.7] | 10506.6 [10283.0-10980.1] | 2.12x | 0.7% |
+| binary 16384 | 10546.9 [10274.4-10917.2] | 775.1 [748.9-830.7] | 13.61x | 0.2% |
+
+With `--cpu x86-64-v3`:
+
+| payload, bytes | base | build | base / build | band (base against its copy) |
+| --- | ---: | ---: | ---: | ---: |
+| ascii 7 | 22.1 [21.5-22.8] | 16.6 [16.1-17.2] | 1.33x | 0.1% |
+| accented 7 | 22.8 [22.3-23.5] | 22.9 [22.3-23.9] | 1.00x | 1.1% |
+| binary 7 | 14.2 [13.8-15.1] | 15.1 [14.8-15.8] | 0.94x | 2.0% |
+| ascii 15 | 28.8 [28.1-32.0] | 18.5 [18.0-19.2] | 1.56x | 0.5% |
+| accented 15 | 31.1 [30.3-32.1] | 29.0 [28.6-30.1] | 1.07x | 0.5% |
+| binary 15 | 18.5 [17.8-19.3] | 17.3 [16.7-18.1] | 1.07x | 1.3% |
+| ascii 40 | 59.3 [57.6-61.3] | 16.8 [16.4-17.8] | 3.52x | 0.0% |
+| accented 40 | 82.6 [80.9-89.7] | 46.0 [44.8-47.7] | 1.80x | 1.3% |
+| binary 40 | 44.6 [43.7-51.7] | 15.4 [15.0-16.0] | 2.90x | 0.2% |
+| ascii 125 | 127.9 [125.9-136.6] | 22.1 [21.5-22.8] | 5.78x | 0.2% |
+| accented 125 | 208.0 [205.4-217.3] | 113.9 [111.0-117.7] | 1.83x | 0.2% |
+| binary 125 | 99.1 [97.9-103.4] | 20.7 [20.2-21.7] | 4.78x | 0.0% |
+| ascii 1024 | 817.7 [803.4-847.9] | 65.7 [63.6-68.6] | 12.45x | 0.7% |
+| accented 1024 | 1576.7 [1540.4-1629.6] | 835.8 [811.8-861.4] | 1.89x | 0.3% |
+| binary 1024 | 675.4 [661.3-694.7] | 64.0 [61.8-66.4] | 10.56x | 0.7% |
+| ascii 16384 | 12816.1 [12517.2-13212.5] | 751.8 [723.7-779.6] | 17.05x | 0.1% |
+| accented 16384 | 25041.8 [24259.6-26191.9] | 13068.1 [12583.8-13541.4] | 1.92x | 0.6% |
+| binary 16384 | 10558.3 [10296.0-11295.4] | 753.1 [730.3-777.4] | 14.02x | 0.7% |
+
+**A 7-byte binary frame is slower**, by about a nanosecond and past its band in
+both builds. Counted with callgrind over 100,000 such frames, it went from 355 to
+397 instructions: the copy is now large enough that the optimiser calls it
+rather than inlining it, and it ORs each byte into the answer that text frames
+use.
+
+Two ways to win it back were tried and dropped. A vector loop moved to a helper
+of its own did not speed up the short frames and made the long ones slower. The
+old byte loop kept inline for payloads under 16 bytes brought 0 to 7 bytes back
+to within half a nanosecond of the base, but made 8 to 15 bytes slower than both
+(12 bytes: base 15.3, this change 14.5, that one 16.7 ns).
+
+These are the decoder alone. **A server echoing 7-byte messages is no faster**:
+HttpArena's pipelined echo test with 512 connections, 16 frames at a time and the
+load on the same 4 cores, five interleaved rounds of 3 seconds, gave
+
+| build | messages a second, median | lowest to highest | user CPU a message |
+| --- | ---: | ---: | ---: |
+| base | 7,190,928 | 7,054,858–7,419,232 | 0.1117 µs |
+| base, run again | 7,310,741 | 6,774,266–7,404,794 | 0.1139 µs |
+| this change | 7,296,144 | 6,900,586–7,617,834 | 0.1086 µs |
+
+The change lies between two runs of one binary. At that size nearly all the CPU
+is in the kernel and in the server's own per-event work, so the gain is for
+servers that receive larger messages.

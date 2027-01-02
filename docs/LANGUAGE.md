@@ -1349,14 +1349,12 @@ stored where a larger one is declared narrows it in `tsc`, as a variant
 does, and is NL2534 too (`reject_union_narrow_subunion`).
 
 **Accepted here, refused by `tsc`.** The loop pass (above) reads less than
-`tsc` in the shapes below, and these are all of them: a variable holds every
-member stored anywhere in the loop, or its whole declared type, so a
-comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
+`tsc` in the shapes below, and these are all of them: a variable, or a path such
+as `h.k`, holds every member stored anywhere in the loop, or its whole
+declared type, so a comparison `tsc` refuses as TS2367 may compile here. Each is pinned as it
 stands, with the expected `tsc` error written at the comparison, so the case
 fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
 
-- **A path.** A tag or enum held by a field, `h.k`, is joined over the whole
-  loop, not followed through it.
 - **A value the pass cannot read.** A store of a field or a method call
   read through anything but `this`, a local or parameter the loop does not
   declare, or a field of one — an element, `j = gs[0].b` or
@@ -1370,8 +1368,11 @@ fails on either side once the gap closes (`tests/cases/enum_loop_join_gap`):
   `k = k === Kind.A ? Kind.B : k` while `k` holds only `Kind.A`, reads as
   the whole type, as the checker reads a variable narrowed to `never`, so
   the store holds every member from then on.
-- **A wide type.** A union of more than 29 variants or an enum of more than
-  29 members.
+- **A name used twice.** A local whose name the loop declares again, as a
+  `const k` in the body does for the `k` around it. A path is followed there:
+  `h.k` is, whatever `h` the body declares (`reject_enum_loop_shadowed`), and
+  so is a path through an index the loop declares
+  (`reject_enum_loop_index_declared`).
 
 `try` is refused by Nish on its own, a destructuring pattern only ever
 declares fresh names rather than storing to a variable (a destructuring
@@ -1885,6 +1886,13 @@ also rejects when there is no memory for a copy, or when Node refuses to create
 or queue the call, or cancels it. No memory for the copy of the *result* is found
 out after the function has run, so what the function did stays done
 (`tests/link/napi_async_bytes`).
+
+An exported `async` function crosses by both forms too. Each runs the task, and every
+task it spawned, to the end before it answers: `<name>` on the calling thread and
+`<name>Async` on a pool thread, where each thread has an executor of its own. An
+addon built with threads that exports such a function stays loaded until the process
+ends, because a pool thread keeps its executor for the next call
+(`tests/link/napi_async_export`).
 
 **A wasm export's `string` parameter and `string` result are JS strings**
 (`docs/wp50-wasm-host.md` §7). The loader encodes an argument with
@@ -2660,6 +2668,105 @@ define void @nish_root_keep(i64 %mark) {
 - **Every function may store through a root**, so a program with root
   storage does not prove a parameter-only allocation stays in its caller's
   scope from the signature alone; the compiler's other proofs are unchanged.
+
+### Store classes: a class of signals the page holds
+
+A class exported from the entry of a `--target wasm32` build whose
+constructor's first parameter is `Rt` from `nish/signals` is a **store class**.
+Through the loader `--emit-dts` writes, the page creates instances of it, calls
+their public methods and watches their public signals:
+
+```ts
+import { Ref, Rt, Signal, Store, signal } from "nish/signals"
+import { wrappingAdd, wrappingMul } from "nish:unsafe"
+
+const twice = (n: Signal<i32>): i32 => wrappingMul(n.get(), 2)
+export class Counter {
+  readonly count: Signal<i32>
+  readonly double: Ref<i32>
+  constructor(rt: Rt, counts: Store<Signal<i32>>) {
+    this.count = signal(rt, toI32(0))
+    this.double = counts.computedI32(this.count, twice)
+  }
+  add(n: i32): void {
+    this.count.set(wrappingAdd(this.count.peek(), n))
+  }
+}
+```
+
+Nothing marks the class: its constructor does. The compiler writes one more
+Nish module, the **bridge**, which makes the `Rt` and the stores, holds the
+instances in [root storage](#root-storage-an-object-graph-kept-between-calls)
+and exports the functions the loader calls. It is checked and emitted as the
+program's own modules are, in a file of its own beside the entry's
+(`app.store.ll` for `app.ts`), so `-o app.ll` refuses such an entry as it
+refuses any program of two modules.
+
+| Member of the class | What the page gets |
+| --- | --- |
+| `Signal<T>` or `Ref<T>` of a number, a `boolean` or a `string` | a signal of that value; `bigint` for `i64` and `u64` |
+| `ListSignal<string>` | a signal of an array of strings |
+| `ListSignal<Item>`, `Item` a class whose public fields are `readonly` numbers, booleans and strings | a signal of an array of objects with those fields |
+| a method over numbers, booleans and strings | a function; its writes are one batch |
+| a `private` or `protected` member | nothing: the loader and the `.d.ts` do not name it |
+
+- **An enum does not cross.** It is refused wherever a number is taken, as it is
+  [anywhere at the JavaScript boundary](#enums) (`tests/wordings/nl4027_store_enum`,
+  `nl4029_store_item_enum`, `nl4032_store_enum`).
+- **A ranged integer only goes out.** An `integer<lo, hi>` is a number the page
+  reads, as a signal's value, an item's field or a method's result. A signal of
+  one needs `--allow-panics`, because making it and its `set` check the range
+  (`tests/link/store_class/panics.ts`, whose `pick` needs the flag for its index
+  too). As a method's parameter it is NL4036
+  (`tests/wordings/nl4036_store_ranged_parameter`), because the page could pass
+  a number outside the range: take an `i32` and check it in the method.
+- **The constructor takes stores and nothing else.** After the `Rt` come
+  `Store<X>` parameters, where `X` is a type the bridge can write. Any other
+  is `` Parameter `start` of the store class `Counter` is `i32`: the page creates a store without arguments, … ``
+  (NL4024, `tests/wordings/nl4024_store_argument`), and a `Store<X>` the
+  bridge cannot spell is NL4025 (`tests/wordings/nl4025_store_context`). A
+  `Store<Signal<Mode>>` of an enum is one: put the signal in a field of a class,
+  and take a `Store` of that class. A
+  `private` or `protected` constructor is NL4035
+  (`tests/wordings/nl4035_store_private_constructor`), because the page could
+  create no store.
+- **No regions and no threads.** The bridge uses root storage, which a program
+  that loads `nish:region` or `nish/threads` cannot have, so a store class in
+  one is NL4034 (`tests/wordings/nl4034_store_region`,
+  `nl4034_store_threads`).
+- **A root keeps every field, private ones too.** The runtime moves what a
+  store reaches between calls, so a field that reaches a `Map`, a `Set`, an
+  interface a class implements, a `Secret`, a `CPtr` or a handle
+  is `` `seen` of the store class `Counter` cannot be kept between two calls from the page: … ``
+  (NL4026, `tests/wordings/nl4026_store_map`).
+- **A public member crosses or is refused.** A public field of any other type
+  is NL4027 (`tests/wordings/nl4027_store_member`), and so is a `ListSignal` of
+  a record (`tests/wordings/nl4027_store_record_item`). A public generic method
+  is NL4031 (`tests/wordings/nl4031_store_generic`), and a public method with
+  a parameter or a result that does not cross is NL4032
+  (`tests/wordings/nl4032_store_method`).
+- **A public signal is `readonly`**, or the page would watch one the class no
+  longer holds (NL4028, `tests/wordings/nl4028_store_signal_writable`).
+- **An item is replaced, never written.** The page tells a changed item by its
+  stamp, so each public field of an item is `readonly` (NL4030,
+  `tests/wordings/nl4030_store_item_writable`) and of a type that crosses
+  (NL4029, `tests/wordings/nl4029_store_item_field`); a change is
+  `set(i, new Item(…))`.
+- **Its name is its own in the loader.** A store class named like a member the
+  loader has (`memory`, `layout`, `views`, and `threads` with `--threads`), or
+  like a function another module exports, is NL4033
+  (`tests/wordings/nl4033_store_loader_name`).
+- **An arena reset disposes every store.** `nish_reset_arena` and
+  `nish_free_arena` empty the root the instances are in, so each call on a store
+  made before one throws, as it does after `dispose`. What does not throw is a
+  second `dispose()` and the function `watch` answered: both do nothing.
+- **A module holds at most 65,536 stores at once**, of all its classes
+  together. The next `create` throws.
+- **Only that class, in that build.** On another target, with
+  `--no-strict-exports`, `--emit-header`, `--emit-napi` or `--emit-ts`, or in a
+  module that is not the entry, nothing is generated, and the export is refused
+  as one of any other class or function that reaches an `Rt` is, because a host
+  could then hold its function references (NL2733).
 
 ### Type aliases
 
@@ -5162,7 +5269,10 @@ const run = async (): Promise<void> => {
   task a call `spawn`ed, even one that returns before the `await` it holds. A
   spawned function with no `await` in it is a plain call and not a task, so it
   reads its spawner's cancel (all three
-  `tests/link/async_lane_spawn`). A deadline a cancelled call set with
+  `tests/link/async_lane_spawn`). One exception: in a Node addon an exported
+  `async` function that itself `spawn`s is a task, with or without an `await`,
+  so spawned from Nish it has a `taskId()` of its own and does not read its
+  spawner's cancel. A deadline a cancelled call set with
   `cancelAfter` is the task's and stays armed (`tests/link/async_lane_deadline`).
 - **`orReturn()` is refused in the arguments of every call of an `awaitAll` or
   a `raceAll` but the first** (NL2962, `reject_async_await_all_or_return`,
@@ -10213,8 +10323,8 @@ compiled for one. What the page sees in each case is stated below.
 // host.ts, the page's
 import type { f64, u32 } from "nish";
 export type Canvas = HostHandle<"canvas">;
-export function fill(c: Canvas, rgb: u32): void { canvases[c].fill(rgb); }
-export function nowMs(): f64 { return performance.now(); }
+export const fill = (c: Canvas, rgb: u32): void => { canvases[c].fill(rgb); };
+export const nowMs = (): f64 => { return performance.now(); };
 ```
 
 ```llvm
@@ -10222,13 +10332,19 @@ declare void @fill(i32, i32) #1
 attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
 ```
 
-- **Only the exported signatures are read.** Each `export function`'s
+- **Only the exported signatures are read.** Each exported function's
   parameter and result types, each exported `enum`, and each
-  `export type X = HostHandle<"kind">`. A function body is skipped as a
+  `export type X = HostHandle<"kind">`. The function is an arrow with a
+  written result type, `export const f = (x: i32): i32 => ...`, or an
+  `export function`; both read the same. A function body is skipped as a
   balanced run of tokens, so it may use anything TypeScript has. Text the
   lexer cannot skip, a regex literal or JSX, refuses the file with
   `` move that code into a module the host file imports `` (NL3049); other
   statements are skipped unread.
+- **An unimported export is read too.** The signature of an exported function
+  is read whether or not the program imports it, and may refuse the file: one
+  with an optional parameter or no written result type does. A page-only helper
+  whose signature is refused goes unexported, or into another module.
 - **What crosses.** The integer and float widths, `boolean`, a ranged integer,
   an enum, a `HostHandle`, a `string` parameter, and `void` as a result. `i64`
   and `u64` are a `bigint` on the page's side
@@ -10251,7 +10367,7 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
 
   ```ts
   // web/host.ts
-  export function say(s: string): void { console.log(s); }
+  export const say = (s: string): void => { console.log(s); };
   // app.ts
   say(`hello ${n}`);
   ```
@@ -10339,9 +10455,9 @@ writes there is copied back when the host function returns; with
 // host.ts, the page's
 import type { u32 } from "nish";
 
-export function doubleF32(xs: Float32Array, at: u32, n: u32): void {
+export const doubleF32 = (xs: Float32Array, at: u32, n: u32): void => {
   for (let i = at; i < at + n; i++) xs[i] *= 2;
-}
+};
 ```
 
 ```ts
@@ -11974,8 +12090,8 @@ and `io_nish_import_global` and comparing the two bodies.
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
 `unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize` and `fileClose`. An
-import of a [removed `…Result` name](#the-removed-result-names) is refused.
+`statMtimeSync`, `fileOpen`, `fileOpenNoLinks`, `fileReadAt`, `fileSize`,
+`fileMtime` and `fileClose`. An import of a [removed `…Result` name](#the-removed-result-names) is refused.
 
 **[`nish:process`](reference/nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -13904,8 +14020,10 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 | `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `mkdirSyncMode` | `string, i32` | `Result<void, i32>` | write |
 | `fileOpen` | `string` | `Result<i32, i32>` | write |
+| `fileOpenNoLinks` | `string` | `Result<i32, i32>` | write |
 | `fileReadAt` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | write |
 | `fileSize` | `i32` | `Result<i64, i32>` | write |
+| `fileMtime` | `i32` | `Result<f64, i32>` | write |
 | `fileClose` | `i32` | `Result<void, i32>` | write |
 
 Every file builtin answers a `Result` whose `Err` is the **positive** errno.
@@ -14170,6 +14288,46 @@ place of WASI's own (`EBADF` 8, `ENOENT` 44). `lstatOwnerModeSync` and
 included. Under `--emit-ts` the Node host answers the same numbers.
 
 - *Tests:* `io_fd_results`; `file_fd_results` (natively and under `--profile wasi`); `reject_file_read_at_window`; `reject_fd_results_wasm`; `reject_stat_wasi`.
+
+**`fileOpenNoLinks(path: string): Result<i32, i32>`** is `fileOpen` for a path
+with **no symbolic link in any part of it**. One call to the kernel,
+`openat2(2)` with `RESOLVE_NO_SYMLINKS` and `RESOLVE_NO_MAGICLINKS`, opens the
+file or refuses, so no link can be swapped in between a check and the open. A
+link anywhere in the path, the last name or a directory on the way, is
+`Err(40)` ELOOP. As with `fileOpen`, only a regular file is opened, with
+`O_CLOEXEC` and `O_NONBLOCK`, a directory is `Err(21)`, a FIFO or device is
+`Err(22)`, and an empty path or one holding a NUL is `Err(2)`.
+
+Any other failure is the kernel's own errno: an errno that `fileOpen` does not
+list is 5 there and itself here, so `EPERM` is 1. The call says nothing about `..` or about a mount, which the program must refuse
+itself when they matter.
+
+**Nish makes this check on Linux 5.6 and later only.** macOS, Windows, Android,
+an older Linux and Node answer `Err(38)` ENOSYS for every path, and a container
+whose system-call filter does not know the call may answer `Err(1)` EPERM.
+Neither says that the path has no link: treat both as "not checked", and check
+the path with `realpathSync` before `fileOpen`, as `std/net/static.ts` does.
+
+A filter must answer one of the two for that to work. One that **kills** the
+process for a call it does not list, as an old allow-list of a hardened service
+may, ends the program at the first `fileOpenNoLinks`, and nothing can be caught:
+add `openat2` to such a list. Android's filter for apps may do so, which is why
+a program built for Android never makes the call.
+
+**`fileMtime(fd: i32): Result<f64, i32>`** answers `Ok` of the open file's
+modification time, the number [`statMtimeSync`](#the-host-the-wall-clock-entropy-file-times-and-signals)
+answers for its path, or `Err` of the errno (`Err(9)` for a closed or negative
+descriptor). It is the time of the file the bytes come from, whatever its name
+leads to by now.
+
+`fileOpenNoLinks` is **`fs.read`**, as `fileOpen` is, and `fileMtime` is
+**`clock`**, as `statMtimeSync` is. Both are `write` effects, a dropped result
+is refused, and **both are refused on every `wasm32` build**, `--profile wasi`
+included, whose host resolves paths itself.
+
+- *Tests:* `io_open_no_links`, `caps_file_open_no_links`;
+  `reject_open_no_links_wasm`, `reject_open_no_links_denied`,
+  `reject_file_mtime_dropped`, `reject_file_mtime_denied`.
 
 The three that take a mode, `writeFileSync`'s mode form,
 `createFileSync` and `mkdirSyncMode`, answer the platform's errno
@@ -17882,12 +18040,12 @@ policy](#the-capability-policy); without one, the set is a report.
 
 | Capability | Builtins |
 | --- | --- |
-| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
+| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`), `fileMtime` (`caps_file_open_no_links`) |
 | `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenNoLinks` (`caps_file_open_no_links`) |
 | `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`) |
 | `net` | every `nish:net` function (`caps_net`); its `NET_*` constants are integers and need none |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `spawnWithFds` (`caps_process_spawn_fds`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
@@ -19426,6 +19584,29 @@ caller that allows every instruction the function does, so with this flag, and
 into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
 browser with wasm SIMD.
 
+#### The same level for a WASI build
+
+**A WASI build takes `--cpu simd128` too**, as the exception to the usage error
+above: with `--profile wasi`, with or without `--link`, and with
+`--target wasm32-wasi` when there is no `--link`. It writes the same attribute on
+every function, and `--link` passes the level to `scripts/build.sh`, so the
+runtime is compiled with it as well. Three uses stay a usage error (exit 2):
+
+- a native target, `nish run` included;
+- `--link` without `--profile wasi`, whatever the `--target`;
+- `x86-64-v3` with `--profile wasi` or a wasm target.
+
+**The module runs only on a host with wasm SIMD.** Any other host refuses to
+compile the whole module, and wasm has no way to ask at run time, so the choice
+is made here. `--emit-capabilities` records it as `"cpu": "simd128"`.
+
+**The level does not make every program faster.** It sped up most of the byte
+scans S15 timed under Node, by up to 8.5x, and made `mat-vec-checked` about 8%
+slower. `regex-property` kept its speed, and was 0.6% slower under Node's
+`--no-liftoff`, which skips the baseline compiler
+([the figures](wp38-simd.md#7-stages-and-the-bar-each-must-clear)). Time your own program with
+and without it.
+
 #### What stays the same
 
 **`x86-64-v3` changes the link and nothing else.** The IR is byte for byte the IR
@@ -19483,8 +19664,11 @@ llvm-profdata merge -o build/app.profdata build/app.profraw
 nish app.ts -o build/app.ir/ --link build/app --pgo-use build/app.profdata
 ```
 
-Run step 1 on work that looks like the real thing. The program gets faster at what
-it was recorded doing. The program's answers do not change, only its speed.
+Run step 1 on work that looks like the real thing, and on all of it. The profile
+helps with what the program was recorded doing. Code that the recording never
+reached can become slower than in a build with no profile, so record every route
+and every kind of message the program serves. The program's answers do not change,
+only its speed.
 
 The [CLI guide](guide/using-nish/cli.md) has advice on choosing a run to
 record.

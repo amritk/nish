@@ -6612,7 +6612,7 @@ function sha256Absorb(h: Sha256, data: u8[], off: i32, len: i32): boolean -> @ni
   callee +22:5 sha256Compress -> @nish.sha256Compress
   callee +27:5 sha256Compress -> @nish.sha256Compress
 function sha256AbsorbLong(h: Sha256, data: u8[]): void -> @nish.sha256AbsorbLong
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   calls: nish.sha256Compress
   pointer h: size=40 writesThrough=true captured=false
@@ -6624,8 +6624,8 @@ function sha256AbsorbLong(h: Sha256, data: u8[]): void -> @nish.sha256AbsorbLong
   local +3:9 block: u8[] (const)
   local +4:9 room: i32 (const)
   local +5:7 fill: i32 (let)
-  local +6:7 off: i32 (let)
-  callee +17:5 sha256Compress -> @nish.sha256Compress
+  local +6:14 byte: u8 (const)
+  callee +12:7 sha256Compress -> @nish.sha256Compress
 function sha256AbsorbWhole(h: Sha256, data: u8[]): void -> @nish.sha256AbsorbWhole
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.sha256Absorb
@@ -6956,7 +6956,7 @@ function Sha512Engine.tryAbsorbAll(this: Sha512Engine, data: u8[]): boolean -> @
   stackSites=0 stackLocals=0
   callee +0:12 Sha512Engine.absorbAll -> @nish.Sha512Engine.absorbAll
 function Sha512Engine.absorbWhole(this: Sha512Engine, data: u8[]): void -> @nish.Sha512Engine.absorbWhole [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.Sha512Engine.absorbWindow nish.Sha512Engine.compress
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.Sha512Engine.absorbWindow#0 nish.Sha512Engine.compress#0
@@ -6967,8 +6967,8 @@ function Sha512Engine.absorbWhole(this: Sha512Engine, data: u8[]): void -> @nish
   local +1:11 block: u8[] (const)
   local +2:11 room: i32 (const)
   local +3:9 fill: i32 (let)
-  local +4:9 off: i32 (let)
-  callee +15:7 Sha512Engine.compress -> @nish.Sha512Engine.compress
+  local +4:16 byte: u8 (const)
+  callee +10:9 Sha512Engine.compress -> @nish.Sha512Engine.compress
 function Sha512Engine.copyInto(this: Sha512Engine, twin: Sha512Engine): void -> @nish.Sha512Engine.copyInto [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

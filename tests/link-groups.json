@@ -682,6 +682,8 @@
     "thread_bcrypt_task"
   ],
   "g12": [
+    "ffi_c_layout_shadow",
+    "net_http1_accept_from",
     "net_http1_server_bad_config_tls",
     "net_http1_server_bad_pool",
     "net_http2_bad_window",
@@ -690,8 +692,12 @@
     "net_http2_cleartext_bad_timeout",
     "net_http_server_bad_listen",
     "net_http_server_send_window",
+    "net_request_memory",
     "net_static_started",
     "net_websocket_batch",
+    "std_json_schema_ajv",
+    "std_postgres_batch_sizing",
+    "std_yaml_scans",
     "thread_channel_exit_paths",
     "thread_channel_kinds",
     "thread_channel_two_producers",
@@ -706,6 +712,7 @@
     "union_narrowing_capture",
     "wp68_be_load",
     "wp68_decimal_heads",
+    "wp68_grow",
     "wp68_hex"
   ],
   "g13": [

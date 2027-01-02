@@ -630,8 +630,15 @@ const RUNTIME_CROSS_THREADS_TEXT_BUDGET = 1664
  * (50 → 37) become calls to them that keep their answers, +94 across the four. The old
  * entries stay until a follow-up removes them; the ceiling
  * stands at 1,024, leaving 158.
+ *
+ * **1,142 bytes** on 2027-01-01 with clang 18.1.3 on linux-x64, all `.text`, 866 before,
+ * for `fileOpenNoLinks` and `fileMtime`: under `-ffunction-sections`,
+ * `nish_file_open_no_links` 187 (the empty-or-NUL path refusal, the `openat2` system call
+ * and the `fstat` regular-file test) and `nish_file_mtime` 89. They are here and not in
+ * `runtime-os.c` because they are this file's two subjects, who owns a path and when a file
+ * changed. The ceiling goes from 1,024 to 1,280, leaving 138.
  */
-const RUNTIME_HOST_TEXT_BUDGET = 1024
+const RUNTIME_HOST_TEXT_BUDGET = 1280
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-net.c`
  * -- the sockets of `nish:net` (WP34 N5): `netAddress`, `netLocalPort`, `tcpListen`,
@@ -1333,8 +1340,7 @@ const RUNTIME_REGION_THREADS_TEXT_BUDGET = 2048
  * spawned `string` into the task's region (docs/security/async.md).
  *
  * Measured **2,596 bytes** on 2026-11-07 with clang 18.1.3 on linux-x64, the same with
- * `-DNISH_THREADS=1`: the executor runs on the thread that called `main` and keeps no
- * thread-local state, so it has one row. A sixteenth translation unit, linked only into a
+ * `-DNISH_THREADS=1` at the time; the threads build has a row of its own below. A sixteenth translation unit, linked only into a
  * program whose IR declares a `nish_async_*` function (scripts/build.sh), so a program
  * that never awaits a wait or spawns carries none of it. The budget is the next 256-byte
  * boundary above the measurement.
@@ -1361,6 +1367,14 @@ const RUNTIME_REGION_THREADS_TEXT_BUDGET = 2048
  * the next 256-byte boundary.
  */
 const RUNTIME_ASYNC_TEXT_BUDGET = 4608
+/**
+ * The same file with `-DNISH_THREADS=1`, where every thread has an executor of its own:
+ * the state is thread-local, and `nish_async_end` releases it for a thread that ends
+ * (docs/security/async.md, ASYNC-30). Measured **5,923 bytes** against 4,591 on 2027-01-01
+ * with clang 18.1.3 on linux-x64; the next 256-byte boundary. The build without threads
+ * did not move.
+ */
+const RUNTIME_ASYNC_THREADS_TEXT_BUDGET = 6144
 
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-keychain.c`
@@ -1753,8 +1767,13 @@ export const HTTP3_SERVER_START_BYTES = 16435968
  *
  * Moved to **189,088 bytes** (+8) by the count of walks `bufferBlocked` makes
  * (#4098), which `link/net_quic_recovery` reads to pin that a packet costs none.
+ *
+ * Moved to **189,272 bytes** (+184) by `QuicStream.ackedTop`, eight bytes in
+ * each of the 23 stream records a slot is built with: the end of the bytes
+ * acknowledged past one still owed, which is where the marks of a send buffer
+ * stop, so a stream acknowledged in order marks none.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 189088
+export const HTTP3_SERVER_SLOT_BYTES = 189272
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from
@@ -1857,6 +1876,12 @@ export const RUNTIME_BUDGETS = [
     ["-DNISH_ARENA_RANGE=1", "-DNISH_THREADS=1"],
   ],
   ["runtime/runtime-async.c", RUNTIME_ASYNC_TEXT_BUDGET, "RUNTIME_ASYNC_TEXT_BUDGET", []],
+  [
+    "runtime/runtime-async.c",
+    RUNTIME_ASYNC_THREADS_TEXT_BUDGET,
+    "RUNTIME_ASYNC_THREADS_TEXT_BUDGET",
+    ["-DNISH_THREADS=1"],
+  ],
   ["runtime/runtime-keychain.c", RUNTIME_KEYCHAIN_TEXT_BUDGET, "RUNTIME_KEYCHAIN_TEXT_BUDGET", []],
   [
     "runtime/sqlite/nish-sqlite.c",
@@ -1968,14 +1993,24 @@ export const WASM_THREADS_CODE_FLAGS = [
  * over strings and arrays, which the page never sees, so no crossing helper may be
  * linked for them.
  *
+ * tests/link/store_class/todos.ts is the store-class row (WP97 S12, measured 2027-01-01):
+ * the todo store of the WP97 plan with the bridge module Nish generates for it. The plan
+ * measured a bridge written by hand at 27,961 bytes (gzip 8,278) and allowed the
+ * generated one 10 % more. That same hand-written program links to 36,280 (gzip 9,626)
+ * against the `nish/signals`, compiler and runtime of this commit, so the row is over
+ * the plan's figure because of what both programs link, not because of the generated
+ * module, which comes out 76 bytes under the hand-written one. Of the code section's
+ * 33,118 bytes, the bridge is 6,646, the store with its instances of `ListSignal` and
+ * `Store` 5,434, the runtime 4,767 and the rest of `nish/signals` 16,271.
+ *
  * A row's own `wasm`, `loader` and `inline` are of the `--memories 1` build, the
  * Safari fallback (WP59 S3). Its `two` holds the same three files of the default
  * two-memory build a page ships, compiled and linked with no `--memories`,
  * measured 2026-12-21 at the bytes each ceiling states. The `.wasm` grows by the
  * runtime's crossing entry points (WASM_TWO_MEMORY_OVERHEAD below), the loader by
  * the copies through memory 1 (raw, over the row's one-memory ceiling: add 0,
- * results -7, arrays +704, label +750, encoded 0, the wasm-arena client +381), and
- * the inline module by the larger `.wasm` it carries. `crosses` says whether a string, an
+ * results -7, arrays +704, label +750, encoded 0, the wasm-arena client +381,
+ * the todo store +1,221), and the inline module by the larger `.wasm` it carries. `crosses` says whether a string, an
  * array or module storage crosses to the page, which picks the overhead ceiling
  * below: stated here, not read from the link, so that a link that wrongly takes in
  * the crossing runtime fails.
@@ -2043,6 +2078,20 @@ export const WASM_HOST_SIZE_BUDGETS = [
     inline: [30500, 6387, 5594],
     two: { wasm: [11684, 5852, 5365], loader: [10995, 3568, 3121], inline: [34870, 7300, 6377] },
   },
+  {
+    src: "tests/link/store_class/todos.ts",
+    modules: true,
+    crosses: true,
+    runtime: true,
+    wasm: [36204, 9640, 8521],
+    loader: [14075, 4703, 4187],
+    inline: [99190, 11590, 9779],
+    two: {
+      wasm: [38083, 10525, 9284],
+      loader: [15296, 4943, 4406],
+      inline: [104793, 12659, 10696],
+    },
+  },
 ]
 
 /**
@@ -2055,7 +2104,8 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * exchange allocator, nish_alloc_array_from, nish_string_from, nish_export_out,
  * nish_string_out, nish_mirror_in and the host-import text path. Measured at this commit's
  * two-memory link, raw `.wasm` bytes over the `--memories 1` build: add +309,
- * results +309, encoded +462, arrays +1492, label +1145, wasm-arena client +1548.
+ * results +309, encoded +462, arrays +1492, label +1145, wasm-arena client +1548,
+ * todos +1879.
  * The owner accepted this ceiling for a module that crosses values (#1953,
  * 2026-12-22): shrink the crossing to fit it, and raise it only on a new decision
  * there.
