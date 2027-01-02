@@ -129,6 +129,7 @@
     "std-ui-layout": { "n": 2000, "instructions": 96474406, "commit": "12ce5e7d9", "valgrind": "valgrind-3.22.0" },
     "std-ui-app": { "n": 5000, "instructions": 336457603, "commit": "12ce5e7d9", "valgrind": "valgrind-3.22.0" },
     "std-ui-paint": { "n": 1000, "instructions": 232250205, "commit": "12ce5e7d9", "valgrind": "valgrind-3.22.0" },
+    "std-ui-paint-gpu": { "n": 10000, "instructions": 280787793, "commit": "b41d5cc23", "valgrind": "valgrind-3.22.0" },
     "std-ui-controls": { "n": 4000, "instructions": 312291847, "commit": "12ce5e7d9", "valgrind": "valgrind-3.22.0" },
     "std-ui-scroll": { "n": 2500, "instructions": 353350391, "commit": "bbb59b235", "valgrind": "valgrind-3.22.0" },
     "std-ui-text-input": { "n": 2500, "instructions": 270920442, "commit": "c7d7e72ab", "valgrind": "valgrind-3.22.0" },
