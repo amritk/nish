@@ -3,6 +3,7 @@
 | File | What it is |
 | --- | --- |
 | `roboto-subset.ttf` | Roboto Regular 2.137, cut to the 116 glyphs that printable ASCII, 11 accented Latin letters, two dashes, the right quote and the ellipsis need. Apache-2.0: see `LICENSE-roboto`. |
+| `roboto-subset-base64.ts` | The bytes of `roboto-subset.ttf` as a base64 string, for a wasm32 test, which reads no file. Apache-2.0: see `LICENSE-roboto`. |
 
 `tests/cases/font_made/make.ts` builds a small font table by table instead, so a test
 can break one field of it.

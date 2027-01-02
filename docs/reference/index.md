@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 88 modules.
+Drawing into a frame of pixels and making short sounds: 89 modules.
 
 </scalar-card>
 
@@ -203,6 +203,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/image`](gfx/image.md) | Images made from pixels the program holds, for any pass or mesh draw to sample: textures, masks, a glyph atlas. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
+| [`nish/gfx/lettering`](gfx/lettering.md) | Text in any TrueType font, for a picture that the program paints with `nish/gfx/drawing`. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
 | [`nish/gfx/merge`](gfx/merge.md) | Many shapes folded into one mesh, each copy with a place and colours of its own, so that a house, a tree or a whole street is one draw. |
 | [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, meshes the GPU holds, and one buffer of instances. |
