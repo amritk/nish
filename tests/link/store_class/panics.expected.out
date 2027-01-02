@@ -1,0 +1,10 @@
+pick 2 3 heard b
+fill 0 40 full 40
+outside NishPanic
+a read NishPanic
+b read NishPanic
+b action NishPanic
+create NishPanic
+b off no error, undefined
+b dispose NishPanic
+heard b
