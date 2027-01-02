@@ -9507,6 +9507,119 @@ bench's did. It copies one byte past the caller's window before writing the
 content type over it. The `withCapacity` side would leave plaintext, not
 zeroes, in the output if the cipher ever returned without writing.
 
+## Moving held TLS plaintext in one copy
+
+When a connection's 32 KB plaintext buffer runs short of room for the next
+record, `plainHasRoom` in both TLS record layers moves what the caller has not
+read yet to the front. It did so a byte at a time, which was 5.54% of the CPU
+samples of a server taking 64 KB uploads over TLS 1.3 with AES-256-GCM. It is
+now one `tryCopyBytes`. A body larger than one record reaches the move; a short
+request never does.
+
+Server CPU per request for `bench/httparena`, 30 interleaved rounds in rotated
+order, the server on two CPUs (`taskset -c 2,3`) and the load on the other two
+(`0,1`), on a 4-core cloud machine (Intel Xeon Processor @ 2.60GHz). Uploads go
+over one connection to `POST /echo`. Small JSON is `/json/1?m=3` on 32
+connections at 8,000 requests a second. Each cell is the median, then the
+lowest and highest round:
+
+| shape | byte loop | one copy | the byte loop's copy |
+| --- | ---: | ---: | ---: |
+| 64 KB upload | 144.66 µs (133.44 to 203.94) | 138.48 µs (124.47 to 187.18) | 148.47 µs (134.04 to 222.17) |
+| 1 MB upload | 2,392.37 µs (2,038.68 to 3,453.65) | 2,338.17 µs (1,844.82 to 3,086.37) | 2,437.11 µs (2,017.19 to 3,399.27) |
+| small JSON | 33.73 µs (24.57 to 45.26) | 32.95 µs (23.82 to 42.26) | 34.00 µs (23.44 to 41.57) |
+
+The median change within a round, with its 95% bootstrap interval (20,000
+resamples of the rounds):
+
+| shape | one copy against the byte loop | the byte loop's copy against it |
+| --- | ---: | ---: |
+| 64 KB upload | −5.62% (−7.09 to −3.72) | +0.01% (−0.80 to +2.56) |
+| 1 MB upload | −6.29% (−7.57 to −4.58) | −0.53% (−3.71 to +0.68) |
+| small JSON | −1.27% (−5.56 to +1.79) | −3.15% (−6.07 to +1.37) |
+
+This is the second of two runs. The first read −6.81%, −5.79% and +0.75%, with
+medians of 156.23, 2,578.91 and 35.23 µs for the byte loop and 145.02, 2,483.36
+and 36.25 µs for the copy. It did not pass the test set for it: a median change
+outside the full range of single rounds between the byte loop and its copy,
+−11.8% to +24.1% at 64 KB. That test was then replaced by the intervals above,
+fixed before the second run started, with the 64 KB upload alone deciding. The
+second run does not clear the full range either (−13.7% to +24.8%).
+
+In one callgrind run a side, with glibc's `rep movsb` and `rep stosb` paths
+turned off, a 64 KB upload went from 937,800 instructions to 816,735 and a 1 MB
+one from 15,446,626 to 12,897,087. A 10 KB echo, which never moves anything,
+went from 138,637 to 138,618.
+
+The timings cannot be rerun from this repository alone: the script that drove
+the rounds is not in it, and both sides were built with the entry's `MAX_BODY`
+raised to 2 MB so that it takes the 1 MB upload.
+
+### Measured and not kept: copies in the record layer
+
+A profile of the HTTP/1.1 server answering `POST /echo` over TLS 1.3 with
+AES-256-GCM named four places where the record layer moves or reads bytes that
+a faster form could cover. One is the move above. The other three were measured
+or costed and left alone. Each table is from one 4-core cloud machine (Intel
+Xeon, 2.60 GHz), with the server pinned to two CPUs and the load to the other
+two, and shows the server's CPU time per request.
+
+**Handing an opened record to the reader.** `deliver` in both record layers
+copies the plaintext into the connection's buffer one byte at a time. One
+`tryCopyBytes` call did the same work in 12 interleaved rounds:
+
+| shape | byte loop | `tryCopyBytes` | its copy | new against old, one round | copy against old, one round |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 KB echo | 86.27 µs | 85.06 µs | 85.87 µs | −10.8% to +5.7% | −7.1% to +6.3% |
+| 64 KB upload | 179.82 µs | 168.52 µs | 178.10 µs | −13.5% to +6.8% | −17.2% to +24.3% |
+| small JSON | 49.05 µs | 48.38 µs | 48.43 µs | −11.5% to +4.3% | −8.0% to +9.7% |
+
+The median change was −2.95%, −4.25% and −1.15%, inside the band on every
+shape. In one callgrind run with glibc's `rep movsb` path turned off, the
+64 KB request took 2.2% fewer instructions and the 10 KB one 2.4% fewer. With
+glibc's defaults the count goes up. We read this as how valgrind counts
+`rep movsb`, not verified.
+
+**Opening a record in place.** Decrypting straight into the connection's buffer
+would drop two copies and two cleared arrays per record. This was not built.
+Its ceiling is the share of CPU samples those steps take, over 3 runs of each
+shape (11,526, 3,920 and 9,486 samples, handshakes included):
+
+| step | 10 KB echo | 64 KB upload | small JSON |
+| --- | ---: | ---: | ---: |
+| copies into and out of the AEAD | 2.02% | 1.20% | 0.11% |
+| byte loop into the connection's buffer | 1.96% | 1.02% | 0.32% |
+| clearing the two arrays | 1.26% | 1.02% | 0.15% |
+| all of opening | 5.24% | 3.24% | 0.58% |
+| the wipes, which stay | 0.98% | 0.99% | 0.19% |
+
+The price is paid in safety. It needs new entry points in both AEADs that
+decrypt at an offset in a caller's buffer. Handshake and alert plaintext would
+pass through a buffer that lives as long as the connection. That buffer
+promises 16,384 free bytes, and an inner plaintext may be 16,385. The range
+wiped at give-back would have to cover every byte written, not only those
+delivered.
+
+**Finding the end of the padding.** `innerEnd` reads every byte of an opened
+record, eight at a time, so that its time does not tell how long the padding is.
+Reading 32 at a time was faster from 257 bytes up, in 11 interleaved rounds on the
+function alone:
+
+| bytes | 8 at a time | 32 at a time | its copy | new against old, one round | copy against old, one round |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 33 | 19.0 ns | 18.6 ns | 18.8 ns | −22.0% to +11.1% | −26.7% to +6.9% |
+| 129 | 31.3 ns | 29.0 ns | 34.0 ns | −54.3% to +6.6% | −46.4% to +37.7% |
+| 257 | 51.8 ns | 40.0 ns | 53.0 ns | −43.8% to −14.4% | −7.1% to +16.7% |
+| 1,025 | 185.8 ns | 108.7 ns | 178.9 ns | −48.2% to −28.0% | −14.5% to +20.0% |
+| 16,385 | 2,807.6 ns | 1,379.3 ns | 2,796.8 ns | −58.3% to −41.1% | −18.1% to +15.5% |
+
+That is an estimated 1% of a 10 KB echo, which the request timings cannot show.
+The branch-free form held in all 27 builds read (x86-64, x86-64-v3 and aarch64,
+at `-O2`, `-O3` and `-Oz`, with three branch weightings). But in some of the
+weighted x86-64 builds LLVM stored plaintext words on the stack, up to 32 bytes
+in the one traced in full (`-Oz`). The old scan keeps none there, and nothing
+would wipe them.
+
 <!-- mul-high-curve:begin -->
 
 ## X25519 on five 51-bit limbs (WP41 S2)
