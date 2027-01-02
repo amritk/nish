@@ -215,7 +215,7 @@ export const fieldInvert = (out: i64[], z: i64[]): void => {
 
 /** `f25519Swap`: the masked xor, the same instructions for either bit. */
 export const condSwap = (f: i64[], g: i64[], bit: i64): void => {
-  const mask: i64 = fieldSub64(toI64(0), bit)
+  const mask: i64 = toI64(ctSelect(toU64(fieldSub64(toI64(0), bit)), 0xffffffffffffffff, 0))
   for (let i: i32 = 0; i < 10; i++) {
     const t: i64 = mask & (uncheckedGet(f, i) ^ uncheckedGet(g, i))
     uncheckedSet(f, i, uncheckedGet(f, i) ^ t);
@@ -502,7 +502,7 @@ export const fieldSub51 = (out: u64[], f: u64[], g: u64[]): void => {
 /** `f25519Swap51`. */
 export const fieldSwap51 = (f: u64[], g: u64[], bit: u64): void => {
   const zero: u64 = 0
-  const mask: u64 = zero - bit
+  const mask: u64 = ctSelect(zero - bit, 0xffffffffffffffff, 0)
   for (let i: i32 = 0; i < 5; i++) {
     const x: u64 = mask & (uncheckedGet(f, i) ^ uncheckedGet(g, i))
     uncheckedSet(f, i, uncheckedGet(f, i) ^ x);

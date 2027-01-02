@@ -196,7 +196,9 @@ interface BcryptParsed {
  */
 const bcryptRangeMask = (c: i32, lo: integer<0, 255>, hi: integer<0, 255>): i32 => {
   const d: i32 = c & 0xffff
-  return ((lo - 1 - d) & (d - hi - 1)) >> 31
+  // Through `ctSelect`, which hides the mask from the optimizer: one it can
+  // see is a sign bit is one it may turn into a branch.
+  return toI32(ctSelect(toU32(((lo - 1 - d) & (d - hi - 1)) >> 31), 0xffffffff, 0))
 }
 
 /**
@@ -496,8 +498,8 @@ const bcryptKeySchedule = (expanded: u32[], password: u8[], safety: u32): void =
       if (j !== 0) {
         sign |= buggy & 0x80
       }
-      // The next position, or 0 after a NUL: 1 if c is nonzero, else 0.
-      p = (q + 1) * ((c | -c) >>> 31)
+      // The next position, or 0 after a NUL.
+      p = toI32(ctSelect(ctEq(toU32(c), 0), 0, toU32(q + 1)))
     }
     diff |= correct ^ buggy
     expanded[i] = correct

@@ -61,7 +61,9 @@
  * insert or a bit-set keeps the taint already in the register. A store whose
  * width or place this cannot tell only ever adds taint to the bytes it may
  * have written, and a read it cannot place is secret if any stack byte might
- * be. A `set<cc>` writes the one byte it names. A read at an index this
+ * be. A `set<cc>` writes the one byte it names. A register whose low byte
+ * alone is public keeps that through a spill of the whole register, for a read
+ * of that one byte. A read at an index this
  * cannot place is a stack address only if it is eight bytes wide, so an
  * element of an array built on the stack is not mistaken for the frame's
  * pointer to it. The pass runs once, in order, which is exact for
@@ -877,6 +879,11 @@ export class Taint {
       return { secret, loaded: true, stack: stack ? null : undefined }
     }
     const first = this.bytes.get(at)
+    if (width === 1 && first !== undefined && first.low === true && first.from === at) {
+      // The first byte of a spilled register is its low one, and no store since
+      // has moved it or written over it.
+      return { secret: false, loaded: first.loaded, stack: undefined }
+    }
     let whole = first !== undefined && first.width === width
     let secret = false
     let loaded = false
@@ -1804,7 +1811,17 @@ const stepX86 = (t, mnemonic, operands) => {
   t.taintFlags(result.secret)
   const latency = result.secret && X86_LATENCY.test(mnemonic) ? "latency" : null
   if (dest.memory) {
-    return t.storeTo(dest, width, exact && !merge, result) ?? latency
+    // A whole register spilled takes its low byte with it, as a push does: a
+    // boolean kept as `movl %ecx, 4(%rsp)` and tested as `cmpb $0, 4(%rsp)`.
+    const low =
+      exact &&
+      !merge &&
+      X86_COPY.test(mnemonic) &&
+      ops.length === 2 &&
+      !ops[0].memory &&
+      !X86_PARTIAL.test(ops[0].text) &&
+      t.lowPublic.has(ops[0].registers[0])
+    return t.storeTo(dest, width, exact && !merge, { ...result, low }) ?? latency
   }
   if (dest.registers.length > 0) {
     // A whole register copied to another takes the low byte with it: a boolean
@@ -3786,6 +3803,45 @@ const MODULE_CORNERS = [
     [...BOOLEAN, "pushq %rax", "movb %dl, (%rsp,%rsi)", "popq %rcx", "testb %cl, %cl", ...ON_FLAGS],
     { secret: ["s"] },
   ],
+  // Spilled whole by a move it is that one byte of the slot, and no other: not
+  // the next one, a wider read, nor the byte once something is written over it.
+  ...[
+    [null, [], "cmpb $0, -12(%rsp)"],
+    [null, ["movl $0, -12(%rsp)"], "cmpb $0, -12(%rsp)"],
+    [null, [], "movzbl -12(%rsp), %ecx", "testl %ecx, %ecx"],
+    ["branch", [], "cmpb $0, -11(%rsp)"],
+    ["branch", [], "cmpw $0, -12(%rsp)"],
+    ["branch", [], "cmpl $0, -12(%rsp)"],
+    ["branch", ["movb %sil, -12(%rsp)"], "cmpb $0, -12(%rsp)"],
+    ["branch", ["movl %esi, -12(%rsp)"], "cmpb $0, -12(%rsp)"],
+    ["branch", ["movl %esi, -14(%rsp)"], "cmpb $0, -12(%rsp)"],
+    ["branch", ["movb %ah, -12(%rsp)"], "cmpb $0, -12(%rsp)"],
+    ["branch", ["shrl $8, %eax", "movl %eax, -12(%rsp)"], "cmpb $0, -12(%rsp)"],
+  ].map(([kind, over, ...read]) => [
+    kind,
+    `${ARRAY}, i32 %s`,
+    [...BOOLEAN, "movl %eax, -12(%rsp)", ...over, ...read, ...ON_FLAGS],
+    { secret: ["s"] },
+  ]),
+  // A slot spilled on two paths holds a public byte only if both left it so.
+  ...[
+    [null, "movl $0, -12(%rsp)"],
+    ["branch", "movl %edx, -12(%rsp)"],
+  ].map(([kind, line]) => [
+    kind,
+    `${ARRAY}, i64 %c, i32 %s`,
+    [
+      ...BOOLEAN,
+      "movl %eax, -12(%rsp)",
+      "testq %rsi, %rsi",
+      "je .L1",
+      line,
+      ".L1:",
+      "cmpb $0, -12(%rsp)",
+      ...ON_FLAGS,
+    ],
+    { secret: ["s"] },
+  ]),
   // Pushed on two paths, it is public after them only if both pushed it so.
   ...[
     [null, []],
