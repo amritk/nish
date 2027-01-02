@@ -9629,6 +9629,51 @@ changes, and the cost of taking a new one is not in these figures.
 Drawing is most of a frame: 640 to 800 microseconds here, on one CPU core and with no GPU. Why a `drawn-still` frame costs more than a `drawn-row` one was
 not looked into. No other toolkit was timed.
 
+## WP92 S14: one frame of the reference scene against the 240 Hz budget
+
+`bench/ui-frame` times the CPU's part of one frame that the GPU renderer draws:
+the change, its layout, and the encoding of the frame into quads. The budget is
+500 microseconds, an eighth of the 4.17 milliseconds a frame has at 240 Hz.
+
+The scene is 2560 by 1440 and has 2,229 nodes: a settings panel, a `virtualList` of
+1,000,000 rows and a HUD over both. `hud` changes the value a HUD label shows,
+`theme` swaps the theme, which lays the visible text out again, and `scroll`
+turns the wheel over the list. Building the scene and warming it up are outside
+the clock. There is no window, so the write of the quads to a GPU buffer (128
+bytes each), the draw calls and the GPU's own work are not in the times either.
+
+```sh
+node bench/ui-frame/run.mjs --rounds 21 --cpu 2
+```
+
+An Intel(R) Xeon(R) Processor @ 2.10GHz, 21 interleaved rounds pinned to CPU 2,
+at the change that adds `std/ui/paint-gpu`, on top of `main` at `b41d5cc2`.
+`head-copy` is the same binary copied, so the two sets of columns differ only by
+noise. Times are microseconds a frame, and a round is the mean of 400 frames.
+"Longest" is the slowest single frame of all 21 rounds, a maximum and not a
+typical frame:
+
+| row | boxes laid out | draw calls | quads | graph nodes | head, median | head, best | spread | longest | copy, median | copy, best | spread | longest | A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `hud` | 2 | 1 | 5904 | 5559 | 231.1 | 220.6 | 29.1% | 490 | 231.6 | 220.5 | 12.2% | 527 | 0.2% |
+| `theme` | 1151 | 1 | 5904 | 5559 | 1960.6 | 1916.5 | 12.9% | 4259 | 1962.2 | 1898.1 | 26.6% | 4666 | 0.1% |
+| `scroll` | 3 | 1 | 5974 | 5559 | 344.1 | 332.3 | 13.3% | 1021 | 341.8 | 331.2 | 11.7% | 642 | 0.7% |
+
+The machine was shared and some spreads are wide, so read these as sizes and not
+as a baseline a later change can be held to. The counts are exact: the bench
+fails when two runs differ, or when a frame takes more than three draw calls.
+
+By the medians, a HUD value and a step of scrolling fit the budget, at 46% and
+69% of it. Some single frames do not: the longest of `scroll` took 1,021
+microseconds. **The theme swap does not fit**: its median is 3.9 times the
+budget. It happens once, when a person picks a theme, and not in every frame.
+
+In a callgrind profile of the swap the painter ran 20% of the instructions,
+`TextLines.add` 19%, the layout's line advances 8% and the font's glyph lookup
+7%. So measuring text again costs more than drawing it, and a label that kept
+its lines across a swap that changes only colors is the first thing to try. No
+other toolkit was timed.
+
 ## The C runtime as native objects in a speed link (#915)
 
 A `speed` link compiles the C runtime to LLVM bitcode, so full LTO optimises

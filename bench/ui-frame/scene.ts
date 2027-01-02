@@ -1,6 +1,6 @@
 // The reference scene of WP92's 240 Hz budget: a settings panel of about 2,000 nodes, a
-// list of 1,000,000 rows, and a HUD over both. `main.ts` times it, and the `gfx` section
-// counts its draw calls and its memory.
+// list of 1,000,000 rows, and a HUD over both. `main.ts` times it, and `ui-pixels/frame.js`
+// of tests/ counts its draw calls and its memory.
 import { monotonicNanos } from "nish:process"
 import { wrappingAdd, wrappingSub } from "nish:unsafe"
 import { Font } from "nish/font/ttf"
