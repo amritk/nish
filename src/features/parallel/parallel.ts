@@ -4262,14 +4262,15 @@ const checkSiblingScopes = (
       i = i + 1
     }
     if (earlier !== null) {
-      out.push(new ScopeFinding(later.node, siblingShareMessage(program, earlier, later)))
+      out.push(new ScopeFinding(later.node, siblingShareMessage(program, table, earlier, later)))
     }
     j = j + 1
   }
 }
 
 /**
- * A lock or an atomic a task reaches, for `checkSiblingScopes`: `local` when
+ * A lock or an atomic a task reaches, for `checkSiblingScopes` and, by type
+ * alone, `regionAtomicMessageFor`: `local` when
  * it is that `const`'s own object, `null` when it is any object of `type`,
  * and `path` how the task reaches it.
  */
@@ -4331,7 +4332,7 @@ const collectSiblingSpawns = (
     const spawn = new SiblingSpawn(node, receiver, spawnDestination(program, node))
     // A task that takes no lock shares none, and one that reaches no atomic method no atomic.
     const locks = takesLock(facts, callee)
-    const atomics = reachesAtomic(facts, callee.name, new StringSet())
+    const atomics = reachesAtomic(facts, callee)
     const arg = taskArgTypeOf(callee)
     if (arg >= 0) {
       const args = node.children[1].children
@@ -4396,7 +4397,7 @@ const siblingReaches = (
   heldReaches(program, table, type, root, locks, atomics, new StringSet(), out)
 }
 
-/** Every `Mutex` and atomic a value of `type` reaches, by type: `heldPath`'s walk, collecting. */
+/** Every `Mutex` and atomic a value of `type` reaches, by type: `mutexPath`'s walk, collecting. */
 const heldReaches = (
   program: CheckedProgram,
   table: TypeTable,
@@ -4460,7 +4461,12 @@ const siblingsShare = (earlier: SiblingSpawn, later: SiblingSpawn): boolean => {
 }
 
 /** The refusal of `later`, a `spawn` on a scope sibling to `earlier`'s, when their tasks share something, or "". */
-const siblingShareMessage = (program: CheckedProgram, earlier: SiblingSpawn, later: SiblingSpawn): string => {
+const siblingShareMessage = (
+  program: CheckedProgram,
+  table: TypeTable,
+  earlier: SiblingSpawn,
+  later: SiblingSpawn
+): string => {
   const destination = later.destination
   const shared = earlier.destination
   if (destination !== null && shared !== null && destination === shared) {
@@ -4469,7 +4475,7 @@ const siblingShareMessage = (program: CheckedProgram, earlier: SiblingSpawn, lat
   for (const reach of later.reaches) {
     for (const other of earlier.reaches) {
       if (reach.meets(other)) {
-        const what = reach.atomic ? "an atomic" : "a `Mutex`"
+        const what = reach.atomic ? atomicNoun(program, table, reach.type) : "a `Mutex`"
         return siblingMessage(program, later, earlier, `${what} through \`${reach.path}\``)
       }
     }
@@ -4689,6 +4695,10 @@ export const isAtomicArrayType = (program: CheckedProgram, table: TypeTable, typ
   return isAtomicClass(info) && info !== null && info.field("values") !== null
 }
 
+/** How a refusal names an atomic of `type`: an array by its class, a scalar as "an atomic". */
+const atomicNoun = (program: CheckedProgram, table: TypeTable, type: i32): string =>
+  isAtomicArrayType(program, table, type) ? `an \`${table.typeName(type)}\`` : "an atomic"
+
 /** Whether `info` is a class `nish/threads` declares, an atomic included. */
 export const isThreadsStruct = (info: StructInfo): boolean => isAtomicClass(info) || isThreadsLayout(info)
 
@@ -4753,10 +4763,14 @@ const mutexMemberMessage = (name: string): string =>
   `\`${name}\` is not a member a program may name: the data a \`Mutex\` owns is reachable only through ` +
   "the guard its `lock()` answers, `using g = m.lock()`, so every path to it takes the lock"
 
-const atomicMemberMessage = (name: string): string =>
-  `\`${name}\` is not a member a program may name: an atomic is read and updated only by calling its ` +
-  "methods, `load()`, `add(n)` and the rest, each one indivisible: a plain read or store of its word would race " +
-  "with the update a task makes at the same moment"
+const atomicMemberMessage = (program: CheckedProgram, table: TypeTable, type: i32, name: string): string => {
+  const owner = isAtomicArrayType(program, table, type) ? `\`${table.typeName(type)}\`'s ` : ""
+  return (
+    `${owner}\`${name}\` is not a member a program may name: an atomic is read and updated only by calling its ` +
+    "methods, `load()`, `add(n)` and the rest, each one indivisible: a plain read or store of its word would race " +
+    "with the update a task makes at the same moment"
+  )
+}
 
 const threadsLiteralMessage = (table: TypeTable, type: i32): string =>
   `\`${table.typeName(type)}\` is a class of \`nish/threads\`, and its objects are made only as the module ` +
@@ -4941,8 +4955,14 @@ const regionLockMessage = (state: RegionState, what: string, path: string, call:
   "so the parent locks what they share only before the statement that holds the first `spawn` or after the join; " +
   regionMoveRemedy(state, call)
 
-const regionAtomicMessage = (state: RegionState, what: string, path: string, call: string): string =>
-  `${what} reaches an atomic a task of \`${state.name}\` can reach through \`${path}\`, before the scope ` +
+const regionAtomicMessage = (
+  state: RegionState,
+  what: string,
+  atomic: string,
+  path: string,
+  call: string
+): string =>
+  `${what} reaches ${atomic} a task of \`${state.name}\` can reach through \`${path}\`, before the scope ` +
   "joins: natively the scope's tasks run when its block ends and under Node each runs where it is spawned, " +
   "so the parent touches what they share only before the statement that holds the first `spawn` or after the join; " +
   regionMoveRemedy(state, call)
@@ -5126,26 +5146,46 @@ const reachesWait = (
   return false
 }
 
-/** Whether the function `name` is an atomic method or calls one, directly or through any callee. */
-const reachesAtomic = (facts: FactsTable, name: string, seen: StringSet): boolean => {
+/** Every atomic method a call of the function `name` runs, by symbol: itself, or any it calls through any callee. */
+const reachedAtomics = (facts: FactsTable, name: string, seen: StringSet, out: StringSet): void => {
   if (!seen.add(name)) {
-    return false
+    return
   }
   const own = facts.get(name)
   if (own === null) {
-    return false
+    return
   }
   if (own.atomic) {
-    return true
+    out.add(name)
+    return
   }
   let c = 0
   while (c < own.callees.size()) {
-    if (reachesAtomic(facts, own.callees.at(c), seen)) {
-      return true
-    }
+    reachedAtomics(facts, own.callees.at(c), seen, out)
     c = c + 1
   }
-  return false
+}
+
+/** Whether a call of `fn` reads or updates an atomic, directly or through any callee. */
+const reachesAtomic = (facts: FactsTable, fn: FunctionSig): boolean => {
+  const methods = new StringSet()
+  reachedAtomics(facts, fn.name, new StringSet(), methods)
+  return methods.size() > 0
+}
+
+/** Whether `type` is an atomic array and every one of `methods`, some atomics' methods by symbol, is its own. */
+const isOnlyArrayOf = (program: CheckedProgram, table: TypeTable, type: i32, methods: StringSet): boolean => {
+  const info = classLayoutOf(program, table, type)
+  if (info === null || !isAtomicArrayType(program, table, type)) {
+    return false
+  }
+  let own: i32 = 0
+  for (const sig of info.methodSigs) {
+    if (methods.has(sig.name)) {
+      own = own + 1
+    }
+  }
+  return own === methods.size()
 }
 
 /** Whether a call of `fn` takes a lock, directly or through any callee. */
@@ -5175,47 +5215,30 @@ const mutexPath = (
   want: i32,
   root: string,
   seen: StringSet
-): string => heldPath(table, program, type, want, false, root, seen)
-
-/**
- * `mutexPath`, or with `atomics` the same walk to an `AtomicI32` or an
- * `AtomicI64` — `want`, or any when `want` is -1.
- */
-const heldPath = (
-  table: TypeTable,
-  program: CheckedProgram,
-  type: i32,
-  want: i32,
-  atomics: boolean,
-  root: string,
-  seen: StringSet
 ): string => {
   const kind = table.kindOf(type)
   if (kind === K_NULLABLE) {
-    return heldPath(table, program, table.refOf(type), want, atomics, root, seen)
+    return mutexPath(table, program, table.refOf(type), want, root, seen)
   }
   if (kind === K_ARRAY) {
-    return heldPath(table, program, table.refOf(type), want, atomics, `${root}[i]`, seen)
+    return mutexPath(table, program, table.refOf(type), want, `${root}[i]`, seen)
   }
   if (kind === K_RESULT) {
-    const ok = heldPath(table, program, table.okOf(type), want, atomics, `${root}.value`, seen)
-    return ok.length > 0
-      ? ok
-      : heldPath(table, program, table.errOf(type), want, atomics, `${root}.error`, seen)
+    const ok = mutexPath(table, program, table.okOf(type), want, `${root}.value`, seen)
+    return ok.length > 0 ? ok : mutexPath(table, program, table.errOf(type), want, `${root}.error`, seen)
   }
   const info = classLayoutOf(program, table, type)
   if (info === null) {
     return ""
   }
-  const held = atomics ? isAtomicClass(info) : isThreadsClass(info, MUTEX)
-  if (held && (want < 0 || type === want)) {
+  if (isThreadsClass(info, MUTEX) && (want < 0 || type === want)) {
     return root
   }
   if (!seen.add(info.symbol)) {
     return ""
   }
   for (const field of info.fields) {
-    const path = heldPath(table, program, field.type, want, atomics, `${root}.${field.name}`, seen)
+    const path = mutexPath(table, program, field.type, want, `${root}.${field.name}`, seen)
     if (path.length > 0) {
       return path
     }
@@ -5365,11 +5388,9 @@ const walkMutexes = (
     node.kind === NodeKind.Member &&
     isAtomicType(program, table, program.nodeTypes[node.children[0].id])
   ) {
-    if (
-      !called &&
-      !isAtomicReadonlyField(program, table, program.nodeTypes[node.children[0].id], node.text)
-    ) {
-      out.push(new ScopeFinding(node, atomicMemberMessage(node.text)))
+    const owner = program.nodeTypes[node.children[0].id]
+    if (!called && !isAtomicReadonlyField(program, table, owner, node.text)) {
+      out.push(new ScopeFinding(node, atomicMemberMessage(program, table, owner, node.text)))
       return
     }
   } else if (isLockCall(program, node)) {
@@ -5705,7 +5726,10 @@ const regionLockMessageFor = (
  * R7 for atomics: the refusal of `node`, a call of `callee` in `state`'s
  * region, when it updates or reads an atomic a task of the scope can reach —
  * a method of an atomic of a type a task's argument reaches, or a call that
- * reaches any atomic method when a task reaches any atomic — or "".
+ * reaches any atomic method when a task reaches any atomic — or "". Such a
+ * call is told apart by the methods it reaches: when they are all one array
+ * class's, the refusal names that class and where the task holds one, and
+ * otherwise it says "an atomic" and the first the task reaches.
  */
 const regionAtomicMessageFor = (
   program: CheckedProgram,
@@ -5717,29 +5741,42 @@ const regionAtomicMessageFor = (
 ): string => {
   let want = -1
   let what = lockCallName(node, callee)
+  const methods = new StringSet()
   if (isAtomicMethod(callee)) {
     want = program.nodeTypes[unwrapParens(node.children[0].children[0]).id]
     what = `This \`${callee.decl.children[0].text}()\``
-  } else if (!reachesAtomic(facts, callee.name, new StringSet())) {
-    return ""
-  }
-  let k = 0
-  while (k < state.taskArgs.length && k < state.taskArgRoots.length) {
-    const path = heldPath(
-      table,
-      program,
-      state.taskArgs[k],
-      want,
-      true,
-      state.taskArgRoots[k],
-      new StringSet()
-    )
-    k = k + 1
-    if (path.length > 0) {
-      return regionAtomicMessage(state, what, path, oneLine(program, node))
+  } else {
+    reachedAtomics(facts, callee.name, new StringSet(), methods)
+    if (methods.size() === 0) {
+      return ""
     }
   }
-  return ""
+  let first = ""
+  let k = 0
+  while (k < state.taskArgs.length && k < state.taskArgRoots.length) {
+    const reaches: SiblingReach[] = []
+    heldReaches(
+      program,
+      table,
+      state.taskArgs[k],
+      state.taskArgRoots[k],
+      false,
+      true,
+      new StringSet(),
+      reaches
+    )
+    k = k + 1
+    for (const reach of reaches) {
+      if (want < 0 ? isOnlyArrayOf(program, table, reach.type, methods) : reach.type === want) {
+        const atomic = atomicNoun(program, table, reach.type)
+        return regionAtomicMessage(state, what, atomic, reach.path, oneLine(program, node))
+      }
+      if (want < 0 && first.length === 0) {
+        first = regionAtomicMessage(state, what, "an atomic", reach.path, oneLine(program, node))
+      }
+    }
+  }
+  return first
 }
 
 // ---- WP29 P3: channels of scalars ---------------------------------------------------------
