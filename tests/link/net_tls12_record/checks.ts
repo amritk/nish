@@ -375,6 +375,7 @@ const windowChecks = (t: Suite, v: Vectors): void => {
   const at: i32 = 7;
   const from: i32 = 4;
   const n: i32 = directionFor(v.suite).seal(TLS_CONTENT_HANDSHAKE, padded, from, TAG, wire, at);
+  t.eqStr(`${v.name}: from bytes their holder still has`, toHex(padded), toHex(counting(toI32(0x10), toI32(24))));
   t.eqStr(`${v.name}: a record sealed inside an array`, toHex(range(wire, at, at + n)), v.handshake);
   t.ok(`${v.name}: with nothing around it`, allZero(range(wire, ZERO, at)) && allZero(range(wire, at + n, toI32(60))));
   const out: u8[] = new Array<u8>(24);

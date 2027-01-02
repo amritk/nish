@@ -7,11 +7,13 @@
 // hang.
 import { Secret, secret, wipe } from "nish:secret";
 import {
+  NET_SO_SNDBUF,
   connectResult,
   netAddress,
   netClose,
   netLocalPort,
   netRead,
+  netSetOption,
   netWrite,
   pollAdd,
   pollCreate,
@@ -104,6 +106,10 @@ export class Loopback {
    * for every connection closed.
    */
   serving: boolean = false;
+  /** Above 0, the SO_SNDBUF each accepted connection is given. */
+  sendBuffer: i32 = 0;
+  /** Whether a socket ever took part of the sealed bytes offered and left the rest waiting. */
+  part: boolean = false;
   /** Each slot's bytes so far, while it may still be an HTTP request. */
   requests: u8[][];
 
@@ -239,6 +245,9 @@ export class Loopback {
         this.latest = slot;
         this.keysWiped = this.keysWiped + (allZero(this.keyBuffer) ? 1 : 0);
         this.requests[slot] = [];
+        if (this.sendBuffer > 0) {
+          netSetOption(this.server.fd(slot), NET_SO_SNDBUF, this.sendBuffer);
+        }
         pollAdd(this.loop, this.server.fd(slot), 1, slot);
       } else if (slot === TLS_TCP_POOL_FULL) {
         this.refused = this.refused + 1;
@@ -269,6 +278,9 @@ export class Loopback {
         this.report(slot);
       }
       return;
+    }
+    if ((wants & 2) !== 0 && this.server.connection(slot).outputStart > 0) {
+      this.part = true;
     }
     pollModify(this.loop, this.server.fd(slot), wants & 3, slot);
   }

@@ -92,6 +92,10 @@ import { pool, run as spawnAsync } from "./pool.js"
  * and message are arrays, and its offset `at` is public. ChaCha20's state, source
  * and destination are arrays; its offsets and length are public.
  *
+ * Every kernel has a loop of its own, and a reading that reached none has lost it.
+ * `loopsInCallees` names the exception: `nish_chacha20_xor` only checks its arguments,
+ * so for it alone a loop read in a function it calls counts.
+ *
  * `secretFree` names a unit's exported functions that no secret reaches, so nothing in
  * them is read: the DIT toggle takes nothing or the answer `nish_dit_enter` gave, and
  * branches on the CPU's feature bit and the thread's own DIT bit.
@@ -115,7 +119,7 @@ const RUNTIME_UNITS = [
   {
     file: "runtime-chacha20.c",
     resolver: "nish_chacha20_hw",
-    kernels: [{ name: "nish_chacha20_xor", secretArgs: [] }],
+    kernels: [{ name: "nish_chacha20_xor", secretArgs: [], loopsInCallees: true }],
     secretFree: ["nish_dit_enter", "nish_dit_leave"],
   },
 ]
@@ -152,14 +156,17 @@ const listed = (found, separator = "\n") => found.map((v) => `${v.kind}: ${v.lin
  * callee is read with its labels too (`loops`), so its loop on a public
  * counter passes as the kernel's own does: runtime-sha256.c's AVX2 block is a
  * `noinline` callee of `nish_sha256_compress`, so the SHA-NI body is not
- * compiled with AVX enabled.
+ * compiled with AVX enabled. The back edges of a callee count only with
+ * `loopsInCallees`: without it, a kernel whose own loop was not read would pass
+ * on the loop of a function it calls.
  */
-const runtimeViolations = (body, secretArgs, target, listing = null) => {
+const runtimeViolations = (body, secretArgs, target, listing = null, loopsInCallees = false) => {
   const entry = new Taint({ contents: true, secretArgs, preciseFlags: true }, target)
   entry.listing = listing
   entry.loops = true
+  entry.loopsRead = { backEdges: 0 }
   const { found, backEdges } = settle(entry, body)
-  return { found, backEdges }
+  return { found, backEdges: loopsInCallees ? entry.loopsRead.backEdges : backEdges }
 }
 
 /**
@@ -187,6 +194,75 @@ const clangAsm = (file, target, extra, options = {}) => {
   return cc.status === 0
     ? { ok: true, lines: cc.stdout.split("\n") }
     : { ok: false, why: String(cc.stderr || cc.error) }
+}
+
+/** What a profile can say of a two-way choice: its first side all but always, or its second. */
+const PROFILE_SIDES = ["i32 2147483647, i32 1", "i32 1, i32 2147483647"]
+
+/**
+ * `ir` with the branch weights `weights` on every `select` and every
+ * conditional `br`, in place of what the line carried, and how many of each.
+ */
+const withWeights = (ir, weights) => {
+  const counts = { selects: 0, branches: 0 }
+  const text = ir.replace(/^\s+(?:%\S+ = select |br i1 ).*$/gm, (line) => {
+    counts[/^\s+br /.test(line) ? "branches" : "selects"] += 1
+    return `${line.replace(/, !(?:prof|unpredictable) !\d+/g, "")}, !prof !987654`
+  })
+  return { text: `${text}\n!987654 = !{!"branch_weights", ${weights}}\n`, ...counts }
+}
+
+/**
+ * The listings of the LLVM IR `ir` for `target` when a profile has said that
+ * every two-way choice the optimizer leaves goes one way all but always, and
+ * then the other: `clang -O3` to IR, those weights on each `select` (a vector
+ * one too) and each conditional `br`, then code generation alone. It is the
+ * worst a `--pgo-use` build can be told about the choices that are left: a
+ * `select` on a secret that stays a `cmov` without a profile may be a branch
+ * here. Both ways, because the two give different code. What a profile does
+ * before that point, to inlining and to loops, is not read.
+ *
+ * @param {string} ir the module's text
+ * @param {{ triple: string, flags?: string[] }} target what to compile for
+ * @returns {{ ok: boolean, why: string, selects: number, branches: number, sides: string[][] }}
+ */
+export const weightedAsm = (ir, target) => {
+  const clang = (args, input) =>
+    spawnSync(
+      "clang",
+      [
+        "-O3",
+        "-S",
+        "-Wno-override-module",
+        `--target=${target.triple}`,
+        ...(target.flags ?? []),
+        ...args,
+      ].concat("-x", "ir", "-", "-o", "-"),
+      { input, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 300000 }
+    )
+  const failed = (cc) => ({
+    ok: false,
+    why: `clang failed: ${cc.stderr || cc.error}`,
+    selects: 0,
+    branches: 0,
+    sides: [],
+  })
+  const optimized = clang(["-emit-llvm"], ir)
+  if (optimized.status !== 0) {
+    return failed(optimized)
+  }
+  const sides = []
+  const counted = { selects: 0, branches: 0 }
+  for (const weights of PROFILE_SIDES) {
+    const { text, selects, branches } = withWeights(optimized.stdout, weights)
+    const asm = clang(["-Xclang", "-disable-llvm-passes"], text)
+    if (asm.status !== 0) {
+      return failed(asm)
+    }
+    sides.push(asm.stdout.split("\n"))
+    Object.assign(counted, { selects, branches })
+  }
+  return { ok: true, why: "", ...counted, sides }
 }
 
 /**
@@ -271,7 +347,7 @@ export const fixtureChecks = (root, march) => {
 export const runtimeChecks = (root, march = "") => {
   const results = []
   /** `fn` read from `asm` with `secretArgs`: its violations and back edges, or why there is nothing to read. */
-  const read = (asm, fn, secretArgs, target) => {
+  const read = (asm, fn, secretArgs, target, loopsInCallees = false) => {
     if (!asm.ok) {
       return { why: asm.why, found: [], backEdges: 0 }
     }
@@ -283,7 +359,7 @@ export const runtimeChecks = (root, march = "") => {
         backEdges: 0,
       }
     }
-    return { why: null, ...runtimeViolations(body, secretArgs, target, asm.lines) }
+    return { why: null, ...runtimeViolations(body, secretArgs, target, asm.lines, loopsInCallees) }
   }
   for (const target of march === "" ? CT_TARGETS : [ctAtLevel(march)]) {
     for (const unit of RUNTIME_UNITS) {
@@ -302,7 +378,7 @@ export const runtimeChecks = (root, march = "") => {
           : real.why,
       })
       for (const spec of unit.kernels) {
-        const { why, found, backEdges } = read(real, spec.name, spec.secretArgs, target)
+        const { why, found, backEdges } = read(real, spec.name, spec.secretArgs, target, spec.loopsInCallees)
         results.push({
           file: unit.file,
           fn: spec.name,
@@ -354,6 +430,7 @@ const MODULE_UNITS = [
       { name: "poly1305KeyGen", loops: true },
       { name: "poly1305", loops: true },
       { name: "chacha20Poly1305Seal", loops: true },
+      { name: "chacha20Poly1305SealInPlace", loops: true },
       { name: "chacha20Poly1305Open", loops: true, verdict: "the tag check" },
       { name: "chacha20QuarterRound" },
     ],
@@ -365,6 +442,16 @@ const MODULE_UNITS = [
         to: "const word: u32 = keystream[w]\n      if (word === 0) {\n        return\n      }\n",
         entry: { name: "chacha20Poly1305Seal" },
         kind: "branch",
+      },
+      {
+        what: "a final reduction that chooses by `?:` instead of by ctSelect",
+        from: "const f0: u64 = ctSelect(keep, g0, h0) + s0\n",
+        to: "const f0: u64 = (keep !== 0 ? g0 : h0) + s0\n",
+        entry: { name: "poly1305", loops: true },
+        kind: "branch",
+        // arm64 keeps this one a `csel` under either weight.
+        only: "x86-64",
+        weighted: true,
       },
     ],
   },
@@ -380,6 +467,7 @@ const MODULE_UNITS = [
       { name: "ghashMultiply", secret: ["hHi", "hLo"] },
       { name: "aesGcmTagMask", secret: ["tagHi", "tagLo", "gotHi", "gotLo"] },
       { name: "aesGcmSeal", loops: true },
+      { name: "aesGcmSealInPlace", loops: true },
       { name: "aesGcmOpen", loops: true, verdict: "the tag check" },
     ],
     apart: new Map(),
@@ -400,15 +488,15 @@ const MODULE_UNITS = [
     mutants: [
       {
         what: "a swap skipped when the scalar's bit is clear",
-        from: "  const mask: i64 = f25519Sub64(toI64(0), bit)\n",
-        to: "  if (bit === 0) {\n    return\n  }\n  const mask: i64 = f25519Sub64(toI64(0), bit)\n",
+        from: "  const mask: i64 = toI64(ctSelect(toU64(f25519Sub64(toI64(0), bit)), 0xffffffffffffffff, 0))\n",
+        to: "  if (bit === 0) {\n    return\n  }\n  const mask: i64 = toI64(ctSelect(toU64(f25519Sub64(toI64(0), bit)), 0xffffffffffffffff, 0))\n",
         entry: { name: "x25519LadderLoop" },
         kind: "branch",
       },
       {
         what: "a five-limb swap skipped when the scalar's bit is clear",
-        from: "  const mask: u64 = zero - bit\n",
-        to: "  if (bit === zero) {\n    return\n  }\n  const mask: u64 = zero - bit\n",
+        from: "  const mask: u64 = ctSelect(zero - bit, 0xffffffffffffffff, 0)\n",
+        to: "  if (bit === zero) {\n    return\n  }\n  const mask: u64 = ctSelect(zero - bit, 0xffffffffffffffff, 0)\n",
         entry: { name: "f25519LadderLoop51" },
         kind: "branch",
       },
@@ -534,12 +622,30 @@ const irAsm = (irs, ll, target) => {
   return { ok: true, lines }
 }
 
+/** `weightedAsm` of each module's IR in `irs`: two listings, one for each side. */
+const weightedIrAsm = (irs, target) => {
+  const sides = PROFILE_SIDES.map(() => [])
+  for (const ir of irs) {
+    const asm = weightedAsm(ir, target)
+    if (!asm.ok) {
+      return asm
+    }
+    for (const [i, lines] of asm.sides.entries()) {
+      for (const line of lines) {
+        sides[i].push(line)
+      }
+    }
+  }
+  return { ok: true, sides }
+}
+
 /**
  * Every reading of `MODULE_UNITS`, yielded as `{ file, fn, target, kind,
  * ok, detail }`: `covers`, that each function of the module is read, reached by
  * one that is, or named `apart`; `read`, a function's findings are the ones its
- * entry allows; and `mutant`, a leak written into the module is refused for its
- * kind (`what`). `compile(source, out)` runs the compiler under test on a file
+ * entry allows; `weighted`, the same with a profile's weights on every choice,
+ * each way; and `mutant`, a leak written into the module is refused for its
+ * kind (`what`), read under the weights when it is `weighted`. `compile(source, out)` runs the compiler under test on a file
  * and answers its `spawnSync` result; `work` is an empty directory. `files` and
  * `targets` narrow the reading; `covers` comes with the first target.
  */
@@ -586,20 +692,24 @@ const moduleChecks = function* (root, work, compile, files, targets) {
       }
     }
     for (const target of real.ok ? targets : []) {
-      const asm = irAsm(real.irs, path.join(work, `${stem}.read.ll`), target)
+      const plain = irAsm(real.irs, path.join(work, `${stem}.read.ll`), target)
+      const weighted = weightedIrAsm(real.irs, target)
       for (const spec of unit.reads) {
-        const found = asm.ok ? moduleViolations(asm.lines, real.ir, spec, target) : []
-        yield {
-          file: unit.file,
-          fn: spec.name,
-          target: ctTargetName(target),
-          kind: "read",
-          verdict: spec.verdict,
-          ok:
-            asm.ok &&
-            found.length === (spec.verdict === undefined ? 0 : 1) &&
-            found.every((v) => v.kind === "branch"),
-          detail: asm.why ?? (listed(found) || "no violation found"),
+        const allowed = spec.verdict === undefined ? 0 : 1
+        for (const [kind, asm, listings] of [
+          ["read", plain, [plain.lines]],
+          ["weighted", weighted, weighted.sides],
+        ]) {
+          const found = asm.ok ? listings.map((lines) => moduleViolations(lines, real.ir, spec, target)) : []
+          yield {
+            file: unit.file,
+            fn: spec.name,
+            target: ctTargetName(target),
+            kind,
+            verdict: spec.verdict,
+            ok: asm.ok && found.every((f) => f.length === allowed && f.every((v) => v.kind === "branch")),
+            detail: asm.ok ? listed(found.flat()) || "no violation found" : asm.why,
+          }
         }
       }
     }
@@ -611,17 +721,20 @@ const moduleChecks = function* (root, work, compile, files, targets) {
         text.replace(mutant.from, () => mutant.to)
       )
       const leaky = applies ? irOf(file) : { ok: false, why: "its text is not in the module once" }
-      for (const target of targets) {
-        const asm = leaky.ok
-          ? irAsm(leaky.irs, path.join(work, `${stem}-mutant-${i}.read.ll`), target)
-          : leaky
-        const found = asm.ok ? moduleViolations(asm.lines, leaky.ir, mutant.entry, target) : []
+      for (const target of targets.filter((t) => !mutant.only || t.name === mutant.only)) {
+        const read = mutant.weighted
+          ? weightedIrAsm
+          : (irs) => irAsm(irs, path.join(work, `${stem}-mutant-${i}.read.ll`), target)
+        const asm = leaky.ok ? read(leaky.irs, target) : leaky
+        const found = (asm.ok ? (asm.sides ?? [asm.lines]) : []).flatMap((lines) =>
+          moduleViolations(lines, leaky.ir, mutant.entry, target)
+        )
         yield {
           file: unit.file,
           fn: mutant.entry.name,
           target: ctTargetName(target),
           kind: "mutant",
-          what: `${mutant.what} (${mutant.kind})`,
+          what: `${mutant.what} (${mutant.kind}${mutant.weighted ? ", with a profile's weights" : ""})`,
           ok: found.some((v) => v.kind === mutant.kind),
           detail: asm.why ?? (listed(found) || "no violation found"),
         }
@@ -813,6 +926,65 @@ const cornerMisses = () => {
 }
 
 /**
+ * A kernel with no loop of its own that calls a function with one, as `[target, lines]`:
+ * what a kernel looks like once the reader has lost its loop.
+ */
+const LOOP_LOST = [
+  [
+    "x86-64",
+    [
+      "lost:",
+      "callq\tloops",
+      "retq",
+      ".Lfunc_end0:",
+      "loops:",
+      ".LBB1_1:",
+      "addq\t$16, %rcx",
+      "cmpq\t%rdx, %rcx",
+      "jb\t.LBB1_1",
+      "retq",
+      ".Lfunc_end1:",
+    ],
+  ],
+  [
+    "aarch64",
+    [
+      "lost:",
+      "bl\tloops",
+      "ret",
+      ".Lfunc_end0:",
+      "loops:",
+      ".LBB1_1:",
+      "add\tx9, x9, #16",
+      "cmp\tx9, x2",
+      "b.lo\t.LBB1_1",
+      "ret",
+      ".Lfunc_end1:",
+    ],
+  ],
+]
+
+/**
+ * The loop count's corners: the callee's loop is none of the kernel's, so the check refuses the
+ * kernel, and it counts for a kernel that opts in with `loopsInCallees`.
+ */
+const loopMisses = () => {
+  const missed = []
+  for (const [name, lines] of LOOP_LOST) {
+    const target = CT_TARGETS.find((t) => t.name === name)
+    const body = functionBody(lines, "lost", target, { labels: true })
+    const own = body === null ? -1 : runtimeViolations(body, [], target, lines).backEdges
+    const all = body === null ? -1 : runtimeViolations(body, [], target, lines, true).backEdges
+    if (own !== 0 || all < 1) {
+      missed.push(
+        `${name}: a loop in a callee alone reads as ${own} of the kernel's own and ${all} with its callees'`
+      )
+    }
+  }
+  return missed
+}
+
+/**
  * The exports comparison's own corners, for each unit: its exports, which pass;
  * one more global, which must be named as unread; and its first kernel gone,
  * which must be named as missing.
@@ -835,7 +1007,7 @@ const exportMisses = () => {
   return missed
 }
 
-const missedCorners = [...cornerMisses(), ...exportMisses()]
+const missedCorners = [...cornerMisses(), ...loopMisses(), ...exportMisses()]
 if (missedCorners.length > 0) {
   throw new Error(`tests/ct-asm-runtime.js misreads the corners of its model:\n${missedCorners.join("\n")}`)
 }

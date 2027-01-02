@@ -18,9 +18,13 @@ const HELLO: i32 = 0
 const USER: i32 = 1
 const ECHO: i32 = 2
 const BIG: i32 = 3
+const PART: i32 = 4
 
 /** How many bytes `/big` answers: more than loopback's socket buffers hold while the client does not read. */
 export const BIG_LENGTH: i32 = 8388608
+
+/** How many bytes `/part` answers: few enough for loopback to take whole, more than it holds for a client that is not reading. */
+export const PART_LENGTH: i32 = 300000
 
 /** The server, its listeners, and the program answering its requests. */
 export class Rig {
@@ -53,6 +57,7 @@ export class Rig {
     router.add("GET", "/users/:id")
     router.add("POST", "/echo")
     router.add("GET", "/big")
+    router.add("GET", "/part")
     this.h = new HttpServer(limits, router)
     const tcp: i32 = tcpListen("127.0.0.1", 0, 16)
     if (tlsFirst) {
@@ -124,6 +129,9 @@ export class Rig {
           this.big = new Array<u8>(BIG_LENGTH)
         }
         h.send(r, 200, this.octets, this.big, ZERO, BIG_LENGTH)
+        break
+      case PART:
+        h.send(r, 200, this.octets, new Array<u8>(PART_LENGTH), ZERO, PART_LENGTH)
         break
       default:
         h.refuse(r)

@@ -157,7 +157,7 @@ after the close, answers with a TCP reset, and a client may report that reset
 instead of the response it was sent: Chromium's `ERR_CONNECTION_RESET` after
 an HTTP/2 `GOAWAY`, when its SETTINGS acknowledgement crossed the server's
 close. A lingering slot holds no key and no record buffer, asks only to be
-read, and gives up past `TLS_TCP_LINGER_LIMIT` bytes.
+read, and gives up past `lingerLimit` bytes, 64 KiB unless it is set.
 
 A connection that failed, whose client sent its own `close_notify` (it writes
 nothing after it, RFC 8446 §6.1) or whose client's stream had already ended,

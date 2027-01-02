@@ -2244,6 +2244,98 @@ export const diagnosticsSections = async () => {
         spawnSync(process.execPath, [script, "--root", dir], { cwd: root, encoding: "utf8" })
       return { dir, scanCopy }
     }
+    // ---- std-panics: no hand-made mask in std/crypto/ or std/net/tls/ -------------
+    //
+    // scripts/secret-masks.mjs (in `npm run lint`) refuses a mask made from a
+    // sign bit or a negation there, unless ctSelect or ctEq hides it or the
+    // script lists the line with why it is no mask on a secret. This runs it
+    // on the tree, then on copies with one mask of each shape planted, and on
+    // one whose listed line is gone: each must fail, or the check is no guard.
+    {
+      const secretMasks = path.join(root, "scripts", "secret-masks.mjs")
+      const live = spawnSync(process.execPath, [secretMasks], { cwd: root, encoding: "utf8" })
+      const tracked = trackedCounts(["std/crypto", "std/net/tls"])
+      check(
+        "std-panics: scripts/secret-masks.mjs passes the tree, with no hand-made mask in std/crypto/ or std/net/tls/",
+        live.status === 0 &&
+          live.stdout.includes(`no hand-made mask in ${tracked.join(", ")} files`) &&
+          !tracked.some((t) => t.startsWith("0 ")),
+        shown(live)
+      )
+      const { dir, scanCopy } = scannedCopy(secretMasks, "secret_masks", ["std/crypto", "std/net/tls"])
+      const same = scanCopy()
+      const changed = (file, edit) => {
+        const at = path.join(dir, file)
+        const before = fs.readFileSync(at, "utf8")
+        fs.writeFileSync(at, edit(before))
+        const run = scanCopy()
+        fs.writeFileSync(at, before)
+        return run
+      }
+      const planted = [
+        ["std/net/tls/record.ts", "(b: i32, x: i32): i32 => x & ((0 - b) >>\n    31)"],
+        ["std/crypto/x25519.ts", "(b: u64, x: u64): u64 => x & (toU64(0) - b)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & ((b >>> 31) - 1)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & ((b & 1) - 1)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & (~b + 1)"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & -b"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & (b >> 0x1f)"],
+        [
+          "std/crypto/mlkem.ts",
+          "(b: i32, x: i32): i32 => {\n  let m: i32 = b\n  m >>= 31\n  return x & m\n}",
+        ],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & (b >> 0b11111)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & (1 + ~b)"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & - b"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & wrappingSub(toU32(0), b)"],
+        ["std/crypto/mlkem.ts", "(v: i32): i32 => -v"],
+        ["std/crypto/mlkem.ts", "(v: u32): i32 => -toI32(v)"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & ((26 - b) >> 8)"],
+        // The zero and the 31 may be a const of the file, under any name.
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & (none - b)\nconst none: u32 = toU32(0)"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & (b >> last)\nconst last: i32 = 31"],
+        // ctSelect sees it only after it was applied, so the optimizer saw it first.
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => ctSelect(x & (toU32(0) - b), 1, 0)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => ctSelect((toU32(0) - b) >> 5, x, 0)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => ctSelect((toU32(0) - b) + x, x, 0)"],
+        // Two uses of a const mask, one of them in the open.
+        [
+          "std/crypto/mlkem.ts",
+          "(b: u32, x: u32): u32 => {\n  const m: u32 = toU32(0) - b\n  return ctSelect(m, x, 0) ^ (x & m)\n}",
+        ],
+        // A line `known` lists for another function is not listed for this one.
+        [
+          "std/crypto/rsa.ts",
+          "(v: u64): u64 => {\n  let carry: u64 = 0\n  carry = v >> 31\n  return carry\n}",
+        ],
+      ].map(([file, fn]) => ({
+        file,
+        run: changed(file, (text) => `${text}\nexport const plantedMask = ${fn}\n`),
+      }))
+      const hidden = changed(
+        "std/crypto/mlkem.ts",
+        (text) =>
+          `${text}\nexport const plantedMask = (b: u32, x: u32): u32 => {\n  const m: u32 = toU32(0) - b\n  return ctSelect(m, x, 0) + ctSelect(toU32(0) - b, x, 0)\n}\n`
+      )
+      check(
+        "std-panics: scripts/secret-masks.mjs --root passes a mask that only ctSelect sees, in place or through a const",
+        hidden.status === 0,
+        shown(hidden)
+      )
+      check(
+        "std-panics: scripts/secret-masks.mjs --root fails on each shape of mask planted in std/net/tls/ or std/crypto/, and passes the unplanted copy",
+        same.status === 0 && planted.every(({ file, run }) => run.status === 1 && run.stderr.includes(file)),
+        [same, ...planted.map((p) => p.run)].map(shown).join("\n")
+      )
+      const stale = changed("std/crypto/rsa.ts", (text) =>
+        text.replace("carry = v >> 31", "carry = v / 2147483648")
+      )
+      check(
+        "std-panics: scripts/secret-masks.mjs refuses a listed line that is gone from the source",
+        stale.status === 1 && stale.stderr.includes("no longer in the source"),
+        shown(stale)
+      )
+    }
     // ---- std-panics: no cast wrap in std/, src/ or examples/ ----------------------
     //
     // CLAUDE.md's "A wrap is spelled, never cast": scripts/wrap-casts.mjs (in

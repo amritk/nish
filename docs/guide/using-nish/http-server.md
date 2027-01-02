@@ -682,20 +682,64 @@ about a fifth, and raised the median latency from 0.04 ms to 0.33 ms; at
 
 `server.watch(fd, id)` and `server.fired(id)` add your own descriptors to the
 loop, as the [API server](api-server.md#stopping-gracefully) shows with
-`signalFd()`. Then:
+`signalFd()`. Call `readSignal` on that descriptor before the loop below:
+while the signal is unread, every wait returns at once. Then:
 
 ```ts
 server.drain();
-while (server.connections() > 0) {
+const until: i64 = monotonicNanos() + 10000000000; // ten seconds at most
+while (server.connections() > 0 && monotonicNanos() < until) {
   turn(server, 100); // waitSigned, take, answer
 }
 ```
 
-`drain` stops accepting, closes each idle HTTP/1.1 connection at once and
-each busy one after its answer, and sends `GOAWAY` on each HTTP/2 and HTTP/3
+`drain` stops accepting, ends each idle HTTP/1.1 connection at once and each
+busy one after its answer, and sends `GOAWAY` on each HTTP/2 and HTTP/3
 connection, which closes once its streams are done. A request already read is
 still handed over, so answer what `take` gives you until `connections()` is
 0.
+
+An HTTP/1.1 connection that `drain` ends stays counted for a moment. The
+server shuts its write side behind the last answer, then reads and throws
+away what the client still sends until the client closes, because a socket
+closed while its client is still sending is reset, and a reset can destroy
+the end of an answer.
+
+The wait ends at `lingerBytes` (64 KiB by default) or
+`lingerTimeout` (2 s by default) of the listener's `Http1Config`, which the
+server checks once a second, so it lasts at most `lingerTimeout` plus one
+second. A connection that is between requests and has been quiet for longer
+than `lingerTimeout`, with nothing of its own waiting to be read, closes without
+the wait, and `lingerBytes: 0` turns the wait off. A client closed that way that
+has not read its answer, and sends another request before it does, can lose the
+end of it. A client that stays connected past the wait, or sends more than
+`lingerBytes`, can lose what it has not read.
+
+HTTP/2 over TLS waits for its client to close too, but `lingerTimeout` does
+not limit that wait. The `idleTimeout` of `HttpServerLimits` does, 60 seconds
+by default, and so does the client sending 65,536 bytes more: whichever comes
+first closes the connection, and the client can lose what it has not read.
+
+HTTP/2 over cleartext (`listenH2c`) does not wait: a client that is still
+sending frames as it reads, which most are, can be reset and lose the end of
+its last answer.
+
+A request the client sends after the drain began is not answered and not
+handed over: after the last answer the client reads the end of the stream
+(`close_notify` over TLS), and sends the request again on a new connection.
+
+The deadline on the loop is the hard stop: nothing in the server outlasts it,
+because your program stops turning. Set below `lingerTimeout`, it is the
+limit that applies, and a connection still waiting then is cut short.
+
+Without a deadline, some connections outlast `lingerTimeout`:
+
+- A client that does not read its answer is waited for until `idleTimeout`.
+- So is a TLS connection that was already closing, after a
+  `Connection: close` answer, when the drain began.
+- So is an HTTP/2 connection over TLS whose client stays connected, even one
+  with nothing left to read, unless it sends more than 65,536 bytes.
+- A request you hold is waited for until you answer it.
 
 A WebSocket stays open through a drain until you close it, so close each one
 you hold with `closeWebSocket` once you drain. A draining server upgrades no
@@ -724,6 +768,11 @@ connection itself calls `headArrived` after each `feed`; skip it and
 `betweenRequests()` can answer true while a head waits unread. When it is
 false, keep turning the connection and ask again after the next flush; one
 that is closing is yours to close once `isDone()` says everything is sent.
+
+`close(fd)` on a socket whose client is still sending resets it, and the
+client can lose the end of the last answer. To avoid that, shut the write side
+first and read until the client closes, for as long as you choose to wait;
+`HttpServer` does this for its own connections.
 
 The library reference lists every declaration:
 [`nish/net/http-server`](../../reference/net/http-server.md). What the

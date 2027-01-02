@@ -11681,7 +11681,12 @@ entry:
 define internal noundef i32 @p256SignMask(i32 noundef %a) #0 {
 entry:
   %0 = ashr i32 %a, 31
-  ret i32 %0
+  %1 = call i32 asm "", "=r,0"(i32 %0) readnone nounwind
+  %2 = and i32 4294967295, %1
+  %3 = xor i32 %1, -1
+  %4 = and i32 0, %3
+  %5 = or i32 %2, %4
+  ret i32 %5
 }
 
 define noundef i32 @p256Divsteps30(i32 noundef %zeta, i32 noundef %f0, i32 noundef %g0, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %t) #1 {
@@ -11769,2245 +11774,2395 @@ entry:
   %3 = load i32, i32* %g.addr, align 4
   %4 = and i32 %3, 1
   %5 = sub i32 %2, %4
-  store i32 %5, i32* %mask2.addr, align 4
-  %6 = load i32, i32* %g.addr, align 4
-  %7 = load i32, i32* %f.addr, align 4
-  %8 = load i32, i32* %mask1.addr, align 4
-  %9 = xor i32 %7, %8
-  %10 = load i32, i32* %mask1.addr, align 4
-  %11 = sub i32 %9, %10
-  %12 = load i32, i32* %mask2.addr, align 4
-  %13 = and i32 %11, %12
-  %14 = add i32 %6, %13
-  store i32 %14, i32* %g.addr, align 4
-  %15 = load i32, i32* %q.addr, align 4
-  %16 = load i32, i32* %u.addr, align 4
-  %17 = load i32, i32* %mask1.addr, align 4
-  %18 = xor i32 %16, %17
-  %19 = load i32, i32* %mask1.addr, align 4
-  %20 = sub i32 %18, %19
-  %21 = load i32, i32* %mask2.addr, align 4
-  %22 = and i32 %20, %21
-  %23 = add i32 %15, %22
-  store i32 %23, i32* %q.addr, align 4
-  %24 = load i32, i32* %r.addr, align 4
-  %25 = load i32, i32* %v.addr, align 4
-  %26 = load i32, i32* %mask1.addr, align 4
-  %27 = xor i32 %25, %26
-  %28 = load i32, i32* %mask1.addr, align 4
-  %29 = sub i32 %27, %28
-  %30 = load i32, i32* %mask2.addr, align 4
-  %31 = and i32 %29, %30
-  %32 = add i32 %24, %31
-  store i32 %32, i32* %r.addr, align 4
+  %6 = call i32 asm "", "=r,0"(i32 %5) readnone nounwind
+  %7 = and i32 4294967295, %6
+  %8 = xor i32 %6, -1
+  %9 = and i32 0, %8
+  %10 = or i32 %7, %9
+  store i32 %10, i32* %mask2.addr, align 4
+  %11 = load i32, i32* %g.addr, align 4
+  %12 = load i32, i32* %f.addr, align 4
+  %13 = load i32, i32* %mask1.addr, align 4
+  %14 = xor i32 %12, %13
+  %15 = load i32, i32* %mask1.addr, align 4
+  %16 = sub i32 %14, %15
+  %17 = load i32, i32* %mask2.addr, align 4
+  %18 = and i32 %16, %17
+  %19 = add i32 %11, %18
+  store i32 %19, i32* %g.addr, align 4
+  %20 = load i32, i32* %q.addr, align 4
+  %21 = load i32, i32* %u.addr, align 4
+  %22 = load i32, i32* %mask1.addr, align 4
+  %23 = xor i32 %21, %22
+  %24 = load i32, i32* %mask1.addr, align 4
+  %25 = sub i32 %23, %24
+  %26 = load i32, i32* %mask2.addr, align 4
+  %27 = and i32 %25, %26
+  %28 = add i32 %20, %27
+  store i32 %28, i32* %q.addr, align 4
+  %29 = load i32, i32* %r.addr, align 4
+  %30 = load i32, i32* %v.addr, align 4
+  %31 = load i32, i32* %mask1.addr, align 4
+  %32 = xor i32 %30, %31
   %33 = load i32, i32* %mask1.addr, align 4
-  %34 = load i32, i32* %mask2.addr, align 4
-  %35 = and i32 %33, %34
-  store i32 %35, i32* %mask1.addr, align 4
-  %36 = load i32, i32* %z.addr, align 4
-  %37 = load i32, i32* %mask1.addr, align 4
-  %38 = xor i32 %36, %37
-  %39 = sub i32 %38, 1
-  store i32 %39, i32* %z.addr, align 4
-  %40 = load i32, i32* %f.addr, align 4
-  %41 = load i32, i32* %g.addr, align 4
+  %34 = sub i32 %32, %33
+  %35 = load i32, i32* %mask2.addr, align 4
+  %36 = and i32 %34, %35
+  %37 = add i32 %29, %36
+  store i32 %37, i32* %r.addr, align 4
+  %38 = load i32, i32* %mask1.addr, align 4
+  %39 = load i32, i32* %mask2.addr, align 4
+  %40 = and i32 %38, %39
+  store i32 %40, i32* %mask1.addr, align 4
+  %41 = load i32, i32* %z.addr, align 4
   %42 = load i32, i32* %mask1.addr, align 4
-  %43 = and i32 %41, %42
-  %44 = add i32 %40, %43
-  store i32 %44, i32* %f.addr, align 4
-  %45 = load i32, i32* %u.addr, align 4
-  %46 = load i32, i32* %q.addr, align 4
+  %43 = xor i32 %41, %42
+  %44 = sub i32 %43, 1
+  store i32 %44, i32* %z.addr, align 4
+  %45 = load i32, i32* %f.addr, align 4
+  %46 = load i32, i32* %g.addr, align 4
   %47 = load i32, i32* %mask1.addr, align 4
   %48 = and i32 %46, %47
   %49 = add i32 %45, %48
-  store i32 %49, i32* %u.addr, align 4
-  %50 = load i32, i32* %v.addr, align 4
-  %51 = load i32, i32* %r.addr, align 4
+  store i32 %49, i32* %f.addr, align 4
+  %50 = load i32, i32* %u.addr, align 4
+  %51 = load i32, i32* %q.addr, align 4
   %52 = load i32, i32* %mask1.addr, align 4
   %53 = and i32 %51, %52
   %54 = add i32 %50, %53
-  store i32 %54, i32* %v.addr, align 4
-  %55 = load i32, i32* %g.addr, align 4
-  %56 = lshr i32 %55, 1
-  store i32 %56, i32* %g.addr, align 4
-  %57 = load i32, i32* %u.addr, align 4
-  %58 = shl i32 %57, 1
-  store i32 %58, i32* %u.addr, align 4
-  %59 = load i32, i32* %v.addr, align 4
-  %60 = shl i32 %59, 1
-  store i32 %60, i32* %v.addr, align 4
-  %61 = load i32, i32* %z.addr, align 4
-  %62 = call i32 @p256SignMask(i32 %61)
-  store i32 %62, i32* %mask1.addr.1, align 4
-  %63 = load i32, i32* %zero.addr, align 4
-  %64 = load i32, i32* %g.addr, align 4
-  %65 = and i32 %64, 1
-  %66 = sub i32 %63, %65
-  store i32 %66, i32* %mask2.addr.1, align 4
-  %67 = load i32, i32* %g.addr, align 4
-  %68 = load i32, i32* %f.addr, align 4
-  %69 = load i32, i32* %mask1.addr.1, align 4
-  %70 = xor i32 %68, %69
-  %71 = load i32, i32* %mask1.addr.1, align 4
-  %72 = sub i32 %70, %71
-  %73 = load i32, i32* %mask2.addr.1, align 4
-  %74 = and i32 %72, %73
-  %75 = add i32 %67, %74
-  store i32 %75, i32* %g.addr, align 4
-  %76 = load i32, i32* %q.addr, align 4
-  %77 = load i32, i32* %u.addr, align 4
-  %78 = load i32, i32* %mask1.addr.1, align 4
-  %79 = xor i32 %77, %78
-  %80 = load i32, i32* %mask1.addr.1, align 4
-  %81 = sub i32 %79, %80
-  %82 = load i32, i32* %mask2.addr.1, align 4
-  %83 = and i32 %81, %82
-  %84 = add i32 %76, %83
-  store i32 %84, i32* %q.addr, align 4
-  %85 = load i32, i32* %r.addr, align 4
-  %86 = load i32, i32* %v.addr, align 4
-  %87 = load i32, i32* %mask1.addr.1, align 4
-  %88 = xor i32 %86, %87
-  %89 = load i32, i32* %mask1.addr.1, align 4
-  %90 = sub i32 %88, %89
-  %91 = load i32, i32* %mask2.addr.1, align 4
-  %92 = and i32 %90, %91
-  %93 = add i32 %85, %92
-  store i32 %93, i32* %r.addr, align 4
-  %94 = load i32, i32* %mask1.addr.1, align 4
-  %95 = load i32, i32* %mask2.addr.1, align 4
-  %96 = and i32 %94, %95
-  store i32 %96, i32* %mask1.addr.1, align 4
-  %97 = load i32, i32* %z.addr, align 4
-  %98 = load i32, i32* %mask1.addr.1, align 4
-  %99 = xor i32 %97, %98
-  %100 = sub i32 %99, 1
-  store i32 %100, i32* %z.addr, align 4
-  %101 = load i32, i32* %f.addr, align 4
-  %102 = load i32, i32* %g.addr, align 4
-  %103 = load i32, i32* %mask1.addr.1, align 4
-  %104 = and i32 %102, %103
-  %105 = add i32 %101, %104
-  store i32 %105, i32* %f.addr, align 4
-  %106 = load i32, i32* %u.addr, align 4
-  %107 = load i32, i32* %q.addr, align 4
+  store i32 %54, i32* %u.addr, align 4
+  %55 = load i32, i32* %v.addr, align 4
+  %56 = load i32, i32* %r.addr, align 4
+  %57 = load i32, i32* %mask1.addr, align 4
+  %58 = and i32 %56, %57
+  %59 = add i32 %55, %58
+  store i32 %59, i32* %v.addr, align 4
+  %60 = load i32, i32* %g.addr, align 4
+  %61 = lshr i32 %60, 1
+  store i32 %61, i32* %g.addr, align 4
+  %62 = load i32, i32* %u.addr, align 4
+  %63 = shl i32 %62, 1
+  store i32 %63, i32* %u.addr, align 4
+  %64 = load i32, i32* %v.addr, align 4
+  %65 = shl i32 %64, 1
+  store i32 %65, i32* %v.addr, align 4
+  %66 = load i32, i32* %z.addr, align 4
+  %67 = call i32 @p256SignMask(i32 %66)
+  store i32 %67, i32* %mask1.addr.1, align 4
+  %68 = load i32, i32* %zero.addr, align 4
+  %69 = load i32, i32* %g.addr, align 4
+  %70 = and i32 %69, 1
+  %71 = sub i32 %68, %70
+  %72 = call i32 asm "", "=r,0"(i32 %71) readnone nounwind
+  %73 = and i32 4294967295, %72
+  %74 = xor i32 %72, -1
+  %75 = and i32 0, %74
+  %76 = or i32 %73, %75
+  store i32 %76, i32* %mask2.addr.1, align 4
+  %77 = load i32, i32* %g.addr, align 4
+  %78 = load i32, i32* %f.addr, align 4
+  %79 = load i32, i32* %mask1.addr.1, align 4
+  %80 = xor i32 %78, %79
+  %81 = load i32, i32* %mask1.addr.1, align 4
+  %82 = sub i32 %80, %81
+  %83 = load i32, i32* %mask2.addr.1, align 4
+  %84 = and i32 %82, %83
+  %85 = add i32 %77, %84
+  store i32 %85, i32* %g.addr, align 4
+  %86 = load i32, i32* %q.addr, align 4
+  %87 = load i32, i32* %u.addr, align 4
+  %88 = load i32, i32* %mask1.addr.1, align 4
+  %89 = xor i32 %87, %88
+  %90 = load i32, i32* %mask1.addr.1, align 4
+  %91 = sub i32 %89, %90
+  %92 = load i32, i32* %mask2.addr.1, align 4
+  %93 = and i32 %91, %92
+  %94 = add i32 %86, %93
+  store i32 %94, i32* %q.addr, align 4
+  %95 = load i32, i32* %r.addr, align 4
+  %96 = load i32, i32* %v.addr, align 4
+  %97 = load i32, i32* %mask1.addr.1, align 4
+  %98 = xor i32 %96, %97
+  %99 = load i32, i32* %mask1.addr.1, align 4
+  %100 = sub i32 %98, %99
+  %101 = load i32, i32* %mask2.addr.1, align 4
+  %102 = and i32 %100, %101
+  %103 = add i32 %95, %102
+  store i32 %103, i32* %r.addr, align 4
+  %104 = load i32, i32* %mask1.addr.1, align 4
+  %105 = load i32, i32* %mask2.addr.1, align 4
+  %106 = and i32 %104, %105
+  store i32 %106, i32* %mask1.addr.1, align 4
+  %107 = load i32, i32* %z.addr, align 4
   %108 = load i32, i32* %mask1.addr.1, align 4
-  %109 = and i32 %107, %108
-  %110 = add i32 %106, %109
-  store i32 %110, i32* %u.addr, align 4
-  %111 = load i32, i32* %v.addr, align 4
-  %112 = load i32, i32* %r.addr, align 4
+  %109 = xor i32 %107, %108
+  %110 = sub i32 %109, 1
+  store i32 %110, i32* %z.addr, align 4
+  %111 = load i32, i32* %f.addr, align 4
+  %112 = load i32, i32* %g.addr, align 4
   %113 = load i32, i32* %mask1.addr.1, align 4
   %114 = and i32 %112, %113
   %115 = add i32 %111, %114
-  store i32 %115, i32* %v.addr, align 4
-  %116 = load i32, i32* %g.addr, align 4
-  %117 = lshr i32 %116, 1
-  store i32 %117, i32* %g.addr, align 4
-  %118 = load i32, i32* %u.addr, align 4
-  %119 = shl i32 %118, 1
-  store i32 %119, i32* %u.addr, align 4
-  %120 = load i32, i32* %v.addr, align 4
-  %121 = shl i32 %120, 1
-  store i32 %121, i32* %v.addr, align 4
-  %122 = load i32, i32* %z.addr, align 4
-  %123 = call i32 @p256SignMask(i32 %122)
-  store i32 %123, i32* %mask1.addr.2, align 4
-  %124 = load i32, i32* %zero.addr, align 4
-  %125 = load i32, i32* %g.addr, align 4
-  %126 = and i32 %125, 1
-  %127 = sub i32 %124, %126
-  store i32 %127, i32* %mask2.addr.2, align 4
-  %128 = load i32, i32* %g.addr, align 4
-  %129 = load i32, i32* %f.addr, align 4
-  %130 = load i32, i32* %mask1.addr.2, align 4
-  %131 = xor i32 %129, %130
-  %132 = load i32, i32* %mask1.addr.2, align 4
-  %133 = sub i32 %131, %132
-  %134 = load i32, i32* %mask2.addr.2, align 4
-  %135 = and i32 %133, %134
-  %136 = add i32 %128, %135
-  store i32 %136, i32* %g.addr, align 4
-  %137 = load i32, i32* %q.addr, align 4
-  %138 = load i32, i32* %u.addr, align 4
-  %139 = load i32, i32* %mask1.addr.2, align 4
-  %140 = xor i32 %138, %139
-  %141 = load i32, i32* %mask1.addr.2, align 4
-  %142 = sub i32 %140, %141
-  %143 = load i32, i32* %mask2.addr.2, align 4
-  %144 = and i32 %142, %143
-  %145 = add i32 %137, %144
-  store i32 %145, i32* %q.addr, align 4
-  %146 = load i32, i32* %r.addr, align 4
-  %147 = load i32, i32* %v.addr, align 4
-  %148 = load i32, i32* %mask1.addr.2, align 4
-  %149 = xor i32 %147, %148
-  %150 = load i32, i32* %mask1.addr.2, align 4
-  %151 = sub i32 %149, %150
-  %152 = load i32, i32* %mask2.addr.2, align 4
-  %153 = and i32 %151, %152
-  %154 = add i32 %146, %153
-  store i32 %154, i32* %r.addr, align 4
-  %155 = load i32, i32* %mask1.addr.2, align 4
-  %156 = load i32, i32* %mask2.addr.2, align 4
-  %157 = and i32 %155, %156
-  store i32 %157, i32* %mask1.addr.2, align 4
-  %158 = load i32, i32* %z.addr, align 4
-  %159 = load i32, i32* %mask1.addr.2, align 4
-  %160 = xor i32 %158, %159
-  %161 = sub i32 %160, 1
-  store i32 %161, i32* %z.addr, align 4
-  %162 = load i32, i32* %f.addr, align 4
-  %163 = load i32, i32* %g.addr, align 4
-  %164 = load i32, i32* %mask1.addr.2, align 4
-  %165 = and i32 %163, %164
-  %166 = add i32 %162, %165
-  store i32 %166, i32* %f.addr, align 4
-  %167 = load i32, i32* %u.addr, align 4
-  %168 = load i32, i32* %q.addr, align 4
-  %169 = load i32, i32* %mask1.addr.2, align 4
-  %170 = and i32 %168, %169
-  %171 = add i32 %167, %170
-  store i32 %171, i32* %u.addr, align 4
-  %172 = load i32, i32* %v.addr, align 4
-  %173 = load i32, i32* %r.addr, align 4
+  store i32 %115, i32* %f.addr, align 4
+  %116 = load i32, i32* %u.addr, align 4
+  %117 = load i32, i32* %q.addr, align 4
+  %118 = load i32, i32* %mask1.addr.1, align 4
+  %119 = and i32 %117, %118
+  %120 = add i32 %116, %119
+  store i32 %120, i32* %u.addr, align 4
+  %121 = load i32, i32* %v.addr, align 4
+  %122 = load i32, i32* %r.addr, align 4
+  %123 = load i32, i32* %mask1.addr.1, align 4
+  %124 = and i32 %122, %123
+  %125 = add i32 %121, %124
+  store i32 %125, i32* %v.addr, align 4
+  %126 = load i32, i32* %g.addr, align 4
+  %127 = lshr i32 %126, 1
+  store i32 %127, i32* %g.addr, align 4
+  %128 = load i32, i32* %u.addr, align 4
+  %129 = shl i32 %128, 1
+  store i32 %129, i32* %u.addr, align 4
+  %130 = load i32, i32* %v.addr, align 4
+  %131 = shl i32 %130, 1
+  store i32 %131, i32* %v.addr, align 4
+  %132 = load i32, i32* %z.addr, align 4
+  %133 = call i32 @p256SignMask(i32 %132)
+  store i32 %133, i32* %mask1.addr.2, align 4
+  %134 = load i32, i32* %zero.addr, align 4
+  %135 = load i32, i32* %g.addr, align 4
+  %136 = and i32 %135, 1
+  %137 = sub i32 %134, %136
+  %138 = call i32 asm "", "=r,0"(i32 %137) readnone nounwind
+  %139 = and i32 4294967295, %138
+  %140 = xor i32 %138, -1
+  %141 = and i32 0, %140
+  %142 = or i32 %139, %141
+  store i32 %142, i32* %mask2.addr.2, align 4
+  %143 = load i32, i32* %g.addr, align 4
+  %144 = load i32, i32* %f.addr, align 4
+  %145 = load i32, i32* %mask1.addr.2, align 4
+  %146 = xor i32 %144, %145
+  %147 = load i32, i32* %mask1.addr.2, align 4
+  %148 = sub i32 %146, %147
+  %149 = load i32, i32* %mask2.addr.2, align 4
+  %150 = and i32 %148, %149
+  %151 = add i32 %143, %150
+  store i32 %151, i32* %g.addr, align 4
+  %152 = load i32, i32* %q.addr, align 4
+  %153 = load i32, i32* %u.addr, align 4
+  %154 = load i32, i32* %mask1.addr.2, align 4
+  %155 = xor i32 %153, %154
+  %156 = load i32, i32* %mask1.addr.2, align 4
+  %157 = sub i32 %155, %156
+  %158 = load i32, i32* %mask2.addr.2, align 4
+  %159 = and i32 %157, %158
+  %160 = add i32 %152, %159
+  store i32 %160, i32* %q.addr, align 4
+  %161 = load i32, i32* %r.addr, align 4
+  %162 = load i32, i32* %v.addr, align 4
+  %163 = load i32, i32* %mask1.addr.2, align 4
+  %164 = xor i32 %162, %163
+  %165 = load i32, i32* %mask1.addr.2, align 4
+  %166 = sub i32 %164, %165
+  %167 = load i32, i32* %mask2.addr.2, align 4
+  %168 = and i32 %166, %167
+  %169 = add i32 %161, %168
+  store i32 %169, i32* %r.addr, align 4
+  %170 = load i32, i32* %mask1.addr.2, align 4
+  %171 = load i32, i32* %mask2.addr.2, align 4
+  %172 = and i32 %170, %171
+  store i32 %172, i32* %mask1.addr.2, align 4
+  %173 = load i32, i32* %z.addr, align 4
   %174 = load i32, i32* %mask1.addr.2, align 4
-  %175 = and i32 %173, %174
-  %176 = add i32 %172, %175
-  store i32 %176, i32* %v.addr, align 4
-  %177 = load i32, i32* %g.addr, align 4
-  %178 = lshr i32 %177, 1
-  store i32 %178, i32* %g.addr, align 4
-  %179 = load i32, i32* %u.addr, align 4
-  %180 = shl i32 %179, 1
-  store i32 %180, i32* %u.addr, align 4
-  %181 = load i32, i32* %v.addr, align 4
-  %182 = shl i32 %181, 1
-  store i32 %182, i32* %v.addr, align 4
-  %183 = load i32, i32* %z.addr, align 4
-  %184 = call i32 @p256SignMask(i32 %183)
-  store i32 %184, i32* %mask1.addr.3, align 4
-  %185 = load i32, i32* %zero.addr, align 4
-  %186 = load i32, i32* %g.addr, align 4
-  %187 = and i32 %186, 1
-  %188 = sub i32 %185, %187
-  store i32 %188, i32* %mask2.addr.3, align 4
-  %189 = load i32, i32* %g.addr, align 4
-  %190 = load i32, i32* %f.addr, align 4
-  %191 = load i32, i32* %mask1.addr.3, align 4
-  %192 = xor i32 %190, %191
-  %193 = load i32, i32* %mask1.addr.3, align 4
-  %194 = sub i32 %192, %193
-  %195 = load i32, i32* %mask2.addr.3, align 4
-  %196 = and i32 %194, %195
-  %197 = add i32 %189, %196
-  store i32 %197, i32* %g.addr, align 4
-  %198 = load i32, i32* %q.addr, align 4
-  %199 = load i32, i32* %u.addr, align 4
-  %200 = load i32, i32* %mask1.addr.3, align 4
-  %201 = xor i32 %199, %200
-  %202 = load i32, i32* %mask1.addr.3, align 4
-  %203 = sub i32 %201, %202
-  %204 = load i32, i32* %mask2.addr.3, align 4
-  %205 = and i32 %203, %204
-  %206 = add i32 %198, %205
-  store i32 %206, i32* %q.addr, align 4
-  %207 = load i32, i32* %r.addr, align 4
-  %208 = load i32, i32* %v.addr, align 4
-  %209 = load i32, i32* %mask1.addr.3, align 4
-  %210 = xor i32 %208, %209
+  %175 = xor i32 %173, %174
+  %176 = sub i32 %175, 1
+  store i32 %176, i32* %z.addr, align 4
+  %177 = load i32, i32* %f.addr, align 4
+  %178 = load i32, i32* %g.addr, align 4
+  %179 = load i32, i32* %mask1.addr.2, align 4
+  %180 = and i32 %178, %179
+  %181 = add i32 %177, %180
+  store i32 %181, i32* %f.addr, align 4
+  %182 = load i32, i32* %u.addr, align 4
+  %183 = load i32, i32* %q.addr, align 4
+  %184 = load i32, i32* %mask1.addr.2, align 4
+  %185 = and i32 %183, %184
+  %186 = add i32 %182, %185
+  store i32 %186, i32* %u.addr, align 4
+  %187 = load i32, i32* %v.addr, align 4
+  %188 = load i32, i32* %r.addr, align 4
+  %189 = load i32, i32* %mask1.addr.2, align 4
+  %190 = and i32 %188, %189
+  %191 = add i32 %187, %190
+  store i32 %191, i32* %v.addr, align 4
+  %192 = load i32, i32* %g.addr, align 4
+  %193 = lshr i32 %192, 1
+  store i32 %193, i32* %g.addr, align 4
+  %194 = load i32, i32* %u.addr, align 4
+  %195 = shl i32 %194, 1
+  store i32 %195, i32* %u.addr, align 4
+  %196 = load i32, i32* %v.addr, align 4
+  %197 = shl i32 %196, 1
+  store i32 %197, i32* %v.addr, align 4
+  %198 = load i32, i32* %z.addr, align 4
+  %199 = call i32 @p256SignMask(i32 %198)
+  store i32 %199, i32* %mask1.addr.3, align 4
+  %200 = load i32, i32* %zero.addr, align 4
+  %201 = load i32, i32* %g.addr, align 4
+  %202 = and i32 %201, 1
+  %203 = sub i32 %200, %202
+  %204 = call i32 asm "", "=r,0"(i32 %203) readnone nounwind
+  %205 = and i32 4294967295, %204
+  %206 = xor i32 %204, -1
+  %207 = and i32 0, %206
+  %208 = or i32 %205, %207
+  store i32 %208, i32* %mask2.addr.3, align 4
+  %209 = load i32, i32* %g.addr, align 4
+  %210 = load i32, i32* %f.addr, align 4
   %211 = load i32, i32* %mask1.addr.3, align 4
-  %212 = sub i32 %210, %211
-  %213 = load i32, i32* %mask2.addr.3, align 4
-  %214 = and i32 %212, %213
-  %215 = add i32 %207, %214
-  store i32 %215, i32* %r.addr, align 4
-  %216 = load i32, i32* %mask1.addr.3, align 4
-  %217 = load i32, i32* %mask2.addr.3, align 4
-  %218 = and i32 %216, %217
-  store i32 %218, i32* %mask1.addr.3, align 4
-  %219 = load i32, i32* %z.addr, align 4
+  %212 = xor i32 %210, %211
+  %213 = load i32, i32* %mask1.addr.3, align 4
+  %214 = sub i32 %212, %213
+  %215 = load i32, i32* %mask2.addr.3, align 4
+  %216 = and i32 %214, %215
+  %217 = add i32 %209, %216
+  store i32 %217, i32* %g.addr, align 4
+  %218 = load i32, i32* %q.addr, align 4
+  %219 = load i32, i32* %u.addr, align 4
   %220 = load i32, i32* %mask1.addr.3, align 4
   %221 = xor i32 %219, %220
-  %222 = sub i32 %221, 1
-  store i32 %222, i32* %z.addr, align 4
-  %223 = load i32, i32* %f.addr, align 4
-  %224 = load i32, i32* %g.addr, align 4
-  %225 = load i32, i32* %mask1.addr.3, align 4
-  %226 = and i32 %224, %225
-  %227 = add i32 %223, %226
-  store i32 %227, i32* %f.addr, align 4
-  %228 = load i32, i32* %u.addr, align 4
-  %229 = load i32, i32* %q.addr, align 4
-  %230 = load i32, i32* %mask1.addr.3, align 4
-  %231 = and i32 %229, %230
-  %232 = add i32 %228, %231
-  store i32 %232, i32* %u.addr, align 4
-  %233 = load i32, i32* %v.addr, align 4
-  %234 = load i32, i32* %r.addr, align 4
-  %235 = load i32, i32* %mask1.addr.3, align 4
-  %236 = and i32 %234, %235
-  %237 = add i32 %233, %236
-  store i32 %237, i32* %v.addr, align 4
-  %238 = load i32, i32* %g.addr, align 4
-  %239 = lshr i32 %238, 1
-  store i32 %239, i32* %g.addr, align 4
-  %240 = load i32, i32* %u.addr, align 4
-  %241 = shl i32 %240, 1
-  store i32 %241, i32* %u.addr, align 4
-  %242 = load i32, i32* %v.addr, align 4
-  %243 = shl i32 %242, 1
-  store i32 %243, i32* %v.addr, align 4
-  %244 = load i32, i32* %z.addr, align 4
-  %245 = call i32 @p256SignMask(i32 %244)
-  store i32 %245, i32* %mask1.addr.4, align 4
-  %246 = load i32, i32* %zero.addr, align 4
-  %247 = load i32, i32* %g.addr, align 4
-  %248 = and i32 %247, 1
-  %249 = sub i32 %246, %248
-  store i32 %249, i32* %mask2.addr.4, align 4
-  %250 = load i32, i32* %g.addr, align 4
-  %251 = load i32, i32* %f.addr, align 4
-  %252 = load i32, i32* %mask1.addr.4, align 4
-  %253 = xor i32 %251, %252
-  %254 = load i32, i32* %mask1.addr.4, align 4
-  %255 = sub i32 %253, %254
-  %256 = load i32, i32* %mask2.addr.4, align 4
-  %257 = and i32 %255, %256
-  %258 = add i32 %250, %257
-  store i32 %258, i32* %g.addr, align 4
-  %259 = load i32, i32* %q.addr, align 4
+  %222 = load i32, i32* %mask1.addr.3, align 4
+  %223 = sub i32 %221, %222
+  %224 = load i32, i32* %mask2.addr.3, align 4
+  %225 = and i32 %223, %224
+  %226 = add i32 %218, %225
+  store i32 %226, i32* %q.addr, align 4
+  %227 = load i32, i32* %r.addr, align 4
+  %228 = load i32, i32* %v.addr, align 4
+  %229 = load i32, i32* %mask1.addr.3, align 4
+  %230 = xor i32 %228, %229
+  %231 = load i32, i32* %mask1.addr.3, align 4
+  %232 = sub i32 %230, %231
+  %233 = load i32, i32* %mask2.addr.3, align 4
+  %234 = and i32 %232, %233
+  %235 = add i32 %227, %234
+  store i32 %235, i32* %r.addr, align 4
+  %236 = load i32, i32* %mask1.addr.3, align 4
+  %237 = load i32, i32* %mask2.addr.3, align 4
+  %238 = and i32 %236, %237
+  store i32 %238, i32* %mask1.addr.3, align 4
+  %239 = load i32, i32* %z.addr, align 4
+  %240 = load i32, i32* %mask1.addr.3, align 4
+  %241 = xor i32 %239, %240
+  %242 = sub i32 %241, 1
+  store i32 %242, i32* %z.addr, align 4
+  %243 = load i32, i32* %f.addr, align 4
+  %244 = load i32, i32* %g.addr, align 4
+  %245 = load i32, i32* %mask1.addr.3, align 4
+  %246 = and i32 %244, %245
+  %247 = add i32 %243, %246
+  store i32 %247, i32* %f.addr, align 4
+  %248 = load i32, i32* %u.addr, align 4
+  %249 = load i32, i32* %q.addr, align 4
+  %250 = load i32, i32* %mask1.addr.3, align 4
+  %251 = and i32 %249, %250
+  %252 = add i32 %248, %251
+  store i32 %252, i32* %u.addr, align 4
+  %253 = load i32, i32* %v.addr, align 4
+  %254 = load i32, i32* %r.addr, align 4
+  %255 = load i32, i32* %mask1.addr.3, align 4
+  %256 = and i32 %254, %255
+  %257 = add i32 %253, %256
+  store i32 %257, i32* %v.addr, align 4
+  %258 = load i32, i32* %g.addr, align 4
+  %259 = lshr i32 %258, 1
+  store i32 %259, i32* %g.addr, align 4
   %260 = load i32, i32* %u.addr, align 4
-  %261 = load i32, i32* %mask1.addr.4, align 4
-  %262 = xor i32 %260, %261
-  %263 = load i32, i32* %mask1.addr.4, align 4
-  %264 = sub i32 %262, %263
-  %265 = load i32, i32* %mask2.addr.4, align 4
-  %266 = and i32 %264, %265
-  %267 = add i32 %259, %266
-  store i32 %267, i32* %q.addr, align 4
-  %268 = load i32, i32* %r.addr, align 4
-  %269 = load i32, i32* %v.addr, align 4
-  %270 = load i32, i32* %mask1.addr.4, align 4
-  %271 = xor i32 %269, %270
-  %272 = load i32, i32* %mask1.addr.4, align 4
-  %273 = sub i32 %271, %272
-  %274 = load i32, i32* %mask2.addr.4, align 4
-  %275 = and i32 %273, %274
-  %276 = add i32 %268, %275
-  store i32 %276, i32* %r.addr, align 4
+  %261 = shl i32 %260, 1
+  store i32 %261, i32* %u.addr, align 4
+  %262 = load i32, i32* %v.addr, align 4
+  %263 = shl i32 %262, 1
+  store i32 %263, i32* %v.addr, align 4
+  %264 = load i32, i32* %z.addr, align 4
+  %265 = call i32 @p256SignMask(i32 %264)
+  store i32 %265, i32* %mask1.addr.4, align 4
+  %266 = load i32, i32* %zero.addr, align 4
+  %267 = load i32, i32* %g.addr, align 4
+  %268 = and i32 %267, 1
+  %269 = sub i32 %266, %268
+  %270 = call i32 asm "", "=r,0"(i32 %269) readnone nounwind
+  %271 = and i32 4294967295, %270
+  %272 = xor i32 %270, -1
+  %273 = and i32 0, %272
+  %274 = or i32 %271, %273
+  store i32 %274, i32* %mask2.addr.4, align 4
+  %275 = load i32, i32* %g.addr, align 4
+  %276 = load i32, i32* %f.addr, align 4
   %277 = load i32, i32* %mask1.addr.4, align 4
-  %278 = load i32, i32* %mask2.addr.4, align 4
-  %279 = and i32 %277, %278
-  store i32 %279, i32* %mask1.addr.4, align 4
-  %280 = load i32, i32* %z.addr, align 4
-  %281 = load i32, i32* %mask1.addr.4, align 4
-  %282 = xor i32 %280, %281
-  %283 = sub i32 %282, 1
-  store i32 %283, i32* %z.addr, align 4
-  %284 = load i32, i32* %f.addr, align 4
-  %285 = load i32, i32* %g.addr, align 4
+  %278 = xor i32 %276, %277
+  %279 = load i32, i32* %mask1.addr.4, align 4
+  %280 = sub i32 %278, %279
+  %281 = load i32, i32* %mask2.addr.4, align 4
+  %282 = and i32 %280, %281
+  %283 = add i32 %275, %282
+  store i32 %283, i32* %g.addr, align 4
+  %284 = load i32, i32* %q.addr, align 4
+  %285 = load i32, i32* %u.addr, align 4
   %286 = load i32, i32* %mask1.addr.4, align 4
-  %287 = and i32 %285, %286
-  %288 = add i32 %284, %287
-  store i32 %288, i32* %f.addr, align 4
-  %289 = load i32, i32* %u.addr, align 4
-  %290 = load i32, i32* %q.addr, align 4
-  %291 = load i32, i32* %mask1.addr.4, align 4
-  %292 = and i32 %290, %291
-  %293 = add i32 %289, %292
-  store i32 %293, i32* %u.addr, align 4
+  %287 = xor i32 %285, %286
+  %288 = load i32, i32* %mask1.addr.4, align 4
+  %289 = sub i32 %287, %288
+  %290 = load i32, i32* %mask2.addr.4, align 4
+  %291 = and i32 %289, %290
+  %292 = add i32 %284, %291
+  store i32 %292, i32* %q.addr, align 4
+  %293 = load i32, i32* %r.addr, align 4
   %294 = load i32, i32* %v.addr, align 4
-  %295 = load i32, i32* %r.addr, align 4
-  %296 = load i32, i32* %mask1.addr.4, align 4
-  %297 = and i32 %295, %296
-  %298 = add i32 %294, %297
-  store i32 %298, i32* %v.addr, align 4
-  %299 = load i32, i32* %g.addr, align 4
-  %300 = lshr i32 %299, 1
-  store i32 %300, i32* %g.addr, align 4
-  %301 = load i32, i32* %u.addr, align 4
-  %302 = shl i32 %301, 1
-  store i32 %302, i32* %u.addr, align 4
-  %303 = load i32, i32* %v.addr, align 4
-  %304 = shl i32 %303, 1
-  store i32 %304, i32* %v.addr, align 4
+  %295 = load i32, i32* %mask1.addr.4, align 4
+  %296 = xor i32 %294, %295
+  %297 = load i32, i32* %mask1.addr.4, align 4
+  %298 = sub i32 %296, %297
+  %299 = load i32, i32* %mask2.addr.4, align 4
+  %300 = and i32 %298, %299
+  %301 = add i32 %293, %300
+  store i32 %301, i32* %r.addr, align 4
+  %302 = load i32, i32* %mask1.addr.4, align 4
+  %303 = load i32, i32* %mask2.addr.4, align 4
+  %304 = and i32 %302, %303
+  store i32 %304, i32* %mask1.addr.4, align 4
   %305 = load i32, i32* %z.addr, align 4
-  %306 = call i32 @p256SignMask(i32 %305)
-  store i32 %306, i32* %mask1.addr.5, align 4
-  %307 = load i32, i32* %zero.addr, align 4
-  %308 = load i32, i32* %g.addr, align 4
-  %309 = and i32 %308, 1
-  %310 = sub i32 %307, %309
-  store i32 %310, i32* %mask2.addr.5, align 4
-  %311 = load i32, i32* %g.addr, align 4
-  %312 = load i32, i32* %f.addr, align 4
-  %313 = load i32, i32* %mask1.addr.5, align 4
-  %314 = xor i32 %312, %313
-  %315 = load i32, i32* %mask1.addr.5, align 4
-  %316 = sub i32 %314, %315
-  %317 = load i32, i32* %mask2.addr.5, align 4
-  %318 = and i32 %316, %317
-  %319 = add i32 %311, %318
-  store i32 %319, i32* %g.addr, align 4
-  %320 = load i32, i32* %q.addr, align 4
-  %321 = load i32, i32* %u.addr, align 4
-  %322 = load i32, i32* %mask1.addr.5, align 4
-  %323 = xor i32 %321, %322
-  %324 = load i32, i32* %mask1.addr.5, align 4
-  %325 = sub i32 %323, %324
-  %326 = load i32, i32* %mask2.addr.5, align 4
-  %327 = and i32 %325, %326
-  %328 = add i32 %320, %327
-  store i32 %328, i32* %q.addr, align 4
-  %329 = load i32, i32* %r.addr, align 4
-  %330 = load i32, i32* %v.addr, align 4
-  %331 = load i32, i32* %mask1.addr.5, align 4
-  %332 = xor i32 %330, %331
-  %333 = load i32, i32* %mask1.addr.5, align 4
-  %334 = sub i32 %332, %333
-  %335 = load i32, i32* %mask2.addr.5, align 4
-  %336 = and i32 %334, %335
-  %337 = add i32 %329, %336
-  store i32 %337, i32* %r.addr, align 4
-  %338 = load i32, i32* %mask1.addr.5, align 4
-  %339 = load i32, i32* %mask2.addr.5, align 4
-  %340 = and i32 %338, %339
-  store i32 %340, i32* %mask1.addr.5, align 4
-  %341 = load i32, i32* %z.addr, align 4
-  %342 = load i32, i32* %mask1.addr.5, align 4
-  %343 = xor i32 %341, %342
-  %344 = sub i32 %343, 1
-  store i32 %344, i32* %z.addr, align 4
-  %345 = load i32, i32* %f.addr, align 4
-  %346 = load i32, i32* %g.addr, align 4
-  %347 = load i32, i32* %mask1.addr.5, align 4
+  %306 = load i32, i32* %mask1.addr.4, align 4
+  %307 = xor i32 %305, %306
+  %308 = sub i32 %307, 1
+  store i32 %308, i32* %z.addr, align 4
+  %309 = load i32, i32* %f.addr, align 4
+  %310 = load i32, i32* %g.addr, align 4
+  %311 = load i32, i32* %mask1.addr.4, align 4
+  %312 = and i32 %310, %311
+  %313 = add i32 %309, %312
+  store i32 %313, i32* %f.addr, align 4
+  %314 = load i32, i32* %u.addr, align 4
+  %315 = load i32, i32* %q.addr, align 4
+  %316 = load i32, i32* %mask1.addr.4, align 4
+  %317 = and i32 %315, %316
+  %318 = add i32 %314, %317
+  store i32 %318, i32* %u.addr, align 4
+  %319 = load i32, i32* %v.addr, align 4
+  %320 = load i32, i32* %r.addr, align 4
+  %321 = load i32, i32* %mask1.addr.4, align 4
+  %322 = and i32 %320, %321
+  %323 = add i32 %319, %322
+  store i32 %323, i32* %v.addr, align 4
+  %324 = load i32, i32* %g.addr, align 4
+  %325 = lshr i32 %324, 1
+  store i32 %325, i32* %g.addr, align 4
+  %326 = load i32, i32* %u.addr, align 4
+  %327 = shl i32 %326, 1
+  store i32 %327, i32* %u.addr, align 4
+  %328 = load i32, i32* %v.addr, align 4
+  %329 = shl i32 %328, 1
+  store i32 %329, i32* %v.addr, align 4
+  %330 = load i32, i32* %z.addr, align 4
+  %331 = call i32 @p256SignMask(i32 %330)
+  store i32 %331, i32* %mask1.addr.5, align 4
+  %332 = load i32, i32* %zero.addr, align 4
+  %333 = load i32, i32* %g.addr, align 4
+  %334 = and i32 %333, 1
+  %335 = sub i32 %332, %334
+  %336 = call i32 asm "", "=r,0"(i32 %335) readnone nounwind
+  %337 = and i32 4294967295, %336
+  %338 = xor i32 %336, -1
+  %339 = and i32 0, %338
+  %340 = or i32 %337, %339
+  store i32 %340, i32* %mask2.addr.5, align 4
+  %341 = load i32, i32* %g.addr, align 4
+  %342 = load i32, i32* %f.addr, align 4
+  %343 = load i32, i32* %mask1.addr.5, align 4
+  %344 = xor i32 %342, %343
+  %345 = load i32, i32* %mask1.addr.5, align 4
+  %346 = sub i32 %344, %345
+  %347 = load i32, i32* %mask2.addr.5, align 4
   %348 = and i32 %346, %347
-  %349 = add i32 %345, %348
-  store i32 %349, i32* %f.addr, align 4
-  %350 = load i32, i32* %u.addr, align 4
-  %351 = load i32, i32* %q.addr, align 4
+  %349 = add i32 %341, %348
+  store i32 %349, i32* %g.addr, align 4
+  %350 = load i32, i32* %q.addr, align 4
+  %351 = load i32, i32* %u.addr, align 4
   %352 = load i32, i32* %mask1.addr.5, align 4
-  %353 = and i32 %351, %352
-  %354 = add i32 %350, %353
-  store i32 %354, i32* %u.addr, align 4
-  %355 = load i32, i32* %v.addr, align 4
-  %356 = load i32, i32* %r.addr, align 4
-  %357 = load i32, i32* %mask1.addr.5, align 4
-  %358 = and i32 %356, %357
-  %359 = add i32 %355, %358
-  store i32 %359, i32* %v.addr, align 4
-  %360 = load i32, i32* %g.addr, align 4
-  %361 = lshr i32 %360, 1
-  store i32 %361, i32* %g.addr, align 4
-  %362 = load i32, i32* %u.addr, align 4
-  %363 = shl i32 %362, 1
-  store i32 %363, i32* %u.addr, align 4
-  %364 = load i32, i32* %v.addr, align 4
-  %365 = shl i32 %364, 1
-  store i32 %365, i32* %v.addr, align 4
-  %366 = load i32, i32* %z.addr, align 4
-  %367 = call i32 @p256SignMask(i32 %366)
-  store i32 %367, i32* %mask1.addr.6, align 4
-  %368 = load i32, i32* %zero.addr, align 4
-  %369 = load i32, i32* %g.addr, align 4
-  %370 = and i32 %369, 1
-  %371 = sub i32 %368, %370
-  store i32 %371, i32* %mask2.addr.6, align 4
-  %372 = load i32, i32* %g.addr, align 4
-  %373 = load i32, i32* %f.addr, align 4
-  %374 = load i32, i32* %mask1.addr.6, align 4
-  %375 = xor i32 %373, %374
-  %376 = load i32, i32* %mask1.addr.6, align 4
-  %377 = sub i32 %375, %376
-  %378 = load i32, i32* %mask2.addr.6, align 4
-  %379 = and i32 %377, %378
-  %380 = add i32 %372, %379
-  store i32 %380, i32* %g.addr, align 4
+  %353 = xor i32 %351, %352
+  %354 = load i32, i32* %mask1.addr.5, align 4
+  %355 = sub i32 %353, %354
+  %356 = load i32, i32* %mask2.addr.5, align 4
+  %357 = and i32 %355, %356
+  %358 = add i32 %350, %357
+  store i32 %358, i32* %q.addr, align 4
+  %359 = load i32, i32* %r.addr, align 4
+  %360 = load i32, i32* %v.addr, align 4
+  %361 = load i32, i32* %mask1.addr.5, align 4
+  %362 = xor i32 %360, %361
+  %363 = load i32, i32* %mask1.addr.5, align 4
+  %364 = sub i32 %362, %363
+  %365 = load i32, i32* %mask2.addr.5, align 4
+  %366 = and i32 %364, %365
+  %367 = add i32 %359, %366
+  store i32 %367, i32* %r.addr, align 4
+  %368 = load i32, i32* %mask1.addr.5, align 4
+  %369 = load i32, i32* %mask2.addr.5, align 4
+  %370 = and i32 %368, %369
+  store i32 %370, i32* %mask1.addr.5, align 4
+  %371 = load i32, i32* %z.addr, align 4
+  %372 = load i32, i32* %mask1.addr.5, align 4
+  %373 = xor i32 %371, %372
+  %374 = sub i32 %373, 1
+  store i32 %374, i32* %z.addr, align 4
+  %375 = load i32, i32* %f.addr, align 4
+  %376 = load i32, i32* %g.addr, align 4
+  %377 = load i32, i32* %mask1.addr.5, align 4
+  %378 = and i32 %376, %377
+  %379 = add i32 %375, %378
+  store i32 %379, i32* %f.addr, align 4
+  %380 = load i32, i32* %u.addr, align 4
   %381 = load i32, i32* %q.addr, align 4
-  %382 = load i32, i32* %u.addr, align 4
-  %383 = load i32, i32* %mask1.addr.6, align 4
-  %384 = xor i32 %382, %383
-  %385 = load i32, i32* %mask1.addr.6, align 4
-  %386 = sub i32 %384, %385
-  %387 = load i32, i32* %mask2.addr.6, align 4
+  %382 = load i32, i32* %mask1.addr.5, align 4
+  %383 = and i32 %381, %382
+  %384 = add i32 %380, %383
+  store i32 %384, i32* %u.addr, align 4
+  %385 = load i32, i32* %v.addr, align 4
+  %386 = load i32, i32* %r.addr, align 4
+  %387 = load i32, i32* %mask1.addr.5, align 4
   %388 = and i32 %386, %387
-  %389 = add i32 %381, %388
-  store i32 %389, i32* %q.addr, align 4
-  %390 = load i32, i32* %r.addr, align 4
-  %391 = load i32, i32* %v.addr, align 4
-  %392 = load i32, i32* %mask1.addr.6, align 4
-  %393 = xor i32 %391, %392
-  %394 = load i32, i32* %mask1.addr.6, align 4
-  %395 = sub i32 %393, %394
-  %396 = load i32, i32* %mask2.addr.6, align 4
-  %397 = and i32 %395, %396
-  %398 = add i32 %390, %397
-  store i32 %398, i32* %r.addr, align 4
-  %399 = load i32, i32* %mask1.addr.6, align 4
-  %400 = load i32, i32* %mask2.addr.6, align 4
-  %401 = and i32 %399, %400
-  store i32 %401, i32* %mask1.addr.6, align 4
-  %402 = load i32, i32* %z.addr, align 4
-  %403 = load i32, i32* %mask1.addr.6, align 4
-  %404 = xor i32 %402, %403
-  %405 = sub i32 %404, 1
-  store i32 %405, i32* %z.addr, align 4
-  %406 = load i32, i32* %f.addr, align 4
+  %389 = add i32 %385, %388
+  store i32 %389, i32* %v.addr, align 4
+  %390 = load i32, i32* %g.addr, align 4
+  %391 = lshr i32 %390, 1
+  store i32 %391, i32* %g.addr, align 4
+  %392 = load i32, i32* %u.addr, align 4
+  %393 = shl i32 %392, 1
+  store i32 %393, i32* %u.addr, align 4
+  %394 = load i32, i32* %v.addr, align 4
+  %395 = shl i32 %394, 1
+  store i32 %395, i32* %v.addr, align 4
+  %396 = load i32, i32* %z.addr, align 4
+  %397 = call i32 @p256SignMask(i32 %396)
+  store i32 %397, i32* %mask1.addr.6, align 4
+  %398 = load i32, i32* %zero.addr, align 4
+  %399 = load i32, i32* %g.addr, align 4
+  %400 = and i32 %399, 1
+  %401 = sub i32 %398, %400
+  %402 = call i32 asm "", "=r,0"(i32 %401) readnone nounwind
+  %403 = and i32 4294967295, %402
+  %404 = xor i32 %402, -1
+  %405 = and i32 0, %404
+  %406 = or i32 %403, %405
+  store i32 %406, i32* %mask2.addr.6, align 4
   %407 = load i32, i32* %g.addr, align 4
-  %408 = load i32, i32* %mask1.addr.6, align 4
-  %409 = and i32 %407, %408
-  %410 = add i32 %406, %409
-  store i32 %410, i32* %f.addr, align 4
-  %411 = load i32, i32* %u.addr, align 4
-  %412 = load i32, i32* %q.addr, align 4
-  %413 = load i32, i32* %mask1.addr.6, align 4
+  %408 = load i32, i32* %f.addr, align 4
+  %409 = load i32, i32* %mask1.addr.6, align 4
+  %410 = xor i32 %408, %409
+  %411 = load i32, i32* %mask1.addr.6, align 4
+  %412 = sub i32 %410, %411
+  %413 = load i32, i32* %mask2.addr.6, align 4
   %414 = and i32 %412, %413
-  %415 = add i32 %411, %414
-  store i32 %415, i32* %u.addr, align 4
-  %416 = load i32, i32* %v.addr, align 4
-  %417 = load i32, i32* %r.addr, align 4
+  %415 = add i32 %407, %414
+  store i32 %415, i32* %g.addr, align 4
+  %416 = load i32, i32* %q.addr, align 4
+  %417 = load i32, i32* %u.addr, align 4
   %418 = load i32, i32* %mask1.addr.6, align 4
-  %419 = and i32 %417, %418
-  %420 = add i32 %416, %419
-  store i32 %420, i32* %v.addr, align 4
-  %421 = load i32, i32* %g.addr, align 4
-  %422 = lshr i32 %421, 1
-  store i32 %422, i32* %g.addr, align 4
-  %423 = load i32, i32* %u.addr, align 4
-  %424 = shl i32 %423, 1
-  store i32 %424, i32* %u.addr, align 4
-  %425 = load i32, i32* %v.addr, align 4
-  %426 = shl i32 %425, 1
-  store i32 %426, i32* %v.addr, align 4
-  %427 = load i32, i32* %z.addr, align 4
-  %428 = call i32 @p256SignMask(i32 %427)
-  store i32 %428, i32* %mask1.addr.7, align 4
-  %429 = load i32, i32* %zero.addr, align 4
-  %430 = load i32, i32* %g.addr, align 4
-  %431 = and i32 %430, 1
-  %432 = sub i32 %429, %431
-  store i32 %432, i32* %mask2.addr.7, align 4
-  %433 = load i32, i32* %g.addr, align 4
-  %434 = load i32, i32* %f.addr, align 4
-  %435 = load i32, i32* %mask1.addr.7, align 4
-  %436 = xor i32 %434, %435
-  %437 = load i32, i32* %mask1.addr.7, align 4
-  %438 = sub i32 %436, %437
-  %439 = load i32, i32* %mask2.addr.7, align 4
-  %440 = and i32 %438, %439
-  %441 = add i32 %433, %440
-  store i32 %441, i32* %g.addr, align 4
-  %442 = load i32, i32* %q.addr, align 4
-  %443 = load i32, i32* %u.addr, align 4
-  %444 = load i32, i32* %mask1.addr.7, align 4
-  %445 = xor i32 %443, %444
-  %446 = load i32, i32* %mask1.addr.7, align 4
-  %447 = sub i32 %445, %446
-  %448 = load i32, i32* %mask2.addr.7, align 4
+  %419 = xor i32 %417, %418
+  %420 = load i32, i32* %mask1.addr.6, align 4
+  %421 = sub i32 %419, %420
+  %422 = load i32, i32* %mask2.addr.6, align 4
+  %423 = and i32 %421, %422
+  %424 = add i32 %416, %423
+  store i32 %424, i32* %q.addr, align 4
+  %425 = load i32, i32* %r.addr, align 4
+  %426 = load i32, i32* %v.addr, align 4
+  %427 = load i32, i32* %mask1.addr.6, align 4
+  %428 = xor i32 %426, %427
+  %429 = load i32, i32* %mask1.addr.6, align 4
+  %430 = sub i32 %428, %429
+  %431 = load i32, i32* %mask2.addr.6, align 4
+  %432 = and i32 %430, %431
+  %433 = add i32 %425, %432
+  store i32 %433, i32* %r.addr, align 4
+  %434 = load i32, i32* %mask1.addr.6, align 4
+  %435 = load i32, i32* %mask2.addr.6, align 4
+  %436 = and i32 %434, %435
+  store i32 %436, i32* %mask1.addr.6, align 4
+  %437 = load i32, i32* %z.addr, align 4
+  %438 = load i32, i32* %mask1.addr.6, align 4
+  %439 = xor i32 %437, %438
+  %440 = sub i32 %439, 1
+  store i32 %440, i32* %z.addr, align 4
+  %441 = load i32, i32* %f.addr, align 4
+  %442 = load i32, i32* %g.addr, align 4
+  %443 = load i32, i32* %mask1.addr.6, align 4
+  %444 = and i32 %442, %443
+  %445 = add i32 %441, %444
+  store i32 %445, i32* %f.addr, align 4
+  %446 = load i32, i32* %u.addr, align 4
+  %447 = load i32, i32* %q.addr, align 4
+  %448 = load i32, i32* %mask1.addr.6, align 4
   %449 = and i32 %447, %448
-  %450 = add i32 %442, %449
-  store i32 %450, i32* %q.addr, align 4
-  %451 = load i32, i32* %r.addr, align 4
-  %452 = load i32, i32* %v.addr, align 4
-  %453 = load i32, i32* %mask1.addr.7, align 4
-  %454 = xor i32 %452, %453
-  %455 = load i32, i32* %mask1.addr.7, align 4
-  %456 = sub i32 %454, %455
-  %457 = load i32, i32* %mask2.addr.7, align 4
-  %458 = and i32 %456, %457
-  %459 = add i32 %451, %458
-  store i32 %459, i32* %r.addr, align 4
-  %460 = load i32, i32* %mask1.addr.7, align 4
-  %461 = load i32, i32* %mask2.addr.7, align 4
-  %462 = and i32 %460, %461
-  store i32 %462, i32* %mask1.addr.7, align 4
-  %463 = load i32, i32* %z.addr, align 4
-  %464 = load i32, i32* %mask1.addr.7, align 4
-  %465 = xor i32 %463, %464
-  %466 = sub i32 %465, 1
-  store i32 %466, i32* %z.addr, align 4
-  %467 = load i32, i32* %f.addr, align 4
-  %468 = load i32, i32* %g.addr, align 4
-  %469 = load i32, i32* %mask1.addr.7, align 4
-  %470 = and i32 %468, %469
-  %471 = add i32 %467, %470
-  store i32 %471, i32* %f.addr, align 4
-  %472 = load i32, i32* %u.addr, align 4
-  %473 = load i32, i32* %q.addr, align 4
-  %474 = load i32, i32* %mask1.addr.7, align 4
-  %475 = and i32 %473, %474
-  %476 = add i32 %472, %475
-  store i32 %476, i32* %u.addr, align 4
-  %477 = load i32, i32* %v.addr, align 4
-  %478 = load i32, i32* %r.addr, align 4
-  %479 = load i32, i32* %mask1.addr.7, align 4
+  %450 = add i32 %446, %449
+  store i32 %450, i32* %u.addr, align 4
+  %451 = load i32, i32* %v.addr, align 4
+  %452 = load i32, i32* %r.addr, align 4
+  %453 = load i32, i32* %mask1.addr.6, align 4
+  %454 = and i32 %452, %453
+  %455 = add i32 %451, %454
+  store i32 %455, i32* %v.addr, align 4
+  %456 = load i32, i32* %g.addr, align 4
+  %457 = lshr i32 %456, 1
+  store i32 %457, i32* %g.addr, align 4
+  %458 = load i32, i32* %u.addr, align 4
+  %459 = shl i32 %458, 1
+  store i32 %459, i32* %u.addr, align 4
+  %460 = load i32, i32* %v.addr, align 4
+  %461 = shl i32 %460, 1
+  store i32 %461, i32* %v.addr, align 4
+  %462 = load i32, i32* %z.addr, align 4
+  %463 = call i32 @p256SignMask(i32 %462)
+  store i32 %463, i32* %mask1.addr.7, align 4
+  %464 = load i32, i32* %zero.addr, align 4
+  %465 = load i32, i32* %g.addr, align 4
+  %466 = and i32 %465, 1
+  %467 = sub i32 %464, %466
+  %468 = call i32 asm "", "=r,0"(i32 %467) readnone nounwind
+  %469 = and i32 4294967295, %468
+  %470 = xor i32 %468, -1
+  %471 = and i32 0, %470
+  %472 = or i32 %469, %471
+  store i32 %472, i32* %mask2.addr.7, align 4
+  %473 = load i32, i32* %g.addr, align 4
+  %474 = load i32, i32* %f.addr, align 4
+  %475 = load i32, i32* %mask1.addr.7, align 4
+  %476 = xor i32 %474, %475
+  %477 = load i32, i32* %mask1.addr.7, align 4
+  %478 = sub i32 %476, %477
+  %479 = load i32, i32* %mask2.addr.7, align 4
   %480 = and i32 %478, %479
-  %481 = add i32 %477, %480
-  store i32 %481, i32* %v.addr, align 4
-  %482 = load i32, i32* %g.addr, align 4
-  %483 = lshr i32 %482, 1
-  store i32 %483, i32* %g.addr, align 4
-  %484 = load i32, i32* %u.addr, align 4
-  %485 = shl i32 %484, 1
-  store i32 %485, i32* %u.addr, align 4
-  %486 = load i32, i32* %v.addr, align 4
-  %487 = shl i32 %486, 1
-  store i32 %487, i32* %v.addr, align 4
-  %488 = load i32, i32* %z.addr, align 4
-  %489 = call i32 @p256SignMask(i32 %488)
-  store i32 %489, i32* %mask1.addr.8, align 4
-  %490 = load i32, i32* %zero.addr, align 4
-  %491 = load i32, i32* %g.addr, align 4
-  %492 = and i32 %491, 1
-  %493 = sub i32 %490, %492
-  store i32 %493, i32* %mask2.addr.8, align 4
-  %494 = load i32, i32* %g.addr, align 4
-  %495 = load i32, i32* %f.addr, align 4
-  %496 = load i32, i32* %mask1.addr.8, align 4
-  %497 = xor i32 %495, %496
-  %498 = load i32, i32* %mask1.addr.8, align 4
-  %499 = sub i32 %497, %498
-  %500 = load i32, i32* %mask2.addr.8, align 4
-  %501 = and i32 %499, %500
-  %502 = add i32 %494, %501
-  store i32 %502, i32* %g.addr, align 4
-  %503 = load i32, i32* %q.addr, align 4
-  %504 = load i32, i32* %u.addr, align 4
-  %505 = load i32, i32* %mask1.addr.8, align 4
-  %506 = xor i32 %504, %505
-  %507 = load i32, i32* %mask1.addr.8, align 4
-  %508 = sub i32 %506, %507
-  %509 = load i32, i32* %mask2.addr.8, align 4
+  %481 = add i32 %473, %480
+  store i32 %481, i32* %g.addr, align 4
+  %482 = load i32, i32* %q.addr, align 4
+  %483 = load i32, i32* %u.addr, align 4
+  %484 = load i32, i32* %mask1.addr.7, align 4
+  %485 = xor i32 %483, %484
+  %486 = load i32, i32* %mask1.addr.7, align 4
+  %487 = sub i32 %485, %486
+  %488 = load i32, i32* %mask2.addr.7, align 4
+  %489 = and i32 %487, %488
+  %490 = add i32 %482, %489
+  store i32 %490, i32* %q.addr, align 4
+  %491 = load i32, i32* %r.addr, align 4
+  %492 = load i32, i32* %v.addr, align 4
+  %493 = load i32, i32* %mask1.addr.7, align 4
+  %494 = xor i32 %492, %493
+  %495 = load i32, i32* %mask1.addr.7, align 4
+  %496 = sub i32 %494, %495
+  %497 = load i32, i32* %mask2.addr.7, align 4
+  %498 = and i32 %496, %497
+  %499 = add i32 %491, %498
+  store i32 %499, i32* %r.addr, align 4
+  %500 = load i32, i32* %mask1.addr.7, align 4
+  %501 = load i32, i32* %mask2.addr.7, align 4
+  %502 = and i32 %500, %501
+  store i32 %502, i32* %mask1.addr.7, align 4
+  %503 = load i32, i32* %z.addr, align 4
+  %504 = load i32, i32* %mask1.addr.7, align 4
+  %505 = xor i32 %503, %504
+  %506 = sub i32 %505, 1
+  store i32 %506, i32* %z.addr, align 4
+  %507 = load i32, i32* %f.addr, align 4
+  %508 = load i32, i32* %g.addr, align 4
+  %509 = load i32, i32* %mask1.addr.7, align 4
   %510 = and i32 %508, %509
-  %511 = add i32 %503, %510
-  store i32 %511, i32* %q.addr, align 4
-  %512 = load i32, i32* %r.addr, align 4
-  %513 = load i32, i32* %v.addr, align 4
-  %514 = load i32, i32* %mask1.addr.8, align 4
-  %515 = xor i32 %513, %514
-  %516 = load i32, i32* %mask1.addr.8, align 4
-  %517 = sub i32 %515, %516
-  %518 = load i32, i32* %mask2.addr.8, align 4
-  %519 = and i32 %517, %518
-  %520 = add i32 %512, %519
-  store i32 %520, i32* %r.addr, align 4
-  %521 = load i32, i32* %mask1.addr.8, align 4
-  %522 = load i32, i32* %mask2.addr.8, align 4
-  %523 = and i32 %521, %522
-  store i32 %523, i32* %mask1.addr.8, align 4
-  %524 = load i32, i32* %z.addr, align 4
-  %525 = load i32, i32* %mask1.addr.8, align 4
-  %526 = xor i32 %524, %525
-  %527 = sub i32 %526, 1
-  store i32 %527, i32* %z.addr, align 4
-  %528 = load i32, i32* %f.addr, align 4
-  %529 = load i32, i32* %g.addr, align 4
-  %530 = load i32, i32* %mask1.addr.8, align 4
-  %531 = and i32 %529, %530
-  %532 = add i32 %528, %531
-  store i32 %532, i32* %f.addr, align 4
-  %533 = load i32, i32* %u.addr, align 4
-  %534 = load i32, i32* %q.addr, align 4
-  %535 = load i32, i32* %mask1.addr.8, align 4
-  %536 = and i32 %534, %535
-  %537 = add i32 %533, %536
-  store i32 %537, i32* %u.addr, align 4
-  %538 = load i32, i32* %v.addr, align 4
-  %539 = load i32, i32* %r.addr, align 4
-  %540 = load i32, i32* %mask1.addr.8, align 4
-  %541 = and i32 %539, %540
-  %542 = add i32 %538, %541
-  store i32 %542, i32* %v.addr, align 4
-  %543 = load i32, i32* %g.addr, align 4
-  %544 = lshr i32 %543, 1
-  store i32 %544, i32* %g.addr, align 4
-  %545 = load i32, i32* %u.addr, align 4
-  %546 = shl i32 %545, 1
-  store i32 %546, i32* %u.addr, align 4
-  %547 = load i32, i32* %v.addr, align 4
-  %548 = shl i32 %547, 1
-  store i32 %548, i32* %v.addr, align 4
-  %549 = load i32, i32* %z.addr, align 4
-  %550 = call i32 @p256SignMask(i32 %549)
-  store i32 %550, i32* %mask1.addr.9, align 4
-  %551 = load i32, i32* %zero.addr, align 4
-  %552 = load i32, i32* %g.addr, align 4
-  %553 = and i32 %552, 1
-  %554 = sub i32 %551, %553
-  store i32 %554, i32* %mask2.addr.9, align 4
-  %555 = load i32, i32* %g.addr, align 4
-  %556 = load i32, i32* %f.addr, align 4
-  %557 = load i32, i32* %mask1.addr.9, align 4
-  %558 = xor i32 %556, %557
-  %559 = load i32, i32* %mask1.addr.9, align 4
-  %560 = sub i32 %558, %559
-  %561 = load i32, i32* %mask2.addr.9, align 4
-  %562 = and i32 %560, %561
-  %563 = add i32 %555, %562
-  store i32 %563, i32* %g.addr, align 4
-  %564 = load i32, i32* %q.addr, align 4
-  %565 = load i32, i32* %u.addr, align 4
-  %566 = load i32, i32* %mask1.addr.9, align 4
-  %567 = xor i32 %565, %566
-  %568 = load i32, i32* %mask1.addr.9, align 4
-  %569 = sub i32 %567, %568
-  %570 = load i32, i32* %mask2.addr.9, align 4
-  %571 = and i32 %569, %570
-  %572 = add i32 %564, %571
-  store i32 %572, i32* %q.addr, align 4
-  %573 = load i32, i32* %r.addr, align 4
-  %574 = load i32, i32* %v.addr, align 4
-  %575 = load i32, i32* %mask1.addr.9, align 4
-  %576 = xor i32 %574, %575
-  %577 = load i32, i32* %mask1.addr.9, align 4
-  %578 = sub i32 %576, %577
-  %579 = load i32, i32* %mask2.addr.9, align 4
-  %580 = and i32 %578, %579
-  %581 = add i32 %573, %580
-  store i32 %581, i32* %r.addr, align 4
-  %582 = load i32, i32* %mask1.addr.9, align 4
-  %583 = load i32, i32* %mask2.addr.9, align 4
-  %584 = and i32 %582, %583
-  store i32 %584, i32* %mask1.addr.9, align 4
-  %585 = load i32, i32* %z.addr, align 4
-  %586 = load i32, i32* %mask1.addr.9, align 4
-  %587 = xor i32 %585, %586
-  %588 = sub i32 %587, 1
-  store i32 %588, i32* %z.addr, align 4
-  %589 = load i32, i32* %f.addr, align 4
-  %590 = load i32, i32* %g.addr, align 4
-  %591 = load i32, i32* %mask1.addr.9, align 4
-  %592 = and i32 %590, %591
-  %593 = add i32 %589, %592
-  store i32 %593, i32* %f.addr, align 4
-  %594 = load i32, i32* %u.addr, align 4
-  %595 = load i32, i32* %q.addr, align 4
-  %596 = load i32, i32* %mask1.addr.9, align 4
-  %597 = and i32 %595, %596
-  %598 = add i32 %594, %597
-  store i32 %598, i32* %u.addr, align 4
-  %599 = load i32, i32* %v.addr, align 4
-  %600 = load i32, i32* %r.addr, align 4
-  %601 = load i32, i32* %mask1.addr.9, align 4
-  %602 = and i32 %600, %601
-  %603 = add i32 %599, %602
-  store i32 %603, i32* %v.addr, align 4
-  %604 = load i32, i32* %g.addr, align 4
-  %605 = lshr i32 %604, 1
-  store i32 %605, i32* %g.addr, align 4
-  %606 = load i32, i32* %u.addr, align 4
-  %607 = shl i32 %606, 1
-  store i32 %607, i32* %u.addr, align 4
-  %608 = load i32, i32* %v.addr, align 4
-  %609 = shl i32 %608, 1
-  store i32 %609, i32* %v.addr, align 4
-  %610 = load i32, i32* %z.addr, align 4
-  %611 = call i32 @p256SignMask(i32 %610)
-  store i32 %611, i32* %mask1.addr.10, align 4
-  %612 = load i32, i32* %zero.addr, align 4
-  %613 = load i32, i32* %g.addr, align 4
-  %614 = and i32 %613, 1
-  %615 = sub i32 %612, %614
-  store i32 %615, i32* %mask2.addr.10, align 4
-  %616 = load i32, i32* %g.addr, align 4
-  %617 = load i32, i32* %f.addr, align 4
-  %618 = load i32, i32* %mask1.addr.10, align 4
-  %619 = xor i32 %617, %618
-  %620 = load i32, i32* %mask1.addr.10, align 4
-  %621 = sub i32 %619, %620
-  %622 = load i32, i32* %mask2.addr.10, align 4
-  %623 = and i32 %621, %622
-  %624 = add i32 %616, %623
-  store i32 %624, i32* %g.addr, align 4
-  %625 = load i32, i32* %q.addr, align 4
-  %626 = load i32, i32* %u.addr, align 4
-  %627 = load i32, i32* %mask1.addr.10, align 4
-  %628 = xor i32 %626, %627
-  %629 = load i32, i32* %mask1.addr.10, align 4
-  %630 = sub i32 %628, %629
-  %631 = load i32, i32* %mask2.addr.10, align 4
-  %632 = and i32 %630, %631
-  %633 = add i32 %625, %632
-  store i32 %633, i32* %q.addr, align 4
-  %634 = load i32, i32* %r.addr, align 4
-  %635 = load i32, i32* %v.addr, align 4
-  %636 = load i32, i32* %mask1.addr.10, align 4
+  %511 = add i32 %507, %510
+  store i32 %511, i32* %f.addr, align 4
+  %512 = load i32, i32* %u.addr, align 4
+  %513 = load i32, i32* %q.addr, align 4
+  %514 = load i32, i32* %mask1.addr.7, align 4
+  %515 = and i32 %513, %514
+  %516 = add i32 %512, %515
+  store i32 %516, i32* %u.addr, align 4
+  %517 = load i32, i32* %v.addr, align 4
+  %518 = load i32, i32* %r.addr, align 4
+  %519 = load i32, i32* %mask1.addr.7, align 4
+  %520 = and i32 %518, %519
+  %521 = add i32 %517, %520
+  store i32 %521, i32* %v.addr, align 4
+  %522 = load i32, i32* %g.addr, align 4
+  %523 = lshr i32 %522, 1
+  store i32 %523, i32* %g.addr, align 4
+  %524 = load i32, i32* %u.addr, align 4
+  %525 = shl i32 %524, 1
+  store i32 %525, i32* %u.addr, align 4
+  %526 = load i32, i32* %v.addr, align 4
+  %527 = shl i32 %526, 1
+  store i32 %527, i32* %v.addr, align 4
+  %528 = load i32, i32* %z.addr, align 4
+  %529 = call i32 @p256SignMask(i32 %528)
+  store i32 %529, i32* %mask1.addr.8, align 4
+  %530 = load i32, i32* %zero.addr, align 4
+  %531 = load i32, i32* %g.addr, align 4
+  %532 = and i32 %531, 1
+  %533 = sub i32 %530, %532
+  %534 = call i32 asm "", "=r,0"(i32 %533) readnone nounwind
+  %535 = and i32 4294967295, %534
+  %536 = xor i32 %534, -1
+  %537 = and i32 0, %536
+  %538 = or i32 %535, %537
+  store i32 %538, i32* %mask2.addr.8, align 4
+  %539 = load i32, i32* %g.addr, align 4
+  %540 = load i32, i32* %f.addr, align 4
+  %541 = load i32, i32* %mask1.addr.8, align 4
+  %542 = xor i32 %540, %541
+  %543 = load i32, i32* %mask1.addr.8, align 4
+  %544 = sub i32 %542, %543
+  %545 = load i32, i32* %mask2.addr.8, align 4
+  %546 = and i32 %544, %545
+  %547 = add i32 %539, %546
+  store i32 %547, i32* %g.addr, align 4
+  %548 = load i32, i32* %q.addr, align 4
+  %549 = load i32, i32* %u.addr, align 4
+  %550 = load i32, i32* %mask1.addr.8, align 4
+  %551 = xor i32 %549, %550
+  %552 = load i32, i32* %mask1.addr.8, align 4
+  %553 = sub i32 %551, %552
+  %554 = load i32, i32* %mask2.addr.8, align 4
+  %555 = and i32 %553, %554
+  %556 = add i32 %548, %555
+  store i32 %556, i32* %q.addr, align 4
+  %557 = load i32, i32* %r.addr, align 4
+  %558 = load i32, i32* %v.addr, align 4
+  %559 = load i32, i32* %mask1.addr.8, align 4
+  %560 = xor i32 %558, %559
+  %561 = load i32, i32* %mask1.addr.8, align 4
+  %562 = sub i32 %560, %561
+  %563 = load i32, i32* %mask2.addr.8, align 4
+  %564 = and i32 %562, %563
+  %565 = add i32 %557, %564
+  store i32 %565, i32* %r.addr, align 4
+  %566 = load i32, i32* %mask1.addr.8, align 4
+  %567 = load i32, i32* %mask2.addr.8, align 4
+  %568 = and i32 %566, %567
+  store i32 %568, i32* %mask1.addr.8, align 4
+  %569 = load i32, i32* %z.addr, align 4
+  %570 = load i32, i32* %mask1.addr.8, align 4
+  %571 = xor i32 %569, %570
+  %572 = sub i32 %571, 1
+  store i32 %572, i32* %z.addr, align 4
+  %573 = load i32, i32* %f.addr, align 4
+  %574 = load i32, i32* %g.addr, align 4
+  %575 = load i32, i32* %mask1.addr.8, align 4
+  %576 = and i32 %574, %575
+  %577 = add i32 %573, %576
+  store i32 %577, i32* %f.addr, align 4
+  %578 = load i32, i32* %u.addr, align 4
+  %579 = load i32, i32* %q.addr, align 4
+  %580 = load i32, i32* %mask1.addr.8, align 4
+  %581 = and i32 %579, %580
+  %582 = add i32 %578, %581
+  store i32 %582, i32* %u.addr, align 4
+  %583 = load i32, i32* %v.addr, align 4
+  %584 = load i32, i32* %r.addr, align 4
+  %585 = load i32, i32* %mask1.addr.8, align 4
+  %586 = and i32 %584, %585
+  %587 = add i32 %583, %586
+  store i32 %587, i32* %v.addr, align 4
+  %588 = load i32, i32* %g.addr, align 4
+  %589 = lshr i32 %588, 1
+  store i32 %589, i32* %g.addr, align 4
+  %590 = load i32, i32* %u.addr, align 4
+  %591 = shl i32 %590, 1
+  store i32 %591, i32* %u.addr, align 4
+  %592 = load i32, i32* %v.addr, align 4
+  %593 = shl i32 %592, 1
+  store i32 %593, i32* %v.addr, align 4
+  %594 = load i32, i32* %z.addr, align 4
+  %595 = call i32 @p256SignMask(i32 %594)
+  store i32 %595, i32* %mask1.addr.9, align 4
+  %596 = load i32, i32* %zero.addr, align 4
+  %597 = load i32, i32* %g.addr, align 4
+  %598 = and i32 %597, 1
+  %599 = sub i32 %596, %598
+  %600 = call i32 asm "", "=r,0"(i32 %599) readnone nounwind
+  %601 = and i32 4294967295, %600
+  %602 = xor i32 %600, -1
+  %603 = and i32 0, %602
+  %604 = or i32 %601, %603
+  store i32 %604, i32* %mask2.addr.9, align 4
+  %605 = load i32, i32* %g.addr, align 4
+  %606 = load i32, i32* %f.addr, align 4
+  %607 = load i32, i32* %mask1.addr.9, align 4
+  %608 = xor i32 %606, %607
+  %609 = load i32, i32* %mask1.addr.9, align 4
+  %610 = sub i32 %608, %609
+  %611 = load i32, i32* %mask2.addr.9, align 4
+  %612 = and i32 %610, %611
+  %613 = add i32 %605, %612
+  store i32 %613, i32* %g.addr, align 4
+  %614 = load i32, i32* %q.addr, align 4
+  %615 = load i32, i32* %u.addr, align 4
+  %616 = load i32, i32* %mask1.addr.9, align 4
+  %617 = xor i32 %615, %616
+  %618 = load i32, i32* %mask1.addr.9, align 4
+  %619 = sub i32 %617, %618
+  %620 = load i32, i32* %mask2.addr.9, align 4
+  %621 = and i32 %619, %620
+  %622 = add i32 %614, %621
+  store i32 %622, i32* %q.addr, align 4
+  %623 = load i32, i32* %r.addr, align 4
+  %624 = load i32, i32* %v.addr, align 4
+  %625 = load i32, i32* %mask1.addr.9, align 4
+  %626 = xor i32 %624, %625
+  %627 = load i32, i32* %mask1.addr.9, align 4
+  %628 = sub i32 %626, %627
+  %629 = load i32, i32* %mask2.addr.9, align 4
+  %630 = and i32 %628, %629
+  %631 = add i32 %623, %630
+  store i32 %631, i32* %r.addr, align 4
+  %632 = load i32, i32* %mask1.addr.9, align 4
+  %633 = load i32, i32* %mask2.addr.9, align 4
+  %634 = and i32 %632, %633
+  store i32 %634, i32* %mask1.addr.9, align 4
+  %635 = load i32, i32* %z.addr, align 4
+  %636 = load i32, i32* %mask1.addr.9, align 4
   %637 = xor i32 %635, %636
-  %638 = load i32, i32* %mask1.addr.10, align 4
-  %639 = sub i32 %637, %638
-  %640 = load i32, i32* %mask2.addr.10, align 4
-  %641 = and i32 %639, %640
-  %642 = add i32 %634, %641
-  store i32 %642, i32* %r.addr, align 4
-  %643 = load i32, i32* %mask1.addr.10, align 4
-  %644 = load i32, i32* %mask2.addr.10, align 4
-  %645 = and i32 %643, %644
-  store i32 %645, i32* %mask1.addr.10, align 4
-  %646 = load i32, i32* %z.addr, align 4
-  %647 = load i32, i32* %mask1.addr.10, align 4
-  %648 = xor i32 %646, %647
-  %649 = sub i32 %648, 1
-  store i32 %649, i32* %z.addr, align 4
-  %650 = load i32, i32* %f.addr, align 4
-  %651 = load i32, i32* %g.addr, align 4
-  %652 = load i32, i32* %mask1.addr.10, align 4
-  %653 = and i32 %651, %652
-  %654 = add i32 %650, %653
-  store i32 %654, i32* %f.addr, align 4
-  %655 = load i32, i32* %u.addr, align 4
-  %656 = load i32, i32* %q.addr, align 4
-  %657 = load i32, i32* %mask1.addr.10, align 4
-  %658 = and i32 %656, %657
-  %659 = add i32 %655, %658
-  store i32 %659, i32* %u.addr, align 4
-  %660 = load i32, i32* %v.addr, align 4
-  %661 = load i32, i32* %r.addr, align 4
-  %662 = load i32, i32* %mask1.addr.10, align 4
-  %663 = and i32 %661, %662
-  %664 = add i32 %660, %663
-  store i32 %664, i32* %v.addr, align 4
-  %665 = load i32, i32* %g.addr, align 4
-  %666 = lshr i32 %665, 1
-  store i32 %666, i32* %g.addr, align 4
-  %667 = load i32, i32* %u.addr, align 4
-  %668 = shl i32 %667, 1
-  store i32 %668, i32* %u.addr, align 4
-  %669 = load i32, i32* %v.addr, align 4
-  %670 = shl i32 %669, 1
-  store i32 %670, i32* %v.addr, align 4
-  %671 = load i32, i32* %z.addr, align 4
-  %672 = call i32 @p256SignMask(i32 %671)
-  store i32 %672, i32* %mask1.addr.11, align 4
-  %673 = load i32, i32* %zero.addr, align 4
-  %674 = load i32, i32* %g.addr, align 4
-  %675 = and i32 %674, 1
-  %676 = sub i32 %673, %675
-  store i32 %676, i32* %mask2.addr.11, align 4
-  %677 = load i32, i32* %g.addr, align 4
-  %678 = load i32, i32* %f.addr, align 4
-  %679 = load i32, i32* %mask1.addr.11, align 4
-  %680 = xor i32 %678, %679
-  %681 = load i32, i32* %mask1.addr.11, align 4
-  %682 = sub i32 %680, %681
-  %683 = load i32, i32* %mask2.addr.11, align 4
-  %684 = and i32 %682, %683
-  %685 = add i32 %677, %684
-  store i32 %685, i32* %g.addr, align 4
-  %686 = load i32, i32* %q.addr, align 4
-  %687 = load i32, i32* %u.addr, align 4
-  %688 = load i32, i32* %mask1.addr.11, align 4
-  %689 = xor i32 %687, %688
-  %690 = load i32, i32* %mask1.addr.11, align 4
-  %691 = sub i32 %689, %690
-  %692 = load i32, i32* %mask2.addr.11, align 4
-  %693 = and i32 %691, %692
-  %694 = add i32 %686, %693
-  store i32 %694, i32* %q.addr, align 4
-  %695 = load i32, i32* %r.addr, align 4
-  %696 = load i32, i32* %v.addr, align 4
-  %697 = load i32, i32* %mask1.addr.11, align 4
-  %698 = xor i32 %696, %697
-  %699 = load i32, i32* %mask1.addr.11, align 4
-  %700 = sub i32 %698, %699
-  %701 = load i32, i32* %mask2.addr.11, align 4
-  %702 = and i32 %700, %701
-  %703 = add i32 %695, %702
-  store i32 %703, i32* %r.addr, align 4
-  %704 = load i32, i32* %mask1.addr.11, align 4
-  %705 = load i32, i32* %mask2.addr.11, align 4
-  %706 = and i32 %704, %705
-  store i32 %706, i32* %mask1.addr.11, align 4
-  %707 = load i32, i32* %z.addr, align 4
-  %708 = load i32, i32* %mask1.addr.11, align 4
-  %709 = xor i32 %707, %708
-  %710 = sub i32 %709, 1
-  store i32 %710, i32* %z.addr, align 4
-  %711 = load i32, i32* %f.addr, align 4
-  %712 = load i32, i32* %g.addr, align 4
-  %713 = load i32, i32* %mask1.addr.11, align 4
-  %714 = and i32 %712, %713
-  %715 = add i32 %711, %714
-  store i32 %715, i32* %f.addr, align 4
-  %716 = load i32, i32* %u.addr, align 4
-  %717 = load i32, i32* %q.addr, align 4
-  %718 = load i32, i32* %mask1.addr.11, align 4
-  %719 = and i32 %717, %718
-  %720 = add i32 %716, %719
-  store i32 %720, i32* %u.addr, align 4
-  %721 = load i32, i32* %v.addr, align 4
-  %722 = load i32, i32* %r.addr, align 4
-  %723 = load i32, i32* %mask1.addr.11, align 4
-  %724 = and i32 %722, %723
-  %725 = add i32 %721, %724
+  %638 = sub i32 %637, 1
+  store i32 %638, i32* %z.addr, align 4
+  %639 = load i32, i32* %f.addr, align 4
+  %640 = load i32, i32* %g.addr, align 4
+  %641 = load i32, i32* %mask1.addr.9, align 4
+  %642 = and i32 %640, %641
+  %643 = add i32 %639, %642
+  store i32 %643, i32* %f.addr, align 4
+  %644 = load i32, i32* %u.addr, align 4
+  %645 = load i32, i32* %q.addr, align 4
+  %646 = load i32, i32* %mask1.addr.9, align 4
+  %647 = and i32 %645, %646
+  %648 = add i32 %644, %647
+  store i32 %648, i32* %u.addr, align 4
+  %649 = load i32, i32* %v.addr, align 4
+  %650 = load i32, i32* %r.addr, align 4
+  %651 = load i32, i32* %mask1.addr.9, align 4
+  %652 = and i32 %650, %651
+  %653 = add i32 %649, %652
+  store i32 %653, i32* %v.addr, align 4
+  %654 = load i32, i32* %g.addr, align 4
+  %655 = lshr i32 %654, 1
+  store i32 %655, i32* %g.addr, align 4
+  %656 = load i32, i32* %u.addr, align 4
+  %657 = shl i32 %656, 1
+  store i32 %657, i32* %u.addr, align 4
+  %658 = load i32, i32* %v.addr, align 4
+  %659 = shl i32 %658, 1
+  store i32 %659, i32* %v.addr, align 4
+  %660 = load i32, i32* %z.addr, align 4
+  %661 = call i32 @p256SignMask(i32 %660)
+  store i32 %661, i32* %mask1.addr.10, align 4
+  %662 = load i32, i32* %zero.addr, align 4
+  %663 = load i32, i32* %g.addr, align 4
+  %664 = and i32 %663, 1
+  %665 = sub i32 %662, %664
+  %666 = call i32 asm "", "=r,0"(i32 %665) readnone nounwind
+  %667 = and i32 4294967295, %666
+  %668 = xor i32 %666, -1
+  %669 = and i32 0, %668
+  %670 = or i32 %667, %669
+  store i32 %670, i32* %mask2.addr.10, align 4
+  %671 = load i32, i32* %g.addr, align 4
+  %672 = load i32, i32* %f.addr, align 4
+  %673 = load i32, i32* %mask1.addr.10, align 4
+  %674 = xor i32 %672, %673
+  %675 = load i32, i32* %mask1.addr.10, align 4
+  %676 = sub i32 %674, %675
+  %677 = load i32, i32* %mask2.addr.10, align 4
+  %678 = and i32 %676, %677
+  %679 = add i32 %671, %678
+  store i32 %679, i32* %g.addr, align 4
+  %680 = load i32, i32* %q.addr, align 4
+  %681 = load i32, i32* %u.addr, align 4
+  %682 = load i32, i32* %mask1.addr.10, align 4
+  %683 = xor i32 %681, %682
+  %684 = load i32, i32* %mask1.addr.10, align 4
+  %685 = sub i32 %683, %684
+  %686 = load i32, i32* %mask2.addr.10, align 4
+  %687 = and i32 %685, %686
+  %688 = add i32 %680, %687
+  store i32 %688, i32* %q.addr, align 4
+  %689 = load i32, i32* %r.addr, align 4
+  %690 = load i32, i32* %v.addr, align 4
+  %691 = load i32, i32* %mask1.addr.10, align 4
+  %692 = xor i32 %690, %691
+  %693 = load i32, i32* %mask1.addr.10, align 4
+  %694 = sub i32 %692, %693
+  %695 = load i32, i32* %mask2.addr.10, align 4
+  %696 = and i32 %694, %695
+  %697 = add i32 %689, %696
+  store i32 %697, i32* %r.addr, align 4
+  %698 = load i32, i32* %mask1.addr.10, align 4
+  %699 = load i32, i32* %mask2.addr.10, align 4
+  %700 = and i32 %698, %699
+  store i32 %700, i32* %mask1.addr.10, align 4
+  %701 = load i32, i32* %z.addr, align 4
+  %702 = load i32, i32* %mask1.addr.10, align 4
+  %703 = xor i32 %701, %702
+  %704 = sub i32 %703, 1
+  store i32 %704, i32* %z.addr, align 4
+  %705 = load i32, i32* %f.addr, align 4
+  %706 = load i32, i32* %g.addr, align 4
+  %707 = load i32, i32* %mask1.addr.10, align 4
+  %708 = and i32 %706, %707
+  %709 = add i32 %705, %708
+  store i32 %709, i32* %f.addr, align 4
+  %710 = load i32, i32* %u.addr, align 4
+  %711 = load i32, i32* %q.addr, align 4
+  %712 = load i32, i32* %mask1.addr.10, align 4
+  %713 = and i32 %711, %712
+  %714 = add i32 %710, %713
+  store i32 %714, i32* %u.addr, align 4
+  %715 = load i32, i32* %v.addr, align 4
+  %716 = load i32, i32* %r.addr, align 4
+  %717 = load i32, i32* %mask1.addr.10, align 4
+  %718 = and i32 %716, %717
+  %719 = add i32 %715, %718
+  store i32 %719, i32* %v.addr, align 4
+  %720 = load i32, i32* %g.addr, align 4
+  %721 = lshr i32 %720, 1
+  store i32 %721, i32* %g.addr, align 4
+  %722 = load i32, i32* %u.addr, align 4
+  %723 = shl i32 %722, 1
+  store i32 %723, i32* %u.addr, align 4
+  %724 = load i32, i32* %v.addr, align 4
+  %725 = shl i32 %724, 1
   store i32 %725, i32* %v.addr, align 4
-  %726 = load i32, i32* %g.addr, align 4
-  %727 = lshr i32 %726, 1
-  store i32 %727, i32* %g.addr, align 4
-  %728 = load i32, i32* %u.addr, align 4
-  %729 = shl i32 %728, 1
-  store i32 %729, i32* %u.addr, align 4
-  %730 = load i32, i32* %v.addr, align 4
-  %731 = shl i32 %730, 1
-  store i32 %731, i32* %v.addr, align 4
-  %732 = load i32, i32* %z.addr, align 4
-  %733 = call i32 @p256SignMask(i32 %732)
-  store i32 %733, i32* %mask1.addr.12, align 4
-  %734 = load i32, i32* %zero.addr, align 4
-  %735 = load i32, i32* %g.addr, align 4
-  %736 = and i32 %735, 1
-  %737 = sub i32 %734, %736
-  store i32 %737, i32* %mask2.addr.12, align 4
-  %738 = load i32, i32* %g.addr, align 4
-  %739 = load i32, i32* %f.addr, align 4
-  %740 = load i32, i32* %mask1.addr.12, align 4
-  %741 = xor i32 %739, %740
-  %742 = load i32, i32* %mask1.addr.12, align 4
-  %743 = sub i32 %741, %742
-  %744 = load i32, i32* %mask2.addr.12, align 4
-  %745 = and i32 %743, %744
-  %746 = add i32 %738, %745
-  store i32 %746, i32* %g.addr, align 4
-  %747 = load i32, i32* %q.addr, align 4
-  %748 = load i32, i32* %u.addr, align 4
-  %749 = load i32, i32* %mask1.addr.12, align 4
-  %750 = xor i32 %748, %749
-  %751 = load i32, i32* %mask1.addr.12, align 4
-  %752 = sub i32 %750, %751
-  %753 = load i32, i32* %mask2.addr.12, align 4
-  %754 = and i32 %752, %753
-  %755 = add i32 %747, %754
-  store i32 %755, i32* %q.addr, align 4
-  %756 = load i32, i32* %r.addr, align 4
-  %757 = load i32, i32* %v.addr, align 4
-  %758 = load i32, i32* %mask1.addr.12, align 4
-  %759 = xor i32 %757, %758
-  %760 = load i32, i32* %mask1.addr.12, align 4
-  %761 = sub i32 %759, %760
-  %762 = load i32, i32* %mask2.addr.12, align 4
-  %763 = and i32 %761, %762
-  %764 = add i32 %756, %763
-  store i32 %764, i32* %r.addr, align 4
-  %765 = load i32, i32* %mask1.addr.12, align 4
-  %766 = load i32, i32* %mask2.addr.12, align 4
-  %767 = and i32 %765, %766
-  store i32 %767, i32* %mask1.addr.12, align 4
-  %768 = load i32, i32* %z.addr, align 4
-  %769 = load i32, i32* %mask1.addr.12, align 4
-  %770 = xor i32 %768, %769
-  %771 = sub i32 %770, 1
-  store i32 %771, i32* %z.addr, align 4
-  %772 = load i32, i32* %f.addr, align 4
-  %773 = load i32, i32* %g.addr, align 4
-  %774 = load i32, i32* %mask1.addr.12, align 4
-  %775 = and i32 %773, %774
-  %776 = add i32 %772, %775
-  store i32 %776, i32* %f.addr, align 4
-  %777 = load i32, i32* %u.addr, align 4
-  %778 = load i32, i32* %q.addr, align 4
-  %779 = load i32, i32* %mask1.addr.12, align 4
-  %780 = and i32 %778, %779
-  %781 = add i32 %777, %780
-  store i32 %781, i32* %u.addr, align 4
-  %782 = load i32, i32* %v.addr, align 4
-  %783 = load i32, i32* %r.addr, align 4
-  %784 = load i32, i32* %mask1.addr.12, align 4
-  %785 = and i32 %783, %784
-  %786 = add i32 %782, %785
-  store i32 %786, i32* %v.addr, align 4
-  %787 = load i32, i32* %g.addr, align 4
-  %788 = lshr i32 %787, 1
-  store i32 %788, i32* %g.addr, align 4
-  %789 = load i32, i32* %u.addr, align 4
-  %790 = shl i32 %789, 1
-  store i32 %790, i32* %u.addr, align 4
-  %791 = load i32, i32* %v.addr, align 4
-  %792 = shl i32 %791, 1
-  store i32 %792, i32* %v.addr, align 4
-  %793 = load i32, i32* %z.addr, align 4
-  %794 = call i32 @p256SignMask(i32 %793)
-  store i32 %794, i32* %mask1.addr.13, align 4
-  %795 = load i32, i32* %zero.addr, align 4
-  %796 = load i32, i32* %g.addr, align 4
-  %797 = and i32 %796, 1
-  %798 = sub i32 %795, %797
-  store i32 %798, i32* %mask2.addr.13, align 4
-  %799 = load i32, i32* %g.addr, align 4
-  %800 = load i32, i32* %f.addr, align 4
-  %801 = load i32, i32* %mask1.addr.13, align 4
-  %802 = xor i32 %800, %801
-  %803 = load i32, i32* %mask1.addr.13, align 4
-  %804 = sub i32 %802, %803
-  %805 = load i32, i32* %mask2.addr.13, align 4
-  %806 = and i32 %804, %805
-  %807 = add i32 %799, %806
-  store i32 %807, i32* %g.addr, align 4
-  %808 = load i32, i32* %q.addr, align 4
-  %809 = load i32, i32* %u.addr, align 4
-  %810 = load i32, i32* %mask1.addr.13, align 4
-  %811 = xor i32 %809, %810
-  %812 = load i32, i32* %mask1.addr.13, align 4
-  %813 = sub i32 %811, %812
-  %814 = load i32, i32* %mask2.addr.13, align 4
-  %815 = and i32 %813, %814
-  %816 = add i32 %808, %815
-  store i32 %816, i32* %q.addr, align 4
-  %817 = load i32, i32* %r.addr, align 4
-  %818 = load i32, i32* %v.addr, align 4
-  %819 = load i32, i32* %mask1.addr.13, align 4
-  %820 = xor i32 %818, %819
-  %821 = load i32, i32* %mask1.addr.13, align 4
-  %822 = sub i32 %820, %821
-  %823 = load i32, i32* %mask2.addr.13, align 4
-  %824 = and i32 %822, %823
-  %825 = add i32 %817, %824
-  store i32 %825, i32* %r.addr, align 4
-  %826 = load i32, i32* %mask1.addr.13, align 4
-  %827 = load i32, i32* %mask2.addr.13, align 4
+  %726 = load i32, i32* %z.addr, align 4
+  %727 = call i32 @p256SignMask(i32 %726)
+  store i32 %727, i32* %mask1.addr.11, align 4
+  %728 = load i32, i32* %zero.addr, align 4
+  %729 = load i32, i32* %g.addr, align 4
+  %730 = and i32 %729, 1
+  %731 = sub i32 %728, %730
+  %732 = call i32 asm "", "=r,0"(i32 %731) readnone nounwind
+  %733 = and i32 4294967295, %732
+  %734 = xor i32 %732, -1
+  %735 = and i32 0, %734
+  %736 = or i32 %733, %735
+  store i32 %736, i32* %mask2.addr.11, align 4
+  %737 = load i32, i32* %g.addr, align 4
+  %738 = load i32, i32* %f.addr, align 4
+  %739 = load i32, i32* %mask1.addr.11, align 4
+  %740 = xor i32 %738, %739
+  %741 = load i32, i32* %mask1.addr.11, align 4
+  %742 = sub i32 %740, %741
+  %743 = load i32, i32* %mask2.addr.11, align 4
+  %744 = and i32 %742, %743
+  %745 = add i32 %737, %744
+  store i32 %745, i32* %g.addr, align 4
+  %746 = load i32, i32* %q.addr, align 4
+  %747 = load i32, i32* %u.addr, align 4
+  %748 = load i32, i32* %mask1.addr.11, align 4
+  %749 = xor i32 %747, %748
+  %750 = load i32, i32* %mask1.addr.11, align 4
+  %751 = sub i32 %749, %750
+  %752 = load i32, i32* %mask2.addr.11, align 4
+  %753 = and i32 %751, %752
+  %754 = add i32 %746, %753
+  store i32 %754, i32* %q.addr, align 4
+  %755 = load i32, i32* %r.addr, align 4
+  %756 = load i32, i32* %v.addr, align 4
+  %757 = load i32, i32* %mask1.addr.11, align 4
+  %758 = xor i32 %756, %757
+  %759 = load i32, i32* %mask1.addr.11, align 4
+  %760 = sub i32 %758, %759
+  %761 = load i32, i32* %mask2.addr.11, align 4
+  %762 = and i32 %760, %761
+  %763 = add i32 %755, %762
+  store i32 %763, i32* %r.addr, align 4
+  %764 = load i32, i32* %mask1.addr.11, align 4
+  %765 = load i32, i32* %mask2.addr.11, align 4
+  %766 = and i32 %764, %765
+  store i32 %766, i32* %mask1.addr.11, align 4
+  %767 = load i32, i32* %z.addr, align 4
+  %768 = load i32, i32* %mask1.addr.11, align 4
+  %769 = xor i32 %767, %768
+  %770 = sub i32 %769, 1
+  store i32 %770, i32* %z.addr, align 4
+  %771 = load i32, i32* %f.addr, align 4
+  %772 = load i32, i32* %g.addr, align 4
+  %773 = load i32, i32* %mask1.addr.11, align 4
+  %774 = and i32 %772, %773
+  %775 = add i32 %771, %774
+  store i32 %775, i32* %f.addr, align 4
+  %776 = load i32, i32* %u.addr, align 4
+  %777 = load i32, i32* %q.addr, align 4
+  %778 = load i32, i32* %mask1.addr.11, align 4
+  %779 = and i32 %777, %778
+  %780 = add i32 %776, %779
+  store i32 %780, i32* %u.addr, align 4
+  %781 = load i32, i32* %v.addr, align 4
+  %782 = load i32, i32* %r.addr, align 4
+  %783 = load i32, i32* %mask1.addr.11, align 4
+  %784 = and i32 %782, %783
+  %785 = add i32 %781, %784
+  store i32 %785, i32* %v.addr, align 4
+  %786 = load i32, i32* %g.addr, align 4
+  %787 = lshr i32 %786, 1
+  store i32 %787, i32* %g.addr, align 4
+  %788 = load i32, i32* %u.addr, align 4
+  %789 = shl i32 %788, 1
+  store i32 %789, i32* %u.addr, align 4
+  %790 = load i32, i32* %v.addr, align 4
+  %791 = shl i32 %790, 1
+  store i32 %791, i32* %v.addr, align 4
+  %792 = load i32, i32* %z.addr, align 4
+  %793 = call i32 @p256SignMask(i32 %792)
+  store i32 %793, i32* %mask1.addr.12, align 4
+  %794 = load i32, i32* %zero.addr, align 4
+  %795 = load i32, i32* %g.addr, align 4
+  %796 = and i32 %795, 1
+  %797 = sub i32 %794, %796
+  %798 = call i32 asm "", "=r,0"(i32 %797) readnone nounwind
+  %799 = and i32 4294967295, %798
+  %800 = xor i32 %798, -1
+  %801 = and i32 0, %800
+  %802 = or i32 %799, %801
+  store i32 %802, i32* %mask2.addr.12, align 4
+  %803 = load i32, i32* %g.addr, align 4
+  %804 = load i32, i32* %f.addr, align 4
+  %805 = load i32, i32* %mask1.addr.12, align 4
+  %806 = xor i32 %804, %805
+  %807 = load i32, i32* %mask1.addr.12, align 4
+  %808 = sub i32 %806, %807
+  %809 = load i32, i32* %mask2.addr.12, align 4
+  %810 = and i32 %808, %809
+  %811 = add i32 %803, %810
+  store i32 %811, i32* %g.addr, align 4
+  %812 = load i32, i32* %q.addr, align 4
+  %813 = load i32, i32* %u.addr, align 4
+  %814 = load i32, i32* %mask1.addr.12, align 4
+  %815 = xor i32 %813, %814
+  %816 = load i32, i32* %mask1.addr.12, align 4
+  %817 = sub i32 %815, %816
+  %818 = load i32, i32* %mask2.addr.12, align 4
+  %819 = and i32 %817, %818
+  %820 = add i32 %812, %819
+  store i32 %820, i32* %q.addr, align 4
+  %821 = load i32, i32* %r.addr, align 4
+  %822 = load i32, i32* %v.addr, align 4
+  %823 = load i32, i32* %mask1.addr.12, align 4
+  %824 = xor i32 %822, %823
+  %825 = load i32, i32* %mask1.addr.12, align 4
+  %826 = sub i32 %824, %825
+  %827 = load i32, i32* %mask2.addr.12, align 4
   %828 = and i32 %826, %827
-  store i32 %828, i32* %mask1.addr.13, align 4
-  %829 = load i32, i32* %z.addr, align 4
-  %830 = load i32, i32* %mask1.addr.13, align 4
-  %831 = xor i32 %829, %830
-  %832 = sub i32 %831, 1
-  store i32 %832, i32* %z.addr, align 4
-  %833 = load i32, i32* %f.addr, align 4
-  %834 = load i32, i32* %g.addr, align 4
-  %835 = load i32, i32* %mask1.addr.13, align 4
-  %836 = and i32 %834, %835
-  %837 = add i32 %833, %836
-  store i32 %837, i32* %f.addr, align 4
-  %838 = load i32, i32* %u.addr, align 4
-  %839 = load i32, i32* %q.addr, align 4
-  %840 = load i32, i32* %mask1.addr.13, align 4
-  %841 = and i32 %839, %840
-  %842 = add i32 %838, %841
-  store i32 %842, i32* %u.addr, align 4
-  %843 = load i32, i32* %v.addr, align 4
-  %844 = load i32, i32* %r.addr, align 4
-  %845 = load i32, i32* %mask1.addr.13, align 4
-  %846 = and i32 %844, %845
-  %847 = add i32 %843, %846
-  store i32 %847, i32* %v.addr, align 4
-  %848 = load i32, i32* %g.addr, align 4
-  %849 = lshr i32 %848, 1
-  store i32 %849, i32* %g.addr, align 4
-  %850 = load i32, i32* %u.addr, align 4
-  %851 = shl i32 %850, 1
-  store i32 %851, i32* %u.addr, align 4
-  %852 = load i32, i32* %v.addr, align 4
-  %853 = shl i32 %852, 1
-  store i32 %853, i32* %v.addr, align 4
-  %854 = load i32, i32* %z.addr, align 4
-  %855 = call i32 @p256SignMask(i32 %854)
-  store i32 %855, i32* %mask1.addr.14, align 4
-  %856 = load i32, i32* %zero.addr, align 4
-  %857 = load i32, i32* %g.addr, align 4
-  %858 = and i32 %857, 1
-  %859 = sub i32 %856, %858
-  store i32 %859, i32* %mask2.addr.14, align 4
-  %860 = load i32, i32* %g.addr, align 4
-  %861 = load i32, i32* %f.addr, align 4
-  %862 = load i32, i32* %mask1.addr.14, align 4
-  %863 = xor i32 %861, %862
-  %864 = load i32, i32* %mask1.addr.14, align 4
-  %865 = sub i32 %863, %864
-  %866 = load i32, i32* %mask2.addr.14, align 4
-  %867 = and i32 %865, %866
-  %868 = add i32 %860, %867
-  store i32 %868, i32* %g.addr, align 4
-  %869 = load i32, i32* %q.addr, align 4
-  %870 = load i32, i32* %u.addr, align 4
-  %871 = load i32, i32* %mask1.addr.14, align 4
+  %829 = add i32 %821, %828
+  store i32 %829, i32* %r.addr, align 4
+  %830 = load i32, i32* %mask1.addr.12, align 4
+  %831 = load i32, i32* %mask2.addr.12, align 4
+  %832 = and i32 %830, %831
+  store i32 %832, i32* %mask1.addr.12, align 4
+  %833 = load i32, i32* %z.addr, align 4
+  %834 = load i32, i32* %mask1.addr.12, align 4
+  %835 = xor i32 %833, %834
+  %836 = sub i32 %835, 1
+  store i32 %836, i32* %z.addr, align 4
+  %837 = load i32, i32* %f.addr, align 4
+  %838 = load i32, i32* %g.addr, align 4
+  %839 = load i32, i32* %mask1.addr.12, align 4
+  %840 = and i32 %838, %839
+  %841 = add i32 %837, %840
+  store i32 %841, i32* %f.addr, align 4
+  %842 = load i32, i32* %u.addr, align 4
+  %843 = load i32, i32* %q.addr, align 4
+  %844 = load i32, i32* %mask1.addr.12, align 4
+  %845 = and i32 %843, %844
+  %846 = add i32 %842, %845
+  store i32 %846, i32* %u.addr, align 4
+  %847 = load i32, i32* %v.addr, align 4
+  %848 = load i32, i32* %r.addr, align 4
+  %849 = load i32, i32* %mask1.addr.12, align 4
+  %850 = and i32 %848, %849
+  %851 = add i32 %847, %850
+  store i32 %851, i32* %v.addr, align 4
+  %852 = load i32, i32* %g.addr, align 4
+  %853 = lshr i32 %852, 1
+  store i32 %853, i32* %g.addr, align 4
+  %854 = load i32, i32* %u.addr, align 4
+  %855 = shl i32 %854, 1
+  store i32 %855, i32* %u.addr, align 4
+  %856 = load i32, i32* %v.addr, align 4
+  %857 = shl i32 %856, 1
+  store i32 %857, i32* %v.addr, align 4
+  %858 = load i32, i32* %z.addr, align 4
+  %859 = call i32 @p256SignMask(i32 %858)
+  store i32 %859, i32* %mask1.addr.13, align 4
+  %860 = load i32, i32* %zero.addr, align 4
+  %861 = load i32, i32* %g.addr, align 4
+  %862 = and i32 %861, 1
+  %863 = sub i32 %860, %862
+  %864 = call i32 asm "", "=r,0"(i32 %863) readnone nounwind
+  %865 = and i32 4294967295, %864
+  %866 = xor i32 %864, -1
+  %867 = and i32 0, %866
+  %868 = or i32 %865, %867
+  store i32 %868, i32* %mask2.addr.13, align 4
+  %869 = load i32, i32* %g.addr, align 4
+  %870 = load i32, i32* %f.addr, align 4
+  %871 = load i32, i32* %mask1.addr.13, align 4
   %872 = xor i32 %870, %871
-  %873 = load i32, i32* %mask1.addr.14, align 4
+  %873 = load i32, i32* %mask1.addr.13, align 4
   %874 = sub i32 %872, %873
-  %875 = load i32, i32* %mask2.addr.14, align 4
+  %875 = load i32, i32* %mask2.addr.13, align 4
   %876 = and i32 %874, %875
   %877 = add i32 %869, %876
-  store i32 %877, i32* %q.addr, align 4
-  %878 = load i32, i32* %r.addr, align 4
-  %879 = load i32, i32* %v.addr, align 4
-  %880 = load i32, i32* %mask1.addr.14, align 4
+  store i32 %877, i32* %g.addr, align 4
+  %878 = load i32, i32* %q.addr, align 4
+  %879 = load i32, i32* %u.addr, align 4
+  %880 = load i32, i32* %mask1.addr.13, align 4
   %881 = xor i32 %879, %880
-  %882 = load i32, i32* %mask1.addr.14, align 4
+  %882 = load i32, i32* %mask1.addr.13, align 4
   %883 = sub i32 %881, %882
-  %884 = load i32, i32* %mask2.addr.14, align 4
+  %884 = load i32, i32* %mask2.addr.13, align 4
   %885 = and i32 %883, %884
   %886 = add i32 %878, %885
-  store i32 %886, i32* %r.addr, align 4
-  %887 = load i32, i32* %mask1.addr.14, align 4
-  %888 = load i32, i32* %mask2.addr.14, align 4
-  %889 = and i32 %887, %888
-  store i32 %889, i32* %mask1.addr.14, align 4
-  %890 = load i32, i32* %z.addr, align 4
-  %891 = load i32, i32* %mask1.addr.14, align 4
-  %892 = xor i32 %890, %891
-  %893 = sub i32 %892, 1
-  store i32 %893, i32* %z.addr, align 4
-  %894 = load i32, i32* %f.addr, align 4
-  %895 = load i32, i32* %g.addr, align 4
-  %896 = load i32, i32* %mask1.addr.14, align 4
-  %897 = and i32 %895, %896
-  %898 = add i32 %894, %897
-  store i32 %898, i32* %f.addr, align 4
-  %899 = load i32, i32* %u.addr, align 4
-  %900 = load i32, i32* %q.addr, align 4
-  %901 = load i32, i32* %mask1.addr.14, align 4
-  %902 = and i32 %900, %901
-  %903 = add i32 %899, %902
-  store i32 %903, i32* %u.addr, align 4
-  %904 = load i32, i32* %v.addr, align 4
-  %905 = load i32, i32* %r.addr, align 4
-  %906 = load i32, i32* %mask1.addr.14, align 4
-  %907 = and i32 %905, %906
-  %908 = add i32 %904, %907
-  store i32 %908, i32* %v.addr, align 4
-  %909 = load i32, i32* %g.addr, align 4
-  %910 = lshr i32 %909, 1
-  store i32 %910, i32* %g.addr, align 4
-  %911 = load i32, i32* %u.addr, align 4
-  %912 = shl i32 %911, 1
+  store i32 %886, i32* %q.addr, align 4
+  %887 = load i32, i32* %r.addr, align 4
+  %888 = load i32, i32* %v.addr, align 4
+  %889 = load i32, i32* %mask1.addr.13, align 4
+  %890 = xor i32 %888, %889
+  %891 = load i32, i32* %mask1.addr.13, align 4
+  %892 = sub i32 %890, %891
+  %893 = load i32, i32* %mask2.addr.13, align 4
+  %894 = and i32 %892, %893
+  %895 = add i32 %887, %894
+  store i32 %895, i32* %r.addr, align 4
+  %896 = load i32, i32* %mask1.addr.13, align 4
+  %897 = load i32, i32* %mask2.addr.13, align 4
+  %898 = and i32 %896, %897
+  store i32 %898, i32* %mask1.addr.13, align 4
+  %899 = load i32, i32* %z.addr, align 4
+  %900 = load i32, i32* %mask1.addr.13, align 4
+  %901 = xor i32 %899, %900
+  %902 = sub i32 %901, 1
+  store i32 %902, i32* %z.addr, align 4
+  %903 = load i32, i32* %f.addr, align 4
+  %904 = load i32, i32* %g.addr, align 4
+  %905 = load i32, i32* %mask1.addr.13, align 4
+  %906 = and i32 %904, %905
+  %907 = add i32 %903, %906
+  store i32 %907, i32* %f.addr, align 4
+  %908 = load i32, i32* %u.addr, align 4
+  %909 = load i32, i32* %q.addr, align 4
+  %910 = load i32, i32* %mask1.addr.13, align 4
+  %911 = and i32 %909, %910
+  %912 = add i32 %908, %911
   store i32 %912, i32* %u.addr, align 4
   %913 = load i32, i32* %v.addr, align 4
-  %914 = shl i32 %913, 1
-  store i32 %914, i32* %v.addr, align 4
-  %915 = load i32, i32* %z.addr, align 4
-  %916 = call i32 @p256SignMask(i32 %915)
-  store i32 %916, i32* %mask1.addr.15, align 4
-  %917 = load i32, i32* %zero.addr, align 4
+  %914 = load i32, i32* %r.addr, align 4
+  %915 = load i32, i32* %mask1.addr.13, align 4
+  %916 = and i32 %914, %915
+  %917 = add i32 %913, %916
+  store i32 %917, i32* %v.addr, align 4
   %918 = load i32, i32* %g.addr, align 4
-  %919 = and i32 %918, 1
-  %920 = sub i32 %917, %919
-  store i32 %920, i32* %mask2.addr.15, align 4
-  %921 = load i32, i32* %g.addr, align 4
-  %922 = load i32, i32* %f.addr, align 4
-  %923 = load i32, i32* %mask1.addr.15, align 4
-  %924 = xor i32 %922, %923
-  %925 = load i32, i32* %mask1.addr.15, align 4
-  %926 = sub i32 %924, %925
-  %927 = load i32, i32* %mask2.addr.15, align 4
-  %928 = and i32 %926, %927
-  %929 = add i32 %921, %928
-  store i32 %929, i32* %g.addr, align 4
-  %930 = load i32, i32* %q.addr, align 4
-  %931 = load i32, i32* %u.addr, align 4
-  %932 = load i32, i32* %mask1.addr.15, align 4
-  %933 = xor i32 %931, %932
-  %934 = load i32, i32* %mask1.addr.15, align 4
-  %935 = sub i32 %933, %934
-  %936 = load i32, i32* %mask2.addr.15, align 4
-  %937 = and i32 %935, %936
-  %938 = add i32 %930, %937
-  store i32 %938, i32* %q.addr, align 4
-  %939 = load i32, i32* %r.addr, align 4
-  %940 = load i32, i32* %v.addr, align 4
-  %941 = load i32, i32* %mask1.addr.15, align 4
-  %942 = xor i32 %940, %941
-  %943 = load i32, i32* %mask1.addr.15, align 4
-  %944 = sub i32 %942, %943
-  %945 = load i32, i32* %mask2.addr.15, align 4
-  %946 = and i32 %944, %945
-  %947 = add i32 %939, %946
-  store i32 %947, i32* %r.addr, align 4
-  %948 = load i32, i32* %mask1.addr.15, align 4
-  %949 = load i32, i32* %mask2.addr.15, align 4
-  %950 = and i32 %948, %949
-  store i32 %950, i32* %mask1.addr.15, align 4
-  %951 = load i32, i32* %z.addr, align 4
-  %952 = load i32, i32* %mask1.addr.15, align 4
-  %953 = xor i32 %951, %952
-  %954 = sub i32 %953, 1
-  store i32 %954, i32* %z.addr, align 4
-  %955 = load i32, i32* %f.addr, align 4
-  %956 = load i32, i32* %g.addr, align 4
-  %957 = load i32, i32* %mask1.addr.15, align 4
-  %958 = and i32 %956, %957
-  %959 = add i32 %955, %958
-  store i32 %959, i32* %f.addr, align 4
-  %960 = load i32, i32* %u.addr, align 4
-  %961 = load i32, i32* %q.addr, align 4
-  %962 = load i32, i32* %mask1.addr.15, align 4
-  %963 = and i32 %961, %962
-  %964 = add i32 %960, %963
-  store i32 %964, i32* %u.addr, align 4
-  %965 = load i32, i32* %v.addr, align 4
-  %966 = load i32, i32* %r.addr, align 4
-  %967 = load i32, i32* %mask1.addr.15, align 4
-  %968 = and i32 %966, %967
-  %969 = add i32 %965, %968
-  store i32 %969, i32* %v.addr, align 4
+  %919 = lshr i32 %918, 1
+  store i32 %919, i32* %g.addr, align 4
+  %920 = load i32, i32* %u.addr, align 4
+  %921 = shl i32 %920, 1
+  store i32 %921, i32* %u.addr, align 4
+  %922 = load i32, i32* %v.addr, align 4
+  %923 = shl i32 %922, 1
+  store i32 %923, i32* %v.addr, align 4
+  %924 = load i32, i32* %z.addr, align 4
+  %925 = call i32 @p256SignMask(i32 %924)
+  store i32 %925, i32* %mask1.addr.14, align 4
+  %926 = load i32, i32* %zero.addr, align 4
+  %927 = load i32, i32* %g.addr, align 4
+  %928 = and i32 %927, 1
+  %929 = sub i32 %926, %928
+  %930 = call i32 asm "", "=r,0"(i32 %929) readnone nounwind
+  %931 = and i32 4294967295, %930
+  %932 = xor i32 %930, -1
+  %933 = and i32 0, %932
+  %934 = or i32 %931, %933
+  store i32 %934, i32* %mask2.addr.14, align 4
+  %935 = load i32, i32* %g.addr, align 4
+  %936 = load i32, i32* %f.addr, align 4
+  %937 = load i32, i32* %mask1.addr.14, align 4
+  %938 = xor i32 %936, %937
+  %939 = load i32, i32* %mask1.addr.14, align 4
+  %940 = sub i32 %938, %939
+  %941 = load i32, i32* %mask2.addr.14, align 4
+  %942 = and i32 %940, %941
+  %943 = add i32 %935, %942
+  store i32 %943, i32* %g.addr, align 4
+  %944 = load i32, i32* %q.addr, align 4
+  %945 = load i32, i32* %u.addr, align 4
+  %946 = load i32, i32* %mask1.addr.14, align 4
+  %947 = xor i32 %945, %946
+  %948 = load i32, i32* %mask1.addr.14, align 4
+  %949 = sub i32 %947, %948
+  %950 = load i32, i32* %mask2.addr.14, align 4
+  %951 = and i32 %949, %950
+  %952 = add i32 %944, %951
+  store i32 %952, i32* %q.addr, align 4
+  %953 = load i32, i32* %r.addr, align 4
+  %954 = load i32, i32* %v.addr, align 4
+  %955 = load i32, i32* %mask1.addr.14, align 4
+  %956 = xor i32 %954, %955
+  %957 = load i32, i32* %mask1.addr.14, align 4
+  %958 = sub i32 %956, %957
+  %959 = load i32, i32* %mask2.addr.14, align 4
+  %960 = and i32 %958, %959
+  %961 = add i32 %953, %960
+  store i32 %961, i32* %r.addr, align 4
+  %962 = load i32, i32* %mask1.addr.14, align 4
+  %963 = load i32, i32* %mask2.addr.14, align 4
+  %964 = and i32 %962, %963
+  store i32 %964, i32* %mask1.addr.14, align 4
+  %965 = load i32, i32* %z.addr, align 4
+  %966 = load i32, i32* %mask1.addr.14, align 4
+  %967 = xor i32 %965, %966
+  %968 = sub i32 %967, 1
+  store i32 %968, i32* %z.addr, align 4
+  %969 = load i32, i32* %f.addr, align 4
   %970 = load i32, i32* %g.addr, align 4
-  %971 = lshr i32 %970, 1
-  store i32 %971, i32* %g.addr, align 4
-  %972 = load i32, i32* %u.addr, align 4
-  %973 = shl i32 %972, 1
-  store i32 %973, i32* %u.addr, align 4
-  %974 = load i32, i32* %v.addr, align 4
-  %975 = shl i32 %974, 1
-  store i32 %975, i32* %v.addr, align 4
-  %976 = load i32, i32* %z.addr, align 4
-  %977 = call i32 @p256SignMask(i32 %976)
-  store i32 %977, i32* %mask1.addr.16, align 4
-  %978 = load i32, i32* %zero.addr, align 4
-  %979 = load i32, i32* %g.addr, align 4
-  %980 = and i32 %979, 1
-  %981 = sub i32 %978, %980
-  store i32 %981, i32* %mask2.addr.16, align 4
-  %982 = load i32, i32* %g.addr, align 4
-  %983 = load i32, i32* %f.addr, align 4
-  %984 = load i32, i32* %mask1.addr.16, align 4
-  %985 = xor i32 %983, %984
-  %986 = load i32, i32* %mask1.addr.16, align 4
-  %987 = sub i32 %985, %986
-  %988 = load i32, i32* %mask2.addr.16, align 4
-  %989 = and i32 %987, %988
-  %990 = add i32 %982, %989
-  store i32 %990, i32* %g.addr, align 4
-  %991 = load i32, i32* %q.addr, align 4
-  %992 = load i32, i32* %u.addr, align 4
-  %993 = load i32, i32* %mask1.addr.16, align 4
-  %994 = xor i32 %992, %993
-  %995 = load i32, i32* %mask1.addr.16, align 4
-  %996 = sub i32 %994, %995
-  %997 = load i32, i32* %mask2.addr.16, align 4
-  %998 = and i32 %996, %997
-  %999 = add i32 %991, %998
-  store i32 %999, i32* %q.addr, align 4
-  %1000 = load i32, i32* %r.addr, align 4
-  %1001 = load i32, i32* %v.addr, align 4
-  %1002 = load i32, i32* %mask1.addr.16, align 4
-  %1003 = xor i32 %1001, %1002
-  %1004 = load i32, i32* %mask1.addr.16, align 4
-  %1005 = sub i32 %1003, %1004
-  %1006 = load i32, i32* %mask2.addr.16, align 4
-  %1007 = and i32 %1005, %1006
-  %1008 = add i32 %1000, %1007
-  store i32 %1008, i32* %r.addr, align 4
-  %1009 = load i32, i32* %mask1.addr.16, align 4
-  %1010 = load i32, i32* %mask2.addr.16, align 4
-  %1011 = and i32 %1009, %1010
-  store i32 %1011, i32* %mask1.addr.16, align 4
-  %1012 = load i32, i32* %z.addr, align 4
-  %1013 = load i32, i32* %mask1.addr.16, align 4
-  %1014 = xor i32 %1012, %1013
-  %1015 = sub i32 %1014, 1
-  store i32 %1015, i32* %z.addr, align 4
-  %1016 = load i32, i32* %f.addr, align 4
-  %1017 = load i32, i32* %g.addr, align 4
-  %1018 = load i32, i32* %mask1.addr.16, align 4
-  %1019 = and i32 %1017, %1018
-  %1020 = add i32 %1016, %1019
-  store i32 %1020, i32* %f.addr, align 4
-  %1021 = load i32, i32* %u.addr, align 4
-  %1022 = load i32, i32* %q.addr, align 4
-  %1023 = load i32, i32* %mask1.addr.16, align 4
-  %1024 = and i32 %1022, %1023
-  %1025 = add i32 %1021, %1024
-  store i32 %1025, i32* %u.addr, align 4
-  %1026 = load i32, i32* %v.addr, align 4
-  %1027 = load i32, i32* %r.addr, align 4
-  %1028 = load i32, i32* %mask1.addr.16, align 4
-  %1029 = and i32 %1027, %1028
-  %1030 = add i32 %1026, %1029
-  store i32 %1030, i32* %v.addr, align 4
-  %1031 = load i32, i32* %g.addr, align 4
-  %1032 = lshr i32 %1031, 1
-  store i32 %1032, i32* %g.addr, align 4
-  %1033 = load i32, i32* %u.addr, align 4
-  %1034 = shl i32 %1033, 1
-  store i32 %1034, i32* %u.addr, align 4
-  %1035 = load i32, i32* %v.addr, align 4
-  %1036 = shl i32 %1035, 1
-  store i32 %1036, i32* %v.addr, align 4
-  %1037 = load i32, i32* %z.addr, align 4
-  %1038 = call i32 @p256SignMask(i32 %1037)
-  store i32 %1038, i32* %mask1.addr.17, align 4
-  %1039 = load i32, i32* %zero.addr, align 4
-  %1040 = load i32, i32* %g.addr, align 4
-  %1041 = and i32 %1040, 1
-  %1042 = sub i32 %1039, %1041
-  store i32 %1042, i32* %mask2.addr.17, align 4
-  %1043 = load i32, i32* %g.addr, align 4
-  %1044 = load i32, i32* %f.addr, align 4
-  %1045 = load i32, i32* %mask1.addr.17, align 4
-  %1046 = xor i32 %1044, %1045
-  %1047 = load i32, i32* %mask1.addr.17, align 4
-  %1048 = sub i32 %1046, %1047
-  %1049 = load i32, i32* %mask2.addr.17, align 4
-  %1050 = and i32 %1048, %1049
-  %1051 = add i32 %1043, %1050
+  %971 = load i32, i32* %mask1.addr.14, align 4
+  %972 = and i32 %970, %971
+  %973 = add i32 %969, %972
+  store i32 %973, i32* %f.addr, align 4
+  %974 = load i32, i32* %u.addr, align 4
+  %975 = load i32, i32* %q.addr, align 4
+  %976 = load i32, i32* %mask1.addr.14, align 4
+  %977 = and i32 %975, %976
+  %978 = add i32 %974, %977
+  store i32 %978, i32* %u.addr, align 4
+  %979 = load i32, i32* %v.addr, align 4
+  %980 = load i32, i32* %r.addr, align 4
+  %981 = load i32, i32* %mask1.addr.14, align 4
+  %982 = and i32 %980, %981
+  %983 = add i32 %979, %982
+  store i32 %983, i32* %v.addr, align 4
+  %984 = load i32, i32* %g.addr, align 4
+  %985 = lshr i32 %984, 1
+  store i32 %985, i32* %g.addr, align 4
+  %986 = load i32, i32* %u.addr, align 4
+  %987 = shl i32 %986, 1
+  store i32 %987, i32* %u.addr, align 4
+  %988 = load i32, i32* %v.addr, align 4
+  %989 = shl i32 %988, 1
+  store i32 %989, i32* %v.addr, align 4
+  %990 = load i32, i32* %z.addr, align 4
+  %991 = call i32 @p256SignMask(i32 %990)
+  store i32 %991, i32* %mask1.addr.15, align 4
+  %992 = load i32, i32* %zero.addr, align 4
+  %993 = load i32, i32* %g.addr, align 4
+  %994 = and i32 %993, 1
+  %995 = sub i32 %992, %994
+  %996 = call i32 asm "", "=r,0"(i32 %995) readnone nounwind
+  %997 = and i32 4294967295, %996
+  %998 = xor i32 %996, -1
+  %999 = and i32 0, %998
+  %1000 = or i32 %997, %999
+  store i32 %1000, i32* %mask2.addr.15, align 4
+  %1001 = load i32, i32* %g.addr, align 4
+  %1002 = load i32, i32* %f.addr, align 4
+  %1003 = load i32, i32* %mask1.addr.15, align 4
+  %1004 = xor i32 %1002, %1003
+  %1005 = load i32, i32* %mask1.addr.15, align 4
+  %1006 = sub i32 %1004, %1005
+  %1007 = load i32, i32* %mask2.addr.15, align 4
+  %1008 = and i32 %1006, %1007
+  %1009 = add i32 %1001, %1008
+  store i32 %1009, i32* %g.addr, align 4
+  %1010 = load i32, i32* %q.addr, align 4
+  %1011 = load i32, i32* %u.addr, align 4
+  %1012 = load i32, i32* %mask1.addr.15, align 4
+  %1013 = xor i32 %1011, %1012
+  %1014 = load i32, i32* %mask1.addr.15, align 4
+  %1015 = sub i32 %1013, %1014
+  %1016 = load i32, i32* %mask2.addr.15, align 4
+  %1017 = and i32 %1015, %1016
+  %1018 = add i32 %1010, %1017
+  store i32 %1018, i32* %q.addr, align 4
+  %1019 = load i32, i32* %r.addr, align 4
+  %1020 = load i32, i32* %v.addr, align 4
+  %1021 = load i32, i32* %mask1.addr.15, align 4
+  %1022 = xor i32 %1020, %1021
+  %1023 = load i32, i32* %mask1.addr.15, align 4
+  %1024 = sub i32 %1022, %1023
+  %1025 = load i32, i32* %mask2.addr.15, align 4
+  %1026 = and i32 %1024, %1025
+  %1027 = add i32 %1019, %1026
+  store i32 %1027, i32* %r.addr, align 4
+  %1028 = load i32, i32* %mask1.addr.15, align 4
+  %1029 = load i32, i32* %mask2.addr.15, align 4
+  %1030 = and i32 %1028, %1029
+  store i32 %1030, i32* %mask1.addr.15, align 4
+  %1031 = load i32, i32* %z.addr, align 4
+  %1032 = load i32, i32* %mask1.addr.15, align 4
+  %1033 = xor i32 %1031, %1032
+  %1034 = sub i32 %1033, 1
+  store i32 %1034, i32* %z.addr, align 4
+  %1035 = load i32, i32* %f.addr, align 4
+  %1036 = load i32, i32* %g.addr, align 4
+  %1037 = load i32, i32* %mask1.addr.15, align 4
+  %1038 = and i32 %1036, %1037
+  %1039 = add i32 %1035, %1038
+  store i32 %1039, i32* %f.addr, align 4
+  %1040 = load i32, i32* %u.addr, align 4
+  %1041 = load i32, i32* %q.addr, align 4
+  %1042 = load i32, i32* %mask1.addr.15, align 4
+  %1043 = and i32 %1041, %1042
+  %1044 = add i32 %1040, %1043
+  store i32 %1044, i32* %u.addr, align 4
+  %1045 = load i32, i32* %v.addr, align 4
+  %1046 = load i32, i32* %r.addr, align 4
+  %1047 = load i32, i32* %mask1.addr.15, align 4
+  %1048 = and i32 %1046, %1047
+  %1049 = add i32 %1045, %1048
+  store i32 %1049, i32* %v.addr, align 4
+  %1050 = load i32, i32* %g.addr, align 4
+  %1051 = lshr i32 %1050, 1
   store i32 %1051, i32* %g.addr, align 4
-  %1052 = load i32, i32* %q.addr, align 4
-  %1053 = load i32, i32* %u.addr, align 4
-  %1054 = load i32, i32* %mask1.addr.17, align 4
-  %1055 = xor i32 %1053, %1054
-  %1056 = load i32, i32* %mask1.addr.17, align 4
-  %1057 = sub i32 %1055, %1056
-  %1058 = load i32, i32* %mask2.addr.17, align 4
-  %1059 = and i32 %1057, %1058
-  %1060 = add i32 %1052, %1059
-  store i32 %1060, i32* %q.addr, align 4
-  %1061 = load i32, i32* %r.addr, align 4
-  %1062 = load i32, i32* %v.addr, align 4
-  %1063 = load i32, i32* %mask1.addr.17, align 4
-  %1064 = xor i32 %1062, %1063
-  %1065 = load i32, i32* %mask1.addr.17, align 4
-  %1066 = sub i32 %1064, %1065
-  %1067 = load i32, i32* %mask2.addr.17, align 4
-  %1068 = and i32 %1066, %1067
-  %1069 = add i32 %1061, %1068
-  store i32 %1069, i32* %r.addr, align 4
-  %1070 = load i32, i32* %mask1.addr.17, align 4
-  %1071 = load i32, i32* %mask2.addr.17, align 4
-  %1072 = and i32 %1070, %1071
-  store i32 %1072, i32* %mask1.addr.17, align 4
-  %1073 = load i32, i32* %z.addr, align 4
-  %1074 = load i32, i32* %mask1.addr.17, align 4
-  %1075 = xor i32 %1073, %1074
-  %1076 = sub i32 %1075, 1
-  store i32 %1076, i32* %z.addr, align 4
-  %1077 = load i32, i32* %f.addr, align 4
-  %1078 = load i32, i32* %g.addr, align 4
-  %1079 = load i32, i32* %mask1.addr.17, align 4
-  %1080 = and i32 %1078, %1079
-  %1081 = add i32 %1077, %1080
-  store i32 %1081, i32* %f.addr, align 4
-  %1082 = load i32, i32* %u.addr, align 4
-  %1083 = load i32, i32* %q.addr, align 4
-  %1084 = load i32, i32* %mask1.addr.17, align 4
-  %1085 = and i32 %1083, %1084
-  %1086 = add i32 %1082, %1085
-  store i32 %1086, i32* %u.addr, align 4
-  %1087 = load i32, i32* %v.addr, align 4
-  %1088 = load i32, i32* %r.addr, align 4
-  %1089 = load i32, i32* %mask1.addr.17, align 4
-  %1090 = and i32 %1088, %1089
-  %1091 = add i32 %1087, %1090
-  store i32 %1091, i32* %v.addr, align 4
-  %1092 = load i32, i32* %g.addr, align 4
-  %1093 = lshr i32 %1092, 1
-  store i32 %1093, i32* %g.addr, align 4
-  %1094 = load i32, i32* %u.addr, align 4
-  %1095 = shl i32 %1094, 1
-  store i32 %1095, i32* %u.addr, align 4
-  %1096 = load i32, i32* %v.addr, align 4
-  %1097 = shl i32 %1096, 1
-  store i32 %1097, i32* %v.addr, align 4
-  %1098 = load i32, i32* %z.addr, align 4
-  %1099 = call i32 @p256SignMask(i32 %1098)
-  store i32 %1099, i32* %mask1.addr.18, align 4
-  %1100 = load i32, i32* %zero.addr, align 4
-  %1101 = load i32, i32* %g.addr, align 4
-  %1102 = and i32 %1101, 1
-  %1103 = sub i32 %1100, %1102
-  store i32 %1103, i32* %mask2.addr.18, align 4
-  %1104 = load i32, i32* %g.addr, align 4
-  %1105 = load i32, i32* %f.addr, align 4
-  %1106 = load i32, i32* %mask1.addr.18, align 4
-  %1107 = xor i32 %1105, %1106
-  %1108 = load i32, i32* %mask1.addr.18, align 4
-  %1109 = sub i32 %1107, %1108
-  %1110 = load i32, i32* %mask2.addr.18, align 4
-  %1111 = and i32 %1109, %1110
-  %1112 = add i32 %1104, %1111
-  store i32 %1112, i32* %g.addr, align 4
-  %1113 = load i32, i32* %q.addr, align 4
-  %1114 = load i32, i32* %u.addr, align 4
-  %1115 = load i32, i32* %mask1.addr.18, align 4
-  %1116 = xor i32 %1114, %1115
-  %1117 = load i32, i32* %mask1.addr.18, align 4
-  %1118 = sub i32 %1116, %1117
-  %1119 = load i32, i32* %mask2.addr.18, align 4
-  %1120 = and i32 %1118, %1119
-  %1121 = add i32 %1113, %1120
-  store i32 %1121, i32* %q.addr, align 4
-  %1122 = load i32, i32* %r.addr, align 4
-  %1123 = load i32, i32* %v.addr, align 4
-  %1124 = load i32, i32* %mask1.addr.18, align 4
-  %1125 = xor i32 %1123, %1124
-  %1126 = load i32, i32* %mask1.addr.18, align 4
-  %1127 = sub i32 %1125, %1126
-  %1128 = load i32, i32* %mask2.addr.18, align 4
-  %1129 = and i32 %1127, %1128
-  %1130 = add i32 %1122, %1129
-  store i32 %1130, i32* %r.addr, align 4
-  %1131 = load i32, i32* %mask1.addr.18, align 4
-  %1132 = load i32, i32* %mask2.addr.18, align 4
-  %1133 = and i32 %1131, %1132
-  store i32 %1133, i32* %mask1.addr.18, align 4
-  %1134 = load i32, i32* %z.addr, align 4
-  %1135 = load i32, i32* %mask1.addr.18, align 4
+  %1052 = load i32, i32* %u.addr, align 4
+  %1053 = shl i32 %1052, 1
+  store i32 %1053, i32* %u.addr, align 4
+  %1054 = load i32, i32* %v.addr, align 4
+  %1055 = shl i32 %1054, 1
+  store i32 %1055, i32* %v.addr, align 4
+  %1056 = load i32, i32* %z.addr, align 4
+  %1057 = call i32 @p256SignMask(i32 %1056)
+  store i32 %1057, i32* %mask1.addr.16, align 4
+  %1058 = load i32, i32* %zero.addr, align 4
+  %1059 = load i32, i32* %g.addr, align 4
+  %1060 = and i32 %1059, 1
+  %1061 = sub i32 %1058, %1060
+  %1062 = call i32 asm "", "=r,0"(i32 %1061) readnone nounwind
+  %1063 = and i32 4294967295, %1062
+  %1064 = xor i32 %1062, -1
+  %1065 = and i32 0, %1064
+  %1066 = or i32 %1063, %1065
+  store i32 %1066, i32* %mask2.addr.16, align 4
+  %1067 = load i32, i32* %g.addr, align 4
+  %1068 = load i32, i32* %f.addr, align 4
+  %1069 = load i32, i32* %mask1.addr.16, align 4
+  %1070 = xor i32 %1068, %1069
+  %1071 = load i32, i32* %mask1.addr.16, align 4
+  %1072 = sub i32 %1070, %1071
+  %1073 = load i32, i32* %mask2.addr.16, align 4
+  %1074 = and i32 %1072, %1073
+  %1075 = add i32 %1067, %1074
+  store i32 %1075, i32* %g.addr, align 4
+  %1076 = load i32, i32* %q.addr, align 4
+  %1077 = load i32, i32* %u.addr, align 4
+  %1078 = load i32, i32* %mask1.addr.16, align 4
+  %1079 = xor i32 %1077, %1078
+  %1080 = load i32, i32* %mask1.addr.16, align 4
+  %1081 = sub i32 %1079, %1080
+  %1082 = load i32, i32* %mask2.addr.16, align 4
+  %1083 = and i32 %1081, %1082
+  %1084 = add i32 %1076, %1083
+  store i32 %1084, i32* %q.addr, align 4
+  %1085 = load i32, i32* %r.addr, align 4
+  %1086 = load i32, i32* %v.addr, align 4
+  %1087 = load i32, i32* %mask1.addr.16, align 4
+  %1088 = xor i32 %1086, %1087
+  %1089 = load i32, i32* %mask1.addr.16, align 4
+  %1090 = sub i32 %1088, %1089
+  %1091 = load i32, i32* %mask2.addr.16, align 4
+  %1092 = and i32 %1090, %1091
+  %1093 = add i32 %1085, %1092
+  store i32 %1093, i32* %r.addr, align 4
+  %1094 = load i32, i32* %mask1.addr.16, align 4
+  %1095 = load i32, i32* %mask2.addr.16, align 4
+  %1096 = and i32 %1094, %1095
+  store i32 %1096, i32* %mask1.addr.16, align 4
+  %1097 = load i32, i32* %z.addr, align 4
+  %1098 = load i32, i32* %mask1.addr.16, align 4
+  %1099 = xor i32 %1097, %1098
+  %1100 = sub i32 %1099, 1
+  store i32 %1100, i32* %z.addr, align 4
+  %1101 = load i32, i32* %f.addr, align 4
+  %1102 = load i32, i32* %g.addr, align 4
+  %1103 = load i32, i32* %mask1.addr.16, align 4
+  %1104 = and i32 %1102, %1103
+  %1105 = add i32 %1101, %1104
+  store i32 %1105, i32* %f.addr, align 4
+  %1106 = load i32, i32* %u.addr, align 4
+  %1107 = load i32, i32* %q.addr, align 4
+  %1108 = load i32, i32* %mask1.addr.16, align 4
+  %1109 = and i32 %1107, %1108
+  %1110 = add i32 %1106, %1109
+  store i32 %1110, i32* %u.addr, align 4
+  %1111 = load i32, i32* %v.addr, align 4
+  %1112 = load i32, i32* %r.addr, align 4
+  %1113 = load i32, i32* %mask1.addr.16, align 4
+  %1114 = and i32 %1112, %1113
+  %1115 = add i32 %1111, %1114
+  store i32 %1115, i32* %v.addr, align 4
+  %1116 = load i32, i32* %g.addr, align 4
+  %1117 = lshr i32 %1116, 1
+  store i32 %1117, i32* %g.addr, align 4
+  %1118 = load i32, i32* %u.addr, align 4
+  %1119 = shl i32 %1118, 1
+  store i32 %1119, i32* %u.addr, align 4
+  %1120 = load i32, i32* %v.addr, align 4
+  %1121 = shl i32 %1120, 1
+  store i32 %1121, i32* %v.addr, align 4
+  %1122 = load i32, i32* %z.addr, align 4
+  %1123 = call i32 @p256SignMask(i32 %1122)
+  store i32 %1123, i32* %mask1.addr.17, align 4
+  %1124 = load i32, i32* %zero.addr, align 4
+  %1125 = load i32, i32* %g.addr, align 4
+  %1126 = and i32 %1125, 1
+  %1127 = sub i32 %1124, %1126
+  %1128 = call i32 asm "", "=r,0"(i32 %1127) readnone nounwind
+  %1129 = and i32 4294967295, %1128
+  %1130 = xor i32 %1128, -1
+  %1131 = and i32 0, %1130
+  %1132 = or i32 %1129, %1131
+  store i32 %1132, i32* %mask2.addr.17, align 4
+  %1133 = load i32, i32* %g.addr, align 4
+  %1134 = load i32, i32* %f.addr, align 4
+  %1135 = load i32, i32* %mask1.addr.17, align 4
   %1136 = xor i32 %1134, %1135
-  %1137 = sub i32 %1136, 1
-  store i32 %1137, i32* %z.addr, align 4
-  %1138 = load i32, i32* %f.addr, align 4
-  %1139 = load i32, i32* %g.addr, align 4
-  %1140 = load i32, i32* %mask1.addr.18, align 4
-  %1141 = and i32 %1139, %1140
-  %1142 = add i32 %1138, %1141
-  store i32 %1142, i32* %f.addr, align 4
+  %1137 = load i32, i32* %mask1.addr.17, align 4
+  %1138 = sub i32 %1136, %1137
+  %1139 = load i32, i32* %mask2.addr.17, align 4
+  %1140 = and i32 %1138, %1139
+  %1141 = add i32 %1133, %1140
+  store i32 %1141, i32* %g.addr, align 4
+  %1142 = load i32, i32* %q.addr, align 4
   %1143 = load i32, i32* %u.addr, align 4
-  %1144 = load i32, i32* %q.addr, align 4
-  %1145 = load i32, i32* %mask1.addr.18, align 4
-  %1146 = and i32 %1144, %1145
-  %1147 = add i32 %1143, %1146
-  store i32 %1147, i32* %u.addr, align 4
-  %1148 = load i32, i32* %v.addr, align 4
-  %1149 = load i32, i32* %r.addr, align 4
-  %1150 = load i32, i32* %mask1.addr.18, align 4
-  %1151 = and i32 %1149, %1150
-  %1152 = add i32 %1148, %1151
-  store i32 %1152, i32* %v.addr, align 4
-  %1153 = load i32, i32* %g.addr, align 4
-  %1154 = lshr i32 %1153, 1
-  store i32 %1154, i32* %g.addr, align 4
-  %1155 = load i32, i32* %u.addr, align 4
-  %1156 = shl i32 %1155, 1
-  store i32 %1156, i32* %u.addr, align 4
-  %1157 = load i32, i32* %v.addr, align 4
-  %1158 = shl i32 %1157, 1
-  store i32 %1158, i32* %v.addr, align 4
-  %1159 = load i32, i32* %z.addr, align 4
-  %1160 = call i32 @p256SignMask(i32 %1159)
-  store i32 %1160, i32* %mask1.addr.19, align 4
-  %1161 = load i32, i32* %zero.addr, align 4
-  %1162 = load i32, i32* %g.addr, align 4
-  %1163 = and i32 %1162, 1
-  %1164 = sub i32 %1161, %1163
-  store i32 %1164, i32* %mask2.addr.19, align 4
-  %1165 = load i32, i32* %g.addr, align 4
-  %1166 = load i32, i32* %f.addr, align 4
-  %1167 = load i32, i32* %mask1.addr.19, align 4
-  %1168 = xor i32 %1166, %1167
-  %1169 = load i32, i32* %mask1.addr.19, align 4
-  %1170 = sub i32 %1168, %1169
-  %1171 = load i32, i32* %mask2.addr.19, align 4
-  %1172 = and i32 %1170, %1171
-  %1173 = add i32 %1165, %1172
-  store i32 %1173, i32* %g.addr, align 4
-  %1174 = load i32, i32* %q.addr, align 4
-  %1175 = load i32, i32* %u.addr, align 4
-  %1176 = load i32, i32* %mask1.addr.19, align 4
-  %1177 = xor i32 %1175, %1176
-  %1178 = load i32, i32* %mask1.addr.19, align 4
-  %1179 = sub i32 %1177, %1178
-  %1180 = load i32, i32* %mask2.addr.19, align 4
-  %1181 = and i32 %1179, %1180
-  %1182 = add i32 %1174, %1181
-  store i32 %1182, i32* %q.addr, align 4
-  %1183 = load i32, i32* %r.addr, align 4
-  %1184 = load i32, i32* %v.addr, align 4
-  %1185 = load i32, i32* %mask1.addr.19, align 4
-  %1186 = xor i32 %1184, %1185
-  %1187 = load i32, i32* %mask1.addr.19, align 4
-  %1188 = sub i32 %1186, %1187
-  %1189 = load i32, i32* %mask2.addr.19, align 4
-  %1190 = and i32 %1188, %1189
-  %1191 = add i32 %1183, %1190
-  store i32 %1191, i32* %r.addr, align 4
-  %1192 = load i32, i32* %mask1.addr.19, align 4
-  %1193 = load i32, i32* %mask2.addr.19, align 4
-  %1194 = and i32 %1192, %1193
-  store i32 %1194, i32* %mask1.addr.19, align 4
-  %1195 = load i32, i32* %z.addr, align 4
-  %1196 = load i32, i32* %mask1.addr.19, align 4
-  %1197 = xor i32 %1195, %1196
-  %1198 = sub i32 %1197, 1
-  store i32 %1198, i32* %z.addr, align 4
-  %1199 = load i32, i32* %f.addr, align 4
-  %1200 = load i32, i32* %g.addr, align 4
-  %1201 = load i32, i32* %mask1.addr.19, align 4
-  %1202 = and i32 %1200, %1201
-  %1203 = add i32 %1199, %1202
-  store i32 %1203, i32* %f.addr, align 4
-  %1204 = load i32, i32* %u.addr, align 4
-  %1205 = load i32, i32* %q.addr, align 4
-  %1206 = load i32, i32* %mask1.addr.19, align 4
-  %1207 = and i32 %1205, %1206
-  %1208 = add i32 %1204, %1207
-  store i32 %1208, i32* %u.addr, align 4
-  %1209 = load i32, i32* %v.addr, align 4
-  %1210 = load i32, i32* %r.addr, align 4
-  %1211 = load i32, i32* %mask1.addr.19, align 4
-  %1212 = and i32 %1210, %1211
-  %1213 = add i32 %1209, %1212
-  store i32 %1213, i32* %v.addr, align 4
-  %1214 = load i32, i32* %g.addr, align 4
-  %1215 = lshr i32 %1214, 1
-  store i32 %1215, i32* %g.addr, align 4
-  %1216 = load i32, i32* %u.addr, align 4
-  %1217 = shl i32 %1216, 1
-  store i32 %1217, i32* %u.addr, align 4
+  %1144 = load i32, i32* %mask1.addr.17, align 4
+  %1145 = xor i32 %1143, %1144
+  %1146 = load i32, i32* %mask1.addr.17, align 4
+  %1147 = sub i32 %1145, %1146
+  %1148 = load i32, i32* %mask2.addr.17, align 4
+  %1149 = and i32 %1147, %1148
+  %1150 = add i32 %1142, %1149
+  store i32 %1150, i32* %q.addr, align 4
+  %1151 = load i32, i32* %r.addr, align 4
+  %1152 = load i32, i32* %v.addr, align 4
+  %1153 = load i32, i32* %mask1.addr.17, align 4
+  %1154 = xor i32 %1152, %1153
+  %1155 = load i32, i32* %mask1.addr.17, align 4
+  %1156 = sub i32 %1154, %1155
+  %1157 = load i32, i32* %mask2.addr.17, align 4
+  %1158 = and i32 %1156, %1157
+  %1159 = add i32 %1151, %1158
+  store i32 %1159, i32* %r.addr, align 4
+  %1160 = load i32, i32* %mask1.addr.17, align 4
+  %1161 = load i32, i32* %mask2.addr.17, align 4
+  %1162 = and i32 %1160, %1161
+  store i32 %1162, i32* %mask1.addr.17, align 4
+  %1163 = load i32, i32* %z.addr, align 4
+  %1164 = load i32, i32* %mask1.addr.17, align 4
+  %1165 = xor i32 %1163, %1164
+  %1166 = sub i32 %1165, 1
+  store i32 %1166, i32* %z.addr, align 4
+  %1167 = load i32, i32* %f.addr, align 4
+  %1168 = load i32, i32* %g.addr, align 4
+  %1169 = load i32, i32* %mask1.addr.17, align 4
+  %1170 = and i32 %1168, %1169
+  %1171 = add i32 %1167, %1170
+  store i32 %1171, i32* %f.addr, align 4
+  %1172 = load i32, i32* %u.addr, align 4
+  %1173 = load i32, i32* %q.addr, align 4
+  %1174 = load i32, i32* %mask1.addr.17, align 4
+  %1175 = and i32 %1173, %1174
+  %1176 = add i32 %1172, %1175
+  store i32 %1176, i32* %u.addr, align 4
+  %1177 = load i32, i32* %v.addr, align 4
+  %1178 = load i32, i32* %r.addr, align 4
+  %1179 = load i32, i32* %mask1.addr.17, align 4
+  %1180 = and i32 %1178, %1179
+  %1181 = add i32 %1177, %1180
+  store i32 %1181, i32* %v.addr, align 4
+  %1182 = load i32, i32* %g.addr, align 4
+  %1183 = lshr i32 %1182, 1
+  store i32 %1183, i32* %g.addr, align 4
+  %1184 = load i32, i32* %u.addr, align 4
+  %1185 = shl i32 %1184, 1
+  store i32 %1185, i32* %u.addr, align 4
+  %1186 = load i32, i32* %v.addr, align 4
+  %1187 = shl i32 %1186, 1
+  store i32 %1187, i32* %v.addr, align 4
+  %1188 = load i32, i32* %z.addr, align 4
+  %1189 = call i32 @p256SignMask(i32 %1188)
+  store i32 %1189, i32* %mask1.addr.18, align 4
+  %1190 = load i32, i32* %zero.addr, align 4
+  %1191 = load i32, i32* %g.addr, align 4
+  %1192 = and i32 %1191, 1
+  %1193 = sub i32 %1190, %1192
+  %1194 = call i32 asm "", "=r,0"(i32 %1193) readnone nounwind
+  %1195 = and i32 4294967295, %1194
+  %1196 = xor i32 %1194, -1
+  %1197 = and i32 0, %1196
+  %1198 = or i32 %1195, %1197
+  store i32 %1198, i32* %mask2.addr.18, align 4
+  %1199 = load i32, i32* %g.addr, align 4
+  %1200 = load i32, i32* %f.addr, align 4
+  %1201 = load i32, i32* %mask1.addr.18, align 4
+  %1202 = xor i32 %1200, %1201
+  %1203 = load i32, i32* %mask1.addr.18, align 4
+  %1204 = sub i32 %1202, %1203
+  %1205 = load i32, i32* %mask2.addr.18, align 4
+  %1206 = and i32 %1204, %1205
+  %1207 = add i32 %1199, %1206
+  store i32 %1207, i32* %g.addr, align 4
+  %1208 = load i32, i32* %q.addr, align 4
+  %1209 = load i32, i32* %u.addr, align 4
+  %1210 = load i32, i32* %mask1.addr.18, align 4
+  %1211 = xor i32 %1209, %1210
+  %1212 = load i32, i32* %mask1.addr.18, align 4
+  %1213 = sub i32 %1211, %1212
+  %1214 = load i32, i32* %mask2.addr.18, align 4
+  %1215 = and i32 %1213, %1214
+  %1216 = add i32 %1208, %1215
+  store i32 %1216, i32* %q.addr, align 4
+  %1217 = load i32, i32* %r.addr, align 4
   %1218 = load i32, i32* %v.addr, align 4
-  %1219 = shl i32 %1218, 1
-  store i32 %1219, i32* %v.addr, align 4
-  %1220 = load i32, i32* %z.addr, align 4
-  %1221 = call i32 @p256SignMask(i32 %1220)
-  store i32 %1221, i32* %mask1.addr.20, align 4
-  %1222 = load i32, i32* %zero.addr, align 4
-  %1223 = load i32, i32* %g.addr, align 4
-  %1224 = and i32 %1223, 1
-  %1225 = sub i32 %1222, %1224
-  store i32 %1225, i32* %mask2.addr.20, align 4
-  %1226 = load i32, i32* %g.addr, align 4
-  %1227 = load i32, i32* %f.addr, align 4
-  %1228 = load i32, i32* %mask1.addr.20, align 4
-  %1229 = xor i32 %1227, %1228
-  %1230 = load i32, i32* %mask1.addr.20, align 4
-  %1231 = sub i32 %1229, %1230
-  %1232 = load i32, i32* %mask2.addr.20, align 4
-  %1233 = and i32 %1231, %1232
-  %1234 = add i32 %1226, %1233
-  store i32 %1234, i32* %g.addr, align 4
-  %1235 = load i32, i32* %q.addr, align 4
-  %1236 = load i32, i32* %u.addr, align 4
-  %1237 = load i32, i32* %mask1.addr.20, align 4
-  %1238 = xor i32 %1236, %1237
-  %1239 = load i32, i32* %mask1.addr.20, align 4
-  %1240 = sub i32 %1238, %1239
-  %1241 = load i32, i32* %mask2.addr.20, align 4
-  %1242 = and i32 %1240, %1241
-  %1243 = add i32 %1235, %1242
-  store i32 %1243, i32* %q.addr, align 4
+  %1219 = load i32, i32* %mask1.addr.18, align 4
+  %1220 = xor i32 %1218, %1219
+  %1221 = load i32, i32* %mask1.addr.18, align 4
+  %1222 = sub i32 %1220, %1221
+  %1223 = load i32, i32* %mask2.addr.18, align 4
+  %1224 = and i32 %1222, %1223
+  %1225 = add i32 %1217, %1224
+  store i32 %1225, i32* %r.addr, align 4
+  %1226 = load i32, i32* %mask1.addr.18, align 4
+  %1227 = load i32, i32* %mask2.addr.18, align 4
+  %1228 = and i32 %1226, %1227
+  store i32 %1228, i32* %mask1.addr.18, align 4
+  %1229 = load i32, i32* %z.addr, align 4
+  %1230 = load i32, i32* %mask1.addr.18, align 4
+  %1231 = xor i32 %1229, %1230
+  %1232 = sub i32 %1231, 1
+  store i32 %1232, i32* %z.addr, align 4
+  %1233 = load i32, i32* %f.addr, align 4
+  %1234 = load i32, i32* %g.addr, align 4
+  %1235 = load i32, i32* %mask1.addr.18, align 4
+  %1236 = and i32 %1234, %1235
+  %1237 = add i32 %1233, %1236
+  store i32 %1237, i32* %f.addr, align 4
+  %1238 = load i32, i32* %u.addr, align 4
+  %1239 = load i32, i32* %q.addr, align 4
+  %1240 = load i32, i32* %mask1.addr.18, align 4
+  %1241 = and i32 %1239, %1240
+  %1242 = add i32 %1238, %1241
+  store i32 %1242, i32* %u.addr, align 4
+  %1243 = load i32, i32* %v.addr, align 4
   %1244 = load i32, i32* %r.addr, align 4
-  %1245 = load i32, i32* %v.addr, align 4
-  %1246 = load i32, i32* %mask1.addr.20, align 4
-  %1247 = xor i32 %1245, %1246
-  %1248 = load i32, i32* %mask1.addr.20, align 4
-  %1249 = sub i32 %1247, %1248
-  %1250 = load i32, i32* %mask2.addr.20, align 4
-  %1251 = and i32 %1249, %1250
-  %1252 = add i32 %1244, %1251
-  store i32 %1252, i32* %r.addr, align 4
-  %1253 = load i32, i32* %mask1.addr.20, align 4
-  %1254 = load i32, i32* %mask2.addr.20, align 4
-  %1255 = and i32 %1253, %1254
-  store i32 %1255, i32* %mask1.addr.20, align 4
-  %1256 = load i32, i32* %z.addr, align 4
-  %1257 = load i32, i32* %mask1.addr.20, align 4
-  %1258 = xor i32 %1256, %1257
-  %1259 = sub i32 %1258, 1
-  store i32 %1259, i32* %z.addr, align 4
-  %1260 = load i32, i32* %f.addr, align 4
-  %1261 = load i32, i32* %g.addr, align 4
-  %1262 = load i32, i32* %mask1.addr.20, align 4
-  %1263 = and i32 %1261, %1262
-  %1264 = add i32 %1260, %1263
-  store i32 %1264, i32* %f.addr, align 4
-  %1265 = load i32, i32* %u.addr, align 4
-  %1266 = load i32, i32* %q.addr, align 4
-  %1267 = load i32, i32* %mask1.addr.20, align 4
-  %1268 = and i32 %1266, %1267
-  %1269 = add i32 %1265, %1268
-  store i32 %1269, i32* %u.addr, align 4
-  %1270 = load i32, i32* %v.addr, align 4
-  %1271 = load i32, i32* %r.addr, align 4
-  %1272 = load i32, i32* %mask1.addr.20, align 4
-  %1273 = and i32 %1271, %1272
-  %1274 = add i32 %1270, %1273
-  store i32 %1274, i32* %v.addr, align 4
-  %1275 = load i32, i32* %g.addr, align 4
-  %1276 = lshr i32 %1275, 1
-  store i32 %1276, i32* %g.addr, align 4
-  %1277 = load i32, i32* %u.addr, align 4
-  %1278 = shl i32 %1277, 1
-  store i32 %1278, i32* %u.addr, align 4
-  %1279 = load i32, i32* %v.addr, align 4
-  %1280 = shl i32 %1279, 1
-  store i32 %1280, i32* %v.addr, align 4
-  %1281 = load i32, i32* %z.addr, align 4
-  %1282 = call i32 @p256SignMask(i32 %1281)
-  store i32 %1282, i32* %mask1.addr.21, align 4
-  %1283 = load i32, i32* %zero.addr, align 4
-  %1284 = load i32, i32* %g.addr, align 4
-  %1285 = and i32 %1284, 1
-  %1286 = sub i32 %1283, %1285
-  store i32 %1286, i32* %mask2.addr.21, align 4
-  %1287 = load i32, i32* %g.addr, align 4
-  %1288 = load i32, i32* %f.addr, align 4
-  %1289 = load i32, i32* %mask1.addr.21, align 4
-  %1290 = xor i32 %1288, %1289
-  %1291 = load i32, i32* %mask1.addr.21, align 4
-  %1292 = sub i32 %1290, %1291
-  %1293 = load i32, i32* %mask2.addr.21, align 4
+  %1245 = load i32, i32* %mask1.addr.18, align 4
+  %1246 = and i32 %1244, %1245
+  %1247 = add i32 %1243, %1246
+  store i32 %1247, i32* %v.addr, align 4
+  %1248 = load i32, i32* %g.addr, align 4
+  %1249 = lshr i32 %1248, 1
+  store i32 %1249, i32* %g.addr, align 4
+  %1250 = load i32, i32* %u.addr, align 4
+  %1251 = shl i32 %1250, 1
+  store i32 %1251, i32* %u.addr, align 4
+  %1252 = load i32, i32* %v.addr, align 4
+  %1253 = shl i32 %1252, 1
+  store i32 %1253, i32* %v.addr, align 4
+  %1254 = load i32, i32* %z.addr, align 4
+  %1255 = call i32 @p256SignMask(i32 %1254)
+  store i32 %1255, i32* %mask1.addr.19, align 4
+  %1256 = load i32, i32* %zero.addr, align 4
+  %1257 = load i32, i32* %g.addr, align 4
+  %1258 = and i32 %1257, 1
+  %1259 = sub i32 %1256, %1258
+  %1260 = call i32 asm "", "=r,0"(i32 %1259) readnone nounwind
+  %1261 = and i32 4294967295, %1260
+  %1262 = xor i32 %1260, -1
+  %1263 = and i32 0, %1262
+  %1264 = or i32 %1261, %1263
+  store i32 %1264, i32* %mask2.addr.19, align 4
+  %1265 = load i32, i32* %g.addr, align 4
+  %1266 = load i32, i32* %f.addr, align 4
+  %1267 = load i32, i32* %mask1.addr.19, align 4
+  %1268 = xor i32 %1266, %1267
+  %1269 = load i32, i32* %mask1.addr.19, align 4
+  %1270 = sub i32 %1268, %1269
+  %1271 = load i32, i32* %mask2.addr.19, align 4
+  %1272 = and i32 %1270, %1271
+  %1273 = add i32 %1265, %1272
+  store i32 %1273, i32* %g.addr, align 4
+  %1274 = load i32, i32* %q.addr, align 4
+  %1275 = load i32, i32* %u.addr, align 4
+  %1276 = load i32, i32* %mask1.addr.19, align 4
+  %1277 = xor i32 %1275, %1276
+  %1278 = load i32, i32* %mask1.addr.19, align 4
+  %1279 = sub i32 %1277, %1278
+  %1280 = load i32, i32* %mask2.addr.19, align 4
+  %1281 = and i32 %1279, %1280
+  %1282 = add i32 %1274, %1281
+  store i32 %1282, i32* %q.addr, align 4
+  %1283 = load i32, i32* %r.addr, align 4
+  %1284 = load i32, i32* %v.addr, align 4
+  %1285 = load i32, i32* %mask1.addr.19, align 4
+  %1286 = xor i32 %1284, %1285
+  %1287 = load i32, i32* %mask1.addr.19, align 4
+  %1288 = sub i32 %1286, %1287
+  %1289 = load i32, i32* %mask2.addr.19, align 4
+  %1290 = and i32 %1288, %1289
+  %1291 = add i32 %1283, %1290
+  store i32 %1291, i32* %r.addr, align 4
+  %1292 = load i32, i32* %mask1.addr.19, align 4
+  %1293 = load i32, i32* %mask2.addr.19, align 4
   %1294 = and i32 %1292, %1293
-  %1295 = add i32 %1287, %1294
-  store i32 %1295, i32* %g.addr, align 4
-  %1296 = load i32, i32* %q.addr, align 4
-  %1297 = load i32, i32* %u.addr, align 4
-  %1298 = load i32, i32* %mask1.addr.21, align 4
-  %1299 = xor i32 %1297, %1298
-  %1300 = load i32, i32* %mask1.addr.21, align 4
-  %1301 = sub i32 %1299, %1300
-  %1302 = load i32, i32* %mask2.addr.21, align 4
-  %1303 = and i32 %1301, %1302
-  %1304 = add i32 %1296, %1303
-  store i32 %1304, i32* %q.addr, align 4
-  %1305 = load i32, i32* %r.addr, align 4
-  %1306 = load i32, i32* %v.addr, align 4
-  %1307 = load i32, i32* %mask1.addr.21, align 4
-  %1308 = xor i32 %1306, %1307
-  %1309 = load i32, i32* %mask1.addr.21, align 4
-  %1310 = sub i32 %1308, %1309
-  %1311 = load i32, i32* %mask2.addr.21, align 4
+  store i32 %1294, i32* %mask1.addr.19, align 4
+  %1295 = load i32, i32* %z.addr, align 4
+  %1296 = load i32, i32* %mask1.addr.19, align 4
+  %1297 = xor i32 %1295, %1296
+  %1298 = sub i32 %1297, 1
+  store i32 %1298, i32* %z.addr, align 4
+  %1299 = load i32, i32* %f.addr, align 4
+  %1300 = load i32, i32* %g.addr, align 4
+  %1301 = load i32, i32* %mask1.addr.19, align 4
+  %1302 = and i32 %1300, %1301
+  %1303 = add i32 %1299, %1302
+  store i32 %1303, i32* %f.addr, align 4
+  %1304 = load i32, i32* %u.addr, align 4
+  %1305 = load i32, i32* %q.addr, align 4
+  %1306 = load i32, i32* %mask1.addr.19, align 4
+  %1307 = and i32 %1305, %1306
+  %1308 = add i32 %1304, %1307
+  store i32 %1308, i32* %u.addr, align 4
+  %1309 = load i32, i32* %v.addr, align 4
+  %1310 = load i32, i32* %r.addr, align 4
+  %1311 = load i32, i32* %mask1.addr.19, align 4
   %1312 = and i32 %1310, %1311
-  %1313 = add i32 %1305, %1312
-  store i32 %1313, i32* %r.addr, align 4
-  %1314 = load i32, i32* %mask1.addr.21, align 4
-  %1315 = load i32, i32* %mask2.addr.21, align 4
-  %1316 = and i32 %1314, %1315
-  store i32 %1316, i32* %mask1.addr.21, align 4
-  %1317 = load i32, i32* %z.addr, align 4
-  %1318 = load i32, i32* %mask1.addr.21, align 4
-  %1319 = xor i32 %1317, %1318
-  %1320 = sub i32 %1319, 1
-  store i32 %1320, i32* %z.addr, align 4
-  %1321 = load i32, i32* %f.addr, align 4
-  %1322 = load i32, i32* %g.addr, align 4
-  %1323 = load i32, i32* %mask1.addr.21, align 4
-  %1324 = and i32 %1322, %1323
-  %1325 = add i32 %1321, %1324
-  store i32 %1325, i32* %f.addr, align 4
-  %1326 = load i32, i32* %u.addr, align 4
-  %1327 = load i32, i32* %q.addr, align 4
-  %1328 = load i32, i32* %mask1.addr.21, align 4
-  %1329 = and i32 %1327, %1328
-  %1330 = add i32 %1326, %1329
-  store i32 %1330, i32* %u.addr, align 4
-  %1331 = load i32, i32* %v.addr, align 4
-  %1332 = load i32, i32* %r.addr, align 4
-  %1333 = load i32, i32* %mask1.addr.21, align 4
-  %1334 = and i32 %1332, %1333
-  %1335 = add i32 %1331, %1334
-  store i32 %1335, i32* %v.addr, align 4
-  %1336 = load i32, i32* %g.addr, align 4
-  %1337 = lshr i32 %1336, 1
-  store i32 %1337, i32* %g.addr, align 4
-  %1338 = load i32, i32* %u.addr, align 4
-  %1339 = shl i32 %1338, 1
-  store i32 %1339, i32* %u.addr, align 4
-  %1340 = load i32, i32* %v.addr, align 4
-  %1341 = shl i32 %1340, 1
-  store i32 %1341, i32* %v.addr, align 4
-  %1342 = load i32, i32* %z.addr, align 4
-  %1343 = call i32 @p256SignMask(i32 %1342)
-  store i32 %1343, i32* %mask1.addr.22, align 4
-  %1344 = load i32, i32* %zero.addr, align 4
-  %1345 = load i32, i32* %g.addr, align 4
-  %1346 = and i32 %1345, 1
-  %1347 = sub i32 %1344, %1346
-  store i32 %1347, i32* %mask2.addr.22, align 4
-  %1348 = load i32, i32* %g.addr, align 4
-  %1349 = load i32, i32* %f.addr, align 4
-  %1350 = load i32, i32* %mask1.addr.22, align 4
-  %1351 = xor i32 %1349, %1350
-  %1352 = load i32, i32* %mask1.addr.22, align 4
-  %1353 = sub i32 %1351, %1352
-  %1354 = load i32, i32* %mask2.addr.22, align 4
-  %1355 = and i32 %1353, %1354
-  %1356 = add i32 %1348, %1355
-  store i32 %1356, i32* %g.addr, align 4
-  %1357 = load i32, i32* %q.addr, align 4
-  %1358 = load i32, i32* %u.addr, align 4
-  %1359 = load i32, i32* %mask1.addr.22, align 4
-  %1360 = xor i32 %1358, %1359
-  %1361 = load i32, i32* %mask1.addr.22, align 4
-  %1362 = sub i32 %1360, %1361
-  %1363 = load i32, i32* %mask2.addr.22, align 4
-  %1364 = and i32 %1362, %1363
-  %1365 = add i32 %1357, %1364
-  store i32 %1365, i32* %q.addr, align 4
-  %1366 = load i32, i32* %r.addr, align 4
-  %1367 = load i32, i32* %v.addr, align 4
-  %1368 = load i32, i32* %mask1.addr.22, align 4
-  %1369 = xor i32 %1367, %1368
-  %1370 = load i32, i32* %mask1.addr.22, align 4
-  %1371 = sub i32 %1369, %1370
-  %1372 = load i32, i32* %mask2.addr.22, align 4
+  %1313 = add i32 %1309, %1312
+  store i32 %1313, i32* %v.addr, align 4
+  %1314 = load i32, i32* %g.addr, align 4
+  %1315 = lshr i32 %1314, 1
+  store i32 %1315, i32* %g.addr, align 4
+  %1316 = load i32, i32* %u.addr, align 4
+  %1317 = shl i32 %1316, 1
+  store i32 %1317, i32* %u.addr, align 4
+  %1318 = load i32, i32* %v.addr, align 4
+  %1319 = shl i32 %1318, 1
+  store i32 %1319, i32* %v.addr, align 4
+  %1320 = load i32, i32* %z.addr, align 4
+  %1321 = call i32 @p256SignMask(i32 %1320)
+  store i32 %1321, i32* %mask1.addr.20, align 4
+  %1322 = load i32, i32* %zero.addr, align 4
+  %1323 = load i32, i32* %g.addr, align 4
+  %1324 = and i32 %1323, 1
+  %1325 = sub i32 %1322, %1324
+  %1326 = call i32 asm "", "=r,0"(i32 %1325) readnone nounwind
+  %1327 = and i32 4294967295, %1326
+  %1328 = xor i32 %1326, -1
+  %1329 = and i32 0, %1328
+  %1330 = or i32 %1327, %1329
+  store i32 %1330, i32* %mask2.addr.20, align 4
+  %1331 = load i32, i32* %g.addr, align 4
+  %1332 = load i32, i32* %f.addr, align 4
+  %1333 = load i32, i32* %mask1.addr.20, align 4
+  %1334 = xor i32 %1332, %1333
+  %1335 = load i32, i32* %mask1.addr.20, align 4
+  %1336 = sub i32 %1334, %1335
+  %1337 = load i32, i32* %mask2.addr.20, align 4
+  %1338 = and i32 %1336, %1337
+  %1339 = add i32 %1331, %1338
+  store i32 %1339, i32* %g.addr, align 4
+  %1340 = load i32, i32* %q.addr, align 4
+  %1341 = load i32, i32* %u.addr, align 4
+  %1342 = load i32, i32* %mask1.addr.20, align 4
+  %1343 = xor i32 %1341, %1342
+  %1344 = load i32, i32* %mask1.addr.20, align 4
+  %1345 = sub i32 %1343, %1344
+  %1346 = load i32, i32* %mask2.addr.20, align 4
+  %1347 = and i32 %1345, %1346
+  %1348 = add i32 %1340, %1347
+  store i32 %1348, i32* %q.addr, align 4
+  %1349 = load i32, i32* %r.addr, align 4
+  %1350 = load i32, i32* %v.addr, align 4
+  %1351 = load i32, i32* %mask1.addr.20, align 4
+  %1352 = xor i32 %1350, %1351
+  %1353 = load i32, i32* %mask1.addr.20, align 4
+  %1354 = sub i32 %1352, %1353
+  %1355 = load i32, i32* %mask2.addr.20, align 4
+  %1356 = and i32 %1354, %1355
+  %1357 = add i32 %1349, %1356
+  store i32 %1357, i32* %r.addr, align 4
+  %1358 = load i32, i32* %mask1.addr.20, align 4
+  %1359 = load i32, i32* %mask2.addr.20, align 4
+  %1360 = and i32 %1358, %1359
+  store i32 %1360, i32* %mask1.addr.20, align 4
+  %1361 = load i32, i32* %z.addr, align 4
+  %1362 = load i32, i32* %mask1.addr.20, align 4
+  %1363 = xor i32 %1361, %1362
+  %1364 = sub i32 %1363, 1
+  store i32 %1364, i32* %z.addr, align 4
+  %1365 = load i32, i32* %f.addr, align 4
+  %1366 = load i32, i32* %g.addr, align 4
+  %1367 = load i32, i32* %mask1.addr.20, align 4
+  %1368 = and i32 %1366, %1367
+  %1369 = add i32 %1365, %1368
+  store i32 %1369, i32* %f.addr, align 4
+  %1370 = load i32, i32* %u.addr, align 4
+  %1371 = load i32, i32* %q.addr, align 4
+  %1372 = load i32, i32* %mask1.addr.20, align 4
   %1373 = and i32 %1371, %1372
-  %1374 = add i32 %1366, %1373
-  store i32 %1374, i32* %r.addr, align 4
-  %1375 = load i32, i32* %mask1.addr.22, align 4
-  %1376 = load i32, i32* %mask2.addr.22, align 4
-  %1377 = and i32 %1375, %1376
-  store i32 %1377, i32* %mask1.addr.22, align 4
-  %1378 = load i32, i32* %z.addr, align 4
-  %1379 = load i32, i32* %mask1.addr.22, align 4
-  %1380 = xor i32 %1378, %1379
-  %1381 = sub i32 %1380, 1
-  store i32 %1381, i32* %z.addr, align 4
-  %1382 = load i32, i32* %f.addr, align 4
-  %1383 = load i32, i32* %g.addr, align 4
-  %1384 = load i32, i32* %mask1.addr.22, align 4
-  %1385 = and i32 %1383, %1384
-  %1386 = add i32 %1382, %1385
-  store i32 %1386, i32* %f.addr, align 4
-  %1387 = load i32, i32* %u.addr, align 4
-  %1388 = load i32, i32* %q.addr, align 4
-  %1389 = load i32, i32* %mask1.addr.22, align 4
-  %1390 = and i32 %1388, %1389
-  %1391 = add i32 %1387, %1390
-  store i32 %1391, i32* %u.addr, align 4
-  %1392 = load i32, i32* %v.addr, align 4
-  %1393 = load i32, i32* %r.addr, align 4
-  %1394 = load i32, i32* %mask1.addr.22, align 4
-  %1395 = and i32 %1393, %1394
-  %1396 = add i32 %1392, %1395
-  store i32 %1396, i32* %v.addr, align 4
+  %1374 = add i32 %1370, %1373
+  store i32 %1374, i32* %u.addr, align 4
+  %1375 = load i32, i32* %v.addr, align 4
+  %1376 = load i32, i32* %r.addr, align 4
+  %1377 = load i32, i32* %mask1.addr.20, align 4
+  %1378 = and i32 %1376, %1377
+  %1379 = add i32 %1375, %1378
+  store i32 %1379, i32* %v.addr, align 4
+  %1380 = load i32, i32* %g.addr, align 4
+  %1381 = lshr i32 %1380, 1
+  store i32 %1381, i32* %g.addr, align 4
+  %1382 = load i32, i32* %u.addr, align 4
+  %1383 = shl i32 %1382, 1
+  store i32 %1383, i32* %u.addr, align 4
+  %1384 = load i32, i32* %v.addr, align 4
+  %1385 = shl i32 %1384, 1
+  store i32 %1385, i32* %v.addr, align 4
+  %1386 = load i32, i32* %z.addr, align 4
+  %1387 = call i32 @p256SignMask(i32 %1386)
+  store i32 %1387, i32* %mask1.addr.21, align 4
+  %1388 = load i32, i32* %zero.addr, align 4
+  %1389 = load i32, i32* %g.addr, align 4
+  %1390 = and i32 %1389, 1
+  %1391 = sub i32 %1388, %1390
+  %1392 = call i32 asm "", "=r,0"(i32 %1391) readnone nounwind
+  %1393 = and i32 4294967295, %1392
+  %1394 = xor i32 %1392, -1
+  %1395 = and i32 0, %1394
+  %1396 = or i32 %1393, %1395
+  store i32 %1396, i32* %mask2.addr.21, align 4
   %1397 = load i32, i32* %g.addr, align 4
-  %1398 = lshr i32 %1397, 1
-  store i32 %1398, i32* %g.addr, align 4
-  %1399 = load i32, i32* %u.addr, align 4
-  %1400 = shl i32 %1399, 1
-  store i32 %1400, i32* %u.addr, align 4
-  %1401 = load i32, i32* %v.addr, align 4
-  %1402 = shl i32 %1401, 1
-  store i32 %1402, i32* %v.addr, align 4
-  %1403 = load i32, i32* %z.addr, align 4
-  %1404 = call i32 @p256SignMask(i32 %1403)
-  store i32 %1404, i32* %mask1.addr.23, align 4
-  %1405 = load i32, i32* %zero.addr, align 4
-  %1406 = load i32, i32* %g.addr, align 4
-  %1407 = and i32 %1406, 1
-  %1408 = sub i32 %1405, %1407
-  store i32 %1408, i32* %mask2.addr.23, align 4
-  %1409 = load i32, i32* %g.addr, align 4
-  %1410 = load i32, i32* %f.addr, align 4
-  %1411 = load i32, i32* %mask1.addr.23, align 4
-  %1412 = xor i32 %1410, %1411
-  %1413 = load i32, i32* %mask1.addr.23, align 4
-  %1414 = sub i32 %1412, %1413
-  %1415 = load i32, i32* %mask2.addr.23, align 4
-  %1416 = and i32 %1414, %1415
-  %1417 = add i32 %1409, %1416
-  store i32 %1417, i32* %g.addr, align 4
-  %1418 = load i32, i32* %q.addr, align 4
-  %1419 = load i32, i32* %u.addr, align 4
-  %1420 = load i32, i32* %mask1.addr.23, align 4
-  %1421 = xor i32 %1419, %1420
-  %1422 = load i32, i32* %mask1.addr.23, align 4
-  %1423 = sub i32 %1421, %1422
-  %1424 = load i32, i32* %mask2.addr.23, align 4
-  %1425 = and i32 %1423, %1424
-  %1426 = add i32 %1418, %1425
-  store i32 %1426, i32* %q.addr, align 4
-  %1427 = load i32, i32* %r.addr, align 4
-  %1428 = load i32, i32* %v.addr, align 4
-  %1429 = load i32, i32* %mask1.addr.23, align 4
-  %1430 = xor i32 %1428, %1429
-  %1431 = load i32, i32* %mask1.addr.23, align 4
-  %1432 = sub i32 %1430, %1431
-  %1433 = load i32, i32* %mask2.addr.23, align 4
+  %1398 = load i32, i32* %f.addr, align 4
+  %1399 = load i32, i32* %mask1.addr.21, align 4
+  %1400 = xor i32 %1398, %1399
+  %1401 = load i32, i32* %mask1.addr.21, align 4
+  %1402 = sub i32 %1400, %1401
+  %1403 = load i32, i32* %mask2.addr.21, align 4
+  %1404 = and i32 %1402, %1403
+  %1405 = add i32 %1397, %1404
+  store i32 %1405, i32* %g.addr, align 4
+  %1406 = load i32, i32* %q.addr, align 4
+  %1407 = load i32, i32* %u.addr, align 4
+  %1408 = load i32, i32* %mask1.addr.21, align 4
+  %1409 = xor i32 %1407, %1408
+  %1410 = load i32, i32* %mask1.addr.21, align 4
+  %1411 = sub i32 %1409, %1410
+  %1412 = load i32, i32* %mask2.addr.21, align 4
+  %1413 = and i32 %1411, %1412
+  %1414 = add i32 %1406, %1413
+  store i32 %1414, i32* %q.addr, align 4
+  %1415 = load i32, i32* %r.addr, align 4
+  %1416 = load i32, i32* %v.addr, align 4
+  %1417 = load i32, i32* %mask1.addr.21, align 4
+  %1418 = xor i32 %1416, %1417
+  %1419 = load i32, i32* %mask1.addr.21, align 4
+  %1420 = sub i32 %1418, %1419
+  %1421 = load i32, i32* %mask2.addr.21, align 4
+  %1422 = and i32 %1420, %1421
+  %1423 = add i32 %1415, %1422
+  store i32 %1423, i32* %r.addr, align 4
+  %1424 = load i32, i32* %mask1.addr.21, align 4
+  %1425 = load i32, i32* %mask2.addr.21, align 4
+  %1426 = and i32 %1424, %1425
+  store i32 %1426, i32* %mask1.addr.21, align 4
+  %1427 = load i32, i32* %z.addr, align 4
+  %1428 = load i32, i32* %mask1.addr.21, align 4
+  %1429 = xor i32 %1427, %1428
+  %1430 = sub i32 %1429, 1
+  store i32 %1430, i32* %z.addr, align 4
+  %1431 = load i32, i32* %f.addr, align 4
+  %1432 = load i32, i32* %g.addr, align 4
+  %1433 = load i32, i32* %mask1.addr.21, align 4
   %1434 = and i32 %1432, %1433
-  %1435 = add i32 %1427, %1434
-  store i32 %1435, i32* %r.addr, align 4
-  %1436 = load i32, i32* %mask1.addr.23, align 4
-  %1437 = load i32, i32* %mask2.addr.23, align 4
-  %1438 = and i32 %1436, %1437
-  store i32 %1438, i32* %mask1.addr.23, align 4
-  %1439 = load i32, i32* %z.addr, align 4
-  %1440 = load i32, i32* %mask1.addr.23, align 4
-  %1441 = xor i32 %1439, %1440
-  %1442 = sub i32 %1441, 1
-  store i32 %1442, i32* %z.addr, align 4
-  %1443 = load i32, i32* %f.addr, align 4
-  %1444 = load i32, i32* %g.addr, align 4
-  %1445 = load i32, i32* %mask1.addr.23, align 4
-  %1446 = and i32 %1444, %1445
-  %1447 = add i32 %1443, %1446
-  store i32 %1447, i32* %f.addr, align 4
+  %1435 = add i32 %1431, %1434
+  store i32 %1435, i32* %f.addr, align 4
+  %1436 = load i32, i32* %u.addr, align 4
+  %1437 = load i32, i32* %q.addr, align 4
+  %1438 = load i32, i32* %mask1.addr.21, align 4
+  %1439 = and i32 %1437, %1438
+  %1440 = add i32 %1436, %1439
+  store i32 %1440, i32* %u.addr, align 4
+  %1441 = load i32, i32* %v.addr, align 4
+  %1442 = load i32, i32* %r.addr, align 4
+  %1443 = load i32, i32* %mask1.addr.21, align 4
+  %1444 = and i32 %1442, %1443
+  %1445 = add i32 %1441, %1444
+  store i32 %1445, i32* %v.addr, align 4
+  %1446 = load i32, i32* %g.addr, align 4
+  %1447 = lshr i32 %1446, 1
+  store i32 %1447, i32* %g.addr, align 4
   %1448 = load i32, i32* %u.addr, align 4
-  %1449 = load i32, i32* %q.addr, align 4
-  %1450 = load i32, i32* %mask1.addr.23, align 4
-  %1451 = and i32 %1449, %1450
-  %1452 = add i32 %1448, %1451
-  store i32 %1452, i32* %u.addr, align 4
-  %1453 = load i32, i32* %v.addr, align 4
-  %1454 = load i32, i32* %r.addr, align 4
-  %1455 = load i32, i32* %mask1.addr.23, align 4
-  %1456 = and i32 %1454, %1455
-  %1457 = add i32 %1453, %1456
-  store i32 %1457, i32* %v.addr, align 4
-  %1458 = load i32, i32* %g.addr, align 4
-  %1459 = lshr i32 %1458, 1
-  store i32 %1459, i32* %g.addr, align 4
-  %1460 = load i32, i32* %u.addr, align 4
-  %1461 = shl i32 %1460, 1
-  store i32 %1461, i32* %u.addr, align 4
-  %1462 = load i32, i32* %v.addr, align 4
-  %1463 = shl i32 %1462, 1
-  store i32 %1463, i32* %v.addr, align 4
-  %1464 = load i32, i32* %z.addr, align 4
-  %1465 = call i32 @p256SignMask(i32 %1464)
-  store i32 %1465, i32* %mask1.addr.24, align 4
-  %1466 = load i32, i32* %zero.addr, align 4
-  %1467 = load i32, i32* %g.addr, align 4
-  %1468 = and i32 %1467, 1
-  %1469 = sub i32 %1466, %1468
-  store i32 %1469, i32* %mask2.addr.24, align 4
-  %1470 = load i32, i32* %g.addr, align 4
-  %1471 = load i32, i32* %f.addr, align 4
-  %1472 = load i32, i32* %mask1.addr.24, align 4
-  %1473 = xor i32 %1471, %1472
-  %1474 = load i32, i32* %mask1.addr.24, align 4
-  %1475 = sub i32 %1473, %1474
-  %1476 = load i32, i32* %mask2.addr.24, align 4
-  %1477 = and i32 %1475, %1476
-  %1478 = add i32 %1470, %1477
-  store i32 %1478, i32* %g.addr, align 4
-  %1479 = load i32, i32* %q.addr, align 4
-  %1480 = load i32, i32* %u.addr, align 4
-  %1481 = load i32, i32* %mask1.addr.24, align 4
-  %1482 = xor i32 %1480, %1481
-  %1483 = load i32, i32* %mask1.addr.24, align 4
-  %1484 = sub i32 %1482, %1483
-  %1485 = load i32, i32* %mask2.addr.24, align 4
-  %1486 = and i32 %1484, %1485
-  %1487 = add i32 %1479, %1486
-  store i32 %1487, i32* %q.addr, align 4
-  %1488 = load i32, i32* %r.addr, align 4
-  %1489 = load i32, i32* %v.addr, align 4
-  %1490 = load i32, i32* %mask1.addr.24, align 4
-  %1491 = xor i32 %1489, %1490
-  %1492 = load i32, i32* %mask1.addr.24, align 4
-  %1493 = sub i32 %1491, %1492
-  %1494 = load i32, i32* %mask2.addr.24, align 4
-  %1495 = and i32 %1493, %1494
-  %1496 = add i32 %1488, %1495
-  store i32 %1496, i32* %r.addr, align 4
-  %1497 = load i32, i32* %mask1.addr.24, align 4
-  %1498 = load i32, i32* %mask2.addr.24, align 4
-  %1499 = and i32 %1497, %1498
-  store i32 %1499, i32* %mask1.addr.24, align 4
-  %1500 = load i32, i32* %z.addr, align 4
-  %1501 = load i32, i32* %mask1.addr.24, align 4
-  %1502 = xor i32 %1500, %1501
-  %1503 = sub i32 %1502, 1
-  store i32 %1503, i32* %z.addr, align 4
-  %1504 = load i32, i32* %f.addr, align 4
-  %1505 = load i32, i32* %g.addr, align 4
-  %1506 = load i32, i32* %mask1.addr.24, align 4
-  %1507 = and i32 %1505, %1506
-  %1508 = add i32 %1504, %1507
-  store i32 %1508, i32* %f.addr, align 4
-  %1509 = load i32, i32* %u.addr, align 4
-  %1510 = load i32, i32* %q.addr, align 4
-  %1511 = load i32, i32* %mask1.addr.24, align 4
-  %1512 = and i32 %1510, %1511
-  %1513 = add i32 %1509, %1512
-  store i32 %1513, i32* %u.addr, align 4
-  %1514 = load i32, i32* %v.addr, align 4
-  %1515 = load i32, i32* %r.addr, align 4
-  %1516 = load i32, i32* %mask1.addr.24, align 4
-  %1517 = and i32 %1515, %1516
-  %1518 = add i32 %1514, %1517
-  store i32 %1518, i32* %v.addr, align 4
-  %1519 = load i32, i32* %g.addr, align 4
-  %1520 = lshr i32 %1519, 1
-  store i32 %1520, i32* %g.addr, align 4
-  %1521 = load i32, i32* %u.addr, align 4
-  %1522 = shl i32 %1521, 1
-  store i32 %1522, i32* %u.addr, align 4
-  %1523 = load i32, i32* %v.addr, align 4
-  %1524 = shl i32 %1523, 1
-  store i32 %1524, i32* %v.addr, align 4
-  %1525 = load i32, i32* %z.addr, align 4
-  %1526 = call i32 @p256SignMask(i32 %1525)
-  store i32 %1526, i32* %mask1.addr.25, align 4
-  %1527 = load i32, i32* %zero.addr, align 4
-  %1528 = load i32, i32* %g.addr, align 4
-  %1529 = and i32 %1528, 1
-  %1530 = sub i32 %1527, %1529
-  store i32 %1530, i32* %mask2.addr.25, align 4
-  %1531 = load i32, i32* %g.addr, align 4
-  %1532 = load i32, i32* %f.addr, align 4
-  %1533 = load i32, i32* %mask1.addr.25, align 4
-  %1534 = xor i32 %1532, %1533
-  %1535 = load i32, i32* %mask1.addr.25, align 4
-  %1536 = sub i32 %1534, %1535
-  %1537 = load i32, i32* %mask2.addr.25, align 4
-  %1538 = and i32 %1536, %1537
-  %1539 = add i32 %1531, %1538
-  store i32 %1539, i32* %g.addr, align 4
-  %1540 = load i32, i32* %q.addr, align 4
-  %1541 = load i32, i32* %u.addr, align 4
-  %1542 = load i32, i32* %mask1.addr.25, align 4
-  %1543 = xor i32 %1541, %1542
-  %1544 = load i32, i32* %mask1.addr.25, align 4
-  %1545 = sub i32 %1543, %1544
-  %1546 = load i32, i32* %mask2.addr.25, align 4
-  %1547 = and i32 %1545, %1546
-  %1548 = add i32 %1540, %1547
-  store i32 %1548, i32* %q.addr, align 4
-  %1549 = load i32, i32* %r.addr, align 4
-  %1550 = load i32, i32* %v.addr, align 4
-  %1551 = load i32, i32* %mask1.addr.25, align 4
-  %1552 = xor i32 %1550, %1551
-  %1553 = load i32, i32* %mask1.addr.25, align 4
-  %1554 = sub i32 %1552, %1553
-  %1555 = load i32, i32* %mask2.addr.25, align 4
-  %1556 = and i32 %1554, %1555
-  %1557 = add i32 %1549, %1556
-  store i32 %1557, i32* %r.addr, align 4
-  %1558 = load i32, i32* %mask1.addr.25, align 4
-  %1559 = load i32, i32* %mask2.addr.25, align 4
-  %1560 = and i32 %1558, %1559
-  store i32 %1560, i32* %mask1.addr.25, align 4
-  %1561 = load i32, i32* %z.addr, align 4
-  %1562 = load i32, i32* %mask1.addr.25, align 4
-  %1563 = xor i32 %1561, %1562
-  %1564 = sub i32 %1563, 1
-  store i32 %1564, i32* %z.addr, align 4
-  %1565 = load i32, i32* %f.addr, align 4
-  %1566 = load i32, i32* %g.addr, align 4
-  %1567 = load i32, i32* %mask1.addr.25, align 4
-  %1568 = and i32 %1566, %1567
-  %1569 = add i32 %1565, %1568
-  store i32 %1569, i32* %f.addr, align 4
-  %1570 = load i32, i32* %u.addr, align 4
-  %1571 = load i32, i32* %q.addr, align 4
-  %1572 = load i32, i32* %mask1.addr.25, align 4
-  %1573 = and i32 %1571, %1572
-  %1574 = add i32 %1570, %1573
-  store i32 %1574, i32* %u.addr, align 4
-  %1575 = load i32, i32* %v.addr, align 4
-  %1576 = load i32, i32* %r.addr, align 4
-  %1577 = load i32, i32* %mask1.addr.25, align 4
-  %1578 = and i32 %1576, %1577
-  %1579 = add i32 %1575, %1578
-  store i32 %1579, i32* %v.addr, align 4
-  %1580 = load i32, i32* %g.addr, align 4
-  %1581 = lshr i32 %1580, 1
-  store i32 %1581, i32* %g.addr, align 4
-  %1582 = load i32, i32* %u.addr, align 4
+  %1449 = shl i32 %1448, 1
+  store i32 %1449, i32* %u.addr, align 4
+  %1450 = load i32, i32* %v.addr, align 4
+  %1451 = shl i32 %1450, 1
+  store i32 %1451, i32* %v.addr, align 4
+  %1452 = load i32, i32* %z.addr, align 4
+  %1453 = call i32 @p256SignMask(i32 %1452)
+  store i32 %1453, i32* %mask1.addr.22, align 4
+  %1454 = load i32, i32* %zero.addr, align 4
+  %1455 = load i32, i32* %g.addr, align 4
+  %1456 = and i32 %1455, 1
+  %1457 = sub i32 %1454, %1456
+  %1458 = call i32 asm "", "=r,0"(i32 %1457) readnone nounwind
+  %1459 = and i32 4294967295, %1458
+  %1460 = xor i32 %1458, -1
+  %1461 = and i32 0, %1460
+  %1462 = or i32 %1459, %1461
+  store i32 %1462, i32* %mask2.addr.22, align 4
+  %1463 = load i32, i32* %g.addr, align 4
+  %1464 = load i32, i32* %f.addr, align 4
+  %1465 = load i32, i32* %mask1.addr.22, align 4
+  %1466 = xor i32 %1464, %1465
+  %1467 = load i32, i32* %mask1.addr.22, align 4
+  %1468 = sub i32 %1466, %1467
+  %1469 = load i32, i32* %mask2.addr.22, align 4
+  %1470 = and i32 %1468, %1469
+  %1471 = add i32 %1463, %1470
+  store i32 %1471, i32* %g.addr, align 4
+  %1472 = load i32, i32* %q.addr, align 4
+  %1473 = load i32, i32* %u.addr, align 4
+  %1474 = load i32, i32* %mask1.addr.22, align 4
+  %1475 = xor i32 %1473, %1474
+  %1476 = load i32, i32* %mask1.addr.22, align 4
+  %1477 = sub i32 %1475, %1476
+  %1478 = load i32, i32* %mask2.addr.22, align 4
+  %1479 = and i32 %1477, %1478
+  %1480 = add i32 %1472, %1479
+  store i32 %1480, i32* %q.addr, align 4
+  %1481 = load i32, i32* %r.addr, align 4
+  %1482 = load i32, i32* %v.addr, align 4
+  %1483 = load i32, i32* %mask1.addr.22, align 4
+  %1484 = xor i32 %1482, %1483
+  %1485 = load i32, i32* %mask1.addr.22, align 4
+  %1486 = sub i32 %1484, %1485
+  %1487 = load i32, i32* %mask2.addr.22, align 4
+  %1488 = and i32 %1486, %1487
+  %1489 = add i32 %1481, %1488
+  store i32 %1489, i32* %r.addr, align 4
+  %1490 = load i32, i32* %mask1.addr.22, align 4
+  %1491 = load i32, i32* %mask2.addr.22, align 4
+  %1492 = and i32 %1490, %1491
+  store i32 %1492, i32* %mask1.addr.22, align 4
+  %1493 = load i32, i32* %z.addr, align 4
+  %1494 = load i32, i32* %mask1.addr.22, align 4
+  %1495 = xor i32 %1493, %1494
+  %1496 = sub i32 %1495, 1
+  store i32 %1496, i32* %z.addr, align 4
+  %1497 = load i32, i32* %f.addr, align 4
+  %1498 = load i32, i32* %g.addr, align 4
+  %1499 = load i32, i32* %mask1.addr.22, align 4
+  %1500 = and i32 %1498, %1499
+  %1501 = add i32 %1497, %1500
+  store i32 %1501, i32* %f.addr, align 4
+  %1502 = load i32, i32* %u.addr, align 4
+  %1503 = load i32, i32* %q.addr, align 4
+  %1504 = load i32, i32* %mask1.addr.22, align 4
+  %1505 = and i32 %1503, %1504
+  %1506 = add i32 %1502, %1505
+  store i32 %1506, i32* %u.addr, align 4
+  %1507 = load i32, i32* %v.addr, align 4
+  %1508 = load i32, i32* %r.addr, align 4
+  %1509 = load i32, i32* %mask1.addr.22, align 4
+  %1510 = and i32 %1508, %1509
+  %1511 = add i32 %1507, %1510
+  store i32 %1511, i32* %v.addr, align 4
+  %1512 = load i32, i32* %g.addr, align 4
+  %1513 = lshr i32 %1512, 1
+  store i32 %1513, i32* %g.addr, align 4
+  %1514 = load i32, i32* %u.addr, align 4
+  %1515 = shl i32 %1514, 1
+  store i32 %1515, i32* %u.addr, align 4
+  %1516 = load i32, i32* %v.addr, align 4
+  %1517 = shl i32 %1516, 1
+  store i32 %1517, i32* %v.addr, align 4
+  %1518 = load i32, i32* %z.addr, align 4
+  %1519 = call i32 @p256SignMask(i32 %1518)
+  store i32 %1519, i32* %mask1.addr.23, align 4
+  %1520 = load i32, i32* %zero.addr, align 4
+  %1521 = load i32, i32* %g.addr, align 4
+  %1522 = and i32 %1521, 1
+  %1523 = sub i32 %1520, %1522
+  %1524 = call i32 asm "", "=r,0"(i32 %1523) readnone nounwind
+  %1525 = and i32 4294967295, %1524
+  %1526 = xor i32 %1524, -1
+  %1527 = and i32 0, %1526
+  %1528 = or i32 %1525, %1527
+  store i32 %1528, i32* %mask2.addr.23, align 4
+  %1529 = load i32, i32* %g.addr, align 4
+  %1530 = load i32, i32* %f.addr, align 4
+  %1531 = load i32, i32* %mask1.addr.23, align 4
+  %1532 = xor i32 %1530, %1531
+  %1533 = load i32, i32* %mask1.addr.23, align 4
+  %1534 = sub i32 %1532, %1533
+  %1535 = load i32, i32* %mask2.addr.23, align 4
+  %1536 = and i32 %1534, %1535
+  %1537 = add i32 %1529, %1536
+  store i32 %1537, i32* %g.addr, align 4
+  %1538 = load i32, i32* %q.addr, align 4
+  %1539 = load i32, i32* %u.addr, align 4
+  %1540 = load i32, i32* %mask1.addr.23, align 4
+  %1541 = xor i32 %1539, %1540
+  %1542 = load i32, i32* %mask1.addr.23, align 4
+  %1543 = sub i32 %1541, %1542
+  %1544 = load i32, i32* %mask2.addr.23, align 4
+  %1545 = and i32 %1543, %1544
+  %1546 = add i32 %1538, %1545
+  store i32 %1546, i32* %q.addr, align 4
+  %1547 = load i32, i32* %r.addr, align 4
+  %1548 = load i32, i32* %v.addr, align 4
+  %1549 = load i32, i32* %mask1.addr.23, align 4
+  %1550 = xor i32 %1548, %1549
+  %1551 = load i32, i32* %mask1.addr.23, align 4
+  %1552 = sub i32 %1550, %1551
+  %1553 = load i32, i32* %mask2.addr.23, align 4
+  %1554 = and i32 %1552, %1553
+  %1555 = add i32 %1547, %1554
+  store i32 %1555, i32* %r.addr, align 4
+  %1556 = load i32, i32* %mask1.addr.23, align 4
+  %1557 = load i32, i32* %mask2.addr.23, align 4
+  %1558 = and i32 %1556, %1557
+  store i32 %1558, i32* %mask1.addr.23, align 4
+  %1559 = load i32, i32* %z.addr, align 4
+  %1560 = load i32, i32* %mask1.addr.23, align 4
+  %1561 = xor i32 %1559, %1560
+  %1562 = sub i32 %1561, 1
+  store i32 %1562, i32* %z.addr, align 4
+  %1563 = load i32, i32* %f.addr, align 4
+  %1564 = load i32, i32* %g.addr, align 4
+  %1565 = load i32, i32* %mask1.addr.23, align 4
+  %1566 = and i32 %1564, %1565
+  %1567 = add i32 %1563, %1566
+  store i32 %1567, i32* %f.addr, align 4
+  %1568 = load i32, i32* %u.addr, align 4
+  %1569 = load i32, i32* %q.addr, align 4
+  %1570 = load i32, i32* %mask1.addr.23, align 4
+  %1571 = and i32 %1569, %1570
+  %1572 = add i32 %1568, %1571
+  store i32 %1572, i32* %u.addr, align 4
+  %1573 = load i32, i32* %v.addr, align 4
+  %1574 = load i32, i32* %r.addr, align 4
+  %1575 = load i32, i32* %mask1.addr.23, align 4
+  %1576 = and i32 %1574, %1575
+  %1577 = add i32 %1573, %1576
+  store i32 %1577, i32* %v.addr, align 4
+  %1578 = load i32, i32* %g.addr, align 4
+  %1579 = lshr i32 %1578, 1
+  store i32 %1579, i32* %g.addr, align 4
+  %1580 = load i32, i32* %u.addr, align 4
+  %1581 = shl i32 %1580, 1
+  store i32 %1581, i32* %u.addr, align 4
+  %1582 = load i32, i32* %v.addr, align 4
   %1583 = shl i32 %1582, 1
-  store i32 %1583, i32* %u.addr, align 4
-  %1584 = load i32, i32* %v.addr, align 4
-  %1585 = shl i32 %1584, 1
-  store i32 %1585, i32* %v.addr, align 4
-  %1586 = load i32, i32* %z.addr, align 4
-  %1587 = call i32 @p256SignMask(i32 %1586)
-  store i32 %1587, i32* %mask1.addr.26, align 4
-  %1588 = load i32, i32* %zero.addr, align 4
-  %1589 = load i32, i32* %g.addr, align 4
-  %1590 = and i32 %1589, 1
-  %1591 = sub i32 %1588, %1590
-  store i32 %1591, i32* %mask2.addr.26, align 4
-  %1592 = load i32, i32* %g.addr, align 4
-  %1593 = load i32, i32* %f.addr, align 4
-  %1594 = load i32, i32* %mask1.addr.26, align 4
-  %1595 = xor i32 %1593, %1594
-  %1596 = load i32, i32* %mask1.addr.26, align 4
-  %1597 = sub i32 %1595, %1596
-  %1598 = load i32, i32* %mask2.addr.26, align 4
-  %1599 = and i32 %1597, %1598
-  %1600 = add i32 %1592, %1599
-  store i32 %1600, i32* %g.addr, align 4
-  %1601 = load i32, i32* %q.addr, align 4
-  %1602 = load i32, i32* %u.addr, align 4
-  %1603 = load i32, i32* %mask1.addr.26, align 4
-  %1604 = xor i32 %1602, %1603
-  %1605 = load i32, i32* %mask1.addr.26, align 4
-  %1606 = sub i32 %1604, %1605
-  %1607 = load i32, i32* %mask2.addr.26, align 4
-  %1608 = and i32 %1606, %1607
-  %1609 = add i32 %1601, %1608
-  store i32 %1609, i32* %q.addr, align 4
-  %1610 = load i32, i32* %r.addr, align 4
-  %1611 = load i32, i32* %v.addr, align 4
-  %1612 = load i32, i32* %mask1.addr.26, align 4
-  %1613 = xor i32 %1611, %1612
-  %1614 = load i32, i32* %mask1.addr.26, align 4
-  %1615 = sub i32 %1613, %1614
-  %1616 = load i32, i32* %mask2.addr.26, align 4
-  %1617 = and i32 %1615, %1616
-  %1618 = add i32 %1610, %1617
-  store i32 %1618, i32* %r.addr, align 4
-  %1619 = load i32, i32* %mask1.addr.26, align 4
-  %1620 = load i32, i32* %mask2.addr.26, align 4
-  %1621 = and i32 %1619, %1620
-  store i32 %1621, i32* %mask1.addr.26, align 4
-  %1622 = load i32, i32* %z.addr, align 4
-  %1623 = load i32, i32* %mask1.addr.26, align 4
-  %1624 = xor i32 %1622, %1623
-  %1625 = sub i32 %1624, 1
-  store i32 %1625, i32* %z.addr, align 4
-  %1626 = load i32, i32* %f.addr, align 4
-  %1627 = load i32, i32* %g.addr, align 4
-  %1628 = load i32, i32* %mask1.addr.26, align 4
-  %1629 = and i32 %1627, %1628
-  %1630 = add i32 %1626, %1629
-  store i32 %1630, i32* %f.addr, align 4
-  %1631 = load i32, i32* %u.addr, align 4
-  %1632 = load i32, i32* %q.addr, align 4
-  %1633 = load i32, i32* %mask1.addr.26, align 4
-  %1634 = and i32 %1632, %1633
-  %1635 = add i32 %1631, %1634
-  store i32 %1635, i32* %u.addr, align 4
-  %1636 = load i32, i32* %v.addr, align 4
-  %1637 = load i32, i32* %r.addr, align 4
-  %1638 = load i32, i32* %mask1.addr.26, align 4
-  %1639 = and i32 %1637, %1638
-  %1640 = add i32 %1636, %1639
-  store i32 %1640, i32* %v.addr, align 4
-  %1641 = load i32, i32* %g.addr, align 4
-  %1642 = lshr i32 %1641, 1
-  store i32 %1642, i32* %g.addr, align 4
-  %1643 = load i32, i32* %u.addr, align 4
-  %1644 = shl i32 %1643, 1
-  store i32 %1644, i32* %u.addr, align 4
-  %1645 = load i32, i32* %v.addr, align 4
-  %1646 = shl i32 %1645, 1
-  store i32 %1646, i32* %v.addr, align 4
-  %1647 = load i32, i32* %z.addr, align 4
-  %1648 = call i32 @p256SignMask(i32 %1647)
-  store i32 %1648, i32* %mask1.addr.27, align 4
-  %1649 = load i32, i32* %zero.addr, align 4
-  %1650 = load i32, i32* %g.addr, align 4
-  %1651 = and i32 %1650, 1
-  %1652 = sub i32 %1649, %1651
-  store i32 %1652, i32* %mask2.addr.27, align 4
+  store i32 %1583, i32* %v.addr, align 4
+  %1584 = load i32, i32* %z.addr, align 4
+  %1585 = call i32 @p256SignMask(i32 %1584)
+  store i32 %1585, i32* %mask1.addr.24, align 4
+  %1586 = load i32, i32* %zero.addr, align 4
+  %1587 = load i32, i32* %g.addr, align 4
+  %1588 = and i32 %1587, 1
+  %1589 = sub i32 %1586, %1588
+  %1590 = call i32 asm "", "=r,0"(i32 %1589) readnone nounwind
+  %1591 = and i32 4294967295, %1590
+  %1592 = xor i32 %1590, -1
+  %1593 = and i32 0, %1592
+  %1594 = or i32 %1591, %1593
+  store i32 %1594, i32* %mask2.addr.24, align 4
+  %1595 = load i32, i32* %g.addr, align 4
+  %1596 = load i32, i32* %f.addr, align 4
+  %1597 = load i32, i32* %mask1.addr.24, align 4
+  %1598 = xor i32 %1596, %1597
+  %1599 = load i32, i32* %mask1.addr.24, align 4
+  %1600 = sub i32 %1598, %1599
+  %1601 = load i32, i32* %mask2.addr.24, align 4
+  %1602 = and i32 %1600, %1601
+  %1603 = add i32 %1595, %1602
+  store i32 %1603, i32* %g.addr, align 4
+  %1604 = load i32, i32* %q.addr, align 4
+  %1605 = load i32, i32* %u.addr, align 4
+  %1606 = load i32, i32* %mask1.addr.24, align 4
+  %1607 = xor i32 %1605, %1606
+  %1608 = load i32, i32* %mask1.addr.24, align 4
+  %1609 = sub i32 %1607, %1608
+  %1610 = load i32, i32* %mask2.addr.24, align 4
+  %1611 = and i32 %1609, %1610
+  %1612 = add i32 %1604, %1611
+  store i32 %1612, i32* %q.addr, align 4
+  %1613 = load i32, i32* %r.addr, align 4
+  %1614 = load i32, i32* %v.addr, align 4
+  %1615 = load i32, i32* %mask1.addr.24, align 4
+  %1616 = xor i32 %1614, %1615
+  %1617 = load i32, i32* %mask1.addr.24, align 4
+  %1618 = sub i32 %1616, %1617
+  %1619 = load i32, i32* %mask2.addr.24, align 4
+  %1620 = and i32 %1618, %1619
+  %1621 = add i32 %1613, %1620
+  store i32 %1621, i32* %r.addr, align 4
+  %1622 = load i32, i32* %mask1.addr.24, align 4
+  %1623 = load i32, i32* %mask2.addr.24, align 4
+  %1624 = and i32 %1622, %1623
+  store i32 %1624, i32* %mask1.addr.24, align 4
+  %1625 = load i32, i32* %z.addr, align 4
+  %1626 = load i32, i32* %mask1.addr.24, align 4
+  %1627 = xor i32 %1625, %1626
+  %1628 = sub i32 %1627, 1
+  store i32 %1628, i32* %z.addr, align 4
+  %1629 = load i32, i32* %f.addr, align 4
+  %1630 = load i32, i32* %g.addr, align 4
+  %1631 = load i32, i32* %mask1.addr.24, align 4
+  %1632 = and i32 %1630, %1631
+  %1633 = add i32 %1629, %1632
+  store i32 %1633, i32* %f.addr, align 4
+  %1634 = load i32, i32* %u.addr, align 4
+  %1635 = load i32, i32* %q.addr, align 4
+  %1636 = load i32, i32* %mask1.addr.24, align 4
+  %1637 = and i32 %1635, %1636
+  %1638 = add i32 %1634, %1637
+  store i32 %1638, i32* %u.addr, align 4
+  %1639 = load i32, i32* %v.addr, align 4
+  %1640 = load i32, i32* %r.addr, align 4
+  %1641 = load i32, i32* %mask1.addr.24, align 4
+  %1642 = and i32 %1640, %1641
+  %1643 = add i32 %1639, %1642
+  store i32 %1643, i32* %v.addr, align 4
+  %1644 = load i32, i32* %g.addr, align 4
+  %1645 = lshr i32 %1644, 1
+  store i32 %1645, i32* %g.addr, align 4
+  %1646 = load i32, i32* %u.addr, align 4
+  %1647 = shl i32 %1646, 1
+  store i32 %1647, i32* %u.addr, align 4
+  %1648 = load i32, i32* %v.addr, align 4
+  %1649 = shl i32 %1648, 1
+  store i32 %1649, i32* %v.addr, align 4
+  %1650 = load i32, i32* %z.addr, align 4
+  %1651 = call i32 @p256SignMask(i32 %1650)
+  store i32 %1651, i32* %mask1.addr.25, align 4
+  %1652 = load i32, i32* %zero.addr, align 4
   %1653 = load i32, i32* %g.addr, align 4
-  %1654 = load i32, i32* %f.addr, align 4
-  %1655 = load i32, i32* %mask1.addr.27, align 4
-  %1656 = xor i32 %1654, %1655
-  %1657 = load i32, i32* %mask1.addr.27, align 4
-  %1658 = sub i32 %1656, %1657
-  %1659 = load i32, i32* %mask2.addr.27, align 4
-  %1660 = and i32 %1658, %1659
-  %1661 = add i32 %1653, %1660
-  store i32 %1661, i32* %g.addr, align 4
-  %1662 = load i32, i32* %q.addr, align 4
-  %1663 = load i32, i32* %u.addr, align 4
-  %1664 = load i32, i32* %mask1.addr.27, align 4
-  %1665 = xor i32 %1663, %1664
-  %1666 = load i32, i32* %mask1.addr.27, align 4
-  %1667 = sub i32 %1665, %1666
-  %1668 = load i32, i32* %mask2.addr.27, align 4
-  %1669 = and i32 %1667, %1668
-  %1670 = add i32 %1662, %1669
-  store i32 %1670, i32* %q.addr, align 4
-  %1671 = load i32, i32* %r.addr, align 4
-  %1672 = load i32, i32* %v.addr, align 4
-  %1673 = load i32, i32* %mask1.addr.27, align 4
-  %1674 = xor i32 %1672, %1673
-  %1675 = load i32, i32* %mask1.addr.27, align 4
-  %1676 = sub i32 %1674, %1675
-  %1677 = load i32, i32* %mask2.addr.27, align 4
-  %1678 = and i32 %1676, %1677
-  %1679 = add i32 %1671, %1678
-  store i32 %1679, i32* %r.addr, align 4
-  %1680 = load i32, i32* %mask1.addr.27, align 4
-  %1681 = load i32, i32* %mask2.addr.27, align 4
-  %1682 = and i32 %1680, %1681
-  store i32 %1682, i32* %mask1.addr.27, align 4
-  %1683 = load i32, i32* %z.addr, align 4
-  %1684 = load i32, i32* %mask1.addr.27, align 4
-  %1685 = xor i32 %1683, %1684
-  %1686 = sub i32 %1685, 1
-  store i32 %1686, i32* %z.addr, align 4
-  %1687 = load i32, i32* %f.addr, align 4
-  %1688 = load i32, i32* %g.addr, align 4
-  %1689 = load i32, i32* %mask1.addr.27, align 4
+  %1654 = and i32 %1653, 1
+  %1655 = sub i32 %1652, %1654
+  %1656 = call i32 asm "", "=r,0"(i32 %1655) readnone nounwind
+  %1657 = and i32 4294967295, %1656
+  %1658 = xor i32 %1656, -1
+  %1659 = and i32 0, %1658
+  %1660 = or i32 %1657, %1659
+  store i32 %1660, i32* %mask2.addr.25, align 4
+  %1661 = load i32, i32* %g.addr, align 4
+  %1662 = load i32, i32* %f.addr, align 4
+  %1663 = load i32, i32* %mask1.addr.25, align 4
+  %1664 = xor i32 %1662, %1663
+  %1665 = load i32, i32* %mask1.addr.25, align 4
+  %1666 = sub i32 %1664, %1665
+  %1667 = load i32, i32* %mask2.addr.25, align 4
+  %1668 = and i32 %1666, %1667
+  %1669 = add i32 %1661, %1668
+  store i32 %1669, i32* %g.addr, align 4
+  %1670 = load i32, i32* %q.addr, align 4
+  %1671 = load i32, i32* %u.addr, align 4
+  %1672 = load i32, i32* %mask1.addr.25, align 4
+  %1673 = xor i32 %1671, %1672
+  %1674 = load i32, i32* %mask1.addr.25, align 4
+  %1675 = sub i32 %1673, %1674
+  %1676 = load i32, i32* %mask2.addr.25, align 4
+  %1677 = and i32 %1675, %1676
+  %1678 = add i32 %1670, %1677
+  store i32 %1678, i32* %q.addr, align 4
+  %1679 = load i32, i32* %r.addr, align 4
+  %1680 = load i32, i32* %v.addr, align 4
+  %1681 = load i32, i32* %mask1.addr.25, align 4
+  %1682 = xor i32 %1680, %1681
+  %1683 = load i32, i32* %mask1.addr.25, align 4
+  %1684 = sub i32 %1682, %1683
+  %1685 = load i32, i32* %mask2.addr.25, align 4
+  %1686 = and i32 %1684, %1685
+  %1687 = add i32 %1679, %1686
+  store i32 %1687, i32* %r.addr, align 4
+  %1688 = load i32, i32* %mask1.addr.25, align 4
+  %1689 = load i32, i32* %mask2.addr.25, align 4
   %1690 = and i32 %1688, %1689
-  %1691 = add i32 %1687, %1690
-  store i32 %1691, i32* %f.addr, align 4
-  %1692 = load i32, i32* %u.addr, align 4
-  %1693 = load i32, i32* %q.addr, align 4
-  %1694 = load i32, i32* %mask1.addr.27, align 4
-  %1695 = and i32 %1693, %1694
-  %1696 = add i32 %1692, %1695
-  store i32 %1696, i32* %u.addr, align 4
-  %1697 = load i32, i32* %v.addr, align 4
-  %1698 = load i32, i32* %r.addr, align 4
-  %1699 = load i32, i32* %mask1.addr.27, align 4
-  %1700 = and i32 %1698, %1699
-  %1701 = add i32 %1697, %1700
-  store i32 %1701, i32* %v.addr, align 4
-  %1702 = load i32, i32* %g.addr, align 4
-  %1703 = lshr i32 %1702, 1
-  store i32 %1703, i32* %g.addr, align 4
-  %1704 = load i32, i32* %u.addr, align 4
-  %1705 = shl i32 %1704, 1
-  store i32 %1705, i32* %u.addr, align 4
-  %1706 = load i32, i32* %v.addr, align 4
-  %1707 = shl i32 %1706, 1
-  store i32 %1707, i32* %v.addr, align 4
-  %1708 = load i32, i32* %z.addr, align 4
-  %1709 = call i32 @p256SignMask(i32 %1708)
-  store i32 %1709, i32* %mask1.addr.28, align 4
-  %1710 = load i32, i32* %zero.addr, align 4
-  %1711 = load i32, i32* %g.addr, align 4
-  %1712 = and i32 %1711, 1
-  %1713 = sub i32 %1710, %1712
-  store i32 %1713, i32* %mask2.addr.28, align 4
-  %1714 = load i32, i32* %g.addr, align 4
-  %1715 = load i32, i32* %f.addr, align 4
-  %1716 = load i32, i32* %mask1.addr.28, align 4
-  %1717 = xor i32 %1715, %1716
-  %1718 = load i32, i32* %mask1.addr.28, align 4
-  %1719 = sub i32 %1717, %1718
-  %1720 = load i32, i32* %mask2.addr.28, align 4
-  %1721 = and i32 %1719, %1720
-  %1722 = add i32 %1714, %1721
-  store i32 %1722, i32* %g.addr, align 4
-  %1723 = load i32, i32* %q.addr, align 4
-  %1724 = load i32, i32* %u.addr, align 4
-  %1725 = load i32, i32* %mask1.addr.28, align 4
-  %1726 = xor i32 %1724, %1725
-  %1727 = load i32, i32* %mask1.addr.28, align 4
-  %1728 = sub i32 %1726, %1727
-  %1729 = load i32, i32* %mask2.addr.28, align 4
-  %1730 = and i32 %1728, %1729
-  %1731 = add i32 %1723, %1730
-  store i32 %1731, i32* %q.addr, align 4
-  %1732 = load i32, i32* %r.addr, align 4
-  %1733 = load i32, i32* %v.addr, align 4
-  %1734 = load i32, i32* %mask1.addr.28, align 4
-  %1735 = xor i32 %1733, %1734
-  %1736 = load i32, i32* %mask1.addr.28, align 4
-  %1737 = sub i32 %1735, %1736
-  %1738 = load i32, i32* %mask2.addr.28, align 4
-  %1739 = and i32 %1737, %1738
-  %1740 = add i32 %1732, %1739
-  store i32 %1740, i32* %r.addr, align 4
-  %1741 = load i32, i32* %mask1.addr.28, align 4
-  %1742 = load i32, i32* %mask2.addr.28, align 4
+  store i32 %1690, i32* %mask1.addr.25, align 4
+  %1691 = load i32, i32* %z.addr, align 4
+  %1692 = load i32, i32* %mask1.addr.25, align 4
+  %1693 = xor i32 %1691, %1692
+  %1694 = sub i32 %1693, 1
+  store i32 %1694, i32* %z.addr, align 4
+  %1695 = load i32, i32* %f.addr, align 4
+  %1696 = load i32, i32* %g.addr, align 4
+  %1697 = load i32, i32* %mask1.addr.25, align 4
+  %1698 = and i32 %1696, %1697
+  %1699 = add i32 %1695, %1698
+  store i32 %1699, i32* %f.addr, align 4
+  %1700 = load i32, i32* %u.addr, align 4
+  %1701 = load i32, i32* %q.addr, align 4
+  %1702 = load i32, i32* %mask1.addr.25, align 4
+  %1703 = and i32 %1701, %1702
+  %1704 = add i32 %1700, %1703
+  store i32 %1704, i32* %u.addr, align 4
+  %1705 = load i32, i32* %v.addr, align 4
+  %1706 = load i32, i32* %r.addr, align 4
+  %1707 = load i32, i32* %mask1.addr.25, align 4
+  %1708 = and i32 %1706, %1707
+  %1709 = add i32 %1705, %1708
+  store i32 %1709, i32* %v.addr, align 4
+  %1710 = load i32, i32* %g.addr, align 4
+  %1711 = lshr i32 %1710, 1
+  store i32 %1711, i32* %g.addr, align 4
+  %1712 = load i32, i32* %u.addr, align 4
+  %1713 = shl i32 %1712, 1
+  store i32 %1713, i32* %u.addr, align 4
+  %1714 = load i32, i32* %v.addr, align 4
+  %1715 = shl i32 %1714, 1
+  store i32 %1715, i32* %v.addr, align 4
+  %1716 = load i32, i32* %z.addr, align 4
+  %1717 = call i32 @p256SignMask(i32 %1716)
+  store i32 %1717, i32* %mask1.addr.26, align 4
+  %1718 = load i32, i32* %zero.addr, align 4
+  %1719 = load i32, i32* %g.addr, align 4
+  %1720 = and i32 %1719, 1
+  %1721 = sub i32 %1718, %1720
+  %1722 = call i32 asm "", "=r,0"(i32 %1721) readnone nounwind
+  %1723 = and i32 4294967295, %1722
+  %1724 = xor i32 %1722, -1
+  %1725 = and i32 0, %1724
+  %1726 = or i32 %1723, %1725
+  store i32 %1726, i32* %mask2.addr.26, align 4
+  %1727 = load i32, i32* %g.addr, align 4
+  %1728 = load i32, i32* %f.addr, align 4
+  %1729 = load i32, i32* %mask1.addr.26, align 4
+  %1730 = xor i32 %1728, %1729
+  %1731 = load i32, i32* %mask1.addr.26, align 4
+  %1732 = sub i32 %1730, %1731
+  %1733 = load i32, i32* %mask2.addr.26, align 4
+  %1734 = and i32 %1732, %1733
+  %1735 = add i32 %1727, %1734
+  store i32 %1735, i32* %g.addr, align 4
+  %1736 = load i32, i32* %q.addr, align 4
+  %1737 = load i32, i32* %u.addr, align 4
+  %1738 = load i32, i32* %mask1.addr.26, align 4
+  %1739 = xor i32 %1737, %1738
+  %1740 = load i32, i32* %mask1.addr.26, align 4
+  %1741 = sub i32 %1739, %1740
+  %1742 = load i32, i32* %mask2.addr.26, align 4
   %1743 = and i32 %1741, %1742
-  store i32 %1743, i32* %mask1.addr.28, align 4
-  %1744 = load i32, i32* %z.addr, align 4
-  %1745 = load i32, i32* %mask1.addr.28, align 4
-  %1746 = xor i32 %1744, %1745
-  %1747 = sub i32 %1746, 1
-  store i32 %1747, i32* %z.addr, align 4
-  %1748 = load i32, i32* %f.addr, align 4
-  %1749 = load i32, i32* %g.addr, align 4
-  %1750 = load i32, i32* %mask1.addr.28, align 4
-  %1751 = and i32 %1749, %1750
-  %1752 = add i32 %1748, %1751
-  store i32 %1752, i32* %f.addr, align 4
-  %1753 = load i32, i32* %u.addr, align 4
-  %1754 = load i32, i32* %q.addr, align 4
-  %1755 = load i32, i32* %mask1.addr.28, align 4
+  %1744 = add i32 %1736, %1743
+  store i32 %1744, i32* %q.addr, align 4
+  %1745 = load i32, i32* %r.addr, align 4
+  %1746 = load i32, i32* %v.addr, align 4
+  %1747 = load i32, i32* %mask1.addr.26, align 4
+  %1748 = xor i32 %1746, %1747
+  %1749 = load i32, i32* %mask1.addr.26, align 4
+  %1750 = sub i32 %1748, %1749
+  %1751 = load i32, i32* %mask2.addr.26, align 4
+  %1752 = and i32 %1750, %1751
+  %1753 = add i32 %1745, %1752
+  store i32 %1753, i32* %r.addr, align 4
+  %1754 = load i32, i32* %mask1.addr.26, align 4
+  %1755 = load i32, i32* %mask2.addr.26, align 4
   %1756 = and i32 %1754, %1755
-  %1757 = add i32 %1753, %1756
-  store i32 %1757, i32* %u.addr, align 4
-  %1758 = load i32, i32* %v.addr, align 4
-  %1759 = load i32, i32* %r.addr, align 4
-  %1760 = load i32, i32* %mask1.addr.28, align 4
-  %1761 = and i32 %1759, %1760
-  %1762 = add i32 %1758, %1761
-  store i32 %1762, i32* %v.addr, align 4
-  %1763 = load i32, i32* %g.addr, align 4
-  %1764 = lshr i32 %1763, 1
-  store i32 %1764, i32* %g.addr, align 4
-  %1765 = load i32, i32* %u.addr, align 4
-  %1766 = shl i32 %1765, 1
-  store i32 %1766, i32* %u.addr, align 4
-  %1767 = load i32, i32* %v.addr, align 4
-  %1768 = shl i32 %1767, 1
-  store i32 %1768, i32* %v.addr, align 4
-  %1769 = load i32, i32* %z.addr, align 4
-  %1770 = call i32 @p256SignMask(i32 %1769)
-  store i32 %1770, i32* %mask1.addr.29, align 4
-  %1771 = load i32, i32* %zero.addr, align 4
-  %1772 = load i32, i32* %g.addr, align 4
-  %1773 = and i32 %1772, 1
-  %1774 = sub i32 %1771, %1773
-  store i32 %1774, i32* %mask2.addr.29, align 4
-  %1775 = load i32, i32* %g.addr, align 4
-  %1776 = load i32, i32* %f.addr, align 4
-  %1777 = load i32, i32* %mask1.addr.29, align 4
-  %1778 = xor i32 %1776, %1777
-  %1779 = load i32, i32* %mask1.addr.29, align 4
-  %1780 = sub i32 %1778, %1779
-  %1781 = load i32, i32* %mask2.addr.29, align 4
-  %1782 = and i32 %1780, %1781
-  %1783 = add i32 %1775, %1782
-  store i32 %1783, i32* %g.addr, align 4
-  %1784 = load i32, i32* %q.addr, align 4
-  %1785 = load i32, i32* %u.addr, align 4
-  %1786 = load i32, i32* %mask1.addr.29, align 4
-  %1787 = xor i32 %1785, %1786
-  %1788 = load i32, i32* %mask1.addr.29, align 4
-  %1789 = sub i32 %1787, %1788
-  %1790 = load i32, i32* %mask2.addr.29, align 4
-  %1791 = and i32 %1789, %1790
-  %1792 = add i32 %1784, %1791
-  store i32 %1792, i32* %q.addr, align 4
-  %1793 = load i32, i32* %r.addr, align 4
-  %1794 = load i32, i32* %v.addr, align 4
-  %1795 = load i32, i32* %mask1.addr.29, align 4
+  store i32 %1756, i32* %mask1.addr.26, align 4
+  %1757 = load i32, i32* %z.addr, align 4
+  %1758 = load i32, i32* %mask1.addr.26, align 4
+  %1759 = xor i32 %1757, %1758
+  %1760 = sub i32 %1759, 1
+  store i32 %1760, i32* %z.addr, align 4
+  %1761 = load i32, i32* %f.addr, align 4
+  %1762 = load i32, i32* %g.addr, align 4
+  %1763 = load i32, i32* %mask1.addr.26, align 4
+  %1764 = and i32 %1762, %1763
+  %1765 = add i32 %1761, %1764
+  store i32 %1765, i32* %f.addr, align 4
+  %1766 = load i32, i32* %u.addr, align 4
+  %1767 = load i32, i32* %q.addr, align 4
+  %1768 = load i32, i32* %mask1.addr.26, align 4
+  %1769 = and i32 %1767, %1768
+  %1770 = add i32 %1766, %1769
+  store i32 %1770, i32* %u.addr, align 4
+  %1771 = load i32, i32* %v.addr, align 4
+  %1772 = load i32, i32* %r.addr, align 4
+  %1773 = load i32, i32* %mask1.addr.26, align 4
+  %1774 = and i32 %1772, %1773
+  %1775 = add i32 %1771, %1774
+  store i32 %1775, i32* %v.addr, align 4
+  %1776 = load i32, i32* %g.addr, align 4
+  %1777 = lshr i32 %1776, 1
+  store i32 %1777, i32* %g.addr, align 4
+  %1778 = load i32, i32* %u.addr, align 4
+  %1779 = shl i32 %1778, 1
+  store i32 %1779, i32* %u.addr, align 4
+  %1780 = load i32, i32* %v.addr, align 4
+  %1781 = shl i32 %1780, 1
+  store i32 %1781, i32* %v.addr, align 4
+  %1782 = load i32, i32* %z.addr, align 4
+  %1783 = call i32 @p256SignMask(i32 %1782)
+  store i32 %1783, i32* %mask1.addr.27, align 4
+  %1784 = load i32, i32* %zero.addr, align 4
+  %1785 = load i32, i32* %g.addr, align 4
+  %1786 = and i32 %1785, 1
+  %1787 = sub i32 %1784, %1786
+  %1788 = call i32 asm "", "=r,0"(i32 %1787) readnone nounwind
+  %1789 = and i32 4294967295, %1788
+  %1790 = xor i32 %1788, -1
+  %1791 = and i32 0, %1790
+  %1792 = or i32 %1789, %1791
+  store i32 %1792, i32* %mask2.addr.27, align 4
+  %1793 = load i32, i32* %g.addr, align 4
+  %1794 = load i32, i32* %f.addr, align 4
+  %1795 = load i32, i32* %mask1.addr.27, align 4
   %1796 = xor i32 %1794, %1795
-  %1797 = load i32, i32* %mask1.addr.29, align 4
+  %1797 = load i32, i32* %mask1.addr.27, align 4
   %1798 = sub i32 %1796, %1797
-  %1799 = load i32, i32* %mask2.addr.29, align 4
+  %1799 = load i32, i32* %mask2.addr.27, align 4
   %1800 = and i32 %1798, %1799
   %1801 = add i32 %1793, %1800
-  store i32 %1801, i32* %r.addr, align 4
-  %1802 = load i32, i32* %mask1.addr.29, align 4
-  %1803 = load i32, i32* %mask2.addr.29, align 4
-  %1804 = and i32 %1802, %1803
-  store i32 %1804, i32* %mask1.addr.29, align 4
-  %1805 = load i32, i32* %z.addr, align 4
-  %1806 = load i32, i32* %mask1.addr.29, align 4
-  %1807 = xor i32 %1805, %1806
-  %1808 = sub i32 %1807, 1
-  store i32 %1808, i32* %z.addr, align 4
-  %1809 = load i32, i32* %f.addr, align 4
-  %1810 = load i32, i32* %g.addr, align 4
-  %1811 = load i32, i32* %mask1.addr.29, align 4
-  %1812 = and i32 %1810, %1811
-  %1813 = add i32 %1809, %1812
-  store i32 %1813, i32* %f.addr, align 4
-  %1814 = load i32, i32* %u.addr, align 4
-  %1815 = load i32, i32* %q.addr, align 4
-  %1816 = load i32, i32* %mask1.addr.29, align 4
-  %1817 = and i32 %1815, %1816
-  %1818 = add i32 %1814, %1817
-  store i32 %1818, i32* %u.addr, align 4
-  %1819 = load i32, i32* %v.addr, align 4
-  %1820 = load i32, i32* %r.addr, align 4
-  %1821 = load i32, i32* %mask1.addr.29, align 4
+  store i32 %1801, i32* %g.addr, align 4
+  %1802 = load i32, i32* %q.addr, align 4
+  %1803 = load i32, i32* %u.addr, align 4
+  %1804 = load i32, i32* %mask1.addr.27, align 4
+  %1805 = xor i32 %1803, %1804
+  %1806 = load i32, i32* %mask1.addr.27, align 4
+  %1807 = sub i32 %1805, %1806
+  %1808 = load i32, i32* %mask2.addr.27, align 4
+  %1809 = and i32 %1807, %1808
+  %1810 = add i32 %1802, %1809
+  store i32 %1810, i32* %q.addr, align 4
+  %1811 = load i32, i32* %r.addr, align 4
+  %1812 = load i32, i32* %v.addr, align 4
+  %1813 = load i32, i32* %mask1.addr.27, align 4
+  %1814 = xor i32 %1812, %1813
+  %1815 = load i32, i32* %mask1.addr.27, align 4
+  %1816 = sub i32 %1814, %1815
+  %1817 = load i32, i32* %mask2.addr.27, align 4
+  %1818 = and i32 %1816, %1817
+  %1819 = add i32 %1811, %1818
+  store i32 %1819, i32* %r.addr, align 4
+  %1820 = load i32, i32* %mask1.addr.27, align 4
+  %1821 = load i32, i32* %mask2.addr.27, align 4
   %1822 = and i32 %1820, %1821
-  %1823 = add i32 %1819, %1822
-  store i32 %1823, i32* %v.addr, align 4
-  %1824 = load i32, i32* %g.addr, align 4
-  %1825 = lshr i32 %1824, 1
-  store i32 %1825, i32* %g.addr, align 4
-  %1826 = load i32, i32* %u.addr, align 4
-  %1827 = shl i32 %1826, 1
-  store i32 %1827, i32* %u.addr, align 4
-  %1828 = load i32, i32* %v.addr, align 4
-  %1829 = shl i32 %1828, 1
-  store i32 %1829, i32* %v.addr, align 4
-  %1830 = load i32, i32* %u.addr, align 4
-  %1831 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %t, i64 0, i32 2
-  %1832 = load i8*, i8** %1831, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %1833 = bitcast i8* %1832 to i32*
-  %1834 = getelementptr inbounds i32, i32* %1833, i64 0
-  store i32 %1830, i32* %1834, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %1835 = load i32, i32* %v.addr, align 4
-  %1836 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %t, i64 0, i32 2
-  %1837 = load i8*, i8** %1836, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %1838 = bitcast i8* %1837 to i32*
-  %1839 = getelementptr inbounds i32, i32* %1838, i64 1
-  store i32 %1835, i32* %1839, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %1840 = load i32, i32* %q.addr, align 4
-  %1841 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %t, i64 0, i32 2
-  %1842 = load i8*, i8** %1841, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %1843 = bitcast i8* %1842 to i32*
-  %1844 = getelementptr inbounds i32, i32* %1843, i64 2
-  store i32 %1840, i32* %1844, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %1845 = load i32, i32* %r.addr, align 4
-  %1846 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %t, i64 0, i32 2
-  %1847 = load i8*, i8** %1846, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %1848 = bitcast i8* %1847 to i32*
-  %1849 = getelementptr inbounds i32, i32* %1848, i64 3
-  store i32 %1845, i32* %1849, align 4, !alias.scope !4, !noalias !3, !tbaa !12
-  %1850 = load i32, i32* %z.addr, align 4
-  ret i32 %1850
+  store i32 %1822, i32* %mask1.addr.27, align 4
+  %1823 = load i32, i32* %z.addr, align 4
+  %1824 = load i32, i32* %mask1.addr.27, align 4
+  %1825 = xor i32 %1823, %1824
+  %1826 = sub i32 %1825, 1
+  store i32 %1826, i32* %z.addr, align 4
+  %1827 = load i32, i32* %f.addr, align 4
+  %1828 = load i32, i32* %g.addr, align 4
+  %1829 = load i32, i32* %mask1.addr.27, align 4
+  %1830 = and i32 %1828, %1829
+  %1831 = add i32 %1827, %1830
+  store i32 %1831, i32* %f.addr, align 4
+  %1832 = load i32, i32* %u.addr, align 4
+  %1833 = load i32, i32* %q.addr, align 4
+  %1834 = load i32, i32* %mask1.addr.27, align 4
+  %1835 = and i32 %1833, %1834
+  %1836 = add i32 %1832, %1835
+  store i32 %1836, i32* %u.addr, align 4
+  %1837 = load i32, i32* %v.addr, align 4
+  %1838 = load i32, i32* %r.addr, align 4
+  %1839 = load i32, i32* %mask1.addr.27, align 4
+  %1840 = and i32 %1838, %1839
+  %1841 = add i32 %1837, %1840
+  store i32 %1841, i32* %v.addr, align 4
+  %1842 = load i32, i32* %g.addr, align 4
+  %1843 = lshr i32 %1842, 1
+  store i32 %1843, i32* %g.addr, align 4
+  %1844 = load i32, i32* %u.addr, align 4
+  %1845 = shl i32 %1844, 1
+  store i32 %1845, i32* %u.addr, align 4
+  %1846 = load i32, i32* %v.addr, align 4
+  %1847 = shl i32 %1846, 1
+  store i32 %1847, i32* %v.addr, align 4
+  %1848 = load i32, i32* %z.addr, align 4
+  %1849 = call i32 @p256SignMask(i32 %1848)
+  store i32 %1849, i32* %mask1.addr.28, align 4
+  %1850 = load i32, i32* %zero.addr, align 4
+  %1851 = load i32, i32* %g.addr, align 4
+  %1852 = and i32 %1851, 1
+  %1853 = sub i32 %1850, %1852
+  %1854 = call i32 asm "", "=r,0"(i32 %1853) readnone nounwind
+  %1855 = and i32 4294967295, %1854
+  %1856 = xor i32 %1854, -1
+  %1857 = and i32 0, %1856
+  %1858 = or i32 %1855, %1857
+  store i32 %1858, i32* %mask2.addr.28, align 4
+  %1859 = load i32, i32* %g.addr, align 4
+  %1860 = load i32, i32* %f.addr, align 4
+  %1861 = load i32, i32* %mask1.addr.28, align 4
+  %1862 = xor i32 %1860, %1861
+  %1863 = load i32, i32* %mask1.addr.28, align 4
+  %1864 = sub i32 %1862, %1863
+  %1865 = load i32, i32* %mask2.addr.28, align 4
+  %1866 = and i32 %1864, %1865
+  %1867 = add i32 %1859, %1866
+  store i32 %1867, i32* %g.addr, align 4
+  %1868 = load i32, i32* %q.addr, align 4
+  %1869 = load i32, i32* %u.addr, align 4
+  %1870 = load i32, i32* %mask1.addr.28, align 4
+  %1871 = xor i32 %1869, %1870
+  %1872 = load i32, i32* %mask1.addr.28, align 4
+  %1873 = sub i32 %1871, %1872
+  %1874 = load i32, i32* %mask2.addr.28, align 4
+  %1875 = and i32 %1873, %1874
+  %1876 = add i32 %1868, %1875
+  store i32 %1876, i32* %q.addr, align 4
+  %1877 = load i32, i32* %r.addr, align 4
+  %1878 = load i32, i32* %v.addr, align 4
+  %1879 = load i32, i32* %mask1.addr.28, align 4
+  %1880 = xor i32 %1878, %1879
+  %1881 = load i32, i32* %mask1.addr.28, align 4
+  %1882 = sub i32 %1880, %1881
+  %1883 = load i32, i32* %mask2.addr.28, align 4
+  %1884 = and i32 %1882, %1883
+  %1885 = add i32 %1877, %1884
+  store i32 %1885, i32* %r.addr, align 4
+  %1886 = load i32, i32* %mask1.addr.28, align 4
+  %1887 = load i32, i32* %mask2.addr.28, align 4
+  %1888 = and i32 %1886, %1887
+  store i32 %1888, i32* %mask1.addr.28, align 4
+  %1889 = load i32, i32* %z.addr, align 4
+  %1890 = load i32, i32* %mask1.addr.28, align 4
+  %1891 = xor i32 %1889, %1890
+  %1892 = sub i32 %1891, 1
+  store i32 %1892, i32* %z.addr, align 4
+  %1893 = load i32, i32* %f.addr, align 4
+  %1894 = load i32, i32* %g.addr, align 4
+  %1895 = load i32, i32* %mask1.addr.28, align 4
+  %1896 = and i32 %1894, %1895
+  %1897 = add i32 %1893, %1896
+  store i32 %1897, i32* %f.addr, align 4
+  %1898 = load i32, i32* %u.addr, align 4
+  %1899 = load i32, i32* %q.addr, align 4
+  %1900 = load i32, i32* %mask1.addr.28, align 4
+  %1901 = and i32 %1899, %1900
+  %1902 = add i32 %1898, %1901
+  store i32 %1902, i32* %u.addr, align 4
+  %1903 = load i32, i32* %v.addr, align 4
+  %1904 = load i32, i32* %r.addr, align 4
+  %1905 = load i32, i32* %mask1.addr.28, align 4
+  %1906 = and i32 %1904, %1905
+  %1907 = add i32 %1903, %1906
+  store i32 %1907, i32* %v.addr, align 4
+  %1908 = load i32, i32* %g.addr, align 4
+  %1909 = lshr i32 %1908, 1
+  store i32 %1909, i32* %g.addr, align 4
+  %1910 = load i32, i32* %u.addr, align 4
+  %1911 = shl i32 %1910, 1
+  store i32 %1911, i32* %u.addr, align 4
+  %1912 = load i32, i32* %v.addr, align 4
+  %1913 = shl i32 %1912, 1
+  store i32 %1913, i32* %v.addr, align 4
+  %1914 = load i32, i32* %z.addr, align 4
+  %1915 = call i32 @p256SignMask(i32 %1914)
+  store i32 %1915, i32* %mask1.addr.29, align 4
+  %1916 = load i32, i32* %zero.addr, align 4
+  %1917 = load i32, i32* %g.addr, align 4
+  %1918 = and i32 %1917, 1
+  %1919 = sub i32 %1916, %1918
+  %1920 = call i32 asm "", "=r,0"(i32 %1919) readnone nounwind
+  %1921 = and i32 4294967295, %1920
+  %1922 = xor i32 %1920, -1
+  %1923 = and i32 0, %1922
+  %1924 = or i32 %1921, %1923
+  store i32 %1924, i32* %mask2.addr.29, align 4
+  %1925 = load i32, i32* %g.addr, align 4
+  %1926 = load i32, i32* %f.addr, align 4
+  %1927 = load i32, i32* %mask1.addr.29, align 4
+  %1928 = xor i32 %1926, %1927
+  %1929 = load i32, i32* %mask1.addr.29, align 4
+  %1930 = sub i32 %1928, %1929
+  %1931 = load i32, i32* %mask2.addr.29, align 4
+  %1932 = and i32 %1930, %1931
+  %1933 = add i32 %1925, %1932
+  store i32 %1933, i32* %g.addr, align 4
+  %1934 = load i32, i32* %q.addr, align 4
+  %1935 = load i32, i32* %u.addr, align 4
+  %1936 = load i32, i32* %mask1.addr.29, align 4
+  %1937 = xor i32 %1935, %1936
+  %1938 = load i32, i32* %mask1.addr.29, align 4
+  %1939 = sub i32 %1937, %1938
+  %1940 = load i32, i32* %mask2.addr.29, align 4
+  %1941 = and i32 %1939, %1940
+  %1942 = add i32 %1934, %1941
+  store i32 %1942, i32* %q.addr, align 4
+  %1943 = load i32, i32* %r.addr, align 4
+  %1944 = load i32, i32* %v.addr, align 4
+  %1945 = load i32, i32* %mask1.addr.29, align 4
+  %1946 = xor i32 %1944, %1945
+  %1947 = load i32, i32* %mask1.addr.29, align 4
+  %1948 = sub i32 %1946, %1947
+  %1949 = load i32, i32* %mask2.addr.29, align 4
+  %1950 = and i32 %1948, %1949
+  %1951 = add i32 %1943, %1950
+  store i32 %1951, i32* %r.addr, align 4
+  %1952 = load i32, i32* %mask1.addr.29, align 4
+  %1953 = load i32, i32* %mask2.addr.29, align 4
+  %1954 = and i32 %1952, %1953
+  store i32 %1954, i32* %mask1.addr.29, align 4
+  %1955 = load i32, i32* %z.addr, align 4
+  %1956 = load i32, i32* %mask1.addr.29, align 4
+  %1957 = xor i32 %1955, %1956
+  %1958 = sub i32 %1957, 1
+  store i32 %1958, i32* %z.addr, align 4
+  %1959 = load i32, i32* %f.addr, align 4
+  %1960 = load i32, i32* %g.addr, align 4
+  %1961 = load i32, i32* %mask1.addr.29, align 4
+  %1962 = and i32 %1960, %1961
+  %1963 = add i32 %1959, %1962
+  store i32 %1963, i32* %f.addr, align 4
+  %1964 = load i32, i32* %u.addr, align 4
+  %1965 = load i32, i32* %q.addr, align 4
+  %1966 = load i32, i32* %mask1.addr.29, align 4
+  %1967 = and i32 %1965, %1966
+  %1968 = add i32 %1964, %1967
+  store i32 %1968, i32* %u.addr, align 4
+  %1969 = load i32, i32* %v.addr, align 4
+  %1970 = load i32, i32* %r.addr, align 4
+  %1971 = load i32, i32* %mask1.addr.29, align 4
+  %1972 = and i32 %1970, %1971
+  %1973 = add i32 %1969, %1972
+  store i32 %1973, i32* %v.addr, align 4
+  %1974 = load i32, i32* %g.addr, align 4
+  %1975 = lshr i32 %1974, 1
+  store i32 %1975, i32* %g.addr, align 4
+  %1976 = load i32, i32* %u.addr, align 4
+  %1977 = shl i32 %1976, 1
+  store i32 %1977, i32* %u.addr, align 4
+  %1978 = load i32, i32* %v.addr, align 4
+  %1979 = shl i32 %1978, 1
+  store i32 %1979, i32* %v.addr, align 4
+  %1980 = load i32, i32* %u.addr, align 4
+  %1981 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %t, i64 0, i32 2
+  %1982 = load i8*, i8** %1981, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1983 = bitcast i8* %1982 to i32*
+  %1984 = getelementptr inbounds i32, i32* %1983, i64 0
+  store i32 %1980, i32* %1984, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %1985 = load i32, i32* %v.addr, align 4
+  %1986 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %t, i64 0, i32 2
+  %1987 = load i8*, i8** %1986, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1988 = bitcast i8* %1987 to i32*
+  %1989 = getelementptr inbounds i32, i32* %1988, i64 1
+  store i32 %1985, i32* %1989, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %1990 = load i32, i32* %q.addr, align 4
+  %1991 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %t, i64 0, i32 2
+  %1992 = load i8*, i8** %1991, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1993 = bitcast i8* %1992 to i32*
+  %1994 = getelementptr inbounds i32, i32* %1993, i64 2
+  store i32 %1990, i32* %1994, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %1995 = load i32, i32* %r.addr, align 4
+  %1996 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %t, i64 0, i32 2
+  %1997 = load i8*, i8** %1996, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %1998 = bitcast i8* %1997 to i32*
+  %1999 = getelementptr inbounds i32, i32* %1998, i64 3
+  store i32 %1995, i32* %1999, align 4, !alias.scope !4, !noalias !3, !tbaa !12
+  %2000 = load i32, i32* %z.addr, align 4
+  ret i32 %2000
 }
 
 define void @p256UpdateDe30(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %d, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %e, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %t, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %n, i32 noundef %inverse30) #1 {

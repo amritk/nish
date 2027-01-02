@@ -88,13 +88,13 @@
  *  kernel keeps its own layout in a key's `roundKeys`, which a process only ever
  *  reads under the one answer `nish_aes_hw` gives it.
  *
- * What runs outside the seams, and so on the bitsliced code whichever way
- * they go: `ghashLengths`, the last GHASH block of every tag, and so the end
- * of J0's derivation for an IV that is not 12 bytes, multiplies with
- * `ghashMultiply` on the state a seam left; and `aesGcmTag` folds E(K, J0)
- * into it. A kernel therefore leaves the GHASH state in this module's own
- * form, two big-endian words, and `tests/link/crypto_aes_agree` holds the two
- * paths to the same bytes on the IVs that take that road.
+ * Every GHASH block goes through the seam, the lengths block that ends a tag
+ * and the blocks of an IV that is not 12 bytes included. On a kernel's path no
+ * Nish code multiplies by H: the one use of its words is `gcmHashKeySet`,
+ * which asks whether they are zero. What stays outside is `aesGcmTag` folding
+ * E(K, J0) into the state. A kernel therefore leaves the GHASH state in this
+ * module's own form, two big-endian words, and `tests/link/crypto_aes_agree`
+ * holds the two paths to the same bytes.
  *
  * **What is refused.** A key of any length but 16 or 32 bytes (AES-192 is out
  * of scope), a block or a sample that is not 16 bytes, an empty IV (SP 800-38D
@@ -129,10 +129,9 @@ const AES_BATCH: i32 = 64
  * edited by hand is not trusted: one whose shape is not what `aesKey` makes
  * answers `null` everywhere (`aesKeyUsable`), and one whose H is zero opens
  * nothing (`aesGcmOpen`). On the runtime kernels' path GHASH takes H and its
- * powers from `roundKeys`, while `ghashLengths` and a non-12-byte IV's J0 take
- * it from `h`; `aesKey` writes both from one schedule, so they agree. A key
- * edited so that they disagree is outside the contract, and what it seals then
- * depends on which path the process runs.
+ * powers from `roundKeys`, and on the other from `h`; `aesKey` writes both from
+ * one schedule, so they agree. A key edited so that they disagree is outside
+ * the contract, and what it seals then depends on which path the process runs.
  *
  * Both are secret. A holder done with a key hands it to `aesKeyWipe`, whose
  * volatile stores zero all of `roundKeys` (the kernels' tail of H's powers
@@ -1081,11 +1080,15 @@ const ghashBlocksInto = (y: u64[], hHi: u64, hLo: u64, _rk: u64[], data: u8[], l
   }
   // Counted in blocks rather than stepped by 16, so no offset is ever formed
   // past `length`: an AAD or IV within 16 bytes of 2^31 would overflow `at + 16`.
-  // The partial block's 1 is `((length & 15) + 15) >> 4`, in shifts and
-  // masks the bounds prover follows.
-  const blocks: i32 = (length >> 4) + (((length & 15) + 15) >> 4)
+  const blocks: i32 = length >> 4
   for (let block: i32 = 0; block < blocks; block++) {
     const at: i32 = block * 16
+    y[0] = y[0] ^ aesLoad64(data, at, length)
+    y[1] = y[1] ^ aesLoad64(data, at + 8, length)
+    ghashMultiply(y, hHi, hLo)
+  }
+  if ((length & 15) !== 0) {
+    const at: i32 = blocks * 16
     y[0] = y[0] ^ aesLoad64(data, at, length)
     y[1] = y[1] ^ aesLoad64(data, at + 8, length)
     ghashMultiply(y, hHi, hLo)
@@ -1097,6 +1100,11 @@ const ghashBlocksInto = (y: u64[], hHi: u64, hLo: u64, _rk: u64[], data: u8[], l
  * one call of `ghashBlocksInto`, so the checks its contract needs are made
  * here. A state, length or key that fails them leaves `y` as it was; no
  * caller passes one.
+ *
+ * It is also the only place seal and open read H's words, last thing before
+ * the call that uses them. A caller that held them across another call would
+ * have them in registers that call saves to the stack, where nothing wipes
+ * them.
  */
 const ghashUpdate = (y: u64[], key: AesKey, data: u8[], length: i32): void => {
   const h: u64[] = key.h
@@ -1113,14 +1121,14 @@ const ghashUpdate = (y: u64[], key: AesKey, data: u8[], length: i32): void => {
 }
 
 /**
- * The last GHASH block: the AAD's and the ciphertext's lengths in bits, 64
- * bits each. `hHi` and `hLo` are H's words, read by the entry point that
- * checked the key's shape.
+ * Absorbs the last GHASH block, the AAD's and the ciphertext's lengths in
+ * bits, 64 bits each. `block` is 16 bytes of the caller's to build it in, both
+ * lengths being public.
  */
-const ghashLengths = (y: u64[], hHi: u64, hLo: u64, aadLength: i32, textLength: i32): void => {
-  y[0] = y[0] ^ (toU64(aadLength) << toU64(3))
-  y[1] = y[1] ^ (toU64(textLength) << toU64(3))
-  ghashMultiply(y, hHi, hLo)
+const ghashLengths = (y: u64[], key: AesKey, block: u8[], aadLength: i32, textLength: i32): void => {
+  aesStore64(block, 0, toU64(aadLength) << toU64(3))
+  aesStore64(block, 8, toU64(textLength) << toU64(3))
+  ghashUpdate(y, key, block, AES_BLOCK)
 }
 
 /**
@@ -1129,7 +1137,7 @@ const ghashLengths = (y: u64[], hHi: u64, hLo: u64, aadLength: i32, textLength: 
  * block and followed by its length in bits. That GHASH, with the IV, says
  * something of H, so the GHASH state is wiped here and the caller wipes J0.
  */
-const aesGcmJ0 = (key: AesKey, hHi: u64, hLo: u64, iv: u8[]): u8[] => {
+const aesGcmJ0 = (key: AesKey, iv: u8[]): u8[] => {
   const length: i32 = toI32(iv.length)
   const j0: u8[] = new Array<u8>(16)
   if (length === 12) {
@@ -1140,7 +1148,8 @@ const aesGcmJ0 = (key: AesKey, hHi: u64, hLo: u64, iv: u8[]): u8[] => {
   }
   const y: u64[] = new Array<u64>(2)
   ghashUpdate(y, key, iv, length)
-  ghashLengths(y, hHi, hLo, 0, length)
+  // J0 is not written yet, so the lengths block is built in it.
+  ghashLengths(y, key, j0, 0, length)
   aesStore64(j0, 0, y[0])
   aesStore64(j0, 8, y[1])
   // GHASH of the IV under H: with the IV, it says something of H.
@@ -1238,23 +1247,15 @@ const aesGcmCtr = (key: AesKey, j0: u8[], src: u8[], dst: u8[], length: i32): vo
  * E(K, J0) ⊕ S, GCM's tag (SP 800-38D §7.1 step 6), into `y` (zero, two
  * words) as two big-endian words: S is the GHASH of the AAD and the
  * ciphertext `text[0 .. textLength)`. E(K, J0)'s block is wiped once it is
- * folded in. `hHi` and `hLo` are H's words, as `key.h` holds them.
+ * folded in.
  */
-const aesGcmTag = (
-  y: u64[],
-  key: AesKey,
-  hHi: u64,
-  hLo: u64,
-  j0: u8[],
-  aad: u8[],
-  text: u8[],
-  textLength: i32
-): void => {
+const aesGcmTag = (y: u64[], key: AesKey, j0: u8[], aad: u8[], text: u8[], textLength: i32): void => {
   const aadLength: i32 = toI32(aad.length)
   ghashUpdate(y, key, aad, aadLength)
   ghashUpdate(y, key, text, textLength)
-  ghashLengths(y, hHi, hLo, aadLength, textLength)
+  // Holds the public lengths block first, then E(K, J0), which overwrites it.
   const mask: u8[] = new Array<u8>(AES_BLOCK)
+  ghashLengths(y, key, mask, aadLength, textLength)
   aesEncryptOne(key, j0, mask)
   // Every caller passes two words; tested here, where the bounds prover can
   // see it past the calls above.
@@ -1281,6 +1282,49 @@ const aesGcmTag = (
 export const aesGcmTagMask = (tagHi: u64, tagLo: u64, gotHi: u64, gotLo: u64): u64 =>
   ctEq((tagHi ^ gotHi) | (tagLo ^ gotLo), toU64(0))
 
+/** Whether a plaintext of `length` bytes can be sealed under `key` and `iv`: both seals' one refusal. */
+const gcmSealable = (key: AesKey, iv: u8[], length: i32): boolean =>
+  toI32(key.h.length) === 2 && aesKeyUsable(key) && toI32(iv.length) !== 0 && aesGcmLengthFits(length)
+
+/**
+ * All-ones when the hash key `h` is not zero, zero when it is, without a
+ * branch on it. A key with no H words answers zero, so it opens nothing. H's
+ * words stay in here: only the mask, which says nothing else of H, reaches the
+ * caller.
+ */
+const gcmHashKeySet = (h: u64[]): u64 => (toI32(h.length) < 2 ? toU64(0) : ~ctEq(h[0] | h[1], toU64(0)))
+
+/**
+ * Both seals' body (SP 800-38D §7.1): the ciphertext of `text[0 .. length)`
+ * and then its tag, into `out`, which may be `text`. The caller has asked
+ * `gcmSealable` and given `out` room for the tag; `false`, and nothing
+ * written, if it has not.
+ */
+const gcmSealInto = (key: AesKey, iv: u8[], aad: u8[], text: u8[], out: u8[], length: i32): boolean => {
+  const h: u64[] = key.h
+  if (
+    toI32(h.length) !== 2 ||
+    length < 0 ||
+    length > toI32(text.length) ||
+    length > toI32(out.length) - AES_GCM_TAG_SIZE
+  ) {
+    return false
+  }
+  const entered: boolean = ditEnter()
+  const j0: u8[] = aesGcmJ0(key, iv)
+  aesGcmCtr(key, j0, text, out, length)
+  const tag: u64[] = new Array<u64>(2)
+  aesGcmTag(tag, key, j0, aad, out, length)
+  // Two words, as made above; tested where the bounds prover can see it.
+  if (toI32(tag.length) > 1) {
+    aesStore64(out, length, tag[0])
+    aesStore64(out, length + 8, tag[1])
+  }
+  wipe(j0)
+  ditLeave(entered)
+  return true
+}
+
 /**
  * GCM authenticated encryption (SP 800-38D §7.1): the ciphertext followed by
  * the 16-byte tag, in one fresh array. The IV may be any non-zero length; 12
@@ -1299,34 +1343,34 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
   const length: i32 = toI32(plaintext.length)
   // 2^31 - 17: the longest plaintext whose sealed form, sixteen bytes longer,
   // is still an array length.
-  const h: u64[] = key.h
-  if (
-    length > 2147483631 ||
-    toI32(h.length) !== 2 ||
-    !aesKeyUsable(key) ||
-    toI32(iv.length) === 0 ||
-    !aesGcmLengthFits(length)
-  ) {
+  if (length > 2147483631 || !gcmSealable(key, iv, length)) {
     return null
   }
-  const entered: boolean = ditEnter()
-  // H's words, read where the length test above proves both.
-  const hLo: u64 = h[1]
-  const hHi: u64 = h[0]
-  const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
-  const sealed: i32 = length + AES_GCM_TAG_SIZE
-  const out: u8[] = new Array<u8>(sealed)
-  aesGcmCtr(key, j0, plaintext, out, length)
-  const tag: u64[] = new Array<u64>(2)
-  aesGcmTag(tag, key, hHi, hLo, j0, aad, out, length)
-  // Two words, as made above; tested where the bounds prover can see it.
-  if (toI32(tag.length) > 1) {
-    aesStore64(out, length, tag[0])
-    aesStore64(out, length + 8, tag[1])
+  const out: u8[] = new Array<u8>(length + AES_GCM_TAG_SIZE)
+  return gcmSealInto(key, iv, aad, plaintext, out, length) ? out : null
+}
+
+/**
+ * `aesGcmSeal` over the caller's own array: the plaintext is every byte of
+ * `text` but the last 16, its ciphertext replaces it, and the tag goes in
+ * those 16. No copy of the plaintext is made, so none is left to wipe: that
+ * is what a caller that already holds its own copy wants.
+ *
+ * `false`, with `text` as it was and so still holding the plaintext, for an
+ * array shorter than a tag, an empty IV, and a key `aesKey` did not make.
+ *
+ * @param key The expanded key.
+ * @param iv The nonce, any non-zero length; it must never repeat under one key.
+ * @param aad Data authenticated but not encrypted; may be empty.
+ * @param text The plaintext then 16 bytes of room; sealed in place.
+ * @returns Whether `text` now holds the ciphertext and its tag.
+ */
+export const aesGcmSealInPlace = (key: AesKey, iv: u8[], aad: u8[], text: u8[]): boolean => {
+  const length: i32 = toI32(text.length) - AES_GCM_TAG_SIZE
+  if (length < 0 || !gcmSealable(key, iv, length)) {
+    return false
   }
-  wipe(j0)
-  ditLeave(entered)
-  return out
+  return gcmSealInto(key, iv, aad, text, text, length)
 }
 
 /**
@@ -1361,13 +1405,11 @@ export const aesGcmOpen = (key: AesKey, iv: u8[], aad: u8[], sealed: u8[]): u8[]
   // authenticate any ciphertext and AAD. Only a key built or edited by hand
   // has it (for one from `aesKey` the chance is 2^-128), and such a key opens
   // nothing. H is secret, so this is folded into the mask below, not branched
-  // on; it is read here, where the length test above still proves both words.
-  const hLo: u64 = h[1]
-  const hHi: u64 = h[0]
-  const hashKeySet: u64 = ~ctEq(hHi | hLo, toU64(0))
-  const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
+  // on.
+  const hashKeySet: u64 = gcmHashKeySet(key.h)
+  const j0: u8[] = aesGcmJ0(key, iv)
   const tag: u64[] = new Array<u64>(2)
-  aesGcmTag(tag, key, hHi, hLo, j0, aad, sealed, length)
+  aesGcmTag(tag, key, j0, aad, sealed, length)
   // Two words, as made above; tested where the bounds prover can see it, and
   // a tag it could not read matches nothing.
   let same: u64 = 0

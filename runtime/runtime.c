@@ -1289,11 +1289,16 @@ __attribute__((noinline)) void nish_array_grow(nish_array *a, uint64_t elem_size
  * body into that caller and lets dead-store elimination see it. Each store goes
  * through a `volatile` pointer, so each is behaviour the C standard keeps
  * whatever the optimiser can see, and `noinline` keeps the call itself in the
- * binary for a reader of the disassembly. A byte at a time, because a secret
- * is a key or a scalar of tens of bytes, not a buffer worth a vector loop. */
+ * binary for a reader of the disassembly. Sixteen bytes a store, then the tail
+ * a byte at a time: a TLS connection wipes buffers of 16 to 36 KB when it
+ * closes, not only keys of tens of bytes. `nish_wide` has an alignment of one
+ * and may alias anything, so a slice or an unaligned `data` is defined. */
+typedef char nish_wide __attribute__((vector_size(16), aligned(1), may_alias));
 __attribute__((noinline)) void nish_wipe(nish_array *bytes) {
   volatile char *p = bytes->data;
-  for (uint64_t i = 0; i < bytes->len; i++) p[i] = 0;
+  uint64_t n = bytes->len, i = 0;
+  for (; n - i >= 16; i += 16) *(volatile nish_wide *)(p + i) = (nish_wide){0};
+  for (; i < n; i++) p[i] = 0;
 }
 
 /* The two range panics format on the stack: at most three 64-bit numbers and

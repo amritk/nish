@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 86 modules.
+Drawing into a frame of pixels and making short sounds: 88 modules.
 
 </scalar-card>
 
@@ -62,7 +62,7 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 68 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 69 modules.
 
 </scalar-card>
 
@@ -198,6 +198,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/bloom`](gfx/bloom.md) | The glow round what is brighter than white, in two calls. |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |
 | [`nish/gfx/cull`](gfx/cull.md) | Which things a camera can see, so a frame draws only those. |
+| [`nish/gfx/curve`](gfx/curve.md) | A curve through space that is followed by distance: the path of a ball, a camera or a train, or the line a shape of `nish/gfx/sweep` is built along. |
 | [`nish/gfx/drawing`](gfx/drawing.md) | A picture painted by the program: shapes, curves, lines, gradients and erasing, for a `gfxImage` or a file. |
 | [`nish/gfx/ease`](gfx/ease.md) | Values that settle into place at one speed on any screen. |
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
@@ -220,6 +221,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/stream`](gfx/stream.md) | Live stereo sound a `nish/gfx` game computes while it runs. |
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
+| [`nish/gfx/sweep`](gfx/sweep.md) | Shapes built along a curve of `nish/gfx/curve`: a round tube, a flat ribbon and a trough, for a pipe, a road, a rail or a slide. |
 | [`nish/gfx/text`](gfx/text.md) | The clipboard, and what a keyboard writes: the characters of a key, a word an input method made of many keys, and a text that was pasted. |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |
@@ -315,6 +317,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [`nish/net/buffer-pool`](net/buffer-pool.md) | Fixed-size byte buffers a server's connections borrow and give back, so the memory a server holds follows the connections that are moving bytes, not the slots it was sized for. |
+| [`nish/net/dispatch`](net/dispatch.md) | One HTTP/1.1 request answered with no socket: bytes in, bytes out. |
 | [`nish/net/dns-config`](net/dns-config.md) | `/etc/resolv.conf` and `/etc/hosts`, read from bytes the caller already has into fixed tables. |
 | [`nish/net/dns-host`](net/dns-host.md) | Where `nish/net/dns` finds the system's resolver settings and its hosts file. |
 | [`nish/net/dns-host.windows`](net/dns-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `dns-host.ts` (`docs/wp79-windows-target.md` §4.1). Windows keeps no resolv.conf: its nameservers and primary domain suffix come from `GetNetworkParams`, written as resolv.conf lines so one parser reads both (DNS-8), and its hosts file sits under the system root. |

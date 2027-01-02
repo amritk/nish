@@ -228,10 +228,59 @@ const oneCall = (t: Suite): void => {
   t.ok("as two DATA frames, 16,384 and 3,616, and the FIN", r.frames === n32(2) && r.largest === n32(16384) && toI32(r.body.length) === n32(20000) && h3IsPattern(r.body) && r.fin);
 };
 
+/** A value of `length` lowercase letters, a different run of them for each `salt`. */
+const lettersOf = (length: i32, salt: i32): string => {
+  const parts: string[] = [];
+  for (let k: i32 = 0; k < length; k++) {
+    const letter: i32 = (k * 7 + salt * 5 + k / 26) % 26;
+    parts.push(String.fromCharCode(letter + 97));
+  }
+  return parts.join("");
+};
+
+/**
+ * The fields a request reaches the program with are copies in arrays an earlier
+ * request used. Each is held to the bytes its own request sent, as longer
+ * values follow shorter ones and shorter ones longer through the same arrays.
+ */
+const copiedFields = (t: Suite): void => {
+  const p: H3Peer = h3Ready();
+  // 32 to 63 bytes share a size class, as do 64 to 127: the same arrays, filled to another length each time.
+  const lengths: i32[] = [63, 32, 40, 33, 64, 127, 65, 0, 1, 3000, 2048, 2049, 4095, 2100, 3, 2, 1, 0, 63];
+  let right: i32 = 0;
+  let asked: i32 = 0;
+  for (let r: i32 = 0; r < toI32(lengths.length); r++) {
+    const names: string[] = [];
+    const values: string[] = [];
+    for (let line: i32 = 0; line < 3; line++) {
+      names.push(`x-${lettersOf(n32(5) + ((r + line) % 3), line)}-${line}`);
+      // The three lines of one request take their lengths from three places of the list, so a class serves more than one.
+      const length: i32 = line === 0 ? lengths[r] : lengths[(r + line * 5) % toI32(lengths.length)];
+      values.push(lettersOf(length > 2000 && line > 0 ? 50 : length, r * 3 + line));
+    }
+    const id: i64 = toI64(r) * n64(4);
+    p.send(id, p.headers("GET", "/hello", names, values), true);
+    p.settle();
+    for (let line: i32 = 0; line < 3; line++) {
+      asked++;
+      const held: u8[] | null = p.h3.fields.get(names[line]);
+      if (held !== null && textOf(held) === values[line]) {
+        right++;
+      } else {
+        t.fail(`request ${r}, ${names[line]} of ${toI32(values[line].length)} bytes`, held === null ? "absent" : textOf(held));
+      }
+    }
+    t.ok(`request ${r}: its path and its answer are its own`, textOf(p.h3.fields.path) === "/hello" && p.response(id).status === "200");
+  }
+  t.eqI32("19 requests over the same arrays: every field is the bytes its own request sent, and no byte more", right, asked);
+  t.eqI64("and the connection is open", p.closeCode, n64(-1));
+};
+
 /** Every check of this file. */
 export const requestChecks = (t: Suite): void => {
   setup(t);
   get(t);
+  copiedFields(t);
   post(t);
   concurrent(t);
   trailers(t);

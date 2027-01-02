@@ -50,13 +50,13 @@ export const gfxDemosSections = () => {
       encoding: "utf8",
     })
     // The count is pinned, as break-web's is: a check that goes missing is
-    // caught. A skip leaves the browser's checks unrun; the fourteen before them,
+    // caught. A skip leaves the browser's checks unrun; the sixteen before them,
     // each demo's own page and its twin, and the worker-stack pin, the two
     // left-out links (a lock's wait, a channel), the _headers rules and their
     // two twins, the service worker's and the
     // reload guard's after them, never need one.
-    const GFX_DEMOS_CHECKS = 69
-    const GFX_DEMOS_CHECKS_NO_BROWSER = 28
+    const GFX_DEMOS_CHECKS = 77
+    const GFX_DEMOS_CHECKS_NO_BROWSER = 30
     const lines = res.stdout.split("\n")
     const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
     const skips = lines.filter((line) => line.startsWith("skip "))
@@ -798,6 +798,50 @@ export const gfxMat4AllocSections = () => {
       read && starts.length >= 17 && feeds.length > 0 && missing.length === 0 && outside.length === 0,
       read
         ? `${reached.size} read, ${feeds.length} of them feed; not defined: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
+        : shown(built)
+    )
+  }
+
+  // --- nish/gfx/curve: reading a made curve allocates nothing ---
+  // A game calls `curveAt` and `curveAlong` every frame, so std/gfx/curve.ts says
+  // neither allocates. This follows every call they make through the module's IR, as
+  // tests/link/gfx_curve compiles it, and fails on one that leaves it for anything
+  // but an LLVM intrinsic, `nish_floor` or its start-up call.
+  if (!only || "gfx_curve_alloc".includes(only)) {
+    const dir = path.join(buildDir, "gfx_curve_alloc") + path.sep
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [path.join(root, "tests", "link", "gfx_curve", "main.ts"), "--deny-panics", "-o", dir],
+      { cwd: root, encoding: "utf8" }
+    )
+    const unit = path.join(dir, "curve.ll")
+    const read = built.status === 0 && fs.existsSync(unit)
+    const ir = read ? fs.readFileSync(unit, "utf8") : ""
+    const bodies = new Map(
+      [...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\([\s\S]*?^\}/gm)].map((m) => [m[1], m[0]])
+    )
+    const starts = ["nish.curveAt", "nish.curveAlong"]
+    const reached = new Set(starts)
+    const outside = []
+    for (const name of reached) {
+      for (const [, to] of (bodies.get(name) ?? "").matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)) {
+        if (to.startsWith("llvm.") || ["nish_floor", "nish_round_init"].includes(to)) {
+          continue
+        }
+        // The inlined allocator is defined in the module, so it is named here.
+        if (bodies.has(to) && !/\.constructor$/.test(to) && !to.startsWith("nish_alloc")) {
+          reached.add(to)
+        } else {
+          outside.push(`${name} calls ${to}`)
+        }
+      }
+    }
+    const missing = starts.filter((name) => !bodies.has(name))
+    check(
+      "nish/gfx/curve: curveAt and curveAlong allocate nothing",
+      read && missing.length === 0 && outside.length === 0,
+      read
+        ? `${reached.size} read; not defined in curve.ll: ${missing.join(", ") || "none"}; ${outside.join(", ") || "no call allocates"}`
         : shown(built)
     )
   }

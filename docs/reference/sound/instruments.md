@@ -111,7 +111,11 @@ Pure: no capability, no I/O and no clock.
 One drum of the kit, as mono samples at 48,000 a second.
 
 ```ts
-const drumHit: (drum: Drum) => f32[]
+const drumHit: (
+  drum: Drum,
+  seed: i32 = 11,
+  tuning: Tuning | null = null,
+) => f32[]
 ```
 
 <scalar-field name="drum" type="Drum" required>
@@ -120,9 +124,24 @@ which drum
 
 </scalar-field>
 
+<scalar-field name="seed" type="i32">
+
+which take of its noise; every value works, and 11 is the one a
+  `drumKit` plays. Only the knock at the start of `Drum.Kick`, `Drum.LowTom`
+  and `Drum.HighTom` is noise, so their takes are close to each other
+
+</scalar-field>
+
+<scalar-field name="tuning" type="Tuning | null">
+
+how to change it; none leaves it as it is
+
+</scalar-field>
+
 <scalar-field name="returns" type="f32[]">
 
-a new array, which starts and ends on 0 and has a peak of 0.9
+a new array, which starts and ends on 0 and has a peak of 0.9 times
+  the `loudness` of `tuning`, or just under 0.95 where that is more
 
 </scalar-field>
 

@@ -2988,6 +2988,10 @@ const ATTACK: i32 = 1
 const HOLD: i32 = 2
 const RELEASE: i32 = 3
 const UNDER: f64 = 0.001
+struct Tuning (class) size=24 align=8 exported
+  field loudness: f64 index=0 offset=0 initialized
+  field pitch: f64 index=1 offset=8 initialized
+  field length: f64 index=2 offset=16 initialized
 struct Sine (class) size=32 align=8 exported
   field rate: f64 index=0 offset=0
   field turn: f64 index=1 offset=8 initialized

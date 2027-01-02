@@ -58,14 +58,18 @@
  *  `installHeld` and ratchets it in place with `advanceHeld`, so the secret
  *  itself is never plain outside `exposeWith`.
  *
+ *  The inner plaintext `seal` builds and `open` decrypts is a copy this module
+ *  makes, and it is zeroed before either returns (TLS-11). The caller's buffers
+ *  are the caller's.
+ *
  * The record layer is sans-IO: `nish/net/tls/record-server` runs it over a
  * stream for `TlsServer`, and `nish/net/tls-tcp` puts that on a socket.
  * Written from RFC 8446 §5, not ported from another implementation.
  */
 import { tryCopyBytes } from "nish/bytes"
 import { BufferPool } from "nish/net/buffer-pool"
-import { AesKey, aesGcmOpen, aesGcmSeal, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
-import { chacha20Poly1305Open, chacha20Poly1305Seal } from "nish/crypto/chacha20poly1305"
+import { AesKey, aesGcmOpen, aesGcmSealInPlace, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
+import { chacha20Poly1305Open, chacha20Poly1305SealInPlace } from "nish/crypto/chacha20poly1305"
 import {
   TLS_ALERT_INTERNAL_ERROR,
   TLS_ALERT_UNEXPECTED_MESSAGE,
@@ -239,13 +243,12 @@ const innerEnd = (inner: readonly u8[], length: i32): i32 => {
   }
   // `k` stayed below `length`, so the mask changes nothing; it is the bound the sums below are proven by.
   const base: i32 = toI32(start & 32767)
-  let end: i32 = -1
+  let end: u64 = 0xffffffffffffffff
   for (let j: i32 = 0; j < 8; j++) {
-    const b: i32 = toI32((kept >> toU64(j * 8)) & 255)
-    const keep: i32 = (0 - b) >> 31
-    end = (((base + j) * 256 + b) & keep) | (end & ~keep)
+    const b: u64 = (kept >> toU64(j * 8)) & 255
+    end = ctSelect(ctEq(b, 0), end, (toU64(base + j) << 8) | b)
   }
-  return end
+  return toI32(end)
 }
 
 /** The five header bytes of a record of `type` and body length `len`, written at `out[at]`. */
@@ -861,29 +864,32 @@ export class TlsRecordProtection {
     if (!tlsRecordWindowFits(toI32(out.length), at, TLS_RECORD_HEADER_SIZE + body)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    // `inner` is at most 2^14 + 1, so it is a u16 as it is.
-    const plaintext: u8[] = new Array<u8>(toU16(inner))
-    if (len >= toI32(plaintext.length) || !tryCopyBytes(plaintext, 0, data, off, len)) {
+    // The inner plaintext and room for its tag: sealed where it lies, so the
+    // ciphertext replaces the one copy of the caller's bytes this makes.
+    // `body` is at most 2^14 + 17, so it is a u16 as it is.
+    const sealed: u8[] = new Array<u8>(toU16(body))
+    if (len >= toI32(sealed.length) || !tryCopyBytes(sealed, 0, data, off, len)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    plaintext[len] = toU8(type)
+    sealed[len] = toU8(type)
     const aad: u8[] = new Array<u8>(5)
     tlsWriteRecordHeader(aad, TLS_RECORD_FROM, TLS_CONTENT_APPLICATION_DATA, body)
     const nonce: u8[] = new Array<u8>(12)
     this.nonceInto(nonce)
     const aes: AesKey | null = this.aesForSuite()
-    const sealed: u8[] | null =
+    const done: boolean =
       aes !== null
-        ? aesGcmSeal(aes, nonce, aad, plaintext)
-        : chacha20Poly1305Seal(this.key, nonce, aad, plaintext)
+        ? aesGcmSealInPlace(aes, nonce, aad, sealed)
+        : chacha20Poly1305SealInPlace(this.key, nonce, aad, sealed)
     // The nonce is the IV under a public sequence number: wiped as the IV is.
     secureZero(nonce)
-    if (sealed === null || toI32(sealed.length) !== body) {
+    if (!done) {
+      // Refused, so the plaintext is still there, and nothing else would clear it.
+      secureZero(sealed)
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    const ciphertext: u8[] = sealed
     // The window at `out[at]` was checked for the whole record, so the copy is never refused.
-    if (!tryCopyBytes(out, at + TLS_RECORD_HEADER_SIZE, ciphertext, 0, body)) {
+    if (!tryCopyBytes(out, at + TLS_RECORD_HEADER_SIZE, sealed, 0, body)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     tlsWriteRecordHeader(out, at, TLS_CONTENT_APPLICATION_DATA, body)
@@ -1009,17 +1015,23 @@ export class TlsRecordProtection {
     this.sequence = next
     const innerLength: i32 = toI32(inner.length)
     if (innerLength > TLS_MAX_INNER_PLAINTEXT) {
+      secureZero(inner)
       return -TLS_ALERT_RECORD_OVERFLOW
     }
     // Both halves are the record's true content once it authenticated: the length is what the caller is told,
     // and the type is what it reads next. How the padding was passed over is what must not show.
     const end: i32 = innerEnd(inner, innerLength)
     if (end < 0) {
+      secureZero(inner)
       return -TLS_ALERT_UNEXPECTED_MESSAGE
     }
     const last: i32 = end >> 8
     // The answer to a window that does not fit; the copy checks its own ranges, and writes all of it or nothing.
-    if (!tlsRecordWindowFits(toI32(out.length), at, last) || !tryCopyBytes(out, at, inner, 0, last)) {
+    const copied: boolean =
+      tlsRecordWindowFits(toI32(out.length), at, last) && tryCopyBytes(out, at, inner, 0, last)
+    // The caller has its copy or its refusal: this one is cleared whichever it is.
+    secureZero(inner)
+    if (!copied) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     this.contentType = end & 255

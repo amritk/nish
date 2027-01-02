@@ -9,10 +9,11 @@
 #
 # The pages (the gallery and each demo's own, at /<demo> and /<demo>.html) and
 # the manifest change with every rebuild and are revalidated; a
-# module, a script (nish/*.mjs too: a splat matches slashes), a screenshot and
-# the courtyard's sign are cached for an hour and served stale while they
-# revalidate, since their names carry no hash. A path matching two rules gets both rules' headers, so
-# no path may match two Cache-Control rules (tests/gfx-demos/check.mjs).
+# module, a script (nish/*.mjs too: a splat matches slashes), a screenshot,
+# the courtyard's sign and the ballpark's font licence are cached for an hour
+# and served stale while they revalidate, since their names carry no hash. A
+# path matching two rules gets both rules' headers, so no path may match two
+# Cache-Control rules (tests/gfx-demos/check.mjs).
 
 /*
   Cross-Origin-Opener-Policy: same-origin
@@ -45,6 +46,9 @@
 /courtyard
   Cache-Control: no-cache
 
+/ballpark
+  Cache-Control: no-cache
+
 /manifest.json
   Cache-Control: no-cache
 
@@ -58,4 +62,7 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
 /courtyard-sign.png
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/LICENSE-roboto.txt
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400

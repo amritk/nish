@@ -7,9 +7,10 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "../ct-asm.js"
-import { ctAtLevel, ctTargetName, moduleReadings } from "../ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleReadings, weightedAsm } from "../ct-asm-runtime.js"
 import { missingTools as ctMemcheckMissing, runCtMemcheck } from "../ct-memcheck.js"
 import { runWipeChecks } from "../wipes/index.js"
+import { runLinkedWipeCheck } from "../wipes/linked.js"
 import {
   HAS_CLANG,
   HAS_OPT,
@@ -560,7 +561,7 @@ export const p256SeamsSections = () => {
   }
 }
 
-export const cryptoChecksSections = () => {
+export const cryptoChecksSections = async () => {
   if (dealtHere("cryptoChecks")) {
     // `nish:secret`: the wipe survives `-O2`, as CLAUDE.md requires of every wipe in
     // `std/crypto`. `secret_wipe_o2` wipes a stack array nothing reads again, which is
@@ -938,6 +939,7 @@ export const cryptoChecksSections = () => {
     // roots in the area files of `tests/wipes/` (`tests/wipes/index.js` says what a
     // group is and how a root's wipes are counted).
     runWipeChecks({ only, has, check, skip, nish: NISH, root, buildDir })
+    await runLinkedWipeCheck({ only, has, check, skip, nish: NISH, root, buildDir, runtime: RUNTIME_C })
 
     // The three wipes of `p256Safegcd` (#758) that `tests/wipes/` cannot count:
     // `opt` promotes f, the modulus, g, the signed-30 copy of the secret, and t,
@@ -1695,6 +1697,27 @@ export const cryptoChecksSections = () => {
                   : `${found.map((v) => `${v.kind}: ${v.line}`).join("\n") || "no violation found"}\n---\n${body.join("\n")}`
               )
             }
+            // The same promises under the weights a profile can carry. The seeded
+            // failures are left out: what each must fail on is pinned above.
+            const kept = specs.filter((sp) => sp.problems.length === 0 && sp.expect === null)
+            if (kept.length > 0) {
+              const profiled = weightedAsm(fs.readFileSync(ll, "utf8"), target)
+              const broken = profiled.ok
+                ? profiled.sides.flatMap((side) =>
+                    kept.flatMap((spec) => {
+                      const body = functionBody(side, spec.name, target, { labels: spec.loops })
+                      return body === null
+                        ? [`no symbol ${spec.name}`]
+                        : ctViolations(body, spec, target).map((v) => `${spec.name}: ${v.kind}: ${v.line}`)
+                    })
+                  )
+                : [profiled.why]
+              check(
+                `ct_asm: ${name} on ${at} keeps its promises when a profile weights every choice, each way (${profiled.selects} selects, ${profiled.branches} branches)`,
+                broken.length === 0,
+                broken.join("\n")
+              )
+            }
           }
         }
 
@@ -1742,6 +1765,43 @@ export const cryptoChecksSections = () => {
                 /\bselect i1\b/.test(stripped),
               `--- with the barrier\n${barriered}\n--- without\n${stripped}`
             )
+          }
+          // The weighted reading above finds a branch where there is one: `pickU32`
+          // without its barrier is a `select`, and the weight turns it into a jump, whichever way it leans. Only
+          // x86-64 shows it: clang keeps this one a `csel` on generic AArch64 whatever
+          // the weight, so there the reading guards against a later clang.
+          {
+            const ir = fs.readFileSync(primitivesLl, "utf8")
+            const bare = ir.replace(/call (i\d+) asm "", "[^"]*"\(i\d+ ([^)]*)\)[^\n]*/g, "add $1 $2, 0")
+            for (const target of readTargets.filter(
+              (t) => /^x86/.test(t.triple) && targeted.get(ctTargetName(t)) === null
+            )) {
+              const spec = ctSpecs(fs.readFileSync(path.join(casesDir, "ct_asm_primitives.ts"), "utf8")).find(
+                (sp) => sp.name === "pickU32"
+              )
+              const branchesOf = (module) => {
+                const weighted = weightedAsm(module, target)
+                const bodies = weighted.sides.map(
+                  (side) => functionBody(side, "pickU32", target, { labels: false }) ?? []
+                )
+                return bodies.length === 0 || bodies.some((body) => body.length === 0)
+                  ? { found: [], text: weighted.why }
+                  : {
+                      found: bodies.map((body) => ctViolations(body, spec, target).length),
+                      text: bodies.map((body) => body.join("\n")).join("\n--- and the other way\n"),
+                    }
+              }
+              const withBarrier = branchesOf(ir)
+              const without = branchesOf(bare)
+              check(
+                `ct_asm: a weighted select branches in pickU32 on ${ctTargetName(target)} without the barrier, and not with it`,
+                withBarrier.found.length > 0 &&
+                  withBarrier.found.every((n) => n === 0) &&
+                  without.found.length > 0 &&
+                  without.found.every((n) => n > 0),
+                `--- with the barrier\n${withBarrier.text}\n--- without\n${without.text}`
+              )
+            }
           }
           // wasm32 is not read for branches (the engine compiles the module again, so this
           // `.s` is not what runs), but the rule says the builtins compile there with the
@@ -1918,6 +1978,7 @@ export const cryptoChecksSections = () => {
           "aesUnpack",
           "aesEncryptBatch",
           "aesSubWord",
+          "gcmHashKeySet",
         ].filter((name) => {
           const copy = bodyOf(aesFixture, name)
           return copy === undefined || copy !== bodyOf(aesSource, name)
@@ -2145,6 +2206,7 @@ export const cryptoChecksSections = () => {
           "mlkemDecompress",
           "mlkemEncode",
           "mlkemDecode",
+          "addMessage",
           "mlkemSelectKey",
         ].filter((name) => {
           const copy = x25519Body(mlkemFixture, name)
@@ -2167,6 +2229,67 @@ export const cryptoChecksSections = () => {
           "ct_asm: ct_asm_tls_record's innerEnd matches std/net/tls/record.ts",
           tlsScan !== undefined && tlsScan === tlsScanOf("std/net/tls/record.ts"),
           "differs from the module"
+        )
+
+        // ct_asm_bcrypt's maps are the module's, comments aside, and so is the range
+        // mask of ct_asm_k1_base64url's. bcrypt's step of the key
+        // schedule and ct_asm_ed25519's loops are cut out of longer functions, so what
+        // is compared there is each line that makes or uses a mask, with the module's
+        // indices put through `nish:unsafe` as the copies' are. The blend reads each
+        // limb once in the copy and twice in the module, so its line is named for each,
+        // and its mask may be read by that line's `hidden` alone.
+        const unexported = (file) =>
+          fs
+            .readFileSync(path.join(root, file), "utf8")
+            .replace(/\nexport const /g, "\nconst ")
+            .replace(/\n *\/\/[^\n]*/g, "")
+        const bcryptModule = unexported("std/crypto/bcrypt.ts")
+        const bcryptFixture = unexported("tests/cases/ct_asm_bcrypt.ts")
+        const ed25519Module = unexported("std/crypto/ed25519.ts")
+          .replace(/^(\s*)(\w+)\[([^\]\n]+)\] = ([^\n]*)$/gm, "$1uncheckedSet($2, $3, $4);")
+          .replace(/\b(\w+)\[([^[\]\n]+)\]/g, "uncheckedGet($1, $2)")
+        const ed25519Fixture = unexported("tests/cases/ct_asm_ed25519.ts")
+        const maskDrifted = [
+          ...["bcryptRangeMask", "bcryptCharOf", "bcryptSextetOf"].filter((name) => {
+            const copy = x25519Body(bcryptFixture, name)
+            return copy === undefined || copy !== x25519Body(bcryptModule, name)
+          }),
+          ...["base64urlRangeMask"].filter((name) => {
+            const copy = x25519Body(unexported("tests/cases/ct_asm_k1_base64url.ts"), name)
+            return copy === undefined || copy !== x25519Body(unexported("std/crypto/base64url.ts"), name)
+          }),
+          ...[
+            ["toI32(ctSelect(ctEq(toU32(c), 0), 0, toU32(q + 1)))", bcryptFixture, bcryptModule],
+            ...[
+              "  const hidden: i64 = toI64(ctSelect(toU64(mask), 0xffffffffffffffff, 0))\n",
+              "    const keep: u64 = borrow - toU64(1)\n",
+              "uncheckedSet(acc, j, ctSelect(keep, uncheckedGet(diff, j), uncheckedGet(acc, j)));\n",
+              "borrow = v >> toU64(63)\n",
+            ].map((line) => [line, ed25519Fixture, ed25519Module]),
+          ]
+            .filter(([line, copy, module]) => !copy.includes(line) || !module.includes(line))
+            .map(([line]) => line.trim()),
+          ...[
+            [ed25519Fixture, "kept ^ (hidden & (kept ^ uncheckedGet(src, j)))"],
+            [
+              ed25519Module,
+              "uncheckedGet(dst, j) ^ (hidden & (uncheckedGet(dst, j) ^ uncheckedGet(src, k)))",
+            ],
+          ].flatMap(([source, blended]) => {
+            const body = x25519Body(source, "ed25519Blend") ?? ""
+            const stores = body.match(/uncheckedSet\([^\n]*/g) ?? []
+            return stores.length === 1 &&
+              stores[0] === `uncheckedSet(dst, j, ${blended});` &&
+              // The parameter, and the `hidden` line above.
+              body.match(/\bmask\b/g)?.length === 2
+              ? []
+              : [`ed25519Blend: ${stores.join(" ")}`]
+          }),
+        ]
+        check(
+          "ct_asm: ct_asm_bcrypt's, ct_asm_ed25519's and ct_asm_k1_base64url's masks match std/crypto/bcrypt.ts, ed25519.ts and base64url.ts",
+          maskDrifted.length === 0,
+          `differs from the module: ${maskDrifted.join("\n")}`
         )
 
         // ct_asm_mlkem_sha3's copies of std/crypto/sha3.ts, read the same way;
@@ -3141,6 +3264,7 @@ export const ctAsmConstantTimeSections = async () => {
         const promises = {
           covers: "each is read, reached by one that is, or named with why not",
           read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
+          weighted: "the same when a profile weights every choice, each way",
           mutant: `refused with ${r.what} written into the module`,
         }
         check(`ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, r.ok, r.detail)
@@ -3380,6 +3504,10 @@ chmod +x "$out"
      HmacSha256Scratch.tryBegin HmacSha256Scratch.tryFinishInto HmacSha384Scratch.tryBegin
      HmacSha384Scratch.tryFinishInto p256SignSha256`.split(/\s+/)
     )
+    // Not exported, with a pair of their own, and the whole of the work two exports share: one seals into a new
+    // array, the other in place. A call of one is followed, not reported: the caller is still searched in full, and
+    // so is what the helper does before its enter.
+    const DIT_HELPERS = new Set(["gcmSealInto", "polySealInto"])
     // From outside the eleven files, and no arithmetic on a secret: a conversion, a scope, an allocation, a wipe.
     const DIT_IMPORTED = new Set(
       "toI32 toI64 toU8 toU16 toU32 toU64 charCodeAt arena exposeWith secret wipe Array Sha256 Sha384 Sha512".split(
@@ -3409,13 +3537,14 @@ chmod +x "$out"
      * does. A call has to be of a function that a list above names or that has a pair;
      * one with neither is searched in turn. When `strict`, a call of a function that has
      * a pair is reported too, because the caller should have held the bit already: that
-     * is every function but those of `DIT_HANDS`. A loop, a bitwise operator and an element
+     * is every function but those of `DIT_HANDS`, and every pair but that of a helper in
+     * `helpers`, which is searched as far as its enter instead. A loop, a bitwise operator and an element
      * access are work wherever they stand. No type is read, so a name stands for every
      * method so called and for the constructor of a class. No other operator (arithmetic,
      * `*`, `/` and `%` included, comparison or logical) and no branch is reported, because
      * the length tests use them: one of those on a secret would pass.
      */
-    const outside = (table, name, strict = !DIT_HANDS.has(name), seen = new Set()) => {
+    const outside = (table, name, strict = !DIT_HANDS.has(name), helpers = DIT_HELPERS, seen = new Set()) => {
       if (seen.has(name)) {
         return []
       }
@@ -3432,8 +3561,8 @@ chmod +x "$out"
           found.push(callee)
         } else if (listed(callee) || DIT_PLAIN.has(callee)) {
           return
-        } else if (enterOf(table.get(callee).body) < 0) {
-          found.push(...outside(table, callee, strict, seen))
+        } else if (enterOf(table.get(callee).body) < 0 || helpers.has(callee)) {
+          found.push(...outside(table, callee, strict, helpers, seen))
         } else if (strict) {
           found.push(`${callee}, which has a pair`)
         }
@@ -3475,6 +3604,16 @@ chmod +x "$out"
       ...[...DIT_PLAIN].filter((name) => !functions.has(name) || toggles(name)),
       ...[...DIT_HANDS].filter(
         (name) => !open.includes(name) || toggles(name) || outside(functions, name, true).length === 0
+      ),
+      // A helper is private, has a pair, and is what keeps some export from being reported.
+      ...[...DIT_HELPERS].filter(
+        (name) =>
+          !functions.has(name) ||
+          open.includes(name) ||
+          !toggles(name) ||
+          !open.some((caller) =>
+            outside(functions, caller, true, new Set()).includes(`${caller} > ${name}, which has a pair`)
+          )
       ),
     ]
     check(
@@ -3536,6 +3675,62 @@ chmod +x "$out"
           )
         })
         .map(([name]) => name)
+    // The same two edits made to a helper, and work put before its enter or in an export that calls it, each read
+    // from the exports: what they show is that following a call of the helper hides none of them.
+    const sealed = [
+      ["aesGcmSeal", "gcmSealInto"],
+      ["aesGcmSealInPlace", "gcmSealInto"],
+      ["chacha20Poly1305Seal", "polySealInto"],
+      ["chacha20Poly1305SealInPlace", "polySealInto"],
+    ]
+    const passes = (caller, edited, edit) => {
+      const declared = functions.get(edited)
+      const texts = declared.body.statements.map((statement) => statement.getText())
+      const leave = texts.findIndex((line) => line.startsWith("ditLeave("))
+      const read = new Map()
+      readInto(
+        read,
+        "edited.ts",
+        `const f = () => {\n${edit(texts, enterOf(declared.body), leave).join("\n")}\n}`
+      )
+      const table = new Map(functions).set(edited, { ...declared, body: read.get("f").body })
+      return outside(table, caller).length === 0
+    }
+    const hidden = sealed.flatMap(([caller, helper]) => {
+      const edits = {
+        "the pair taken out": [
+          helper,
+          (texts, enter, leave) => texts.filter((_, at) => at !== enter && at !== leave),
+        ],
+        "the enter moved to the leave": [
+          helper,
+          (texts, enter, leave) => [
+            ...texts.slice(0, enter),
+            ...texts.slice(enter + 1, leave),
+            texts[enter],
+            ...texts.slice(leave),
+          ],
+        ],
+        "the first line after the enter moved before it": [
+          helper,
+          (texts, enter) => [
+            ...texts.slice(0, enter),
+            texts[enter + 1],
+            texts[enter],
+            ...texts.slice(enter + 2),
+          ],
+        ],
+        "work in the export": [caller, (texts) => ["const first = key[0]", ...texts]],
+      }
+      return Object.entries(edits)
+        .filter(([, [edited, edit]]) => passes(caller, edited, edit))
+        .map(([what]) => `${caller}: ${what}`)
+    })
+    check(
+      "crypto_dit: a seal is refused when the helper it shares loses its pair, when work moves out of that pair, and when the export does work of its own",
+      hidden.length === 0 && sealed.every(([caller]) => outside(functions, caller).length === 0),
+      `not noticed: ${hidden.join("; ") || "none"}`
+    )
     const late = unnoticed((texts, enter, leave) => [
       ...texts.slice(0, enter),
       ...texts.slice(enter + 1, leave),

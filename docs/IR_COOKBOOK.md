@@ -37642,7 +37642,7 @@ declared as `nish_random_fill` is but `willreturn`: the array is written
 through, so the parameter is `nocapture` without `readonly`, and the
 declaration has no memory attribute that would let LLVM call it a dead store
 when nothing reads the array again, which is every time. Inside, `nish_wipe`
-stores each byte through a `volatile` pointer and is `noinline`, so neither
+stores through a `volatile` pointer alone and is `noinline`, so neither
 `-O2` nor `-flto`, which can see its body, may drop the stores; the LTO probe in
 `tests/runtime-test.c` shows a `memset` wipe in the same place dropped
 ([LANGUAGE.md](LANGUAGE.md#wiping-a-secret-securezero)).

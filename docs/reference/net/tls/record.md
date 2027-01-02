@@ -141,6 +141,10 @@ A caller that holds the traffic secret as a `Secret` installs it with
 `installHeld` and ratchets it in place with `advanceHeld`, so the secret
 itself is never plain outside `exposeWith`.
 
+The inner plaintext `seal` builds and `open` decrypts is a copy this module
+makes, and it is zeroed before either returns (TLS-11). The caller's buffers
+are the caller's.
+
 </scalar-detail>
 
 The record layer is sans-IO: `nish/net/tls/record-server` runs it over a

@@ -22,6 +22,9 @@
  * rush of gas, the metal of the action, and the tail that the place sends back.
  * `GunSound` holds a number for each.
  *
+ * To change one of the other sounds, hand its function a `Tuning` of
+ * `nish/sound/parts`, which makes it louder, higher or longer.
+ *
  * Two bangs reach someone a fast bullet passes. The bullet drags a cone of
  * shock behind it, and the crack of that arrives first, from a point on the
  * path. The blast follows from the muzzle. `shotInWorld` works out both.
@@ -44,7 +47,7 @@
  */
 import { Rng } from "nish/random"
 import { SOUND_NO_SOUND, SOUND_RATE, SoundWorld } from "nish/sound/mixer"
-import { Blast, Filter, mixInto, Noise, normalise, softClip } from "nish/sound/parts"
+import { Blast, Filter, mixInto, Noise, normalise, softClip, Tuning } from "nish/sound/parts"
 
 /** The ready-made guns. */
 export enum Gun {
@@ -166,19 +169,34 @@ const uncovered = (lead: f64, metres: f64): f64 => {
 /**
  * One sound being put together: the samples so far, and the chance that makes
  * each seed different. Every method adds one thing at a time given in seconds
- * from the start, and drops whatever falls past the end.
+ * from the start, and drops whatever falls past the end. A tuning is applied
+ * here and nowhere else: a pitch is divided by `tone` and a time multiplied by
+ * `pace`, so no caller has to know there is one. `dull` and `smear` are the
+ * exception, because only `gunShot` uses them and it takes no tuning.
  */
 class Layers {
   private out: f32[]
+  /** Samples a second. */
   private hz: f64
+  /** What a pitch is divided by to get turns a sample: the rate, less when the sound is tuned up. */
+  private tone: f64
+  /** What a time is multiplied by to get samples: the rate, more when the sound is tuned longer. */
+  private pace: f64
+  private pitch: f64
+  private loudness: f64
   private chance: Rng
   private rate: i32
   private grain: f32[] = silence(GRAIN)
 
-  constructor(rate: i32, seconds: f64, seed: i32) {
+  constructor(rate: i32, seconds: f64, seed: i32, tuning: Tuning | null = null) {
+    const tuned = tuning ?? new Tuning()
     this.rate = rate >= 1000 && rate <= 1000000 ? rate : 48000
     this.hz = toF64(this.rate)
-    this.out = silence(toI32(Math.round(within(seconds, 0.01, 60.0, 1.0) * this.hz)))
+    this.pitch = within(tuned.pitch, 0.25, 4.0, 1.0)
+    this.loudness = within(tuned.loudness, 0.0, 4.0, 1.0)
+    this.tone = this.hz / this.pitch
+    this.pace = this.hz * within(tuned.length, 0.25, 4.0, 1.0)
+    this.out = silence(toI32(Math.round(within(seconds, 0.01, 60.0, 1.0) * this.pace)))
     this.chance = new Rng(seed)
   }
 
@@ -192,10 +210,14 @@ class Layers {
     return x * (1.0 + share * (2.0 * this.roll() - 1.0))
   }
 
-  /** The jump of pressure of an explosion at the very start, pushing for `seconds`. */
+  /**
+   * The jump of pressure of an explosion at the very start, pushing for
+   * `seconds`. How long it pushes is how low it sounds, so a tuning's pitch
+   * changes it and its length does not.
+   */
   blast(seconds: f64, sharpness: f64, level: f64): void {
-    const push = silence(toI32(Math.min(seconds * 14.0 * this.hz, toF64(this.out.length))))
-    const wave = new Blast(this.rate, seconds, sharpness)
+    const push = silence(toI32(Math.min(seconds * 14.0 * this.tone, toF64(this.out.length))))
+    const wave = new Blast(this.rate, seconds / this.pitch, sharpness)
     wave.strike(level)
     wave.fill(push)
     mixInto(this.out, push, 1.0, 1.0)
@@ -204,11 +226,11 @@ class Layers {
   /**
    * The wave of a shock, which is the shape of an N: up at once, straight down
    * through 0 to as far below, and back at once. It starts on the second sample,
-   * since `finish` makes the first one 0.
+   * since `finish` makes the first one 0. Its time is its pitch, as in `blast`.
    */
   shock(seconds: f64, level: f64): void {
     const { out } = this
-    const frames = Math.max(Math.round(seconds * this.hz), 2.0)
+    const frames = Math.max(Math.round(seconds * this.tone), 2.0)
     const fall = (2.0 * level) / (frames - 1.0)
     let now = level
     for (let i: i32 = 1; toF64(i) <= frames && i < toI32(out.length); i++) {
@@ -224,12 +246,12 @@ class Layers {
    */
   slide(at: f64, from: f64, to: f64, seconds: f64, level: f64): void {
     const { out } = this
-    const frames = Math.max(seconds * this.hz, 4.0)
-    const start = at * this.hz
+    const frames = Math.max(seconds * this.pace, 4.0)
+    const start = at * this.pace
     const end = toI32(Math.min(start + frames, toF64(out.length)))
     const keep = Math.exp(LN_60_DB / frames)
-    let step = Math.min(from / this.hz, 0.45) * TURN
-    const bend = (Math.min(to / this.hz, 0.45) * TURN - step) / frames
+    let step = Math.min(from / this.tone, 0.45) * TURN
+    const bend = (Math.min(to / this.tone, 0.45) * TURN - step) / frames
     let phase: f64 = 0.0
     let gain = level
     for (let i: i32 = toI32(start); i >= 0 && i < end && i < toI32(out.length); i++) {
@@ -242,7 +264,7 @@ class Layers {
 
   /** One mode of a struck thing, at one pitch. One too high for the rate is left out. */
   ring(at: f64, hz: f64, seconds: f64, level: f64): void {
-    if (hz <= 0.45 * this.hz) {
+    if (hz <= 0.45 * this.tone) {
       this.slide(at, hz, hz, seconds, level)
     }
   }
@@ -253,22 +275,22 @@ class Layers {
    */
   hiss(at: f64, rise: f64, fall: f64, low: f64, high: f64, level: f64): void {
     const { grain, out } = this
-    const start = at * this.hz
-    const swell = Math.max(rise * this.hz, 1.0)
-    const frames = Math.min(swell + fall * this.hz, toF64(out.length) - start)
+    const start = at * this.pace
+    const swell = Math.max(rise * this.pace, 1.0)
+    const frames = Math.min(swell + fall * this.pace, toF64(out.length) - start)
     if (!(frames >= 1.0)) {
       return
     }
     const noise = new Noise(this.rate, this.chance.nextI32())
     // Four one-pole filters, two for each edge, in the loop that mixes: every
     // sound here is mostly this loop, and one pass is half the time of three.
-    const floor = toF32(1.0 - Math.exp(-TURN * Math.min(low / this.hz, 0.45)))
-    const ceiling = toF32(1.0 - Math.exp(-TURN * Math.min(high / this.hz, 0.45)))
+    const floor = toF32(1.0 - Math.exp(-TURN * Math.min(low / this.tone, 0.45)))
+    const ceiling = toF32(1.0 - Math.exp(-TURN * Math.min(high / this.tone, 0.45)))
     let below: f32 = 0.0
     let deeper: f32 = 0.0
     let soft: f32 = 0.0
     let softer: f32 = 0.0
-    const keep = toF32(Math.exp(LN_60_DB / Math.max(fall * this.hz, 1.0)))
+    const keep = toF32(Math.exp(LN_60_DB / Math.max(fall * this.pace, 1.0)))
     const top = toF32(level)
     const step = toF32(level / swell)
     let gain: f32 = 0.0
@@ -350,7 +372,11 @@ class Layers {
     softClip(this.out, drive)
   }
 
-  /** The finished sound: 0 at both ends, `rise` seconds to come in, and `peak` at its loudest. */
+  /**
+   * The finished sound: 0 at both ends, `rise` seconds to come in, and `peak`
+   * times the tuning's loudness at its loudest. The fades only stop a click, so
+   * no tuning changes them.
+   */
   finish(rise: f64, peak: f64): f32[] {
     const { out } = this
     const n = toI32(out.length)
@@ -365,7 +391,7 @@ class Layers {
         out[i] = out[i] * toF32(toF64(left) / fall)
       }
     }
-    normalise(out, within(peak, 0.0, LOUDEST, 0.0))
+    normalise(out, within(peak * this.loudness, 0.0, LOUDEST, 0.0))
     return out
   }
 }
@@ -579,7 +605,8 @@ export const gunShot = (rate: i32, sound: GunSound, seed: i32): f32[] => {
 }
 
 /**
- * How long each sound of a gun being handled is.
+ * How long each sound of a gun being handled is. One made with a `Tuning` lasts that times
+ * its `length`.
  *
  * @param what which of them
  * @returns its length in seconds, the same for every seed, so an animation can be made to match
@@ -622,15 +649,16 @@ const bounces = (s: Layers, hz: f64, seconds: f64, first: f64): void => {
 
 /**
  * One sound of a gun being handled, or of a case falling out of it. It lasts
- * as long as `handlingSeconds` says.
+ * as long as `handlingSeconds` says, times the `length` of a `tuning`.
  *
  * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
  * @param what which of them
  * @param seed which take; every value works
+ * @param tuning how to change it; none leaves it as it is
  * @returns the samples
  */
-export const gunHandling = (rate: i32, what: Handling, seed: i32): f32[] => {
-  const s = new Layers(rate, handlingSeconds(what), seed)
+export const gunHandling = (rate: i32, what: Handling, seed: i32, tuning: Tuning | null = null): f32[] => {
+  const s = new Layers(rate, handlingSeconds(what), seed, tuning)
   switch (what) {
     case Handling.DryFire:
       s.clack(0.002, s.near(2600.0, 0.05), 0.03, 1.0)
@@ -686,7 +714,8 @@ export const gunHandling = (rate: i32, what: Handling, seed: i32): f32[] => {
 }
 
 /**
- * How long each sound of a grenade is.
+ * How long each sound of a grenade is. One made with a `Tuning` lasts that times
+ * its `length`.
  *
  * @param what which of them
  * @returns its length in seconds, the same for every seed
@@ -710,10 +739,11 @@ export const grenadeSeconds = (what: Grenade): f64 => {
  * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
  * @param what which of them
  * @param seed which take; every value works
+ * @param tuning how to change it; none leaves it as it is
  * @returns the samples
  */
-export const grenade = (rate: i32, what: Grenade, seed: i32): f32[] => {
-  const s = new Layers(rate, grenadeSeconds(what), seed)
+export const grenade = (rate: i32, what: Grenade, seed: i32, tuning: Tuning | null = null): f32[] => {
+  const s = new Layers(rate, grenadeSeconds(what), seed, tuning)
   switch (what) {
     case Grenade.Explosive:
       s.blast(0.004, 1.2, 1.0)
@@ -751,7 +781,8 @@ const key = (s: Layers, at: f64, hz: f64): void => {
 }
 
 /**
- * How long each sound of a bomb is.
+ * How long each sound of a bomb is. One made with a `Tuning` lasts that times
+ * its `length`.
  *
  * @param what which of them
  * @returns its length in seconds, the same for every seed
@@ -775,10 +806,11 @@ export const bombSeconds = (what: Bomb): f64 => {
  * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
  * @param what which of them
  * @param seed which take; every value works
+ * @param tuning how to change it; none leaves it as it is
  * @returns the samples
  */
-export const bomb = (rate: i32, what: Bomb, seed: i32): f32[] => {
-  const s = new Layers(rate, bombSeconds(what), seed)
+export const bomb = (rate: i32, what: Bomb, seed: i32, tuning: Tuning | null = null): f32[] => {
+  const s = new Layers(rate, bombSeconds(what), seed, tuning)
   switch (what) {
     case Bomb.Beep:
       s.slide(0.0, 2000.0, 2000.0, 0.3, 1.0)
@@ -823,14 +855,16 @@ export const bombBeepGap = (left: f64, fuse: f64): f64 =>
 /**
  * The crack of a bullet that is faster than sound: the N-shaped wave of its
  * shock, a quarter of a millisecond long, and the short hiss after it. It lasts
- * 0.15 s.
+ * 0.15 s. A tuning's `pitch` makes the wave shorter and its `length` does not,
+ * because how long the wave is is how high it sounds.
  *
  * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
  * @param seed which take; every value works
+ * @param tuning how to change it; none leaves it as it is
  * @returns the samples
  */
-export const bulletCrack = (rate: i32, seed: i32): f32[] => {
-  const s = new Layers(rate, 0.15, seed)
+export const bulletCrack = (rate: i32, seed: i32, tuning: Tuning | null = null): f32[] => {
+  const s = new Layers(rate, 0.15, seed, tuning)
   s.shock(0.00025, 1.0)
   s.hiss(0.0002, 0.0005, 0.06, 1800.0, 14000.0, 0.35)
   s.hiss(0.004, 0.004, 0.12, 700.0, 5000.0, 0.1)
@@ -839,14 +873,16 @@ export const bulletCrack = (rate: i32, seed: i32): f32[] => {
 
 /**
  * A bullet passing close by: a rush of air whose pitch drops as it goes. It
- * lasts 0.3 s, and is loudest 0.08 s in, when the bullet is nearest.
+ * lasts 0.3 s, and is loudest 0.08 s in, when the bullet is nearest. A tuning's
+ * `length` multiplies both.
  *
  * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
  * @param seed which take; every value works
+ * @param tuning how to change it; none leaves it as it is
  * @returns the samples
  */
-export const bulletWhiz = (rate: i32, seed: i32): f32[] => {
-  const s = new Layers(rate, 0.3, seed)
+export const bulletWhiz = (rate: i32, seed: i32, tuning: Tuning | null = null): f32[] => {
+  const s = new Layers(rate, 0.3, seed, tuning)
   const top = s.near(4200.0, 0.15)
   s.hiss(0.0, WHIZ_PEAK, 0.16, top * 0.35, top, 1.0)
   s.hiss(WHIZ_PEAK * 0.8, WHIZ_PEAK * 0.2, 0.2, top * 0.15, top * 0.45, 0.8)
@@ -859,10 +895,11 @@ export const bulletWhiz = (rate: i32, seed: i32): f32[] => {
  *
  * @param rate samples a second; outside 1,000 to 1,000,000 is 48,000
  * @param seed which take; every value works
+ * @param tuning how to change it; none leaves it as it is
  * @returns the samples
  */
-export const ricochet = (rate: i32, seed: i32): f32[] => {
-  const s = new Layers(rate, 0.8, seed)
+export const ricochet = (rate: i32, seed: i32, tuning: Tuning | null = null): f32[] => {
+  const s = new Layers(rate, 0.8, seed, tuning)
   s.clack(0.0, 2200.0, 0.04, 1.0)
   s.hiss(0.0, 0.0005, 0.05, 600.0, 7000.0, 0.9)
   const from = s.near(3300.0, 0.25)

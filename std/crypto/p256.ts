@@ -2284,7 +2284,7 @@ const p256Carry30 = (c: u64): u64 => toU64(toI64(c) >> 30)
 const p256Shift30 = (a: u32): u32 => toU32(toI32(a) >> 30)
 
 /** All ones when `a`, read as an `int32_t`, is negative; zero otherwise. */
-const p256SignMask = (a: u32): u32 => toU32(toI32(a) >> 31)
+const p256SignMask = (a: u32): u32 => ctSelect(toU32(toI32(a) >> 31), 0xffffffff, 0)
 
 /** n in nine signed-30 limbs, limb 0 the least significant. */
 const p256Order30 = (): u32[] => {
@@ -2374,7 +2374,7 @@ const p256Divsteps30 = (zeta: u32, f0: u32, g0: u32, t: u32[]): u32 => {
   for (let i: i32 = 0; i < 30; i++) {
     // Masks for zeta < 0 and for g odd.
     let mask1: u32 = p256SignMask(z)
-    const mask2: u32 = zero - (g & 1)
+    const mask2: u32 = ctSelect(zero - (g & 1), 0xffffffff, 0)
     // f, u and v, negated when zeta < 0, added to g, q and r when g is odd.
     g = g + (((f ^ mask1) - mask1) & mask2)
     q = q + (((u ^ mask1) - mask1) & mask2)
