@@ -346,12 +346,17 @@ h.watch(signals, 0);
 while (!h.fired(0)) {
   serve(h, 1000); // wait, take, answer
 }
+readSignal(signals); // or the next loop never sleeps
 h.drain();
 while (h.connections() > 0) {
   serve(h, 100);
 }
 netClose(listener);
 ```
+
+`readSignal` takes the signal off the descriptor. A signal nobody reads keeps
+the descriptor ready, so each later `wait` returns at once and the second
+loop uses a whole core until the last connection ends.
 
 `drain` stops accepting, closes each idle connection at once, and closes each
 busy one once the request on it is answered and sent: that answer says

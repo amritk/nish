@@ -295,7 +295,9 @@ either ends as quickly. A handler that computes for a long time without an
 With `maxRequests` above 0, the server stops taking requests once it has
 answered that many: each connection is answered what it already sent, told
 `Connection: close`, and closed, every task still running is cancelled, and
-`serve` returns 0 when none is left.
+`serve` returns 0 when none is left. A client that was active in the last
+two seconds and does not close its end can hold that return for up to three
+seconds more.
 
 ## Running it
 

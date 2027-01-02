@@ -1,0 +1,55 @@
+PASS  a request
+PASS  sent before the drain: all 300000 bytes arrive
+PASS  sent before the drain: then the end of the stream, no reset
+PASS  sent before the drain: one answer, and the late request is not handed over
+PASS  sent before the drain: the client closes, and so does the server
+PASS  a request
+PASS  sent after the drain: all 300000 bytes arrive
+PASS  sent after the drain: then the end of the stream, no reset
+PASS  sent after the drain: one answer, and the late request is not handed over
+PASS  sent after the drain: the client closes, and so does the server
+PASS  a request
+PASS  sent while the answer is owed: all 300000 bytes arrive
+PASS  sent while the answer is owed: then the end of the stream, no reset
+PASS  sent while the answer is owed: one answer, and the late request is not handed over
+PASS  sent while the answer is owed: the client closes, and so does the server
+PASS  a request
+PASS  sent in pieces throughout: all 300000 bytes arrive
+PASS  sent in pieces throughout: then the end of the stream, no reset
+PASS  sent in pieces throughout: one answer, and the late request is not handed over
+PASS  sent in pieces throughout: the client closes, and so does the server
+PASS  a request
+PASS  and its answer
+PASS  a client that trickles for ever is given lingerTimeout
+PASS  and no longer than that and the sweep after it
+PASS  a request
+PASS  and its answer
+PASS  a client that floods is waited for
+PASS  until it has sent lingerBytes
+PASS  a request
+PASS  and its answer
+PASS  a client quiet for lingerTimeout is still connected
+PASS  and the drain ends it at once
+PASS  with the end of the stream
+PASS  a request
+PASS  and its answer
+PASS  a request
+PASS  and its answer
+PASS  a request whose answer is not read
+PASS  at the program's deadline all three are still connected
+PASS  and the loop is no later than the turn it was in
+PASS  half a head
+PASS  then a drain: the end of the stream, no reset
+PASS  no answer, and nothing handed over
+PASS  a WebSocket
+PASS  is accepted
+PASS  an HTTP/2 stream
+PASS  and an HTTP/1.1 request
+PASS  the HTTP/2 connection reads GOAWAY
+PASS  and its stream's answer
+PASS  the WebSocket's next message is handed over
+PASS  the same WebSocket
+PASS  and echoed
+PASS  the HTTP/1.1 client reads its whole answer, then the end
+PASS  and every connection ends
+http-server drain: the lingering close: 54 passed, 0 failed, 0 skipped

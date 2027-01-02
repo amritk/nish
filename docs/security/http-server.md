@@ -12,8 +12,8 @@ rather than after an audit, so that the audit of the HTTP application layer
 starts from evidence.
 
 Anchors are function names in `std/net/http-server.ts` at the commit that
-finishes an empty HTTP/2 response without its trailers, the last to change it
-on the head that merges this record.
+makes a graceful stop linger behind the last HTTP/1.1 answer, the last to
+change it on the head that merges this record.
 
 **Result.** The façade parses nothing itself. A request's bytes are read by
 its carrier: the HTTP/1.1 head and body framing by `nish/net/http1-server`
@@ -74,6 +74,9 @@ response without them (HTTPSRV-42, Medium). A second way into `trailers` was
 found after that: on HTTP/2 it panicked when the head had declared a body
 length of 0, which an echo does when the client sends no body (HTTPSRV-44,
 Medium).
+A graceful stop closed an HTTP/1.1 connection behind its last answer while the
+client could still be sending, so a reset cut that answer short. It now lingers
+as a refusal does (HTTPSRV-46, Medium).
 Also left open: the cap that keeps one connection from taking the pool is
 per connection, not per peer, so a client with many connections can still
 fill it (HTTPSRV-6, Low); a WebSocket holds its request for its whole life,
@@ -135,7 +138,7 @@ attacker's traffic can take, each checked and found to hold. HTTPSRV-6, HTTPSRV-
 HTTPSRV-29, HTTPSRV-31, HTTPSRV-34, HTTPSRV-38 and HTTPSRV-45 are open. HTTPSRV-8, HTTPSRV-9,
 HTTPSRV-11, HTTPSRV-15 and HTTPSRV-20 are accepted. HTTPSRV-12, HTTPSRV-16,
 HTTPSRV-18, HTTPSRV-21, HTTPSRV-22 and HTTPSRV-23 were fixed in review, each with a test
-that failed before the fix, and HTTPSRV-40, HTTPSRV-42 and HTTPSRV-44 later with the same. HTTPSRV-30 is fixed by the entropy-result plan (#2559), HTTPSRV-32 by the std kept-panics sweep (#2595), and HTTPSRV-36 by the
+that failed before the fix, and HTTPSRV-40, HTTPSRV-42, HTTPSRV-44 and HTTPSRV-46 later with the same. HTTPSRV-30 is fixed by the entropy-result plan (#2559), HTTPSRV-32 by the std kept-panics sweep (#2595), and HTTPSRV-36 by the
 HTTP/2 write deadline, each with a test that fails without the fix.
 
 | Id | Severity | Where | Description | Disposition |
@@ -185,6 +188,7 @@ HTTP/2 write deadline, each with a test that fails without the fix.
 | HTTPSRV-43 | Low if it failed | `turnWith`, `pace` | Clients with many streams each must not make one turn read thousands of requests before the program answers the first, and what keeps a turn small must not let some connections be served ahead of others. | **Holds.** After a turn whose ready connections queued more than 256 requests, `pace` gives the next turn about half as many events, down to one connection, and a server's first turn takes one. So the turn that passes 256 is followed by smaller ones, but is not itself cut short: a quiet server that has grown its room can still read one burst from every ready connection, at most `maxEvents` of them and `limits.requests` requests. An event left behind stays ready and is reported before the connections just served, on a ring listener too when a watched descriptor is ready beside them ([net-uring.md](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md), NURING-72). `link/net_http_server_turn_bound` sends 50 requests from each of 16 clients at once, twice: no turn queues more than 306, and the first 16 batches come from 16 clients. Without `pace` one turn queues all 800. |
 | HTTPSRV-44 | Medium | `trailers` | A client chooses how long its request's body is, so an empty one must not end the server when a handler echoes it with a declared length and ends the response with trailers. | **Fixed.** Before: on HTTP/2 (TLS or h2c) a head that declares a body length of 0 ends the stream, and `trailers` then panicked, so one POST with no body to a handler that starts its response with `r.bodyLength` ended the process and every connection with it. The panic was recorded here as the program's mistake, which it is not when the length is the client's. Now the client keeps the response its head completed, the fields are neither checked nor sent, the stream is not reset, the request goes back to the pool, and the call answers `HANDLER_REFUSED` with a constant `whyRefused` sentence of its own, or `HANDLER_DROPPED` once the client has gone. The client learns only that the trailers are absent, so a program whose answer needs them starts with `HTTP1_CHUNKED`; `std/net/grpc.ts` never declares 0 before `trailers`. After: `link/net_http_server_trailers_ended` and `link/net_http_server_trailers_unsent`, each of which ends at its first such call without the fix ("Unsent trailers" below). |
 | HTTPSRV-45 | Low | `tryParamStart`, `tryParamEnd` | A request must not leave memory behind, or a client grows the server by asking. | **Open** for these two calls. Each answers a `Result`, 16 bytes, which stays in the arena after the request, and the caller cannot give it back: a route that reads where its parameter starts and ends keeps 32 bytes a request. `paramStart` and `paramEnd` answer the same offsets, or -1 when the route has no such parameter, and keep nothing. `link/net_request_memory` pins it over HTTP/1.1 and h2c for a route with a parameter and for each answer the guide writes (HANDLER-25 in [handler.md](handler.md) has the figures). |
+| HTTPSRV-46 | Medium | `drain`, `settle`, `h1Finish`, `h1Ended`; `Http1Connection.finish`, `Http1Server.finish`, `drainRested`, `swallow`, `Http1TlsServer.finish`, `lingerOut` (`std/net/http1-server.ts`); `ServeConns.drain`, `ServeConns.settle` (`std/net/serve.ts`) | A graceful stop must not cut short an answer the program finished. `drain` closed an HTTP/1.1 socket as soon as the last answer was handed to the kernel. When the client had sent anything the server had not read, or sent its next request a moment later, the kernel answered with a reset, and the client lost the part of the answer it had not read yet (#4673). Any client on a keep-alive connection meets this at a deploy, without meaning harm. | **Fixed** here and in `serve`; **open** in `HttpHandler` (HANDLER-26 in [handler.md](handler.md)). A connection that the stop ends goes through the lingering close a refusal has (H1-2 in [http1-codec.md](http1-codec.md)): the write side is shut only after the last answer byte is handed over, over TLS after its `close_notify`, and then what the client sends is thrown away, never parsed. The same limits end it, `lingerBytes` (64 KiB) and `lingerTimeout` (2 s), plus the one-second sweep, and bytes that arrive do not extend it. A connection quiet for `lingerTimeout` closes at once. Tests: `link/net_http_server_drain_linger`, `link/net_serve_drain_linger`, and the 300,000-byte rows of `link/net_http_server_h1_tls`, which fail without the fix; "a client that trickles for ever is given lingerTimeout", "and no longer than that and the sweep after it" and "until it has sent lingerBytes" hold the limits. Left: the quiet rule reads a clock, since no call asks the kernel what it still holds, so a client that takes longer than `lingerTimeout` to read its answer, or sends more than `lingerBytes` meanwhile, can still be reset. |
 
 ## Properties verified
 
@@ -200,7 +204,22 @@ connection never sees it", "the dropped requests went back to the pool"; the
 body deadline (HTTPSRV-5): "a body trickled inside the idle timeout is cut
 off at the body deadline", "with no answer", "and its slot is freed"; and the
 drain: "a draining connection's answer says it closes", "and the pipelined
-request is not read: the connection closes".
+request is not read: the connection ends".
+
+The lingering close of a graceful stop (HTTPSRV-46) is pinned by
+`link/net_http_server_drain_linger: exits with 0 and stdout matches
+expected.out`: a 300,000-byte answer whose client sends its next request
+before the drain, after it, while the answer is owed, or in pieces throughout
+arrives whole, "then the end of the stream, no reset"; "one answer, and the
+late request is not handed over"; "half a head", then "no answer, and nothing
+handed over".
+
+Its limits are in the same case: "a client that trickles for ever is given lingerTimeout", "and
+no longer than that and the sweep after it"; "a client that floods is waited
+for", "until it has sent lingerBytes"; and "a client quiet for lingerTimeout
+is still connected", "and the drain ends it at once". In one drain with them,
+"the HTTP/2 connection reads GOAWAY", "and its stream's answer", and "the
+WebSocket's next message is handed over", "and echoed".
 
 HTTP/1.1 over TLS is pinned by
 `link/net_http_server_h1_tls: exits with 0 and stdout matches expected.out`,
@@ -218,7 +237,9 @@ cleartext one the records after: "the second connection, on the TLS
 carrier's record 1, is answered", "the first, asking Connection: close, is
 answered", "then shut down with close_notify", "a cleartext GET, on the
 records after the TLS ones: 200 hello" and "drain closes the idle TLS
-connection left". Its configuration mistakes are refused, each by name:
+connection left". The same case sends a request behind a 300,000-byte answer
+before and after a drain: "every body byte still arrives", "then close_notify",
+"and the late request is not taken" (HTTPSRV-46). Its configuration mistakes are refused, each by name:
 `link/net_http_server_h1_tls_twice`, `net_http_server_h1_tls_wait` and
 `net_http_server_h1_tls_slots`.
 
@@ -480,7 +501,8 @@ These hold and are recorded so an audit need not rediscover them.
   trickle within the idle timeout and wait past `bodyTimeout`.
 - A drain leaves a WebSocket open until the program closes it or its
   connection ends, as it leaves a request the program holds (HTTPSRV-8).
-  No check drives a drain with a WebSocket open; this is read from the code.
+  `link/net_http_server_drain_linger` pins it: "the WebSocket's next message
+  is handed over".
 - When `acceptWebSocket` answers `H1_AGAIN` (the 101 did not fit the
   output), nothing hands the request back once the output drains, since
   `resume` passes over a request the program holds; the program must call

@@ -178,7 +178,12 @@ import {
 } from "nish/net/websocket"
 import { TlsServerConfig } from "nish/net/tls"
 import { HTTP_DATE_LAST_SECOND, HTTP_DATE_SIZE, httpDateWrite } from "nish/net/http-fields"
-import { TLS_RECORD_DONE, TLS_RECORD_STATE_OPEN, TLS_RECORD_WANT_WRITE } from "nish/net/tls/record-server"
+import {
+  TLS_RECORD_DATA,
+  TLS_RECORD_DONE,
+  TLS_RECORD_STATE_OPEN,
+  TLS_RECORD_WANT_WRITE,
+} from "nish/net/tls/record-server"
 import { TLS_TCP_POOL_FULL, TlsTcpServer } from "nish/net/tls-tcp"
 import { any, loadU8x16, ne } from "nish:simd"
 
@@ -1114,6 +1119,8 @@ export class Http1Connection {
   private pongPending: boolean = false
   /** The peer's byte stream has ended. */
   private inputEnded: boolean = false
+  /** Whether a graceful stop is ending the connection (`finish`), so its last answer gets the lingering close too. */
+  private finishing: boolean = false
   /** A head has begun to arrive and is not read whole yet: `headSince` is its deadline's start. */
   headTimed: boolean = false
   /** Whether a reader holds the parser's head and spans past the exchange: `restart` hands it them rather than reuse them. */
@@ -1331,6 +1338,7 @@ export class Http1Connection {
     this.keptFor = -1
     this.lingerSince = 0
     this.lingered = -1
+    this.finishing = false
     this.mss = 0
     this.socketMss = 0
     this.fd = -1
@@ -1561,6 +1569,7 @@ export class Http1Connection {
   abort(): void {
     this.state = H1_S_FAILED
     this.lingered = -1
+    this.finishing = false
     this.outputStart = 0
     this.outputEnd = 0
     this.pongPending = false
@@ -2817,19 +2826,51 @@ export class Http1Connection {
   }
 
   /**
+   * Ends the connection for a graceful stop, between requests: no request is
+   * read or begun from here on, what is written is still sent, and the
+   * carrier then lingers (`lingerStart`) instead of closing. A connection
+   * that refused its peer keeps its refusal; an upgraded one is left as it
+   * is, for its own closing handshake.
+   *
+   * @internal Called by `Http1Server.finish` and `Http1TlsServer.finish` in this module.
+   */
+  finish(): void {
+    if (this.upgraded) {
+      return
+    }
+    this.finishing = true
+    if (this.state === H1_S_HTTP || this.state === H1_S_CLOSING) {
+      this.closeAfter = true
+      this.headTimed = false
+      this.state = H1_S_CLOSING
+    }
+  }
+
+  /**
+   * Whether `finish` is ending the connection.
+   *
+   * @returns true from `finish` until the connection is restarted or aborted; never for an upgraded one
+   * @internal Read by `Http1Server` and `Http1TlsServer` in this module.
+   */
+  isFinishing(): boolean {
+    return this.finishing
+  }
+
+  /**
    * Starts the lingering close at `now` (`monotonicNanos`) when the
-   * connection refused its peer (`H1_ERROR`) on a socket that still reads,
-   * the refusal is sent, and the peer has not ended its stream: the carrier
-   * then shuts its write side and drains rather than closing.
+   * connection refused its peer (`H1_ERROR`) or is being finished (`finish`)
+   * on a socket that still reads, its last bytes are sent, and the peer has
+   * not ended its stream: the carrier then shuts its write side and drains
+   * rather than closing.
    *
    * @param now the current time in `monotonicNanos`, which `lingerTimeout` counts from
    * @returns true when the lingering close began here; false when the connection should simply be closed
-   * @internal Called by `Http1Server.flush` in this module once a refused slot is done.
+   * @internal Called by `Http1Server.flush` in this module once a refused or finished slot is done.
    */
   lingerStart(now: i64): boolean {
     if (
       this.lingered >= 0 ||
-      this.state !== H1_S_FAILED ||
+      (this.state !== H1_S_FAILED && !(this.finishing && this.state === H1_S_CLOSING)) ||
       this.fd < 0 ||
       this.inputEnded ||
       this.config.lingerBytes <= 0 ||
@@ -2837,14 +2878,26 @@ export class Http1Connection {
     ) {
       return false
     }
-    this.lingered = 0
-    this.lingerSince = now
+    this.lingerFrom(now, 0)
     return true
   }
 
   /**
-   * Whether the connection is in its lingering close: its refusal is sent and
-   * its carrier drains what the peer still sends.
+   * Marks the connection as lingering since `since` with `drained` bytes
+   * thrown away, whoever reads them: `lingerTimeout` ends it from `since`.
+   *
+   * @param since the time in `monotonicNanos` the lingering close began
+   * @param drained how many bytes it has drained so far, at least 0
+   * @internal Called by `Http1Server` in this module for a slot that lingered without a connection, and by `Http1TlsServer`, whose TLS layer drains.
+   */
+  lingerFrom(since: i64, drained: i32): void {
+    this.lingered = drained
+    this.lingerSince = since
+  }
+
+  /**
+   * Whether the connection is in its lingering close: its last answer is sent
+   * and its carrier drains what the peer still sends.
    *
    * @returns true from `lingerStart` until the connection is restarted or aborted
    */
@@ -2853,15 +2906,23 @@ export class Http1Connection {
   }
 
   /**
-   * Counts `n` more bytes drained in the lingering close.
+   * How many bytes the lingering close has drained.
    *
-   * @param n how many bytes the carrier just read and threw away
-   * @returns true while the drain stays under `lingerBytes`; false once the slot should be closed
-   * @internal Called by `Http1Server` in this module as it drains a refused slot.
+   * @returns the count, or -1 while the connection does not linger
+   * @internal Read by `Http1Server` in this module as it drains a slot.
    */
-  drained(n: i32): boolean {
-    this.lingered = http1ServerAdd(this.lingered, n)
-    return this.lingered < this.config.lingerBytes
+  drained(): i32 {
+    return this.lingered
+  }
+
+  /**
+   * Records the lingering close's new total.
+   *
+   * @param drained how many bytes the carrier has read and thrown away since it began
+   * @internal Called by `Http1Server` in this module as it drains a slot.
+   */
+  lingerOn(drained: i32): void {
+    this.lingered = drained
   }
 
   /** Whether the lingering close has lasted longer than `lingerTimeout` at `now` (`monotonicNanos`). */
@@ -2951,6 +3012,12 @@ export class Http1Server {
   private rested: i64[]
   /** Each resting slot's `socketMss`, which its connection carried. */
   private restedMss: i32[]
+  /**
+   * What each resting slot's lingering close has drained, -1 for a slot that
+   * does not linger. A finished slot lingers without a connection, so a stop
+   * lends no buffers to the idle ones; `rested` is then when it began.
+   */
+  private restedLinger: i32[]
   /** Each used slot's accept serial, which keys the kept head of a connection lent to it (H1-7). */
   private owner: i64[]
   /** How many connections `accept` has taken: the next one's serial. */
@@ -3024,6 +3091,7 @@ export class Http1Server {
     this.spare = []
     this.rested = []
     this.restedMss = []
+    this.restedLinger = []
     this.owner = []
     this.fds = []
     this.armed = []
@@ -3206,14 +3274,16 @@ export class Http1Server {
     const at: i32[] = this.at
     const rested: i64[] = this.rested
     const restedMss: i32[] = this.restedMss
+    const restedLinger: i32[] = this.restedLinger
     const owner: i64[] = this.owner
-    // `accept` grows the five together, so a slot it answered is in range of each.
+    // `accept` grows the six together, so a slot it answered is in range of each.
     if (
       slot < 0 ||
       slot >= toI32(fds.length) ||
       slot >= toI32(at.length) ||
       slot >= toI32(rested.length) ||
       slot >= toI32(restedMss.length) ||
+      slot >= toI32(restedLinger.length) ||
       slot >= toI32(owner.length) ||
       fds[slot] < 0
     ) {
@@ -3226,6 +3296,7 @@ export class Http1Server {
     const fd: i32 = fds[slot]
     const lastActive: i64 = rested[slot]
     const mss: i32 = restedMss[slot]
+    const drained: i32 = restedLinger[slot]
     const serial: i64 = owner[slot]
     const spare: i32[] = this.spare
     const connections: Http1Connection[] = this.connections
@@ -3253,6 +3324,15 @@ export class Http1Server {
     conn.lastActive = lastActive
     conn.socketMss = mss
     conn.lendTo(serial)
+    if (drained >= 0) {
+      // The slot lingered without a connection: this one goes on where it was.
+      conn.finish()
+      conn.lingerFrom(lastActive, drained)
+      const was: i32[] = this.restedLinger
+      if (slot < toI32(was.length)) {
+        was[slot] = -1
+      }
+    }
     return conn
   }
 
@@ -3340,6 +3420,7 @@ export class Http1Server {
       this.at.push(toI32(-1))
       this.rested.push(toI64(0))
       this.restedMss.push(toI32(0))
+      this.restedLinger.push(toI32(-1))
       this.owner.push(toI64(0))
     }
     if (
@@ -3349,6 +3430,7 @@ export class Http1Server {
       k >= toI32(this.at.length) ||
       k >= toI32(this.rested.length) ||
       k >= toI32(this.restedMss.length) ||
+      k >= toI32(this.restedLinger.length) ||
       k >= toI32(this.owner.length)
     ) {
       netClose(fd)
@@ -3359,6 +3441,7 @@ export class Http1Server {
     // The slot starts resting: it is given a connection when it first reads.
     this.at[k] = -1
     this.rested[k] = this.clock()
+    this.restedLinger[k] = -1
     this.owner[k] = this.accepts
     // A serial only keys a kept head to its peer. It is held at 2^63 - 1
     // rather than overflowing, after more accepts than a server ever sees.
@@ -3399,6 +3482,10 @@ export class Http1Server {
    * @returns the `H1_WANT_` bits the slot now waits for, with `H1_DONE` once it should be closed
    */
   readable(slot: i32): i32 {
+    if (this.restedDrained(slot) >= 0) {
+      // `flush` drains it, and it reads nothing a connection would keep.
+      return H1_WANT_READ
+    }
     const conn: Http1Connection | null = this.attach(slot)
     if (conn === null) {
       return H1_DONE
@@ -3518,7 +3605,8 @@ export class Http1Server {
    * write is held back (its `H1_WRITE` comes from `next` once the socket is
    * writable, even when this send emptied the output). It ends
    * the serve call, so a response written after it reads the clock anew.
-   * Once a refusal (`H1_ERROR`) is sent the slot lingers: its write side is
+   * Once a refusal (`H1_ERROR`) is sent, or the last answer of a slot being
+   * finished (`finish`), the slot lingers: its write side is
    * shut and what the client still sends is drained, answering
    * `H1_WANT_READ` until the client's end of stream, `lingerBytes`, or
    * `expire` past `lingerTimeout`; `next` answers `H1_NEED_MORE` meanwhile.
@@ -3537,8 +3625,13 @@ export class Http1Server {
       this.rest(slot)
       return wants
     }
-    // A refusal is sent: shut the write side and drain what the client still
-    // sends (RFC 9112 §9.6), for `lingerTimeout` and `lingerBytes` at most.
+    if (this.restedDrained(slot) >= 0) {
+      // Its lingering close is over, and it needs no connection to be closed.
+      return H1_DONE
+    }
+    // A refusal, or a stop's last answer, is sent: shut the write side and
+    // drain what the client still sends (RFC 9112 §9.6), for `lingerTimeout`
+    // and `lingerBytes` at most.
     // Closed with those bytes unread, the socket would answer them with a
     // reset that can destroy the response before the client reads it (H1-2).
     const now: i64 = this.clock()
@@ -3553,29 +3646,131 @@ export class Http1Server {
     return this.drain(conn)
   }
 
-  /**
-   * Reads and throws away what `conn`'s lingering peer sends until the
-   * socket would block, answering `H1_WANT_READ`; `H1_DONE` at its end of
-   * stream, an error, or past `lingerBytes`. What it drains is not activity:
-   * `lastActive` stays, and `expire` closes the slot past `lingerTimeout`.
-   */
+  /** `swallow` for `conn`'s lingering close: `H1_WANT_READ` while it goes on, `H1_DONE` once it is over. */
   private drain(conn: Http1Connection): i32 {
-    const fd: i32 = conn.fd
+    const drained: i32 = this.swallow(conn.fd, conn.drained())
+    if (drained < 0) {
+      // Over stays over, whoever asks again before the slot is closed.
+      conn.lingerOn(this.config.lingerBytes)
+      return H1_DONE
+    }
+    conn.lingerOn(drained)
+    return H1_WANT_READ
+  }
+
+  /** `drain` for a resting slot's lingering close, which has no connection. */
+  private drainRested(slot: i32): i32 {
+    const fds: i32[] = this.fds
+    const had: i32 = this.restedDrained(slot)
+    if (had < 0 || slot < 0 || slot >= toI32(fds.length)) {
+      return H1_DONE
+    }
+    const drained: i32 = this.swallow(fds[slot], had)
+    const restedLinger: i32[] = this.restedLinger
+    if (slot >= toI32(restedLinger.length)) {
+      return H1_DONE
+    }
+    // Over stays over, as in `drain`.
+    restedLinger[slot] = drained < 0 ? this.config.lingerBytes : drained
+    return drained < 0 ? H1_DONE : H1_WANT_READ
+  }
+
+  /** What the resting `slot`'s lingering close has drained; -1 when it does not linger, or holds a connection. */
+  private restedDrained(slot: i32): i32 {
+    const restedLinger: i32[] = this.restedLinger
+    return slot >= 0 && slot < toI32(restedLinger.length) ? restedLinger[slot] : -1
+  }
+
+  /**
+   * Reads and throws away what a lingering peer sends on `fd` until the
+   * socket would block, `had` bytes having gone the same way before, and
+   * answers the new total; -1 at the peer's end of stream, an error, or at
+   * `lingerBytes`. What it drains is not activity: `expire` closes the slot
+   * past `lingerTimeout`, however steadily bytes come.
+   */
+  private swallow(fd: i32, had: i32): i32 {
+    if (had >= this.config.lingerBytes) {
+      return -1
+    }
+    let drained: i32 = had
     const scratch: u8[] = this.scratch
     while (true) {
       const size: i32 = toI32(scratch.length)
       // `0 <= 0 <= size <= scratch.length`: a scratch with no room drains nothing.
       if (size <= 0) {
-        return H1_DONE
+        return -1
       }
       const n: i32 = netRead(fd, scratch, 0, size)
       if (n === H1_AGAIN) {
-        return H1_WANT_READ
+        return drained
       }
-      if (n <= 0 || !conn.drained(n)) {
-        return H1_DONE
+      if (n <= 0) {
+        return -1
+      }
+      drained = http1ServerAdd(drained, n)
+      if (drained >= this.config.lingerBytes) {
+        return -1
       }
     }
+  }
+
+  /**
+   * Ends `slot` for a graceful stop, when it is between requests: nothing
+   * more is read as a request, what is written is still sent, and the slot
+   * then lingers as a refused one does, for `lingerTimeout` and `lingerBytes`
+   * at most. Closed at once, a socket the client is sending its next request
+   * to answers with a reset, which destroys what the client has not yet read
+   * of the last answer. Calling it again changes nothing.
+   *
+   * A slot that has neither sent nor received for `lingerTimeout`, and has
+   * nothing waiting to be read, does not linger: whether the kernel still
+   * holds its last answer cannot be asked, and that long without a byte is
+   * taken to mean that it does not.
+   *
+   * @param slot the slot `accept` answered, with no request open on it
+   * @returns true when the slot is being finished, for `flush` to carry on with; false when the program should close it as it is: a free or quiet slot, one whose client has gone, a WebSocket, or `lingerBytes` of 0
+   * @internal Called by `HttpServer` (`nish/net/http-server`) and `serve` (`nish/net/serve`) as they drain.
+   */
+  finish(slot: i32): boolean {
+    if (!this.holds(slot) || this.config.lingerBytes <= 0) {
+      return false
+    }
+    const conn: Http1Connection | null = this.lent(slot)
+    if (conn === null) {
+      return this.restedDrained(slot) >= 0 || this.finishRested(slot)
+    }
+    if (conn.isWebSocket()) {
+      return false
+    }
+    conn.finish()
+    return conn.isFinishing()
+  }
+
+  /** `finish` for a slot that rests: shuts its write side and lingers, lending it no connection. */
+  private finishRested(slot: i32): boolean {
+    const { fds, rested, restedLinger } = this
+    if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(rested.length)) {
+      return false
+    }
+    const now: i64 = this.clock()
+    const quiet: boolean = http1ServerPast(now, rested[slot], this.config.lingerTimeout)
+    if (netShutdown(fds[slot], H1_SHUT_WRITE) < 0) {
+      return false
+    }
+    const drained: i32 = this.swallow(fds[slot], 0)
+    if (drained < 0 || (quiet && drained === 0)) {
+      return false
+    }
+    if (slot >= toI32(rested.length) || slot >= toI32(restedLinger.length)) {
+      return false
+    }
+    rested[slot] = now
+    restedLinger[slot] = drained
+    const deadline: i64 = http1ServerAfter(now, this.config.lingerTimeout)
+    if (deadline < this.expireAfter) {
+      this.expireAfter = deadline
+    }
+    return true
   }
 
   /** `flush` within a serve call: sends, answers the interest, and keeps the clock reading. */
@@ -3586,7 +3781,7 @@ export class Http1Server {
     const conn: Http1Connection | null = this.lent(slot)
     if (conn === null) {
       // A resting slot holds nothing to send and has room to read.
-      return H1_WANT_READ
+      return this.restedDrained(slot) >= 0 ? this.drainRested(slot) : H1_WANT_READ
     }
     if (conn.lingering()) {
       return this.drain(conn)
@@ -3677,7 +3872,14 @@ export class Http1Server {
   release(slot: i32): i32 {
     const fds: i32[] = this.fds
     const at: i32[] = this.at
-    if (slot < 0 || slot >= toI32(fds.length) || slot >= toI32(at.length) || fds[slot] < 0 || at[slot] >= 0) {
+    if (
+      slot < 0 ||
+      slot >= toI32(fds.length) ||
+      slot >= toI32(at.length) ||
+      fds[slot] < 0 ||
+      at[slot] >= 0 ||
+      this.restedDrained(slot) >= 0
+    ) {
       return -1
     }
     const fd: i32 = fds[slot]
@@ -3702,6 +3904,10 @@ export class Http1Server {
     const k: i32 = at[slot]
     fds[slot] = H1_FREE
     at[slot] = -1
+    const restedLinger: i32[] = this.restedLinger
+    if (slot < toI32(restedLinger.length)) {
+      restedLinger[slot] = -1
+    }
     netClose(fd)
     this.free.push(slot)
     const connections: Http1Connection[] = this.connections
@@ -3742,12 +3948,15 @@ export class Http1Server {
         if (conn === null) {
           // A resting slot is idle past `idleTimeout`, and a head that
           // starts arriving no sooner than now has `headTimeout` from now.
-          if (http1ServerPast(now, since, idle)) {
+          // One that lingers has `lingerTimeout` from when it began.
+          const lingers: boolean = this.restedDrained(k) >= 0
+          const most: i32 = lingers ? this.config.lingerTimeout : idle
+          if (http1ServerPast(now, since, most)) {
             this.close(k)
             n = n + toU32(1)
           } else {
-            const quiet: i64 = http1ServerAfter(since, idle)
-            const sooner: i64 = quiet < head ? quiet : head
+            const quiet: i64 = http1ServerAfter(since, most)
+            const sooner: i64 = quiet < head || lingers ? quiet : head
             if (sooner < soonest) {
               soonest = sooner
             }
@@ -4006,7 +4215,7 @@ export class Http1TlsServer {
     const now: i64 = monotonicNanos()
     // What a lingering slot drains is not activity, so `idleTimeout` bounds
     // how long a client that trickles bytes after the close can hold it.
-    if (live !== null && !this.tls.lingering(slot)) {
+    if (live !== null && !this.tls.lingering(slot) && !live.isFinishing()) {
       live.lastActive = now
     }
     this.tls.readable(slot)
@@ -4103,7 +4312,8 @@ export class Http1TlsServer {
     }
     this.send(slot, conn)
     if (conn.isDone()) {
-      return this.tls.shutdown(slot)
+      const closing: i32 = this.tls.shutdown(slot)
+      return conn.isFinishing() ? this.lingerOut(slot, conn, closing) : closing
     }
     conn.park()
     const wants: i32 = this.tls.interest(slot)
@@ -4111,6 +4321,64 @@ export class Http1TlsServer {
     return (conn.wantsWrite() || conn.writeHeld) && (wants & TLS_RECORD_DONE) === 0
       ? wants | TLS_RECORD_WANT_WRITE
       : wants
+  }
+
+  /**
+   * Carries a finished slot from `close_notify` into TLS's lingering close,
+   * `closing` being the interest `shutdown` answered, and answers the new
+   * one. TLS lingers only with no plaintext waiting, so what the client sent
+   * after its last request is thrown away first, once every record is sent.
+   * TLS's own lingering close has a byte limit and no clock: `lingerTimeout`
+   * counts from here, as it does on `Http1Server`.
+   */
+  private lingerOut(slot: i32, conn: Http1Connection, closing: i32): i32 {
+    let wants: i32 = closing
+    if ((wants & TLS_RECORD_DONE) !== 0 && (wants & TLS_RECORD_DATA) !== 0) {
+      let more: boolean = true
+      while (more) {
+        more = this.tls.read(slot, this.scratch, H1_ZERO, toI32(this.scratch.length)) > 0
+      }
+      wants = this.tls.interest(slot)
+    }
+    if (this.tls.lingering(slot) && !conn.lingering()) {
+      const now: i64 = monotonicNanos()
+      conn.lingerFrom(now, 0)
+      const deadline: i64 = conn.expiresNoSooner(now)
+      if (deadline < this.expireAfter) {
+        this.expireAfter = deadline
+      }
+    }
+    return wants
+  }
+
+  /**
+   * `Http1Server.finish` for a TLS slot: the answer's records and
+   * `close_notify` are sent, and then the slot lingers. A slot whose
+   * handshake is not finished, or chose another protocol, is the program's
+   * to close, and so is one that is quiet, which is sent `close_notify` here.
+   *
+   * @param slot the slot `accept` answered, with no request open on it
+   * @returns true when the slot is being finished, for `flush` to carry on with; false when the program should close it as it is
+   * @internal Called by `HttpServer` (`nish/net/http-server`) as it drains.
+   */
+  finish(slot: i32): boolean {
+    const conn: Http1Connection | null = this.live(slot)
+    if (conn === null || this.config.lingerBytes <= 0 || conn.isWebSocket()) {
+      return false
+    }
+    if (conn.isFinishing()) {
+      return true
+    }
+    if (this.tls.connection(slot).state !== TLS_RECORD_STATE_OPEN || this.refused(slot)) {
+      return false
+    }
+    const sent: boolean = !conn.wantsWrite() && (this.tls.interest(slot) & TLS_RECORD_WANT_WRITE) === 0
+    if (sent && http1ServerPast(monotonicNanos(), conn.lastActive, this.config.lingerTimeout)) {
+      this.tls.shutdown(slot)
+      return false
+    }
+    conn.finish()
+    return conn.isFinishing()
   }
 
   /** Writes what `slot`'s connection `conn` holds into TLS, as far as TLS takes it. */
