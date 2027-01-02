@@ -6,6 +6,7 @@
  * members and the new layout, which also renumbers its attribute groups and
  * metadata. `TlsTcpServer` in `std/net/tls-tcp.ts` gains a field for the bytes
  * such a wait may read, so every program with a TLS server moves as well.
+ * `ServeStats` gains a field, which moves each program that reads one.
  */
 const changelog = "A graceful stop no longer cuts the last HTTP/1.1 answer short"
 
@@ -24,6 +25,10 @@ const CHANGED_TLS = "the TLS server holds the bytes read after its last answer t
 const DECLARES_TLS =
   "the module uses the TLS server, which gains a field for the bytes read after its last answer, so the layout it declares moves"
 
+/** Why a file that only reads what `serve` reports moves. */
+const DECLARES_STATS =
+  "the module uses `ServeStats`, which gains a field for the arena in use once the last connection has closed, so the layout it declares moves"
+
 /** The files of the modules this change edits, as each program names them. */
 const EDITED = ["http-server.ll", "http1-server.ll", "serve.ll", "std_net_http1-server.ll"]
 
@@ -32,6 +37,7 @@ const MOVED = [
   {
     files: ["http1-server.ll", "main.h"],
     programs: [
+      "bench/http3-fields/main.ts",
       "examples/relay/main.ts",
       "tests/link/net_buffer_pool_misgiven/main.ts",
       "tests/link/net_buffer_pool_spent/main.ts",
@@ -167,7 +173,6 @@ const MOVED = [
       "tests/link/net_serve_burst/main.ts",
       "tests/link/net_serve_deadline/main.ts",
       "tests/link/net_serve_deadline_default/main.ts",
-      "tests/link/net_serve_drain_linger/main.ts",
       "tests/link/net_serve_hangup/main.ts",
       "tests/link/net_serve_head_drain/main.ts",
       "tests/link/net_serve_idle_record/main.ts",
@@ -375,7 +380,6 @@ const MOVED = [
     programs: [
       "tests/link/net_http2_end_stream/main.ts",
       "tests/link/net_http2_end_stream_held/main.ts",
-      "tests/link/net_http_server_drain_linger/main.ts",
       "tests/link/net_websocket_batch/main.ts",
     ],
   },
@@ -901,7 +905,6 @@ const MOVED_TLS = [
       "tests/link/net_http_server_block_edges_tls/main.ts",
       "tests/link/net_http_server_caps/main.ts",
       "tests/link/net_http_server_carriers/main.ts",
-      "tests/link/net_http_server_drain_linger/main.ts",
       "tests/link/net_http_server_end_short/main.ts",
       "tests/link/net_http_server_end_unstarted/main.ts",
       "tests/link/net_http_server_flush/main.ts",
@@ -998,10 +1001,6 @@ const MOVED_TLS = [
     programs: ["tests/link/net_tls_resume/main.ts", "tests/link/net_tls_resume_f64/main.ts"],
   },
   {
-    files: ["main.ll", "tls-tcp.ll"],
-    programs: ["tests/link/net_serve_drain_linger/main.ts"],
-  },
-  {
     files: ["net_tls_record_tcp_harness.ll", "tls-tcp.ll"],
     programs: [
       "tests/link/net_http1_server/main.ts",
@@ -1017,6 +1016,7 @@ const MOVED_TLS = [
       "bench/http1-conn/main.ts",
       "bench/http1-request/main.ts",
       "bench/http1-server.ts",
+      "bench/http3-fields/main.ts",
       "bench/pg-carrier.ts",
       "bench/serve-plain/main.ts",
       "bench/std-http1.ts",
@@ -1195,6 +1195,40 @@ const MOVED_TLS = [
   },
 ]
 
+/** The programs that read what `serve` reports. */
+const STATS = [
+  {
+    files: ["main.ll"],
+    programs: [
+      "tests/link/net_serve/main.ts",
+      "tests/link/net_serve_bad_limit/main.ts",
+      "tests/link/net_serve_burst/main.ts",
+      "tests/link/net_serve_deadline/main.ts",
+      "tests/link/net_serve_deadline_default/main.ts",
+      "tests/link/net_serve_hangup/main.ts",
+      "tests/link/net_serve_head_drain/main.ts",
+      "tests/link/net_serve_idle_record/main.ts",
+      "tests/link/net_serve_lent_window/main.ts",
+      "tests/link/net_serve_many_bursts/main.ts",
+      "tests/link/net_serve_pg/main.ts",
+      "tests/link/net_serve_pipelined_flat/main.ts",
+      "tests/link/net_serve_raw/main.ts",
+      "tests/link/net_serve_rss_flat/main.ts",
+      "tests/link/net_serve_server_field/main.ts",
+      "tests/link/net_serve_server_panic/main.ts",
+      "tests/link/net_serve_shutdown/main.ts",
+      "tests/link/net_serve_slot_reuse/main.ts",
+      "tests/link/net_serve_slow_handlers/main.ts",
+      "tests/link/tfb_async_db/main.ts",
+      "tests/link/tfb_async_entry/main.ts",
+    ],
+  },
+  {
+    files: ["async-db-server.ll"],
+    programs: ["tests/link/tfb_async_db/main.ts"],
+  },
+]
+
 /** One entry for each file of each program in a list of groups. */
 const entries = (groups, why) =>
   groups.flatMap(({ files, programs }) =>
@@ -1204,6 +1238,13 @@ const entries = (groups, why) =>
 export const declared = [
   ...entries(MOVED, (file) => (EDITED.includes(file) ? CHANGED : DECLARES)),
   ...entries(MOVED_TLS, (file) => (file === "tls-tcp.ll" ? CHANGED_TLS : DECLARES_TLS)),
+  ...entries(STATS, () => DECLARES_STATS),
+  {
+    program: "tests/link/net_serve_drain_linger/main.ts",
+    file: "exit",
+    changelog,
+    why: "the program reads `usedStop` of `ServeStats`, which the release does not have",
+  },
   {
     program: "tests/link/net_http_server_drain_linger/main.ts",
     file: "exit",
