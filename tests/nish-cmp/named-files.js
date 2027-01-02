@@ -146,7 +146,8 @@ const listed = [
   src/features/shm-window/window src/features/simd/hints src/features/simd/kernels
   src/features/simd/simd src/features/temporal/global src/features/temporal/tzdata
   src/interop/abi src/interop/cargo src/interop/dts src/interop/header src/interop/hpp
-  src/interop/napi src/interop/rust src/interop/wasm src/portability/numbers
+  src/interop/napi src/interop/rust src/interop/store-class src/interop/store-loader src/interop/wasm
+  src/portability/numbers
   src/portability/portability src/portability/records src/portability/strings src/support/ice
   src/support/paths src/syntax/ast-text src/syntax/lexer src/syntax/parents src/syntax/parser
   src/tools/c-import/annotations src/tools/c-import/ast-stream src/tools/c-import/c-import
