@@ -38,9 +38,9 @@ One whose plain `char` has the other sign is refused too (NL3073).
 
 Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and CI-7,
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); three are open (CI-4, accepted,
-CI-10 and CI-11, all Low). Seven more
+CI-10 and CI-11, all Low). Ten more
 properties of the threat model, each Low, are recorded as accepted under
-[Accepted limits](#accepted-limits) (CI-A1 to CI-A4 and CI-A9 to CI-A11) and are not
+[Accepted limits](#accepted-limits) (CI-A1 to CI-A4 and CI-A9 to CI-A14) and are not
 counted as findings; three of a C callback (CI-A5 to CI-A7) are under
 [A Nish function C calls back](#a-nish-function-c-calls-back), and one of a C
 host (CI-A8) is under
@@ -345,7 +345,7 @@ C header, a `string` result needs `nish:string`. A C++ header's `const char *` r
 `string | null` without one. None of the parameters above is null, so the caller cannot pass `NULL` even where the
 library accepts it, until the header marks that parameter `_Nullable`.
 
-Open (CI-A12): a header that says nothing about a `(const char *s, size_t len)`
+Accepted (CI-A12): a header that says nothing about a `(const char *s, size_t len)`
 function is bound as `(s: string, len: u64)`, so the caller can pass a length
 past the string's end and C reads beyond it.
 

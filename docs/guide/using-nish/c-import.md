@@ -117,7 +117,7 @@ function accepts `NULL`, the header says so with `_Nullable` (below).
 
 A `const char *` result is a `CPtr | null`, because its type does not say that
 the text ends in a NUL. Read it with `readCString` from `nish:unsafe` after a
-null check, or mark the function
+null check (importing it warns), or mark the function
 [`nish:string`](#annotations-what-a-type-does-not-say) to get a
 `string | null`.
 
@@ -1129,7 +1129,9 @@ the header picks with `#ifdef __CHAR_UNSIGNED__`, one it takes from `CHAR_MIN` o
 and an array length or a `sizeof` of a type whose length is such an expression
 (`int a['\377' < 0 ? 1 : 2]`). Regenerate a module that holds one for each
 target yourself. A pointer to `char` is bound the same on every target, and a
-header that uses `char` nowhere else writes no such line.
+header that uses `char` nowhere else writes no such line. The exception is a
+plain `char *` marked `nish:out`: it is bound where `char` is unsigned and
+refused where it is signed.
 
 ## Exit codes
 

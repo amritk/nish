@@ -217,14 +217,14 @@ per target, such as `ripple.wasm32.ts` and `ripple.lp64.ts`.
 
 A C header can declare a function that the page supplies, with clang's
 `import_module` and `import_name`. Name the header in
-[`nish.cImports`](c-build-imports.md):
+[`nish.cImports`](c-build-imports.md), in your `package.json`:
 
 ```c page.h
 #define FROM_PAGE(name) __attribute__((import_module("page"), import_name(name)))
 FROM_PAGE("log-it") int host_log(int value);
 ```
 
-```json package.json
+```json
 {
   "name": "pond",
   "private": true,

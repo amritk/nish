@@ -165,7 +165,8 @@ unsigned tally_sum(const unsigned char *data, size_t n) {
 ```
 
 **To copy**, ask the library for memory and fill it with `writeCBytes` from
-`nish:unsafe`. `readCBytes` copies the other way:
+`nish:unsafe`. `readCBytes` copies the other way. Importing either warns,
+because it reads or writes memory at an address nothing checks:
 
 ```ts copied.ts
 import { tally_alloc, tally_free, tally_sum } from "c:tally"

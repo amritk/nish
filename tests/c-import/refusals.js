@@ -64,6 +64,24 @@ refused(
   "is written twice in `one`"
 )
 
+// A dependency's entry takes effect only as far as the root's grant names it.
+const granting = (dependencyNish, grant) => ({
+  "package.json": {
+    name: "root",
+    dependencies: { dep: "1" },
+    nish: { link: { dependencies: { dep: grant } } },
+  },
+  "main.ts": 'import { dep } from "dep"\n\nexport const main = (): i32 => dep()\n',
+  "node_modules/dep/package.json": {
+    name: "dep",
+    version: "1.0.0",
+    exports: { ".": { nish: "./index.ts" } },
+    nish: dependencyNish,
+  },
+  "node_modules/dep/index.ts": 'import { ONE } from "c:one"\n\nexport const dep = (): i32 => ONE\n',
+  "node_modules/dep/c/one.h": plain,
+})
+
 // The files an entry names: in the package, and where they say they are.
 const outside = packageOf("outside", { "one.h": plain, "o.json": "{}", "inc/value.h": plain })
 for (const [name, more, link, target, why] of [
@@ -118,23 +136,6 @@ refused(
   "to see what it defines"
 )
 
-// A dependency's entry takes effect only as far as the root's grant names it.
-const granting = (dependencyNish, grant) => ({
-  "package.json": {
-    name: "root",
-    dependencies: { dep: "1" },
-    nish: { link: { dependencies: { dep: grant } } },
-  },
-  "main.ts": 'import { dep } from "dep"\n\nexport const main = (): i32 => dep()\n',
-  "node_modules/dep/package.json": {
-    name: "dep",
-    version: "1.0.0",
-    exports: { ".": { nish: "./index.ts" } },
-    nish: dependencyNish,
-  },
-  "node_modules/dep/index.ts": 'import { ONE } from "c:one"\n\nexport const dep = (): i32 => ONE\n',
-  "node_modules/dep/c/one.h": plain,
-})
 {
   const config = packageOf("config", {
     "pkg-config": `#!/bin/sh\necho ran >> "${work}/asked"\necho "-DNISH_ASKED=1"\n`,
