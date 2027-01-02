@@ -37,7 +37,12 @@ Locally, before pushing: `npm run check`, `npm run lint`, and
 a change to `src/` adds `node tests/run.js selfhost` (the performance ratchet
 is in it, not in `performance`) and
 `WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
-fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076). **The gate is CI**: `ci-gate`
+fails on any new index `src/analysis/bounds.ts` cannot prove (#3056, #3076).
+A change to `std/` or `src/` that moves the IR of a nish-cmp corpus program also
+runs `node tests/nish-cmp.js --reference <base>/build/nish --base <base>`
+against the PR's base commit (selfhost.md → "The goldens"): it fails on a
+difference nobody declared and on a declaration that matches nothing.
+**The gate is CI**: `ci-gate`
 is green on the current head of a pull request that is ready (a draft runs only the cheap
 jobs, and its `ci-gate` is red, unless it has `ci:full`), with the summary of `quick` and of each
 `test (…, shard N/9)` row read for its skip count like a local run (`AGENTS.md` →
