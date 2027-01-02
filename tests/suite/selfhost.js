@@ -2342,8 +2342,20 @@ export const diagnosticsSections = async () => {
           "std/crypto/mlkem.ts",
           "(b: i32, x: i32): i32 => {\n  let m: i32 = b\n  m >>= 31\n  return x & m\n}",
         ],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & (b >> 0b11111)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & (1 + ~b)"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & - b"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & wrappingSub(toU32(0), b)"],
+        ["std/crypto/mlkem.ts", "(v: i32): i32 => -v"],
+        ["std/crypto/mlkem.ts", "(v: u32): i32 => -toI32(v)"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & ((26 - b) >> 8)"],
+        // The zero and the 31 may be a const of the file, under any name.
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & (none - b)\nconst none: u32 = toU32(0)"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & (b >> last)\nconst last: i32 = 31"],
         // ctSelect sees it only after it was applied, so the optimizer saw it first.
         ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => ctSelect(x & (toU32(0) - b), 1, 0)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => ctSelect((toU32(0) - b) >> 5, x, 0)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => ctSelect((toU32(0) - b) + x, x, 0)"],
         // Two uses of a const mask, one of them in the open.
         [
           "std/crypto/mlkem.ts",

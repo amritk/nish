@@ -88,6 +88,10 @@ copied midstate, the inner digest, the tag before it is written out, the
 hashers' blocks and schedules) is wiped before the function returns, and
 `JwtKey.wipe()` zeroes the key's copy and its pads (JWT-P8).
 
+EdDSA signing in a `--profile speed` build of 0.20.0 to 0.79.0 gave its key away
+to someone who could watch its branches: ECC-17 in
+[crypto-ecc.md](crypto-ecc.md), fixed.
+
 ## Method
 
 **Specifications.** RFC 7515 §4.1, §5.2, §7.1 and Appendix A; RFC 7519 §4.1,

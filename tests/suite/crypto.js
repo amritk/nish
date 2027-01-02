@@ -2228,10 +2228,13 @@ export const cryptoChecksSections = () => {
           "differs from the module"
         )
 
-        // ct_asm_bcrypt's maps are the module's, comments aside. Its step of the key
+        // ct_asm_bcrypt's maps are the module's, comments aside, and so is the range
+        // mask of ct_asm_k1_base64url's. bcrypt's step of the key
         // schedule and ct_asm_ed25519's loops are cut out of longer functions, so what
         // is compared there is each line that makes or uses a mask, with the module's
-        // indices put through `nish:unsafe` as the copies' are.
+        // indices put through `nish:unsafe` as the copies' are. The blend reads each
+        // limb once in the copy and twice in the module, so its line is named for each,
+        // and its mask may be read by that line's `hidden` alone.
         const unexported = (file) =>
           fs
             .readFileSync(path.join(root, file), "utf8")
@@ -2248,6 +2251,10 @@ export const cryptoChecksSections = () => {
             const copy = x25519Body(bcryptFixture, name)
             return copy === undefined || copy !== x25519Body(bcryptModule, name)
           }),
+          ...["base64urlRangeMask"].filter((name) => {
+            const copy = x25519Body(unexported("tests/cases/ct_asm_k1_base64url.ts"), name)
+            return copy === undefined || copy !== x25519Body(unexported("std/crypto/base64url.ts"), name)
+          }),
           ...[
             ["toI32(ctSelect(ctEq(toU32(c), 0), 0, toU32(q + 1)))", bcryptFixture, bcryptModule],
             ...[
@@ -2259,9 +2266,25 @@ export const cryptoChecksSections = () => {
           ]
             .filter(([line, copy, module]) => !copy.includes(line) || !module.includes(line))
             .map(([line]) => line.trim()),
+          ...[
+            [ed25519Fixture, "kept ^ (hidden & (kept ^ uncheckedGet(src, j)))"],
+            [
+              ed25519Module,
+              "uncheckedGet(dst, j) ^ (hidden & (uncheckedGet(dst, j) ^ uncheckedGet(src, k)))",
+            ],
+          ].flatMap(([source, blended]) => {
+            const body = x25519Body(source, "ed25519Blend") ?? ""
+            const stores = body.match(/uncheckedSet\([^\n]*/g) ?? []
+            return stores.length === 1 &&
+              stores[0] === `uncheckedSet(dst, j, ${blended});` &&
+              // The parameter, and the `hidden` line above.
+              body.match(/\bmask\b/g)?.length === 2
+              ? []
+              : [`ed25519Blend: ${stores.join(" ")}`]
+          }),
         ]
         check(
-          "ct_asm: ct_asm_bcrypt's and ct_asm_ed25519's masks match std/crypto/bcrypt.ts and ed25519.ts",
+          "ct_asm: ct_asm_bcrypt's, ct_asm_ed25519's and ct_asm_k1_base64url's masks match std/crypto/bcrypt.ts, ed25519.ts and base64url.ts",
           maskDrifted.length === 0,
           `differs from the module: ${maskDrifted.join("\n")}`
         )

@@ -9,32 +9,42 @@
 //   node scripts/secret-masks.mjs --root D   check the copy at D, its files found by walking D
 //                                            (tests/run.js plants a mask in one and expects exit 1)
 //
-// Four shapes are a mask, over any spacing and line breaks, with comments
-// blanked first. A number may be written in hex and inside a cast:
+// Five shapes are a mask, over any spacing and line breaks, with comments
+// blanked first. A number may be written in hex or binary, inside a cast, and
+// as the name of a `const` of the same file that is that number:
 //
-//   sign   `… >> 31`, `… >> 63`, `s >>= 31`: the sign bit, smeared
-//   minus  zero minus something: `0 -`, `toU32(0) -` (and the other casts),
-//          `zero -`, a unary minus on a name (not a module
-//          constant's) or a parenthesis, and
-//          `f25519Sub64(toI64(0), …)`
-//   less1  `(… >> k) - 1`, `(… >>> k) - 1`, `(… & 1) - 1`: a bit, less one
-//   not1   `~… + 1`: a negation, spelled out
+//   sign    `… >> 31`, `… >> 63`, `s >>= 31`: the sign bit, smeared
+//   borrow  `… >> k`, `k` any other literal, where what is shifted holds a
+//           subtraction: `(26 - b) >> 8` is all ones when `b` is over 26
+//   minus   zero minus something: `0 -`, `toU32(0) -` (and the other casts),
+//           `zero -`, `f25519Sub64(toI64(0), …)`, `wrappingSub(0, …)`, and a
+//           unary minus on a parenthesis or a name that is not in capitals
+//   less1   `(… >> k) - 1`, `(… >>> k) - 1`, `(… & 1) - 1`: a bit, less one
+//   not1    `~… + 1`, `1 + ~…`: a negation, spelled out
 //
 // A shape passes when `ctSelect` or `ctEq` is the first thing to see it: it is
-// the value, give or take a cast, of a `ctSelect`'s first argument or an
-// argument of a `ctEq`, or of a `const` whose every later use in that function
-// is. One that is already applied to something there (`ctSelect(x & (0 - b),
-// 1, 0)`) was readable when it was applied, so it is refused. Everything else
-// is refused too, unless `known` below lists it under its function, with how
-// many times it is there and why it is not a mask on a secret. An entry that
-// matches another number of sites is refused, so the list cannot outlive its
-// sites and a second copy of a listed line is a new one.
+// the value, give or take a cast, a negation or the shift by 31 or 63 that
+// smears it, of a `ctSelect`'s first argument or an argument of a `ctEq`, or
+// of a `const` whose every later use in that function is. One that anything
+// else is applied to there (`ctSelect(x & (0 - b), 1, 0)`, `ctSelect((0 - b) + x,
+// 1, 0)`, `ctSelect((0 - b) >> 5, 1, 0)`) was readable when it was applied, so
+// it is refused. Everything else is refused too, unless `known` below lists it
+// under its function, with how many times it is there and why it is not a mask
+// on a secret. An entry that matches another number of sites is refused, so the
+// list cannot outlive its sites and a second copy of a listed line is a new one.
 //
 // It reads shapes, not types or values, so a pass is not a proof. It does not
-// find a secret bit that is multiplied (`bit * 1665`), a comparison or an `if`
-// on a secret, a mask whose parts are in two statements (`b = x & 1`, then
-// `b - 1`), a shift by a name, or a helper in another directory. The `ct_asm`
-// fixtures read the machine code.
+// find:
+//
+//   - a secret bit that is multiplied (`bit * 1665`), or a comparison or an
+//     `if` on a secret;
+//   - a mask whose parts are in two statements: `b = x & 1` then `b - 1`,
+//     `d = 26 - b` then `d >> 8`, or `m = 0` then `m -= b`;
+//   - a shift by an expression (`>> (32 - 1)`), a parameter, a `let` or a name
+//     from another file, or a zero that is one;
+//   - a helper in another directory.
+//
+// The `ct_asm` fixtures read the machine code.
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
@@ -54,6 +64,24 @@ const known = [
     fn: "aesScheduleInto",
     text: "rcon = ((rcon << toU32(1)) ^ (toU32(0x1b) & (toU32(0) - (rcon >> toU32(7))))) & toU32(0xff)",
     why: "the round constants are public: they depend on the round alone",
+  },
+  {
+    file: "std/crypto/aes.ts",
+    fn: "ghashMultiply",
+    text: "const p3: u64 = (r3 << one) | (r2 >> top)",
+    why: "the top bit of a 64-bit word, carried into the next word by a shift of the 128-bit pair, and no mask",
+  },
+  {
+    file: "std/crypto/aes.ts",
+    fn: "ghashMultiply",
+    text: "const p2: u64 = (r2 << one) | (r1 >> top)",
+    why: "as above",
+  },
+  {
+    file: "std/crypto/aes.ts",
+    fn: "ghashMultiply",
+    text: "const p1: u64 = (r1 << one) | (r0 >> top)",
+    why: "as above",
   },
   {
     file: "std/crypto/base64url.ts",
@@ -141,6 +169,12 @@ const known = [
   },
   {
     file: "std/crypto/rsa-sign.ts",
+    fn: "columnCarry",
+    text: "const high: u64 = highs + ((sum - (highs << 32)) >> 32)",
+    why: "the count that a column of a product carries, a value and not a mask",
+  },
+  {
+    file: "std/crypto/rsa-sign.ts",
     fn: "rsaSignMontInverse",
     text: "return toU32(0 - toU64(x))",
     why: "the negated inverse of the modulus, a value and not a mask",
@@ -222,68 +256,137 @@ const hiddenRanges = (src) => {
   return ranges
 }
 
-/** A number in a source line, in decimal or hex, with or without a cast. */
+/** A number in a source line, as any of its spellings, with or without a cast. */
 const num = (...values) => `(?:to[UI](?:8|16|32|64)\\(\\s*)?(?:${values.join("|")})\\b`
+const zeros = ["0", "0x0+", "0b0+"]
+const one = num("1", "0x0*1", "0b0*1")
+const signBits = ["31", "63", "0x0*1f", "0x0*3f", "0b0*11111", "0b0*111111"]
 
-const shapes = [
-  { kind: "sign", re: new RegExp(`(?<!>)>>=?\\s*${num("31", "63", "0x1f", "0x3f")}`, "gi") },
-  {
-    kind: "minus",
-    re: /(?<![\w$.])(?:0(?:x0+)?|to[UI](?:8|16|32|64)\(0(?:x0+)?\)|zero)\s*-(?!-)|f25519Sub64\(\s*toI64\(0\)|(?:[=(,?:|&^*+]|\breturn)\s*-(?=[A-Za-z_$(])(?![A-Z][A-Z0-9_]*\b)/g,
-  },
-  {
-    kind: "less1",
-    re: new RegExp(
-      `(?:>>>?\\s*(?:\\w+|\\w+\\(\\w+\\))|&\\s*${num("1", "0x0*1")}\\)?)\\s*\\)+\\s*-\\s*${num("1", "0x0*1")}`,
-      "g"
-    ),
-  },
-]
+/** The names `src` gives to one of `values`: `const none: u32 = toU32(0)`, at any depth. */
+const namesOf = (src, values) =>
+  [...src.matchAll(new RegExp(`\\bconst (\\w+)(?:: \\w+)? = ${num(...values)}\\)?[ \\t]*$`, "gim"))].map(
+    (m) => m[1]
+  )
 
-/** The offsets of each `~… + 1` in `src`: the `~`, whose operand is a name, a call or a parenthesis. */
-const negations = (src) => {
-  const found = []
+/** Zero as `src` may write it: a literal, a cast of one, or a name for one. */
+const zeroIn = (src) => `(?:${num(...zeros)}\\s*\\)?|(?:${["zero", ...namesOf(src, zeros)].join("|")})\\b)`
+
+/** Whether the line break at `i` ends a statement: no operator is beside it. */
+const isBreak = (src, i) =>
+  src[i] === "\n" &&
+  !/[-+*&|^<>=?:,(]\s*$/.test(src.slice(Math.max(0, i - 40), i)) &&
+  !/^\s*[-+*&|^<>?:,)]/.test(src.slice(i))
+
+/** What a shift at `at` shifts: the text back to an operator that binds looser, a comma, an open bracket or the statement's start. */
+const operandBefore = (src, at) => {
+  let depth = 0
+  for (let i = at - 1; i >= 0; i -= 1) {
+    if (")]}".includes(src[i])) {
+      depth += 1
+    } else if ("([{".includes(src[i])) {
+      if (depth === 0) {
+        return src.slice(i + 1, at)
+      }
+      depth -= 1
+    } else if (depth === 0 && ("=&|^?:,<>;".includes(src[i]) || isBreak(src, i))) {
+      return src.slice(i + 1, at)
+    }
+  }
+  return src.slice(0, at)
+}
+
+/**
+ * Every mask shape in `src`: its kind, the offset `at` that names its line, and
+ * `end`, the offset past its own operator, from where anything else applied to
+ * it is an operation on the mask.
+ */
+const shapesIn = (src) => {
+  const zero = zeroIn(src)
+  const sign = num(...signBits, ...namesOf(src, signBits))
+  const sites = []
+  const find = (kind, pattern, place) => {
+    for (const m of src.matchAll(new RegExp(pattern, "gi"))) {
+      const [at, end] = place(m)
+      sites.push({ kind, at: m.index + at, end: m.index + end })
+    }
+  }
+  const whole = (m) => [0, m[0].length]
+  const minusOf = (m) => [m[0].lastIndexOf("-"), m[0].length]
+  find("sign", `(?<!>)>>=?\\s*${sign}`, whole)
+  find("minus", `(?<![\\w$.])${zero}\\s*-(?!-)`, minusOf)
+  // The name is the site, so that its arguments are inside a parenthesis beside it.
+  find("minus", `(?<![\\w$.])(?:f25519Sub64|wrappingSub)(?=\\(\\s*${zero}\\s*,)`, whole)
+  for (const m of src.matchAll(/(?:[=([,?:|&^*+]|=>|\breturn)\s*-\s*(?=[A-Za-z_$(])(?![A-Z][A-Z0-9_]*\b)/g)) {
+    const at = m.index + m[0].lastIndexOf("-")
+    sites.push({ kind: "minus", at, end: at + 1 })
+  }
+  find("less1", `(?:>>>?\\s*(?:\\w+|\\w+\\(\\w+\\))|&\\s*${one}\\)?)\\s*\\)+\\s*-\\s*${one}`, minusOf)
+  find("not1", `(?<![\\w$.])${one}\\s*\\+\\s*~`, whole)
   for (const m of src.matchAll(/~\s*[\w$.]*/g)) {
+    // The operand is a name, a call or a parenthesis.
     let end = m.index + m[0].length
     if (src[end] === "(" || src[end] === "[") {
       end = src[end] === "(" ? closingParen(src, end) + 1 : src.indexOf("]", end) + 1
     }
-    if (end > 0 && new RegExp(`^\\s*\\)*\\s*\\+\\s*${num("1", "0x0*1")}`).test(src.slice(end))) {
-      found.push(m.index)
+    const plus = end > 0 ? new RegExp(`^\\s*\\)*\\s*\\+\\s*${one}`).exec(src.slice(end)) : null
+    if (plus !== null) {
+      sites.push({ kind: "not1", at: m.index, end: end + plus[0].length })
     }
   }
-  return found
+  const signs = new Set(sites.filter((s) => s.kind === "sign").map((s) => s.at))
+  for (const m of src.matchAll(/(?<!>)>>=?\s*(?:to[UI](?:8|16|32|64)\(\s*)?\d\w*/g)) {
+    if (!signs.has(m.index) && /-/.test(operandBefore(src, m.index).replace(/\[[^[\]]*\]/g, ""))) {
+      sites.push({ kind: "borrow", at: m.index, end: m.index + m[0].length })
+    }
+  }
+  return sites
 }
 
 /**
- * Whether the value at `at` is still whole where the range `[from, to)` ends:
- * no `&`, `|`, `^`, `*` or `?` takes it in, or takes in a parenthesis or cast
- * it is in. What is inside a parenthesis beside it does not count.
+ * Whether the mask at `[at, end)` is still whole where the range `[from, to)`
+ * ends: nothing is applied to it, or to a parenthesis or cast it is in, but the
+ * shift by 31 or 63 that smears it and the `0 -` or `-` that negates it, which
+ * leave it a mask. What is inside a parenthesis beside it does not count, and
+ * neither does what it is made from.
  */
-const isWhole = (src, at, from, to) => {
-  const applied = (step, edge, opens, closes) => {
-    let depth = 0
-    let skipping = false
-    for (let i = at + step; i !== edge; i += step) {
-      const c = src[i]
-      if (opens.includes(c)) {
-        depth += 1
-      } else if (closes.includes(c)) {
-        if (depth > 0) {
-          depth -= 1
-        } else {
-          // Out of the parenthesis the value was in: the other arguments are behind.
-          skipping = false
-        }
-      } else if (depth === 0 && c === ",") {
-        skipping = true
-      } else if (depth === 0 && !skipping && "&|^*?".includes(c)) {
-        return true
+const isWhole = (src, { at, end }, from, to) => {
+  const cast = /\bto[UI](?:8|16|32|64)$/
+  const smear = new RegExp(`^>>\\s*${num(...signBits, ...namesOf(src, signBits))}\\)?`, "i")
+  const negated = new RegExp(`(?:(?<![\\w$.])${zeroIn(src)}|[=(,?:>]|\\breturn|^)\\s*$`, "i")
+  let depth = 0
+  let outside = false
+  for (let i = at - 1; i >= from; i -= 1) {
+    const before = src.slice(Math.max(0, i - 40), i)
+    if (")]}".includes(src[i])) {
+      depth += 1
+    } else if ("([{".includes(src[i])) {
+      if (depth > 0) {
+        depth -= 1
+      } else if (/[\w$]$/.test(before) && !cast.test(before)) {
+        return false
+      } else {
+        outside = true
+      }
+    } else if (depth === 0 && ("&|^*?".includes(src[i]) || (outside && "+-/%<>=".includes(src[i])))) {
+      if (src[i] !== "-" || !negated.test(src.slice(from, i))) {
+        return false
       }
     }
-    return false
   }
-  return !applied(-1, from - 1, ")]}", "([{") && !applied(1, to, "([{", ")]}")
+  depth = 0
+  for (let i = end; i < to; i += 1) {
+    const smeared = depth === 0 ? smear.exec(src.slice(i, i + 40)) : null
+    if ("([{".includes(src[i])) {
+      depth += 1
+    } else if (")]}".includes(src[i])) {
+      depth -= depth > 0 ? 1 : 0
+    } else if (smeared !== null) {
+      i += smeared[0].length - 1
+    } else if (depth === 0 && "&|^*?+-/%<>=".includes(src[i])) {
+      return false
+    }
+  }
+  return true
 }
 
 /** Where the statement that holds `at` ends: a line break no bracket is open across, with no operator beside it. */
@@ -294,12 +397,7 @@ const statementEnd = (src, at) => {
       depth += 1
     } else if (")]}".includes(src[i])) {
       depth -= 1
-    } else if (
-      src[i] === "\n" &&
-      depth <= 0 &&
-      !/[-+*&|^<>=?:,(]\s*$/.test(src.slice(Math.max(0, i - 40), i)) &&
-      !/^\s*[-+*&|^<>?:,)]/.test(src.slice(i))
-    ) {
+    } else if (depth <= 0 && isBreak(src, i)) {
       return i
     }
   }
@@ -324,21 +422,13 @@ const functionAt = (src, at) => {
 const masks = (source) => {
   const src = blank(source)
   const hidden = hiddenRanges(src)
-  const isHidden = (at) => hidden.some(([from, to]) => at >= from && at < to && isWhole(src, at, from, to))
+  const isHidden = (site) =>
+    hidden.some(([from, to]) => site.at >= from && site.at < to && isWhole(src, site, from, to))
   const lines = src.split("\n")
-  const sites = negations(src).map((at) => ({ kind: "not1", at }))
-  for (const { kind, re } of shapes) {
-    for (const m of src.matchAll(re)) {
-      // The shape's own operator: a lookbehind stand-in such as `=` or `(` is not part of it.
-      const op = { sign: m[0].indexOf(">>"), less1: m[0].lastIndexOf("-"), minus: m[0].lastIndexOf("-") }[
-        kind
-      ]
-      sites.push({ kind, at: m.index + Math.max(op, 0) })
-    }
-  }
   const found = []
-  for (const { kind, at } of sites) {
-    if (isHidden(at)) {
+  for (const site of shapesIn(src)) {
+    const { kind, at } = site
+    if (isHidden(site)) {
       continue
     }
     // The value of a const that only ctSelect's first argument and ctEq read.
@@ -348,9 +438,12 @@ const masks = (source) => {
     if (decl !== null && end >= 0) {
       const from = start + decl[0].length
       const to = statementEnd(src, from)
-      if (at < to && isWhole(src, at, from, to)) {
+      if (at < to && isWhole(src, site, from, to)) {
         const uses = [...src.slice(to, end).matchAll(new RegExp(`(?<![\\w$.])${decl[1]}(?![\\w$])`, "g"))]
-        if (uses.length > 0 && uses.every((u) => isHidden(to + u.index))) {
+        if (
+          uses.length > 0 &&
+          uses.every((u) => isHidden({ at: to + u.index, end: to + u.index + u[0].length }))
+        ) {
           continue
         }
       }
@@ -400,6 +493,27 @@ const planted = [
   "  )",
   "  return -b",
   "}",
+  "const nil: u32 = toU32(0)",
+  "const g = (b: i32, x: u32): void => {",
+  "  const last: u32 = toU32(31)",
+  "  const a1: u32 = x & wrappingSub(toU32(0), toU32(b))",
+  "  const a2 = (v: i32): i32 => -v",
+  "  const a3 = (v: u32): i32 => -toI32(v)",
+  "  const a4: i32 = (26 - b) >> 8",
+  "  const a5: u32 = x & (nil - toU32(b))",
+  "  const a6: i32 = b >> 0b11111",
+  "  const a7: u32 = x & (1 + ~x)",
+  "  const a8: i32 = b & - b",
+  "  const a9: u32 = x >> last",
+  "  const b1: u32 = ctSelect((toU32(0) - x) >> 5, 1, 0)",
+  "  const b2: u32 = ctSelect((toU32(0) - x) + x, 1, 0)",
+  "  const b3: u32 = ctSelect(x - (zero - x), 1, 0)",
+  "  const b4: u32 = ctSelect(pick(zero - x), 1, 0)",
+  "  const c1: u32 = ctSelect(wrappingSub(toU32(0), x), 1, 0)",
+  "  const c2: u32 = ctSelect(toU32(0) - (x >> 31), 1, 0)",
+  "  const c3: u32 = ctSelect(toU32(-(b >> last)), 1, 0)",
+  "  const c4: i32 = lanes[b - 1] >> 8",
+  "}",
 ].join("\n")
 const plantedFound = masks(planted).map((s) => `${s.line} ${s.kind}`)
 const plantedWant = [
@@ -420,6 +534,19 @@ const plantedWant = [
   "23 minus",
   "25 minus",
   "34 minus",
+  "39 minus",
+  "40 minus",
+  "41 minus",
+  "42 borrow",
+  "43 minus",
+  "44 sign",
+  "45 not1",
+  "46 minus",
+  "47 sign",
+  "48 minus",
+  "49 minus",
+  "50 minus",
+  "51 minus",
 ]
 if (plantedFound.sort().join("\n") !== plantedWant.sort().join("\n")) {
   console.error(
