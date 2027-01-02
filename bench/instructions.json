@@ -123,6 +123,7 @@
     "std-gfx-skin": { "n": 2000, "instructions": 518478271, "commit": "972c5d5b9", "valgrind": "valgrind-3.22.0" },
     "std-gfx-noise": { "n": 200000, "instructions": 249907485, "commit": "f84a835a", "valgrind": "valgrind-3.22.0" },
     "std-gfx-models": { "n": 60, "instructions": 203091599, "commit": "c76ec2a03", "valgrind": "valgrind-3.22.0" },
+    "std-gfx-models.curves": { "n": 60, "instructions": 300498202, "commit": "c140b41a", "valgrind": "valgrind-3.22.0" },
     "std-gfx-drawing": { "n": 15000, "instructions": 1053607219, "commit": "ba1ce741", "valgrind": "valgrind-3.22.0" },
     "std-signals": { "n": 2000, "instructions": 139622950, "commit": "38bd6eb5c", "valgrind": "valgrind-3.22.0" },
     "std-signals-list": { "n": 200, "instructions": 330316779, "commit": "23d62376d", "valgrind": "valgrind-3.22.0" },
