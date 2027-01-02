@@ -1366,6 +1366,8 @@ class ServeConns {
     if (this.acceptRestUntil === 0) {
       pollRemove(this.loop, this.listener)
     }
+    // One reading stamps every linger begun here; no handler runs in the loop.
+    this.server.tick(monotonicNanos())
     const open: boolean[] = this.open
     const ex: ServeExchange[] = this.ex
     for (let s: i32 = 0; s < toI32(open.length) && s < toI32(ex.length); s++) {
@@ -1379,6 +1381,7 @@ class ServeConns {
         }
       }
     }
+    this.server.tick(0)
   }
 
   /** Accepts every waiting connection; out of descriptors or memory, rests the listener rather than spin. */

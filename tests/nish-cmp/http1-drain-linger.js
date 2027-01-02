@@ -1204,4 +1204,10 @@ const entries = (groups, why) =>
 export const declared = [
   ...entries(MOVED, (file) => (EDITED.includes(file) ? CHANGED : DECLARES)),
   ...entries(MOVED_TLS, (file) => (file === "tls-tcp.ll" ? CHANGED_TLS : DECLARES_TLS)),
+  {
+    program: "tests/link/net_http_server_drain_linger/main.ts",
+    file: "exit",
+    changelog,
+    why: "the program calls `finish` on an `Http1Server`, which the release does not have",
+  },
 ]

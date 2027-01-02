@@ -49224,15 +49224,17 @@ function ServeConns.pinDate(this: ServeConns): void -> @nish.ServeConns.pinDate 
 function ServeConns.drain(this: ServeConns): void -> @nish.ServeConns.drain [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Http1Server.holds nish.ServeConns.settle nish_poll_remove
+  calls: nish.Http1Server.holds nish.Http1Server.tick nish.ServeConns.settle nish_monotonic_nanos nish_poll_remove
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.settle#0
   stackSites=0 stackLocals=0
-  local +4:11 open: boolean[] (const)
-  local +5:11 ex: ServeExchange[] (const)
-  local +6:14 s: i32 (let)
-  local +7:13 e: ServeExchange (const)
-  callee +8:22 Http1Server.holds -> @nish.Http1Server.holds
-  callee +11:11 ServeConns.settle -> @nish.ServeConns.settle
+  callee +5:5 Http1Server.tick -> @nish.Http1Server.tick
+  local +6:11 open: boolean[] (const)
+  local +7:11 ex: ServeExchange[] (const)
+  local +8:14 s: i32 (let)
+  local +9:13 e: ServeExchange (const)
+  callee +10:22 Http1Server.holds -> @nish.Http1Server.holds
+  callee +13:11 ServeConns.settle -> @nish.ServeConns.settle
+  callee +19:5 Http1Server.tick -> @nish.Http1Server.tick
 function ServeConns.acceptAll(this: ServeConns): void -> @nish.ServeConns.acceptAll [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
