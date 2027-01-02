@@ -345,7 +345,7 @@ export const emittedSource = (dir) =>
 /** The first line of a compiler's stderr that says why, for the known list. */
 const firstLine = (buffer) => {
   const text = String(buffer).trim()
-  const coded = text.split("\n").find((l) => /\bNL\d{4}\b/.test(l) || l.includes("error"))
+  const coded = text.split("\n").find((l) => /\bNL\d{4,5}\b/.test(l) || l.includes("error"))
   return (coded ?? text.split("\n")[0] ?? "").trim()
 }
 
