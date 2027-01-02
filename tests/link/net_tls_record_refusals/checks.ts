@@ -217,6 +217,31 @@ const bigConfig = (extra: i32): TlsServerConfig => {
 };
 
 /**
+ * `seal` encrypts a copy, never the array it was given: a program still holds
+ * those bytes (a body its handler keeps, a file's cached bytes, an answer whose
+ * second record follows a KeyUpdate). One array is sealed twice with the keys
+ * moved on between, so bytes changed by the first record would also open wrong.
+ */
+const sealKeepsItsInput = (t: Suite, suite: i32): void => {
+  const trafficSecret: u8[] = suite === TLS_AES_256_GCM_SHA384 ? filled(48, 0x5a) : rfc8448ServerApplicationTraffic();
+  const next: u8[] = nextTrafficCopy(toI32(trafficSecret.length), trafficSecret);
+  const body: u8[] = filled(700, 0x41);
+  const before: string = toHex(body);
+  const out: u8[] = new Array<u8>(TLS_MAX_RECORD);
+  const sealer = protectionFor(suite, trafficSecret);
+  const opened: string[] = [];
+  const first: i32 = sealer.seal(TLS_CONTENT_APPLICATION_DATA, body, toI32(20), toI32(600), ZERO, out, ZERO);
+  opened.push(toHex(openOne(protectionFor(suite, trafficSecret), range(out, ZERO, first)).content));
+  const kept: boolean = toHex(body) === before;
+  sealer.install(suite, next);
+  const second: i32 = sealer.seal(TLS_CONTENT_APPLICATION_DATA, body, toI32(20), toI32(600), toI32(17), out, ZERO);
+  opened.push(toHex(openOne(protectionFor(suite, next), range(out, ZERO, second)).content));
+  const content: string = toHex(filled(600, 0x41));
+  t.ok(`seal: suite ${suite} leaves the bytes it was given as they were`, kept && toHex(body) === before);
+  t.ok(`seal: suite ${suite} sends them again after a KeyUpdate`, opened[0] === content && opened[1] === content);
+};
+
+/**
  * Runs every check and answers the exit code. A function of its own so that
  * `tests/link/net_tls_record_f64` runs the same checks under
  * `--number-mode f64`.
@@ -275,6 +300,10 @@ export const refusalChecks = (): i32 => {
   const shortKey = protectionFor(TLS_CHACHA20_POLY1305_SHA256, rfc8448ServerApplicationTraffic());
   shortKey.key = filled(16, 1);
   t.eqI32("seal: a ChaCha20 key of the wrong length", shortKey.seal(TLS_CONTENT_APPLICATION_DATA, big, ZERO, toI32(1), ZERO, out, ZERO), -TLS_ALERT_INTERNAL_ERROR);
+
+  for (const each of [SUITE, TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256]) {
+    sealKeepsItsInput(t, each);
+  }
 
   // One protection given one suite after another reshapes its key and its AES
   // schedule, and each record it seals opens under a fresh one of that suite.
