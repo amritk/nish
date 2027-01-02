@@ -26311,23 +26311,22 @@ function TlsRecordServer.process(this: TlsRecordServer): void -> @nish.TlsRecord
   callee +18:5 TlsRecordServer.checkTruncation -> @nish.TlsRecordServer.checkTruncation
   callee +19:5 TlsRecordServer.pump -> @nish.TlsRecordServer.pump
 function TlsRecordServer.plainHasRoom(this: TlsRecordServer): boolean -> @nish.TlsRecordServer.plainHasRoom [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
-  calls: nish.BufferPool.tryTake nish.TlsRecordServer.fail
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.BufferPool.tryTake nish.TlsRecordServer.fail nish.tryCopyBytes
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.fail#0 nish.TlsRecordServer.fail#0
   stackSites=0 stackLocals=0
-  local -24:11 capacity: i32 (const)
-  local -23:11 start: i32 (const)
-  local -22:11 end: i32 (const)
-  callee -18:7 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
-  local -11:13 held: i32 (const)
-  local -10:13 plain: u8[] (const)
-  callee -6:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
-  local -3:16 k: i32 (let)
-  local -2:15 from: i32 (const)
-  local +7:13 taken: u8[] | null (const)
-  callee +7:34 BufferPool.tryTake -> @nish.BufferPool.tryTake
-  callee +9:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
+  local -22:11 capacity: i32 (const)
+  local -21:11 start: i32 (const)
+  local -20:11 end: i32 (const)
+  callee -16:7 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
+  local -9:13 held: i32 (const)
+  local -8:13 plain: u8[] (const)
+  callee -4:54 tryCopyBytes -> @nish.tryCopyBytes
+  callee -3:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
+  local +4:13 taken: u8[] | null (const)
+  callee +4:34 BufferPool.tryTake -> @nish.BufferPool.tryTake
+  callee +6:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
 function TlsRecordServer.idle(this: TlsRecordServer): i32 -> @nish.TlsRecordServer.idle [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -32882,20 +32881,19 @@ function TlsRecordClient.process(this: TlsRecordClient): void -> @nish.TlsRecord
   callee +22:5 TlsRecordClient.checkTruncation -> @nish.TlsRecordClient.checkTruncation
   callee +23:5 TlsRecordClient.pump -> @nish.TlsRecordClient.pump
 function TlsRecordClient.plainHasRoom(this: TlsRecordClient): boolean -> @nish.TlsRecordClient.plainHasRoom [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: nish.TlsRecordClient.fail
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.TlsRecordClient.fail nish.tryCopyBytes
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.fail#0
   stackSites=0 stackLocals=0
-  local -25:11 capacity: i32 (const)
-  local -24:11 start: i32 (const)
-  local -23:11 end: i32 (const)
-  callee -20:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
-  local -13:13 held: i32 (const)
-  local -12:13 plain: u8[] (const)
-  callee -8:9 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
-  local -5:16 k: i32 (let)
-  local -4:15 from: i32 (const)
+  local -21:11 capacity: i32 (const)
+  local -20:11 start: i32 (const)
+  local -19:11 end: i32 (const)
+  callee -16:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
+  local -9:13 held: i32 (const)
+  local -8:13 plain: u8[] (const)
+  callee -4:54 tryCopyBytes -> @nish.tryCopyBytes
+  callee -3:9 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
 function TlsRecordClient.idle(this: TlsRecordClient): i32 -> @nish.TlsRecordClient.idle [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
