@@ -12,11 +12,12 @@
  * and counter 1), and the kernel is then held to the same vector through a
  * buffer of four blocks, whose first 114 bytes are that text.
  *
- * Then every length from 256 to 4,096 and some around each width up to 64 KiB,
+ * Then every length from 1 to 4,096 and some around each width up to 64 KiB,
  * at source and destination offsets 0..17, both in place and into a second
- * buffer, each with a random state; then 20,000 fuzzed calls; each compares
+ * buffer, each with a random state; every length from 1 to 1,024 again with
+ * the counter about to wrap; then 20,000 fuzzed calls; each compares
  * the output, every byte past the window and the counter left behind. Then the
- * guard's edges -- a state of fifteen words, 255 bytes, a negative offset, a
+ * guard's edges -- a state of fifteen words, no bytes, a negative offset, a
  * window one past either array's end, windows that overlap by a byte or are
  * shifted by one -- each of which must answer 0 and leave both arrays and the
  * state untouched.
@@ -153,11 +154,11 @@ static uint8_t src_buf[BUF], want_buf[BUF], got_buf[BUF];
 
 /* One call at `len` bytes from `src_at` to `dst_at`, in place or not, against
    the reference: the window, the bytes around it and the counter. */
-static int one(size_t len, int32_t src_at, int32_t dst_at, int in_place, const char *what) {
-  uint32_t s0[16], sw[16], sg[16];
-  random_state(s0);
-  memcpy(sw, s0, sizeof s0);
-  memcpy(sg, s0, sizeof s0);
+static int from_state(const uint32_t s0[16], size_t len, int32_t src_at, int32_t dst_at, int in_place,
+                      const char *what) {
+  uint32_t sw[16], sg[16];
+  memcpy(sw, s0, sizeof sw);
+  memcpy(sg, s0, sizeof sg);
   /* Only the bytes a call can reach, and a pad past them, are filled and compared. */
   size_t end = (size_t)(src_at > dst_at ? src_at : dst_at) + len + PAD;
   for (size_t i = 0; i < end; i++) src_buf[i] = (uint8_t)rng();
@@ -182,10 +183,25 @@ static int one(size_t len, int32_t src_at, int32_t dst_at, int in_place, const c
   return 1;
 }
 
+static int one(size_t len, int32_t src_at, int32_t dst_at, int in_place, const char *what) {
+  uint32_t s0[16];
+  random_state(s0);
+  return from_state(s0, len, src_at, dst_at, in_place, what);
+}
+
 static int corpus(void) {
   static const size_t widths[] = {256, 512, 1024, 4096, 16384, 65536};
-  for (size_t len = 256; len <= 4096; len++)
+  for (size_t len = 1; len <= 4096; len++)
     if (!one(len, (int32_t)(len % 18), (int32_t)((len / 18) % 18), len % 3 == 0, "a length to 4 KiB")) return 0;
+  /* The counter's last values, and the wrap to 0 inside a call: the lane
+     counters and the one-block loop's agree with the Nish loop's there. */
+  for (size_t len = 1; len <= 1024; len++)
+    for (uint32_t left = 0; left < 18; left += 1 + (uint32_t)(len % 3)) {
+      uint32_t s0[16];
+      random_state(s0);
+      s0[12] = 0xffffffffu - left;
+      if (!from_state(s0, len, (int32_t)(len % 18), (int32_t)(left % 18), len % 2 == 0, "the counter's wrap")) return 0;
+    }
   for (size_t w = 0; w < sizeof widths / sizeof widths[0]; w++)
     for (size_t d = 0; d <= 130; d++)
       for (int at = 0; at < 18; at += 5)
@@ -195,7 +211,7 @@ static int corpus(void) {
 
 static int fuzz(void) {
   for (int trial = 0; trial < 20000; trial++) {
-    size_t len = 256 + rng() % (trial % 10 == 0 ? 65536 - 256 : 2048);
+    size_t len = 1 + rng() % (trial % 10 == 0 ? 65536 : 2048);
     if (!one(len, (int32_t)(rng() % PAD), (int32_t)(rng() % PAD), (int)(rng() & 1), "a fuzzed call")) return 0;
   }
   return 1;
@@ -229,19 +245,27 @@ static int edges(void) {
   static uint8_t a[1024], b[1024];
   uint32_t s[16] = {0};
   if (hw_xor(s, 16, a, 1024, 768, 256, b, 1024, 768) != 1 || hw_xor(s, 16, a, 1024, 0, 1024, a, 1024, 0) != 1 ||
-      hw_xor(s, 16, a, 1024, 0, 256, a, 1024, 256) != 1) {
+      hw_xor(s, 16, a, 1024, 0, 256, a, 1024, 256) != 1 || hw_xor(s, 16, a, 1024, 1023, 1, b, 1024, 1023) != 1 ||
+      hw_xor(s, 16, a, 1024, 961, 63, b, 1024, 961) != 1) {
     printf("FAIL guard: a window that fits, at the last offset, the whole array or just past the other, was refused\n");
     return 0;
   }
-  cases += 3;
+  cases += 5;
   return refuses("a state of fifteen words", 15, 1024, 0, 256, 1024, 0, 0) &&
-         refuses("255 bytes", 16, 1024, 0, 255, 1024, 0, 0) && refuses("no bytes", 16, 1024, 0, 0, 1024, 0, 0) &&
+         refuses("no bytes", 16, 1024, 0, 0, 1024, 0, 0) &&
          refuses("a negative length", 16, 1024, 0, -256, 1024, 0, 0) &&
          refuses("a source offset of -1", 16, 1024, -1, 256, 1024, 0, 0) &&
          refuses("a destination offset of -1", 16, 1024, 0, 256, 1024, -1, 0) &&
          refuses("a source window one past its end", 16, 1024, 769, 256, 1024, 0, 0) &&
          refuses("a destination window one past its end", 16, 1024, 0, 256, 1024, 769, 0) &&
          refuses("a source of 255 bytes", 16, 255, 0, 256, 1024, 0, 0) &&
+         refuses("one byte from the end of the source", 16, 1024, 1024, 1, 1024, 0, 0) &&
+         refuses("one byte to the end of the destination", 16, 1024, 0, 1, 1024, 1024, 0) &&
+         refuses("one byte of an empty source", 16, 0, 0, 1, 1024, 0, 0) &&
+         refuses("63 bytes, two past the source's end", 16, 1024, 963, 63, 1024, 0, 0) &&
+         refuses("63 bytes, two past the destination's end", 16, 1024, 0, 63, 1024, 963, 0) &&
+         refuses("no bytes at the end of both", 16, 1024, 1024, 0, 1024, 1024, 0) &&
+         refuses("short windows shifted by one byte", 16, 1024, 0, 63, 1024, 1, 1) &&
          refuses("at INT32_MIN", 16, 1024, INT32_MIN, 256, 1024, 0, 0) &&
          refuses("windows shifted by one byte", 16, 1024, 0, 256, 1024, 1, 1) &&
          refuses("windows shifted back by one byte", 16, 1024, 1, 256, 1024, 0, 1) &&

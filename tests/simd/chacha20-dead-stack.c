@@ -7,10 +7,10 @@
    with a different key, nonce, counter and text. A byte that differs came from
    one of those, and the kernel may leave none:
 
-     chacha20 dead stack: 64:0 128:0 256:0 ... differing bytes
+     chacha20 dead stack: 1:0 5:0 32:0 ... differing bytes
 
    With -DSTAIN=N, against a twin of the runtime file that calls
-   `nish_chacha20_stain` where it calls its kernel: the stain writes the N bytes
+   `nish_chacha20_stain` where it calls its kernel, for a call of STAIN_LENGTH bytes: the stain writes the N bytes
    directly below its own return address, which is where a frame of N bytes lies,
    and the line counts those the burn did not reach:
 
@@ -57,6 +57,11 @@ static nish_array view(void *data, int64_t length) {
 
 static nish_array words, text, sealed;
 
+#ifndef STAIN_LENGTH
+/* The length of the stained call: under 256 the twin's tail is the one stained. */
+#define STAIN_LENGTH 256
+#endif
+
 static OUTER int run_xor(int32_t length) {
   const int32_t ran = nish_chacha20_xor(&words, &text, 0, length, &sealed, 0);
   /* Read after the call, so that it is not the wrapper's last act. */
@@ -95,14 +100,14 @@ int main(void) {
   for (run = 0; run < 2; run++) {
     nish_stain_byte = stains[run];
     paint();
-    if (run_xor(256) != 1) return 1;
+    if (run_xor(STAIN_LENGTH) != 1) return 1;
     grab(dead[run]);
   }
   int left = 0;
   for (int i = 0; i < DEPTH; i++) left += dead[0][i] == stains[0] && dead[1][i] == stains[1];
   printf("chacha20 dead stack: %d of %d stained bytes left\n", left, STAIN);
 #else
-  static const int32_t lengths[] = {64, 128, 256, 300, 512, 1023, 1200, 4096, 4351};
+  static const int32_t lengths[] = {1, 5, 32, 63, 64, 128, 255, 256, 300, 512, 1023, 1200, 4096, 4351};
   printf("chacha20 dead stack:");
   for (size_t n = 0; n < sizeof lengths / sizeof lengths[0]; n++) {
     for (run = 0; run < 2; run++) {
@@ -112,7 +117,7 @@ int main(void) {
       paint();
       const int ran = run_xor(lengths[n]);
       grab(dead[run]);
-      if (ran != (lengths[n] >= 256)) return 1;
+      if (ran != 1) return 1;
     }
     int differ = 0;
     for (int i = 0; i < DEPTH; i++) differ += dead[0][i] != dead[1][i];

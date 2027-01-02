@@ -1194,7 +1194,9 @@ copy this paragraph timed is a copy of the code wasm32 and Node still run.
 keystream for a window of 256 bytes or more: eight blocks a step in AVX2
 (compiled with `target("avx2")` alone, so the binary stays baseline) then
 four in 128-bit lanes, or four in NEON on AArch64, with any tail and anything shorter
-left on the Nish block. `nish_chacha20_hw` checks CPUID leaf 7's AVX2 bit and
+left on the Nish block. Since 2027-01-02 the kernel takes those too, in a
+one-block loop of its own (CHACHAHW-4,
+[security/crypto-chacha20-hw.md](security/crypto-chacha20-hw.md)). `nish_chacha20_hw` checks CPUID leaf 7's AVX2 bit and
 the OS's YMM state once per process; `NISH_CHACHA20=soft` pins the Nish loop;
 wasm32 and big-endian targets get a stub that answers 0. The compiler's
 `isChacha20Seam` (`src/features/simd/kernels.ts`) matches only std's function and branches
