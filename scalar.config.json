@@ -601,6 +601,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-math" }]
                 }
               },
+              "/gfx-models": {
+                "type": "page",
+                "title": "Models made in code",
+                "filepath": "docs/guide/using-nish/gfx-models.md",
+                "head": {
+                  "title": "Models made in code · Nish",
+                  "meta": [{ "property": "og:title", "content": "Models made in code" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-models" }]
+                }
+              },
               "/gfx-shaders": {
                 "type": "page",
                 "title": "Shader functions for gfx",
@@ -2505,6 +2515,21 @@
                               ]
                             }
                           },
+                          "/merge": {
+                            "type": "page",
+                            "title": "merge",
+                            "filepath": "docs/reference/gfx/merge.md",
+                            "head": {
+                              "title": "merge · Nish",
+                              "meta": [{ "property": "og:title", "content": "merge" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/merge"
+                                }
+                              ]
+                            }
+                          },
                           "/mesh": {
                             "type": "page",
                             "title": "mesh",
@@ -2651,6 +2676,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/skin"
+                                }
+                              ]
+                            }
+                          },
+                          "/solids": {
+                            "type": "page",
+                            "title": "solids",
+                            "filepath": "docs/reference/gfx/solids.md",
+                            "head": {
+                              "title": "solids · Nish",
+                              "meta": [{ "property": "og:title", "content": "solids" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/solids"
                                 }
                               ]
                             }

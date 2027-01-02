@@ -1,0 +1,1 @@
+Parameter `boxes` of the store class `Counter` is `Store<Box<i32>>`, which the module made for the page cannot name: the `X` of a `Store<X>` is a number, a boolean, a string, an array or a class, and a generic class is exported — put the value in a field of a class and take a `Store` of that class

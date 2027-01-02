@@ -1,0 +1,165 @@
+PASS open cylinder: has 18 vertices and 48 indices
+PASS open cylinder: every triangle faces as its normals do
+PASS open cylinder: every normal has length 1, every picture coordinate is in range
+PASS open cylinder: every vertex is used
+PASS open cylinder: both ends are open
+PASS open cylinder: its middle is at 0
+PASS open cylinder: is cylinderShape less its ends
+PASS open cylinder: each radius is at its own end, the picture upright, every normal out
+PASS open cylinder: so they are when the top is the wider
+PASS open cone: has 17 vertices and 24 indices
+PASS open cone: every triangle faces as its normals do
+PASS open cone: every normal has length 1, every picture coordinate is in range
+PASS open cone: every vertex is used
+PASS open cone: only the foot is open
+PASS open cone: its point is at the top
+PASS part of a torus: has 54 vertices and 210 indices
+PASS part of a torus: every triangle faces as its normals do
+PASS part of a torus: every normal has length 1, every picture coordinate is in range
+PASS part of a torus: every vertex is used
+PASS part of a torus: is closed
+PASS part of a torus: holds π t² r times the angle
+PASS part of a torus: begins on the +x axis, and that end faces back
+PASS part of a torus: goes the way mat4RotateY turns, and that end faces on
+PASS part of a torus: a full turn holds 2 π² t² r
+PASS part of a torus: a full turn meets itself to the bit
+PASS part of a torus: the two discs of a full turn meet to the bit
+PASS part of a torus: more than a full turn is a full turn
+PASS capsule: has 40 vertices and 144 indices
+PASS capsule: every triangle faces as its normals do
+PASS capsule: every normal has length 1, every picture coordinate is in range
+PASS capsule: every vertex is used
+PASS capsule: is closed
+PASS capsule: is height + 2 * radius high
+PASS capsule of one row: has 26 vertices and 72 indices
+PASS capsule of one row: every triangle faces as its normals do
+PASS capsule of one row: every normal has length 1, every picture coordinate is in range
+PASS capsule of one row: every vertex is used
+PASS capsule: is 592 vertices and 3072 indices at 32 by 8
+PASS capsule: holds π r² h + 4/3 π r³
+PASS capsule: its ends are half balls
+PASS capsule: the picture is even along the outline
+PASS lathe: has 34 vertices and 48 indices
+PASS lathe: every triangle faces as its normals do
+PASS lathe: every normal has length 1, every picture coordinate is in range
+PASS lathe: every vertex is used
+PASS lathe: a profile from axis to axis is closed
+PASS lathe: a cone holds 1/3 π r² h
+PASS lathe: a point given twice is a sharp edge
+PASS lathe with a bend: has 15 vertices and 48 indices
+PASS lathe with a bend: every triangle faces as its normals do
+PASS lathe with a bend: every normal has length 1, every picture coordinate is in range
+PASS lathe with a bend: every vertex is used
+PASS lathe: another point is smooth
+PASS lathe: the picture is even along the outline
+PASS lathe: a cup is closed
+PASS lathe: a cup holds only its wall
+PASS lathe: a step along the axis has no triangles
+PASS lathe: every normal has length 1 there too
+PASS lathe: a normal is left where two cancel
+PASS ball of 20: has 60 vertices and 60 indices
+PASS ball of 20: every triangle faces as its normals do
+PASS ball of 20: every normal has length 1, every picture coordinate is in range
+PASS ball of 20: every vertex is used
+PASS ball: has 300 vertices and 960 indices
+PASS ball: every triangle faces as its normals do
+PASS ball: every normal has length 1, every picture coordinate is in range
+PASS ball: every vertex is used
+PASS ball: is closed
+PASS ball: every corner is on the sphere, its normal straight out
+PASS ball: no triangle crosses the seam
+PASS ball: the picture goes once round, and a pole is over the middle of its triangle
+PASS ball: is 11220 vertices and 61440 indices at detail 5
+PASS ball: holds 4/3 π r³
+PASS lumpy ball: has 300 vertices and 960 indices
+PASS lumpy ball: every triangle faces as its normals do
+PASS lumpy ball: every normal has length 1, every picture coordinate is in range
+PASS lumpy ball: every vertex is used
+PASS lumpy ball: is closed
+PASS lumpy ball: no corner moves by more than its share
+PASS lumpy ball: corners do move
+PASS lumpy ball: some move in
+PASS lumpy ball: some move out
+PASS lumpy ball: the same seed gives the same lumps
+PASS lumpy ball: another seed gives others
+PASS lumpy ball: any seed will do
+PASS flat outline: has 6 vertices and 12 indices
+PASS flat outline: every triangle faces as its normals do
+PASS flat outline: every normal has length 1, every picture coordinate is in range
+PASS flat outline: every vertex is used
+PASS flat outline: only its edge is open
+PASS flat outline: stays where its points are
+PASS flat outline: the picture lies over its rectangle, upright
+PASS flat outline: the other way round is as good
+PASS flat outline: the first point stays first
+PASS flat outline: points along a straight side are kept
+PASS flat outline: teeth of a comb
+PASS flat outline: a star of 256 points
+PASS flat outline: a corner on the cut of an ear
+PASS flat outline: a corner on one side of an ear
+PASS flat outline: a corner on the other side of an ear
+PASS extruded outline: has 36 vertices and 60 indices
+PASS extruded outline: every triangle faces as its normals do
+PASS extruded outline: every normal has length 1, every picture coordinate is in range
+PASS extruded outline: every vertex is used
+PASS extruded outline: is closed
+PASS extruded outline: holds its area times its depth
+PASS extruded outline: so does one the other way round
+PASS extruded outline: half is in front and half behind
+PASS extruded outline: a side has a flat normal
+PASS extruded outline: the back shows the picture the right way round
+PASS extruded outline: the sides show it once round
+PASS extruded outline: 256 points
+PASS ring: has 16 vertices and 48 indices
+PASS ring: every triangle faces as its normals do
+PASS ring: every normal has length 1, every picture coordinate is in range
+PASS ring: every vertex is used
+PASS ring: both edges are open
+PASS ring: faces up
+PASS ring: covers π (R² - r²)
+PASS ring: the picture lies as planeShape shows it
+PASS 256 steps round are allowed
+PASS refused: a size of 0
+PASS refused: a size of -1
+PASS refused: a size of NaN
+PASS refused: a size of infinity
+PASS refused: 2 steps round
+PASS refused: 257 steps round
+PASS refused: -2147483648 steps round
+PASS refused: 2147483647 steps round
+PASS refused: a top below 0, NaN or infinite
+PASS refused: a tube as thick as its ring
+PASS refused: an angle of 0, below it or NaN
+PASS refused: sizes that add up past an f32
+PASS refused: a capsule of 0 or 129 rows
+PASS refused: a detail of -1 or 6
+PASS refused: lumps below 0, above 1 or NaN
+PASS refused: a ring whose hole is no smaller
+PASS refused: a profile that is empty
+PASS refused: a profile of an odd length
+PASS refused: a profile of one point
+PASS refused: a profile with an x below 0
+PASS refused: a profile with an x that is NaN
+PASS refused: a profile with a y that is NaN
+PASS refused: a profile with an x past an f32
+PASS refused: a profile with a y past an f32
+PASS refused: a profile that does not move
+PASS refused: a profile that stays on the axis
+PASS refused: a profile of more than 200000 triangles
+PASS refused: a profile of more than 200000 vertices
+PASS refused: a profile past the longest there is
+PASS refused: an outline that is empty
+PASS refused: an outline of two points
+PASS refused: an outline of an odd length
+PASS refused: an outline with a number that is NaN
+PASS refused: an outline with a number past an f32
+PASS refused: an outline with a point given twice
+PASS refused: an outline with two points that round to one
+PASS refused: an outline that ends where it begins
+PASS refused: an outline with no area
+PASS refused: an outline of two equal halves that cross
+PASS refused: an outline of 257 points
+PASS refused: an outline with a corner on another of its sides
+PASS crossing outlines: one with no ear left is refused
+PASS crossing outlines: another has all its triangles, and only vertices of its own
+all checks passed

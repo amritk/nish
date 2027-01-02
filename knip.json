@@ -9,6 +9,7 @@
     "tests/gfx/*.ts",
     "tests/downstream-report/*.ts",
     "test/spec/*.ts",
+    "claims/*.ts",
     "tests/self/*.ts",
     "tests/fuzz/targets/*.ts",
     "tests/fuzz/selftest/targets/*.ts",

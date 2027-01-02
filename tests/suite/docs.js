@@ -972,7 +972,7 @@ export const playgroundSections = async () => {
           const typed = await setSource(page, source)
           const seen = await runAndWait("the type error's build", 120000, page)
           const marks = await page.locator("#editor .cm-lintRange-error").count()
-          record(wanted[2], typed === source && marks > 0 && /main\.ts:2:\d+ error NL\d{4}/.test(seen), "editor:\n" + typed + "\nmarks: " + marks + "\nterminal:\n" + seen)
+          record(wanted[2], typed === source && marks > 0 && /main\.ts:2:\d+ error NL\d{4,5}/.test(seen), "editor:\n" + typed + "\nmarks: " + marks + "\nterminal:\n" + seen)
           await page.click("#editor .cm-content")
           await page.keyboard.press("ControlOrMeta+End")
           const box = await page.evaluate(() => {
