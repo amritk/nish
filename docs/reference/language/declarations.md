@@ -8667,8 +8667,9 @@ module's are. `cImports` is one more key of the `"nish"` field, written once.
   `"nish": { "link": { "dependencies": { "<package>": { "cImports": ["<name>"] } } } }`.
   What the entry links, its `pkgConfig`, and a directory outside the package
   are granted beside it as for `nish.link`, and refused without (NL3061). The
-  entry's `defines` come with the name, and a C file beside the module is
-  compiled with the header in it, so a constructor there can run before `main`
+  entry's `defines` come with the name, and when the
+  binding needs a C file beside the module, that file is compiled with the
+  header in it, so a constructor there can run before `main`
   (`tests/c-import/build.js`). The grants are in `tests/link/c_import_dep`,
   `c_import_dep_ungranted`, `c_import_dep_outside` and `c_import_dep_library`.
 - **The module is written to `.nish/c/<target>/<name>.ts`** in the root

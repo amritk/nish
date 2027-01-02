@@ -1,11 +1,12 @@
 // The keys `jsonEncode` writes: each field's key is quoted and escaped when
 // the class is compiled and copied whole by `JsonWriter.keyQuoted`, which a
-// minified writer with room takes and anything else hands to `key`. Each
-// check here holds `jsonEncode` to a writer driven by hand through `key`, the
-// path every key took before, at every buffer size from empty to roomy, so a
-// fast path that wrote one byte differently, left `end` elsewhere or failed
-// with another code would show. The texts are pinned too, as `JSON.stringify`
-// writes them. The digits of `i32` and `i64` are held to the template string's.
+// minified writer with room takes and any other leaves to a slower path of its
+// own. Each check here holds `jsonEncode` to a writer driven by hand through
+// `key`, which scans the name as it runs, at every buffer size from empty to
+// roomy, so a path that wrote one byte differently, left `end` elsewhere or
+// failed with another code would show. The texts are pinned too, as
+// `JSON.stringify` writes them. The digits of `i32` and `i64` are held to the
+// template string's.
 import { JSON_WRITE_FULL, JSON_WRITE_TOO_DEEP, JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 import { Suite } from "nish/testing";
@@ -78,63 +79,71 @@ const OUTER_TEXT: string =
   `{"inner":{"name":"a","n":-1},"maybe":null,"list":[{"name":"b","n":0},{"name":"c","n":9223372036854775807}],` +
   `"counts":{"k":1,"j":2},"empty":{},"last":true}`;
 
-/** `Escaped` through `key`, as the compiler wrote it before `keyQuoted`. */
+/**
+ * `w.key(name)` with a name the compiler does not see. A literal at the call
+ * would be quoted at compile time and take `keyQuoted`, the path under test.
+ */
+const scannedKey = (w: JsonWriter, name: string): void => {
+  w.key(name);
+};
+
+/** `Escaped` through `key`, which scans and escapes each name as it runs. */
 const escapedByHand = (w: JsonWriter, v: Escaped): void => {
   w.beginObject();
-  w.key('q"q');
+  scannedKey(w, 'q"q');
   w.i32(v.quote);
-  w.key("s\\s");
+  scannedKey(w, "s\\s");
   w.i32(v.slash);
-  w.key("l\nl");
+  scannedKey(w, "l\nl");
   w.i32(v.line);
-  w.key("b\u0001b");
+  scannedKey(w, "b\u0001b");
   w.i32(v.bell);
-  w.key("d\u007fd");
+  scannedKey(w, "d\u007fd");
   w.i32(v.del);
-  w.key("é");
+  scannedKey(w, "é");
   w.i32(v.accent);
-  w.key("😀");
+  scannedKey(w, "😀");
   w.i32(v.face);
   w.endObject();
 };
 
 const innerByHand = (w: JsonWriter, v: Inner): void => {
   w.beginObject();
-  w.key("name");
+  scannedKey(w, "name");
   w.string(v.name);
-  w.key("n");
+  scannedKey(w, "n");
   w.i64(v.n);
   w.endObject();
 };
 
 const outerByHand = (w: JsonWriter, v: Outer): void => {
   w.beginObject();
-  w.key("inner");
+  scannedKey(w, "inner");
   innerByHand(w, v.inner);
-  w.key("maybe");
+  scannedKey(w, "maybe");
   const maybe = v.maybe;
   if (maybe === null) {
     w.nullValue();
   } else {
     innerByHand(w, maybe);
   }
-  w.key("list");
+  scannedKey(w, "list");
   w.beginArray();
   for (const item of v.list) {
     innerByHand(w, item);
   }
   w.endArray();
-  w.key("counts");
+  scannedKey(w, "counts");
   w.beginObject();
-  w.key("k");
+  scannedKey(w, "k");
   w.i32(1);
-  w.key("j");
+  scannedKey(w, "j");
   w.i32(2);
   w.endObject();
-  w.key("empty");
+  scannedKey(w, "empty");
   w.beginObject();
   w.endObject();
-  w.key("last");
+  scannedKey(w, "last");
   w.boolean(v.last);
   w.endObject();
 };
@@ -143,15 +152,15 @@ const outerByHand = (w: JsonWriter, v: Outer): void => {
 const figuresByHand = (w: JsonWriter): void => {
   w.beginArray();
   w.beginObject();
-  w.key("type");
+  scannedKey(w, "type");
   w.string("Dot");
-  w.key("x");
+  scannedKey(w, "x");
   w.i32(3);
   w.endObject();
   w.beginObject();
-  w.key("type");
+  scannedKey(w, "type");
   w.string("Box");
-  w.key("w");
+  scannedKey(w, "w");
   w.i32(-4);
   w.endObject();
   w.endArray();
@@ -188,7 +197,7 @@ const i64Max = (): i64 => {
 /** `Link` chain through `key`. */
 const deepByHand = (w: JsonWriter, l: Link): void => {
   w.beginObject();
-  w.key("next");
+  scannedKey(w, "next");
   const next = l.next;
   if (next === null) {
     w.nullValue();

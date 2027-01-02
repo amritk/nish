@@ -2542,7 +2542,9 @@ filesystem), `unlinkSync(path)`, `mkdirSync(path)`, `mkdirSyncMode(path, mode)`,
 `readdirSync(path)`, `realpathSync(path)`, `statMtimeSync(path)`,
 `lstatOwnerModeSync(path)`; a window at a time, `fileOpen(path)`,
 `fileSize(fd)`, `fileReadAt(fd, buf, off, len, pos)` (short reads: loop to
-`Ok(0)`), `fileClose(fd)` (once only). Not `Result`s: `isDirectorySync(path)`,
+`Ok(0)`), `fileClose(fd)` (once only); `fileOpenNoLinks(path)` (`Err(40)` for a
+symlink anywhere in the path; Linux 5.6 or later, `Err(38)` or `Err(1)` means
+not checked), `fileMtime(fd)`. Not `Result`s: `isDirectorySync(path)`,
 `isExecutableSync(path)`, `geteuid()`, `writeBytes(bytes, off, len)` (to
 stdout). `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode`,
 `createFileExclusiveSync` and every `…Result` name are gone.

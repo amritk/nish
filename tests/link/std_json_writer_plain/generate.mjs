@@ -20,7 +20,7 @@ const hashInto = (hash, json) => {
 }
 
 const lines = []
-for (let n = 0; n <= 20; n++) {
+for (let n = 0; n <= 36; n++) {
   const strings = [text(n, -1, 0)]
   for (const code of codes) {
     for (let p = 0; p < n; p++) {

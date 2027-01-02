@@ -135,7 +135,7 @@ consecutive-loads std/net/quic-datagram.ts 1
 consecutive-loads std/net/quic-listener.ts 5
 consecutive-loads std/net/quic-packet.ts 1
 consecutive-loads std/net/quic-recovery.ts 4
-consecutive-loads std/net/quic-stream.ts 11
+consecutive-loads std/net/quic-stream.ts 9
 consecutive-loads std/net/quic.ts 10
 consecutive-loads std/net/serve.ts 21
 consecutive-loads std/net/static.ts 3
