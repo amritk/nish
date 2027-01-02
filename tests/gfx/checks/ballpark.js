@@ -499,9 +499,7 @@ const pictureChecks = ({ check, shown }, kit, exe, env, first) => {
     unpainted.why || JSON.stringify(missed)
   )
 
-  const miscounted = mutant("miscounted", [
-    ["ballparkRepaint(toI32(GAME[RUNS]))", "ballparkRepaint(7)"],
-  ])
+  const miscounted = mutant("miscounted", [["ballparkRepaint(toI32(GAME[RUNS]))", "ballparkRepaint(7)"]])
   const seven = runCopy(kit, miscounted, BACK)
   const other = misread(rgbaOf(seven))
   check(
