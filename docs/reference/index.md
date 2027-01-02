@@ -62,7 +62,7 @@ SQLite, compression and stored credentials: 7 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 68 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 69 modules.
 
 </scalar-card>
 
@@ -317,6 +317,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [`nish/net/buffer-pool`](net/buffer-pool.md) | Fixed-size byte buffers a server's connections borrow and give back, so the memory a server holds follows the connections that are moving bytes, not the slots it was sized for. |
+| [`nish/net/dispatch`](net/dispatch.md) | One HTTP/1.1 request answered with no socket: bytes in, bytes out. |
 | [`nish/net/dns-config`](net/dns-config.md) | `/etc/resolv.conf` and `/etc/hosts`, read from bytes the caller already has into fixed tables. |
 | [`nish/net/dns-host`](net/dns-host.md) | Where `nish/net/dns` finds the system's resolver settings and its hosts file. |
 | [`nish/net/dns-host.windows`](net/dns-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `dns-host.ts` (`docs/wp79-windows-target.md` §4.1). Windows keeps no resolv.conf: its nameservers and primary domain suffix come from `GetNetworkParams`, written as resolv.conf lines so one parser reads both (DNS-8), and its hosts file sits under the system root. |

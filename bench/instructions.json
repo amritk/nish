@@ -146,6 +146,7 @@
     "json-fields": { "n": 4000, "instructions": 122219517, "commit": "12755bc8", "valgrind": "valgrind-3.22.0" },
     "std-ui-import-tokens": { "n": 1, "instructions": 1522607, "commit": "a32888445", "valgrind": "valgrind-3.22.0" },
     "sound-ears-measured": { "n": 1000, "instructions": 61834942, "commit": "e1d600fc6", "valgrind": "valgrind-3.22.0" },
+    "net-dispatch": { "n": 1000, "instructions": 86866200, "commit": "0f9d73b1f", "valgrind": "valgrind-3.22.0" },
     "self-compile": { "instructions": 12807439036, "commit": "d30d57da", "valgrind": "valgrind-3.26.0" }
   },
   "raises": [
