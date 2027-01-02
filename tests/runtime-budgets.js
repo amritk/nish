@@ -873,6 +873,10 @@ const RUNTIME_SIMD_TEXT_BUDGET = 2560
  * vector and caller-saved general registers as each kernel tail-calls it, and GHASH
  * packs its middle operands to end a spill (1,155). Inlined into the four kernels
  * the clear measured 2,977. The row is in docs/wp7-runtime.md.
+ *
+ * Measured **2,650 bytes** on 2027-01-01 with the same clang, after AEAD-4's second
+ * fix: GCTR keeps its four blocks in named vectors (692) and GHASH takes its group
+ * of four one product at a time (1,062), so neither spills at `-Oz`.
  */
 const RUNTIME_AES_TEXT_BUDGET = 2816
 /**
