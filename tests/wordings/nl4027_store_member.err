@@ -1,0 +1,1 @@
+`past` of the store class `Counter` is `i32[]`, which does not reach the page: a public field is a `Signal` or a `Ref` of a number, a boolean or a string, or a `ListSignal` of strings or of a class, not an interface, without type parameters — make it `private`, or give a signal of a type that crosses

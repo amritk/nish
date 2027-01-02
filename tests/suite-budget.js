@@ -30,14 +30,15 @@ export const OVER = 90
  * The rows of the sections `scripts/shard-costs.mjs` does not measure: those
  * that shard 1 alone runs, and those that every run of the suite may. Seconds,
  * the median of the same runs, for each over 10 s; `suiteBudget`, newer than
- * those, is what it took on a cloud machine. They are not in
+ * those, and `realtimeBench`, which has drawn a second scene since, are what
+ * they took on a cloud machine. They are not in
  * `tests/shard-costs.json` because `scripts/ci-scope.mjs` adds up its values
  * to size a shard, and `shardOne` there already counts these. It reads this
  * table for what each of them costs where it is dealt by name.
  */
 export const OWN_ROWS = {
   playground: 298,
-  realtimeBench: 93,
+  realtimeBench: 149,
   ctAsmConstantTime: 82,
   suiteBudget: 61,
   cImport: 60,
