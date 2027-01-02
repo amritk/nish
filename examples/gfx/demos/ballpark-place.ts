@@ -6,7 +6,7 @@
 //
 // A metre is 1, y is up, home plate is at 0, 0, 0 and the outfield is toward -z.
 // smoke: skip the module has no main; ballpark.ts links it, and tests/gfx.js runs that
-import { GfxCurve, curveAt, curveThrough } from "nish/gfx/curve"
+import { curveAt, curveThrough } from "nish/gfx/curve"
 import { mat4Identity, mat4Multiply, mat4Rotate, mat4RotateY, mat4Translate } from "nish/gfx/mat4"
 import { GfxMerge, mergeShape } from "nish/gfx/merge"
 import { gfxMesh } from "nish/gfx/mesh"
@@ -71,7 +71,16 @@ const TURN = new Float32Array(16)
 const PLACE = new Float32Array(16)
 /** How many shapes did not fit their mesh. */
 const LOST = new Int32Array(1)
-const PATH = new Array<GfxCurve | null>(1)
+/** How many equal lengths the ball's flight is kept as. */
+const HOPS: i32 = 256
+/**
+ * The ball's place at the end of each of those lengths, and how long the flight
+ * is. The curve itself is not kept: a module that keeps an object between calls
+ * costs every function of the program the scope that frees what it allocates, and
+ * then each frame leaves memory behind.
+ */
+const FLIGHT = new Float32Array(771) // 3 * (HOPS + 1)
+const LENGTH = new Float64Array(1)
 
 const STEEL: i32 = 0x8d989e
 const WOOD: i32 = 0x8a5a36
@@ -391,6 +400,18 @@ const part = (at: i32, mesh: GfxMerge, picture: i32, glow: f64, rough: f64, meta
   return made >= 0
 }
 
+/** Measures the ball's curve and keeps its places at equal distances along it. */
+const flight = (): void => {
+  const path = curveThrough(
+    [0.0, 1.05, 0.0, 0.8, 5.5, -8.0, 2.0, 9.0, -17.0, 3.4, 7.5, -27.0, 4.6, 0.25, -36.0],
+    false
+  )
+  LENGTH[0] = path.length
+  for (let hop: i32 = 0; hop <= HOPS; hop = hop + 1) {
+    curveAt(path, (toF64(hop) / toF64(HOPS)) * path.length, FLIGHT, hop * 3)
+  }
+}
+
 /**
  * Makes the park's meshes and the ball's curve, once, before the first frame.
  *
@@ -398,10 +419,7 @@ const part = (at: i32, mesh: GfxMerge, picture: i32, glow: f64, rough: f64, meta
  */
 export const ballparkPlace = (): boolean => {
   LOST[0] = 0
-  PATH[0] = curveThrough(
-    [0.0, 1.05, 0.0, 0.8, 5.5, -8.0, 2.0, 9.0, -17.0, 3.4, 7.5, -27.0, 4.6, 0.25, -36.0],
-    false
-  )
+  flight()
   const lawn = new GfxMerge()
   const ground = new GfxMerge()
   const matte = new GfxMerge()
@@ -464,10 +482,7 @@ export const ballparkPlace = (): boolean => {
  *
  * @returns the length of its curve, in metres
  */
-export const ballparkFlight = (): f64 => {
-  const path = PATH[0]
-  return path === null ? 0.0 : path.length
-}
+export const ballparkFlight = (): f64 => LENGTH[0]
 
 /**
  * Where the ball is after some of its flight.
@@ -476,8 +491,15 @@ export const ballparkFlight = (): f64 => {
  * @param out gets its x, y and z at 0, 1 and 2
  */
 export const ballparkFlown = (distance: f64, out: Float32Array): void => {
-  const path = PATH[0]
-  if (path !== null) {
-    curveAt(path, distance, out, 0)
+  const along: f64 = LENGTH[0] > 0.0 ? Math.min(Math.max(distance / LENGTH[0], 0.0), 1.0) * toF64(HOPS) : 0.0
+  const hop: i32 = Math.min(toI32(along), HOPS - 1)
+  if (hop < 0 || hop >= HOPS || out.length < 3) {
+    return
+  }
+  const from: i32 = hop * 3
+  const past: f64 = along - toF64(hop)
+  for (let axis: i32 = 0; axis < 3; axis = axis + 1) {
+    const start: f64 = toF64(FLIGHT[from + axis])
+    out[axis] = toF32(start + (toF64(FLIGHT[from + 3 + axis]) - start) * past)
   }
 }

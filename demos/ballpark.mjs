@@ -145,11 +145,9 @@ function exportsOf(instance, state) {
       state.busy = false;
       if (state.dead === null) {
         try {
-          raw.nish_root_keep(mark);
+          raw.nish_arena_release(mark);
         } catch (e) {
-          if (state.dead === null) {
-            state.dead = new NishPanic(e instanceof Error ? e.message : String(e), "trap", -1);
-          }
+          state.dead = new NishPanic(e instanceof Error ? e.message : String(e), "trap", -1);
           throw e;
         }
       }
@@ -247,6 +245,8 @@ function exportsOf(instance, state) {
     TURN: { at: raw["nish_storage_16_TURN.data"].value, length: 16, stride: 4 },
     PLACE: { at: raw["nish_storage_16_PLACE.data"].value, length: 16, stride: 4 },
     LOST: { at: raw["nish_storage_16_LOST.data"].value, length: 1, stride: 4 },
+    FLIGHT: { at: raw["nish_storage_16_FLIGHT.data"].value, length: 771, stride: 4 },
+    LENGTH: { at: raw["nish_storage_16_LENGTH.data"].value, length: 1, stride: 8 },
     GFX_MESH_INSTANCES: { at: raw["nish_storage_19_GFX_MESH_INSTANCES.data"].value, length: 65536, stride: 4 },
     GFX_MESH_FRAME: { at: raw["nish_storage_19_GFX_MESH_FRAME.data"].value, length: 256, stride: 4 },
     GFX_MESH_TABLE: { at: raw["nish_storage_19_GFX_MESH_TABLE.data"].value, length: 4096, stride: 4 },
@@ -338,6 +338,8 @@ function exportsOf(instance, state) {
         TURN: new Float32Array(buffer, layout.TURN.at, 16),
         PLACE: new Float32Array(buffer, layout.PLACE.at, 16),
         LOST: new Int32Array(buffer, layout.LOST.at, 1),
+        FLIGHT: new Float32Array(buffer, layout.FLIGHT.at, 771),
+        LENGTH: new Float64Array(buffer, layout.LENGTH.at, 1),
         GFX_MESH_INSTANCES: new Float32Array(buffer, layout.GFX_MESH_INSTANCES.at, 65536),
         GFX_MESH_FRAME: new Float32Array(buffer, layout.GFX_MESH_FRAME.at, 256),
         GFX_MESH_TABLE: new Int32Array(buffer, layout.GFX_MESH_TABLE.at, 4096),

@@ -163,6 +163,16 @@ check(
   printed.size === DEMOS.length && unstated(html, printed).length === 0,
   JSON.stringify(unstated(html, printed))
 )
+// The ballpark's module holds the font it paints its signs with, so the page
+// hands that font to its visitors, and its licence asks that it goes along.
+const LICENCE = "LICENSE-roboto.txt"
+const tileLinks = (name) => html.slice(html.indexOf(`data-demo="${name}"`)).split("</article>", 1)[0]
+check(
+  "gfx-demos: the ballpark's card, and no other, links the licence of the font its module holds, served word for word",
+  DEMOS.every(({ name }) => tileLinks(name).includes(`href="${LICENCE}"`) === (name === "ballpark")) &&
+    fs.readFileSync(path.join(out, LICENCE), "utf8") ===
+      fs.readFileSync(path.join(root, "tests", "fonts", "LICENSE-roboto"), "utf8")
+)
 const wrong = new Map(printed)
 wrong.set(DEMOS[0].name, sizeText(manifest.demos[0].raw + 1, manifest.demos[0].gzip))
 check(
@@ -938,6 +948,105 @@ if (adapter) {
     yardDetail
   )
 
+  // One finger on the ballpark, on a page the size of a phone's. The board's
+  // picture is written again only when the count on it changes, so each write
+  // of a picture of its size after the setup is one home run. `memory` is the
+  // module's, whether it makes its own or is given one.
+  const PARK_BEFORE = `${STILL_CLOCK}
+  const wrote = [];
+  const realWrite = GPUQueue.prototype.writeTexture;
+  GPUQueue.prototype.writeTexture = function (to, data, layout, size) {
+    wrote.push(Array.isArray(size) ? size.slice(0, 2).join("x") : size.width + "x" + size.height);
+    return realWrite.call(this, to, data, layout, size);
+  };
+  let memory = null;
+  for (const name of ["instantiate", "instantiateStreaming"]) {
+    const real = WebAssembly[name];
+    WebAssembly[name] = async function (source, imports, ...rest) {
+      const made = await real.call(WebAssembly, source, imports, ...rest);
+      const given = Object.values(imports ?? {}).flatMap((of) => Object.values(of));
+      const own = Object.values((made.instance ?? made).exports);
+      memory ??= [...own, ...given].find((one) => one instanceof WebAssembly.Memory) ?? null;
+      return made;
+    };
+  }`
+  const PARK_TOUCH = `
+  const sofar = () => wrote.splice(0);
+  const pass = async (frames) => { clock.step = 100; await presented(frames); clock.step = 0; await presented(3); };
+  const tap = async () => {
+    const box = canvas.getBoundingClientRect();
+    const finger = (type) => canvas.dispatchEvent(new PointerEvent(type, {
+      pointerId: 21, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true,
+      clientX: box.left + box.width / 2, clientY: box.top + box.height / 2,
+    }));
+    finger("pointerdown");
+    await presented(2);
+    finger("pointerup");
+  };
+  await presented(3);
+  const setup = sofar();
+  await pass(35);
+  const idle = sofar();
+  await tap();
+  await pass(5);
+  const flying = sofar();
+  await pass(35);
+  const landed = sofar();
+  const bytes = [memory?.buffer.byteLength];
+  for (let hit = 0; hit < 5; hit += 1) { await tap(); await pass(35); }
+  bytes.push(memory?.buffer.byteLength);
+  const more = sofar();
+  // The tab was away for a minute: one long frame, and then it plays on.
+  clock.step = 60000;
+  await presented(1);
+  await pass(3);
+  const away = sofar();
+  await tap();
+  await pass(35);
+  const back = sofar();
+  const box = canvas.getBoundingClientRect();
+  extra = { setup, idle, flying, landed, bytes, more, away, back, box: [box.width, box.height], page: [innerWidth, innerHeight] };`
+  const park = await inChromium({
+    route,
+    drive: async ({ send, evaluate, open }) => {
+      await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+      await send("Emulation.setTouchEmulationEnabled", { enabled: true })
+      await open("/")
+      return evaluate(starts("ballpark", { before: PARK_BEFORE, after: PARK_TOUCH }))
+    },
+    timeoutMs: 240000,
+    chromium,
+  })
+  const parked = park.value?.extra ?? {}
+  const parkRan = park.error === undefined && park.value?.state === "running"
+  const parkDetail = JSON.stringify({ ...park, value: { ...park.value, pixels: park.value?.pixels?.length } })
+  const BOARD_SIZE = "512x256"
+  const isOnly = (writes, count) => writes?.length === count && writes.every((size) => size === BOARD_SIZE)
+  check(
+    "gfx-demos: the ballpark fills a page the size of a phone's and asks for its own module and loader, and no picture",
+    parkRan &&
+      JSON.stringify(parked.page) === "[390,844]" &&
+      JSON.stringify(parked.box) === "[390,844]" &&
+      ["/ballpark.wasm", "/ballpark.mjs"].every((file) => park.requested.includes(file)) &&
+      !park.requested.some((file) => /\.(png|jpe?g|webp|glb|gltf|ttf|otf|woff2?)$/.test(file) && !file.startsWith("/shots/")),
+    parkDetail
+  )
+  check(
+    "gfx-demos: a tap on the page's ballpark paints its scoreboard again once, when the ball lands, and no tap paints nothing",
+    parkRan && parked.setup?.includes(BOARD_SIZE) && isOnly(parked.idle, 0) && isOnly(parked.flying, 0) && isOnly(parked.landed, 1),
+    parkDetail
+  )
+  check(
+    "gfx-demos: five more home runs on the page's ballpark paint its scoreboard five times and leave its memory the size it was",
+    parkRan && isOnly(parked.more, 5) && parked.bytes?.[0] > 0 && parked.bytes[0] === parked.bytes[1],
+    parkDetail
+  )
+  check(
+    "gfx-demos: a minute away from the page's ballpark counts nothing, and a tap after it is still a home run",
+    parkRan && isOnly(parked.away, 0) && isOnly(parked.back, 1),
+    parkDetail
+  )
+
   // A card's pixel-ratio cap. Only trails sets one, of 1.5, which headless
   // Chromium's ratio of 1 never reaches, so the arena's button is given
   // data-max-pixel-ratio="0.5" before its click: at a ratio of
@@ -1208,8 +1317,8 @@ if (chromium !== null) {
  * gallery: each path Pages serves (every file in demos/ but _headers, and /)
  * needs COOP same-origin and COEP require-corp to be isolated, takes at most
  * one Cache-Control (Pages joins two rules' values), and the page and its
- * manifest are revalidated on every load. A .wasm, .mjs, .jpg or .png is
- * kept for a while, so each needs a max-age.
+ * manifest are revalidated on every load. A .wasm, .mjs, .jpg, .png or .txt
+ * is kept for a while, so each needs a max-age.
  */
 const headerFaults = (text) => {
   let rules
@@ -1244,7 +1353,7 @@ const headerFaults = (text) => {
     if ((page || pathname === "/manifest.json") && one("cache-control") !== "no-cache") {
       faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, not no-cache`)
     }
-    if (/\.(wasm|mjs|jpg|png)$/.test(pathname) && !/\bmax-age=[1-9]/.test(one("cache-control"))) {
+    if (/\.(wasm|mjs|jpg|png|txt)$/.test(pathname) && !/\bmax-age=[1-9]/.test(one("cache-control"))) {
       faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, no max-age`)
     }
   }
@@ -1253,7 +1362,7 @@ const headerFaults = (text) => {
 const headersText = fs.readFileSync(path.join(out, "_headers"), "utf8")
 const faults = headerFaults(headersText)
 check(
-  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache, and every .wasm, .mjs, .jpg and .png a max-age",
+  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache, and every .wasm, .mjs, .jpg, .png and .txt a max-age",
   faults.length === 0,
   faults.join("; ")
 )
@@ -1265,15 +1374,19 @@ const brokenHeaders = headersText
 const brokenFaults = headerFaults(brokenHeaders)
 // And a _headers that forgets a demo's address leaves its page cached.
 const unrouted = headerFaults(headersText.replace(/^\/nave\n\s+Cache-Control:.*\n/m, ""))
-// Nor does a picture beside the page fall under another rule.
-const unkept = headerFaults(headersText.replace(/^\/courtyard-sign\.png\n\s+Cache-Control:.*\n/m, ""))
+// Nor does a picture or a licence beside the page fall under another rule.
+const unkept = ["courtyard-sign.png", "LICENSE-roboto.txt"].map((name) => {
+  const at = headersText.indexOf(`/${name}\n`)
+  return headerFaults(headersText.slice(0, at) + headersText.slice(headersText.indexOf("\n\n", at)))
+})
 check(
-  "gfx-demos: a _headers with no rule for /nave, or none for /courtyard-sign.png, is refused, naming that one path",
+  "gfx-demos: a _headers with no rule for /nave, or none for /courtyard-sign.png or /LICENSE-roboto.txt, is refused, naming that one path",
   unrouted.length === 1 &&
     unrouted[0].startsWith("/nave: Cache-Control") &&
-    unkept.length === 1 &&
-    unkept[0].startsWith("/courtyard-sign.png: Cache-Control"),
-  [...unrouted, ...unkept].join("; ")
+    unkept.every((found) => found.length === 1) &&
+    unkept[0][0].startsWith("/courtyard-sign.png: Cache-Control") &&
+    unkept[1][0].startsWith("/LICENSE-roboto.txt: Cache-Control"),
+  [...unrouted, ...unkept.flat()].join("; ")
 )
 check(
   "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both",

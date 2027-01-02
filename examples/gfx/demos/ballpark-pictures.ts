@@ -44,22 +44,6 @@ const HOME_Y: f64 = 44.0 * METRE
 
 const IMAGES = new Int32Array(4)
 
-/** What the board is painted with, kept from one repaint to the next. */
-class Scoreboard {
-  drawing: GfxDrawing = new GfxDrawing(512, 256)
-  words: GfxLettering
-  /** The ten digits, made once so that a repaint makes no text. */
-  digits: string[] = []
-  constructor(words: GfxLettering) {
-    this.words = words
-    for (let i: i32 = 0; i < 10; i = i + 1) {
-      this.digits.push(`${i}`)
-    }
-  }
-}
-
-const BOARD = new Array<Scoreboard | null>(1)
-
 /**
  * Begins the outline of fair ground, spread by `more` radians past each foul
  * line, from `near` to `far` metres from home plate.
@@ -218,19 +202,13 @@ const sign = (to: GfxDrawing, words: GfxLettering): boolean => {
 }
 
 /** Writes one digit of the count with its middle at `x`. */
-const digit = (on: Scoreboard, value: i32, x: f64): boolean => {
-  const digits = on.digits
-  if (value < 0 || value >= digits.length) {
-    return false
-  }
-  on.drawing.begin()
-  const y: f64 = 158.0 + on.words.drop(150.0)
-  return on.words.add(on.drawing, digits[value], x, y, 150.0, LETTERING_MIDDLE) && on.drawing.fill()
+const digit = (to: GfxDrawing, words: GfxLettering, value: i32, x: f64): boolean => {
+  to.begin()
+  return words.add(to, `${value}`, x, 158.0 + words.drop(150.0), 150.0, LETTERING_MIDDLE) && to.fill()
 }
 
 /** Paints the board with `runs` on it. */
-const board = (on: Scoreboard, runs: i32): boolean => {
-  const { drawing: to, words } = on
+const board = (to: GfxDrawing, words: GfxLettering, runs: i32): boolean => {
   to.mode(DRAWING_OVER)
   to.linear(0.0, 0.0, 0.0, 256.0)
   let good: boolean = to.stop(0.0, 0xff1d3b2f) && to.stop(1.0, 0xff0c1c17)
@@ -246,8 +224,8 @@ const board = (on: Scoreboard, runs: i32): boolean => {
   to.rect(262.0, 88.0, 100.0, 140.0)
   good = to.fill() && good
   to.color(0xffffc247)
-  good = digit(on, (runs / 10) % 10, 200.0) && good
-  good = digit(on, runs % 10, 312.0) && good
+  good = digit(to, words, (runs / 10) % 10, 200.0) && good
+  good = digit(to, words, runs % 10, 312.0) && good
   return good
 }
 
@@ -263,15 +241,20 @@ const show = (slot: i32, drawing: GfxDrawing, width: i32, height: i32): boolean 
 }
 
 /**
- * Paints the board again with another count, in the drawing it was painted in
- * before. `ballparkPictures` must have answered true.
+ * Paints the board again with another count. The font is read and the board drawn
+ * afresh, and both are freed on the way out. Keeping them between repaints would
+ * cost every function of the program its own such scope.
  *
  * @param runs the home runs to show, from 0 to `BALLPARK_MOST_RUNS`
  * @returns whether it was painted
  */
 export const ballparkRepaint = (runs: i32): boolean => {
-  const on = BOARD[0]
-  return on !== null && board(on, runs) && gfxImageWrite(IMAGES[BALLPARK_BOARD], 0, on.drawing.pixels)
+  const words = ballparkLettering()
+  if (words === null) {
+    return false
+  }
+  const score = new GfxDrawing(512, 256)
+  return board(score, words, runs) && gfxImageWrite(IMAGES[BALLPARK_BOARD], 0, score.pixels)
 }
 
 /**
@@ -287,12 +270,11 @@ export const ballparkPictures = (): boolean => {
   const ground = new GfxDrawing(FIELD, FIELD)
   const mesh = new GfxDrawing(64, 64)
   const plaque = new GfxDrawing(512, 128)
-  const score = new Scoreboard(words)
-  BOARD[0] = score
+  const score = new GfxDrawing(512, 256)
   let good: boolean = field(ground) && show(BALLPARK_FIELD, ground, FIELD, FIELD)
   good = wire(mesh) && show(BALLPARK_WIRE, mesh, 64, 64) && good
   good = sign(plaque, words) && show(BALLPARK_SIGN, plaque, 512, 128) && good
-  return board(score, 0) && show(BALLPARK_BOARD, score.drawing, 512, 256) && good
+  return board(score, words, 0) && show(BALLPARK_BOARD, score, 512, 256) && good
 }
 
 /**
