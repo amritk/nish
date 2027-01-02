@@ -52,6 +52,9 @@ const RING: i32 = 9
 /** How much of a direction has to be level before it has a right and a left: an `f32` rounds away less. */
 const LEVEL: f64 = 0.000001
 
+/** Half of `MOST`: a ribbon has two vertices on each of its `along + 1` lines. */
+const MOST_LINES: i32 = 100000
+
 /**
  * A round tube along a curve, seen from outside. On an open curve its two ends
  * are closed with flat discs: it has `(along + 3) * (around + 1)` vertices and
@@ -85,7 +88,7 @@ export const tubeShape = (curve: GfxCurve, radius: f32, along: i32, around: i32)
   const ends: i32 = curve.isClosed ? 0 : 1
   const columns: Steps = around
   const rows: Along = along
-  if ((rows + 1 + ends * 2) * (columns + 1) > MOST || (rows + ends) * columns * 2 > MOST) {
+  if ((rows + ends) * columns * 2 > MOST) {
     return emptyShape()
   }
   const rings = ringsOf(curve, along, r, false)
@@ -133,6 +136,8 @@ export const tubeShape = (curve: GfxCurve, radius: f32, along: i32, around: i32)
  * the one it had. A curve that goes on past straight up does not turn the strip round:
  * it goes over on its back, like a track in a loop. So a closed curve that goes over
  * once and comes home level turns the strip over in its last step.
+ * A loop that drifts to one side as it goes round is never quite upright, so near
+ * straight up its level side swings half round within a few steps.
  *
  * The picture's left side is to the right of someone who travels along the curve, and its
  * upper edge is at the start, so it is upright for someone who looks back.
@@ -144,7 +149,7 @@ export const tubeShape = (curve: GfxCurve, radius: f32, along: i32, around: i32)
  */
 export const ribbonShape = (curve: GfxCurve, width: f32, along: i32): GfxShape => {
   const half = toF64(width) / 2.0
-  if (along < 1 || along >= MOST || along + 1 > MOST / 2 || !isSize(width) || !canFollow(curve, along)) {
+  if (along < 1 || along >= MOST_LINES || !isSize(width) || !canFollow(curve, along)) {
     return emptyShape()
   }
   const rings = ringsOf(curve, along, half, true)
@@ -208,7 +213,7 @@ export const troughShape = (curve: GfxCurve, radius: f32, along: i32, around: i3
   }
   const columns: Steps = around
   const rows: Along = along
-  if ((rows + 1) * (columns + 1) > MOST || rows * columns * 2 > MOST) {
+  if (rows * columns * 2 > MOST) {
     return emptyShape()
   }
   const rings = ringsOf(curve, along, r, true)
@@ -391,10 +396,10 @@ const ringsOf = (curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): Flo
   const rings = new Float64Array(numbers)
   const read = new Float32Array(6)
   for (let row: i32 = 0; row <= along; row++) {
-    // The last ring of a closed curve is the first one again, to the bit.
-    const share: f64 = curve.isClosed && row === along ? 0.0 : toF64(row) / toF64(along)
-    curveAt(curve, share * curve.length, read, 0)
-    curveAlong(curve, share * curve.length, read, 3)
+    // On a closed curve, `length` is its start again, so the last ring is the first to the bit.
+    const distance = (toF64(row) / toF64(along)) * curve.length
+    curveAt(curve, distance, read, 0)
+    curveAlong(curve, distance, read, 3)
     const x = toF64(read[0])
     const y = toF64(read[1])
     const z = toF64(read[2])
