@@ -1,0 +1,17 @@
+{"functions":[
+{"name":"Job.constructor","symbol":"Job.constructor","module":"tests/cases/mem_result_payload_confined.ts","line":11,"sites":[]},
+{"name":"Job.size","symbol":"Job.size","module":"tests/cases/mem_result_payload_confined.ts","line":14,"sites":[]},
+{"name":"handle","symbol":"handle","module":"tests/cases/mem_result_payload_confined.ts","line":24,"sites":[{"kind":"new","line":28,"column":13,"placement":"stack"}]},
+{"name":"step","symbol":"step","module":"tests/cases/mem_result_payload_confined.ts","line":33,"sites":[{"kind":"builtin","line":33,"column":32,"placement":"function","callee":"readFileSync"}]},
+{"name":"inner","symbol":"inner","module":"tests/cases/mem_result_payload_confined.ts","line":36,"sites":[]},
+{"name":"batch","symbol":"batch","module":"tests/cases/mem_result_payload_confined.ts","line":37,"sites":[]},
+{"name":"pass","symbol":"pass","module":"tests/cases/mem_result_payload_confined.ts","line":40,"sites":[{"kind":"builtin","line":40,"column":44,"placement":"function","callee":"readFileSync"}]},
+{"name":"passPoint","symbol":"passPoint","module":"tests/cases/mem_result_payload_confined.ts","line":43,"sites":[{"kind":"builtin","line":43,"column":45,"placement":"function","callee":"readFileSync"}]},
+{"name":"failed","symbol":"failed","module":"tests/cases/mem_result_payload_confined.ts","line":46,"sites":[{"kind":"new","line":50,"column":13,"placement":"stack"}]},
+{"name":"check","symbol":"check","module":"tests/cases/mem_result_payload_confined.ts","line":53,"sites":[{"kind":"builtin","line":53,"column":57,"placement":"returned","callee":"Ok"},{"kind":"builtin","line":53,"column":65,"placement":"returned","callee":"Err"},{"kind":"string","line":53,"column":69,"placement":"kept"}]},
+{"name":"passFailed","symbol":"passFailed","module":"tests/cases/mem_result_payload_confined.ts","line":54,"sites":[{"kind":"call","line":54,"column":44,"placement":"function","callee":"check"}]},
+{"name":"lastOf","symbol":"lastOf","module":"tests/cases/mem_result_payload_confined.ts","line":57,"sites":[{"kind":"array","line":58,"column":17,"placement":"stack"},{"kind":"string","line":58,"column":18,"placement":"function"}]},
+{"name":"pick","symbol":"pick","module":"tests/cases/mem_result_payload_confined.ts","line":67,"sites":[]},
+{"name":"pickedOf","symbol":"pickedOf","module":"tests/cases/mem_result_payload_confined.ts","line":68,"sites":[{"kind":"array","line":69,"column":17,"placement":"stack"},{"kind":"string","line":69,"column":18,"placement":"function"},{"kind":"call","line":72,"column":12,"placement":"function","callee":"pick","accumulates":true}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/mem_result_payload_confined.ts","line":77,"sites":[{"kind":"new","line":78,"column":17,"placement":"stack"},{"kind":"builtin","line":79,"column":23,"placement":"function","callee":"readFileSync"},{"kind":"builtin","line":82,"column":21,"placement":"pass","callee":"readFileSync"},{"kind":"string","line":91,"column":15,"placement":"function"}]}
+]}

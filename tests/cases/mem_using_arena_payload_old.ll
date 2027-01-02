@@ -119,6 +119,7 @@ entry:
   %junk.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
   %i.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -172,6 +173,7 @@ for.end:
   %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 0
   %24 = load i64, i64* %23, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %25 = trunc i64 %24 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %25
 }
 

@@ -1,0 +1,7 @@
+{"functions":[
+{"name":"Job.constructor","symbol":"Job.constructor","module":"tests/cases/mem_using_arena_payload_confined.ts","line":11,"sites":[]},
+{"name":"Job.size","symbol":"Job.size","module":"tests/cases/mem_using_arena_payload_confined.ts","line":14,"sites":[]},
+{"name":"handle","symbol":"handle","module":"tests/cases/mem_using_arena_payload_confined.ts","line":19,"sites":[{"kind":"new","line":23,"column":13,"placement":"stack"}]},
+{"name":"pass","symbol":"pass","module":"tests/cases/mem_using_arena_payload_confined.ts","line":27,"sites":[{"kind":"builtin","line":27,"column":44,"placement":"function","callee":"readFileSync"}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/mem_using_arena_payload_confined.ts","line":29,"sites":[{"kind":"builtin","line":34,"column":23,"placement":"block","callee":"readFileSync"}]}
+]}

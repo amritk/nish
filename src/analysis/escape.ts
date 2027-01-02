@@ -230,8 +230,8 @@ const carriesArray = (table: TypeTable, type: i32): boolean => {
   return table.isArray(inner)
 }
 
-/** How many objects and arrays, one inside the other's reads, `heldOutcome` follows a payload through. */
-const HOLDER_DEPTH: i32 = 3
+/** How many locals holding one payload `heldFlow` follows before it keeps the payload: the walk recurses once for each. */
+const HOLDER_LIMIT: i32 = 1000
 
 /** What an array payload's elements are to the payload walk (`payloadElements`). */
 const ELEMENTS_NONE: i32 = 0
@@ -526,10 +526,11 @@ class EscapeAnalysis {
    */
   assignedPath: Local[]
   /**
-   * The holders whose reads are being followed (`heldOutcome`), outermost
-   * first.
+   * Where what each holder local holds goes (`heldFlow`), beside the memo
+   * above and set aside with it. A holder still being followed is at -1.
    */
-  holders: Node[]
+  heldLocals: Local[]
+  heldFlows: i32[]
   /** The signature being analysed; WP17 reads its parameter list. */
   sig: FunctionSig
   /**
@@ -606,7 +607,8 @@ class EscapeAnalysis {
     this.outcomeValues = []
     this.reliedOn = 0
     this.assignedPath = []
-    this.holders = []
+    this.heldLocals = []
+    this.heldFlows = []
     this.listing = false
     this.carriesPayload = false
     this.asksFate = false
@@ -1317,27 +1319,19 @@ class EscapeAnalysis {
    * is returned, captured, aliased, handed to a call or put in another holder
    * could hand it on unseen, so the answer is null and the payload stays kept.
    *
-   * A holder `HOLDER_DEPTH` deep answers null, which ends the walk when what a
-   * holder holds is read back into it. And for a call site of this function
-   * (`asksFate` off) a read that is returned answers null: a field of an
-   * object made in a pass reads as older than the pass (`PassWalk.isOld`), so
-   * the pass would release what it returns.
+   * For a call site of this function (`asksFate` off) a read that is returned
+   * answers null: a field of an object made in a pass reads as older than the
+   * pass (`PassWalk.isOld`), so the pass would release what it returns.
    */
   heldOutcome(expr: Node, visiting: Local[]): Outcome | null {
-    if (!this.carriesPayload || this.listing || this.holders.length >= HOLDER_DEPTH) {
-      return null
-    }
-    const type = this.unit.program.nodeTypes[expr.id]
-    if (type < 0 || this.table.isResult(this.table.stripNull(type))) {
+    if (!this.carriesPayload || this.listing) {
       return null
     }
     const holder = this.holderOf(expr)
     if (holder === null) {
       return null
     }
-    this.holders.push(holder)
     const flow = this.heldFlow(holder, visiting)
-    this.holders.pop()
     if (flow < 0 || (flow === FLOW_RETURNED && !this.asksFate)) {
       return null
     }
@@ -1422,6 +1416,15 @@ class EscapeAnalysis {
    * when some use of the holder is not one `heldUse` can follow. A holder bound
    * to a local is followed through every use of that local; one that is not is
    * followed through the one use it has.
+   *
+   * Each local is followed once and its answer kept, so a chain of holders
+   * costs its references once however many payloads go through it. A holder met
+   * again while it is followed, or whose answer rests on a local still being
+   * decided, holds what is read back out of itself: it is -1 wherever the walk
+   * came in, so the answer does not hang on the order of the declarations.
+   * Past `HOLDER_LIMIT` locals the answer is -1 too. One -1 keeps the whole
+   * payload, so that turns on how many locals it reaches and not on which of
+   * them came last.
    */
   heldFlow(holder: Node, visiting: Local[]): i32 {
     const decl = this.unit.parents.parentOf(holder)
@@ -1435,6 +1438,22 @@ class EscapeAnalysis {
     if (local === null || this.isCaptured(local)) {
       return -1
     }
+    let at = 0
+    while (at < this.heldLocals.length) {
+      if (this.heldLocals[at] === local) {
+        return this.heldFlows[at]
+      }
+      at = at + 1
+    }
+    const settled = this.heldFlows.length
+    if (settled >= HOLDER_LIMIT) {
+      return -1
+    }
+    this.heldLocals.push(local)
+    this.heldFlows.push(-1)
+    const depth = toI32(visiting.length)
+    const outer = this.reliedOn
+    this.reliedOn = depth
     let flow = FLOW_LOCAL
     for (const ref of this.refsOf(local)) {
       const used = this.heldUse(ref, visiting)
@@ -1444,6 +1463,13 @@ class EscapeAnalysis {
       if (used < 0) {
         break
       }
+    }
+    if (this.reliedOn < depth) {
+      flow = -1
+    }
+    this.reliedOn = Math.min(outer, this.reliedOn)
+    if (settled < this.heldFlows.length) {
+      this.heldFlows[settled] = flow
     }
     return flow
   }
@@ -1479,13 +1505,10 @@ class EscapeAnalysis {
     if (parent.kind === NodeKind.List) {
       // The checker rewrites `a.slice()` to a call whose first argument is `a`.
       const copies = isArray && above.kind === NodeKind.Call && above.children[1] === parent
-      if (!copies || arrayMethodOf(above) !== "slice" || this.holders.length >= HOLDER_DEPTH) {
+      if (!copies || arrayMethodOf(above) !== "slice") {
         return -1
       }
-      this.holders.push(above)
-      const copied = this.heldFlow(above, visiting)
-      this.holders.pop()
-      return copied
+      return this.heldFlow(above, visiting)
     }
     const read = program.nodeTypes[parent.id]
     if (isArray ? parent.kind === NodeKind.Index : parent.kind === NodeKind.Member) {
@@ -2269,12 +2292,16 @@ class EscapeAnalysis {
   fateOf(refs: Node[], listing: boolean, carriesPayload: boolean): i32 {
     const memoLocals = this.outcomeLocals
     const memoValues = this.outcomeValues
+    const heldLocals = this.heldLocals
+    const heldFlows = this.heldFlows
     const carriedStores = this.result.carriedStores
     const carriers = this.result.carriers
     const returnsFreshElements = this.result.returnsFreshElements
     const fillsParam = this.result.fillsParam
     this.outcomeLocals = []
     this.outcomeValues = []
+    this.heldLocals = []
+    this.heldFlows = []
     this.result.carriedStores = []
     this.result.carriers = []
     this.listing = listing
@@ -2309,6 +2336,8 @@ class EscapeAnalysis {
     this.asksFate = false
     this.outcomeLocals = memoLocals
     this.outcomeValues = memoValues
+    this.heldLocals = heldLocals
+    this.heldFlows = heldFlows
     this.result.carriedStores = carriedStores
     this.result.carriers = carriers
     this.result.returnsFreshElements = returnsFreshElements
@@ -2412,6 +2441,8 @@ class EscapeAnalysis {
       if (this.listing || this.carriesPayload) {
         this.outcomeLocals = []
         this.outcomeValues = []
+        this.heldLocals = []
+        this.heldFlows = []
       }
       const outcome = this.valueOutcome(site.node, fresh)
       // A listing returned on is this function's own: its callers follow it
@@ -2890,7 +2921,8 @@ const capturesNoMemory = (table: TypeTable, sig: FunctionSig): boolean =>
 /**
  * Whether nothing that existed before a call to `sig` can be made to hold a
  * pointer while it runs: every parameter, `this` included, is a scalar, a
- * string, or an object whose every field is a number, a boolean or an enum.
+ * string, an object whose every field is a number, a boolean or an enum, or a
+ * `Result` of two such payloads.
  *
  * This is the half of `FunctionFacts.contained` that needs no escape analysis
  * at all, and the argument is about where a pointer could be written rather
@@ -2914,7 +2946,8 @@ const capturesNoMemory = (table: TypeTable, sig: FunctionSig): boolean =>
  *    written by the call, and holds bytes, not pointers.
  *  - **None of that memory has a slot a pointer fits in.** A pointer outlives
  *    a call only by being stored, and a scalar field has no room for one. A
- *    string is immutable. An array is refused even of numbers, because a
+ *    string is immutable, and so is a `Result` once built, which leaves its
+ *    payloads to answer for. An array is refused even of numbers, because a
  *    `push` that grows it moves its data block into the arena and leaves the
  *    old header pointing at it, and so is every field of an object, array,
  *    string or `Result` type.
@@ -2941,6 +2974,13 @@ const holdsNoPointerSlot = (program: CheckedProgram, table: TypeTable, type: i32
   const inner = table.stripNull(type)
   if (inner === T_STRING) {
     return true
+  }
+  if (table.isResult(inner)) {
+    const ok = table.okOf(inner)
+    return (
+      (ok === T_VOID || holdsNoPointerSlot(program, table, ok)) &&
+      holdsNoPointerSlot(program, table, table.errOf(inner))
+    )
   }
   if (!table.isStruct(inner)) {
     return false
@@ -3386,41 +3426,33 @@ class PassWalk {
    * was there before the pass: no payload the callee answers is memory the call
    * allocated (`FunctionFacts.returnsFreshPayload`), and what it was handed is
    * older than the pass. A string holds nothing, so one the callee does not
-   * answer may be the pass's own. A callee that stores new memory where the
-   * payload is read from has `allocEscapes`, which refuses the whole pass
+   * answer may be the pass's own: a new one handed to a callee that may answer
+   * it counts as stored, which refuses the pass (`ScopeBar.LoopStored`). So
+   * does a callee that stores new memory where a payload could be read from
    * (`visitCallee`).
    */
   isOldPayload(access: Node): boolean {
-    return (
-      (access.text === "value" || access.text === "error") &&
-      this.answersOld(access.children[0], access.text === "value")
-    )
+    return (access.text === "value" || access.text === "error") && this.answersOld(access.children[0])
   }
 
   /**
-   * The `Ok` of the `Result` that `expr` is, or its `Err`, carries what is older
-   * than the pass. An arm of a ternary that cannot be the one read carries none.
+   * What the `Result` that `expr` is carries is older than the pass. What goes
+   * into an `Ok(…)` or an `Err(…)`, or into the object a method is called on, is
+   * not asked about: a new string put there counts as stored, which refuses the
+   * pass by itself.
    */
-  answersOld(expr: Node, ok: boolean): boolean {
+  answersOld(expr: Node): boolean {
     const program = this.unit.program
     const call = this.readSource(expr)
     if (call.kind === NodeKind.Conditional) {
-      return this.answersOld(call.children[1], ok) && this.answersOld(call.children[2], ok)
+      return this.answersOld(call.children[1]) && this.answersOld(call.children[2])
     }
     if (call.kind === NodeKind.Call && isResultConstructorCall(program, this.table, call)) {
-      const args = call.children[1].children
-      return (call.children[0].text === "Ok") !== ok || args.length === 0 || this.isOld(args[0])
+      return true
     }
     const callee: FunctionSig | null = call.kind === NodeKind.Call ? program.nodeCallees[call.id] : null
     const g: FunctionFacts | null = callee === null ? null : this.facts.get(callee.name)
-    if (callee === null || g === null || g.allocEscapes) {
-      return false
-    }
-    if (g.returnsFreshPayload || this.answersNewArgument(call, callee, g)) {
-      return false
-    }
-    const receiver: Node | null = callee.owner === null ? null : methodReceiver(call)
-    if (callee.owner !== null && (receiver === null || !this.isOld(this.readSource(receiver)))) {
+    if (callee === null || g === null || g.returnsFreshPayload) {
       return false
     }
     for (const arg of call.children[1].children) {
@@ -3503,7 +3535,7 @@ class PassWalk {
       this.refuse(ScopeBar.LoopUnseen, node, callee.sourceName)
       return
     }
-    if (g.allocEscapes) {
+    if (g.allocEscapes && !g.confines()) {
       this.refuse(ScopeBar.LoopCalleeStores, node, callee.sourceName)
     }
     if (g.netAllocates) {
@@ -4504,25 +4536,13 @@ const ownLeak = (facts: FactsTable, f: FunctionFacts, seen: FunctionFacts[]): Fu
  * The first allocation `f` itself holds past its return, the one
  * `leaksItself` stands for: a site of its own whose flow leaks, or a call
  * to an allocating callee whose result does. `null` when none is on record.
- * With `kept`, `f`'s unit, a value whose only doubt is that it is handed to a
- * function's parameter is skipped: what that function does with it is its
- * own, and the doubt is often only that its parameter fact is conservative.
  */
-const ownLeakNode = (
-  facts: FactsTable,
-  f: FunctionFacts,
-  kept: AnalysisUnit | null,
-  table: TypeTable
-): Node | null => {
+const ownLeakNode = (facts: FactsTable, f: FunctionFacts): Node | null => {
   let first: Node | null = null
   let i = 0
   while (i < f.arenaNodes.length && i < f.arenaFlows.length) {
     const node = f.arenaNodes[i]
-    if (
-      f.arenaFlows[i] === FLOW_LEAKS &&
-      (first === null || node.start < first.start) &&
-      !handedOn(kept, table, node)
-    ) {
+    if (f.arenaFlows[i] === FLOW_LEAKS && (first === null || node.start < first.start)) {
       first = node
     }
     i = i + 1
@@ -4533,8 +4553,7 @@ const ownLeakNode = (
       site.flow === FLOW_LEAKS &&
       g !== null &&
       g.allocates &&
-      (first === null || site.node.start < first.start) &&
-      !handedOn(kept, table, site.node)
+      (first === null || site.node.start < first.start)
     ) {
       first = site.node
     }
@@ -4542,240 +4561,11 @@ const ownLeakNode = (
   return first
 }
 
-/**
- * Whether `node`, in `unit` when there is one, is handed on rather than kept:
- * an argument to a function, or to `spawnSync`, which is done with it when it
- * returns. An element of an array or object literal is handed on with the
- * literal, and so is one of a literal that is only read (`[a, b].join(",")`).
- */
-const handedOn = (unit: AnalysisUnit | null, table: TypeTable, node: Node): boolean => {
-  if (unit === null) {
-    return false
-  }
-  let value = node
-  let parent = unit.parents.parentOf(value)
-  while (
-    parent !== null &&
-    (parent.kind === NodeKind.Paren ||
-      parent.kind === NodeKind.Array ||
-      parent.kind === NodeKind.Object ||
-      parent.kind === NodeKind.Property)
-  ) {
-    value = parent
-    parent = unit.parents.parentOf(value)
-  }
-  const found = classifyUse(unit, table, value).kind
-  if (found === USE_ARGUMENT || (value !== node && (found === USE_NONE || found === USE_READ))) {
-    return true
-  }
-  const call: Node | null = parent === null ? null : unit.parents.parentOf(parent)
-  if (parent === null || parent.kind !== NodeKind.List || call === null || call.kind !== NodeKind.Call) {
-    return false
-  }
-  const name = unit.program.nodeCallees[call.id] === null ? builtinNameOf(unit.program, call) : ""
-  return name === "spawnSync" || name === "spawnSyncTo"
-}
-
 /** Whether `list` holds `f`. */
 const holdsFacts = (list: FunctionFacts[], f: FunctionFacts): boolean => {
   for (const g of list) {
     if (g === f) {
       return true
-    }
-  }
-  return false
-}
-
-// ---- The kept-memory diagnostic (NL9019) --------------------------------------------------
-//
-// The arena-loop warning speaks at the loop, about a callee whose memory piles
-// up there. This one speaks at the callee: a function that answers no memory
-// and could release all it allocates, but keeps an allocation of its own,
-// called directly from a loop pass that releases nothing. Each call keeps one
-// more, so memory grows with every pass however small the function looks, and
-// the fix is in the function. It is found across every module, because the
-// loop is often a dependency's (a server's event loop calls the program's
-// handler). A temporary dropped deeper in a chain of callees that answer no
-// memory is the arena-loop warning's, at the loop (`CalleeDrops` in
-// `arena-report.ts`). Memory kept behind a direct callee that answers memory
-// is `--explain-memory`'s to name, not this warning's.
-
-/**
- * The functions a loop pass that takes no scope calls directly: memory one of
- * them keeps goes to the pass, and the pass keeps it. Nothing further down
- * the call graph is followed, and no call is excused for the object it
- * receives: a function runs on every pass the moment a pass calls it. Every
- * module and every instantiation is walked, with its own side tables
- * installed, because a loop that calls a function parameter calls the
- * argument inside the instantiation.
- */
-export const loopReachedFunctions = (
-  units: AnalysisUnit[],
-  table: TypeTable,
-  facts: FactsTable
-): StringSet => {
-  const reached = new StringSet()
-  for (const unit of units) {
-    const program = unit.program
-    for (const sig of program.functions) {
-      const f = facts.get(sig.name)
-      const body = sig.body()
-      if (!sig.definedIn(program.source) || f === null || body === null) {
-        continue
-      }
-      const instance = sig.instance
-      if (instance !== null) {
-        program.enterInstance(instance)
-      }
-      collectPassCalls(program, table, f, body, false, false, reached)
-      if (instance !== null) {
-        program.leaveInstance()
-      }
-    }
-  }
-  return reached
-}
-
-/**
- * Each function a call or `new` under `node` runs, when it runs on a pass
- * that releases nothing: `inLoop` says a loop encloses `node`, `released` that
- * a scoped pass or a `using a = arena()` block does.
- */
-const collectPassCalls = (
-  program: CheckedProgram,
-  table: TypeTable,
-  f: FunctionFacts,
-  node: Node,
-  inLoop: boolean,
-  released: boolean,
-  reached: StringSet
-): void => {
-  if (node.kind === NodeKind.Arrow) {
-    return
-  }
-  if (inLoop && !released) {
-    const callee = calleeAt(program, table, node)
-    if (callee !== null) {
-      reached.add(callee.name)
-    }
-  }
-  const isLoop = isLoopKind(node)
-  const scope: LoopScope | null = isLoop ? loopScopeOf(f, node) : null
-  let free = released
-  let i = 0
-  while (i < node.children.length) {
-    const child = node.children[i]
-    free = free || (node.kind === NodeKind.Block && isArenaUsing(program, child))
-    // A `for` initialiser and a `for...of` iterable run once, before the first pass.
-    const once = (node.kind === NodeKind.For && i === 0) || (node.kind === NodeKind.ForOf && i === 1)
-    const pass = isLoop && !once
-    // The condition and the update run outside the bracket the body takes.
-    const scoped = pass && scope !== null && scope.scoped && child === scope.body
-    collectPassCalls(program, table, f, child, inLoop || pass, pass ? released || scoped : free, reached)
-    i = i + 1
-  }
-}
-
-/**
- * The NL9019 warnings of one module: each function `reached` names (a direct
- * callee of an unscoped loop pass, `loopReachedFunctions`) that answers no
- * memory, would take a scope of its own but for an allocation it holds where
- * this analysis does not prove it dead (`leaksItself`), and so keeps what it
- * allocates on every call. Reported
- * at the function, naming the first allocation it holds. A function that
- * calls `Arena.mark`, files a task or fills a parameter keeps its memory on
- * purpose, and one refused its scope for another reason is `--explain-memory`'s
- * to explain: the rewrites named here would not give it one. A generic
- * function warns once, at its template. The caller asks `mayKeepMemory`
- * first, which also answers no when elision is off.
- */
-export const keptMemoryFindings = (
-  unit: AnalysisUnit,
-  table: TypeTable,
-  facts: FactsTable,
-  reached: StringSet
-): ArenaFinding[] => {
-  const out: ArenaFinding[] = []
-  const program = unit.program
-  // The declarations already warned at, by node id: instances share their template's.
-  const said = new StringSet()
-  for (const sig of program.functions) {
-    const f = facts.get(sig.name)
-    const body = sig.body()
-    if (
-      !sig.definedIn(program.source) ||
-      f === null ||
-      body === null ||
-      !reached.has(sig.name) ||
-      said.has(`${sig.decl.id}`)
-    ) {
-      continue
-    }
-    const instance = sig.instance
-    if (instance !== null) {
-      program.enterInstance(instance)
-    }
-    const held = keptOwnAllocation(unit, table, facts, sig, f, body)
-    if (instance !== null) {
-      program.leaveInstance()
-    }
-    if (held !== null) {
-      said.add(`${sig.decl.id}`)
-      out.push(
-        new ArenaFinding(
-          sig.decl,
-          `\`${f.sourceName}\` keeps an allocation on every call and runs on every pass of a loop that releases ` +
-            "nothing, so the memory it keeps grows with every pass: the first allocation it holds is on line " +
-            `${program.source.lineOf(held.start)}, where this analysis does not prove it dead when the function ` +
-            "returns (a local assigned more than once, or an array of its own). " +
-            "Give each value its own `const`, open a block with `using a = arena()` around the work, or keep " +
-            "what must outlive the call in a region"
-        )
-      )
-    }
-  }
-  return out
-}
-
-/** The first allocation `f` holds of its own when it answers no memory and holds nothing else; `null` otherwise. */
-const keptOwnAllocation = (
-  unit: AnalysisUnit,
-  table: TypeTable,
-  facts: FactsTable,
-  sig: FunctionSig,
-  f: FunctionFacts,
-  body: Node
-): Node | null => {
-  if (
-    sig.role === ROLE_CONSTRUCTOR ||
-    f.arenaScope ||
-    !f.leaksItself ||
-    f.managesArena ||
-    f.feedsTasks ||
-    f.fillsParam >= 0 ||
-    noScopeReason(unit, facts, f).length > 0 ||
-    keptAllocation(unit, table, facts, f, body) === null
-  ) {
-    return null
-  }
-  return ownLeakNode(facts, f, unit, table)
-}
-
-/**
- * Whether NL9019 could warn in any of `units` at all: some function there may
- * keep an allocation of its own. When none can, the whole-program walk of
- * `loopReachedFunctions` is skipped; with elision off, nothing is kept.
- */
-export const mayKeepMemory = (units: AnalysisUnit[], facts: FactsTable): boolean => {
-  if (facts.noElision) {
-    return false
-  }
-  for (const unit of units) {
-    for (const sig of unit.program.functions) {
-      const f = facts.get(sig.name)
-      if (f !== null && f.leaksItself && !f.arenaScope && sig.definedIn(unit.program.source)) {
-        return true
-      }
     }
   }
   return false
@@ -5016,7 +4806,7 @@ const keptReason = (
   // A leak of its own is the one to fix first: a callee's would not
   // give this function its scope back while its own remains.
   if (f.leaksItself) {
-    const held = ownLeakNode(facts, f, null, table)
+    const held = ownLeakNode(facts, f)
     const where =
       held === null ? "" : `; the first allocation it holds is on line ${program.source.lineOf(held.start)}`
     return (

@@ -280,6 +280,17 @@ const wholeReturn = (r: Result<string, i32>): string[] => {
   return a;
 };
 
+// `to` is the caller's object under another name, so a store into it is not one
+// into an object this function made.
+const renamedSave = (r: Result<string, i32>, k: Kept): i32 => {
+  if (r.isErr()) {
+    return 0;
+  }
+  const to = k;
+  to.last = r.value;
+  return 1;
+};
+
 const aliasSave = (r: Result<string, i32>, k: Kept): i32 => {
   if (r.isErr()) {
     return 0;
@@ -342,6 +353,7 @@ const bySliceSave = (path: string, k: Kept): i32 => sliceSave(readFileSync(path)
 const byWholeReturn = (path: string): string[] => wholeReturn(readFileSync(path));
 
 const byAliasSave = (path: string, k: Kept): i32 => aliasSave(readFileSync(path), k);
+const byRenamedSave = (path: string, k: Kept): i32 => renamedSave(readFileSync(path), k);
 
 const popSave = (r: Result<string, i32>, k: Kept): i32 => {
   if (r.isErr()) {
@@ -424,7 +436,7 @@ const listed = (r: Result<string[], i32>): i32 => {
   return o.parts.length;
 };
 
-const byListed = (path: string): i32 => listed(readdirSync(path));
+const byListed = (path: string, into: string[]): i32 => listed(readdirSync(path)) + into.length;
 
 const show = (label: string, text: string): void => {
   churn();
@@ -480,6 +492,8 @@ export const main = (): void => {
   show("wholeReturn", whole[0]);
   byAliasSave(path, k);
   show("aliasSave", k.last);
+  byRenamedSave(path, k);
+  show("renamedSave", k.last);
   byPopSave(path, k);
   show("popSave", k.last);
   byPassedSave(path, k);
@@ -490,5 +504,5 @@ export const main = (): void => {
   console.log(`selfStored ${bySelfStored(path, k)}`);
   console.log(`selfField ${bySelfField(path, k)}`);
   mkdirSync("build/mem_result_payload_holder_kept_list").isOk();
-  console.log(`listed ${byListed("build/mem_result_payload_holder_kept_list")}`);
+  console.log(`listed ${byListed("build/mem_result_payload_holder_kept_list", [])}`);
 };

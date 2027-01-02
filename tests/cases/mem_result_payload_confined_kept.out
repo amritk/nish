@@ -1,0 +1,15 @@
+field true
+method true
+nested true
+nullable true
+row true
+union true
+array true
+ok arm true
+error arm true
+returned true
+read and stored true
+read and stored, ok arm true
+read and stored, error arm true
+read and returned true
+1272

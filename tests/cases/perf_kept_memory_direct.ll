@@ -49,11 +49,13 @@ define internal noundef i32 @guarded(%struct.State* noundef nonnull align 8 dere
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %s, i32 0, i32 0
   %1 = load i1, i1* %0, align 1, !tbaa !5
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -96,6 +98,7 @@ push.store:
   %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 0
   %24 = load i64, i64* %23, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %25 = trunc i64 %24 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %25
 }
 
@@ -103,12 +106,14 @@ define internal noundef i32 @whenReady(%struct.State* noundef nonnull align 8 de
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %s, i32 0, i32 1
   %1 = load i1, i1* %0, align 1, !tbaa !20
   %2 = xor i1 %1, true
   br i1 %2, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -149,6 +154,7 @@ push.store:
   %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 0
   %24 = load i64, i64* %23, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %25 = trunc i64 %24 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %25
 }
 
@@ -156,6 +162,7 @@ define internal noundef i32 @untilDone(%struct.State* noundef nonnull align 8 de
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %s, i32 0, i32 2
   %1 = load i1, i1* %0, align 1, !tbaa !21
   br i1 %1, label %land.rhs, label %land.end
@@ -171,6 +178,7 @@ land.end:
   br i1 %5, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -211,6 +219,7 @@ push.store:
   %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 0
   %27 = load i64, i64* %26, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %28 = trunc i64 %27 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %28
 }
 
@@ -218,12 +227,14 @@ define internal noundef i32 @capped(%struct.State* noundef nonnull align 8 deref
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %s, i32 0, i32 9
   %1 = load i32, i32* %0, align 4, !tbaa !22
   %2 = icmp sgt i32 %1, 100
   br i1 %2, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -272,6 +283,7 @@ ovf.ok:
   %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %27, i64 0, i32 0
   %29 = load i64, i64* %28, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %30 = trunc i64 %29 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %30
 
 ovf.fail:
@@ -283,11 +295,13 @@ define internal noundef i32 @mark(%struct.State* noundef nonnull align 8 derefer
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %item, i32 0, i32 3
   %1 = load i1, i1* %0, align 1, !tbaa !23
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -328,6 +342,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 
@@ -335,11 +350,13 @@ define internal noundef i32 @stamp(%struct.State* noundef nonnull align 8 derefe
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %item, i32 0, i32 3
   %1 = load i1, i1* %0, align 1, !tbaa !23
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -380,6 +397,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 
@@ -387,11 +405,13 @@ define internal noundef i32 @armedWork(%struct.State* noundef nonnull align 8 de
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %s, i32 0, i32 4
   %1 = load i1, i1* %0, align 1, !tbaa !24
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -432,6 +452,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 
@@ -446,11 +467,13 @@ define internal noundef i32 @loadedWork(%struct.State* noundef nonnull align 8 d
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %s, i32 0, i32 5
   %1 = load i1, i1* %0, align 1, !tbaa !25
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -491,6 +514,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 
@@ -508,6 +532,7 @@ define internal noundef i32 @early(%struct.State* noundef nonnull align 8 derefe
 entry:
   %tmp.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -548,6 +573,7 @@ if.then:
   %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
   %22 = load i64, i64* %21, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %23 = trunc i64 %22 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %23
 
 if.end:
@@ -557,6 +583,7 @@ if.end:
   %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 0
   %27 = load i64, i64* %26, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %28 = trunc i64 %27 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %28
 }
 
@@ -564,11 +591,13 @@ define internal noundef i32 @gated(%struct.State* noundef nonnull align 8 derefe
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %s, i32 0, i32 7
   %1 = load i1, i1* %0, align 1, !tbaa !27
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -578,6 +607,7 @@ if.end:
   br i1 %4, label %if.then.1, label %if.end.1
 
 if.then.1:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end.1:
@@ -618,6 +648,7 @@ push.store:
   %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 0
   %26 = load i64, i64* %25, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %27 = trunc i64 %26 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %27
 }
 
@@ -736,11 +767,13 @@ define internal noundef i32 @prep(%struct.State* noundef nonnull align 8 derefer
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %item, i32 0, i32 3
   %1 = load i1, i1* %0, align 1, !tbaa !23
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -781,6 +814,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 
@@ -788,11 +822,13 @@ define internal noundef i32 @prepNext(%struct.State* noundef nonnull align 8 der
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %item, i32 0, i32 3
   %1 = load i1, i1* %0, align 1, !tbaa !23
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -833,6 +869,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 
@@ -840,11 +877,13 @@ define internal noundef i32 @prepG(%struct.State* noundef nonnull align 8 derefe
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %item, i32 0, i32 3
   %1 = load i1, i1* %0, align 1, !tbaa !23
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -885,6 +924,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 
@@ -892,11 +932,13 @@ define internal noundef i32 @prepAlias(%struct.State* noundef nonnull align 8 de
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.State, %struct.State* %item, i32 0, i32 3
   %1 = load i1, i1* %0, align 1, !tbaa !23
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -937,6 +979,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 
@@ -944,11 +987,13 @@ define internal noundef i32 @warmOnce(%struct.Once* noundef nonnull align 8 dere
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.Once, %struct.Once* %o, i32 0, i32 0
   %1 = load i1, i1* %0, align 1, !tbaa !33
   br i1 %1, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 if.end:
@@ -989,6 +1034,7 @@ push.store:
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = trunc i64 %23 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 }
 

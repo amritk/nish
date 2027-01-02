@@ -1,13 +1,12 @@
 import { getenv } from "nish:process";
 
-// NL9019 is silent on each function below: either the function keeps nothing
-// past its call, or every loop that runs it releases what it keeps, or no
-// loop calls it directly. NL9019 judges only a loop's direct callees, each on
-// its own allocations; memory kept deeper in the chain is `--explain-memory`'s
-// to name, so the two-deep chains below are silent by design.
+// No retention warning on any function below. Each one that answers a number
+// releases what it allocates when it returns, whoever calls it and however
+// deep in a chain. The ones that answer or store a string hand that memory to
+// whoever holds it.
 
-// A string `let` reassigned in its own function: the function keeps that
-// allocation, but only the scoped passes and the single calls below run it.
+// A string `let` reassigned in its own function: its scope releases both
+// values on return.
 const relabel = (n: i32): i32 => {
   let s = "none";
   if (n > 2) {
@@ -41,13 +40,12 @@ const pick = (n: i32): i32 => {
   return r.unwrapOr(-1);
 };
 
-// The only way the growing loop below reaches `relabel`. It is quiet for two
-// reasons: `relabel` is not a direct callee of that loop, and `outer` answers
-// a number, so its own scope releases what `relabel` keeps on each call.
+// How the growing loop below reaches `relabel`. `outer` allocates nothing
+// itself, and what `relabel` allocates is gone before it returns here.
 const outer = (n: i32): i32 => relabel(n) + 1;
 
-// Keeps an array of its own on every call, but no loop calls it directly:
-// only `prepare` and `Style.get` do, and neither keeps an allocation itself.
+// Fills an array of its own on every call and releases it on return. Only
+// `prepare` and `Style.get` call it, no loop directly.
 const tally = (n: i32): i32 => {
   const xs: string[] = [];
   xs.push(`${n}`);
@@ -105,10 +103,9 @@ const paired = (n: i32): i32 => keyLength({ k: `${n}` });
 // A literal that is only read: `join` copies its elements into a new string.
 const joined = (n: i32): i32 => ["a", `${n}`].join(",").length;
 
-// Two deep, silent by design: the loop calls `keepVia`, which answers a
-// string and so takes no scope, and `keepDeep` keeps an array of its own
-// behind it on every pass. Neither is a direct callee that keeps memory of
-// its own, so NL9019 says nothing; `--explain-memory` names the loop.
+// Two deep: the loop calls `keepVia`, which answers a string and so takes no
+// scope of its own for it, and `keepDeep` behind it fills an array on every
+// pass and releases it on return.
 const keepDeep = (n: i32): i32 => {
   const xs: string[] = [];
   xs.push(`${n}`);
@@ -120,14 +117,14 @@ export const main = (): void => {
   const setup = new Setup();
   const style = new Style();
   const names: string[] = [];
-  // Passes that grow an older array: only functions that keep nothing run here.
+  // Passes that grow an older array, so the pass itself releases nothing.
   for (let i = 0; i < 1000; i++) {
     names.push(`${fixed(i) + scoped(i) + pick(i) + outer(i) + listed(i) + paired(i) + joined(i)}${keepVia(i)}`);
     prepare(setup);
     names.push(`${style.get(i)}${envSaysNo("NISH_KEPT_MEMORY_UNSET") ? 1 : 0}`);
   }
-  // Passes with nothing older than the pass: each pass releases what `relabel`
-  // kept.
+  // Passes with nothing older than the pass: each pass releases its own
+  // memory too.
   let total = 0;
   for (let i = 0; i < 1000; i++) {
     total = total + relabel(i);

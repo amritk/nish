@@ -5465,6 +5465,11 @@ export const arrayChecksSections = async () => {
     // The cases print what they read after later allocations, which shows a
     // released payload only when something wrote over it. Under the ASAN runtime
     // a released block is freed, so any read of one is a report.
+    // `mem_scope_store_*` are the same question of what a function allocated
+    // itself and stored into something older: one program per place it can be
+    // stored, generated over `number`, so each runs in both number modes. They
+    // pin the escape walk that `settleScope` in `src/analysis/attributes.ts`
+    // rests on.
     if (!only || "result payload asan".includes(only)) {
       const dir = path.join(buildDir, "result-payload-asan")
       fs.rmSync(dir, { recursive: true, force: true })
@@ -5490,11 +5495,23 @@ export const arrayChecksSections = async () => {
               src: path.join(linkDir, d, "main.ts"),
               out: path.join(linkDir, d, "expected.out"),
             })),
+          ...fs
+            .readdirSync(casesDir)
+            .filter((f) => f.startsWith("mem_scope_store_") && f.endsWith(".ts"))
+            .flatMap((f) =>
+              ["i32", "f64"].map((numberMode) => ({
+                name: `${f.slice(0, -3)} ${numberMode}`,
+                src: path.join(casesDir, f),
+                out: path.join(casesDir, `${f.slice(0, -3)}.out`),
+                numberMode,
+              }))
+            ),
         ]
-        for (const { name, src, out } of programs) {
+        for (const { name, src, out, numberMode } of programs) {
           const res = asan.runUnderAsan(src, {
             compiler: { label: NISH, cmd: NISH, prefix: [] },
             threads: name.endsWith("_parallel"),
+            numberMode,
             exe: path.join(dir, name.replace(" ", "-")),
           })
           check(
@@ -5504,6 +5521,230 @@ export const arrayChecksSections = async () => {
           )
         }
       }
+    }
+
+    // ---- What a holder's payload costs: memory, and compile time ---------------------------
+    // Each shape reads a megabyte a pass and answers a number. Released, two
+    // hundred passes peak where four do; kept, they peak near 200 MB above it.
+    // Each of these was kept at some point because one function in the chain
+    // opened no arena scope.
+    if (!only || "result payload held".includes(only)) {
+      const dir = path.join(buildDir, "result-payload-held")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const build = (name, source, flags, timeout) => {
+        const src = path.join(dir, `${name}.ts`)
+        fs.writeFileSync(src, source)
+        return spawnNish([src, "-o", dir + path.sep, ...flags], { cwd: root, encoding: "utf8", timeout })
+      }
+
+      if (process.platform !== "linux") {
+        skip("result payload held: bench/rss.c reads the peak in kB, as Linux counts it")
+      } else {
+        const rssExe = path.join(dir, "rss")
+        const rssBuilt = spawnSync("clang", ["-O2", path.join(root, "bench", "rss.c"), "-o", rssExe], {
+          encoding: "utf8",
+        })
+        fs.writeFileSync(path.join(dir, "big.txt"), "x".repeat(1_000_000))
+        const job = `class Job {
+  text: string
+  constructor(text: string) {
+    this.text = text
+  }
+  size(): i32 {
+    return this.text.length
+  }
+}
+const handle = (r: Result<string, i32>): i32 => {
+  if (r.isErr()) {
+    return 0
+  }
+  const j = new Job(r.value)
+  return j.size()
+}
+`
+        const shapes = {
+          "in a function that reads and answers a number": `${job}const pass = (_: string): i32 => handle(readFileSync("big.txt"))
+`,
+          "read by a path parameter": `${job}const pass = (path: string): i32 => handle(readFileSync(path))
+`,
+          "with no Result, in a local a loop assigns": `const pass = (path: string): i32 => {
+  const names: string[] = [\`\${readFileSync(path).unwrapOr("")}x\`, "b"]
+  let last = ""
+  for (let at = 0; at < 1; at++) {
+    last = names[at]
+  }
+  return last.length
+}
+`,
+        }
+        // The text before `main` of three cases, run by a loop that stores a
+        // string into an older array now and then, so that no pass gives
+        // anything back for the functions it calls. A function that kept what
+        // it allocates would add at least 16 MB over a million passes.
+        const functionsOf = (name) => {
+          const text = fs.readFileSync(path.join(casesDir, `${name}.ts`), "utf8")
+          return text.slice(0, text.indexOf("export const main"))
+        }
+        const loops = [
+          ["perf_kept_memory", "", "total = (total + relabel(i) + choose(i) + parts(i)) % 1000003"],
+          [
+            "perf_kept_memory_direct",
+            "const s = new State()\n  const o = new Once()",
+            `s.busy = false
+    s.ready = true
+    s.done = false
+    s.count = 0
+    total = (total + guarded(s) + whenReady(s) + untilDone(s) + capped(s)) % 1000003
+${["mark", "stamp", "prep", "prepNext", "prepG", "prepAlias"]
+  .map((fn) => `    s.seen = false\n    total = total + ${fn}(s)\n`)
+  .join("")}    s.armed = false
+    s.loaded = false
+    s.opened = false
+    s.gated = false
+    o.done = false
+    total = total + armedWork(s) + loadedWork(s) + early(s) + gated(s) + warmOnce(o)`,
+          ],
+          ["deny_retention_released", "", "total = (total + relabel(i)) % 1000003"],
+        ]
+        for (const [name, before, pass] of loops) {
+          const peakOf = (passes) => {
+            const exe = path.join(dir, `${name}-${passes}`)
+            const built = build(
+              `${name}-${passes}`,
+              `${functionsOf(name)}export const main = (): i32 => {
+  const seen: string[] = []
+  let total = 0
+  ${before}
+  for (let i = 0; i < ${passes}; i++) {
+    if (i % 100000 === 0) {
+      seen.push(\`\${i}\`)
+    }
+    ${pass}
+  }
+  return total >= 0 && seen.length > 0 ? 0 : 1
+}
+`,
+              ["--link", exe],
+              120_000
+            )
+            const ran =
+              built.status === 0
+                ? spawnSync(rssExe, [exe], { cwd: dir, encoding: "utf8", timeout: 120_000 })
+                : null
+            return {
+              kb: ran?.status === 0 ? Number(ran.stdout.trim()) : 0,
+              detail: `${built.stderr.slice(-1000)} ${ran ? `exit ${ran.status}` : ""}`,
+            }
+          }
+          const few = peakOf(1000)
+          const many = peakOf(1_000_000)
+          check(
+            `result payload held: what each function of ${name} allocates is released when it returns`,
+            few.kb > 0 && many.kb > 0 && many.kb - few.kb < 8192,
+            JSON.stringify({ few, many })
+          )
+        }
+        for (const [name, source] of Object.entries(shapes)) {
+          const peakOf = (passes) => {
+            const at = `${name.replace(/\W+/g, "-")}-${passes}`
+            const exe = path.join(dir, at)
+            const built = build(
+              at,
+              `import { readFileSync } from "nish:fs"
+${source}export const main = (): i32 => {
+  let total = 0
+  for (let i = 0; i < ${passes}; i++) {
+    total = total + pass("big.txt")
+  }
+  return total >= ${passes} * 1000000 ? 0 : 1
+}
+`,
+              ["--link", exe],
+              120_000
+            )
+            const ran =
+              built.status === 0
+                ? spawnSync(rssExe, [exe], { cwd: dir, encoding: "utf8", timeout: 120_000 })
+                : null
+            return {
+              kb: ran?.status === 0 ? Number(ran.stdout.trim()) : 0,
+              detail: `${rssBuilt.stderr} ${built.stderr.slice(-1000)} ${ran ? `exit ${ran.status}` : ""}`,
+            }
+          }
+          const few = peakOf(4)
+          const many = peakOf(200)
+          check(
+            `result payload held: a file ${name} is released each pass`,
+            few.kb > 0 && many.kb > 0 && many.kb - few.kb < 8192,
+            JSON.stringify({ few, many })
+          )
+        }
+      }
+
+      // Three holders filled from each other 160 times each: asked about again at
+      // every reference, this took over a minute to compile; asked once a local,
+      // well under a second.
+      const levels = ["a", "b", "c"]
+      const pushes = `class Kept {
+  s: string = ""
+}
+const held = (r: Result<string, i32>, k: Kept): i32 => {
+  if (r.isErr()) {
+    return k.s.length
+  }
+${levels.map((name) => `  const ${name}: string[] = []\n`).join("")}${levels
+  .map((name, at) => `  ${name}.push(${at === 0 ? "r.value" : `${levels[at - 1]}[0]`})\n`.repeat(160))
+  .join("")}  return c.length
+}
+export const main = (): i32 => held(readFileSync("big.txt"), new Kept())
+`
+      const quick = build("pushes", `import { readFileSync } from "nish:fs"\n${pushes}`, [], 20_000)
+      check(
+        "result payload held: 480 pushes through three holders compile within 20 seconds",
+        quick.status === 0,
+        `${quick.error ?? ""} ${quick.stderr.slice(-1000)}`
+      )
+
+      // The walk follows at most 1,000 locals and then answers "kept".
+      const chainOf = (length) => {
+        const locals = Array.from({ length }, (_, at) => at)
+        return `import { readFileSync } from "nish:fs"
+class Kept {
+  s: string = ""
+}
+const held = (r: Result<string, i32>, k: Kept): i32 => {
+  if (r.isErr()) {
+    return k.s.length
+  }
+${locals.map((at) => `  const a${at}: string[] = []\n`).join("")}${locals
+  .map((at) => `  a${at}.push(${at === 0 ? "r.value" : `a${at - 1}[0]`})\n`)
+  .join("")}  return a${length - 1}.length
+}
+const read = (k: Kept): i32 => held(readFileSync("big.txt"), k)
+export const main = (): i32 => read(new Kept())
+`
+      }
+      const placed = (length) => {
+        const report = path.join(dir, `chain-${length}.json`)
+        const built = build(`chain-${length}`, chainOf(length), ["--emit-arena", report], 60_000)
+        if (built.status !== 0) {
+          return `exit ${built.status} ${built.stderr.slice(-1000)}`
+        }
+        const { functions } = JSON.parse(fs.readFileSync(report, "utf8"))
+        return functions
+          .filter((fn) => fn.name === "read")
+          .flatMap((fn) => fn.sites.map((site) => site.placement))
+          .join(" ")
+      }
+      const within = placed(900)
+      const past = placed(1100)
+      check(
+        "result payload held: a chain of 900 holders is followed to its end",
+        within === "function",
+        within
+      )
+      check("result payload held: a chain of 1,100 holders is kept", past === "kept", past)
     }
 
     // ---- A compact class under AddressSanitizer (WP48 stage 2a) ----------------------------

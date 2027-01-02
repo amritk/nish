@@ -1,8 +1,8 @@
-// NL9019 reports each function below: each keeps an array of its own on
-// every call, and a loop pass in `main` that releases nothing calls it
-// directly. No guard exempts it, whatever object the call receives: a
-// re-entrancy guard, a negated or compound guard and a counter run the work
-// again, and a once-guard on a field is reported even where it holds.
+// Each function below fills an array of its own and answers a number, and a
+// loop pass in `main` that releases nothing calls it directly. Each releases
+// its array when it returns, whatever guard or object decides that it runs: a
+// re-entrancy guard, a negated or compound guard, a counter that runs the work
+// again, a once-guard on a field. runtime.js holds the peak flat over them.
 
 class State {
   busy: boolean = false;
@@ -204,8 +204,8 @@ class Once {
   done: boolean = false;
 }
 
-// A once-guard on one object the loop never replaces: the work runs once,
-// but the rule does not prove which object reaches it, so it still warns.
+// A once-guard on one object the loop never replaces: the work runs once, and
+// its array is released on the call that does it.
 const warmOnce = (o: Once): i32 => {
   if (o.done) {
     return 0;

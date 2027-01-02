@@ -1,0 +1,1 @@
+`step` is called inside the `using arena()` block at 29:5 and stores an allocation into memory, where this analysis stops following it

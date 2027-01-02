@@ -1,11 +1,11 @@
-// NL9019: a function a loop runs on every pass keeps an allocation each call,
-// and the loop's passes release nothing (each grows `names`, an array older
-// than the pass), so what the calls keep grows with the loop. Three shapes keep
-// their allocation: a string `let` assigned again, a `Result` `let` assigned
-// from a conditional that may hand back the old value, and an array of the
-// function's own. `fixed`, each value its own `const`, keeps nothing. A scoped
-// caller as the only path from such a loop is in perf_kept_memory_quiet.ts:
-// here `main` runs `relabel` directly.
+// A function a loop runs on every pass gives back what it allocates, though
+// the loop's passes release nothing (each grows `names`, an array older than
+// the pass). Each function answers a number and stores nothing anywhere else,
+// so its own scope releases all of it when it returns. Three shapes need that
+// scope: a string `let` assigned again, a `Result` `let` assigned from a
+// conditional that may hand back the old value, and an array of the function's
+// own. `fixed` is the same work with each value its own `const`.
+// tests/suite/runtime.js runs each a million times and holds the peak flat.
 const relabel = (n: i32): i32 => {
   let s = "none";
   if (n > 2) {

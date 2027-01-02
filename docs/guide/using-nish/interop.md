@@ -1547,10 +1547,15 @@ export const main = (): i32 => {
 ```
 
 C *borrows* the string: it may read the bytes until it returns, and may not
-keep the address or write through it. Nothing is copied, so a C function that
-keeps its argument (`putenv`) or writes into it (`strtok`) must be declared to
-take a `CPtr` instead, and handed memory C allocated. A `string | null`
-parameter passes `NULL` for `null`.
+keep the address or write through it. Nothing is copied, and Nish may release
+the string as soon as it has no more use for it. So C must copy what it needs
+after it returns. A C function that keeps its argument (`putenv`) or writes into
+it (`strtok`) must be declared to take a `CPtr` instead, and handed memory C
+allocated. A `string | null` parameter passes `NULL` for `null`.
+
+Nothing checks this, because the compiler cannot see C's code. A function that
+breaks the rule may seem to work, and then read freed memory after a change to
+the program or an update of Nish.
 
 A Nish string can hold a NUL byte, and C would stop reading at it, so a string
 that is neither a literal nor a local the code searched for a NUL, as `word`
@@ -1644,6 +1649,9 @@ own count. A buffer with no `u64` after it (NL2549), a count of another type
 target, NL2551), a `u8[] | null` (NL2552) and a buffer result are each
 refused; a count of another width, or one elsewhere in
 the declaration, is named with `CountedBy` (below).
+
+C borrows an array as it borrows a string: it may use the memory until it
+returns, and must copy what it needs later.
 
 A call passes a pointer to the array's first element, not a copy, and checks
 the count against each buffer first: under `--allow-panics`, a count larger

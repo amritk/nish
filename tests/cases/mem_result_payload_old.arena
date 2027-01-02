@@ -1,7 +1,7 @@
 {"functions":[
 {"name":"Book.constructor","symbol":"Book.constructor","module":"tests/cases/mem_result_payload_old.ts","line":10,"sites":[]},
 {"name":"Book.at","symbol":"Book.at","module":"tests/cases/mem_result_payload_old.ts","line":13,"sites":[{"kind":"builtin","line":14,"column":46,"placement":"returned","callee":"Ok"},{"kind":"builtin","line":14,"column":66,"placement":"returned","callee":"Err"}]},
-{"name":"churn","symbol":"churn","module":"tests/cases/mem_result_payload_old.ts","line":18,"sites":[{"kind":"array","line":19,"column":26,"placement":"stack"},{"kind":"push","line":21,"column":5,"placement":"unscoped","accumulates":true},{"kind":"string","line":21,"column":15,"placement":"unscoped","accumulates":true}]},
+{"name":"churn","symbol":"churn","module":"tests/cases/mem_result_payload_old.ts","line":18,"sites":[{"kind":"array","line":19,"column":26,"placement":"stack"},{"kind":"push","line":21,"column":5,"placement":"function","accumulates":true},{"kind":"string","line":21,"column":15,"placement":"function","accumulates":true}]},
 {"name":"find","symbol":"find","module":"tests/cases/mem_result_payload_old.ts","line":26,"sites":[{"kind":"builtin","line":27,"column":32,"placement":"returned","callee":"Ok"},{"kind":"builtin","line":27,"column":47,"placement":"returned","callee":"Err"}]},
 {"name":"findIn","symbol":"findIn","module":"tests/cases/mem_result_payload_old.ts","line":29,"sites":[{"kind":"builtin","line":31,"column":12,"placement":"returned","callee":"Err"},{"kind":"builtin","line":34,"column":10,"placement":"returned","callee":"Ok"}]},
 {"name":"forward","symbol":"forward","module":"tests/cases/mem_result_payload_old.ts","line":37,"sites":[{"kind":"call","line":37,"column":67,"placement":"returned","callee":"find"}]},
