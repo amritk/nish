@@ -39,6 +39,7 @@
     "tests/cases/**",
     "tests/link/**",
     "tests/wordings/**",
+    "tests/web-store/**",
     "tests/fixtures/tiers/**",
     "tests/c-symbols/**",
     "tests/fix/**",

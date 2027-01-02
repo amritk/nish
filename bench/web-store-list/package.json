@@ -1,0 +1,9 @@
+{
+  "name": "nish-bench-web-store-list",
+  "private": true,
+  "type": "module",
+  "description": "The pinned packages bench/web-store-list/run.mjs installs; no part of the nish package.",
+  "dependencies": {
+    "vite": "8.4.5"
+  }
+}

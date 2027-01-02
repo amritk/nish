@@ -1197,6 +1197,8 @@ buffers. `net_http1_server` runs its whole plain section on one buffer.
 
 **Behind Vite.** [`vite-route/`](vite-route/README.md) times a server route answered by a Nish addon against the same route in JavaScript.
 
+**In a page.** [`web-store-list/`](web-store-list/README.md) times a store class read through `nish/store`: one changed item in a list of 10,000, and a counter beside the `store` option's.
+
 **Against other servers.** [`http-twins/`](http-twins/README.md) holds ten
 servers that answer what this one answers, byte for byte, on other runtimes:
 `node:http`, uWebSockets.js, `Bun.serve`, Elysia and Hono on Bun, Go's

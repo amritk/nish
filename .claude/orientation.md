@@ -145,6 +145,7 @@ npm run lint                # file names, install scripts, RFC specs, cast wraps
 so a green run without LLVM proves much less than it looks. The run says so:
 the summary is `N passed, M failed, K skipped` and a `DEGRADED:` banner names
 the tools it could not find. Read the skip count, not just the failure count.
+In CI a skip that `tests/suite/ci-skips.js` does not list is a failure.
 In a fresh container `.claude/hooks/session-start.sh` installs the toolchain and
 the WASI sysroot, and fetches the seed, so this does not happen quietly.
 

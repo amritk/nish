@@ -37,6 +37,14 @@
       "types": "./runtime/store-solid.d.ts",
       "default": "./runtime/store-solid.mjs"
     },
+    "./store": {
+      "types": "./runtime/store.d.ts",
+      "default": "./runtime/store.mjs"
+    },
+    "./signals": {
+      "types": "./runtime/signals.d.ts",
+      "default": "./std/signals.ts"
+    },
     "./page": {
       "types": "./runtime/page.d.ts",
       "default": "./runtime/page.mjs"
@@ -114,7 +122,7 @@
     "test:nish": "bash scripts/nish-harness.sh tests/nish/run.ts build/nish-runner",
     "test:cli": "bash scripts/nish-harness.sh tests/nish/cli.ts build/nish-cli",
     "test:node": "node tests/differential/unmodified.js",
-    "lint": "node scripts/check-filenames.mjs && node scripts/check-install-scripts.mjs && node scripts/rfc-specs.mjs && node scripts/wrap-casts.mjs && node scripts/secret-masks.mjs && node scripts/bare-number.mjs && node scripts/old-idioms.mjs && biome check .",
+    "lint": "node scripts/check-filenames.mjs && node scripts/check-install-scripts.mjs && node scripts/rfc-specs.mjs && node scripts/wrap-casts.mjs && node scripts/secret-masks.mjs && node scripts/bare-number.mjs && node scripts/old-idioms.mjs && node scripts/gen-signals-dts.mjs --check && biome check .",
     "lint:fix": "biome check --write .",
     "lint:dead": "knip --no-progress",
     "format": "biome format --write .",
