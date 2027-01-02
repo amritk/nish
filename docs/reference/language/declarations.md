@@ -7318,9 +7318,7 @@ constructor or method the header declares takes or returns, as an opaque
 block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
 (`tests/interop/header-handles`). A handle a function returns is the host's
 to free once; one the host passes stays the host's, unless the function keeps
-it in a handle it makes or fills, whose free then closes both. No other
-class has a `File_free`, except under `--no-strict-exports`, which writes
-every handle class of the package, exported or not.
+it in a handle it makes or fills, whose free then closes both.
 
 **The names its close needs must be free.** A handle class whose `File_free`
 is already another function is refused
