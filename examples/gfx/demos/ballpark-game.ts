@@ -4,12 +4,13 @@
 //
 // The ball is on the tee until it is hit. It then rides its curve at one speed,
 // because nish/gfx/curve measures by distance, and once it is down the count
-// goes up by one and the scoreboard is painted again. It lies there for a
-// moment, and is back on the tee.
+// goes up by one and the scoreboard is painted again, until the count is the
+// most the board has room for. The ball lies there for a moment, and is back on
+// the tee.
 // smoke: skip the module has no main; ballpark.ts links it, and tests/gfx.js runs that
 import { ballparkFlight, ballparkFlown } from "./ballpark-place.ts"
-import { BALLPARK_MOST_RUNS } from "./ballpark-pictures.ts"
-import { ballparkBall, ballparkDraw, ballparkScore, ballparkSetup } from "./ballpark-scene.ts"
+import { BALLPARK_MOST_RUNS, ballparkRepaint } from "./ballpark-pictures.ts"
+import { ballparkBall, ballparkDraw, ballparkFrames, ballparkSetup } from "./ballpark-scene.ts"
 
 /** How fast the ball flies, in metres a second. */
 const SPEED: f64 = 21.0
@@ -42,8 +43,6 @@ const TEE: f64 = 0.0
 const FLYING: f64 = 1.0
 const DOWN: f64 = 2.0
 
-const clamp = (x: f64, lo: f64, hi: f64): f64 => Math.min(Math.max(x, lo), hi)
-
 const BALL = new Float32Array(3)
 const EYE = new Float64Array(3)
 const AT = new Float64Array(3)
@@ -71,13 +70,13 @@ export const ballparkHit = (): void => {
   }
 }
 
-/** The ball is down: one more home run, and the scoreboard painted again. */
+/** The ball is down: one more home run and the scoreboard painted again, unless the board is full. */
 const landed = (): void => {
   GAME[PHASE] = DOWN
   GAME[LAIN] = 0.0
   if (GAME[RUNS] < toF64(BALLPARK_MOST_RUNS)) {
     GAME[RUNS] = GAME[RUNS] + 1.0
-    ballparkScore(toI32(GAME[RUNS]))
+    ballparkRepaint(toI32(GAME[RUNS]))
   }
 }
 
@@ -121,17 +120,17 @@ export const ballparkGameDraw = (time: f64, width: f64, height: f64): void => {
   AT[0] = 0.0
   AT[1] = LOOK
   AT[2] = MIDDLE
-  // A tall window opens the lens, so that a phone sees the scoreboard and the
-  // infield, though not the ends of the fence.
+  // A tall window opens the lens, so that a phone always sees the scoreboard
+  // and the infield. The fence's ends are outside it for most of the swing.
   const tall: f64 = Math.max(height / Math.max(width, 1.0), 1.0)
-  ballparkDraw(EYE, AT, clamp(2.0 * Math.atan2(0.44 * tall, 1.0), 0.8, 1.9))
+  ballparkDraw(EYE, AT, Math.min(2.0 * Math.atan2(0.44 * tall, 1.0), 1.9))
 }
 
 /**
- * The game as JSON fields, for the `--held` line.
+ * The game as the `--held` line has it.
  *
- * @returns whether the scene was made, how far the ball has flown, where it
- * is, and the home runs on the board
+ * @returns one line of JSON: whether the scene was made, how far the ball has
+ * flown, where it is, the home runs on the board and the scenes drawn
  */
 export const ballparkGameHeld = (): string =>
-  `"ready":${GAME[READY]},"flown":${GAME[FLOWN]},"ball":[${BALL[0]},${BALL[1]},${BALL[2]}],"runs":${GAME[RUNS]}`
+  `{"ready":${GAME[READY]},"flown":${GAME[FLOWN]},"ball":[${BALL[0]},${BALL[1]},${BALL[2]}],"runs":${GAME[RUNS]},"scenes":${ballparkFrames()}}`

@@ -26,7 +26,6 @@ import {
   ballparkGameStep,
   ballparkHit,
 } from "./ballpark-game.ts"
-import { ballparkFrames } from "./ballpark-scene.ts"
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
 
@@ -102,19 +101,22 @@ export const ballparkRunPlay = (text: string): boolean => {
   return true
 }
 
+/** Presses `key` of `type` at `x`, `y` and lets go of it. */
+const tap = (type: i32, key: i32, x: i32, y: i32): void => {
+  gfxPushInput(type, key, 0, 0, ACTION_PRESS, x, y)
+  gfxPushInput(type, key, 0, 0, ACTION_RELEASE, x, y)
+}
+
 /** Presses what `kind` names and lets go of it, in the middle of the picture. */
 const press = (kind: f64): void => {
   const x: i32 = toI32(demoWidth() * 0.5)
   const y: i32 = toI32(demoHeight() * 0.5)
   if (kind === PLAY_CLICK) {
-    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_PRESS, x, y)
-    gfxPushInput(EVENT_MOUSE, MOUSE_LEFT, 0, 0, ACTION_RELEASE, x, y)
+    tap(EVENT_MOUSE, MOUSE_LEFT, x, y)
   } else if (kind === PLAY_TAP) {
-    gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_PRESS, x, y)
-    gfxPushInput(GFX_EVENT_TOUCH, 1, 0, 0, ACTION_RELEASE, x, y)
+    tap(GFX_EVENT_TOUCH, 1, x, y)
   } else {
-    gfxPushInput(EVENT_KEY, KEY_SPACE, 0, 0, ACTION_PRESS, 0, 0)
-    gfxPushInput(EVENT_KEY, KEY_SPACE, 0, 0, ACTION_RELEASE, 0, 0)
+    tap(EVENT_KEY, KEY_SPACE, 0, 0)
   }
 }
 
@@ -199,4 +201,4 @@ export const ballparkRunFrame = (alpha: f64): void => {
  *
  * @returns one line of JSON
  */
-export const ballparkRunHeldLine = (): string => `{${ballparkGameHeld()},"scenes":${ballparkFrames()}}`
+export const ballparkRunHeldLine = (): string => ballparkGameHeld()

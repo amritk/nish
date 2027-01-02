@@ -35,9 +35,10 @@ export const BALLPARK_FENCE_FAR: f64 = 30.0
 /** The most home runs the board can show; the count stays there after one more. */
 export const BALLPARK_MOST_RUNS: i32 = 99
 
-/** The texels of the field's picture each way, and how many a metre takes. */
+/** The texels of the field's picture each way, as a count and a length, and how many a metre takes. */
 const FIELD: i32 = 1024
-const METRE: f64 = 1024.0 / BALLPARK_FIELD_WIDE
+const SIDE: f64 = 1024.0 // FIELD
+const METRE: f64 = SIDE / BALLPARK_FIELD_WIDE
 /** Home plate in the field's picture. */
 const HOME_X: f64 = BALLPARK_FIELD_WIDE * 0.5 * METRE
 const HOME_Y: f64 = (BALLPARK_FIELD_WIDE - BALLPARK_FIELD_FRONT) * METRE
@@ -88,10 +89,10 @@ const box = (to: GfxDrawing, x: f64, z: f64, wide: f64, deep: f64): boolean => {
 /** Mows what the clip leaves open: bands 3 metres wide, every other one lighter. */
 const mown = (to: GfxDrawing): boolean => {
   to.color(0xff3d7a34)
-  let good: boolean = to.fillRect(0.0, 0.0, 1024.0, 1024.0)
+  let good: boolean = to.fillRect(0.0, 0.0, SIDE, SIDE)
   to.color(0xff58983f)
-  for (let i: i32 = 0; i < 10; i = i + 1) {
-    good = to.fillRect((toF64(i) * 6.0 + 1.5) * METRE, 0.0, 3.0 * METRE, 1024.0) && good
+  for (let x: f64 = 1.5; x < BALLPARK_FIELD_WIDE; x = x + 6.0) {
+    good = to.fillRect(x * METRE, 0.0, 3.0 * METRE, SIDE) && good
   }
   return good
 }
@@ -241,7 +242,8 @@ const show = (slot: i32, drawing: GfxDrawing, width: i32, height: i32): boolean 
 }
 
 /**
- * Paints the board again with another count. The font is read and the board drawn
+ * Paints the board again with another count. A home run is the only thing that
+ * calls it, so a frame without one costs nothing for the board's words. The font is read and the board drawn
  * afresh, and both are freed on the way out. Keeping them between repaints would
  * cost every function of the program its own such scope.
  *

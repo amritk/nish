@@ -169,7 +169,8 @@ const LICENCE = "LICENSE-roboto.txt"
 const tileLinks = (name) => html.slice(html.indexOf(`data-demo="${name}"`)).split("</article>", 1)[0]
 check(
   "gfx-demos: the ballpark's card, and no other, links the licence of the font its module holds, served word for word",
-  DEMOS.every(({ name }) => tileLinks(name).includes(`href="${LICENCE}"`) === (name === "ballpark")) &&
+  DEMOS.find(({ name }) => name === "ballpark").fontLicense === LICENCE &&
+    DEMOS.every(({ name, fontLicense }) => tileLinks(name).includes(`href="${LICENCE}"`) === (fontLicense === LICENCE)) &&
     fs.readFileSync(path.join(out, LICENCE), "utf8") ===
       fs.readFileSync(path.join(root, "tests", "fonts", "LICENSE-roboto"), "utf8")
 )
@@ -1029,7 +1030,7 @@ if (adapter) {
       JSON.stringify(parked.page) === "[390,844]" &&
       JSON.stringify(parked.box) === "[390,844]" &&
       ["/ballpark.wasm", "/ballpark.mjs"].every((file) => park.requested.includes(file)) &&
-      !park.requested.some((file) => /\.(png|jpe?g|webp|glb|gltf|ttf|otf|woff2?)$/.test(file) && !file.startsWith("/shots/")),
+      !park.requested.some((file) => /\.(png|jpe?g|webp|glb|gltf|obj|hdr|ttf|otf|woff2?)$/.test(file) && !file.startsWith("/shots/")),
     parkDetail
   )
   check(
@@ -1376,7 +1377,8 @@ const brokenFaults = headerFaults(brokenHeaders)
 // And a _headers that forgets a demo's address leaves its page cached.
 const unrouted = headerFaults(headersText.replace(/^\/nave\n\s+Cache-Control:.*\n/m, ""))
 // Nor does a picture or a licence beside the page fall under another rule.
-const unkept = ["courtyard-sign.png", "LICENSE-roboto.txt"].map((name) => {
+const BESIDE = ["courtyard-sign.png", "LICENSE-roboto.txt"]
+const unkept = BESIDE.map((name) => {
   const at = headersText.indexOf(`/${name}\n`)
   return headerFaults(headersText.slice(0, at) + headersText.slice(headersText.indexOf("\n\n", at)))
 })
@@ -1384,9 +1386,7 @@ check(
   "gfx-demos: a _headers with no rule for /nave, or none for /courtyard-sign.png or /LICENSE-roboto.txt, is refused, naming that one path",
   unrouted.length === 1 &&
     unrouted[0].startsWith("/nave: Cache-Control") &&
-    unkept.every((found) => found.length === 1) &&
-    unkept[0][0].startsWith("/courtyard-sign.png: Cache-Control") &&
-    unkept[1][0].startsWith("/LICENSE-roboto.txt: Cache-Control"),
+    unkept.every((found, i) => found.length === 1 && found[0].startsWith(`/${BESIDE[i]}: Cache-Control`)),
   [...unrouted, ...unkept.flat()].join("; ")
 )
 check(

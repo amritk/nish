@@ -3,7 +3,7 @@
 // before the ball is hit, and again once it has landed, when the scoreboard
 // reads one home run and nothing else has changed. Copies of the demo without
 // one thing (the ball's distance, the repaint) are drawn too, and each has to
-// be seen missing it. The last checks read the sources: every shape the demo
+// be seen missing it. The first checks read the sources: every shape the demo
 // promises to build is built by it.
 //
 // The frames are `--time 0`, which keeps the camera still, and `--frame-ms
@@ -92,9 +92,15 @@ const USES = {
   "nish/gfx/lettering": ["GfxLettering"],
 }
 
+/** The lines a run printed, one empty line when it did not run. */
+const linesOf = (ran) => (ran?.stdout ?? "").split("\n")
+
+/** What a copy of the demo prints with `args`, or null when it was not built. */
+const runCopy = (kit, copy, args) => (copy.exe === null ? null : kit.run(copy.exe, args))
+
 /** The JSON line a run printed that begins with the field `first`, or null. */
 const lineOf = (ran, first) => {
-  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith(`{"${first}"`))
+  const line = linesOf(ran).find((l) => l.startsWith(`{"${first}"`))
   try {
     return line ? JSON.parse(line) : null
   } catch {
@@ -106,20 +112,18 @@ const held = (ran) => lineOf(ran, "ready")
 
 /** The held line of every frame, from a run with `--held-each`. */
 const heldEach = (ran) =>
-  (ran?.stdout ?? "")
-    .split("\n")
+  linesOf(ran)
     .filter((l) => l.startsWith("each "))
     .map((l) => JSON.parse(l.slice(5)))
 
 /** The RGBA bytes a run printed, none without its `rgba` line. */
 const rgbaOf = (ran) => {
-  const line = (ran?.stdout ?? "").split("\n").find((l) => l.startsWith("rgba "))
+  const line = linesOf(ran).find((l) => l.startsWith("rgba "))
   return line ? [...Buffer.from(line.slice(5), "hex")] : []
 }
 
 const gridOf = (ran) =>
-  (ran?.stdout ?? "")
-    .split("\n")
+  linesOf(ran)
     .filter((l) => /^\d+,\d+,\d+( |$)/.test(l))
     .join("\n")
 
@@ -387,7 +391,7 @@ const gameChecks = ({ check }, kit, exe, env) => {
     },
     env
   )
-  const full = capped.exe === null ? [] : heldEach(kit.run(capped.exe, [...SMALL, ...play]))
+  const full = heldEach(runCopy(kit, capped, [...SMALL, ...play]))
   check(
     "gfx: the home runs stop at the most the scoreboard has room for",
     full.length === 60 && full[59].flown > 0 && full[59].runs === 1,
@@ -409,8 +413,8 @@ const pictureChecks = ({ check, shown }, kit, exe, env, first) => {
 
   const mutant = (name, edits) =>
     kit.mutant(name, { from: DEMOS, program: "ballpark.ts", target: "ballpark-game.ts", edits }, env)
-  const unpainted = mutant("unpainted", [["    ballparkScore(toI32(GAME[RUNS]))\n", ""]])
-  const stale = unpainted.exe === null ? null : kit.run(unpainted.exe, BACK)
+  const unpainted = mutant("unpainted", [["    ballparkRepaint(toI32(GAME[RUNS]))\n", ""]])
+  const stale = runCopy(kit, unpainted, BACK)
   const missed = distance(first, rgbaOf(stale))
   check(
     "gfx: a copy of the ballpark that does not repaint is seen: it counts the home run and shows none",
@@ -419,7 +423,7 @@ const pictureChecks = ({ check, shown }, kit, exe, env, first) => {
   )
 
   const unmoved = mutant("unmoved", [["  ballparkFlown(GAME[FLOWN], BALL)", "  ballparkFlown(0.0, BALL)"]])
-  const stuck = unmoved.exe === null ? null : kit.run(unmoved.exe, [...FLYING, "--held-each"])
+  const stuck = runCopy(kit, unmoved, [...FLYING, "--held-each"])
   const flown = distance(first, flying)
   const stayed = distance(first, rgbaOf(stuck))
   check(
@@ -435,10 +439,7 @@ const pictureChecks = ({ check, shown }, kit, exe, env, first) => {
       "  ballparkFlown((GAME[FLOWN] * GAME[FLOWN]) / Math.max(ballparkFlight(), 1.0), BALL)",
     ],
   ])
-  const eased =
-    uneven.exe === null
-      ? []
-      : heldEach(kit.run(uneven.exe, [...SMALL, ...HIT, "--frames", "24", "--held-each"]))
+  const eased = heldEach(runCopy(kit, uneven, [...SMALL, ...HIT, "--frames", "24", "--held-each"]))
   check(
     "gfx: a copy of the ballpark whose ball speeds up is seen not to be steady",
     eased.length === 24 && eased[23].ball[2] === -36 && !isSteady(eased),
@@ -467,7 +468,9 @@ const cameraChecks = ({ check }, kit, exe, first) => {
 
 /** What `text` names that a program could load: a model, picture or font file, or a call that reads any file. */
 const filesIn = (text) =>
-  text.match(/["'`][^"'`\n]*\.(?:png|jpe?g|webp|glb|gltf|obj|hdr|ttf|otf|woff2?)["'`]|\breadFile\w*\(/g) ?? []
+  text.match(
+    /["'`][^"'`\n]*\.(?:png|jpe?g|webp|glb|gltf|obj|hdr|ttf|otf|woff2?)["'`]|\b(?:read(?:File|Bytes)|fileOpen|gfxLoad)\w*\(/g
+  ) ?? []
 
 /** The ballpark's sources use what they promise, and name no file of a model or a picture. */
 const sourceChecks = ({ check, root }) => {
@@ -496,9 +499,14 @@ const sourceChecks = ({ check, root }) => {
   const files = [...sources, page].flatMap(filesIn)
   check(
     "gfx: a ballpark that names a picture, a font or a file to read is seen to",
-    ["`sky.webp`", "'letters.otf'", '"field.glb"', 'readFileSync("field.bin")'].every(
-      (text) => filesIn(text).length === 1
-    )
+    [
+      "`sky.webp`",
+      "'letters.otf'",
+      '"field.glb"',
+      'readFileSync("field.bin")',
+      'readBytesSync("field.bin")',
+      "gfxLoadPicture(0, 0, argv[1])",
+    ].every((text) => filesIn(text).length === 1)
   )
   check("gfx: the ballpark names no model, picture or font file", files.length === 0, files.join("; "))
 }

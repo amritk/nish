@@ -1,8 +1,8 @@
 // examples/gfx/demos/ballpark-place.ts: what stands in the ballpark (WP117 S5).
 // Every shape is made by nish/gfx/shapes, nish/gfx/solids or nish/gfx/sweep and
 // folded by nish/gfx/merge into ten meshes, one for each material, so the whole
-// park is ten draws, and six of them again for the shadow. Nothing here is drawn or moved after `ballparkPlace`; only
-// the ball moves, along the curve this file also keeps.
+// park is ten draws, and six of them again for the shadow. Nothing here is built
+// or moved after `ballparkPlace` but the ball, along the curve this file keeps too.
 //
 // A metre is 1, y is up, home plate is at 0, 0, 0 and the outfield is toward -z.
 // smoke: skip the module has no main; ballpark.ts links it, and tests/gfx.js runs that
@@ -32,20 +32,20 @@ import {
   BALLPARK_WIRE,
 } from "./ballpark-pictures.ts"
 
-/** The parts that cast no shadow come first: the lawn round the park with its path. */
-export const BALLPARK_LAWN: i32 = 0
+/** The lawn round the park with its path. It and the field lie flat, so they cast no shadow. */
+const BALLPARK_LAWN: i32 = 0
 /** The painted field. */
-export const BALLPARK_GROUND: i32 = 1
+const BALLPARK_GROUND: i32 = 1
 /** What is painted, woven or made of wood, and the people. */
 export const BALLPARK_MATTE: i32 = 2
 /** The trees. */
-export const BALLPARK_TREES: i32 = 3
+const BALLPARK_TREES: i32 = 3
 /** What is metal or plastic. */
-export const BALLPARK_GLOSS: i32 = 4
+const BALLPARK_GLOSS: i32 = 4
 /** The sign on the fence. */
-export const BALLPARK_PLAQUE: i32 = 5
+const BALLPARK_PLAQUE: i32 = 5
 /** The scoreboard's face. */
-export const BALLPARK_SCORE: i32 = 6
+const BALLPARK_SCORE: i32 = 6
 /** The ball, the one part that moves. */
 export const BALLPARK_BALL: i32 = 7
 /** The lamps' bulbs, which cast no shadow because the light comes from them. */
@@ -53,7 +53,7 @@ export const BALLPARK_BULBS: i32 = 8
 /** The fence's wire, which is drawn last because what is behind it shows through. */
 export const BALLPARK_NET: i32 = 9
 /** How many parts there are. */
-export const BALLPARK_PARTS: i32 = 10
+const BALLPARK_PARTS: i32 = 10
 
 /** The numbers a part is drawn with: x, y, z, its scale, its picture or -1 for none, its glow, roughness and metal. */
 export const BALLPARK_STRIDE: i32 = 8
@@ -97,6 +97,10 @@ const stand = (x: f64, y: f64, z: f64, turn: f64): void => {
   mat4RotateY(TURN, toF32(turn))
   mat4Multiply(BASE, MOVE, TURN)
 }
+
+/** Stands what is put next on the line of the fence, `angle` radians round from straight out. */
+const onFence = (angle: f64, facing: f64): void =>
+  stand(Math.sin(angle) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(angle) * BALLPARK_FENCE_FAR, facing)
 
 /** Folds `shape` into `mesh` where PLACE says, with its picture repeated. */
 const fold = (mesh: GfxMerge, shape: GfxShape, low: i32, high: i32, across: f64, down: f64): void => {
@@ -163,7 +167,7 @@ const fence = (matte: GfxMerge, gloss: GfxMerge, net: GfxMerge, plaque: GfxMerge
   }
   for (let i: i32 = 0; i < 9; i = i + 1) {
     const seam: f64 = (toF64(i) - 4.0) * step
-    stand(Math.sin(seam) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(seam) * BALLPARK_FENCE_FAR, -seam)
+    onFence(seam, -seam)
     put(gloss, post(0.07, 3.4), 0.0, 1.7, -0.1, STEEL, STEEL)
     put(gloss, ball(0.11, 10, 6), 0.0, 3.42, -0.1, STEEL, STEEL)
     if (i === 0 || i === 8) {
@@ -171,17 +175,12 @@ const fence = (matte: GfxMerge, gloss: GfxMerge, net: GfxMerge, plaque: GfxMerge
     }
     if (i < 8) {
       const turn: f64 = seam + step * 0.5
-      stand(Math.sin(turn) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(turn) * BALLPARK_FENCE_FAR, -turn)
+      onFence(turn, -turn)
       put(matte, box(wide, 1.5, 0.2), 0.0, 0.75, 0.0, 0x1d4a34, 0x2f7350)
       // A rail runs along z, so the panel's place is turned a quarter for it.
-      stand(
-        Math.sin(turn) * BALLPARK_FENCE_FAR,
-        0.0,
-        -Math.cos(turn) * BALLPARK_FENCE_FAR,
-        0.5 * Math.PI - turn
-      )
+      onFence(turn, 0.5 * Math.PI - turn)
       put(gloss, extrudeShape(rail, toF32(wide)), 0.0, 1.5, 0.0, 0xc7642c, 0xe9b44c)
-      stand(Math.sin(turn) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(turn) * BALLPARK_FENCE_FAR, -turn)
+      onFence(turn, -turn)
       mat4Translate(MOVE, toF32(0.0), toF32(2.45), toF32(-0.1))
       mat4Multiply(PLACE, BASE, MOVE)
       fold(net, box(wide, 1.75, 0.03), 0xffffff, 0xffffff, 12.0, 3.5)
@@ -190,7 +189,7 @@ const fence = (matte: GfxMerge, gloss: GfxMerge, net: GfxMerge, plaque: GfxMerge
   }
   // The sign hangs on the sixth panel.
   const turn: f64 = 1.5 * step
-  stand(Math.sin(turn) * BALLPARK_FENCE_FAR, 0.0, -Math.cos(turn) * BALLPARK_FENCE_FAR, -turn)
+  onFence(turn, -turn)
   put(plaque, flatShape(plate(5.2, 1.1)), 0.0, 0.78, 0.13, 0xffffff, 0xffffff)
 }
 

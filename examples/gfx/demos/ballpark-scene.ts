@@ -44,7 +44,7 @@ import {
   gfxUniform,
 } from "nish/gfx/pass"
 import { WGSL_LIGHT, WGSL_NOISE, WGSL_SHADOW, WGSL_SRGB, WGSL_TONE } from "nish/gfx/wgsl"
-import { ballparkImage, ballparkPictures, ballparkRepaint } from "./ballpark-pictures.ts"
+import { ballparkImage, ballparkPictures } from "./ballpark-pictures.ts"
 import {
   BALLPARK_BALL,
   BALLPARK_BULBS,
@@ -185,14 +185,15 @@ fn inMap(place: vec3<f32>) -> vec3<f32> {
 // from a level that is sharp across it. The level is worked out here, because a
 // read that works out its own may not be inside a branch.
 fn worn(slot: i32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
-  var texels = 1024.0;
-  if (slot == 1) { texels = 64.0; }
-  if (slot >= 2) { texels = 512.0; }
+  var texels = textureDimensions(field).x;
+  if (slot == 1) { texels = textureDimensions(wire).x; }
+  else if (slot == 2) { texels = textureDimensions(plaque).x; }
+  else if (slot == 3) { texels = textureDimensions(board).x; }
   var long = dx;
   if (dot(dy, dy) > dot(dx, dx)) { long = dy; }
   let size = max(length(long), 1e-7);
   let wide = max(abs(dx.x * dy.y - dx.y * dy.x) / size, size * 0.25);
-  let level = log2(max(texels * wide, 1.0));
+  let level = log2(max(f32(texels) * wide, 1.0));
   let reads = i32(clamp(ceil(size / wide - 0.05), 1.0, 4.0));
   let apart = long * ((1.0 - wide / size) / f32(max(reads - 1, 1)));
   var sum = vec4<f32>(0.0);
@@ -554,15 +555,6 @@ export const ballparkBall = (place: Float32Array): void => {
     }
   }
 }
-
-/**
- * Repaints the scoreboard. It is painted only here, never in a frame, so a frame
- * with no home run in it costs nothing for its words.
- *
- * @param runs the home runs to show
- * @returns whether the board was painted
- */
-export const ballparkScore = (runs: i32): boolean => ballparkRepaint(runs)
 
 /**
  * How many frames were drawn.

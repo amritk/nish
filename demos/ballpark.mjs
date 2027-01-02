@@ -507,8 +507,6 @@ function exportsOf(instance, state) {
       const place$ = arrayIn(place, Float32Array, 4, "ballparkBall: argument 1 (place)");
       raw.ballparkBall(place$);
     }),
-    /** examples/gfx/demos/ballpark-scene.ts: ballparkScore(runs: number): boolean */
-    ballparkScore: (runs) => guarded(() => raw.ballparkScore(typedIn(runs, "number", "ballparkScore: argument 1 (runs)"))),
     /** examples/gfx/demos/ballpark-scene.ts: ballparkFrames(): number */
     ballparkFrames: () => guarded(() => raw.ballparkFrames()),
   };

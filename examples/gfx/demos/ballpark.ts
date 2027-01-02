@@ -7,7 +7,7 @@
 //
 // Click, tap or press space to hit the ball. It flies along its curve over the
 // fence, and when it lands the scoreboard is painted again with one more home
-// run. The camera turns slowly from side to side by itself.
+// run, up to 99. The camera turns slowly from side to side by itself.
 //
 //   --play LIST    press things as the frames go by, for tests: pairs of
 //                  numbers, frame,kind (ballpark-run.ts)
@@ -29,7 +29,7 @@
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { App, runApp } from "nish/gfx"
 import { argv } from "nish:process"
-import { demoArgs, demoReport } from "./cli.ts"
+import { demoArgs, demoReport, numberOf } from "./cli.ts"
 import {
   demoFrames,
   demoFullscreen,
@@ -140,18 +140,20 @@ export const main = (): i32 => {
       each = true
     } else if (flag === "--play") {
       if (i + 1 >= args.length || !ballparkRunPlay(args[i + 1])) {
-        console.error("--play takes pairs of whole numbers, frame,kind, with a kind from 0 to 2, 40 at most")
+        console.error(
+          "--play takes pairs of whole numbers, frame,kind, with a frame from 1 to 100000 and a kind from 0 to 2, 40 at most"
+        )
         return 2
       }
       value = true
     } else if (flag === "--frame-ms") {
-      if (i + 1 >= args.length || !ballparkRunFrameMs(Number(args[i + 1]))) {
+      if (i + 1 >= args.length || !ballparkRunFrameMs(numberOf(args[i + 1]))) {
         console.error("--frame-ms takes milliseconds, more than 0 up to 100")
         return 2
       }
       value = true
     } else if (flag === "--scale") {
-      scale = i + 1 < args.length ? Number(args[i + 1]) : 0.0
+      scale = i + 1 < args.length ? numberOf(args[i + 1]) : 0.0
       if (!(scale >= 0.5 && scale <= 1.0)) {
         console.error("--scale takes a number from 0.5 to 1")
         return 2

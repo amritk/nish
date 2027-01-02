@@ -71,7 +71,6 @@ export const start = (): i32 => {
 /**
  * What a page reads once its frames are drawn.
  *
- * @returns the game's fields and the scenes drawn, as one line of JSON, as
- * ballpark.ts's `--held` has them
+ * @returns one line of JSON, the one ballpark.ts's `--held` prints
  */
-export const drawn = (): string => `{${ballparkGameHeld()},"scenes":${ballparkFrames()}}`
+export const drawn = (): string => ballparkGameHeld()
