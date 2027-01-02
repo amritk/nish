@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 83 modules.
+Drawing into a frame of pixels and making short sounds: 86 modules.
 
 </scalar-card>
 
@@ -203,7 +203,9 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
 | [`nish/gfx/image`](gfx/image.md) | Images made from pixels the program holds, for any pass or mesh draw to sample: textures, masks, a glyph atlas. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
+| [`nish/gfx/lettering`](gfx/lettering.md) | Text in any TrueType font, for a picture that the program paints with `nish/gfx/drawing`. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
+| [`nish/gfx/merge`](gfx/merge.md) | Many shapes folded into one mesh, each copy with a place and colours of its own, so that a house, a tree or a whole street is one draw. |
 | [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, meshes the GPU holds, and one buffer of instances. |
 | [`nish/gfx/noise`](gfx/noise.md) | The pattern `WGSL_NOISE` draws, worked out by the program. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
@@ -214,6 +216,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/shapes`](gfx/shapes.md) | The shapes a scene starts from: a box, a plane, a sphere, a cylinder, a cone and a torus, ready for `gfxMesh`. |
 | [`nish/gfx/skin`](gfx/skin.md) | Characters that move on a skeleton: one mesh drawn many times in one draw, each copy in a pose of its own. |
+| [`nish/gfx/solids`](gfx/solids.md) | The shapes a game needs beyond those of `nish/gfx/shapes`: an open cylinder, part of a torus, a capsule, an outline spun round, a ball of triangles that may be lumpy, an outline with thickness, an outline alone and a flat ring. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/stream`](gfx/stream.md) | Live stereo sound a `nish/gfx` game computes while it runs. |
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |

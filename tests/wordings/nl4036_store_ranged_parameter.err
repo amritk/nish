@@ -1,0 +1,1 @@
+Method `put` of the store class `Counter` takes `percent` as `integer<0, 100>`, and the page can pass a number outside that range: take an `i32` and enter the range in the body, behind a guard

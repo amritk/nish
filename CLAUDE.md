@@ -115,6 +115,11 @@ not", a list of conditions) is checked against a program built to break it, and
 the PR body names that program. When a second counter-example turns up, drop the
 promise and state the plain limit instead of narrowing it again.
 
+**A reason for leaving out planned work is tried before it is recorded.** A PR
+body or design note that says a todo's change cannot be made ("the seed
+cannot", "the compiler finds it by name") names the command that shows it, run
+on that change, and its output.
+
 **Read a check's exit status, never its piped tail.** `npm run lint | tail`
 reports success when lint fails. Run it bare, or check `$?` / `PIPESTATUS`.
 

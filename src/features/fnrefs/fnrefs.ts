@@ -777,7 +777,10 @@ const refuseWindowsLayouts = (contexts: CheckContext[], mode: BuildMode): void =
  * object only through those signatures, so a class none reaches is not in
  * scope there either. A compile-time
  * function parameter is bound at a call this compiler checked, so it is not
- * in scope, and neither is a `declare function`'s callback parameter, which
+ * in scope. Nor is a store class a `wasm32` entry exports, whose `Rt` holds
+ * references: the page reaches it only through exports that pass numbers and
+ * strings (WP97 S12), and every other way to export an `Rt` is refused here.
+ * Neither is a `declare function`'s callback parameter, which
  * C is given an address for (WP66 S6).
  *
  * It is the pass that knows both the whole program and the build's target, so
