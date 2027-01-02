@@ -230,8 +230,8 @@ const carriesArray = (table: TypeTable, type: i32): boolean => {
   return table.isArray(inner)
 }
 
-/** How many objects and arrays, one inside the other's reads, `heldOutcome` follows a payload through. */
-const HOLDER_DEPTH: i32 = 3
+/** How many locals holding one payload `heldFlow` follows before it keeps the payload: the walk recurses once for each. */
+const HOLDER_LIMIT: i32 = 1000
 
 /** What an array payload's elements are to the payload walk (`payloadElements`). */
 const ELEMENTS_NONE: i32 = 0
@@ -526,10 +526,11 @@ class EscapeAnalysis {
    */
   assignedPath: Local[]
   /**
-   * The holders whose reads are being followed (`heldOutcome`), outermost
-   * first.
+   * Where what each holder local holds goes (`heldFlow`), beside the memo
+   * above and set aside with it. A holder still being followed is at -1.
    */
-  holders: Node[]
+  heldLocals: Local[]
+  heldFlows: i32[]
   /** The signature being analysed; WP17 reads its parameter list. */
   sig: FunctionSig
   /**
@@ -606,7 +607,8 @@ class EscapeAnalysis {
     this.outcomeValues = []
     this.reliedOn = 0
     this.assignedPath = []
-    this.holders = []
+    this.heldLocals = []
+    this.heldFlows = []
     this.listing = false
     this.carriesPayload = false
     this.asksFate = false
@@ -1317,27 +1319,19 @@ class EscapeAnalysis {
    * is returned, captured, aliased, handed to a call or put in another holder
    * could hand it on unseen, so the answer is null and the payload stays kept.
    *
-   * A holder `HOLDER_DEPTH` deep answers null, which ends the walk when what a
-   * holder holds is read back into it. And for a call site of this function
-   * (`asksFate` off) a read that is returned answers null: a field of an
-   * object made in a pass reads as older than the pass (`PassWalk.isOld`), so
-   * the pass would release what it returns.
+   * For a call site of this function (`asksFate` off) a read that is returned
+   * answers null: a field of an object made in a pass reads as older than the
+   * pass (`PassWalk.isOld`), so the pass would release what it returns.
    */
   heldOutcome(expr: Node, visiting: Local[]): Outcome | null {
-    if (!this.carriesPayload || this.listing || this.holders.length >= HOLDER_DEPTH) {
-      return null
-    }
-    const type = this.unit.program.nodeTypes[expr.id]
-    if (type < 0 || this.table.isResult(this.table.stripNull(type))) {
+    if (!this.carriesPayload || this.listing) {
       return null
     }
     const holder = this.holderOf(expr)
     if (holder === null) {
       return null
     }
-    this.holders.push(holder)
     const flow = this.heldFlow(holder, visiting)
-    this.holders.pop()
     if (flow < 0 || (flow === FLOW_RETURNED && !this.asksFate)) {
       return null
     }
@@ -1422,6 +1416,15 @@ class EscapeAnalysis {
    * when some use of the holder is not one `heldUse` can follow. A holder bound
    * to a local is followed through every use of that local; one that is not is
    * followed through the one use it has.
+   *
+   * Each local is followed once and its answer kept, so a chain of holders
+   * costs its references once however many payloads go through it. A holder met
+   * again while it is followed, or whose answer rests on a local still being
+   * decided, holds what is read back out of itself: it is -1 wherever the walk
+   * came in, so the answer does not hang on the order of the declarations.
+   * Past `HOLDER_LIMIT` locals the answer is -1 too. One -1 keeps the whole
+   * payload, so that turns on how many locals it reaches and not on which of
+   * them came last.
    */
   heldFlow(holder: Node, visiting: Local[]): i32 {
     const decl = this.unit.parents.parentOf(holder)
@@ -1435,6 +1438,22 @@ class EscapeAnalysis {
     if (local === null || this.isCaptured(local)) {
       return -1
     }
+    let at = 0
+    while (at < this.heldLocals.length) {
+      if (this.heldLocals[at] === local) {
+        return this.heldFlows[at]
+      }
+      at = at + 1
+    }
+    const settled = this.heldFlows.length
+    if (settled >= HOLDER_LIMIT) {
+      return -1
+    }
+    this.heldLocals.push(local)
+    this.heldFlows.push(-1)
+    const depth = toI32(visiting.length)
+    const outer = this.reliedOn
+    this.reliedOn = depth
     let flow = FLOW_LOCAL
     for (const ref of this.refsOf(local)) {
       const used = this.heldUse(ref, visiting)
@@ -1444,6 +1463,13 @@ class EscapeAnalysis {
       if (used < 0) {
         break
       }
+    }
+    if (this.reliedOn < depth) {
+      flow = -1
+    }
+    this.reliedOn = Math.min(outer, this.reliedOn)
+    if (settled < this.heldFlows.length) {
+      this.heldFlows[settled] = flow
     }
     return flow
   }
@@ -1479,13 +1505,10 @@ class EscapeAnalysis {
     if (parent.kind === NodeKind.List) {
       // The checker rewrites `a.slice()` to a call whose first argument is `a`.
       const copies = isArray && above.kind === NodeKind.Call && above.children[1] === parent
-      if (!copies || arrayMethodOf(above) !== "slice" || this.holders.length >= HOLDER_DEPTH) {
+      if (!copies || arrayMethodOf(above) !== "slice") {
         return -1
       }
-      this.holders.push(above)
-      const copied = this.heldFlow(above, visiting)
-      this.holders.pop()
-      return copied
+      return this.heldFlow(above, visiting)
     }
     const read = program.nodeTypes[parent.id]
     if (isArray ? parent.kind === NodeKind.Index : parent.kind === NodeKind.Member) {
@@ -2269,12 +2292,16 @@ class EscapeAnalysis {
   fateOf(refs: Node[], listing: boolean, carriesPayload: boolean): i32 {
     const memoLocals = this.outcomeLocals
     const memoValues = this.outcomeValues
+    const heldLocals = this.heldLocals
+    const heldFlows = this.heldFlows
     const carriedStores = this.result.carriedStores
     const carriers = this.result.carriers
     const returnsFreshElements = this.result.returnsFreshElements
     const fillsParam = this.result.fillsParam
     this.outcomeLocals = []
     this.outcomeValues = []
+    this.heldLocals = []
+    this.heldFlows = []
     this.result.carriedStores = []
     this.result.carriers = []
     this.listing = listing
@@ -2309,6 +2336,8 @@ class EscapeAnalysis {
     this.asksFate = false
     this.outcomeLocals = memoLocals
     this.outcomeValues = memoValues
+    this.heldLocals = heldLocals
+    this.heldFlows = heldFlows
     this.result.carriedStores = carriedStores
     this.result.carriers = carriers
     this.result.returnsFreshElements = returnsFreshElements
@@ -2412,6 +2441,8 @@ class EscapeAnalysis {
       if (this.listing || this.carriesPayload) {
         this.outcomeLocals = []
         this.outcomeValues = []
+        this.heldLocals = []
+        this.heldFlows = []
       }
       const outcome = this.valueOutcome(site.node, fresh)
       // A listing returned on is this function's own: its callers follow it
@@ -2890,7 +2921,8 @@ const capturesNoMemory = (table: TypeTable, sig: FunctionSig): boolean =>
 /**
  * Whether nothing that existed before a call to `sig` can be made to hold a
  * pointer while it runs: every parameter, `this` included, is a scalar, a
- * string, or an object whose every field is a number, a boolean or an enum.
+ * string, an object whose every field is a number, a boolean or an enum, or a
+ * `Result` of two such payloads.
  *
  * This is the half of `FunctionFacts.contained` that needs no escape analysis
  * at all, and the argument is about where a pointer could be written rather
@@ -2914,7 +2946,8 @@ const capturesNoMemory = (table: TypeTable, sig: FunctionSig): boolean =>
  *    written by the call, and holds bytes, not pointers.
  *  - **None of that memory has a slot a pointer fits in.** A pointer outlives
  *    a call only by being stored, and a scalar field has no room for one. A
- *    string is immutable. An array is refused even of numbers, because a
+ *    string is immutable, and so is a `Result` once built, which leaves its
+ *    payloads to answer for. An array is refused even of numbers, because a
  *    `push` that grows it moves its data block into the arena and leaves the
  *    old header pointing at it, and so is every field of an object, array,
  *    string or `Result` type.
@@ -2941,6 +2974,13 @@ const holdsNoPointerSlot = (program: CheckedProgram, table: TypeTable, type: i32
   const inner = table.stripNull(type)
   if (inner === T_STRING) {
     return true
+  }
+  if (table.isResult(inner)) {
+    const ok = table.okOf(inner)
+    return (
+      (ok === T_VOID || holdsNoPointerSlot(program, table, ok)) &&
+      holdsNoPointerSlot(program, table, table.errOf(inner))
+    )
   }
   if (!table.isStruct(inner)) {
     return false
@@ -3386,41 +3426,33 @@ class PassWalk {
    * was there before the pass: no payload the callee answers is memory the call
    * allocated (`FunctionFacts.returnsFreshPayload`), and what it was handed is
    * older than the pass. A string holds nothing, so one the callee does not
-   * answer may be the pass's own. A callee that stores new memory where the
-   * payload is read from has `allocEscapes`, which refuses the whole pass
+   * answer may be the pass's own: a new one handed to a callee that may answer
+   * it counts as stored, which refuses the pass (`ScopeBar.LoopStored`). So
+   * does a callee that stores new memory where a payload could be read from
    * (`visitCallee`).
    */
   isOldPayload(access: Node): boolean {
-    return (
-      (access.text === "value" || access.text === "error") &&
-      this.answersOld(access.children[0], access.text === "value")
-    )
+    return (access.text === "value" || access.text === "error") && this.answersOld(access.children[0])
   }
 
   /**
-   * The `Ok` of the `Result` that `expr` is, or its `Err`, carries what is older
-   * than the pass. An arm of a ternary that cannot be the one read carries none.
+   * What the `Result` that `expr` is carries is older than the pass. What goes
+   * into an `Ok(…)` or an `Err(…)`, or into the object a method is called on, is
+   * not asked about: a new string put there counts as stored, which refuses the
+   * pass by itself.
    */
-  answersOld(expr: Node, ok: boolean): boolean {
+  answersOld(expr: Node): boolean {
     const program = this.unit.program
     const call = this.readSource(expr)
     if (call.kind === NodeKind.Conditional) {
-      return this.answersOld(call.children[1], ok) && this.answersOld(call.children[2], ok)
+      return this.answersOld(call.children[1]) && this.answersOld(call.children[2])
     }
     if (call.kind === NodeKind.Call && isResultConstructorCall(program, this.table, call)) {
-      const args = call.children[1].children
-      return (call.children[0].text === "Ok") !== ok || args.length === 0 || this.isOld(args[0])
+      return true
     }
     const callee: FunctionSig | null = call.kind === NodeKind.Call ? program.nodeCallees[call.id] : null
     const g: FunctionFacts | null = callee === null ? null : this.facts.get(callee.name)
-    if (callee === null || g === null || g.allocEscapes) {
-      return false
-    }
-    if (g.returnsFreshPayload || this.answersNewArgument(call, callee, g)) {
-      return false
-    }
-    const receiver: Node | null = callee.owner === null ? null : methodReceiver(call)
-    if (callee.owner !== null && (receiver === null || !this.isOld(this.readSource(receiver)))) {
+    if (callee === null || g === null || g.returnsFreshPayload) {
       return false
     }
     for (const arg of call.children[1].children) {
@@ -3503,7 +3535,7 @@ class PassWalk {
       this.refuse(ScopeBar.LoopUnseen, node, callee.sourceName)
       return
     }
-    if (g.allocEscapes) {
+    if (g.allocEscapes && !g.confines()) {
       this.refuse(ScopeBar.LoopCalleeStores, node, callee.sourceName)
     }
     if (g.netAllocates) {

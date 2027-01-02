@@ -25,6 +25,7 @@ sliceReturn the payload of the file
 sliceSave the payload of the file
 wholeReturn the payload of the file
 aliasSave the payload of the file
+renamedSave the payload of the file
 popSave the payload of the file
 passedSave the payload of the file
 wrapped the payload of the file

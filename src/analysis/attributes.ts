@@ -1514,6 +1514,24 @@ export class FunctionFacts {
     return true
   }
 
+  /**
+   * Nothing this function makes or is handed can be reached through it once it
+   * has returned, whatever its body stores where. What is older than the call
+   * has no slot a pointer fits in (`rootsHoldNoPointer`), so every store lands
+   * in memory the call made; and the answer is a scalar, so no path leads to
+   * that memory afterwards. Each other way out is asked by name: argv, a
+   * task that runs later and a region that keeps its root. No known program
+   * reaches the last two with such parameters; they are excluded because
+   * neither shows in the signature this argument rests on.
+   *
+   * Read before the scopes settle, where `contained` is still the roots' half.
+   * After that it may hold for `!allocEscapes` alone, which says nothing about
+   * a parameter, so the one later reader asks `allocEscapes` first.
+   */
+  confines(): boolean {
+    return this.contained && this.returnsScalar && !this.handsArgv && !this.feedsTasks && !this.usesRegion
+  }
+
   /** The pointer facts of the parameter called `name`, or `null` when it is not one. */
   pointerParam(name: string): PointerParamFacts | null {
     for (const pp of this.pointerParams) {
@@ -5993,7 +6011,8 @@ const collectStatedFacts = (
   const program = unit.program
   // WP29 P3: what a channel's `send` allocates in its source body is Node's
   // (`markChannelSend`), so its escape analysis is not this instance's.
-  const ownMemory = memory !== null && !isChannelSend(sig) && jsonRouteOf(sig) === JSON_NONE
+  const ownBody = !isChannelSend(sig) && jsonRouteOf(sig) === JSON_NONE
+  const ownMemory = memory !== null && ownBody
   // `stackSites` is sized by the whole program's node count, so a table per
   // function is quadratic. Round 1 (`known` is null) has no escape analysis yet
   // and proves no site, and a function that takes the analysis's table needs
@@ -6030,12 +6049,13 @@ const collectStatedFacts = (
     facts.arenaNodes = memory.arenaNodes
     facts.arenaFlows = memory.arenaFlows
     facts.escapeSite = memory.escapeSite
-    // The half of `contained` that needs no fixpoint; the other is added after
-    // it. Root storage (WP55) is a module constant whose elements hold
-    // pointers, which any function can store through, so where a program has
-    // one only the escape half proves anything.
-    facts.contained = !opts.holdsRoots && rootsHoldNoPointer(program, table, sig)
   }
+  // The half of `contained` that needs no fixpoint; the other is added after
+  // it. Round 1 has it too: the escape analysis asks a callee's `confines`.
+  // Root storage (WP55) is a module constant whose elements hold pointers,
+  // which any function can store through, so where a program has one only the
+  // escape half proves anything.
+  facts.contained = ownBody && !opts.holdsRoots && rootsHoldNoPointer(program, table, sig)
   // A `returned` or `leaked` allocation is still an allocation.
   if (facts.returnsAllocation || facts.allocLeaks) {
     facts.allocates = true
@@ -6943,6 +6963,21 @@ const markFreshElements = (escapes: EscapeSet, sigs: FunctionSig[], known: Facts
   return added
 }
 
+/**
+ * A function that confines what it handles keeps no `Result` payload past
+ * the call, whatever its body does with it.
+ */
+const settleConfined = (facts: FactsTable): void => {
+  for (const f of facts.list) {
+    if (!f.confines()) {
+      continue
+    }
+    for (const pointer of f.pointerParams) {
+      pointer.payloadFate = PAYLOAD_FREE
+    }
+  }
+}
+
 /** `f` calls one of `names`, for any result: a call that fills a parameter answers nothing. */
 const callsAnyCallee = (f: FunctionFacts | null, names: StringSet): boolean => {
   if (f === null) {
@@ -6991,6 +7026,7 @@ export const analyzeFunctions = (
   if (checkingPropagate()) {
     checkPropagate(first, collectRound(units, table, opts, null, null), runtime)
   }
+  settleConfined(first)
   const escapes = new EscapeSet()
   const owners: AnalysisUnit[] = []
   const sigs: FunctionSig[] = []
@@ -7029,6 +7065,7 @@ export const analyzeFunctions = (
   if (checkingPropagate()) {
     checkPropagate(facts, collectRound(units, table, opts, escapes, first), runtime)
   }
+  settleConfined(facts)
   propagateCapabilities(facts)
   for (const f of facts.list) {
     f.arenaScope = f.directArena && !f.allocLeaks && !f.returnsAllocation && !f.feedsTasks
@@ -7186,7 +7223,7 @@ const scopeParallelBodies = (units: AnalysisUnit[], facts: FactsTable): void => 
  * through `makeList` and keeps one `i32`, and every list lived until the
  * harness released its own mark. This adds a second way to earn the bracket:
  *
- *     contained && returnsScalar && some callee net-allocates
+ *     contained && returnsScalar && (it or some callee net-allocates)
  *
  * **Why it is sound.** The release rewinds the arena to where it stood on
  * entry, freeing exactly what was allocated while the function ran, by it or
@@ -7200,6 +7237,12 @@ const scopeParallelBodies = (units: AnalysisUnit[], facts: FactsTable): void => 
  * `Arena.used`) is allowed, exactly as the WP6 rule allows it: it answers a
  * smaller number after a scope reclaimed memory, which is the point, and
  * `readsArenaState` keeps a release from moving ahead of a tail call to one.
+ *
+ * A function's *own* allocation counts as well as a callee's. WP6 gives no
+ * scope to a function with a site it cannot follow (a string read back into a
+ * local that changes, or a `Result` handed to a helper that may keep its
+ * payload). `contained` is asked of that site too, so the memory it made
+ * reaches nothing older than the call and goes with the call.
  *
  * **Why "net-allocates".** That clause is profit rather than proof. A callee
  * with a scope of its own gives its memory back before it returns, so a scope
@@ -7270,7 +7313,7 @@ const settleScope = (facts: FactsTable, i: i32, state: i32[], before: boolean[])
     }
     c = c + 1
   }
-  if (!f.arenaScope && calleeAllocates && f.contained && f.returnsScalar) {
+  if (!f.arenaScope && (calleeAllocates || f.allocatesItself) && f.contained && f.returnsScalar) {
     f.arenaScope = true
   }
   f.netAllocates = !f.arenaScope && (f.allocatesItself || calleeAllocates)
