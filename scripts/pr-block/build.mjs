@@ -131,15 +131,18 @@ const killedLines = async ({ root, read }, claimFiles, added, tools) => {
 
 /** What the claims and accepted gaps of the change's files were and are, and the lines they sit on. */
 const readClaimChanges = ({ files, read, readBase }) => {
-  const claims = []
-  const survivors = []
   const lines = new Map()
-  for (const { file } of files.filter((entry) => isClaimFile(entry.file) || entry.file === SURVIVORS)) {
+  const changesOf = (file, compare) => {
     const [before, after] = [readBase(file), read(file)]
-    const changes = file === SURVIVORS ? changedSurvivors(before, after) : changedClaims(file, before, after)
-    ;(file === SURVIVORS ? survivors : claims).push(...changes)
+    const changes = compare(before, after)
     lines.set(file, linesOfChanges(changes, before, after))
+    return changes
   }
+  const changed = files.map((entry) => entry.file)
+  const claims = changed
+    .filter(isClaimFile)
+    .flatMap((file) => changesOf(file, (before, after) => changedClaims(file, before, after)))
+  const survivors = changed.includes(SURVIVORS) ? changesOf(SURVIVORS, changedSurvivors) : []
   return { claims, survivors, lines }
 }
 
@@ -174,7 +177,7 @@ export const buildBlock = async ({ root, base, intent, tools = REAL }) => {
   const functions = calledFunctions(root, head, added, read)
 
   // The first rule that fits takes the line.
-  const sectionOf = (file, { side, number }) => {
+  const sectionOf = ({ file, command }, { side, number }) => {
     if (side === "+" && killed.get(file)?.has(number)) {
       return "PROVEN"
     }
@@ -185,11 +188,11 @@ export const buildBlock = async ({ root, base, intent, tools = REAL }) => {
       return "OUTPUT CHANGED"
     }
     const isCalled = functions.some((fn) => fn.file === file && fn.lines.has(number))
-    return (side === "+" && isCalled) || commandFor(file) !== undefined ? "TESTED ONLY" : "NOT COVERED"
+    return (side === "+" && isCalled) || command !== undefined ? "TESTED ONLY" : "NOT COVERED"
   }
-  const placed = files.map((entry) => {
-    const sections = Map.groupBy(entry.lines, (line) => sectionOf(entry.file, line))
-    return { ...entry, sections }
+  const placed = files.map((changed) => {
+    const entry = { ...changed, command: commandFor(changed.file) }
+    return { ...entry, sections: Map.groupBy(entry.lines, (line) => sectionOf(entry, line)) }
   })
 
   return render({

@@ -78,6 +78,16 @@ export const readModule = (file, text) => {
   return { declarations, imports }
 }
 
+/** The lines of `text` as git counts them: `{ number, start, line }`, with the offset each starts at. */
+const linesOf = (text) => {
+  let next = 0
+  return text.split("\n").map((line, i) => {
+    const start = next
+    next += line.length + 1
+    return { number: i + 1, start, line }
+  })
+}
+
 /**
  * The lines of `text` that hold nothing but the code in `spans`, commas aside.
  * A line that also holds something else would take that something to a section
@@ -85,8 +95,7 @@ export const readModule = (file, text) => {
  */
 export const linesInside = (text, spans) => {
   const inside = new Set()
-  let start = 0
-  for (const [i, line] of text.split("\n").entries()) {
+  for (const { number, start, line } of linesOf(text)) {
     let isInside = true
     let isTouched = false
     for (let at = start; at < start + line.length; at++) {
@@ -96,9 +105,8 @@ export const linesInside = (text, spans) => {
     }
     const isBlankWithin = line.trim() === "" && spans.some((span) => start >= span.start && start < span.end)
     if (isInside && (isTouched || isBlankWithin)) {
-      inside.add(i + 1)
+      inside.add(number)
     }
-    start += line.length + 1
   }
   return inside
 }
@@ -120,15 +128,10 @@ export const codeLines = (file, text) => {
     }
   }
   visit(source)
-  const lines = new Set()
-  let start = 0
-  for (const [i, line] of text.split("\n").entries()) {
-    if (isCode.subarray(start, start + line.length).includes(1)) {
-      lines.add(i + 1)
-    }
-    start += line.length + 1
-  }
-  return lines
+  const withCode = linesOf(text).filter(({ start, line }) =>
+    isCode.subarray(start, start + line.length).includes(1)
+  )
+  return new Set(withCode.map(({ number }) => number))
 }
 
 const plainValue = (node) => {
@@ -159,6 +162,10 @@ export const objectLiterals = (file, text) => {
   return found
 }
 
+/** The file of the library module `specifier` names, or undefined when it names something else. */
+export const libraryFile = (specifier) =>
+  specifier.startsWith("nish/") ? `std/${specifier.slice(5)}.ts` : undefined
+
 /**
  * Which files of a tree each file imports. `files` is every path there is, and
  * `read` gives a path's text. Answers a function from one path to everything it
@@ -171,12 +178,11 @@ export const importGraph = (files, read) => {
     if (!edges.has(file)) {
       const specifiers = ts.preProcessFile(read(file), true, true).importedFiles.map((i) => i.fileName)
       const targets = specifiers.flatMap((specifier) => {
-        if (!/^(?:nish\/|\.)/.test(specifier)) {
-          return []
+        const library = libraryFile(specifier)
+        if (library !== undefined || !specifier.startsWith(".")) {
+          return library ?? []
         }
-        const target = specifier.startsWith("nish/")
-          ? `std/${specifier.slice(5)}`
-          : path.posix.join(path.posix.dirname(file), specifier)
+        const target = path.posix.join(path.posix.dirname(file), specifier)
         return [target, `${target}.ts`, target.replace(/\.js$/, ".ts")]
       })
       edges.set(

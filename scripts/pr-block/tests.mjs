@@ -1,6 +1,6 @@
 /** What tests touch of a change: contract clauses, generated files and test programs. */
 import { listFiles } from "./git.mjs"
-import { codeLines, importGraph, linesInside, readModule } from "./source.mjs"
+import { codeLines, importGraph, libraryFile, linesInside, readModule } from "./source.mjs"
 import { Refusal } from "./text.mjs"
 
 /** The generated files a CI command compares byte for byte with what it makes again. */
@@ -39,10 +39,8 @@ const readCalls = (contract, text) => {
   const modules = new Map(listOf(json?.functions).map((fn) => [fn?.name, fn?.module]))
   return listOf(json?.clauses).flatMap((clause) =>
     [...new Set(callsIn(clause))].flatMap((name) => {
-      const module = modules.get(name) ?? json.target?.module
-      return typeof module === "string" && module.startsWith("nish/")
-        ? [{ file: `std/${module.slice(5)}.ts`, name, contract, clause: String(clause.id) }]
-        : []
+      const file = libraryFile(String(modules.get(name) ?? json.target?.module))
+      return file === undefined ? [] : [{ file, name, contract, clause: String(clause.id) }]
     })
   )
 }
@@ -80,9 +78,12 @@ export const calledFunctions = (root, head, added, read) => {
   })
 }
 
+/** The directory of a test program that has one of its own, from the path of any file in it. */
+const programDirectory = (file) => /^tests\/(?:link|cases)\/[^/]+(?=\/)/.exec(file)?.[0]
+
 /** The test program a path under `tests/link/` or `tests/cases/` belongs to, among those that `exist`. */
 const programOf = (file, exist) => {
-  const directory = /^tests\/(?:link|cases)\/[^/]+(?=\/)/.exec(file)?.[0]
+  const directory = programDirectory(file)
   if (directory !== undefined) {
     return exist.has(directory) ? directory : undefined
   }
@@ -98,10 +99,15 @@ const programOf = (file, exist) => {
 
 /** The test programs whose imports reach one of `changed`, or that hold one, sorted. */
 export const testPrograms = (root, head, changed, read) => {
-  const files = listFiles(root, head, "std", "tests/link", "tests/cases")
+  const roots = ["std", "tests/link", "tests/cases"]
+  // Reading every program's imports takes a second, and most changes touch none of these.
+  if (![...changed].some((file) => roots.some((dir) => file.startsWith(`${dir}/`)))) {
+    return []
+  }
+  const files = listFiles(root, head, ...roots)
   const reach = importGraph(files, (file) => read(file) ?? "")
   const sources = files.filter((file) => /^tests\/(?:link|cases)\/.*\.ts$/.test(file))
-  const exist = new Set(sources.map((file) => /^tests\/(?:link|cases)\/[^/]+(?=\/)/.exec(file)?.[0] ?? file))
+  const exist = new Set(sources.map((file) => programDirectory(file) ?? file))
   const reaching = sources.filter((file) => !changed.isDisjointFrom(reach(file)))
   const programs = [...changed, ...reaching].map((file) => programOf(file, exist))
   return [...new Set(programs)].filter((program) => program !== undefined).sort()

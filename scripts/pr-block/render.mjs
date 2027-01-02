@@ -1,5 +1,4 @@
 /** Writes the block out. Every text the pull request supplies goes through `text.mjs`. */
-import { commandFor } from "./tests.mjs"
 import { code, END, fence, inline, plural, ranges, Refusal, START } from "./text.mjs"
 
 /** GitHub cuts a body at 65,536 characters, and the author's own text needs some of them. */
@@ -165,7 +164,7 @@ const renderFunctions = (functions, entries) => {
 }
 
 const renderGenerated = (entries) => {
-  const byCommand = Map.groupBy(entries, (entry) => commandFor(entry.file))
+  const byCommand = Map.groupBy(entries, (entry) => entry.command)
   return [...byCommand].flatMap(([command, files]) => [
     `Generated files, compared byte for byte with what \`${command}\` makes:`,
     ...files.map(({ file, lines }) => {
@@ -180,7 +179,7 @@ const renderTestedOnly = ({ files, functions, programs }, counter) => {
   const entries = takeLines(files, "TESTED ONLY", counter)
   return [
     ...renderFunctions(functions, entries),
-    ...renderGenerated(entries.filter((entry) => commandFor(entry.file) !== undefined)),
+    ...renderGenerated(entries.filter((entry) => entry.command !== undefined)),
     ...(programs.length === 0
       ? []
       : [

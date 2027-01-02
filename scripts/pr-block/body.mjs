@@ -105,14 +105,14 @@ const copiedHeading = (lines) =>
     .find((heading) => SECTION_NAMES.some((name) => new RegExp(`\\b${name}\\b`, "i").test(heading)))
 
 /**
- * Where the block is in `body`: `{ body, before, block, after }`, the block
- * undefined when there is none. Refuses a body with two, or with half of one.
+ * Where the block is in `body`: `{ before, block, after }`, the block undefined
+ * and the whole body `before` it when there is none. Refuses a body with two, or with half of one.
  */
 const split = (given) => {
   const body = unify(given)
   const [starts, ends] = [START, END].map((marker) => body.split(marker).length - 1)
   if (starts === 0 && ends === 0) {
-    return { body, before: body, block: undefined, after: "" }
+    return { before: body, block: undefined, after: "" }
   }
   const lines = body.split("\n")
   const [from, to] = [lines.indexOf(START), lines.indexOf(END)]
@@ -122,7 +122,6 @@ const split = (given) => {
     )
   }
   return {
-    body,
     before: lines.slice(0, from).join("\n"),
     block: lines.slice(from, to + 1).join("\n"),
     after: lines.slice(to + 1).join("\n"),
@@ -160,8 +159,6 @@ export const readBody = (body) => {
 
 /** `body` with its block replaced by `block`, or with `block` at its end. */
 export const replaceBlock = (body, block) => {
-  const parts = split(body)
-  return parts.block === undefined
-    ? `${parts.body.trimEnd()}\n\n${block}\n`
-    : [parts.before, block, parts.after].join("\n")
+  const { before, block: old, after } = split(body)
+  return old === undefined ? `${before.trimEnd()}\n\n${block}\n` : [before, block, after].join("\n")
 }
