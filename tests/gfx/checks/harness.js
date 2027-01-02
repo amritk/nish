@@ -74,11 +74,23 @@ const ADAPTER_LINES = [
   ],
 ]
 
+/** Each module of std/, as the list of them that the compiler prints names it. */
+const stdModules = (root) =>
+  (
+    /stdModuleNames = \(\): string =>\s*"([^"]+)"/.exec(
+      fs.readFileSync(path.join(root, "src/checker/std-modules.ts"), "utf8")
+    )?.[1] ?? ""
+  )
+    .split(", ")
+    .map((name) => `std/${name}.ts`)
+
 /**
- * A root for the compiler in `to`: this checkout's, with `file` edited. Says why not, or "".
- * Each other file of std/ is a hard link to this checkout's, and git names them: a copy would
- * read them all and a listing every directory, and tests/suite/std-reads.js holds a section to
- * the modules its row names. So a module that git does not track yet is not in the new root.
+ * A root for the compiler in `to`: this checkout's, with `file` of std/ edited. Says why not,
+ * or "".
+ * The other modules are hard links, found by the compiler's own list of them: a copy or a
+ * listing of std/ would read what no row of tests/section-reads.json names for the section,
+ * which tests/suite/std-reads.js fails, and asking git would have the recorder take the
+ * section to list the whole checkout. What a module has for another target is not there.
  */
 export const mutate = (root, nish, to, { file, edits }) => {
   let text = fs.readFileSync(path.join(root, file), "utf8")
@@ -89,8 +101,7 @@ export const mutate = (root, nish, to, { file, edits }) => {
     text = text.replace(was, () => now)
   }
   fs.mkdirSync(path.join(to, "build"), { recursive: true })
-  const listed = spawnSync("git", ["ls-files", "std"], { cwd: root, encoding: "utf8", timeout: 60_000 })
-  for (const name of listed.stdout.split("\n").filter((line) => line !== "")) {
+  for (const name of stdModules(root)) {
     fs.mkdirSync(path.dirname(path.join(to, name)), { recursive: true })
     fs.linkSync(path.join(root, name), path.join(to, name))
   }
