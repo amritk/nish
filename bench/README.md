@@ -2158,6 +2158,29 @@ other non-2xx row, when its row count differs from the requests h2load says
 it completed, or when more than 5 % of rows have no status. Results gathered
 before the error are still written and reported.
 
+## HTTP/3 CPU a request
+
+`h3-entry.mjs` measures the server CPU of one small HTTP/3 answer from a
+program on `HttpServer`, which `h3-latency.mjs`'s interop server is not. It
+builds [HttpArena's entry](httparena/README.md) from this checkout and from the
+commit `--base` names, each with its own compiler, and loads both with the
+h2load that `h3-latency/build-tools.sh` builds. The base runs twice a round:
+its second run is the noise band.
+
+```bash
+bash bench/h3-latency/build-tools.sh                           # once
+node bench/h3-entry.mjs --base f6a7de119 --rounds 21           # this checkout against that commit
+node bench/h3-entry.mjs --base main --connections 8 --streams 1  # another shape of load
+```
+
+The default load is 64 connections with 64 requests in flight on each, which
+keeps the server and h2load both busy and is the load a saving of CPU shows
+most on. It is not a measure of latency or of a server at moderate load. The
+report gives each build's median and range, the median and range of its ratio to
+the base in the same round, and in how many rounds it was lower. A run that
+leaves a request unanswered stops the script. Linux only. It is not in this
+suite's tables.
+
 ## Ring latency
 
 `ring-latency/run.mjs` measures [`nish/sync/ring`](../std/sync/ring.ts)
