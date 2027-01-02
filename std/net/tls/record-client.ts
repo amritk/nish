@@ -539,18 +539,12 @@ export class TlsRecordClient {
     if (capacity - end < TLS_MAX_PLAINTEXT) {
       const held: i32 = end - start
       const plain: u8[] = this.plain
-      // What is held lies inside the buffer it is held in, so the move below
-      // copies all of it; the guards inside the loop are the prover's.
-      if (end > toI32(plain.length)) {
+      // What is held lies inside the buffer it is held in, and the checks here
+      // and above say so, so the move copies all of it: it is never refused.
+      // It may overlap itself, which `tryCopyBytes` allows.
+      if (end > toI32(plain.length) || (held > 0 && !tryCopyBytes(plain, 0, plain, start, held))) {
         this.fail(TLS_ALERT_INTERNAL_ERROR)
         return false
-      }
-      for (let k: i32 = 0; k < held && k < toI32(plain.length); k++) {
-        const from: i32 = start + k
-        if (from >= toI32(plain.length)) {
-          break
-        }
-        plain[k] = plain[from]
       }
       this.plainStart = 0
       this.plainEnd = held
