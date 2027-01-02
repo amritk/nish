@@ -177,6 +177,7 @@ const MOVED = {
   "tests/link/net_http_server_h1_twice/main.ts": ["handler.ll", "http-server.ll", "main.ll", "taken.ll"],
   "tests/link/net_http_server_h2_connect/main.ts": ["handler.ll", "http-server.ll", "main.ll", "taken.ll"],
   "tests/link/net_http_server_h2_head/main.ts": ["handler.ll", "http-server.ll", "main.ll", "taken.ll"],
+  "tests/link/net_http_server_h2_index/main.ts": ["handler.ll"],
   "tests/link/net_http_server_h2_refused/main.ts": [
     "handler.ll",
     "http-server.ll",
@@ -195,6 +196,7 @@ const MOVED = {
     "net_http_server_stream_rig.ll",
     "rows.ll",
   ],
+  "tests/link/net_http_server_h2_streams/main.ts": ["handler.ll"],
   "tests/link/net_http_server_h2_twice/main.ts": ["handler.ll", "http-server.ll", "main.ll", "taken.ll"],
   "tests/link/net_http_server_h2c/main.ts": ["handler.ll", "http-server.ll", "main.ll", "taken.ll"],
   "tests/link/net_http_server_h2c_default_refused/main.ts": [
