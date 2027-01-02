@@ -16,17 +16,18 @@ Scope are at that change.
 | --- | --- |
 | `runtime/runtime-sha256.c` | the kernel `nish_sha256_compress`, its three block bodies, its constants and the CPU questions |
 
-- `runtime/runtime-sha256.c`: `nish_sha256_compress` (`:299`), its guard
-  (`:301`), the inlined block for x86-64 (SHA-NI with SSSE3 and SSE4.1) and
+- `runtime/runtime-sha256.c`: `nish_sha256_compress` (`:361`), its guard
+  (`:363`), the inlined block for x86-64 (SHA-NI with SSSE3 and SSE4.1) and
   for AArch64 (the ARMv8 Cryptography Extension's `sha256h`, `sha256h2`,
   `sha256su0` and `sha256su1`), the AVX2 and BMI2 body
-  `nish_sha256_block_avx2` (`:228`, x86-64 only, a `noinline` function of its
-  own), the round-constant table (`:103`), the CPU questions
-  (`nish_sha256_cpu`, `:318` CPUID; `nish_sha256_cpu_avx2`, `:330` CPUID and
-  `xgetbv`; `:347` Linux `getauxval`, `:355` macOS `sysctlbyname`, `:363` any
-  other AArch64 system), the resolver `nish_sha256_hw` (`:400`) and the
-  first-call question it hands to `nish_sha256_resolve` (`:380`, a `noinline`,
-  `cold` function, `NISH_SHA256` read at `:385`), and the wasm32 and
+  `nish_sha256_block_avx2` (`:233`, x86-64 only, a `noinline` function of its
+  own), the round-constant table (`:105`), the CPU questions
+  (`nish_sha256_cpu`, `:383` CPUID; `nish_sha256_cpu_avx2`, `:395` CPUID and
+  `xgetbv`; `:412` Linux `getauxval`, `:420` macOS `sysctlbyname`, `:428` any
+  other AArch64 system), the resolver `nish_sha256_hw` (`:465`) and the
+  first-call question it hands to `nish_sha256_resolve` (`:445`, a `noinline`,
+  `cold` function, `NISH_SHA256` read at `:450`), the two that
+  wipe (`nish_sha256_burn`, `:274`; `nish_sha256_forget`, `:322`), and the wasm32 and
   other-target stubs. Its contract in
   `runtime/nish.h`.
 - The lowering: `isSha256Seam` (`src/features/simd/kernels.ts:178`), which picks out
@@ -205,14 +206,14 @@ rounds). The table and its limits are in
 | Id | Severity | Where (before the fix) | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | SHA256HW-1 | Low | `runtime/runtime-sha256.c:163` (before the fix: `at < 0 \|\| src->len < 64 \|\| (uint64_t)at > src->len - 64`) | The kernel's guard read the source's length as it is, where `sha256Compress`'s reads it through `toI32`, which saturates at 2^31 - 1. On a source longer than that, an `at` past 2^31 - 65 was refused by the Nish guard and run by the kernel: the two paths disagreed, which the seam's contract forbids, and a driver that handed such an `at` with a shorter backing read past it (the edge case segfaulted, exit 139). No caller in `std/` reaches it: `Sha256.update` steps `at` by 64 from 0 over a length it has already narrowed with `toI32`. | **Fixed** (#1055): the guard refuses `at > INT32_MAX - 64` as well, the Nish guard's bound for every length past 2^31 - 1. Pinned by `tests/simd/sha256.c`'s "a source past 2^31 - 1 bytes, one past the last offset toI32 of its length allows", which faulted before the fix. |
-| SHA256HW-2 | Low | `runtime/runtime-sha256.c` (`nish_sha256_compress`, the inlined block) | **What the kernel cannot wipe.** On the kernel path the eight state words, the sixteen message words and every round's intermediate pass through XMM or NEON registers, and on x86-64 `clang -O2` spills seven of them to the stack. When the kernel returns they stay there until later code overwrites them, and a later memory disclosure could read them; for HMAC that is a block derived from the key. No store from C or the language reaches a register or a spill slot the compiler chose. The SHA-NI and ARMv8 kernels keep no buffer of their own and never write `w`, the schedule the Nish path leaves in the caller's array; what they do write, the state in `h`, HMAC's hashers wipe as on the Nish path (K1-7). The AVX2 body (added later) keeps the state and its working variables in general registers and the schedule in XMM registers, spills only its three pointer arguments (public), and writes W + K for the 64 rounds into `w`, the 64 words the Nish path writes W into, which the same wipes reach. | Open, recorded: neither the language nor C has a way to reach it, as for AEAD-4 ([crypto-aead.md](crypto-aead.md)). |
+| SHA256HW-2 | Low | `runtime/runtime-sha256.c` (`nish_sha256_compress`, the inlined block) | **What the kernel leaves behind.** Two parts. *Stack:* on x86-64 the SHA-NI body kept the last sixteen message words in an array the compiler put on the stack and never wiped, 64 bytes at `-Oz` (the default profile), `-O2` and `-O3`, and the AVX2 body left up to 9 bytes of its spills at some levels; for HMAC that block is derived from the key. An earlier version of this row said the kernel keeps no buffer, which was wrong. *Registers:* the state words, message words and round intermediates pass through XMM, NEON or general registers, and used to stay there until later code overwrote them. Neither body writes a secret anywhere else: the SHA-NI and ARMv8 bodies never write `w`, and the AVX2 body writes W + K for the 64 rounds into `w`, where the Nish path writes W; the callers' wipes reach that and the state in `h` (K1-7). | Fixed. *Stack:* the message words are four named vectors that turn, which need no memory, and after each AVX2 block `nish_sha256_burn` zeroes the 256 bytes below that body's return address, its saved registers and padding included. It is assembly with no frame of its own, so the area starts where that body's frame did. The 256 bytes are a measured bound for clang 18, whose frame the suite reads at every level and CPU level; another compiler version is not covered until the suite has run with it. *Registers:* `nish_sha256_forget` zeroes, by number, XMM0 to XMM15 and the general registers a callee may change, or V0 to V7 and V16 to V31 on AArch64, before every return. Not covered: AArch64's general registers, which hold pointers and the round counter, and no state or message word. `tests/simd/sha256-dead-stack.c` runs two blocks over one painted stack and fails on any byte that differs, at `-Oz`, `-O2` and `-O3`. For the AVX2 body a clean run proves the burn only where the same run without it is not clean: at `-Oz`, and at every level for `x86-64-v3`. At `-O2` and `-O3` on baseline x86-64 and `x86-64-v4` that run is clean too, so it proves nothing there in either direction. The AArch64 body has been read in the assembly and not run for this finding, so nothing more is claimed for it. |
 
 The constant-time checker's own gap, found reading this kernel (aarch64's
 SHA-256 instructions read as overwriting their destination), is CT-20 in
 [ct-verification.md](ct-verification.md), fixed.
 
-No Critical, High or Medium finding. SHA256HW-2 is open: it is recorded rather
-than fixed.
+No Critical, High or Medium finding. SHA256HW-2
+is fixed.
 
 ## Constant time
 
@@ -255,13 +256,13 @@ lists the SHA extensions among the instructions whose latency does not depend
 on their data, and Arm lists the SHA-256 instructions among those FEAT_DIT
 makes so; the kernel does not set PSTATE.DIT, so on aarch64 that is the cores'
 behaviour rather than a guarantee, and a core where it does not hold is outside
-this check. A build other than `clang -O2` at the levels read (CT-16), and
-what the register allocator spills, which SHA256HW-2 records.
+this check. A build other than `clang -O2` at the levels read (CT-16).
 
 ## What a wipe cannot reach
 
-The kernel holds secret state only in registers and the spill slots the
-compiler picks; SHA256HW-2 records both. In memory it writes only the new
+The kernel leaves no secret state on its stack or in the registers it used
+(SHA256HW-2): what the AVX2 body spills is overwritten and the registers are
+zeroed before the call returns, and the other two bodies spill none of it. In the caller's memory it writes only the new
 state into `h`, which the caller owns, and on the AVX2 body W + K into `w`,
 the caller's schedule: HMAC's hashers wipe their state, block and schedule on
 the kernel path as on the Nish path (K1-7 in [crypto-k1.md](crypto-k1.md)).

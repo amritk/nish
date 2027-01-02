@@ -901,8 +901,13 @@ const RUNTIME_AES_TEXT_BUDGET = 2816
  * `nish_sha256_hw` and 175 in the cold `nish_sha256_resolve` its first call takes, in
  * `.text.unlikely`), the AVX2 CPU question 92. Only a program that hashes links the file, and only an x86-64
  * build carries the AVX2 block.
+ *
+ * Raised again on 2027-01-01, same clang, at **4,666 bytes**: both kernels zero the
+ * registers the last round left its values in before they return, and the AVX2 body's
+ * dead frame is zeroed by assembly that starts at its return address
+ * (docs/security/crypto-sha256-hw.md, SHA256HW-2).
  */
-const RUNTIME_SHA256_TEXT_BUDGET = 4608
+const RUNTIME_SHA256_TEXT_BUDGET = 4864
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-chacha20.c`
  * -- ChaCha20's keystream on vectors (WP38 S10): `nish_chacha20_hw`, its CPUID and
