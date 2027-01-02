@@ -139,7 +139,9 @@ static void nish_join_clear(int fd) {
 }
 
 /* The program set TCP_NODELAY on `fd`: a marked listener keeps which socket it
-   is, so that it is not marked again. */
+   is, so that it is not marked again. An unmarked one keeps nothing: telling it
+   from a connection would cost a call on every connection that sets the option,
+   and a mark the program asks for afterwards is its later word. */
 static void nish_join_chosen(int fd) {
   unsigned int at = (unsigned int)fd;
   unsigned int id = fd >= 0 && at < NISH_JOIN_LISTENERS ? __atomic_load_n(&nish_net_listeners[at], __ATOMIC_RELAXED) : 0;
@@ -1329,8 +1331,10 @@ int32_t nishdns_config_read(uint8_t *buf, uint64_t n) {
 #include "nish.h"
 
 #if defined(__linux__)
-/* The inode number, which Linux counts up for every socket it makes, so these
-   31 bits of one come round again after 2^31 of them. */
+/* The inode number. Linux takes it from one counter (`get_next_ino`) that
+   sockets share with pipes and other pseudo-filesystems, in batches per CPU, so
+   it is neither dense nor in order. These 31 bits of one can come round again
+   only once the counter has given out about 2^31 more. */
 static unsigned int nish_join_id(int fd) {
   struct stat st;
   return fstat(fd, &st) == 0 ? (unsigned int)st.st_ino & ~NISH_JOIN_CHOSEN : 0;

@@ -820,7 +820,7 @@ one of eight ids `nish:net` exports, and any other number answers `-22`:
 | `NET_SO_SNDBUF` | the send buffer, in bytes (Linux stores twice the value) |
 | `NET_SO_RCVBUF` | the receive buffer, in bytes (Linux stores twice the value) |
 | `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on a connection whatever the value, then `-22` for a negative value, then `-95` on any other socket |
-| `NET_TCP_JOINABLE` | `1` marks a listener a program got by other means as one `tcpListen` opened, so a library may use the next option on its connections; `-95` on anything but a listening TCP socket, on a marked listener whose `NET_TCP_NODELAY` the program has set since, and everywhere but on Linux |
+| `NET_TCP_JOINABLE` | `1` marks a listener a program got by other means as one `tcpListen` opened, so a library may use the next option on its connections. Do not mark a listener whose `NET_TCP_NODELAY` you chose yourself: a choice made before the mark is not remembered. `-95` on anything but a listening TCP socket, on a marked listener whose `NET_TCP_NODELAY` the program has set since, and everywhere but on Linux |
 | `NET_TCP_HOLD` | for a library that knows another write is coming: `1` holds small writes, `0` sends them at once; `-95` on a connection whose program chose for itself, and everywhere but on Linux |
 
 It answers `0`, or a negative error: `-9` for a closed descriptor, `-88` for

@@ -256,6 +256,12 @@ const decided = (c: Checks): void => {
   c.same("decided: it listens", listen(next, 16), 0)
   c.same("decided: and may be marked", netSetOption(next, NET_TCP_JOINABLE, 1), 0)
   netClose(next)
+  // The documented limit: nothing remembers a choice made before the mark.
+  const early: i32 = tcpListenFlags("127.0.0.1", 0, 16, 0)
+  c.same("decided: TCP_NODELAY 0 before any mark", netSetOption(early, NET_TCP_NODELAY, 0), 0)
+  c.same("decided: the mark comes later", netSetOption(early, NET_TCP_JOINABLE, 1), 0)
+  c.same("decided: and is the last word", c.holdNext(early), 0)
+  netClose(early)
 }
 
 /** A close the runtime cannot see, C's own, leaves a mark behind, and it reaches no other socket by itself. */

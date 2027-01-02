@@ -103,6 +103,9 @@ PASS  decided: and its connections are not held
 PASS  decided: a listener made in C takes its number
 PASS  decided: it listens
 PASS  decided: and may be marked
+PASS  decided: TCP_NODELAY 0 before any mark
+PASS  decided: the mark comes later
+PASS  decided: and is the last word
 PASS  unseen: another listener takes a listener's number
 PASS  unseen: and its connection is refused
 PASS  unseen: and keeps TCP_NODELAY on

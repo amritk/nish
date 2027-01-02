@@ -812,13 +812,13 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * `nish_udp_send_batch` 750 → 893, the check of every mark before the first send and the
  * second control message, and nothing else moved. Inside the ceiling, leaving 384.
  *
- * **18,200 bytes** on 2027-01-01 with clang 18.1.3 on linux-x64, 17,591 before,
+ * **18,287 bytes** on 2027-01-01 with clang 18.1.3 on linux-x64, 17,591 before,
  * once a connection remembers that nobody chose how it sends small writes
- * (`NET_TCP_JOINABLE`, `NET_TCP_HOLD`): `nish_net_set_option` 188 → 435, the
+ * (`NET_TCP_JOINABLE`, `NET_TCP_HOLD`): `nish_net_set_option` 188 → 492, the
  * two options and their errnos; `nish_tcp_accept` 444 → 539, which clears the
- * mark and passes the listener's on; the four `nish_join_*` functions, new, 182;
+ * mark and passes the listener's on; the four `nish_join_*` functions, new, 212;
  * and 11 to 20 bytes in most calls that open or receive a descriptor. The
- * ceiling moves 17,920 → 18,432, leaving 232.
+ * ceiling moves 17,920 → 18,432, leaving 145.
  */
 const NET_TEXT_BUDGET = 18432
 /**

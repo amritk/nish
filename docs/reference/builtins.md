@@ -6650,8 +6650,9 @@ descriptor has the mark, and 0 and 1 answer `-95`. Capability: none.
 Marks a listening TCP socket as `tcpListen` marks the ones it opens, option id 7: nobody
 chose how its connections send small writes, so a library may join them with `NET_TCP_HOLD`.
 Each connection `tcpAccept` takes from it copies the mark. It is for a listener opened by
-other means, such as one a supervisor hands its workers. `value` is 1; an explicit
-`NET_TCP_NODELAY` on a marked listener takes the mark off for good.
+other means, such as one a supervisor hands its workers. `value` is 1. An explicit
+`NET_TCP_NODELAY` on a marked listener takes the mark off for good. One set before the mark
+is not remembered, so a program that makes that choice itself must not mark the listener.
 
 It answers, in this order: `-95` for a live slot handle and `-9` for a closed one; `-22` for
 a `value` other than 1; `-9` for a closed descriptor and `-88` for one that is not a socket;
