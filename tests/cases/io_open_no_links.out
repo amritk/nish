@@ -1,0 +1,13 @@
+a plain file: ok
+a link to a file beside it: refused
+a linked directory on the way: refused
+a dangling link: refused
+a link to itself: refused
+a missing file: refused
+a path through a file: refused
+a directory: refused
+a pipe, without waiting for a writer: refused
+a device: refused
+an empty path: refused
+a path with a NUL: refused
+no descriptor: err 9

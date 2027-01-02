@@ -243,6 +243,32 @@ const size = (path: string): Result<i64, i32> => {
 }
 ```
 
+When someone else can write where your program reads, open with
+`fileOpenNoLinks(path)`. It answers `Err(40)` if any part of the path is a
+symbolic link, and the check and the open are one call to the kernel, so
+nobody can swap a link in between. Nish makes this check on Linux 5.6 and later
+only. macOS, Windows, Android, older Linux and Node answer `Err(38)` for every
+file, and some containers answer `Err(1)`. Both mean "not checked", not "no
+links": check the path with `realpathSync` yourself and call `fileOpen`.
+
+The `nish/net/static` file server does both for you. If you run a server under
+your own system-call filter, the filter must allow `openat2` or refuse it with
+ENOSYS or EPERM. A filter that kills the process for a call it does not know
+stops the server at its first file.
+
+`fileMtime(fd)` answers when the open file last changed, as `statMtimeSync`
+does for a path, and needs `clock`. Neither builds for `wasm32`.
+
+<!-- nish:ok -->
+```ts
+const changed = (path: string): Result<f64, i32> => {
+  const fd = fileOpenNoLinks(path).orReturn()
+  const time = fileMtime(fd)
+  fileClose(fd).orReturn()
+  return time
+}
+```
+
 Their old `…Result` names (`fileOpenResult`, `statMtimeSyncResult`, …) are
 gone, and a call to one is refused with the plain name to call instead.
 
@@ -3909,6 +3935,13 @@ both, so most programs import only the controls. See
 moves it with the wheel, a finger, the keys or two signals of yours. A
 `virtualList` shows any number of items with the nodes of the rows in view. See
 [Scrolling and long lists](ui.md#scrolling-and-long-lists).
+
+## `nish/ui/text-input`
+
+`textInput(ui, value)` is a field that a user types in, of one line or of many. It
+edits a `Text` of yours in place and has a cursor, a selection, undo, the clipboard,
+and the input methods for Japanese, Chinese and Korean. See
+[A field to type in](ui-text.md#a-field-to-type-in).
 
 ## `nish/ui/theme`, `nish/ui/tokens` and `nish/ui/import-tokens`
 

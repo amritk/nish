@@ -740,6 +740,46 @@ callgrind_annotate --inclusive=yes citm-10.out    # and --tree=caller for call c
 ```
 <!-- json-encode-keys:end -->
 
+<!-- json-literal-keys:begin -->
+### A literal key given to `JsonWriter.key`, and a string copied eight bytes at a time
+
+`writer.key("name")` now takes the path a key of `jsonEncode` takes: the compiler quotes and escapes the literal once, and the writer copies that one constant. A key that is not a string literal is still scanned when it is written. The same change makes the writer test and copy the plain part of any string eight bytes at a time after its first four, where it went four at a time. The output is byte-identical.
+
+`bench/json-writer/documents.ts` writes one document at a time into a reused buffer. "Before" is the compiler and library of `30b9ea6ba`; "after", and the bench program both compile, are this change's own. The times are medians of twelve interleaved rounds on one CPU with [min to max], "faster" is the ratio of the two medians, and the last column is how far the base binary's median is from its own copy's.
+
+| Document | Ir per document, before | After | ns, before | After | Faster | Base against its copy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `page`: 50 products, ten keys each | 145,475 | 124,330 | 9,598 [9,349 to 10,288] | 8,300 [8,068 to 8,664] | x1.16 | 0.4% |
+| `keys`: five keys a row, all `null` | 56,522 | 45,472 | 3,780 [3,676 to 4,067] | 3,151 [3,055 to 4,597] | x1.20 | 0.7% |
+| `strings`: short strings, no keys | 18,458 | 16,833 | 1,196 [1,156 to 1,247] | 1,151 [1,126 to 1,247] | x1.04 | 0.5% |
+| `notes`: 60-word texts, two keys each | 153,026 | 99,213 | 9,577 [9,302 to 9,766] | 6,965 [6,838 to 9,474] | x1.37 | 0.9% |
+| `ints`: integers, no keys | 32,386 | 32,386 | 2,342 [2,277 to 2,590] | 2,394 [2,275 to 3,014] | x0.98 | 2.2% |
+| `floats`: decimals, no keys | 39,040 | 39,040 | 3,967 [3,842 to 5,456] | 3,900 [3,806 to 4,870] | x1.02 | 1.2% |
+| `nested`: arrays in objects | 29,061 | 25,861 | 1,900 [1,861 to 2,207] | 1,696 [1,661 to 1,825] | x1.12 | 0.9% |
+| `small`: one object, two keys | 766 | 703 | 49.5 [48.8 to 51.1] | 45.7 [44.1 to 51.8] | x1.08 | 0.4% |
+| `latin`: `page` with non-ASCII text | 150,448 | 129,285 | 9,907 [9,582 to 10,804] | 8,593 [8,323 to 8,836] | x1.15 | 1.0% |
+| `latinnotes`: `notes` with non-ASCII text | 232,489 | 146,162 | 14,224 [13,830 to 17,040] | 10,681 [10,399 to 11,825] | x1.33 | 0.5% |
+| `escaped`: `page` with text that needs escapes | 193,754 | 173,320 | 12,398 [11,936 to 12,884] | 11,376 [11,047 to 11,954] | x1.09 | 1.1% |
+| `escapednotes`: `notes` with text that needs escapes | 618,419 | 612,389 | 51,500 [49,909 to 54,698] | 51,826 [49,627 to 57,363] | x0.99 | 0.3% |
+| `pretty`: `page`, indented | 217,537 | 199,031 | 15,099 [14,694 to 16,082] | 14,955 [14,073 to 15,905] | x1.01 | 0.0% |
+
+`ints` and `floats` write no keys and no strings, and their instruction counts do not move: what their times show is two different binaries doing the same work.
+
+```bash
+taskset -c 2 node bench/json-writer/run.mjs --documents --rounds 12 --base <30b9ea6ba's build/nish>
+cd build/bench/json-writer    # app is this build, app-base the base
+valgrind --tool=callgrind --callgrind-out-file=page-N.out ./app page N    # N = 20, 120; Ir per document is the difference over 100
+```
+
+**Long text moves with the address of the loop**, so one binary is not enough to judge it. These readings are one-offs: the padded programs are not in the tree. Linked in eight random layouts, `notes` is 1.448x faster and `escapednotes` 1.018x: the table's 0.6% slower `escapednotes`, past its 0.3%, runs 6,030 fewer instructions and is this same placement. With the literal keys alone, `notes` read 0.94x to 0.96x in two programs of three while running fewer instructions, which is why the eight-byte copy is part of the same change.
+
+`jsonEncode` writes its strings through the same loop. Over `bench/json-api`'s page (`node bench/json-api/run.mjs --base <nish>`, 21 rounds) it is 6.9% faster at the minimum and 0.7% at the median, with the base 0.9% and 0.0% from its own copy.
+
+`JsonWriter.stringBytes` is not changed, and callgrind counts the same instructions for it in both builds. In `bench/json-writer` its 8 to 16 byte strings still read up to 5.5% slower at the median, and its 64-byte ones up to 3.8%. Moving only the address of that function, at four offsets, its ratio read 0.911x to 1.115x at 8 and 15 bytes and 0.973x to 1.001x at 16 (a one-off too): placement again, not work.
+
+Toolchain: Intel Xeon @ 2.60GHz (4 cores, a shared container), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
+<!-- json-literal-keys:end -->
+
 <!-- json-feed-writer:begin -->
 
 ### A JSON feed written from pre-encoded pieces

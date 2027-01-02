@@ -66,10 +66,11 @@ import {
 import { loadCUnion, storeCUnion } from "./c-union"
 import { internalErrorFor } from "../support/ice"
 import { isGuardedAccess } from "../features/parallel/parallel"
+import { quotedKeyOf } from "../features/json/literal-key"
 import { Node, NodeKind } from "../syntax/nodes"
 import { FieldInfo, FunctionSig, STRUCT_INTERFACE, StructInfo } from "../checker/program"
 import { ARRAY_TYPE } from "./runtime"
-import { irEscape } from "../support/strings"
+import { irEscape, jsonQuote } from "../support/strings"
 import { ARRAY_STRUCT, isFloat, T_I32, T_STRING, T_VOID, UNION_TYPE } from "../checker/types"
 
 // ---- Helpers ------------------------------------------------------------------------
@@ -683,6 +684,14 @@ export const emitMethodCall = (emitter: Emitter, expr: Node): string => {
     process.exit(internalErrorFor(`emitter: no method recorded for \`${access.text}\``, emitter.opts.json))
   }
   const receiver = emitter.emitExpression(access.children[0])
+  const quotedKey = quotedKeyOf(emitter.program, expr)
+  if (quotedKey !== null) {
+    const key = unwrapParens(expr.children[1].children[0]).text
+    const quoted = emitter.stringConstant(`${jsonQuote(key)}:`)
+    const writer = emitter.llvm(quotedKey.paramTypes[0])
+    emitter.fn.emit(`call void @${quotedKey.name}(${writer} ${receiver}, i8* ${quoted})`)
+    return "void"
+  }
   const constants: FieldInfo[] = []
   return emitCall(emitter, callee, receiver, expr.children[1].children, constants, expr)
 }

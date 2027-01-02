@@ -179,7 +179,7 @@ function ArenaDb.query(this: ArenaDb, h: HttpServer, r: HttpServerRequest, min: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: max min r
-  calls: ArenaDb.sendEmpty ArenaJob.constructor llvm.smax.i64 llvm.smin.i64 nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.key nish.JsonWriter.reset nish.PgPool.request nish_alloc_struct nish_array_grow nish_panic_index
+  calls: ArenaDb.sendEmpty ArenaJob.constructor llvm.smax.i64 llvm.smin.i64 nish.JsonWriter.beginArray nish.JsonWriter.beginObject nish.JsonWriter.key nish.JsonWriter.keyQuoted nish.JsonWriter.reset nish.PgPool.request nish_alloc_struct nish_array_grow nish_panic_index
   pointer this: size=112 writesThrough=false captured=false passedTo=ArenaDb.sendEmpty#0 ArenaDb.sendEmpty#0 ArenaDb.sendEmpty#0
   pointer h: size=672 writesThrough=true captured=false passedTo=ArenaDb.sendEmpty#1 ArenaDb.sendEmpty#1 ArenaDb.sendEmpty#1
   pointer r: size=216 writesThrough=true captured=true passedTo=ArenaDb.sendEmpty#2 ArenaDb.sendEmpty#2 ArenaDb.sendEmpty#2
@@ -293,7 +293,7 @@ function ArenaDb.jobEvent(this: ArenaDb, h: HttpServer, pool: PgPool, conn: PgCo
 function ArenaDb.row(this: ArenaDb, job: ArenaJob, conn: PgConnection): void -> @ArenaDb.row [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.endObject nish.JsonWriter.i64 nish.JsonWriter.key nish.JsonWriter.raw nish.JsonWriter.stringBytes nish.PgConnection.bool nish.PgConnection.colLength nish.PgConnection.colStart nish.PgConnection.inputBuffer nish.PgConnection.int nish_panic_overflow
+  calls: nish.JsonWriter.beginObject nish.JsonWriter.boolean nish.JsonWriter.endObject nish.JsonWriter.i64 nish.JsonWriter.key nish.JsonWriter.keyQuoted nish.JsonWriter.raw nish.JsonWriter.stringBytes nish.PgConnection.bool nish.PgConnection.colLength nish.PgConnection.colStart nish.PgConnection.inputBuffer nish.PgConnection.int nish_panic_overflow
   pointer this: size=112 writesThrough=false captured=false
   pointer job: size=56 writesThrough=true captured=false
   pointer conn: size=224 writesThrough=false captured=false passedTo=nish.PgConnection.inputBuffer#0 nish.PgConnection.int#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.int#0 nish.PgConnection.int#0 nish.PgConnection.bool#0 nish.PgConnection.colStart#0 nish.PgConnection.colLength#0 nish.PgConnection.int#0 nish.PgConnection.int#0
@@ -340,7 +340,7 @@ function ArenaDb.finish(this: ArenaDb, h: HttpServer, index: i32, failed: boolea
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: index
-  calls: ArenaDb.sendEmpty nish.HttpServer.send nish.JsonWriter.complete nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i64 nish.JsonWriter.key nish.JsonWriter.written nish_array_grow nish_panic_index nish_panic_overflow
+  calls: ArenaDb.sendEmpty nish.HttpServer.send nish.JsonWriter.complete nish.JsonWriter.endArray nish.JsonWriter.endObject nish.JsonWriter.i64 nish.JsonWriter.key nish.JsonWriter.keyQuoted nish.JsonWriter.written nish_array_grow nish_panic_index nish_panic_overflow
   pointer this: size=112 writesThrough=true captured=false passedTo=ArenaDb.sendEmpty#0
   pointer h: size=672 writesThrough=true captured=false passedTo=ArenaDb.sendEmpty#1 nish.HttpServer.send#0
   stackSites=0 stackLocals=0
