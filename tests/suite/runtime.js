@@ -5578,6 +5578,73 @@ const handle = (r: Result<string, i32>): i32 => {
 }
 `,
         }
+        // The text before `main` of three cases, run by a loop that stores a
+        // string into an older array now and then, so that no pass gives
+        // anything back for the functions it calls. A function that kept what
+        // it allocates would add at least 16 MB over a million passes.
+        const functionsOf = (name) => {
+          const text = fs.readFileSync(path.join(casesDir, `${name}.ts`), "utf8")
+          return text.slice(0, text.indexOf("export const main"))
+        }
+        const loops = [
+          ["perf_kept_memory", "", "total = (total + relabel(i) + choose(i) + parts(i)) % 1000003"],
+          [
+            "perf_kept_memory_direct",
+            "const s = new State()\n  const o = new Once()",
+            `s.busy = false
+    s.ready = true
+    s.done = false
+    s.count = 0
+    total = (total + guarded(s) + whenReady(s) + untilDone(s) + capped(s)) % 1000003
+${["mark", "stamp", "prep", "prepNext", "prepG", "prepAlias"]
+  .map((fn) => `    s.seen = false\n    total = total + ${fn}(s)\n`)
+  .join("")}    s.armed = false
+    s.loaded = false
+    s.opened = false
+    s.gated = false
+    o.done = false
+    total = total + armedWork(s) + loadedWork(s) + early(s) + gated(s) + warmOnce(o)`,
+          ],
+          ["deny_retention_released", "", "total = (total + relabel(i)) % 1000003"],
+        ]
+        for (const [name, before, pass] of loops) {
+          const peakOf = (passes) => {
+            const exe = path.join(dir, `${name}-${passes}`)
+            const built = build(
+              `${name}-${passes}`,
+              `${functionsOf(name)}export const main = (): i32 => {
+  const seen: string[] = []
+  let total = 0
+  ${before}
+  for (let i = 0; i < ${passes}; i++) {
+    if (i % 100000 === 0) {
+      seen.push(\`\${i}\`)
+    }
+    ${pass}
+  }
+  return total >= 0 && seen.length > 0 ? 0 : 1
+}
+`,
+              ["--link", exe],
+              120_000
+            )
+            const ran =
+              built.status === 0
+                ? spawnSync(rssExe, [exe], { cwd: dir, encoding: "utf8", timeout: 120_000 })
+                : null
+            return {
+              kb: ran?.status === 0 ? Number(ran.stdout.trim()) : 0,
+              detail: `${built.stderr.slice(-1000)} ${ran ? `exit ${ran.status}` : ""}`,
+            }
+          }
+          const few = peakOf(1000)
+          const many = peakOf(1_000_000)
+          check(
+            `result payload held: what each function of ${name} allocates is released when it returns`,
+            few.kb > 0 && many.kb > 0 && many.kb - few.kb < 8192,
+            JSON.stringify({ few, many })
+          )
+        }
         for (const [name, source] of Object.entries(shapes)) {
           const peakOf = (passes) => {
             const at = `${name.replace(/\W+/g, "-")}-${passes}`

@@ -46,6 +46,7 @@ slow:
 define internal noundef i32 @relabel(i32 noundef %n) #0 {
 entry:
   %s.addr = alloca i8*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8** %s.addr, align 8
   %0 = icmp sgt i32 %n, 2
   br i1 %0, label %if.then, label %if.end
@@ -61,12 +62,14 @@ if.end:
   %4 = bitcast i8* %3 to i64*
   %5 = load i64, i64* %4, align 8
   %6 = trunc i64 %5 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %6
 }
 
 define internal noundef i32 @choose(i32 noundef %n) #1 {
 entry:
   %r.addr = alloca %struct.nish_result.i32.str*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 16)
   %1 = bitcast i8* %0 to %struct.nish_result.i32.str*
   %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %1, i32 0, i32 0
@@ -108,6 +111,7 @@ res.alt:
 
 res.end:
   %16 = phi i32 [ %15, %res.ok ], [ -1, %res.alt ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %16
 }
 
@@ -115,6 +119,7 @@ define internal noundef i32 @parts(i32 noundef %n) #1 {
 entry:
   %xs.addr = alloca %struct.nish_array*, align 8
   %arr.hdr = alloca %struct.nish_array, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -148,6 +153,7 @@ push.store:
   %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 0
   %18 = load i64, i64* %17, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %19 = trunc i64 %18 to i32
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %19
 }
 
