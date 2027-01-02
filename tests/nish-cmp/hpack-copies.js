@@ -162,7 +162,10 @@ export const declared = [
       "net_qpack_f64",
     ])
   ),
-  ...moved(["bytes.ll", "hpack.ll"], ["bench/std-net-qpack.ts", "examples/relay/relay.ts"]),
+  ...moved(
+    ["bytes.ll", "hpack.ll"],
+    ["bench/http3-fields/main.ts", "bench/std-net-qpack.ts", "examples/relay/relay.ts"]
+  ),
   ...moved(
     ["fetch.ll", "hpack.ll", "http2-client.ll", "main.ll"],
     link([
