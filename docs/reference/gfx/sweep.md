@@ -65,7 +65,7 @@ starts with, given a second time because one vertex cannot hold both v 0 and v 1
 is not a positive finite number, a count outside its range, or a shape past 200000
 vertices or triangles or past what an `f32` holds gives a shape with two empty
 arrays, which `gfxMesh` refuses with -1. What is not looked for is a bend tighter
-than the radius or half the width, where the shape folds into itself. The corners
+than the radius or half the width, where the shape can fold into itself. The corners
 of a `curveLine` are not mitred: the step across one joins its two sides. No function
 here has a panic site.
 
@@ -87,12 +87,11 @@ Where the curve goes straight up or down it has no level side, and the strip kee
 the one it had. A curve that goes on past straight up does not turn the strip round:
 it goes over on its back, like a track in a loop. On a closed curve that comes home
 with the strip still on its back, it turns over in the last step. A curve that starts
-straight up or down has no side to keep, and takes the one that has the strip facing
-up where the curve is first not steep.
+within about 6 degrees of straight up or down has no side worth keeping, and takes the
+one that has the strip facing up where the curve is first not steep.
 
-Where a curve passes close to straight up or down without going through it, as in a
-loop that leans or drifts to one side, the level side swings half round within a few
-steps.
+Where a curve passes close to straight up or down, the level side can swing far round
+within a few steps, as it does in a loop that leans a little to one side.
 
 The picture's left side is to the right of someone who travels along the curve, and its
 upper edge is at the start, so it is upright for someone who looks back.
@@ -191,8 +190,9 @@ indices. `gfxMesh` takes a shape of at most 65536 vertices.
 Its rings are carried along with the least turn about the curve, so the picture
 does not twist. On a closed curve, what they are out by at the end is spread
 over the whole of it. The picture goes once round, its two sides meeting
-underneath where the curve starts, or where it is first not steep when it starts straight
-up or down, and each end shows the disc that fits in the whole picture.
+underneath where the curve starts, or where it is first not steep when it starts within
+about 6 degrees of straight up or down. On a closed curve that starts so, the spreading
+turns them a little from there. Each end shows the disc that fits in the whole picture.
 
 ```ts
 const tubeShape: (

@@ -337,16 +337,16 @@ be seen from behind.
 
 Some curves do not suit these shapes:
 
-- A bend tighter than the radius folds a tube or a trough into itself. A ribbon folds
-  where it turns to the side more tightly than half its width. Use a wider bend or a
-  smaller shape.
+- A bend tighter than the radius can fold a tube or a trough into itself. So can a turn
+  to the side tighter than half the width of a ribbon. Use a wider bend or a smaller
+  shape.
 - A shape is pinched at a corner of `curveLine`, or cuts it off, because each step is
   joined straight to the next. Use `curveThrough` for a bend.
 - A ribbon or a trough that goes past straight up does not turn round: it goes over
   on its back, as a track in a loop does. On a closed curve that comes home with it
   still on its back, it turns over in its last step.
-- In a loop that leans or drifts to one side, a ribbon or a trough swings half round
-  within a few steps where the curve is steepest.
+- Where a curve passes close to straight up or down, a ribbon or a trough can swing far
+  round within a few steps. It does in a loop that leans a little to one side.
 
 ## Many shapes in one mesh
 
