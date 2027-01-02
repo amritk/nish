@@ -63470,6 +63470,9 @@
         "tests/fonts/roboto-subset.ttf",
         "tests/speed-link.txt",
         "tests/ui-pixels/*.png",
+        "tests/ui-pixels/node_modules/ui-shots/index.ts",
+        "tests/ui-pixels/node_modules/ui-shots/package.json",
+        "tests/ui-pixels/package.json",
         "tests/ui-pixels/pictures.ts"
       ],
       "lists": [
