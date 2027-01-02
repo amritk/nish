@@ -123,15 +123,15 @@ const middleHz = (xs: readonly f32[]): f64 => {
 
 /** The sample by which `part` of a sound's energy has passed. */
 const passedAt = (xs: readonly f32[], part: f64): f64 => {
-  const energy: f64[] = []
+  let all: f64 = 0.0
   for (const x of xs) {
-    energy.push(toF64(x) * toF64(x))
+    all += toF64(x) * toF64(x)
   }
-  const most = totalOf(energy) * part
+  const most = all * part
   let passed: f64 = 0.0
   let at: f64 = 0.0
-  for (const x of energy) {
-    passed += x
+  for (const x of xs) {
+    passed += toF64(x) * toF64(x)
     if (passed >= most) {
       return at
     }
@@ -141,7 +141,7 @@ const passedAt = (xs: readonly f32[], part: f64): f64 => {
 }
 
 /** Whether two sounds are one, sample for sample. */
-const isSame = (a: f32[], b: f32[]): boolean => a.length === b.length && apart(a, b, 0, toI32(a.length)) === 0.0
+export const isSame = (a: f32[], b: f32[]): boolean => a.length === b.length && apart(a, b, 0, toI32(a.length)) === 0.0
 
 /** Whether a sound is finished: numbers, no louder than 0.95, and 0 at both ends. */
 export const isFinished = (xs: readonly f32[]): boolean =>
@@ -195,12 +195,11 @@ const takeAt = (takes: f32[][], i: i32): f32[] => (i >= 0 && i < toI32(takes.len
 
 /**
  * Hold a sound to what each number of a `Tuning` does to it. `plain` is the
- * sound without one and `takes` the sound with each of `trials`. `half` is the
- * most that the middle of its pitches may be at a pitch of 0.5, as a part of
- * what it is at 1: a half for a tone, and more for the hiss of a cymbal, which
- * the highest pitch there is holds down already.
+ * sound without one and `takes` the sound with each of `trials`. The middle of
+ * its pitches moves with the pitch, and less so for a cymbal, whose hiss the
+ * highest pitch there is holds down already.
  */
-export const tunes = (t: Suite, name: string, plain: f32[], takes: f32[][], half: f64): void => {
+export const tunes = (t: Suite, name: string, plain: f32[], takes: f32[][], cymbal: boolean): void => {
   if (takes.length !== 16) {
     t.fail(`${name}: a take for each trial`, `got ${toI32(takes.length)}`)
     return
@@ -220,8 +219,8 @@ export const tunes = (t: Suite, name: string, plain: f32[], takes: f32[][], half
   const high = takeAt(takes, 5)
   t.ok(
     `${name}: pitch moves its pitches and not its length`,
-    middleHz(low) < middle * half &&
-      middleHz(high) > middle * (half < 0.7 ? 1.3 : 1.1) &&
+    middleHz(low) < middle * (cymbal ? 0.95 : 0.6) &&
+      middleHz(high) > middle * (cymbal ? 1.1 : 1.3) &&
       low.length === plain.length &&
       high.length === plain.length
   )

@@ -17,7 +17,7 @@ import { SOUND_NO_SOUND, SOUND_NOW, SOUND_RATE, SoundWorld } from "nish/sound/mi
 import { Tuning } from "nish/sound/parts"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, cents, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { apart, heard, pinned, trials, tuned, tunes } from "./listen"
+import { apart, heard, isFinished, isSame, pinned, trials, tuned, tunes } from "./listen"
 
 const ZERO: f64 = 0.0
 const NAN: f64 = ZERO / ZERO
@@ -268,20 +268,20 @@ const settings = (t: Suite): void => {
     for (const tuning of trials()) {
       takes.push(drumHit(drum, 11, tuning))
     }
-    tunes(t, name, drumHit(drum), takes, cymbal ? 0.95 : 0.6)
+    const plain = drumHit(drum)
+    tunes(t, name, plain, takes, cymbal)
     const one = drumHit(drum, 1)
-    const again = drumHit(drum, 1)
     t.ok(
       `${name}: a seed is a take`,
       differ(one, drumHit(drum, 2)) &&
-        differ(one, drumHit(drum)) &&
-        apart(one, again, 0, toI32(one.length)) === 0.0 &&
-        apart(drumHit(drum, 11), drumHit(drum), 0, toI32(one.length)) === 0.0
+        differ(one, plain) &&
+        isSame(one, drumHit(drum, 1)) &&
+        isSame(drumHit(drum, 11), plain)
     )
     let clean = true
     for (const seed of [0, -1, 2147483647, -2147483648]) {
       const xs = drumHit(drum, seed, tuned(4.0, 4.0, 0.25))
-      clean = clean && badSamples(xs) === 0 && peakOf(xs) > 0.9 && peakOf(xs) <= 0.95
+      clean = clean && isFinished(xs) && peakOf(xs) > 0.9
     }
     t.ok(`${name}: every seed works`, clean)
   }

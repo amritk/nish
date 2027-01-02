@@ -313,40 +313,38 @@ function lengthOf(seconds: f64): i32 -> @nish.lengthOf
   calls: llvm.fptosi.sat.i32.f64 nish.___std_sound_instruments$.within
   stackSites=0 stackLocals=0
   callee +0:47 within -> @nish.___std_sound_instruments$.within
-function whole(timbre: Timbre, note: i32, samples: i32, seed: i32, tuning: Tuning): f32[] -> @nish.whole
+function whole(timbre: Timbre, note: i32, seconds: f64, seed: i32, tuning: Tuning): f32[] -> @nish.whole
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Maker.constructor
-  escaping: note samples seed timbre
-  calls: nish.Maker.constructor nish.Maker.step nish.___std_sound_instruments$.silence
-  pointer tuning: size=24 writesThrough=false captured=false passedTo=nish.Maker.constructor#5
+  escaping: note seconds seed timbre
+  calls: llvm.copysign.f64 llvm.fptosi.sat.i32.f64 nish.Maker.constructor nish.Maker.step nish.___std_sound_instruments$.silence nish.lengthOf nish.lengthening nish_floor
+  pointer tuning: size=24 writesThrough=false captured=false passedTo=nish.lengthening#0 nish.Maker.constructor#5
   stackSites=1 stackLocals=1
-  local +0:9 maker: Maker (const)
-  callee +0:17 new Maker -> @nish.Maker.constructor
-  callee +0:41 silence -> @nish.___std_sound_instruments$.silence
-  callee +2:3 Maker.step -> @nish.Maker.step
+  local +0:9 samples: f64 (const)
+  callee +0:36 lengthOf -> @nish.lengthOf
+  callee +0:57 lengthening -> @nish.lengthening
+  local +1:9 maker: Maker (const)
+  callee +1:17 new Maker -> @nish.Maker.constructor
+  callee +1:41 silence -> @nish.___std_sound_instruments$.silence
+  callee +3:3 Maker.step -> @nish.Maker.step
 function noteSound(timbre: Timbre, note: i32, seconds: f64): f32[] -> @nish.noteSound [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.whole
   escaping: seconds timbre
-  calls: llvm.smax.i32 llvm.smin.i32 nish.lengthOf nish.whole
+  calls: llvm.smax.i32 llvm.smin.i32 nish.whole
   stackSites=1 stackLocals=0
   callee +0:10 whole -> @nish.whole
-  callee +3:5 lengthOf -> @nish.lengthOf
 function drumHit(drum: Drum, seed: i32, tuning: Tuning | null): f32[] -> @nish.drumHit [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.whole
-  escaping: drum seed tuning
-  calls: llvm.copysign.f64 llvm.fptosi.sat.i32.f64 nish.drumNote nish.drumSeconds nish.lengthOf nish.lengthening nish.whole nish_floor
-  pointer tuning: size=24 writesThrough=true captured=true
+  escaping: drum seed
+  calls: nish.drumNote nish.drumSeconds nish.whole
+  pointer tuning: size=24 writesThrough=false captured=false passedTo=nish.whole#4
   stackSites=1 stackLocals=0
   local +0:9 note: i32 (const)
   callee +0:16 drumNote -> @nish.drumNote
-  local +1:9 tuned: Tuning (const)
-  local +2:9 samples: f64 (const)
-  callee +2:36 lengthOf -> @nish.lengthOf
-  callee +2:45 drumSeconds -> @nish.drumSeconds
-  callee +2:67 lengthening -> @nish.lengthening
-  callee +3:10 whole -> @nish.whole
+  callee +1:10 whole -> @nish.whole
+  callee +1:36 drumSeconds -> @nish.drumSeconds
 function Instrument.constructor(this: Instrument, timbre: Timbre, lowest: i32, highest: i32, seconds: f64): void -> @nish.Instrument.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: seconds timbre

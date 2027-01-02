@@ -465,9 +465,10 @@ class Maker {
 /** How many samples a note of `seconds` has. */
 const lengthOf = (seconds: f64): i32 => toI32(within(seconds, 0.1, 10.0, 1.0) * toF64(SOUND_RATE))
 
-/** Work out a whole note at once, into `samples`. */
-const whole = (timbre: Timbre, note: i32, samples: i32, seed: i32, tuning: Tuning): f32[] => {
-  const maker = new Maker(timbre, note, silence(samples), seed, tuning)
+/** Work out a whole note at once. `seconds` is how long it lasts before the `length` of `tuning`. */
+const whole = (timbre: Timbre, note: i32, seconds: f64, seed: i32, tuning: Tuning): f32[] => {
+  const samples = Math.round(toF64(lengthOf(seconds)) * lengthening(tuning))
+  const maker = new Maker(timbre, note, silence(toI32(samples)), seed, tuning)
   // A step of the longest note there is, so the first one finishes it.
   maker.step(480000)
   return maker.out
@@ -488,13 +489,7 @@ export const noteSound = (timbre: Timbre, note: i32, seconds: f64): f32[] => {
   if (timbre === Timbre.Drums) {
     return []
   }
-  return whole(
-    timbre,
-    Math.max(LOWEST_NOTE, Math.min(HIGHEST_NOTE, note)),
-    lengthOf(seconds),
-    USUAL_SEED,
-    new Tuning()
-  )
+  return whole(timbre, Math.max(LOWEST_NOTE, Math.min(HIGHEST_NOTE, note)), seconds, USUAL_SEED, new Tuning())
 }
 
 /**
@@ -510,9 +505,7 @@ export const noteSound = (timbre: Timbre, note: i32, seconds: f64): f32[] => {
  */
 export const drumHit = (drum: Drum, seed: i32 = 11, tuning: Tuning | null = null): f32[] => {
   const note = drumNote(drum)
-  const tuned = tuning ?? new Tuning()
-  const samples = Math.round(toF64(lengthOf(drumSeconds(note))) * lengthening(tuned))
-  return whole(Timbre.Drums, note, toI32(samples), seed, tuned)
+  return whole(Timbre.Drums, note, drumSeconds(note), seed, tuning ?? new Tuning())
 }
 
 /**

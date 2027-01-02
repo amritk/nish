@@ -1169,21 +1169,21 @@ const testTunings = (t: Suite): void => {
     for (const tuning of all) {
       takes.push(gunHandling(RATE, what, 7, tuning))
     }
-    tunes(t, handlingName(what), gunHandling(RATE, what, 7), takes, 0.6)
+    tunes(t, handlingName(what), gunHandling(RATE, what, 7), takes, false)
   }
   for (const what of grenades()) {
     const takes: f32[][] = []
     for (const tuning of all) {
       takes.push(grenade(RATE, what, 7, tuning))
     }
-    tunes(t, grenadeName(what), grenade(RATE, what, 7), takes, 0.6)
+    tunes(t, grenadeName(what), grenade(RATE, what, 7), takes, false)
   }
   for (const what of bombs()) {
     const takes: f32[][] = []
     for (const tuning of all) {
       takes.push(bomb(RATE, what, 7, tuning))
     }
-    tunes(t, bombName(what), bomb(RATE, what, 7), takes, 0.6)
+    tunes(t, bombName(what), bomb(RATE, what, 7), takes, false)
   }
   const cracks: f32[][] = []
   const whizzes: f32[][] = []
@@ -1193,9 +1193,9 @@ const testTunings = (t: Suite): void => {
     whizzes.push(bulletWhiz(RATE, 7, tuning))
     ricochets.push(ricochet(RATE, 7, tuning))
   }
-  tunes(t, "crack", bulletCrack(RATE, 7), cracks, 0.6)
-  tunes(t, "whiz", bulletWhiz(RATE, 7), whizzes, 0.6)
-  tunes(t, "ricochet", ricochet(RATE, 7), ricochets, 0.6)
+  tunes(t, "crack", bulletCrack(RATE, 7), cracks, false)
+  tunes(t, "whiz", bulletWhiz(RATE, 7), whizzes, false)
+  tunes(t, "ricochet", ricochet(RATE, 7), ricochets, false)
   pushes(t, "grenade", (tuning: Tuning | null): f32[] => grenade(RATE, Grenade.Explosive, 7, tuning))
   pushes(t, "flash", (tuning: Tuning | null): f32[] => grenade(RATE, Grenade.Flash, 7, tuning))
   pushes(t, "bomb", (tuning: Tuning | null): f32[] => bomb(RATE, Bomb.Blast, 7, tuning))
