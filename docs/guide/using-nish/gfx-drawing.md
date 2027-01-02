@@ -18,9 +18,13 @@ has no transparency to keep.
 | a gradient | [`linear`, `radial`, `stop`](#paint-with-a-gradient) |
 | to rub something out | [`mode(DRAWING_ERASE)`](#rub-out-or-stay-inside) |
 | to paint only inside a shape | [`clip`](#rub-out-or-stay-inside) |
+| a word in a real font | [`GfxLettering`](#write-on-a-sign) |
+| a font in a page, which reads no file | [`nish/host/fetch`, or a string](#get-a-font-into-a-page) |
+| a board whose numbers change | [a repaint on each change](#repaint-a-scoreboard) |
 
 Every function is listed, with its parameters, in the
-[`nish/gfx/drawing` reference](../../reference/gfx/drawing.md).
+[`nish/gfx/drawing`](../../reference/gfx/drawing.md) and
+[`nish/gfx/lettering`](../../reference/gfx/lettering.md) references.
 
 This program paints a sign with a sun on it, and covers the window with it. The
 same source gives the same bytes in `sign.pixels` in a native program and in a
@@ -273,6 +277,203 @@ Use `DRAWING_INSIDE` for a shadow or a pattern on a shape you have painted.
 A second `clip()` narrows the first, and `unclip()` ends it. `clip()` keeps the
 path, so call `begin()` before you draw inside it.
 
+## Write on a sign
+
+`GfxLettering`, from `nish/gfx/lettering`, writes in the font of a `.ttf` file. Nish
+comes with no font: [your program loads one](ui-text.md#give-a-tree-a-font). `add` puts
+the outlines of a line of text on the path, and `fill` paints them:
+
+<!-- nish:ok -->
+```ts shop.ts
+import { parseFont } from "nish/font/ttf"
+import { GfxDrawing } from "nish/gfx/drawing"
+import { GfxLettering, LETTERING_MIDDLE } from "nish/gfx/lettering"
+import { Face } from "nish/ui/text"
+
+const write = (sign: GfxDrawing, words: GfxLettering, text: string): boolean => {
+  // 64 pixels high, or less when the text would be wider than 220.
+  const size = words.sizeToFit(text, 64, 220)
+  sign.color(0xffffffff)
+  sign.begin()
+  return words.add(sign, text, 128, 64 + words.drop(size), size, LETTERING_MIDDLE) && sign.fill()
+}
+
+export const main = (): i32 => {
+  const read = readBytesSync("Roboto-Regular.ttf")
+  if (read.isErr()) {
+    console.log("no such font")
+    return 1
+  }
+  const font = parseFont(read.value)
+  if (font.isErr()) {
+    console.log(font.error)
+    return 1
+  }
+  const words = new GfxLettering(new Face(font.value))
+  const sign = new GfxDrawing(256, 128)
+  sign.clear(0xff1c3a5e)
+  return write(sign, words, "Bakery") ? 0 : 1
+}
+```
+
+`add(drawing, text, x, y, size, side)` writes one line. `side` says what of it is at
+`x`: `LETTERING_LEFT` its start, `LETTERING_MIDDLE` its middle and `LETTERING_RIGHT`
+its end. `y` is the line that the letters stand on.
+
+- **`sizeToFit(text, size, room)`** is the largest size, up to `size`, at which the
+  text is no wider than `room`.
+- **`drop(size)`** is how far the letters stand below the middle of a line. Add it to
+  the middle of the sign, as above.
+- **`width(text, size)`** is how wide the text is.
+
+The letters are a path like any other. `stroke` draws round them, a gradient colours
+them, `DRAWING_ERASE` cuts them out, `clip` paints only inside them, and `at` turns
+them. Several calls of `add` before one `fill` paint several texts at once.
+
+A line feed counts as a space: call `add` once for each line. The font's own sign
+stands for a character that it does not have, and
+[some scripts do not come out right](ui-text.md#what-it-cannot-write).
+
+`add` answers `false` and leaves the path as it was when:
+
+- the size is not above 0, or is above 1,024;
+- a letter would stand at a place that is not a number, or is too far from 0;
+- the side is not one of the three;
+- the letters do not fit the path;
+- the path [refuses already](#when-a-call-answers-false).
+
+## Get a font into a page
+
+A page reads no file, so the font comes to it in one of two ways. Both are for a small
+font. One with only the characters that you write is often 10 to 30 KB, where a whole
+one can be many times that. `pyftsubset`, from
+[fontTools](https://github.com/fonttools/fonttools), cuts one down:
+
+```console
+$ pyftsubset Roboto-Regular.ttf --unicodes=U+0020-007E --no-hinting --notdef-outline --output-file=sign.ttf
+```
+
+Without `--notdef-outline` the font's own sign is empty, and a character that is not in
+the font leaves a gap.
+
+**Ask the page for it.** Put `sign.ttf` beside the page. `nish/host/fetch` starts the
+request in one frame, and a later frame finds the answer. It takes at most 65,536
+bytes, and makes one request at a time. This is for a program that makes no other
+request:
+
+<!-- nish:ok --target wasm32 -->
+```ts
+import { parseFont } from "nish/font/ttf"
+import { GfxLettering } from "nish/gfx/lettering"
+import { FETCH_BODY, FETCH_DONE, FETCH_IDLE, fetchBody, fetchGet, fetchState, fetchStatus } from "nish/host/fetch"
+import { Face } from "nish/ui/text"
+
+const WORDS = new Array<GfxLettering | null>(1)
+const IS_READ = new Int32Array(1)
+
+// Call this each frame. It answers null until the font is there.
+export const lettering = (): GfxLettering | null => {
+  if (fetchState() === FETCH_IDLE) {
+    fetchGet("sign.ttf")
+  }
+  if (IS_READ[0] === 0 && fetchState() === FETCH_DONE) {
+    IS_READ[0] = 1
+    const body: u8[] = new Array<u8>(FETCH_BODY.length)
+    const length = fetchBody(body)
+    if (fetchStatus() === 200 && length >= 0 && length <= body.length) {
+      const font = parseFont(body.slice(0, length))
+      if (font.isOk()) {
+        WORDS[0] = new GfxLettering(new Face(font.value))
+      }
+    }
+  }
+  return WORDS[0]
+}
+```
+
+In a native program `fetchGet` answers `false` and no font comes. Read the file there.
+
+**Or keep it in the program.** A font as a base64 string works the same natively and in
+a page, and is there in the first frame. This writes the string to `sign-font.ts`:
+
+```console
+$ printf 'export const SIGN_FONT: string = "%s"\n' "$(base64 < sign.ttf | tr -d '\n')" > sign-font.ts
+```
+
+`base64StdPadDecode`, from `nish/crypto/base64url`, turns it back into bytes.
+`nish/base64` only encodes:
+
+<!-- nish:ok -->
+```ts
+import { base64StdPadDecode } from "nish/crypto/base64url"
+import { parseFont } from "nish/font/ttf"
+import { GfxLettering } from "nish/gfx/lettering"
+import { Face } from "nish/ui/text"
+
+// `text` is SIGN_FONT.
+export const letteringOf = (text: string): GfxLettering | null => {
+  const bytes = base64StdPadDecode(text)
+  if (bytes === null) {
+    return null
+  }
+  const font = parseFont(bytes)
+  return font.isOk() ? new GfxLettering(new Face(font.value)) : null
+}
+```
+
+The string is a third longer than the font file.
+
+## Repaint a scoreboard
+
+Keep the drawing and the lettering, and paint again **when a number changes, not every
+frame**. A repaint fills every letter, and `gfxImageWrite` then sends the whole picture
+to the graphics card. Between two changes the image stays as it is, and costs nothing:
+
+<!-- nish:ok -->
+```ts
+import { GfxDrawing } from "nish/gfx/drawing"
+import { gfxImageWrite } from "nish/gfx/image"
+import { GfxLettering, LETTERING_MIDDLE } from "nish/gfx/lettering"
+
+export class Scoreboard {
+  private readonly board: GfxDrawing = new GfxDrawing(512, 128)
+  private readonly words: GfxLettering
+  private readonly image: i32
+  private home: i32 = -1
+  private away: i32 = -1
+
+  constructor(words: GfxLettering, image: i32) {
+    this.words = words
+    this.image = image
+  }
+
+  // Call this each frame. It paints only when the score is another one.
+  show(home: i32, away: i32): boolean {
+    if (home === this.home && away === this.away) {
+      return true
+    }
+    const { board, words } = this
+    const score = `${home} : ${away}`
+    const size = words.sizeToFit(score, 110, 480)
+    board.clear(0xff10202c)
+    board.color(0xffffc83c)
+    board.begin()
+    if (!words.add(board, score, 256, 64 + words.drop(size), size, LETTERING_MIDDLE) || !board.fill()) {
+      return false
+    }
+    if (!gfxImageWrite(this.image, 0, board.pixels)) {
+      return false
+    }
+    this.home = home
+    this.away = away
+    return true
+  }
+}
+```
+
+`image` is made as for the sign at the top of this page, but with
+`new GfxImageDesc(512, 128)`.
+
 ## When a call answers false
 
 `fill`, `stroke`, `fillRect` and `clip` answer `true` when they painted, or when
@@ -305,3 +506,9 @@ program, and makes the memory of a page about 34 MiB larger.
 
 `clear` needs none, and `fillRect` needs none unless `at` has turned it. The
 first `clip()` adds a byte for each pixel of the picture.
+
+A `GfxLettering` keeps the outlines of the letters that it has written, up to
+several hundred, and its room for one line. Make one for each font and keep it. To
+write a text again at the same size then takes no more memory when all of its letters
+are kept. A new letter, a larger size or a longer text can take more. So can the strings
+that a program makes: `show` above makes one for each new score.

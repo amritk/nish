@@ -2515,6 +2515,21 @@
                               ]
                             }
                           },
+                          "/lettering": {
+                            "type": "page",
+                            "title": "lettering",
+                            "filepath": "docs/reference/gfx/lettering.md",
+                            "head": {
+                              "title": "lettering · Nish",
+                              "meta": [{ "property": "og:title", "content": "lettering" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/lettering"
+                                }
+                              ]
+                            }
+                          },
                           "/mat4": {
                             "type": "page",
                             "title": "mat4",
