@@ -28,8 +28,8 @@
           750,
           1500
         ],
-        "instructions": 1281076,
-        "commit": "99e421bd6",
+        "instructions": 1316357,
+        "commit": "efebc5d36",
         "valgrind": "valgrind-3.22.0"
       }
     }
@@ -106,7 +106,7 @@
     "sound-mixer": { "n": 200, "instructions": 154942591, "commit": "f262a84e", "valgrind": "valgrind-3.22.0" },
     "sound-room": { "n": 200, "instructions": 189073372, "commit": "700b2cd94", "valgrind": "valgrind-3.22.0" },
     "sound-music": { "n": 1500, "instructions": 521179093, "commit": "5cd1eff10", "valgrind": "valgrind-3.22.0" },
-    "sound-full": { "n": 1500, "instructions": 1620580189, "commit": "99e421bd", "valgrind": "valgrind-3.22.0" },
+    "sound-full": { "n": 1500, "instructions": 1664891725, "commit": "efebc5d36", "valgrind": "valgrind-3.22.0" },
     "sound-compose": { "n": 4000, "instructions": 30895554, "commit": "4062ef820", "valgrind": "valgrind-3.22.0" },
     "std-temporal-arith": { "n": 160, "instructions": 116407391, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-temporal-format": { "n": 180, "instructions": 137379898, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
