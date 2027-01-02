@@ -136,7 +136,7 @@ const listed = [
   src/features/dyn/refuse src/features/failure/failure src/features/failure/seams
   src/features/fnrefs/emit src/features/fnrefs/fnrefs src/features/fnrefs/places
   src/features/handles/handles src/features/handles/ties src/features/json/emit
-  src/features/json/typed src/features/module-storage/c-global-rules
+  src/features/json/literal-key src/features/json/typed src/features/module-storage/c-global-rules
   src/features/module-storage/c-globals src/features/module-storage/host
   src/features/module-storage/mirror src/features/module-storage/root
   src/features/module-storage/storage src/features/module-storage/twins
@@ -199,7 +199,8 @@ const listed = [
   fnref_sidecar_emit_dts fnref_sidecar_emit_header fnref_sidecar_emit_header_nullable
   fnref_sidecar_emit_napi fnref_sidecar_wasm32 generic_class_clash_after_package generic_import
   generic_import_chain generic_import_inferred_closure generic_method_import generic_two_importers
-  gfx_stream httparena_entry identity_symlink_dotdot map_own_class map_private_beside_global
+  gfx_stream httparena_entry identity_symlink_dotdot json_writer_literal_keys map_own_class
+  map_private_beside_global
   misuse_contract module_private_generic module_private_helpers module_private_mixed
   module_private_outside module_private_spawn module_stem_clash module_target_std_twin
   module_target_twin named_files_callback named_files_contract named_files_forward
@@ -380,6 +381,8 @@ const undriven =
 const reset = "The private method `SlotState.reset` was hidden already, beside methods that are hidden now."
 const besideAccept =
   "An unnamed file's export is spelled apart, beside the declaration of `Http1Server.acceptFrom` the release lacks."
+const besideKeyQuoted =
+  "An unnamed file's export is spelled apart, beside the declaration of `JsonWriter.keyQuoted`, which lost a parameter."
 const unspelled =
   "Only an unnamed file's export has the type that no host can spell, so the build is accepted."
 
@@ -465,6 +468,10 @@ export const declared = [
     ["main.ll", "taken.ll"],
     besideAccept
   ),
+  ...rows(links("std_json_schema"), ["ask.ll", "dialects.ll", "suite.ll"], besideKeyQuoted),
+  ...rows(links("std_json_schema_ajv"), ["ask.ll"], besideKeyQuoted),
+  ...rows(links("std_json_schema_f64"), ["ask.ll", "dialects.ll"], besideKeyQuoted),
+  ...rows(links("std_json_schema_file std_json_schema_file_f64"), ["cases.ll"], besideKeyQuoted),
   ...rows(
     links(`
   cause_kept dyn_unnamed_class dyn_unnamed_in_template dyn_unnamed_signature
