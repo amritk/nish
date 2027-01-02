@@ -26,6 +26,9 @@
 //      are answered in; a turn reads the clock once, and each answer the
 //      program gives once more. So do an answer the server gives by itself
 //      and the 431 for a header list past the limit.
+//  10. HTTP/3, answers later than the turn that took their requests: each
+//      head carries the second it leaves in, and a response already started
+//      reads no clock for the rest of its body.
 import { Secret, secret, wipe } from "nish:secret"
 import { Suite } from "nish/testing"
 import { H2_CANCEL, H2_FLAG_END_STREAM } from "nish/net/http2-frame"
@@ -34,10 +37,13 @@ import { QpackEncoder } from "nish/net/qpack"
 import { QUIC_FRAME_PING } from "nish/net/quic-frame"
 import { n32, n64 } from "../net_quic_frame/typed"
 import { leafPrivate } from "../net_tls_common/server"
+import { textOf } from "../crypto_x509/hex"
 import { Wire, getOf, postOf } from "../net_http2/peer"
 import { CLIENT_CONTROL, CLIENT_DECODER, CLIENT_ENCODER, H3Limits, h3Cat, h3ClientParams, h3ClientSettings, h3Frame, h3Section, h3Varint } from "../net_http3/peer"
 import { H2cClient, H2TlsClient, QuicClient, TURNS, h3Answer } from "./client"
 import { HANDLER_DROPPED, HANDLER_SENT } from "nish/net/handler"
+import { HTTP1_CHUNKED } from "nish/net/http1-codec"
+import { HttpDate } from "nish/net/http1-server"
 import { HttpServerRequest } from "nish/net/http-server"
 import { RIG_BIG, Rig, rigLimits } from "./rig"
 
@@ -261,6 +267,74 @@ const h3BlockedBody = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
   t.ok("MAX_STREAM_DATA: the rest of the body, and the stream ended", h3.stream(n64(0)).fin)
   const big = h3Answer(h3.stream(n64(0)))
   t.eqStr("200 with every byte of it", `${big.status} ${big.body.length}`, `200 ${RIG_BIG}`)
+}
+
+/** How long the program holds its answers: over two seconds, so a `Date` kept from the turn that took them names another second. */
+const LATE_MS: i64 = 2100
+
+/** The response's `date` names a second from `since` to now, both in milliseconds since 1970. */
+const datedSince = (answer: string, since: i64): boolean => {
+  const date = new HttpDate()
+  const now: i64 = toI64(Date.now())
+  for (let ms: i64 = since; ms / 1000 <= now / 1000; ms += 1000) {
+    date.pin(ms)
+    if (answer.indexOf(`date=${textOf(date.current())}`) >= 0) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Responses the program answers over two seconds after the turn that took their
+ * requests, with no turn of the loop between: `send` and `start` from outside
+ * the loop, and `/defer`'s `send` ahead of the next turn.
+ */
+const h3LateDates = (t: Suite, rig: Rig, key: Secret<u8[]>): void => {
+  const h3 = new QuicClient(rig)
+  t.ok("HTTP/3, late answers: the handshake", h3.connect("h3", h3ClientParams(new H3Limits()), key))
+  h3.send(CLIENT_CONTROL, h3Cat([h3Varint(H3_STREAM_CONTROL), h3ClientSettings(n64(-1))]), false)
+  h3.send(CLIENT_ENCODER, h3Varint(H3_STREAM_QPACK_ENCODER), false)
+  h3.send(CLIENT_DECODER, h3Varint(H3_STREAM_QPACK_DECODER), false)
+  const noNames: string[] = []
+  const noFields: u8[][] = []
+  h3.send(n64(0), request("GET", "/slow", noNames, noNames), true)
+  h3.send(n64(4), request("GET", "/slow", noNames, noNames), true)
+  for (let turn: i32 = 0; turn < TURNS && toI32(rig.held.length) < 2; turn++) {
+    h3.pump(key)
+  }
+  // Last, and one turn at a time: the turn after the one that takes it answers it.
+  h3.send(n64(8), request("GET", "/defer", noNames, noNames), true)
+  for (let turn: i32 = 0; turn < TURNS && toI32(rig.deferred.length) < 1; turn++) {
+    h3.pump(key)
+  }
+  const waiting: boolean = toI32(rig.held.length) === 2 && toI32(rig.deferred.length) === 1
+  t.ok("two requests held and one deferred", waiting)
+  if (!waiting) {
+    return
+  }
+  const until: i64 = toI64(Date.now()) + LATE_MS
+  while (toI64(Date.now()) < until) {
+    // The program is busy elsewhere: the server's loop does not turn.
+  }
+  const since: i64 = toI64(Date.now())
+  const streamed: HttpServerRequest = rig.held[1]
+  rig.held.pop()
+  const started: boolean = rig.h.start(streamed, 200, noFields, noFields, HTTP1_CHUNKED) === HANDLER_SENT
+  const reads: i64 = rig.h.http3ClockReads()
+  const wrote: boolean = rig.h.write(streamed, rig.hello, n32(0), toI32(rig.hello.length)) === HANDLER_SENT
+  const ended: boolean = rig.h.end(streamed) === HANDLER_SENT
+  t.ok("a streamed answer's body and end read no clock", started && wrote && ended && rig.h.http3ClockReads() === reads)
+  rig.answerHeld()
+  t.ok("and a whole answer outside the loop reads it once", rig.h.http3ClockReads() - reads === n64(1))
+  t.ok("the three answered and ended", h3.turnUntil(key, n64(0), false) && h3.turnUntil(key, n64(4), false) && h3.turnUntil(key, n64(8), false))
+  const whole = h3Answer(h3.stream(n64(0)))
+  const parts = h3Answer(h3.stream(n64(4)))
+  const deferred = h3Answer(h3.stream(n64(8)))
+  t.eqStr("each 200 hello", `${whole.status} ${whole.body}${parts.status} ${parts.body}${deferred.status} ${deferred.body}`, "200 hello\n200 hello\n200 hello\n")
+  t.ok("send from outside the loop: the Date is the second it left in", datedSince(whole.fields, since))
+  t.ok("start from outside the loop: likewise", datedSince(parts.fields, since))
+  t.ok("send ahead of the next turn: likewise", datedSince(deferred.fields, since))
 }
 
 /** The five trailer requests on streams 1, 3, 5, 7 and 9 of `wire`, after the preface and SETTINGS: the last a HEAD. */
@@ -505,6 +579,7 @@ export const main = (): i32 => {
   h2cChecks(t, rig, key)
   h3Checks(t, rig, key)
   h3BlockedBody(t, rig, key)
+  h3LateDates(t, rig, key)
   h2ResetFlushing(t, key)
   clearChecks(t, key)
   waitChecks(t, key)
