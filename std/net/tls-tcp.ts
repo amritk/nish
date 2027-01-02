@@ -1390,7 +1390,7 @@ export class TlsTcpClient {
       return loop
     }
     while (n === TLS_RECORD_AGAIN) {
-      const turned: i32 = this.turn(loop, end)
+      const turned: i32 = this.turn(loop, end, false)
       if (turned === TLS_RECORD_DONE) {
         n = this.read(buf, off, len)
         if (n === TLS_RECORD_AGAIN) {
@@ -1432,6 +1432,9 @@ export class TlsTcpClient {
     let loop: i32 = -1
     let result: i32 = 0
     while (true) {
+      // The last write took bytes and `data` holds more: nothing the server
+      // sends has to come first, so the turn waits for the socket to take it.
+      let more: boolean = false
       if (len > 0 && done >= 0 && done < len) {
         // `done` runs from 0 up to `len`, so the rest is exact; an
         // `off + done` past `i32` is -1, a window `write` refuses with -22.
@@ -1442,6 +1445,7 @@ export class TlsTcpClient {
           // `write` takes at most `rest`; counted down from `len`.
           const left: i32 = rest >= 0 ? rest - n : 0
           done = left > 0 ? len - left : len
+          more = n > 0 && left > 0
         } else if (n !== TLS_RECORD_AGAIN) {
           result = n
           break
@@ -1457,7 +1461,7 @@ export class TlsTcpClient {
           break
         }
       }
-      const turned: i32 = this.turn(loop, end)
+      const turned: i32 = this.turn(loop, end, more)
       if (turned === TLS_RECORD_DONE) {
         result = this.ended()
         break
@@ -1499,11 +1503,13 @@ export class TlsTcpClient {
    * One turn of `loop` (from `ownLoop`): waits until the socket is ready, or
    * until `end` on the monotonic clock, and handles what came. Answers 0,
    * `TLS_RECORD_DONE` once the connection wants nothing more,
-   * `TLS_TCP_TIMED_OUT`, or the loop's failure.
+   * `TLS_TCP_TIMED_OUT`, or the loop's failure. With `more` the caller has
+   * bytes still to write, so it waits until the socket takes some even when
+   * everything sealed so far is sent.
    *
    * @internal Read by the free functions of this module.
    */
-  turn(loop: i32, end: i64): i32 {
+  turn(loop: i32, end: i64, more: boolean): i32 {
     const wants: i32 = this.interest()
     if ((wants & TLS_RECORD_DONE) !== 0) {
       return TLS_RECORD_DONE
@@ -1512,7 +1518,12 @@ export class TlsTcpClient {
     if (now >= end) {
       return TLS_TCP_TIMED_OUT
     }
-    pollModify(loop, this.socket, wants & TLS_TCP_POLL_EVENTS, TLS_TCP_TOKEN)
+    pollModify(
+      loop,
+      this.socket,
+      (more ? wants | TLS_RECORD_WANT_WRITE : wants) & TLS_TCP_POLL_EVENTS,
+      TLS_TCP_TOKEN
+    )
     const ready: i32[] = new Array<i32>(2)
     // The wait rounded up to whole milliseconds, taken unsigned: `end` is
     // past `now`, so the gap is exact, and dividing first cannot overflow.
@@ -1684,7 +1695,7 @@ const tlsConnectBy = (addr: u8[], config: TlsClientConfig, trust: TlsClientTrust
   // The connection opens on the server's Finished, with the client's own
   // perhaps still queued: it is sent before the client is handed back.
   while (!client.open() || client.sending()) {
-    const turned: i32 = client.turn(loop, end)
+    const turned: i32 = client.turn(loop, end, false)
     if (turned === TLS_RECORD_DONE) {
       break
     }

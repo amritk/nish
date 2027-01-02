@@ -10,7 +10,9 @@
 // below says. With `talk <port> <groups> <reply> <last>` it opens a client
 // offering those groups and carries data both ways to a close, as `talk`
 // below says. With `present <port> <cert> <key>` it opens a client that holds
-// that PEM certificate and key, as `present` below says.
+// that PEM certificate and key, as `present` below says. With
+// `upload <port> <bytes> <sndbuf>` it sends a body to a server that answers
+// nothing, as `upload` below says.
 //
 // The loopback server sends `chain.ts`'s leaves, and the client trusts only
 // its root: a good chain opens and carries data both ways to close_notify;
@@ -20,7 +22,7 @@
 // leaf with an ML-DSA-65 key of its own is refused.
 import { Suite } from "nish/testing";
 import { readFileSync } from "nish:fs";
-import { netAddress, netClose, netLocalPort, tcpListen } from "nish:net";
+import { NET_SO_SNDBUF, netAddress, netClose, netLocalPort, netSetOption, tcpListen } from "nish:net";
 import { monotonicNanos } from "nish:process";
 import { Secret, secret, wipe } from "nish:secret";
 import { tlsSignEcdsaP256 } from "nish/net/tls";
@@ -540,7 +542,65 @@ const present = (port: i32, chainPath: string, keyPath: string): i32 => {
   return 0;
 };
 
+/**
+ * Upload mode: a client for `localhost` that also offers TLS 1.2. Sends `size`
+ * bytes, the one at `k` being the low byte of `7 * k + (k >> 8)`, then closes its
+ * side, and prints one line: whether the socket ever took part of the sealed bytes
+ * offered and left the rest waiting, how much was sent, and what the last read
+ * answered, which is -32 as the client has closed by then.
+ * @param port The server's port on 127.0.0.1.
+ * @param size How many bytes to send.
+ * @param sendBuffer Above 0, the socket's SO_SNDBUF.
+ * @returns 0, or 1 when the handshake fails.
+ */
+const upload = (port: i32, size: i32, sendBuffer: i32): i32 => {
+  const config = new TlsClientConfig("localhost", []);
+  config.allowTls12 = true;
+  const addr: u8[] = new Array<u8>(18);
+  netAddress(addr, "127.0.0.1", port);
+  const client: TlsTcpClient = tlsConnectWith(addr, config, tlsClientSystemTrust(), 10000);
+  if (!client.open()) {
+    console.log(`failed ${client.failure()}`);
+    client.close();
+    return 1;
+  }
+  if (sendBuffer > 0) {
+    netSetOption(client.fd(), NET_SO_SNDBUF, sendBuffer);
+  }
+  const body: u8[] = new Array<u8>(size);
+  for (let k: i32 = 0; k < toI32(body.length); k++) {
+    body[k] = toU8((toI64(k) * toI64(7) + toI64(k >> 8)) & toI64(255));
+  }
+  // Through a small buffer, writes until the socket leaves some of what was sealed
+  // behind; otherwise `writeAll` has the whole body to send.
+  let from: i32 = 0;
+  while (sendBuffer > 0 && from < size && !client.sending()) {
+    const took: i32 = client.write(body, from, size - from);
+    if (took <= 0) {
+      break;
+    }
+    from = from + took;
+  }
+  const part: boolean = client.sending() && client.conn.outputStart > 0;
+  const rest: i32 = client.writeAll(body, from, size - from, 20000);
+  client.shutdown();
+  const buf: u8[] = new Array<u8>(64);
+  let ended: i32 = 1;
+  while (ended > 0) {
+    ended = client.readWait(buf, 0, 64, 20000);
+  }
+  console.log(`part ${part} sent ${rest < 0 ? rest : from + rest} end ${ended}`);
+  client.close();
+  return 0;
+};
+
 export const main = (): i32 => {
+  if (process.argv.length === 5 && process.argv[1] === "upload") {
+    const port: i32 = decimal(process.argv[2]);
+    const size: i32 = decimal(process.argv[3]);
+    const sendBuffer: i32 = decimal(process.argv[4]);
+    return port > 0 && size > 0 && sendBuffer >= 0 ? upload(port, size, sendBuffer) : 2;
+  }
   if (process.argv.length === 5 && process.argv[1] === "present") {
     const port: i32 = decimal(process.argv[2]);
     return port > 0 ? present(port, process.argv[3], process.argv[4]) : 2;
