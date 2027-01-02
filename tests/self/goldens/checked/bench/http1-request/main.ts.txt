@@ -24766,6 +24766,7 @@ function tlsTrafficKeysFromHeld(suite: i32, trafficSecret: Secret<u8[]>, key: u8
   callee +22:5 tryHkdfExpandLabelHeldInto -> @nish.tryHkdfExpandLabelHeldInto
   callee +23:7 tlsHkdfHash -> @nish.tlsHkdfHash
 module std/net/tls/ticket.ts [package nish]
+import fnv1aStep from "nish/atoms/hash" -> function @nish.fnv1aStep
 import CHACHA20POLY1305_NONCE_SIZE from "nish/crypto/chacha20poly1305" -> const CHACHA20POLY1305_NONCE_SIZE
 import CHACHA20_KEY_SIZE from "nish/crypto/chacha20poly1305" -> const CHACHA20_KEY_SIZE
 import POLY1305_TAG_SIZE from "nish/crypto/chacha20poly1305" -> const POLY1305_TAG_SIZE
@@ -24777,9 +24778,9 @@ import exposeWith from "nish:secret" -> generic function exposeWith
 import secret from "nish:secret" -> generic function secret
 import wipe from "nish:secret" -> generic function wipe
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 89:10 wrappingAdd from "nish:unsafe"
-unsafe call 146:22 wrappingAdd (node 181)
-unsafe call 152:20 wrappingAdd (node 222)
+unsafe import 90:10 wrappingAdd from "nish:unsafe"
+unsafe call 147:22 wrappingAdd (node 185)
+unsafe call 153:20 wrappingAdd (node 226)
 const TLS_TICKET_KEY_ID_SIZE: i32 = 16 [exported]
 const TLS_TICKET_KEY_SIZE: i32 = 32 [exported]
 const TLS_TICKET_NONCE_SIZE: i32 = 12 [exported]
@@ -25077,12 +25078,14 @@ function TlsTicketStrikes.constructor(this: TlsTicketStrikes, capacity: i32): vo
   local +4:16 k: i32 (let)
 function TlsTicketStrikes.home(this: TlsTicketStrikes, id: u8[]): i32 -> @nish.TlsTicketStrikes.home [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.fnv1aStep
   pointer this: size=48 writesThrough=false captured=false
   pointer id: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 capacity: i64 (const)
-  local +6:9 hash: u64 (let)
-  local +7:14 k: i32 (let)
+  local +5:9 hash: u32 (let)
+  local +6:14 k: i32 (let)
+  callee +7:14 fnv1aStep -> @nish.fnv1aStep
 function TlsTicketStrikes.holds(this: TlsTicketStrikes, slot: i32, id: u8[]): boolean -> @nish.TlsTicketStrikes.holds [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=48 writesThrough=false captured=false
@@ -25141,6 +25144,10 @@ function TlsTicketStrikes.take(this: TlsTicketStrikes, id: u8[], expiresAt: i64,
   local +18:14 k: i32 (let)
   local +19:13 j: i32 (const)
   local +25:9 distance: i64 (let)
+module std/atoms/hash.ts [package nish]
+function fnv1aStep(hash: u32, value: u32): u32 -> @nish.fnv1aStep [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 module std/crypto/chacha20poly1305.ts [package nish]
 import wipe from "nish:secret" -> generic function wipe
 import ditEnter from "nish/crypto/ct" -> function @nish.ditEnter

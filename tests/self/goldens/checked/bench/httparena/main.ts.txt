@@ -33155,6 +33155,7 @@ function tlsTrafficKeysFromHeld(suite: i32, trafficSecret: Secret<u8[]>, key: u8
   callee +22:5 tryHkdfExpandLabelHeldInto -> @nish.tryHkdfExpandLabelHeldInto
   callee +23:7 tlsHkdfHash -> @nish.tlsHkdfHash
 module std/net/tls/ticket.ts [package nish]
+import fnv1aStep from "nish/atoms/hash" -> function @nish.fnv1aStep
 import CHACHA20POLY1305_NONCE_SIZE from "nish/crypto/chacha20poly1305" -> const CHACHA20POLY1305_NONCE_SIZE
 import CHACHA20_KEY_SIZE from "nish/crypto/chacha20poly1305" -> const CHACHA20_KEY_SIZE
 import POLY1305_TAG_SIZE from "nish/crypto/chacha20poly1305" -> const POLY1305_TAG_SIZE
@@ -33166,9 +33167,9 @@ import exposeWith from "nish:secret" -> generic function exposeWith
 import secret from "nish:secret" -> generic function secret
 import wipe from "nish:secret" -> generic function wipe
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 89:10 wrappingAdd from "nish:unsafe"
-unsafe call 146:22 wrappingAdd (node 181)
-unsafe call 152:20 wrappingAdd (node 222)
+unsafe import 90:10 wrappingAdd from "nish:unsafe"
+unsafe call 147:22 wrappingAdd (node 185)
+unsafe call 153:20 wrappingAdd (node 226)
 const TLS_TICKET_KEY_ID_SIZE: i32 = 16 [exported]
 const TLS_TICKET_KEY_SIZE: i32 = 32 [exported]
 const TLS_TICKET_NONCE_SIZE: i32 = 12 [exported]
@@ -33466,12 +33467,14 @@ function TlsTicketStrikes.constructor(this: TlsTicketStrikes, capacity: i32): vo
   local +4:16 k: i32 (let)
 function TlsTicketStrikes.home(this: TlsTicketStrikes, id: u8[]): i32 -> @nish.TlsTicketStrikes.home [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.fnv1aStep
   pointer this: size=48 writesThrough=false captured=false
   pointer id: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 capacity: i64 (const)
-  local +6:9 hash: u64 (let)
-  local +7:14 k: i32 (let)
+  local +5:9 hash: u32 (let)
+  local +6:14 k: i32 (let)
+  callee +7:14 fnv1aStep -> @nish.fnv1aStep
 function TlsTicketStrikes.holds(this: TlsTicketStrikes, slot: i32, id: u8[]): boolean -> @nish.TlsTicketStrikes.holds [exported method]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=48 writesThrough=false captured=false
@@ -33530,6 +33533,10 @@ function TlsTicketStrikes.take(this: TlsTicketStrikes, id: u8[], expiresAt: i64,
   local +18:14 k: i32 (let)
   local +19:13 j: i32 (const)
   local +25:9 distance: i64 (let)
+module std/atoms/hash.ts [package nish]
+function fnv1aStep(hash: u32, value: u32): u32 -> @nish.fnv1aStep [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 module std/crypto/chacha20poly1305.ts [package nish]
 import wipe from "nish:secret" -> generic function wipe
 import ditEnter from "nish/crypto/ct" -> function @nish.ditEnter
@@ -49978,6 +49985,7 @@ function pkiRootsRecords(store: PkiRootsStore, buf: u8[], n: i32): void -> @nish
   local -9:9 j: i32 (let)
   local -8:14 i: i32 (let)
 module std/net/router.ts [package nish]
+import fnv1aStep from "nish/atoms/hash" -> function @nish.fnv1aStep
 import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import asU32x4 from "nish:simd" -> builtin asU32x4
 import bitmask from "nish:simd" -> builtin bitmask
@@ -49989,18 +49997,18 @@ import u32x4 from "nish:simd" -> builtin u32x4
 import u8x16 from "nish:simd" -> builtin u8x16
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
-unsafe import 80:10 uncheckedGet from "nish:unsafe"
-unsafe import 80:24 wrappingAdd from "nish:unsafe"
-unsafe call 1266:20 wrappingAdd (node 4938)
-unsafe call 1314:22 wrappingAdd (node 5236)
-unsafe call 1436:21 wrappingAdd (node 5846)
-unsafe call 1438:24 uncheckedGet (node 5885)
-unsafe call 1437:39 wrappingAdd (node 5865)
-unsafe call 1628:21 wrappingAdd (node 6868)
-unsafe call 1632:9 uncheckedGet (node 6894)
-unsafe call 1632:32 uncheckedGet (node 6900)
-unsafe call 1635:9 wrappingAdd (node 6914)
-unsafe call 1636:9 wrappingAdd (node 6927)
+unsafe import 81:10 uncheckedGet from "nish:unsafe"
+unsafe import 81:24 wrappingAdd from "nish:unsafe"
+unsafe call 1267:20 wrappingAdd (node 4942)
+unsafe call 1315:22 wrappingAdd (node 5240)
+unsafe call 1437:21 wrappingAdd (node 5850)
+unsafe call 1439:24 uncheckedGet (node 5889)
+unsafe call 1438:39 wrappingAdd (node 5869)
+unsafe call 1625:21 wrappingAdd (node 6863)
+unsafe call 1629:9 uncheckedGet (node 6889)
+unsafe call 1629:32 uncheckedGet (node 6895)
+unsafe call 1632:9 wrappingAdd (node 6909)
+unsafe call 1633:9 wrappingAdd (node 6922)
 const ROUTER_BAD_PATTERN: i32 = -1 [exported]
 const ROUTER_BAD_METHOD: i32 = -2 [exported]
 const ROUTER_TOO_LONG: i32 = -3 [exported]
@@ -50559,8 +50567,10 @@ function routerMethodKey(bytes: u8[], at: i32, length: i32): u64 -> @nish.router
   local +3:12 i: i32 (let)
 function routerHashWord(hash: u32, word: u32): u32 -> @nish.routerHashWord
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: hash word
+  calls: nish.fnv1aStep
   stackSites=0 stackLocals=0
-  local +0:9 prime: u32 (const)
+  callee +0:55 fnv1aStep -> @nish.fnv1aStep
 function routerSlot(hash: u32, mask: i32): i32 -> @nish.routerSlot
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -71401,6 +71411,7 @@ function StaticFiles.staticContentRange(this: StaticFiles, unsatisfied: boolean,
   callee -3:10 staticDigits -> @nish.staticDigits
   callee -1:7 refill -> @nish.refill
 module std/net/postgres.ts [package nish]
+import fnv1aStep from "nish/atoms/hash" -> function @nish.fnv1aStep
 import copyBytes from "nish/bytes" -> function @nish.copyBytes
 import getF64BE from "nish/bytes" -> function @nish.getF64BE
 import getI32BE from "nish/bytes" -> function @nish.getI32BE
@@ -74205,7 +74216,7 @@ function PgBatcher.addText(this: PgBatcher, bytes: u8[], start: i32, length: i32
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: length start tag
-  calls: nish.PgBatcher.added nish.PgBatcher.slotToAdd nish.copyBytes nish.pgIsText nish_panic
+  calls: nish.PgBatcher.added nish.PgBatcher.slotToAdd nish.copyBytes nish.fnv1aStep nish.pgIsText nish_panic
   pointer this: size=160 writesThrough=true captured=false passedTo=nish.PgBatcher.slotToAdd#0 nish.PgBatcher.added#0
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nish.pgIsText#0 nish.copyBytes#2
   stackSites=0 stackLocals=0
@@ -74215,6 +74226,7 @@ function PgBatcher.addText(this: PgBatcher, bytes: u8[], start: i32, length: i32
   local -48:9 h: u32 (let)
   local -47:14 i: i32 (let)
   local -46:13 c: u8 (const)
+  callee -42:11 fnv1aStep -> @nish.fnv1aStep
   local -36:11 size: i32 (const)
   local -35:11 q: i32 (const)
   callee -35:20 PgBatcher.slotToAdd -> @nish.PgBatcher.slotToAdd

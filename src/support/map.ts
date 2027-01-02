@@ -24,19 +24,19 @@
 // scopes are popped whole — so the note's tombstone, its dead-entry hash of 0
 // and the compaction that clears the buckets in place (§6.1) have nothing to
 // do here: every rebuild is a doubling, and a hash of 0 is an ordinary hash.
+import { fnv1aStep } from "../../std/atoms/hash"
 
 /**
- * FNV-1a over the bytes of `key`. The round is a multiply that is *supposed*
- * to overflow, so it is done in `u32`, whose arithmetic is defined as wrapping;
- * on a signed accumulator the same multiply would panic (WP15 §3). FNV and its
- * constants are public domain.
+ * FNV-1a over the bytes of `key`, from the 32-bit offset basis. The round is a
+ * multiply that is *supposed* to overflow, so `fnv1aStep` does it in `u32`, whose
+ * arithmetic is defined as wrapping; on a signed accumulator the same multiply
+ * would panic (WP15 §3). FNV and its constants are public domain.
  */
 const fnv1a = (key: string): u32 => {
   let hash: u32 = 2166136261
   let i = 0
   while (i < key.length) {
-    hash = hash ^ toU32(key.charCodeAt(i))
-    hash = hash * 16777619
+    hash = fnv1aStep(hash, toU32(key.charCodeAt(i)))
     i = i + 1
   }
   return hash

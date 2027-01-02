@@ -1761,3 +1761,118 @@ container: 114 rows moved, and three of them by more than 0.005%. No row of
 | `std-ui-import-tokens` | 1,522,718 | 1,522,607 | -0.007% |
 
 **Sizes.** `build/nish` is 9,452,960 bytes, and 9,452,976 at the base.
+
+## 18. Result: S9, the FNV-1a step
+
+`std/atoms/hash.ts` is one line: `fnv1aStep(hash: u32, value: u32)` answers
+`(hash ^ value) * 16777619`, and `u32` arithmetic wraps by its type. The
+survey's fnv pattern goes from 4 sites (16 lines) at `118895ce` to 1 (1 line),
+the atom itself. This stage claims no gain in speed.
+
+**On the atom:** `fnv1a` in `src/support/map.ts`, `PgBatcher.addText` in
+`std/net/postgres.ts`, `TlsTicketStrikes.home` in `std/net/tls/ticket.ts`, and
+`routerHashWord` in `std/net/router.ts`, which keeps its name and signature.
+`routerHashWord` is a copy of the step though its hash is not FNV-1a of the
+path: after the first byte it takes in a little-endian 32-bit word at a time,
+and the arithmetic of one step does not depend on how wide the value is.
+`tests/link/wp68_fnv` holds the step to published FNV-1a vectors and to a wide
+value, and fails when the atom's operator is changed. It also pins the slot of
+one ticket id, and fails when `home`'s basis is changed.
+
+The compiler imports the atom by a relative path, since the seed does not ship
+`nish/atoms/hash`. A program that reached the file by both names would give it
+two package identities, so `bench/wp68-fnv.ts`, which imports the compiler's
+`hashString`, uses the relative path too. With `fnv1a` on the atom,
+`scripts/bootstrap.sh --verify` reaches its fixed point.
+
+`bench/map-vs-stringmap.ts` carries a verbatim copy of `src/support/map.ts`,
+`fnv1a` included, and the `bench` section of the suite compares the two. The
+copy was taken again with this move. The bench writes the step out above it
+instead of importing the atom, because `bench/run.mjs` builds a copy of the
+file alone.
+
+### The step alone
+
+```sh
+build/nish bench/wp68-fnv.ts --link build/wp68-fnv --profile speed --allow-panics
+taskset -c 2 build/wp68-fnv
+```
+
+Each side hashes the same 4,096 keys, nine rounds with the sides interleaved and
+rotated, on an Intel(R) Xeon(R) Processor @ 2.80GHz. This run is from before
+`fnv1a` moved, with nothing else running.
+The times are microseconds a round, the median and then the least and greatest,
+and `twin` is a second copy of `loop`, so its ratio is the band. The checksums
+of all five sides agree.
+
+| Side | names, 4 to 19 bytes | of loop | paths, 64 to 127 bytes | of loop |
+| --- | --- | --- | --- | --- |
+| `loop`, the `u32` step written out | 15,393 (15,294-15,456) | 1 | 29,930 (29,799-30,160) | 1 |
+| `twin`, the same again | 15,378 (15,299-15,608) | 0.999 | 30,055 (29,930-30,253) | 1.004 |
+| `compiler`, `fnv1a` of `src/support/map.ts` | 15,395 (15,336-15,485) | 1.000 | 30,032 (29,869-30,303) | 1.003 |
+| `masked`, the `u64` step tickets had | 15,288 (15,256-15,469) | 0.993 | 30,042 (29,824-30,216) | 1.004 |
+| `atom`, `fnv1aStep` | 15,326 (15,278-15,441) | 0.996 | 29,920 (29,785-30,190) | 1.000 |
+
+A second run put the atom at 0.992 and 0.998 of the loop. Every side's spread
+overlaps every other's, so the atom costs nothing here and gains nothing.
+
+`compiler` was then timed before and after `fnv1a` moved onto the atom, in two
+binaries that differ in nothing else, run in turn twice:
+
+| `compiler`, µs a round | names, before | names, after | paths, before | paths, after |
+| --- | --- | --- | --- | --- |
+| First pair | 15,433 (15,323-16,486) | 15,480 (15,387-17,147) | 30,031 (29,848-30,324) | 29,981 (29,867-30,376) |
+| Second pair | 15,450 (15,350-19,631) | 15,404 (15,341-16,229) | 30,062 (29,852-30,153) | 29,928 (29,895-30,097) |
+
+The move is +0.3% and -0.3% on names and -0.2% and -0.4% on paths, against a
+`twin` that read up to 0.9% from `loop` in the same runs: no difference.
+
+### The callers
+
+This branch's `std/` against `118895ce`'s, each program built by its own
+compiler with `--profile speed` and run under `taskset -c 2` on the same
+machine, one binary after another in each round. The twin is a byte-identical
+copy of the base binary. Median ns, with the least and greatest:
+
+| Caller | Rounds | Base | Twin | New | New against base |
+| --- | ---: | --- | --- | --- | ---: |
+| `bench/router.ts`, a routed path | 5 | 172.4 (171.5-172.9) | 171.6 (170.6-275.1) | 159.0 (158.3-161.0) | -7.8% |
+| `bench/router.ts`, a static path | 5 | 42.0 (41.8-42.1) | 41.9 (41.9-63.4) | 40.9 (40.6-41.3) | -2.6% |
+| `TlsTicketStrikes.home`, a 12-byte ticket id | 15 | 7.070 (7.035-12.912) | 7.072 (7.032-7.218) | 7.078 (7.042-7.128) | +0.1% |
+| `PgBatcher.addText`, a 64-byte key | 15 | 204.1 (203.2-206.2) | 203.8 (202.7-204.3) | 203.8 (203.3-205.8) | -0.1% |
+
+The last two are `bench/wp68-fnv-callers.ts`, whose head gives the commands. One
+compiler built both of their sides, and the base differs only in the `ticket.ts`
+of `118895ce` and the step written out in `addText`. The
+router's lower time has no cause established. The step compiles to the same
+arithmetic and `std-router` counts 0.1% fewer instructions (below), so where the
+code lands is the likely one, and no gain is claimed.
+
+A second run of the last two read +0.1% for `addText` and +0.2% for `home`, with
+every median inside the other sides' spread. Callgrind counts the same
+instructions a call on both sides: 1,952.5 for `addText` and 70.0 for `home`.
+
+Instructions a run under `bench/run.mjs --instructions`, base and new compiler
+in one container, for the counted programs that reach the atom:
+
+| Row | Base | New |
+| --- | ---: | ---: |
+| `std-router` | 148,158,816 | 147,983,569 |
+| `std-http1` | 112,974,825 | 112,974,799 |
+| `std-net-static` | 14,335,505 | 14,338,472 |
+| `std-release` | 176,388,022 | 176,387,996 |
+
+**What a new atom renumbers.** `std/atoms/hash.ts` has no storage, and the
+storage and constant symbols of the modules after it in a link are still
+numbered one higher, in every program that reaches the router or the TLS server.
+`tests/nish-cmp/fnv-atom.js` declares those files beside the four callers'.
+
+**Sizes.** `build/nish` goes from 9,469,024 to 9,711,152 bytes, 2.6% larger,
+all of it in `.text`. Moving `fnv1a` is the only change to the compiler's code.
+The likely cause, which was not traced, is that the step is now in a module of
+its own, so LLVM can only inline it at the link, after `fnv1a` and its callers
+have been optimised without it. The compiler is not slower for it. Compiling
+the `src/` of `e1cd07f4`, 12 interleaved rounds under `taskset -c 2`, takes
+5.205 s (5.019-5.729) before, 5.157 (4.934-5.377) for a copy of the same binary
+and 5.212 (4.898-6.106) after. `bench/web-frameworks/nish/http-server` at
+`--profile speed` goes from 824,072 to 824,104.
