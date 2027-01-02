@@ -1346,6 +1346,13 @@ Finished verify data, the caller's key arrays, the plaintext buffers)` in
 was deleted in turn to show its root's count move (a `Secret` field's wipe
 cannot be deleted: NL2541 refuses the holder).
 
+The check `tls: the wipes survive the linked program's -flto (-Oz, -O2, -O3)`
+(`tests/wipes/linked.js`) reads the program a release profile links: every
+store in `nish_wipe` is still volatile, and `giveSecret` and the record layer's
+`seal` and `open` still call it. The same link with its sixteen-byte store made
+plain is the control, and it has to fail at each level. The IR read is the
+x86-64 or arm64 host's that runs the suite.
+
 Both private keys are copied into `Secret` fields and the caller's arrays
 zeroed in the constructor; the key of the group not picked is wiped when the
 server picks (`wipeUnpicked`), both once the exchange is done (`wipeKeys`); the

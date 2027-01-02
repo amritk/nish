@@ -10,6 +10,7 @@ import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "../ct-asm.js"
 import { ctAtLevel, ctTargetName, moduleReadings } from "../ct-asm-runtime.js"
 import { missingTools as ctMemcheckMissing, runCtMemcheck } from "../ct-memcheck.js"
 import { runWipeChecks } from "../wipes/index.js"
+import { runLinkedWipeCheck } from "../wipes/linked.js"
 import {
   HAS_CLANG,
   HAS_OPT,
@@ -560,7 +561,7 @@ export const p256SeamsSections = () => {
   }
 }
 
-export const cryptoChecksSections = () => {
+export const cryptoChecksSections = async () => {
   if (dealtHere("cryptoChecks")) {
     // `nish:secret`: the wipe survives `-O2`, as CLAUDE.md requires of every wipe in
     // `std/crypto`. `secret_wipe_o2` wipes a stack array nothing reads again, which is
@@ -938,6 +939,7 @@ export const cryptoChecksSections = () => {
     // roots in the area files of `tests/wipes/` (`tests/wipes/index.js` says what a
     // group is and how a root's wipes are counted).
     runWipeChecks({ only, has, check, skip, nish: NISH, root, buildDir })
+    await runLinkedWipeCheck({ only, has, check, skip, nish: NISH, root, buildDir, runtime: RUNTIME_C })
 
     // The three wipes of `p256Safegcd` (#758) that `tests/wipes/` cannot count:
     // `opt` promotes f, the modulus, g, the signed-30 copy of the secret, and t,
