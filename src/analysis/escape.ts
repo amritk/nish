@@ -1285,11 +1285,14 @@ class EscapeAnalysis {
    *
    * Three of its tests fail towards "kept" where another rule already answers,
    * so dropping one moves no program in the tests to a wrong release: the
-   * checker refuses a `Result` handed to a declared C function; a `scope()`
-   * joins its threads before the function that opened it releases anything,
-   * which covers a spawned entry; and a parameter that is `keptPast` has the
-   * fate of whatever keeps it. They stay so that this walk does not rest on
-   * those rules.
+   * checker refuses a `Result` handed to a declared C function; a parameter
+   * that is `keptPast` has the fate of whatever keeps it; and a spawned entry
+   * is done before its argument is released. A `scope()` joins its threads
+   * before its own block ends, so that holds for the function, loop pass or
+   * arena block that declares the scope, and `visitCallee` keeps
+   * (`ScopeBar.BlockSpawn`) any pass or block that hands something it
+   * allocated to a scope from outside it. They stay so that this walk does
+   * not rest on those rules.
    */
   payloadOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
     const callee = found.callee
