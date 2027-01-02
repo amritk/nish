@@ -143,7 +143,7 @@ compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
 
 ### 2.3 Doc comments today
 
-The compiler drops comments as trivia (`skipTrivia`, `src/syntax/lexer.ts:483`), so a
+The compiler drops comments as trivia (`skipTrivia`, `src/syntax/lexer.ts:488`), so a
 JSDoc block in a generated file costs nothing in the build. Its readers are an
 editor's TypeScript language service, which shows a field's `/** ... */` on
 hover and strikes through a `@deprecated` one, and, for `std/` only,

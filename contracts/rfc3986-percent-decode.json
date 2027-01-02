@@ -2040,53 +2040,48 @@
   "allowSurvivors": [
     {
       "file": "std/net/url.ts",
-      "line": 106,
+      "line": 107,
       "reason": "a flag constant urlDecode reads only when its flags are set; the contract calls it with 0"
     },
     {
       "file": "std/net/url.ts",
-      "line": 108,
+      "line": 109,
       "reason": "a flag constant urlDecode reads only when its flags are set; the contract calls it with 0"
     },
     {
       "file": "std/net/url.ts",
-      "line": 110,
+      "line": 111,
       "reason": "a flag constant urlDecode reads only when its flags are set; the contract calls it with 0"
     },
     {
       "file": "std/net/url.ts",
-      "line": 113,
+      "line": 114,
       "reason": "an error code: urlDecode answers null for any negative code, so only its sign is observable"
     },
     {
       "file": "std/net/url.ts",
-      "line": 115,
+      "line": 116,
       "reason": "an error code: urlDecode answers null for any negative code, so only its sign is observable"
     },
     {
       "file": "std/net/url.ts",
-      "line": 117,
+      "line": 118,
       "reason": "an error code for a space in form mode or a bad window, neither reachable at flags 0 over a whole string"
     },
     {
       "file": "std/net/url.ts",
-      "line": 119,
+      "line": 120,
       "reason": "the code for a position outside the window, which a whole-string decode never produces"
     },
     {
       "file": "std/net/url.ts",
-      "line": 156,
+      "line": 157,
       "reason": "form mode only: the '+'-to-space rule, off at flags 0"
     },
     {
       "file": "std/net/url.ts",
-      "line": 159,
+      "line": 160,
       "reason": "form mode only: the '+'-to-space rule, off at flags 0"
-    },
-    {
-      "file": "std/net/url.ts",
-      "line": 170,
-      "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
     },
     {
       "file": "std/net/url.ts",
@@ -2095,7 +2090,7 @@
     },
     {
       "file": "std/net/url.ts",
-      "line": 174,
+      "line": 172,
       "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
     },
     {
@@ -2110,13 +2105,13 @@
     },
     {
       "file": "std/net/url.ts",
-      "line": 179,
+      "line": 177,
       "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
     },
     {
       "file": "std/net/url.ts",
-      "line": 196,
-      "reason": "a bound already implied by the escape's position check, so the mutant answers the same"
+      "line": 180,
+      "reason": "the window check; urlDecode always passes offset 0 and the string's own length, so every mutant answers the same"
     },
     {
       "file": "std/net/url.ts",
@@ -2125,48 +2120,48 @@
     },
     {
       "file": "std/net/url.ts",
-      "line": 201,
-      "reason": "the mutants still OR a negative digit into a negative escape, the same refusal"
+      "line": 198,
+      "reason": "a bound already implied by the escape's position check, so the mutant answers the same"
     },
     {
       "file": "std/net/url.ts",
       "line": 202,
+      "reason": "the mutants still OR a negative digit into a negative escape, the same refusal"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 203,
       "reason": "a negative or zero escape is refused either way, as a bad escape or as the zero octet"
     },
     {
       "file": "std/net/url.ts",
-      "line": 208,
+      "line": 209,
       "reason": "an error code: urlDecode answers null for any negative code, so only its sign is observable"
     },
     {
       "file": "std/net/url.ts",
-      "line": 237,
+      "line": 238,
       "reason": "the run starts at offset 0 over the whole string, so the start bound has one value"
     },
     {
       "file": "std/net/url.ts",
-      "line": 240,
+      "line": 241,
       "reason": "the run starts at offset 0 over the whole string, so the start bound has one value"
     },
     {
       "file": "std/net/url.ts",
-      "line": 248,
+      "line": 249,
       "reason": "the end of the window equals the string's length, so the bound has one value"
     },
     {
       "file": "std/net/url.ts",
-      "line": 253,
+      "line": 254,
       "reason": "a negative escape written as 0xFF is refused as malformed UTF-8 instead of as a bad escape: null either way"
     },
     {
       "file": "std/net/url.ts",
-      "line": 259,
+      "line": 260,
       "reason": "an escape found here already implies two characters follow it"
-    },
-    {
-      "file": "std/net/url.ts",
-      "line": 265,
-      "reason": "form mode only: the '+'-to-space rule, off at flags 0"
     },
     {
       "file": "std/net/url.ts",
@@ -2175,62 +2170,67 @@
     },
     {
       "file": "std/net/url.ts",
-      "line": 268,
+      "line": 267,
+      "reason": "form mode only: the '+'-to-space rule, off at flags 0"
+    },
+    {
+      "file": "std/net/url.ts",
+      "line": 269,
       "reason": "the output buffer is as long as the input, which a decode never outgrows"
     },
     {
       "file": "std/net/url.ts",
-      "line": 276,
+      "line": 277,
       "reason": "the error-position output, which urlDecode does not ask for"
     },
     {
       "file": "std/net/url.ts",
-      "line": 660,
+      "line": 661,
       "reason": "the bytes past the decoded count are zero, which the check reads as ASCII either way"
     },
     {
       "file": "std/net/url.ts",
-      "line": 666,
+      "line": 667,
       "reason": "the UTF-8 check's initial value is overwritten before it is read"
     },
     {
       "file": "std/net/url.ts",
-      "line": 680,
+      "line": 681,
       "reason": "deleting a four-octet lead's length leaves the third and fourth octets checked all the same; a sequence cut short then meets the zero padding after the decoded bytes, which is refused as no continuation octet"
     },
     {
       "file": "std/net/url.ts",
-      "line": 683,
+      "line": 684,
       "reason": "deleting a four-octet lead's length leaves the third and fourth octets checked all the same; a sequence cut short then meets the zero padding after the decoded bytes, which is refused as no continuation octet"
     },
     {
       "file": "std/net/url.ts",
-      "line": 690,
+      "line": 691,
       "reason": "weakening one half of the cut-short guard leaves the other half, or the zero padding after the decoded bytes, which is refused as no continuation octet, to refuse a sequence cut short"
     },
     {
       "file": "std/net/url.ts",
-      "line": 704,
+      "line": 705,
       "reason": "the test on end at line 690 already refuses a three-octet sequence cut short, so a weaker bound here never decides"
     },
     {
       "file": "std/net/url.ts",
-      "line": 715,
+      "line": 716,
       "reason": "the test on end at line 690 already refuses a four-octet sequence cut short, so a weaker bound here never decides"
     },
     {
       "file": "std/net/url.ts",
-      "line": 732,
+      "line": 733,
       "reason": "two equivalent loop bounds over the string's bytes"
     },
     {
       "file": "std/net/url.ts",
-      "line": 734,
+      "line": 735,
       "reason": "a native string holds well-formed UTF-8, never the byte 0xFF this guard refuses"
     },
     {
       "file": "std/net/url.ts",
-      "line": 748,
+      "line": 749,
       "reason": "two equivalent loop bounds over the string's bytes"
     }
   ]

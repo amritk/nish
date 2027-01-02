@@ -6,10 +6,11 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 4bd7bb5e753799c3ee1892239dd7d4fdbb8ec9ded7cbc1adbffd7109293e7f1d
+// vector-contract-sha256: cf3767afb5cd625f78cd83209dc7ebca02c26667a00a5c2463fb4c848cdf2ba7
 
 import { Suite } from "nish/testing";
 import { isUuid } from "nish/json-format";
+import { wrappingAdd } from "nish:unsafe";
 
 /** `s` with every ASCII letter in upper case, or in lower case when not `upper`. */
 const shiftCase = (s: string, upper: boolean): string => {
@@ -26,6 +27,203 @@ const shiftCase = (s: string, upper: boolean): string => {
     parts.push(String.fromCharCode(c));
   }
   return parts.join("");
+};
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** A string as its characters' places in `alphabet`, and back. */
+const shrinkRanks = (alphabet: string, v: string): u64[] => {
+  const out: u64[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    out.push(toU64(toI64(alphabet.indexOf(v.substring(i, i + 1)))));
+  }
+  return out;
+};
+const shrinkText = (alphabet: string, x: u64[]): string => {
+  const out: string[] = [];
+  for (const r of x) {
+    const n: i32 = toI32(r);
+    if (n >= 0 && n < alphabet.length) {
+      out.push(alphabet.substring(n, n + 1));
+    }
+  }
+  return out.join("");
+};
+
+/** A string in quotes on one line, a control character as \xNN. */
+const shrinkQuote = (v: string): string => {
+  const hex: string = "0123456789abcdef";
+  const out: string[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    const ch: string = v.substring(i, i + 1);
+    const code: i32 = toI32(v.charCodeAt(i));
+    if (code < 32) {
+      out.push(`\\x${hex.substring(code >> 4, (code >> 4) + 1)}${hex.substring(code & 15, (code & 15) + 1)}`);
+    } else {
+      out.push(ch === "\"" || ch === "\\" ? `\\${ch}` : ch);
+    }
+  }
+  return `"${out.join("")}"`;
 };
 
 /**
@@ -303,6 +501,37 @@ const clause_U_FULLWIDTH = (t: Suite): boolean => t.eqBool("[U-FULLWIDTH] a full
  *   isUuid MUST answer true when the whole string matches the UUID rule, and
  *   false for every other string.
  */
+const fails_P_SHAPE = (v_a: string, v_b: string, v_c: string, v_d: string, v_e: string): string => {
+  const holds: boolean = isUuid(`${`${`${`${`${`${`${`${v_a}${"-"}`}${v_b}`}${"-"}`}${v_c}`}${"-"}`}${v_d}`}${"-"}`}${v_e}`);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SHAPE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 1));
+  const v_c: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 2));
+  const v_d: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 3));
+  const v_e: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 4));
+  return fails_P_SHAPE(v_a, v_b, v_c, v_d, v_e) === s.why;
+};
+
+const shrink_P_SHAPE = (r_a: string, r_b: string, r_c: string, r_d: string, r_e: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SHAPE, why);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_a), 8, false);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_b), 4, false);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_c), 4, false);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_d), 4, false);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_e), 12, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 1));
+  const v_c: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 2));
+  const v_d: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 3));
+  const v_e: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 4));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, b = ${shrinkQuote(v_b)}, c = ${shrinkQuote(v_c)}, d = ${shrinkQuote(v_d)}, e = ${shrinkQuote(v_e)}`;
+};
+
 const clause_P_SHAPE = (t: Suite): boolean => {
   const table_a: string[] = [
     "50eAe008",
@@ -475,9 +704,13 @@ const clause_P_SHAPE = (t: Suite): boolean => {
     const v_c: string = r_c;
     const v_d: string = r_d;
     const v_e: string = r_e;
-    const holds: boolean = isUuid(`${`${`${`${`${`${`${`${v_a}${"-"}`}${v_b}`}${"-"}`}${v_c}`}${"-"}`}${v_d}`}${"-"}`}${v_e}`);
-    if (!holds) {
-      return t.fail("[P-SHAPE] hexadecimal digits in the five groups of the grammar are a UUID (R-UUID, R-OCTET, R-ANSWER)", `sample ${i + 1} of 30 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}, len(d) = ${toI32(v_d.length)}, len(e) = ${toI32(v_e.length)}): the assertion is false`);
+    const why: string = fails_P_SHAPE(v_a, v_b, v_c, v_d, v_e);
+    if (why.length > 0) {
+      t.fail("[P-SHAPE] hexadecimal digits in the five groups of the grammar are a UUID (R-UUID, R-OCTET, R-ANSWER)", `sample ${i + 1} of 30 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}, len(d) = ${toI32(v_d.length)}, len(e) = ${toI32(v_e.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SHAPE(r_a, r_b, r_c, r_d, r_e, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SHAPE] hexadecimal digits in the five groups of the grammar are a UUID (R-UUID, R-OCTET, R-ANSWER) — 30 samples");
@@ -494,6 +727,36 @@ const clause_P_SHAPE = (t: Suite): boolean => {
  *   isUuid MUST answer true when the whole string matches the UUID rule, and
  *   false for every other string.
  */
+const where_P_WRONG_LOW = (v_a: string, v_b: string, v_c: string): boolean => {
+  const holds: boolean = (wrappingAdd(toI32(v_a.length), toI32(v_b.length)) === 7);
+  return holds;
+};
+
+const fails_P_WRONG_LOW = (v_a: string, v_b: string, v_c: string): string => {
+  const holds: boolean = !isUuid(`${`${`${v_a}${v_c}`}${v_b}`}${"-7dec-11d0-a765-00a0c91e6bf6"}`);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_WRONG_LOW = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 1));
+  const v_c: string = shrinkText("Ggz !./:;@_`{~", shrinkAt(xs, 2));
+  return where_P_WRONG_LOW(v_a, v_b, v_c) && fails_P_WRONG_LOW(v_a, v_b, v_c) === s.why;
+};
+
+const shrink_P_WRONG_LOW = (r_a: string, r_b: string, r_c: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_WRONG_LOW, why);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_a), 0, false);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_b), 0, false);
+  s.add(shrinkRanks("Ggz !./:;@_`{~", r_c), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 1));
+  const v_c: string = shrinkText("Ggz !./:;@_`{~", shrinkAt(xs, 2));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, b = ${shrinkQuote(v_b)}, c = ${shrinkQuote(v_c)}`;
+};
+
 const clause_P_WRONG_LOW = (t: Suite): boolean => {
   const table_a: string[] = [
     "bfBD91E",
@@ -1108,9 +1371,13 @@ const clause_P_WRONG_LOW = (t: Suite): boolean => {
     const v_a: string = r_a;
     const v_b: string = r_b;
     const v_c: string = r_c;
-    const holds: boolean = !isUuid(`${`${`${v_a}${v_c}`}${v_b}`}${"-7dec-11d0-a765-00a0c91e6bf6"}`);
-    if (!holds) {
-      return t.fail("[P-WRONG-LOW] a character that is no hexadecimal digit, in any place of the first group, is refused (R-DIGIT, R-ANSWER)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
+    const why: string = fails_P_WRONG_LOW(v_a, v_b, v_c);
+    if (why.length > 0) {
+      t.fail("[P-WRONG-LOW] a character that is no hexadecimal digit, in any place of the first group, is refused (R-DIGIT, R-ANSWER)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_WRONG_LOW(r_a, r_b, r_c, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-WRONG-LOW] a character that is no hexadecimal digit, in any place of the first group, is refused (R-DIGIT, R-ANSWER) — 200 samples");
@@ -1127,6 +1394,36 @@ const clause_P_WRONG_LOW = (t: Suite): boolean => {
  *   isUuid MUST answer true when the whole string matches the UUID rule, and
  *   false for every other string.
  */
+const where_P_WRONG_MID = (v_a: string, v_b: string, v_c: string): boolean => {
+  const holds: boolean = (wrappingAdd(toI32(v_a.length), toI32(v_b.length)) === 3);
+  return holds;
+};
+
+const fails_P_WRONG_MID = (v_a: string, v_b: string, v_c: string): string => {
+  const holds: boolean = (!isUuid(`${`${`${`${"f81d4fae-"}${v_a}`}${v_c}`}${v_b}`}${"-11d0-a765-00a0c91e6bf6"}`) && !isUuid(`${`${`${`${"f81d4fae-7dec-"}${v_a}`}${v_c}`}${v_b}`}${"-a765-00a0c91e6bf6"}`) && !isUuid(`${`${`${`${"f81d4fae-7dec-11d0-"}${v_a}`}${v_c}`}${v_b}`}${"-00a0c91e6bf6"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_WRONG_MID = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 1));
+  const v_c: string = shrinkText("Ggz !./:;@_`{~", shrinkAt(xs, 2));
+  return where_P_WRONG_MID(v_a, v_b, v_c) && fails_P_WRONG_MID(v_a, v_b, v_c) === s.why;
+};
+
+const shrink_P_WRONG_MID = (r_a: string, r_b: string, r_c: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_WRONG_MID, why);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_a), 0, false);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_b), 0, false);
+  s.add(shrinkRanks("Ggz !./:;@_`{~", r_c), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 1));
+  const v_c: string = shrinkText("Ggz !./:;@_`{~", shrinkAt(xs, 2));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, b = ${shrinkQuote(v_b)}, c = ${shrinkQuote(v_c)}`;
+};
+
 const clause_P_WRONG_MID = (t: Suite): boolean => {
   const table_a: string[] = [
     "dBd",
@@ -1741,9 +2038,13 @@ const clause_P_WRONG_MID = (t: Suite): boolean => {
     const v_a: string = r_a;
     const v_b: string = r_b;
     const v_c: string = r_c;
-    const holds: boolean = (!isUuid(`${`${`${`${"f81d4fae-"}${v_a}`}${v_c}`}${v_b}`}${"-11d0-a765-00a0c91e6bf6"}`) && !isUuid(`${`${`${`${"f81d4fae-7dec-"}${v_a}`}${v_c}`}${v_b}`}${"-a765-00a0c91e6bf6"}`) && !isUuid(`${`${`${`${"f81d4fae-7dec-11d0-"}${v_a}`}${v_c}`}${v_b}`}${"-00a0c91e6bf6"}`));
-    if (!holds) {
-      return t.fail("[P-WRONG-MID] a character that is no hexadecimal digit, in any place of the three groups of four, is refused (R-DIGIT, R-ANSWER)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
+    const why: string = fails_P_WRONG_MID(v_a, v_b, v_c);
+    if (why.length > 0) {
+      t.fail("[P-WRONG-MID] a character that is no hexadecimal digit, in any place of the three groups of four, is refused (R-DIGIT, R-ANSWER)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_WRONG_MID(r_a, r_b, r_c, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-WRONG-MID] a character that is no hexadecimal digit, in any place of the three groups of four, is refused (R-DIGIT, R-ANSWER) — 200 samples");
@@ -1760,6 +2061,36 @@ const clause_P_WRONG_MID = (t: Suite): boolean => {
  *   isUuid MUST answer true when the whole string matches the UUID rule, and
  *   false for every other string.
  */
+const where_P_WRONG_NODE = (v_a: string, v_b: string, v_c: string): boolean => {
+  const holds: boolean = (wrappingAdd(toI32(v_a.length), toI32(v_b.length)) === 11);
+  return holds;
+};
+
+const fails_P_WRONG_NODE = (v_a: string, v_b: string, v_c: string): string => {
+  const holds: boolean = !isUuid(`${`${`${"f81d4fae-7dec-11d0-a765-"}${v_a}`}${v_c}`}${v_b}`);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_WRONG_NODE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 1));
+  const v_c: string = shrinkText("Ggz !./:;@_`{~", shrinkAt(xs, 2));
+  return where_P_WRONG_NODE(v_a, v_b, v_c) && fails_P_WRONG_NODE(v_a, v_b, v_c) === s.why;
+};
+
+const shrink_P_WRONG_NODE = (r_a: string, r_b: string, r_c: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_WRONG_NODE, why);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_a), 0, false);
+  s.add(shrinkRanks("0123456789ABCDEFabcdef", r_b), 0, false);
+  s.add(shrinkRanks("Ggz !./:;@_`{~", r_c), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 0));
+  const v_b: string = shrinkText("0123456789ABCDEFabcdef", shrinkAt(xs, 1));
+  const v_c: string = shrinkText("Ggz !./:;@_`{~", shrinkAt(xs, 2));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, b = ${shrinkQuote(v_b)}, c = ${shrinkQuote(v_c)}`;
+};
+
 const clause_P_WRONG_NODE = (t: Suite): boolean => {
   const table_a: string[] = [
     "CCaC359f3fA",
@@ -2374,9 +2705,13 @@ const clause_P_WRONG_NODE = (t: Suite): boolean => {
     const v_a: string = r_a;
     const v_b: string = r_b;
     const v_c: string = r_c;
-    const holds: boolean = !isUuid(`${`${`${"f81d4fae-7dec-11d0-a765-"}${v_a}`}${v_c}`}${v_b}`);
-    if (!holds) {
-      return t.fail("[P-WRONG-NODE] a character that is no hexadecimal digit, in any place of the last group, is refused (R-DIGIT, R-ANSWER)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
+    const why: string = fails_P_WRONG_NODE(v_a, v_b, v_c);
+    if (why.length > 0) {
+      t.fail("[P-WRONG-NODE] a character that is no hexadecimal digit, in any place of the last group, is refused (R-DIGIT, R-ANSWER)", `sample ${i + 1} of 200 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}, len(c) = ${toI32(v_c.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_WRONG_NODE(r_a, r_b, r_c, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-WRONG-NODE] a character that is no hexadecimal digit, in any place of the last group, is refused (R-DIGIT, R-ANSWER) — 200 samples");
@@ -2389,6 +2724,25 @@ const clause_P_WRONG_NODE = (t: Suite): boolean => {
  *   isUuid MUST answer true when the whole string matches the UUID rule, and
  *   false for every other string.
  */
+const fails_P_LENGTH = (v_a: string): string => {
+  const holds: boolean = (!isUuid(`${v_a}${"f81d4fae-7dec-11d0-a765-00a0c91e6bf6"}`) && !isUuid(`${"f81d4fae-7dec-11d0-a765-00a0c91e6bf6"}${v_a}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LENGTH = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return fails_P_LENGTH(v_a) === s.why;
+};
+
+const shrink_P_LENGTH = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LENGTH, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_LENGTH = (t: Suite): boolean => {
   const table_a: string[] = [
     "]TM1",
@@ -2424,9 +2778,13 @@ const clause_P_LENGTH = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isUuid(`${v_a}${"f81d4fae-7dec-11d0-a765-00a0c91e6bf6"}`) && !isUuid(`${"f81d4fae-7dec-11d0-a765-00a0c91e6bf6"}${v_a}`));
-    if (!holds) {
-      return t.fail("[P-LENGTH] any text before or after a UUID is refused (R-ANSWER)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_LENGTH(v_a);
+    if (why.length > 0) {
+      t.fail("[P-LENGTH] any text before or after a UUID is refused (R-ANSWER)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LENGTH(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LENGTH] any text before or after a UUID is refused (R-ANSWER) — 29 samples");
@@ -2439,6 +2797,25 @@ const clause_P_LENGTH = (t: Suite): boolean => {
  *   The hexadecimal values "a" through "f" are output as lower case
  *   characters and are case insensitive on input.
  */
+const fails_P_CASE = (v_a: string): string => {
+  const holds: boolean = (isUuid(`${v_a}${"-7dec-11d0-a765-00a0c91e6bf6"}`) === isUuid(`${shiftCase(v_a, false)}${"-7dec-11d0-a765-00a0c91e6bf6"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_CASE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0189ABCDEFGabcdefg-", shrinkAt(xs, 0));
+  return fails_P_CASE(v_a) === s.why;
+};
+
+const shrink_P_CASE = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_CASE, why);
+  s.add(shrinkRanks("0189ABCDEFGabcdefg-", r_a), 8, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0189ABCDEFGabcdefg-", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_CASE = (t: Suite): boolean => {
   const table_a: string[] = [
     "BbfG0Dg1",
@@ -2471,9 +2848,13 @@ const clause_P_CASE = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 26 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (isUuid(`${v_a}${"-7dec-11d0-a765-00a0c91e6bf6"}`) === isUuid(`${shiftCase(v_a, false)}${"-7dec-11d0-a765-00a0c91e6bf6"}`));
-    if (!holds) {
-      return t.fail("[P-CASE] the case of the digits does not change the answer (R-CASE)", `sample ${i + 1} of 26 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_CASE(v_a);
+    if (why.length > 0) {
+      t.fail("[P-CASE] the case of the digits does not change the answer (R-CASE)", `sample ${i + 1} of 26 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_CASE(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-CASE] the case of the digits does not change the answer (R-CASE) — 26 samples");

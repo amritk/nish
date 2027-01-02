@@ -47,7 +47,7 @@
     "std-json-constraints": { "n": 180, "instructions": 153602014, "commit": "46170ee4", "valgrind": "valgrind-3.22.0" },
     "std-json-coerce": { "n": 500, "instructions": 137302845, "commit": "d28f684a", "valgrind": "valgrind-3.26.0" },
     "std-cli-args": { "n": 20000, "instructions": 78877248, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
-    "std-http1": { "n": 8000, "instructions": 112572234, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
+    "std-http1": { "n": 8000, "instructions": 113753379, "commit": "0e35c71ba", "valgrind": "valgrind-3.22.0" },
     "std-router": { "n": 150000, "instructions": 148631405, "commit": "b25fb1ef", "valgrind": "valgrind-3.26.0" },
     "std-ring": { "n": 8000, "instructions": 118669312, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "builder-loop": { "n": 20000, "instructions": 62358910, "commit": "b2c97c641", "valgrind": "valgrind-3.22.0" },
@@ -83,7 +83,7 @@
     "std-base64-encode": { "n": 1200, "instructions": 120550815, "commit": "056f264d3", "valgrind": "valgrind-3.26.0" },
     "std-fsm-step": { "n": 1200, "instructions": 137968468, "commit": "d1cf8c78", "valgrind": "valgrind-3.22.0" },
     "std-math-kernel": { "n": 240, "instructions": 139016271 },
-    "std-yaml-parse": { "n": 100, "instructions": 94408860, "commit": "ab697f24d", "valgrind": "valgrind-3.22.0" },
+    "std-yaml-parse": { "n": 100, "instructions": 94732060, "commit": "0e35c71ba", "valgrind": "valgrind-3.22.0" },
     "std-yaml-json": { "n": 150, "instructions": 168900509, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-json-equal": { "n": 60, "instructions": 167214026, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-json-value-parse": { "n": 1, "instructions": 335563973, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
@@ -105,7 +105,7 @@
     "std-date": { "n": 200, "instructions": 144201751, "commit": "968619ea9", "valgrind": "valgrind-3.26.0" },
     "std-cli-flags": { "n": 40000, "instructions": 149715510, "commit": "f36f7c2d", "valgrind": "valgrind-3.22.0" },
     "std-json-pointer": { "n": 1000, "instructions": 214189863, "commit": "ad2010a1", "valgrind": "valgrind-3.26.0" },
-    "std-json-recover": { "n": 1, "instructions": 42119165, "commit": "6d68eb4e", "valgrind": "valgrind-3.22.0" },
+    "std-json-recover": { "n": 1, "instructions": 42187925, "commit": "0e35c71ba", "valgrind": "valgrind-3.22.0" },
     "std-json-schema": { "n": 10, "instructions": 200278946, "commit": "3493eac7b", "valgrind": "valgrind-3.26.0" },
     "std-json-schema-file": { "n": 100, "instructions": 65241534, "commit": "ab697f24d", "valgrind": "valgrind-3.22.0" },
     "std-release": { "n": 20000, "instructions": 176191773, "commit": "469b8725", "valgrind": "valgrind-3.22.0" },
@@ -175,6 +175,9 @@
     { "row": "std-ui-paint", "from": 231618469, "to": 232250205, "why": "Each node painted is asked whether it cuts off what is in it, and Layout.snap adds the shift of a node to its place. Measured in one container with valgrind-3.22.0 against the base commit: 231,662,335 to 232,250,205.", "pr": null },
     { "row": "std-ui-text", "from": 85763913, "to": 85887564, "why": "Layout.snap adds the shift of a node to its place, and a frame looks for nodes that were shifted. Measured in one container with valgrind-3.22.0 against the base commit: 85,780,610 to 85,887,564.", "pr": null },
     { "row": "sound-mixer", "from": 153707310, "to": 154942591, "why": "The mixer gained rooms, and the program sets none: each world now makes a reverb and the memory of its echoes once (about 175,000), and each block asks whether a room is open, clears what the room hears, and settles how much of each voice that is (about 5,300 a block, or 83 a voice, +0.73%). In one container, valgrind-3.22.0: base 153,707,388 and head 154,942,591 at n=200, base 299,826,609 and head 302,122,216 at n=400", "pr": 4498 },
-    { "row": "sound-music", "from": 517106782, "to": 521179093, "why": "The mixer gained rooms, and the program sets none: each world now makes a reverb and the memory of its echoes once, and each block asks whether a room is open, clears what the room hears, and settles how much of each voice that is (+0.79%). In one container, valgrind-3.22.0: base 517,117,622 and head 521,179,093 at n=1500, base 754,305,028 and head 763,687,531 at n=3000, so the rise is in the blocks and not in the start", "pr": 4498 }
+    { "row": "sound-music", "from": 517106782, "to": 521179093, "why": "The mixer gained rooms, and the program sets none: each world now makes a reverb and the memory of its echoes once, and each block asks whether a room is open, clears what the room hears, and settles how much of each voice that is (+0.79%). In one container, valgrind-3.22.0: base 517,117,622 and head 521,179,093 at n=1500, base 754,305,028 and head 763,687,531 at n=3000, so the rise is in the blocks and not in the start", "pr": 4498 },
+    { "row": "std-http1", "from": 112572234, "to": 113753379, "why": "WP68 S7: the ASCII digit test moved to std/atoms/ascii.ts, so it is a call until the LTO link; the module's own -O3 pass no longer sees the digit's range in urlIsIpv4's loop and keeps its value >= 0 test (cmp $0x30, jb) in the unrolled body. cachegrind on -g speed builds: urlIsHostPort +744,000 and urlIsIpv4 +384,000, nothing else past 14. Same-container base 112,625,405, head 113,753,379 (+1.002%); wall time level (interleaved, 161 rounds: 11.88 ms against 11.93 and 11.98 for two runs of the base binary)", "pr": null },
+    { "row": "std-yaml-parse", "from": 94408860, "to": 94732060, "why": "WP68 S7: the ASCII digit test moved to std/atoms/ascii.ts, so it is a call until the LTO link; yamlPlainType's digit loops are optimised before the test is inlined, and LLVM then inlines yamlIsFloatForm and yamlSpecialFloat into it. cachegrind on -g speed builds: yamlPlainType +339,000, those two -15,800. Same-container base 94,408,872, head 94,732,060 (+0.342%)", "pr": null },
+    { "row": "std-json-recover", "from": 42119165, "to": 42187925, "why": "WP68 S7: the ASCII digit test moved to std/atoms/ascii.ts, so it is a call until the LTO link: +47,326 in JsonRecoverReader.scan; and hexOf reads a digit as c & 15 and not c - 48, whose range proof does not cross the import: +21,434, measured by putting the local test back alone. Same-container base 42,119,177, head 42,187,925 (+0.163%)", "pr": null }
   ]
 }

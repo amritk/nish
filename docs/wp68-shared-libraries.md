@@ -1761,3 +1761,119 @@ container: 114 rows moved, and three of them by more than 0.005%. No row of
 | `std-ui-import-tokens` | 1,522,718 | 1,522,607 | -0.007% |
 
 **Sizes.** `build/nish` is 9,452,960 bytes, and 9,452,976 at the base.
+
+## 18. Result: S7, the digit predicate
+
+`std/atoms/ascii.ts` holds one function, `isDigitCode(code: i32)`: the two
+compares every copy had, unchanged. Nothing was expected to get faster, and no
+gain is claimed. The survey's `digit` pattern goes from 18 sites at `30b9ea6b`
+to 6: the atom itself and the five rows of the table below.
+
+**On the atom:** `std/crypto/pki-roots.ts`, `std/json-format.ts`,
+`std/json-number.ts`, `std/json-recover.ts`, `std/json-schema.ts`,
+`std/json-tokenizer.ts`, `std/net/http1-client-codec.ts`, `std/net/url.ts`,
+`std/temporal-tzif.ts`, `std/ui/editor/tokens.ts`, `std/yaml.ts`,
+`std/yaml-json.ts` and `std/yaml-write.ts`. `tests/link/wp68_digit` compares it
+with the two compares on every code from -256 to 65535 and at both ends of
+`i32`.
+
+**Not on the atom, with the reason:**
+
+| Copy | Why it stays |
+| --- | --- |
+| `src/syntax/lexer.ts` `isDigit` | The reason section 15 gives for that file's `hexValue`: the seed does not ship `nish/atoms/ascii`, and a relative import gives the file two package identities, so its module dumps two ways. It can go once a release ships the atom. |
+| `std/glob.ts` `isDigit` | `tests/suite/link.js` reads `glob.ll` alone to hold that a match calls no function outside the module, which is what `docs/security/glob.md` cites for its no-allocation claim. |
+| `std/host/save-place.ts` `isDigit` | `tests/suite/net.js` links the saver from a list of units by name, and its size check pins that set. A unit for one compare would be added to both. |
+| `std/json-typed.ts` `jsonIsDigit` | It moves with S6, which rewrites that module. |
+| `std/ui/editor/tokens.ts` `isDigitOrGap` | A different test, a digit or an underscore; it calls the atom for the digit. |
+
+**Three sites spell the digit's value another way.** `hexOf` in
+`std/json-recover.ts`, and `tokenIndex` and `patternSize` in
+`std/json-schema.ts`, subtracted 48 after the test. The compiler proved that the
+subtraction cannot overflow from the predicate's two compares, which it reads
+only in the same file, so with the predicate imported those modules would keep a
+panic site and be refused. They now take `c & 15`, the same value for the codes
+48 to 57 and for no panic site. Putting `- 48` back at the three fails
+`node tests/run.js std-panics`, which names each line.
+
+### The callers
+
+On an Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores), against a compiler built
+at `30b9ea6b` with its own `std/`:
+
+```
+taskset -c 2 node bench/json-tokenizer/measure.mjs --rounds 15 --bodies 100000 --mb 32 --corpora --before <nish at 30b9ea6b>
+```
+
+16 interleaved rounds of four binaries, each side with a byte-identical copy,
+median ns a body or a document. The band is the median's distance from that
+copy's. Above 0% is slower.
+
+| Input | Base | New | New against base | Band, new / base |
+| --- | ---: | ---: | ---: | --- |
+| the 242-byte body | 565 | 563 | -0.4% | 1.0% / 1.1% |
+| tokenize `twitter.json` | 637,313 | 635,350 | -0.3% | 0.2% / 0.1% |
+| tokenize `citm_catalog.json` | 1,234,164 | 1,221,707 | -1.0% | 0.7% / 0.0% |
+| tokenize `canada.json` | 3,916,920 | 3,921,610 | +0.1% | 0.8% / 0.6% |
+| typed `citm_catalog.json` | 1,637,228 | 1,642,592 | +0.3% | 0.6% / 0.3% |
+
+The two rows slower than the base are inside their bands. The other three are
+not claimed as gains: the minimum for `citm_catalog.json` goes the other way, 982,640
+against 973,138.
+
+**The lexer.** `bench/lexer.ts` links to the same 49,184 bytes at both commits
+(`cmp` finds no difference), so there is nothing to time. Both were built with
+`build/nish bench/lexer.ts -o <dir>/ --link <dir>/app --allow-panics`.
+
+**Instructions.** `node bench/run.mjs --instructions` at both commits in one
+container, valgrind 3.22.0. Three rows rise past the 0.1% tolerance. Each is
+raised in `bench/instructions.json` with its reason, and no other row changes
+there.
+
+| Row | Base | New | Change |
+| --- | ---: | ---: | ---: |
+| `std-http1` | 112,625,405 | 113,753,379 | +1.002% |
+| `std-yaml-parse` | 94,408,872 | 94,732,060 | +0.342% |
+| `std-json-recover` | 42,119,177 | 42,187,925 | +0.163% |
+
+`std-yaml-json-load` rises 0.052% and `std-json-equal` 0.010%. The largest falls
+are `std-json-typed` at 0.699%, `std-json-lines` at 0.671% and `std-json-coerce`
+at 0.136%. Every other row is within 0.09%.
+
+The cause is one thing in all three: the test is now a call until the link, so
+a module's own `-O3` pass no longer sees the range it gives. In cachegrind on
+`-g` builds:
+
+- **`std-http1`** is all in the host check of `std/net/url.ts`, `urlIsIpv4`
+  and the `urlIsHostPort` it is inlined into. The digit loop keeps its
+  `value >= 0` test, which the range used to remove.
+- **`std-yaml-parse`** is all in `yamlPlainType`, whose digit loops are
+  optimised before the test is inlined.
+- **`std-json-recover`** is all in `JsonRecoverReader.scan`: 47,326 from the
+  import, and 21,434 from `c & 15` in `hexOf`. Putting the local test back and
+  keeping `c & 15` separates the two.
+
+None of it shows in wall time. Medians of interleaved rounds on CPU 2
+(`taskset -c 2`, same machine), the base binary twice, each round the mean of 8
+whole runs:
+
+| Program | Rounds | Base | Base again | New |
+| --- | ---: | ---: | ---: | ---: |
+| `std-http1` | 41 | 11.55 ms | 11.77 ms | 11.79 ms |
+| `std-http1` | 161 | 11.93 ms | 11.98 ms | 11.88 ms |
+| `std-yaml-parse` | 41 | 13.05 ms | 13.00 ms | 13.02 ms |
+| `std-json-recover` | 41 | 8.42 ms | 8.42 ms | 8.42 ms |
+
+The first `std-http1` run put the new binary 2.1% over the base and the base 1.9%
+over itself, so it was run again with four times the rounds: 0.4% under the
+base, with the base 0.4% over itself. The middle half of its rounds spans
+1.4 ms, so the row can still hide a change near a percent.
+
+**For the next atom.** A range proof does not cross an import: when a caller
+computes from a value the predicate bounded, look for a spelling that needs no
+proof before moving it. An atom is one more unit in every program that reaches
+it, so first find the checks that read one module's IR alone or link units from
+a list. And an exported name must be the only one in its package across a
+program, which is why this one is `isDigitCode`: the lexer exports `isDigit`.
+
+**Sizes.** `build/nish` is 9,497,056 bytes, and 9,497,088 at the base.

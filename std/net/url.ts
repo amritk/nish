@@ -100,6 +100,7 @@
  * The record of what this module refuses and why is `docs/security/url.md`.
  */
 
+import { isDigitCode } from "nish/atoms/ascii"
 import { hexCodeValue } from "nish/atoms/hex"
 
 /** `+` is a space, as `application/x-www-form-urlencoded` writes one. */
@@ -902,11 +903,9 @@ const urlFind = (bytes: u8[], a: i32, b: i32, c: i32): i32 => {
 
 const urlIsAlpha = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
 
-const urlIsDigit = (c: i32): boolean => c >= 48 && c <= 57
-
 /** RFC 3986's unreserved set: what a host may hold. */
 const urlIsUnreserved = (c: i32): boolean =>
-  urlIsAlpha(c) || urlIsDigit(c) || c === 45 || c === URL_DOT || c === 95 || c === 126
+  urlIsAlpha(c) || isDigitCode(c) || c === 45 || c === URL_DOT || c === 95 || c === 126
 
 /**
  * True when `bytes[a, b)` is a dotted-decimal IPv4 address exactly as RFC
@@ -933,7 +932,7 @@ const urlIsIpv4 = (bytes: u8[], a: i32, b: i32): boolean => {
       i - start < 4 &&
       value >= 0 &&
       value <= 999 &&
-      urlIsDigit(toI32(bytes[i]))
+      isDigitCode(toI32(bytes[i]))
     ) {
       value = value * 10 + toI32(bytes[i]) - 48
       i += 1
@@ -1059,7 +1058,7 @@ const urlLooksNumeric = (bytes: u8[], a: i32, b: i32): boolean => {
     }
     return i === end
   }
-  while (i >= 0 && i < end && i < toI32(bytes.length) && urlIsDigit(toI32(bytes[i]))) {
+  while (i >= 0 && i < end && i < toI32(bytes.length) && isDigitCode(toI32(bytes[i]))) {
     i += 1
   }
   return i === end
@@ -1165,7 +1164,7 @@ const urlHostEnd = (bytes: u8[], h: i32, b: i32): i32 => {
   }
   const tail: i32 = toI32(bytes[last]) | 32
   if (
-    (urlIsDigit(tail) || (tail >= 97 && tail <= 102) || tail === 120) &&
+    (isDigitCode(tail) || (tail >= 97 && tail <= 102) || tail === 120) &&
     urlLooksNumeric(bytes, h, i) &&
     !urlIsIpv4(bytes, h, i)
   ) {
@@ -1183,7 +1182,7 @@ const urlPortOf = (bytes: u8[], a: i32, b: i32): i32 => {
   let i: i32 = a
   while (i >= 0 && i < b && i < toI32(bytes.length)) {
     const c: i32 = toI32(bytes[i])
-    // `urlIsDigit`, written out so the proof sees the digit's range.
+    // `isDigitCode`, written out so the proof sees the digit's range.
     if (c < 48 || c > 57) {
       return -1
     }
@@ -1275,7 +1274,7 @@ const urlReadReference = (s: string): Url | null => {
     let j: i32 = 1
     while (j < question && j < toI32(bytes.length)) {
       const c: i32 = toI32(bytes[j])
-      if (!(urlIsAlpha(c) || urlIsDigit(c) || c === URL_PLUS || c === 45 || c === URL_DOT)) {
+      if (!(urlIsAlpha(c) || isDigitCode(c) || c === URL_PLUS || c === 45 || c === URL_DOT)) {
         break
       }
       j += 1
@@ -1576,7 +1575,7 @@ const isEncodeSet = (set: i32): boolean =>
 
 /** Whether `set` writes the byte `b` as itself. `URL_ENCODE_FORM`'s space, one byte written as another, is not here. */
 const encodeKeeps = (b: i32, set: i32): boolean => {
-  if (urlIsAlpha(b) || urlIsDigit(b)) {
+  if (urlIsAlpha(b) || isDigitCode(b)) {
     return true
   }
   if (set === URL_ENCODE_PATH_SEGMENT) {

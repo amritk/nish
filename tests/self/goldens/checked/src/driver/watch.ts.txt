@@ -3470,6 +3470,7 @@ function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
   escaping: code
   stackSites=0 stackLocals=0
 module std/json-format.ts [package nish]
+import isDigitCode from "nish/atoms/ascii" -> function @nish.isDigitCode
 import regexCompile from "nish/regex" -> function @nish.regexCompile
 const JSON_FORMAT_VALID: i32 = 1 [exported]
 const JSON_FORMAT_INVALID: i32 = 0 [exported]
@@ -3504,18 +3505,15 @@ function jfStep(s: string, i: i32, w: i32): i32 -> @nish.jfStep
   local +0:9 length: i32 (const)
   local +4:9 room: i32 (const)
   local +8:9 gap: i32 (const)
-function jfIsDigit(c: i32): boolean -> @nish.jfIsDigit
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  stackSites=0 stackLocals=0
 function jfIsAlpha(c: i32): boolean -> @nish.jfIsAlpha
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function jfIsHex(c: i32): boolean -> @nish.jfIsHex
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.jfIsDigit
+  calls: nish.isDigitCode
   stackSites=0 stackLocals=0
-  callee +0:38 jfIsDigit -> @nish.jfIsDigit
+  callee +0:38 isDigitCode -> @nish.isDigitCode
 function jfLower(c: i32): i32 -> @nish.jfLower
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
@@ -3532,11 +3530,11 @@ function jfDigits(s: string, at: i32, n: i32): i32 -> @nish.jfDigits
 function jfDigitRunEnd(s: string, from: i32): i32 -> @nish.jfDigitRunEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from
-  calls: nish.jfIsDigit
+  calls: nish.isDigitCode
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   local +1:7 i: i32 (let)
-  callee +2:34 jfIsDigit -> @nish.jfIsDigit
+  callee +2:34 isDigitCode -> @nish.isDigitCode
 function jfDaysInMonth(year: i32, month: i32): i32 -> @nish.jfDaysInMonth
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -3676,10 +3674,10 @@ function isIpv6(s: string): boolean -> @nish.isIpv6 [exported]
 function jfIsLdh(c: i32): boolean -> @nish.jfIsLdh
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.jfIsAlpha nish.jfIsDigit
+  calls: nish.isDigitCode nish.jfIsAlpha
   stackSites=0 stackLocals=0
   callee +0:38 jfIsAlpha -> @nish.jfIsAlpha
-  callee +0:54 jfIsDigit -> @nish.jfIsDigit
+  callee +0:54 isDigitCode -> @nish.isDigitCode
 function jfIsHostLabel(s: string, from: i32, to: i32): boolean -> @nish.jfIsHostLabel
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from s
@@ -3708,21 +3706,21 @@ function jfHostnameRange(s: string, from: i32, to: i32): boolean -> @nish.jfHost
 function isHostname(s: string): boolean -> @nish.isHostname [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
-  calls: nish.jfHostnameRange nish.jfIsDigit nish.jfUnitAt
+  calls: nish.isDigitCode nish.jfHostnameRange nish.jfUnitAt
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   callee +1:8 jfHostnameRange -> @nish.jfHostnameRange
   local +6:7 i: i32 (let)
-  callee +7:19 jfIsDigit -> @nish.jfIsDigit
-  callee +7:29 jfUnitAt -> @nish.jfUnitAt
+  callee +7:19 isDigitCode -> @nish.isDigitCode
+  callee +7:31 jfUnitAt -> @nish.jfUnitAt
   callee +10:19 jfUnitAt -> @nish.jfUnitAt
 function jfIsAtext(c: i32): boolean -> @nish.jfIsAtext
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.jfIsAlpha nish.jfIsDigit
+  calls: nish.isDigitCode nish.jfIsAlpha
   stackSites=0 stackLocals=0
   callee +0:3 jfIsAlpha -> @nish.jfIsAlpha
-  callee +1:3 jfIsDigit -> @nish.jfIsDigit
+  callee +1:3 isDigitCode -> @nish.isDigitCode
 function jfLocalPartEnd(s: string): i32 -> @nish.jfLocalPartEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
@@ -3822,10 +3820,10 @@ function jfUcsWidth(s: string, i: i32, privateOk: boolean): i32 -> @nish.jfUcsWi
 function jfIsUnreserved(c: i32): boolean -> @nish.jfIsUnreserved
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: c
-  calls: nish.jfIsAlpha nish.jfIsDigit
+  calls: nish.isDigitCode nish.jfIsAlpha
   stackSites=0 stackLocals=0
   callee +0:3 jfIsAlpha -> @nish.jfIsAlpha
-  callee +0:19 jfIsDigit -> @nish.jfIsDigit
+  callee +0:19 isDigitCode -> @nish.isDigitCode
 function jfIsSubDelim(c: i32): boolean -> @nish.jfIsSubDelim
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -3886,7 +3884,7 @@ function jfIpLiteral(s: string, from: i32, to: i32): boolean -> @nish.jfIpLitera
 function jfAuthority(s: string, from: i32, to: i32, iri: boolean): boolean -> @nish.jfAuthority
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from iri s to
-  calls: nish.jfFind nish.jfIpLiteral nish.jfIsDigit nish.jfUnitAt nish.jfUriRun
+  calls: nish.isDigitCode nish.jfFind nish.jfIpLiteral nish.jfUnitAt nish.jfUriRun
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (const)
   callee +0:14 jfFind -> @nish.jfFind
@@ -3901,12 +3899,12 @@ function jfAuthority(s: string, from: i32, to: i32, iri: boolean): boolean -> @n
   callee +20:10 jfUriRun -> @nish.jfUriRun
   callee +27:7 jfUnitAt -> @nish.jfUnitAt
   local +30:7 i: i32 (let)
-  callee +32:10 jfIsDigit -> @nish.jfIsDigit
-  callee +32:20 jfUnitAt -> @nish.jfUnitAt
+  callee +32:10 isDigitCode -> @nish.isDigitCode
+  callee +32:22 jfUnitAt -> @nish.jfUnitAt
 function jfUriCheck(s: string, iri: boolean, reference: boolean): boolean -> @nish.jfUriCheck
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: iri s
-  calls: nish.jfAuthority nish.jfFind nish.jfIsAlpha nish.jfIsDigit nish.jfUnitAt nish.jfUriRun
+  calls: nish.isDigitCode nish.jfAuthority nish.jfFind nish.jfIsAlpha nish.jfUnitAt nish.jfUriRun
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   local +1:7 i: i32 (let)
@@ -3916,7 +3914,7 @@ function jfUriCheck(s: string, iri: boolean, reference: boolean): boolean -> @ni
   local +5:13 c: i32 (const)
   callee +5:17 jfUnitAt -> @nish.jfUnitAt
   callee +6:13 jfIsAlpha -> @nish.jfIsAlpha
-  callee +6:29 jfIsDigit -> @nish.jfIsDigit
+  callee +6:29 isDigitCode -> @nish.isDigitCode
   callee +11:23 jfUnitAt -> @nish.jfUnitAt
   local +18:9 pathEnd: i32 (const)
   callee +18:19 jfFind -> @nish.jfFind
@@ -3965,13 +3963,13 @@ function isIriReference(s: string): boolean -> @nish.isIriReference [exported]
 function jfVarchar(s: string, i: i32): i32 -> @nish.jfVarchar
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i s
-  calls: nish.jfIsAlpha nish.jfIsDigit nish.jfIsHex nish.jfUnitAt
+  calls: nish.isDigitCode nish.jfIsAlpha nish.jfIsHex nish.jfUnitAt
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   local +4:9 c: i32 (const)
   callee +4:13 jfUnitAt -> @nish.jfUnitAt
   callee +5:7 jfIsAlpha -> @nish.jfIsAlpha
-  callee +5:23 jfIsDigit -> @nish.jfIsDigit
+  callee +5:23 isDigitCode -> @nish.isDigitCode
   local +8:9 next: i32 (const)
   callee +9:39 jfIsHex -> @nish.jfIsHex
   callee +9:47 jfUnitAt -> @nish.jfUnitAt
@@ -3980,7 +3978,7 @@ function jfVarchar(s: string, i: i32): i32 -> @nish.jfVarchar
 function jfExpressionEnd(s: string, open: i32): i32 -> @nish.jfExpressionEnd
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: s
-  calls: nish.jfIsDigit nish.jfStep nish.jfUnitAt nish.jfUnitIndex nish.jfVarchar
+  calls: nish.isDigitCode nish.jfStep nish.jfUnitAt nish.jfUnitIndex nish.jfVarchar
   stackSites=0 stackLocals=0
   local +0:9 length: i32 (const)
   local +5:7 i: i32 (let)
@@ -4001,8 +3999,8 @@ function jfExpressionEnd(s: string, open: i32): i32 -> @nish.jfExpressionEnd
   local +47:13 first: i32 (const)
   callee +47:21 jfUnitAt -> @nish.jfUnitAt
   local +52:11 more: i32 (let)
-  callee +53:40 jfIsDigit -> @nish.jfIsDigit
-  callee +53:50 jfUnitAt -> @nish.jfUnitAt
+  callee +53:40 isDigitCode -> @nish.isDigitCode
+  callee +53:52 jfUnitAt -> @nish.jfUnitAt
   local +63:11 next: i32 (const)
   callee +63:18 jfUnitAt -> @nish.jfUnitAt
 function jfIsTemplateLiteral(c: i32): boolean -> @nish.jfIsTemplateLiteral
@@ -4075,6 +4073,10 @@ function jsonFormatValidate(name: string, value: string): i32 -> @nish.jsonForma
   stackSites=0 stackLocals=0
   callee +0:3 jsonFormatCheck -> @nish.jsonFormatCheck
   callee +0:19 jsonFormatId -> @nish.jsonFormatId
+module std/atoms/ascii.ts [package nish]
+function isDigitCode(code: i32): boolean -> @nish.isDigitCode [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 module std/collections.ts [package nish]
 struct Map<string, string> (class) size=56 align=8 exported
   field size: i32 index=0 offset=0 initialized

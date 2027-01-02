@@ -89,6 +89,7 @@
  * `JSON_SCHEMA_COMPILE_WORK`. Nothing recurses.
  */
 
+import { isDigitCode } from "nish/atoms/ascii"
 import { jsonEqual, jsonEqualCanonical, jsonEqualFirstDuplicate } from "nish/json-equal"
 import { JSON_FORMAT_INVALID, JSON_FORMAT_REGEX, jsonFormatCheck, jsonFormatId } from "nish/json-format"
 import {
@@ -362,9 +363,6 @@ const sliceOf = (s: string, from: i32, to: i32): string => {
 const fragmentOf = (text: string, hash: i32): string | null =>
   urlDecode(hash < 0 ? "" : sliceOf(text, addSizes(hash, 1), toI32(text.length)), URL_DECODE_ALLOW_NUL)
 
-/** Whether `c` is an ASCII digit. */
-const isDigit = (c: i32): boolean => c >= 48 && c <= 57
-
 /** Whether `c` is an ASCII letter. */
 const isLetter = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
 
@@ -516,14 +514,14 @@ const isAnchor = (name: string, colon: boolean): boolean => {
   }
   for (let i: i32 = 1; i < toI32(name.length); i++) {
     const c: i32 = unitAt(name, i)
-    if (!isLetter(c) && !isDigit(c) && c !== 45 && c !== 95 && c !== 46 && !(colon && c === 58)) {
+    if (!isLetter(c) && !isDigitCode(c) && c !== 45 && c !== 95 && c !== 46 && !(colon && c === 58)) {
       return false
     }
   }
   return true
 }
 
-/** The array index a pointer's token spells, or `-1`: decimal digits with no leading zero. */
+/** The array index a pointer's token spells, or `-1`: decimal digits (`c & 15` is one's value) with no leading zero. */
 const tokenIndex = (token: string): i32 => {
   const n: i32 = toI32(token.length)
   if (n === 0 || n > 9 || (n > 1 && unitAt(token, 0) === 48)) {
@@ -532,10 +530,10 @@ const tokenIndex = (token: string): i32 => {
   let value: i32 = 0
   for (let i: i32 = 0; i < n; i++) {
     const c: i32 = unitAt(token, i)
-    if (!isDigit(c)) {
+    if (!isDigitCode(c)) {
       return -1
     }
-    value = addSizes(timesSizes(value, 10), c - 48)
+    value = addSizes(timesSizes(value, 10), c & 15)
   }
   return value
 }
@@ -545,7 +543,7 @@ const tokenIndex = (token: string): i32 => {
  * alone: a counted repeat multiplies what it repeats, and a class is one, with
  * one more for each 16 units of its text, which its ranges cost to search. It
  * is what a pattern is charged by, before it is compiled and each time it runs,
- * and errs high.
+ * and errs high. A count's digit is its code's low four bits.
  */
 const patternSize = (p: string): i32 => {
   const n: i32 = toI32(p.length)
@@ -575,7 +573,7 @@ const patternSize = (p: string): i32 => {
       let most: i32 = 1
       while (i < n && unitAt(p, i) !== 125) {
         const d: i32 = unitAt(p, i)
-        count = isDigit(d) ? addSizes(timesSizes(count, 10), d - 48) : 0
+        count = isDigitCode(d) ? addSizes(timesSizes(count, 10), d & 15) : 0
         most = count > most ? count : most
         i++
       }

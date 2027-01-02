@@ -198,6 +198,11 @@ const DECIMAL_LEADING_ZERO: string = "Decimals with leading zeros are not allowe
 /** End of input, and the answer to every read past it. */
 const CH_EOF: i32 = -1
 
+/**
+ * Whether `c` is `0` to `9`. The compiler's one copy of `std/atoms/ascii.ts`'s
+ * `isDigitCode`, kept for the reason `hexValue` below is
+ * (docs/wp68-shared-libraries.md, section 18).
+ */
 export const isDigit = (c: i32): boolean => c >= CH_0 && c <= CH_9
 
 /**

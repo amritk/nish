@@ -105,6 +105,7 @@
  * `jsonTokW64`.
  */
 
+import { isDigitCode } from "nish/atoms/ascii"
 import { hexValue } from "nish/atoms/hex"
 import { skipBlank, skipJsonText, tryCopyBytes } from "nish/bytes"
 import { bitmask, eq, ge, loadU8x16, lt, or, splatU8x16, u8x16 } from "nish:simd"
@@ -413,8 +414,6 @@ const jsonTokByteAt = (src: u8[], i: i32, end: i32): i32 => {
 /** The four bytes RFC 8259 §2 allows between tokens. */
 const jsonTokIsBlank = (b: i32): boolean =>
   b === JSON_TOK_SPACE || b === JSON_TOK_TAB || b === JSON_TOK_NEWLINE || b === JSON_TOK_CARRIAGE_RETURN
-
-const jsonTokIsDigit = (b: i32): boolean => b >= JSON_TOK_DIGIT_0 && b <= JSON_TOK_DIGIT_9
 
 /** `numberDigits` for a number whose exponent ran past `JSON_TOK_EXPONENT_CAP`: more than any 19. */
 const JSON_TOK_NUMBER_WALK: i32 = 2147483647
@@ -1042,7 +1041,7 @@ export class JsonTokenizer {
     if (b === JSON_TOK_QUOTE) {
       return this.string(at, JSON_TOK_STRING)
     }
-    if (b === JSON_TOK_MINUS || jsonTokIsDigit(b)) {
+    if (b === JSON_TOK_MINUS || isDigitCode(b)) {
       return this.number(at)
     }
     switch (b) {
@@ -1135,7 +1134,7 @@ export class JsonTokenizer {
         // A run shorter than eight digits, most of a document's, ends
         // before its eighth byte: that one byte is read first, and only a
         // run that reaches it pays for the eight-byte read and check.
-        while (i >= 0 && i <= n - 8 && i + 8 <= end && jsonTokIsDigit(toI32(src[i + 7]))) {
+        while (i >= 0 && i <= n - 8 && i + 8 <= end && isDigitCode(toI32(src[i + 7]))) {
           const word: u64 = jsonTokLoad8(src, i)
           if (!jsonTokEightDigits(word)) {
             break
@@ -1157,7 +1156,7 @@ export class JsonTokenizer {
       }
       i += 1
       const digit: i32 = jsonTokByteAt(src, i, end)
-      if (!jsonTokIsDigit(digit)) {
+      if (!isDigitCode(digit)) {
         return this.numberRefused(digit < 0 ? JSON_TOK_ERR_TRUNCATED : JSON_TOK_ERR_NUMBER, at, i)
       }
       fractionAt = i
@@ -1186,7 +1185,7 @@ export class JsonTokenizer {
         }
       }
       const digit: i32 = jsonTokByteAt(src, i, end)
-      if (!jsonTokIsDigit(digit)) {
+      if (!isDigitCode(digit)) {
         return this.numberRefused(digit < 0 ? JSON_TOK_ERR_TRUNCATED : JSON_TOK_ERR_NUMBER, at, i)
       }
       // Accumulated until it reaches the cap; a digit after that sends
@@ -1781,7 +1780,7 @@ export class JsonTokenizer {
       const b: i32 = toI32(src[i])
       if (b === JSON_TOK_DOT) {
         dot = i
-      } else if (!jsonTokIsDigit(b)) {
+      } else if (!isDigitCode(b)) {
         break
       } else if (b !== JSON_TOK_DIGIT_0) {
         last = i
@@ -1893,7 +1892,7 @@ export class JsonTokenizer {
     // `numberSlow` in the loop would otherwise end what a hoisted copy proves.
     while (i < end && i < toI32(src.length)) {
       const b: i32 = toI32(src[i])
-      if (jsonTokIsDigit(b)) {
+      if (isDigitCode(b)) {
         if (digits > 0 || b !== JSON_TOK_DIGIT_0) {
           // `digits` is at most 19 here, so the mask changes nothing.
           digits = (digits & 31) + 1

@@ -6,10 +6,207 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: aecdaf751550460fe590a3942929856a0b08405dac0b53506856d564714de2b4
+// vector-contract-sha256: e602c458a7cb6049dfe517aae3bd9c5b6c15b8e2d3f09944343bd53897ffed69
 
 import { Suite } from "nish/testing";
 import { isDate, isDateTime, isTime } from "nish/json-format";
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** A string as its characters' places in `alphabet`, and back. */
+const shrinkRanks = (alphabet: string, v: string): u64[] => {
+  const out: u64[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    out.push(toU64(toI64(alphabet.indexOf(v.substring(i, i + 1)))));
+  }
+  return out;
+};
+const shrinkText = (alphabet: string, x: u64[]): string => {
+  const out: string[] = [];
+  for (const r of x) {
+    const n: i32 = toI32(r);
+    if (n >= 0 && n < alphabet.length) {
+      out.push(alphabet.substring(n, n + 1));
+    }
+  }
+  return out.join("");
+};
+
+/** A string in quotes on one line, a control character as \xNN. */
+const shrinkQuote = (v: string): string => {
+  const hex: string = "0123456789abcdef";
+  const out: string[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    const ch: string = v.substring(i, i + 1);
+    const code: i32 = toI32(v.charCodeAt(i));
+    if (code < 32) {
+      out.push(`\\x${hex.substring(code >> 4, (code >> 4) + 1)}${hex.substring(code & 15, (code & 15) + 1)}`);
+    } else {
+      out.push(ch === "\"" || ch === "\\" ? `\\${ch}` : ch);
+    }
+  }
+  return `"${out.join("")}"`;
+};
 
 /**
  * §5.8: 20 minutes and 50.52 seconds after the 23rd hour
@@ -1475,6 +1672,39 @@ const clause_T_SECOND_X = (t: Suite): boolean => t.eqBool("[T-SECOND-X] a letter
  *   date isDate accepts and whose time isTime accepts, and false for every
  *   other string.
  */
+const fails_P_JOIN = (v_y: string, v_m: string, v_d: string, v_h: string, v_t: string): string => {
+  const v_date: string = `${`${`${`${v_y}${"-0"}`}${v_m}`}${"-"}`}${v_d}`;
+  const v_time: string = `${`${`${`${`${v_h}${":"}`}${v_t}`}${":"}`}${v_t}`}${"Z"}`;
+  const holds: boolean = (isDateTime(`${`${v_date}${"T"}`}${v_time}`) === (isDate(v_date) && isTime(v_time)));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_JOIN = (s: Shrink, xs: u64[][]): boolean => {
+  const v_y: string = shrinkText("0123456789", shrinkAt(xs, 0));
+  const v_m: string = shrinkText("0123456789", shrinkAt(xs, 1));
+  const v_d: string = shrinkText("0123", shrinkAt(xs, 2));
+  const v_h: string = shrinkText("012", shrinkAt(xs, 3));
+  const v_t: string = shrinkText("0123456", shrinkAt(xs, 4));
+  return fails_P_JOIN(v_y, v_m, v_d, v_h, v_t) === s.why;
+};
+
+const shrink_P_JOIN = (r_y: string, r_m: string, r_d: string, r_h: string, r_t: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_JOIN, why);
+  s.add(shrinkRanks("0123456789", r_y), 4, false);
+  s.add(shrinkRanks("0123456789", r_m), 1, false);
+  s.add(shrinkRanks("0123", r_d), 2, false);
+  s.add(shrinkRanks("012", r_h), 2, false);
+  s.add(shrinkRanks("0123456", r_t), 2, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_y: string = shrinkText("0123456789", shrinkAt(xs, 0));
+  const v_m: string = shrinkText("0123456789", shrinkAt(xs, 1));
+  const v_d: string = shrinkText("0123", shrinkAt(xs, 2));
+  const v_h: string = shrinkText("012", shrinkAt(xs, 3));
+  const v_t: string = shrinkText("0123456", shrinkAt(xs, 4));
+  return `${s.said()}y = ${shrinkQuote(v_y)}, m = ${shrinkQuote(v_m)}, d = ${shrinkQuote(v_d)}, h = ${shrinkQuote(v_h)}, t = ${shrinkQuote(v_t)}`;
+};
+
 const clause_P_JOIN = (t: Suite): boolean => {
   const table_y: string[] = [
     "8258",
@@ -2497,11 +2727,13 @@ const clause_P_JOIN = (t: Suite): boolean => {
     const v_d: string = r_d;
     const v_h: string = r_h;
     const v_t: string = r_t;
-    const v_date: string = `${`${`${`${v_y}${"-0"}`}${v_m}`}${"-"}`}${v_d}`;
-    const v_time: string = `${`${`${`${`${v_h}${":"}`}${v_t}`}${":"}`}${v_t}`}${"Z"}`;
-    const holds: boolean = (isDateTime(`${`${v_date}${"T"}`}${v_time}`) === (isDate(v_date) && isTime(v_time)));
-    if (!holds) {
-      return t.fail("[P-JOIN] a date-time is a date, a T and a time (R-DATE-TIME, R-DATE-TIME-ANSWER)", `sample ${i + 1} of 200 (len(y) = ${toI32(v_y.length)}, len(m) = ${toI32(v_m.length)}, len(d) = ${toI32(v_d.length)}, len(h) = ${toI32(v_h.length)}, len(t) = ${toI32(v_t.length)}): the assertion is false`);
+    const why: string = fails_P_JOIN(v_y, v_m, v_d, v_h, v_t);
+    if (why.length > 0) {
+      t.fail("[P-JOIN] a date-time is a date, a T and a time (R-DATE-TIME, R-DATE-TIME-ANSWER)", `sample ${i + 1} of 200 (len(y) = ${toI32(v_y.length)}, len(m) = ${toI32(v_m.length)}, len(d) = ${toI32(v_d.length)}, len(h) = ${toI32(v_h.length)}, len(t) = ${toI32(v_t.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_JOIN(r_y, r_m, r_d, r_h, r_t, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-JOIN] a date-time is a date, a T and a time (R-DATE-TIME, R-DATE-TIME-ANSWER) — 200 samples");
@@ -2517,6 +2749,25 @@ const clause_P_JOIN = (t: Suite): boolean => {
  *   isDate MUST answer true when the whole string is a full-date whose month
  *   and day the calendar of its year has, and false for every other string.
  */
+const fails_P_LENGTH_DATE = (v_a: string): string => {
+  const holds: boolean = (!isDate(`${"1985-04-12"}${v_a}`) && !isDate(`${v_a}${"1985-04-12"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LENGTH_DATE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return fails_P_LENGTH_DATE(v_a) === s.why;
+};
+
+const shrink_P_LENGTH_DATE = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LENGTH_DATE, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_LENGTH_DATE = (t: Suite): boolean => {
   const table_a: string[] = [
     "KRJ",
@@ -2552,9 +2803,13 @@ const clause_P_LENGTH_DATE = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isDate(`${"1985-04-12"}${v_a}`) && !isDate(`${v_a}${"1985-04-12"}`));
-    if (!holds) {
-      return t.fail("[P-LENGTH-DATE] any text after a date is refused (R-FULL-DATE, R-DATE-ANSWER)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_LENGTH_DATE(v_a);
+    if (why.length > 0) {
+      t.fail("[P-LENGTH-DATE] any text after a date is refused (R-FULL-DATE, R-DATE-ANSWER)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LENGTH_DATE(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LENGTH-DATE] any text after a date is refused (R-FULL-DATE, R-DATE-ANSWER) — 29 samples");
@@ -2566,6 +2821,25 @@ const clause_P_LENGTH_DATE = (t: Suite): boolean => {
  * R-FRACTION — RFC 3339 §5.6, DEFINITION:
  *   time-secfrac = "." 1*DIGIT
  */
+const fails_P_FRACTION = (v_f: string): string => {
+  const holds: boolean = (isTime(`${`${"23:20:50."}${v_f}`}${"Z"}`) && isDateTime(`${`${"1985-04-12T23:20:50."}${v_f}`}${"-08:00"}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_FRACTION = (s: Shrink, xs: u64[][]): boolean => {
+  const v_f: string = shrinkText("0123456789", shrinkAt(xs, 0));
+  return fails_P_FRACTION(v_f) === s.why;
+};
+
+const shrink_P_FRACTION = (r_f: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_FRACTION, why);
+  s.add(shrinkRanks("0123456789", r_f), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_f: string = shrinkText("0123456789", shrinkAt(xs, 0));
+  return `${s.said()}f = ${shrinkQuote(v_f)}`;
+};
+
 const clause_P_FRACTION = (t: Suite): boolean => {
   const table_f: string[] = [
     "53337948",
@@ -2601,9 +2875,13 @@ const clause_P_FRACTION = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_f.length; i += 1) {
     const r_f: string = table_f[i];
     const v_f: string = r_f;
-    const holds: boolean = (isTime(`${`${"23:20:50."}${v_f}`}${"Z"}`) && isDateTime(`${`${"1985-04-12T23:20:50."}${v_f}`}${"-08:00"}`));
-    if (!holds) {
-      return t.fail("[P-FRACTION] a fraction of any length is accepted (R-FRACTION)", `sample ${i + 1} of 29 (len(f) = ${toI32(v_f.length)}): the assertion is false`);
+    const why: string = fails_P_FRACTION(v_f);
+    if (why.length > 0) {
+      t.fail("[P-FRACTION] a fraction of any length is accepted (R-FRACTION)", `sample ${i + 1} of 29 (len(f) = ${toI32(v_f.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_FRACTION(r_f, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-FRACTION] a fraction of any length is accepted (R-FRACTION) — 29 samples");
@@ -2618,6 +2896,25 @@ const clause_P_FRACTION = (t: Suite): boolean => {
  * R-NUMOFFSET — RFC 3339 §5.6, DEFINITION:
  *   time-numoffset = ("+" / "-") time-hour ":" time-minute
  */
+const fails_P_OFFSET = (v_a: string): string => {
+  const holds: boolean = (!isTime(`${"23:20:50Z"}${v_a}`) && !isTime(`${"23:20:50+08:00"}${v_a}`));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_OFFSET = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("09Zz !+-.:", shrinkAt(xs, 0));
+  return fails_P_OFFSET(v_a) === s.why;
+};
+
+const shrink_P_OFFSET = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_OFFSET, why);
+  s.add(shrinkRanks("09Zz !+-.:", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("09Zz !+-.:", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_OFFSET = (t: Suite): boolean => {
   const table_a: string[] = [
     "09 ",
@@ -2653,9 +2950,13 @@ const clause_P_OFFSET = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = (!isTime(`${"23:20:50Z"}${v_a}`) && !isTime(`${"23:20:50+08:00"}${v_a}`));
-    if (!holds) {
-      return t.fail("[P-OFFSET] a time with text after its offset is refused (R-OFFSET, R-NUMOFFSET)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_OFFSET(v_a);
+    if (why.length > 0) {
+      t.fail("[P-OFFSET] a time with text after its offset is refused (R-OFFSET, R-NUMOFFSET)", `sample ${i + 1} of 29 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_OFFSET(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-OFFSET] a time with text after its offset is refused (R-OFFSET, R-NUMOFFSET) — 29 samples");
@@ -2672,6 +2973,25 @@ const clause_P_OFFSET = (t: Suite): boolean => {
  *   date isDate accepts and whose time isTime accepts, and false for every
  *   other string.
  */
+const fails_P_SPACE = (v_a: string): string => {
+  const holds: boolean = !isDateTime(`${`${"1985-04-12"}${v_a}`}${"23:20:50Z"}`);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SPACE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("0SUZsu -:_", shrinkAt(xs, 0));
+  return fails_P_SPACE(v_a) === s.why;
+};
+
+const shrink_P_SPACE = (r_a: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SPACE, why);
+  s.add(shrinkRanks("0SUZsu -:_", r_a), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("0SUZsu -:_", shrinkAt(xs, 0));
+  return `${s.said()}a = ${shrinkQuote(v_a)}`;
+};
+
 const clause_P_SPACE = (t: Suite): boolean => {
   const table_a: string[] = [
     "_",
@@ -2688,9 +3008,13 @@ const clause_P_SPACE = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 10 && i < table_a.length; i += 1) {
     const r_a: string = table_a[i];
     const v_a: string = r_a;
-    const holds: boolean = !isDateTime(`${`${"1985-04-12"}${v_a}`}${"23:20:50Z"}`);
-    if (!holds) {
-      return t.fail("[P-SPACE] a character other than T or t between the date and the time is refused (R-DATE-TIME, R-DATE-TIME-ANSWER)", `sample ${i + 1} of 10 (len(a) = ${toI32(v_a.length)}): the assertion is false`);
+    const why: string = fails_P_SPACE(v_a);
+    if (why.length > 0) {
+      t.fail("[P-SPACE] a character other than T or t between the date and the time is refused (R-DATE-TIME, R-DATE-TIME-ANSWER)", `sample ${i + 1} of 10 (len(a) = ${toI32(v_a.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SPACE(r_a, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SPACE] a character other than T or t between the date and the time is refused (R-DATE-TIME, R-DATE-TIME-ANSWER) — 10 samples");

@@ -77,6 +77,7 @@
  *
  * Written from RFC 9112 and RFC 9110, not ported from another implementation.
  */
+import { isDigitCode } from "nish/atoms/ascii"
 import { growDoubled } from "nish/atoms/grow"
 import { putDecimalI64, tryCopyBytes } from "nish/bytes"
 import { growBytes } from "nish/molecules/grow"
@@ -1137,9 +1138,6 @@ const http1ClientTakeLine = (p: Http1ResponseParser, limit: i32, overCode: i32, 
   return HTTP1_NEED_MORE
 }
 
-/** Whether byte `c` is an ASCII digit. */
-const http1ClientIsDigit = (c: i32): boolean => c >= 48 && c <= 57
-
 /**
  * Reads the status line in `lineStart .. lineEnd` (RFC 9112 §4):
  * `HTTP/` DIGIT `.` DIGIT SP 3DIGIT SP reason-phrase. A missing reason and its
@@ -1179,11 +1177,11 @@ const http1ClientStatusLine = (p: Http1ResponseParser): i32 => {
     buf[a + 4] !== 47 ||
     buf[a + 6] !== 46 ||
     buf[a + 8] !== 32 ||
-    !http1ClientIsDigit(major) ||
-    !http1ClientIsDigit(minor) ||
-    !http1ClientIsDigit(hundreds) ||
-    !http1ClientIsDigit(tens) ||
-    !http1ClientIsDigit(ones)
+    !isDigitCode(major) ||
+    !isDigitCode(minor) ||
+    !isDigitCode(hundreds) ||
+    !isDigitCode(tens) ||
+    !isDigitCode(ones)
   ) {
     return http1ClientFail(p, HTTP1_E_STATUS_LINE, "a malformed status line")
   }

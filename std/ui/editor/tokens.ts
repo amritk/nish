@@ -67,6 +67,7 @@
  * Nothing here allocates after the two constructors, which take about 3.5 MiB:
  * `ui_editor_tokens_update` compares `Arena.mark()` before and after a run of edits.
  */
+import { isDigitCode } from "../../atoms/ascii"
 import { equalBytes, tryCopyBytes } from "../../bytes"
 import { bufferClamp, bufferMinus, bufferPlus, MAX_BYTES, TextBuffer } from "./buffer"
 
@@ -182,7 +183,6 @@ const putElement = (column: i32[], at: i32, value: i32): void => {
 const byteIn = (bytes: u8[], at: i32, end: i32): i32 =>
   at >= 0 && at < end && at < toI32(bytes.length) ? toI32(bytes[at]) : -1
 
-const isDigit = (c: i32): boolean => c >= ZERO && c <= 57
 /** @internal Whether a byte is a capital letter. */
 export const isCapital = (c: i32): boolean => c >= 65 && c <= 90
 /** @internal Whether a byte is a small letter. */
@@ -194,7 +194,7 @@ const isNameStart = (c: i32): boolean =>
   isSmall(c) || isCapital(c) || c === UNDERSCORE || c === DOLLAR || c > 127
 
 /** @internal Whether a byte is part of a name in the language: `$` is, unlike in a word. */
-export const isNameByte = (c: i32): boolean => isNameStart(c) || isDigit(c)
+export const isNameByte = (c: i32): boolean => isNameStart(c) || isDigitCode(c)
 
 // Whether a byte starts a type or a value, other than one in round or curly brackets.
 const startsOperand = (c: i32): boolean =>
@@ -365,7 +365,7 @@ const operatorLength = (bytes: u8[], at: i32, end: i32): i32 => {
       return second === EQUALS ? withEquals(third) : 1
     case QUESTION:
       if (second === DOT) {
-        return isDigit(third) ? 1 : 2
+        return isDigitCode(third) ? 1 : 2
       }
       return second === QUESTION ? withEquals(third) : 1
     case STAR:
@@ -407,7 +407,7 @@ const skipName = (bytes: u8[], from: i32, end: i32): i32 => {
   return at
 }
 
-const isDigitOrGap = (c: i32): boolean => isDigit(c) || c === UNDERSCORE
+const isDigitOrGap = (c: i32): boolean => isDigitCode(c) || c === UNDERSCORE
 
 const skipDigits = (bytes: u8[], from: i32, end: i32): i32 => {
   let at: i32 = from
@@ -656,7 +656,7 @@ export class LineLexer {
     if (c === DOUBLE_QUOTE || c === SINGLE_QUOTE) {
       return this.text(bytes, at, bufferPlus(at, 1), c)
     }
-    if (isDigit(c) || (c === DOT && isDigit(second))) {
+    if (isDigitCode(c) || (c === DOT && isDigitCode(second))) {
       this.isEnded = true
       return this.token(TokenKind.Number, at, skipNumber(bytes, at, lineEnd))
     }

@@ -1,0 +1,10 @@
+PASS  no code isDigitCode answers otherwise than the compares
+PASS  the codes that are digits, in order
+PASS  / is not a digit
+PASS  0
+PASS  9
+PASS  : is not a digit
+PASS  a code 65536 past a digit
+PASS  the greatest code
+PASS  the least code
+wp68 digit: 9 passed, 0 failed, 0 skipped

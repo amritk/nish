@@ -160,7 +160,7 @@ from it in two ways that change the output:
   `Infinity`, `-Infinity` and `NaN` (`@stoplight/yaml-ast-parser`,
   `src/scalarInference.ts:32` to `:42`), and rules see numbers. By default the
   loader fails the whole document with `YAML_JSON_ERR_NOT_FINITE`
-  (`std/yaml-json.ts:28`, `:724`).
+  (`std/yaml-json.ts:28`, `:725`).
 - **Keys.** Spectral spells a key as the string of its resolved value,
   `String(getScalarValue(key))` (`parseWithPointers.ts:114`), so `0x10:` is
   the key `"16"`, `1.0:` is `"1"`, `.inf:` is `"Infinity"` and `~:` is
