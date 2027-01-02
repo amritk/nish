@@ -5,4 +5,4 @@
 // Nothing else a build writes may hold the version.
 
 /** The compiler's version, as in src/driver/branding.ts; build.mjs fills it in. */
-export const version = "0.79.0"
+export const version = "0.80.0"

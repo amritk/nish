@@ -16,6 +16,56 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.80.0] - 2027-01-02
+
+### Breaking changes
+
+- interop: Read exported arrows in host modules, and arrowify async functions ([#4620](https://github.com/amritk/nish/pull/4620))
+
+### Added
+
+- runtime: WP114 S4 — meshes that change every frame ([#4663](https://github.com/amritk/nish/pull/4663))
+- interop: Add textInput, the clipboard and input methods (WP92 S13) ([#4582](https://github.com/amritk/nish/pull/4582))
+- runtime: WP117 S1 — more shapes, and many shapes in one mesh ([#4630](https://github.com/amritk/nish/pull/4630))
+- runtime: Serve files, write JSON and read QUIC streams with less CPU, and add fileOpenNoLinks and fileMtime ([`0819314`](https://github.com/amritk/nish/commit/0819314))
+- interop: WP97 S12 — an exported store class reaches the page ([#4627](https://github.com/amritk/nish/pull/4627))
+- runtime: WP117 S4 — signs and scoreboards in a real font ([#4644](https://github.com/amritk/nish/pull/4644))
+- runtime: Settings for the six gun sounds, and settings and a seed for drumHit ([#4678](https://github.com/amritk/nish/pull/4678))
+- runtime: WP117 S2 — curves, and shapes along them ([#4684](https://github.com/amritk/nish/pull/4684))
+- runtime: WP97 S2 — nish/net/dispatch, one request answered with no socket ([#4601](https://github.com/amritk/nish/pull/4601))
+- runtime: WP117 S5 — the ballpark demo ([#4709](https://github.com/amritk/nish/pull/4709))
+- interop: Nish/store, createStore and the signal hooks ([#4685](https://github.com/amritk/nish/pull/4685))
+
+### Fixed
+
+- runtime: Reading a route parameter no longer keeps memory ([#4640](https://github.com/amritk/nish/pull/4640))
+- runtime: Ed25519 signing in a speed build no longer branches on the secret key ([#4694](https://github.com/amritk/nish/pull/4694))
+- runtime: A graceful stop no longer cuts the last HTTP/1.1 answer short ([#4707](https://github.com/amritk/nish/pull/4707))
+
+### Performance
+
+- runtime: HttpServer reads the clock once per answer on HTTP/2 ([#4635](https://github.com/amritk/nish/pull/4635))
+- runtime: HTTP/3 field lines are looked up by name length and copied in bulk ([#4674](https://github.com/amritk/nish/pull/4674))
+
+### Documentation
+
+- List the UI pixel pack among the loads WP68 kept ([#4670](https://github.com/amritk/nish/pull/4670))
+- Try a reason for leaving out planned work before recording it ([#4671](https://github.com/amritk/nish/pull/4671))
+- codegen: Record that a stored Dyn missed its speed gate and was not built ([`105d0a9`](https://github.com/amritk/nish/commit/105d0a9))
+
+### Tests
+
+- self: Build examples/multi strictly in the --emit-checked check ([#4675](https://github.com/amritk/nish/pull/4675))
+- runtime: WP114 S6 — a full-size scene, measured ([#4676](https://github.com/amritk/nish/pull/4676))
+- runtime: The Windows save test reads its save back in a second run ([#4705](https://github.com/amritk/nish/pull/4705))
+- Fail CI on a skipped check that is not on a named list ([#4720](https://github.com/amritk/nish/pull/4720))
+
+### CI
+
+- spec: PRDESC S2 — claims proven for every input, in CI ([#4614](https://github.com/amritk/nish/pull/4614))
+- spec: Count a nish that crashes as a tool failure in the claims gate ([#4721](https://github.com/amritk/nish/pull/4721))
+
+
 ## [0.79.0] - 2027-01-01
 
 ### Breaking changes
@@ -4034,3 +4084,4 @@ file per release, and each release's notes and downloads are on the
 [0.77.0]: https://github.com/amritk/nish/releases/tag/v0.77.0
 [0.78.0]: https://github.com/amritk/nish/releases/tag/v0.78.0
 [0.79.0]: https://github.com/amritk/nish/releases/tag/v0.79.0
+[0.80.0]: https://github.com/amritk/nish/releases/tag/v0.80.0
