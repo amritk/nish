@@ -414,11 +414,12 @@ is; any other import is left to Vite. Vite's extension order still holds: with
 a `stats.js` beside `stats.ts`, `"../stats"` is the JavaScript file.
 
 The wasm build has two memories, which stable Safari does not run yet. For a
-page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of the
-build: the plugin's compile and link both read it, and the module has one
-memory. The plugin has no option for it.
+page that must run there, set `NISH_WASM_MEMORIES=1` in the environment of both
+the dev server and the build: the plugin's compile and link both read it, and
+the module has one memory. The plugin has no option for it.
 
 ```console
+$ NISH_WASM_MEMORIES=1 npx vite
 $ NISH_WASM_MEMORIES=1 npx vite build
 ```
 

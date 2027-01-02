@@ -66,7 +66,10 @@ function useStore(mod, read) {
   return ref;
 }
 
-/** `useNish(signal)` or `useNish(store, read)`. */
+/**
+ * `useNish(signal)` or `useNish(store, read)`.
+ * A store without `read` is not taken for a signal: it throws.
+ */
 export function useNish(source, read) {
-  return read === undefined ? useSignal(source) : useStore(source, read);
+  return read === undefined && "value" in source ? useSignal(source) : useStore(source, read);
 }

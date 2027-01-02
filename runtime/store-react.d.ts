@@ -3,7 +3,7 @@
  * store `nish/vite` makes of a whole entry
  * (docs/guide/using-nish/store.md). `react` 18 or later is a peer.
  */
-import type { PageSignal } from "./store.js";
+import type { PageSignal } from "./store-signal.js";
 import type { NishStore } from "./vite.js";
 
 /**

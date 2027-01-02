@@ -5356,7 +5356,7 @@ export const run = (x: i32): i32 => {
             .map((line) => JSON.parse(line))
           check(
             "web_signals_store: the page serves, builds and runs every check",
-            ran.status === 0 && results.length === 57,
+            ran.status === 0 && results.length === 60,
             shown(ran)
           )
           for (const [name, ok, detail] of results) {
@@ -5370,8 +5370,8 @@ export const run = (x: i32): i32 => {
             `${storeBytes.join(" bytes and ")} gzipped: shrink it, or raise NISH_STORE_SIZE_BUDGET in tests/runtime-budgets.js with the measurement and why`
           )
           // `skipLibCheck` is off, so the declarations the package ships are checked as well.
-          // The one clash allowed is older than they are: runtime/nish.d.ts declares a global
-          // `crypto` that is not the DOM's.
+          // The one clash allowed is that of `"types": ["nish"]` with the DOM's: runtime/nish.d.ts
+          // declares a global `crypto` of its own.
           const typed = typeCheckProject(path.join(app, "tsconfig.json"), app)
           const errors = typed.output.split("\n").filter((line) => /error TS\d+/.test(line))
           check(
@@ -5379,6 +5379,14 @@ export const run = (x: i32): i32 => {
             errors.every((line) => /nish\.d\.ts\(\d+,\d+\): error TS2403: .*'crypto'/.test(line)) &&
               errors.length <= 1,
             typed.output
+          )
+          // No clash at all is allowed in a page that writes no store class: it does not ask
+          // for the language's declarations, so the hooks' own must not reach them.
+          const plain = typeCheckProject(path.join(app, "tsconfig.entry-store.json"), app)
+          check(
+            "web_signals_store: a page that only reads an entry's store through the hooks type-checks without the language's declarations",
+            plain.ok,
+            plain.output
           )
         }
       }

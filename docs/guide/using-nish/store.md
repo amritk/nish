@@ -86,7 +86,7 @@ export default {
 
 A page that must run in stable Safari needs
 [`NISH_WASM_MEMORIES=1`](interop.md#building-with-vite) in the environment of
-the build.
+both the dev server and the build.
 
 ## Make a store: `createStore`
 
@@ -141,11 +141,13 @@ subscribing to one or calling a method throws an `Error`. A second `dispose()`
 does nothing.
 
 A store you drop without `dispose()` may be freed when JavaScript collects it,
-but the engine decides when, or whether, that happens. Do not rely on it.
+but the engine decides when, or whether, that happens, and a store that still
+has a subscriber is never collected. Do not rely on it.
 
 The stores of one entry share one WebAssembly module, so
 [a panic](interop.md#when-the-module-panics) in any of them ends them all. Every
-later use of each one throws.
+later use of each one throws, and so does making another, until the page is
+loaded again or the server process restarts.
 
 ## React
 
@@ -246,15 +248,18 @@ todos.items.value = []; // only the store's methods change a signal
 ```
 
 TypeScript reads `todos.ts` itself, so its `compilerOptions` need
-`"types": ["nish"]` and `"allowImportingTsExtensions": true`.
+`"types": ["nish"]` and `"allowImportingTsExtensions": true`. A page that also
+has the DOM's types needs `"skipLibCheck": true`: both declare `crypto`, and
+without the flag TypeScript reports the clash as TS2403.
 
 An `i64` or `u64` has the type `number` there, but the page gets a `bigint` and
 has to pass one to a method. Use `i32` or `f64` for a number the page works
 with.
 
 TypeScript also reads any other `nish/` module the class imports, under your
-page's own flags. With `noUncheckedIndexedAccess` on, it can report errors
-inside one, such as `nish/collections`. `nish/signals` has none.
+page's own flags. With a flag that `"strict"` does not turn on, such as
+`noUncheckedIndexedAccess` or `erasableSyntaxOnly`, it can report errors inside
+one. `nish/signals` is a declaration file, so these flags find none in it.
 
 ## On a server
 

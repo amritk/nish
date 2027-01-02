@@ -19,6 +19,15 @@ const same = (name, got, want) => {
   console.log(JSON.stringify([name, g === w, `got ${g}, want ${w}`]));
 };
 
+const thrown = (step) => {
+  try {
+    step();
+    return "nothing";
+  } catch (error) {
+    return error.message;
+  }
+};
+
 const svelte = {
   name: "svelte-compile",
   transform(code, id) {
@@ -51,6 +60,14 @@ try {
     [loaded.renderPage(["Buy bread", "Sweep"]), loaded.renderPage([]), loaded.shared.left.value],
     ["<ul><li>Buy bread</li><li>Sweep</li></ul>", "<ul></ul>", 1],
   );
+  const entryStore = { count: () => 1, version: () => 0, subscribe: () => () => {} };
+  for (const [framework, hook] of Object.entries(loaded.readerless)) {
+    same(
+      `${framework}: the hook reads a signal, and refuses an entry's store given without a reader`,
+      [hook(loaded.shared.left), thrown(() => hook(entryStore))],
+      [framework === "react" ? "1" : 1, "read is not a function"],
+    );
+  }
 } finally {
   await server.close();
 }
@@ -99,15 +116,6 @@ WebAssembly.Instance = new Proxy(WebAssembly.Instance, {
 const { createStore, mounts, Shelf, Todos } = await import(pathToFileURL(path.join(here, "dist", "page.mjs")).href);
 /** Every framework here renders a change in a microtask or a task queued before this one. */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
-const thrown = (step) => {
-  try {
-    step();
-    return "nothing";
-  } catch (error) {
-    return error.message;
-  }
-};
-
 const one = createStore(Todos);
 const two = createStore(Todos);
 one.add("Buy milk");

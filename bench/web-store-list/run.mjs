@@ -78,7 +78,7 @@ const install = () => {
 }
 
 /** Each file of a side: what it is, and its bytes. */
-const filesOf = (name) => {
+const filesOf = async (bundler, name) => {
   // The plugin leaves what the compiler wrote in a directory `fresh` of its cache.
   const cache = path.join(outDir, "cache", name)
   const written = fs
@@ -90,11 +90,14 @@ const filesOf = (name) => {
     if (found.length !== 1) {
       fail(`${name}: ${found.length} files are the ${what}: ${found.join(", ")}`)
     }
-    return [what, fs.readFileSync(found[0])]
+    return found[0]
   }
+  // The compiler's loader has comments, one of them the path of the source: a build takes them out.
+  const loader = one("loader", (file) => file.endsWith(".mjs") && !file.endsWith(".bytes.mjs"))
+  await buildModule(bundler, `${name}-loader`, loader)
   return [
-    one("wasm", (file) => file.endsWith(".wasm")),
-    one("loader", (file) => file.endsWith(".mjs") && !file.endsWith(".bytes.mjs")),
+    ["wasm", fs.readFileSync(one("wasm", (file) => file.endsWith(".wasm")))],
+    ["loader", fs.readFileSync(path.join(outDir, `${name}-loader.mjs`))],
     ["page module", fs.readFileSync(path.join(outDir, `${name}.mjs`))],
   ]
 }
@@ -174,10 +177,13 @@ const countCopies = (todos) => {
   console.log(`one change of ${ITEMS} items copies 1 item, at each of ${CHANGES} places`)
 }
 
-/** Milliseconds a change: the action alone, the read after it, and both. */
+/** A read this many times as long as the median one is a slow read: the store tidied its memory in it. */
+const SLOW = 5
+
+/** Milliseconds of each change of a round: its actions, then its reads split into usual and slow ones. */
 const changes = (todos, round) => {
-  let action = 0
-  let read = 0
+  const action = []
+  const reads = []
   let length = 0
   let wanted = 0
   for (const id of ids) {
@@ -188,14 +194,21 @@ const changes = (todos, round) => {
     const renamed = performance.now()
     const items = todos.items.value
     const end = performance.now()
-    action += renamed - start
-    read += end - renamed
+    action.push(renamed - start)
+    reads.push(end - renamed)
     length += items[id - 1].text.length
   }
   if (length !== wanted) {
     fail(`the changed items hold ${length} characters, not ${wanted}`)
   }
-  return { action: action / CHANGES, read: read / CHANGES, both: (action + read) / CHANGES }
+  const limit = medianOf(reads) * SLOW
+  const sum = [...action, ...reads].reduce((total, ms) => total + ms, 0)
+  return {
+    action: medianOf(action),
+    usual: medianOf(reads.filter((ms) => ms <= limit)),
+    slow: reads.filter((ms) => ms > limit),
+    mean: sum / CHANGES,
+  }
 }
 
 /** One listener over a counter, whose count it adds up. */
@@ -242,8 +255,8 @@ console.log(
 console.log("| counter | part | bytes | gzip -9 |")
 console.log("| --- | --- | ---: | ---: |")
 const sizes = [
-  ["store class", filesOf("class")],
-  ["`store` option", filesOf("option")],
+  ["store class", await filesOf(vite, "class")],
+  ["`store` option", await filesOf(vite, "option")],
   ["store class", [["`nish/store` alone", fs.readFileSync(path.join(outDir, "nish-store.mjs"))]]],
 ]
 for (const [counter, files] of sizes) {
@@ -265,14 +278,24 @@ console.log("1000 actions call the listener of each counter 1000 times\n")
 if (!validate) {
   console.log(`${rounds} rounds a side; median (min to max)\n`)
   const [a, b] = inRounds(lists, changes)
-  const of = (side, part) => side.map((round) => round[part])
+  const slowReads = [a, b].map((side) => side.flatMap((round) => round.slow))
+  if (slowReads.some((reads) => reads.length === 0)) {
+    fail(`no read took ${SLOW} times the median one: the table has no slow read to show`)
+  }
+  const rows = [
+    ["the action, `rename`", ...[a, b].map((side) => side.map((round) => round.action))],
+    ["a usual read of `items.value`", ...[a, b].map((side) => side.map((round) => round.usual))],
+    ["a slow read of `items.value`", ...slowReads],
+    ["both, as a mean over every change", ...[a, b].map((side) => side.map((round) => round.mean))],
+  ]
   console.log(`| ms for one change of ${ITEMS} items | list | list again | A-vs-A band |`)
   console.log("| --- | ---: | ---: | ---: |")
-  const parts = { action: "the action, `rename`", read: "reading `items.value` after it", both: "both" }
-  for (const [part, label] of Object.entries(parts)) {
-    const [x, y] = [of(a, part), of(b, part)]
+  for (const [label, x, y] of rows) {
     console.log(`| ${label} | ${spread(x, 3)} | ${spread(y, 3)} | ${apart(x, y)} |`)
   }
+  const slowIn = (side) => side.map((round) => round.slow.length)
+  const counts = [a, b].map((side) => spread(slowIn(side), 0))
+  console.log(`\nslow reads in ${CHANGES} changes: ${counts.join(" and ")}`)
   const [cls, again, option] = inRounds(counters, (side) => actions(side, ACTIONS))
   console.log("\n| counter | ns from action to listener |")
   console.log("| --- | ---: |")

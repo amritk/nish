@@ -4,7 +4,7 @@
  * (docs/guide/using-nish/store.md). `vue` 3 is a peer.
  */
 import type { ShallowRef } from "vue";
-import type { PageSignal } from "./store.js";
+import type { PageSignal } from "./store-signal.js";
 import type { NishStore } from "./vite.js";
 
 /**

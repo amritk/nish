@@ -10,7 +10,7 @@ the tree.
 
 ## What the npm package ships
 
-Fifteen of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
+Sixteen of these files ship. The first is `runtime/runtime-text.c`, whose shortest round-trip
 formatter is adapted from Zmij. The package carries `runtime/LICENSE-zmij` beside
 it, because `package.json`'s `files` names the whole `runtime/` directory, and
 the release tarball and the platform packages copy that directory too. Zmij is
@@ -125,6 +125,11 @@ program that calls `toUpperCase` or `toLowerCase`, as a method of a string or
 imported from `nish/case`, holds the tables, so when distributed it carries the
 Unicode notice too. A program that uses neither holds none of them and owes no
 notice.
+
+The sixteenth is `runtime/signals.d.ts`, the declarations of `std/signals.ts`
+that `scripts/gen-signals-dts.mjs` writes. It carries the same alien-signals
+notice, and `std/LICENSE-alien-signals` is in the package for both. It holds
+types only, so nothing of it reaches a page.
 
 Nothing else here ships. `package.json`'s `files` names neither `bench/`,
 `tests/`, `examples/` nor `docs/cookbook/`.

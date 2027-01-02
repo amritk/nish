@@ -69,7 +69,10 @@ function fromStore(mod, read) {
   return () => box().value;
 }
 
-/** `createNish(signal)` or `createNish(store, read)`. */
+/**
+ * `createNish(signal)` or `createNish(store, read)`.
+ * A store without `read` is not taken for a signal: it throws.
+ */
 export function createNish(source, read) {
-  return read === undefined ? fromSignal(source) : fromStore(source, read);
+  return read === undefined && "value" in source ? fromSignal(source) : fromStore(source, read);
 }

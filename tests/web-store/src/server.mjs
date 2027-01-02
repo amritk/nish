@@ -3,7 +3,9 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { useNish } from "nish/react";
+import { createNish } from "nish/solid";
 import { createStore } from "nish/store";
+import { useNish as vueNish } from "nish/vue";
 import { Todos } from "./todos.ts";
 
 export const shared = createStore(Todos);
@@ -23,4 +25,11 @@ export const renderPage = (texts) => {
   } finally {
     todos.dispose();
   }
+};
+
+/** Each binding given `source` and no reader. */
+export const readerless = {
+  react: (source) => renderToString(createElement(() => String(useNish(source)))),
+  vue: (source) => vueNish(source).value,
+  solid: (source) => createNish(source)(),
 };

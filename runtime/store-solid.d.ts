@@ -4,7 +4,7 @@
  * (docs/guide/using-nish/store.md). `solid-js` 1 or 2 is a peer.
  */
 import type { Accessor } from "solid-js";
-import type { PageSignal } from "./store.js";
+import type { PageSignal } from "./store-signal.js";
 import type { NishStore } from "./vite.js";
 
 /**
