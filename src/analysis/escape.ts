@@ -1282,14 +1282,6 @@ class EscapeAnalysis {
    * (`resultOutcome`); kept, or not known, it escapes. Null, which leaves the
    * answer to `argumentOutcome`, when the callee keeps nothing of it or `expr`
    * is not such a `Result`.
-   *
-   * Three of its tests fail towards "kept" where another rule already answers,
-   * so dropping one moves no program in the tests to a wrong release: the
-   * checker refuses a `Result` handed to a declared C function; a `scope()`
-   * joins its threads before the function that opened it releases anything,
-   * which covers a spawned entry; and a parameter that is `keptPast` has the
-   * fate of whatever keeps it. They stay so that this walk does not rest on
-   * those rules.
    */
   payloadOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
     const callee = found.callee
@@ -1556,11 +1548,6 @@ class EscapeAnalysis {
    * `this` only to write a field, so the object is the only thing that holds
    * `p` afterwards. It reads the shape of the body and nothing looked up by
    * node id: `ctor` may be another module's, and those tables are this one's.
-   *
-   * An arrow in a constructor cannot read `this`, and one that reads `p` names
-   * it where `storesOnly` looks, so `hasArrow` only saves that reasoning from
-   * having to hold for every form an arrow may take. The bounds on `index` are
-   * for the index prover.
    */
   storesInThisOnly(ctor: FunctionSig, index: i32): boolean {
     const body: Node | null = ctor.role === ROLE_CONSTRUCTOR ? ctor.body() : null
@@ -1579,10 +1566,7 @@ class EscapeAnalysis {
 
   /**
    * `storesInThisOnly` for everything under `node`, a part of the
-   * constructor's body; `measured` is whether `name.length` is a number. A
-   * class may have a `length` field of any type. No builtin answers a `Result`
-   * of such a class, and a caller releases nothing when the program's own code
-   * made the payload, so reading one wrongly here would not free it.
+   * constructor's body; `measured` is whether `name.length` is a number.
    */
   storesOnly(node: Node, name: string, measured: boolean): boolean {
     const assigns = node.kind === NodeKind.Binary && node.text === "="
@@ -2149,13 +2133,6 @@ class EscapeAnalysis {
     return outcome
   }
 
-  /**
-   * `flowOutcome`, and an error payload that `orReturn()` hands to the caller
-   * counts as returned. Only the program's own code makes a `Result` whose
-   * error is a pointer, and a caller releases nothing after a call that stores
-   * an allocation in one, so this is a second reason not to release it
-   * (`tests/cases/mem_result_payload_user_made`).
-   */
   valueOutcome(expr: Node, visiting: Local[]): Outcome {
     const outcome = this.flowOutcome(expr, visiting)
     if (outcome.flow === FLOW_LOCAL && this.propagatesError(expr)) {
@@ -2279,12 +2256,7 @@ class EscapeAnalysis {
     return fate
   }
 
-  /**
-   * What an array payload's elements are: none to follow, strings, or something
-   * the walk cannot follow. A `Result` inside the payload is read through,
-   * though only the program's own code makes one and its caller then releases
-   * nothing (`tests/cases/mem_result_payload_user_made`).
-   */
+  /** What an array payload's elements are: none to follow, strings, or something the walk cannot follow. */
   payloadElements(type: i32): i32 {
     const inner = this.table.stripNull(type)
     if (this.table.isResult(inner)) {
@@ -3225,16 +3197,6 @@ class PassWalk {
   readSources: Node[]
   /** The body's own locals it binds to a `readdirSync` listing, whose elements are as new as it (CG-5). */
   listingLocals: Local[]
-  /**
-   * What `isOld` and `answersOld` answered for a node, by its id. A `const` is
-   * followed to what it is bound to, so without these a chain in which each
-   * call names the one before it twice is walked once for every path through
-   * it. An answer rests on the locals the walk has met, and a walk in source
-   * order meets a local before any use of it, so only a local that becomes a
-   * listing later (`bindListing`) can change one.
-   */
-  oldNodes: Map<i32, boolean>
-  oldAnswers: Map<i32, boolean>
   /** The pass bumps the arena, itself or through a callee that leaves memory behind. */
   allocates: boolean
   /** WP56: the pass calls a function that makes builders. */
@@ -3268,8 +3230,6 @@ class PassWalk {
     this.allocates = false
     this.makesBuilders = false
     this.listingLocals = []
-    this.oldNodes = new Map<i32, boolean>()
-    this.oldAnswers = new Map<i32, boolean>()
     this.block = false
     this.returnsByValue = false
     this.outer = []
@@ -3330,13 +3290,6 @@ class PassWalk {
     }
   }
 
-  /** `local` holds a listing this pass made from here on, which an answer already given did not know. */
-  bindListing(local: Local): void {
-    this.listingLocals.push(local)
-    this.oldNodes.clear()
-    this.oldAnswers.clear()
-  }
-
   declaredInPass(local: Local): boolean {
     return holdsLocal(this.locals, local) && !holdsLocal(this.outer, local)
   }
@@ -3367,9 +3320,7 @@ class PassWalk {
   /**
    * Whether `store` is `h = r.value` or `h = r.error` for a `const` `Result`
    * from before the pass, whose payload the pass did not allocate. Nothing
-   * wider is asked: `isOld` takes a field of any object for an old one. A `let`
-   * that the pass assigns something new to is refused at that assignment, and
-   * is left out here so that this does not depend on it.
+   * wider is asked: `isOld` takes a field of any object for an old one.
    */
   storesOlderPayload(store: Node): boolean {
     const value = store.kind === NodeKind.Binary ? unwrapParens(store.children[1]) : store
@@ -3414,18 +3365,6 @@ class PassWalk {
       }
       return false
     }
-    const known = this.oldNodes.get(e.id)
-    if (known !== undefined) {
-      return known
-    }
-    const old = this.isOldRead(e)
-    this.oldNodes.set(e.id, old)
-    return old
-  }
-
-  /** `isOld` for `e`, which is neither a literal nor a name, the first time it is asked. */
-  isOldRead(e: Node): boolean {
-    const program = this.unit.program
     if (e.kind === NodeKind.Member) {
       if (taggedMember(program, this.table, e) !== null) {
         return false
@@ -3503,19 +3442,8 @@ class PassWalk {
    * pass by itself.
    */
   answersOld(expr: Node): boolean {
-    const call = this.readSource(expr)
-    const known = this.oldAnswers.get(call.id)
-    if (known !== undefined) {
-      return known
-    }
-    const old = this.answersOldCall(call)
-    this.oldAnswers.set(call.id, old)
-    return old
-  }
-
-  /** `answersOld` for `call`, what the `const` is bound to, the first time it is asked. */
-  answersOldCall(call: Node): boolean {
     const program = this.unit.program
+    const call = this.readSource(expr)
     if (call.kind === NodeKind.Conditional) {
       return this.answersOld(call.children[1]) && this.answersOld(call.children[2])
     }
@@ -3690,7 +3618,7 @@ class PassWalk {
       if (local !== null) {
         this.locals.push(local)
         if (this.isPassListing(node.children[2])) {
-          this.bindListing(local)
+          this.listingLocals.push(local)
         }
         if (isFindCall(unwrapParens(node.children[2]))) {
           this.elementLocals.push(local)
@@ -3756,7 +3684,7 @@ class PassWalk {
         this.refuse(ScopeBar.LoopOuterLocal, node, local.name)
       }
       if (local !== null && this.declaredInPass(local) && this.isPassListing(node.children[1])) {
-        this.bindListing(local)
+        this.listingLocals.push(local)
       }
       if (this.block && (target.kind === NodeKind.Member || target.kind === NodeKind.Index)) {
         const type = program.nodeTypes[target.id]
