@@ -500,6 +500,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-gfx-skin` for `nish/gfx/skin` posing 18 characters of 17 joints a frame, each mixed from two poses,
 `std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
 `std-gfx-models` for `nish/gfx/solids` and `nish/gfx/merge` making one of every shape a round and folding four copies of each into one mesh,
+`std-gfx-models.curves` for `nish/gfx/curve` and `nish/gfx/sweep` making one of every curve and shape a round and riding one curve at 4,096 distances,
 `std-gfx-drawing` for `nish/gfx/drawing` painting a grass texture of 15,000 short strokes and 90 radial gradients,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
