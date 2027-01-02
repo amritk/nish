@@ -267,6 +267,18 @@ test("declarations with the same reason print it once, and every program and fil
   assert.equal(block.split("Shared.").length, 2)
 })
 
+test("a declaration that undoes the change is shown with its rule, as code", async () => {
+  const entry = '{ undo: (text) => text.replace("a", "### b"), changelog, why: "Renamed." }'
+  const block = await build(makeRepo(TREE, { "tests/nish-cmp/new.js": declaredFile(entry) }))
+  const shown = `- any program, by a rule that undoes the change: Renamed. (tests/nish-cmp/new.js)
+  \`\`\`js
+  (text) => text.replace("a", "### b")
+  \`\`\`
+`
+  assertIn(block, "OUTPUT CHANGED", shown)
+  assertIn(block, "NOT COVERED", "- tests/nish-cmp/new.js: all 4 lines\n")
+})
+
 test("a declaration the base already has is not shown again", async () => {
   const before = { ...TREE, "tests/nish-cmp/old.js": declaredFile(entryLine("An old one.")) }
   const moved = { "tests/nish-cmp/old.js": undefined, "tests/nish-cmp/new.js": before["tests/nish-cmp/old.js"] }
@@ -688,6 +700,13 @@ test("replacing the block twice leaves one, and the rest of the body as it was",
   const between = `${INTENT}\n\n${START}\n${END}\n${footer}`
   assert.equal(replaceBlock(between, BLOCK), `${INTENT}\n\n${BLOCK}\n${footer}`)
   assert.equal(replaceBlock(replaceBlock(between, BLOCK), BLOCK), replaceBlock(between, BLOCK))
+})
+
+test("the pull request template needs its intent filled in, and nothing else", () => {
+  const template = fs.readFileSync(path.join(import.meta.dirname, "../../.github/PULL_REQUEST_TEMPLATE.md"), "utf8")
+  assert.throws(() => readBody(template), refusal(/it has 0/))
+  const filled = replaceBlock(template.replace("\nIntent:\n", `\n${INTENT}\n`), BLOCK)
+  assert.deepEqual(readBody(filled), { intent: "Do it.", block: BLOCK })
 })
 
 const REFUSED_BODIES = [

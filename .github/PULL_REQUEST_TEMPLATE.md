@@ -2,6 +2,13 @@
 
 <!-- What does this PR change and why? Which work package (docs/MASTER_PLAN.md §5) does it belong to? If it lands a stage, add "Fixes #<the stage's issue>" (the stage's sub-issue under the package's parent issue; see AGENTS.md, "Picking up a work package"). -->
 
+<!-- After "Intent:", on the same line, say what the change is for. Once the PR is open and its commits are pushed, `node scripts/pr-block.mjs --pr <number>` fills in the block below it; run it again after every push (docs/pr-descriptions.md). -->
+
+Intent:
+
+<!-- nish-pr-block:start -->
+<!-- nish-pr-block:end -->
+
 ## Changes
 
 <!-- Bullet list of the notable changes. For a new construct, the lowering: the TypeScript snippet and the exact IR it compiles to. -->
