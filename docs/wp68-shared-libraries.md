@@ -393,11 +393,11 @@ below is its (§17 has one for a `string`). No shipped caller ran the byte loop 
 16 bytes or more, and none does since S5.
 
 The paragraph above describes `jsonWriterPutString` as this bench found it.
-Since WP109 S7 it tests and copies four bytes of a `string` at a time. It goes
-a byte at a time only through a group of four that holds an escape, the last
-one to three bytes of a string that has one, and the end of a buffer with less
-than four bytes of room. The sides here are copies this bench keeps, so its
-figures did not move.
+Since WP109 S7 it tests and copies four bytes of a `string` at a time, and now
+eight past the first four of a string with no escape. It goes a byte at a time
+only through a group of four that holds an escape, the last one to three bytes
+of a string that has one, and the end of a buffer with less than four bytes of
+room. The sides here are copies this bench keeps, so its figures did not move.
 
 | Strings, escaped | twin (band) | `runs` | `builder` |
 | --- | ---: | ---: | ---: |
@@ -1125,6 +1125,7 @@ No load of secret input moved, so no `tests/ct-asm.js` spec changes.
 | `std/temporal-tzif.ts` `tzifBe32` | Public input, a time zone file. It reads a byte past the end of the file as 0, where `getU32BE` panics, and the module is outside S4's files |
 | `std/net/tls.ts` (`ageAdd`) | The ticket's `ticket_age_add`, which a server sends only encrypted; treated as secret |
 | `std/net/grpc.ts` (the message prefix), `std/net/dns-message.ts` (the TTL), `std/net/websocket.ts` (the 64-bit length) | They read at `at + 1`, `fixed + 4` and `at + 6`. The guard above each does not prove `getU32BE`'s window at a derived offset, so a move needs a second test whose failing return no input reaches |
+| `std/ui/controls.ts` `UiKit.image` | Not a stream load. It packs a pixel's red, green, blue and alpha bytes into `0xAARRGGBB`, which is another byte order: `getU32BE` on the same four bytes gives `0xRRGGBBAA` |
 | `std/net/http1-server.ts` | Its buffer is a `readonly u8[]`, and `getU32BE` takes a `u8[]` |
 | `std/net/postgres.ts` (4), `std/net/postgres-async.ts` (5) | Inline on purpose, already in the shift form. The rule was to move them only if `bench/pg-decode` accepted it, and it shows nothing to gain |
 

@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
+import { parseCodesRegistry } from "../../scripts/codes-registry.js"
 import { buildDir, check, picks, root, selects, shown } from "./harness.js"
 
 export const codeReservationsSections = () => {
@@ -143,4 +144,53 @@ export const codeReservationsSections = () => {
 
   const own = script("--check")
   check("code-reservations: no two plans in .claude/plans reserve one code", own.status === 0, shown(own))
+
+  // A full band's next code has five digits (NL21000 after NL2999). Each reader
+  // is run over one: the registry's as a function, every other as the pattern
+  // its source holds, against the lines such readers are given.
+  const registry = fs.readFileSync(path.join(root, "src/diagnostics/codes.ts"), "utf8")
+  const entry = /^(\s+)"(?:[^"\\]|\\.)*",\n\s+"NL2\d+",$/m.exec(registry)
+  const added = `${entry[1]}"a fragment no compiler prints",\n${entry[1]}"NL21000",`
+  const pairs = parseCodesRegistry(
+    registry.replace(entry[0], () => `${added}\n${entry[0]}`),
+    "codes.ts and NL21000"
+  )
+  const lines = [
+    "NL21000",
+    "NL21000  no program reaches it",
+    "## NL21000",
+    "| NL21000 | a refusal | `a = b` |",
+    "main.ts:2:20 error NL21000: a refusal",
+    "nl21000_a_refusal.ts",
+  ]
+  // Patterns that do not have to read all five digits, each with the reason.
+  const exempt = {
+    "tests/suite/cases.js": "reads a page name of four digits in the JSON of one fixed program (#4639)",
+    "tests/suite/simd.js": "asks only that no code is printed, which its four digits answer for five",
+  }
+  const literal = /\/((?:\\.|[^/\\\n])*nl\(?\\d(?:\{4(?:,5)?\}|\)?\(?\\d)(?:\\.|[^/\\\n])*)\/[a-z]*/gi
+  const readers = ["scripts", "tests", "tests/differential", "tests/suite"].flatMap((at) =>
+    fs
+      .readdirSync(path.join(root, at))
+      .filter((name) => /\.m?js$/.test(name))
+      .flatMap((name) =>
+        [...fs.readFileSync(path.join(root, at, name), "utf8").matchAll(literal)].map((m) => ({
+          file: `${at}/${name}`,
+          source: m[1],
+        }))
+      )
+  )
+  const misreads = readers
+    .filter(({ file }) => !(file in exempt))
+    .filter(({ source }) => !lines.some((l) => new RegExp(source, "i").exec(l)?.[0].includes("21000")))
+    .map(({ file, source }) => `${file}: /${source}/ does not read NL21000`)
+  // With no pattern found, the scan is broken, not the readers sound.
+  if (!readers.some(({ file }) => file === "scripts/gen-reference.mjs")) {
+    misreads.push("the scan finds no pattern in scripts/gen-reference.mjs")
+  }
+  check(
+    "code-reservations: every reader of a diagnostic code reads one of five digits",
+    pairs.some((p) => p.code === "NL21000") && misreads.length === 0,
+    misreads.join("\n") || "scripts/codes-registry.js does not read NL21000"
+  )
 }

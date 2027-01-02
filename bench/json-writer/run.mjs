@@ -4,7 +4,7 @@
 // `nish_json_put_f64` writes natively), and how much of a difference this
 // machine can see at all.
 //
-//   npm run build && node bench/json-writer/run.mjs [--rounds N] [--count N] [--compiler <nish>] [--base <nish>] [--mode <text>]
+//   npm run build && node bench/json-writer/run.mjs [--rounds N] [--count N] [--compiler <nish>] [--base <nish>] [--mode <text>] [--documents]
 //     --rounds N  timed rounds, rounded up to a multiple of the binaries so
 //                 each goes first equally often (default 16), after one
 //                 uncounted warm-up round
@@ -16,6 +16,10 @@
 //                 band is then the base timed against its own copy
 //     --mode <text>  only the modes whose name contains <text>, such as
 //                 `string`, `bytes 64` or `1 in 16`
+//     --documents build `documents.ts` in place of `main.ts` and time its
+//                 whole documents (pages, notes, small bodies, in plain,
+//                 non-ASCII and escaped text), `--count` scaled down with
+//                 their length
 //
 // Beside the two bodies and the doubles, one string value is written from a
 // `string` and from the bytes of a `u8[]`, at lengths on both sides of the 16
@@ -24,10 +28,10 @@
 // `string` mode and the `bytes` mode of the same length and density write the same
 // texts, so their checksums must agree too.
 //
-// `main.ts` beside this file is built once with `--link` (the speed profile)
-// and copied byte for byte. The build and its copy run in alternating rounds,
-// each going first in half of them, so a slow stretch of a shared machine
-// falls on both. Each run times its own loop with `monotonicNanos` and prints
+// `main.ts` (or `documents.ts`) beside this file is built once with `--link`
+// (the speed profile) and copied byte for byte. The build and its copy run in
+// alternating rounds, each going first in half of them, so a slow stretch of a
+// shared machine falls on both. Each run times its own loop with `monotonicNanos` and prints
 // it with a checksum of every byte written; every run of a mode must print the
 // same checksum. The report is ns per write, min, median and max over the rounds,
 // for the build and the copy in each mode, the modes interleaved within
@@ -56,6 +60,7 @@ let rounds = 16
 let count = 2000000
 let baseSpec = null
 let only = ""
+let documents = false
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--rounds") {
@@ -66,6 +71,8 @@ for (let i = 2; i < argv.length; i++) {
     baseSpec = path.resolve(argv[++i])
   } else if (argv[i] === "--mode" && argv[i + 1] !== undefined) {
     only = argv[++i]
+  } else if (argv[i] === "--documents") {
+    documents = true
   } else {
     fail(`unknown option ${argv[i]}`)
   }
@@ -81,14 +88,15 @@ const base = path.join(outDir, "app-base")
 // The binary the band copies: the base with `--base`, else the build.
 const banded = baseSpec === null ? exe : base
 const copy = path.join(outDir, baseSpec === null ? "app-copy" : "app-base-copy")
-/** Build `main.ts` with `compiler` (`{ cmd, prefix }`) into `bin`. */
+const source = documents ? "documents.ts" : "main.ts"
+/** Build `source` with `compiler` (`{ cmd, prefix }`) into `bin`. */
 const build = (compiler, bin, label) => {
   const dir = path.join(outDir, label)
   fs.mkdirSync(dir, { recursive: true })
   const built = spawnSync(
     compiler.cmd,
     compileArgv(compiler, [
-      path.join(root, "bench", "json-writer", "main.ts"),
+      path.join(root, "bench", "json-writer", source),
       "-o",
       `${dir}${path.sep}`,
       "--link",
@@ -116,7 +124,24 @@ if (!fs.readFileSync(banded).equals(fs.readFileSync(copy))) {
 // A mode's name, the arguments after the count, and how many of `--count`'s
 // writes it makes: a long text costs as much as many short bodies.
 const TEXT_LENGTHS = [8, 15, 16, 64, 1024]
-const MODES = [
+// A document's name, and about how many bytes of it there are, by which
+// `--count` is divided in units of `small`'s.
+const DOCUMENTS = [
+  ["page", 7624],
+  ["keys", 4151],
+  ["strings", 1157],
+  ["notes", 18137],
+  ["ints", 1401],
+  ["floats", 1560],
+  ["nested", 918],
+  ["small", 37],
+  ["latin", 8540],
+  ["latinnotes", 29124],
+  ["escaped", 8839],
+  ["escapednotes", 31841],
+  ["pretty", 13866],
+]
+const bodyModes = () => [
   ...["minified", "pretty", "f64"].map((name) => ({ name, args: [name], writes: count })),
   ...["string", "bytes"].flatMap((from) =>
     TEXT_LENGTHS.flatMap((length) =>
@@ -127,14 +152,23 @@ const MODES = [
       }))
     )
   ),
-].filter((mode) => mode.name.includes(only))
+]
+const documentModes = () =>
+  DOCUMENTS.map(([name, bytes]) => ({
+    name,
+    args: [name],
+    writes: Math.max(1, Math.round((count * 40) / bytes)),
+  }))
+const MODES = (documents ? documentModes() : bodyModes()).filter((mode) => mode.name.includes(only))
 if (MODES.length === 0) {
   fail(`no mode's name contains ${JSON.stringify(only)}`)
 }
 
 /** One run in `mode`: its checksum line without the time, and its ns per write. */
 const runOnce = (bin, mode) => {
-  const r = spawnSync(bin, [String(mode.writes), ...mode.args], { encoding: "utf8" })
+  // `main.ts` takes the count first, `documents.ts` the mode.
+  const args = documents ? [...mode.args, String(mode.writes)] : [String(mode.writes), ...mode.args]
+  const r = spawnSync(bin, args, { encoding: "utf8" })
   const m = /^checksum (\d+) failed (-?\d+) count (\d+) ns (\d+)$/.exec(r.stdout.trim())
   if (r.status !== 0 || m === null || m[2] !== "0") {
     fail(`${bin} exited ${r.status} printing ${JSON.stringify(r.stdout)}${r.stderr}`)
