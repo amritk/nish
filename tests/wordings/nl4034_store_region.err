@@ -1,0 +1,1 @@
+The store class `Counter` cannot be exported from a program that loads `nish/threads` or `nish:region`: the page's stores are kept in root storage, which could be left pointing into an arena a thread or a region frees — keep that work in a program of its own

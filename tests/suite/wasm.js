@@ -2452,6 +2452,514 @@ export const wasiLinksSections = async () => {
       }
     }
 
+    // ---- store_class: a class of signals the page reads and watches (WP97 S12) -----
+    // A class exported from a wasm32 entry whose constructor takes `Rt` first is a
+    // store: Nish writes the module that holds its instances for the page, and the
+    // loader carries `create`, one `{ read, watch }` per public signal, its methods
+    // and `dispose`. tests/link/store_class has three programs and the page script of
+    // each: todos.ts the store of the WP97 plan (two stores side by side, a slot used
+    // again, a call on a store that is gone, listeners that call actions, 3,000
+    // creates), kinds.ts every type that crosses, and panics.ts what is left after a
+    // panic. Each prints one answer over one memory, over two, and in f64 mode.
+    if (!only || "store_class".includes(only) || "wasm-host".includes(only)) {
+      const sources = path.join(linkDir, "store_class")
+      const dir = path.join(buildDir, "store-class")
+      fs.rmSync(dir, { recursive: true, force: true })
+      fs.mkdirSync(dir, { recursive: true })
+      const env = (m) => ({ ...process.env, NISH_WASM_MEMORIES: m })
+      const compile = (entry, m, out, flags) =>
+        spawnNish([entry, ...flags, "-o", out], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 120000,
+          env: env(m),
+        })
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`store_class: ${why}`)
+      } else {
+        /** Compiles, links and drives one program; the first step that fails is the answer. */
+        const built = (name, m, side, flags) => {
+          const at = path.join(dir, side, name)
+          fs.mkdirSync(at, { recursive: true })
+          const compiled = compile(path.join(sources, `${name}.ts`), m, `${at}/`, [
+            "--target",
+            "wasm32",
+            "--emit-dts",
+            path.join(at, `${name}.d.ts`),
+            ...flags,
+          ])
+          if (compiled.status !== 0) {
+            return compiled
+          }
+          const lls = fs.readdirSync(at).filter((file) => file.endsWith(".ll"))
+          const linked = spawnSync(
+            "bash",
+            [
+              "scripts/build.sh",
+              ...lls.map((file) => path.join(at, file)),
+              "runtime/runtime-wasm.c",
+              "-o",
+              path.join(at, `${name}.wasm`),
+              "--profile",
+              "wasm-host",
+            ],
+            { cwd: root, encoding: "utf8", timeout: 300000, env: env(m) }
+          )
+          if (linked.status !== 0) {
+            return linked
+          }
+          fs.copyFileSync(path.join(sources, `${name}.drive.mjs`), path.join(at, `${name}.drive.mjs`))
+          return spawnSync(process.execPath, [path.join(at, `${name}.drive.mjs`)], {
+            cwd: at,
+            encoding: "utf8",
+            timeout: 120000,
+          })
+        }
+        const programs = [
+          ["todos", []],
+          ["kinds", []],
+          ["panics", ["--allow-panics"]],
+        ]
+        const sides = [
+          ["1", "over one memory", []],
+          ["2", "over two memories", []],
+          ["1", "under --number-mode f64", ["--number-mode", "f64"]],
+        ]
+        for (const [name, flags] of programs) {
+          const wanted = path.join(sources, `${name}.expected.out`)
+          for (const [side, [m, where, mode]] of sides.entries()) {
+            const ran = built(name, m, `${side}`, [...flags, ...mode])
+            if (process.env.UPDATE_GOLDENS && side === 0 && ran.status === 0) {
+              fs.writeFileSync(wanted, ran.stdout)
+            }
+            check(
+              `store_class: the page drives ${name}.ts through its loader ${where} and prints ${name}.expected.out`,
+              ran.status === 0 && fs.existsSync(wanted) && ran.stdout === fs.readFileSync(wanted, "utf8"),
+              shown(ran)
+            )
+          }
+        }
+
+        // The module Nish writes is checked and emitted as the program's own are, so
+        // its IR is pinned as a program's is.
+        const bridge = path.join(dir, "0", "todos", "todos.store.ll")
+        const golden = path.join(sources, "todos.store.ll")
+        const ir = fs.existsSync(bridge)
+          ? normaliseProducer(stripHeader(fs.readFileSync(bridge, "utf8")))
+          : ""
+        if (process.env.UPDATE_GOLDENS && ir !== "") {
+          fs.writeFileSync(golden, `${ir}\n`)
+        }
+        check(
+          "store_class: the module Nish writes for todos.ts matches todos.store.ll (run with UPDATE_GOLDENS=1 to rewrite)",
+          ir !== "" && fs.existsSync(golden) && fs.readFileSync(golden, "utf8").trim() === ir,
+          `${golden} differs from ${bridge}`
+        )
+        // docs/cookbook/regen.sh shows the modules of a program it was given, and
+        // this one is written by the compiler, so the entry is held to the golden.
+        const cookbook = /^### A store class:[\s\S]*?```llvm\n([\s\S]*?)```/m.exec(
+          fs.readFileSync(path.join(root, "docs", "IR_COOKBOOK.md"), "utf8")
+        )
+        check(
+          "store_class: docs/IR_COOKBOOK.md shows a function of todos.store.ll as the golden has it",
+          cookbook !== null && ir.includes(cookbook[1].trim()),
+          "the llvm block under `### A store class:` is not in the golden: copy the function again"
+        )
+        if (!HAS_LLVM_AS) {
+          skip("store_class: llvm-as is not installed")
+        } else {
+          const assembled = spawnSync("llvm-as", [bridge, "-o", "/dev/null"], {
+            encoding: "utf8",
+            timeout: 60000,
+          })
+          check("store_class: llvm-as accepts that module", assembled.status === 0, shown(assembled))
+        }
+
+        // What the page's own TypeScript sees: the types, and none of the private members.
+        // `./todos` is the Nish source to tsc, so the declarations are read under another name.
+        const typed = path.join(dir, "0", "todos")
+        if (fs.existsSync(path.join(typed, "todos.d.ts"))) {
+          fs.copyFileSync(path.join(typed, "todos.d.ts"), path.join(typed, "app.d.ts"))
+        }
+        fs.writeFileSync(
+          path.join(typed, "page.ts"),
+          [
+            'import { loadSync } from "./app"',
+            "const todos = loadSync(new Uint8Array()).Todos.create()",
+            "const left: number = todos.signals.left.read()",
+            "const text: string = todos.signals.items.item(0).text",
+            "const added: void = todos.actions.add(text)",
+            "const off: () => void = todos.signals.items.watch(() => {})",
+            "// @ts-expect-error `next` is private",
+            "todos.signals.next",
+            "// @ts-expect-error a signal is read, never written",
+            "todos.signals.left = todos.signals.left",
+            "// @ts-expect-error `toggle` takes a number",
+            "todos.actions.toggle(text)",
+            "export { added, left, off }",
+            "",
+          ].join("\n")
+        )
+        const tsc = spawnSync(
+          process.execPath,
+          [
+            path.join(root, "node_modules", "typescript", "bin", "tsc"),
+            "--ignoreConfig",
+            "--noEmit",
+            "--strict",
+            "--target",
+            "es2022",
+            "--module",
+            "esnext",
+            "--moduleResolution",
+            "bundler",
+            "--skipLibCheck",
+            path.join(typed, "page.ts"),
+          ],
+          { cwd: root, encoding: "utf8", timeout: 120000 }
+        )
+        check(
+          "store_class: the .d.ts types the signals, the items and the methods under tsc --strict, and has no private member",
+          tsc.status === 0,
+          shown(tsc)
+        )
+      }
+
+      // What stays refused. A diagnostic is about the program, so none may name the
+      // module Nish writes, which the person who reads it has never seen.
+      const wasm = ["--target", "wasm32"]
+      const refusal = (name, source, flags = wasm) => {
+        const entry = path.join(dir, `${name}.ts`)
+        fs.writeFileSync(entry, `${source.join("\n")}\n`)
+        return compile(entry, "2", `${path.join(dir, `${name}-out`)}/`, [
+          ...flags,
+          ...(flags === wasm ? ["--emit-dts", path.join(dir, `${name}.d.ts`)] : []),
+        ])
+      }
+      const refuses = (run, text) =>
+        run.status === 1 && run.stderr.includes(text) && !run.stderr.includes(".store")
+      const reached =
+        "Field `updaters` of `Rt` holds a function reference that code outside this program can reach"
+      const good = [
+        'import { Rt, Signal, signal } from "nish/signals"',
+        "export class Good {",
+        "  readonly n: Signal<i32>",
+        "  constructor(rt: Rt) {",
+        "    this.n = signal(rt, toI32(1))",
+        "  }",
+        "}",
+      ]
+      for (const [name, what, source] of [
+        [
+          "function",
+          "an exported function that takes Rt",
+          ['import { Rt } from "nish/signals"', "export const opened = (rt: Rt): void => rt.begin()"],
+        ],
+        [
+          "second",
+          "an exported class whose constructor takes Rt second",
+          good.map((line) => line.replace("(rt: Rt)", "(start: i32, rt: Rt)")),
+        ],
+        [
+          "beside",
+          "an exported function that takes Rt beside a store class",
+          [...good, "export const opened = (rt: Rt): void => rt.begin()"],
+        ],
+        [
+          "argument",
+          "an exported function that takes the store class",
+          [...good, "export const peek = (g: Good): i32 => g.n.peek()"],
+        ],
+      ]) {
+        const run = refusal(name, source)
+        check(`store_class: ${what} stays refused`, refuses(run, reached), shown(run))
+      }
+      // Every other kind of build has no page to hand a store to, so there nothing is
+      // generated and the export is refused for the `Rt` its constructor takes.
+      for (const [name, what, flags] of [
+        ["native", "a native build", []],
+        ["loose", "--no-strict-exports", [...wasm, "--no-strict-exports"]],
+        ["header", "--emit-header", [...wasm, "--emit-header", path.join(dir, "header.h")]],
+      ]) {
+        const run = refusal(name, good, flags)
+        check(
+          `store_class: under ${what} no store is generated, and the export stays refused`,
+          refuses(run, reached),
+          shown(run)
+        )
+      }
+      const single = compile(path.join(sources, "todos.ts"), "2", path.join(dir, "single.ll"), wasm)
+      check(
+        "store_class: -o with one .ll file is refused, since a store entry is two modules at least",
+        single.status === 1 &&
+          !fs.existsSync(path.join(dir, "single.ll")) &&
+          single.stderr.includes("and one the compiler adds") &&
+          !single.stderr.includes(".store"),
+        shown(single)
+      )
+
+      // The loader answers one member per name, so a store class takes none that is
+      // there already: its own, and the functions the other files the build names export.
+      const loaderNames = ["memory", "layout", "views", "threads"]
+      const takers = [
+        ...good.filter((line) => line.startsWith("import")),
+        ...loaderNames.flatMap((name) =>
+          good
+            .filter((line) => !line.startsWith("import"))
+            .map((line) => line.replace("class Good", `class ${name}`))
+        ),
+      ]
+      const sidecars = ["--emit-dts", path.join(dir, "name.d.ts")]
+      const clash = refusal("name", takers, [...wasm, "--threads", ...sidecars])
+      for (const name of loaderNames) {
+        check(
+          `store_class: a store class named \`${name}\`, which the loader has, is refused`,
+          refuses(clash, `\`${name}\` is the name of a member the wasm loader has of its own`),
+          shown(clash)
+        )
+      }
+      fs.writeFileSync(path.join(dir, "named.ts"), "export const Good = (): i32 => 7\n")
+      const same = ['import { Good as seven } from "./named"', ...good, "export const n = (): i32 => seven()"]
+      const named = refusal("same", same, [path.join(dir, "named.ts"), ...wasm])
+      check(
+        "store_class: a store class named like a function another named file exports is refused",
+        refuses(named, "`Good` is the name of a function"),
+        shown(named)
+      )
+      // The loader has no member for an export of a file the build does not name.
+      const unnamed = refusal("same", same)
+      check(
+        "store_class: a store class may share the name of an export no host is offered",
+        unnamed.status === 0,
+        shown(unnamed)
+      )
+      // A store class in such a file is the program's own: no bridge, nothing in the
+      // declarations or the loader, and no symbol of it that a linker can see.
+      fs.writeFileSync(path.join(dir, "inner.ts"), `${good.join("\n")}\n`)
+      const keeps = [
+        'import { Rt } from "nish/signals"',
+        'import { Good } from "./inner"',
+        "export const first = (): i32 => new Good(new Rt()).n.peek()",
+      ]
+      const own = refusal("own", keeps)
+      const ownOut = path.join(dir, "own-out")
+      const written = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "")
+      const loader = [".d.ts", ".mjs"].map((end) => written(path.join(dir, `own${end}`)))
+      const innerIr = written(path.join(ownOut, "inner.ll"))
+      const seen = innerIr
+        .split("\n")
+        .filter((line) => line.startsWith("define ") && !/^define (?:hidden|internal) /.test(line))
+      check(
+        "store_class: a store class in a file the build does not name stays hidden from the page",
+        own.status === 0 &&
+          !fs.existsSync(path.join(ownOut, "own.store.ll")) &&
+          !fs.existsSync(path.join(ownOut, "inner.store.ll")) &&
+          loader.every((text) => text.includes("first") && !text.includes("Good")) &&
+          innerIr.includes("Good") &&
+          seen.length === 0,
+        `${shown(own)}\n${seen.join("\n")}`
+      )
+      // Naming that file as well offers its exports, so the class is refused there.
+      const second = refusal("own", keeps, [path.join(dir, "inner.ts"), ...wasm])
+      check(
+        "store_class: a store class in a second file the build names stays refused",
+        refuses(second, reached),
+        shown(second)
+      )
+      // The class is hidden from the page, not from the program: a module the entry
+      // imports may import it back and call its methods.
+      fs.writeFileSync(
+        path.join(dir, "asks.ts"),
+        'import { Good } from "./back"\nexport const ask = (g: Good): i32 => g.one()\n'
+      )
+      const back = refusal("back", [
+        'import { Rt } from "nish/signals"',
+        'import { ask } from "./asks"',
+        "export class Good {",
+        "  private n: i32",
+        "  constructor(rt: Rt) {",
+        "    this.n = 1",
+        "  }",
+        "  one(): i32 {",
+        "    return this.n",
+        "  }",
+        "  two(): i32 {",
+        "    return ask(this)",
+        "  }",
+        "}",
+      ])
+      check("store_class: a module the entry imports calls the store class", back.status === 0, shown(back))
+
+      // The rows of the "what crosses" table of docs/guide/using-nish/interop.md that do
+      // not: a field a store cannot keep, private ones included, a public member, and an
+      // item's field. tests/wordings pins the whole message of each code; these hold
+      // that every row reaches one. Each is the class below with one field more.
+      const store = (declared, set, before = []) => [
+        'import { ListSignal, Rt, Signal, signal } from "nish/signals"',
+        ...before,
+        "export class Bad {",
+        "  readonly n: Signal<i32>",
+        `  ${declared}`,
+        "  constructor(rt: Rt) {",
+        "    this.n = signal(rt, toI32(1))",
+        `    ${set}`,
+        "  }",
+        "}",
+      ]
+      const rows = (declared, set, before = []) =>
+        store("readonly rows: ListSignal<Row>", "this.rows = new ListSignal<Row>(rt)", [
+          ...before,
+          "class Row {",
+          `  ${declared}`,
+          "  constructor() {",
+          `    ${set}`,
+          "  }",
+          "}",
+        ])
+      const kept = (field, type) =>
+        `cannot be kept between two calls from the page: \`${field}\` is \`${type}\``
+      const box = ["class Box {", "  n: i32 = 0", "}"]
+      for (const [what, text, source] of [
+        [
+          "a private Map",
+          kept("seen", "Map<string, i32>"),
+          store("private seen: Map<string, i32>", "this.seen = new Map<string, i32>()"),
+        ],
+        [
+          "a private Set",
+          kept("seen", "Set<i32>"),
+          store("private seen: Set<i32>", "this.seen = new Set<i32>()"),
+        ],
+        [
+          "a private class that holds a Map",
+          kept("held.seen", "Map<string, i32>"),
+          store("private held: Held", "this.held = new Held()", [
+            "class Held {",
+            "  seen: Map<string, i32> = new Map<string, i32>()",
+            "}",
+          ]),
+        ],
+        [
+          "a private interface a class implements",
+          kept("shape", "Shape"),
+          store("private shape: Shape", "this.shape = new Square(1)", [
+            "interface Shape { side: i32 }",
+            "class Square implements Shape {",
+            "  side: i32",
+            "  constructor(side: i32) {",
+            "    this.side = side",
+            "  }",
+            "}",
+          ]),
+        ],
+        [
+          "a private Region",
+          "The store class `Bad` cannot be exported from a program that loads `nish/threads` or `nish:region`",
+          store("private area: Region<Box>", "this.area = region(make)", [
+            'import { Region, region } from "nish:region"',
+            ...box,
+            "const make = (): Box => new Box()",
+          ]),
+        ],
+        [
+          "a private class that holds a Secret",
+          kept("held.key", "Secret<u8[]>"),
+          store("private held: Held", "this.held = new Held(toU8(7))", [
+            'import { Secret, secret, wipe } from "nish:secret"',
+            "class Held {",
+            "  readonly key: Secret<u8[]>",
+            "  constructor(b: u8) {",
+            "    const bytes: u8[] = [b, b]",
+            "    this.key = secret(bytes)",
+            "  }",
+            "  wipe(): void {",
+            "    wipe(this.key)",
+            "  }",
+            "}",
+          ]),
+        ],
+        [
+          "a private handle, which holds a CPtr",
+          kept("log", "Log"),
+          store("private log: Log", "this.log = new Log()", [
+            "declare function fopen(path: string, mode: string): CPtr | null",
+            "declare function fclose(p: CPtr): i32",
+            "class Log {",
+            "  readonly file: CPtr | null",
+            "  constructor() {",
+            '    this.file = fopen("log", "r")',
+            "  }",
+            "  [Symbol.dispose](): void {",
+            "    const p = this.file",
+            "    if (p !== null) {",
+            "      fclose(p)",
+            "    }",
+            "  }",
+            "}",
+          ]),
+        ],
+        ["a public class", "make it `private`", store("readonly box: Box", "this.box = new Box()", box)],
+        ["a public number", "make it `private`", store("readonly start: i32", "this.start = toI32(1)")],
+        [
+          "a public signal of an array",
+          "make it `private`",
+          store("readonly past: Signal<i32[]>", "this.past = signal(rt, [toI32(1)])"),
+        ],
+        [
+          "a public signal that is not readonly",
+          "mark it `readonly` and write to it with `set`",
+          store("m: Signal<i32>", "this.m = signal(rt, toI32(1))"),
+        ],
+        [
+          "an item's array",
+          "`tags` of `Row`, the item of `rows`, is `string[]`",
+          rows("readonly tags: string[]", "this.tags = []"),
+        ],
+        [
+          "an item's class",
+          "`box` of `Row`, the item of `rows`, is `Box`",
+          rows("readonly box: Box", "this.box = new Box()", box),
+        ],
+        [
+          "an item's field that is not readonly",
+          "replace the item with `set(i, new Row(…))`",
+          rows("done: boolean", "this.done = false"),
+        ],
+        [
+          "a constructor parameter that is not a Store",
+          "take the value in a method",
+          store("private start: i32", "this.start = start").map((line) =>
+            line.replace("(rt: Rt)", "(rt: Rt, start: i32)")
+          ),
+        ],
+      ]) {
+        const run = refusal("row", source)
+        check(
+          `store_class: ${what} is refused, and the message says what to write`,
+          refuses(run, text),
+          shown(run)
+        )
+      }
+      // An array of a class is the rewrite the messages name, so it is taken.
+      const taken = refusal("taken", store("private boxes: Box[]", "this.boxes = [new Box()]", box))
+      check("store_class: a private array of a class is taken", taken.status === 0, shown(taken))
+
+      // The reader never sees the module Nish writes, so no warning is about it. The
+      // flag has to say something of the program's own for the silence to mean it.
+      const warned = compile(path.join(sources, "kinds.ts"), "1", `${path.join(dir, "warned")}/`, [
+        ...wasm,
+        "--warn-portability",
+      ])
+      check(
+        "store_class: --warn-portability reports the program's own lines and none of the module Nish writes",
+        warned.status === 0 &&
+          warned.stderr.includes("portability:") &&
+          !warned.stderr.includes("kinds.store:"),
+        shown(warned)
+      )
+    }
+
     // ---- wasm-memories: a host import's strings and windows cross memory 1 (WP59 S2) -----
     // tests/host-import/wasm-memories/hosted declares a host source, so its loader is the
     // guarded one: an array argument, strings and windows handed to the page's

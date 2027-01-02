@@ -1,0 +1,1 @@
+Method `paint` of the store class `Lamp` does not reach the page: its parameter `hue` is `Hue`, and a public method takes and gives numbers, booleans and strings, and no enum crosses to JavaScript — make it `private`, or pass the parts that cross

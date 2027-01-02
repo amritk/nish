@@ -1,0 +1,1 @@
+Signal `count` of the store class `Counter` is not `readonly`: the page watches the signal the constructor made, and would not see another put in its place — mark it `readonly` and write to it with `set`

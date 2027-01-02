@@ -1,0 +1,1 @@
+Parameter `start` of the store class `Counter` is `i32`: the page creates a store without arguments, so its constructor takes the `Rt` and then only `Store<X>` from `nish/signals` — take the value in a method the page calls after `createStore`
