@@ -39,3 +39,23 @@ all clean on both compilers in both modes, and all UAF with the
 `!f.allocEscapes` test removed. `res_arrow` and `res_calleelet` are refused by
 both. Async frames, argv and regions are not among the thirteen places.
 47 repo cases also move under that mutant.
+
+## Three more places C or the runtime could keep a pointer
+
+Run on both compilers, i32 and f64. None shows a use after release.
+
+| Place | Programs | Result |
+| --- | --- | --- |
+| a string given to a thread task | `i_loop_thr i_block_thr i_concat_thr` | ASan clean; ThreadSanitizer 0 reports in 3 runs each. The new compiler releases in `step` only after `nish_scope_join` |
+| a number-only class that names a `Channel` | `i_chan_thr`, `e_scope_thr` under ThreadSanitizer | clean: `send` copies the string out, `receive` copies it in |
+| refused by both | `i_arena_thr` (a spawn inside `using arena()` on an outer scope), `e_chan_thr` | a `ThreadScope` cannot be handed to a function either (`tests/cases/reject_thread_scope_escapes`), so a thread task never outlives the function that spawned it |
+| a task that does outlive its caller | `f_str` (async, one thread) | ASan clean; not run under ThreadSanitizer |
+| a shared-memory window never given back | `e_shm` | clean: the header is C's `malloc` and is never freed, the data is the mapping |
+| sqlite statements and function calls | `e_stmt e_fncall e_db` (link `nish-sqlite.c` built with ASan) | clean: binds and results are `SQLITE_TRANSIENT` |
+| gfx lends | read, not run (no GPU) | the token is the address of a static C variable |
+| `HostHandle` (`std/gpu` in a page) | read, not run (needs a browser) | an index into the page's table; `runtime/page-gpu.mjs` takes each window inside the call and never writes module memory outside one |
+| `nishgfx_audio_sound` | read, not run | C does keep `pool + start`. Its one caller passes `GFX_SOUND_POOL`, a module constant, so nothing releases it. A string or array a `declare function` takes is borrowed for the call by the language's rule, on both compilers |
+
+`tsan.sh BASE NEW FILE...` is the ThreadSanitizer run. `CONTROL=1` with
+`i_loop_thr` releases each pass's memory right after the spawn: it must report,
+and does, in every run.
