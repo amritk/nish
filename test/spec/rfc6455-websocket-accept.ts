@@ -6,12 +6,24 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 122a374f6e10f12d8cd2c98abc362db6a4c6f2be601eae0e4b6ec25f527775d3
+// vector-contract-sha256: e63009fb5dd4c6327e4ae165ee12479a23997bfeb8a3217b503260a85b94d3d5
 
 import { Suite } from "nish/testing";
 import { base64StdPadEncode } from "nish/crypto/base64url";
 import { sha1 } from "nish/crypto/sha1";
 import { websocketAcceptKey, websocketClientKey, websocketKeyIsValid } from "nish/net/websocket";
+
+/** `bytes` as lowercase hex, the way the RFC prints them. */
+const hexOf = (bytes: u8[]): string => {
+  const digits: string = "0123456789abcdef";
+  const parts: string[] = [];
+  for (const b of bytes) {
+    const v: i32 = toI32(b);
+    parts.push(digits.substring(v >> 4, (v >> 4) + 1));
+    parts.push(digits.substring(v & 15, (v & 15) + 1));
+  }
+  return parts.join("");
+};
 
 /** The bytes a lowercase hex string spells. */
 const unhex = (hex: string): u8[] => {
@@ -100,6 +112,207 @@ class Unwrap {
     return ""
   }
 }
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** Bytes as numbers, and back. */
+const shrinkBytes = (v: u8[]): u64[] => v.map((b: u8): u64 => toU64(b));
+const shrinkToBytes = (x: u64[]): u8[] => x.map((n: u64): u8 => toU8(n));
+
+/** A string as its characters' places in `alphabet`, and back. */
+const shrinkRanks = (alphabet: string, v: string): u64[] => {
+  const out: u64[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    out.push(toU64(toI64(alphabet.indexOf(v.substring(i, i + 1)))));
+  }
+  return out;
+};
+const shrinkText = (alphabet: string, x: u64[]): string => {
+  const out: string[] = [];
+  for (const r of x) {
+    const n: i32 = toI32(r);
+    if (n >= 0 && n < alphabet.length) {
+      out.push(alphabet.substring(n, n + 1));
+    }
+  }
+  return out.join("");
+};
+
+/** A string in quotes on one line, a control character as \xNN. */
+const shrinkQuote = (v: string): string => {
+  const hex: string = "0123456789abcdef";
+  const out: string[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    const ch: string = v.substring(i, i + 1);
+    const code: i32 = toI32(v.charCodeAt(i));
+    if (code < 32) {
+      out.push(`\\x${hex.substring(code >> 4, (code >> 4) + 1)}${hex.substring(code & 15, (code & 15) + 1)}`);
+    } else {
+      out.push(ch === "\"" || ch === "\\" ? `\\${ch}` : ch);
+    }
+  }
+  return `"${out.join("")}"`;
+};
 
 /**
  * the RFC's own key gives the accept value it prints
@@ -203,6 +416,15 @@ const clause_VALID_SAMPLE = (t: Suite): boolean => t.eqBool("[VALID-SAMPLE] Sect
 const clause_VALID_PRINTED = (t: Suite): boolean => t.eqBool("[VALID-PRINTED] Section 4.1's printed key has nonzero pad bits (R-KEY-CANONICAL)", websocketKeyIsValid("AQIDBAUGBwgJCgsMDQ4PEC=="), false);
 
 /**
+ * a 25-character key is refused, though its first 24 are a valid key
+ *
+ * R-KEY-VALID — RFC 6455 §4.2.1, DEFINITION:
+ *   A |Sec-WebSocket-Key| header field with a base64-encoded (see Section 4
+ *   of [RFC4648]) value that, when decoded, is 16 bytes in length.
+ */
+const clause_VALID_25 = (t: Suite): boolean => t.eqBool("[VALID-25] a 25-character key is refused, though its first 24 are a valid key (R-KEY-VALID)", websocketKeyIsValid("dGhlIHNhbXBsZSBub25jZQ==A"), false);
+
+/**
  * the accept value is the padded base64 of the SHA-1 of the key, as a string, and the GUID
  *
  * R-ACCEPT — RFC 6455 §4.2.2, DEFINITION:
@@ -220,6 +442,25 @@ const clause_VALID_PRINTED = (t: Suite): boolean => t.eqBool("[VALID-PRINTED] Se
  *   95CA-C5AB0DC85B11" in string form, which is unlikely to be used by
  *   network endpoints that do not understand the WebSocket Protocol.
  */
+const fails_P_ACCEPT = (v_k: string): string => {
+  const holds: boolean = strEq(websocketAcceptKey(v_k), base64StdPadEncode(sha1(utf8Bytes(`${v_k}${"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"}`))));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_ACCEPT = (s: Shrink, xs: u64[][]): boolean => {
+  const v_k: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return fails_P_ACCEPT(v_k) === s.why;
+};
+
+const shrink_P_ACCEPT = (r_k: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_ACCEPT, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", r_k), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_k: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return `${s.said()}k = ${shrinkQuote(v_k)}`;
+};
+
 const clause_P_ACCEPT = (t: Suite): boolean => {
   const table_k: string[] = [
     "&lU>:",
@@ -255,9 +496,13 @@ const clause_P_ACCEPT = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_k.length; i += 1) {
     const r_k: string = table_k[i];
     const v_k: string = r_k;
-    const holds: boolean = strEq(websocketAcceptKey(v_k), base64StdPadEncode(sha1(utf8Bytes(`${v_k}${"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"}`))));
-    if (!holds) {
-      return t.fail("[P-ACCEPT] the accept value is the padded base64 of the SHA-1 of the key, as a string, and the GUID (R-ACCEPT, R-ACCEPT-STRING)", `sample ${i + 1} of 29 (len(k) = ${toI32(v_k.length)}): the assertion is false`);
+    const why: string = fails_P_ACCEPT(v_k);
+    if (why.length > 0) {
+      t.fail("[P-ACCEPT] the accept value is the padded base64 of the SHA-1 of the key, as a string, and the GUID (R-ACCEPT, R-ACCEPT-STRING)", `sample ${i + 1} of 29 (len(k) = ${toI32(v_k.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_ACCEPT(r_k, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-ACCEPT] the accept value is the padded base64 of the SHA-1 of the key, as a string, and the GUID (R-ACCEPT, R-ACCEPT-STRING) — 29 samples");
@@ -273,6 +518,25 @@ const clause_P_ACCEPT = (t: Suite): boolean => {
  *   value to obtain a 20-byte value and base64- encoding (see Section 4 of
  *   [RFC4648]) this 20-byte hash.
  */
+const fails_P_ACCEPT_LEN = (v_k: string): string => {
+  const holds: boolean = (toI32(websocketAcceptKey(v_k).length) === 28);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_ACCEPT_LEN = (s: Shrink, xs: u64[][]): boolean => {
+  const v_k: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return fails_P_ACCEPT_LEN(v_k) === s.why;
+};
+
+const shrink_P_ACCEPT_LEN = (r_k: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_ACCEPT_LEN, why);
+  s.add(shrinkRanks("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", r_k), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_k: string = shrinkText("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", shrinkAt(xs, 0));
+  return `${s.said()}k = ${shrinkQuote(v_k)}`;
+};
+
 const clause_P_ACCEPT_LEN = (t: Suite): boolean => {
   const table_k: string[] = [
     "~!;5b\"!bSLX[zf@l\\R|ZB1E5)",
@@ -308,9 +572,13 @@ const clause_P_ACCEPT_LEN = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_k.length; i += 1) {
     const r_k: string = table_k[i];
     const v_k: string = r_k;
-    const holds: boolean = (toI32(websocketAcceptKey(v_k).length) === 28);
-    if (!holds) {
-      return t.fail("[P-ACCEPT-LEN] the base64 of a 20-byte hash is 28 characters (R-ACCEPT)", `sample ${i + 1} of 29 (len(k) = ${toI32(v_k.length)}): the assertion is false`);
+    const why: string = fails_P_ACCEPT_LEN(v_k);
+    if (why.length > 0) {
+      t.fail("[P-ACCEPT-LEN] the base64 of a 20-byte hash is 28 characters (R-ACCEPT)", `sample ${i + 1} of 29 (len(k) = ${toI32(v_k.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_ACCEPT_LEN(r_k, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-ACCEPT-LEN] the base64 of a 20-byte hash is 28 characters (R-ACCEPT) — 29 samples");
@@ -328,6 +596,29 @@ const clause_P_ACCEPT_LEN = (t: Suite): boolean => {
  *   websocketClientKey MUST return null when the nonce is shorter or longer
  *   than 16 bytes.
  */
+const fails_P_CLIENT_KEY = (v_n: u8[]): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = ((!(toI32(v_n.length) === 16) || (!isNullStr(websocketClientKey(v_n)) && strEq(u.str(websocketClientKey(v_n)), base64StdPadEncode(v_n)))) && (!(toI32(v_n.length) !== 16) || isNullStr(websocketClientKey(v_n))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_CLIENT_KEY = (s: Shrink, xs: u64[][]): boolean => {
+  const v_n: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return fails_P_CLIENT_KEY(v_n) === s.why;
+};
+
+const shrink_P_CLIENT_KEY = (r_n: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_CLIENT_KEY, why);
+  s.add(shrinkBytes(unhex(r_n)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_n: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return `${s.said()}n = hex "${hexOf(v_n)}"`;
+};
+
 const clause_P_CLIENT_KEY = (t: Suite): boolean => {
   const table_n: string[] = [
     "d57c",
@@ -366,14 +657,13 @@ const clause_P_CLIENT_KEY = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 32 && i < table_n.length; i += 1) {
     const r_n: string = table_n[i];
     const v_n: u8[] = unhex(r_n);
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = ((!(toI32(v_n.length) === 16) || (!isNullStr(websocketClientKey(v_n)) && strEq(u.str(websocketClientKey(v_n)), base64StdPadEncode(v_n)))) && (!(toI32(v_n.length) !== 16) || isNullStr(websocketClientKey(v_n))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_CLIENT_KEY(v_n);
+    if (why.length > 0) {
+      t.fail("[P-CLIENT-KEY] a 16-byte nonce gives its padded base64, and any other length null (R-CLIENT-KEY, R-NONCE-LEN)", `sample ${i + 1} of 32 (len(n) = ${toI32(v_n.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_CLIENT_KEY(r_n, why)}`);
       }
-      return t.fail("[P-CLIENT-KEY] a 16-byte nonce gives its padded base64, and any other length null (R-CLIENT-KEY, R-NONCE-LEN)", `sample ${i + 1} of 32 (len(n) = ${toI32(v_n.length)}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-CLIENT-KEY] a 16-byte nonce gives its padded base64, and any other length null (R-CLIENT-KEY, R-NONCE-LEN) — 32 samples");
@@ -386,6 +676,25 @@ const clause_P_CLIENT_KEY = (t: Suite): boolean => {
  *   A |Sec-WebSocket-Key| header field with a base64-encoded (see Section 4
  *   of [RFC4648]) value that, when decoded, is 16 bytes in length.
  */
+const fails_P_KEY_VALID = (v_n: u8[]): string => {
+  const holds: boolean = (websocketKeyIsValid(base64StdPadEncode(v_n)) === (toI32(v_n.length) === 16));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_KEY_VALID = (s: Shrink, xs: u64[][]): boolean => {
+  const v_n: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return fails_P_KEY_VALID(v_n) === s.why;
+};
+
+const shrink_P_KEY_VALID = (r_n: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_KEY_VALID, why);
+  s.add(shrinkBytes(unhex(r_n)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_n: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return `${s.said()}n = hex "${hexOf(v_n)}"`;
+};
+
 const clause_P_KEY_VALID = (t: Suite): boolean => {
   const table_n: string[] = [
     "c598c1a2ef",
@@ -424,9 +733,13 @@ const clause_P_KEY_VALID = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 32 && i < table_n.length; i += 1) {
     const r_n: string = table_n[i];
     const v_n: u8[] = unhex(r_n);
-    const holds: boolean = (websocketKeyIsValid(base64StdPadEncode(v_n)) === (toI32(v_n.length) === 16));
-    if (!holds) {
-      return t.fail("[P-KEY-VALID] the padded base64 of some bytes is a valid key exactly when they are 16 (R-KEY-VALID)", `sample ${i + 1} of 32 (len(n) = ${toI32(v_n.length)}): the assertion is false`);
+    const why: string = fails_P_KEY_VALID(v_n);
+    if (why.length > 0) {
+      t.fail("[P-KEY-VALID] the padded base64 of some bytes is a valid key exactly when they are 16 (R-KEY-VALID)", `sample ${i + 1} of 32 (len(n) = ${toI32(v_n.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_KEY_VALID(r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-KEY-VALID] the padded base64 of some bytes is a valid key exactly when they are 16 (R-KEY-VALID) — 32 samples");
@@ -444,6 +757,29 @@ const clause_P_KEY_VALID = (t: Suite): boolean => {
  *   A |Sec-WebSocket-Key| header field with a base64-encoded (see Section 4
  *   of [RFC4648]) value that, when decoded, is 16 bytes in length.
  */
+const fails_P_KEY_ROUND = (v_n: u8[]): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = websocketKeyIsValid(u.str(websocketClientKey(v_n)));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_KEY_ROUND = (s: Shrink, xs: u64[][]): boolean => {
+  const v_n: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return fails_P_KEY_ROUND(v_n) === s.why;
+};
+
+const shrink_P_KEY_ROUND = (r_n: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_KEY_ROUND, why);
+  s.add(shrinkBytes(unhex(r_n)), 16, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_n: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return `${s.said()}n = hex "${hexOf(v_n)}"`;
+};
+
 const clause_P_KEY_ROUND = (t: Suite): boolean => {
   const table_n: string[] = [
     "bb810b4c131c7f19b80784c543bccc29",
@@ -476,14 +812,13 @@ const clause_P_KEY_ROUND = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 26 && i < table_n.length; i += 1) {
     const r_n: string = table_n[i];
     const v_n: u8[] = unhex(r_n);
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = websocketKeyIsValid(u.str(websocketClientKey(v_n)));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_KEY_ROUND(v_n);
+    if (why.length > 0) {
+      t.fail("[P-KEY-ROUND] every key websocketClientKey writes is one websocketKeyIsValid accepts (R-CLIENT-KEY, R-KEY-VALID)", `sample ${i + 1} of 26 (len(n) = ${toI32(v_n.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_KEY_ROUND(r_n, why)}`);
       }
-      return t.fail("[P-KEY-ROUND] every key websocketClientKey writes is one websocketKeyIsValid accepts (R-CLIENT-KEY, R-KEY-VALID)", `sample ${i + 1} of 26 (len(n) = ${toI32(v_n.length)}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-KEY-ROUND] every key websocketClientKey writes is one websocketKeyIsValid accepts (R-CLIENT-KEY, R-KEY-VALID) — 26 samples");
@@ -501,6 +836,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_CLIENT_17(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VALID_SAMPLE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_VALID_PRINTED(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_VALID_25(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ACCEPT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_ACCEPT_LEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CLIENT_KEY(t) ? "1" : "0"}`;

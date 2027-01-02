@@ -6,10 +6,10 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 84a137689e4537f8e5b27a5e51e7f590abffc60eac001b5dd952235de41717fd
+// vector-contract-sha256: 15a5a0a8b5c90c1a6b5a66172de9cf7be855177091d419642ba6326ca23f3631
 
 import { Suite } from "nish/testing";
-import { sha1 } from "nish/crypto/sha1";
+import { Sha1, sha1 } from "nish/crypto/sha1";
 
 /** `bytes` as lowercase hex, the way the RFC prints them. */
 const hexOf = (bytes: u8[]): string => {
@@ -85,6 +85,172 @@ const concatBytes = (a: u8[], b: u8[]): u8[] => {
   }
   return out;
 };
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** Bytes as numbers, and back. */
+const shrinkBytes = (v: u8[]): u64[] => v.map((b: u8): u64 => toU64(b));
+const shrinkToBytes = (x: u64[]): u8[] => x.map((n: u64): u8 => toU8(n));
 
 /**
  * RFC 6234 §8.5: SHA-1 test 1, "abc", one block
@@ -205,6 +371,85 @@ const clause_SHA_1_8 = (t: Suite): boolean => t.eqStr("[SHA-1-8] RFC 6234 §8.5:
 const clause_SHA_1_10 = (t: Suite): boolean => t.eqStr("[SHA-1-10] RFC 6234 §8.5: SHA-1 test 10, 163 bytes (R-SHA1-OUT, R-DRIVER)", hexOf(sha1(unhex("f78f92141bcd170ae89b4fba15a1d59f3fd84d223c9251bdacbbae61d05ed115a06a7ce117b7beead24421ded9c32592bd57edeae39c39fa1fe8946a84d0cf1f7beead1713e2e0959897347f67c80b0400c209815d6b10a683836fd5562a56cab1a28e81b6576654631cf16566b86e3b33a108b05307c00aff14a768ed7350606a0f85e6a91d396f5b5cbe577f9b38807c7d523d6d792f6ebc24a4ecf2b3a427cdbbfb"))), "cb0082c8f197d260991ba6a460e76e202bad27b3");
 
 /**
+ * 55 bytes, the longest message whose padding fits its one block
+ *
+ * R-SHA1-OUT — RFC 6234 §8.2.1, DEFINITION:
+ *   The SHA-1 algorithm produces a 160-bit message digest for a * given data
+ *   stream that can serve as a means of providing a * "fingerprint" for a
+ *   message.
+ */
+const clause_SHA_1_55 = (t: Suite): boolean => t.eqStr("[SHA-1-55] 55 bytes, the longest message whose padding fits its one block (R-SHA1-OUT)", hexOf(sha1(unhex("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30313233343536"))), "8ae2d46729cfe68ff927af5eec9c7d1b66d65ac2");
+
+/**
+ * digestInto answers whether both ranges lie inside their buffers
+ *
+ * R-SHA1-OUT — RFC 6234 §8.2.1, DEFINITION:
+ *   The SHA-1 algorithm produces a 160-bit message digest for a * given data
+ *   stream that can serve as a means of providing a * "fingerprint" for a
+ *   message.
+ */
+const clause_SEQ_RANGE = (t: Suite): boolean => {
+  const seq_o: Sha1 = new Sha1();
+  // 1. SEQ-RANGE-1: a start before the message's buffer
+  const seq_1_got: string = `${seq_o.digestInto(unhex("616263"), (-1), 1, unhex("0000000000000000000000000000000000000000"), 0)}`;
+  const seq_1_want: string = "false";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 8 (SEQ-RANGE-1), .digestInto(0x616263, -1, 1, 0x0000000000000000000000000000000000000000, 0)";
+    return t.fail("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  // 2. SEQ-RANGE-2: a negative length
+  const seq_2_got: string = `${seq_o.digestInto(unhex("616263"), 0, (-1), unhex("0000000000000000000000000000000000000000"), 0)}`;
+  const seq_2_want: string = "false";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 8 (SEQ-RANGE-2), .digestInto(0x616263, 0, -1, 0x0000000000000000000000000000000000000000, 0)";
+    return t.fail("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  // 3. SEQ-RANGE-3: a message that runs one byte past the end
+  const seq_3_got: string = `${seq_o.digestInto(unhex("616263"), 3, 1, unhex("0000000000000000000000000000000000000000"), 0)}`;
+  const seq_3_want: string = "false";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 8 (SEQ-RANGE-3), .digestInto(0x616263, 3, 1, 0x0000000000000000000000000000000000000000, 0)";
+    return t.fail("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  // 4. SEQ-RANGE-4: a digest that starts before its buffer
+  const seq_4_got: string = `${seq_o.digestInto(unhex("616263"), 0, 3, unhex("0000000000000000000000000000000000000000"), (-1))}`;
+  const seq_4_want: string = "false";
+  if (seq_4_got !== seq_4_want) {
+    const seq_at: string = "step 4 of 8 (SEQ-RANGE-4), .digestInto(0x616263, 0, 3, 0x0000000000000000000000000000000000000000, -1)";
+    return t.fail("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)", `${seq_at}: expected ${seq_4_want}, got ${seq_4_got}`);
+  }
+  // 5. SEQ-RANGE-5: a digest that runs one byte past the end
+  const seq_5_got: string = `${seq_o.digestInto(unhex("616263"), 0, 3, unhex("0000000000000000000000000000000000000000"), 1)}`;
+  const seq_5_want: string = "false";
+  if (seq_5_got !== seq_5_want) {
+    const seq_at: string = "step 5 of 8 (SEQ-RANGE-5), .digestInto(0x616263, 0, 3, 0x0000000000000000000000000000000000000000, 1)";
+    return t.fail("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)", `${seq_at}: expected ${seq_5_want}, got ${seq_5_got}`);
+  }
+  // 6. SEQ-RANGE-6: an empty message is digested
+  const seq_6_got: string = `${seq_o.digestInto(unhex("616263"), 0, 0, unhex("0000000000000000000000000000000000000000"), 0)}`;
+  const seq_6_want: string = "true";
+  if (seq_6_got !== seq_6_want) {
+    const seq_at: string = "step 6 of 8 (SEQ-RANGE-6), .digestInto(0x616263, 0, 0, 0x0000000000000000000000000000000000000000, 0)";
+    return t.fail("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)", `${seq_at}: expected ${seq_6_want}, got ${seq_6_got}`);
+  }
+  // 7. SEQ-RANGE-7: the whole buffer
+  const seq_7_got: string = `${seq_o.digestInto(unhex("616263"), 0, 3, unhex("0000000000000000000000000000000000000000"), 0)}`;
+  const seq_7_want: string = "true";
+  if (seq_7_got !== seq_7_want) {
+    const seq_at: string = "step 7 of 8 (SEQ-RANGE-7), .digestInto(0x616263, 0, 3, 0x0000000000000000000000000000000000000000, 0)";
+    return t.fail("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)", `${seq_at}: expected ${seq_7_want}, got ${seq_7_got}`);
+  }
+  // 8. SEQ-RANGE-8: an empty message at the end
+  const seq_8_got: string = `${seq_o.digestInto(unhex("616263"), 3, 0, unhex("0000000000000000000000000000000000000000"), 0)}`;
+  const seq_8_want: string = "true";
+  if (seq_8_got !== seq_8_want) {
+    const seq_at: string = "step 8 of 8 (SEQ-RANGE-8), .digestInto(0x616263, 3, 0, 0x0000000000000000000000000000000000000000, 0)";
+    return t.fail("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)", `${seq_at}: expected ${seq_8_want}, got ${seq_8_got}`);
+  }
+  return t.pass("[SEQ-RANGE] digestInto answers whether both ranges lie inside their buffers (R-SHA1-OUT)");
+};
+
+/**
  * sha1 gives 20 bytes (160 bits) for any message
  *
  * R-SHA1-OUT — RFC 6234 §8.2.1, DEFINITION:
@@ -212,6 +457,25 @@ const clause_SHA_1_10 = (t: Suite): boolean => t.eqStr("[SHA-1-10] RFC 6234 §8.
  *   stream that can serve as a means of providing a * "fingerprint" for a
  *   message.
  */
+const fails_P_LEN_1 = (v_m: u8[]): string => {
+  const holds: boolean = (toI32(sha1(v_m).length) === 20);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LEN_1 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_m: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return fails_P_LEN_1(v_m) === s.why;
+};
+
+const shrink_P_LEN_1 = (r_m: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LEN_1, why);
+  s.add(shrinkBytes(unhex(r_m)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_m: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return `${s.said()}m = hex "${hexOf(v_m)}"`;
+};
+
 const clause_P_LEN_1 = (t: Suite): boolean => {
   const table_m: string[] = [
     "461c72ab64818067b69b46756b3017f2a7a99d17cee9cbe3feb2452ddb1c3b573711e9efd78841abdf81c4c1362204842b0ddf0310df900ab42cb5236311bfd7ba7603d4471f1ea39de98c44dd9c08cef2ac40216e7e732d5e5cc6555b0967103214cd6c37a651bcfb4cfd4e01872b7ad45087c4fd4046fecd164a726429f52766f3e7876bc0054d0cca40f26762d234c504fa88a8c2ee21c16337d77b373d55a8638299704af22bb0c462b5a370d7af16c73cd8c2ee97b406df96e231e7510cfe3b8c6a1913cade00fc5165f570b30e561f1348e8d102d49460659785d022a9749fd0a5001389dd48cfdcbba7e5010a8d2a656c47da4fd951a24cc391242233dd6218e546b71d0ac500cdc34a",
@@ -247,9 +511,13 @@ const clause_P_LEN_1 = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_m.length; i += 1) {
     const r_m: string = table_m[i];
     const v_m: u8[] = unhex(r_m);
-    const holds: boolean = (toI32(sha1(v_m).length) === 20);
-    if (!holds) {
-      return t.fail("[P-LEN-1] sha1 gives 20 bytes (160 bits) for any message (R-SHA1-OUT)", `sample ${i + 1} of 29 (len(m) = ${toI32(v_m.length)}): the assertion is false`);
+    const why: string = fails_P_LEN_1(v_m);
+    if (why.length > 0) {
+      t.fail("[P-LEN-1] sha1 gives 20 bytes (160 bits) for any message (R-SHA1-OUT)", `sample ${i + 1} of 29 (len(m) = ${toI32(v_m.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LEN_1(r_m, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LEN-1] sha1 gives 20 bytes (160 bits) for any message (R-SHA1-OUT) — 29 samples");
@@ -263,6 +531,28 @@ const clause_P_LEN_1 = (t: Suite): boolean => {
  *   stream that can serve as a means of providing a * "fingerprint" for a
  *   message.
  */
+const fails_P_CHUNK = (v_m: u8[], v_b: u8[]): string => {
+  const holds: boolean = !bytesEq(sha1(v_m), sha1(concatBytes(v_m, v_b)));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_CHUNK = (s: Shrink, xs: u64[][]): boolean => {
+  const v_m: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_b: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_CHUNK(v_m, v_b) === s.why;
+};
+
+const shrink_P_CHUNK = (r_m: string, r_b: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_CHUNK, why);
+  s.add(shrinkBytes(unhex(r_m)), 0, false);
+  s.add(shrinkBytes(unhex(r_b)), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_m: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_b: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}m = hex "${hexOf(v_m)}", b = hex "${hexOf(v_b)}"`;
+};
+
 const clause_P_CHUNK = (t: Suite): boolean => {
   const table_m: string[] = [
     "38d15b2017a355e229ac38172e1b3d03ea8a9fa4810abd5c5df86a2aa56ffa2d59cf2576fb26ce001fc3b6ec9dd574fa",
@@ -333,9 +623,13 @@ const clause_P_CHUNK = (t: Suite): boolean => {
     const r_b: string = table_b[i];
     const v_m: u8[] = unhex(r_m);
     const v_b: u8[] = unhex(r_b);
-    const holds: boolean = !bytesEq(sha1(v_m), sha1(concatBytes(v_m, v_b)));
-    if (!holds) {
-      return t.fail("[P-CHUNK] the digest depends on every byte: appending one byte changes it (R-SHA1-OUT)", `sample ${i + 1} of 30 (len(m) = ${toI32(v_m.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const why: string = fails_P_CHUNK(v_m, v_b);
+    if (why.length > 0) {
+      t.fail("[P-CHUNK] the digest depends on every byte: appending one byte changes it (R-SHA1-OUT)", `sample ${i + 1} of 30 (len(m) = ${toI32(v_m.length)}, len(b) = ${toI32(v_b.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_CHUNK(r_m, r_b, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-CHUNK] the digest depends on every byte: appending one byte changes it (R-SHA1-OUT) — 30 samples");
@@ -351,6 +645,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_SHA_1_6(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_1_8(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_1_10(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SHA_1_55(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_RANGE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LEN_1(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CHUNK(t) ? "1" : "0"}`;
   const code: i32 = t.done();

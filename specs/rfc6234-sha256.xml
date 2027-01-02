@@ -25,11 +25,12 @@
 <t>A profile of RFC 6234's SHA-256 test results for sha256 in
 nish/crypto/sha256 (std/crypto/sha256.ts). It holds every byte-length test
 of Section 8.5, and properties of the digest's length and of its
-dependence on every byte.</t>
+dependence on every byte. Its streaming form, the class Sha256, is held to the
+same digests over messages cut into pieces.</t>
     </abstract>
   </front>
   <middle>
-    <?line 24?>
+    <?line 25?>
 
 <section anchor="introduction">
       <name>Introduction</name>
@@ -61,7 +62,6 @@ takes a byte array, so there is no call that states them.</t>
           <t>SHA-224 has no export in nish's standard library.</t>
         </li>
       </ul>
-      <t>Out of scope: Sha256, the streaming form of sha256; a vector row and a property here call only functions, so the class is left to nish's own tests (tests/run.js)</t>
       <t>Out of scope: SHA256_SIZE, a constant, not a function; the properties test the digest length it names</t>
       <t>Out of scope: SHA256_BLOCK, a constant, not a function; it names the block size the two-block vectors cross</t>
     </section>
@@ -70,6 +70,14 @@ takes a byte array, so there is no call that states them.</t>
       <sourcecode type="ts-interface"><![CDATA[
 // module: nish/crypto/sha256
 export const sha256 = (data: u8[]): u8[]
+export class Sha256 {
+  constructor();
+  update(data: u8[], off: i32, len: i32): boolean;
+  tryUpdate(data: u8[], off: i32, len: i32): boolean;
+  updateAll(data: u8[]): boolean;
+  tryUpdateAll(data: u8[]): boolean;
+  digest(): u8[];
+}
 ]]></sourcecode>
     </section>
     <section anchor="the-function">
@@ -82,6 +90,12 @@ export const sha256 = (data: u8[]): u8[]
         <t>For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through H(N)7.
 <xref section="6.2" sectionFormat="of" target="RFC6234"/></t>
       </blockquote>
+      <blockquote anchor="R-STATE">
+        <t>called Input after FinalBits or Result
+<xref section="8.1.1" sectionFormat="of" target="RFC6234"/></t>
+      </blockquote>
+      <t>That is the state error <tt>shaStateError</tt> names in the RFC's own code. <tt>Sha256</tt>
+answers it with <tt>false</tt>, and keeps the digest it gave.</t>
     </section>
     <section anchor="the-test-driver">
       <name>The Test Driver</name>
@@ -204,6 +218,306 @@ forall (m: u8[] /* 0..300 */, b: u8[] /* 1..1 */) => sha256(m) !== sha256(m.conc
               <tt>python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6")).hexdigest())'</tt></td>
             <td align="left">RFC 6234 §8.5: SHA-256 test 10, 163 bytes</td>
           </tr>
+          <tr>
+            <td align="left">SEQ-10-A</td>
+            <td align="left">
+              <tt>new Sha256()</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-SHA256-OUT, R-DRIVER</td>
+            <td align="left"> </td>
+            <td align="left">RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-A-U1</td>
+            <td align="left">
+              <tt>.update([83 26 75 4e 22 77 37 2f 4f c1 2b 20 52 7a fe f0 4d 8a 05 69 71 b1 1a d5 71 23 a7 c1 37 76 00 00 d7 be f6 f3 c1 f7 a9 08 3a a3 9d 81 0d b3 10 77 7d ab 8b 1e 7f 02 b8 4a 26 c7 73 32 5f 8b 23 74 de 7a 4b 5a 58 cb 5c 5c f3 5b ce e6 fb 94 6e 5b d6 94 fa 59 3a 8b eb 3f 9d 65 92 ec ed aa 66 ca 82 a2 9d 0c 51 bc f9 33 62 30 e5 d7 84 e4 c0 a4 3f 8d 79 a3 0a 16 5c ba be 45 2b 77 4b 9c 71 09 a9 7d 13 8f 12 92 28 96 6f 6c 0a dc 10 6a ad 5a 9f dd 30 82 57 69 b2 c6 71 af 67 59 df 28 eb 39 3d 54 d6], 0, 10)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"); off = 0; size = 10; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">the first piece</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-A-U2</td>
+            <td align="left">
+              <tt>.update([83 26 75 4e 22 77 37 2f 4f c1 2b 20 52 7a fe f0 4d 8a 05 69 71 b1 1a d5 71 23 a7 c1 37 76 00 00 d7 be f6 f3 c1 f7 a9 08 3a a3 9d 81 0d b3 10 77 7d ab 8b 1e 7f 02 b8 4a 26 c7 73 32 5f 8b 23 74 de 7a 4b 5a 58 cb 5c 5c f3 5b ce e6 fb 94 6e 5b d6 94 fa 59 3a 8b eb 3f 9d 65 92 ec ed aa 66 ca 82 a2 9d 0c 51 bc f9 33 62 30 e5 d7 84 e4 c0 a4 3f 8d 79 a3 0a 16 5c ba be 45 2b 77 4b 9c 71 09 a9 7d 13 8f 12 92 28 96 6f 6c 0a dc 10 6a ad 5a 9f dd 30 82 57 69 b2 c6 71 af 67 59 df 28 eb 39 3d 54 d6], 10, 54)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"); off = 10; size = 54; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">the second piece</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-A-U3</td>
+            <td align="left">
+              <tt>.update([83 26 75 4e 22 77 37 2f 4f c1 2b 20 52 7a fe f0 4d 8a 05 69 71 b1 1a d5 71 23 a7 c1 37 76 00 00 d7 be f6 f3 c1 f7 a9 08 3a a3 9d 81 0d b3 10 77 7d ab 8b 1e 7f 02 b8 4a 26 c7 73 32 5f 8b 23 74 de 7a 4b 5a 58 cb 5c 5c f3 5b ce e6 fb 94 6e 5b d6 94 fa 59 3a 8b eb 3f 9d 65 92 ec ed aa 66 ca 82 a2 9d 0c 51 bc f9 33 62 30 e5 d7 84 e4 c0 a4 3f 8d 79 a3 0a 16 5c ba be 45 2b 77 4b 9c 71 09 a9 7d 13 8f 12 92 28 96 6f 6c 0a dc 10 6a ad 5a 9f dd 30 82 57 69 b2 c6 71 af 67 59 df 28 eb 39 3d 54 d6], 64, 1)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"); off = 64; size = 1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">the third piece</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-A-U4</td>
+            <td align="left">
+              <tt>.update([83 26 75 4e 22 77 37 2f 4f c1 2b 20 52 7a fe f0 4d 8a 05 69 71 b1 1a d5 71 23 a7 c1 37 76 00 00 d7 be f6 f3 c1 f7 a9 08 3a a3 9d 81 0d b3 10 77 7d ab 8b 1e 7f 02 b8 4a 26 c7 73 32 5f 8b 23 74 de 7a 4b 5a 58 cb 5c 5c f3 5b ce e6 fb 94 6e 5b d6 94 fa 59 3a 8b eb 3f 9d 65 92 ec ed aa 66 ca 82 a2 9d 0c 51 bc f9 33 62 30 e5 d7 84 e4 c0 a4 3f 8d 79 a3 0a 16 5c ba be 45 2b 77 4b 9c 71 09 a9 7d 13 8f 12 92 28 96 6f 6c 0a dc 10 6a ad 5a 9f dd 30 82 57 69 b2 c6 71 af 67 59 df 28 eb 39 3d 54 d6], 65, 98)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"); off = 65; size = 98; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">the last piece</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-A-OUT</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>[97 db ca 7d f4 6d 62 c8 a4 22 c9 41 dd 7e 83 5b 8a d3 36 17 63 f7 e9 b2 d9 5f 4f 0d a6 e1 cc bc]</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6")).hexdigest())'</tt></td>
+            <td align="left">the digest Section 8.5 prints</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-B</td>
+            <td align="left">
+              <tt>new Sha256()</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-SHA256-OUT, R-DRIVER</td>
+            <td align="left"> </td>
+            <td align="left">RFC 6234 §8.5: test 10 through Sha256, a piece that fills a block and holds a whole one after it</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-B-U1</td>
+            <td align="left">
+              <tt>.tryUpdate([83 26 75 4e 22 77 37 2f 4f c1 2b 20 52 7a fe f0 4d 8a 05 69 71 b1 1a d5 71 23 a7 c1 37 76 00 00 d7 be f6 f3 c1 f7 a9 08 3a a3 9d 81 0d b3 10 77 7d ab 8b 1e 7f 02 b8 4a 26 c7 73 32 5f 8b 23 74 de 7a 4b 5a 58 cb 5c 5c f3 5b ce e6 fb 94 6e 5b d6 94 fa 59 3a 8b eb 3f 9d 65 92 ec ed aa 66 ca 82 a2 9d 0c 51 bc f9 33 62 30 e5 d7 84 e4 c0 a4 3f 8d 79 a3 0a 16 5c ba be 45 2b 77 4b 9c 71 09 a9 7d 13 8f 12 92 28 96 6f 6c 0a dc 10 6a ad 5a 9f dd 30 82 57 69 b2 c6 71 af 67 59 df 28 eb 39 3d 54 d6], 0, 10)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"); off = 0; size = 10; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">the first piece</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-B-U2</td>
+            <td align="left">
+              <tt>.tryUpdate([83 26 75 4e 22 77 37 2f 4f c1 2b 20 52 7a fe f0 4d 8a 05 69 71 b1 1a d5 71 23 a7 c1 37 76 00 00 d7 be f6 f3 c1 f7 a9 08 3a a3 9d 81 0d b3 10 77 7d ab 8b 1e 7f 02 b8 4a 26 c7 73 32 5f 8b 23 74 de 7a 4b 5a 58 cb 5c 5c f3 5b ce e6 fb 94 6e 5b d6 94 fa 59 3a 8b eb 3f 9d 65 92 ec ed aa 66 ca 82 a2 9d 0c 51 bc f9 33 62 30 e5 d7 84 e4 c0 a4 3f 8d 79 a3 0a 16 5c ba be 45 2b 77 4b 9c 71 09 a9 7d 13 8f 12 92 28 96 6f 6c 0a dc 10 6a ad 5a 9f dd 30 82 57 69 b2 c6 71 af 67 59 df 28 eb 39 3d 54 d6], 10, 118)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"); off = 10; size = 118; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">the second piece</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-B-U3</td>
+            <td align="left">
+              <tt>.tryUpdate([83 26 75 4e 22 77 37 2f 4f c1 2b 20 52 7a fe f0 4d 8a 05 69 71 b1 1a d5 71 23 a7 c1 37 76 00 00 d7 be f6 f3 c1 f7 a9 08 3a a3 9d 81 0d b3 10 77 7d ab 8b 1e 7f 02 b8 4a 26 c7 73 32 5f 8b 23 74 de 7a 4b 5a 58 cb 5c 5c f3 5b ce e6 fb 94 6e 5b d6 94 fa 59 3a 8b eb 3f 9d 65 92 ec ed aa 66 ca 82 a2 9d 0c 51 bc f9 33 62 30 e5 d7 84 e4 c0 a4 3f 8d 79 a3 0a 16 5c ba be 45 2b 77 4b 9c 71 09 a9 7d 13 8f 12 92 28 96 6f 6c 0a dc 10 6a ad 5a 9f dd 30 82 57 69 b2 c6 71 af 67 59 df 28 eb 39 3d 54 d6], 128, 35)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"); off = 128; size = 35; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">the third piece</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-10-B-OUT</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>[97 db ca 7d f4 6d 62 c8 a4 22 c9 41 dd 7e 83 5b 8a d3 36 17 63 f7 e9 b2 d9 5f 4f 0d a6 e1 cc bc]</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6")).hexdigest())'</tt></td>
+            <td align="left">the digest Section 8.5 prints</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-WINDOW</td>
+            <td align="left">
+              <tt>new Sha256()</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-SHA256-OUT</td>
+            <td align="left"> </td>
+            <td align="left">windows that lie outside the array are refused and absorb nothing</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-WINDOW-1</td>
+            <td align="left">
+              <tt>.update([61 62 63], -1, 1)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("616263"); off = -1; size = 1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">a start before the array</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-WINDOW-2</td>
+            <td align="left">
+              <tt>.update([61 62 63], 1, -1)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("616263"); off = 1; size = -1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">a negative length</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-WINDOW-3</td>
+            <td align="left">
+              <tt>.update([61 62 63], 4, 0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("616263"); off = 4; size = 0; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">an empty window past the end</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-WINDOW-4</td>
+            <td align="left">
+              <tt>.update([61 62 63], 1, 3)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("616263"); off = 1; size = 3; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">a window that runs one byte past the end</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-WINDOW-5</td>
+            <td align="left">
+              <tt>.update([61 62 63], 3, 0)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("616263"); off = 3; size = 0; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">an empty window at the end is taken</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-WINDOW-6</td>
+            <td align="left">
+              <tt>.update([61 62 63], 0, 3)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("616263"); off = 0; size = 3; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">the whole array</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-WINDOW-OUT</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>[ba 78 16 bf 8f 01 cf ea 41 41 40 de 5d ae 22 23 b0 03 61 a3 96 17 7a 9c b4 10 ff 61 f2 00 15 ad]</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex("616263")).hexdigest())'</tt></td>
+            <td align="left">the digest of "abc" alone</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE</td>
+            <td align="left">
+              <tt>new Sha256()</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-STATE, R-SHA256-OUT</td>
+            <td align="left"> </td>
+            <td align="left">input after the digest is refused and leaves the digest as it was</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE-ALL</td>
+            <td align="left">
+              <tt>.updateAll([61])</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'done = False; print(str(not done).lower())'</tt></td>
+            <td align="left">updateAll takes the first byte</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE-TRYALL</td>
+            <td align="left">
+              <tt>.tryUpdateAll([62 63])</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'done = False; print(str(not done).lower())'</tt></td>
+            <td align="left">tryUpdateAll takes the other two</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE-OUT</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>[ba 78 16 bf 8f 01 cf ea 41 41 40 de 5d ae 22 23 b0 03 61 a3 96 17 7a 9c b4 10 ff 61 f2 00 15 ad]</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex("616263")).hexdigest())'</tt></td>
+            <td align="left">the digest of "abc"</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE-UPDATE</td>
+            <td align="left">
+              <tt>.update([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0, 64)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"); off = 0; size = 64; done = True; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">update after the digest</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE-TRYUPDATE</td>
+            <td align="left">
+              <tt>.tryUpdate([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0, 64)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'd = bytes.fromhex("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"); off = 0; size = 64; done = True; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'</tt></td>
+            <td align="left">tryUpdate after the digest</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE-UPDATEALL</td>
+            <td align="left">
+              <tt>.updateAll([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00])</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'done = True; print(str(not done).lower())'</tt></td>
+            <td align="left">updateAll after the digest</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE-TRYUPDATEALL</td>
+            <td align="left">
+              <tt>.tryUpdateAll([00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00])</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'done = True; print(str(not done).lower())'</tt></td>
+            <td align="left">tryUpdateAll after the digest</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-STATE-AGAIN</td>
+            <td align="left">
+              <tt>.digest()</tt></td>
+            <td align="left">
+              <tt>[ba 78 16 bf 8f 01 cf ea 41 41 40 de 5d ae 22 23 b0 03 61 a3 96 17 7a 9c b4 10 ff 61 f2 00 15 ad]</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex("616263")).hexdigest())'</tt></td>
+            <td align="left">a second digest is the same digest</td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -253,89 +567,114 @@ forall (m: u8[] /* 0..300 */, b: u8[] /* 1..1 */) => sha256(m) !== sha256(m.conc
     </references>
   </back>
   <!-- ##markdown-source:
-H4sIAAAAAAAAA+1Z23Lb2LF9x1d0mAdLUySN+0UeT4qmaIsVmVRIyj6O4xNv
-ABsixiTBAKA1jO2pfESq8pq3/EfyJ/mSs3pvkKIsZeo4Va48ZFwoAdjYl+7V
-3au76U6nY9R5vZAn1Jqe9Tq257cMEcelfH9Cq7yaP0zK7bouHlZzgW9GWiQr
-scTstBRZ3SmzxLcdt6O/dkzTSEQtr4pye0L5KiuMfF2eUF1uqto2zci0jWoT
-L/OqyotVvV1LnpXKtcSfVW3gSMdIscEJ2abtdyyrY1uG2NTzojwxiDqkzx5B
-Luqp4QrDREV5paU1VkW5FHX+XvL8ydM+S3divJPb66JM9R7vZVIXZWcp8lWn
-mWF0Oh0ScVWXIqkNo0frssjyhaQi402I5zyoqAGIalnVVMpqs6gryoqStPrQ
-xbgLGR1VdXp7qFtXx10a1jQvFmlF8r0stxRva9lZyNVVPVcHGDh7ClGBFIVd
-r01ilbJca1nWuaxYtHouKc2vMBnCNUt5Fj7ldWXsgE2gx+rglK6h9F3mabqQ
-hvFLGq7qskg36izDmGFXAEaMWEWt55fTWaut7zQaq+fJ4DeXw8nglJ8Byvn5
-/sFoZkzPxpfnpzdPNyv74+fPB6NTvRijdGvIaD3vvWppZVvji9lwPOqdt4As
-lM0rgvttlnAVEqWkuqBY4lMty3Upa5mSYKWrpMxjvGDNk/7F3/9qufThwy9g
-Rtuyok+fmpfQCly8XM/lSp9WrBbb5hW4bg2xXktR8i5isaBErPNaLCrMrWDu
-4npFc1kylN+8ZmTenNC3cbK23O+aAVb41uAOs1uDCrO7I3cWaxDvGbrnmD2a
-t8Y/Q/q2vL1Xt953uB8MfvurRb6S1LHCX31nGPe5ufxhXZSIh7f6/S2QAqYS
-1FDUjZeyYwrlgrBfKbbdfXARbNvEHFtC0hL+iPgTsDTVOQe9aAKXElAHxynN
-YYqDuRv4eqlCRxu0mW52g66JaM02FaJGUFlcw8DYOIFd1YDMYEmOkmyz0vF2
-1NqfxvtVnzOhZ9nKS+47uirUzkoyHYj7fasWwn42v9H1/t2B3iPFNZbSg5+c
-0H3IdxysXH+PVbylAw7WCw4GMB8uekAjWImAqZRYisby1XqDZ0DZp6VIyqJi
-FZay4Zclw82cvhJKA2Yl0GS+uqJFjsDTIYFDecMdJWKzDaKnTEQlESY/iFQm
-+VIsqFpjEalTcJ5xZyNgtzOyWK3gNxnSgzIRbwySY9+pNBtIdp4HrMUPtXHU
-4gHf7SjngitiF/Yp3kNprPmgQYb+/jdAwcYYiGS+tzQHNNhcGrV4JzVEeics
-fi8WGzhIWSzpYovEs8LJ8L/5Io8VJQjgtFwCCONthSWUzGXyjjqdcrPqVMWm
-TGT1lvBSsQPIPerMYnjVaik6L5G7ygeVoW0BxORioRGWLGsTSM3Re2vqxexy
-d23dNhQonKf44RHFBfLENZTVUjJvXiEZYtvbqIJdGQ5Fh2q+cV3mNVxhR30j
-oKvTyuGp2q0Aj1wg4xodmiknRwYLlB6Rkp6WsqoElAHnFnCTJn01NhM8ivhY
-bZYxIqvIkLk1SEcsI4QrRSfeOTFn0x3tYKI23yHRKM9S9tUH6AhVLFDVosF+
-2YWsKsXbruIWzNOkxq7DMQpcMH2VijKF08alKLdAYbxRxFYlBdczUyWGZgf4
-txRLdnHguFSTmuje0wuzkVA+3qT2rQJ3RyFISXvy2ClByUJUyuYLmdWcBRvZ
-OClpQjlSt4fwt+731fEdEc96EOJ3v58OfztoK89dsVrgLg397sRH6rSDkkNZ
-9qbo2NusVnVZ9a/OeXI+7v/6pw/abaGjYVEgdqr8jzo46uuio4c0ZhUp/mgK
-F1lmIkEV8+OPP1JddfL9yMOHDTvfW8c2hlUS7cq3x3SE4lOc0CZ8/eZY33hf
-PomD9mkjrmF8Ry9RKECDxolVYlttd4B8S/b/+i4p/zziuNt51Y7OcdoxilY1
-0bLDz2aC7PczQeDHbGpFGGzrJq0AGASNWKDUzuv5stIOp3mS54sVFZua17An
-cYjvZdXG60KJDx92cWs1lS6z46dPxocT+uWkczp8NkAhc5U/bin8/7Apatn6
-xOo/3SmlXT3fU9CtbKFgYT/O6OxodGy21c3iFWWxuZqr1+C2JH7Xvk8W7Uud
-8eV98mjzMM3QqeJPFpGHsmKxKK45AJMiVbEPGEB17NRXpVhqj9acy+DKH5C0
-8ko2qvCSFXuH1U3ayktsl1Vu3mAntg+/zUHXfGezzd+lWTe5rRXz4n0IT4Yv
-BpN7EQa3Ss1QKgZUWCPsUf021ctccBEEuVVq0rlEqNz4+nLa6U37w+GbhlrA
-A6qIarLStShXmJjdaKlr3YohmIv3iEAJ70ZCW6sa4xoe1tQEzKEHR1fbqmbe
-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
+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
+VOZFxD2Plo+WLufQ2nyUxTPZZD0bhNgyl/cn9A9sfx4feqZnefbKn1vmF7HA
+LviHx8X6Cx5qtG7AYf0YHCYj8svhWKHRul04pvJSvZZq8cv7GzjYP4aDg+r7
+l8Owuutym5WjwHeTWXVdexXNRP1CClxxExDnI4Zh/5p2Yd+qWdRIKHrhl7es
+nrj+GDjuj4FjL63lE1Kqm9jYX6SxiBUa/GoD8VpOb8Li/RgsxtJmfgEsxhdh
+MoyBXqvdyqfbE6Xf4ieuv0aitID844E+T/VPWEmMGcwFAvptGD8nxnPD5pZg
+n629lGP9lRblRnwfS/FGbrzzQuiXY4hycy4tfj/CyiL5bS4wypc/YYgbhvWh
+7dwwh2XX9TuJVotzq59tLOczPH++mNLGO2ZeaD/5VSe2PsDa3PS7Kqqr/MbU
+viq73RT94uy4NtwldenViv+zm2Zcz/n0MG3c8t82tvdWT7Mxo/+mbK8N4kNK
++sCv14xobT3ttg3hzo6+EDta2sRPmZK2oy2B67Zt4Zea0k/Z0LpiPiHq/lzP
+3B53bxuVLwrUjYzhJ3DtPOr0Tv9/JgxiccdklX2q2yirly8Di/8Ft53XXbZb
+AAA=
 
 -->
 

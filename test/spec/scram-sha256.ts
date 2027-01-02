@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 0053fbae55e28b62229b85fb8c8b4028f72e1d397b73e75b858cd3e723d9258a
+// vector-contract-sha256: 7b2d7ae73dea2460a0054497f9054fa5c39c5adbcda75092a6299023d880291d
 
 import { Suite } from "nish/testing";
 import { hmacSha256, pbkdf2HmacSha256 } from "nish/crypto/hmac";
@@ -138,6 +138,183 @@ class Unwrap {
   }
 }
 
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+const shrinkOne = (xs: u64[][], j: i32): u64 => {
+  const x: u64[] = shrinkAt(xs, j);
+  return 0 < x.length ? x[0] : toU64(0);
+};
+
+const shrinkBelow = (s: Shrink, j: i32): boolean => j >= 0 && j < s.below.length && s.below[j];
+
+/** An integer as its distance from `to`, the simplest value of its domain, and back. */
+const shrinkGap = (below: boolean, v: u64, to: i64): u64 => (below ? toU64(to) - v : v - toU64(to));
+const shrinkBack = (below: boolean, gap: u64, to: i64): u64 => (below ? toU64(to) - gap : toU64(to) + gap);
+
+/** Bytes as numbers, and back. */
+const shrinkBytes = (v: u8[]): u64[] => v.map((b: u8): u64 => toU64(b));
+const shrinkToBytes = (x: u64[]): u8[] => x.map((n: u64): u8 => toU8(n));
+
 /** pbkdf2HmacSha256 on plain bytes: secrets are copied in, wiped after. */
 const plain_pbkdf2HmacSha256 = (a_password: u8[], a_salt: u8[], a_iterations: i32, a_length: i32): u8[] | null => {
   const s_password: Secret<u8[]> = secret(copyBytes(a_password));
@@ -247,6 +424,36 @@ const clause_S4 = (t: Suite): boolean => t.eqStr("[S4] an iteration count of 0 i
  *   function (PRF) and with dkLen == output length of HMAC() == output
  *   length of H().
  */
+const fails_P_HI = (v_pw: u8[], v_salt: u8[], v_n: i32): string => {
+  const u: Unwrap = new Unwrap();
+  const v_sp: u8[] | null = plain_scramSha256SaltedPassword(v_pw, v_salt, v_n);
+  const holds: boolean = (!isNullBytes(v_sp) && (toI32(u.get(v_sp).length) === 32) && bytesEq(u.get(v_sp), u.get(plain_pbkdf2HmacSha256(v_pw, v_salt, v_n, 32))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_HI = (s: Shrink, xs: u64[][]): boolean => {
+  const v_pw: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(1))));
+  return fails_P_HI(v_pw, v_salt, v_n) === s.why;
+};
+
+const shrink_P_HI = (r_pw: string, r_salt: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_HI, why);
+  s.add(shrinkBytes(unhex(r_pw)), 0, false);
+  s.add(shrinkBytes(unhex(r_salt)), 0, false);
+  s.add([shrinkGap(r_n < 1, toU64(r_n), toI64(1))], 1, r_n < 1);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_pw: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(1))));
+  return `${s.said()}pw = hex "${hexOf(v_pw)}", salt = hex "${hexOf(v_salt)}", n = ${v_n}`;
+};
+
 const clause_P_HI = (t: Suite): boolean => {
   const table_pw: string[] = [
     "94a881312797aa73baf5",
@@ -324,15 +531,13 @@ const clause_P_HI = (t: Suite): boolean => {
     const v_pw: u8[] = unhex(r_pw);
     const v_salt: u8[] = unhex(r_salt);
     const v_n: i32 = r_n;
-    const u: Unwrap = new Unwrap();
-    const v_sp: u8[] | null = plain_scramSha256SaltedPassword(v_pw, v_salt, v_n);
-    const holds: boolean = (!isNullBytes(v_sp) && (toI32(u.get(v_sp).length) === 32) && bytesEq(u.get(v_sp), u.get(plain_pbkdf2HmacSha256(v_pw, v_salt, v_n, 32))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_HI(v_pw, v_salt, v_n);
+    if (why.length > 0) {
+      t.fail("[P-HI] SaltedPassword is PBKDF2-HMAC-SHA-256 with a 32-byte key (R-SALTED, R-HI)", `sample ${i + 1} of 32 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_HI(r_pw, r_salt, r_n, why)}`);
       }
-      return t.fail("[P-HI] SaltedPassword is PBKDF2-HMAC-SHA-256 with a 32-byte key (R-SALTED, R-HI)", `sample ${i + 1} of 32 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, n = ${v_n}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-HI] SaltedPassword is PBKDF2-HMAC-SHA-256 with a 32-byte key (R-SALTED, R-HI) — 32 samples");
@@ -345,6 +550,31 @@ const clause_P_HI = (t: Suite): boolean => {
  *   scramSha256SaltedPassword MUST return null when the iteration count is
  *   less than 1.
  */
+const fails_P_COUNT = (v_pw: u8[], v_salt: u8[], v_n: i32): string => {
+  const holds: boolean = isNullBytes(plain_scramSha256SaltedPassword(v_pw, v_salt, v_n));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_COUNT = (s: Shrink, xs: u64[][]): boolean => {
+  const v_pw: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_COUNT(v_pw, v_salt, v_n) === s.why;
+};
+
+const shrink_P_COUNT = (r_pw: string, r_salt: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_COUNT, why);
+  s.add(shrinkBytes(unhex(r_pw)), 0, false);
+  s.add(shrinkBytes(unhex(r_salt)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_pw: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}pw = hex "${hexOf(v_pw)}", salt = hex "${hexOf(v_salt)}", n = ${v_n}`;
+};
+
 const clause_P_COUNT = (t: Suite): boolean => {
   const table_pw: string[] = [
     "0dcc7f61f6f60c",
@@ -422,9 +652,13 @@ const clause_P_COUNT = (t: Suite): boolean => {
     const v_pw: u8[] = unhex(r_pw);
     const v_salt: u8[] = unhex(r_salt);
     const v_n: i32 = r_n;
-    const holds: boolean = isNullBytes(plain_scramSha256SaltedPassword(v_pw, v_salt, v_n));
-    if (!holds) {
-      return t.fail("[P-COUNT] a count below 1 is null (R-COUNT)", `sample ${i + 1} of 32 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, n = ${v_n}): the assertion is false`);
+    const why: string = fails_P_COUNT(v_pw, v_salt, v_n);
+    if (why.length > 0) {
+      t.fail("[P-COUNT] a count below 1 is null (R-COUNT)", `sample ${i + 1} of 32 (len(pw) = ${toI32(v_pw.length)}, len(salt) = ${toI32(v_salt.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_COUNT(r_pw, r_salt, r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-COUNT] a count below 1 is null (R-COUNT) — 32 samples");
@@ -445,6 +679,29 @@ const clause_P_COUNT = (t: Suite): boolean => {
  *   ClientSignature := HMAC(StoredKey, AuthMessage) ClientProof := ClientKey
  *   XOR ClientSignature
  */
+const fails_P_PROOF = (v_sp: u8[], v_am: u8[]): string => {
+  const v_ck: u8[] = hmacSha256(v_sp, unhex("436c69656e74204b6579"));
+  const holds: boolean = bytesEq(plain_scramSha256ClientProof(v_sp, v_am), bitwiseBytes(v_ck, hmacSha256(sha256(v_ck), v_am), 0));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_PROOF = (s: Shrink, xs: u64[][]): boolean => {
+  const v_sp: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_am: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_PROOF(v_sp, v_am) === s.why;
+};
+
+const shrink_P_PROOF = (r_sp: string, r_am: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_PROOF, why);
+  s.add(shrinkBytes(unhex(r_sp)), 0, false);
+  s.add(shrinkBytes(unhex(r_am)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_sp: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_am: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}sp = hex "${hexOf(v_sp)}", am = hex "${hexOf(v_am)}"`;
+};
+
 const clause_P_PROOF = (t: Suite): boolean => {
   const table_sp: string[] = [
     "d31234423279832aa0777f39891f2a83ab01fb6e55d5362b3f802a4f847f7851809e7a9100879d5e6e106a7e0ce480f58683ad5e5d3ac093f99ff43f3c63826235",
@@ -583,10 +840,13 @@ const clause_P_PROOF = (t: Suite): boolean => {
     const r_am: string = table_am[i];
     const v_sp: u8[] = unhex(r_sp);
     const v_am: u8[] = unhex(r_am);
-    const v_ck: u8[] = hmacSha256(v_sp, unhex("436c69656e74204b6579"));
-    const holds: boolean = bytesEq(plain_scramSha256ClientProof(v_sp, v_am), bitwiseBytes(v_ck, hmacSha256(sha256(v_ck), v_am), 0));
-    if (!holds) {
-      return t.fail("[P-PROOF] ClientProof is ClientKey XOR HMAC(H(ClientKey), AuthMessage) (R-SHA256, R-CLIENT-KEY, R-PROOF)", `sample ${i + 1} of 64 (len(sp) = ${toI32(v_sp.length)}, len(am) = ${toI32(v_am.length)}): the assertion is false`);
+    const why: string = fails_P_PROOF(v_sp, v_am);
+    if (why.length > 0) {
+      t.fail("[P-PROOF] ClientProof is ClientKey XOR HMAC(H(ClientKey), AuthMessage) (R-SHA256, R-CLIENT-KEY, R-PROOF)", `sample ${i + 1} of 64 (len(sp) = ${toI32(v_sp.length)}, len(am) = ${toI32(v_am.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_PROOF(r_sp, r_am, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-PROOF] ClientProof is ClientKey XOR HMAC(H(ClientKey), AuthMessage) (R-SHA256, R-CLIENT-KEY, R-PROOF) — 64 samples");
@@ -603,6 +863,28 @@ const clause_P_PROOF = (t: Suite): boolean => {
  *   ServerKey := HMAC(SaltedPassword, "Server Key") ServerSignature :=
  *   HMAC(ServerKey, AuthMessage)
  */
+const fails_P_SERVER_SIG = (v_sp: u8[], v_am: u8[]): string => {
+  const holds: boolean = bytesEq(plain_scramSha256ServerSignature(v_sp, v_am), hmacSha256(hmacSha256(v_sp, unhex("536572766572204b6579")), v_am));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SERVER_SIG = (s: Shrink, xs: u64[][]): boolean => {
+  const v_sp: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_am: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_SERVER_SIG(v_sp, v_am) === s.why;
+};
+
+const shrink_P_SERVER_SIG = (r_sp: string, r_am: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SERVER_SIG, why);
+  s.add(shrinkBytes(unhex(r_sp)), 0, false);
+  s.add(shrinkBytes(unhex(r_am)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_sp: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_am: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}sp = hex "${hexOf(v_sp)}", am = hex "${hexOf(v_am)}"`;
+};
+
 const clause_P_SERVER_SIG = (t: Suite): boolean => {
   const table_sp: string[] = [
     "441a84",
@@ -741,9 +1023,13 @@ const clause_P_SERVER_SIG = (t: Suite): boolean => {
     const r_am: string = table_am[i];
     const v_sp: u8[] = unhex(r_sp);
     const v_am: u8[] = unhex(r_am);
-    const holds: boolean = bytesEq(plain_scramSha256ServerSignature(v_sp, v_am), hmacSha256(hmacSha256(v_sp, unhex("536572766572204b6579")), v_am));
-    if (!holds) {
-      return t.fail("[P-SERVER-SIG] ServerSignature is HMAC(HMAC(SaltedPassword, \"Server Key\"), AuthMessage) (R-SHA256, R-SERVER-SIG)", `sample ${i + 1} of 64 (len(sp) = ${toI32(v_sp.length)}, len(am) = ${toI32(v_am.length)}): the assertion is false`);
+    const why: string = fails_P_SERVER_SIG(v_sp, v_am);
+    if (why.length > 0) {
+      t.fail("[P-SERVER-SIG] ServerSignature is HMAC(HMAC(SaltedPassword, \"Server Key\"), AuthMessage) (R-SHA256, R-SERVER-SIG)", `sample ${i + 1} of 64 (len(sp) = ${toI32(v_sp.length)}, len(am) = ${toI32(v_am.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SERVER_SIG(r_sp, r_am, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SERVER-SIG] ServerSignature is HMAC(HMAC(SaltedPassword, \"Server Key\"), AuthMessage) (R-SHA256, R-SERVER-SIG) — 64 samples");

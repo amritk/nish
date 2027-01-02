@@ -1,5 +1,5 @@
 {
-  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "$schema": "../../../../../../../home/user/nish/build/vector/schemas/rfc-contract.json",
   "contract": "rfc6234-sha1",
   "source": {
     "rfc": 6234,
@@ -10,7 +10,7 @@
     {
       "id": "rfc6234-sha1",
       "path": "../specs/rfc6234-sha1.xml",
-      "sha256": "60e0e22fe806d5d5fc23706ce6a912c75c6d39f3d47ab78b16ec58d2dbd60e6a"
+      "sha256": "ad1268316c10b1f3eb4089d329b259a4daa77adbc3270092233deda1144b83c4"
     },
     {
       "id": "rfc6234",
@@ -59,6 +59,40 @@
         }
       ],
       "returns": "bytes"
+    }
+  ],
+  "classes": [
+    {
+      "name": "Sha1",
+      "params": [],
+      "methods": [
+        {
+          "name": "digestInto",
+          "params": [
+            {
+              "name": "data",
+              "type": "bytes"
+            },
+            {
+              "name": "start",
+              "type": "i32"
+            },
+            {
+              "name": "length",
+              "type": "i32"
+            },
+            {
+              "name": "out",
+              "type": "bytes"
+            },
+            {
+              "name": "at",
+              "type": "i32"
+            }
+          ],
+          "returns": "bool"
+        }
+      ]
     }
   ],
   "clauses": [
@@ -204,6 +238,276 @@
       }
     },
     {
+      "kind": "vector",
+      "id": "SHA-1-55",
+      "title": "55 bytes, the longest message whose padding fits its one block",
+      "covers": ["R-SHA1-OUT"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha1(bytes(range(55))).hexdigest())'"
+      },
+      "section": "7",
+      "sectionSource": "rfc6234-sha1",
+      "call": "sha1",
+      "args": [
+        {
+          "hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30313233343536"
+        }
+      ],
+      "expect": {
+        "hex": "8ae2d46729cfe68ff927af5eec9c7d1b66d65ac2"
+      }
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-RANGE",
+      "title": "digestInto answers whether both ranges lie inside their buffers",
+      "covers": ["R-SHA1-OUT"],
+      "call": "Sha1",
+      "args": [],
+      "steps": [
+        {
+          "id": "SEQ-RANGE-1",
+          "title": "a start before the message's buffer",
+          "source": {
+            "command": "python3 -c 'import hashlib; d = bytes.fromhex(\"616263\"); off = -1; size = 1; out = bytes.fromhex(\"0000000000000000000000000000000000000000\"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha1",
+          "call": "digestInto",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": -1
+            },
+            {
+              "int": 1
+            },
+            {
+              "hex": "0000000000000000000000000000000000000000"
+            },
+            {
+              "int": 0
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-RANGE-2",
+          "title": "a negative length",
+          "source": {
+            "command": "python3 -c 'import hashlib; d = bytes.fromhex(\"616263\"); off = 0; size = -1; out = bytes.fromhex(\"0000000000000000000000000000000000000000\"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha1",
+          "call": "digestInto",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": -1
+            },
+            {
+              "hex": "0000000000000000000000000000000000000000"
+            },
+            {
+              "int": 0
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-RANGE-3",
+          "title": "a message that runs one byte past the end",
+          "source": {
+            "command": "python3 -c 'import hashlib; d = bytes.fromhex(\"616263\"); off = 3; size = 1; out = bytes.fromhex(\"0000000000000000000000000000000000000000\"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha1",
+          "call": "digestInto",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 3
+            },
+            {
+              "int": 1
+            },
+            {
+              "hex": "0000000000000000000000000000000000000000"
+            },
+            {
+              "int": 0
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-RANGE-4",
+          "title": "a digest that starts before its buffer",
+          "source": {
+            "command": "python3 -c 'import hashlib; d = bytes.fromhex(\"616263\"); off = 0; size = 3; out = bytes.fromhex(\"0000000000000000000000000000000000000000\"); at = -1; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha1",
+          "call": "digestInto",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 3
+            },
+            {
+              "hex": "0000000000000000000000000000000000000000"
+            },
+            {
+              "int": -1
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-RANGE-5",
+          "title": "a digest that runs one byte past the end",
+          "source": {
+            "command": "python3 -c 'import hashlib; d = bytes.fromhex(\"616263\"); off = 0; size = 3; out = bytes.fromhex(\"0000000000000000000000000000000000000000\"); at = 1; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha1",
+          "call": "digestInto",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 3
+            },
+            {
+              "hex": "0000000000000000000000000000000000000000"
+            },
+            {
+              "int": 1
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-RANGE-6",
+          "title": "an empty message is digested",
+          "source": {
+            "command": "python3 -c 'import hashlib; d = bytes.fromhex(\"616263\"); off = 0; size = 0; out = bytes.fromhex(\"0000000000000000000000000000000000000000\"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha1",
+          "call": "digestInto",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 0
+            },
+            {
+              "hex": "0000000000000000000000000000000000000000"
+            },
+            {
+              "int": 0
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-RANGE-7",
+          "title": "the whole buffer",
+          "source": {
+            "command": "python3 -c 'import hashlib; d = bytes.fromhex(\"616263\"); off = 0; size = 3; out = bytes.fromhex(\"0000000000000000000000000000000000000000\"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha1",
+          "call": "digestInto",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 3
+            },
+            {
+              "hex": "0000000000000000000000000000000000000000"
+            },
+            {
+              "int": 0
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-RANGE-8",
+          "title": "an empty message at the end",
+          "source": {
+            "command": "python3 -c 'import hashlib; d = bytes.fromhex(\"616263\"); off = 3; size = 0; out = bytes.fromhex(\"0000000000000000000000000000000000000000\"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha1",
+          "call": "digestInto",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 3
+            },
+            {
+              "int": 0
+            },
+            {
+              "hex": "0000000000000000000000000000000000000000"
+            },
+            {
+              "int": 0
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        }
+      ]
+    },
+    {
       "kind": "property",
       "id": "P-LEN-1",
       "title": "sha1 gives 20 bytes (160 bits) for any message",
@@ -290,16 +594,139 @@
   ],
   "outOfScope": [
     {
-      "name": "Sha1",
-      "reason": "the streaming form of sha1; a vector row and a property here call only functions, so the class is left to nish's own tests (tests/run.js)"
-    },
-    {
       "name": "SHA1_SIZE",
       "reason": "a constant, not a function; the properties test the digest length it names"
     },
     {
       "name": "SHA1_BLOCK",
       "reason": "a constant, not a function; it names the block size the two-block vectors cross"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 46,
+      "reason": "Equivalent: the hasher's own state and schedule always have the lengths this guard asks for, so it never returns early."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 50,
+      "reason": "Equivalent for `sha1`, which reads every block from the 128-byte last buffer: the schedule makes every word past the 16th again. In `digestInto` the two mutants with `||` overrun the schedule when the buffer is long, and no test fails for them yet (amritk/nish#4727)."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 65,
+      "reason": "Equivalent: every branch below sets `f` before the round uses it, so its first value is never read."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 66,
+      "reason": "Equivalent: every branch below sets `k` before the round uses it, so its first value is never read."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 98,
+      "reason": "Equivalent: the hasher's own state always has five words, so this guard never returns early."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 121,
+      "reason": "Equivalent: the last block holds 128 bytes and the padding stops inside it, so the bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 127,
+      "reason": "Equivalent: the last block holds 128 bytes and the eight length bytes lie inside it, so the bound is for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 136,
+      "reason": "Equivalent for `sha1`, whose digest buffer is exactly 20 bytes. In `digestInto` the two mutants with `||` write past the digest, and tests/link/crypto_sha1 fails for both."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 165,
+      "reason": "Equivalent: a longer state changes nothing, for only its first five words are read."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 166,
+      "reason": "Equivalent: a longer schedule changes nothing, for only its first 80 words are read."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 167,
+      "reason": "Equivalent: a longer last block changes nothing, for the tail and its padding end inside the first 128 bytes."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 185,
+      "reason": "Not equivalent, and out of a vector's reach where it writes a digest: tests/link/crypto_sha1 fails for the mutants the SEQ-RANGE rows leave."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 188,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 194,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 200,
+      "reason": "Out of a vector's reach: the digest goes to a buffer a row cannot read (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for the two mutants with `||`. The ones that skip this loop, leave out offset 0 or take a 63-byte rest as a block fail no test yet (amritk/nish#4727). The rest are equivalent: a last block of 64 bytes fits the tail buffer."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 201,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 202,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 203,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 205,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 207,
+      "reason": "Out of a vector's reach: the digest goes to a buffer a row cannot read (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for `k <= left` and every `||`, and tests/link/net_websocket for the two that leave out offset 0. The rest are equivalent: the loop stops at `left`, which is inside both buffers."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 208,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 209,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 210,
+      "reason": "Out of a vector's reach: the digest goes to a buffer a row cannot read (amritk/vector#278, amritk/vector#290). tests/link/net_websocket fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 212,
+      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
+    },
+    {
+      "file": "std/crypto/sha1.ts",
+      "line": 239,
+      "reason": "Equivalent: the loop stops at the end of the message, so the other bounds are for the compiler's prover."
     }
   ]
 }

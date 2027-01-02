@@ -1,5 +1,5 @@
 {
-  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "$schema": "../../../../../../../home/user/nish/build/vector/schemas/rfc-contract.json",
   "contract": "rfc6234-sha256",
   "source": {
     "rfc": 6234,
@@ -10,7 +10,7 @@
     {
       "id": "rfc6234-sha256",
       "path": "../specs/rfc6234-sha256.xml",
-      "sha256": "8c4b2200a912a13f7895c668dd5d73dbf3fdfd276e78f7a83f39a8e2c88c48f1"
+      "sha256": "22129cbf5adb5ea4db3caf6c29d5c1be1ab95ed262bf55fda172cc1833a920af"
     },
     {
       "id": "rfc6234",
@@ -34,6 +34,12 @@
       "section": "6.2",
       "level": "DEFINITION",
       "quote": "For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through H(N)7."
+    },
+    {
+      "id": "R-STATE",
+      "section": "8.1.1",
+      "level": "DEFINITION",
+      "quote": "called Input after FinalBits or Result"
     },
     {
       "id": "R-DRIVER",
@@ -65,6 +71,75 @@
         }
       ],
       "returns": "bytes"
+    }
+  ],
+  "classes": [
+    {
+      "name": "Sha256",
+      "params": [],
+      "methods": [
+        {
+          "name": "update",
+          "params": [
+            {
+              "name": "data",
+              "type": "bytes"
+            },
+            {
+              "name": "off",
+              "type": "i32"
+            },
+            {
+              "name": "len",
+              "type": "i32"
+            }
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "tryUpdate",
+          "params": [
+            {
+              "name": "data",
+              "type": "bytes"
+            },
+            {
+              "name": "off",
+              "type": "i32"
+            },
+            {
+              "name": "len",
+              "type": "i32"
+            }
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "updateAll",
+          "params": [
+            {
+              "name": "data",
+              "type": "bytes"
+            }
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "tryUpdateAll",
+          "params": [
+            {
+              "name": "data",
+              "type": "bytes"
+            }
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "digest",
+          "params": [],
+          "returns": "bytes"
+        }
+      ]
     }
   ],
   "clauses": [
@@ -210,6 +285,548 @@
       }
     },
     {
+      "kind": "sequence",
+      "id": "SEQ-10-A",
+      "title": "RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it",
+      "covers": ["R-SHA256-OUT", "R-DRIVER"],
+      "call": "Sha256",
+      "args": [],
+      "steps": [
+        {
+          "id": "SEQ-10-A-U1",
+          "title": "the first piece",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\"); off = 0; size = 10; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 10
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-10-A-U2",
+          "title": "the second piece",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\"); off = 10; size = 54; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"
+            },
+            {
+              "int": 10
+            },
+            {
+              "int": 54
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-10-A-U3",
+          "title": "the third piece",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\"); off = 64; size = 1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"
+            },
+            {
+              "int": 64
+            },
+            {
+              "int": 1
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-10-A-U4",
+          "title": "the last piece",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\"); off = 65; size = 98; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"
+            },
+            {
+              "int": 65
+            },
+            {
+              "int": 98
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-10-A-OUT",
+          "title": "the digest Section 8.5 prints",
+          "source": {
+            "command": "python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\")).hexdigest())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "97dbca7df46d62c8a422c941dd7e835b8ad3361763f7e9b2d95f4f0da6e1ccbc"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-10-B",
+      "title": "RFC 6234 §8.5: test 10 through Sha256, a piece that fills a block and holds a whole one after it",
+      "covers": ["R-SHA256-OUT", "R-DRIVER"],
+      "call": "Sha256",
+      "args": [],
+      "steps": [
+        {
+          "id": "SEQ-10-B-U1",
+          "title": "the first piece",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\"); off = 0; size = 10; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "tryUpdate",
+          "args": [
+            {
+              "hex": "8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 10
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-10-B-U2",
+          "title": "the second piece",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\"); off = 10; size = 118; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "tryUpdate",
+          "args": [
+            {
+              "hex": "8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"
+            },
+            {
+              "int": 10
+            },
+            {
+              "int": 118
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-10-B-U3",
+          "title": "the third piece",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\"); off = 128; size = 35; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "tryUpdate",
+          "args": [
+            {
+              "hex": "8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"
+            },
+            {
+              "int": 128
+            },
+            {
+              "int": 35
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-10-B-OUT",
+          "title": "the digest Section 8.5 prints",
+          "source": {
+            "command": "python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex(\"8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6\")).hexdigest())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "97dbca7df46d62c8a422c941dd7e835b8ad3361763f7e9b2d95f4f0da6e1ccbc"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-WINDOW",
+      "title": "windows that lie outside the array are refused and absorb nothing",
+      "covers": ["R-SHA256-OUT"],
+      "call": "Sha256",
+      "args": [],
+      "steps": [
+        {
+          "id": "SEQ-WINDOW-1",
+          "title": "a start before the array",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = -1; size = 1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": -1
+            },
+            {
+              "int": 1
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-WINDOW-2",
+          "title": "a negative length",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = 1; size = -1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 1
+            },
+            {
+              "int": -1
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-WINDOW-3",
+          "title": "an empty window past the end",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = 4; size = 0; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 4
+            },
+            {
+              "int": 0
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-WINDOW-4",
+          "title": "a window that runs one byte past the end",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = 1; size = 3; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 1
+            },
+            {
+              "int": 3
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-WINDOW-5",
+          "title": "an empty window at the end is taken",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = 3; size = 0; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 3
+            },
+            {
+              "int": 0
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-WINDOW-6",
+          "title": "the whole array",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = 0; size = 3; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 3
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-WINDOW-OUT",
+          "title": "the digest of \"abc\" alone",
+          "source": {
+            "command": "python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex(\"616263\")).hexdigest())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-STATE",
+      "title": "input after the digest is refused and leaves the digest as it was",
+      "covers": ["R-STATE", "R-SHA256-OUT"],
+      "call": "Sha256",
+      "args": [],
+      "steps": [
+        {
+          "id": "SEQ-STATE-ALL",
+          "title": "updateAll takes the first byte",
+          "source": {
+            "command": "python3 -c 'done = False; print(str(not done).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "updateAll",
+          "args": [
+            {
+              "hex": "61"
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-STATE-TRYALL",
+          "title": "tryUpdateAll takes the other two",
+          "source": {
+            "command": "python3 -c 'done = False; print(str(not done).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "tryUpdateAll",
+          "args": [
+            {
+              "hex": "6263"
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-STATE-OUT",
+          "title": "the digest of \"abc\"",
+          "source": {
+            "command": "python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex(\"616263\")).hexdigest())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+          }
+        },
+        {
+          "id": "SEQ-STATE-UPDATE",
+          "title": "update after the digest",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"); off = 0; size = 64; done = True; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 64
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-STATE-TRYUPDATE",
+          "title": "tryUpdate after the digest",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"); off = 0; size = 64; done = True; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "tryUpdate",
+          "args": [
+            {
+              "hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 64
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-STATE-UPDATEALL",
+          "title": "updateAll after the digest",
+          "source": {
+            "command": "python3 -c 'done = True; print(str(not done).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "updateAll",
+          "args": [
+            {
+              "hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-STATE-TRYUPDATEALL",
+          "title": "tryUpdateAll after the digest",
+          "source": {
+            "command": "python3 -c 'done = True; print(str(not done).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "tryUpdateAll",
+          "args": [
+            {
+              "hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "expect": {
+            "bool": false
+          }
+        },
+        {
+          "id": "SEQ-STATE-AGAIN",
+          "title": "a second digest is the same digest",
+          "source": {
+            "command": "python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex(\"616263\")).hexdigest())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+          }
+        }
+      ]
+    },
+    {
       "kind": "property",
       "id": "P-LEN-256",
       "title": "sha256 gives 32 bytes for any message",
@@ -295,10 +912,6 @@
     }
   ],
   "outOfScope": [
-    {
-      "name": "Sha256",
-      "reason": "the streaming form of sha256; a vector row and a property here call only functions, so the class is left to nish's own tests (tests/run.js)"
-    },
     {
       "name": "SHA256_SIZE",
       "reason": "a constant, not a function; the properties test the digest length it names"

@@ -1,10 +1,10 @@
 {
-  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "$schema": "../../../../../../../home/user/nish/build/vector/schemas/rfc-contract.json",
   "contract": "rfc6455-websocket-accept",
   "source": {
     "title": "nish/net/websocket — the opening handshake's key and accept value",
     "main": "rfc6455-websocket-accept",
-    "sha256": "e82c8309632a17e28c3f3fc3d519873b303092eb5f296368973b7f09c2912f1b"
+    "sha256": "1b41b5fcd720a31703e55191561bca875c571619969d5534fac744726f7e74d8"
   },
   "sources": [
     {
@@ -288,6 +288,25 @@
       "args": [
         {
           "str": "AQIDBAUGBwgJCgsMDQ4PEC=="
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "VALID-25",
+      "title": "a 25-character key is refused, though its first 24 are a valid key",
+      "covers": ["R-KEY-VALID"],
+      "source": {
+        "command": "python3 -c 'import base64; k = \"dGhlIHNhbXBsZSBub25jZQ==A\"; print(str(base64.b64encode(base64.b64decode(k[:24])).decode() == k).lower())'"
+      },
+      "section": "9",
+      "call": "websocketKeyIsValid",
+      "args": [
+        {
+          "str": "dGhlIHNhbXBsZSBub25jZQ==A"
         }
       ],
       "expect": {
@@ -647,6 +666,33 @@
     {
       "name": "websocketCheckResponse",
       "reason": "reads the server's response from an Http1Parser, a class of nish/net/http1-codec"
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/net/websocket.ts",
+      "line": 236,
+      "reason": "Equivalent: n is a string's length, so it is never negative, and for an empty string new Array(0) is the same empty array. The test is for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1085,
+      "reason": "Equivalent: outLength is n, the length the array was made with, so the index guards stop on the same character. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1107,
+      "reason": "Equivalent: these guards run before the decode, which answers the same without them: base64StdPadDecodedLength answers -1 for a negative start and for a range past the end of the text, and with end - start at 24 a negative end means a negative start. They are for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1108,
+      "reason": "Equivalent: these guards run before the decode, which answers the same without them: base64StdPadDecodedLength answers -1 for a negative start and for a range past the end of the text, and with end - start at 24 a negative end means a negative start. They are for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1109,
+      "reason": "Equivalent: these guards run before the decode, which answers the same without them: base64StdPadDecodedLength answers -1 for a negative start and for a range past the end of the text, and with end - start at 24 a negative end means a negative start. They are for the compiler's prover."
     }
   ]
 }

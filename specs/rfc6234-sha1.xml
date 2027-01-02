@@ -24,11 +24,13 @@
 
 <t>A profile of RFC 6234's SHA-1 test results for sha1 in nish/crypto/sha1
 (std/crypto/sha1.ts). It holds every byte-length test of Section 8.5, and
-properties of the digest's length and of its dependence on every byte.</t>
+properties of the digest's length and of its dependence on every byte. Of the
+class Sha1, which writes a digest into a buffer of the caller's, it holds the
+answer digestInto gives: whether both ranges lie inside their buffers.</t>
     </abstract>
   </front>
   <middle>
-    <?line 23?>
+    <?line 25?>
 
 <section anchor="introduction">
       <name>Introduction</name>
@@ -60,7 +62,6 @@ bytes (the extra-bits tests). <tt>sha1</tt>
 takes a byte array, so there is no call that states them.</t>
         </li>
       </ul>
-      <t>Out of scope: Sha1, the streaming form of sha1; a vector row and a property here call only functions, so the class is left to nish's own tests (tests/run.js)</t>
       <t>Out of scope: SHA1_SIZE, a constant, not a function; the properties test the digest length it names</t>
       <t>Out of scope: SHA1_BLOCK, a constant, not a function; it names the block size the two-block vectors cross</t>
     </section>
@@ -69,6 +70,10 @@ takes a byte array, so there is no call that states them.</t>
       <sourcecode type="ts-interface"><![CDATA[
 // module: nish/crypto/sha1
 export const sha1 = (data: u8[]): u8[]
+export class Sha1 {
+  constructor();
+  digestInto(data: u8[], start: i32, length: i32, out: u8[], at: i32): boolean;
+}
 ]]></sourcecode>
     </section>
     <section anchor="the-function">
@@ -77,6 +82,9 @@ export const sha1 = (data: u8[]): u8[]
         <t>The SHA-1 algorithm produces a 160-bit message digest for a * given data stream that can serve as a means of providing a * "fingerprint" for a message.
 <xref section="8.2.1" sectionFormat="of" target="RFC6234"/></t>
       </blockquote>
+      <t><tt>Sha1.digestInto</tt> writes that digest into <tt>out</tt>. A row reads what a method
+answers and not what it writes, so the rows here hold its boolean, and the bytes
+are left to nish's own test, tests/link/crypto_sha1.</t>
     </section>
     <section anchor="the-test-driver">
       <name>The Test Driver</name>
@@ -199,6 +207,114 @@ forall (m: u8[] /* 0..300 */, b: u8[] /* 1..1 */) => sha1(m) !== sha1(m.concat(b
               <tt>python3 -c 'import hashlib; print(hashlib.sha1(bytes.fromhex("f78f92141bcd170ae89b4fba15a1d59f3fd84d223c9251bdacbbae61d05ed115a06a7ce117b7beead24421ded9c32592bd57edeae39c39fa1fe8946a84d0cf1f7beead1713e2e0959897347f67c80b0400c209815d6b10a683836fd5562a56cab1a28e81b6576654631cf16566b86e3b33a108b05307c00aff14a768ed7350606a0f85e6a91d396f5b5cbe577f9b38807c7d523d6d792f6ebc24a4ecf2b3a427cdbbfb")).hexdigest())'</tt></td>
             <td align="left">RFC 6234 §8.5: SHA-1 test 10, 163 bytes</td>
           </tr>
+          <tr>
+            <td align="left">SHA-1-55</td>
+            <td align="left">
+              <tt>sha1([00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f 20 21 22 23 24 25 26 27 28 29 2a 2b 2c 2d 2e 2f 30 31 32 33 34 35 36])</tt></td>
+            <td align="left">
+              <tt>[8a e2 d4 67 29 cf e6 8f f9 27 af 5e ec 9c 7d 1b 66 d6 5a c2]</tt></td>
+            <td align="left">R-SHA1-OUT</td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; print(hashlib.sha1(bytes(range(55))).hexdigest())'</tt></td>
+            <td align="left">55 bytes, the longest message whose padding fits its one block</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE</td>
+            <td align="left">
+              <tt>new Sha1()</tt></td>
+            <td align="left">not checked</td>
+            <td align="left">R-SHA1-OUT</td>
+            <td align="left"> </td>
+            <td align="left">digestInto answers whether both ranges lie inside their buffers</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE-1</td>
+            <td align="left">
+              <tt>.digestInto([61 62 63], -1, 1, [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; d = bytes.fromhex("616263"); off = -1; size = 1; out = bytes.fromhex("0000000000000000000000000000000000000000"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'</tt></td>
+            <td align="left">a start before the message's buffer</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE-2</td>
+            <td align="left">
+              <tt>.digestInto([61 62 63], 0, -1, [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; d = bytes.fromhex("616263"); off = 0; size = -1; out = bytes.fromhex("0000000000000000000000000000000000000000"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'</tt></td>
+            <td align="left">a negative length</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE-3</td>
+            <td align="left">
+              <tt>.digestInto([61 62 63], 3, 1, [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; d = bytes.fromhex("616263"); off = 3; size = 1; out = bytes.fromhex("0000000000000000000000000000000000000000"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'</tt></td>
+            <td align="left">a message that runs one byte past the end</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE-4</td>
+            <td align="left">
+              <tt>.digestInto([61 62 63], 0, 3, [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], -1)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; d = bytes.fromhex("616263"); off = 0; size = 3; out = bytes.fromhex("0000000000000000000000000000000000000000"); at = -1; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'</tt></td>
+            <td align="left">a digest that starts before its buffer</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE-5</td>
+            <td align="left">
+              <tt>.digestInto([61 62 63], 0, 3, [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 1)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; d = bytes.fromhex("616263"); off = 0; size = 3; out = bytes.fromhex("0000000000000000000000000000000000000000"); at = 1; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'</tt></td>
+            <td align="left">a digest that runs one byte past the end</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE-6</td>
+            <td align="left">
+              <tt>.digestInto([61 62 63], 0, 0, [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; d = bytes.fromhex("616263"); off = 0; size = 0; out = bytes.fromhex("0000000000000000000000000000000000000000"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'</tt></td>
+            <td align="left">an empty message is digested</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE-7</td>
+            <td align="left">
+              <tt>.digestInto([61 62 63], 0, 3, [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; d = bytes.fromhex("616263"); off = 0; size = 3; out = bytes.fromhex("0000000000000000000000000000000000000000"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'</tt></td>
+            <td align="left">the whole buffer</td>
+          </tr>
+          <tr>
+            <td align="left">SEQ-RANGE-8</td>
+            <td align="left">
+              <tt>.digestInto([61 62 63], 3, 0, [00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00], 0)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left"> </td>
+            <td align="left">
+              <tt>python3 -c 'import hashlib; d = bytes.fromhex("616263"); off = 3; size = 0; out = bytes.fromhex("0000000000000000000000000000000000000000"); at = 0; ends = range(len(d) + True); print(str(off in ends and off + size in ends[off:] and at in range(len(out) - hashlib.sha1().digest_size + True)).lower())'</tt></td>
+            <td align="left">an empty message at the end</td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -248,85 +364,102 @@ forall (m: u8[] /* 0..300 */, b: u8[] /* 1..1 */) => sha1(m) !== sha1(m.concat(b
     </references>
   </back>
   <!-- ##markdown-source:
-H4sIAAAAAAAAA+1Z23LbypV9x1fsMA+WTok07hc5doqmaIsVmVRIyh6PxzVu
-AA0RMQkwAGgdje1T8xGpymve8h/Jn8yXzNrd4EW2TmqcKlce5rhQAtDo3r33
-2rfVdLfbNZq8WcpT6szO+12rY4g4ruSHUyryevEwqW7XTfmwXgjLSMukECvM
-TCuRNd0qS3zbcbv8rWuaRiIaeV1Wt6eUF1lp5OvqlJpqUze2aUambdSbeJXX
-dV4Wze1a8qxUriX+FI2B7RwjhYBTsk3b71pW17YMsWkWZXVqEHVJ7zyGTtRX
-wzWGicrqWmtqFGW1Ek3+QfL86bMB63ZqvJe3N2WVahkfZNKUVXcl8qLbzjC6
-3S6JuG4qkTSG0ad1VWb5UlKZsRDiOQ9qUtBQI+uGKllvlk1NWVkRmw47vobq
-qG7Sw4FeUx/3aNTQolymNckPsrql+LaR3aUsrpuFFo09Z1ARCFHY805IFKkB
-fdayanJZ8+dmISnNrzEZSrVLMYs/5dBpC2gC/YuDXXqGsnOVp+lSGsavaVQ0
-VZlu1F6GMYdUAEWMVE2dF1ezeedE32k8Uc/T4e+vRtPhGT8DjIuL3YPRzpid
-T64uzvZP+5WDyYsXw/GZXoxRujNkdF70X3eUsdSZXM5Hk3H/osOoNoscJpXJ
-ZoUQIVFJakqKJT41slpXspEpidpIZZ1UeYwXrHk6uPzbXyyXPn78FdxnW1b0
-+XP7ElqBi5ebhSz0bmWxvG1fgeutIdZrKSqWIpZLSsQ6b8Syxtwaji5vClrI
-iqH84Q0j8/aUfhMna8t90g6wwXcGt5jdGVSYfT3y1WIN4j1D92yzQ/PO+BdI
-39W3//rO+xb3g8Hf/HaZF5K6VvjbJ4ZhfBniJH9clxVi7h2/vQNKwFOiGJRN
-G6EclEKFH3xXidveLqFQSRDOBWbWa5nk2W2bX0ccw9sMsGhdwtM1O50XOnDf
-8QnFmwahDu9UFXLCUAuRC0mZSjraZ4/ds46Vk1nknbw9mORB3s0iTxaGCrVt
-6ic5Fuy1pf0njhlJK2QOpgnEJDU5lyXRlhaoUahKQgsEzcHcDbKyUnro0Gun
-m72gZ0KzbFMDEEFVeYNQFGzecqkGZIaY43zONoVW+6iz243l1V8WH8+yVTzf
-t3VdKslKs7ZkbOXWHRSo+SEM90q3Hilf2Z6v7OBnJ3Qf8h0bqyTdYRXf0kGP
-2C45GMIKpNOBP7BWuXzntLxYb/AMMAe0EklV1mzESra1cMWAc98phLLBwDBK
-eV5c0xJOrHT6tlGwDQAI2yDTq0TUEin9o0gRgyuxRDBiEaldsJ/xlSCgt3Wz
-KDh6M7Qw5SQWjCDkWK915ZIcPg/Yih8b46jDA77bVcmAxIEUjiqWoSzWtatF
-hv72V0DB7hiKZLHzNRcf9BxpNOK91BBpSVj8QSw3CJGqXNHlLZpjgZ0RgYtl
-HqvyJYDTasXt5B1nHCULmbynbrfaFN263FSJrN8RXmoOAblDnSsuXrVZqvVU
-6K/Vg9rQvuD0XS41wpJ1bRO/3XrnTb2Yg+5rX58YChTupvzwiOISPe0Gxmot
-ucZfo2FD7F1U0QkYDlW61XzjpsobhMK2TI+Brm6Bh7vqsAI8cglWYHRprsIc
-3TZQdkRKe1rJuhYwBvWhRJi0rbb1meBRZEixWcXIrTIDu9AgHbGOUK4S3Xgb
-xNz5dZHENO28w7Ko4kp5V4vXGaqqQN2IFvkV7JlsVEmtk5LZ0wwCdZ4jTqVY
-cagCj5WaovJ0Vya4qggVqS2ZuFUQbUsBmuCuCGyVoWQpauW5pcwaLsFcB4A8
-t0FdGI7U7SGipveH+vgr9c771n/852z078MTFX3wnyhQgTR82/0eqb0OKI7y
-zp7k7HBvFP+r79/l6cVk8Lt/vM1WgI7nZYnor/P/0uHd3JRdPaTxQjPhCtDS
-JFllIgFn+umnn6ipu/lu5OHDtsLew5R1b9T6aJL4mI5Ab8UpbcI3b4/1jWXy
-Lpxyz1pVDeOJetcNUSxBqPNmsWKMQNdU6Fi+ycG1DdEtVJxBgn6ga6RoQbxZ
-GxnbjlJQLasPUteDlRSFYpQQ/CFPOXp4cQcl7ZrJFezstCLbfXrQ7OPHOx22
-JclctD5/Nj6e0q+nXXZJd3I1hx6POwrWP27KRnY+by3lfKMzVUi2xmblclne
-sA6qjedKQeQ8K3ddsQW8RhcfjkX5I6p3Xmv36SWFgrmXnPDdtl3uUO0b+hP3
-Jn5boG7xnbNh8T7NesmXVnn32XQ2Hb0cTu+x6AmhyEgNsAollRnIHFDWFvaF
-YD4AvVWN1kVVqCbx5mrW7c8Go9HbNjuRSopPtOX5RlRwUZ7trdQEVTGihYAn
-YwlPo7KvVbu9QaC0zZHLycHW9W3dcAn5P5iqFPpZ3w2gBYrARZ4wJ2H7R2Pw
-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
-I1w7wNkszuJvrQ6WyeXB2dWH/wUMKNe+qiIAAA==
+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
+AA==
 
 -->
 

@@ -6,10 +6,10 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: f098838632b0a2ca0e7ed7c03e4b5479f36009b8179cfcd2ab035d8fe1a7e5de
+// vector-contract-sha256: 717cc65517beff3c15f2b3ea055f39ea64c64c1a149543af7ac406b1c4d6cc78
 
 import { Suite } from "nish/testing";
-import { sha256 } from "nish/crypto/sha256";
+import { Sha256, sha256 } from "nish/crypto/sha256";
 
 /** `bytes` as lowercase hex, the way the RFC prints them. */
 const hexOf = (bytes: u8[]): string => {
@@ -85,6 +85,172 @@ const concatBytes = (a: u8[], b: u8[]): u8[] => {
   }
   return out;
 };
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+/** Bytes as numbers, and back. */
+const shrinkBytes = (v: u8[]): u64[] => v.map((b: u8): u64 => toU64(b));
+const shrinkToBytes = (x: u64[]): u8[] => x.map((n: u64): u8 => toU8(n));
 
 /**
  * RFC 6234 §8.5: SHA-256 test 1, "abc", one block
@@ -198,6 +364,233 @@ const clause_SHA_256_8 = (t: Suite): boolean => t.eqStr("[SHA-256-8] RFC 6234 §
 const clause_SHA_256_10 = (t: Suite): boolean => t.eqStr("[SHA-256-10] RFC 6234 §8.5: SHA-256 test 10, 163 bytes (R-SHA256-OUT, R-DRIVER)", hexOf(sha256(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"))), "97dbca7df46d62c8a422c941dd7e835b8ad3361763f7e9b2d95f4f0da6e1ccbc");
 
 /**
+ * RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ *
+ * R-DRIVER — RFC 6234 §8.5, DEFINITION:
+ *   The following code is a main program test driver to exercise the code in
+ *   sha1.c, sha224-256.c, sha384-512.c, hmac.c, and hkdf.c.
+ */
+const clause_SEQ_10_A = (t: Suite): boolean => {
+  const seq_o: Sha256 = new Sha256();
+  // 1. SEQ-10-A-U1: the first piece
+  const seq_1_got: string = `${seq_o.update(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"), 0, 10)}`;
+  const seq_1_want: string = "true";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 5 (SEQ-10-A-U1), .update(0x8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374... (163 bytes), 0, 10)";
+    return t.fail("[SEQ-10-A] RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  // 2. SEQ-10-A-U2: the second piece
+  const seq_2_got: string = `${seq_o.update(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"), 10, 54)}`;
+  const seq_2_want: string = "true";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 5 (SEQ-10-A-U2), .update(0x8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374... (163 bytes), 10, 54)";
+    return t.fail("[SEQ-10-A] RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  // 3. SEQ-10-A-U3: the third piece
+  const seq_3_got: string = `${seq_o.update(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"), 64, 1)}`;
+  const seq_3_want: string = "true";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 5 (SEQ-10-A-U3), .update(0x8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374... (163 bytes), 64, 1)";
+    return t.fail("[SEQ-10-A] RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  // 4. SEQ-10-A-U4: the last piece
+  const seq_4_got: string = `${seq_o.update(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"), 65, 98)}`;
+  const seq_4_want: string = "true";
+  if (seq_4_got !== seq_4_want) {
+    const seq_at: string = "step 4 of 5 (SEQ-10-A-U4), .update(0x8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374... (163 bytes), 65, 98)";
+    return t.fail("[SEQ-10-A] RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_4_want}, got ${seq_4_got}`);
+  }
+  // 5. SEQ-10-A-OUT: the digest Section 8.5 prints
+  const seq_5_got: string = hexOf(seq_o.digest());
+  const seq_5_want: string = "97dbca7df46d62c8a422c941dd7e835b8ad3361763f7e9b2d95f4f0da6e1ccbc";
+  if (seq_5_got !== seq_5_want) {
+    const seq_at: string = "step 5 of 5 (SEQ-10-A-OUT), .digest()";
+    return t.fail("[SEQ-10-A] RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_5_want}, got ${seq_5_got}`);
+  }
+  return t.pass("[SEQ-10-A] RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it (R-SHA256-OUT, R-DRIVER)");
+};
+
+/**
+ * RFC 6234 §8.5: test 10 through Sha256, a piece that fills a block and holds a whole one after it
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ *
+ * R-DRIVER — RFC 6234 §8.5, DEFINITION:
+ *   The following code is a main program test driver to exercise the code in
+ *   sha1.c, sha224-256.c, sha384-512.c, hmac.c, and hkdf.c.
+ */
+const clause_SEQ_10_B = (t: Suite): boolean => {
+  const seq_o: Sha256 = new Sha256();
+  // 1. SEQ-10-B-U1: the first piece
+  const seq_1_got: string = `${seq_o.tryUpdate(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"), 0, 10)}`;
+  const seq_1_want: string = "true";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 4 (SEQ-10-B-U1), .tryUpdate(0x8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374... (163 bytes), 0, 10)";
+    return t.fail("[SEQ-10-B] RFC 6234 §8.5: test 10 through Sha256, a piece that fills a block and holds a whole one after it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  // 2. SEQ-10-B-U2: the second piece
+  const seq_2_got: string = `${seq_o.tryUpdate(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"), 10, 118)}`;
+  const seq_2_want: string = "true";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 4 (SEQ-10-B-U2), .tryUpdate(0x8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374... (163 bytes), 10, 118)";
+    return t.fail("[SEQ-10-B] RFC 6234 §8.5: test 10 through Sha256, a piece that fills a block and holds a whole one after it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  // 3. SEQ-10-B-U3: the third piece
+  const seq_3_got: string = `${seq_o.tryUpdate(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"), 128, 35)}`;
+  const seq_3_want: string = "true";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 4 (SEQ-10-B-U3), .tryUpdate(0x8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374... (163 bytes), 128, 35)";
+    return t.fail("[SEQ-10-B] RFC 6234 §8.5: test 10 through Sha256, a piece that fills a block and holds a whole one after it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  // 4. SEQ-10-B-OUT: the digest Section 8.5 prints
+  const seq_4_got: string = hexOf(seq_o.digest());
+  const seq_4_want: string = "97dbca7df46d62c8a422c941dd7e835b8ad3361763f7e9b2d95f4f0da6e1ccbc";
+  if (seq_4_got !== seq_4_want) {
+    const seq_at: string = "step 4 of 4 (SEQ-10-B-OUT), .digest()";
+    return t.fail("[SEQ-10-B] RFC 6234 §8.5: test 10 through Sha256, a piece that fills a block and holds a whole one after it (R-SHA256-OUT, R-DRIVER)", `${seq_at}: expected ${seq_4_want}, got ${seq_4_got}`);
+  }
+  return t.pass("[SEQ-10-B] RFC 6234 §8.5: test 10 through Sha256, a piece that fills a block and holds a whole one after it (R-SHA256-OUT, R-DRIVER)");
+};
+
+/**
+ * windows that lie outside the array are refused and absorb nothing
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ */
+const clause_SEQ_WINDOW = (t: Suite): boolean => {
+  const seq_o: Sha256 = new Sha256();
+  // 1. SEQ-WINDOW-1: a start before the array
+  const seq_1_got: string = `${seq_o.update(unhex("616263"), (-1), 1)}`;
+  const seq_1_want: string = "false";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 7 (SEQ-WINDOW-1), .update(0x616263, -1, 1)";
+    return t.fail("[SEQ-WINDOW] windows that lie outside the array are refused and absorb nothing (R-SHA256-OUT)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  // 2. SEQ-WINDOW-2: a negative length
+  const seq_2_got: string = `${seq_o.update(unhex("616263"), 1, (-1))}`;
+  const seq_2_want: string = "false";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 7 (SEQ-WINDOW-2), .update(0x616263, 1, -1)";
+    return t.fail("[SEQ-WINDOW] windows that lie outside the array are refused and absorb nothing (R-SHA256-OUT)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  // 3. SEQ-WINDOW-3: an empty window past the end
+  const seq_3_got: string = `${seq_o.update(unhex("616263"), 4, 0)}`;
+  const seq_3_want: string = "false";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 7 (SEQ-WINDOW-3), .update(0x616263, 4, 0)";
+    return t.fail("[SEQ-WINDOW] windows that lie outside the array are refused and absorb nothing (R-SHA256-OUT)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  // 4. SEQ-WINDOW-4: a window that runs one byte past the end
+  const seq_4_got: string = `${seq_o.update(unhex("616263"), 1, 3)}`;
+  const seq_4_want: string = "false";
+  if (seq_4_got !== seq_4_want) {
+    const seq_at: string = "step 4 of 7 (SEQ-WINDOW-4), .update(0x616263, 1, 3)";
+    return t.fail("[SEQ-WINDOW] windows that lie outside the array are refused and absorb nothing (R-SHA256-OUT)", `${seq_at}: expected ${seq_4_want}, got ${seq_4_got}`);
+  }
+  // 5. SEQ-WINDOW-5: an empty window at the end is taken
+  const seq_5_got: string = `${seq_o.update(unhex("616263"), 3, 0)}`;
+  const seq_5_want: string = "true";
+  if (seq_5_got !== seq_5_want) {
+    const seq_at: string = "step 5 of 7 (SEQ-WINDOW-5), .update(0x616263, 3, 0)";
+    return t.fail("[SEQ-WINDOW] windows that lie outside the array are refused and absorb nothing (R-SHA256-OUT)", `${seq_at}: expected ${seq_5_want}, got ${seq_5_got}`);
+  }
+  // 6. SEQ-WINDOW-6: the whole array
+  const seq_6_got: string = `${seq_o.update(unhex("616263"), 0, 3)}`;
+  const seq_6_want: string = "true";
+  if (seq_6_got !== seq_6_want) {
+    const seq_at: string = "step 6 of 7 (SEQ-WINDOW-6), .update(0x616263, 0, 3)";
+    return t.fail("[SEQ-WINDOW] windows that lie outside the array are refused and absorb nothing (R-SHA256-OUT)", `${seq_at}: expected ${seq_6_want}, got ${seq_6_got}`);
+  }
+  // 7. SEQ-WINDOW-OUT: the digest of "abc" alone
+  const seq_7_got: string = hexOf(seq_o.digest());
+  const seq_7_want: string = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  if (seq_7_got !== seq_7_want) {
+    const seq_at: string = "step 7 of 7 (SEQ-WINDOW-OUT), .digest()";
+    return t.fail("[SEQ-WINDOW] windows that lie outside the array are refused and absorb nothing (R-SHA256-OUT)", `${seq_at}: expected ${seq_7_want}, got ${seq_7_got}`);
+  }
+  return t.pass("[SEQ-WINDOW] windows that lie outside the array are refused and absorb nothing (R-SHA256-OUT)");
+};
+
+/**
+ * input after the digest is refused and leaves the digest as it was
+ *
+ * R-STATE — RFC 6234 §8.1.1, DEFINITION:
+ *   called Input after FinalBits or Result
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ */
+const clause_SEQ_STATE = (t: Suite): boolean => {
+  const seq_o: Sha256 = new Sha256();
+  // 1. SEQ-STATE-ALL: updateAll takes the first byte
+  const seq_1_got: string = `${seq_o.updateAll(unhex("61"))}`;
+  const seq_1_want: string = "true";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 8 (SEQ-STATE-ALL), .updateAll(0x61)";
+    return t.fail("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  // 2. SEQ-STATE-TRYALL: tryUpdateAll takes the other two
+  const seq_2_got: string = `${seq_o.tryUpdateAll(unhex("6263"))}`;
+  const seq_2_want: string = "true";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 8 (SEQ-STATE-TRYALL), .tryUpdateAll(0x6263)";
+    return t.fail("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  // 3. SEQ-STATE-OUT: the digest of "abc"
+  const seq_3_got: string = hexOf(seq_o.digest());
+  const seq_3_want: string = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 8 (SEQ-STATE-OUT), .digest()";
+    return t.fail("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  // 4. SEQ-STATE-UPDATE: update after the digest
+  const seq_4_got: string = `${seq_o.update(unhex("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0, 64)}`;
+  const seq_4_want: string = "false";
+  if (seq_4_got !== seq_4_want) {
+    const seq_at: string = "step 4 of 8 (SEQ-STATE-UPDATE), .update(0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 0, 64)";
+    return t.fail("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)", `${seq_at}: expected ${seq_4_want}, got ${seq_4_got}`);
+  }
+  // 5. SEQ-STATE-TRYUPDATE: tryUpdate after the digest
+  const seq_5_got: string = `${seq_o.tryUpdate(unhex("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"), 0, 64)}`;
+  const seq_5_want: string = "false";
+  if (seq_5_got !== seq_5_want) {
+    const seq_at: string = "step 5 of 8 (SEQ-STATE-TRYUPDATE), .tryUpdate(0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 0, 64)";
+    return t.fail("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)", `${seq_at}: expected ${seq_5_want}, got ${seq_5_got}`);
+  }
+  // 6. SEQ-STATE-UPDATEALL: updateAll after the digest
+  const seq_6_got: string = `${seq_o.updateAll(unhex("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))}`;
+  const seq_6_want: string = "false";
+  if (seq_6_got !== seq_6_want) {
+    const seq_at: string = "step 6 of 8 (SEQ-STATE-UPDATEALL), .updateAll(0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)";
+    return t.fail("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)", `${seq_at}: expected ${seq_6_want}, got ${seq_6_got}`);
+  }
+  // 7. SEQ-STATE-TRYUPDATEALL: tryUpdateAll after the digest
+  const seq_7_got: string = `${seq_o.tryUpdateAll(unhex("00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"))}`;
+  const seq_7_want: string = "false";
+  if (seq_7_got !== seq_7_want) {
+    const seq_at: string = "step 7 of 8 (SEQ-STATE-TRYUPDATEALL), .tryUpdateAll(0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)";
+    return t.fail("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)", `${seq_at}: expected ${seq_7_want}, got ${seq_7_got}`);
+  }
+  // 8. SEQ-STATE-AGAIN: a second digest is the same digest
+  const seq_8_got: string = hexOf(seq_o.digest());
+  const seq_8_want: string = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  if (seq_8_got !== seq_8_want) {
+    const seq_at: string = "step 8 of 8 (SEQ-STATE-AGAIN), .digest()";
+    return t.fail("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)", `${seq_at}: expected ${seq_8_want}, got ${seq_8_got}`);
+  }
+  return t.pass("[SEQ-STATE] input after the digest is refused and leaves the digest as it was (R-STATE, R-SHA256-OUT)");
+};
+
+/**
  * sha256 gives 32 bytes for any message
  *
  * R-DIGEST — RFC 6234 §1, DEFINITION:
@@ -209,6 +602,25 @@ const clause_SHA_256_10 = (t: Suite): boolean => t.eqStr("[SHA-256-10] RFC 6234 
  *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
  *   H(N)7.
  */
+const fails_P_LEN_256 = (v_m: u8[]): string => {
+  const holds: boolean = (toI32(sha256(v_m).length) === 32);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_LEN_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_m: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return fails_P_LEN_256(v_m) === s.why;
+};
+
+const shrink_P_LEN_256 = (r_m: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_LEN_256, why);
+  s.add(shrinkBytes(unhex(r_m)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_m: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return `${s.said()}m = hex "${hexOf(v_m)}"`;
+};
+
 const clause_P_LEN_256 = (t: Suite): boolean => {
   const table_m: string[] = [
     "490060980f031f13db9cdd7ada83a1556d5006db987d719e51004fccbf15bf67eac8d91cdd09b9e6fa9fdf927def63ec98e8fe808c18fc8c319b6c1a773845e35dd3487a4a6a15b0eef98e129ede4940c1b643",
@@ -244,9 +656,13 @@ const clause_P_LEN_256 = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_m.length; i += 1) {
     const r_m: string = table_m[i];
     const v_m: u8[] = unhex(r_m);
-    const holds: boolean = (toI32(sha256(v_m).length) === 32);
-    if (!holds) {
-      return t.fail("[P-LEN-256] sha256 gives 32 bytes for any message (R-DIGEST, R-SHA256-OUT)", `sample ${i + 1} of 29 (len(m) = ${toI32(v_m.length)}): the assertion is false`);
+    const why: string = fails_P_LEN_256(v_m);
+    if (why.length > 0) {
+      t.fail("[P-LEN-256] sha256 gives 32 bytes for any message (R-DIGEST, R-SHA256-OUT)", `sample ${i + 1} of 29 (len(m) = ${toI32(v_m.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_LEN_256(r_m, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-LEN-256] sha256 gives 32 bytes for any message (R-DIGEST, R-SHA256-OUT) — 29 samples");
@@ -260,6 +676,28 @@ const clause_P_LEN_256 = (t: Suite): boolean => {
  *   2^128 bits (for SHA-384 and SHA-512) is input to one of these
  *   algorithms, the result is an output called a message digest.
  */
+const fails_P_CHUNK = (v_m: u8[], v_b: u8[]): string => {
+  const holds: boolean = !bytesEq(sha256(v_m), sha256(concatBytes(v_m, v_b)));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_CHUNK = (s: Shrink, xs: u64[][]): boolean => {
+  const v_m: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_b: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_CHUNK(v_m, v_b) === s.why;
+};
+
+const shrink_P_CHUNK = (r_m: string, r_b: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_CHUNK, why);
+  s.add(shrinkBytes(unhex(r_m)), 0, false);
+  s.add(shrinkBytes(unhex(r_b)), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_m: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_b: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}m = hex "${hexOf(v_m)}", b = hex "${hexOf(v_b)}"`;
+};
+
 const clause_P_CHUNK = (t: Suite): boolean => {
   const table_m: string[] = [
     "",
@@ -330,9 +768,13 @@ const clause_P_CHUNK = (t: Suite): boolean => {
     const r_b: string = table_b[i];
     const v_m: u8[] = unhex(r_m);
     const v_b: u8[] = unhex(r_b);
-    const holds: boolean = !bytesEq(sha256(v_m), sha256(concatBytes(v_m, v_b)));
-    if (!holds) {
-      return t.fail("[P-CHUNK] the digest depends on every byte: appending one byte changes it (R-DIGEST)", `sample ${i + 1} of 30 (len(m) = ${toI32(v_m.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const why: string = fails_P_CHUNK(v_m, v_b);
+    if (why.length > 0) {
+      t.fail("[P-CHUNK] the digest depends on every byte: appending one byte changes it (R-DIGEST)", `sample ${i + 1} of 30 (len(m) = ${toI32(v_m.length)}, len(b) = ${toI32(v_b.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_CHUNK(r_m, r_b, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-CHUNK] the digest depends on every byte: appending one byte changes it (R-DIGEST) — 30 samples");
@@ -348,6 +790,10 @@ export const main = (): i32 => {
   ran = `${ran}${clause_SHA_256_6(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_256_8(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_256_10(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_10_A(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_10_B(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_WINDOW(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_STATE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LEN_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CHUNK(t) ? "1" : "0"}`;
   const code: i32 = t.done();

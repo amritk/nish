@@ -1,5 +1,5 @@
 {
-  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "$schema": "../../../../../../../home/user/nish/build/vector/schemas/rfc-contract.json",
   "contract": "scram-sha256",
   "source": {
     "title": "nish/crypto/scram — the SCRAM-SHA-256 client computation",
@@ -571,6 +571,63 @@
         ]
       },
       "samples": 64
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 62,
+      "reason": "Equivalent in every answer: it wipes the state of the hasher that hashed ClientKey, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 63,
+      "reason": "Equivalent in every answer: it wipes the block of the hasher that hashed ClientKey, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 64,
+      "reason": "Equivalent in every answer: it wipes the schedule of the hasher that hashed ClientKey, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 65,
+      "reason": "Equivalent in every answer: it resets a field of the hasher that hashed ClientKey, a local nothing reads once its digest is taken. The field holds no key byte, and no check counts the reset."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 66,
+      "reason": "Equivalent in every answer: it resets a field of the hasher that hashed ClientKey, a local nothing reads once its digest is taken. The field holds no key byte, and no check counts the reset."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 67,
+      "reason": "Equivalent in every answer: it resets a field of the hasher that hashed ClientKey, a local nothing reads once its digest is taken. The field holds no key byte, and no check counts the reset."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 79,
+      "reason": "Equivalent: clientKey and clientSignature are HMAC-SHA-256 tags and proof is made with their 32 bytes, so each bound stops the loop at 32, and the bounds are for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 82,
+      "reason": "Equivalent in every answer: it wipes ClientKey, after the proof is made, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 83,
+      "reason": "Equivalent in every answer: it wipes StoredKey, after ClientSignature is made, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 84,
+      "reason": "Equivalent in every answer: it wipes ClientSignature, after the proof is made, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
+    },
+    {
+      "file": "std/crypto/scram.ts",
+      "line": 92,
+      "reason": "Equivalent in every answer: it wipes ServerKey, after the signature is made, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     }
   ]
 }

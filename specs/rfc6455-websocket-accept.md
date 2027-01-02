@@ -180,3 +180,4 @@ Out of scope: websocketCheckResponse, reads the server's response from an Http1P
 | CLIENT-17 | `websocketClientKey([01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11])` | `null` | R-NONCE-LEN | {{wrong-nonce}} | a 17-byte nonce is refused |
 | VALID-SAMPLE | `websocketKeyIsValid("dGhlIHNhbXBsZSBub25jZQ==")` | `true` | R-KEY-VALID | `python3 -c 'import base64; print(str(len(base64.b64decode("dGhlIHNhbXBsZSBub25jZQ==", validate=True)) == 16).lower())'` | Section 1.3's key decodes to 16 bytes |
 | VALID-PRINTED | `websocketKeyIsValid("AQIDBAUGBwgJCgsMDQ4PEC==")` | `false` | R-KEY-CANONICAL | {{canonical-key}} | Section 4.1's printed key has nonzero pad bits |
+| VALID-25 | `websocketKeyIsValid("dGhlIHNhbXBsZSBub25jZQ==A")` | `false` | R-KEY-VALID | `python3 -c 'import base64; k = "dGhlIHNhbXBsZSBub25jZQ==A"; print(str(base64.b64encode(base64.b64decode(k[:24])).decode() == k).lower())'` | a 25-character key is refused, though its first 24 are a valid key |

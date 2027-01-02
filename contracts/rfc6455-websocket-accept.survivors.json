@@ -1,0 +1,29 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/net/websocket.ts",
+      "line": 236,
+      "reason": "Equivalent: n is a string's length, so it is never negative, and for an empty string new Array(0) is the same empty array. The test is for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1085,
+      "reason": "Equivalent: outLength is n, the length the array was made with, so the index guards stop on the same character. The bound is for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1107,
+      "reason": "Equivalent: these guards run before the decode, which answers the same without them: base64StdPadDecodedLength answers -1 for a negative start and for a range past the end of the text, and with end - start at 24 a negative end means a negative start. They are for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1108,
+      "reason": "Equivalent: these guards run before the decode, which answers the same without them: base64StdPadDecodedLength answers -1 for a negative start and for a range past the end of the text, and with end - start at 24 a negative end means a negative start. They are for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1109,
+      "reason": "Equivalent: these guards run before the decode, which answers the same without them: base64StdPadDecodedLength answers -1 for a negative start and for a range past the end of the text, and with end - start at 24 a negative end means a negative start. They are for the compiler's prover."
+    }
+  ]
+}
