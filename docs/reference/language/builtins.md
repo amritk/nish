@@ -2354,8 +2354,9 @@ refused, and answers `Err` of the same errno.
   program, and an `--allow-panics` build stops with `slice out of range`.
 - **A failed write** answers the errno and may have written a part of its
   bytes. The close answers nothing, so an error the file system reports only
-  at the close is not seen. `writeFileSync` of a string or a builder does not
-  report one either.
+  at the close is not seen. Nor is it by `appendFileSync`, or by
+  `writeFileSync(path, data)` of a string or a builder. `writeFileSync` of a
+  `u8[]` or with a `mode` reports it.
 - **Capability.** All of it is `fs.write`, the close included, which reaches no
   `ffi`. A `wasm32` build has no builder and so no write handle (NL2916,
   `tests/link/file_create_reject_wasm`).

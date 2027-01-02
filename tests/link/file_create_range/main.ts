@@ -1,6 +1,6 @@
-// `writeBytes` past the end of its array stops the program before a byte goes
-// out. The range is an argument's, so the compiler cannot answer for it, and
-// `--allow-panics` leaves the check to the run.
+// `writeBytes` past the end of its array stops the program. The range is an
+// argument's, so the compiler cannot answer for it, and `--allow-panics` leaves
+// the check to the run.
 import { save } from "./save"
 
 export const main = (): i32 => {

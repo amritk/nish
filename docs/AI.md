@@ -2544,7 +2544,8 @@ argument, `mode`, a `string` only),
 `Ok(0)`), `fileClose(fd)` (once only). To write a part at a time, import `fileCreate`
 from `nish:fs`: `using file = fileCreate(path).orReturn()`, then
 `file.write(sb).orReturn(); sb.clear()` with a `Builder`, or
-`file.writeBytes(bytes, start, end)`; the end of the block closes it. Not `Result`s: `isDirectorySync(path)`,
+`file.writeBytes(bytes, start, end)`; the end of the block closes it (under Node it can
+stay open until the program exits). Not `Result`s: `isDirectorySync(path)`,
 `isExecutableSync(path)`, `geteuid()`, `writeBytes(bytes, off, len)` (to
 stdout). `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode`,
 `createFileExclusiveSync` and every `…Result` name are gone.

@@ -235,7 +235,10 @@ const OPENED = Symbol("fileCreate");
  * that holds it. The compiler refuses a use after that and a handle nothing
  * closes, so neither is checked here. Node 22's flagged `using` never calls
  * `[Symbol.dispose]`, so there the descriptor stays open until the process
- * exits, and a loop that opens one file a pass ends in `Err(24)` (EMFILE).
+ * exits, and a loop that opens one file a pass ends in `Err(24)` (EMFILE). On
+ * every version of Node, the descriptor of a `FileWriter` held in a field of
+ * another class stays open that long too: `using` calls that class's own
+ * dispose, which is empty.
  */
 export class FileWriter {
   #fd;
