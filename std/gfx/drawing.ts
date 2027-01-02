@@ -157,6 +157,14 @@ class Path {
   bottom: f64 = 0
   private state: i32 = AT_NOTHING
   private first: i32 = 0
+  // The path as `hold` found it.
+  private heldCount: i32 = 0
+  private heldState: i32 = AT_NOTHING
+  private heldFirst: i32 = 0
+  private heldLeft: f64 = 0
+  private heldTop: f64 = 0
+  private heldRight: f64 = 0
+  private heldBottom: f64 = 0
 
   clear(): void {
     this.count = 0
@@ -226,6 +234,35 @@ class Path {
       marks[first] = STARTS | CLOSED
       this.state = AT_CLOSED
     }
+  }
+
+  // Remembers the path as it is, and answers whether it is whole.
+  hold(): boolean {
+    this.heldCount = this.count
+    this.heldState = this.state
+    this.heldFirst = this.first
+    this.heldLeft = this.left
+    this.heldTop = this.top
+    this.heldRight = this.right
+    this.heldBottom = this.bottom
+    return this.isWhole
+  }
+
+  // Answers whether all that was added since `hold` is there. If not, it takes that
+  // back. Only a path that was whole can be put back.
+  keep(): boolean {
+    if (this.isWhole) {
+      return true
+    }
+    this.count = this.heldCount
+    this.state = this.heldState
+    this.first = this.heldFirst
+    this.left = this.heldLeft
+    this.top = this.heldTop
+    this.right = this.heldRight
+    this.bottom = this.heldBottom
+    this.isWhole = true
+    return false
   }
 
   // Refuses the path for a control point that is no place. Only points between it and
@@ -984,6 +1021,27 @@ export class GfxDrawing {
    */
   close(): void {
     this.path.close()
+  }
+
+  /**
+   * Remembers the path as it is, for `keepPath`.
+   *
+   * @internal
+   * @returns whether the path is whole. If not, `keepPath` cannot put it back.
+   */
+  holdPath(): boolean {
+    return this.path.hold()
+  }
+
+  /**
+   * Takes back what was added to the path since `holdPath`, unless all of it is there.
+   * What was added must start with `moveTo`: a `close` of the part before it stays.
+   *
+   * @internal
+   * @returns `true`, or `false` when it took it back.
+   */
+  keepPath(): boolean {
+    return this.path.keep()
   }
 
   /**

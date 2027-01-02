@@ -523,6 +523,11 @@ frame and 615 ms for the time to first frame. The readings, and the race against
 S5's commit, are in
 [`bench/realtime/README.md`](../bench/realtime/README.md#wp111-s6-the-stage-against-s5).
 
+WP114 S6 adds a second scene, the size of a real game's, with a budget for its
+loop-thread time, its garbage and its start. Two of them are missed, and
+[its entry](../bench/realtime/README.md#wp114-s6-a-scene-the-size-of-a-real-games)
+gives the cause of each.
+
 ## 11. The worker layout did not ship (S7)
 
 S7 raced a page layout that runs the game in a worker. It lowered the p99 frame
