@@ -42,5 +42,9 @@ PASS  then shut down with close_notify
 PASS  a cleartext GET, on the records after the TLS ones: 200 hello
 PASS  3 taken, the 2 over TLS secure
 PASS  drain closes the idle TLS connection left
-net_http_server_h1_tls: 44 passed, 0 failed, 0 skipped
-
+PASS  the default limits: a handshake
+PASS  a head longer than the input, within both head limits: 200 hello
+PASS  three of them pipelined, each answered
+PASS  small limits: a handshake
+PASS  a chunked body whose extensions and trailer fill the input in turn: its one byte echoed
+net_http_server_h1_tls: 49 passed, 0 failed, 0 skipped

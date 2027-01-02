@@ -21,6 +21,10 @@
 //   7. The TLS listener listened first, so its records start at 0: a second
 //      connection on record 1, a `Connection: close` answered and shut down
 //      with close_notify, and a cleartext request on the records after.
+//   8. Bytes the server reads without an event to report (a request line,
+//      header lines, a chunk extension, a trailer) fill its HTTP input while
+//      the record layer holds the rest of what came: the request is answered
+//      though the socket has nothing more to announce.
 import { Secret, secret, wipe } from "nish:secret"
 import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
 import { Suite } from "nish/testing"
@@ -213,6 +217,44 @@ const timeouts = (t: Suite, key: Secret<u8[]>): void => {
   t.eqI32("never handed to the program", slow.taken, 0)
 }
 
+/** `n` bytes of `c`. */
+const run = (c: string, n: i32): string => {
+  const parts: string[] = []
+  for (let k: i32 = 0; k < n; k++) {
+    parts.push(c)
+  }
+  return parts.join("")
+}
+
+/** 8: requests longer than the server's HTTP input, each sent in one piece. */
+const longerThanInput = (t: Suite, key: Secret<u8[]>): void => {
+  const rig = new Rig(new HttpServerLimits(), [H1_ALPN], new Http1Config(), 4, false)
+  const c = new H1TlsClient(rig)
+  t.ok("the default limits: a handshake", c.handshake(rig.port, [H1_ALPN], key))
+  const head: string = `GET /hello?${run("q", 8000)} HTTP/1.1\r\nHost: a\r\na: ${run("v", 7900)}\r\nb: ${run("v", 7900)}\r\n\r\n`
+  c.together(head, key)
+  t.ok("a head longer than the input, within both head limits: 200 hello", okWith(c.response(key), "hello", rig.quicPort))
+  c.together(`${head}${head}${head}`, key)
+  let answered: i32 = 0
+  for (let k: i32 = 0; k < 3; k++) {
+    if (okWith(c.response(key), "hello", rig.quicPort)) {
+      answered = answered + 1
+    }
+  }
+  t.eqI32("three of them pipelined, each answered", answered, 3)
+
+  const config = new Http1Config()
+  config.maxTarget = 64
+  config.maxHeaderBytes = 1024
+  config.chunkSize = 64
+  const small = new Rig(new HttpServerLimits(), [H1_ALPN], config, 4, false)
+  const d = new H1TlsClient(small)
+  t.ok("small limits: a handshake", d.handshake(small.port, [H1_ALPN], key))
+  const long: string = run("y", 900)
+  d.together(`POST /echo HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n1;x=${long}\r\na\r\n0;x=${long}\r\nt: ${long}\r\n\r\n`, key)
+  t.ok("a chunked body whose extensions and trailer fill the input in turn: its one byte echoed", okWith(d.response(key), "a", small.quicPort))
+}
+
 export const main = (): i32 => {
   const t = new Suite("net_http_server_h1_tls")
   const key: Secret<u8[]> = secret(leafPrivate())
@@ -223,6 +265,7 @@ export const main = (): i32 => {
   timeouts(t, key)
   drainsLarge(t, key)
   tlsFirst(t, key)
+  longerThanInput(t, key)
   wipe(key)
   return t.done()
 }

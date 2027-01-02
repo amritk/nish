@@ -138,8 +138,8 @@ export class WsTlsClient {
     return true
   }
 
-  /** Seals `bytes` into one application-data record and sends it. */
-  private seal(bytes: u8[], key: Secret<u8[]>): void {
+  /** Seals `bytes`, such as several frames, into one application-data record and sends it. */
+  seal(bytes: u8[], key: Secret<u8[]>): void {
     this.send(sealOne(this.write, TLS_CONTENT_APPLICATION_DATA, bytes, ZERO), key)
   }
 

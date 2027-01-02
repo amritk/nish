@@ -167,6 +167,23 @@ export class H1TlsClient {
     this.send(sealOne(this.write, TLS_CONTENT_APPLICATION_DATA, ascii(text), ZERO), key)
   }
 
+  /**
+   * Seals `text` into as many records as it takes and sends them in one
+   * piece, so the server's record layer can hold more plaintext than its
+   * HTTP input has room for, with nothing left on the socket to announce it.
+   */
+  together(text: string, key: Secret<u8[]>): void {
+    const all: u8[] = []
+    const length: i32 = toI32(text.length)
+    for (let at: i32 = 0; at < length; at = at + 16000) {
+      const end: i32 = length - at < 16000 ? length : at + 16000
+      for (const b of sealOne(this.write, TLS_CONTENT_APPLICATION_DATA, ascii(text.slice(at, end)), ZERO)) {
+        all.push(b)
+      }
+    }
+    this.send(all, key)
+  }
+
   /** Opens the next record into `plain` or `alerts`; false when none came. */
   private take(key: Secret<u8[]>): boolean {
     const record: u8[] = this.nextRecord(key)

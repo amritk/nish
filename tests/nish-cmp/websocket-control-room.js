@@ -1,6 +1,9 @@
-// A WebSocket's limit on unread input has a floor: the longest control frame and
-// its header. In the modules that hold the connection, `inputLimit` is the one
-// function that moves; the rest of the difference is metadata numbered after it.
+// What a WebSocket's control frames need of a connection: room for the longest
+// one in the input, the write bit while a pong waits for output, and, over TLS,
+// another round when parsing made room for input TLS already holds. In the
+// module that holds the connection `inputLimit`, `sendClose`, `settle`, and the
+// TLS carrier's `next` and `flush` move, and `owesWrite` is new; the rest of the
+// difference is metadata numbered after them.
 const changelog = "give a WebSocket room for any control frame"
 
 /** The programs that link `std/net/http1-server.ts`. `bench/http1-server.ts` links it too, under another name. */
@@ -311,7 +314,7 @@ const SERVERS = [
 ]
 
 const why =
-  "`Http1Connection.inputLimit` takes 125 in place of a smaller `maxMessage`, so a control frame of any legal length fits"
+  "a control frame of any legal length fits the input (`inputLimit`), a waiting pong asks for the write bit (`owesWrite`, in `settle` and the TLS `flush`) and is dropped by `sendClose`, and the TLS `next` feeds again when parsing made room"
 
 export const declared = [
   ...SERVERS.map((program) => ({ program, file: "http1-server.ll", changelog, why })),

@@ -2756,6 +2756,7 @@ struct Http1Connection (class) size=320 align=8 exported
   method release -> @nish.Http1Connection.release
   method consume -> @nish.Http1Connection.consume
   method wantsWrite -> @nish.Http1Connection.wantsWrite
+  method owesWrite -> @nish.Http1Connection.owesWrite
   method isDone -> @nish.Http1Connection.isDone
   method betweenRequests -> @nish.Http1Connection.betweenRequests
   method lendTo -> @nish.Http1Connection.lendTo
@@ -3334,6 +3335,12 @@ function Http1Connection.wantsWrite(this: Http1Connection): boolean -> @nish.Htt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function Http1Connection.owesWrite(this: Http1Connection): boolean -> @nish.Http1Connection.owesWrite [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.Http1Connection.wantsWrite
+  pointer this: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
 function Http1Connection.isDone(this: Http1Connection): boolean -> @nish.Http1Connection.isDone [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.Http1Connection.wantsWrite
@@ -3458,19 +3465,19 @@ function Http1Connection.sendPong(this: Http1Connection): boolean -> @nish.Http1
   callee -13:22 websocketWriteFrame -> @nish.websocketWriteFrame
 function Http1Connection.sendClose(this: Http1Connection, code: i32): void -> @nish.Http1Connection.sendClose [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
+  sharedWrite: +0:5
   escaping: code
   calls: nish.Http1Connection.room nish.websocketClosePayload nish.websocketWriteFrame nish_arena_release
   pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
   stackSites=0 stackLocals=0
-  callee -20:5 Http1Connection.room -> @nish.Http1Connection.room
-  local -17:11 _scope: i64 (const)
-  local -16:11 payload: u8[] | null (const)
-  callee -16:34 websocketClosePayload -> @nish.websocketClosePayload
-  local -13:11 body: u8[] (const)
-  local -12:11 n: i32 (const)
-  local -11:11 end: i32 (const)
-  callee -11:22 websocketWriteFrame -> @nish.websocketWriteFrame
+  callee +1:5 Http1Connection.room -> @nish.Http1Connection.room
+  local +4:11 _scope: i64 (const)
+  local +5:11 payload: u8[] | null (const)
+  callee +5:34 websocketClosePayload -> @nish.websocketClosePayload
+  local +8:11 body: u8[] (const)
+  local +9:11 n: i32 (const)
+  local +10:11 end: i32 (const)
+  callee +10:22 websocketWriteFrame -> @nish.websocketWriteFrame
 function Http1Connection.answerable(this: Http1Connection): boolean -> @nish.Http1Connection.answerable [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=320 writesThrough=false captured=false
@@ -4115,10 +4122,10 @@ function Http1Server.drain(this: Http1Server, conn: Http1Connection): i32 -> @ni
   local +0:13 n: i32 (const)
   callee +4:22 Http1Connection.drained -> @nish.Http1Connection.drained
 function Http1Server.settle(this: Http1Server, slot: i32): i32 -> @nish.Http1Server.settle [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1Server.drain
   escaping: slot
-  calls: nish.Http1Connection.inputRoom nish.Http1Connection.isDone nish.Http1Connection.lingering nish.Http1Connection.park nish.Http1Connection.wantsWrite nish.Http1Server.drain nish.Http1Server.holds nish.Http1Server.lent nish.Http1Server.send
+  calls: nish.Http1Connection.inputRoom nish.Http1Connection.isDone nish.Http1Connection.lingering nish.Http1Connection.owesWrite nish.Http1Connection.park nish.Http1Server.drain nish.Http1Server.holds nish.Http1Server.lent nish.Http1Server.send
   pointer this: size=176 writesThrough=false captured=false passedTo=nish.Http1Server.holds#0 nish.Http1Server.lent#0 nish.Http1Server.drain#0 nish.Http1Server.send#0
   stackSites=0 stackLocals=0
   callee +0:10 Http1Server.holds -> @nish.Http1Server.holds
@@ -4131,7 +4138,7 @@ function Http1Server.settle(this: Http1Server, slot: i32): i32 -> @nish.Http1Ser
   callee +15:5 Http1Connection.park -> @nish.Http1Connection.park
   local +16:9 wants: i32 (let)
   callee +17:9 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
-  callee +20:9 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
+  callee +20:9 Http1Connection.owesWrite -> @nish.Http1Connection.owesWrite
 function Http1Server.send(this: Http1Server, conn: Http1Connection): void -> @nish.Http1Server.send [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4376,21 +4383,24 @@ function Http1TlsServer.next(this: Http1TlsServer, slot: i32): i32 -> @nish.Http
   local +0:11 conn: Http1Connection | null (const)
   callee +0:42 Http1TlsServer.live -> @nish.Http1TlsServer.live
   callee +1:26 Http1TlsServer.refused -> @nish.Http1TlsServer.refused
-  local +5:13 room: i32 (const)
-  callee +5:25 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
-  local +6:13 want: i32 (const)
-  local +10:13 n: i32 (const)
-  callee +10:22 TlsTcpServer.read -> @nish.TlsTcpServer.read
-  callee +12:9 Http1Connection.endInput -> @nish.Http1Connection.endInput
-  callee +19:11 Http1Connection.feed -> @nish.Http1Connection.feed
-  callee +20:9 Http1Connection.abort -> @nish.Http1Connection.abort
-  callee +26:7 Http1TlsServer.send -> @nish.Http1TlsServer.send
-  callee +28:12 Http1Connection.next -> @nish.Http1Connection.next
+  local +6:11 full: boolean (let)
+  local +8:15 room: i32 (const)
+  callee +8:27 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
+  local +9:15 want: i32 (const)
+  local +14:15 n: i32 (const)
+  callee +14:24 TlsTcpServer.read -> @nish.TlsTcpServer.read
+  callee +16:11 Http1Connection.endInput -> @nish.Http1Connection.endInput
+  callee +23:13 Http1Connection.feed -> @nish.Http1Connection.feed
+  callee +24:11 Http1Connection.abort -> @nish.Http1Connection.abort
+  callee +30:9 Http1TlsServer.send -> @nish.Http1TlsServer.send
+  local +32:13 event: i32 (const)
+  callee +32:26 Http1Connection.next -> @nish.Http1Connection.next
+  callee +37:46 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
 function Http1TlsServer.flush(this: Http1TlsServer, slot: i32): i32 -> @nish.Http1TlsServer.flush [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1TlsServer.refused
   escaping: slot
-  calls: nish.Http1Connection.isDone nish.Http1Connection.park nish.Http1Connection.wantsWrite nish.Http1TlsServer.live nish.Http1TlsServer.refused nish.Http1TlsServer.send nish.TlsTcpServer.interest nish.TlsTcpServer.shutdown
+  calls: nish.Http1Connection.isDone nish.Http1Connection.owesWrite nish.Http1Connection.park nish.Http1TlsServer.live nish.Http1TlsServer.refused nish.Http1TlsServer.send nish.TlsTcpServer.interest nish.TlsTcpServer.shutdown
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Http1TlsServer.live#0 nish.Http1TlsServer.refused#0 nish.Http1TlsServer.send#0
   stackSites=0 stackLocals=0
   local +0:11 conn: Http1Connection | null (const)
@@ -4403,7 +4413,7 @@ function Http1TlsServer.flush(this: Http1TlsServer, slot: i32): i32 -> @nish.Htt
   callee +11:5 Http1Connection.park -> @nish.Http1Connection.park
   local +12:11 wants: i32 (const)
   callee +12:24 TlsTcpServer.interest -> @nish.TlsTcpServer.interest
-  callee +14:13 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
+  callee +14:12 Http1Connection.owesWrite -> @nish.Http1Connection.owesWrite
 function Http1TlsServer.send(this: Http1TlsServer, slot: i32, conn: Http1Connection): void -> @nish.Http1TlsServer.send [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

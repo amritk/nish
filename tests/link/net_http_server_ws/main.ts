@@ -18,12 +18,14 @@ import {
   WS_CLOSE,
   WS_CLOSE_NORMAL,
   WS_MESSAGE,
+  WS_NEED_MORE,
   WS_OP_BINARY,
   WS_OP_CLOSE,
   WS_OP_CONTINUATION,
   WS_OP_PING,
   WS_OP_TEXT,
   WS_PONG,
+  WsDecoder,
   websocketClosePayload,
 } from "nish/net/websocket"
 import { Wire, getOf } from "../net_http2/peer"
@@ -311,7 +313,7 @@ const idle = (t: Suite): void => {
 const overTls = (t: Suite): void => {
   const key: Secret<u8[]> = secret(leafPrivate())
   const rig = new Rig(rigLimits(4, 30000), 4, new Http1Config(), 0)
-  rig.listenTls(tcpConfig([H1_ALPN]), 4)
+  rig.listenTls(tcpConfig([H1_ALPN]), new Http1Config(), 4)
   const c = new WsTlsClient(rig)
   t.ok("TLS: a handshake offering http/1.1, the server's signature and Finished verified", c.connect(rig.tlsPort, key) && c.verified)
   const head: string = c.open("/ws", key)
@@ -336,6 +338,147 @@ const overTls = (t: Suite): void => {
   wipe(key)
 }
 
+/** `frames` joined, so that one send carries them all. */
+const joined = (frames: u8[][]): u8[] => {
+  const all: u8[] = []
+  for (const frame of frames) {
+    for (const b of frame) {
+      all.push(b)
+    }
+  }
+  return all
+}
+
+/** `count` pings of `size` bytes each, then `after`, in one array. */
+const pings = (count: i32, size: i32, after: u8[]): u8[] => {
+  const frames: u8[][] = []
+  for (let i: i32 = 0; i < count; i++) {
+    frames.push(clientFrame(true, WS_OP_PING, pattern(size), true))
+  }
+  frames.push(after)
+  return joined(frames)
+}
+
+/** How a reply reads in a check: what came and its length. */
+const named = (event: i32, dec: WsDecoder): string => {
+  if (event === WS_PONG) {
+    return `pong ${dec.dataLen} `
+  }
+  return event === WS_MESSAGE ? `message ${dec.dataLen} ` : `event ${event} `
+}
+
+/** The next `n` replies to `bytes`, sent at once over cleartext; it stops at the first that does not come. */
+const clearReplies = (c: WsClient, bytes: u8[], n: i32): string => {
+  c.peer.send(bytes)
+  let out: string = ""
+  for (let i: i32 = 0; i < n; i++) {
+    const event: i32 = c.next()
+    if (event === WS_NEED_MORE) {
+      return `${out}then nothing`
+    }
+    out = `${out}${named(event, c.dec)}`
+  }
+  return out
+}
+
+/** `clearReplies` over TLS, `bytes` in one record: the server's TLS has read all of it before the connection takes any. */
+const sealedReplies = (c: WsTlsClient, bytes: u8[], n: i32, key: Secret<u8[]>): string => {
+  c.seal(bytes, key)
+  let out: string = ""
+  for (let i: i32 = 0; i < n; i++) {
+    const event: i32 = c.next(key)
+    if (event === WS_NEED_MORE) {
+      return `${out}then nothing`
+    }
+    out = `${out}${named(event, c.dec)}`
+  }
+  return out
+}
+
+/** `text` `n` times. */
+const times = (text: string, n: i32): string => {
+  let out: string = ""
+  for (let i: i32 = 0; i < n; i++) {
+    out = `${out}${text}`
+  }
+  return out
+}
+
+/**
+ * Frames that arrive together and take more room than the connection has, its
+ * input under `maxMessage` 45 or its output under `outputSize` 1024. What is
+ * left waits in TLS, or behind a pong with no room, and the peer sends nothing
+ * more, so the server has to go on by itself.
+ */
+const together = (t: Suite): void => {
+  const key: Secret<u8[]> = secret(leafPrivate())
+  const none: u8[] = []
+  const tight = new Http1Config()
+  tight.maxMessage = 45
+  const narrow = new Http1Config()
+  narrow.outputSize = 1024
+  const message: u8[] = clientFrame(true, WS_OP_TEXT, pattern(45), true)
+  const split: u8[] = joined([
+    clientFrame(false, WS_OP_TEXT, pattern(44), true),
+    clientFrame(true, WS_OP_PING, pattern(125), true),
+    clientFrame(true, WS_OP_CONTINUATION, pattern(1), true),
+  ])
+
+  const small = new Rig(rigLimits(4, 30000), 4, tight, 0)
+  const a = new WsClient(small)
+  t.ok("maxMessage 45: a WebSocket opens", a.open(small.port, "/ws").startsWith("HTTP/1.1 101 "))
+  const smallTls = new Rig(rigLimits(4, 30000), 4, tight, 0)
+  smallTls.listenTls(tcpConfig([H1_ALPN]), tight, 4)
+  const b = new WsTlsClient(smallTls)
+  t.ok("maxMessage 45: and one over TLS", b.connect(smallTls.tlsPort, key) && b.open("/ws", key).startsWith("HTTP/1.1 101 "))
+  const two: string = "pong 125 pong 125 "
+  t.eqStr("two full pings at once are both answered", clearReplies(a, pings(2, 125, none), 2), two)
+  t.eqStr("TLS: two full pings at once are both answered", sealedReplies(b, pings(2, 125, none), 2, key), two)
+  const both: string = "pong 125 message 45 "
+  t.eqStr("a message behind a full ping is echoed", clearReplies(a, pings(1, 125, message), 2), both)
+  t.eqStr("TLS: a message behind a full ping is echoed", sealedReplies(b, pings(1, 125, message), 2, key), both)
+  t.eqStr("a full ping between two fragments", clearReplies(a, split, 2), both)
+  t.eqStr("TLS: a full ping between two fragments", sealedReplies(b, split, 2, key), both)
+  const thirty: string = times("pong 0 ", 30)
+  t.eqStr("thirty empty pings at once are all answered", clearReplies(a, pings(30, 0, none), 30), thirty)
+  t.eqStr("TLS: thirty empty pings at once are all answered", sealedReplies(b, pings(30, 0, none), 30, key), thirty)
+  b.hangUp()
+
+  const slim = new Rig(rigLimits(4, 30000), 4, narrow, 0)
+  const c = new WsClient(slim)
+  t.ok("outputSize 1024: a WebSocket opens", c.open(slim.port, "/ws").startsWith("HTTP/1.1 101 "))
+  const slimTls = new Rig(rigLimits(4, 30000), 4, narrow, 0)
+  slimTls.listenTls(tcpConfig([H1_ALPN]), narrow, 4)
+  const d = new WsTlsClient(slimTls)
+  t.ok("outputSize 1024: and one over TLS", d.connect(slimTls.tlsPort, key) && d.open("/ws", key).startsWith("HTTP/1.1 101 "))
+  const twenty: string = times("pong 125 ", 20)
+  t.eqStr("twenty full pings at once, more than the output holds", clearReplies(c, pings(20, 125, none), 20), twenty)
+  t.eqStr("TLS: twenty full pings at once, more than the output holds", sealedReplies(d, pings(20, 125, none), 20, key), twenty)
+  d.hangUp()
+  wipe(key)
+}
+
+/** The program closes while a pong waits for output: no frame follows a close, so the pong is dropped and the connection ends. */
+const closedOnPong = (t: Suite): void => {
+  const none: u8[] = []
+  const config = new Http1Config()
+  config.outputSize = 1024
+  const rig = new Rig(rigLimits(4, 30000), 4, config, 0)
+  const c = new WsClient(rig)
+  c.open(rig.port, "/ws")
+  c.peer.send(pings(20, 125, none))
+  c.peer.turn()
+  t.eqI32("a close while a pong waits for output is taken", rig.h.closeWebSocket(rig.sockets[0], WS_CLOSE_NORMAL), 0)
+  let event: i32 = c.next()
+  let answered: i32 = 0
+  while (event === WS_PONG) {
+    answered = answered + 1
+    event = c.next()
+  }
+  t.ok("the pongs that had room come first, then the close with 1000", answered > 0 && answered < 20 && event === WS_CLOSE && c.dec.closeCode === WS_CLOSE_NORMAL)
+  t.ok("and the server closes the connection", c.peer.awaitClose(TURNS))
+}
+
 export const main = (): i32 => {
   const t = new Suite("net_http_server_ws")
   echoes(t)
@@ -348,5 +491,7 @@ export const main = (): i32 => {
   quiet(t)
   idle(t)
   overTls(t)
+  together(t)
+  closedOnPong(t)
   return t.done()
 }

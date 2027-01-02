@@ -1643,6 +1643,21 @@ export class Http1Connection {
   }
 
   /**
+   * Whether the connection needs the carrier to turn it again once there is
+   * room to send, though nothing else may wake it: it holds bytes to send, or
+   * it holds back a write or a pong that `next` takes up. A send that empties
+   * the output, because the peer read between `next` and `flush`, leaves no
+   * byte to wait on, so the carrier waits for writable on this and not on
+   * `wantsWrite`. Either one fits an empty output, so the wait ends.
+   *
+   * @returns true while there is something `next` or a send has still to move out
+   * @internal Called by `Http1Server.settle` and `Http1TlsServer.flush`.
+   */
+  owesWrite(): boolean {
+    return this.wantsWrite() || this.writeHeld || this.pongPending
+  }
+
+  /**
    * Whether the connection is over and everything is sent: the carrier closes it.
    *
    * @returns true once the connection is closing or failed and no byte or pong is left to send
@@ -1972,6 +1987,9 @@ export class Http1Connection {
 
   /** Writes a close frame with `code` (none for 1005), from the control reserve. */
   private sendClose(code: i32): void {
+    // No frame follows a close (§5.5.1), so a pong still waiting for output is
+    // dropped: nothing would send it, and it would keep the slot from ending.
+    this.pongPending = false
     this.room()
     // The payload dies with this block: a close is once a connection, and a
     // peer may open as many as it likes.
@@ -3624,12 +3642,11 @@ export class Http1Server {
     if (conn.inputRoom() > 0) {
       wants = wants | H1_WANT_READ
     }
-    if (conn.wantsWrite() || conn.writeHeld) {
-      // A held write's `H1_WRITE` comes only from `next`. A send here that
-      // emptied the output, because the peer read between `next` and
-      // `flush`, leaves no byte to wait on, and a held write reads nothing,
-      // so without the write bit the slot would be armed for nothing and the
-      // response would never finish. The empty socket is writable at once.
+    if (conn.owesWrite()) {
+      // A held write's `H1_WRITE` and a held pong come only from `next`, and
+      // what the peer already sent may be all it will send. Without the write
+      // bit the slot would wait for input that never comes. The emptied
+      // socket is writable at once.
       wants = wants | H1_WANT_WRITE
     }
     return wants
@@ -4073,6 +4090,9 @@ export class Http1TlsServer {
    * slot, or one whose ALPN was another protocol, answers `H1_ERROR`; so does
    * a read TLS answered past the scratch buffer, which ends the connection.
    *
+   * It answers `H1_NEED_MORE` only once TLS holds nothing more the connection
+   * has room for: no socket event announces bytes TLS has already read.
+   *
    * @param slot the slot `accept` answered
    * @returns the connection's next `H1_` event, as `Http1Connection.next` answers it
    */
@@ -4082,37 +4102,49 @@ export class Http1TlsServer {
       return H1_ERROR
     }
     while (true) {
-      const room: i32 = conn.inputRoom()
-      const want: i32 = room < toI32(this.scratch.length) ? room : toI32(this.scratch.length)
-      if (want <= 0) {
-        break
+      // Whether TLS may hold more than the connection had room for.
+      let full: boolean = false
+      while (!full) {
+        const room: i32 = conn.inputRoom()
+        const want: i32 = room < toI32(this.scratch.length) ? room : toI32(this.scratch.length)
+        if (want <= 0) {
+          full = true
+          continue
+        }
+        const n: i32 = this.tls.read(slot, this.scratch, H1_ZERO, want)
+        if (n === 0) {
+          conn.endInput()
+        }
+        if (n <= 0) {
+          break
+        }
+        // `tls.read` answers at most `want`, so the window is in the scratch;
+        // were it not, `feed` answers `H1_INVALID` and the slot is ended.
+        if (conn.feed(this.scratch, H1_ZERO, n) < 0) {
+          conn.abort()
+          return H1_ERROR
+        }
       }
-      const n: i32 = this.tls.read(slot, this.scratch, H1_ZERO, want)
-      if (n === 0) {
-        conn.endInput()
+      // A held-back write finds its room here, as in `Http1Server.next`.
+      if (conn.writeHeld) {
+        this.send(slot, conn)
       }
-      if (n <= 0) {
-        break
-      }
-      // `tls.read` answers at most `want`, so the window is in the scratch;
-      // were it not, `feed` answers `H1_INVALID` and the slot is ended.
-      if (conn.feed(this.scratch, H1_ZERO, n) < 0) {
-        conn.abort()
-        return H1_ERROR
+      const event: i32 = conn.next()
+      // `next` takes pings, fragments and chunk framing without an event. When
+      // that made room, go round for the rest. Each further round takes bytes
+      // TLS already holds or finds none and ends, and a pong waiting for
+      // output makes no room, so it cannot spin.
+      if (event !== H1_NEED_MORE || !full || conn.inputRoom() <= 0) {
+        return event
       }
     }
-    // A held-back write finds its room here, as in `Http1Server.next`.
-    if (conn.writeHeld) {
-      this.send(slot, conn)
-    }
-    return conn.next()
   }
 
   /**
    * Writes what `slot`'s connection holds into TLS, as far as TLS takes it,
    * and sends it; shuts TLS down once the connection is over or ALPN chose
    * another protocol. Answers TLS's interest, with the write bit while the
-   * connection still holds bytes or a write is held back.
+   * connection still holds bytes, or a write or a pong is held back.
    *
    * @param slot the slot `accept` answered
    * @returns the TLS interest bits the slot now waits for (`H1_WANT_` values), with `TLS_RECORD_DONE` once it should be closed
@@ -4131,10 +4163,8 @@ export class Http1TlsServer {
     }
     conn.park()
     const wants: i32 = this.tls.interest(slot)
-    // A held write waits on the write bit even with nothing queued, as `Http1Server.flush` explains.
-    return (conn.wantsWrite() || conn.writeHeld) && (wants & TLS_RECORD_DONE) === 0
-      ? wants | TLS_RECORD_WANT_WRITE
-      : wants
+    // A held write or pong waits on the write bit even with nothing queued, as `Http1Server.flush` explains.
+    return conn.owesWrite() && (wants & TLS_RECORD_DONE) === 0 ? wants | TLS_RECORD_WANT_WRITE : wants
   }
 
   /** Writes what `slot`'s connection `conn` holds into TLS, as far as TLS takes it. */

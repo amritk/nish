@@ -67,10 +67,10 @@ export class Rig {
     this.codes = []
   }
 
-  /** Adds an HTTP/1.1 over TLS listener under `tls` with `slots` connections; the loop then turns with `stepSigned`. */
-  listenTls(tls: TlsServerConfig, slots: i32): void {
+  /** Adds an HTTP/1.1 over TLS listener under `tls` with `slots` connections of `config`; the loop then turns with `stepSigned`. */
+  listenTls(tls: TlsServerConfig, config: Http1Config, slots: i32): void {
     const fd: i32 = tcpListen("127.0.0.1", 0, 16)
-    this.h.listenHttp1Tls(fd, tls, new Http1Config(), slots)
+    this.h.listenHttp1Tls(fd, tls, config, slots)
     this.tlsPort = netLocalPort(fd)
   }
 

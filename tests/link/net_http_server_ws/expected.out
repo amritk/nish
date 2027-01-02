@@ -56,4 +56,21 @@ PASS  TLS: a close from the client is answered with 1000
 PASS  TLS: then the server closes the connection
 PASS  TLS: and the server holds no connection
 PASS  TLS: the program saw it closed with the client's 1000
-net_http_server_ws: 58 passed, 0 failed, 0 skipped
+PASS  maxMessage 45: a WebSocket opens
+PASS  maxMessage 45: and one over TLS
+PASS  two full pings at once are both answered
+PASS  TLS: two full pings at once are both answered
+PASS  a message behind a full ping is echoed
+PASS  TLS: a message behind a full ping is echoed
+PASS  a full ping between two fragments
+PASS  TLS: a full ping between two fragments
+PASS  thirty empty pings at once are all answered
+PASS  TLS: thirty empty pings at once are all answered
+PASS  outputSize 1024: a WebSocket opens
+PASS  outputSize 1024: and one over TLS
+PASS  twenty full pings at once, more than the output holds
+PASS  TLS: twenty full pings at once, more than the output holds
+PASS  a close while a pong waits for output is taken
+PASS  the pongs that had room come first, then the close with 1000
+PASS  and the server closes the connection
+net_http_server_ws: 75 passed, 0 failed, 0 skipped
