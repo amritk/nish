@@ -488,6 +488,7 @@ const mains = [
   "tests/link/arr_find_mask/main.ts",
   "tests/link/class_private_paths/main.ts",
   "tests/link/closure_wasm32/main.ts",
+  "tests/link/compact_generic_view/main.ts",
   "tests/link/const_table_export/main.ts",
   "tests/link/crypto_p256_ecdh/main.ts",
   "tests/link/failure_render_json_quote/main.ts",
