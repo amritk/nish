@@ -22,10 +22,10 @@ const members = (k) => {
   }))
 }
 
-const STEP = (m) => `function ${m.name}(x: i32, acc: i32): i32 {
+const STEP = (m) => `const ${m.name} = (x: i32, acc: i32): i32 => {
   const m: i32 = acc ^ wrappingMul(x, ${m.mul});
   return wrappingAdd((m >> ${m.shift}) ^ m, 1);
-}
+};
 `
 
 /**
@@ -46,13 +46,13 @@ ${ms.map(STEP).join("\n")}
 type Step = (x: i32, acc: i32) => i32;
 
 // xorshift32: the draws every stream is made of.
-function next(s: i32): i32 {
+const next = (s: i32): i32 => {
   let t: i32 = s ^ (s << 13);
   t = t ^ (t >>> 17);
   return t ^ (t << 5);
-}
+};
 
-function stream(kind: i32, k: i32): i32[] {
+const stream = (kind: i32, k: i32): i32[] => {
   const size: i32 = kind === 0 || kind === 1 ? 1024 : 1048576;
   const ts = new Array<i32>(size);
   let s: i32 = 463534242;
@@ -105,9 +105,9 @@ function stream(kind: i32, k: i32): i32[] {
     }
   }
   return ts;
-}
+};
 
-function run(n: i32, fns: Step[], ts: i32[]): i32 {
+const run = (n: i32, fns: Step[], ts: i32[]): i32 => {
   const mask: i32 = ts.length - 1;
   let acc: i32 = 1;
   for (let i: i32 = 0; i < n; i++) {
@@ -116,9 +116,9 @@ function run(n: i32, fns: Step[], ts: i32[]): i32 {
 ${direct ? "" : "    const f = fns[x];\n"}    acc = ${call};
   }
   return acc;
-}
+};
 
-export function main(): i32 {
+export const main = (): i32 => {
   const kind: i32 = toI32(parseInt(process.argv[1]));
   const n: i32 = toI32(parseInt(process.argv[2]));
   const fns: Step[] = [${ms.map((m) => m.name).join(", ")}];
@@ -128,7 +128,7 @@ export function main(): i32 {
   const dt: i64 = monotonicNanos() - t;
   console.log(\`\${r} \${dt}\`);
   return 0;
-}
+};
 `
 }
 
@@ -155,36 +155,36 @@ export const s74Program = (shape) => {
   }`
   return `import { wrappingAdd, wrappingMul } from "nish:unsafe";
 
-function transform(x: i32, acc: i32): i32 {
+const transform = (x: i32, acc: i32): i32 => {
   const m: i32 = acc ^ wrappingMul(x, 1103515245);
   return wrappingAdd((m >> 13) ^ m, 1);
-}
+};
 
 // \`run\` reads \`init\`, so it is not \`readnone\` and LLVM cannot move it
 // out from between the two clock reads.
-function run(n: i32, init: i32[]): i32 {
+const run = (n: i32, init: i32[]): i32 => {
   let acc: i32 = init[0];
 ${body}
   return acc;
-}
+};
 
-export function main(): i32 {
+export const main = (): i32 => {
   const init: i32[] = [1];
   const t: i64 = monotonicNanos();
   const r = run(${shape === "serial" ? 400000000 : 0} + toI32(process.argv.length) - 1, init);
   const dt: i64 = monotonicNanos() - t;
   console.log(\`\${r} \${dt}\`);
   return 0;
-}
+};
 `
 }
 
 /** A derivation member: WP51 §12.1's step on the value its input cell holds. */
-const DERIVE = (m) => `function d${m.name.slice(1)}(c: Cell): i32 {
+const DERIVE = (m) => `const d${m.name.slice(1)} = (c: Cell): i32 => {
   const x: i32 = c.value;
   const m: i32 = x ^ wrappingMul(x, ${m.mul});
   return wrappingAdd((m >> ${m.shift}) ^ m, 1);
-}
+};
 `
 
 /** Node `j`'s derivation in each form: a reference, an arrow, or a `case`. */
@@ -202,12 +202,12 @@ class Node<C, T> {
   }
 }
 
-function make(input: Cell, kind: i32, out: Cell): Node<Cell, i32> {
+const make = (input: Cell, kind: i32, out: Cell): Node<Cell, i32> => {
   const fns: Derive<Cell, i32>[] = [${ms.map((m) => `d${m.name.slice(1)}`).join(", ")}];
   return new Node<Cell, i32>(input, fns[kind], out);
-}
+};
 
-function propagate(nodes: Node<Cell, i32>[]): i32 {
+const propagate = (nodes: Node<Cell, i32>[]): i32 => {
   let acc: i32 = 0;
   for (const n of nodes) {
     const v: i32 = n.fn(n.ctx);
@@ -215,7 +215,7 @@ function propagate(nodes: Node<Cell, i32>[]): i32 {
     acc = acc ^ v;
   }
   return acc;
-}
+};
 `,
   closure: (ms) => `type Thunk<T> = () => T;
 
@@ -231,7 +231,7 @@ class Node<T> {
 // One arrow per member, each capturing the node's input cell: a closure's
 // environment is its value, so making one allocates nothing (WP93 S4). The
 // last member is the fall-through, so the set is exactly the eight arrows.
-function make(input: Cell, kind: i32, out: Cell): Node<i32> {
+const make = (input: Cell, kind: i32, out: Cell): Node<i32> => {
 ${ms
   .slice(0, -1)
   .map(
@@ -239,9 +239,9 @@ ${ms
       `  if (kind === ${i}) {\n    return new Node<i32>((): i32 => d${m.name.slice(1)}(input), out);\n  }\n`
   )
   .join("")}  return new Node<i32>((): i32 => d${ms.length - 1}(input), out);
-}
+};
 
-function propagate(nodes: Node<i32>[]): i32 {
+const propagate = (nodes: Node<i32>[]): i32 => {
   let acc: i32 = 0;
   for (const n of nodes) {
     const v: i32 = n.fn();
@@ -249,7 +249,7 @@ function propagate(nodes: Node<i32>[]): i32 {
     acc = acc ^ v;
   }
   return acc;
-}
+};
 `,
   switch: (ms) => `class Node {
   input: Cell;
@@ -262,14 +262,14 @@ function propagate(nodes: Node<i32>[]): i32 {
   }
 }
 
-function make(input: Cell, kind: i32, out: Cell): Node {
+const make = (input: Cell, kind: i32, out: Cell): Node => {
   return new Node(input, kind, out);
-}
+};
 
 // The floor: the same members called by name from a hand-written \`switch\`,
 // the last one as \`default\` as the compiler's dispatcher writes it (eight
 // \`case\`s and an empty default ran several times slower: the indirect predictor).
-function propagate(nodes: Node[]): i32 {
+const propagate = (nodes: Node[]): i32 => {
   let acc: i32 = 0;
   for (const n of nodes) {
     let v: i32 = 0;
@@ -279,7 +279,7 @@ ${ms.map((m, i) => `      ${i === ms.length - 1 ? "default" : `case ${i}`}:\n   
     acc = acc ^ v;
   }
   return acc;
-}
+};
 `,
 }
 
@@ -302,13 +302,13 @@ class Cell {
 
 ${ms.map(DERIVE).join("\n")}
 ${SIGNAL_NODE[form](ms)}
-function next(s: i32): i32 {
+const next = (s: i32): i32 => {
   let t: i32 = s ^ (s << 13);
   t = t ^ (t >>> 17);
   return t ^ (t << 5);
-}
+};
 
-export function main(): i32 {
+export const main = (): i32 => {
   const n: i32 = toI32(parseInt(process.argv[1]));
   const before: i64 = Arena.used();
   const source = new Cell();
@@ -339,6 +339,6 @@ export function main(): i32 {
   const moved: i64 = Arena.used() - at;
   console.log(\`\${acc} \${dt} \${moved} \${built}\`);
   return 0;
-}
+};
 `
 }

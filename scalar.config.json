@@ -551,6 +551,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gpu" }]
                 }
               },
+              "/gfx-characters": {
+                "type": "page",
+                "title": "Characters that move on a skeleton",
+                "filepath": "docs/guide/using-nish/gfx-characters.md",
+                "head": {
+                  "title": "Characters that move on a skeleton · Nish",
+                  "meta": [{ "property": "og:title", "content": "Characters that move on a skeleton" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-characters" }]
+                }
+              },
               "/gfx-games": {
                 "type": "page",
                 "title": "Games with nish/gfx",
@@ -2630,6 +2640,21 @@
                               ]
                             }
                           },
+                          "/skin": {
+                            "type": "page",
+                            "title": "skin",
+                            "filepath": "docs/reference/gfx/skin.md",
+                            "head": {
+                              "title": "skin · Nish",
+                              "meta": [{ "property": "og:title", "content": "skin" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/skin"
+                                }
+                              ]
+                            }
+                          },
                           "/sprite": {
                             "type": "page",
                             "title": "sprite",
@@ -2671,6 +2696,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/stream.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/text": {
+                            "type": "page",
+                            "title": "text",
+                            "filepath": "docs/reference/gfx/text.md",
+                            "head": {
+                              "title": "text · gfx · Nish",
+                              "meta": [{ "property": "og:title", "content": "text · gfx" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/text"
                                 }
                               ]
                             }
@@ -3451,6 +3491,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/ui/text"
+                                }
+                              ]
+                            }
+                          },
+                          "/text-input": {
+                            "type": "page",
+                            "title": "text-input",
+                            "filepath": "docs/reference/ui/text-input.md",
+                            "head": {
+                              "title": "text-input · Nish",
+                              "meta": [{ "property": "og:title", "content": "text-input" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/ui/text-input"
                                 }
                               ]
                             }

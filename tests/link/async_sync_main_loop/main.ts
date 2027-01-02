@@ -5,9 +5,9 @@
 import { spawn } from "nish:async"
 import { tick } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(tick("second", 20))
   spawn(tick("first", 5))
   console.log("main returns 3")
   return 3
-}
+};

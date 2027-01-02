@@ -3,15 +3,15 @@
 // `awaitAll`, then spawns a task the driver runs once `main` is done.
 import { awaitAll, spawn } from "nish:async"
 
-async function double(x: i32): Promise<i32> {
+const double = async (x: i32): Promise<i32> => {
   return x * 2
-}
+};
 
-async function log(x: i32): Promise<void> {
+const log = async (x: i32): Promise<void> => {
   console.log(x)
-}
+};
 
-async function run(): Promise<void> {
+const run = async (): Promise<void> => {
   const a = await double(3)
   let b: i32 = 0
   b = await double(a)
@@ -19,9 +19,9 @@ async function run(): Promise<void> {
   await (log(a))
   const [c, d] = await awaitAll(double(1), double(2))
   spawn(log(c + d))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   await run()
   return 0
-}
+};

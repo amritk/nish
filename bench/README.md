@@ -497,11 +497,13 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-ui-layout` for `nish/ui/layout` under a wrapping page of 24 cards,
 `std-ui-app` for `nish/ui/app` and `nish/gfx/input` under a column drawn with no window,
 `std-gfx-math` for `nish/gfx/mat4`, `nish/gfx/quat`, `nish/gfx/cull`, `nish/gfx/ray` and `nish/gfx/ease` in a frame of 64 things,
+`std-gfx-skin` for `nish/gfx/skin` posing 18 characters of 17 joints a frame, each mixed from two poses,
 `std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
 `std-gfx-drawing` for `nish/gfx/drawing` painting a grass texture of 15,000 short strokes and 90 radial gradients,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
 `std-ui-scroll` for `nish/ui/scroll` and `nish/ui/virtual-list` under a list of 1,000,000 rows and a measured one of 4,096,
+`std-ui-text-input` for `nish/ui/text-input` and `nish/gfx/text` under two fields typed in, pasted into, undone and composed in,
 `std-ui-tokens` for `nish/ui/tokens` and `nish/ui/theme` over a design token file of 8 groups,
 `std-font` for `nish/font/ttf` and `nish/font/raster` over the font in `tests/fonts`,
 `std-png` for `nish/png` over the three pictures `bench/std-png.*.png`,
@@ -3921,6 +3923,20 @@ in is in parentheses.
   the four above spend their time on, attributed by caller and size, each
   shape alone in a loop, and the ranked list of what is left to cut (#1192).
 
+`websocket-decode/` has no README, and runs without valgrind. It times
+`WsDecoder` on one masked frame of ASCII text, accented text and binary, at six
+sizes from 7 to 16,384 bytes, against another checkout's build and a
+byte-identical copy of that build:
+
+```bash
+npm run build
+node bench/websocket-decode/run.mjs --base <nish>                    # 15 rounds
+node bench/websocket-decode/run.mjs --base <nish> --cpu x86-64-v3
+```
+
+Its figures are in
+[docs/BENCHMARKS.md](../docs/BENCHMARKS.md#websocket-what-decoding-a-masked-frame-costs).
+
 ## Games: nish/gfx
 
 Two programs time `nish/gfx` (WP89 S9) on the gfx job's software GPU,
@@ -4113,6 +4129,12 @@ suite.
   `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
   sides' sizes. It needs `WASI_SYSROOT`. Results in
   [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S15.
+- `fast-math.mjs`, `fast-math.ts`: what LLVM's fast-math flags would buy the
+  float programs, written into the emitted `.ll` just before clang reads it,
+  against the strict build and a byte-identical copy at two CPU levels. `--suite`
+  adds every other program `run.mjs` times, and `--drift` counts the test
+  programs whose output moves away from Node's. Results in
+  [`docs/wp38-simd.md`](../docs/wp38-simd.md) §7, S18.
 - `simd-s3a.mjs`: the SIMD bar kernels in `simd-s3a/`, as C vectors, C scalar
   and Nish, and one 256-bit vector against a pair of 128-bit ones in C, at the
   default target and at `x86-64-v3` (`--width` runs that half alone). `--self`

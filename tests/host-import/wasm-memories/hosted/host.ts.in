@@ -3,37 +3,35 @@
 // apart by their output alone.
 import type { f64, i32, u32 } from "nish"
 
-export function say(s: string): void {
+export const say = (s: string): void => {
   console.log(`say ${JSON.stringify(s)}`)
-}
+};
 
-export function quiet(s: string): i32 {
-  return s.length
-}
+export const quiet = (s: string): i32 => s.length;
 
-export function measure(a: string, b: string, tag: i32): i32 {
+export const measure = (a: string, b: string, tag: i32): i32 => {
   console.log(`measure ${tag} ${JSON.stringify(a)} ${JSON.stringify(b)}`)
   return a.length + b.length
-}
+};
 
-export function doubleI32(xs: i32[], at: u32, n: u32): void {
+export const doubleI32 = (xs: i32[], at: u32, n: u32): void => {
   for (let i = at; i < at + n; i++) xs[i] *= 2
-}
+};
 
-export function sumF64(xs: readonly f64[], at: u32, n: u32): f64 {
+export const sumF64 = (xs: readonly f64[], at: u32, n: u32): f64 => {
   let s = 0
   for (let i = at; i < at + n; i++) s += xs[i]
   return s
-}
+};
 
-export function addInto(dst: i32[], dAt: u32, dN: u32, src: readonly i32[], sAt: u32, sN: u32): void {
+export const addInto = (dst: i32[], dAt: u32, dN: u32, src: readonly i32[], sAt: u32, sN: u32): void => {
   for (let i = 0; i < dN && i < sN; i++) dst[dAt + i] += src[sAt + i]
-}
+};
 
 /** The module's storage, which the driver fills in once it has loaded it. */
 export const page: { storage: Record<string, Int32Array | Float32Array | Float64Array> } = { storage: {} }
 
-export function write(v: i32): i32 {
+export const write = (v: i32): i32 => {
   const { GFX_PASS_WRITES, GFX_PASS_SHADER_BYTES, GFX_PASS_COMMANDS } = page.storage
   GFX_PASS_WRITES[1000] = v
   GFX_PASS_SHADER_BYTES[1000] = v
@@ -41,11 +39,11 @@ export function write(v: i32): i32 {
   GFX_PASS_COMMANDS[6] = v + 0.5
   GFX_PASS_COMMANDS[24575] = v + 0.25
   return v
-}
+};
 
-export function fail(v: i32): i32 {
+export const fail = (v: i32): i32 => {
   page.storage.GFX_PASS_SHADER_BYTES[1000] = v
   page.storage.GFX_PASS_WRITES[1000] = v
   page.storage.GFX_PASS_COMMANDS[8] = v
   throw new Error("the page failed")
-}
+};

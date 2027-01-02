@@ -1,11 +1,11 @@
 // WP103 S5: `raceAll` of nine calls, one more than a join takes (NL2963).
 import { raceAll } from "nish:async"
 
-async function load(x: i32): Promise<i32> {
+const load = async (x: i32): Promise<i32> => {
   return x
-}
+};
 
-async function run(): Promise<void> {
+const run = async (): Promise<void> => {
   const [w, a, b, c, d, e, f, g, h, i] = await raceAll(
     load(1),
     load(2),
@@ -17,6 +17,6 @@ async function run(): Promise<void> {
     load(8),
     load(9)
   )
-}
+};
 
 export const main = (): i32 => 0

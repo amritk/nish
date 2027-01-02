@@ -17,12 +17,12 @@ class Holder {
   }
 }
 
-async function each(f: (n: i32) => void, ms: i32): Promise<void> {
+const each = async (f: (n: i32) => void, ms: i32): Promise<void> => {
   await sleep(ms)
   f(ms)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const h = new Holder(7)
   spawn(each((n: i32): void => {
     h.hits = h.hits + n
@@ -30,4 +30,4 @@ export async function main(): Promise<i32> {
   h.wipe()
   await sleep(10)
   return 0
-}
+};

@@ -4,8 +4,8 @@
 // A closed descriptor answers `false` too.
 import { isReadable } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const r = await isReadable(-1)
   console.log(`${r}`)
   return 0
-}
+};

@@ -21,6 +21,11 @@
 //   8. HTTP/3, a body that waits for stream credit: the server's turns offer
 //      the full stream nothing until MAX_STREAM_DATA makes room, read the
 //      clock once each, and then the whole body arrives.
+//   9. The `date` of HTTP/2 over TLS and h2c: a request answered late, one
+//      answered at the next turn and a fresh one each name the second they
+//      are answered in; a turn reads the clock once, and each answer the
+//      program gives once more. So do an answer the server gives by itself
+//      and the 431 for a header list past the limit.
 import { Secret, secret, wipe } from "nish:secret"
 import { Suite } from "nish/testing"
 import { H2_CANCEL, H2_FLAG_END_STREAM } from "nish/net/http2-frame"
@@ -370,6 +375,127 @@ const trailerDropped = (t: Suite, key: Secret<u8[]>): void => {
   t.ok("and trailers answers HANDLER_DROPPED", rig.h.trailers(r, rig.trailerNames, rig.trailerValues) === HANDLER_DROPPED)
 }
 
+/** Sun, 06 Nov 1994 08:49:37 GMT, in milliseconds since 1970: RFC 9110's own example. */
+const DATE_BEFORE: i64 = 784111777000
+
+/** How far the clock moves while an answer is owed, in milliseconds. */
+const DATE_MOVED: i64 = 7000
+
+/** Empty fields enough to pass the server's limit on a header list, which counts 32 bytes for each, in one frame. */
+const LARGE_FIELDS: i32 = 600
+
+/** How many requests the clock-read check sends at once. */
+const BATCH: i32 = 4
+
+/** Whether the HEADERS of stream `id` in the joined `frames` carry `date=` with `want`. */
+const dated = (frames: string, id: i32, want: string): boolean => {
+  const at: i32 = frames.indexOf(`HEADERS ${id} `)
+  if (at < 0) {
+    return false
+  }
+  const stop: i32 = frames.indexOf("; ", at)
+  return (stop < 0 ? frames.substring(at) : frames.substring(at, stop)).indexOf(`date=${want}`) >= 0
+}
+
+/** One client connection of either HTTP/2 carrier, so each check below is written once for both. */
+class DateClient {
+  rig: Rig
+  tls: H2TlsClient | null
+  clear: H2cClient | null
+  wire: Wire
+
+  constructor(rig: Rig, tls: H2TlsClient | null, clear: H2cClient | null, wire: Wire) {
+    this.rig = rig
+    this.tls = tls
+    this.clear = clear
+    this.wire = wire
+  }
+
+  /** Sends what `wire` holds, then turns the server until `n` frames are back; answers them joined. */
+  exchange(n: i32, key: Secret<u8[]>): string {
+    const tls: H2TlsClient | null = this.tls
+    if (tls !== null) {
+      tls.flush(key, null, null)
+      return tls.awaitFrames(n, key, null, null)
+    }
+    const clear: H2cClient | null = this.clear
+    if (clear === null) {
+      return ""
+    }
+    clear.flush(key)
+    return clear.awaitFrames(n, key)
+  }
+}
+
+/** The `date` of answers given after the clock moved, and the clock reads they cost, on one carrier. */
+const dateChecks = (t: Suite, carrier: string, c: DateClient, key: Secret<u8[]>): void => {
+  const rig: Rig = c.rig
+  const wire: Wire = c.wire
+  const none: i32[] = []
+  const noValues: i64[] = []
+  wire.preface()
+  wire.settings(none, noValues)
+  wire.settingsAck()
+  c.exchange(n32(3), key)
+  // The wall clock first: a pinned date reads none.
+  const quiet: i64 = rig.h.http2ClockReads(c.tls !== null)
+  wire.ping("0102030405060708")
+  t.ok(`${carrier}: a PING is acknowledged`, c.exchange(n32(1), key).indexOf("PING") >= 0)
+  t.eqI64(`${carrier}: and its turn reads the clock once`, rig.h.http2ClockReads(c.tls !== null) - quiet, n64(1))
+  const before: i64 = rig.h.http2ClockReads(c.tls !== null)
+  for (let k: i32 = 0; k < BATCH; k++) {
+    wire.headers(toI32(1 + 2 * k), getOf("/hello"), H2_FLAG_END_STREAM)
+  }
+  const batch: string = c.exchange(2 * BATCH, key)
+  t.ok(`${carrier}: ${BATCH} requests in one write are answered`, batch.indexOf("HEADERS 1 :status=200 ") >= 0 && batch.indexOf("HEADERS 7 :status=200 ") >= 0)
+  t.eqI64(`${carrier}: with one clock read for the turn and one per answer`, rig.h.http2ClockReads(c.tls !== null) - before, toI64(1 + BATCH))
+  t.ok(`${carrier}: the date pinned`, rig.h.pinHttp2Date(DATE_BEFORE))
+  wire.headers(n32(9), getOf("/hello"), H2_FLAG_END_STREAM)
+  t.ok(`${carrier}: an answer names the pinned second`, dated(c.exchange(n32(2), key), n32(9), "Sun, 06 Nov 1994 08:49:37 GMT"))
+  wire.headers(n32(11), getOf("/slow"), H2_FLAG_END_STREAM)
+  wire.ping("0102030405060708")
+  c.exchange(n32(1), key)
+  rig.h.pinHttp2Date(DATE_BEFORE + DATE_MOVED)
+  t.eqI32(`${carrier}: seven seconds on, the held request is answered`, rig.answerHeld(), n32(1))
+  t.ok(`${carrier}: and names the second it was answered in`, dated(c.exchange(n32(2), key), n32(11), "Sun, 06 Nov 1994 08:49:44 GMT"))
+  wire.headers(n32(13), getOf("/defer"), H2_FLAG_END_STREAM)
+  wire.ping("0102030405060708")
+  c.exchange(n32(1), key)
+  rig.h.pinHttp2Date(DATE_BEFORE + 2 * DATE_MOVED)
+  t.ok(`${carrier}: so does one answered before the next turn`, dated(c.exchange(n32(2), key), n32(13), "Sun, 06 Nov 1994 08:49:51 GMT"))
+  wire.headers(n32(15), getOf("/hello"), H2_FLAG_END_STREAM)
+  rig.h.pinHttp2Date(DATE_BEFORE + 3 * DATE_MOVED)
+  t.ok(`${carrier}: and one asked for after the clock moved`, dated(c.exchange(n32(2), key), n32(15), "Sun, 06 Nov 1994 08:49:58 GMT"))
+  // Two heads the program never sees: a refusal of `HttpServer`'s own, and the
+  // 431 the connection writes while it reads the header block.
+  const star: string[] = [":method", "OPTIONS", ":scheme", "https", ":path", "*", ":authority", "example.com"]
+  wire.headers(n32(17), star, H2_FLAG_END_STREAM)
+  rig.h.pinHttp2Date(DATE_BEFORE + 4 * DATE_MOVED)
+  const options: string = c.exchange(n32(1), key)
+  t.ok(`${carrier}: an answer the server gives by itself names its second`, options.indexOf("HEADERS 17 end :status=204 ") >= 0 && dated(options, n32(17), "Sun, 06 Nov 1994 08:50:05 GMT"))
+  const large: string[] = getOf("/hello")
+  for (let k: i32 = 0; k < LARGE_FIELDS; k++) {
+    large.push("x-large")
+    large.push("")
+  }
+  wire.headers(n32(19), large, H2_FLAG_END_STREAM)
+  rig.h.pinHttp2Date(DATE_BEFORE + 5 * DATE_MOVED)
+  const refused: string = c.exchange(n32(1), key)
+  t.ok(`${carrier}: and so does the 431 for a header list past the limit`, refused.indexOf("HEADERS 19 end :status=431 ") >= 0 && dated(refused, n32(19), "Sun, 06 Nov 1994 08:50:12 GMT"))
+}
+
+/** `dateChecks` over TLS and over h2c, each on a server of its own. */
+const dates = (t: Suite, key: Secret<u8[]>): void => {
+  const rig = new Rig(rigLimits(n32(16)), true, toI32(4))
+  const h2 = new H2TlsClient(rig)
+  t.ok("the date: the TLS handshake", h2.handshake(rig.h2.port, key) && h2.verified)
+  dateChecks(t, "HTTP/2", new DateClient(rig, h2, null, h2.wire), key)
+  const clear = new Rig(rigLimits(n32(16)), true, toI32(4))
+  const c = new H2cClient(clear)
+  t.ok("the date: an h2c connection", c.connect(clear.h2.h2cPort))
+  dateChecks(t, "h2c", new DateClient(clear, null, c, c.wire), key)
+}
+
 export const main = (): i32 => {
   const t = new Suite("http server carriers")
   const key: Secret<u8[]> = secret(leafPrivate())
@@ -385,6 +511,7 @@ export const main = (): i32 => {
   trailerChecks(t, key)
   trailerWindow(t, key)
   trailerDropped(t, key)
+  dates(t, key)
   wipe(key)
   return t.done()
 }

@@ -1311,6 +1311,10 @@ const STD_COUNTED = [
     what: "a 3D frame's arithmetic: an eased camera, 64 turned things placed and culled, and a click's ray against those in view",
   },
   {
+    name: "std-gfx-skin",
+    what: "nish/gfx/skin's frame of a crowd: 18 characters of 17 joints mixed from two poses, posed, and each one's hand found",
+  },
+  {
     name: "std-gfx-noise",
     what: "nish/gfx/noise at each place of a stretch of ground: its height in five octaves, a gust of wind and the stones on it",
   },
@@ -1349,6 +1353,10 @@ const STD_COUNTED = [
   {
     name: "std-ui-scroll",
     what: "a list of 1,000,000 rows over nish/ui/scroll and nish/ui/virtual-list, and a measured one of 4,096: a wheel turn over each, a Page Down one round in 8, a jump one in 64 and a frame a round",
+  },
+  {
+    name: "std-ui-text-input",
+    what: "a field of one line and one of many over nish/ui/text-input: a letter typed into each and a frame a round, a paste one round in 8, a selection cut and undone one in 16 and a composition one in 32",
   },
   {
     name: "std-ui-tokens",

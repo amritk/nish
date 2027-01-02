@@ -12,19 +12,19 @@ class Point {
   }
 }
 
-function label(p: Point, name: string): string {
+const label = (p: Point, name: string): string => {
   return `${name}: ${p.sum()}`;
-}
+};
 
-function total(values: number[]): number {
+const total = (values: number[]): number => {
   let acc = 0;
   for (const v of values) {
     acc += v;
   }
   return acc;
-}
+};
 
-export function test(): number {
+export const test = (): number => {
   const p = new Point(3, 4);
   const ok: boolean = p.sum() === 7;
   const big: i64 = 1;
@@ -35,4 +35,4 @@ export function test(): number {
     return t + p.sum();
   }
   return 0;
-}
+};

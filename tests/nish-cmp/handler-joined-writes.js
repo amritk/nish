@@ -23,31 +23,6 @@ const moved = (files, programs) =>
 
 const link = (names) => names.map((name) => `tests/link/${name}/main.ts`)
 
-/**
- * What the last release differs in for the tests this change adds: they are in
- * no earlier declaration, and reach modules that changed since that release.
- */
-const since = (program) => [
-  ...["gzip.ll", "main.mjs", "std_bytes.ll"].map((file) => ({
-    program,
-    file,
-    changelog: "the byte-buffer grow",
-    why: "the symbol of a module-level table has its module's place in the program in its name, and std/atoms/grow.ts and std/molecules/grow.ts load before this one, so the number is one or two higher and nothing else moves",
-  })),
-  ...["std_atoms_grow.ll", "std_molecules_grow.ll"].map((file) => ({
-    program,
-    file,
-    changelog: "the byte-buffer grow",
-    why: "a new module nish/net/http1-codec imports, so a program that reaches the codec writes its IR and the reference writes none",
-  })),
-  {
-    program,
-    file: "sha3.ll",
-    changelog: "Examples-strict S10 — refuse a new opt-out under examples/",
-    why: "This std module's own source changed, to clear the sites that could panic under --number-mode f64",
-  },
-]
-
 const onlyCandidate = (program, name) => ({
   program,
   file: "exit",
@@ -302,8 +277,11 @@ export const declared = [
   ...moved(["db-server.ll", "handler.ll", "main.h", "main.ll", "postgres-carrier.ll"], link(["tfb_db"])),
   ...moved(["bench_techempower_server.ll", "prefork.ll"], link(["tfb_entry"])),
   ...moved(["handler.ll", "main.h", "prefork.ll", "server.ll"], link(["web_frameworks_entry"])),
-  ...moved(["handler.ll", "main.h", "main.ll"], link(["handler_hold"])),
-  ...since("tests/link/handler_hold/main.ts"),
+  ...moved(
+    ["handler.ll", "main.h", "main.ll", "rig.ll"],
+    link(["handler_hold", "handler_listener_replaced"])
+  ),
+  onlyCandidate("tests/link/net_tcp_join_hosts/main.ts", "NET_TCP_HOLD"),
   onlyCandidate("tests/link/prefork_hold/main.ts", "NET_TCP_HOLD"),
   onlyCandidate("tests/link/tcp_hold/main.ts", "NET_TCP_HOLD"),
 ]
