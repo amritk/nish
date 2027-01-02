@@ -43,11 +43,8 @@ const compare = (before, after, isSame) =>
     if (old !== undefined && now !== undefined && isSame(old, now)) {
       return []
     }
-    return {
-      how: old === undefined ? "added" : now === undefined ? "deleted" : "edited",
-      before: old,
-      after: now,
-    }
+    const how = now === undefined ? "deleted" : "edited"
+    return { how: old === undefined ? "added" : how, before: old, after: now }
   })
 
 const claimsOf = (file, text) => (text === undefined ? new Map() : readClaims(file, text))

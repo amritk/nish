@@ -6,7 +6,6 @@
  * its own (`load-declared.mjs`): whatever it does to the globals there, it can
  * change what is read from itself and from no other file.
  */
-import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -16,7 +15,7 @@ import { fileAt, listFiles } from "./git.mjs"
 import { objectLiterals } from "./source.mjs"
 import { Refusal } from "./text.mjs"
 
-export const DIRECTORY = "tests/nish-cmp"
+const DIRECTORY = "tests/nish-cmp"
 const LOADER = path.join(import.meta.dirname, "load-declared.mjs")
 const LOAD_TIMEOUT_MS = 60_000
 

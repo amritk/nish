@@ -171,12 +171,13 @@ export const importGraph = (files, read) => {
     if (!edges.has(file)) {
       const specifiers = ts.preProcessFile(read(file), true, true).importedFiles.map((i) => i.fileName)
       const targets = specifiers.flatMap((specifier) => {
+        if (!/^(?:nish\/|\.)/.test(specifier)) {
+          return []
+        }
         const target = specifier.startsWith("nish/")
           ? `std/${specifier.slice(5)}`
-          : specifier.startsWith(".")
-            ? path.posix.join(path.posix.dirname(file), specifier)
-            : undefined
-        return target === undefined ? [] : [target, `${target}.ts`, target.replace(/\.js$/, ".ts")]
+          : path.posix.join(path.posix.dirname(file), specifier)
+        return [target, `${target}.ts`, target.replace(/\.js$/, ".ts")]
       })
       edges.set(
         file,

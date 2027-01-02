@@ -182,7 +182,7 @@ const renderNotCovered = ({ files }, counter) => {
   return { heading: `NOT COVERED: ${plural(count, "line")} in ${plural(shown.length, "file")}`, rows }
 }
 
-const section = (heading, rows) => {
+const printSection = (heading, rows) => {
   const from = rows.findIndex((row) => row !== "")
   const to = rows.findLastIndex((row) => row !== "")
   return ["", `### ${heading}`, ...(from === -1 ? ["none"] : rows.slice(from, to + 1))]
@@ -225,12 +225,12 @@ export const render = (input) => {
   const block = [
     START,
     "Written by scripts/pr-block.mjs and checked by CI. Text outside this block is the author's and is not verified.",
-    ...section("INTENT (not verified)", [`> ${inline(input.intent)}`]),
-    ...section("PROVEN for every input", proven),
-    ...section("CLAIMS CHANGED", claimsChanged),
-    ...section("OUTPUT CHANGED", outputChanged),
-    ...section("TESTED ONLY (tests, not proofs)", testedOnly),
-    ...section(notCovered.heading, notCovered.rows),
+    ...printSection("INTENT (not verified)", [`> ${inline(input.intent)}`]),
+    ...printSection("PROVEN for every input", proven),
+    ...printSection("CLAIMS CHANGED", claimsChanged),
+    ...printSection("OUTPUT CHANGED", outputChanged),
+    ...printSection("TESTED ONLY (tests, not proofs)", testedOnly),
+    ...printSection(notCovered.heading, notCovered.rows),
     END,
   ].join("\n")
   requireShape(block)

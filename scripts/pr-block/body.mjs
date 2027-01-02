@@ -18,38 +18,47 @@ const RAW = [
   { open: /^ {0,3}<![a-z]/i, close: />/ },
 ]
 
-/** The state after `line`: undefined in plain text, or `{ what, closes }` inside something. */
+const COMMENT = { what: "a comment", closes: (text) => text.includes("-->") }
+
+const leavesCommentOpen = (line) => line.lastIndexOf("<!--") > line.lastIndexOf("-->")
+
+/** What `line`, in plain text, leaves open below it: `{ what, closes }`, or undefined. */
 const openedBy = (line) => {
   const ticks = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/.exec(line)?.[1]
   if (ticks !== undefined) {
     const close = new RegExp(`^ {0,3}${ticks[0]}{${ticks.length},}\\s*$`)
-    return { what: "a code fence", closes: (text) => close.test(text) }
+    return { what: "a code fence", isCode: true, closes: (text) => close.test(text) }
   }
   const raw = RAW.find(({ open }) => open.test(line))
-  if (raw !== undefined) {
-    return raw.close.test(line) ? undefined : { what: "raw HTML", closes: (text) => raw.close.test(text) }
+  if (raw !== undefined && !raw.close.test(line)) {
+    return { what: "raw HTML", closes: (text) => raw.close.test(text) }
   }
-  const prose = line.trimStart().startsWith("<!--") ? line : line.replace(/(`+)(?!`).*?(?<!`)\1(?!`)/g, "")
-  return prose.lastIndexOf("<!--") > prose.lastIndexOf("-->")
-    ? { what: "a comment", closes: (text) => text.includes("-->") }
-    : undefined
+  // A comment that starts inside a code span is text, unless the line is HTML from its start.
+  const isHtml = line.trimStart().startsWith("<")
+  const prose = isHtml ? line : line.replace(/(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g, "")
+  return leavesCommentOpen(prose) ? COMMENT : undefined
 }
 
 /** The lines of `text` a reader sees as text, and what is still open at its end. */
 const readAbove = (text) => {
   const plain = []
+  const markup = []
   let open
   for (const line of text.split("\n")) {
-    if (open !== undefined) {
-      open = open.closes(line) ? undefined : open
-      continue
-    }
-    open = openedBy(line)
     if (open === undefined) {
-      plain.push(line)
+      open = openedBy(line)
+      if (open === undefined) {
+        plain.push(line)
+      }
+    } else if (open.closes(line)) {
+      // HTML goes on to the end of the line that closes it, and can open a comment there.
+      open = !open.isCode && leavesCommentOpen(line) ? COMMENT : undefined
+    }
+    if (open?.isCode !== true) {
+      markup.push(line)
     }
   }
-  const count = (tag) => plain.join("\n").match(new RegExp(`<${tag}(?=[\\s>])`, "gi"))?.length ?? 0
+  const count = (tag) => markup.join("\n").match(new RegExp(`<${tag}(?=[\\s>])`, "gi"))?.length ?? 0
   if (open === undefined && count("details") > count("/details")) {
     open = { what: "a closed <details>" }
   }

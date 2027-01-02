@@ -70,8 +70,8 @@ const writeToPull = async (number, givenBase) => {
 
 const firstDifference = (found, expected) => {
   const [a, b] = [found.split("\n"), expected.split("\n")]
-  const at = b.findIndex((line, i) => line !== a[i])
-  const i = at === -1 ? b.length : at
+  const differing = b.findIndex((line, j) => line !== a[j])
+  const i = differing === -1 ? b.length : differing
   const show = (line) => (line === undefined ? "nothing" : JSON.stringify(line))
   return `line ${i + 1} of the block is ${show(a[i])}\n  and should be ${show(b[i])}`
 }
@@ -99,9 +99,11 @@ const readOptions = () => {
         needs: { type: "boolean" },
       },
     })
-    const modes = [values.intent, values.check, values.needs, values.check ?? values.pr]
-    const isOne = new Set(modes.filter((mode) => mode !== undefined)).size === 1
-    if (isOne && (values.pr === undefined || /^[1-9]\d*$/.test(values.pr))) {
+    const { intent, pr, check: file, needs } = values
+    // `--check` takes the number as well, to name it in the command that fixes the body.
+    const modes = [intent, file, needs, file === undefined ? pr : undefined]
+    const isOneMode = modes.filter((mode) => mode !== undefined).length === 1
+    if (isOneMode && intent?.trim() !== "" && (pr === undefined || /^[1-9]\d*$/.test(pr))) {
       return values
     }
   } catch (error) {
@@ -126,7 +128,7 @@ const main = async () => {
   } else if (pr !== undefined) {
     await writeToPull(pr, base)
   } else {
-    console.log(await buildBlock({ root: ROOT, base: base ?? DEFAULT_BASE, intent }))
+    console.log(await buildBlock({ root: ROOT, base: base ?? DEFAULT_BASE, intent: intent.trim() }))
   }
 }
 
