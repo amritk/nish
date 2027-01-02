@@ -503,7 +503,10 @@ export const diagnosticsSections = async () => {
       if (!docHeadings.has(page)) {
         const file = path.join(root, page)
         const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
-        docHeadings.set(page, new Set([...text.matchAll(/^## (NL\d{4})$/gm)].map((m) => m[1].toLowerCase())))
+        docHeadings.set(
+          page,
+          new Set([...text.matchAll(/^## (NL\d{4,5})$/gm)].map((m) => m[1].toLowerCase()))
+        )
       }
       return docHeadings.get(page).has(anchor)
     }
@@ -571,7 +574,7 @@ export const diagnosticsSections = async () => {
     const jsCode = JSON.parse(js.stdout.split("\n")[0])
     check(
       `codes: --json carries a code (${jsCode.code}) and the human summary line does not`,
-      /^NL\d{4}$/.test(jsCode.code) &&
+      /^NL\d{4,5}$/.test(jsCode.code) &&
         jsCode.code !== "NL0000" &&
         !manyErr.includes(jsCode.code) &&
         !many.stderr.includes("NL"),

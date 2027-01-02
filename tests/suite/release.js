@@ -1481,7 +1481,7 @@ export const releaseChecksSections = async () => {
       }
 
       const threadsText = fs.readFileSync(path.join(root, threadsPage), "utf8")
-      const tableCodes = [...threadsText.matchAll(/^\| (NL\d{4}) \|/gm)].map((m) => m[1])
+      const tableCodes = [...threadsText.matchAll(/^\| (NL\d{4,5}) \|/gm)].map((m) => m[1])
       check(`${threadsPage} has a refusal table`, tableCodes.length > 0, "no `| NLxxxx |` row")
       for (const code of new Set(
         markedSnippets(threadsText)
@@ -1514,7 +1514,7 @@ export const releaseChecksSections = async () => {
       const okSources = markedSnippets(threadsText)
         .filter((s) => s.kind === "ok")
         .map((s) => s.source)
-      for (const row of threadsText.matchAll(/^\| (NL\d{4}) \|.*\| (.*) \|$/gm)) {
+      for (const row of threadsText.matchAll(/^\| (NL\d{4,5}) \|.*\| (.*) \|$/gm)) {
         // A link's text names the section it points to, not code to write.
         const cell = row[2].replace(/\[[^\]]*\]\([^)]*\)/g, "")
         const fragments = [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((f) => /[\s(=.[]/.test(f))
