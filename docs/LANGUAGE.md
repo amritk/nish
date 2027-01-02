@@ -12118,7 +12118,8 @@ It is the third with source behind it ([Builders](#builders-nishstring)).
 `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`,
 `netWrite`, `netWrite2`, `netShutdown`, `netClose`, `netMss`,
 `netSetOption` and its option ids `NET_TCP_NODELAY`, `NET_TCP_QUICKACK`,
-`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`, `tcpConnect`,
+`NET_SO_KEEPALIVE`, `NET_SO_SNDBUF`, `NET_SO_RCVBUF`, `NET_RING_RESERVE`,
+`NET_TCP_JOINABLE`, `NET_TCP_HOLD`, `tcpConnect`,
 `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `udpSendBatch`,
 `udpRecvBatch`, `pollCreate`,
 `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`,
@@ -15028,9 +15029,12 @@ one the kernel chose for a listen on port `0`.
 **`tcpListen(host: string, port: i32, backlog: i32): i32`** answers a
 listening socket on a numeric host with `SO_REUSEADDR`. `"::"` hears both
 families, and on a kernel without IPv6 it is IPv4's `0.0.0.0`. It answers
-`-98` when the port is in use.
+`-98` when the port is in use. A program that calls it has not said how its
+connections send small writes, so each one `tcpAccept` takes may be held with
+`NET_TCP_HOLD` ([socket options](#socket-options)).
 
-- *Tests:* `net_tcp_calls`, `net_tcp_echo`, `net_dual_stack`;
+- *Tests:* `net_tcp_calls`, `net_tcp_echo`, `net_dual_stack`,
+  `link/tcp_hold`;
   `reject_net_arity`, `reject_net_wasm`.
 
 **`tcpListenFlags(host: string, port: i32, backlog: i32, flags: i32): i32`**
@@ -15049,6 +15053,9 @@ the rings accept from eight `SO_REUSEPORT` listeners of the port, so a burst of
 connections waits in eight accept queues, each capped at `net.core.somaxconn`,
 rather than overflowing one (`-22` without `8` and `1`). Any other bit is `-22`
 before a socket is made.
+
+A listener this opens has had its choice made, whatever the flags are, `0`
+included: `NET_TCP_HOLD` answers `-95` on its connections.
 
 - *Tests:* `net_tcp_reuseport`, `net_tcp_nodelay`, `net_ring_calls`,
   `link/net_tcp_reuseport_spread`, `link/net_tcp_nodelay_shared`;
@@ -15105,7 +15112,9 @@ call whatever the answer.
 **`-22`**, so there is no way to pass a raw level and name through.
 `NET_TCP_QUICKACK` is Linux's, **`-95` elsewhere**.
 
-- *Tests:* `net_set_option`; `reject_net_set_option_wasm`.
+- *Tests:* `net_set_option`, `link/tcp_hold`;
+  `reject_net_set_option_arity`, `reject_net_set_option_wasm`,
+  `reject_net_tcp_hold_wasm`.
 
 **`netMss(fd: i32): i32`** answers the maximum segment size a connected TCP
 socket sends, or **a plain `-1`, never an errno,** for every other descriptor
@@ -15268,7 +15277,7 @@ when that moved the arena no further than one message did).
 
 #### Socket options
 
-`netSetOption`'s `option` is one of six ids `nish:net` exports, each an `i32`
+`netSetOption`'s `option` is one of eight ids `nish:net` exports, each an `i32`
 and each a global too. They are the runtime's own numbers, not the kernel's,
 so a program reads the same on Linux and Darwin, and the runtime maps each to
 its level and name; there is no raw passthrough, because a level, a name and a
@@ -15282,6 +15291,8 @@ length the program spells is an untyped call into the kernel.
 | `NET_SO_SNDBUF` | `4` | `SOL_SOCKET`, `SO_SNDBUF` | bytes; Linux doubles the value it stores |
 | `NET_SO_RCVBUF` | `5` | `SOL_SOCKET`, `SO_RCVBUF` | bytes; Linux doubles the value it stores |
 | `NET_RING_RESERVE` | `6` | a `NET_LISTEN_RING` listener's ring set, not a socket option; answered in this order: **`-95`** for a connection's slot handle (**`-9`** once closed) whatever the value, **`-22`** for a negative value, **`-95`** for any other descriptor that is not a ring listener and on Darwin | connections: the set makes `ceil(value / slots)` rings now, their buffers and slot records written; **`-28`** past the set's most rings, with none made; a failure part way keeps the rings made |
+| `NET_TCP_JOINABLE` | `7` | The mark `tcpListen` puts on its own listeners: nobody chose how the connections send small writes. Each connection `tcpAccept` takes from it copies the mark | `1` only. In this order: `-95` on a live ring slot handle and `-9` on a closed one; `-22` for any other value; `-9` on a closed descriptor, `-88` on one that is not a socket; `-95` on a socket that is not a listening TCP one, on a ring listener, on a descriptor of 65,536 or more, and on a listener whose program chose: one marked before whose `NET_TCP_NODELAY` has been set since, or one that reads 1 now. Linux only: elsewhere `1` is **`-95`**. `NET_TCP_NODELAY` on a marked listener takes the mark off for good; a 0 set before the mark, or through another descriptor of the listener, is not seen |
+| `NET_TCP_HOLD` | `8` | Whether a marked connection holds small writes back while an earlier one is unacknowledged. `0` sends what is held and every later write at once | `1` holds, `0` does not. In this order: `-95` on a live ring slot handle and `-9` on a closed one; `-22` for any other value; `-95` on a descriptor without the mark (a listener, a connection from `tcpListenFlags`, `tcpConnect` or another process, a closed one), or on one whose `NET_TCP_NODELAY` already reads 1 at its first hold, which loses the mark; then the system's own errno. Linux only: elsewhere `0` and `1` are **`-95`**. One system call, two when a connection's first call is `0` (it reads the option, then sets it), and none on a descriptor without the mark. `NET_TCP_NODELAY` on the connection takes the mark off; a 0 set through another descriptor of it is not seen |
 
 A ring set makes its rings as connections arrive: the first at `listen`, and
 the next when the one taking accepts is full. Each ring maps its submission and
@@ -15848,7 +15859,7 @@ and `pollWait` never writes past `ready.length`, so it has no range to check.
   system, and a wasm32 build has none to reach `` (NL2404; `reject_net_wasm`,
   `reject_net_import_wasm`, `reject_net_udp_wasm`, `reject_net_poll_wasm`,
   `reject_net_reuseport_wasm`, `reject_net_set_option_wasm`,
-  `reject_net_unix_wasm`). The freestanding `--profile wasm` link, which
+  `reject_net_tcp_hold_wasm`, `reject_net_unix_wasm`). The freestanding `--profile wasm` link, which
   takes IR compiled for the host, has no `runtime-net.c` either, so a program
   that calls one fails there at the link, on the undefined `nish_` symbol.
   The one exception is `netMss`, which compiles under a `wasm32` target and

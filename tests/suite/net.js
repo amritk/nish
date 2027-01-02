@@ -335,7 +335,7 @@ export const netTcpSections = async () => {
 
   // `netSetOption` under the prelude, by its global spelling for the reason
   // `net_tcp_reuseport`'s check gives: the call throws, naming itself, and the
-  // six option ids read as the numbers a native build folds them to
+  // eight option ids read as the numbers a native build folds them to
   // (`tests/cases/net_set_option` is the native half).
   if (picks("netSetOption") && (!only || "net_set_option".includes(only))) {
     const optionDir = path.join(buildDir, "net-prelude")
@@ -344,11 +344,11 @@ export const netTcpSections = async () => {
     fs.writeFileSync(
       idsEntry,
       "export const main = (): i32 => " +
-        "NET_TCP_NODELAY * 100000 + NET_TCP_QUICKACK * 10000 + NET_SO_KEEPALIVE * 1000 + NET_SO_SNDBUF * 100 + NET_SO_RCVBUF * 10 + NET_RING_RESERVE === 123456 ? 0 : 1;\n"
+        "NET_TCP_NODELAY * 10000000 + NET_TCP_QUICKACK * 1000000 + NET_SO_KEEPALIVE * 100000 + NET_SO_SNDBUF * 10000 + NET_SO_RCVBUF * 1000 + NET_RING_RESERVE * 100 + NET_TCP_JOINABLE * 10 + NET_TCP_HOLD === 12345678 ? 0 : 1;\n"
     )
     const ids = runUnderPrelude(idsEntry, [])
     check(
-      "net_set_option: under the prelude the option ids read 1 to 6, as natively",
+      "net_set_option: under the prelude the option ids read 1 to 8, as natively",
       ids.status === 0,
       shown(ids)
     )

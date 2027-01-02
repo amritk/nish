@@ -5932,6 +5932,131 @@ int main(void) {
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
         }
+        // The maps behind NET_TCP_JOINABLE and NET_TCP_HOLD end at descriptor
+        // 2^16 for a listener and 2^20 for a connection, which Linux's default
+        // `fs.nr_open` never gives out. Here they both end at 64, so the last
+        // descriptor inside and the first one past them are both real sockets.
+        // The runtime's `getsockopt` goes through `asked`, which puts another
+        // thread's choice between a first hold's read and its mark every time. `-fsanitize=bounds` traps on an index past a map.
+        {
+          const src = path.join(buildDir, "join-map-test.c")
+          fs.writeFileSync(
+            src,
+            String.raw`#define NISH_JOIN_FDS 64
+#define NISH_JOIN_LISTENERS 64
+#define _GNU_SOURCE
+#include <sys/socket.h>
+static int asked(int fd, int level, int name, void *v, socklen_t *n);
+#define getsockopt asked
+#include "runtime-net.c"
+#undef getsockopt
+#define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
+int32_t nish_signal_fd_made(void) { return -1; }
+void nish_signal_fd_closing(int32_t fd) { (void)fd; }
+/* The runtime's own reads of an option. When "racing" is a descriptor, its next
+   read is answered and then TCP_NODELAY is set on it, as another thread would
+   between the first hold's read and its mark. */
+static int racing = -1;
+static int asked(int fd, int level, int name, void *v, socklen_t *n) {
+  int r = getsockopt(fd, level, name, v, n);
+  if (fd == racing) {
+    racing = -1;
+    if (nish_net_set_option(fd, 1, 1) != 0) abort();
+  }
+  return r;
+}
+static int nodelay(int fd) {
+  int v = -1;
+  socklen_t n = sizeof v;
+  return getsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &v, &n) == 0 ? v != 0 : -errno;
+}
+/* A connection to "port" that "listener" accepted onto descriptor "want". */
+static int taken(int listener, int port, int want) {
+  struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((uint16_t)port) };
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  int c = socket(AF_INET, SOCK_STREAM, 0);
+  if (c >= want) close(c);
+  if (c < 0 || c >= want || connect(c, (struct sockaddr *)&a, sizeof a) != 0) return -1;
+  /* Every number below "want" is in use, so the accept is given "want". */
+  for (;;) {
+    int d = dup(0);
+    if (d < 0 || d > want) return -2;
+    if (d == want) { close(d); break; }
+  }
+  char bytes[NISH_ADDR_BYTES];
+  nish_array peer = { NISH_ADDR_BYTES, NISH_ADDR_BYTES, bytes };
+  struct pollfd p = { .fd = listener, .events = POLLIN };
+  if (poll(&p, 1, 5000) != 1) return -3;
+  return nish_tcp_accept(listener, &peer);
+}
+int main(void) {
+  nish_str *host = calloc(1, sizeof *host + 16);
+  if (!host) FAIL("no memory");
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int l = nish_tcp_listen(host, 0, 16);
+  if (l < 0 || l > 60) FAIL("the listener is %d", l);
+  int port = nish_net_local_port(l);
+  /* The listener itself, on the last number inside and the first past. */
+  if (fcntl(l, F_DUPFD_CLOEXEC, 63) != 63 || fcntl(l, F_DUPFD_CLOEXEC, 64) != 64) FAIL("63 and 64 are in use");
+  int32_t in = nish_net_set_option(63, 7, 1), past = nish_net_set_option(64, 7, 1);
+  if (in != 0 || past != -95) FAIL("joinable: 63 is %d, 64 is %d", in, past);
+  if (nish_net_listeners[63] != nish_join_id(63)) FAIL("the listeners' map");
+  if (nish_net_close(63) != 0 || nish_net_close(64) != 0) FAIL("the closes");
+  if (nish_net_listeners[63] != 0) FAIL("63 kept its mark after the close");
+  /* A connection on each: the first is held and released, the second is left alone. */
+  int c = taken(l, port, 63);
+  if (c != 63) FAIL("the first accept is %d", c);
+  if (nish_net_set_option(63, 8, 0) != 0 || nodelay(63) != 1) FAIL("63 was not released");
+  if (nish_net_set_option(63, 8, 1) != 0 || nodelay(63) != 0) FAIL("63 was not held");
+  /* Another thread's choice, made inside a connection's first hold, stands. */
+  if (nish_net_close(63) != 0 || close(l + 1) != 0 || taken(l, port, 63) != 63) FAIL("the accept for the race");
+  racing = 63;
+  int32_t first = nish_net_set_option(63, 8, 1), later = nish_net_set_option(63, 8, 1);
+  if (racing != -1) FAIL("the first hold did not read TCP_NODELAY");
+  if (first != -95 || later != -95 || nodelay(63) != 1) FAIL("raced: %d, then %d, TCP_NODELAY %d", first, later, nodelay(63));
+  c = taken(l, port, 64);
+  if (c == -1) { /* No number is free below 64: give the client one. */
+    close(l + 1);
+    c = taken(l, port, 64);
+  }
+  if (c != 64) FAIL("the second accept is %d", c);
+  int before = nodelay(64);
+  int32_t hold = nish_net_set_option(64, 8, 0);
+  if (hold != -95 || nodelay(64) != before) FAIL("hold past the map is %d, TCP_NODELAY %d to %d", hold, before, nodelay(64));
+  if (nish_net_close(64) != 0) FAIL("the close of 64");
+  printf("ok\n");
+  return 0;
+}
+`
+          )
+          const mapExe = path.join(buildDir, "join-map-test")
+          const built = spawnSync(
+            "clang",
+            [
+              "-std=c11",
+              "-Wall",
+              "-Wextra",
+              "-Werror",
+              "-O2",
+              "-Wno-unused-function",
+              "-fsanitize=bounds",
+              "-fsanitize-trap=bounds",
+              src,
+              "runtime/runtime-uring.c",
+              "-Iruntime",
+              "-o",
+              mapExe,
+            ],
+            { cwd: root, encoding: "utf8" }
+          )
+          const run = built.status === 0 ? spawnSync(mapExe, [], { encoding: "utf8" }) : null
+          check(
+            "net: a descriptor past the maps of joinable sockets is refused and left alone, the last one inside them is not, and TCP_NODELAY set during a first hold stands",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+        }
         // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB,
         // made on demand and `now`, written whole and freed, and a wide ring (65,536 slots, so its
         // buffers and slot records are huge-page mappings) and a ring of 1,000

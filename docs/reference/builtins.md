@@ -2343,7 +2343,8 @@ the option's value: 0 or 1 for the switches, a byte count for the buffer sizes,
 0, or a negative errno (-9 a closed descriptor, -88 not a socket, -95 for
   `NET_TCP_QUICKACK` off Linux; for `NET_RING_RESERVE`, in this order: -95 for a live slot
   handle and -9 for a closed one whatever the count, -22 for a negative count, -95 for any
-  other descriptor that is not a ring listener, then -28 past the set's rings).
+  other descriptor that is not a ring listener, then -28 past the set's rings; for
+  `NET_TCP_JOINABLE` and `NET_TCP_HOLD`, as each describes below).
 
 </scalar-field>
 
@@ -6685,6 +6686,49 @@ value it stores. Capability: none.
 
 `netSetOption` id 4, `SO_SNDBUF`: the send buffer, `value` in bytes; Linux doubles the value
 it stores. Capability: none.
+
+</scalar-card>
+
+<scalar-card title="NET_​TCP_​HOLD" icon="phosphor/regular/hash">
+
+`NET_TCP_HOLD: i32`
+
+Holds a connection's small writes back while an earlier one is unacknowledged, option id 8:
+`value` 1 holds them, and 0 sends what is held and every later write at once. It is for a library
+that knows the next write is coming before the program can block, and it works only where nobody
+chose: on a connection accepted from a listener `tcpListen` opened or `NET_TCP_JOINABLE` marked,
+until the program sets `NET_TCP_NODELAY` on it. It costs one system call,
+two when a connection's first call is 0 (it reads the option, then sets it), and none on a
+descriptor without the mark.
+
+It answers, in this order: `-95` for a live slot handle and `-9` for a closed one; `-22` for a
+`value` other than 0 or 1; `-95` for a descriptor without the mark (a listener, a connection
+whose listener was opened with `tcpListenFlags`, one `tcpConnect` made, one another process sent,
+a closed one); `-95` at the first hold of a connection whose `NET_TCP_NODELAY` is 1 already, set
+through another descriptor of it or of its listener, which loses the mark (a 0 set that way is
+not seen); then the kernel's own errno. Linux only: elsewhere no descriptor has the mark, and 0
+and 1 answer `-95`. Capability: none.
+
+</scalar-card>
+
+<scalar-card title="NET_​TCP_​JOINABLE" icon="phosphor/regular/hash">
+
+`NET_TCP_JOINABLE: i32`
+
+Marks a listening TCP socket as `tcpListen` marks the ones it opens, option id 7: nobody chose
+how its connections send small writes, so a library may join them with `NET_TCP_HOLD`. Each
+connection `tcpAccept` takes from it copies the mark. It is for a listener opened by other means,
+such as one a supervisor hands its workers. `value` is 1. An explicit `NET_TCP_NODELAY` on a
+marked listener takes the mark off for good. A listener whose `NET_TCP_NODELAY` is already 1 is
+refused. A 0 set before the mark, or through another descriptor of the listener, is not seen, so
+a program that makes that choice itself must not mark the listener.
+
+It answers, in this order: `-95` for a live slot handle and `-9` for a closed one; `-22` for a
+`value` other than 1; `-9` for a closed descriptor and `-88` for one that is not a socket; `-95`
+for a socket that is not a listening TCP one, or a ring listener; and `-95` for a descriptor of
+65,536 or more, which has no room for a mark, and for a listener whose program chose:
+`NET_TCP_NODELAY` was set on it after an earlier mark, or is 1 now. Linux only: elsewhere no
+socket is ever marked, and 1 answers `-95`. Capability: none.
 
 </scalar-card>
 

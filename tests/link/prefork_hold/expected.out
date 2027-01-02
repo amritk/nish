@@ -1,0 +1,16 @@
+listenFlags unset: the worker's answer and TCP_NODELAY 0,0
+  killed true, another started true
+  its answers 0,0
+  stopped true
+listenFlags 0: the worker's answer and TCP_NODELAY -95,0
+  killed true, another started true
+  its answers -95,0
+  stopped true
+listenFlags 2: the worker's answer and TCP_NODELAY -95,1
+  killed true, another started true
+  its answers -95,1
+  stopped true
+listenFlags |=2: the worker's answer and TCP_NODELAY -95,1
+  killed true, another started true
+  its answers -95,1
+  stopped true

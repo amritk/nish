@@ -53,7 +53,12 @@ int main(void) {
   printf("option 0: %d\n", setRaw(fd, 0));
   /* 6 is NET_RING_RESERVE, which a connection is not the listener for. */
   printf("reserve on a connection: %d\n", setRaw(fd, 6));
-  printf("option 7: %d\n", setRaw(fd, 7));
+  /* 7 is NET_TCP_JOINABLE, which marks a listener and nothing else. */
+  printf("joinable on a connection: %d\n", setRaw(fd, 7));
+  /* 8 is NET_TCP_HOLD, for a connection that `tcpListen` made joinable and
+     that took no NET_TCP_NODELAY of its own: this one took it above. */
+  printf("hold on a connection with no mark: %d\n", setRaw(fd, 8));
+  printf("option 9: %d\n", setRaw(fd, 9));
   printf("option -1: %d\n", setRaw(fd, -1));
   close(fd);
   printf("closed: %d\n", closed());

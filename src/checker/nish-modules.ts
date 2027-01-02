@@ -380,7 +380,7 @@ export const nishModuleExports = (specifier: string): string => {
     return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"
   }
   if (specifier === `${BUILTIN_SCHEME}net`) {
-    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, udpSendBatch, udpRecvBatch, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, pollWaitBatchUs, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD, NET_RING_RESERVE"
+    return "netAddress, netLocalPort, tcpListen, tcpListenFlags, tcpAccept, netRead, netWrite, netWrite2, netShutdown, netClose, tcpConnect, connectResult, udpBind, udpSendTo, udpRecvFrom, udpSendBatch, udpRecvBatch, pollCreate, pollAdd, pollModify, pollRemove, pollWait, pollWaitBatch, pollWaitBatchUs, netSetOption, netMss, unixListen, unixListenMode, unixConnect, unixAccept, unixSocketPair, sendFd, recvFd, peerCredentials, NET_TCP_NODELAY, NET_TCP_QUICKACK, NET_SO_KEEPALIVE, NET_SO_SNDBUF, NET_SO_RCVBUF, NET_UNIX_UNLINK_STALE, NET_UNIX_STREAM, NET_UNIX_SEQPACKET, netRingState, NET_LISTEN_RING, NET_LISTEN_RING_WIDE, NET_LISTEN_RING_SPREAD, NET_RING_RESERVE, NET_TCP_JOINABLE, NET_TCP_HOLD"
   }
   if (specifier === `${BUILTIN_SCHEME}term`) {
     return "readStdin, waitStdin, isTerminal, terminalSize, setRawMode, setTerminalRestore"
@@ -621,7 +621,10 @@ export const netSymbol = (name: string): string => {
  * has the rings accept from eight listeners of the port.
  * `NET_RING_RESERVE`, 6, is `netSetOption`'s too, but the ring listener's
  * rather than the socket's: it makes the rings for a count of connections
- * up front.
+ * up front. `NET_TCP_JOINABLE`, 7, and `NET_TCP_HOLD`, 8, are `netSetOption`'s
+ * and the runtime's own, not the kernel's: the first marks a listener as
+ * `tcpListen` marks the ones it opens, and the second works on a connection
+ * such a listener accepted.
  */
 export const netOption = (name: string): i32 => {
   if (name === "NET_TCP_NODELAY") {
@@ -641,6 +644,12 @@ export const netOption = (name: string): i32 => {
   }
   if (name === "NET_RING_RESERVE") {
     return 6
+  }
+  if (name === "NET_TCP_JOINABLE") {
+    return 7
+  }
+  if (name === "NET_TCP_HOLD") {
+    return 8
   }
   if (name === "NET_UNIX_UNLINK_STALE" || name === "NET_UNIX_STREAM") {
     return 1
