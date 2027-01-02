@@ -115,6 +115,12 @@ export const CI_SKIPS = [
   {
     jobs: SUITE,
     reason:
+      /simd: aes-gcm: this CPU cannot run a (?:x86-64-v3|haswell|znver3|x86-64-v4) build, so what one leaves on the stack is not read \(\/proc\/cpuinfo\)/,
+    why: "the runners are of several x86-64 models, and a build for a newer one stops at its first new instruction; the baseline build and each one the machine has the instructions for are read",
+  },
+  {
+    jobs: SUITE,
+    reason:
       "net_http2_cleartext: h2load is not installed (nghttp2-client), so the carrier is not loaded by one",
     why: "the jobs install no nghttp2-client",
   },
