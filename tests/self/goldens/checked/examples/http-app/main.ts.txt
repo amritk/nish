@@ -1728,7 +1728,7 @@ function HttpHandler.writeProblemObject(this: HttpHandler, status: i32, title: s
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpHandler.json
   escaping: detail status title
-  calls: nish.HttpHandler.json nish.JsonWriter.beginObject nish.JsonWriter.complete nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string
+  calls: nish.HttpHandler.json nish.JsonWriter.beginObject nish.JsonWriter.complete nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.keyQuoted nish.JsonWriter.string
   pointer this: size=376 writesThrough=true captured=false passedTo=nish.HttpHandler.json#0
   stackSites=0 stackLocals=0
   local +0:11 w: JsonWriter (const)
@@ -2573,6 +2573,7 @@ import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
 import putDecimalI64 from "nish/bytes" -> function @nish.putDecimalI64
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import trySetU32LE from "nish/bytes" -> function @nish.trySetU32LE
+import trySetU64LE from "nish/bytes" -> function @nish.trySetU64LE
 import putJsonBytes from "nish/molecules/json-escape" -> function @nish.putJsonBytes
 import putJsonEscape from "nish/molecules/json-escape" -> function @nish.putJsonEscape
 const JSON_BACKSPACE: i32 = 8
@@ -2959,20 +2960,20 @@ function JsonWriter.key(this: JsonWriter, name: string): void -> @nish.JsonWrite
   callee +16:43 jsonWriterPutByte -> @nish.jsonWriterPutByte
   callee +19:9 putEscaped -> @nish.putEscaped
   callee +19:35 jsonWriterPutByte -> @nish.jsonWriterPutByte
-function JsonWriter.keyQuoted(this: JsonWriter, name: string, quoted: string): void -> @nish.JsonWriter.keyQuoted [exported method]
+function JsonWriter.keyQuoted(this: JsonWriter, quoted: string): void -> @nish.JsonWriter.keyQuoted [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: name quoted
-  calls: nish.JsonWriter.key nish.copyText nish.jsonWriterInObject
-  pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.JsonWriter.key#0
+  escaping: quoted
+  calls: nish.copyText nish.jsonWriterInObject nish.writeQuotedKeySlow
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.writeQuotedKeySlow#0
   stackSites=0 stackLocals=0
   local -22:11 buf: u8[] (const)
   local -21:11 cap: i32 (const)
   local -20:11 sep: i32 (const)
   local -19:11 n: i32 (const)
   local -18:11 at: i32 (const)
-  callee -12:8 jsonWriterInObject -> @nish.jsonWriterInObject
-  callee -6:7 JsonWriter.key -> @nish.JsonWriter.key
+  callee -14:8 jsonWriterInObject -> @nish.jsonWriterInObject
+  callee -6:7 writeQuotedKeySlow -> @nish.writeQuotedKeySlow
   local -2:9 j: i32 (let)
   callee +3:16 copyText -> @nish.copyText
 function JsonWriter.string(this: JsonWriter, s: string): void -> @nish.JsonWriter.string [exported method]
@@ -3198,6 +3199,39 @@ function jsonWriterBreakBeforeKey(w: JsonWriter): boolean -> @nish.jsonWriterBre
   local -5:9 at: i32 (const)
   local -2:9 end: u32 (const)
   local +3:9 stop: i32 (const)
+function writeQuotedKeySlow(w: JsonWriter, quoted: string): void -> @nish.writeQuotedKeySlow
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: quoted
+  calls: nish.copyText nish.fillQuotedKey nish.jsonWriterBreakBeforeKey nish.jsonWriterInObject nish.jsonWriterPutByte
+  pointer w: size=48 writesThrough=true captured=false passedTo=nish.jsonWriterInObject#0 nish.jsonWriterBreakBeforeKey#0 nish.jsonWriterPutByte#0 nish.jsonWriterPutByte#0
+  stackSites=0 stackLocals=0
+  callee +3:8 jsonWriterInObject -> @nish.jsonWriterInObject
+  local +7:9 sep: i32 (const)
+  local +8:9 indented: boolean (const)
+  callee +10:10 jsonWriterBreakBeforeKey -> @nish.jsonWriterBreakBeforeKey
+  callee +13:48 jsonWriterPutByte -> @nish.jsonWriterPutByte
+  local +16:9 buf: u8[] (const)
+  local +17:9 cap: i32 (const)
+  local +18:9 n: i32 (const)
+  local +19:9 at: i32 (const)
+  local +24:9 room: i32 (const)
+  callee +26:5 fillQuotedKey -> @nish.fillQuotedKey
+  callee +32:11 copyText -> @nish.copyText
+  callee +37:20 jsonWriterPutByte -> @nish.jsonWriterPutByte
+function fillQuotedKey(buf: u8[], at: i32, quoted: string): void -> @nish.fillQuotedKey
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at
+  pointer buf: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -16:9 n: i32 (const)
+  local -15:9 cap: i32 (const)
+  local -14:7 j: i32 (let)
+  local -12:7 rest: i32 (let)
+  local -11:12 i: i32 (let)
+  local -10:11 code: i32 (const)
+  local -6:13 width: i32 (const)
 function jsonWriterPutText(w: JsonWriter, text: string): boolean -> @nish.jsonWriterPutText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -3229,6 +3263,17 @@ function wordAt(s: string, k: i32): u32 -> @nish.wordAt
   local +1:9 b1: u32 (const)
   local +2:9 b2: u32 (const)
   local +3:9 b3: u32 (const)
+function longAt(s: string, k: i32): u64 -> @nish.longAt
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+  local +0:9 b0: u64 (const)
+  local +1:9 b1: u64 (const)
+  local +2:9 b2: u64 (const)
+  local +3:9 b3: u64 (const)
+  local +4:9 b4: u64 (const)
+  local +5:9 b5: u64 (const)
+  local +6:9 b6: u64 (const)
+  local +7:9 b7: u64 (const)
 function byteAt(s: string, k: i32): u32 -> @nish.byteAt
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -3237,11 +3282,26 @@ function wordEscapes(x: u32): u32 -> @nish.wordEscapes
   stackSites=0 stackLocals=0
   local +0:9 quote: u32 (const)
   local +1:9 backslash: u32 (const)
+function twice(x: u32): u64 -> @nish.twice
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function longEscapes(x: u64): u64 -> @nish.longEscapes
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.twice
+  stackSites=0 stackLocals=0
+  local +0:9 ones: u64 (const)
+  callee +0:21 twice -> @nish.twice
+  local +1:9 quote: u64 (const)
+  callee +1:26 twice -> @nish.twice
+  local +2:9 backslash: u64 (const)
+  callee +2:30 twice -> @nish.twice
+  callee +3:16 twice -> @nish.twice
+  callee +3:81 twice -> @nish.twice
 function putPlain(w: JsonWriter, s: string, lead: i32, tail: i32): boolean -> @nish.putPlain
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: s
-  calls: nish.byteAt nish.trySetU32LE nish.wordAt nish.wordEscapes
+  calls: nish.byteAt nish.longAt nish.longEscapes nish.trySetU32LE nish.trySetU64LE nish.wordAt nish.wordEscapes
   pointer w: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -22:9 buf: u8[] (const)
@@ -3258,19 +3318,23 @@ function putPlain(w: JsonWriter, s: string, lead: i32, tail: i32): boolean -> @n
   callee +13:10 wordEscapes -> @nish.wordEscapes
   callee +13:31 wordEscapes -> @nish.wordEscapes
   callee +13:60 trySetU32LE -> @nish.trySetU32LE
-  local +16:14 k: i32 (let)
-  local +18:13 x: u32 (const)
-  callee +18:22 wordAt -> @nish.wordAt
-  callee +19:11 wordEscapes -> @nish.wordEscapes
-  callee +19:36 trySetU32LE -> @nish.trySetU32LE
-  callee +23:22 trySetU32LE -> @nish.trySetU32LE
-  local +29:11 half: i32 (const)
-  local +30:11 x: u32 (const)
-  callee +30:20 byteAt -> @nish.byteAt
-  callee +30:36 byteAt -> @nish.byteAt
-  callee +30:61 byteAt -> @nish.byteAt
-  callee +31:9 wordEscapes -> @nish.wordEscapes
-  local +34:11 mask: u32 (const)
+  local +16:9 k: i32 (let)
+  local +19:13 x: u64 (const)
+  callee +19:22 longAt -> @nish.longAt
+  callee +20:28 longEscapes -> @nish.longEscapes
+  callee +20:60 trySetU64LE -> @nish.trySetU64LE
+  local +27:13 x: u32 (const)
+  callee +27:22 wordAt -> @nish.wordAt
+  callee +28:28 wordEscapes -> @nish.wordEscapes
+  callee +28:53 trySetU32LE -> @nish.trySetU32LE
+  callee +32:22 trySetU32LE -> @nish.trySetU32LE
+  local +38:11 half: i32 (const)
+  local +39:11 x: u32 (const)
+  callee +39:20 byteAt -> @nish.byteAt
+  callee +39:36 byteAt -> @nish.byteAt
+  callee +39:61 byteAt -> @nish.byteAt
+  callee +40:9 wordEscapes -> @nish.wordEscapes
+  local +43:11 mask: u32 (const)
 function jsonWriterPutString(w: JsonWriter, s: string): boolean -> @nish.jsonWriterPutString
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.putPlain
@@ -46423,6 +46487,9 @@ const STATIC_MAX_ENTRIES: i32 = 4096
 const STATIC_MAX_PATH: i32 = 4096
 const STATIC_TYPES: string = "html text/html; charset=utf-8|htm text/html; charset=utf-8|css text/css; charset=utf-8|js text/javascript; charset=utf-8|mjs text/javascript; charset=utf-8|json application/json|map application/json|svg image/svg+xml|webp image/webp|woff2 font/woff2|woff font/woff|png image/png|jpg image/jpeg|jpeg image/jpeg|gif image/gif|ico image/x-icon|avif image/avif|txt text/plain; charset=utf-8|wasm application/wasm|xml application/xml|pdf application/pdf|mp4 video/mp4|"
 const STATIC_NO_SPAN: i32 = -2
+const STATIC_ABSENT: i32 = -1
+const STATIC_UNSURE: i32 = -2
+const STATIC_NO_CALL: i32 = -3
 const STATIC_MONTHS: string = "JanFebMarAprMayJunJulAugSepOctNovDec"
 struct StaticLimits (class) size=24 align=8 exported
   field maxEntries: i32 index=0 offset=0 initialized
@@ -46461,44 +46528,45 @@ struct StaticFiles (class) size=248 align=8 exported
   field under: string index=1 offset=8
   field limits: StaticLimits index=2 offset=16
   field refused: boolean index=3 offset=24 initialized
-  field status: i32 index=4 offset=28 initialized
-  field path: u8[] index=5 offset=32
-  field pathLength: i32 index=6 offset=40 initialized
-  field etagLength: i32 index=7 offset=44 initialized
-  field etag: u8[] index=8 offset=48
-  field chunk: u8[] index=9 offset=56
-  field fd: i32 index=10 offset=64 initialized
-  field coding: StaticCoding index=11 offset=68 initialized
-  field size: i64 index=12 offset=72 initialized
-  field mtime: f64 index=13 offset=80 initialized
-  field from: i64 index=14 offset=88 initialized
-  field to: i64 index=15 offset=96 initialized
-  field waiting: i64 index=16 offset=104 initialized
-  field slot: i32 index=17 offset=112 initialized
-  field qBr: i32 index=18 offset=116 initialized
-  field qGzip: i32 index=19 offset=120 initialized
-  field qIdentity: i32 index=20 offset=124 initialized
-  field acceptStart: i32 index=21 offset=128 initialized
-  field acceptEnd: i32 index=22 offset=132 initialized
-  field noneMatchStart: i32 index=23 offset=136 initialized
-  field noneMatchEnd: i32 index=24 offset=140 initialized
-  field sinceStart: i32 index=25 offset=144 initialized
-  field sinceEnd: i32 index=26 offset=148 initialized
-  field rangeStart: i32 index=27 offset=152 initialized
-  field rangeEnd: i32 index=28 offset=156 initialized
-  field ifRangeStart: i32 index=29 offset=160 initialized
-  field ifRangeEnd: i32 index=30 offset=164 initialized
-  field keys: u8[][] index=31 offset=168
-  field keyLength: i32[] index=32 offset=176
-  field keyCoding: StaticCoding[] index=33 offset=184
-  field bytes: u8[][] index=34 offset=192
-  field sizes: i64[] index=35 offset=200
-  field mtimes: f64[] index=36 offset=208
-  field hand: i32 index=37 offset=216 initialized
-  field spanless: boolean index=38 offset=220 initialized
-  field words: StaticWords index=39 offset=224 initialized
-  field names: u8[][] index=40 offset=232 initialized
-  field values: u8[][] index=41 offset=240 initialized
+  field outside: boolean index=4 offset=25 initialized
+  field status: i32 index=5 offset=28 initialized
+  field path: u8[] index=6 offset=32
+  field pathLength: i32 index=7 offset=40 initialized
+  field etagLength: i32 index=8 offset=44 initialized
+  field etag: u8[] index=9 offset=48
+  field chunk: u8[] index=10 offset=56
+  field fd: i32 index=11 offset=64 initialized
+  field coding: StaticCoding index=12 offset=68 initialized
+  field size: i64 index=13 offset=72 initialized
+  field mtime: f64 index=14 offset=80 initialized
+  field from: i64 index=15 offset=88 initialized
+  field to: i64 index=16 offset=96 initialized
+  field waiting: i64 index=17 offset=104 initialized
+  field slot: i32 index=18 offset=112 initialized
+  field qBr: i32 index=19 offset=116 initialized
+  field qGzip: i32 index=20 offset=120 initialized
+  field qIdentity: i32 index=21 offset=124 initialized
+  field acceptStart: i32 index=22 offset=128 initialized
+  field acceptEnd: i32 index=23 offset=132 initialized
+  field noneMatchStart: i32 index=24 offset=136 initialized
+  field noneMatchEnd: i32 index=25 offset=140 initialized
+  field sinceStart: i32 index=26 offset=144 initialized
+  field sinceEnd: i32 index=27 offset=148 initialized
+  field rangeStart: i32 index=28 offset=152 initialized
+  field rangeEnd: i32 index=29 offset=156 initialized
+  field ifRangeStart: i32 index=30 offset=160 initialized
+  field ifRangeEnd: i32 index=31 offset=164 initialized
+  field keys: u8[][] index=32 offset=168
+  field keyLength: i32[] index=33 offset=176
+  field keyCoding: StaticCoding[] index=34 offset=184
+  field bytes: u8[][] index=35 offset=192
+  field sizes: i64[] index=36 offset=200
+  field mtimes: f64[] index=37 offset=208
+  field hand: i32 index=38 offset=216 initialized
+  field spanless: boolean index=39 offset=220 initialized
+  field words: StaticWords index=40 offset=224 initialized
+  field names: u8[][] index=41 offset=232 initialized
+  field values: u8[][] index=42 offset=240 initialized
   constructor -> @nish.StaticFiles.constructor
   method serve -> @nish.StaticFiles.serve
   method serveHandler -> @nish.StaticFiles.serveHandler
@@ -46507,6 +46575,7 @@ struct StaticFiles (class) size=248 align=8 exported
   method staticSpans -> @nish.StaticFiles.staticSpans
   method staticPlan -> @nish.StaticFiles.staticPlan
   method staticResolve -> @nish.StaticFiles.staticResolve
+  method staticFile -> @nish.StaticFiles.staticFile
   method staticAccept -> @nish.StaticFiles.staticAccept
   method staticSecond -> @nish.StaticFiles.staticSecond
   method staticTag -> @nish.StaticFiles.staticTag
@@ -46530,6 +46599,13 @@ function staticAdd(a: i32, b: i32): i32 -> @nish.staticAdd
 function staticSub(a: i32, b: i32): i32 -> @nish.staticSub
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function openServed(path: string): i32 -> @nish.openServed
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_file_open_no_links
+  calls: nish_file_open_no_links
+  stackSites=0 stackLocals=0
+  local +0:9 opened: Result<i32, i32> (const)
+  local +6:9 errno: i32 (const)
 function staticValue(r: HttpRequest, i: i32, start: boolean): i32 -> @nish.staticValue
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer r: size=168 writesThrough=false captured=false
@@ -47013,11 +47089,11 @@ function StaticFiles.staticPlan(this: StaticFiles, head: u8[], pathStart: i32, p
   callee +41:9 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
   callee +45:7 StaticFiles.staticLoad -> @nish.StaticFiles.staticLoad
 function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32, pathEnd: i32): i32 -> @nish.StaticFiles.staticResolve [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: pathEnd pathStart
-  calls: nish.StaticFiles.staticAccept nish.StaticFiles.staticClose nish.staticAdd nish.staticByte nish.staticPut nish.staticSub nish.tryPercentDecode nish_arena_mark nish_arena_release nish_file_close nish_file_open nish_file_size nish_panic_slice nish_realpath_into nish_stat_mtime_into nish_str_at nish_str_concat nish_str_new
-  pointer this: size=248 writesThrough=true captured=false passedTo=nish.StaticFiles.staticAccept#0 nish.StaticFiles.staticClose#0
+  calls: nish.StaticFiles.staticAccept nish.StaticFiles.staticClose nish.StaticFiles.staticFile nish.staticAdd nish.staticByte nish.staticPut nish.staticSub nish.tryPercentDecode nish_arena_release nish_file_close nish_file_size
+  pointer this: size=248 writesThrough=true captured=false passedTo=nish.StaticFiles.staticAccept#0 nish.StaticFiles.staticFile#0 nish.StaticFiles.staticFile#0 nish.StaticFiles.staticClose#0
   pointer head: size=0 writesThrough=false captured=false passedTo=nish.tryPercentDecode#0 nish.StaticFiles.staticAccept#1
   stackSites=2 stackLocals=0
   local -3:11 _scope: i64 (const)
@@ -47042,21 +47118,30 @@ function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32
   local +41:9 dot: boolean (let)
   local +42:14 k: i32 (let)
   local +43:13 b: i32 (const)
-  local +67:11 base: string (const)
-  local +68:9 mtime: f64 (let)
-  local +69:9 fd: i32 (let)
-  callee +72:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
-  local +73:13 brFirst: boolean (const)
-  local +74:16 pass: i32 (let)
-  local +75:15 coding: StaticCoding (const)
-  local +76:15 q: i32 (const)
-  local +78:17 sibling: string (const)
-  local +82:19 otherTime: f64 (const)
-  local +83:19 other: i32 (const)
-  local +95:11 real: string (const)
-  local +96:11 inside: boolean (const)
-  local +100:13 own: i32 (const)
-  callee +128:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+  local +67:9 mtime: f64 (let)
+  local +68:9 fd: i32 (let)
+  callee +71:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
+  local +72:13 brFirst: boolean (const)
+  local +73:16 pass: i32 (let)
+  local +74:15 coding: StaticCoding (const)
+  local +75:15 q: i32 (const)
+  local +77:17 other: i32 (const)
+  callee +77:30 StaticFiles.staticFile -> @nish.StaticFiles.staticFile
+  local +88:11 own: i32 (const)
+  callee +88:22 StaticFiles.staticFile -> @nish.StaticFiles.staticFile
+  callee +110:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
+function StaticFiles.staticFile(this: StaticFiles, suffix: string): i32 -> @nish.StaticFiles.staticFile [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.openServed nish_arena_mark nish_arena_release nish_file_mtime nish_file_open nish_panic_slice nish_realpath_into nish_stat_mtime_into nish_str_at nish_str_concat nish_str_new
+  pointer this: size=248 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +2:11 length: i32 (const)
+  local +6:11 name: string (const)
+  local +7:9 fd: i32 (let)
+  callee +7:19 openServed -> @nish.openServed
+  local +9:13 real: string (const)
+  callee +15:14 openServed -> @nish.openServed
 function StaticFiles.staticAccept(this: StaticFiles, head: u8[]): void -> @nish.StaticFiles.staticAccept [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -50037,7 +50122,7 @@ function HttpServer.writeProblemObject(this: HttpServer, status: i32, title: str
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpServer.json
   escaping: detail status title
-  calls: nish.HttpServer.json nish.JsonWriter.beginObject nish.JsonWriter.complete nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.string
+  calls: nish.HttpServer.json nish.JsonWriter.beginObject nish.JsonWriter.complete nish.JsonWriter.endObject nish.JsonWriter.i32 nish.JsonWriter.key nish.JsonWriter.keyQuoted nish.JsonWriter.string
   pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.json#0
   stackSites=0 stackLocals=0
   local +0:11 w: JsonWriter (const)
@@ -54423,6 +54508,7 @@ import QuicStream from "nish/net/quic-stream" -> struct QuicStream
 import quicStreamGrowFree from "nish/net/quic-stream" -> function @nish.quicStreamGrowFree
 import quicVarintPut from "nish/net/quic-packet" -> function @nish.quicVarintPut
 import BufferPool from "nish/net/buffer-pool" -> struct BufferPool
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 const H3_ALPN: string = "h3" [exported]
 const H3_NEED_MORE: i32 = 0 [exported]
 const H3_REQUEST: i32 = 1 [exported]
@@ -55444,8 +55530,8 @@ function Http3Connection.copyFields(this: Http3Connection): boolean -> @nish.Htt
 function Http3Connection.copyOf(this: Http3Connection, list: u8[][], d: QpackDecoder, start: i32, length: i32): boolean -> @nish.Http3Connection.copyOf [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: start
-  calls: nish.http3Empty nish_array_grow
+  escaping: length start
+  calls: nish.http3Empty nish.tryCopyBytes nish_array_grow
   pointer this: size=544 writesThrough=false captured=false
   pointer list: size=0 writesThrough=true captured=false
   pointer d: size=96 writesThrough=false captured=false
@@ -55457,10 +55543,14 @@ function Http3Connection.copyOf(this: Http3Connection, list: u8[][], d: QpackDec
   local -4:11 used: i32 (const)
   local +5:13 room: i32 (const)
   local +11:11 out: u8[] (const)
-  callee +12:5 http3Empty -> @nish.http3Empty
-  local +13:11 bytes: u8[] (const)
-  local +14:9 at: i32 (let)
-  local +15:14 i: i32 (let)
+  local +12:11 bytes: u8[] (const)
+  callee +16:7 http3Empty -> @nish.http3Empty
+  local +17:11 at: i32 (let)
+  local +18:16 i: i32 (let)
+  local +25:11 held: i32 (const)
+  local +26:9 from: i32 (let)
+  local +31:9 size: i32 (let)
+  callee +43:10 tryCopyBytes -> @nish.tryCopyBytes
 function Http3Connection.ended(this: Http3Connection, k: i32, id: i64, n: i32, resetCode: i64): i32 -> @nish.Http3Connection.ended [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -55881,6 +55971,8 @@ const QPACK_MAX_INTEGER: i64 = 4611686018427387903
 const QPACK_INTEGER_TRUNCATED: i64 = -1
 const QPACK_INTEGER_OVERFLOW: i64 = -2
 const QPACK_STRING_PAST_LIMIT: i32 = -1
+const QPACK_STATIC_FIRST: readonly i32[] = [-1, -1, -1, 2, 6, 1, 5, 13, 12, 87, 0, -1, 44, 9, 4, 31, 42, 8, -1, 3, -1, -1, 61, 85, -1, 56, -1, 35, 33, 79, 80, -1, 73]
+const QPACK_STATIC_NEXT: readonly i32[] = [14, 55, -1, 93, -1, 29, 7, 11, -1, 10, 32, 59, 89, 15, 86, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 63, 30, 90, 72, 36, 34, 75, -1, 37, 38, 39, 40, 41, 84, 43, 62, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, -1, -1, 57, 58, 94, 60, -1, -1, -1, 64, 65, 66, 67, 68, 69, 70, 71, 83, 96, 74, -1, 76, 77, 78, -1, 81, -1, 82, -1, 91, -1, -1, 95, 88, -1, -1, 92, -1, -1, -1, -1, -1, 97, 98, -1]
 struct QpackDecoder (class) size=96 align=8 exported
   field huffman: HpackHuffman index=0 offset=0
   field failed: i64 index=1 offset=8
@@ -56373,7 +56465,7 @@ function QpackEncoder.encodeWholeField(this: QpackEncoder, out: u8[], name: u8[]
   local +0:11 zero: i32 (const)
   callee +1:5 QpackEncoder.encodeLine -> @nish.QpackEncoder.encodeLine
 function QpackEncoder.encodeLine(this: QpackEncoder, out: u8[], name: u8[], nameOff: i32, nameLen: i32, value: u8[], valueOff: i32, valueLen: i32, neverIndexed: boolean, huffman: boolean): void -> @nish.QpackEncoder.encodeLine [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.qpackPushInteger
   escaping: huffman nameLen nameOff valueLen valueOff
   calls: nish.qpackPushInteger nish.qpackPushString nish.qpackSameText nish.qpackStaticName nish.qpackStaticValue nish.qpackStringLength nish.qpackWindowFits
@@ -56383,21 +56475,21 @@ function QpackEncoder.encodeLine(this: QpackEncoder, out: u8[], name: u8[], name
   pointer value: size=0 writesThrough=false captured=false passedTo=nish.qpackSameText#0 nish.qpackWindowFits#0 nish.qpackStringLength#1 nish.qpackPushString#5
   stackSites=0 stackLocals=0
   local +0:9 nameIndex: i32 (let)
-  local +1:14 i: i32 (let)
-  callee +2:11 qpackSameText -> @nish.qpackSameText
-  callee +2:49 qpackStaticName -> @nish.qpackStaticName
-  callee +3:30 qpackSameText -> @nish.qpackSameText
-  callee +3:71 qpackStaticValue -> @nish.qpackStaticValue
-  callee +4:11 qpackPushInteger -> @nish.qpackPushInteger
-  callee +20:10 qpackWindowFits -> @nish.qpackWindowFits
-  callee +20:54 qpackWindowFits -> @nish.qpackWindowFits
-  local +25:11 nameCoded: i32 (const)
-  callee +26:28 qpackStringLength -> @nish.qpackStringLength
-  local +27:11 valueCoded: i32 (const)
-  callee +27:29 qpackStringLength -> @nish.qpackStringLength
-  callee +30:7 qpackPushInteger -> @nish.qpackPushInteger
-  callee +32:7 qpackPushString -> @nish.qpackPushString
-  callee +34:5 qpackPushString -> @nish.qpackPushString
+  local +3:9 i: i32 (let)
+  callee +8:11 qpackSameText -> @nish.qpackSameText
+  callee +8:49 qpackStaticName -> @nish.qpackStaticName
+  callee +9:30 qpackSameText -> @nish.qpackSameText
+  callee +9:71 qpackStaticValue -> @nish.qpackStaticValue
+  callee +10:11 qpackPushInteger -> @nish.qpackPushInteger
+  callee +27:10 qpackWindowFits -> @nish.qpackWindowFits
+  callee +27:54 qpackWindowFits -> @nish.qpackWindowFits
+  local +32:11 nameCoded: i32 (const)
+  callee +33:28 qpackStringLength -> @nish.qpackStringLength
+  local +34:11 valueCoded: i32 (const)
+  callee +34:29 qpackStringLength -> @nish.qpackStringLength
+  callee +37:7 qpackPushInteger -> @nish.qpackPushInteger
+  callee +39:7 qpackPushString -> @nish.qpackPushString
+  callee +41:5 qpackPushString -> @nish.qpackPushString
 function QpackEncoder.receiveDecoderStream(this: QpackEncoder, buf: u8[], off: i32, len: i32): i64 -> @nish.QpackEncoder.receiveDecoderStream [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
@@ -62971,10 +63063,10 @@ import BufferPool from "nish/net/buffer-pool" -> struct BufferPool
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 import wrappingSub from "nish:unsafe" -> builtin wrappingSub
-unsafe import 121:10 wrappingAdd from "nish:unsafe"
-unsafe import 121:23 wrappingSub from "nish:unsafe"
-unsafe call 422:20 wrappingAdd (node 1462)
-unsafe call 434:21 wrappingSub (node 1540)
+unsafe import 124:10 wrappingAdd from "nish:unsafe"
+unsafe import 124:23 wrappingSub from "nish:unsafe"
+unsafe call 449:20 wrappingAdd (node 1630)
+unsafe call 461:21 wrappingSub (node 1708)
 const QUIC_STREAM_OK: i32 = 0 [exported]
 const QUIC_STREAM_ERR_UNKNOWN: i32 = -1 [exported]
 const QUIC_STREAM_ERR_FINISHED: i32 = -2 [exported]
@@ -63031,7 +63123,7 @@ struct QuicStreamPools (class) size=56 align=8 exported
   method unpair -> @nish.QuicStreamPools.unpair
   method keep -> @nish.QuicStreamPools.keep
   method lent -> @nish.QuicStreamPools.lent
-struct QuicStream (class) size=200 align=8 exported
+struct QuicStream (class) size=208 align=8 exported
   field id: i64 index=0 offset=0 initialized
   field recvBuf: u8[] index=1 offset=8
   field recvHave: u8[] index=2 offset=16
@@ -63045,30 +63137,31 @@ struct QuicStream (class) size=200 align=8 exported
   field sendBuf: u8[] index=10 offset=80
   field sendAcked: u8[] index=11 offset=88
   field sendBase: i64 index=12 offset=96 initialized
-  field sendNext: i64 index=13 offset=104 initialized
-  field sendEnd: i64 index=14 offset=112 initialized
-  field sendLimit: i64 index=15 offset=120 initialized
-  field resendLow: i64 index=16 offset=128 initialized
-  field resendHigh: i64 index=17 offset=136 initialized
-  field resetSentCode: i64 index=18 offset=144 initialized
-  field resetFinal: i64 index=19 offset=152 initialized
-  field stopCode: i64 index=20 offset=160 initialized
-  field blockedAt: i64 index=21 offset=168 initialized
-  field size: i32 index=22 offset=176 initialized
-  field sendState: i32 index=23 offset=180 initialized
-  field recvState: i32 index=24 offset=184 initialized
-  field finQueued: boolean index=25 offset=188 initialized
-  field finSent: boolean index=26 offset=189 initialized
-  field finAcked: boolean index=27 offset=190 initialized
-  field resendFin: boolean index=28 offset=191 initialized
-  field maxDataOwed: boolean index=29 offset=192 initialized
-  field blockedOwed: boolean index=30 offset=193 initialized
-  field resetOwed: boolean index=31 offset=194 initialized
-  field stopOwed: boolean index=32 offset=195 initialized
-  field wantsWrite: boolean index=33 offset=196 initialized
-  field queued: boolean index=34 offset=197 initialized
-  field sendQueued: boolean index=35 offset=198 initialized
-  field freeQueued: boolean index=36 offset=199 initialized
+  field ackedTop: i64 index=13 offset=104 initialized
+  field sendNext: i64 index=14 offset=112 initialized
+  field sendEnd: i64 index=15 offset=120 initialized
+  field sendLimit: i64 index=16 offset=128 initialized
+  field resendLow: i64 index=17 offset=136 initialized
+  field resendHigh: i64 index=18 offset=144 initialized
+  field resetSentCode: i64 index=19 offset=152 initialized
+  field resetFinal: i64 index=20 offset=160 initialized
+  field stopCode: i64 index=21 offset=168 initialized
+  field blockedAt: i64 index=22 offset=176 initialized
+  field size: i32 index=23 offset=184 initialized
+  field sendState: i32 index=24 offset=188 initialized
+  field recvState: i32 index=25 offset=192 initialized
+  field finQueued: boolean index=26 offset=196 initialized
+  field finSent: boolean index=27 offset=197 initialized
+  field finAcked: boolean index=28 offset=198 initialized
+  field resendFin: boolean index=29 offset=199 initialized
+  field maxDataOwed: boolean index=30 offset=200 initialized
+  field blockedOwed: boolean index=31 offset=201 initialized
+  field resetOwed: boolean index=32 offset=202 initialized
+  field stopOwed: boolean index=33 offset=203 initialized
+  field wantsWrite: boolean index=34 offset=204 initialized
+  field queued: boolean index=35 offset=205 initialized
+  field sendQueued: boolean index=36 offset=206 initialized
+  field freeQueued: boolean index=37 offset=207 initialized
   constructor -> @nish.QuicStream.constructor
   method at -> @nish.QuicStream.at
   method readable -> @nish.QuicStream.readable
@@ -63286,6 +63379,22 @@ function quicStreamRingRun(bits: u8[], size: i32, slot: i32, count: i32, on: boo
   callee +5:10 quicStreamAdd -> @nish.quicStreamAdd
   callee +5:31 quicStreamScan -> @nish.quicStreamScan
   callee +5:55 quicStreamSub -> @nish.quicStreamSub
+function passMarks(bits: u8[], size: i32, base: i64, top: i64, marked: i64): i64 -> @nish.passMarks
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.quicStreamMarkRing
+  escaping: marked size top
+  calls: nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingRun nish.quicStreamSum
+  pointer bits: size=0 writesThrough=true captured=false passedTo=nish.quicStreamRingRun#0 nish.quicStreamMarkRing#0
+  stackSites=0 stackLocals=0
+  local +0:9 span: i64 (const)
+  local +1:7 end: i64 (let)
+  local +3:11 count: i32 (const)
+  callee +3:30 quicStreamMin -> @nish.quicStreamMin
+  callee +4:11 quicStreamSum -> @nish.quicStreamSum
+  callee +4:36 quicStreamRingRun -> @nish.quicStreamRingRun
+  local +6:9 passed: i64 (const)
+  callee +8:5 quicStreamMarkRing -> @nish.quicStreamMarkRing
+  callee +8:62 quicStreamMin -> @nish.quicStreamMin
 function quicStreamRingIn(ring: u8[], slot: i32, src: u8[], from: i32, count: i32): boolean -> @nish.quicStreamRingIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tryCopyBytes
@@ -63418,7 +63527,7 @@ function QuicStreamPools.lend(this: QuicStreamPools, stream: QuicStream): boolea
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   pointer this: size=56 writesThrough=true captured=false
-  pointer stream: size=200 writesThrough=true captured=false
+  pointer stream: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -7:11 data: u8[][] (const)
   local -6:11 bits: u8[][] (const)
@@ -63429,7 +63538,7 @@ function QuicStreamPools.lendSend(this: QuicStreamPools, stream: QuicStream): bo
   sharedWrite: +0:7
   calls: nish.BufferPool.tryTake nish.QuicStreamPools.fit nish.QuicStreamPools.unpair
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.QuicStreamPools.unpair#0 nish.QuicStreamPools.fit#0
-  pointer stream: size=200 writesThrough=true captured=false
+  pointer stream: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -13:11 data: u8[][] (const)
   local -12:11 bits: u8[][] (const)
@@ -63451,7 +63560,7 @@ function QuicStreamPools.unpair(this: QuicStreamPools, buf: u8[] | null, have: u
   stackSites=0 stackLocals=0
   callee +0:7 BufferPool.give -> @nish.BufferPool.give
   callee +3:7 BufferPool.give -> @nish.BufferPool.give
-function QuicStreamPools.keep(this: QuicStreamPools, buf: u8[], have: u8[], used: i32): boolean -> @nish.QuicStreamPools.keep [exported method]
+function QuicStreamPools.keep(this: QuicStreamPools, buf: u8[], have: u8[], used: i32, marked: boolean): boolean -> @nish.QuicStreamPools.keep [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: buf have used
@@ -63463,7 +63572,7 @@ function QuicStreamPools.keep(this: QuicStreamPools, buf: u8[], have: u8[], used
   local -3:11 data: u8[][] (const)
   local -2:11 bits: u8[][] (const)
   local -1:11 ready: i32 (const)
-  callee +1:21 quicStreamBitBytes -> @nish.quicStreamBitBytes
+  callee +2:23 quicStreamBitBytes -> @nish.quicStreamBitBytes
 function QuicStreamPools.lent(this: QuicStreamPools): i32 -> @nish.QuicStreamPools.lent [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.BufferPool.lent
@@ -63486,53 +63595,53 @@ function quicStreamGrowFree(free: u8[][], target: i32, none: u8[]): void -> @nis
 function QuicStream.constructor(this: QuicStream, bufferSize: i32, none: u8[]): void -> @nish.QuicStream.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: bufferSize none
-  pointer this: size=200 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   pointer none: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function QuicStream.at(this: QuicStream, offset: i64): i32 -> @nish.QuicStream.at [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=200 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 size: i64 (const)
 function QuicStream.readable(this: QuicStream): i64 -> @nish.QuicStream.readable [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.quicStreamLess
-  pointer this: size=200 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 quicStreamLess -> @nish.quicStreamLess
 function QuicStream.room(this: QuicStream): i64 -> @nish.QuicStream.room [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.quicStreamLess
-  pointer this: size=200 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 quicStreamLess -> @nish.quicStreamLess
   callee +0:45 quicStreamLess -> @nish.quicStreamLess
 function QuicStream.wantsToSend(this: QuicStream): boolean -> @nish.QuicStream.wantsToSend [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.QuicStream.hasUnsent nish.QuicStream.sendsFree
-  pointer this: size=200 writesThrough=false captured=false passedTo=nish.QuicStream.hasUnsent#0 nish.QuicStream.sendsFree#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.QuicStream.hasUnsent#0 nish.QuicStream.sendsFree#0
   stackSites=0 stackLocals=0
   callee +0:12 QuicStream.hasUnsent -> @nish.QuicStream.hasUnsent
   callee +0:32 QuicStream.sendsFree -> @nish.QuicStream.sendsFree
 function QuicStream.sends(this: QuicStream): boolean -> @nish.QuicStream.sends [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=200 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function QuicStream.hasUnsent(this: QuicStream): boolean -> @nish.QuicStream.hasUnsent [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.QuicStream.sends
-  pointer this: size=200 writesThrough=false captured=false passedTo=nish.QuicStream.sends#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.QuicStream.sends#0
   stackSites=0 stackLocals=0
   callee +0:12 QuicStream.sends -> @nish.QuicStream.sends
 function QuicStream.sendsFree(this: QuicStream): boolean -> @nish.QuicStream.sendsFree [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.QuicStream.sends
-  pointer this: size=200 writesThrough=false captured=false passedTo=nish.QuicStream.sends#0
+  pointer this: size=208 writesThrough=false captured=false passedTo=nish.QuicStream.sends#0
   stackSites=0 stackLocals=0
   callee +0:7 QuicStream.sends -> @nish.QuicStream.sends
 function QuicStream.finished(this: QuicStream): boolean -> @nish.QuicStream.finished [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=200 writesThrough=false captured=false
+  pointer this: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 sendDone: boolean (const)
   local +4:11 recvDone: boolean (const)
@@ -63541,18 +63650,18 @@ function QuicStream.open(this: QuicStream, id: i64, recvLimit: i64, sendLimit: i
   sharedWrite: +0:5
   escaping: id recvLimit sendLimit
   calls: nish.quicStreamIsLocal nish.quicStreamIsUni
-  pointer this: size=200 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local +19:11 uni: boolean (const)
-  callee +19:26 quicStreamIsUni -> @nish.quicStreamIsUni
-  local +20:11 local: boolean (const)
-  callee +20:28 quicStreamIsLocal -> @nish.quicStreamIsLocal
+  local +20:11 uni: boolean (const)
+  callee +20:26 quicStreamIsUni -> @nish.quicStreamIsUni
+  local +21:11 local: boolean (const)
+  callee +21:28 quicStreamIsLocal -> @nish.quicStreamIsLocal
 function QuicStream.resend(this: QuicStream, offset: i64, length: i32, fin: boolean): void -> @nish.QuicStream.resend [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: offset
   calls: nish.quicStreamSum
-  pointer this: size=200 writesThrough=true captured=false
+  pointer this: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -4:11 low: i64 (const)
   local -3:11 high: i64 (const)
@@ -63674,7 +63783,7 @@ function QuicStreams.borrowRecv(this: QuicStreams, stream: QuicStream): boolean 
   sharedWrite: +0:5
   calls: nish.QuicStreamPools.lend
   pointer this: size=368 writesThrough=true captured=false
-  pointer stream: size=200 writesThrough=true captured=false passedTo=nish.QuicStreamPools.lend#1
+  pointer stream: size=208 writesThrough=true captured=false passedTo=nish.QuicStreamPools.lend#1
   stackSites=0 stackLocals=0
   local -13:11 pools: QuicStreamPools | null (const)
   local -7:11 lent: i32 (const)
@@ -63684,7 +63793,7 @@ function QuicStreams.giveRecv(this: QuicStreams, stream: QuicStream): void -> @n
   sharedWrite: +0:7
   calls: nish.QuicStreamPools.keep nish.quicStreamMin
   pointer this: size=368 writesThrough=true captured=false
-  pointer stream: size=200 writesThrough=true captured=false
+  pointer stream: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 pools: QuicStreamPools | null (const)
   local -4:13 used: i32 (const)
@@ -63696,7 +63805,7 @@ function QuicStreams.borrowSend(this: QuicStreams, stream: QuicStream): boolean 
   sharedWrite: via nish.QuicStreams.ownPools
   calls: nish.QuicStreamPools.lendSend nish.QuicStreams.noteGive nish.QuicStreams.ownPools
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.ownPools#0 nish.QuicStreams.noteGive#0
-  pointer stream: size=200 writesThrough=true captured=false passedTo=nish.QuicStreamPools.lendSend#1
+  pointer stream: size=208 writesThrough=true captured=false passedTo=nish.QuicStreamPools.lendSend#1
   stackSites=0 stackLocals=0
   local +0:11 pools: QuicStreamPools | null (const)
   callee +0:43 QuicStreams.ownPools -> @nish.QuicStreams.ownPools
@@ -63707,7 +63816,7 @@ function QuicStreams.giveSend(this: QuicStreams, stream: QuicStream): void -> @n
   sharedWrite: +0:7
   calls: nish.QuicStreamPools.keep nish.quicStreamMin
   pointer this: size=368 writesThrough=false captured=false
-  pointer stream: size=200 writesThrough=true captured=false
+  pointer stream: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 pools: QuicStreamPools | null (const)
   local -4:13 used: i32 (const)
@@ -63924,7 +64033,7 @@ function QuicStreams.creditReceived(this: QuicStreams, stream: QuicStream, end: 
   escaping: end
   calls: nish.quicStreamLess nish.quicStreamSum
   pointer this: size=368 writesThrough=true captured=false
-  pointer stream: size=200 writesThrough=true captured=false
+  pointer stream: size=208 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -6:11 highest: i64 (const)
   callee +0:24 quicStreamSum -> @nish.quicStreamSum
@@ -63933,38 +64042,35 @@ function QuicStreams.onStream(this: QuicStreams, id: i64, offset: i64, buf: u8[]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: from id length offset
-  calls: nish.QuicStream.at nish.QuicStreams.borrowRecv nish.QuicStreams.creditReceived nish.QuicStreams.locate nish.QuicStreams.queue nish.quicStreamAdd nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingIn nish.quicStreamRingRun nish.quicStreamSum
+  calls: nish.QuicStream.at nish.QuicStreams.borrowRecv nish.QuicStreams.creditReceived nish.QuicStreams.locate nish.QuicStreams.queue nish.passMarks nish.quicStreamAdd nish.quicStreamMarkRing nish.quicStreamRingIn nish.quicStreamSum
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.locate#0 nish.QuicStreams.creditReceived#0 nish.QuicStreams.borrowRecv#0 nish.QuicStreams.queue#0
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.quicStreamRingIn#2
   stackSites=0 stackLocals=0
-  local -24:11 k: i32 (const)
-  callee -24:20 QuicStreams.locate -> @nish.QuicStreams.locate
-  local -17:11 stream: QuicStream (const)
-  local -16:11 end: i64 (const)
-  callee -16:22 quicStreamSum -> @nish.quicStreamSum
+  local -26:11 k: i32 (const)
+  callee -26:20 QuicStreams.locate -> @nish.QuicStreams.locate
+  local -19:11 stream: QuicStream (const)
+  local -18:11 end: i64 (const)
+  callee -18:22 quicStreamSum -> @nish.quicStreamSum
+  local -10:11 seen: i64 (const)
   local -9:11 credit: i64 (const)
   callee -9:25 QuicStreams.creditReceived -> @nish.QuicStreams.creditReceived
   local +3:11 before: i64 (const)
   callee +4:55 QuicStreams.borrowRecv -> @nish.QuicStreams.borrowRecv
   local +8:11 size: i32 (const)
   local +13:13 contiguous: i64 (const)
-  local +14:13 highest: i64 (const)
-  local +23:13 ahead: i64 (const)
-  local +24:11 low: i32 (let)
-  local +34:13 high: i32 (const)
+  local +22:13 ahead: i64 (const)
+  local +23:11 low: i32 (let)
+  local +33:13 high: i32 (const)
+  local +39:15 start: i64 (const)
+  callee +39:28 quicStreamSum -> @nish.quicStreamSum
   local +40:15 slot: i32 (const)
   callee +40:27 QuicStream.at -> @nish.QuicStream.at
-  callee +40:37 quicStreamSum -> @nish.quicStreamSum
   callee +42:14 quicStreamRingIn -> @nish.quicStreamRingIn
   callee +42:58 quicStreamAdd -> @nish.quicStreamAdd
-  callee +45:9 quicStreamMarkRing -> @nish.quicStreamMarkRing
-  local +48:15 pending: i64 (const)
-  local +49:15 count: i32 (const)
-  callee +49:34 quicStreamMin -> @nish.quicStreamMin
-  callee +50:33 quicStreamSum -> @nish.quicStreamSum
-  callee +52:17 quicStreamRingRun -> @nish.quicStreamRingRun
-  callee +52:58 QuicStream.at -> @nish.QuicStream.at
-  callee +60:7 QuicStreams.queue -> @nish.QuicStreams.queue
+  callee +47:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
+  callee +50:35 passMarks -> @nish.passMarks
+  callee +54:13 quicStreamSum -> @nish.quicStreamSum
+  callee +64:7 QuicStreams.queue -> @nish.QuicStreams.queue
 function QuicStreams.onReset(this: QuicStreams, id: i64, code: i64, finalSize: i64): i64 -> @nish.QuicStreams.onReset [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -63979,8 +64085,8 @@ function QuicStreams.onReset(this: QuicStreams, id: i64, code: i64, finalSize: i
   callee -4:25 QuicStreams.creditReceived -> @nish.QuicStreams.creditReceived
   local +6:11 read: i64 (const)
   callee +10:5 QuicStreams.consume -> @nish.QuicStreams.consume
-  callee +14:5 QuicStreams.giveRecv -> @nish.QuicStreams.giveRecv
-  callee +19:5 QuicStreams.queue -> @nish.QuicStreams.queue
+  callee +13:5 QuicStreams.giveRecv -> @nish.QuicStreams.giveRecv
+  callee +20:5 QuicStreams.queue -> @nish.QuicStreams.queue
 function QuicStreams.onStopSending(this: QuicStreams, id: i64, code: i64): i64 -> @nish.QuicStreams.onStopSending [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -64073,7 +64179,7 @@ function QuicStreams.read(this: QuicStreams, id: i64, buf: u8[], at: i32, length
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at id length
-  calls: nish.QuicStream.at nish.QuicStream.readable nish.QuicStreamPools.drain nish.QuicStreams.consume nish.QuicStreams.giveRecv nish.QuicStreams.noteGive nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamLess nish.quicStreamMarkRing nish.quicStreamRingOut nish.quicStreamSum
+  calls: nish.QuicStream.at nish.QuicStream.readable nish.QuicStreamPools.drain nish.QuicStreams.consume nish.QuicStreams.giveRecv nish.QuicStreams.noteGive nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamLess nish.quicStreamRingOut nish.quicStreamSum
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.release#0 nish.QuicStreams.consume#0 nish.QuicStreams.noteGive#0 nish.QuicStreams.giveRecv#0 nish.QuicStreams.release#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicStreamRingOut#0
   stackSites=0 stackLocals=0
@@ -64088,18 +64194,17 @@ function QuicStreams.read(this: QuicStreams, id: i64, buf: u8[], at: i32, length
   local +14:13 slot: i32 (const)
   callee +14:25 QuicStream.at -> @nish.QuicStream.at
   callee +15:12 quicStreamRingOut -> @nish.quicStreamRingOut
-  callee +18:7 quicStreamMarkRing -> @nish.quicStreamMarkRing
-  callee +20:23 quicStreamSum -> @nish.quicStreamSum
-  callee +22:7 QuicStreams.consume -> @nish.QuicStreams.consume
-  local +25:11 window: i32 (const)
-  callee +28:7 quicStreamLess -> @nish.quicStreamLess
-  callee +28:22 quicStreamSum -> @nish.quicStreamSum
-  callee +30:26 quicStreamSum -> @nish.quicStreamSum
-  local +41:13 pools: QuicStreamPools | null (const)
-  callee +43:9 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
-  callee +43:23 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
-  callee +45:7 QuicStreams.giveRecv -> @nish.QuicStreams.giveRecv
-  callee +46:7 QuicStreams.release -> @nish.QuicStreams.release
+  callee +19:23 quicStreamSum -> @nish.quicStreamSum
+  callee +21:7 QuicStreams.consume -> @nish.QuicStreams.consume
+  local +24:11 window: i32 (const)
+  callee +27:7 quicStreamLess -> @nish.quicStreamLess
+  callee +27:22 quicStreamSum -> @nish.quicStreamSum
+  callee +29:26 quicStreamSum -> @nish.quicStreamSum
+  local +40:13 pools: QuicStreamPools | null (const)
+  callee +42:9 QuicStreams.noteGive -> @nish.QuicStreams.noteGive
+  callee +42:23 QuicStreamPools.drain -> @nish.QuicStreamPools.drain
+  callee +44:7 QuicStreams.giveRecv -> @nish.QuicStreams.giveRecv
+  callee +45:7 QuicStreams.release -> @nish.QuicStreams.release
 function QuicStreams.resetSlot(this: QuicStreams, k: i32, code: i64): void -> @nish.QuicStreams.resetSlot [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -64172,11 +64277,12 @@ function QuicStreams.putResend(this: QuicStreams, stream: QuicStream, buf: u8[],
   escaping: at end
   calls: nish.QuicStream.at nish.QuicStreams.noteChunk nish.quicPutStream nish.quicStreamMin nish.quicStreamOverhead nish.quicStreamRingRun nish.quicStreamSum
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.noteChunk#0 nish.QuicStreams.noteChunk#0
-  pointer stream: size=200 writesThrough=true captured=false passedTo=nish.QuicStream.at#0 nish.QuicStream.at#0
+  pointer stream: size=208 writesThrough=true captured=false passedTo=nish.QuicStream.at#0 nish.QuicStream.at#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicPutStream#0 nish.quicPutStream#0
   stackSites=0 stackLocals=0
-  local -20:13 high: i64 (const)
-  local -19:11 low: i64 (let)
+  local -21:13 high: i64 (const)
+  local -20:11 low: i64 (let)
+  local -15:13 marked: i64 (const)
   local -13:15 span: i64 (const)
   local -12:15 count: i32 (const)
   callee -12:34 quicStreamMin -> @nish.quicStreamMin
@@ -64211,7 +64317,7 @@ function QuicStreams.putNew(this: QuicStreams, stream: QuicStream, k: i32, buf: 
   escaping: at end k
   calls: nish.QuicStream.at nish.QuicStream.room nish.QuicStreams.noteChunk nish.QuicStreams.queue nish.quicPutStream nish.quicStreamMin nish.quicStreamOverhead nish.quicStreamSum
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.noteChunk#0 nish.QuicStreams.queue#0
-  pointer stream: size=200 writesThrough=true captured=false passedTo=nish.QuicStream.at#0 nish.QuicStream.room#0
+  pointer stream: size=208 writesThrough=true captured=false passedTo=nish.QuicStream.at#0 nish.QuicStream.room#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicPutStream#0
   stackSites=0 stackLocals=0
   local -27:11 sendEnd: i64 (const)
@@ -64271,7 +64377,7 @@ function QuicStreams.putStreamControl(this: QuicStreams, stream: QuicStream, buf
   escaping: at end
   calls: nish.quicPutStreamError nish.quicPutStreamValue
   pointer this: size=368 writesThrough=true captured=false
-  pointer stream: size=200 writesThrough=true captured=false
+  pointer stream: size=208 writesThrough=true captured=false
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.quicPutStreamValue#0 nish.quicPutStreamValue#0 nish.quicPutStreamError#0 nish.quicPutStreamError#0
   stackSites=0 stackLocals=0
   local -9:13 next: i32 (const)
@@ -64284,41 +64390,29 @@ function QuicStreams.putStreamControl(this: QuicStreams, stream: QuicStream, buf
   callee +30:25 quicPutStreamError -> @nish.quicPutStreamError
 function QuicStreams.chunkAcked(this: QuicStreams, id: i64, offset: i64, length: i32, fin: boolean): void -> @nish.QuicStreams.chunkAcked [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:11
+  sharedWrite: +0:13
   escaping: id offset
-  calls: nish.QuicStream.at nish.QuicStreams.giveSend nish.QuicStreams.queue nish.QuicStreams.release nish.QuicStreams.slotOf nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamRingRun nish.quicStreamSum
+  calls: nish.QuicStream.at nish.QuicStreams.giveSend nish.QuicStreams.queue nish.QuicStreams.release nish.QuicStreams.slotOf nish.passMarks nish.quicStreamMarkRing nish.quicStreamMin nish.quicStreamSum
   pointer this: size=368 writesThrough=true captured=false passedTo=nish.QuicStreams.slotOf#0 nish.QuicStreams.giveSend#0 nish.QuicStreams.release#0 nish.QuicStreams.queue#0
   stackSites=0 stackLocals=0
-  local -33:11 k: i32 (const)
-  callee -33:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
-  local -29:11 stream: QuicStream (const)
-  local -24:11 before: i64 (const)
-  local -23:11 size: i32 (const)
-  local -21:13 reach: i64 (const)
-  callee -21:26 quicStreamSum -> @nish.quicStreamSum
-  local -20:13 top: i64 (const)
-  local -19:13 low: i64 (const)
-  local -18:13 base: i64 (const)
-  local -17:13 next: i64 (const)
-  local -12:17 count: i32 (const)
-  callee -12:36 quicStreamMin -> @nish.quicStreamMin
-  callee -11:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
-  callee -11:54 QuicStream.at -> @nish.QuicStream.at
-  local -8:15 run: i32 (let)
-  local -6:19 count: i32 (const)
-  callee -6:38 quicStreamMin -> @nish.quicStreamMin
-  callee -5:19 quicStreamRingRun -> @nish.quicStreamRingRun
-  callee -5:61 QuicStream.at -> @nish.QuicStream.at
-  local -3:17 span: i64 (const)
-  callee -3:29 quicStreamSum -> @nish.quicStreamSum
-  local -2:17 done: i32 (const)
-  callee -2:35 quicStreamMin -> @nish.quicStreamMin
-  callee -1:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
-  callee -1:54 QuicStream.at -> @nish.QuicStream.at
-  callee +0:29 quicStreamSum -> @nish.quicStreamSum
-  callee +11:7 QuicStreams.giveSend -> @nish.QuicStreams.giveSend
-  callee +12:7 QuicStreams.release -> @nish.QuicStreams.release
-  callee +16:7 QuicStreams.queue -> @nish.QuicStreams.queue
+  local -23:11 k: i32 (const)
+  callee -23:20 QuicStreams.slotOf -> @nish.QuicStreams.slotOf
+  local -19:11 stream: QuicStream (const)
+  local -14:11 before: i64 (const)
+  local -13:11 size: i32 (const)
+  local -11:13 reach: i64 (const)
+  callee -11:26 quicStreamSum -> @nish.quicStreamSum
+  local -10:13 top: i64 (const)
+  local -9:13 low: i64 (const)
+  local -8:13 base: i64 (const)
+  local -3:17 count: i32 (const)
+  callee -3:36 quicStreamMin -> @nish.quicStreamMin
+  callee -2:11 quicStreamMarkRing -> @nish.quicStreamMarkRing
+  callee -2:54 QuicStream.at -> @nish.QuicStream.at
+  callee +4:29 passMarks -> @nish.passMarks
+  callee +15:7 QuicStreams.giveSend -> @nish.QuicStreams.giveSend
+  callee +16:7 QuicStreams.release -> @nish.QuicStreams.release
+  callee +20:7 QuicStreams.queue -> @nish.QuicStreams.queue
 function QuicStreams.chunkLost(this: QuicStreams, id: i64, offset: i64, length: i32, fin: boolean): void -> @nish.QuicStreams.chunkLost [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.QuicStream.resend
