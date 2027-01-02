@@ -1,5 +1,5 @@
 ---
-title: "nish/net/websocket — the opening handshake's key and accept value"
+title: "nish/net/websocket — the opening handshake's key and accept value, and the close codes"
 abbrev: nish/net/websocket
 docname: draft-rfc6455-websocket-accept-00
 category: info
@@ -20,7 +20,8 @@ parsed: the client's |Sec-WebSocket-Key|, 16 random bytes in base64 (RFC
 6455 Section 4.1), and the server's |Sec-WebSocket-Accept|, the base64 of
 the SHA-1 of that key and a fixed GUID (RFC 6455 Sections 1.3 and 4.2.2);
 and the server's check that a key it receives is 16 bytes in base64
-(Section 4.2.1).
+(Section 4.2.1). And the status codes a close frame may carry (Section
+7.4).
 
 --- middle
 
@@ -29,8 +30,8 @@ and the server's check that a key it receives is 16 bytes in base64
 {::boilerplate bcp14-tagged}
 
 The module writes and reads the handshake's HTTP messages too, and frames
-messages after it; this profile holds only the three pure functions above.
-The properties rebuild each from nish/crypto/sha1 and nish/crypto/base64url,
+messages after it; this profile holds only the four pure functions above.
+The properties rebuild the handshake values from nish/crypto/sha1 and nish/crypto/base64url,
 the SHA-1 and padded standard base64 that RFC 6455 names.
 
 RFC 6455 prints one accept value, for the key `dGhlIHNhbXBsZSBub25jZQ==`
@@ -53,6 +54,7 @@ that nonce takes its expected value from Python's base64, and
 export const websocketAcceptKey = (key: string): string
 export const websocketClientKey = (nonce: u8[]): string | null
 export const websocketKeyIsValid = (key: string): boolean
+export const websocketIsSendableCode = (code: i32): boolean
 // module: nish/crypto/sha1
 export const sha1 = (data: u8[]): u8[]
 // module: nish/crypto/base64url
@@ -129,10 +131,72 @@ Note: a lenient decoder reads that key as 16 bytes, so RFC 6455 Section
 base64 gives for 16 bytes; a client that encodes its nonce, as
 websocketClientKey does, writes that spelling.
 
+# The Close Codes
+
+> 1005 is a reserved value and MUST NOT be set as a status code in a Close control frame by an endpoint.
+> {{Section 7.4.1 of RFC6455}}
+{: #R-CODE-NO-STATUS gi="blockquote"}
+
+> 1006 is a reserved value and MUST NOT be set as a status code in a Close control frame by an endpoint.
+> {{Section 7.4.1 of RFC6455}}
+{: #R-CODE-ABNORMAL gi="blockquote"}
+
+> 1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an endpoint.
+> {{Section 7.4.1 of RFC6455}}
+{: #R-CODE-TLS gi="blockquote"}
+
+> Status codes in the range 0-999 are not used.
+> {{Section 7.4.2 of RFC6455}}
+{: #R-CODE-UNUSED gi="blockquote"}
+
+> Status codes in the range 3000-3999 are reserved for use by libraries, frameworks, and applications.
+> {{Section 7.4.2 of RFC6455}}
+{: #R-CODE-LIBRARY gi="blockquote"}
+
+> Status codes in the range 4000-4999 are reserved for private use and thus can't be registered.
+> {{Section 7.4.2 of RFC6455}}
+{: #R-CODE-PRIVATE gi="blockquote"}
+
+~~~ ts-property
+// P-CODE-LOW covers R-CODE-UNUSED — no code below 1000 may be sent, and no negative one
+forall (c: i32 /* -70000..999 */) => websocketIsSendableCode(c) === false
+~~~
+
+~~~ ts-property
+// P-CODE-OPEN covers R-CODE-SEND, R-CODE-LIBRARY, R-CODE-PRIVATE — every code from 3000 to 4999 may be sent
+forall (c: i32 /* 3000..4999 */) => websocketIsSendableCode(c)
+~~~
+
+# The Codes That May Be Sent {#sendable-codes}
+
+websocketIsSendableCode MUST return true for 1000 to 1003, 1007 to 1014 and
+3000 to 4999.
+{: #R-CODE-SEND}
+
+websocketIsSendableCode MUST return false for every other code.
+{: #R-CODE-REFUSE}
+
+Note: Section 7.4.1 defines 1000 to 1003 and 1007 to 1011 for the wire and
+reserves 1004. IANA's WebSocket Close Code Number Registry has added 1012,
+1013 and 1014 since. Section 7.4.2 keeps the rest of 1000 to 2999 for later
+specifications, so a code nobody has registered there is refused, and it
+names no range above 4999, though the two bytes of a close code hold up to
+65535.
+
+~~~ ts-property
+// P-CODE-PROTOCOL covers R-CODE-SEND, R-CODE-REFUSE — of the codes from 1000 to 2999, those up to 1014 but for 1004, 1005 and 1006 may be sent
+forall (c: i32 /* 1000..2999 */) => websocketIsSendableCode(c) === (c < 1015 && c !== 1004 && c !== 1005 && c !== 1006)
+~~~
+
+~~~ ts-property
+// P-CODE-HIGH covers R-CODE-REFUSE — no code of 5000 or more may be sent
+forall (c: i32 /* 5000..70000 */) => websocketIsSendableCode(c) === false
+~~~
+
 # Out of Scope
 
-This contract tests websocketAcceptKey, websocketClientKey and
-websocketKeyIsValid; every other function and class of nish/net/websocket
+This contract tests websocketAcceptKey, websocketClientKey,
+websocketKeyIsValid and websocketIsSendableCode; every other function and class of nish/net/websocket
 is declared out of scope below.
 
 Out of scope: WsAcceptKey, a class that writes the accept value into a buffer it reuses, handshake after handshake; its value is the one websocketAcceptKey answers
@@ -180,3 +244,22 @@ Out of scope: websocketCheckResponse, reads the server's response from an Http1P
 | CLIENT-17 | `websocketClientKey([01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11])` | `null` | R-NONCE-LEN | {{wrong-nonce}} | a 17-byte nonce is refused |
 | VALID-SAMPLE | `websocketKeyIsValid("dGhlIHNhbXBsZSBub25jZQ==")` | `true` | R-KEY-VALID | `python3 -c 'import base64; print(str(len(base64.b64decode("dGhlIHNhbXBsZSBub25jZQ==", validate=True)) == 16).lower())'` | Section 1.3's key decodes to 16 bytes |
 | VALID-PRINTED | `websocketKeyIsValid("AQIDBAUGBwgJCgsMDQ4PEC==")` | `false` | R-KEY-CANONICAL | {{canonical-key}} | Section 4.1's printed key has nonzero pad bits |
+| CODE-NEGATIVE | `websocketIsSendableCode(-1)` | `false` | R-CODE-REFUSE, R-CODE-UNUSED | {{sendable-codes}} | a negative number is no code |
+| CODE-0 | `websocketIsSendableCode(0)` | `false` | R-CODE-REFUSE, R-CODE-UNUSED | {{sendable-codes}} | the first unused code |
+| CODE-999 | `websocketIsSendableCode(999)` | `false` | R-CODE-REFUSE, R-CODE-UNUSED | {{sendable-codes}} | the last unused code |
+| CODE-1000 | `websocketIsSendableCode(1000)` | `true` | R-CODE-SEND | {{sendable-codes}} | a normal closure |
+| CODE-1003 | `websocketIsSendableCode(1003)` | `true` | R-CODE-SEND | {{sendable-codes}} | the last code before the reserved ones |
+| CODE-1004 | `websocketIsSendableCode(1004)` | `false` | R-CODE-REFUSE | {{sendable-codes}} | 1004 is reserved with no meaning |
+| CODE-1005 | `websocketIsSendableCode(1005)` | `false` | R-CODE-REFUSE, R-CODE-NO-STATUS | {{sendable-codes}} | no status is only reported |
+| CODE-1006 | `websocketIsSendableCode(1006)` | `false` | R-CODE-REFUSE, R-CODE-ABNORMAL | {{sendable-codes}} | an abnormal closure is only reported |
+| CODE-1007 | `websocketIsSendableCode(1007)` | `true` | R-CODE-SEND | {{sendable-codes}} | the first code after the reserved ones |
+| CODE-1014 | `websocketIsSendableCode(1014)` | `true` | R-CODE-SEND | {{sendable-codes}} | the last registered code |
+| CODE-1015 | `websocketIsSendableCode(1015)` | `false` | R-CODE-REFUSE, R-CODE-TLS | {{sendable-codes}} | a failed TLS handshake is only reported |
+| CODE-1016 | `websocketIsSendableCode(1016)` | `false` | R-CODE-REFUSE | {{sendable-codes}} | the first unregistered code |
+| CODE-2999 | `websocketIsSendableCode(2999)` | `false` | R-CODE-REFUSE | {{sendable-codes}} | the last code of the protocol range |
+| CODE-3000 | `websocketIsSendableCode(3000)` | `true` | R-CODE-SEND, R-CODE-LIBRARY | {{sendable-codes}} | the first library code |
+| CODE-3999 | `websocketIsSendableCode(3999)` | `true` | R-CODE-SEND, R-CODE-LIBRARY | {{sendable-codes}} | the last library code |
+| CODE-4000 | `websocketIsSendableCode(4000)` | `true` | R-CODE-SEND, R-CODE-PRIVATE | {{sendable-codes}} | the first private code |
+| CODE-4999 | `websocketIsSendableCode(4999)` | `true` | R-CODE-SEND, R-CODE-PRIVATE | {{sendable-codes}} | the last private code |
+| CODE-5000 | `websocketIsSendableCode(5000)` | `false` | R-CODE-REFUSE | {{sendable-codes}} | the first code past every range |
+| CODE-65535 | `websocketIsSendableCode(65535)` | `false` | R-CODE-REFUSE | {{sendable-codes}} | the largest code two bytes hold |

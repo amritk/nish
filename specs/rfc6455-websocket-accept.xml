@@ -10,7 +10,7 @@
 <rfc xmlns:xi="http://www.w3.org/2001/XInclude" ipr="trust200902" docName="draft-rfc6455-websocket-accept-00" category="info" submissionType="independent" tocInclude="true" sortRefs="true" symRefs="true" version="3">
   <!-- xml2rfc v2v3 conversion 3.35.0 -->
   <front>
-    <title abbrev="nish/net/websocket">nish/net/websocket — the opening handshake's key and accept value</title>
+    <title abbrev="nish/net/websocket">nish/net/websocket — the opening handshake's key and accept value, and the close codes</title>
     <seriesInfo name="Internet-Draft" value="draft-rfc6455-websocket-accept-00"/>
     <author initials="N." surname="Authors" fullname="Nish Authors">
       <organization>nish</organization>
@@ -27,11 +27,12 @@ parsed: the client's |Sec-WebSocket-Key|, 16 random bytes in base64 (RFC
 6455 Section 4.1), and the server's |Sec-WebSocket-Accept|, the base64 of
 the SHA-1 of that key and a fixed GUID (RFC 6455 Sections 1.3 and 4.2.2);
 and the server's check that a key it receives is 16 bytes in base64
-(Section 4.2.1).</t>
+(Section 4.2.1). And the status codes a close frame may carry (Section
+7.4).</t>
     </abstract>
   </front>
   <middle>
-    <?line 25?>
+    <?line 26?>
 
 <section anchor="introduction">
       <name>Introduction</name>
@@ -43,8 +44,8 @@ appear in all capitals, as shown here.</t>
       <?line -18?>
 
 <t>The module writes and reads the handshake's HTTP messages too, and frames
-messages after it; this profile holds only the three pure functions above.
-The properties rebuild each from nish/crypto/sha1 and nish/crypto/base64url,
+messages after it; this profile holds only the four pure functions above.
+The properties rebuild the handshake values from nish/crypto/sha1 and nish/crypto/base64url,
 the SHA-1 and padded standard base64 that RFC 6455 names.</t>
       <t>RFC 6455 prints one accept value, for the key <tt>dGhlIHNhbXBsZSBub25jZQ==</tt>
 (the base64 of the 16 ASCII bytes "the sample nonce"), in Section 1.3 and
@@ -65,6 +66,7 @@ that nonce takes its expected value from Python's base64, and
 export const websocketAcceptKey = (key: string): string
 export const websocketClientKey = (nonce: u8[]): string | null
 export const websocketKeyIsValid = (key: string): boolean
+export const websocketIsSendableCode = (code: i32): boolean
 // module: nish/crypto/sha1
 export const sha1 = (data: u8[]): u8[]
 // module: nish/crypto/base64url
@@ -135,10 +137,65 @@ the padding has nonzero pad bits, as <tt>AQIDBAUGBwgJCgsMDQ4PEC==</tt> has.</t>
 base64 gives for 16 bytes; a client that encodes its nonce, as
 websocketClientKey does, writes that spelling.</t>
     </section>
+    <section anchor="the-close-codes">
+      <name>The Close Codes</name>
+      <blockquote anchor="R-CODE-NO-STATUS">
+        <t>1005 is a reserved value and <bcp14>MUST NOT</bcp14> be set as a status code in a Close control frame by an endpoint.
+<xref section="7.4.1" sectionFormat="of" target="RFC6455"/></t>
+      </blockquote>
+      <blockquote anchor="R-CODE-ABNORMAL">
+        <t>1006 is a reserved value and <bcp14>MUST NOT</bcp14> be set as a status code in a Close control frame by an endpoint.
+<xref section="7.4.1" sectionFormat="of" target="RFC6455"/></t>
+      </blockquote>
+      <blockquote anchor="R-CODE-TLS">
+        <t>1015 is a reserved value and <bcp14>MUST NOT</bcp14> be set as a status code in a Close control frame by an endpoint.
+<xref section="7.4.1" sectionFormat="of" target="RFC6455"/></t>
+      </blockquote>
+      <blockquote anchor="R-CODE-UNUSED">
+        <t>Status codes in the range 0-999 are not used.
+<xref section="7.4.2" sectionFormat="of" target="RFC6455"/></t>
+      </blockquote>
+      <blockquote anchor="R-CODE-LIBRARY">
+        <t>Status codes in the range 3000-3999 are reserved for use by libraries, frameworks, and applications.
+<xref section="7.4.2" sectionFormat="of" target="RFC6455"/></t>
+      </blockquote>
+      <blockquote anchor="R-CODE-PRIVATE">
+        <t>Status codes in the range 4000-4999 are reserved for private use and thus can't be registered.
+<xref section="7.4.2" sectionFormat="of" target="RFC6455"/></t>
+      </blockquote>
+      <sourcecode type="ts-property"><![CDATA[
+// P-CODE-LOW covers R-CODE-UNUSED — no code below 1000 may be sent, and no negative one
+forall (c: i32 /* -70000..999 */) => websocketIsSendableCode(c) === false
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-CODE-OPEN covers R-CODE-SEND, R-CODE-LIBRARY, R-CODE-PRIVATE — every code from 3000 to 4999 may be sent
+forall (c: i32 /* 3000..4999 */) => websocketIsSendableCode(c)
+]]></sourcecode>
+    </section>
+    <section anchor="sendable-codes">
+      <name>The Codes That May Be Sent</name>
+      <t anchor="R-CODE-SEND">websocketIsSendableCode <bcp14>MUST</bcp14> return true for 1000 to 1003, 1007 to 1014 and
+3000 to 4999.</t>
+      <t anchor="R-CODE-REFUSE">websocketIsSendableCode <bcp14>MUST</bcp14> return false for every other code.</t>
+      <t>Note: Section 7.4.1 defines 1000 to 1003 and 1007 to 1011 for the wire and
+reserves 1004. IANA's WebSocket Close Code Number Registry has added 1012,
+1013 and 1014 since. Section 7.4.2 keeps the rest of 1000 to 2999 for later
+specifications, so a code nobody has registered there is refused, and it
+names no range above 4999, though the two bytes of a close code hold up to
+65535.</t>
+      <sourcecode type="ts-property"><![CDATA[
+// P-CODE-PROTOCOL covers R-CODE-SEND, R-CODE-REFUSE — of the codes from 1000 to 2999, those up to 1014 but for 1004, 1005 and 1006 may be sent
+forall (c: i32 /* 1000..2999 */) => websocketIsSendableCode(c) === (c < 1015 && c !== 1004 && c !== 1005 && c !== 1006)
+]]></sourcecode>
+      <sourcecode type="ts-property"><![CDATA[
+// P-CODE-HIGH covers R-CODE-REFUSE — no code of 5000 or more may be sent
+forall (c: i32 /* 5000..70000 */) => websocketIsSendableCode(c) === false
+]]></sourcecode>
+    </section>
     <section anchor="out-of-scope">
       <name>Out of Scope</name>
-      <t>This contract tests websocketAcceptKey, websocketClientKey and
-websocketKeyIsValid; every other function and class of nish/net/websocket
+      <t>This contract tests websocketAcceptKey, websocketClientKey,
+websocketKeyIsValid and websocketIsSendableCode; every other function and class of nish/net/websocket
 is declared out of scope below.</t>
       <t>Out of scope: WsAcceptKey, a class that writes the accept value into a buffer it reuses, handshake after handshake; its value is the one websocketAcceptKey answers</t>
       <t>Out of scope: WsDecoder, a class that reads frames from bytes as they arrive, the framing of RFC 6455 Section 5, not the handshake values</t>
@@ -270,6 +327,215 @@ is declared out of scope below.</t>
               <xref target="canonical-key"/></td>
             <td align="left">Section 4.1's printed key has nonzero pad bits</td>
           </tr>
+          <tr>
+            <td align="left">CODE-NEGATIVE</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(-1)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE, R-CODE-UNUSED</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">a negative number is no code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-0</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(0)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE, R-CODE-UNUSED</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the first unused code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-999</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(999)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE, R-CODE-UNUSED</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the last unused code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1000</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1000)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-CODE-SEND</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">a normal closure</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1003</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1003)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-CODE-SEND</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the last code before the reserved ones</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1004</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1004)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">1004 is reserved with no meaning</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1005</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1005)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE, R-CODE-NO-STATUS</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">no status is only reported</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1006</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1006)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE, R-CODE-ABNORMAL</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">an abnormal closure is only reported</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1007</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1007)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-CODE-SEND</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the first code after the reserved ones</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1014</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1014)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-CODE-SEND</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the last registered code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1015</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1015)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE, R-CODE-TLS</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">a failed TLS handshake is only reported</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-1016</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(1016)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the first unregistered code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-2999</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(2999)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the last code of the protocol range</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-3000</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(3000)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-CODE-SEND, R-CODE-LIBRARY</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the first library code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-3999</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(3999)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-CODE-SEND, R-CODE-LIBRARY</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the last library code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-4000</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(4000)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-CODE-SEND, R-CODE-PRIVATE</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the first private code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-4999</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(4999)</tt></td>
+            <td align="left">
+              <tt>true</tt></td>
+            <td align="left">R-CODE-SEND, R-CODE-PRIVATE</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the last private code</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-5000</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(5000)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the first code past every range</td>
+          </tr>
+          <tr>
+            <td align="left">CODE-65535</td>
+            <td align="left">
+              <tt>websocketIsSendableCode(65535)</tt></td>
+            <td align="left">
+              <tt>false</tt></td>
+            <td align="left">R-CODE-REFUSE</td>
+            <td align="left">
+              <xref target="sendable-codes"/></td>
+            <td align="left">the largest code two bytes hold</td>
+          </tr>
         </tbody>
       </table>
     </section>
@@ -319,87 +585,113 @@ is declared out of scope below.</t>
     </references>
   </back>
   <!-- ##markdown-source:
-H4sIAAAAAAAAA71a63baSBL+r6foYc5JYAZhRLDjOOPMwZjYbHwhBieb5OQc
-t6QGNJYlTXcTTOzM2YfYB9hf+yD7KPskW9XdugDCk9nJbn4k6NLdVV9VfXVR
-bNu2ZCBDtkcqUSCmWxGTW3Pmiti7ZpL8+29/J3LKSJywKIgmZEojX0zpNXss
-yDVbELgk1PNYIsknGs5YxaKuy9mnPbK+meXHXkRv4CSf07G0+djbaW9v29kL
-tt7JbjYtj0o2iflijwTROLaChO8RyWdCtprNZ82WJWbuTSBEEEdykTB8y2cg
-os8iacHhTywfNtgjrWZrx3ZattO06ExOY75nEWITLcUZSEg66raA24TEfKLl
-tqKY31AZfGL4/sXLLsq5Z9m2TagrJKeetKyhpHIm9kjC4yQWzG+Q09ifIZBC
-+suaN6Qg1XVAag0ymjJLzmMNniDxWKH9lrlDjf8a7vCcSkI5I158k8wk8+sk
-iqWVUA4y7KnlXhgADmCh+yHz7Gwz+xVb3NeJs0M47BbfEHch4cwgIi4VbKdN
-qqCphaoSWCcBW9JuOLW6MjLuKxj/xPj6vh1lNtgaXzJ7xWMLr4bHHdvRaoHY
-mceQcXDLfHJ02T9Up5LiqYI4jSfqvXaj1WjVnltrAnhT5l0bKNSugSSceQws
-BgoJ1HFFOaua69QCrRqWMudN4Pshs6zvST+SHOyn3rEssIvadx5zX5DK6eVw
-VKnrf8nZufp90Xt92b/oHeJvUPPkJPthmTeGx+eXJ4f5r3xl9/z0tHd2qBfD
-XbJ0y6qcdt5VNO6V88Gof37WOamgLnIKykEYzW7AwMoLZExcBo8k4wln4A6E
-CstnwuOBCxew5qA7+Nc/nDa5u/sOkG45zrMvX8zFrvO0DRfzKYv0aXEULswl
-4L2waJIwynEXGobEo0kgaSjgXUHENJ5HZMo4Ayh/+IDIfNwjP7le4rRfmBuo
-8NLNFLOlmwqz9TtrizWIJbdKjsnQXLq/gvSyvJ13S9cp7oWbP/0cBhEjtrP7
-8wtL+8iNCnky5wF6G0LIGQWPQW8tcuXxaDQgN0wIOoH3ZBxrvMccmEhY2QOg
-RQZwy+fa0kAt4wC2n8Yh7KmMgxvLKWeMJDMw/3gWmZihbvwJTIFCISMxLgPY
-kDN3FoQ+YdSbwmkQ9IqGPL5IZLwF0jlKjuJNHS8zHtYLEYwvJdT3waWEhAvK
-/TTSVRRmMYzUKsAjshsJB+dE4dlSoqiTccyVNhhmV/7RNOwfn03dvx6I98OD
-mdva/uX96/39K6u6RCpqBUR3Z9jt902MVxQ10JsEkIriyGMV4Cxw2TTgDZtY
-dELhbuGBohfFwSSGPXgmIDyHnACBFcZzIjXrsoATdpvAI+ZbSgWN52ABCSQC
-E0+pmIaBq6DS8tYhlALA/UrAMsNZts1nkS3iGfeYuLLgAtEq8G0KWApNCpPS
-jDRvmw7+1YLM/E/44TQx3q86r/uHB53Lo4P55C/diTg9fN0e9LoAH2oH5gFf
-giRBVqGEtGUwVNTf3mnv5uDUdDIJqZAgO8WkBxC5DARSeCh/wNzkUc7R10DC
-z4zHkIoAgECKPHGwyIvVqyBHuawdIysz4KPalvIsrTcaAdgccEltQMpskOKO
-5r678ygsDjwa2gAk8JygCwEmoRoIE7p+DBvPAznVOiH46OQJCyHYJw2TGhgf
-Uw/yxG+//UaksIPsztaW2ai04gFhYw7wQYBKkt3W+RKyMdknVRANKwY4d1JL
-f2xY11V53axTuOyR2e6Hj9k6ck+iWRhuWA4L++INDQN//Vw3jkNGozV1CkSx
-vKuiDtgG6iyaSYH/bNoio5XlffTtofQH1O+hm7C1XQ0mAD0aA31EA0jeoAdY
-1gvtN8odlFuDl02BhcFbxwED8oNrdRifKcdxF3iJFWYENR6gtgVYbNWJz8ZA
-775mUuQJIVlC2muMUc/dxcBeaW3v9jovO9s26T1z2nb76WHHfrbd7djd7c5B
-87C7u33gOJDRwY3x/ZxXkTQyoXOpMveG9B67EnmLQjFrY7CaJznN2Hl8VQUk
-hkxY3PgDBDbG9ceaPiPdBA9uAHR3d0u64RJT7375Yt3tke8v7E632xuMyCTY
-r7gheNKvs1iyyhcE/qUipxW864VaDc9BJVISNcJXKSY3JrCKUWUNW9mBNSaN
-Yj1pKxUBlkwfIAqO9T+UcNEMU++CgAcrFBTtcBpgACMFA8ElEKs19aAAshY9
-M+ZRGLtQ5izIZRT8CkL2sZsIQCBOqlip1vXhTqsFYOYmzy1O1k2u3Ug5CTDa
-TZoR4NhZFAbXDDO6quBmQnsm8AfUnNdgUj+JTSIAwvJjReAz6HC4SsArfcKA
-xzL24nDZpJj5NhrUHo4u+mdHJXY1JGfKiAVG9CD1Ai9G3Em6SZ2sbpd2jMVk
-j/qmGYP5K9m80CKojKeqS2pQy3MIWsACDLEQrV5njLf1A2k2GrAbFV4Q2Iq/
-qQu8/sNWjey/KCHd6jU82N8vYZ4qklp1Jse71WvyY6mJ1y1cq9U0NT2Amn3S
-O1tFLgMqR4MuRSeC1trNU6/4Vto3QhZNwOcRhNZukVe7aeMIL34Fr6oSH3yX
-miSNJBsIRalKG91mgosLFuqc7ewUKUx5NhKEy1i0GugPUdkqcTllXt496ffO
-Rvar3rsSFy+uhY4m1jyVlVk+p9DcgHSmU8YiTJXQoGKkl+rKyjKeDUVGqDpT
-6MPlXlnK1hWMKV910YWujSdh6WTpkyLoBOpEYLSrPVEx6G2hkiGIB7RmqlDF
-5gwOgULMCIgVE/DptG565ULzoAocVf0xyLeBVCVNh5wpRWH7TqSL3xPtFXff
-z3kcTWwFBCBVooqyOzSbMx6pekN1jAX0AtUdciwXQa4QdlMigw6p6g1jo7Pz
-s24Po2MT6xSMmMVPfg/ZJ9tCBRTNXEyLMtETASmWuUfTCuYMrbuJCFU8pVEW
-6QLExFi7aWLKIiSAVgMK3mpUjCRnp15i9mpUI9/BUwXTo0dA4HNOk2rpixtp
-CR89elR28HcPHrxvDq4VY3yYzlC6qh8xvGsCvlM2MloOepUu6R+J1kK017Wr
-+Eytqq+OarRW62VJaXyD/e03nZP+4ddmsHxB5kr5rZSN11KUiG/SJinAvPRJ
-FdDYmbFb4GUzL9ERiQMZZ+f3PKisIq9uMDuacNXPHso3qNDF+eXZ4aZwWdaY
-wTsLPehaD3Mz1Ah0817WRugcL8oUdnYaDTDtAxo/GApLLttN+zgyNG0ZsNRy
-c1fgqYJ8RaIaA80zReR6YjhX3W9pd2sVu1tMDKazJYXOdlMji003rmkUvLTb
-AZLqdzsnIOZZjHNpiq6O6ppQ4NnYKJ2S5oGh0sHqjNTSYZFxu2BSAtcDu5e0
-oamd8gkSGjRtcS3j65oqEaD05Ocgp54la8F0sGs6VfSKOJQlCBSrnvqPWrrU
-T5/PJEbW0APPxTGabn3UWF0lKVFSt5RxnGrzS+z+3Pi15vZ0RKarfzC4GrOX
-NOs4WmXwAof4j7WIAkXUcyCQ/Lxwc4+8FQXhqNlZKZspvloFR1DrA3XOxmM1
-5QOjQ9kPSOXTfT0AzK6fK6yXauilWMwnCTQSc6wR14Q81A62IqJ2Nz1+1DMU
-U5KIlMk4uIPuwPAtU9OtuiHZrmeDpVwJ/TFjXZTj9I1cGJxs6i6NFgcdmJou
-oGuDgpIpWbWMS98AuHm+ek62S19cQilfz4omCrkLiqW5Lk5TK6CzhaGN3RnY
-/XL00t7Vakt2K22FkBndlem/23A2nv8S1w6DzwZGAb/00WrTx1kxrWerizCm
-/lcA3mhtPPAt+p06NQs+9Batg3G+rFDV+v+5A81Z+SHIlWye8taf2bobAj0P
-UlQoUdcZcmpOZKbtIo7qZXtvP2CaCwYNvsDAeannDfnUPvt4xvU72vOgdj2W
-MnEG+JmtEExFJpniCzaK5n3Fwf+/M5VbXCYTDt6WBlW9SFJZSDlNJwurjQ6D
-YhW+Zmw8du3EzUdhC6hd5ms3P0dZmJ+OPUQRzVg/I2LmJunzb4voOQ8mQdQJ
-IS2wJefRD0yl/E2PzNBUDlJfdpuj3ihznT+O5RLbFrVZo9r/UiWo4lCyN/qz
-imXdk75P7qGsg5rxnvTSgT7c0TXrPRmq7yPwY4T/NYHcW/c2/FF/Zf8s/Vz7
-AUuIGb4gN9yTq5JZSGXTZ6dK7QqXVMSTZHByehCMbunrZ9fvjj5/nr6/cF/9
-eHse71fwlc1zsPsHR6vwGBGGa4AXP6Ri0acrsPWyQabfhApKqbZ3k1qbPrGk
-anW3mtHN8fTgsxxeHF043fnJzmjcfv/LPHm3rBa+naiPK0+I7ZHH0IDi6N40
-0eaL13MtnmlhGu5OWxeKVfO8ocZq7kapvm7M1vCDCXhRtQa/VEkDvx5fGRw3
-fCjLvpEVgOudDkbvNgGXAvRqPH32ui9O37z3wp3b3uDd7eD489vd4fvd+f8Q
-oD8JBMQlu0mk7udwa+NM6n9Z0BCzNOJg+sFh53RwsuxBeQdW8klVA7MxYDQo
-hXHNQ8BsBMQtObjE3FE6uyoMus1/SCpouB4iuYIf8DNqizSfkGabNLdJc4c0
-n5LmLmk+I01Kmi5peqTpkyZ40hiS1Uej/8bI+kb6I3NXOY0mrOrUifO0Vuru
-ZS5eQAOHmgUcnO1vAYJBAOdJWtd88IZUVxwaIrtR4mwXB3EBZpGx+spRFO3p
-N7IPcZw/LuDTBwRUM5KyIClMMH4vfUg+Y1qUfOryNW4hJK+GLCq4h3GBzQfW
-9VyKSrY/glPV5AhHRQ0sUXjqO+vhojdWn+iyQVyu/gAy2ah3uFH/TRMQo78a
-ueQAZGMQZY/Vj/P3RffFQbr5Em/IbG0GA2L+Bw4SfqG8KAAA
+H4sIAAAAAAAAA81b63IayZL+309RI0eM0Rwa0Qh082hOIIQlzkgCC2SvPTER
+LugC+qjpZroaS1jyxD7EPsD+2gfZR9kn2cys6hs0F3u8G2d+yPStKvPLe2aN
+aZpG6ISuOGE7niPHe54I9x5EX/qDexGy//n3/2DhWDB/KjzHG7Ex92w55vfi
+pWT3Ys7gkvHBQExD9om7M1GkO/jFwPUl/PVtIXcM3u8H4tMJW97BsP2Bxyew
+vR3wYWgGw8FBtVYz4xdMtbxZLhsDHoqRH8xPmOMNfcOZBicsDGYyrJTLx+WK
+IWf9iSOl43vhfCrwLVsA3bbwQgM23zdsWOCEVcqVA9OqmFbZ4LNw7AcnBmMm
+U1TcAIWsTrcl3GbMD0aKbsPzgwkPnU8C37993UA6TwzTNBnvyzDgg9AwuiEP
+Z/KETQN/CvzbJXbt2zNEV4Z2lvNSKFlhGZDdEuuNhRE++ApRyfwhAfpO9LtK
+KEvCgOc8ZDxAvCfTWSjsIvP80JjyAGg40fJwAAcQ23NXDMx4MfNXMX8uMuuA
+BbCaP2H9eQh7Oh7rcykOqqwAnBrIKoPvQsCWVUvWbiJnKYJPIlhet05ig6Xx
+Jb2WPzTwqntZNy3FFpAdqxEbOo/CZhd3rXPalaV3lcwq7dN71VKlVNl9ZSwR
+MBiLwb2GglZ1QhaIgQCJAUMSeVxgzigkPFWAqxKrR4uSHJX6wmpKmYcBqAib
+8Dkb8CCYs+hr47BU3S0ZpAoTx7ZdYRgvWMsLA5C9esMAmRJND35gS7Zzfdft
+7RTVv+ymTb9vm2/uWrfNc/wNEF1dxT8M/Ub3sn13dZ78Sr5stK+vmzfn6mO4
+yzK3jJ3r+vsdJbOddqfXat/Ur3YQh3AMwIAJziagHKRBoc/6Ah6FIpgGAlSJ
+cWkACoPA6cMFfHPW6Pz3f1pV9vT0A0ipYlnHX77oiyPrsAoXD2Phqd18z53r
+S4B1bvDpVPAAV+GuCzBOnZC7Et6VTI79B4+NRSAAyp9+Q2R+P2E/9wdTq/qL
+voEMZ25GmGVuEmbLd5Y+ViDm3MrZJkYzc38B6Sy99feZ6wj31M2f/+46nmCm
+dfT3XwylIxNyF+whcFBTEcJAcNAYVMq0873s9TpsIqTkI3gv9H2FN6moNOIH
+4FIFwB2+UpIGtzR0YPmx78KaJBxceOjPAjadgfSHM0+bG+/7n0ASSBM6MxGE
+DqwXiP7Mce0sOZGjGgbgP8ijDYL5NPT34KlFZKVvKtObBW4x5QzwpSm3bdAw
+MD3P5oEdOQ0y6NgdoJeWoCDxjWkAuoq8iIVANPQDIhOt7qN9MXZblzfj/r+d
+yQ/ds1m/Uvvnhzenpx+NQsY/0RfgKOrdRqul3cUOOQQ+mQJwnu8NxA64P9Dg
+yHdox2TwEYe7qQfkqcidMx/WCGIC4TmEF7Az139goXLgwgmYeJzCI2EbxILC
+szOHWOSBxMdcjl2nT1ApeotgWc5gzD5K+Ey7P9MMZp4pQaADIT8acIFopVx3
+BFgETQQTccbKj2UL/1Qg8v8X/LDKaP4f629a52f1u4uzh9E/GiN5ff6m2mk2
+AD7kDsQDqgXxhi1CiU5TYUhRpHpQPUrA2VVxyeUyBNo5xk+AqC+AIMKD9AHD
+HDpb1D2g8LMIfIhqAIATyiQGCQ8cNb4KdOTTWte0Cg0+sm2QZim+UQgQGACX
+SAYsTwYR7ijup6cBh4+dAXdNABLcnuRzCSLhCghtybYPCz844VjxhOCjkk+F
+C7Y/KulIIYIhH0DY+PPPP1koTSe+s7enF8pNnoBYPwD4wGBDFt9WoRcCOztl
+BSANkw/Yd7Qb/VjxXYNSBP0d4XLCZke//R5/x56ZN3PdFZ/Dhy35lruOvbxv
+3/ddwb0VX7ZkF9I03ndFAwIufo2BFxK4/Urq20UoUk4muy65HVgE0j0ec4D/
+rFoidknZddTtbmh3uN1EFRNLq2o8QWwoSNQvBT57i9pjGL8onSNVIpMADR2D
+QwdNHzoCHKkj1WbBjJSuP8dLTHQ9SDUB8T3Aca/IbDGESGErr4w+RoZiyqpL
+3qaYqJoW2U6ldtSsv67XTNY8tqpm9fC8bh7XGnWzUauflc8bR7Uzy4LkAEwA
+3098MjqcmOiEqtg0IFPw+yH6PA45tYmGrp8kLspMbLMghUiIxYV/A6eAPuH3
+XbVHtAhuXALonp4yvOEnOu3+8sV4OmEvbs16o9Hs9NjIOd3pu6BLf8z8UOx8
+QeBfk2NbwLuYShlxH2QicsCa+ALHOCkkJkSUIYmFFURpVEqntSaxCLDE/ICT
+CbAMgWzQm2EUnzPQYEKBXFbAHTR+dN/gHKdg57v0IAWyIj0W5oXr9yFjmrM7
+z/kDiGxhUeMAQQErYMJcVJtblQqAmYg8kThbFrlSI1IS8IaTKJrAtjPPde4F
+JgeUDM6k0kzwPZC+3oNI7amvgwg4O9sn5z+DQiug4L1QrnQCP/QHvpsVKUbN
+lQI1u73b1s1Fjly1g9QpyRwtuhNpwcBH3Fm0SJEtLhdVs+lEAfmNoo2wFzKB
+VKVC0ZISVa5RS+IPSsAADDGnLdzH3nLvJ1YulWA1LgeOY5LvRyfHftrbZae/
+5Djswj08OD3N8TwFdGqFWTg8Ktyzv+WKeFnCu7u7yjWtQc28at4sIhcDlaDB
+M9aJoFWOkrAtvxf3JVd4I9B5BKFylParjah+hRe38KtULYDuch3g0ck6klwq
+caOqXVBxKVwV762DtAsjzUYH0RfCWzT0da5s0XFZeVreuGo1b3rmr833OSqe
+/haKI1/5qThFswMOdRJQpwt2TOAEB8MFFj31qcrKDK3ZkKC4VCBPeRCe5IV7
+lf3o1FclbKjauBOmXYbayYOiosgkWjutiYxBiQ1ZEEM8oMqjJBfrPNgEkjhN
+IGZb4E/HRV2yp+oQSo4ocxQQb52Q0qE6uyFGYfm6pxLnK6UVTy8eAt8bmQQE
+IJXDCskd6tZZ4FGuQsVnCj2HCs0AU02gy4XViGTgIWK9pGV0075pNNE6Vnmd
+lBBj+0nuofeJlyCD4rGKKVJGqjERyqzvUW4FY4biXVsEJV6RlXkqAdE2Vi1r
+mzIYc6BMgWS54KUtyToo5oi94O2yH+ApwfTjj+DAHwI+LeS+uNIt4aMff8zb
++Ie1G5/qjXfTNt6NWjkNqmW039UGX8/rXGWNnsIl/xprTVl7UamKLeir4mLH
+SHG1nJbk2jfI33xbv2qdbxvBkg9iVUpuRd54KURJfxIVWA7GpU+UfGNVJx7B
+L+vWi7JI7O1YB5s0KC+bL6wQO4pwUc/WxRtk6LZ9d3O+ylyyHAt4Z656Zstm
+rvsjjir880oQFeNlHsPWQakEol3D8VpTyKhsI6oBWVeXdOClsoVhyk+l6Es7
+qiG4eUGOXDUuH6hyzq2MjXRljIFBV8UsVRWvKoKxYMdvSiktbdTBSbUa9Ssg
+88bH9jhHVUd2tSkEcQcqatYmhkHhYLFVayiziH27FGEIvh68e04JG8kpaUah
+QKPy2NC6rlwlAhTt/Iq6skQmEaaMXblTcq+IQ16AQLKKkf7Qp5laXKUaCD+W
+ohIdj1Uu15R9YVUAHspOlTlRVxJzDYnsqPww7h5Tq1OvCAE6DHxX95H72PaO
+c+msYzksrUoc2udNCCuQ0NZ7d93cugfIPfiXIrd+dtO+va5fraDW+tcCt3eV
+D2s3PRHQdSEkOCPByubx8TH5VyqDcOqztF9u8Ur73d3cdZt5cWLdlvvlctnc
+j7aNkUMDmVHPjblOP+DYNisqRLBw0x0zPoVIDXUmtnm/htKr1tlt/TYvY11H
+ahVJreaSCiXBJyx1kWSVGuIS3HsZosADMYKEHfLIr4Kzc9t6W+81t427irH2
+u1RISgkFwxAmu6hqqlkLxlWmCRBppBcqROEdT4xoNojuK445A2phYcgxD+FD
+CLSIw2LcyXa/CgMVWSkmrImmRGe7ky7e6Fa3eXNeZFmRxdcROkl8Jd6oyYk6
+hQU/ySrFYg43+8RLdStmMsGS1IM6xtewwRmmZeDAn15I/Y1JCpSOmAutwXTU
+DIOZCpqWphz+3S/i30N1ZVWpUZtmrJTWFYRqy72SCK1gU6k5UptZ8bb5GhQn
+DqVZj6N6eDJDLqlPimIr7sc/OAFZhaFNhr6rllirflOHDDlpryTRit3MJn0g
+65YsB6jE/EDljLB0pWjA32hHwEY6ECZLLGtX90JMVSkYYEkGZhaRW0FxI3Uu
+2Gxg4MzBGUZ+hBIBrrTJ8/u+rTZPbBiXDKj8CsQQfaSyHCc0aKKDJqT8hepw
+oqywx+bPRqoBhvNwlelS+Z6cLqBZFptNgUTjoFbbr5XWGUzntt1rN9pX64xG
+CZFsRFcgyq2RlaTRKOoRB22uMO3Pwkglq0WVOWgJH2ywKYtsqrK9gygM2M8q
+fELtNlDlFuyauco+W5udE+uXrYvLBWhSaESuEFCpIQzA5wSHNesZqxFj5P++
+3vW9YO0ZaWF3AMTiiFT1oum4BXUNZE4jKa/oLOZm4SicFdS8yph6NBhVfVpI
+zUkRc0YyOE8X8ALqvK9ol0i7CiCgnO3UzRP2Tqao5nplSkvjFHWxX+mFaGr9
+2XBIo10wKLAnsMBkHqumvvH1K8qKM93OTNWUzIu4Jx+wm7dE5LkqBRZIVIWB
+mjkr89DNIxnVnBDhheqV41u6+7ZYMLBaMR4fLg6Vl0m5jN5IiEEXoPrpPD3O
+wibCrZBT8E+CaFU0Zg6NBPr54j4ppbgLh0fFuL3FwTN7NqQC5IciKaAWuq6J
+fXSQ+13vtXmk2A7FY2iqnHQQNTWW+D8qWSv3f43fdp3PGkYJv9TWtOjLuO2p
+Juhz1+f2FoCXKis3fId6R7vGZRJqi+JBK1/cUlT8/7UN9V7JJljVioeowvwr
+S1Ns7ESoRKVChBw5M33EQvpeMW/t2hrR3Io/QEPRcF6ryVByVCM+bRWod5Tm
+QUlyGYZTq4PnslLGlPYkY3yB8qDBFhv//+1JanE3HQWgbZFRFdNOKjYpiEmx
+Wa1UGCQrdYRl5bZLO67eCpv1SmW2XbyNtAg7GlDJNJq+esbkrD+Nnn9fRNuB
+M3K8ugthQWSURz3QPc3vumWMJilIMas2F81erDpfj2XG26a5WXK138gSlBBI
+2Vt1eMYwnlnLZs+sgenGM2tGxzbgjspfnlmXTsHAjx4ecGXPxrMJ/9Gf+J/M
+z6Uf8AnTYzL0Dc/sY87UamfV4aKd3Y/4yY7cn3aurs+c3iN/c3z//uLz5/GH
+2/6vf3ts+6c7+MrqieXz2iE4PEaE4RrgxdNz2J5TvbLltCGMTv6kmKIBxSq2
+Vh2kidhq7JW9yeX47HPYvb24tRoPVwe9YfXDPx+m77Ns4dtTOkKzz8wBe+lM
+6JCFHnfoc02vFHm62VzqH1RVS6+gn5doANpfSdV2A9GS7YxAiwq78ItSGvj1
+8qPGccVxqPgkVAq45nWn934VcBFAvw7Hx29a8vrth4F78NjsvH/sXH5+d9T9
+cPTwfwjQXwQC22aTaag677i0ViY6lstdjNKIg+7cd+vXnausBiW98pyDcwqY
+lQajQEkN1tYBsxKQfs7GOeL2oilj6kiCPtae4nDZRBIGf8PDchUGZTzUXVBs
+QZEHlXz5iJWPWZmzcp+VB6xsszJoEhbSv2v+V1rWd+IfPXeByumCBVXo4W6u
+uuepeAoNbFmkcIA68zuAoBHAyZ/iNRmRoqtLj3fRu3Fm1dIj06R9kCHt8DvJ
+h1nW1xN4uIZAmmblGUlq1rQpfGCbS5GSzMe2UQsZBgVXeCn10CqwesOimiDy
+UJz2YFea8eFQr4QpShDpzrK5qIXpMFU8Mk3Y70Ak6zXPV/K/alal+aduQAJA
+PLAieSwewXxOqy8eedDnLbUzW5qWKTWioUrzot5rvc2KaaE/YVpLJKV6JMWF
+7jHSt9DYVCoT94o91a+j07OqGonJKa+jo/wdyKCyygkkHtwifc3uj32oNRTA
+4+9EA005c0mgVtsaGvD5oonE3bw16OP/xuNSBxFPvKe329+w3f5Xb5eccFYz
+hPhwczwI8T0hM0RUNxBRXQf8KjpoXXJOels6KgFaNxGc/l+iNAW1DRTUthJ9
+MqVcQRPsrmd5jh7/BgL9WOTcNTUHG6g52IqaeAi5Si88xvsLqrGWrMMNZB1+
+k64oi1SNCWrirdUVa4OuWNVvV9hU637RLK0NCmJtpyA4aV1ppUPuuLA1vpO0
+BNcJxNqgJ9ZaPdnGS65EpLLBWVY2eMvtnIeeRUTNCD0uiYnY3+At99d5y8WB
+4WY41Hx5voDE/gYk9mMk/iIRBEs+DdUNQFS3AiKalG4EIhpiLxCxAYjqVkBs
+QQQBkU9DbQMQtRiIb7UJ2m+KFKhRyYJK0jhuHQX0wrdbRoAVrCIiGQ/SOPDZ
++F80E9vf2DwAAA==
 
 -->
 

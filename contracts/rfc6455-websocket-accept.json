@@ -2,9 +2,9 @@
   "$schema": "../build/vector/schemas/rfc-contract.json",
   "contract": "rfc6455-websocket-accept",
   "source": {
-    "title": "nish/net/websocket — the opening handshake's key and accept value",
+    "title": "nish/net/websocket — the opening handshake's key and accept value, and the close codes",
     "main": "rfc6455-websocket-accept",
-    "sha256": "e82c8309632a17e28c3f3fc3d519873b303092eb5f296368973b7f09c2912f1b"
+    "sha256": "cefb329e994d19c8c32d656cd7865165e79877ddd8a9e49d695166a70cf50f8a"
   },
   "sources": [
     {
@@ -63,6 +63,61 @@
       "level": "MUST",
       "quote": "websocketKeyIsValid MUST return false for a key whose last character before the padding has nonzero pad bits, as AQIDBAUGBwgJCgsMDQ4PEC== has.",
       "note": "a lenient decoder reads that key as 16 bytes, so RFC 6455 Section 4.2.1 does not settle it. nish/net/websocket accepts only the one spelling base64 gives for 16 bytes; a client that encodes its nonce, as websocketClientKey does, writes that spelling."
+    },
+    {
+      "id": "R-CODE-NO-STATUS",
+      "source": "rfc6455",
+      "section": "7.4.1",
+      "level": "MUST NOT",
+      "quote": "1005 is a reserved value and MUST NOT be set as a status code in a Close control frame by an endpoint."
+    },
+    {
+      "id": "R-CODE-ABNORMAL",
+      "source": "rfc6455",
+      "section": "7.4.1",
+      "level": "MUST NOT",
+      "quote": "1006 is a reserved value and MUST NOT be set as a status code in a Close control frame by an endpoint."
+    },
+    {
+      "id": "R-CODE-TLS",
+      "source": "rfc6455",
+      "section": "7.4.1",
+      "level": "MUST NOT",
+      "quote": "1015 is a reserved value and MUST NOT be set as a status code in a Close control frame by an endpoint."
+    },
+    {
+      "id": "R-CODE-UNUSED",
+      "source": "rfc6455",
+      "section": "7.4.2",
+      "level": "DEFINITION",
+      "quote": "Status codes in the range 0-999 are not used."
+    },
+    {
+      "id": "R-CODE-LIBRARY",
+      "source": "rfc6455",
+      "section": "7.4.2",
+      "level": "DEFINITION",
+      "quote": "Status codes in the range 3000-3999 are reserved for use by libraries, frameworks, and applications."
+    },
+    {
+      "id": "R-CODE-PRIVATE",
+      "source": "rfc6455",
+      "section": "7.4.2",
+      "level": "DEFINITION",
+      "quote": "Status codes in the range 4000-4999 are reserved for private use and thus can't be registered."
+    },
+    {
+      "id": "R-CODE-SEND",
+      "section": "9",
+      "level": "MUST",
+      "quote": "websocketIsSendableCode MUST return true for 1000 to 1003, 1007 to 1014 and 3000 to 4999."
+    },
+    {
+      "id": "R-CODE-REFUSE",
+      "section": "9",
+      "level": "MUST",
+      "quote": "websocketIsSendableCode MUST return false for every other code.",
+      "note": "Section 7.4.1 defines 1000 to 1003 and 1007 to 1011 for the wire and reserves 1004. IANA's WebSocket Close Code Number Registry has added 1012, 1013 and 1014 since. Section 7.4.2 keeps the rest of 1000 to 2999 for later specifications, so a code nobody has registered there is refused, and it names no range above 4999, though the two bytes of a close code hold up to 65535."
     }
   ],
   "exclusions": [],
@@ -93,6 +148,16 @@
         {
           "name": "key",
           "type": "string"
+        }
+      ],
+      "returns": "bool"
+    },
+    {
+      "name": "websocketIsSendableCode",
+      "params": [
+        {
+          "name": "code",
+          "type": "i32"
         }
       ],
       "returns": "bool"
@@ -150,7 +215,7 @@
       "source": {
         "command": "python3 -c 'import base64,hashlib; print(base64.b64encode(hashlib.sha1(b\"AQIDBAUGBwgJCgsMDQ4PEA==258EAFA5-E914-47DA-95CA-C5AB0DC85B11\").digest()).decode())'"
       },
-      "section": "9",
+      "section": "11",
       "call": "websocketAcceptKey",
       "args": [
         {
@@ -169,7 +234,7 @@
       "source": {
         "command": "python3 -c 'import base64,hashlib; print(base64.b64encode(hashlib.sha1(b\"258EAFA5-E914-47DA-95CA-C5AB0DC85B11\").digest()).decode())'"
       },
-      "section": "9",
+      "section": "11",
       "call": "websocketAcceptKey",
       "args": [
         {
@@ -188,7 +253,7 @@
       "source": {
         "command": "python3 -c 'import base64; print(base64.b64encode(b\"the sample nonce\").decode())'"
       },
-      "section": "9",
+      "section": "11",
       "call": "websocketClientKey",
       "args": [
         {
@@ -207,7 +272,7 @@
       "source": {
         "command": "python3 -c 'import base64; print(base64.b64encode(bytes(range(1, 17))).decode())'"
       },
-      "section": "9",
+      "section": "11",
       "call": "websocketClientKey",
       "args": [
         {
@@ -226,7 +291,7 @@
       "source": {
         "spec": "5"
       },
-      "section": "9",
+      "section": "11",
       "call": "websocketClientKey",
       "args": [
         {
@@ -245,7 +310,7 @@
       "source": {
         "spec": "5"
       },
-      "section": "9",
+      "section": "11",
       "call": "websocketClientKey",
       "args": [
         {
@@ -264,7 +329,7 @@
       "source": {
         "command": "python3 -c 'import base64; print(str(len(base64.b64decode(\"dGhlIHNhbXBsZSBub25jZQ==\", validate=True)) == 16).lower())'"
       },
-      "section": "9",
+      "section": "11",
       "call": "websocketKeyIsValid",
       "args": [
         {
@@ -283,11 +348,372 @@
       "source": {
         "spec": "7"
       },
-      "section": "9",
+      "section": "11",
       "call": "websocketKeyIsValid",
       "args": [
         {
           "str": "AQIDBAUGBwgJCgsMDQ4PEC=="
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-NEGATIVE",
+      "title": "a negative number is no code",
+      "covers": ["R-CODE-REFUSE", "R-CODE-UNUSED"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": -1
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-0",
+      "title": "the first unused code",
+      "covers": ["R-CODE-REFUSE", "R-CODE-UNUSED"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 0
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-999",
+      "title": "the last unused code",
+      "covers": ["R-CODE-REFUSE", "R-CODE-UNUSED"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 999
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1000",
+      "title": "a normal closure",
+      "covers": ["R-CODE-SEND"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1000
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1003",
+      "title": "the last code before the reserved ones",
+      "covers": ["R-CODE-SEND"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1003
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1004",
+      "title": "1004 is reserved with no meaning",
+      "covers": ["R-CODE-REFUSE"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1004
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1005",
+      "title": "no status is only reported",
+      "covers": ["R-CODE-REFUSE", "R-CODE-NO-STATUS"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1005
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1006",
+      "title": "an abnormal closure is only reported",
+      "covers": ["R-CODE-REFUSE", "R-CODE-ABNORMAL"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1006
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1007",
+      "title": "the first code after the reserved ones",
+      "covers": ["R-CODE-SEND"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1007
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1014",
+      "title": "the last registered code",
+      "covers": ["R-CODE-SEND"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1014
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1015",
+      "title": "a failed TLS handshake is only reported",
+      "covers": ["R-CODE-REFUSE", "R-CODE-TLS"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1015
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-1016",
+      "title": "the first unregistered code",
+      "covers": ["R-CODE-REFUSE"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 1016
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-2999",
+      "title": "the last code of the protocol range",
+      "covers": ["R-CODE-REFUSE"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 2999
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-3000",
+      "title": "the first library code",
+      "covers": ["R-CODE-SEND", "R-CODE-LIBRARY"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 3000
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-3999",
+      "title": "the last library code",
+      "covers": ["R-CODE-SEND", "R-CODE-LIBRARY"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 3999
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-4000",
+      "title": "the first private code",
+      "covers": ["R-CODE-SEND", "R-CODE-PRIVATE"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 4000
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-4999",
+      "title": "the last private code",
+      "covers": ["R-CODE-SEND", "R-CODE-PRIVATE"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 4999
+        }
+      ],
+      "expect": {
+        "bool": true
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-5000",
+      "title": "the first code past every range",
+      "covers": ["R-CODE-REFUSE"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 5000
+        }
+      ],
+      "expect": {
+        "bool": false
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "CODE-65535",
+      "title": "the largest code two bytes hold",
+      "covers": ["R-CODE-REFUSE"],
+      "source": {
+        "spec": "9"
+      },
+      "section": "11",
+      "call": "websocketIsSendableCode",
+      "args": [
+        {
+          "int": 65535
         }
       ],
       "expect": {
@@ -578,6 +1004,164 @@
                 ]
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CODE-LOW",
+      "title": "no code below 1000 may be sent, and no negative one",
+      "covers": ["R-CODE-UNUSED"],
+      "forall": [
+        {
+          "name": "c",
+          "type": "i32",
+          "min": -70000,
+          "max": 999
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "websocketIsSendableCode",
+            "args": [
+              {
+                "var": "c"
+              }
+            ]
+          },
+          {
+            "bool": false
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CODE-OPEN",
+      "title": "every code from 3000 to 4999 may be sent",
+      "covers": ["R-CODE-SEND", "R-CODE-LIBRARY", "R-CODE-PRIVATE"],
+      "forall": [
+        {
+          "name": "c",
+          "type": "i32",
+          "min": 3000,
+          "max": 4999
+        }
+      ],
+      "assert": {
+        "call": "websocketIsSendableCode",
+        "args": [
+          {
+            "var": "c"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CODE-PROTOCOL",
+      "title": "of the codes from 1000 to 2999, those up to 1014 but for 1004, 1005 and 1006 may be sent",
+      "covers": ["R-CODE-SEND", "R-CODE-REFUSE"],
+      "forall": [
+        {
+          "name": "c",
+          "type": "i32",
+          "min": 1000,
+          "max": 2999
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "websocketIsSendableCode",
+            "args": [
+              {
+                "var": "c"
+              }
+            ]
+          },
+          {
+            "op": "and",
+            "args": [
+              {
+                "op": "<",
+                "args": [
+                  {
+                    "var": "c"
+                  },
+                  {
+                    "int": 1015
+                  }
+                ]
+              },
+              {
+                "op": "!=",
+                "args": [
+                  {
+                    "var": "c"
+                  },
+                  {
+                    "int": 1004
+                  }
+                ]
+              },
+              {
+                "op": "!=",
+                "args": [
+                  {
+                    "var": "c"
+                  },
+                  {
+                    "int": 1005
+                  }
+                ]
+              },
+              {
+                "op": "!=",
+                "args": [
+                  {
+                    "var": "c"
+                  },
+                  {
+                    "int": 1006
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-CODE-HIGH",
+      "title": "no code of 5000 or more may be sent",
+      "covers": ["R-CODE-REFUSE"],
+      "forall": [
+        {
+          "name": "c",
+          "type": "i32",
+          "min": 5000,
+          "max": 70000
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "call": "websocketIsSendableCode",
+            "args": [
+              {
+                "var": "c"
+              }
+            ]
+          },
+          {
+            "bool": false
           }
         ]
       }
