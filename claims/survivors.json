@@ -1,0 +1,218 @@
+[
+  {
+    "function": "http1IsTokenByte",
+    "line": "const word: u64 = c < 64 ? low : high",
+    "change": "`<` to `<=`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only byte 64, `@`, moves from `high` to `low`. Both words hold 0 in bit 0, as neither NUL nor `@` is a token byte, so the answer is false either way."
+  },
+  {
+    "function": "http1IsTokenByte",
+    "line": "const word: u64 = c < 64 ? low : high",
+    "change": "`64` to `65`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only byte 64, `@`, moves from `high` to `low`. Both words hold 0 in bit 0, as neither NUL nor `@` is a token byte, so the answer is false either way."
+  },
+  {
+    "function": "http1IsTokenByte",
+    "line": "return c >= 0 && c < 128 && ((word >> toU64(c & 63)) & toU64(1)) !== toU64(0)",
+    "change": "`>=` to `>`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only byte 0 is newly refused. NUL is no token byte, so bit 0 of `low` is clear and the answer was false already."
+  },
+  {
+    "function": "http1IsTokenByte",
+    "line": "return c >= 0 && c < 128 && ((word >> toU64(c & 63)) & toU64(1)) !== toU64(0)",
+    "change": "`0` to `1`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only byte 0 is newly refused. NUL is no token byte, so bit 0 of `low` is clear and the answer was false already."
+  },
+  {
+    "function": "http1IsTokenByte",
+    "line": "return c >= 0 && c < 128 && ((word >> toU64(c & 63)) & toU64(1)) !== toU64(0)",
+    "change": "`<` to `<=`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only 128 is newly let through. It reads bit 0 of `high`, which is clear because `@` is no token byte, so the answer is still false."
+  },
+  {
+    "function": "http1IsTokenByte",
+    "line": "return c >= 0 && c < 128 && ((word >> toU64(c & 63)) & toU64(1)) !== toU64(0)",
+    "change": "`128` to `129`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only 128 is newly let through. It reads bit 0 of `high`, which is clear because `@` is no token byte, so the answer is still false."
+  },
+  {
+    "function": "h3FrameHeaderSize",
+    "line": "return a <= 0 || b <= 0 || a > 8 || b > 8 ? H3_FRAME_ZERO : a + b",
+    "change": "`||` to `&&`",
+    "occurrence": 3,
+    "result": "survived",
+    "reason": "`quicVarintSize` answers at most 8, so neither this test nor its twin is ever true."
+  },
+  {
+    "function": "h3FrameHeaderSize",
+    "line": "return a <= 0 || b <= 0 || a > 8 || b > 8 ? H3_FRAME_ZERO : a + b",
+    "change": "`8` to `9`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "`quicVarintSize` answers at most 8, so neither this test nor its twin is ever true."
+  },
+  {
+    "function": "h3FrameHeaderSize",
+    "line": "return a <= 0 || b <= 0 || a > 8 || b > 8 ? H3_FRAME_ZERO : a + b",
+    "change": "`8` to `9`",
+    "occurrence": 2,
+    "result": "survived",
+    "reason": "`quicVarintSize` answers at most 8, so neither this test nor its twin is ever true."
+  },
+  {
+    "function": "h3ReadIdPayload",
+    "line": "if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {",
+    "change": "`<` to `<=`",
+    "occurrence": 2,
+    "result": "survived",
+    "reason": "Only an empty window, `len === 0`, is newly refused here. `quicVarintRead` finds no varint in one, so the answer was H3_FRAME_NONE already."
+  },
+  {
+    "function": "h3ReadIdPayload",
+    "line": "if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {",
+    "change": "`0` to `1`",
+    "occurrence": 2,
+    "result": "survived",
+    "reason": "Only an empty window, `len === 0`, is newly refused here. `quicVarintRead` finds no varint in one, so the answer was H3_FRAME_NONE already."
+  },
+  {
+    "function": "h3ReadIdPayload",
+    "line": "if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {",
+    "change": "`||` to `&&`",
+    "occurrence": 2,
+    "result": "survived",
+    "reason": "It lets through only a negative `len` with `off` inside `buf`. The window then ends before `off`, and `quicVarintRead` refuses it. An `off` past the end is still refused by the last test."
+  },
+  {
+    "function": "h3ReadIdPayload",
+    "line": "if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {",
+    "change": "`||` to `&&`",
+    "occurrence": 3,
+    "result": "survived",
+    "reason": "It lets through only a window that ends past `buf`, or whose end wraps below 0. `quicVarintRead` refuses both, and the answer stays H3_FRAME_NONE."
+  },
+  {
+    "function": "h3ReadIdPayload",
+    "line": "if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {",
+    "change": "`>` to `>=`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only `off === buf.length` is newly refused. No byte is left there, so `quicVarintRead` refused it already."
+  },
+  {
+    "function": "h3ReadIdPayload",
+    "line": "if (off < 0 || len < 0 || off > toI32(buf.length) || len > toI32(buf.length) - off) {",
+    "change": "`-` to `+`",
+    "occurrence": 1,
+    "result": "undecided",
+    "reason": "A window past the end that it lets through is refused by `quicVarintRead`. But `buf.length + off` can pass 2^31 - 1, so it does differ for an `off` far into an array over 1 GiB. The claim is then proven just up to 16 bytes, which is not a proof and not a counterexample."
+  },
+  {
+    "function": "quicVarintRead",
+    "line": "for (let j: i32 = at + 1; j < stop && j < toI32(bytes.length); j += 1) {",
+    "change": "`<` to `<=`",
+    "occurrence": 2,
+    "result": "survived",
+    "reason": "`stop` is at most `end`, which is at most `bytes.length`, so `j < stop` already stops the loop before this test can."
+  },
+  {
+    "function": "quicPacketNumberDecode",
+    "line": "if (candidate + halfWindow <= expected && candidate + window <= limit) {",
+    "change": "`<=` to `<`",
+    "occurrence": 2,
+    "result": "survived",
+    "reason": "`limit` is 2^62 - 1, so equality needs every truncated bit of `candidate` to be 1. Then `candidate` is at least `expected` and the first test is false."
+  },
+  {
+    "function": "quicPacketNumberDecode",
+    "line": "if ((candidate > expected + halfWindow || candidate > limit) && candidate >= window) {",
+    "change": "`>=` to `>`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Equality means the truncated bits are 0, so `candidate` is at most `expected`. It is also at most 2^32, far under `limit`, so neither test before this one holds."
+  },
+  {
+    "function": "fixedDeflateBound",
+    "line": "if (n < 0) {",
+    "change": "`<` to `<=`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only `n === 0` takes the other arm, and both arms answer 16 for it."
+  },
+  {
+    "function": "fixedDeflateBound",
+    "line": "if (n < 0) {",
+    "change": "`0` to `1`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only `n === 0` takes the other arm, and both arms answer 16 for it."
+  },
+  {
+    "function": "quicDatagramSize",
+    "line": "return size > toI64(2147483647) ? 2147483647 : toI32(size)",
+    "change": "`>` to `>=`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "Only a `size` of 2147483647 takes the other arm, and both arms answer 2147483647 for it."
+  },
+  {
+    "function": "tlsRecordLength",
+    "line": "if (off < 0 || off > 1073741823 || off + 4 >= toI32(buf.length)) {",
+    "change": "`||` to `&&`",
+    "occurrence": 1,
+    "result": "undecided",
+    "reason": "A negative `off` is refused by `tlsRecordWindowFits` before this line. It does change an answer, but only for an `off` past 2^30 - 1, which this lets through, so only in an array over 1 GiB. The claim that says so is then proven just up to 16 bytes, which is not a proof and not a counterexample."
+  },
+  {
+    "function": "tlsRecordLength",
+    "line": "if (off < 0 || off > 1073741823 || off + 4 >= toI32(buf.length)) {",
+    "change": "`||` to `&&`",
+    "occurrence": 2,
+    "result": "undecided",
+    "reason": "It does change an answer, but only for an `off` past 2^30 - 1, which this lets through, so only in an array over 1 GiB. The claim that says so is then proven just up to 16 bytes, which is not a proof and not a counterexample."
+  },
+  {
+    "function": "tlsRecordLength",
+    "line": "if (off < 0 || off > 1073741823 || off + 4 >= toI32(buf.length)) {",
+    "change": "`>` to `>=`",
+    "occurrence": 1,
+    "result": "undecided",
+    "reason": "It does change an answer, but only for an `off` of exactly 2^30 - 1, which this refuses, so only in an array over 1 GiB. The claim that says so is then proven just up to 16 bytes, which is not a proof and not a counterexample."
+  },
+  {
+    "function": "tlsRecordLength",
+    "line": "if (off < 0 || off > 1073741823 || off + 4 >= toI32(buf.length)) {",
+    "change": "`1073741823` to `1073741824`",
+    "occurrence": 1,
+    "result": "undecided",
+    "reason": "It does change an answer, but only for an `off` of exactly 2^30, which this lets through, so only in an array over 1 GiB. The claim that says so is then proven just up to 16 bytes, which is not a proof and not a counterexample."
+  },
+  {
+    "function": "tlsRecordLength",
+    "line": "if (off < 0 || off > 1073741823 || off + 4 >= toI32(buf.length)) {",
+    "change": "`+` to `-`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "The window fits and holds at least five bytes, so `off + 4` is inside `buf` and the test is false. So is this one."
+  },
+  {
+    "function": "tlsRecordLength",
+    "line": "if (off < 0 || off > 1073741823 || off + 4 >= toI32(buf.length)) {",
+    "change": "`>=` to `>`",
+    "occurrence": 1,
+    "result": "survived",
+    "reason": "The window fits and holds at least five bytes, so `off + 4` is under `buf.length` and the test is false either way."
+  }
+]

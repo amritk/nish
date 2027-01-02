@@ -170,12 +170,13 @@ export const answers = (t: Suite, label: string, rig: RoundRig, port: i32, most:
       asker.send(ask)
       right += asker.answered(ask) ? 1 : 0
     }
-    const each: i64 = (rig.kept - before) / toI64(COUNTED)
+    const kept: i64 = rig.kept - before
     const what: string = `${label} ${ask.status} ${ask.method} ${ask.path}${ask.name === "" ? "" : ` ${ask.name}`}`
     t.eqI32(`${what}: every request is answered`, right, WARM + COUNTED)
-    t.ok(`${what}: and none keeps more than ${most} bytes`, each <= most)
-    if (each > most) {
-      console.log(`      each kept ${each} bytes`)
+    // The total, not a share of it: one answer of them all that leaves a byte fails.
+    t.ok(`${what}: and none keeps more than ${most} bytes`, kept <= most * toI64(COUNTED))
+    if (kept > most * toI64(COUNTED)) {
+      console.log(`      ${COUNTED} answers kept ${kept} bytes`)
     }
   }
   asker.close()
