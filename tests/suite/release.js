@@ -26,6 +26,7 @@ import {
 import {
   HAS_CLANG,
   HAS_LLVM_AS,
+  NATIVE_RUN_LIMIT,
   NISH,
   NO_PANIC_CODES,
   SUITE,
@@ -1002,6 +1003,88 @@ export const releaseChecksSections = async () => {
         return programs
       }
 
+      /**
+       * The pages whose programs are run as well as compiled: each program followed
+       * by an output block prints what the block shows. The other pages show output
+       * in ways of their own, and join this list as they are brought to this one.
+       */
+      const RUN_PAGES = ["signals", "ui", "ui-text"].map((name) => `docs/guide/using-nish/${name}.md`)
+      /**
+       * The files those programs read that the page has the reader bring, and the
+       * file of this repository that stands in for each.
+       */
+      const BROUGHT = { "Roboto-Regular.ttf": "tests/fonts/roboto-subset.ttf" }
+      /** The comment above an output block whose text changes from run to run, and its reason. */
+      const OUTPUT_VARIES = /^<!-- output-varies: \S.* -->$/
+      /**
+       * The output blocks of a page and the program each belongs to. A block is a
+       * `console` fence whose first line is `$ nish run <the program's file>`, or a
+       * fence with no language that is output alone, with nothing but blank lines
+       * and an `output-varies` comment between it and the program's fence.
+       *
+       * `loose` lists the lines nothing would hold to a program: a `console` fence
+       * straight after a program that runs something else, a `$ nish run` block that
+       * follows no program, and an `output-varies` comment that gives no reason or
+       * is not above an output block.
+       */
+      const shownOutputs = (text, programs) => {
+        const lines = text.split("\n")
+        const shows = []
+        const loose = []
+        const claimed = new Set()
+        for (const program of programs) {
+          const s = program.entry
+          if (s.kind !== "ok") {
+            continue
+          }
+          let at = s.line + s.source.split("\n").length + 1
+          let comment = null
+          while (lines[at] === "" || OUTPUT_VARIES.test(lines[at] ?? "")) {
+            comment = lines[at] === "" ? comment : at
+            at++
+          }
+          const isConsole = lines[at] === "```console"
+          if (!isConsole && lines[at] !== "```") {
+            continue
+          }
+          const body = lines.slice(at + 1, lines.indexOf("```", at + 1))
+          if (isConsole) {
+            const ran = /^\$ nish run (\S+\.ts)$/.exec(body.shift() ?? "")
+            if (ran === null || (s.file !== null && ran[1] !== s.file)) {
+              loose.push(at + 1)
+              continue
+            }
+            claimed.add(at)
+          }
+          claimed.add(comment)
+          shows.push({
+            program,
+            line: at + 1,
+            varies: comment !== null,
+            text: body.map((line) => `${line}\n`).join(""),
+          })
+        }
+        let inFence = false
+        for (const [i, line] of lines.entries()) {
+          if (line.startsWith("```")) {
+            const runs = !inFence && line === "```console" && /^\$ nish run /.test(lines[i + 1] ?? "")
+            if (runs && !claimed.has(i) && !loose.includes(i + 1)) {
+              loose.push(i + 1)
+            }
+            inFence = !inFence
+          } else if (!inFence && /^<!--\s*output-varies\b/.test(line) && !claimed.has(i)) {
+            loose.push(i + 1)
+          }
+        }
+        return { shows, loose: loose.sort((a, b) => a - b) }
+      }
+      /**
+       * Whether a program that ran did what its output block shows: it exited 0 with
+       * nothing on stderr, and printed the block's text unless that varies.
+       */
+      const ranAsShown = (show, ran) =>
+        ran.status === 0 && ran.stderr === "" && (show.varies || ran.stdout === show.text)
+
       /** A stub is the page's title and a single paragraph saying what it will cover. */
       const isStub = (text) => {
         const paragraphs = text
@@ -1203,7 +1286,24 @@ export const releaseChecksSections = async () => {
           .map((line) => JSON.parse(line))
           .filter((d) => d.severity === "error")
         const detail = errors.map((e) => `${e.code} ${e.message}`).join("\n")
-        return { run, errors, detail, body: fenceBody(s), misplaced }
+        return { run, errors, detail, body: fenceBody(s), misplaced, file }
+      }
+
+      /**
+       * Links a program `compileProgram` wrote at `file` and runs it in its own
+       * directory: the run, or the link when that fails.
+       */
+      const runProgram = async (file, args, stem) => {
+        const exe = path.join(snippetDir, `${stem}_run_bin`)
+        const out = `${path.join(snippetDir, stem)}_run${path.sep}`
+        // strict: built as `nish run` would for the reader who copies it
+        const linked = await spawnAsync(NISH, [file, ...args, "-o", out, "--link", exe], {
+          encoding: "utf8",
+          timeout: 300_000,
+        })
+        return linked.status === 0
+          ? await spawnAsync(exe, [], { cwd: path.dirname(file), encoding: "utf8", ...NATIVE_RUN_LIMIT })
+          : linked
       }
 
       // A program of several files is compiled as one: the same two files, with the
@@ -1360,12 +1460,83 @@ export const releaseChecksSections = async () => {
         )
       }
 
+      // An output block belongs to the program above it, and a block or a comment
+      // that would be passed over in silence is reported.
+      {
+        const program = [
+          "<!-- nish:ok -->",
+          "```ts hi.ts",
+          "export const main = (): i32 => {",
+          '  console.log("hi");',
+          "  return 0;",
+          "};",
+          "```",
+          "",
+        ]
+        const block = ["```console", "$ nish run hi.ts", "hi", "```"]
+        const outputsOf = (...parts) => {
+          const text = parts.flat().join("\n")
+          return shownOutputs(text, programsOf(markedSnippets(text)))
+        }
+        const { shows, loose } = outputsOf(program, block)
+        check(
+          "docs: a console block after a program is its output, less the command",
+          loose.length === 0 && shows.length === 1 && shows[0].line === 9 && shows[0].text === "hi\n",
+          JSON.stringify({ shows, loose })
+        )
+        const bare = outputsOf(program, ["```", "hi", "```"])
+        check(
+          "docs: a fence with no language after a program is its output",
+          bare.loose.length === 0 && bare.shows.length === 1 && bare.shows[0].text === "hi\n",
+          JSON.stringify(bare)
+        )
+        const varying = outputsOf(program, "<!-- output-varies: it prints the time -->", block)
+        check(
+          "docs: an output-varies comment with a reason opts its block out of the comparison",
+          varying.loose.length === 0 && varying.shows.length === 1 && varying.shows[0].varies,
+          JSON.stringify(varying)
+        )
+        const reported = {
+          "an output block that runs another file": [program, block.join("\n").replace("hi.ts", "ho.ts")],
+          "a nish run block with prose between it and the program": [program, "Prose.", "", block],
+          "an output-varies comment with no reason": [program, "<!-- output-varies: -->", block],
+          "an output-varies comment above no output block": [
+            program,
+            "<!-- output-varies: it prints the time -->",
+            "",
+            "Prose.",
+          ],
+        }
+        for (const [what, parts] of Object.entries(reported)) {
+          const found = outputsOf(...parts)
+          check(
+            `docs: ${what} is reported`,
+            found.loose.length > 0 && !found.shows.some((show) => show.varies),
+            JSON.stringify(found)
+          )
+        }
+        if (HAS_CLANG) {
+          const { file } = compileProgram(shows[0].program, "shown_output")
+          const ran = await runProgram(file, [], "shown_output")
+          check("docs: a program that prints its output block passes", ranAsShown(shows[0], ran), shown(ran))
+          const wrong = { ...shows[0], text: "ho\n" }
+          check("docs: a program that prints something else fails", !ranAsShown(wrong, ran), shown(ran))
+          check(
+            "docs: what it prints is not compared when it varies, and how it exits still is",
+            ranAsShown({ ...wrong, varies: true }, ran) &&
+              !ranAsShown({ ...wrong, varies: true }, { ...ran, status: 1 }),
+            shown(ran)
+          )
+        }
+      }
+
       {
         const suite = "scripts/flat-lists.test.mjs"
         const r = spawnSync(process.execPath, [path.join(root, suite)], { cwd: root, encoding: "utf8" })
         check(`docs: node ${suite} passes`, r.status === 0, r.stdout + r.stderr)
       }
 
+      const toRun = []
       for (const page of docPages) {
         const rel = path.relative(root, page).split(path.sep).join("/")
         const text = fs.readFileSync(page, "utf8")
@@ -1405,9 +1576,24 @@ export const releaseChecksSections = async () => {
           )
         }
         const prefix = rel.slice(0, -3).replace(/[/-]/g, "_")
-        for (const program of programsOf(snippets)) {
+        const programs = programsOf(snippets)
+        const { shows, loose } = RUN_PAGES.includes(rel)
+          ? shownOutputs(text, programs)
+          : { shows: [], loose: [] }
+        if (RUN_PAGES.includes(rel)) {
+          check(`${rel} shows what a program prints`, shows.length > 0, "no output block follows a program")
+          check(
+            `${rel}: every output block is straight after its program and runs it, and every output-varies comment says why above one`,
+            loose.length === 0,
+            `line ${loose.join(", ")}`
+          )
+        }
+        for (const program of programs) {
           const s = program.entry
-          const { run, errors, detail, body, misplaced } = compileProgram(program, `${prefix}_${s.line}`)
+          const { run, errors, detail, body, misplaced, file } = compileProgram(
+            program,
+            `${prefix}_${s.line}`
+          )
           if (s.file !== null) {
             check(
               `${rel}:${s.line}: its program's other files are plain nish:ok, inside its directory`,
@@ -1423,6 +1609,15 @@ export const releaseChecksSections = async () => {
           }
           if (s.kind === "ok") {
             check(`${rel}:${s.line} compiles`, run.status === 0, detail || run.stderr)
+            const show = shows.find((one) => one.program === program)
+            if (show !== undefined && run.status === 0) {
+              for (const [name, from] of Object.entries(BROUGHT)) {
+                if (s.source.includes(`"${name}"`)) {
+                  fs.copyFileSync(path.join(root, from), path.join(path.dirname(file), name))
+                }
+              }
+              toRun.push({ rel, show, file, args: s.args, stem: `${prefix}_${s.line}` })
+            }
             // An opt-out that is no longer needed is stale: the snippet builds
             // strict, so its marker, its `allow-panics:` line and the page's
             // sentence about the flag come out.
@@ -1478,6 +1673,22 @@ export const releaseChecksSections = async () => {
             )
           }
         }
+      }
+
+      if (HAS_CLANG) {
+        await poolInOrder(
+          toRun,
+          defaultJobs(),
+          ({ file, args, stem }) => runProgram(file, args, stem),
+          (ran, { rel, show }) =>
+            check(
+              `${rel}:${show.program.entry.line} ${show.varies ? "runs (its output varies)" : `prints the output block at line ${show.line}`}`,
+              ranAsShown(show, ran),
+              `${shown(ran)}\nthe page shows:\n${show.text}`
+            )
+        )
+      } else {
+        skip("the guide's programs against their output blocks need clang to link")
       }
 
       const threadsText = fs.readFileSync(path.join(root, threadsPage), "utf8")

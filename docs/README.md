@@ -168,6 +168,17 @@ who write programs in Nish. A page there follows these rules:
   written out together, each at its path, and the last is compiled with its
   marker, so only it may be `nish:err`; each other `.ts` fence must also
   compile alone.
+- **Shown output is run.** On the pages in `RUN_PAGES`
+  (`tests/suite/release.js`), `node tests/run.js guide` also links and runs each
+  `nish:ok` program that an output block follows, and fails when it prints
+  anything else, writes to stderr or does not exit 0. The block comes straight
+  after the program: a ` ```console ` fence whose first line is
+  `$ nish run <the program's file>`, or a plain ` ``` ` fence of output alone.
+  Output that changes from run to run opts out with a comment on the line
+  above its block that gives the reason,
+  `<!-- output-varies: it prints the time -->`. The program must still run
+  and exit 0. A file the reader brings, such as a font, gets a stand-in in
+  `BROUGHT`, beside the list.
 - **A list holds short items.** On a phone a list item is a narrow column
   about six words wide, so no item is over 100 words. Longer items are
   paragraphs, each opening with a bold lead, and steps that need numbers carry
