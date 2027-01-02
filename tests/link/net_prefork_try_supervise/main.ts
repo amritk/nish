@@ -60,7 +60,13 @@ export const main = (): i32 => {
   t.eqStr("a port above 65535", refusal(port, wakes), "listenPort not -1 or 0..65535")
   const flags = new PreforkConfig()
   flags.listenFlags = 1
-  t.eqStr("listen flags not -1, 0 or 2", refusal(flags, wakes), "listenFlags not -1, 0 or 2")
+  t.eqStr("listen flags not 0 or 2", refusal(flags, wakes), "listenFlags not 0 or 2")
+  flags.listenFlags = -1
+  t.eqStr("listen flags -1", refusal(flags, wakes), "listenFlags not 0 or 2")
+  const steered: PreforkConfig = new PreforkConfig()
+  steered.listenFlags |= 4
+  t.eqStr("a listen flag added to the default", refusal(steered, wakes), "listenFlags not 0 or 2")
+  t.eqI32("TCP_NODELAY is not on by default", new PreforkConfig().listenFlags & 2, 0)
   // Past `preforkInvalid`: a worker count the supervisor cannot run with,
   // answered as `PREFORK_SPAWN_FAILED` before any worker starts, not an Err.
   const service = new PreforkConfig()

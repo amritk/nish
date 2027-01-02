@@ -586,6 +586,7 @@ import waitPid from "nish:process" -> builtin waitPid
 const PREFORK_WORKER_FLAG: string = "--nish-prefork-worker=" [exported]
 const PREFORK_CHANNELS_FLAG: string = "--nish-prefork-channels=" [exported]
 const PREFORK_LISTENER_FLAG: string = "--nish-prefork-listener=" [exported]
+const LISTEN_FLAGS_UNSET: i32 = 65536
 const PREFORK_UDP_FLAG: string = "--nish-prefork-udp=" [exported]
 const PREFORK_STOPPED: i32 = -1 [exported]
 const PREFORK_SPAWN_FAILED: i32 = -2 [exported]
@@ -606,12 +607,13 @@ struct PreforkConfig (class) size=64 align=8 exported
   field channelKind: i32 index=8 offset=36 initialized
   field listenPort: i32 index=9 offset=40 initialized
   field listenBacklog: i32 index=10 offset=44 initialized
-  field listenFlags: i32 index=11 offset=48 initialized
+  field listenFlags: i32 index=11 offset=48
   field restart: boolean index=12 offset=52 initialized
   field supervisorChannels: boolean index=13 offset=53 initialized
   field pin: boolean index=14 offset=54 initialized
   field steer: boolean index=15 offset=55 initialized
   field listenUdp: boolean index=16 offset=56 initialized
+  constructor -> @nish.PreforkConfig.constructor
 struct PreforkSlot (class) size=24 align=8
   field at: i64 index=0 offset=0 initialized
   field pid: i32 index=1 offset=8 initialized
@@ -648,6 +650,10 @@ struct PreforkSupervisor (class) size=88 align=8
   method closeListeners -> @nish.PreforkSupervisor.closeListeners
   method signal -> @nish.PreforkSupervisor.signal
   method stop -> @nish.PreforkSupervisor.stop
+function PreforkConfig.constructor(this: PreforkConfig): void -> @nish.PreforkConfig.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=64 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
 function preforkDigits(s: string): boolean -> @nish.preforkDigits
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -980,8 +986,7 @@ function PreforkSupervisor.listen(this: PreforkSupervisor, steer: boolean): bool
   calls: nish.PreforkSupervisor.closeListeners nish_array_grow nish_net_local_port nish_str_concat nish_str_from_i32 nish_tcp_listen_flags nish_write
   pointer this: size=88 writesThrough=true captured=false passedTo=nish.PreforkSupervisor.closeListeners#0 nish.PreforkSupervisor.closeListeners#0
   stackSites=0 stackLocals=0
-  local -18:11 config: PreforkConfig (const)
-  local -17:11 own: i32 (const)
+  local -17:11 config: PreforkConfig (const)
   local -16:11 flags: i32 (const)
   local -14:9 port: i32 (let)
   callee -10:7 PreforkSupervisor.closeListeners -> @nish.PreforkSupervisor.closeListeners
@@ -1060,17 +1065,19 @@ function preforkRefuseCount(why: string): Result<i32, string> -> @nish.preforkRe
 function preforkWorkers(args: string[]): i32 -> @nish.preforkWorkers [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.preforkWith
-  calls: nish.preforkWith nish_alloc_struct
+  calls: nish.PreforkConfig.constructor nish.preforkWith nish_alloc_struct
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.preforkWith#0
   stackSites=0 stackLocals=0
   callee +0:56 preforkWith -> @nish.preforkWith
+  callee +0:74 new PreforkConfig -> @nish.PreforkConfig.constructor
 function tryPreforkWorkers(args: string[]): Result<i32, string> -> @nish.tryPreforkWorkers [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.tryPreforkWith
-  calls: nish.tryPreforkWith nish_alloc_struct
+  calls: nish.PreforkConfig.constructor nish.tryPreforkWith nish_alloc_struct
   pointer args: size=0 writesThrough=true captured=false passedTo=nish.tryPreforkWith#0
   stackSites=0 stackLocals=0
   callee +0:3 tryPreforkWith -> @nish.tryPreforkWith
+  callee +0:24 new PreforkConfig -> @nish.PreforkConfig.constructor
 function preforkSupervise<u8[], preforkDiscard>(args: string[], config: PreforkConfig, state: u8[], onChannel: void): i32 -> @nish.preforkSupervise$arr.u8$fn.19.nish.preforkDiscard [exported instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.preforkRun$arr.u8$fn.19.nish.preforkDiscard
@@ -2679,7 +2686,7 @@ function supervise(name: string): i32 -> @supervise
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.unlinkRegion
   escaping: name
-  calls: answersAt nish.SharedRegion.loadI32 nish.SharedRegion.loadI64 nish.createRegion nish.tryInitMpscRing nish.tryPreforkWith nish.unlinkRegion nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64 nish_write regionBytes
+  calls: answersAt nish.PreforkConfig.constructor nish.SharedRegion.loadI32 nish.SharedRegion.loadI64 nish.createRegion nish.tryInitMpscRing nish.tryPreforkWith nish.unlinkRegion nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64 nish_write regionBytes
   stackSites=0 stackLocals=0
   local +0:9 stale: Result<void, ShmError> (const)
   callee +0:17 unlinkRegion -> @nish.unlinkRegion
@@ -2696,6 +2703,7 @@ function supervise(name: string): i32 -> @supervise
   local +26:11 ring: Result<MpscRing, string> (const)
   callee +26:18 tryInitMpscRing -> @nish.tryInitMpscRing
   local +32:9 config: PreforkConfig (const)
+  callee +32:18 new PreforkConfig -> @nish.PreforkConfig.constructor
   local +35:9 ran: Result<i32, string> (const)
   callee +35:15 tryPreforkWith -> @nish.tryPreforkWith
   local +40:9 ended: i32 (const)
@@ -2711,7 +2719,7 @@ function supervise(name: string): i32 -> @supervise
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via supervise
-  calls: client nish.openRegion nish.preforkArgs nish.tryPreforkWith nish_alloc_struct nish_arena_mark nish_arena_release nish_str_at nish_str_concat nish_write owner supervise
+  calls: client nish.PreforkConfig.constructor nish.openRegion nish.preforkArgs nish.tryPreforkWith nish_alloc_struct nish_arena_mark nish_arena_release nish_str_at nish_str_concat nish_write owner supervise
   stackSites=0 stackLocals=0
   local +0:9 args: string[] (const)
   callee +0:16 preforkArgs -> @nish.preforkArgs
@@ -2722,6 +2730,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +6:12 supervise -> @supervise
   local +8:9 ran: Result<i32, string> (const)
   callee +8:15 tryPreforkWith -> @nish.tryPreforkWith
+  callee +8:44 new PreforkConfig -> @nish.PreforkConfig.constructor
   local +13:9 me: i32 (const)
   local +17:9 opened: Result<SharedRegion, ShmError> (const)
   callee +17:18 openRegion -> @nish.openRegion
