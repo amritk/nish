@@ -12,7 +12,10 @@
 // whole: the scene counts its draws from the pass state, its vertices from the
 // words each mesh stored, its joints from the poses gfxSkinPose accepted and
 // its written vertices from the write gfxMeshWrite accepted. So a scene made
-// smaller, or a frame that leaves a mesh, a character or a pass out, fails here.
+// smaller, or a frame that leaves a mesh, a character or a pass out, fails here:
+// the last frame by its own counts, and any before it by `short`, which the
+// scene adds one to for each frame that held less than all of it. The native leg
+// ends on two such frames, so a scene that stopped counting them fails too.
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { matchGrid } from "../grid.js"
@@ -25,7 +28,10 @@ const CELL = 20
 // 480 meshes, one of them over 20,000 vertices; 750,000 vertices and 1,000,000
 // indices; 200 draws over two passes; 18 characters of 17 joints; and the 600
 // vertices of the changing mesh.
-const COUNTS = `frames ${FRAMES} unready 0 draws 79 and 121 joints 306 written 600 meshes 480 largest 22500 vertices 750564 indices 1000494`
+const MESHES = "meshes 480 largest 22500 vertices 750564 indices 1000494"
+const COUNTS = `frames ${FRAMES} unready 0 short 0 draws 79 and 121 joints 306 written 600 ${MESHES}`
+// The same after two more calls of `draw` with no `post` between them.
+const EMPTY = `frames ${FRAMES + 2} unready 0 short 2 draws 0 and 0 joints 0 written 0 ${MESHES}`
 const PAGES = [
   ["in Chromium", "gfx-big-page", []],
   ["in Chromium with --memory 32", "gfx-big-page-32", ["--memory", "32"]],
@@ -33,7 +39,7 @@ const PAGES = [
 
 const countsCheck = ({ check }, where, got) => {
   check(
-    `gfx big: ${where}, the last frame used 480 meshes, 200 draws, 306 joints and 600 written vertices`,
+    `gfx big: ${where}, every frame used 200 draws, 306 joints and 600 written vertices, of 480 meshes`,
     got === COUNTS,
     `got  ${got}\nwant ${COUNTS}`
   )
@@ -72,8 +78,14 @@ const nativeChecks = (helpers) => {
     return
   }
   const [counted, ...grid] = ran.stdout.trimEnd().split("\n")
+  const empty = grid.pop()
   countsCheck(helpers, "natively", counted)
   gridCheck(helpers, "natively", grid.join("\n"))
+  helpers.check(
+    "gfx big: natively, two frames that draw, pose and write nothing are counted as short",
+    empty === EMPTY,
+    `got  ${empty}\nwant ${EMPTY}`
+  )
 }
 
 /** What the page in `dir` drew, as tests/gfx/chromium.js answers it. */

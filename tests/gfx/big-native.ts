@@ -5,6 +5,9 @@
 // browser leg is the scene's own page, in a canvas of the same size: every
 // frame moves the scene on by one fixed step, so both end on one picture.
 //
+// Its last line is the counts again after two calls of `draw` with no `post`:
+// frames that held nothing, which the scene has to have counted as short.
+//
 // It answers runApp's status when that is not 0: `GFX_EXIT_NO_ADAPTER` when no
 // GPU adapter answers, which the check reads as a skip.
 import { App, GFX_PRESENT_FIFO, runApp } from "nish/gfx"
@@ -28,14 +31,14 @@ const meanOf = (pixels: readonly u8[], left: i32, top: i32, channel: i32): i32 =
       }
     }
   }
-  return toI32(Math.floor(sum / toF64(CELL * CELL) + 0.5))
+  return toI32(Math.floor(sum / (toF64(CELL) * toF64(CELL)) + 0.5))
 }
 
 /** The mean colour of a cell, as `r,g,b`. */
 const cellAt = (pixels: readonly u8[], left: i32, top: i32): string =>
   `${meanOf(pixels, left, top, 0)},${meanOf(pixels, left, top, 1)},${meanOf(pixels, left, top, 2)}`
 
-/** Draws the frames, and prints the counts and the grid. */
+/** Draws the frames, and prints the counts, the grid and the counts of two frames more that hold nothing. */
 export const main = (): i32 => {
   const app = new App(draw)
   app.offscreen = true
@@ -59,6 +62,9 @@ export const main = (): i32 => {
     }
     lines.push(cells.join(" "))
   }
+  draw(0.0)
+  draw(0.0)
+  lines.push(counts())
   console.log(lines.join("\n"))
   return 0
 }

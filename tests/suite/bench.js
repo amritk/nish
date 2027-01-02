@@ -3285,6 +3285,82 @@ export const realtimeBenchSections = async () => {
 
     // The scene of a real game's size builds and draws for longer than the rest together
     // should wait for, so it is a run of its own, and the run above has to say it left it out.
+    // A folder whose every row is a big one leaves a plain --quick with nothing to
+    // time. That is what was asked for, and not a name that no row has.
+    const onlyBig = fs.mkdtempSync(path.join(os.tmpdir(), "nish-only-big-"))
+    try {
+      fs.mkdirSync(path.join(onlyBig, "rows"))
+      fs.writeFileSync(
+        path.join(onlyBig, "rows", "large.mjs"),
+        `export const rows = [{
+           id: "large", name: "Large", group: "big", stage: "S6", timing: "nothing", deadline: 1000,
+           metrics: { value: { unit: "ms", budget: 5 } },
+           measure: () => ({ values: { value: 1 } }),
+         }]`
+      )
+      const left = bench("--rows", onlyBig, "--quick")
+      check(
+        "realtime-bench: a plain --quick over a folder of big rows alone leaves them all out, and passes",
+        left.status === 0 &&
+          prints(left, "- Large: a plain --quick leaves the big group out; add --only big"),
+        shown(left)
+      )
+    } finally {
+      fs.rmSync(onlyBig, { recursive: true, force: true })
+    }
+    /** Runs `code` as a module, with `big` the exports of bench/realtime/big.mjs. */
+    const withBig = (code, env = {}) =>
+      spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `const big = await import(${JSON.stringify(pathToFileURL(path.join(root, "bench/realtime/big.mjs")).href)})
+         ${code}`,
+        ],
+        { cwd: root, encoding: "utf8", timeout: 60000, env: { ...process.env, ...env } }
+      )
+    const whole =
+      "draws 79 and 121 joints 306 written 600 meshes 480 largest 22500 vertices 750564 indices 1000494"
+    const every = `frames 9 unready 0 short 0 ${whole}`
+    const shortOf = [
+      ["unready 0", "unready 1"],
+      ["short 0", "short 1"],
+      ["draws 79", "draws 78"],
+      ["and 121", "and 120"],
+      ["joints 306", "joints 289"],
+      ["written 600", "written 0"],
+      ["meshes 480", "meshes 479"],
+    ].map(([from, to]) => every.replace(from, to))
+    const counted = withBig(`for (const text of ${JSON.stringify([every, ...shortOf])}) {
+           try {
+             console.log(big.readCounts(text))
+           } catch (error) {
+             console.log(error.message)
+           }
+         }`)
+    check(
+      "realtime-bench: a big row reads the counts of a scene whose every frame was whole, and throws on any other",
+      counted.status === 0 &&
+        counted.stdout ===
+          `${[whole, ...shortOf.map((text) => `the scene did not draw all it holds: ${text}`)].join("\n")}\n`,
+      shown(counted)
+    )
+    // A base checkout from before the big scene: it has a compiler, and no big.ts to build with it.
+    const older = fs.mkdtempSync(path.join(os.tmpdir(), "nish-older-base-"))
+    try {
+      fs.mkdirSync(path.join(older, "build"))
+      fs.writeFileSync(path.join(older, "build", "nish"), "")
+      const based = withBig(`console.log(JSON.stringify(big.buildBig("base")))`, { NISH_BENCH_BASE: older })
+      check(
+        "realtime-bench: a base checkout without the big scene is not measured, and the row says so",
+        based.status === 0 &&
+          based.stdout === '{"notMeasured":"the base checkout has no bench/realtime/big.ts"}\n',
+        shown(based)
+      )
+    } finally {
+      fs.rmSync(older, { recursive: true, force: true })
+    }
     const bigRows = [
       "loop-thread time a frame",
       "garbage a frame",

@@ -208,13 +208,16 @@ const IDS = new Int32Array(10)
 const THING_MESHES = new Int32Array(475)
 const BODY_MESHES = new Int32Array(3)
 // [0] the seconds the scene has run, [1] the frames drawn, [2] the frames
-// whose passes were not ready.
-const STATE = new Float64Array(3)
+// whose passes were not ready, [3] the frames before the last that held less
+// than FRAME_HOLDS.
+const STATE = new Float64Array(4)
 // What nish/gfx took: [0] the vertices of every mesh and [1] their indices;
-// then of the last frame: [2] the draws of the shadow map and [3] of the
-// window, [4] the joints posed and [5] the vertices written. [6] is the
-// vertices of the largest mesh.
+// then of the frame, from nothing at its start: [2] the draws of the shadow map
+// and [3] of the window, [4] the joints posed and [5] the vertices written. [6]
+// is the vertices of the largest mesh.
 const TAKEN = new Float64Array(7)
+// What [2..5] of TAKEN come to in a frame that holds the whole scene.
+const FRAME_HOLDS: readonly f64[] = [79.0, 121.0, 306.0, 600.0]
 // The camera: [0..2] its place, [3..5] to its right, [6..8] up, [9..11] ahead.
 const CAMERA = new Float64Array(12)
 // The matrix from world to clip space, a column at a time.
@@ -799,12 +802,34 @@ const drawStanding = (plain: i32, skinned: i32, cloth: i32, first: i32, skip: i3
   }
 }
 
-/** Counts the frame, and the last one when its passes were not ready. */
+/** Whether the frame has drawn, posed and written all that the scene holds. */
+const heldAll = (): boolean => {
+  for (let i: i32 = 0; i < 4; i++) {
+    if (TAKEN[2 + i] !== FRAME_HOLDS[i]) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Counts the frame, and the one before it when its passes were not ready or it
+ * held less than the whole scene. Then it starts the frame's own counts again,
+ * so that work the frame leaves out is not read from the frame before.
+ */
 export const draw = (alpha: f64): void => {
-  if (STATE[1] >= 1.0 && !gfxPassesReady()) {
-    STATE[2] = STATE[2] + 1.0
+  if (STATE[1] >= 1.0) {
+    if (!gfxPassesReady()) {
+      STATE[2] = STATE[2] + 1.0
+    }
+    if (!heldAll()) {
+      STATE[3] = STATE[3] + 1.0
+    }
   }
   STATE[1] = STATE[1] + 1.0
+  for (let i: i32 = 2; i < 6; i++) {
+    TAKEN[i] = 0.0
+  }
 }
 
 /** Moves the scene on by a frame and draws it: its shadows into the map, then itself into the window. */
@@ -854,10 +879,11 @@ export const start = (): i32 => {
 }
 
 /**
- * The frames drawn and those not ready, then what nish/gfx took: the last
- * frame's draws, into the shadow map and the window, the joints it posed and
- * the vertices it wrote; then every mesh, with the vertices of the largest and
- * the vertices and indices of them all.
+ * The frames drawn, those not ready and those short, which drew, posed or wrote
+ * less than the whole scene, the last one among them. Then what nish/gfx took:
+ * the last frame's draws, into the shadow map and the window, the joints it
+ * posed and the vertices it wrote; then every mesh, with the vertices of the
+ * largest and the vertices and indices of them all.
  */
 export const counts = (): string =>
-  `frames ${STATE[1]} unready ${STATE[2]} draws ${TAKEN[2]} and ${TAKEN[3]} joints ${TAKEN[4]} written ${TAKEN[5]} meshes ${GFX_PASS_STATE[GFX_PASS_MESHES_AT]} largest ${TAKEN[6]} vertices ${TAKEN[0]} indices ${TAKEN[1]}`
+  `frames ${STATE[1]} unready ${STATE[2]} short ${heldAll() ? STATE[3] : STATE[3] + 1.0} draws ${TAKEN[2]} and ${TAKEN[3]} joints ${TAKEN[4]} written ${TAKEN[5]} meshes ${GFX_PASS_STATE[GFX_PASS_MESHES_AT]} largest ${TAKEN[6]} vertices ${TAKEN[0]} indices ${TAKEN[1]}`

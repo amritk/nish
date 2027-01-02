@@ -45,11 +45,10 @@ export const commits = process.env.NISH_BENCH_BUILDS ? Object.keys(BUILDS) : rac
  * each frame drawn. `window.replays` is the part of each that came after the
  * program's last function returned, which is the runtime checking, uploading and
  * encoding what the program recorded. `window.shown` is when the GPU had
- * finished the first frame, and `window.started` when the page called the
- * program's `start`, both in milliseconds from the navigation. `window.instance`
- * is the module itself, for what the loader keeps back.
+ * finished the first frame, in milliseconds from the navigation. `load` is the
+ * code that gives the page its `load`.
  */
-const HTML = `<!doctype html>
+const pageOf = (load) => `<!doctype html>
 <meta charset="utf-8">
 <title>scene</title>
 <style>html, body { margin: 0 } canvas { display: block; width: 100vw; height: 100vh }</style>
@@ -84,25 +83,13 @@ globalThis.requestAnimationFrame = (frame) =>
     }
   })
 const { startGfx } = await import("/runtime/page-gfx.mjs")
-const { load } = await import("./main.mjs")
+${load}
 /** The game with \`post\`, the last function a frame calls, noting when it returned. */
 const loader = {
   load: async (...given) => {
-    const { instantiate } = WebAssembly
-    WebAssembly.instantiate = async (...source) => {
-      const made = await instantiate(...source)
-      window.instance = made.instance ?? made
-      return made
-    }
-    const game = await load(...given).finally(() => {
-      WebAssembly.instantiate = instantiate
-    })
+    const game = await load(...given)
     return {
       ...game,
-      start: () => {
-        window.started = performance.now()
-        return game.start()
-      },
       post: (alpha) => {
         game.post(alpha)
         recorded = performance.now()
@@ -116,6 +103,13 @@ window.scene = await startGfx(document.getElementById("screen"), "main.wasm", {
 })
 </script>
 `
+
+/**
+ * The scene a row opens when it names no other: its file, bench/realtime/<name>.ts,
+ * and the code that gives its page `load`. A hook only another scene's rows read
+ * belongs in that scene's `load`, because first-paint weighs this page.
+ */
+const SCENE = { name: "scene", load: `const { load } = await import("./main.mjs")` }
 
 /** Runs one tool of the build, and throws what it printed when it fails or takes longer than a --quick row may. */
 const run = (root, command, args) => {
@@ -143,12 +137,12 @@ const readCounts = (text) => {
 
 /**
  * Builds the scene of `candidate`, a checkout or one of `BUILDS`, once a run, and answers
- * `{ root, folder }`: the checkout, and where in it the scene is. `name` is its
- * file, bench/realtime/<name>.ts. Answers `{ notMeasured }` where there is no
+ * `{ root, folder }`: the checkout, and where in it the scene is. The second
+ * argument is another scene than `SCENE`. Answers `{ notMeasured }` where there is no
  * compiler or the other checkout has no such scene, and throws when the scene
  * does not build.
  */
-export const buildScene = (candidate, name = "scene") => {
+export const buildScene = (candidate, { name, load } = SCENE) => {
   const root = candidate === "base" ? path.resolve(base) : repository
   const nish = candidate === "base" ? path.join(root, "build", "nish") : compiler
   const flags = BUILDS[candidate] ?? BUILDS[BUILT]
@@ -182,7 +176,7 @@ export const buildScene = (candidate, name = "scene") => {
     "wasm-host",
     ...flags,
   ])
-  writeFileSync(path.join(folder, "index.html"), HTML)
+  writeFileSync(path.join(folder, "index.html"), pageOf(load))
   built.add(folder)
   return { root, folder }
 }
@@ -197,15 +191,15 @@ export const LOOKED = { submits: "looked", viewport: { width: 640, height: 360 }
  * Opens the scene of `candidate`'s checkout, waits until it draws, and answers
  * what `openPage` does with `counts` and `nextFrames`: a function that reads the
  * scene's own counts and throws unless every frame was ready and drew something,
- * and one that times the frames to come. `name` and `read` are another scene's
- * file and the reader of its counts. Answers `{ notMeasured }` where
+ * and one that times the frames to come. `scene` and `read` are another scene
+ * than `SCENE` and the reader of its counts. Answers `{ notMeasured }` where
  * there is no compiler or no browser, and throws when the scene does not build.
  *
  * The other options go to the page as they are: `viewport` is its size, and
  * `submits` names an export of the scene to read, with the time, at each submit.
  */
-export const openScene = async (openPage, { candidate, name, read = readCounts, ...options } = {}) => {
-  const { root, folder, notMeasured } = buildScene(candidate, name)
+export const openScene = async (openPage, { candidate, scene, read = readCounts, ...options } = {}) => {
+  const { root, folder, notMeasured } = buildScene(candidate, scene)
   if (notMeasured !== undefined) {
     return { notMeasured }
   }
