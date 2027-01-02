@@ -39,7 +39,7 @@ export const OVER = 90
 export const OWN_ROWS = {
   playground: 298,
   realtimeBench: 149,
-  ctAsmConstantTime: 82,
+  ctAsmConstantTime: 148,
   suiteBudget: 61,
   cImport: 60,
   netRelayF64: 45,

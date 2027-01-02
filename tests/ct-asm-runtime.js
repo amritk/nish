@@ -196,6 +196,75 @@ const clangAsm = (file, target, extra, options = {}) => {
     : { ok: false, why: String(cc.stderr || cc.error) }
 }
 
+/** What a profile can say of a two-way choice: its first side all but always, or its second. */
+const PROFILE_SIDES = ["i32 2147483647, i32 1", "i32 1, i32 2147483647"]
+
+/**
+ * `ir` with the branch weights `weights` on every `select` and every
+ * conditional `br`, in place of what the line carried, and how many of each.
+ */
+const withWeights = (ir, weights) => {
+  const counts = { selects: 0, branches: 0 }
+  const text = ir.replace(/^\s+(?:%\S+ = select |br i1 ).*$/gm, (line) => {
+    counts[/^\s+br /.test(line) ? "branches" : "selects"] += 1
+    return `${line.replace(/, !(?:prof|unpredictable) !\d+/g, "")}, !prof !987654`
+  })
+  return { text: `${text}\n!987654 = !{!"branch_weights", ${weights}}\n`, ...counts }
+}
+
+/**
+ * The listings of the LLVM IR `ir` for `target` when a profile has said that
+ * every two-way choice the optimizer leaves goes one way all but always, and
+ * then the other: `clang -O3` to IR, those weights on each `select` (a vector
+ * one too) and each conditional `br`, then code generation alone. It is the
+ * worst a `--pgo-use` build can be told about the choices that are left: a
+ * `select` on a secret that stays a `cmov` without a profile may be a branch
+ * here. Both ways, because the two give different code. What a profile does
+ * before that point, to inlining and to loops, is not read.
+ *
+ * @param {string} ir the module's text
+ * @param {{ triple: string, flags?: string[] }} target what to compile for
+ * @returns {{ ok: boolean, why: string, selects: number, branches: number, sides: string[][] }}
+ */
+export const weightedAsm = (ir, target) => {
+  const clang = (args, input) =>
+    spawnSync(
+      "clang",
+      [
+        "-O3",
+        "-S",
+        "-Wno-override-module",
+        `--target=${target.triple}`,
+        ...(target.flags ?? []),
+        ...args,
+      ].concat("-x", "ir", "-", "-o", "-"),
+      { input, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 300000 }
+    )
+  const failed = (cc) => ({
+    ok: false,
+    why: `clang failed: ${cc.stderr || cc.error}`,
+    selects: 0,
+    branches: 0,
+    sides: [],
+  })
+  const optimized = clang(["-emit-llvm"], ir)
+  if (optimized.status !== 0) {
+    return failed(optimized)
+  }
+  const sides = []
+  const counted = { selects: 0, branches: 0 }
+  for (const weights of PROFILE_SIDES) {
+    const { text, selects, branches } = withWeights(optimized.stdout, weights)
+    const asm = clang(["-Xclang", "-disable-llvm-passes"], text)
+    if (asm.status !== 0) {
+      return failed(asm)
+    }
+    sides.push(asm.stdout.split("\n"))
+    Object.assign(counted, { selects, branches })
+  }
+  return { ok: true, why: "", ...counted, sides }
+}
+
 /**
  * A runtime unit's listing. `-ffreestanding` because a host has its own libc's
  * headers and no other target's, and the kernels already ask for no libc calls
@@ -374,6 +443,16 @@ const MODULE_UNITS = [
         entry: { name: "chacha20Poly1305Seal" },
         kind: "branch",
       },
+      {
+        what: "a final reduction that chooses by `?:` instead of by ctSelect",
+        from: "const f0: u64 = ctSelect(keep, g0, h0) + s0\n",
+        to: "const f0: u64 = (keep !== 0 ? g0 : h0) + s0\n",
+        entry: { name: "poly1305", loops: true },
+        kind: "branch",
+        // arm64 keeps this one a `csel` under either weight.
+        only: "x86-64",
+        weighted: true,
+      },
     ],
   },
   {
@@ -409,15 +488,15 @@ const MODULE_UNITS = [
     mutants: [
       {
         what: "a swap skipped when the scalar's bit is clear",
-        from: "  const mask: i64 = f25519Sub64(toI64(0), bit)\n",
-        to: "  if (bit === 0) {\n    return\n  }\n  const mask: i64 = f25519Sub64(toI64(0), bit)\n",
+        from: "  const mask: i64 = toI64(ctSelect(toU64(f25519Sub64(toI64(0), bit)), 0xffffffffffffffff, 0))\n",
+        to: "  if (bit === 0) {\n    return\n  }\n  const mask: i64 = toI64(ctSelect(toU64(f25519Sub64(toI64(0), bit)), 0xffffffffffffffff, 0))\n",
         entry: { name: "x25519LadderLoop" },
         kind: "branch",
       },
       {
         what: "a five-limb swap skipped when the scalar's bit is clear",
-        from: "  const mask: u64 = zero - bit\n",
-        to: "  if (bit === zero) {\n    return\n  }\n  const mask: u64 = zero - bit\n",
+        from: "  const mask: u64 = ctSelect(zero - bit, 0xffffffffffffffff, 0)\n",
+        to: "  if (bit === zero) {\n    return\n  }\n  const mask: u64 = ctSelect(zero - bit, 0xffffffffffffffff, 0)\n",
         entry: { name: "f25519LadderLoop51" },
         kind: "branch",
       },
@@ -543,12 +622,30 @@ const irAsm = (irs, ll, target) => {
   return { ok: true, lines }
 }
 
+/** `weightedAsm` of each module's IR in `irs`: two listings, one for each side. */
+const weightedIrAsm = (irs, target) => {
+  const sides = PROFILE_SIDES.map(() => [])
+  for (const ir of irs) {
+    const asm = weightedAsm(ir, target)
+    if (!asm.ok) {
+      return asm
+    }
+    for (const [i, lines] of asm.sides.entries()) {
+      for (const line of lines) {
+        sides[i].push(line)
+      }
+    }
+  }
+  return { ok: true, sides }
+}
+
 /**
  * Every reading of `MODULE_UNITS`, yielded as `{ file, fn, target, kind,
  * ok, detail }`: `covers`, that each function of the module is read, reached by
  * one that is, or named `apart`; `read`, a function's findings are the ones its
- * entry allows; and `mutant`, a leak written into the module is refused for its
- * kind (`what`). `compile(source, out)` runs the compiler under test on a file
+ * entry allows; `weighted`, the same with a profile's weights on every choice,
+ * each way; and `mutant`, a leak written into the module is refused for its
+ * kind (`what`), read under the weights when it is `weighted`. `compile(source, out)` runs the compiler under test on a file
  * and answers its `spawnSync` result; `work` is an empty directory. `files` and
  * `targets` narrow the reading; `covers` comes with the first target.
  */
@@ -595,20 +692,24 @@ const moduleChecks = function* (root, work, compile, files, targets) {
       }
     }
     for (const target of real.ok ? targets : []) {
-      const asm = irAsm(real.irs, path.join(work, `${stem}.read.ll`), target)
+      const plain = irAsm(real.irs, path.join(work, `${stem}.read.ll`), target)
+      const weighted = weightedIrAsm(real.irs, target)
       for (const spec of unit.reads) {
-        const found = asm.ok ? moduleViolations(asm.lines, real.ir, spec, target) : []
-        yield {
-          file: unit.file,
-          fn: spec.name,
-          target: ctTargetName(target),
-          kind: "read",
-          verdict: spec.verdict,
-          ok:
-            asm.ok &&
-            found.length === (spec.verdict === undefined ? 0 : 1) &&
-            found.every((v) => v.kind === "branch"),
-          detail: asm.why ?? (listed(found) || "no violation found"),
+        const allowed = spec.verdict === undefined ? 0 : 1
+        for (const [kind, asm, listings] of [
+          ["read", plain, [plain.lines]],
+          ["weighted", weighted, weighted.sides],
+        ]) {
+          const found = asm.ok ? listings.map((lines) => moduleViolations(lines, real.ir, spec, target)) : []
+          yield {
+            file: unit.file,
+            fn: spec.name,
+            target: ctTargetName(target),
+            kind,
+            verdict: spec.verdict,
+            ok: asm.ok && found.every((f) => f.length === allowed && f.every((v) => v.kind === "branch")),
+            detail: asm.ok ? listed(found.flat()) || "no violation found" : asm.why,
+          }
         }
       }
     }
@@ -620,17 +721,20 @@ const moduleChecks = function* (root, work, compile, files, targets) {
         text.replace(mutant.from, () => mutant.to)
       )
       const leaky = applies ? irOf(file) : { ok: false, why: "its text is not in the module once" }
-      for (const target of targets) {
-        const asm = leaky.ok
-          ? irAsm(leaky.irs, path.join(work, `${stem}-mutant-${i}.read.ll`), target)
-          : leaky
-        const found = asm.ok ? moduleViolations(asm.lines, leaky.ir, mutant.entry, target) : []
+      for (const target of targets.filter((t) => !mutant.only || t.name === mutant.only)) {
+        const read = mutant.weighted
+          ? weightedIrAsm
+          : (irs) => irAsm(irs, path.join(work, `${stem}-mutant-${i}.read.ll`), target)
+        const asm = leaky.ok ? read(leaky.irs, target) : leaky
+        const found = (asm.ok ? (asm.sides ?? [asm.lines]) : []).flatMap((lines) =>
+          moduleViolations(lines, leaky.ir, mutant.entry, target)
+        )
         yield {
           file: unit.file,
           fn: mutant.entry.name,
           target: ctTargetName(target),
           kind: "mutant",
-          what: `${mutant.what} (${mutant.kind})`,
+          what: `${mutant.what} (${mutant.kind}${mutant.weighted ? ", with a profile's weights" : ""})`,
           ok: found.some((v) => v.kind === mutant.kind),
           detail: asm.why ?? (listed(found) || "no violation found"),
         }

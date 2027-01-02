@@ -12,10 +12,9 @@ entry:
   %word.addr.1 = alloca i64, align 8
   %zero.addr.1 = alloca i64, align 8
   %base.addr = alloca i32, align 4
-  %end.addr = alloca i32, align 4
+  %end.addr = alloca i64, align 8
   %j.addr = alloca i32, align 4
-  %b.addr = alloca i32, align 4
-  %keep.addr = alloca i32, align 4
+  %b.addr = alloca i64, align 8
   %0 = icmp slt i32 %length, 0
   br i1 %0, label %lor.end, label %lor.rhs
 
@@ -233,7 +232,7 @@ while.end.1:
   %157 = and i64 %156, 32767
   %158 = trunc i64 %157 to i32
   store i32 %158, i32* %base.addr, align 4
-  store i32 -1, i32* %end.addr, align 4
+  store i64 -1, i64* %end.addr, align 8
   store i32 0, i32* %j.addr, align 4
   br label %for.cond
 
@@ -250,37 +249,40 @@ for.body:
   %165 = and i64 %164, 63
   %166 = lshr i64 %161, %165
   %167 = and i64 %166, 255
-  %168 = trunc i64 %167 to i32
-  store i32 %168, i32* %b.addr, align 4
-  %169 = load i32, i32* %b.addr, align 4
-  %170 = sub nsw i32 0, %169
-  %171 = ashr i32 %170, 31
-  store i32 %171, i32* %keep.addr, align 4
-  %172 = load i32, i32* %base.addr, align 4
-  %173 = load i32, i32* %j.addr, align 4
-  %174 = add nsw i32 %172, %173
-  %175 = mul nsw i32 %174, 256
-  %176 = load i32, i32* %b.addr, align 4
-  %177 = add nsw i32 %175, %176
-  %178 = load i32, i32* %keep.addr, align 4
-  %179 = and i32 %177, %178
-  %180 = load i32, i32* %end.addr, align 4
-  %181 = load i32, i32* %keep.addr, align 4
-  %182 = xor i32 %181, -1
-  %183 = and i32 %180, %182
-  %184 = or i32 %179, %183
-  store i32 %184, i32* %end.addr, align 4
+  store i64 %167, i64* %b.addr, align 8
+  %168 = load i64, i64* %b.addr, align 8
+  %169 = xor i64 %168, 0
+  %170 = sub i64 0, %169
+  %171 = or i64 %169, %170
+  %172 = lshr i64 %171, 63
+  %173 = sub i64 %172, 1
+  %174 = call i64 asm "", "=r,0"(i64 %173) readnone nounwind
+  %175 = load i64, i64* %end.addr, align 8
+  %176 = load i32, i32* %base.addr, align 4
+  %177 = load i32, i32* %j.addr, align 4
+  %178 = add nsw i32 %176, %177
+  %179 = sext i32 %178 to i64
+  %180 = shl i64 %179, 8
+  %181 = load i64, i64* %b.addr, align 8
+  %182 = or i64 %180, %181
+  %183 = call i64 asm "", "=r,0"(i64 %174) readnone nounwind
+  %184 = and i64 %175, %183
+  %185 = xor i64 %183, -1
+  %186 = and i64 %182, %185
+  %187 = or i64 %184, %186
+  store i64 %187, i64* %end.addr, align 8
   br label %for.inc
 
 for.inc:
-  %185 = load i32, i32* %j.addr, align 4
-  %186 = add nsw i32 %185, 1
-  store i32 %186, i32* %j.addr, align 4
+  %188 = load i32, i32* %j.addr, align 4
+  %189 = add nsw i32 %188, 1
+  store i32 %189, i32* %j.addr, align 4
   br label %for.cond
 
 for.end:
-  %187 = load i32, i32* %end.addr, align 4
-  ret i32 %187
+  %190 = load i64, i64* %end.addr, align 8
+  %191 = trunc i64 %190 to i32
+  ret i32 %191
 }
 
 define noundef i32 @innerEndBranching(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %inner) #0 {

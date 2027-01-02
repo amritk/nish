@@ -2,7 +2,7 @@
 // tests/run.js. The coefficient arithmetic (the masked subtraction, Barrett
 // reduction and the products, sums and differences mod q built on them),
 // Compress and Decompress, ByteEncode and ByteDecode over secret coefficients
-// and bytes, and Decaps's last step, which compares the re-encryption with the
+// and bytes, Encrypt's step that adds the message bits, and Decaps's last step, which compares the re-encryption with the
 // ciphertext and picks K' or K-bar by a mask. The arithmetic is straight-line;
 // the loops branch on public counters and lengths only, which `loops` allows.
 //
@@ -22,12 +22,13 @@
 // ct-check: mlkemDecompress secret=y
 // ct-check: mlkemEncode secret=contents loops
 // ct-check: mlkemDecode secret=contents loops
+// ct-check: addMessage secret=contents loops
 // ct-check: mlkemSelectKey secret=contents loops
 // ct-check: mlkemSelectKeyBranching secret=contents loops expect=branch
 
 export const mlkemCsub = (r: u32): u32 => {
   const s: u32 = r - 3329
-  return s + ((toU32(0) - (s >> 31)) & 3329)
+  return s + ctSelect(toU32(0) - (s >> 31), 3329, 0)
 }
 
 export const mlkemReduce = (x: u32): u32 => {
@@ -45,7 +46,8 @@ export const mlkemCompress = (x: u32, d: u32): u32 => {
   const v: u32 = (x << d) + 1664
   const t: u32 = toU32((toU64(v) * toU64(5039)) >> toU64(24))
   const r: u32 = v - t * 3329
-  return (t + 1 - ((r - 3329) >> 31)) & ((toU32(1) << d) - 1)
+  const below: u32 = toU32(0) - ((r - 3329) >> 31)
+  return ctSelect(below, t, t + 1) & ((toU32(1) << d) - 1)
 }
 
 export const mlkemDecompress = (y: u32, d: u32): u32 => (y * 3329 + (toU32(1) << (d - 1))) >> d
@@ -90,6 +92,18 @@ export const mlkemDecode = (input: u8[], io: i32, d: u32, f: u32[], fo: i32): vo
     q++
     acc = acc >> d
     bits -= d
+  }
+}
+
+export const addMessage = (v: u32[], e2: u32[], m: u8[]): void => {
+  let q: i32 = 0
+  for (let b: i32 = 0; b < 32 && b < toI32(m.length); b++) {
+    const byte: u32 = toU32(m[b])
+    for (let c: u32 = 0; c < 8 && q < toI32(v.length) && q < toI32(e2.length); c++) {
+      const bit: u32 = (byte >> c) & 1
+      v[q] = mlkemAdd(mlkemAdd(v[q], e2[q]), ctSelect(toU32(0) - bit, 1665, 0))
+      q++
+    }
   }
 }
 

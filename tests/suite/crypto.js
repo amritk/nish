@@ -7,7 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "../ct-asm.js"
-import { ctAtLevel, ctTargetName, moduleReadings } from "../ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleReadings, weightedAsm } from "../ct-asm-runtime.js"
 import { missingTools as ctMemcheckMissing, runCtMemcheck } from "../ct-memcheck.js"
 import { runWipeChecks } from "../wipes/index.js"
 import { runLinkedWipeCheck } from "../wipes/linked.js"
@@ -1697,6 +1697,27 @@ export const cryptoChecksSections = async () => {
                   : `${found.map((v) => `${v.kind}: ${v.line}`).join("\n") || "no violation found"}\n---\n${body.join("\n")}`
               )
             }
+            // The same promises under the weights a profile can carry. The seeded
+            // failures are left out: what each must fail on is pinned above.
+            const kept = specs.filter((sp) => sp.problems.length === 0 && sp.expect === null)
+            if (kept.length > 0) {
+              const profiled = weightedAsm(fs.readFileSync(ll, "utf8"), target)
+              const broken = profiled.ok
+                ? profiled.sides.flatMap((side) =>
+                    kept.flatMap((spec) => {
+                      const body = functionBody(side, spec.name, target, { labels: spec.loops })
+                      return body === null
+                        ? [`no symbol ${spec.name}`]
+                        : ctViolations(body, spec, target).map((v) => `${spec.name}: ${v.kind}: ${v.line}`)
+                    })
+                  )
+                : [profiled.why]
+              check(
+                `ct_asm: ${name} on ${at} keeps its promises when a profile weights every choice, each way (${profiled.selects} selects, ${profiled.branches} branches)`,
+                broken.length === 0,
+                broken.join("\n")
+              )
+            }
           }
         }
 
@@ -1744,6 +1765,43 @@ export const cryptoChecksSections = async () => {
                 /\bselect i1\b/.test(stripped),
               `--- with the barrier\n${barriered}\n--- without\n${stripped}`
             )
+          }
+          // The weighted reading above finds a branch where there is one: `pickU32`
+          // without its barrier is a `select`, and the weight turns it into a jump, whichever way it leans. Only
+          // x86-64 shows it: clang keeps this one a `csel` on generic AArch64 whatever
+          // the weight, so there the reading guards against a later clang.
+          {
+            const ir = fs.readFileSync(primitivesLl, "utf8")
+            const bare = ir.replace(/call (i\d+) asm "", "[^"]*"\(i\d+ ([^)]*)\)[^\n]*/g, "add $1 $2, 0")
+            for (const target of readTargets.filter(
+              (t) => /^x86/.test(t.triple) && targeted.get(ctTargetName(t)) === null
+            )) {
+              const spec = ctSpecs(fs.readFileSync(path.join(casesDir, "ct_asm_primitives.ts"), "utf8")).find(
+                (sp) => sp.name === "pickU32"
+              )
+              const branchesOf = (module) => {
+                const weighted = weightedAsm(module, target)
+                const bodies = weighted.sides.map(
+                  (side) => functionBody(side, "pickU32", target, { labels: false }) ?? []
+                )
+                return bodies.length === 0 || bodies.some((body) => body.length === 0)
+                  ? { found: [], text: weighted.why }
+                  : {
+                      found: bodies.map((body) => ctViolations(body, spec, target).length),
+                      text: bodies.map((body) => body.join("\n")).join("\n--- and the other way\n"),
+                    }
+              }
+              const withBarrier = branchesOf(ir)
+              const without = branchesOf(bare)
+              check(
+                `ct_asm: a weighted select branches in pickU32 on ${ctTargetName(target)} without the barrier, and not with it`,
+                withBarrier.found.length > 0 &&
+                  withBarrier.found.every((n) => n === 0) &&
+                  without.found.length > 0 &&
+                  without.found.every((n) => n > 0),
+                `--- with the barrier\n${withBarrier.text}\n--- without\n${without.text}`
+              )
+            }
           }
           // wasm32 is not read for branches (the engine compiles the module again, so this
           // `.s` is not what runs), but the rule says the builtins compile there with the
@@ -2148,6 +2206,7 @@ export const cryptoChecksSections = async () => {
           "mlkemDecompress",
           "mlkemEncode",
           "mlkemDecode",
+          "addMessage",
           "mlkemSelectKey",
         ].filter((name) => {
           const copy = x25519Body(mlkemFixture, name)
@@ -2170,6 +2229,67 @@ export const cryptoChecksSections = async () => {
           "ct_asm: ct_asm_tls_record's innerEnd matches std/net/tls/record.ts",
           tlsScan !== undefined && tlsScan === tlsScanOf("std/net/tls/record.ts"),
           "differs from the module"
+        )
+
+        // ct_asm_bcrypt's maps are the module's, comments aside, and so is the range
+        // mask of ct_asm_k1_base64url's. bcrypt's step of the key
+        // schedule and ct_asm_ed25519's loops are cut out of longer functions, so what
+        // is compared there is each line that makes or uses a mask, with the module's
+        // indices put through `nish:unsafe` as the copies' are. The blend reads each
+        // limb once in the copy and twice in the module, so its line is named for each,
+        // and its mask may be read by that line's `hidden` alone.
+        const unexported = (file) =>
+          fs
+            .readFileSync(path.join(root, file), "utf8")
+            .replace(/\nexport const /g, "\nconst ")
+            .replace(/\n *\/\/[^\n]*/g, "")
+        const bcryptModule = unexported("std/crypto/bcrypt.ts")
+        const bcryptFixture = unexported("tests/cases/ct_asm_bcrypt.ts")
+        const ed25519Module = unexported("std/crypto/ed25519.ts")
+          .replace(/^(\s*)(\w+)\[([^\]\n]+)\] = ([^\n]*)$/gm, "$1uncheckedSet($2, $3, $4);")
+          .replace(/\b(\w+)\[([^[\]\n]+)\]/g, "uncheckedGet($1, $2)")
+        const ed25519Fixture = unexported("tests/cases/ct_asm_ed25519.ts")
+        const maskDrifted = [
+          ...["bcryptRangeMask", "bcryptCharOf", "bcryptSextetOf"].filter((name) => {
+            const copy = x25519Body(bcryptFixture, name)
+            return copy === undefined || copy !== x25519Body(bcryptModule, name)
+          }),
+          ...["base64urlRangeMask"].filter((name) => {
+            const copy = x25519Body(unexported("tests/cases/ct_asm_k1_base64url.ts"), name)
+            return copy === undefined || copy !== x25519Body(unexported("std/crypto/base64url.ts"), name)
+          }),
+          ...[
+            ["toI32(ctSelect(ctEq(toU32(c), 0), 0, toU32(q + 1)))", bcryptFixture, bcryptModule],
+            ...[
+              "  const hidden: i64 = toI64(ctSelect(toU64(mask), 0xffffffffffffffff, 0))\n",
+              "    const keep: u64 = borrow - toU64(1)\n",
+              "uncheckedSet(acc, j, ctSelect(keep, uncheckedGet(diff, j), uncheckedGet(acc, j)));\n",
+              "borrow = v >> toU64(63)\n",
+            ].map((line) => [line, ed25519Fixture, ed25519Module]),
+          ]
+            .filter(([line, copy, module]) => !copy.includes(line) || !module.includes(line))
+            .map(([line]) => line.trim()),
+          ...[
+            [ed25519Fixture, "kept ^ (hidden & (kept ^ uncheckedGet(src, j)))"],
+            [
+              ed25519Module,
+              "uncheckedGet(dst, j) ^ (hidden & (uncheckedGet(dst, j) ^ uncheckedGet(src, k)))",
+            ],
+          ].flatMap(([source, blended]) => {
+            const body = x25519Body(source, "ed25519Blend") ?? ""
+            const stores = body.match(/uncheckedSet\([^\n]*/g) ?? []
+            return stores.length === 1 &&
+              stores[0] === `uncheckedSet(dst, j, ${blended});` &&
+              // The parameter, and the `hidden` line above.
+              body.match(/\bmask\b/g)?.length === 2
+              ? []
+              : [`ed25519Blend: ${stores.join(" ")}`]
+          }),
+        ]
+        check(
+          "ct_asm: ct_asm_bcrypt's, ct_asm_ed25519's and ct_asm_k1_base64url's masks match std/crypto/bcrypt.ts, ed25519.ts and base64url.ts",
+          maskDrifted.length === 0,
+          `differs from the module: ${maskDrifted.join("\n")}`
         )
 
         // ct_asm_mlkem_sha3's copies of std/crypto/sha3.ts, read the same way;
@@ -3144,6 +3264,7 @@ export const ctAsmConstantTimeSections = async () => {
         const promises = {
           covers: "each is read, reached by one that is, or named with why not",
           read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
+          weighted: "the same when a profile weights every choice, each way",
           mutant: `refused with ${r.what} written into the module`,
         }
         check(`ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, r.ok, r.detail)

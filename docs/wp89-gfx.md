@@ -2246,6 +2246,18 @@ posed, and a frame that poses nothing writes nothing.
 `nish-gfx.c`'s `.text` at -O2 (clang 18, x86-64) goes from 37,507 to 37,619
 bytes (+112) for the binding.
 
+## 28. The demos of later plans
+
+Later plans add demos to the gallery. These two are programs on `nish/gfx`
+whose scenes are lit and cast a shadow, and each draws its scene through the
+harness and the page entry of §20.
+
+- The courtyard (WP113 S7), `examples/gfx/demos/courtyard.ts`, has one low sun
+  with a soft shadow, bumps, lamps that glow and a camera to drag.
+- The ballpark (WP117 S5), `examples/gfx/demos/ballpark.ts`, has the
+  courtyard's light, shadow and bloom over models and pictures the program
+  makes itself. It loads no file: even its font is a string in the module.
+
 ## Stages
 
 | Stage | What |

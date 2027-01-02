@@ -13,7 +13,12 @@ entry:
   %6 = sub nsw i32 %5, 1
   %7 = and i32 %3, %6
   %8 = ashr i32 %7, 31
-  ret i32 %8
+  %9 = call i32 asm "", "=r,0"(i32 %8) readnone nounwind
+  %10 = and i32 4294967295, %9
+  %11 = xor i32 %9, -1
+  %12 = and i32 0, %11
+  %13 = or i32 %10, %12
+  ret i32 %13
 }
 
 define noundef i32 @base64urlCharOf(i32 noundef %v) #0 {
