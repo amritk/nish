@@ -2,12 +2,22 @@
 // `n` short blades of grass on a picture of 1,024 by 1,024 pixels, each a
 // stroke with round ends at a place and a slant that come from a counter, then
 // 90 soft patches of light and shade over them, each a radial gradient in a
-// disc. It prints a sum (mod 2^32) over the picture's bytes.
+// disc. After those it repaints a scoreboard of 768 by 352 pixels with four lines
+// of text in Roboto (bench/run.mjs places the file), 20 times, with a score and a
+// clock that change. It prints a sum (mod 2^32) over the bytes of both pictures.
+import { Font, parseFont } from "nish/font/ttf"
 import { DRAWING_ROUND, GfxDrawing } from "nish/gfx/drawing"
+import { GfxLettering, LETTERING_LEFT, LETTERING_MIDDLE, LETTERING_RIGHT } from "nish/gfx/lettering"
+import { Face } from "nish/ui/text"
+import { readBytesSync } from "nish:fs"
 import { wrappingAdd, wrappingMul } from "nish:unsafe"
 
+const FILE: string = "font.ttf"
 const SIDE: i32 = 1024
 const PATCHES: i32 = 90
+const BOARD_WIDTH: i32 = 768
+const BOARD_HEIGHT: i32 = 352
+const REPAINTS: i32 = 20
 
 /** The next number of a counter that looks random, from the last. */
 const next = (seed: i32): i32 => wrappingAdd(wrappingMul(seed, 1103515245), 12345)
@@ -58,6 +68,54 @@ const patch = (grass: GfxDrawing, seed: i32): i32 => {
   return size
 }
 
+/** Fills one line of the board, no wider than `room`. */
+const line = (
+  board: GfxDrawing,
+  words: GfxLettering,
+  text: string,
+  x: f64,
+  y: f64,
+  size: f64,
+  room: f64,
+  side: i32
+): void => {
+  const fitted = words.sizeToFit(text, size, room)
+  board.begin()
+  words.add(board, text, x, y + words.drop(fitted), fitted, side)
+  board.fill()
+}
+
+/** Paints the whole board as it stands after `round` changes. */
+const repaint = (board: GfxDrawing, words: GfxLettering, round: i32): void => {
+  const middle = toF64(BOARD_WIDTH) / 2.0
+  board.clear(0xff10202c)
+  board.color(0xffffffff)
+  line(board, words, "HOME TEAM", 40.0, 60.0, 64.0, 320.0, LETTERING_LEFT)
+  line(board, words, "VISITORS", 728.0, 60.0, 64.0, 320.0, LETTERING_RIGHT)
+  board.color(0xffffc83c)
+  line(board, words, `${round} : ${round * 7}`, middle, 180.0, 140.0, 680.0, LETTERING_MIDDLE)
+  line(board, words, `TIME ${600 - round}`, middle, 300.0, 56.0, 680.0, LETTERING_MIDDLE)
+}
+
+/** Adds a picture's bytes to the sum `from`. */
+const sum = (picture: GfxDrawing, from: i32): i32 => {
+  let check = from
+  for (const byte of picture.pixels) {
+    check = wrappingAdd(wrappingMul(check, 31), toI32(byte))
+  }
+  return check
+}
+
+/** The sum `from` with the board's bytes added after its last repaint. */
+const scoreboard = (font: Font, from: i32): i32 => {
+  const words = new GfxLettering(new Face(font))
+  const board = new GfxDrawing(BOARD_WIDTH, BOARD_HEIGHT)
+  for (let round: i32 = 0; round < REPAINTS; round++) {
+    repaint(board, words, round)
+  }
+  return sum(board, from)
+}
+
 export const main = (): i32 => {
   const n: i32 = 15000 // bench:n
   const grass = new GfxDrawing(SIDE, SIDE)
@@ -69,10 +127,16 @@ export const main = (): i32 => {
   for (let i: i32 = 0; i < PATCHES; i++) {
     seed = patch(grass, seed)
   }
-  let check: i32 = 0
-  for (const byte of grass.pixels) {
-    check = wrappingAdd(wrappingMul(check, 31), toI32(byte))
+  const bytes = readBytesSync(FILE)
+  if (!bytes.ok) {
+    console.log("std-gfx-drawing: font.ttf is not there")
+    return 1
   }
-  console.log(`${check}`)
+  const font = parseFont(bytes.value)
+  if (!font.ok) {
+    console.log(font.error)
+    return 1
+  }
+  console.log(`${scoreboard(font.value, sum(grass, 0))}`)
   return 0
 }

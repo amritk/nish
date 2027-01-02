@@ -120,6 +120,9 @@ PASS  every static entry marked never indexed is a literal with the N bit, and d
 PASS  a never-indexed :path / is a literal with name reference 1, not index 1
 PASS  a field whose name the table holds twice names the lowest index
 PASS  the last entries, past 62, take a second byte
+PASS  the lookup was asked about more than 5,000 fields
+PASS  each names the entry a walk of the whole table finds
+PASS  and each decodes to the field it was
 PASS  a request Huffman-coded is pylsqpack's section, byte for byte
 PASS  the Huffman-coded request decodes
 PASS  the Huffman-coded request decoded
@@ -344,4 +347,4 @@ PASS  the encoder still writes sections
 PASS  a thousand and one pairs of sections decoded, four fields each
 PASS  the last section decoded
 PASS  a thousand passes of both sides after the first allocate nothing
-qpack: 346 passed, 0 failed, 0 skipped
+qpack: 349 passed, 0 failed, 0 skipped
