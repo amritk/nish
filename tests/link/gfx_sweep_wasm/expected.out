@@ -1,0 +1,145 @@
+PASS tube on a line: has 119 vertices and 480 indices
+PASS tube on a line: every triangle faces as its normals do
+PASS tube on a line: every normal has length 1, every picture coordinate is in range
+PASS tube on a line: every vertex is used
+PASS tube on a line: is round the curve
+PASS tube on a line: has no hole
+PASS tube on a line: holds what a prism of 16 sides does
+PASS tube on a line: its picture meets underneath
+PASS tube on a line: a quarter of its picture is to the right
+PASS tube on a line: its two ends are flat and hold the whole picture
+PASS tube on a bend: has 189 vertices and 900 indices
+PASS tube on a bend: every triangle faces as its normals do
+PASS tube on a bend: every normal has length 1, every picture coordinate is in range
+PASS tube on a bend: every vertex is used
+PASS tube on a bend: is round the curve
+PASS tube on a bend: has no hole
+PASS tube on a bend: the last column is the first, to the bit
+PASS tube straight up: has 54 vertices and 192 indices
+PASS tube straight up: every triangle faces as its normals do
+PASS tube straight up: every normal has length 1, every picture coordinate is in range
+PASS tube straight up: every vertex is used
+PASS tube straight up: has no hole
+PASS tube on a bend: 24 rings turn a side as 4000 do
+PASS closed tube: has 147 vertices and 720 indices
+PASS closed tube: every triangle faces as its normals do
+PASS closed tube: every normal has length 1, every picture coordinate is in range
+PASS closed tube: every vertex is used
+PASS closed tube: has no hole and no ends
+PASS closed tube: ends on the vertices it starts with
+PASS closed tube: is round the curve
+PASS closed tube: no ring turns by more than 2 degrees
+PASS closed tube: what it is out by is spread over every step
+PASS closed tube: three steps are enough
+PASS tube far from the middle: rings in one place do not turn it over
+PASS ribbon with a cusp at its start: ends on the vertices it starts with
+PASS trough with a cusp at its start: ends on the vertices it starts with
+PASS tube with a cusp at its start: ends on the vertices it starts with
+PASS tube with a cusp at its start: comes home on the side it left by
+PASS tube with a cusp at its start: ends on the vertices it starts with, out of line
+PASS tube past straight up: is not turned about the curve
+PASS ribbon on a line: has 12 vertices and 30 indices
+PASS ribbon on a line: every triangle faces as its normals do
+PASS ribbon on a line: every normal has length 1, every picture coordinate is in range
+PASS ribbon on a line: every vertex is used
+PASS ribbon on a line: faces up, its picture from right to left and along
+PASS ribbon on a line: covers its width by its length
+PASS ribbon on a climbing bend: has 82 vertices and 240 indices
+PASS ribbon on a climbing bend: every triangle faces as its normals do
+PASS ribbon on a climbing bend: every normal has length 1, every picture coordinate is in range
+PASS ribbon on a climbing bend: every vertex is used
+PASS ribbon on a climbing bend: is level from side to side
+PASS ribbon on a climbing bend: faces up
+PASS closed ribbon: has 122 vertices and 360 indices
+PASS closed ribbon: every triangle faces as its normals do
+PASS closed ribbon: every normal has length 1, every picture coordinate is in range
+PASS closed ribbon: every vertex is used
+PASS closed ribbon: ends on the vertices it starts with
+PASS closed ribbon: is level from side to side
+PASS closed ribbon: three steps are enough
+PASS ribbon straight up: has 14 vertices and 36 indices
+PASS ribbon straight up: every triangle faces as its normals do
+PASS ribbon straight up: every normal has length 1, every picture coordinate is in range
+PASS ribbon straight up: every vertex is used
+PASS ribbon straight up: lies along x when no part of the curve is level
+PASS ribbon straight up but for rounding: lies along x too
+PASS ribbon that leans back first: is upright on both sides of a turn straight back
+PASS ribbon that starts straight up: has the side of the first level part
+PASS ribbon that ends straight up: keeps the side it had
+PASS ribbon round a loop: does not flip on the way up, over or down
+PASS ribbon round a loop: is level all the way
+PASS ribbon round a loop: is on its back at the top and upright at the end
+PASS ribbon that turns straight back: stays the same way up
+PASS ribbon that turns straight back on its back: stays on its back
+PASS ribbon that leaves a climb to the side: stays on its back
+PASS ribbon a hair from straight up: keeps the side it had
+PASS ribbon that starts a hair from straight up: has the side of the first level part
+PASS ribbon that climbs steeply: is level across its own way
+PASS trough round a loop: does not flip
+PASS ribbon that starts straight down: faces up at its end
+PASS ribbon that starts straight down: does not flip, and is level
+PASS trough that starts straight down: is open at the top at its end
+PASS tube that starts straight down: its picture meets underneath at its end
+PASS ribbon that starts straight up: faces up at its end
+PASS ribbon that starts straight up: does not flip, and is level
+PASS trough that starts straight up: is open at the top at its end
+PASS tube that starts straight up: its picture meets underneath at its end
+PASS ribbon that starts as a drop: faces up at its end
+PASS ribbon that starts as a drop: does not flip, and is level
+PASS trough that starts as a drop: is open at the top at its end
+PASS tube that starts as a drop: its picture meets underneath at its end
+PASS ribbon that starts as a drop at a slant: faces up at its end
+PASS ribbon that starts as a drop at a slant: does not flip, and is level
+PASS trough that starts as a drop at a slant: is open at the top at its end
+PASS tube that starts as a drop at a slant: its picture meets underneath at its end
+PASS ribbon that starts as a drop that leans back first: faces up at its end
+PASS ribbon that starts as a drop that leans back first: does not flip, and is level
+PASS trough that starts as a drop that leans back first: is open at the top at its end
+PASS tube that starts as a drop that leans back first: its picture meets underneath at its end
+PASS ribbon that drops to the side: is level from its start
+PASS tube that drops to the side: is round, and square to the curve, from its start
+PASS ribbon that starts steep and goes over: faces up at its start
+PASS ribbon that starts steep and goes over: is on its back at its end
+PASS ribbon that comes home on its back: is on its back until the last step
+PASS ribbon that comes home on its back: ends on the vertices it starts with
+PASS trough on a line: has 54 vertices and 240 indices
+PASS trough on a line: every triangle faces as its normals do
+PASS trough on a line: every normal has length 1, every picture coordinate is in range
+PASS trough on a line: every vertex is used
+PASS trough on a line: faces the curve, from inside
+PASS trough on a line: is open round its four sides
+PASS trough on a line: goes from its right edge through the bottom to its left
+PASS trough on a climbing bend: has 287 vertices and 1440 indices
+PASS trough on a climbing bend: every triangle faces as its normals do
+PASS trough on a climbing bend: every normal has length 1, every picture coordinate is in range
+PASS trough on a climbing bend: every vertex is used
+PASS trough on a climbing bend: faces the curve
+PASS trough on a climbing bend: its edges are level
+PASS trough on a climbing bend: its middle is below its edges
+PASS closed trough: has 305 vertices and 1440 indices
+PASS closed trough: every triangle faces as its normals do
+PASS closed trough: every normal has length 1, every picture coordinate is in range
+PASS closed trough: every vertex is used
+PASS closed trough: ends on the vertices it starts with
+PASS closed trough: three steps are enough
+PASS refused: a curve of length 0
+PASS refused: a size of 0
+PASS refused: a size below 0
+PASS refused: a size that is not a number
+PASS refused: a size that is not finite
+PASS refused: no steps along
+PASS refused: fewer than no steps along
+PASS refused: the most steps an i32 holds
+PASS refused: two steps along a closed curve
+PASS refused: a tube of 2 or 257 columns
+PASS refused: a trough of 2 or 257 columns
+PASS refused: a tube past what an f32 holds
+PASS refused: a ribbon past what an f32 holds
+PASS refused: a trough past what an f32 holds
+PASS the largest: a tube of 199998 triangles, and none of 200004
+PASS the largest: a closed tube of 199998 triangles, and none of 200004
+PASS the largest: a ribbon of 200000 vertices, and none of 200002
+PASS the largest: a trough of 199998 triangles, and none of 200004
+PASS the most columns: 256 round a tube and a trough
+PASS the fewest steps: one along a ribbon
+all checks passed

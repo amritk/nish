@@ -500,6 +500,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-gfx-skin` for `nish/gfx/skin` posing 18 characters of 17 joints a frame, each mixed from two poses,
 `std-gfx-noise` for `nish/gfx/noise` at each place of a stretch of ground: its height, the wind and the stones on it,
 `std-gfx-models` for `nish/gfx/solids` and `nish/gfx/merge` making one of every shape a round and folding four copies of each into one mesh,
+`std-gfx-models.curves` for `nish/gfx/curve` and `nish/gfx/sweep` making one of every curve and shape a round and riding one curve at 4,096 distances,
 `std-gfx-drawing` for `nish/gfx/drawing` painting a grass texture of 15,000 short strokes and 90 radial gradients, and with `nish/gfx/lettering` and `nish/font/ttf` a scoreboard repainted 20 times,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
@@ -2119,6 +2120,7 @@ packages.
 bash bench/h3-latency/build-tools.sh                # once; a second run skips what is installed
 node bench/h3-latency.mjs --runs 5                  # single, c96 and c96m10, against nginx
 node bench/h3-latency.mjs --runs 9 --size 4096      # a 4 kB body, where the pacer's stall shows
+node bench/h3-latency.mjs --headers browser         # with a desktop browser's request headers
 node bench/h3-latency.mjs --scenario single         # one scenario
 node bench/h3-latency.mjs --baseline main           # also the server built from another rev
 node bench/h3-latency.mjs --json out.json           # every run's figures, for a script
@@ -2127,7 +2129,11 @@ node bench/h3-latency.mjs --json out.json           # every run's figures, for a
 There are three scenarios: `single` is one connection with one request in
 flight (`-c1 -m1`), `c96` is 96 connections (`-c96 -m1`), and `c96m10` is 96
 connections with ten requests in flight on each (`-c96 -m10`). Each target
-serves one file of `--size` bytes, 100 by default. The targets are the
+serves one file of `--size` bytes, 100 by default. h2load sends only its own
+short headers unless `--headers browser` adds what a desktop browser sends, a
+1.2 KB cookie among them.
+
+The targets are the
 interop server built by this checkout, a byte-identical copy of it, nginx
 when `build-tools.sh` installed it, and with `--baseline REV` the server
 built from REV in a worktree under `build/`. The copy is the noise band:
@@ -3937,6 +3943,20 @@ node bench/websocket-decode/run.mjs --base <nish> --cpu x86-64-v3
 
 Its figures are in
 [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#websocket-what-decoding-a-masked-frame-costs).
+
+`http3-fields/` has no README either, and also runs without valgrind. It times
+what HTTP/3's field lines cost a server: `encode` writes the ten fields of a JSON
+answer with `QpackEncoder`, and `receive` takes requests with a desktop
+browser's headers and a 1.2 KB cookie into an `Http3Connection`, up to the
+event that hands a handler its fields:
+
+```bash
+npm run build
+node bench/http3-fields/run.mjs --base <nish>                        # 16 rounds, or 18 with --base
+```
+
+Its figures are in
+[docs/BENCHMARKS.md](../docs/BENCHMARKS.md#http3-reading-and-writing-field-lines).
 
 ## Games: nish/gfx
 
