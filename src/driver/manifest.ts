@@ -1518,6 +1518,26 @@ const manifestReadCImport = (
   }
 }
 
+/** `code` with an ASCII capital as its small letter. */
+const manifestFold = (code: i32): i32 => (code >= 65 && code <= 90 ? code + 32 : code)
+
+/**
+ * Whether two names of `cImports` differ at most in case. A name that is kept
+ * is ASCII (`manifestLinkLibrary`), so this needs none of `String`'s Unicode
+ * case mapping, whose tables would go into the compiler.
+ */
+const manifestSameFold = (a: string, b: string): boolean => {
+  if (a.length !== b.length) {
+    return false
+  }
+  for (let i = 0; i < a.length && i < b.length; i++) {
+    if (manifestFold(a.charCodeAt(i)) !== manifestFold(b.charCodeAt(i))) {
+      return false
+    }
+  }
+  return true
+}
+
 /** Reads the `k`th entry of `cImports` and each one after it. */
 const manifestReadCImports = (
   manifest: string,
@@ -1537,12 +1557,11 @@ const manifestReadCImports = (
     return
   }
   const name = members.keys[k]
-  const fold = name.toLowerCase()
   const problem = manifestLinkProblem("cImports", name)
   const entry = new CImportEntry(name, members.keyAt[k], members.keyEnd[k])
   if (problem.length > 0) {
     read.refuse(`${problem}${C_IMPORT_ENTRY}`, entry.start, entry.end)
-  } else if (out.entries.some((other) => other.name.toLowerCase() === fold)) {
+  } else if (out.entries.some((other) => manifestSameFold(other.name, name))) {
     read.refuse(
       `\`${name}\` is named twice in \`cImports\`, where case does not tell two names apart${C_IMPORT_SHAPE}`,
       entry.start,

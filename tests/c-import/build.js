@@ -183,7 +183,8 @@ const sysroot = process.env.WASI_SYSROOT
   check("a dependency's `c:one` is its own, beside the root's", ran.stdout === "1\n2\n", shown(ran))
 }
 
-// A header that is a link is the file it leads to, whatever that file includes.
+// A header that is a link is bound, whatever the file it leads to includes. Clang lists the package's own
+// header by its real path, and one the include path finds by the link's name.
 for (const [name, files, link, entry] of [
   ["a link in the package", { "c/real_one.h": "#define ONE 1\n" }, "c/one.h", {}],
   [
@@ -294,8 +295,9 @@ for (const [name, files, link, entry] of [
 // A library whose C import has no C file of its own is still made from the header.
 {
   const dir = packageOf("library", {
-    ...one('#include "value.h"\n#define ONE 1\n'),
+    ...one('#include "value.h"\n#define ONE 1\nint two(void);\n', { overrides: "c/one.json" }),
     "c/value.h": "#define INNER 2\n",
+    "c/one.json": '{"allow": ["two"]}\n',
     "lib.ts": 'import { ONE } from "c:one"\n\nexport const got = (): i32 => ONE\n',
   })
   const out = path.join(dir, "out")
@@ -314,8 +316,8 @@ for (const [name, files, link, entry] of [
   ])
   const text = built.status === 0 ? fs.readFileSync(path.join(out, "lib.rs"), "utf8") : ""
   check(
-    "--emit-rust has cargo watch every header a C import was read from",
-    ["one.h", "value.h"].every((name) =>
+    "--emit-rust has cargo watch every header a C import was read from, and its overrides",
+    ["one.h", "value.h", "one.json"].every((name) =>
       text.includes(`cargo:rerun-if-changed=${fs.realpathSync(path.join(dir, "c", name))}`)
     ),
     shown(built) + text

@@ -123,7 +123,7 @@ export class CImportUse {
   path: string
   /** The C or C++ file that goes with it, or empty. */
   companion: string
-  /** Every file the header was read from, itself among them. */
+  /** Every file the module is made from: the header, what it includes and the overrides. */
   files: string[]
   /** The directories, defines and standard the header was read with, which that file is compiled with too. */
   includeDirs: string[]
@@ -977,6 +977,9 @@ const moduleIn = (place: CModulePlace, use: CImportUse, scratch: string): string
     }
   }
   use.files = scan.files
+  if (args.overrides.length > 0) {
+    use.files.push(args.overrides)
+  }
   use.includeDirs = args.includeDirs
   use.defines = args.defines
   use.std = args.std

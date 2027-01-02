@@ -108,9 +108,11 @@ on a 64-bit target and `u32` on wasm32. `short` is `i16` and `signed char` is
 `f64`. A `_Bool` parameter or result is `boolean`; a struct with a `_Bool`
 field and a pointer to `_Bool` are not bound.
 
-The defaults for pointers are the safe ones:
+A pointer is bound by what its type says:
 
-A `const char *` parameter is a `string`, which is never null. Where the C
+A `const char *` parameter is a `string`, which is never null. A function that
+takes a length beside it reads as many bytes as you pass, so never pass more
+than the string holds. Where the C
 function accepts `NULL`, the header says so with `_Nullable` (below).
 
 A `const char *` result is a `CPtr | null`, because its type does not say that
@@ -1126,7 +1128,7 @@ An enumerator or a macro whose value depends on the sign, such as `'\377'` or
 the header picks with `#ifdef __CHAR_UNSIGNED__`, one it takes from `CHAR_MIN` or `CHAR_MAX`,
 and an array length or a `sizeof` of a type whose length is such an expression
 (`int a['\377' < 0 ? 1 : 2]`). Regenerate a module that holds one for each
-target yourself. A `const char *` is a `string` on every target, and a
+target yourself. A pointer to `char` is bound the same on every target, and a
 header that uses `char` nowhere else writes no such line.
 
 ## Exit codes

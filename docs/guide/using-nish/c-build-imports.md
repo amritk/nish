@@ -249,8 +249,8 @@ Without the grant the import is refused (NL3077), before `clang` runs. The
 entry's `pkgConfig`, its `link` libraries, and a directory outside the package
 each need a grant too, and the message names the one that is missing.
 
-Granting a name lets that package's C run in your program. The build compiles
-the C in the header and links it, so a function the header marks
-`__attribute__((constructor))` runs before `main`, even if you call nothing the
-header declares. The entry's `defines` come with the grant. Read the header
+Granting a name lets that package's C run in your program. When the binding
+needs a C file, the build compiles the header into it, so a function the header
+marks `__attribute__((constructor))` can run before `main`, even if you never
+call it. The entry's `defines` come with the grant. Read the header
 before you grant it, as you would read a file under `sources`.

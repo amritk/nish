@@ -340,8 +340,9 @@ honouring it would mean guessing; a parameter it covers is bound as the
 defaults say: `string` for a `const char *`, the struct's class or `CPtr` for
 a struct pointer, and `CPtr` for every other pointer. How much C reads or
 writes through a pointer, and whether a `char *` result ends in a NUL, are
-facts only the header can state, so an out class needs `nish:out` and a
-`string` result needs `nish:string`. None of them is null, so the caller cannot pass `NULL` even where the
+facts only the header can state, so an out class needs `nish:out` and, from a
+C header, a `string` result needs `nish:string`. A C++ header's `const char *` result is a
+`string | null` without one. None of the parameters above is null, so the caller cannot pass `NULL` even where the
 library accepts it, until the header marks that parameter `_Nullable`.
 
 Tests: `c-import: every tests/c-import header writes its golden module`
@@ -702,10 +703,11 @@ generator. Each property below names the check that fails without it: the
   starts: NL3077 for the name (`c_import_dep_ungranted`), NL3061 for a
   directory outside the package (`c_import_dep_outside`) or a library
   (`c_import_dep_library`).
-- **The grant of a name lets the dependency's C run.** The build compiles and
-  links the C file made from the granted header, so a
-  `__attribute__((constructor))` in that header runs before `main`, whether or
-  not the program calls anything it declares. The entry's own `defines` come
+- **The grant of a name lets the dependency's C run.** When the binding
+  needs a C file, the build compiles the granted header into it and links it, so
+  a `__attribute__((constructor))` in that header can run before `main`, though
+  the program never calls it. A header whose binding needs no C file is not
+  compiled for it. The entry's own `defines` come
   with the grant; the `defines` of the dependency's `nish.link` need their
   own. Grant a name as you would grant the package's `sources` (`a granted
   dependency's header compiles with its defines, and its constructor runs
@@ -831,7 +833,9 @@ same as running `clang` on that header by hand. Each is accepted, not fixed.
   hides from clang 18 (`macroHides`). The header is read with the flags its
   entry and `nish.link` name and none that `scripts/build.sh` adds, so one that
   declares something else under `NDEBUG`, `__OPTIMIZE__` or `__wasi__` is bound
-  as it reads without them.
+  as it reads without them. Open: a header that says nothing about a
+  `(const char *s, size_t len)` function is bound as `(s: string, len: u64)`,
+  so the caller can pass a length past the string's end and C reads beyond it.
 - **CI-A13 (Low). Compiling a package runs clang on it, linked or not.**
   `nish main.ts` without `--link`, and `nish c-import --sync`, start clang on
   the header a repository's `package.json` names, with that repository's include directories and
