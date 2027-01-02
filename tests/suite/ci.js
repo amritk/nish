@@ -1729,6 +1729,11 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["tests/check-links.test.mjs", '"docs/INSTALL.md", "docs/RUN_UNDER_NODE.md"', "a fixture's file"],
       ["tests/check-links.test.mjs", '"std/README.md"', "a fixture's file"],
       ["tests/ci-scope/related.js", /"src\/README\.md"/g, "a fixture's file"],
+      [
+        "tests/claims/pr-block.test.mjs",
+        '"../../.github/PULL_REQUEST_TEMPLATE.md"',
+        "the `claims` job's own test, which no section runs",
+      ],
       ["tests/differential/run.js", "# in docs/wp13-differential.md.", "a line of the file it writes"],
       [
         "tests/interop/chrome-arena.py",
@@ -1880,6 +1885,8 @@ fs.writeFileSync("selected.json", JSON.stringify(selected))
       ["scripts/sync-main.mjs", "the paths a merge regenerates"],
       ["tests/suite/sync-main.js", "a fixture's file"],
       ["tests/ci-scope/related.js", "a fixture's file"],
+      ["scripts/pr-block/tests.mjs", "the generated files a pull request's block names"],
+      ["tests/claims/pr-block.test.mjs", "a fixture's file"],
     ]
     // The one file that names a plan while no section opens any: its plans are a fixture's.
     const namesPlans = ["tests/ci-scope/related.js"]
