@@ -2621,8 +2621,7 @@ const pgAsyncLost = (result: PgAsyncResult, failure: i32, socketError: i32): PgA
  * statement; 0 or more names it `n<name>`, which the connection keeps.
  */
 const pgAsyncEncode = (sql: u8[], name: i32, parse: boolean, params: PgAsyncParams): u8[] | null => {
-  const values: string[] = params.values
-  const nulls: boolean[] = params.nulls
+  const { values, nulls } = params
   const count: i32 = toI32(values.length)
   // A parameter without its null mark (an array pushed to directly, past the
   // methods) would send a Bind whose count is not what follows it.

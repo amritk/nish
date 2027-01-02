@@ -911,8 +911,8 @@ function ParseResult.finishWalk(this: ParseResult): void -> @nish.ParseResult.fi
   calls: nish.Cli.childNames nish.CliFlag.spelling nish.ParseResult.fail nish.ParseResult.firstMissing nish_alloc_struct nish_str_concat
   pointer this: size=96 writesThrough=true captured=false passedTo=nish.ParseResult.fail#0 nish.ParseResult.firstMissing#0 nish.ParseResult.firstMissing#0 nish.ParseResult.fail#0 nish.ParseResult.fail#0 nish.ParseResult.fail#0
   stackSites=0 stackLocals=0
-  local -2:11 cli: Cli (const)
-  local -1:11 at: CommandRec (const)
+  local -1:11 cli: Cli (const)
+  local -1:18 at: CommandRec (const)
   callee +15:7 ParseResult.fail -> @nish.ParseResult.fail
   callee +15:49 Cli.childNames -> @nish.Cli.childNames
   local +17:9 missing: CliFlag | null (let)

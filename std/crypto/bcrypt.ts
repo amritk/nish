@@ -741,10 +741,7 @@ const bcryptExposed = (password: u8[], setting: BcryptSetting, out: u8[]): void 
   if (salt.length < 4) {
     return
   }
-  const s0: u32 = salt[0]
-  const s1: u32 = salt[1]
-  const s2: u32 = salt[2]
-  const s3: u32 = salt[3]
+  const [s0, s1, s2, s3] = salt
   const st: u32[] = new Array<u32>(BCRYPT_STATE_WORDS)
   bcryptInitState(st, 0)
   const expanded: u32[] = new Array<u32>(19)

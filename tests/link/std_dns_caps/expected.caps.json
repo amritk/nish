@@ -19,27 +19,27 @@
               "witnesses": {
                 "clock": [
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
-                  { "function": "resolveHost", "at": "std/net/dns.ts:734:10", "calls": "dnsLookupWith" },
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:804:22", "calls": "monotonicNanos" }
+                  { "function": "resolveHost", "at": "std/net/dns.ts:725:10", "calls": "dnsLookupWith" },
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:795:22", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
-                  { "function": "resolveHost", "at": "std/net/dns.ts:734:10", "calls": "dnsLookupWith" },
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:809:23", "calls": "DnsClient.start" },
+                  { "function": "resolveHost", "at": "std/net/dns.ts:725:10", "calls": "dnsLookupWith" },
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:800:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:263:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "fs.read": [
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
-                  { "function": "resolveHost", "at": "std/net/dns.ts:733:3", "calls": "dnsLoadSystem" },
-                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:752:37", "calls": "dnsHostResolvConf" },
+                  { "function": "resolveHost", "at": "std/net/dns.ts:724:3", "calls": "dnsLoadSystem" },
+                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:743:37", "calls": "dnsHostResolvConf" },
                   { "function": "dnsHostResolvConf", "at": "std/net/dns-host.ts:19:59", "calls": "readBytesSync" }
                 ],
                 "net": [
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
-                  { "function": "resolveHost", "at": "std/net/dns.ts:734:10", "calls": "dnsLookupWith" },
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:799:21", "calls": "pollCreate" }
+                  { "function": "resolveHost", "at": "std/net/dns.ts:725:10", "calls": "dnsLookupWith" },
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:790:21", "calls": "pollCreate" }
                 ]
               },
               "panics": [
@@ -56,21 +56,21 @@
                 "clock": [
                   { "function": "main", "at": "main.ts:33:28", "calls": "blocking" },
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
-                  { "function": "resolveHost", "at": "std/net/dns.ts:734:10", "calls": "dnsLookupWith" },
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:804:22", "calls": "monotonicNanos" }
+                  { "function": "resolveHost", "at": "std/net/dns.ts:725:10", "calls": "dnsLookupWith" },
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:795:22", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
                   { "function": "main", "at": "main.ts:33:10", "calls": "onLoop" },
                   { "function": "onLoop", "at": "main.ts:19:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:263:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "fs.read": [
                   { "function": "main", "at": "main.ts:33:28", "calls": "blocking" },
                   { "function": "blocking", "at": "main.ts:29:10", "calls": "resolveHost" },
-                  { "function": "resolveHost", "at": "std/net/dns.ts:733:3", "calls": "dnsLoadSystem" },
-                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:752:37", "calls": "dnsHostResolvConf" },
+                  { "function": "resolveHost", "at": "std/net/dns.ts:724:3", "calls": "dnsLoadSystem" },
+                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:743:37", "calls": "dnsHostResolvConf" },
                   { "function": "dnsHostResolvConf", "at": "std/net/dns-host.ts:19:59", "calls": "readBytesSync" }
                 ],
                 "net": [
@@ -91,8 +91,8 @@
                 "entropy": [
                   { "function": "onLoop", "at": "main.ts:19:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:263:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "onLoop", "at": "main.ts:14:21", "calls": "pollCreate" }
@@ -870,40 +870,40 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "divide", "at": "std/net/dns-config.ts:910:24", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:917:22", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:917:38", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:918:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:936:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:942:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:943:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:949:65", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:950:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:951:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:956:13", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:957:15", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:958:15", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:958:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:959:44", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:961:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:962:34", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:968:32", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:969:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:969:60", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:970:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:971:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:980:27", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:981:30", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:984:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:986:40", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:993:11", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:993:20", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:994:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:995:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:996:11", "proven": true },
-                { "kind": "window", "at": "std/net/dns-config.ts:998:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:999:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:1003:5", "proven": true }
+                { "kind": "divide", "at": "std/net/dns-config.ts:904:24", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:911:22", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:911:38", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:912:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:932:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:938:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:939:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:945:65", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:946:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:947:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:952:13", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:953:15", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:954:15", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:954:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:955:44", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:957:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:958:34", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:964:32", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:965:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:965:60", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:966:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:967:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:976:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:977:30", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:980:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:982:40", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:989:11", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:989:20", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:990:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:991:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:992:11", "proven": true },
+                { "kind": "window", "at": "std/net/dns-config.ts:994:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:995:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:999:5", "proven": true }
               ]
             },
             {
@@ -921,11 +921,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/dns-config.ts:851:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:864:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:865:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:867:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:873:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/dns-config.ts:845:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:858:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:859:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:861:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:867:7", "proven": true }
               ]
             },
             {
@@ -934,12 +934,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/dns-config.ts:669:25", "proven": true },
-                { "kind": "oom", "at": "std/net/dns-config.ts:677:22", "allowed": true },
-                { "kind": "index", "at": "std/net/dns-config.ts:690:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:691:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:693:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-config.ts:699:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/dns-config.ts:667:25", "proven": true },
+                { "kind": "oom", "at": "std/net/dns-config.ts:675:22", "allowed": true },
+                { "kind": "index", "at": "std/net/dns-config.ts:688:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:689:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:691:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-config.ts:697:7", "proven": true }
               ]
             }
           ]
@@ -1046,20 +1046,24 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-message.ts:567:36", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:567:44", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:574:60", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:574:68", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:574:88", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:574:98", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:577:15", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:577:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:582:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:582:52", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:590:15", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:590:34", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:566:36", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:566:44", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:573:60", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:573:68", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:573:88", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:573:98", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:576:15", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:576:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:581:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:581:52", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:589:15", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:589:34", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:594:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:594:20", "proven": true },
                 { "kind": "index", "at": "std/net/dns-message.ts:595:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:595:20", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:595:9", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:595:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:595:30", "proven": true },
                 { "kind": "index", "at": "std/net/dns-message.ts:596:5", "proven": true },
                 { "kind": "overflow", "at": "std/net/dns-message.ts:596:9", "proven": true },
                 { "kind": "index", "at": "std/net/dns-message.ts:596:24", "proven": true },
@@ -1068,52 +1072,48 @@
                 { "kind": "overflow", "at": "std/net/dns-message.ts:597:9", "proven": true },
                 { "kind": "index", "at": "std/net/dns-message.ts:597:24", "proven": true },
                 { "kind": "overflow", "at": "std/net/dns-message.ts:597:30", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:598:5", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:598:9", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:598:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:598:30", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:602:36", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:602:50", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:602:56", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:614:18", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:615:38", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:615:46", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:616:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:616:24", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:616:48", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:616:56", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:616:81", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:616:90", "proven": true },
-                { "kind": "divide", "at": "std/net/dns-message.ts:617:17", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:617:18", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:630:17", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:630:37", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:633:37", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:633:49", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:633:53", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:634:38", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:634:42", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:634:54", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:634:58", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:601:36", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:601:50", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:601:56", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:613:18", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:614:38", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:614:46", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:615:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:615:24", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:615:48", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:615:56", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:615:81", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:615:90", "proven": true },
+                { "kind": "divide", "at": "std/net/dns-message.ts:616:17", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:616:18", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:629:17", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:629:37", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:632:37", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:632:49", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:632:53", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:633:38", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:633:42", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:633:54", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:633:58", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:635:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:635:18", "proven": true },
                 { "kind": "index", "at": "std/net/dns-message.ts:636:14", "proven": true },
                 { "kind": "overflow", "at": "std/net/dns-message.ts:636:18", "proven": true },
                 { "kind": "index", "at": "std/net/dns-message.ts:637:14", "proven": true },
                 { "kind": "overflow", "at": "std/net/dns-message.ts:637:18", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:638:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:638:18", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:639:13", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:639:17", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:641:37", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:641:41", "proven": true },
-                { "kind": "index", "at": "std/net/dns-message.ts:641:53", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:641:57", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:642:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:643:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:652:48", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:656:26", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:663:13", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:669:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-message.ts:670:5", "proven": true }
+                { "kind": "index", "at": "std/net/dns-message.ts:638:13", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:638:17", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:640:37", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:640:41", "proven": true },
+                { "kind": "index", "at": "std/net/dns-message.ts:640:53", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:640:57", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:641:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:642:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:651:48", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:655:26", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:662:13", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:668:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-message.ts:669:5", "proven": true }
               ]
             }
           ]
@@ -1128,8 +1128,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-resolver.ts:995:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:998:7", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:976:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:979:7", "proven": true }
               ]
             },
             {
@@ -1138,11 +1138,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-resolver.ts:924:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:928:27", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:929:27", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:929:27", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:930:5", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:906:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:910:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:911:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:911:27", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:912:5", "proven": true }
               ]
             },
             {
@@ -1214,8 +1214,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-resolver.ts:784:47", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:784:73", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:770:47", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:770:73", "proven": true }
               ]
             },
             {
@@ -1224,11 +1224,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-resolver.ts:823:12", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:823:38", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:823:81", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:824:19", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:826:7", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:807:12", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:807:38", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:807:81", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:808:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:810:7", "proven": true }
               ]
             },
             {
@@ -1237,24 +1237,24 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-resolver.ts:570:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:574:23", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:575:5", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:576:19", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:576:31", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:577:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:566:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:570:23", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:571:5", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:572:19", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:572:31", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:573:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:574:5", "proven": true },
                 { "kind": "index", "at": "std/net/dns-resolver.ts:578:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:582:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:583:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:584:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:587:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:588:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:595:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:595:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:596:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:597:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:599:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:600:51", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:579:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:580:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:583:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:584:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:591:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:591:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:592:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:593:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:595:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:596:51", "proven": true }
               ]
             },
             {
@@ -1263,12 +1263,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "divide", "at": "std/net/dns-resolver.ts:639:20", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:653:9", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:657:53", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:661:49", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:661:61", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:661:77", "proven": true }
+                { "kind": "divide", "at": "std/net/dns-resolver.ts:631:20", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:645:9", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:649:53", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:653:49", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:653:61", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:653:77", "proven": true }
               ]
             },
             {
@@ -1277,24 +1277,24 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "divide", "at": "std/net/dns-resolver.ts:707:20", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:723:9", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:726:26", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:727:21", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:728:21", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:732:36", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:734:11", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:735:11", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:742:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:744:11", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:744:24", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:749:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:751:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:752:5", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:753:21", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:756:53", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:756:65", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:756:81", "proven": true }
+                { "kind": "divide", "at": "std/net/dns-resolver.ts:693:20", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:709:9", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:712:26", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:713:21", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:714:21", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:718:36", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:720:11", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:721:11", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:728:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:730:11", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:730:24", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:735:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:737:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:738:5", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:739:21", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:742:53", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:742:65", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:742:81", "proven": true }
               ]
             },
             {
@@ -1303,20 +1303,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-resolver.ts:859:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:864:27", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:869:9", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:883:24", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:884:29", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:885:32", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:889:15", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:893:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:893:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:894:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:898:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:898:17", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:899:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:901:5", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:843:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:848:27", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:853:9", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:865:24", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:866:29", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:867:32", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:871:15", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:875:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:875:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:876:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:880:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:880:17", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:881:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:883:5", "proven": true }
               ]
             },
             {
@@ -1325,19 +1325,19 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-resolver.ts:956:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:960:9", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:963:20", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:967:14", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:967:46", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:971:9", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:971:36", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:972:14", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:973:16", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:973:22", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:973:47", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:973:55", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:976:52", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:938:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:942:9", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:945:20", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:948:14", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:948:46", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:952:9", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:952:36", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:953:14", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:954:16", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:954:22", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:954:47", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:954:55", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:957:52", "proven": true }
               ]
             },
             {
@@ -1349,41 +1349,41 @@
                 { "kind": "index", "at": "std/net/dns-resolver.ts:392:68", "proven": true },
                 { "kind": "overflow", "at": "std/net/dns-resolver.ts:393:7", "proven": true },
                 { "kind": "overflow", "at": "std/net/dns-resolver.ts:401:20", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:410:12", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:411:12", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:418:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:419:5", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:419:11", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:420:22", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:421:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:422:24", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:423:24", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:424:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:424:31", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:444:55", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:446:46", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:451:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:451:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:454:60", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:455:7", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:455:17", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:455:25", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:456:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:463:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:463:12", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:463:18", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:465:9", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:469:55", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:469:71", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:406:12", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:407:12", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:414:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:415:5", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:415:11", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:416:22", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:417:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:418:24", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:419:24", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:420:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:420:31", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:440:55", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:442:46", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:447:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:447:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:450:60", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:451:7", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:451:17", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:451:25", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:452:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:459:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:459:12", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:459:18", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:461:9", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:465:55", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:465:71", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:489:5", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:490:5", "proven": true },
                 { "kind": "index", "at": "std/net/dns-resolver.ts:491:5", "proven": true },
                 { "kind": "index", "at": "std/net/dns-resolver.ts:492:5", "proven": true },
                 { "kind": "index", "at": "std/net/dns-resolver.ts:493:5", "proven": true },
                 { "kind": "index", "at": "std/net/dns-resolver.ts:494:5", "proven": true },
                 { "kind": "index", "at": "std/net/dns-resolver.ts:495:5", "proven": true },
                 { "kind": "index", "at": "std/net/dns-resolver.ts:496:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:497:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:498:5", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:499:5", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:497:5", "proven": true }
               ]
             },
             {
@@ -1392,10 +1392,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/dns-resolver.ts:802:12", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:802:38", "proven": true },
-                { "kind": "index", "at": "std/net/dns-resolver.ts:802:65", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns-resolver.ts:806:7", "proven": true }
+                { "kind": "index", "at": "std/net/dns-resolver.ts:787:12", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:787:38", "proven": true },
+                { "kind": "index", "at": "std/net/dns-resolver.ts:787:65", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns-resolver.ts:791:7", "proven": true }
               ]
             }
           ]
@@ -1411,13 +1411,13 @@
               "witnesses": {
                 "entropy": [
                   { "function": "DnsClient.cancel", "at": "std/net/dns.ts:296:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.cancel", "at": "std/net/dns.ts:296:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:401:7", "calls": "dnsClientClose" },
-                  { "function": "dnsClientClose", "at": "std/net/dns.ts:460:5", "calls": "netClose" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:400:7", "calls": "dnsClientClose" },
+                  { "function": "dnsClientClose", "at": "std/net/dns.ts:458:5", "calls": "netClose" }
                 ]
               },
               "panics": []
@@ -1455,13 +1455,13 @@
               "capabilities": ["entropy"],
               "witnesses": {
                 "entropy": [
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ]
               },
               "panics": [
-                { "kind": "index", "at": "std/net/dns.ts:438:28", "proven": true },
-                { "kind": "index", "at": "std/net/dns.ts:438:54", "proven": true },
-                { "kind": "index", "at": "std/net/dns.ts:440:43", "proven": true }
+                { "kind": "index", "at": "std/net/dns.ts:437:28", "proven": true },
+                { "kind": "index", "at": "std/net/dns.ts:437:54", "proven": true },
+                { "kind": "index", "at": "std/net/dns.ts:439:43", "proven": true }
               ]
             },
             {
@@ -1479,16 +1479,16 @@
               "capabilities": ["entropy", "net"],
               "witnesses": {
                 "entropy": [
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:401:7", "calls": "dnsClientClose" },
-                  { "function": "dnsClientClose", "at": "std/net/dns.ts:460:5", "calls": "netClose" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:400:7", "calls": "dnsClientClose" },
+                  { "function": "dnsClientClose", "at": "std/net/dns.ts:458:5", "calls": "netClose" }
                 ]
               },
               "panics": [
-                { "kind": "index", "at": "std/net/dns.ts:406:27", "proven": true }
+                { "kind": "index", "at": "std/net/dns.ts:405:27", "proven": true }
               ]
             },
             {
@@ -1497,19 +1497,19 @@
               "capabilities": ["entropy", "net"],
               "witnesses": {
                 "entropy": [
-                  { "function": "DnsClient.ready", "at": "std/net/dns.ts:351:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.ready", "at": "std/net/dns.ts:350:5", "calls": "DnsClient.pump" },
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
-                  { "function": "DnsClient.ready", "at": "std/net/dns.ts:345:7", "calls": "dnsClientReadDatagrams" },
-                  { "function": "dnsClientReadDatagrams", "at": "std/net/dns.ts:600:20", "calls": "udpRecvFrom" }
+                  { "function": "DnsClient.ready", "at": "std/net/dns.ts:344:7", "calls": "dnsClientReadDatagrams" },
+                  { "function": "dnsClientReadDatagrams", "at": "std/net/dns.ts:594:20", "calls": "udpRecvFrom" }
                 ]
               },
               "panics": [
-                { "kind": "overflow", "at": "std/net/dns.ts:334:23", "proven": true },
-                { "kind": "index", "at": "std/net/dns.ts:339:21", "proven": true },
-                { "kind": "index", "at": "std/net/dns.ts:343:26", "proven": true }
+                { "kind": "overflow", "at": "std/net/dns.ts:333:23", "proven": true },
+                { "kind": "index", "at": "std/net/dns.ts:338:21", "proven": true },
+                { "kind": "index", "at": "std/net/dns.ts:342:26", "proven": true }
               ]
             },
             {
@@ -1526,13 +1526,13 @@
               "witnesses": {
                 "entropy": [
                   { "function": "DnsClient.settle", "at": "std/net/dns.ts:313:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.settle", "at": "std/net/dns.ts:313:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:401:7", "calls": "dnsClientClose" },
-                  { "function": "dnsClientClose", "at": "std/net/dns.ts:460:5", "calls": "netClose" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:400:7", "calls": "dnsClientClose" },
+                  { "function": "dnsClientClose", "at": "std/net/dns.ts:458:5", "calls": "netClose" }
                 ]
               },
               "panics": []
@@ -1544,13 +1544,13 @@
               "witnesses": {
                 "entropy": [
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:263:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:263:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:401:7", "calls": "dnsClientClose" },
-                  { "function": "dnsClientClose", "at": "std/net/dns.ts:460:5", "calls": "netClose" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:400:7", "calls": "dnsClientClose" },
+                  { "function": "dnsClientClose", "at": "std/net/dns.ts:458:5", "calls": "netClose" }
                 ]
               },
               "panics": []
@@ -1561,14 +1561,14 @@
               "capabilities": ["entropy", "net"],
               "witnesses": {
                 "entropy": [
-                  { "function": "DnsClient.tick", "at": "std/net/dns.ts:362:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.tick", "at": "std/net/dns.ts:361:5", "calls": "DnsClient.pump" },
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
-                  { "function": "DnsClient.tick", "at": "std/net/dns.ts:362:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:401:7", "calls": "dnsClientClose" },
-                  { "function": "dnsClientClose", "at": "std/net/dns.ts:460:5", "calls": "netClose" }
+                  { "function": "DnsClient.tick", "at": "std/net/dns.ts:361:5", "calls": "DnsClient.pump" },
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:400:7", "calls": "dnsClientClose" },
+                  { "function": "dnsClientClose", "at": "std/net/dns.ts:458:5", "calls": "netClose" }
                 ]
               },
               "panics": []
@@ -1579,7 +1579,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "divide", "at": "std/net/dns.ts:386:20", "proven": true }
+                { "kind": "divide", "at": "std/net/dns.ts:385:20", "proven": true }
               ]
             },
             {
@@ -1595,7 +1595,7 @@
               "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:752:37", "calls": "dnsHostResolvConf" },
+                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:743:37", "calls": "dnsHostResolvConf" },
                   { "function": "dnsHostResolvConf", "at": "std/net/dns-host.ts:19:59", "calls": "readBytesSync" }
                 ]
               },
@@ -1607,30 +1607,30 @@
               "capabilities": ["clock", "entropy", "net"],
               "witnesses": {
                 "clock": [
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:804:22", "calls": "monotonicNanos" }
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:795:22", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:809:23", "calls": "DnsClient.start" },
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:800:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:263:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "net": [
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:799:21", "calls": "pollCreate" }
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:790:21", "calls": "pollCreate" }
                 ]
               },
               "panics": [
-                { "kind": "overflow", "at": "std/net/dns.ts:794:25", "proven": true },
-                { "kind": "contract", "at": "std/net/dns.ts:803:43", "proven": true },
-                { "kind": "oom", "at": "std/net/dns.ts:803:43", "allowed": true },
-                { "kind": "overflow", "at": "std/net/dns.ts:808:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns.ts:819:65", "proven": true },
-                { "kind": "divide", "at": "std/net/dns.ts:831:34", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns.ts:843:23", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns.ts:844:25", "proven": true },
-                { "kind": "index", "at": "std/net/dns.ts:848:26", "proven": true },
-                { "kind": "index", "at": "std/net/dns.ts:849:27", "proven": true },
-                { "kind": "overflow", "at": "std/net/dns.ts:853:7", "proven": true }
+                { "kind": "overflow", "at": "std/net/dns.ts:785:25", "proven": true },
+                { "kind": "contract", "at": "std/net/dns.ts:794:43", "proven": true },
+                { "kind": "oom", "at": "std/net/dns.ts:794:43", "allowed": true },
+                { "kind": "overflow", "at": "std/net/dns.ts:799:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns.ts:810:65", "proven": true },
+                { "kind": "divide", "at": "std/net/dns.ts:822:34", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns.ts:834:23", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns.ts:835:25", "proven": true },
+                { "kind": "index", "at": "std/net/dns.ts:839:26", "proven": true },
+                { "kind": "index", "at": "std/net/dns.ts:840:27", "proven": true },
+                { "kind": "overflow", "at": "std/net/dns.ts:844:7", "proven": true }
               ]
             },
             {
@@ -1639,29 +1639,29 @@
               "capabilities": ["clock", "entropy", "fs.read", "net"],
               "witnesses": {
                 "clock": [
-                  { "function": "resolveHost", "at": "std/net/dns.ts:734:10", "calls": "dnsLookupWith" },
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:804:22", "calls": "monotonicNanos" }
+                  { "function": "resolveHost", "at": "std/net/dns.ts:725:10", "calls": "dnsLookupWith" },
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:795:22", "calls": "monotonicNanos" }
                 ],
                 "entropy": [
-                  { "function": "resolveHost", "at": "std/net/dns.ts:734:10", "calls": "dnsLookupWith" },
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:809:23", "calls": "DnsClient.start" },
+                  { "function": "resolveHost", "at": "std/net/dns.ts:725:10", "calls": "dnsLookupWith" },
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:800:23", "calls": "DnsClient.start" },
                   { "function": "DnsClient.start", "at": "std/net/dns.ts:263:5", "calls": "DnsClient.pump" },
-                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:399:18", "calls": "DnsClient.nextOutgoing" },
-                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:431:22", "calls": "crypto.getRandomValues" }
+                  { "function": "DnsClient.pump", "at": "std/net/dns.ts:398:18", "calls": "DnsClient.nextOutgoing" },
+                  { "function": "DnsClient.nextOutgoing", "at": "std/net/dns.ts:430:22", "calls": "crypto.getRandomValues" }
                 ],
                 "fs.read": [
-                  { "function": "resolveHost", "at": "std/net/dns.ts:733:3", "calls": "dnsLoadSystem" },
-                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:752:37", "calls": "dnsHostResolvConf" },
+                  { "function": "resolveHost", "at": "std/net/dns.ts:724:3", "calls": "dnsLoadSystem" },
+                  { "function": "dnsLoadSystem", "at": "std/net/dns.ts:743:37", "calls": "dnsHostResolvConf" },
                   { "function": "dnsHostResolvConf", "at": "std/net/dns-host.ts:19:59", "calls": "readBytesSync" }
                 ],
                 "net": [
-                  { "function": "resolveHost", "at": "std/net/dns.ts:734:10", "calls": "dnsLookupWith" },
-                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:799:21", "calls": "pollCreate" }
+                  { "function": "resolveHost", "at": "std/net/dns.ts:725:10", "calls": "dnsLookupWith" },
+                  { "function": "dnsLookupWith", "at": "std/net/dns.ts:790:21", "calls": "pollCreate" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/net/dns.ts:731:29", "allowed": true },
-                { "kind": "oom", "at": "std/net/dns.ts:732:27", "allowed": true }
+                { "kind": "oom", "at": "std/net/dns.ts:722:29", "allowed": true },
+                { "kind": "oom", "at": "std/net/dns.ts:723:27", "allowed": true }
               ]
             }
           ]

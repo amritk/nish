@@ -799,8 +799,7 @@ export class StaticFiles {
     this.limits = own
     let entries: i32 = 1
     let room: i32 = 17
-    const asked: i32 = limits.maxEntries
-    const longest: i32 = limits.maxPath
+    const { maxEntries: asked, maxPath: longest } = limits
     // Literal bounds, so the prover sees that the sum cannot overflow and that
     // each length below fits the `u16` an array length is proven by.
     if (ok && asked <= 4096 && longest <= 4096 && asked >= 1 && longest >= 1) {
@@ -1486,11 +1485,7 @@ export class StaticFiles {
     if (this.size > toI64(this.limits.maxCachedBytes)) {
       return
     }
-    const m: i32 = this.pathLength
-    const path: u8[] = this.path
-    const keyLength: i32[] = this.keyLength
-    const keyCoding: StaticCoding[] = this.keyCoding
-    const keys: u8[][] = this.keys
+    const { pathLength: m, path, keyLength, keyCoding, keys } = this
     const entries: i32 = this.limits.maxEntries
     let hit: i32 = -1
     for (let k: i32 = 0; k < entries && hit < 0; k++) {
@@ -1507,9 +1502,7 @@ export class StaticFiles {
         }
       }
     }
-    const sizes: i64[] = this.sizes
-    const mtimes: f64[] = this.mtimes
-    const bytes: u8[][] = this.bytes
+    const { sizes, mtimes, bytes } = this
     let k: i32 = hit
     if (k < 0) {
       k = this.hand

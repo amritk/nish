@@ -4,7 +4,7 @@
   "inputs": {
     "examples/break-web/break.mjs": "8d42a4c555261759fd57848cacce5cd343859fe7ed972d14e279fd3da12b44c9",
     "examples/break-web/build.mjs": "e053ed689eca4729dbff3c099c874a5189500c117b048de6bca113a20d44dcbb",
-    "examples/break-web/game.ts": "31bce47c2a1ea7cc39a0f536f40df7ca783875c93939183361f82371c8244ec9",
+    "examples/break-web/game.ts": "c5d2057c8407124a4b5ad1752eec8a735df46644e65aa8ed8b7e855def60819b",
     "examples/break-web/shell.mjs": "ea64751c0ca0a95bcf021307c49c2111b9bae14edca23c7a185c23b4eb5ba47f",
     "examples/break-web/version.mjs": "0747ed4f31d53fb5c5daff492e12c7c1e19a04b7e66990e3208a55e7057cb8d1",
     "runtime/page-datagram.mjs": "d17b6a2a28761298c9ec30a6b6f3ab4cf6598021f696582f498b2c7f21a1365b",
@@ -21,7 +21,7 @@
     "runtime/runtime-wasm.c": "988ea5843f8332aeef07c52880a119a5f6910cc19f9ca2e0513e1d9b79e5d443",
     "runtime/wasm-memories.mjs": "8c29d6287196835d2a4e40c8279c6a343c020269fbb1851a5120d793b997a6ef",
     "scripts/build.sh": "c47b90ca3b51ebea7e813ddb579fd557a365679a6d5dd872cba117d5ce8aebf1",
-    "src/break/director.ts": "76ed68af4debde54d4ad716a178b3a83514ad91b4c8cf7dea21e325026b86828",
+    "src/break/director.ts": "489673840156c6f94608a18d06815ef5bff6eac2e5d81e127102ba5906adc4dc",
     "src/break/game.ts": "0b9cb923e334047270395067fd4bb6ee7d0e88e88f3046de89adec0d1cece20d",
     "src/break/gfx.ts": "da68bdc131f5180a75ce81b9c6f7c84f1c8c0690f512ee53fbcf3054c97f0419",
     "src/break/intro.ts": "83f32c3d73c03cd5b639bf7b95af3fa8d897a59d395f5f7d33c9d043ee70e82d",
@@ -34,11 +34,11 @@
     "std/host/ring.ts": "a190a66d267bf9c60e9c65391d386b9537634169375dc7058f3e754a02a78b56",
     "std/input.ts": "3f8c9ab34f172ad387160339f8f2ce35b22f944f02e617c2d26982396563cdc7",
     "std/random.ts": "ca09ff71df26311dadeda12fd3d4e7976c310a5aef8a1ecc5934a04f6596239e",
-    "std/raster.ts": "0234082a59170a2acd130084d9e7b292d6a55569be75d1da658fa12590c92f19",
+    "std/raster.ts": "da335a4aa97b4c4a62b61dbd34fd5fac97a4e06f3b76a81c9904c2cd86d37999",
     "std/synth.ts": "ab54dc2da8ae24809c7f61cca540e1830406c07c1ce5624baabd602deee7e7e7",
-    "std/term-pixels.ts": "9f5c19bdab798cbbc550a013049e16ecffe827172ef9cf7184f53b2de96b9942",
-    "std/term-rate.ts": "7ad6cc72e6ba682449c997594c3d3416efbc028c223854fa56f23d559acdaaa6",
-    "std/term.ts": "d676c66ab1c2c7e2205af5d7268b4b061238a64fc1e619cbb82511747eae0229"
+    "std/term-pixels.ts": "e6cd1b88bed8d77181c3c487c8246589de8b66fac320c811ac0a5d110d2465fa",
+    "std/term-rate.ts": "cc7b90314425d6aa6a15d70e5152a48f13bdfc2e6d8339bf30ac9d16444a0edc",
+    "std/term.ts": "f0c5c8847ffce8421b3a75547fd83a5a5d6620ffd114cc6d22e1dad14547e9c2"
   },
   "outputs": {
     "game.wasm": "538a3852c58e50806ae07f7c88853d0dba962b8390757f5946cfdc89620c1324",

@@ -221,8 +221,7 @@ const jwtIsHmac = (alg: i32): boolean =>
 
 /** The signature length `alg` gives under `key`, in bytes. */
 const jwtSignatureSize = (key: JwtKey): i32 => {
-  const alg: i32 = key.alg
-  const hmac: HmacKey | null = key.hmac
+  const { alg, hmac } = key
   if (hmac !== null) {
     return hmac.size()
   }
@@ -833,8 +832,7 @@ class JwtJson {
 
   /** The kind of the innermost open container, or `-1` with none open. */
   private top(): i32 {
-    const d: i32 = this.depth
-    const stack: u8[] = this.stack
+    const { depth: d, stack } = this
     if (d < 1 || d > toI32(stack.length)) {
       return -1
     }
@@ -931,8 +929,7 @@ class JwtJson {
   private readValue(): i32 {
     const b: i32 = this.at(this.pos)
     if (b === JWT_CH_OPEN_BRACE || b === JWT_CH_OPEN_BRACKET) {
-      const d: i32 = this.depth
-      const stack: u8[] = this.stack
+      const { depth: d, stack } = this
       if (d < 0 || d >= toI32(stack.length)) {
         return this.fail()
       }
@@ -1377,8 +1374,7 @@ const jwtVerifyPublic = (key: JwtKey, src: u8[], off: i32, len: i32, sig: u8[], 
   if (msg === null || s === null) {
     return false
   }
-  const alg: i32 = key.alg
-  const rsa: RsaPublicKey | null = key.rsa
+  const { alg, rsa } = key
   if (rsa !== null) {
     let hash: i32 = RSA_HASH_SHA512
     if (alg === JWT_ALG_RS256) {
@@ -1697,9 +1693,7 @@ export class JwtVerifier {
     if (tok.next() !== JWT_JSON_OBJECT_BEGIN) {
       return JWT_ERR_CLAIMS
     }
-    const issuer: string | null = this.issuer
-    const audience: string | null = this.audience
-    const subject: string | null = this.subject
+    const { issuer, audience, subject } = this
     let hasIss: boolean = false
     let hasSub: boolean = false
     let hasAud: boolean = false

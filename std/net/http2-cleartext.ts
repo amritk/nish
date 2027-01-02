@@ -552,8 +552,7 @@ export class Http2CleartextServer {
       if (conn.inputTail() <= 0) {
         break
       }
-      const input: u8[] = conn.input
-      const end: i32 = conn.inputEnd
+      const { input, inputEnd: end } = conn
       const size: i32 = toI32(input.length)
       if (end < 0 || end >= size) {
         break
@@ -610,8 +609,7 @@ export class Http2CleartextServer {
     }
     const conn: Http2Connection = s.conn
     while (conn.wantsWrite()) {
-      const start: i32 = conn.outputStart
-      const end: i32 = conn.outputEnd
+      const { outputStart: start, outputEnd: end } = conn
       if (start < 0 || end < start || end > toI32(conn.output.length)) {
         break
       }

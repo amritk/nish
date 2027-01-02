@@ -423,7 +423,7 @@ const loopPushSites = (src) => {
 const consecutiveLoadSites = (src) => {
   const found = []
   const load =
-    /^\s*const\s+([\w$]+)\s*(?::\s*[\w$<>[\] |]+)?=\s*([\w$]+(?:\.[\w$]+)*)(?:\.([\w$]+)|\[\s*(\d+)\s*\])\s*;?\s*$/
+    /^\s*const\s+([\w$]+)\s*(?::\s*[\w$<>[\] |]+)?=\s*([A-Za-z_$][\w$]*(?:\.[\w$]+)*)(?:\.([\w$]+)|\[\s*(\d+)\s*\])\s*;?\s*$/
   const lines = src.split("\n")
   let run = [] // { base, index, name }
   const close = (end) => {
@@ -737,6 +737,8 @@ const planted = [
   /* 39 */ "for (let i = 0; i < xs.length; i++) { f(`${i}`, xs[i]) } // the index in a template: kept",
   /* 40 */ "for (let i = 0; i < xs.length; i++) { f(`${xs[i]}`) } // only the element in a template: counted",
   /* 41 */ "const OTHER_A_KEPT = 3 // not the listed OTHER_A: not counted",
+  /* 42 */ "const HALF: f64 = 0.5 // a decimal point, not a field of `0`: not counted",
+  /* 43 */ "const TENTH: f64 = 0.1",
 ].join("\n")
 const plantedWant = {
   nullish: [1, 2, 3, 35, 37],

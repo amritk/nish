@@ -216,8 +216,7 @@ export class App {
         return OK
       }
       case CREATE: {
-        const body: u8[] = req.body
-        const end: i32 = req.bodyLength
+        const { body, bodyLength: end } = req
         const text: string | null =
           end >= 0 && end <= toI32(body.length) ? jsonField(String.fromBytes(body, 0, end), "text") : null
         if (text === null) {

@@ -621,8 +621,7 @@ export class QuicSentPackets {
    */
   markLost(s: i32): void {
     this.settle(s, QUIC_RECOVERY_LOST_NOW)
-    const lost: i32[] = this.lost
-    const n: i32 = this.lostCount
+    const { lost, lostCount: n } = this
     if (n >= 0 && n < toI32(lost.length)) {
       lost[n] = s
       this.lostCount = n + 1
@@ -973,13 +972,9 @@ export class QuicRecovery {
     if (sp === null || size <= 0 || pn <= sp.lastPn || pn > QUIC_MAX_VARINT || sp.full()) {
       return -1
     }
-    const count: i32 = sp.count
-    const inFlight: i32 = sp.inFlight
+    const { count, inFlight } = sp
     const s: i32 = sp.slot(count)
-    const pns: i64[] = sp.pn
-    const times: i64[] = sp.timeSent
-    const fines: i64[] = sp.fineSent
-    const sizes: i32[] = sp.size
+    const { pn: pns, timeSent: times, fineSent: fines, size: sizes } = sp
     // Never taken: `full()` answered false, so the ring has a free slot, and
     // every array is the ring's capacity long, which neither count reaches.
     if (
@@ -1150,8 +1145,7 @@ export class QuicRecovery {
       }
       if (sp.stateAt(s) === QUIC_RECOVERY_SENT && quicRecoveryInRanges(ranges, count, sp.pnAt(s))) {
         sp.settle(s, QUIC_RECOVERY_ACKED)
-        const acked: i32[] = sp.acked
-        const n: i32 = sp.ackedCount
+        const { acked, ackedCount: n } = sp
         if (n >= 0 && n < toI32(acked.length)) {
           acked[n] = s
           sp.ackedCount = n + 1

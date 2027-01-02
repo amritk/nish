@@ -813,8 +813,7 @@ export class TlsRecordServer {
    */
   private plainHasRoom(): boolean {
     const capacity: i32 = TLS_RECORD_PLAIN_SIZE
-    const start: i32 = this.plainStart
-    const end: i32 = this.plainEnd
+    const { plainStart: start, plainEnd: end } = this
     // Both stay inside the 2^15-byte buffer: a record is copied in only
     // after this made room for it, and `read` moves `start` up to `end`.
     if (start < 0 || start > 32768 || end < 0 || end > 32768 || start > end) {
@@ -969,8 +968,7 @@ export class TlsRecordServer {
         if (end < 0 || end > 32768 || length < 0 || length > 16384) {
           return TLS_ALERT_INTERNAL_ERROR
         }
-        const plain: u8[] = this.plain
-        const scratch: u8[] = this.scratch
+        const { plain, scratch } = this
         // The whole record lands, or the connection fails: the guards inside
         // the loop are the prover's, and never drop a byte past this check.
         if (end + length > toI32(plain.length) || length > toI32(scratch.length)) {
@@ -1045,8 +1043,7 @@ export class TlsRecordServer {
     if (idle !== 0) {
       return idle
     }
-    const message: u8[] = this.postHandshake
-    const scratch: u8[] = this.scratch
+    const { postHandshake: message, scratch } = this
     // The buffer never holds a whole message: the fifth byte either ends it
     // or is refused, so `postHandshakeLength` stays below its length of 5,
     // and the length tests below on reading it always pass.
@@ -1188,8 +1185,7 @@ export class TlsRecordServer {
       this.output = taken
     }
     const capacity: i32 = TLS_RECORD_OUTPUT_SIZE
-    const start: i32 = this.outputStart
-    const end: i32 = this.outputEnd
+    const { outputStart: start, outputEnd: end } = this
     // Both stay inside the buffer of 2 * 16645 bytes: a record is sealed only
     // where this found room, and `consume` moves `start` up to `end`. A need
     // past the whole buffer, or below 0, is never fitted.
@@ -1533,8 +1529,7 @@ export class TlsRecordServer {
    * @param n How many bytes the socket wrote. It is clamped to 0 and to the bytes `output` holds.
    */
   consume(n: i32): void {
-    const start: i32 = this.outputStart
-    const end: i32 = this.outputEnd
+    const { outputStart: start, outputEnd: end } = this
     // Both stay inside the buffer of 2 * 16645 bytes, `start` at most `end`.
     if (start < 0 || start > 33290 || end < 0 || end > 33290) {
       return
@@ -1646,8 +1641,7 @@ export class TlsRecordServer {
     if (len === 0) {
       return 0
     }
-    const start: i32 = this.plainStart
-    const end: i32 = this.plainEnd
+    const { plainStart: start, plainEnd: end } = this
     // Both stay inside the 2^15-byte buffer, `start` at most `end`; the
     // window check refused a negative `off` or `len` already.
     if (start < 0 || start > 32768 || end < 0 || end > 32768 || off < 0 || len < 0) {

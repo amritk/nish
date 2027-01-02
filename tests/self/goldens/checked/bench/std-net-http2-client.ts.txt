@@ -4,7 +4,7 @@ entry: bench/std-net-http2-client.ts
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 94:10 wrappingAdd from "nish:unsafe"
-unsafe call 1737:26 wrappingAdd (node 6664)
+unsafe call 1734:26 wrappingAdd (node 6672)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -335,8 +335,8 @@ function hpackDecodeInteger(c: HpackCursor, prefixBits: i32): i32 -> @nish.hpack
   sharedWrite: +0:3
   pointer c: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -7:9 buf: u8[] (const)
-  local -6:9 at: i32 (const)
+  local -6:9 buf: u8[] (const)
+  local -6:16 at: i32 (const)
   local -2:9 max: i32 (const)
   local -1:9 first: i32 (const)
   local +5:7 value: u64 (let)
@@ -395,8 +395,8 @@ function hpackDecodeString(h: HpackHuffman, c: HpackCursor, out: u8[]): i32 -> @
   pointer c: size=16 writesThrough=true captured=false passedTo=nish.hpackDecodeInteger#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackHuffmanDecode#4
   stackSites=0 stackLocals=0
-  local -16:9 buf: u8[] (const)
-  local -15:9 first: i32 (const)
+  local -15:9 buf: u8[] (const)
+  local -15:16 first: i32 (const)
   local -11:9 huffman: boolean (const)
   local -10:9 n: i32 (const)
   callee -10:18 hpackDecodeInteger -> @nish.hpackDecodeInteger
@@ -531,8 +531,8 @@ function HpackTable.compact(this: HpackTable): void -> @nish.HpackTable.compact 
   calls: nish.HpackTable.count nish.HpackTable.startOf
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.HpackTable.count#0 nish.HpackTable.startOf#0
   stackSites=0 stackLocals=0
-  local -19:11 entries: i32[] (const)
-  local -18:11 bytes: u8[] (const)
+  local -18:11 entries: i32[] (const)
+  local -18:22 bytes: u8[] (const)
   local -17:11 end: i32 (const)
   local -15:11 oldest: i32 (const)
   callee -15:25 HpackTable.count -> @nish.HpackTable.count
@@ -720,8 +720,8 @@ function HpackDecoder.clear(this: HpackDecoder): void -> @nish.HpackDecoder.clea
   calls: nish.HpackDecoder.working nish.hpackGiveBack
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.working#0
   stackSites=0 stackLocals=0
-  local -9:11 names: u8[][] (const)
-  local -8:11 values: u8[][] (const)
+  local -8:11 names: u8[][] (const)
+  local -8:20 values: u8[][] (const)
   local -6:13 work: HpackWork (const)
   callee -6:31 HpackDecoder.working -> @nish.HpackDecoder.working
   callee -5:7 hpackGiveBack -> @nish.hpackGiveBack

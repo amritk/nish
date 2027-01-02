@@ -226,8 +226,7 @@ export class BreakDirector {
 
 /** The settings to keep: `d`'s, with the sound the player chose rather than one an override set. */
 export const keptSettings = (d: BreakDirector): BreakSettings => {
-  const s: BreakSettings = d.settings
-  const k: BreakSettings = d.kept
+  const { settings: s, kept: k } = d
   k.fps = s.fps
   k.resolution = s.resolution
   k.graphics = s.graphics
@@ -541,8 +540,7 @@ export const stepBreakDirector = (d: BreakDirector, input: StepInput): boolean =
   d.soundTurnedOn = 0
   directorTakeHotkeys(d, input.events)
   // What the hotkeys left, so a change the menu makes below is told apart from theirs.
-  const resolution: i32 = d.settings.resolution
-  const sound: boolean = d.settings.sound
+  const { resolution, sound } = d.settings
   const toastSteps: i32 = d.toastSteps
   if (toastSteps > 0) {
     d.toastSteps = toastSteps - 1

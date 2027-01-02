@@ -435,9 +435,7 @@ export class UrlPathSegments {
     if (this.done) {
       return false
     }
-    const bytes: u8[] = this.bytes
-    const pos: i32 = this.pos
-    const end: i32 = this.end
+    const { bytes, pos, end } = this
     let j: i32 = pos
     const n: i32 = toI32(bytes.length)
     while (j >= 0 && j < end && j < n && toI32(bytes[j]) !== URL_SLASH) {
@@ -538,8 +536,7 @@ export class UrlQuery {
     if (this.failed !== 0) {
       return this.failed
     }
-    const bytes: u8[] = this.bytes
-    const end: i32 = this.end
+    const { bytes, end } = this
     let i: i32 = this.pos
     const n: i32 = toI32(bytes.length)
     while (i >= 0 && i < end && i < n && toI32(bytes[i]) === URL_AMPERSAND) {
@@ -550,8 +547,7 @@ export class UrlQuery {
       return URL_QUERY_END
     }
     const start: i32 = i
-    const count: i32 = this.count
-    const maxPairs: i32 = this.maxPairs
+    const { count, maxPairs } = this
     if (count >= maxPairs) {
       this.failed = URL_QUERY_ERR_PAIRS
       return this.failed

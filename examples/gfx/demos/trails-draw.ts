@@ -890,8 +890,7 @@ export const trailsFrame = (batch: SpriteBatch): void => {
   }
   batch.sortByTexture = false
   const cam = batch.camera
-  const w: f64 = cam.viewWidth
-  const h: f64 = cam.viewHeight
+  const { viewWidth: w, viewHeight: h } = cam
   const zoom: f64 = cam.zoom > 0.0 ? cam.zoom : 1.0
   PLACE[PLACE_LEFT] = cam.x - w / (2.0 * zoom)
   PLACE[PLACE_TOP] = cam.y - h / (2.0 * zoom)

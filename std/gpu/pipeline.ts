@@ -287,8 +287,7 @@ export class RenderPipeline {
   constructor(gpu: GpuContext, shader: ShaderModule, b: RenderPipelineBuilder) {
     const d = gpu.device
     const s = shader.shader
-    const vs = b.vertexEntry
-    const fs = b.fragmentEntry
+    const { vertexEntry: vs, fragmentEntry: fs } = b
     const desc: NishGfxPipelineDesc | null =
       d !== null && s !== null && vs.indexOf("\u0000") < 0 && fs.indexOf("\u0000") < 0
         ? nishgfx_pipeline_desc_new(

@@ -700,8 +700,7 @@ export class BcryptBatcher {
       const hi: i32 = toI32((toI64(taken) * (toI64(k) + 1)) / parts)
       for (let i: i32 = lo; i >= 0 && i < hi && i < toI32(order.length); i++) {
         const at: i32 = order[i]
-        const queue: BcryptRequest[] = this.kinds
-        const saltQueue: u8[][] = this.salts
+        const { kinds: queue, salts: saltQueue } = this
         if (
           at >= 0 &&
           at < toI32(this.passwords.length) &&
@@ -809,12 +808,14 @@ export class BcryptBatcher {
     const salts: u8[][] = []
     const tickets: i32[] = []
     const arrived: i64[] = []
-    const oldPasswords: BcryptBatchKey[] = this.passwords
-    const oldKinds: BcryptRequest[] = this.kinds
-    const oldHashes: string[] = this.hashes
-    const oldSalts: u8[][] = this.salts
-    const oldTickets: i32[] = this.tickets
-    const oldArrived: i64[] = this.arrived
+    const {
+      passwords: oldPasswords,
+      kinds: oldKinds,
+      hashes: oldHashes,
+      salts: oldSalts,
+      tickets: oldTickets,
+      arrived: oldArrived,
+    } = this
     for (let i: i32 = this.head; i >= 0 && i < toI32(oldKinds.length); i++) {
       if (
         i < toI32(oldPasswords.length) &&

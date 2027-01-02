@@ -517,8 +517,7 @@ const x509DerPeek = (der: u8[], at: i32, limit: i32): i32 => {
  * cannot see that through its fields, so every caller treats `-1` as malformed.
  */
 const x509DerSize = (der: u8[], e: X509DerElement): i32 => {
-  const start: i32 = e.start
-  const end: i32 = e.end
+  const { start, end } = e
   if (start < 0 || end < start || end > toI32(der.length)) {
     return -1
   }
@@ -577,8 +576,7 @@ const x509BytesEqual = (a: u8[], b: u8[]): boolean => {
 
 /** Whether `e`'s contents are exactly `expected`, as an OID is recognised by its encoding. */
 const x509DerContentsAre = (der: u8[], e: X509DerElement, expected: u8[]): boolean => {
-  const start: i32 = e.start
-  const end: i32 = e.end
+  const { start, end } = e
   if (
     start < 0 ||
     end < start ||
@@ -1820,8 +1818,7 @@ const x509DerIa5Name = (der: u8[], e: X509DerElement): boolean => {
  * name constraint permits every name, so an invented `""` would fail open.
  */
 const x509DerText = (der: u8[], e: X509DerElement): string | null => {
-  const start: i32 = e.start
-  const end: i32 = e.end
+  const { start, end } = e
   // Always in the DER for an element `x509DerRead` gave, said again so the
   // copy cannot panic: no proof removes `String.fromBytes`'s own range check yet.
   if (start < 0 || end < start || end > toI32(der.length)) {

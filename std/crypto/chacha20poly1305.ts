@@ -496,11 +496,7 @@ const poly1305Block = (h: u64[], r: u64[], m: u8[], at: i32, high: u64): void =>
   const h3: u64 = h[3] + ((hi >>> 14) & 0x3ffffff)
   const h4: u64 = h[4] + ((hi >>> 40) | high)
 
-  const r0: u64 = r[0]
-  const r1: u64 = r[1]
-  const r2: u64 = r[2]
-  const r3: u64 = r[3]
-  const r4: u64 = r[4]
+  const [r0, r1, r2, r3, r4] = r
   // A product that lands at limb 5 or above is 2^130 times something, and
   // 2^130 = 5 (mod p), so it comes back in at limb `i - 5` times five.
   const s1: u64 = r1 * 5

@@ -2687,14 +2687,8 @@ const p256PointAdd = (
   q: P256ProjectivePoint,
   s: P256PointScratch
 ): void => {
-  const t0: u32[] = s.t0
-  const t1: u32[] = s.t1
-  const t2: u32[] = s.t2
-  const t3: u32[] = s.t3
-  const t4: u32[] = s.t4
-  const x3: u32[] = s.sum.x
-  const y3: u32[] = s.sum.y
-  const z3: u32[] = s.sum.z
+  const { t0, t1, t2, t3, t4 } = s
+  const { x: x3, y: y3, z: z3 } = s.sum
   p256FiatMul(t0, p.x, q.x) // 1
   p256FiatMul(t1, p.y, q.y)
   p256FiatMul(t2, p.z, q.z)
@@ -2746,13 +2740,8 @@ const p256PointAdd = (
  * doubling for a = -3), step for step. `out` may be `p`.
  */
 const p256PointDouble = (out: P256ProjectivePoint, p: P256ProjectivePoint, s: P256PointScratch): void => {
-  const t0: u32[] = s.t0
-  const t1: u32[] = s.t1
-  const t2: u32[] = s.t2
-  const t3: u32[] = s.t3
-  const x3: u32[] = s.sum.x
-  const y3: u32[] = s.sum.y
-  const z3: u32[] = s.sum.z
+  const { t0, t1, t2, t3 } = s
+  const { x: x3, y: y3, z: z3 } = s.sum
   p256FiatSquare(t0, p.x) // 1
   p256FiatSquare(t1, p.y)
   p256FiatSquare(t2, p.z)
@@ -3685,8 +3674,7 @@ const p256BaseDigit = (m: u32[], c: i32, i: i32): u32 => {
  * loop position, never the secret.
  */
 const p256BaseMove = (out: P256ProjectivePoint, table: u32[], at: i32, mask: u32): void => {
-  const x: u32[] = out.x
-  const y: u32[] = out.y
+  const { x, y } = out
   if (toI32(x.length) < 8 || toI32(y.length) < 8 || at < 0 || at > toI32(table.length) - 16) {
     return
   }
@@ -3754,14 +3742,8 @@ const p256BaseSelect = (
  * never holds.
  */
 const p256PointAddMixed = (p: P256ProjectivePoint, q: P256ProjectivePoint, s: P256PointScratch): void => {
-  const t0: u32[] = s.t0
-  const t1: u32[] = s.t1
-  const t2: u32[] = s.t2
-  const t3: u32[] = s.t3
-  const t4: u32[] = s.t4
-  const x3: u32[] = s.sum.x
-  const y3: u32[] = s.sum.y
-  const z3: u32[] = s.sum.z
+  const { t0, t1, t2, t3, t4 } = s
+  const { x: x3, y: y3, z: z3 } = s.sum
   p256FiatMul(t0, p.x, q.x) // 1
   p256FiatMul(t1, p.y, q.y)
   p256FiatAdd(t3, q.x, q.y)
@@ -4974,8 +4956,7 @@ const p256SignMac = (sc: P256SignScratch, out: u8[], message: u8[], len: i32): b
  * or an empty array when `p256HmacInto` refuses its arrays.
  */
 const p256NonceKeyExposed = (priv: u8[], sc: P256SignScratch): u8[] => {
-  const separated: u8[] = sc.message
-  const h1: u8[] = sc.h1
+  const { message: separated, h1 } = sc
   if (toI32(priv.length) !== 32 || toI32(separated.length) !== 33 || toI32(h1.length) !== 32) {
     return new Array<u8>(0)
   }
@@ -5038,8 +5019,7 @@ const p256SignSExposed = (priv: u8[], sc: P256SignScratch): u32[] | null => {
  * an importer resized.
  */
 const p256NonceSeparated = (sc: P256SignScratch, sep: u8): boolean => {
-  const message: u8[] = sc.message
-  const v: u8[] = sc.v
+  const { message, v } = sc
   if (toI32(message.length) !== 33 || toI32(v.length) !== 32) {
     return false
   }

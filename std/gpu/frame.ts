@@ -223,8 +223,7 @@ export class RenderPass {
    * @param a the clear colour's alpha, 0 to 1
    */
   constructor(gpu: GpuContext, target: RenderTarget, load: i32, r: f64, g: f64, b: f64, a: f64) {
-    const d = gpu.device
-    const s = gpu.surface
+    const { device: d, surface: s } = gpu
     // Windowed, a null view is a frame to skip: the surface has no texture.
     let view: NishGfxView | null = null
     // A texture the device refused has no view either: a pass to skip.

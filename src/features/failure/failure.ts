@@ -282,8 +282,7 @@ export const isFailureStatic = (ctx: CheckContext, expr: Node, scope: Scope): bo
 
 /** `Failure.internal(c, m)`, `Failure.public(c, m)` and `Failure.from(e, c, m)`, rewritten and checked. */
 export const checkFailureStatic = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
-  const access = expr.children[0]
-  const args = expr.children[1]
+  const [access, args] = expr.children
   const method = access.text
   if (method === "internal" || method === "public") {
     if (args.children.length !== 2) {
@@ -335,8 +334,7 @@ export const isWrapCall = (ctx: CheckContext, expr: Node, receiver: i32): boolea
 
 /** `e.wrap(c, m)` and `e.wrapPublic(c, m)`, rewritten and checked. */
 export const checkWrapCall = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
-  const access = expr.children[0]
-  const args = expr.children[1]
+  const [access, args] = expr.children
   if (args.children.length !== 2) {
     return ctx.errorType(expr, `\`${access.text}\` takes a code and a message`)
   }
@@ -463,8 +461,7 @@ export const handsOkThrough = (ctx: CheckContext, value: Node, got: i32, want: i
  * `false` for the message's visibility and the call site.
  */
 export const checkResultContext = (ctx: CheckContext, call: Node, receiver: i32, scope: Scope): i32 => {
-  const access = call.children[0]
-  const args = call.children[1]
+  const [access, args] = call.children
   if (args.children.length !== 1 && args.children.length !== 2) {
     return ctx.errorType(call, "`context` takes a message, or a code and a message")
   }
@@ -545,8 +542,7 @@ const isContextLocal = (local: string): boolean =>
  * refusal is reported.
  */
 export const retargetFailure = (ctx: CheckContext, call: Node, scope: Scope): boolean => {
-  const callee = call.children[0]
-  const args = call.children[1]
+  const [callee, args] = call.children
   const local = callee.text
   if (local === FAILURE_NEW_LOCAL) {
     return checkCode(ctx, args.children[0], scope)
@@ -753,8 +749,7 @@ const FIND_CAUSE_RULE: string =
  * string or enum `e`, which has no link to find.
  */
 export const checkFindCause = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 => {
-  const callee = expr.children[0]
-  const args = expr.children[1]
+  const [callee, args] = expr.children
   const rewritten = callee.text !== "findCause"
   if (!rewritten && args.children.length !== 1) {
     return ctx.errorType(expr, "`findCause` is a query of an error, called as `findCause(e)`")

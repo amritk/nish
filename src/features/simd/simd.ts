@@ -634,8 +634,7 @@ const callVectorIntrinsic = (emitter: Emitter, name: string, ret: string, args: 
 /** The lowering of a checked lane operation. */
 const emitSimdOp = (emitter: Emitter, expr: Node, name: string): string => {
   const args = expr.children[1].children
-  const table = emitter.table
-  const fn = emitter.fn
+  const { table, fn } = emitter
   const lead = name === "select" ? args[1] : args[0]
   const vector = emitter.typeOf(lead)
   const ty = emitter.llvm(vector)

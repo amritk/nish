@@ -885,8 +885,7 @@ const expandKeyBody = (key: u8[], out: AesKey): boolean => {
     return false
   }
   const rounds: i32 = length === 16 ? 10 : 14
-  const roundKeys: u64[] = out.roundKeys
-  const hash: u64[] = out.h
+  const { roundKeys, h: hash } = out
   const words: i32 = length === 16 ? 88 : 120
   if (toI32(roundKeys.length) !== words || toI32(hash.length) !== 2) {
     return false

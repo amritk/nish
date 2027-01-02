@@ -120,8 +120,7 @@ const summedInto = (ctx: CheckContext, expr: Node, array: Local, counter: Local)
   if (expr.text !== "=" || value.kind !== NodeKind.Binary || value.text !== "+") {
     return null
   }
-  const left = value.children[0]
-  const right = value.children[1]
+  const [left, right] = value.children
   let added: Node | null = null
   if (binds(ctx, left, acc)) {
     added = right

@@ -1006,8 +1006,7 @@ export class Http3Connection {
   /** Whether a request stream the client opened, counted in `live`, has not yet given its head. */
   private awaitsHead(): boolean {
     const skip: i32 = H3_FLAG_DELIVERED | H3_FLAG_WT
-    const flagsOf: i32[] = this.flags
-    const phases: i32[] = this.phase
+    const { flags: flagsOf, phase: phases } = this
     for (
       let k: i32 = 0;
       k < toI32(this.slotId.length) && k < toI32(flagsOf.length) && k < toI32(phases.length);
@@ -1267,9 +1266,7 @@ export class Http3Connection {
 
   /** The oldest stream on the `again` ring, taken off it. */
   private takeAgain(): i64 {
-    const again: i64[] = this.again
-    const head: i32 = this.againHead
-    const count: i32 = this.againCount
+    const { again, againHead: head, againCount: count } = this
     // `nextEvent` asks only while the ring holds one, and the head stays on
     // the ring, so this never returns; H3_NONE is no stream.
     if (head < 0 || head >= toI32(again.length) || count <= 0) {
@@ -1289,8 +1286,7 @@ export class Http3Connection {
   private stepAgain(k: i32, id: i64): void {
     const again: i64[] = this.again
     const size: i32 = toI32(again.length)
-    const head: i32 = this.againHead
-    const count: i32 = this.againCount
+    const { againHead: head, againCount: count } = this
     // The ring has a place per slot, at most 3,072; a full ring
     // cannot happen, as a slot is on it at most once.
     if (
@@ -1523,8 +1519,7 @@ export class Http3Connection {
 
   /** The next event of the client's unidirectional stream `id` in slot `k`. */
   private uniStep(k: i32, id: i64): i32 {
-    const phases: i32[] = this.phase
-    const headLens: i32[] = this.headLen
+    const { phase: phases, headLen: headLens } = this
     while (this.state !== H3_STATE_FAILED) {
       // `step` found `k` in the table, at most 3,072 long, and
       // nothing resizes it, so this never returns.
@@ -1650,8 +1645,7 @@ export class Http3Connection {
         if (got < 0) {
           return this.fail(H3_CLOSED_CRITICAL_STREAM)
         }
-        const type: i64 = this.header.type
-        const length: i64 = this.header.length
+        const { type, length } = this.header
         if (!this.settingsSeen && type !== H3_FRAME_SETTINGS) {
           return this.fail(H3_MISSING_SETTINGS)
         }
@@ -1719,8 +1713,7 @@ export class Http3Connection {
 
   /** Acts on a whole control frame of `type` in `control[0 .. controlFill)`. */
   private controlFrame(type: i64): i32 {
-    const control: u8[] = this.control
-    const fill: i32 = this.controlFill
+    const { control, controlFill: fill } = this
     // Never: `controlStep` keeps `controlFill` within `control`, which nothing resizes.
     if (fill < 0 || fill > toI32(control.length)) {
       return this.fail(H3_INTERNAL_ERROR)
@@ -1857,8 +1850,7 @@ export class Http3Connection {
     const phase: i32 = this.phase[k]
     if (phase === H3_PHASE_WT_SESSION) {
       const base: i32 = k * H3_HEAD
-      const headLens: i32[] = this.headLen
-      const phases: i32[] = this.phase
+      const { headLen: headLens, phase: phases } = this
       // Never past the table, which nothing resizes; a session ID is a varint, at most 8 bytes.
       while (k < 3072 && k < toI32(headLens.length) && k < toI32(phases.length)) {
         const have: i32 = headLens[k]
@@ -2199,8 +2191,7 @@ export class Http3Connection {
       if (type === H3_FRAME_HEADERS) {
         // A field section is decoded whole: wait until all of it is in.
         if (stream.resetCode < 0 && stream.readable() < left) {
-          const read: i64 = stream.recvRead
-          const final: i64 = stream.recvFinal
+          const { recvRead: read, recvFinal: final } = stream
           // The section runs past the stream's final size. `recvRead` is never negative.
           if (final >= 0 && read >= 0 && left > final - read) {
             return this.fail(H3_FRAME_ERROR)
@@ -2316,8 +2307,7 @@ export class Http3Connection {
       }
       return this.ended(k, id, got, resetCode)
     }
-    const type: i64 = this.header.type
-    const length: i64 = this.header.length
+    const { type, length } = this.header
     const phase: i32 = this.phase[k]
     if (type === H3_FRAME_WEBTRANSPORT_STREAM && this.webtransport) {
       if (phase !== H3_PHASE_HEADERS) {
@@ -2493,8 +2483,7 @@ export class Http3Connection {
     while (j < 23 && 1 << j <= length) {
       j++
     }
-    const pools: u8[][][] = this.pools
-    const poolUsed: i32[] = this.poolUsed
+    const { pools, poolUsed } = this
     // Never: both hold H3_FIELD_CLASSES entries, and `used` counts the arrays of its class this
     // section took, at most one past the class's last.
     if (j < 0 || j > 23 || j >= toI32(pools.length) || j >= toI32(poolUsed.length)) {

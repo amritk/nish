@@ -86,8 +86,7 @@ export const storageNewNode = (init: Node): Node => unwrapGrouping(init)
 export const checkStorage = (ctx: CheckContext, info: ConstInfo): Node | null => {
   const expr = storageNewNode(info.decl.children[2])
   const elemNode = expr.children[1].children.length > 0 ? expr.children[1].children[0] : expr
-  const name = info.name
-  const elem = info.storageElem
+  const { name, storageElem: elem } = info
   const spelled = ctx.table.typeName(elem)
   if (rootClass(info.scope, ctx.table, elem) !== null) {
     info.root = true
@@ -268,8 +267,7 @@ const storageRecord = (program: CheckedProgram, table: TypeTable, elem: i32): St
  * message `checkStorage` gives an implemented interface.
  */
 export const recheckStorage = (ctx: CheckContext, info: ConstInfo): void => {
-  const scope = info.scope
-  const elem = info.storageElem
+  const { scope, storageElem: elem } = info
   if (info.root) {
     checkRootClosure(ctx, info)
     return
@@ -617,8 +615,7 @@ const refuseMethod = (ctx: CheckContext, info: ConstInfo, node: Node, method: st
 }
 
 const checkStorageCall = (ctx: CheckContext, call: Node): void => {
-  const callee = call.children[0]
-  const args = call.children[1]
+  const [callee, args] = call.children
   const withRecord = withRecordInstance(ctx, call)
   if (withRecord !== null) {
     checkWithRecordReader(ctx, withRecord, args)

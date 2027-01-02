@@ -136,9 +136,9 @@ function dnsKeepAddress(msg: u8[], at: i32, size: i32, port: i32, ttl: i32, repl
   pointer msg: size=0 writesThrough=false captured=false
   pointer reply: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -14:9 count: i32 (const)
-  local -5:9 addresses: u8[] (const)
-  local -4:9 ttls: i32[] (const)
+  local -13:9 count: i32 (const)
+  local -4:9 addresses: u8[] (const)
+  local -4:22 ttls: i32[] (const)
   local +1:9 base: i32 (const)
   local +2:9 lead: i32 (const)
   local +3:7 k: i32 (let)

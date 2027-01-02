@@ -175,8 +175,7 @@ const rsaSignInteger = (der: u8[], at: i32, end: i32): RsaSignSpan | null => {
   if (e === null) {
     return null
   }
-  const start: i32 = e.start
-  const stop: i32 = e.end
+  const { start, end: stop } = e
   if (start < 0 || start >= stop || stop > 4096 || start >= toI32(der.length) || toI32(der[start]) >= 0x80) {
     return null
   }
@@ -261,8 +260,7 @@ const rsaSignKeyBytes = (der: u8[], k: i32, spans: RsaSignSpan[]): u8[] => {
  * `at`; a span wider than `width` copies nothing.
  */
 const rsaSignPlace = (out: u8[], at: i32, width: i32, der: u8[], span: RsaSignSpan): void => {
-  const start: i32 = span.start
-  const stop: i32 = span.end
+  const { start, end: stop } = span
   if (
     start < 0 ||
     start > 4096 ||
@@ -359,12 +357,9 @@ const parsePrivateKeyBody = (der: u8[], start: i32, end: i32): Secret<u8[]> | nu
     return null
   }
   const total: i32 = toI32(der.length)
-  const ns: i32 = n.start
-  const ne: i32 = n.end
-  const es: i32 = e.start
-  const ee: i32 = e.end
-  const ds: i32 = d.start
-  const de: i32 = d.end
+  const { start: ns, end: ne } = n
+  const { start: es, end: ee } = e
+  const { start: ds, end: de } = d
   if (
     ns < 0 ||
     ne <= ns ||

@@ -1052,8 +1052,7 @@ const pkiTimeCode = (c: X509Certificate, nowMs: i64): i32 => {
  * webpki holds it; a self-issued root's is its own subjectKeyIdentifier.
  */
 const pkiKeyIdsCode = (cand: X509Certificate, root: boolean): i32 => {
-  const skid: u8[] | null = cand.skid
-  const akid: u8[] | null = cand.akid
+  const { skid, akid } = cand
   if (root && cand.akiPresent && (akid === null || cand.akiIssuerSerial)) {
     return PKI_ERR_MALFORMED
   }

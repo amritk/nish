@@ -1321,9 +1321,7 @@ const pbkdf2Finish = (keyedOuter: Sha256, work: Sha256, out: u8[]): void => {
 
 /** `pbkdf2HmacSha256` on the exposed password. */
 const pbkdf2HmacSha256Exposed = (password: u8[], request: Pbkdf2Request): u8[] | null => {
-  const salt: u8[] = request.salt
-  const iterations: i32 = request.iterations
-  const length: i32 = request.length
+  const { salt, iterations, length } = request
   // Before any `toI32`, which would saturate under `--number-mode f64`.
   if (password.length > 2147483647 || salt.length > 2147483647) {
     return null
@@ -1683,8 +1681,7 @@ const hmacResume512 = (h: Sha512, mid: u64[], at: i32): void => {
 const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): u8[] => {
   const mid: u64[] = expose(key.pads, hmacCopyWords)
   if (key.hash === HmacHash.Sha256) {
-    const inner: Sha256 = key.inner256
-    const outer: Sha256 = key.outer256
+    const { inner256: inner, outer256: outer } = key
     hmacResume256(inner, mid, 0)
     hmacResume256(outer, mid, HMAC_WORDS)
     wipe(mid)
@@ -1698,8 +1695,7 @@ const hmacKeyedTag = (key: HmacKey, data: u8[], off: i32, len: i32): u8[] => {
     return tag
   }
   const size: i32 = key.hash === HmacHash.Sha384 ? SHA384_SIZE : SHA512_SIZE
-  const inner: Sha512 = key.inner512
-  const outer: Sha512 = key.outer512
+  const { inner512: inner, outer512: outer } = key
   hmacResume512(inner, mid, 0)
   hmacResume512(outer, mid, HMAC_WORDS)
   wipe(mid)

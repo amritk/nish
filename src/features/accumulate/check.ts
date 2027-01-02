@@ -265,8 +265,7 @@ const isStep = (ctx: CheckContext, sig: FunctionSig, node: Node): boolean => {
   if (node.kind !== NodeKind.Binary || node.text !== "+") {
     return false
   }
-  const left = node.children[0]
-  const right = node.children[1]
+  const [left, right] = node.children
   if (!isPlainSum(ctx, sig, node) || !isPlainSum(ctx, sig, left) || !isPlainSum(ctx, sig, right)) {
     return false
   }

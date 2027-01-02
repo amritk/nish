@@ -164,9 +164,7 @@ class StrMap {
 
   /** Double, re-filing every entry by its stored hash. */
   grow(): void {
-    const oldHashes = this.hashes
-    const oldKeys = this.keys
-    const oldValues = this.values
+    const { hashes: oldHashes, keys: oldKeys, values: oldValues } = this
     const size = toI32(oldHashes.length) * 2
     this.hashes = new Array<u32>(size)
     this.keys = new Array<string | null>(size)
@@ -325,9 +323,7 @@ class IntMap {
 
   /** Double, re-filing every entry by its stored hash. */
   grow(): void {
-    const oldHashes = this.hashes
-    const oldKeys = this.keys
-    const oldValues = this.values
+    const { hashes: oldHashes, keys: oldKeys, values: oldValues } = this
     const size = toI32(oldHashes.length) * 2
     this.hashes = new Array<u32>(size)
     this.keys = new Array<i32>(size)

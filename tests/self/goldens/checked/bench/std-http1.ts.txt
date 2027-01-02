@@ -2017,9 +2017,9 @@ function UrlPathSegments.next(this: UrlPathSegments): boolean -> @nish.UrlPathSe
   sharedWrite: +0:5
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -8:11 bytes: u8[] (const)
-  local -7:11 pos: i32 (const)
-  local -6:11 end: i32 (const)
+  local -6:11 bytes: u8[] (const)
+  local -6:20 pos: i32 (const)
+  local -6:25 end: i32 (const)
   local -5:9 j: i32 (let)
   local -4:11 n: i32 (const)
 function UrlQuery.constructor(this: UrlQuery, limits: UrlQueryLimits): void -> @nish.UrlQuery.constructor [exported constructor]
@@ -2049,16 +2049,16 @@ function UrlQuery.next(this: UrlQuery): i32 -> @nish.UrlQuery.next [exported met
   sharedWrite: +0:5
   pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -7:11 bytes: u8[] (const)
-  local -6:11 end: i32 (const)
+  local -6:11 bytes: u8[] (const)
+  local -6:20 end: i32 (const)
   local -5:9 i: i32 (let)
   local -4:11 n: i32 (const)
   local +4:11 start: i32 (const)
   local +5:11 count: i32 (const)
-  local +6:11 maxPairs: i32 (const)
-  local +11:9 eq: i32 (let)
-  local +13:13 b: i32 (const)
-  local +31:13 valueStart: i32 (const)
+  local +5:20 maxPairs: i32 (const)
+  local +10:9 eq: i32 (let)
+  local +12:13 b: i32 (const)
+  local +30:13 valueStart: i32 (const)
 function urlKeyEquals(bytes: u8[], off: i32, len: i32, name: string): boolean -> @nish.urlKeyEquals
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: len off
@@ -5464,220 +5464,220 @@ unsafe call 595:20 uncheckedGet (node 2162)
 unsafe call 596:20 uncheckedGet (node 2176)
 unsafe call 597:5 uncheckedSet (node 2183)
 unsafe call 603:5 uncheckedSet (node 2242)
-unsafe call 684:5 uncheckedSet (node 2594)
-unsafe call 685:5 uncheckedSet (node 2602)
-unsafe call 697:35 uncheckedGet (node 2672)
-unsafe call 721:7 uncheckedSet (node 2850)
-unsafe call 726:23 uncheckedGet (node 2909)
-unsafe call 728:7 uncheckedSet (node 2920)
-unsafe call 728:44 uncheckedGet (node 2934)
-unsafe call 736:22 uncheckedGet (node 2970)
-unsafe call 737:7 uncheckedSet (node 2977)
-unsafe call 744:22 uncheckedGet (node 3030)
-unsafe call 748:29 uncheckedGet (node 3058)
-unsafe call 752:7 uncheckedSet (node 3074)
-unsafe call 753:7 uncheckedSet (node 3088)
-unsafe call 758:20 uncheckedGet (node 3129)
-unsafe call 759:5 uncheckedSet (node 3136)
-unsafe call 760:5 uncheckedSet (node 3146)
-unsafe call 765:19 uncheckedGet (node 3161)
-unsafe call 766:19 uncheckedGet (node 3173)
-unsafe call 770:3 uncheckedSet (node 3201)
-unsafe call 778:25 uncheckedGet (node 3254)
-unsafe call 778:52 uncheckedGet (node 3260)
-unsafe call 779:7 uncheckedSet (node 3270)
-unsafe call 779:32 uncheckedGet (node 3276)
-unsafe call 780:7 uncheckedSet (node 3283)
-unsafe call 783:7 uncheckedSet (node 3296)
-unsafe call 783:32 uncheckedGet (node 3302)
-unsafe call 789:24 uncheckedGet (node 3327)
-unsafe call 790:41 uncheckedGet (node 3341)
-unsafe call 790:68 uncheckedGet (node 3347)
-unsafe call 791:27 uncheckedGet (node 3363)
-unsafe call 795:7 uncheckedSet (node 3391)
-unsafe call 796:7 uncheckedSet (node 3401)
-unsafe call 799:27 uncheckedGet (node 3419)
-unsafe call 803:7 uncheckedSet (node 3447)
-unsafe call 809:3 uncheckedSet (node 3461)
-unsafe call 811:21 uncheckedGet (node 3493)
-unsafe call 811:40 uncheckedGet (node 3498)
-unsafe call 815:5 uncheckedSet (node 3514)
-unsafe call 832:25 uncheckedGet (node 3593)
-unsafe call 915:22 uncheckedGet (node 4010)
-unsafe call 1376:7 uncheckedSet (node 6087)
-unsafe call 1402:9 uncheckedSet (node 6250)
-unsafe call 1403:9 uncheckedSet (node 6268)
-unsafe call 1404:9 uncheckedSet (node 6295)
-unsafe call 1405:9 uncheckedSet (node 6322)
-unsafe call 1607:21 uncheckedGet (node 7383)
-unsafe call 1608:5 uncheckedSet (node 7390)
-unsafe call 1609:5 uncheckedSet (node 7398)
-unsafe call 1642:24 uncheckedGet (node 7569)
-unsafe call 1655:13 uncheckedGet (node 7630)
-unsafe call 1659:16 uncheckedGet (node 7650)
-unsafe call 1687:14 uncheckedGet (node 7810)
-unsafe call 1760:25 uncheckedGet (node 8239)
-unsafe call 1761:9 uncheckedSet (node 8246)
-unsafe call 1762:9 uncheckedSet (node 8254)
-unsafe call 1809:18 uncheckedGet (node 8574)
-unsafe call 1823:9 uncheckedSet (node 8650)
-unsafe call 1825:37 uncheckedGet (node 8680)
-unsafe call 1826:25 uncheckedGet (node 8695)
-unsafe call 1828:25 uncheckedGet (node 8715)
-unsafe call 1828:56 uncheckedGet (node 8723)
-unsafe call 1830:25 uncheckedGet (node 8743)
-unsafe call 1834:9 uncheckedSet (node 8763)
-unsafe call 1835:9 uncheckedSet (node 8773)
-unsafe call 1845:11 uncheckedSet (node 8862)
-unsafe call 1845:57 uncheckedGet (node 8873)
-unsafe call 1846:11 uncheckedSet (node 8880)
-unsafe call 1850:30 uncheckedGet (node 8902)
-unsafe call 1851:9 uncheckedSet (node 8909)
-unsafe call 1853:24 uncheckedGet (node 8926)
-unsafe call 1857:9 uncheckedSet (node 8942)
-unsafe call 1922:28 uncheckedGet (node 9323)
-unsafe call 1923:28 uncheckedGet (node 9335)
-unsafe call 1924:9 uncheckedSet (node 9344)
-unsafe call 1925:9 uncheckedSet (node 9354)
-unsafe call 1992:11 uncheckedSet (node 9762)
-unsafe call 1992:41 uncheckedGet (node 9772)
-unsafe call 1999:9 uncheckedSet (node 9805)
-unsafe call 1999:39 uncheckedGet (node 9815)
-unsafe call 2006:25 uncheckedGet (node 9851)
-unsafe call 2007:25 uncheckedGet (node 9878)
-unsafe call 2011:9 uncheckedSet (node 9894)
-unsafe call 2012:9 uncheckedSet (node 9904)
-unsafe call 2020:11 uncheckedSet (node 9991)
-unsafe call 2020:38 uncheckedGet (node 9999)
-unsafe call 2021:11 uncheckedSet (node 10006)
-unsafe call 2023:11 uncheckedSet (node 10040)
-unsafe call 2023:38 uncheckedGet (node 10048)
-unsafe call 2024:11 uncheckedSet (node 10055)
-unsafe call 2033:23 uncheckedGet (node 10111)
-unsafe call 2034:23 uncheckedGet (node 10138)
-unsafe call 2038:7 uncheckedSet (node 10154)
-unsafe call 2039:7 uncheckedSet (node 10164)
-unsafe call 2044:7 uncheckedSet (node 10202)
-unsafe call 2044:37 uncheckedGet (node 10212)
-unsafe call 2051:22 uncheckedGet (node 10247)
-unsafe call 2052:24 uncheckedGet (node 10259)
-unsafe call 2053:23 uncheckedGet (node 10275)
-unsafe call 2057:7 uncheckedSet (node 10291)
-unsafe call 2131:30 uncheckedGet (node 10703)
-unsafe call 2132:9 uncheckedSet (node 10710)
-unsafe call 2134:24 uncheckedGet (node 10727)
-unsafe call 2138:9 uncheckedSet (node 10743)
-unsafe call 2146:9 uncheckedSet (node 10801)
-unsafe call 2148:37 uncheckedGet (node 10831)
-unsafe call 2149:25 uncheckedGet (node 10846)
-unsafe call 2151:25 uncheckedGet (node 10866)
-unsafe call 2151:56 uncheckedGet (node 10874)
-unsafe call 2153:25 uncheckedGet (node 10894)
-unsafe call 2157:9 uncheckedSet (node 10914)
-unsafe call 2158:9 uncheckedSet (node 10924)
-unsafe call 2179:11 uncheckedSet (node 11076)
-unsafe call 2179:57 uncheckedGet (node 11087)
-unsafe call 2180:11 uncheckedSet (node 11094)
-unsafe call 2252:9 uncheckedSet (node 11500)
-unsafe call 2253:9 uncheckedSet (node 11514)
-unsafe call 2254:9 uncheckedSet (node 11530)
-unsafe call 2255:9 uncheckedSet (node 11547)
-unsafe call 2306:22 uncheckedGet (node 11756)
-unsafe call 2337:13 uncheckedGet (node 11927)
-unsafe call 2385:20 uncheckedGet (node 12151)
-unsafe call 2389:5 uncheckedSet (node 12171)
-unsafe call 2390:5 uncheckedSet (node 12184)
-unsafe call 2460:22 uncheckedGet (node 12584)
-unsafe call 2464:22 uncheckedGet (node 12609)
-unsafe call 2465:22 uncheckedGet (node 12623)
-unsafe call 2466:7 uncheckedSet (node 12632)
-unsafe call 2469:28 uncheckedGet (node 12669)
-unsafe call 2470:47 uncheckedGet (node 12695)
-unsafe call 2486:22 uncheckedGet (node 12800)
-unsafe call 2490:22 uncheckedGet (node 12825)
-unsafe call 2491:22 uncheckedGet (node 12839)
-unsafe call 2492:7 uncheckedSet (node 12848)
-unsafe call 2496:36 uncheckedGet (node 12904)
-unsafe call 2692:7 uncheckedSet (node 14062)
-unsafe call 2699:22 uncheckedGet (node 14121)
-unsafe call 2703:28 uncheckedGet (node 14159)
-unsafe call 2704:15 uncheckedGet (node 14168)
-unsafe call 2707:24 uncheckedGet (node 14192)
-unsafe call 2708:24 uncheckedGet (node 14206)
-unsafe call 2711:25 uncheckedGet (node 14249)
-unsafe call 2713:31 uncheckedGet (node 14280)
-unsafe call 2715:23 uncheckedGet (node 14300)
-unsafe call 2717:24 uncheckedGet (node 14334)
-unsafe call 2738:11 uncheckedSet (node 14504)
-unsafe call 3009:29 uncheckedGet (node 15810)
-unsafe call 3090:11 uncheckedSet (node 16360)
-unsafe call 3116:5 uncheckedSet (node 16521)
-unsafe call 3235:5 uncheckedSet (node 16820)
-unsafe call 3235:30 uncheckedGet (node 16826)
-unsafe call 3457:22 uncheckedGet (node 18003)
-unsafe call 3512:22 uncheckedGet (node 18293)
-unsafe call 3545:9 uncheckedSet (node 18460)
-unsafe call 3550:32 uncheckedGet (node 18506)
-unsafe call 3569:13 uncheckedSet (node 18645)
-unsafe call 3599:9 uncheckedSet (node 18792)
-unsafe call 3686:9 uncheckedSet (node 19225)
-unsafe call 3715:9 uncheckedSet (node 19398)
-unsafe call 3817:26 uncheckedGet (node 19971)
-unsafe call 3890:26 uncheckedGet (node 20280)
-unsafe call 3930:30 uncheckedGet (node 20584)
-unsafe call 3973:30 uncheckedGet (node 20857)
-unsafe call 3979:22 uncheckedGet (node 20885)
-unsafe call 4205:34 uncheckedGet (node 21806)
-unsafe call 4205:66 uncheckedGet (node 21817)
-unsafe call 4206:35 uncheckedGet (node 21838)
-unsafe call 4206:71 uncheckedGet (node 21851)
-unsafe call 4357:14 wrappingAdd (node 22593)
-unsafe call 4359:22 uncheckedGet (node 22623)
-unsafe call 4365:18 wrappingSub (node 22659)
-unsafe call 4366:13 uncheckedSet (node 22666)
-unsafe call 4367:18 wrappingAdd (node 22682)
-unsafe call 4368:17 uncheckedGet (node 22691)
-unsafe call 4371:20 wrappingSub (node 22724)
-unsafe call 4372:15 uncheckedSet (node 22731)
-unsafe call 4373:20 wrappingAdd (node 22747)
-unsafe call 4374:19 uncheckedGet (node 22756)
-unsafe call 4377:22 wrappingSub (node 22789)
-unsafe call 4378:17 uncheckedSet (node 22796)
-unsafe call 4379:22 wrappingAdd (node 22812)
-unsafe call 4380:21 uncheckedGet (node 22821)
-unsafe call 4387:20 wrappingSub (node 22859)
-unsafe call 4390:19 uncheckedGet (node 22868)
-unsafe call 4402:18 wrappingSub (node 22935)
-unsafe call 4405:17 uncheckedSet (node 22962)
-unsafe call 4406:22 wrappingAdd (node 22978)
-unsafe call 4407:21 uncheckedGet (node 22987)
-unsafe call 4423:20 wrappingSub (node 23080)
-unsafe call 4424:28 uncheckedGet (node 23092)
-unsafe call 4427:22 wrappingSub (node 23127)
-unsafe call 4429:21 uncheckedGet (node 23136)
-unsafe call 4441:20 wrappingSub (node 23202)
-unsafe call 4446:20 wrappingSub (node 23262)
-unsafe call 4456:19 uncheckedGet (node 23295)
-unsafe call 4457:33 wrappingAdd (node 23313)
-unsafe call 4471:24 wrappingAdd (node 23372)
-unsafe call 4472:26 wrappingAdd (node 23381)
-unsafe call 4475:19 uncheckedSet (node 23393)
-unsafe call 4475:41 uncheckedGet (node 23399)
-unsafe call 4476:24 wrappingAdd (node 23408)
-unsafe call 4477:26 wrappingAdd (node 23417)
-unsafe call 4482:41 uncheckedGet (node 23438)
-unsafe call 4487:24 wrappingAdd (node 23499)
-unsafe call 4490:19 uncheckedSet (node 23511)
-unsafe call 4491:24 wrappingAdd (node 23525)
-unsafe call 4498:19 uncheckedSet (node 23554)
-unsafe call 4498:41 uncheckedGet (node 23560)
-unsafe call 4499:24 wrappingAdd (node 23569)
-unsafe call 4500:26 wrappingAdd (node 23578)
-unsafe call 4511:16 wrappingAdd (node 23637)
-unsafe call 4531:28 uncheckedGet (node 23766)
-unsafe call 4567:9 uncheckedSet (node 23930)
-unsafe call 4653:11 uncheckedSet (node 24426)
-unsafe call 4653:33 uncheckedGet (node 24432)
+unsafe call 679:5 uncheckedSet (node 2588)
+unsafe call 680:5 uncheckedSet (node 2596)
+unsafe call 692:35 uncheckedGet (node 2666)
+unsafe call 716:7 uncheckedSet (node 2844)
+unsafe call 721:23 uncheckedGet (node 2903)
+unsafe call 723:7 uncheckedSet (node 2914)
+unsafe call 723:44 uncheckedGet (node 2928)
+unsafe call 731:22 uncheckedGet (node 2964)
+unsafe call 732:7 uncheckedSet (node 2971)
+unsafe call 739:22 uncheckedGet (node 3024)
+unsafe call 743:29 uncheckedGet (node 3052)
+unsafe call 747:7 uncheckedSet (node 3068)
+unsafe call 748:7 uncheckedSet (node 3082)
+unsafe call 753:20 uncheckedGet (node 3123)
+unsafe call 754:5 uncheckedSet (node 3130)
+unsafe call 755:5 uncheckedSet (node 3140)
+unsafe call 760:19 uncheckedGet (node 3155)
+unsafe call 761:19 uncheckedGet (node 3167)
+unsafe call 765:3 uncheckedSet (node 3195)
+unsafe call 773:25 uncheckedGet (node 3248)
+unsafe call 773:52 uncheckedGet (node 3254)
+unsafe call 774:7 uncheckedSet (node 3264)
+unsafe call 774:32 uncheckedGet (node 3270)
+unsafe call 775:7 uncheckedSet (node 3277)
+unsafe call 778:7 uncheckedSet (node 3290)
+unsafe call 778:32 uncheckedGet (node 3296)
+unsafe call 784:24 uncheckedGet (node 3321)
+unsafe call 785:41 uncheckedGet (node 3335)
+unsafe call 785:68 uncheckedGet (node 3341)
+unsafe call 786:27 uncheckedGet (node 3357)
+unsafe call 790:7 uncheckedSet (node 3385)
+unsafe call 791:7 uncheckedSet (node 3395)
+unsafe call 794:27 uncheckedGet (node 3413)
+unsafe call 798:7 uncheckedSet (node 3441)
+unsafe call 804:3 uncheckedSet (node 3455)
+unsafe call 806:21 uncheckedGet (node 3487)
+unsafe call 806:40 uncheckedGet (node 3492)
+unsafe call 810:5 uncheckedSet (node 3508)
+unsafe call 827:25 uncheckedGet (node 3587)
+unsafe call 910:22 uncheckedGet (node 4004)
+unsafe call 1371:7 uncheckedSet (node 6081)
+unsafe call 1397:9 uncheckedSet (node 6244)
+unsafe call 1398:9 uncheckedSet (node 6262)
+unsafe call 1399:9 uncheckedSet (node 6289)
+unsafe call 1400:9 uncheckedSet (node 6316)
+unsafe call 1600:21 uncheckedGet (node 7381)
+unsafe call 1601:5 uncheckedSet (node 7388)
+unsafe call 1602:5 uncheckedSet (node 7396)
+unsafe call 1635:24 uncheckedGet (node 7567)
+unsafe call 1648:13 uncheckedGet (node 7628)
+unsafe call 1652:16 uncheckedGet (node 7648)
+unsafe call 1680:14 uncheckedGet (node 7808)
+unsafe call 1746:25 uncheckedGet (node 8233)
+unsafe call 1747:9 uncheckedSet (node 8240)
+unsafe call 1748:9 uncheckedSet (node 8248)
+unsafe call 1795:18 uncheckedGet (node 8568)
+unsafe call 1809:9 uncheckedSet (node 8644)
+unsafe call 1811:37 uncheckedGet (node 8674)
+unsafe call 1812:25 uncheckedGet (node 8689)
+unsafe call 1814:25 uncheckedGet (node 8709)
+unsafe call 1814:56 uncheckedGet (node 8717)
+unsafe call 1816:25 uncheckedGet (node 8737)
+unsafe call 1820:9 uncheckedSet (node 8757)
+unsafe call 1821:9 uncheckedSet (node 8767)
+unsafe call 1831:11 uncheckedSet (node 8856)
+unsafe call 1831:57 uncheckedGet (node 8867)
+unsafe call 1832:11 uncheckedSet (node 8874)
+unsafe call 1836:30 uncheckedGet (node 8896)
+unsafe call 1837:9 uncheckedSet (node 8903)
+unsafe call 1839:24 uncheckedGet (node 8920)
+unsafe call 1843:9 uncheckedSet (node 8936)
+unsafe call 1908:28 uncheckedGet (node 9317)
+unsafe call 1909:28 uncheckedGet (node 9329)
+unsafe call 1910:9 uncheckedSet (node 9338)
+unsafe call 1911:9 uncheckedSet (node 9348)
+unsafe call 1978:11 uncheckedSet (node 9756)
+unsafe call 1978:41 uncheckedGet (node 9766)
+unsafe call 1985:9 uncheckedSet (node 9799)
+unsafe call 1985:39 uncheckedGet (node 9809)
+unsafe call 1992:25 uncheckedGet (node 9845)
+unsafe call 1993:25 uncheckedGet (node 9872)
+unsafe call 1997:9 uncheckedSet (node 9888)
+unsafe call 1998:9 uncheckedSet (node 9898)
+unsafe call 2006:11 uncheckedSet (node 9985)
+unsafe call 2006:38 uncheckedGet (node 9993)
+unsafe call 2007:11 uncheckedSet (node 10000)
+unsafe call 2009:11 uncheckedSet (node 10034)
+unsafe call 2009:38 uncheckedGet (node 10042)
+unsafe call 2010:11 uncheckedSet (node 10049)
+unsafe call 2019:23 uncheckedGet (node 10105)
+unsafe call 2020:23 uncheckedGet (node 10132)
+unsafe call 2024:7 uncheckedSet (node 10148)
+unsafe call 2025:7 uncheckedSet (node 10158)
+unsafe call 2030:7 uncheckedSet (node 10196)
+unsafe call 2030:37 uncheckedGet (node 10206)
+unsafe call 2037:22 uncheckedGet (node 10241)
+unsafe call 2038:24 uncheckedGet (node 10253)
+unsafe call 2039:23 uncheckedGet (node 10269)
+unsafe call 2043:7 uncheckedSet (node 10285)
+unsafe call 2111:30 uncheckedGet (node 10689)
+unsafe call 2112:9 uncheckedSet (node 10696)
+unsafe call 2114:24 uncheckedGet (node 10713)
+unsafe call 2118:9 uncheckedSet (node 10729)
+unsafe call 2126:9 uncheckedSet (node 10787)
+unsafe call 2128:37 uncheckedGet (node 10817)
+unsafe call 2129:25 uncheckedGet (node 10832)
+unsafe call 2131:25 uncheckedGet (node 10852)
+unsafe call 2131:56 uncheckedGet (node 10860)
+unsafe call 2133:25 uncheckedGet (node 10880)
+unsafe call 2137:9 uncheckedSet (node 10900)
+unsafe call 2138:9 uncheckedSet (node 10910)
+unsafe call 2159:11 uncheckedSet (node 11062)
+unsafe call 2159:57 uncheckedGet (node 11073)
+unsafe call 2160:11 uncheckedSet (node 11080)
+unsafe call 2232:9 uncheckedSet (node 11486)
+unsafe call 2233:9 uncheckedSet (node 11500)
+unsafe call 2234:9 uncheckedSet (node 11516)
+unsafe call 2235:9 uncheckedSet (node 11533)
+unsafe call 2284:22 uncheckedGet (node 11742)
+unsafe call 2315:13 uncheckedGet (node 11913)
+unsafe call 2362:20 uncheckedGet (node 12139)
+unsafe call 2366:5 uncheckedSet (node 12159)
+unsafe call 2367:5 uncheckedSet (node 12172)
+unsafe call 2429:22 uncheckedGet (node 12564)
+unsafe call 2433:22 uncheckedGet (node 12589)
+unsafe call 2434:22 uncheckedGet (node 12603)
+unsafe call 2435:7 uncheckedSet (node 12612)
+unsafe call 2438:28 uncheckedGet (node 12649)
+unsafe call 2439:47 uncheckedGet (node 12675)
+unsafe call 2455:22 uncheckedGet (node 12780)
+unsafe call 2459:22 uncheckedGet (node 12805)
+unsafe call 2460:22 uncheckedGet (node 12819)
+unsafe call 2461:7 uncheckedSet (node 12828)
+unsafe call 2465:36 uncheckedGet (node 12884)
+unsafe call 2657:7 uncheckedSet (node 14044)
+unsafe call 2664:22 uncheckedGet (node 14103)
+unsafe call 2668:28 uncheckedGet (node 14141)
+unsafe call 2669:15 uncheckedGet (node 14150)
+unsafe call 2672:24 uncheckedGet (node 14174)
+unsafe call 2673:24 uncheckedGet (node 14188)
+unsafe call 2676:25 uncheckedGet (node 14231)
+unsafe call 2678:31 uncheckedGet (node 14262)
+unsafe call 2680:23 uncheckedGet (node 14282)
+unsafe call 2682:24 uncheckedGet (node 14316)
+unsafe call 2703:11 uncheckedSet (node 14486)
+unsafe call 2974:29 uncheckedGet (node 15792)
+unsafe call 3055:11 uncheckedSet (node 16342)
+unsafe call 3081:5 uncheckedSet (node 16503)
+unsafe call 3200:5 uncheckedSet (node 16802)
+unsafe call 3200:30 uncheckedGet (node 16808)
+unsafe call 3417:22 uncheckedGet (node 17983)
+unsafe call 3472:22 uncheckedGet (node 18273)
+unsafe call 3505:9 uncheckedSet (node 18440)
+unsafe call 3510:32 uncheckedGet (node 18486)
+unsafe call 3529:13 uncheckedSet (node 18625)
+unsafe call 3559:9 uncheckedSet (node 18772)
+unsafe call 3646:9 uncheckedSet (node 19205)
+unsafe call 3675:9 uncheckedSet (node 19378)
+unsafe call 3776:26 uncheckedGet (node 19953)
+unsafe call 3848:26 uncheckedGet (node 20266)
+unsafe call 3888:30 uncheckedGet (node 20570)
+unsafe call 3931:30 uncheckedGet (node 20843)
+unsafe call 3937:22 uncheckedGet (node 20871)
+unsafe call 4161:34 uncheckedGet (node 21795)
+unsafe call 4161:66 uncheckedGet (node 21806)
+unsafe call 4162:35 uncheckedGet (node 21827)
+unsafe call 4162:71 uncheckedGet (node 21840)
+unsafe call 4312:14 wrappingAdd (node 22586)
+unsafe call 4314:22 uncheckedGet (node 22616)
+unsafe call 4320:18 wrappingSub (node 22652)
+unsafe call 4321:13 uncheckedSet (node 22659)
+unsafe call 4322:18 wrappingAdd (node 22675)
+unsafe call 4323:17 uncheckedGet (node 22684)
+unsafe call 4326:20 wrappingSub (node 22717)
+unsafe call 4327:15 uncheckedSet (node 22724)
+unsafe call 4328:20 wrappingAdd (node 22740)
+unsafe call 4329:19 uncheckedGet (node 22749)
+unsafe call 4332:22 wrappingSub (node 22782)
+unsafe call 4333:17 uncheckedSet (node 22789)
+unsafe call 4334:22 wrappingAdd (node 22805)
+unsafe call 4335:21 uncheckedGet (node 22814)
+unsafe call 4342:20 wrappingSub (node 22852)
+unsafe call 4345:19 uncheckedGet (node 22861)
+unsafe call 4357:18 wrappingSub (node 22928)
+unsafe call 4360:17 uncheckedSet (node 22955)
+unsafe call 4361:22 wrappingAdd (node 22971)
+unsafe call 4362:21 uncheckedGet (node 22980)
+unsafe call 4378:20 wrappingSub (node 23073)
+unsafe call 4379:28 uncheckedGet (node 23085)
+unsafe call 4382:22 wrappingSub (node 23120)
+unsafe call 4384:21 uncheckedGet (node 23129)
+unsafe call 4396:20 wrappingSub (node 23195)
+unsafe call 4401:20 wrappingSub (node 23255)
+unsafe call 4411:19 uncheckedGet (node 23288)
+unsafe call 4412:33 wrappingAdd (node 23306)
+unsafe call 4426:24 wrappingAdd (node 23365)
+unsafe call 4427:26 wrappingAdd (node 23374)
+unsafe call 4430:19 uncheckedSet (node 23386)
+unsafe call 4430:41 uncheckedGet (node 23392)
+unsafe call 4431:24 wrappingAdd (node 23401)
+unsafe call 4432:26 wrappingAdd (node 23410)
+unsafe call 4437:41 uncheckedGet (node 23431)
+unsafe call 4442:24 wrappingAdd (node 23492)
+unsafe call 4445:19 uncheckedSet (node 23504)
+unsafe call 4446:24 wrappingAdd (node 23518)
+unsafe call 4453:19 uncheckedSet (node 23547)
+unsafe call 4453:41 uncheckedGet (node 23553)
+unsafe call 4454:24 wrappingAdd (node 23562)
+unsafe call 4455:26 wrappingAdd (node 23571)
+unsafe call 4466:16 wrappingAdd (node 23630)
+unsafe call 4486:28 uncheckedGet (node 23759)
+unsafe call 4522:9 uncheckedSet (node 23923)
+unsafe call 4608:11 uncheckedSet (node 24419)
+unsafe call 4608:33 uncheckedGet (node 24425)
 const DEFLATE_STORE: i32 = 0 [exported]
 const DEFLATE_FAST: i32 = 1 [exported]
 const DEFLATE_DEFAULT: i32 = 6 [exported]
@@ -6005,12 +6005,12 @@ function deflateLengths(freq: i32[], n: i32, limit: i32, lens: i32[], w: Deflate
   pointer lens: size=0 writesThrough=true captured=false
   pointer w: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -30:9 syms: i32[] (const)
-  local -29:9 keys: i32[] (const)
-  local -28:9 tkeys: i32[] (const)
-  local -27:9 order: i32[] (const)
-  local -26:9 buckets: u16[] (const)
-  local -25:9 per: i32[] (const)
+  local -25:9 syms: i32[] (const)
+  local -25:17 keys: i32[] (const)
+  local -25:23 tkeys: i32[] (const)
+  local -25:39 order: i32[] (const)
+  local -25:46 buckets: u16[] (const)
+  local -25:55 per: i32[] (const)
   local -5:7 used: i32 (let)
   local -4:7 wide: i32 (let)
   local -3:12 s: i32 (let)
@@ -6307,9 +6307,9 @@ function Deflater.rebase(this: Deflater, p: i32, v: i32): void -> @nish.Deflater
   sharedWrite: +0:7
   pointer this: size=264 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -11:11 shift: i32 (const)
-  local -8:11 head: i32[] (const)
-  local -7:11 prev: i32[] (const)
+  local -10:11 shift: i32 (const)
+  local -7:11 head: i32[] (const)
+  local -7:19 prev: i32[] (const)
   local -6:14 i: i32 (let)
   local -5:13 e: i32 (const)
   local -4:11 h: i32 (let)
@@ -6325,8 +6325,8 @@ function Deflater.longest(this: Deflater, src: u8[], p: i32, end: i32, histStart
   pointer this: size=264 writesThrough=false captured=false passedTo=nish.Deflater.position#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateLoad32#0 nish.deflateLoad64#0 nish.deflateLoad64#0 nish.deflateMatchLength#0 nish.deflateLoad32#0 nish.deflateMatchLength#0
   stackSites=0 stackLocals=0
-  local -25:11 head: i32[] (const)
-  local -24:11 prev: i32[] (const)
+  local -24:11 head: i32[] (const)
+  local -24:19 prev: i32[] (const)
   local -12:11 minMatch: i32 (const)
   local -8:11 v: i32 (const)
   callee -8:20 Deflater.position -> @nish.Deflater.position
@@ -6374,16 +6374,16 @@ function Deflater.collectGreedy(this: Deflater, src: u8[], start: i32, end: i32,
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.Deflater.startBlock#0 nish.Deflater.position#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.deflateLoad32#0 nish.deflateLoad32#0 nish.deflateLoad64#0 nish.deflateLoad64#0 nish.deflateMatchLength#0 nish.deflateMatchLength#0 nish.deflateLoad32#0
   stackSites=0 stackLocals=0
-  callee -46:5 Deflater.startBlock -> @nish.Deflater.startBlock
-  local -45:11 head: i32[] (const)
-  local -44:11 prev: i32[] (const)
-  local -43:11 tokens: i32[] (const)
-  local -42:11 lf: i32[] (const)
-  local -41:11 df: i32[] (const)
-  local -40:11 lsym: u8[] (const)
-  local -39:11 dsym: u8[] (const)
-  local -24:11 maxChain: i32 (const)
-  local -23:11 niceLength: i32 (const)
+  callee -39:5 Deflater.startBlock -> @nish.Deflater.startBlock
+  local -38:11 head: i32[] (const)
+  local -38:19 prev: i32[] (const)
+  local -38:25 tokens: i32[] (const)
+  local -38:33 lf: i32[] (const)
+  local -38:46 df: i32[] (const)
+  local -38:60 lsym: u8[] (const)
+  local -38:80 dsym: u8[] (const)
+  local -23:11 maxChain: i32 (const)
+  local -23:23 niceLength: i32 (const)
   local -22:11 room: i32 (const)
   local -21:11 last: i32 (const)
   local -20:11 full: i32 (const)
@@ -6517,14 +6517,14 @@ function Deflater.collectLazy(this: Deflater, src: u8[], start: i32, end: i32, h
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.Deflater.startBlock#0 nish.Deflater.longest#0 nish.Deflater.longest#0 nish.Deflater.position#0
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.Deflater.longest#1 nish.Deflater.longest#1 nish.deflateLoad32#0
   stackSites=0 stackLocals=0
-  callee -60:5 Deflater.startBlock -> @nish.Deflater.startBlock
-  local -59:11 head: i32[] (const)
-  local -58:11 prev: i32[] (const)
-  local -57:11 tokens: i32[] (const)
-  local -56:11 lf: i32[] (const)
-  local -55:11 df: i32[] (const)
-  local -54:11 lsym: u8[] (const)
-  local -53:11 dsym: u8[] (const)
+  callee -54:5 Deflater.startBlock -> @nish.Deflater.startBlock
+  local -53:11 head: i32[] (const)
+  local -53:19 prev: i32[] (const)
+  local -53:25 tokens: i32[] (const)
+  local -53:33 lf: i32[] (const)
+  local -53:46 df: i32[] (const)
+  local -53:60 lsym: u8[] (const)
+  local -53:80 dsym: u8[] (const)
   local -41:11 three: boolean (const)
   local -40:11 lazyLength: i32 (const)
   local -39:11 room: i32 (const)
@@ -6599,9 +6599,9 @@ function Deflater.buildRle(this: Deflater, used: i32): boolean -> @nish.Deflater
   calls: nish.Deflater.rlePut
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.Deflater.rlePut#0 nish.Deflater.rlePut#0 nish.Deflater.rlePut#0 nish.Deflater.rlePut#0 nish.Deflater.rlePut#0 nish.Deflater.rlePut#0
   stackSites=0 stackLocals=0
-  local -3:11 rle: i32[] (const)
-  local -2:11 freq: i32[] (const)
-  local -1:11 coded: i32[] (const)
+  local -1:11 rle: i32[] (const)
+  local -1:18 freq: i32[] (const)
+  local -1:32 coded: i32[] (const)
   local +13:9 n: i32 (let)
   local +14:9 i: i32 (let)
   local +15:9 place: i32 (let)
@@ -6625,8 +6625,8 @@ function Deflater.rlePut(this: Deflater, n: i32, sym: i32, repeat: i32): i32 -> 
   sharedWrite: +0:5
   pointer this: size=264 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -9:11 rle: i32[] (const)
-  local -8:11 freq: i32[] (const)
+  local -8:11 rle: i32[] (const)
+  local -8:18 freq: i32[] (const)
   local -4:11 f: i32 (const)
 function Deflater.writeBlock(this: Deflater, src: u8[], start: i32, end: i32, final: boolean, out: u8[], op: i32, oe: i32): i32 -> @nish.Deflater.writeBlock [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -6637,13 +6637,13 @@ function Deflater.writeBlock(this: Deflater, src: u8[], start: i32, end: i32, fi
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.Deflater.writeStored#1
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.Deflater.writeStored#5 nish.Deflater.putBits#1 nish.Deflater.putBits#1 nish.Deflater.putBits#1 nish.Deflater.putBits#1 nish.Deflater.putBits#1 nish.Deflater.writeSymbols#5 nish.Deflater.writeSymbols#5
   stackSites=0 stackLocals=0
-  local -22:11 lf: i32[] (const)
-  local -21:11 df: i32[] (const)
-  local -20:11 ll: i32[] (const)
-  local -19:11 dl: i32[] (const)
-  local -18:11 cf: i32[] (const)
-  local -17:11 cl: i32[] (const)
-  local -16:11 cc: i32[] (const)
+  local -16:11 lf: i32[] (const)
+  local -16:26 df: i32[] (const)
+  local -16:40 ll: i32[] (const)
+  local -16:53 dl: i32[] (const)
+  local -16:67 cf: i32[] (const)
+  local -16:79 cl: i32[] (const)
+  local -16:91 cc: i32[] (const)
   local +1:11 w: DeflateHuffmanScratch (const)
   local +2:11 litUsed: i32 (const)
   callee +2:26 deflateLengths -> @nish.deflateLengths
@@ -6652,77 +6652,77 @@ function Deflater.writeBlock(this: Deflater, src: u8[], start: i32, end: i32, fi
   local +7:9 dynSum: u32 (let)
   local +8:9 fixSum: u32 (let)
   local +9:11 lx: u8[] (const)
-  local +10:11 dx: u8[] (const)
-  local +11:11 fl: i32[] (const)
-  local +12:11 order: i32[] (const)
-  local +13:11 coded: i32[] (const)
-  local +33:9 hlit: i32 (let)
-  local +34:14 i: i32 (let)
-  local +35:13 s: i32 (const)
-  local +39:13 f: i32 (const)
-  local +40:13 l: i32 (const)
-  local +47:11 nl: i32 (const)
-  local +51:11 distUsed: i32 (const)
-  callee +51:27 deflateLengths -> @nish.deflateLengths
-  callee +55:8 deflateCanonical -> @nish.deflateCanonical
-  local +59:9 hdist: i32 (let)
-  local +60:14 i: i32 (let)
-  local +61:13 d: i32 (const)
-  local +65:13 f: i32 (const)
-  local +66:13 l: i32 (const)
-  local +73:11 symBits: i32 (const)
-  local +74:11 fixBits: i32 (const)
-  local +75:11 extra: i32 (const)
-  callee +89:8 Deflater.buildRle -> @nish.Deflater.buildRle
-  local +96:11 clUsed: i32 (const)
-  callee +96:25 deflateLengths -> @nish.deflateLengths
-  callee +97:24 deflateCanonical -> @nish.deflateCanonical
-  local +100:9 hclen: i32 (let)
-  local +102:13 k: i32 (const)
-  callee +102:22 deflateClOrder -> @nish.deflateClOrder
-  local +111:11 lens: i32 (const)
-  local +115:9 dynBits: i32 (let)
-  local +118:14 s: i32 (let)
-  local +119:13 f: i32 (const)
-  local +120:13 len: i32 (const)
-  local +121:13 rep: i32 (const)
-  callee +121:24 codeRepeatBits -> @nish.codeRepeatBits
-  local +127:11 headed: i32 (const)
-  local +131:11 dynSize: i32 (const)
-  local +132:11 fixSize: i32 (const)
-  local +133:11 bc: i32 (const)
-  local +139:11 n: i32 (const)
-  local +140:11 storedExtra: i32 (const)
-  callee +140:30 Deflater.storedExtra -> @nish.Deflater.storedExtra
-  local +144:11 dynBytes: i32 (const)
-  local +145:11 fixBytes: i32 (const)
-  callee +147:14 Deflater.writeStored -> @nish.Deflater.writeStored
-  local +149:11 dynamic: boolean (const)
-  local +150:11 bytes: i32 (const)
-  local +153:11 room: i32 (const)
-  local +157:11 spare: i32 (const)
-  local +161:11 limit: i32 (const)
-  local +162:9 o: i32 (let)
-  callee +162:18 Deflater.putBits -> @nish.Deflater.putBits
-  local +170:13 nd: i32 (const)
-  callee +174:11 Deflater.putBits -> @nish.Deflater.putBits
-  local +177:11 bits: i32 (let)
-  local +178:11 held: i32 (let)
-  local +179:16 i: i32 (let)
-  local +180:15 k: i32 (const)
-  callee +180:24 deflateClOrder -> @nish.deflateClOrder
-  callee +185:15 Deflater.putBits -> @nish.Deflater.putBits
-  local +192:13 rle: i32[] (const)
-  local +193:13 runs: i32 (const)
-  local +194:16 i: i32 (let)
-  local +195:15 e: i32 (const)
-  local +196:15 sym: i32 (const)
-  callee +201:15 Deflater.putBits -> @nish.Deflater.putBits
-  local +205:15 len: i32 (const)
-  callee +207:23 codeRepeatBits -> @nish.codeRepeatBits
-  callee +209:11 Deflater.putBits -> @nish.Deflater.putBits
-  callee +210:11 Deflater.writeSymbols -> @nish.Deflater.writeSymbols
-  callee +212:11 Deflater.writeSymbols -> @nish.Deflater.writeSymbols
+  local +9:30 dx: u8[] (const)
+  local +9:45 fl: i32[] (const)
+  local +10:11 order: i32[] (const)
+  local +11:11 coded: i32[] (const)
+  local +31:9 hlit: i32 (let)
+  local +32:14 i: i32 (let)
+  local +33:13 s: i32 (const)
+  local +37:13 f: i32 (const)
+  local +38:13 l: i32 (const)
+  local +45:11 nl: i32 (const)
+  local +49:11 distUsed: i32 (const)
+  callee +49:27 deflateLengths -> @nish.deflateLengths
+  callee +53:8 deflateCanonical -> @nish.deflateCanonical
+  local +57:9 hdist: i32 (let)
+  local +58:14 i: i32 (let)
+  local +59:13 d: i32 (const)
+  local +63:13 f: i32 (const)
+  local +64:13 l: i32 (const)
+  local +71:11 symBits: i32 (const)
+  local +72:11 fixBits: i32 (const)
+  local +73:11 extra: i32 (const)
+  callee +87:8 Deflater.buildRle -> @nish.Deflater.buildRle
+  local +94:11 clUsed: i32 (const)
+  callee +94:25 deflateLengths -> @nish.deflateLengths
+  callee +95:24 deflateCanonical -> @nish.deflateCanonical
+  local +98:9 hclen: i32 (let)
+  local +100:13 k: i32 (const)
+  callee +100:22 deflateClOrder -> @nish.deflateClOrder
+  local +109:11 lens: i32 (const)
+  local +113:9 dynBits: i32 (let)
+  local +116:14 s: i32 (let)
+  local +117:13 f: i32 (const)
+  local +118:13 len: i32 (const)
+  local +119:13 rep: i32 (const)
+  callee +119:24 codeRepeatBits -> @nish.codeRepeatBits
+  local +125:11 headed: i32 (const)
+  local +129:11 dynSize: i32 (const)
+  local +130:11 fixSize: i32 (const)
+  local +131:11 bc: i32 (const)
+  local +137:11 n: i32 (const)
+  local +138:11 storedExtra: i32 (const)
+  callee +138:30 Deflater.storedExtra -> @nish.Deflater.storedExtra
+  local +142:11 dynBytes: i32 (const)
+  local +143:11 fixBytes: i32 (const)
+  callee +145:14 Deflater.writeStored -> @nish.Deflater.writeStored
+  local +147:11 dynamic: boolean (const)
+  local +148:11 bytes: i32 (const)
+  local +151:11 room: i32 (const)
+  local +155:11 spare: i32 (const)
+  local +159:11 limit: i32 (const)
+  local +160:9 o: i32 (let)
+  callee +160:18 Deflater.putBits -> @nish.Deflater.putBits
+  local +168:13 nd: i32 (const)
+  callee +172:11 Deflater.putBits -> @nish.Deflater.putBits
+  local +175:11 bits: i32 (let)
+  local +176:11 held: i32 (let)
+  local +177:16 i: i32 (let)
+  local +178:15 k: i32 (const)
+  callee +178:24 deflateClOrder -> @nish.deflateClOrder
+  callee +183:15 Deflater.putBits -> @nish.Deflater.putBits
+  local +190:13 rle: i32[] (const)
+  local +190:20 runs: i32 (const)
+  local +191:16 i: i32 (let)
+  local +192:15 e: i32 (const)
+  local +193:15 sym: i32 (const)
+  callee +198:15 Deflater.putBits -> @nish.Deflater.putBits
+  local +202:15 len: i32 (const)
+  callee +204:23 codeRepeatBits -> @nish.codeRepeatBits
+  callee +206:11 Deflater.putBits -> @nish.Deflater.putBits
+  callee +207:11 Deflater.writeSymbols -> @nish.Deflater.writeSymbols
+  callee +209:11 Deflater.writeSymbols -> @nish.Deflater.writeSymbols
 function Deflater.writeSymbols(this: Deflater, lc: i32[], ll: i32[], dc: i32[], dl: i32[], out: u8[], op: i32, limit: i32): i32 -> @nish.Deflater.writeSymbols [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -6735,10 +6735,10 @@ function Deflater.writeSymbols(this: Deflater, lc: i32[], ll: i32[], dc: i32[], 
   pointer dl: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.deflateStore64#0 nish.Deflater.putBits#1
   stackSites=0 stackLocals=0
-  local -31:11 tokens: i32[] (const)
-  local -30:11 n: i32 (const)
-  local -29:11 se: i32[] (const)
-  local -28:11 de: i32[] (const)
+  local -28:11 tokens: i32[] (const)
+  local -28:21 n: i32 (const)
+  local -28:31 se: i32[] (const)
+  local -28:48 de: i32[] (const)
   local -27:9 c: i32 (let)
   local -4:9 bb: u64 (let)
   local -3:9 o: i32 (let)
@@ -6978,9 +6978,9 @@ function Inflater.entryOf(this: Inflater, kind: i32, s: i32, len: i32): i32 -> @
   pointer this: size=160 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 db: i32[] (const)
-  local +1:11 dx: i32[] (const)
-  local +2:11 lb: i32[] (const)
-  local +3:11 lx: i32[] (const)
+  local +0:27 dx: i32[] (const)
+  local +0:42 lb: i32[] (const)
+  local +0:58 lx: i32[] (const)
 function Inflater.build(this: Inflater, t: InflateTable, lens: i32[], from: i32, n: i32, kind: i32): i32 -> @nish.Inflater.build [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -6990,9 +6990,9 @@ function Inflater.build(this: Inflater, t: InflateTable, lens: i32[], from: i32,
   pointer t: size=32 writesThrough=false captured=false
   pointer lens: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -32:11 count: i32[] (const)
-  local -31:11 syms: i32[] (const)
-  local -30:11 entries: i32[] (const)
+  local -30:11 count: i32[] (const)
+  local -30:20 syms: i32[] (const)
+  local -30:35 entries: i32[] (const)
   local -29:11 offs: i32[] (const)
   local -28:11 bits: i32 (const)
   local -10:11 room: i32 (const)
@@ -7073,18 +7073,18 @@ function Inflater.slowDecode(this: Inflater, t: InflateTable, kind: i32, bb: u64
   pointer t: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 count: i32[] (const)
-  local +1:11 syms: i32[] (const)
-  local +2:9 code: i32 (let)
-  local +3:9 first: i32 (let)
-  local +4:9 index: i32 (let)
-  local +5:9 b: u64 (let)
-  local +10:14 l: i32 (let)
-  local +14:13 cur: i32 (const)
-  local +16:13 c: i32 (const)
-  local +17:13 base: i32 (const)
-  local +18:13 seen: i32 (const)
-  local +23:15 at: i32 (const)
-  callee +27:16 Inflater.entryOf -> @nish.Inflater.entryOf
+  local +0:20 syms: i32[] (const)
+  local +1:9 code: i32 (let)
+  local +2:9 first: i32 (let)
+  local +3:9 index: i32 (let)
+  local +4:9 b: u64 (let)
+  local +9:14 l: i32 (let)
+  local +13:13 cur: i32 (const)
+  local +15:13 c: i32 (const)
+  local +16:13 base: i32 (const)
+  local +17:13 seen: i32 (const)
+  local +22:15 at: i32 (const)
+  callee +26:16 Inflater.entryOf -> @nish.Inflater.entryOf
 function Inflater.fill(this: Inflater, src: u8[], end: i32): boolean -> @nish.Inflater.fill [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -7102,8 +7102,8 @@ function Inflater.giveBack(this: Inflater): boolean -> @nish.Inflater.giveBack [
   sharedWrite: +0:5
   pointer this: size=160 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -9:11 bc: i32 (const)
-  local -8:11 ip: i32 (const)
+  local -8:11 bc: i32 (const)
+  local -8:27 ip: i32 (const)
   local -4:11 back: i32 (const)
 function Inflater.unread(this: Inflater): boolean -> @nish.Inflater.unread [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -7201,22 +7201,22 @@ function Inflater.step(this: Inflater, src: u8[], inEnd: i32, more: boolean, out
   local -9:13 s: i32 (const)
   callee -3:16 Inflater.unread -> @nish.Inflater.unread
   local +3:15 saveBuf: u64 (const)
-  local +4:15 saveCount: i32 (const)
-  local +5:15 savePos: i32 (const)
-  callee +6:14 Inflater.fill -> @nish.Inflater.fill
-  local +9:15 have: i32 (const)
-  local +16:15 header: i32 (const)
-  local +19:15 type: i32 (const)
-  callee +21:16 Inflater.unread -> @nish.Inflater.unread
-  local +24:17 at: i32 (const)
-  local +36:17 len: i32 (const)
-  local +37:17 nlen: i32 (const)
-  local +53:17 r: i32 (const)
-  callee +53:26 Inflater.readDynamic -> @nish.Inflater.readDynamic
-  local +70:15 r: i32 (const)
-  callee +70:24 Inflater.stored -> @nish.Inflater.stored
-  local +76:15 r: i32 (const)
-  callee +76:24 Inflater.huffman -> @nish.Inflater.huffman
+  local +3:34 saveCount: i32 (const)
+  local +3:55 savePos: i32 (const)
+  callee +4:14 Inflater.fill -> @nish.Inflater.fill
+  local +7:15 have: i32 (const)
+  local +14:15 header: i32 (const)
+  local +17:15 type: i32 (const)
+  callee +19:16 Inflater.unread -> @nish.Inflater.unread
+  local +22:17 at: i32 (const)
+  local +34:17 len: i32 (const)
+  local +35:17 nlen: i32 (const)
+  local +51:17 r: i32 (const)
+  callee +51:26 Inflater.readDynamic -> @nish.Inflater.readDynamic
+  local +68:15 r: i32 (const)
+  callee +68:24 Inflater.stored -> @nish.Inflater.stored
+  local +74:15 r: i32 (const)
+  callee +74:24 Inflater.huffman -> @nish.Inflater.huffman
 function Inflater.stored(this: Inflater, src: u8[], inEnd: i32, more: boolean, out: u8[], outEnd: i32): i32 -> @nish.Inflater.stored [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -7225,8 +7225,8 @@ function Inflater.stored(this: Inflater, src: u8[], inEnd: i32, more: boolean, o
   pointer src: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
-  local -35:11 ip: i32 (const)
-  local -34:11 opos: i32 (const)
+  local -34:11 ip: i32 (const)
+  local -34:24 opos: i32 (const)
   local -28:11 inAvail: i32 (const)
   local -27:11 outAvail: i32 (const)
   local -22:11 left: i32 (const)
@@ -9355,9 +9355,9 @@ function Sha1.digestInto(this: Sha1, data: u8[], start: i32, length: i32, out: u
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha1Compress#2
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.sha1Finish#5
   stackSites=0 stackLocals=0
-  local -17:11 h: u32[] (const)
-  local -16:11 w: u32[] (const)
-  local -15:11 last: u8[] (const)
+  local -15:11 h: u32[] (const)
+  local -15:16 w: u32[] (const)
+  local -15:19 last: u8[] (const)
   callee -14:5 sha1Begin -> @nish.sha1Begin
   local -11:11 size: i32 (const)
   local -10:9 off: i32 (let)
@@ -9375,15 +9375,15 @@ function sha1(data: u8[]): u8[] -> @nish.sha1 [exported]
   local +1:9 hasher: Sha1 (const)
   callee +1:24 new Sha1 -> @nish.Sha1.constructor
   local +2:9 h: u32[] (const)
-  local +3:9 w: u32[] (const)
-  local +4:9 last: u8[] (const)
-  local +5:9 room: i32 (const)
-  callee +6:3 sha1Begin -> @nish.sha1Begin
-  local +7:9 n: i32 (const)
-  local +8:7 off: i32 (let)
-  local +10:9 k: i32 (let)
-  callee +17:7 sha1Finish -> @nish.sha1Finish
-  callee +20:5 sha1Compress -> @nish.sha1Compress
+  local +2:14 w: u32[] (const)
+  local +2:17 last: u8[] (const)
+  local +3:9 room: i32 (const)
+  callee +4:3 sha1Begin -> @nish.sha1Begin
+  local +5:9 n: i32 (const)
+  local +6:7 off: i32 (let)
+  local +8:9 k: i32 (let)
+  callee +15:7 sha1Finish -> @nish.sha1Finish
+  callee +18:5 sha1Compress -> @nish.sha1Compress
 module std/net/http1-client-codec.ts [package nish]
 import growDoubled from "nish/atoms/grow" -> function @nish.growDoubled
 import putDecimalI64 from "nish/bytes" -> function @nish.putDecimalI64
@@ -11169,8 +11169,8 @@ function TlsServer.handleClientHello(this: TlsServer, length: i32): i32 -> @nish
   calls: nish.TlsServer.answerHello nish.TlsServer.chooseAlpn nish.TlsServer.chooseSuite nish.TlsServer.reserveOutput nish.TlsServer.sent nish.TlsServer.takeServerName nish.TlsTranscript.hashInto nish.TlsTranscript.reset nish.TlsTranscript.restartWithMessageHash nish.TlsTranscript.update nish.tlsReadClientHello nish.tlsSuiteHashLength nish.tlsSum nish.tlsWindowHasU16 nish.tlsWriteHelloRetryRequest nish_arena_release nish_array_grow
   pointer this: size=320 writesThrough=true captured=false passedTo=nish.TlsServer.chooseSuite#0 nish.TlsServer.reserveOutput#0 nish.TlsServer.sent#0 nish.TlsServer.chooseAlpn#0 nish.TlsServer.takeServerName#0 nish.TlsServer.answerHello#0
   stackSites=1 stackLocals=1
-  local -8:11 hello: TlsClientHelloView (const)
-  local -7:11 data: u8[] (const)
+  local -7:11 hello: TlsClientHelloView (const)
+  local -7:20 data: u8[] (const)
   callee -6:5 tlsReadClientHello -> @nish.tlsReadClientHello
   callee +11:8 tlsWindowHasU16 -> @nish.tlsWindowHasU16
   local +18:11 suite: i32 (const)
@@ -11242,10 +11242,10 @@ function TlsServer.ticketFits(this: TlsServer): boolean -> @nish.TlsServer.ticke
   pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 hello: TlsClientHelloView (const)
-  local +1:11 opened: TlsTicketState (const)
-  local +2:11 h: i32 (const)
-  callee +3:9 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
-  callee +11:7 timingSafeEqualAt -> @nish.timingSafeEqualAt
+  local +0:20 opened: TlsTicketState (const)
+  local +0:28 h: i32 (const)
+  callee +1:9 tlsSuiteHashLength -> @nish.tlsSuiteHashLength
+  callee +9:7 timingSafeEqualAt -> @nish.timingSafeEqualAt
 function TlsServer.selectTicket(this: TlsServer, current: Secret<u8[]>, currentInfo: TlsTicketKeyInfo, previous: Secret<u8[]>, previousInfo: TlsTicketKeyInfo, strikes: TlsTicketStrikes, now: i64): i32 -> @nish.TlsServer.selectTicket [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -11258,9 +11258,9 @@ function TlsServer.selectTicket(this: TlsServer, current: Secret<u8[]>, currentI
   pointer previousInfo: size=32 writesThrough=false captured=false passedTo=nish.tlsTicketOpen#1
   pointer strikes: size=48 writesThrough=true captured=false passedTo=nish.tlsServerStrikeProbe#0 nish.TlsTicketStrikes.take#0
   stackSites=0 stackLocals=0
-  local -13:11 hello: TlsClientHelloView (const)
-  local -12:11 opened: TlsTicketState (const)
-  local -11:11 data: u8[] (const)
+  local -11:11 hello: TlsClientHelloView (const)
+  local -11:20 opened: TlsTicketState (const)
+  local -11:28 data: u8[] (const)
   local -10:9 chosen: i32 (let)
   local -9:11 _scope: i64 (const)
   local -8:14 k: i32 (let)
@@ -11398,8 +11398,8 @@ function TlsServer.exchangeKeys(this: TlsServer): i32 -> @nish.TlsServer.exchang
   calls: nish.TlsServer.encapsulate nish.TlsServer.secrets nish.exposeWith$arr.u8$$TlsExchangeWords$i32$fn.26.nish.tlsHandshakeFromWords nish.exposeWith$arr.u8$i32$u64$fn.14.nish.tlsWordAt nish.tlsExchange nish.tlsSum nish.tlsWordAfter nish.tlsWordAt nish.tlsWordInto nish.wipe$$TlsExchangeWords nish_wipe
   pointer this: size=320 writesThrough=true captured=false passedTo=nish.TlsServer.encapsulate#0 nish.TlsServer.secrets#0 nish.TlsServer.secrets#0
   stackSites=0 stackLocals=0
-  local -12:11 w: TlsExchangeWords (const)
-  local -11:11 share: u8[] (const)
+  local -11:11 w: TlsExchangeWords (const)
+  local -11:26 share: u8[] (const)
   local -10:11 p256: boolean (const)
   local -9:11 hybrid: boolean (const)
   local -8:9 at: i32 (let)
@@ -11476,8 +11476,8 @@ function TlsServer.writeServerFlight(this: TlsServer): void -> @nish.TlsServer.w
   calls: nish.TlsServer.deriveInto nish.TlsServer.ownRecordSizeLimit nish.TlsServer.reserveOutput nish.TlsServer.secrets nish.TlsServer.sent nish.TlsTranscript.hashInto nish.expose$arr.u8$arr.u8$fn.17.nish.tlsHeldClone nish.tlsWriteCertificate nish.tlsWriteCertificateVerifyContent nish.tlsWriteEncryptedExtensions nish.tlsWriteServerHello nish_arena_release nish_wipe
   pointer this: size=320 writesThrough=true captured=false passedTo=nish.TlsServer.reserveOutput#0 nish.TlsServer.ownRecordSizeLimit#0 nish.TlsServer.reserveOutput#0 nish.TlsServer.secrets#0 nish.TlsServer.sent#0 nish.TlsServer.deriveInto#0 nish.TlsServer.deriveInto#0 nish.TlsServer.ownRecordSizeLimit#0 nish.TlsServer.sent#0 nish.TlsServer.sent#0
   stackSites=1 stackLocals=1
-  local -52:11 hello: TlsClientHelloView (const)
-  local -51:11 h: i32 (const)
+  local -51:11 hello: TlsClientHelloView (const)
+  local -51:20 h: i32 (const)
   local -47:11 none: u8[] (const)
   callee -46:5 TlsServer.reserveOutput -> @nish.TlsServer.reserveOutput
   callee -44:7 tlsWriteServerHello -> @nish.tlsWriteServerHello
@@ -13308,39 +13308,39 @@ function pbkdf2HmacSha256Exposed(password: u8[], request: Pbkdf2Request): u8[] |
   pointer request: size=16 writesThrough=false captured=false
   stackSites=3 stackLocals=3
   local +0:9 salt: u8[] (const)
-  local +1:9 iterations: i32 (const)
-  local +2:9 length: i32 (const)
-  local +10:9 keyedInner: Sha256 (const)
-  callee +10:22 new Sha256 -> @nish.Sha256.constructor
-  local +11:9 keyedOuter: Sha256 (const)
-  callee +11:22 new Sha256 -> @nish.Sha256.constructor
-  callee +12:3 hmacKeySha256 -> @nish.hmacKeySha256
-  local +13:9 work: Sha256 (const)
-  callee +13:16 new Sha256 -> @nish.Sha256.constructor
-  local +14:9 u: u8[] (const)
-  local +15:9 t: u8[] (const)
-  local +16:9 index: u8[] (const)
-  local +17:9 dk: u8[] (const)
-  local +20:7 block: u32 (let)
-  local +21:7 done: i32 (let)
-  local +24:9 shift: u32 (let)
-  local +25:14 b: i32 (let)
-  callee +29:5 hmacCopySha256 -> @nish.hmacCopySha256
-  callee +30:5 Sha256.update -> @nish.Sha256.update
-  callee +31:5 Sha256.update -> @nish.Sha256.update
-  callee +32:5 pbkdf2Finish -> @nish.pbkdf2Finish
-  local +33:14 j: i32 (let)
-  local +37:14 c: i32 (let)
-  callee +38:7 hmacCopySha256 -> @nish.hmacCopySha256
-  callee +39:7 Sha256.update -> @nish.Sha256.update
-  callee +40:7 pbkdf2Finish -> @nish.pbkdf2Finish
-  local +41:16 j: i32 (let)
-  local +47:11 j: i32 (let)
-  callee +56:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +57:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +0:17 iterations: i32 (const)
+  local +0:29 length: i32 (const)
+  local +8:9 keyedInner: Sha256 (const)
+  callee +8:22 new Sha256 -> @nish.Sha256.constructor
+  local +9:9 keyedOuter: Sha256 (const)
+  callee +9:22 new Sha256 -> @nish.Sha256.constructor
+  callee +10:3 hmacKeySha256 -> @nish.hmacKeySha256
+  local +11:9 work: Sha256 (const)
+  callee +11:16 new Sha256 -> @nish.Sha256.constructor
+  local +12:9 u: u8[] (const)
+  local +13:9 t: u8[] (const)
+  local +14:9 index: u8[] (const)
+  local +15:9 dk: u8[] (const)
+  local +18:7 block: u32 (let)
+  local +19:7 done: i32 (let)
+  local +22:9 shift: u32 (let)
+  local +23:14 b: i32 (let)
+  callee +27:5 hmacCopySha256 -> @nish.hmacCopySha256
+  callee +28:5 Sha256.update -> @nish.Sha256.update
+  callee +29:5 Sha256.update -> @nish.Sha256.update
+  callee +30:5 pbkdf2Finish -> @nish.pbkdf2Finish
+  local +31:14 j: i32 (let)
+  local +35:14 c: i32 (let)
+  callee +36:7 hmacCopySha256 -> @nish.hmacCopySha256
+  callee +37:7 Sha256.update -> @nish.Sha256.update
+  callee +38:7 pbkdf2Finish -> @nish.pbkdf2Finish
+  local +39:16 j: i32 (let)
+  local +45:11 j: i32 (let)
+  callee +54:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +55:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +56:3 hmacWipeSha256 -> @nish.hmacWipeSha256
+  callee +57:3 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +58:3 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +59:3 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +60:3 hmacWipeSha256 -> @nish.hmacWipeSha256
 function pbkdf2HmacSha256(password: Secret<u8[]>, salt: u8[], iterations: i32, length: i32): Secret<u8[]> | null -> @nish.pbkdf2HmacSha256 [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.exposeWith$arr.u8$$Pbkdf2Request$opt.arr.u8$fn.28.nish.pbkdf2HmacSha256Exposed
@@ -13483,34 +13483,34 @@ function hmacKeyedTag(key: HmacKey, data: u8[], off: i32, len: i32): u8[] -> @ni
   local +0:9 mid: u64[] (const)
   callee +0:22 expose<u64[], u64[], hmacCopyWords> -> @nish.expose$arr.u64$arr.u64$fn.18.nish.hmacCopyWords
   local +2:11 inner: Sha256 (const)
-  local +3:11 outer: Sha256 (const)
+  local +2:30 outer: Sha256 (const)
+  callee +3:5 hmacResume256 -> @nish.hmacResume256
   callee +4:5 hmacResume256 -> @nish.hmacResume256
-  callee +5:5 hmacResume256 -> @nish.hmacResume256
-  callee +6:5 wipe<u64[]> -> @nish.wipe$arr.u64
-  callee +7:5 Sha256.update -> @nish.Sha256.update
-  local +8:11 digest: u8[] (const)
-  callee +8:26 Sha256.digest -> @nish.Sha256.digest
-  callee +9:5 Sha256.update -> @nish.Sha256.update
-  local +10:11 tag: u8[] (const)
-  callee +10:23 Sha256.digest -> @nish.Sha256.digest
-  callee +11:5 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +5:5 wipe<u64[]> -> @nish.wipe$arr.u64
+  callee +6:5 Sha256.update -> @nish.Sha256.update
+  local +7:11 digest: u8[] (const)
+  callee +7:26 Sha256.digest -> @nish.Sha256.digest
+  callee +8:5 Sha256.update -> @nish.Sha256.update
+  local +9:11 tag: u8[] (const)
+  callee +9:23 Sha256.digest -> @nish.Sha256.digest
+  callee +10:5 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +11:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +12:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +13:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  local +16:9 size: i32 (const)
-  local +17:9 inner: Sha512 (const)
-  local +18:9 outer: Sha512 (const)
-  callee +19:3 hmacResume512 -> @nish.hmacResume512
-  callee +20:3 hmacResume512 -> @nish.hmacResume512
-  callee +21:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  local +15:9 size: i32 (const)
+  local +16:9 inner: Sha512 (const)
+  local +16:28 outer: Sha512 (const)
+  callee +17:3 hmacResume512 -> @nish.hmacResume512
+  callee +18:3 hmacResume512 -> @nish.hmacResume512
+  callee +19:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  callee +20:3 Sha512.update -> @nish.Sha512.update
+  local +21:9 digest: u8[] (const)
+  callee +21:24 Sha512.digest -> @nish.Sha512.digest
   callee +22:3 Sha512.update -> @nish.Sha512.update
-  local +23:9 digest: u8[] (const)
-  callee +23:24 Sha512.digest -> @nish.Sha512.digest
-  callee +24:3 Sha512.update -> @nish.Sha512.update
-  local +25:9 tag: u8[] (const)
-  callee +25:21 Sha512.digest -> @nish.Sha512.digest
-  callee +26:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +27:3 hmacWipeSha512 -> @nish.hmacWipeSha512
-  callee +28:3 hmacWipeSha512 -> @nish.hmacWipeSha512
+  local +23:9 tag: u8[] (const)
+  callee +23:21 Sha512.digest -> @nish.Sha512.digest
+  callee +24:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +25:3 hmacWipeSha512 -> @nish.hmacWipeSha512
+  callee +26:3 hmacWipeSha512 -> @nish.hmacWipeSha512
 function hmacKeyedInto(key: HmacKey, data: u8[], off: i32, len: i32, out: u8[], at: i32): boolean -> @nish.hmacKeyedInto [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -17534,57 +17534,57 @@ function p256PointAdd(out: P256ProjectivePoint, p: P256ProjectivePoint, q: P256P
   pointer s: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 t0: u32[] (const)
-  local +1:9 t1: u32[] (const)
-  local +2:9 t2: u32[] (const)
-  local +3:9 t3: u32[] (const)
-  local +4:9 t4: u32[] (const)
-  local +5:9 x3: u32[] (const)
-  local +6:9 y3: u32[] (const)
-  local +7:9 z3: u32[] (const)
-  callee +8:3 p256FiatMul -> @nish.p256FiatMul
-  callee +9:3 p256FiatMul -> @nish.p256FiatMul
-  callee +10:3 p256FiatMul -> @nish.p256FiatMul
+  local +0:15 t1: u32[] (const)
+  local +0:19 t2: u32[] (const)
+  local +0:23 t3: u32[] (const)
+  local +0:27 t4: u32[] (const)
+  local +1:9 x3: u32[] (const)
+  local +1:18 y3: u32[] (const)
+  local +1:25 z3: u32[] (const)
+  callee +2:3 p256FiatMul -> @nish.p256FiatMul
+  callee +3:3 p256FiatMul -> @nish.p256FiatMul
+  callee +4:3 p256FiatMul -> @nish.p256FiatMul
+  callee +5:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +6:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +7:3 p256FiatMul -> @nish.p256FiatMul
+  callee +8:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +9:3 p256FiatSub -> @nish.p256FiatSub
+  callee +10:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +11:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +12:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +13:3 p256FiatMul -> @nish.p256FiatMul
-  callee +14:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +15:3 p256FiatSub -> @nish.p256FiatSub
+  callee +12:3 p256FiatMul -> @nish.p256FiatMul
+  callee +13:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +14:3 p256FiatSub -> @nish.p256FiatSub
+  callee +15:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +16:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +17:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +18:3 p256FiatMul -> @nish.p256FiatMul
-  callee +19:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +20:3 p256FiatSub -> @nish.p256FiatSub
-  callee +21:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +17:3 p256FiatMul -> @nish.p256FiatMul
+  callee +18:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +19:3 p256FiatSub -> @nish.p256FiatSub
+  callee +20:3 p256FiatMul -> @nish.p256FiatMul
+  callee +21:3 p256FiatSub -> @nish.p256FiatSub
   callee +22:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +23:3 p256FiatMul -> @nish.p256FiatMul
-  callee +24:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +25:3 p256FiatSub -> @nish.p256FiatSub
+  callee +23:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +24:3 p256FiatSub -> @nish.p256FiatSub
+  callee +25:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +26:3 p256FiatMul -> @nish.p256FiatMul
-  callee +27:3 p256FiatSub -> @nish.p256FiatSub
+  callee +27:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +28:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +29:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +29:3 p256FiatSub -> @nish.p256FiatSub
   callee +30:3 p256FiatSub -> @nish.p256FiatSub
   callee +31:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +32:3 p256FiatMul -> @nish.p256FiatMul
+  callee +32:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +33:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +34:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +35:3 p256FiatSub -> @nish.p256FiatSub
-  callee +36:3 p256FiatSub -> @nish.p256FiatSub
-  callee +37:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +38:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +36:3 p256FiatMul -> @nish.p256FiatMul
+  callee +37:3 p256FiatMul -> @nish.p256FiatMul
+  callee +38:3 p256FiatMul -> @nish.p256FiatMul
   callee +39:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +40:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +40:3 p256FiatMul -> @nish.p256FiatMul
   callee +41:3 p256FiatSub -> @nish.p256FiatSub
   callee +42:3 p256FiatMul -> @nish.p256FiatMul
   callee +43:3 p256FiatMul -> @nish.p256FiatMul
-  callee +44:3 p256FiatMul -> @nish.p256FiatMul
-  callee +45:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +46:3 p256FiatMul -> @nish.p256FiatMul
-  callee +47:3 p256FiatSub -> @nish.p256FiatSub
-  callee +48:3 p256FiatMul -> @nish.p256FiatMul
-  callee +49:3 p256FiatMul -> @nish.p256FiatMul
-  callee +50:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +51:3 p256PointCopy -> @nish.p256PointCopy
+  callee +44:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +45:3 p256PointCopy -> @nish.p256PointCopy
 function p256PointDouble(out: P256ProjectivePoint, p: P256ProjectivePoint, s: P256PointScratch): void -> @nish.p256PointDouble
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256FiatSquare
@@ -17594,47 +17594,47 @@ function p256PointDouble(out: P256ProjectivePoint, p: P256ProjectivePoint, s: P2
   pointer s: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 t0: u32[] (const)
-  local +1:9 t1: u32[] (const)
-  local +2:9 t2: u32[] (const)
-  local +3:9 t3: u32[] (const)
-  local +4:9 x3: u32[] (const)
-  local +5:9 y3: u32[] (const)
-  local +6:9 z3: u32[] (const)
-  callee +7:3 p256FiatSquare -> @nish.p256FiatSquare
-  callee +8:3 p256FiatSquare -> @nish.p256FiatSquare
-  callee +9:3 p256FiatSquare -> @nish.p256FiatSquare
-  callee +10:3 p256FiatMul -> @nish.p256FiatMul
+  local +0:15 t1: u32[] (const)
+  local +0:19 t2: u32[] (const)
+  local +0:23 t3: u32[] (const)
+  local +1:9 x3: u32[] (const)
+  local +1:18 y3: u32[] (const)
+  local +1:25 z3: u32[] (const)
+  callee +2:3 p256FiatSquare -> @nish.p256FiatSquare
+  callee +3:3 p256FiatSquare -> @nish.p256FiatSquare
+  callee +4:3 p256FiatSquare -> @nish.p256FiatSquare
+  callee +5:3 p256FiatMul -> @nish.p256FiatMul
+  callee +6:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +7:3 p256FiatMul -> @nish.p256FiatMul
+  callee +8:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +9:3 p256FiatMul -> @nish.p256FiatMul
+  callee +10:3 p256FiatSub -> @nish.p256FiatSub
   callee +11:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +12:3 p256FiatMul -> @nish.p256FiatMul
-  callee +13:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +14:3 p256FiatMul -> @nish.p256FiatMul
-  callee +15:3 p256FiatSub -> @nish.p256FiatSub
-  callee +16:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +12:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +13:3 p256FiatSub -> @nish.p256FiatSub
+  callee +14:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +15:3 p256FiatMul -> @nish.p256FiatMul
+  callee +16:3 p256FiatMul -> @nish.p256FiatMul
   callee +17:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +18:3 p256FiatSub -> @nish.p256FiatSub
-  callee +19:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +20:3 p256FiatMul -> @nish.p256FiatMul
-  callee +21:3 p256FiatMul -> @nish.p256FiatMul
+  callee +18:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +19:3 p256FiatMul -> @nish.p256FiatMul
+  callee +20:3 p256FiatSub -> @nish.p256FiatSub
+  callee +21:3 p256FiatSub -> @nish.p256FiatSub
   callee +22:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +23:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +24:3 p256FiatMul -> @nish.p256FiatMul
-  callee +25:3 p256FiatSub -> @nish.p256FiatSub
+  callee +24:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +25:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +26:3 p256FiatSub -> @nish.p256FiatSub
-  callee +27:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +27:3 p256FiatMul -> @nish.p256FiatMul
   callee +28:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +29:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +29:3 p256FiatMul -> @nish.p256FiatMul
   callee +30:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +31:3 p256FiatSub -> @nish.p256FiatSub
-  callee +32:3 p256FiatMul -> @nish.p256FiatMul
-  callee +33:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +34:3 p256FiatMul -> @nish.p256FiatMul
+  callee +31:3 p256FiatMul -> @nish.p256FiatMul
+  callee +32:3 p256FiatSub -> @nish.p256FiatSub
+  callee +33:3 p256FiatMul -> @nish.p256FiatMul
+  callee +34:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +35:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +36:3 p256FiatMul -> @nish.p256FiatMul
-  callee +37:3 p256FiatSub -> @nish.p256FiatSub
-  callee +38:3 p256FiatMul -> @nish.p256FiatMul
-  callee +39:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +40:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +41:3 p256PointCopy -> @nish.p256PointCopy
+  callee +36:3 p256PointCopy -> @nish.p256PointCopy
 function p256TableStore(table: u32[], at: i32, a: u32[]): void -> @nish.p256TableStore
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -17792,8 +17792,8 @@ function p256BaseMove(out: P256ProjectivePoint, table: u32[], at: i32, mask: u32
   pointer out: size=24 writesThrough=false captured=false
   pointer table: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -7:9 x: u32[] (const)
-  local -6:9 y: u32[] (const)
+  local -6:9 x: u32[] (const)
+  local -6:14 y: u32[] (const)
 function p256BaseSelect(out: P256ProjectivePoint, table: u32[], c: i32, digit: u32, s: P256PointScratch): void -> @nish.p256BaseSelect
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256SetZero
@@ -17824,49 +17824,49 @@ function p256PointAddMixed(p: P256ProjectivePoint, q: P256ProjectivePoint, s: P2
   pointer s: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 t0: u32[] (const)
-  local +1:9 t1: u32[] (const)
-  local +2:9 t2: u32[] (const)
-  local +3:9 t3: u32[] (const)
-  local +4:9 t4: u32[] (const)
-  local +5:9 x3: u32[] (const)
-  local +6:9 y3: u32[] (const)
-  local +7:9 z3: u32[] (const)
-  callee +8:3 p256FiatMul -> @nish.p256FiatMul
+  local +0:15 t1: u32[] (const)
+  local +0:19 t2: u32[] (const)
+  local +0:23 t3: u32[] (const)
+  local +0:27 t4: u32[] (const)
+  local +1:9 x3: u32[] (const)
+  local +1:18 y3: u32[] (const)
+  local +1:25 z3: u32[] (const)
+  callee +2:3 p256FiatMul -> @nish.p256FiatMul
+  callee +3:3 p256FiatMul -> @nish.p256FiatMul
+  callee +4:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +5:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +6:3 p256FiatMul -> @nish.p256FiatMul
+  callee +7:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +8:3 p256FiatSub -> @nish.p256FiatSub
   callee +9:3 p256FiatMul -> @nish.p256FiatMul
   callee +10:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +11:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +12:3 p256FiatMul -> @nish.p256FiatMul
-  callee +13:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +11:3 p256FiatMul -> @nish.p256FiatMul
+  callee +12:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +13:3 p256FiatMul -> @nish.p256FiatMul
   callee +14:3 p256FiatSub -> @nish.p256FiatSub
-  callee +15:3 p256FiatMul -> @nish.p256FiatMul
+  callee +15:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +16:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +17:3 p256FiatMul -> @nish.p256FiatMul
+  callee +17:3 p256FiatSub -> @nish.p256FiatSub
   callee +18:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +19:3 p256FiatMul -> @nish.p256FiatMul
-  callee +20:3 p256FiatSub -> @nish.p256FiatSub
+  callee +20:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +21:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +22:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +22:3 p256FiatSub -> @nish.p256FiatSub
   callee +23:3 p256FiatSub -> @nish.p256FiatSub
   callee +24:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +25:3 p256FiatMul -> @nish.p256FiatMul
+  callee +25:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +26:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +27:3 p256FiatAdd -> @nish.p256FiatAdd
   callee +28:3 p256FiatSub -> @nish.p256FiatSub
-  callee +29:3 p256FiatSub -> @nish.p256FiatSub
-  callee +30:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +31:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +29:3 p256FiatMul -> @nish.p256FiatMul
+  callee +30:3 p256FiatMul -> @nish.p256FiatMul
+  callee +31:3 p256FiatMul -> @nish.p256FiatMul
   callee +32:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +33:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +33:3 p256FiatMul -> @nish.p256FiatMul
   callee +34:3 p256FiatSub -> @nish.p256FiatSub
   callee +35:3 p256FiatMul -> @nish.p256FiatMul
   callee +36:3 p256FiatMul -> @nish.p256FiatMul
-  callee +37:3 p256FiatMul -> @nish.p256FiatMul
-  callee +38:3 p256FiatAdd -> @nish.p256FiatAdd
-  callee +39:3 p256FiatMul -> @nish.p256FiatMul
-  callee +40:3 p256FiatSub -> @nish.p256FiatSub
-  callee +41:3 p256FiatMul -> @nish.p256FiatMul
-  callee +42:3 p256FiatMul -> @nish.p256FiatMul
-  callee +43:3 p256FiatAdd -> @nish.p256FiatAdd
+  callee +37:3 p256FiatAdd -> @nish.p256FiatAdd
 function p256BaseMult(out: P256ProjectivePoint, k: u8[], s: P256PointScratch): boolean -> @nish.p256BaseMult
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.p256BaseMultWith
@@ -18579,17 +18579,17 @@ function p256NonceKeyExposed(priv: u8[], sc: P256SignScratch): u8[] -> @nish.p25
   pointer sc: size=144 writesThrough=false captured=false
   stackSites=4 stackLocals=1
   local +0:9 separated: u8[] (const)
-  local +1:9 h1: u8[] (const)
-  local +5:9 message: u8[] (const)
-  local +6:12 i: i32 (let)
-  local +10:12 i: i32 (let)
-  local +11:11 j: i32 (const)
-  local +12:11 l: i32 (const)
-  local +16:9 key: u8[] (const)
-  local +17:9 made: boolean (const)
-  callee +17:25 p256HmacInto -> @nish.p256HmacInto
-  callee +23:5 p256Limbs -> @nish.p256Limbs
-  callee +28:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +0:31 h1: u8[] (const)
+  local +4:9 message: u8[] (const)
+  local +5:12 i: i32 (let)
+  local +9:12 i: i32 (let)
+  local +10:11 j: i32 (const)
+  local +11:11 l: i32 (const)
+  local +15:9 key: u8[] (const)
+  local +16:9 made: boolean (const)
+  callee +16:25 p256HmacInto -> @nish.p256HmacInto
+  callee +22:5 p256Limbs -> @nish.p256Limbs
+  callee +27:3 wipe<u8[]> -> @nish.wipe$arr.u8
 function p256SignSExposed(priv: u8[], sc: P256SignScratch): u32[] | null -> @nish.p256SignSExposed
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p256LimbsFromBytes
@@ -18613,8 +18613,8 @@ function p256NonceSeparated(sc: P256SignScratch, sep: u8): boolean -> @nish.p256
   escaping: sep
   pointer sc: size=144 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -6:9 message: u8[] (const)
-  local -5:9 v: u8[] (const)
+  local -5:9 message: u8[] (const)
+  local -5:20 v: u8[] (const)
   local -1:12 i: i32 (let)
 function p256SignNonceKey(sc: P256SignScratch, priv: Secret<u8[]>, sep: u8): boolean -> @nish.p256SignNonceKey
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
@@ -18756,9 +18756,9 @@ function rsaSignInteger(der: u8[], at: i32, end: i32): RsaSignSpan | null -> @ni
   local +0:9 e: RsaSignSpan | null (const)
   callee +0:33 rsaSignDer -> @nish.rsaSignDer
   local +4:9 start: i32 (const)
-  local +5:9 stop: i32 (const)
-  local +12:9 from: i32 (const)
-  callee +16:10 new RsaSignSpan -> @nish.RsaSignSpan.constructor
+  local +4:18 stop: i32 (const)
+  local +11:9 from: i32 (const)
+  callee +15:10 new RsaSignSpan -> @nish.RsaSignSpan.constructor
 function rsaSignBits(der: u8[], start: i32, end: i32): i32 -> @nish.rsaSignBits
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: start
@@ -18798,8 +18798,8 @@ function rsaSignPlace(out: u8[], at: i32, width: i32, der: u8[], span: RsaSignSp
   pointer der: size=0 writesThrough=false captured=false
   pointer span: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -25:9 start: i32 (const)
-  local -24:9 stop: i32 (const)
+  local -24:9 start: i32 (const)
+  local -24:18 stop: i32 (const)
   local -10:9 length: i32 (const)
   local -6:9 pad: i32 (const)
   local -5:9 to: i32 (const)
@@ -18843,29 +18843,29 @@ function parsePrivateKeyBody(der: u8[], start: i32, end: i32): Secret<u8[]> | nu
   callee +28:35 rsaSignInteger -> @nish.rsaSignInteger
   local +38:9 total: i32 (const)
   local +39:9 ns: i32 (const)
-  local +40:9 ne: i32 (const)
-  local +41:9 es: i32 (const)
-  local +42:9 ee: i32 (const)
-  local +43:9 ds: i32 (const)
-  local +44:9 de: i32 (const)
-  local +58:9 bits: i32 (const)
-  callee +58:21 rsaSignBits -> @nish.rsaSignBits
-  local +59:9 eBits: i32 (const)
-  callee +59:22 rsaSignBits -> @nish.rsaSignBits
+  local +39:22 ne: i32 (const)
+  local +40:9 es: i32 (const)
+  local +40:22 ee: i32 (const)
+  local +41:9 ds: i32 (const)
+  local +41:22 de: i32 (const)
+  local +55:9 bits: i32 (const)
+  callee +55:21 rsaSignBits -> @nish.rsaSignBits
+  local +56:9 eBits: i32 (const)
+  callee +56:22 rsaSignBits -> @nish.rsaSignBits
+  callee +60:6 rsaSignOdd -> @nish.rsaSignOdd
   callee +63:6 rsaSignOdd -> @nish.rsaSignOdd
-  callee +66:6 rsaSignOdd -> @nish.rsaSignOdd
-  local +71:9 w: i32 (const)
-  callee +71:18 rsaSignHalfWidth -> @nish.rsaSignHalfWidth
-  local +72:12 i: i32 (let)
-  local +73:11 from: i32 (const)
-  local +74:11 to: i32 (const)
-  local +79:9 bytes: u8[] (const)
-  callee +79:23 rsaSignKeyBytes -> @nish.rsaSignKeyBytes
-  callee +80:3 rsaSignPrecompute -> @nish.rsaSignPrecompute
-  local +81:9 key: Secret<u8[]> (const)
-  callee +81:29 secret<u8[]> -> @nish.secret$arr.u8
-  callee +82:8 expose<u8[], boolean, rsaSignKeySound> -> @nish.expose$arr.u8$bool$fn.20.nish.rsaSignKeySound
-  callee +83:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
+  local +68:9 w: i32 (const)
+  callee +68:18 rsaSignHalfWidth -> @nish.rsaSignHalfWidth
+  local +69:12 i: i32 (let)
+  local +70:11 from: i32 (const)
+  local +71:11 to: i32 (const)
+  local +76:9 bytes: u8[] (const)
+  callee +76:23 rsaSignKeyBytes -> @nish.rsaSignKeyBytes
+  callee +77:3 rsaSignPrecompute -> @nish.rsaSignPrecompute
+  local +78:9 key: Secret<u8[]> (const)
+  callee +78:29 secret<u8[]> -> @nish.secret$arr.u8
+  callee +79:8 expose<u8[], boolean, rsaSignKeySound> -> @nish.expose$arr.u8$bool$fn.20.nish.rsaSignKeySound
+  callee +80:5 wipe<Secret<u8[]>> -> @nish.wipe$$Secret$arr.u8
 function rsaPrivateKeyBits(priv: Secret<u8[]>): i32 -> @nish.rsaPrivateKeyBits [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.ditEnter nish.ditLeave nish.expose$arr.u8$i32$fn.19.nish.rsaSignKeyBits
@@ -21760,11 +21760,11 @@ function tlsReadVector(r: TlsReader, width: i32, min: i32, max: i32): i32 -> @ni
   calls: nish.tlsReadU8
   pointer r: size=24 writesThrough=true captured=false passedTo=nish.tlsReadU8#0
   stackSites=0 stackLocals=0
-  local -20:7 n: i32 (let)
-  local -19:12 k: i32 (let)
-  callee -18:20 tlsReadU8 -> @nish.tlsReadU8
-  local -16:9 at: i32 (const)
-  local -15:9 end: i32 (const)
+  local -19:7 n: i32 (let)
+  local -18:12 k: i32 (let)
+  callee -17:20 tlsReadU8 -> @nish.tlsReadU8
+  local -15:9 at: i32 (const)
+  local -15:15 end: i32 (const)
 function tlsReadList(r: TlsReader, listEnd: i32): i32 -> @nish.tlsReadList
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -24420,20 +24420,20 @@ function poly1305Block(h: u64[], r: u64[], m: u8[], at: i32, high: u64): void ->
   pointer r: size=0 writesThrough=false captured=false
   pointer m: size=0 writesThrough=false captured=false passedTo=nish.poly1305Le64#0 nish.poly1305Le64#0
   stackSites=0 stackLocals=0
-  local -33:9 lo: u64 (const)
-  callee -33:19 poly1305Le64 -> @nish.poly1305Le64
-  local -32:9 hi: u64 (const)
-  callee -32:19 poly1305Le64 -> @nish.poly1305Le64
-  local -31:9 h0: u64 (const)
-  local -30:9 h1: u64 (const)
-  local -29:9 h2: u64 (const)
-  local -28:9 h3: u64 (const)
-  local -27:9 h4: u64 (const)
-  local -25:9 r0: u64 (const)
-  local -24:9 r1: u64 (const)
-  local -23:9 r2: u64 (const)
-  local -22:9 r3: u64 (const)
-  local -21:9 r4: u64 (const)
+  local -29:9 lo: u64 (const)
+  callee -29:19 poly1305Le64 -> @nish.poly1305Le64
+  local -28:9 hi: u64 (const)
+  callee -28:19 poly1305Le64 -> @nish.poly1305Le64
+  local -27:9 h0: u64 (const)
+  local -26:9 h1: u64 (const)
+  local -25:9 h2: u64 (const)
+  local -24:9 h3: u64 (const)
+  local -23:9 h4: u64 (const)
+  local -21:9 r0: u64 (const)
+  local -21:14 r1: u64 (const)
+  local -21:18 r2: u64 (const)
+  local -21:22 r3: u64 (const)
+  local -21:26 r4: u64 (const)
   local -18:9 s1: u64 (const)
   local -17:9 s2: u64 (const)
   local -16:9 s3: u64 (const)
@@ -25698,9 +25698,9 @@ function TlsRecordServer.plainHasRoom(this: TlsRecordServer): boolean -> @nish.T
   calls: nish.BufferPool.tryTake nish.TlsRecordServer.fail
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.fail#0 nish.TlsRecordServer.fail#0
   stackSites=0 stackLocals=0
-  local -24:11 capacity: i32 (const)
-  local -23:11 start: i32 (const)
-  local -22:11 end: i32 (const)
+  local -23:11 capacity: i32 (const)
+  local -22:11 start: i32 (const)
+  local -22:32 end: i32 (const)
   callee -18:7 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
   local -11:13 held: i32 (const)
   local -10:13 plain: u8[] (const)
@@ -25759,11 +25759,11 @@ function TlsRecordServer.handleApplicationRecord(this: TlsRecordServer, length: 
   calls: nish.TlsRecordServer.handleAlert nish.TlsRecordServer.handlePostHandshake nish.TlsRecordServer.idle
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.idle#0 nish.TlsRecordServer.handleAlert#0 nish.TlsRecordServer.handlePostHandshake#0
   stackSites=0 stackLocals=0
-  local -25:11 type: i32 (const)
-  callee -18:18 TlsRecordServer.idle -> @nish.TlsRecordServer.idle
-  local -16:15 end: i32 (const)
-  local -10:15 plain: u8[] (const)
-  local -9:15 scratch: u8[] (const)
+  local -24:11 type: i32 (const)
+  callee -17:18 TlsRecordServer.idle -> @nish.TlsRecordServer.idle
+  local -15:15 end: i32 (const)
+  local -9:15 plain: u8[] (const)
+  local -9:24 scratch: u8[] (const)
   local -3:18 k: i32 (let)
   local -2:17 to: i32 (const)
   local +3:15 next: i32 (const)
@@ -25787,10 +25787,10 @@ function TlsRecordServer.handlePostHandshake(this: TlsRecordServer, length: i32)
   calls: nish.TlsRecordServer.idle nish.TlsRecordServer.updateReadKeys
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.idle#0 nish.TlsRecordServer.updateReadKeys#0
   stackSites=0 stackLocals=0
-  local -18:11 idle: i32 (const)
-  callee -18:23 TlsRecordServer.idle -> @nish.TlsRecordServer.idle
-  local -14:11 message: u8[] (const)
-  local -13:11 scratch: u8[] (const)
+  local -17:11 idle: i32 (const)
+  callee -17:23 TlsRecordServer.idle -> @nish.TlsRecordServer.idle
+  local -13:11 message: u8[] (const)
+  local -13:37 scratch: u8[] (const)
   local -9:9 held: i32 (let)
   local -4:11 k: i32 (let)
   local +7:15 body: i32 (const)
@@ -25835,12 +25835,12 @@ function TlsRecordServer.outputHasRoom(this: TlsRecordServer, need: i32): boolea
   callee -3:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
   local +2:11 capacity: i32 (const)
   local +3:11 start: i32 (const)
-  local +4:11 end: i32 (const)
-  local +12:13 held: i32 (const)
-  local +13:13 output: u8[] (const)
-  callee +17:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
-  local +20:16 k: i32 (let)
-  local +21:15 from: i32 (const)
+  local +3:33 end: i32 (const)
+  local +11:13 held: i32 (const)
+  local +12:13 output: u8[] (const)
+  callee +16:9 TlsRecordServer.fail -> @nish.TlsRecordServer.fail
+  local +19:16 k: i32 (let)
+  local +20:15 from: i32 (const)
 function TlsRecordServer.writeCap(this: TlsRecordServer): i32 -> @nish.TlsRecordServer.writeCap [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.TlsRecordProtection.isProtected
@@ -25982,8 +25982,8 @@ function TlsRecordServer.consume(this: TlsRecordServer, n: i32): void -> @nish.T
   calls: nish.TlsRecordServer.pump
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.pump#0
   stackSites=0 stackLocals=0
-  local -12:11 start: i32 (const)
-  local -11:11 end: i32 (const)
+  local -11:11 start: i32 (const)
+  local -11:33 end: i32 (const)
   local -6:11 held: i32 (const)
   local -5:9 take: i32 (let)
   callee +5:5 TlsRecordServer.pump -> @nish.TlsRecordServer.pump
@@ -26020,9 +26020,9 @@ function TlsRecordServer.read(this: TlsRecordServer, buf: u8[], off: i32, len: i
   pointer this: size=200 writesThrough=true captured=false passedTo=nish.TlsRecordServer.fail#0 nish.TlsRecordServer.process#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
-  callee -23:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  local -17:11 start: i32 (const)
-  local -16:11 end: i32 (const)
+  callee -22:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  local -16:11 start: i32 (const)
+  local -16:32 end: i32 (const)
   local -10:11 avail: i32 (const)
   local -8:13 n: i32 (const)
   local -7:13 plain: u8[] (const)
@@ -26280,7 +26280,7 @@ function TlsRecordReader.space(this: TlsRecordReader): i32 -> @nish.TlsRecordRea
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 start: i32 (const)
-  local +1:11 end: i32 (const)
+  local +0:20 end: i32 (const)
 function TlsRecordReader.push(this: TlsRecordReader, data: u8[], off: i32, len: i32): i32 -> @nish.TlsRecordReader.push [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -26308,18 +26308,18 @@ function TlsRecordReader.next(this: TlsRecordReader): i32 -> @nish.TlsRecordRead
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 start: i32 (const)
-  local +1:11 end: i32 (const)
-  local +6:11 avail: i32 (const)
-  local +7:11 length: i32 (const)
-  callee +7:25 tlsRecordLength -> @nish.tlsRecordLength
+  local +0:20 end: i32 (const)
+  local +5:11 avail: i32 (const)
+  local +6:11 length: i32 (const)
+  callee +6:25 tlsRecordLength -> @nish.tlsRecordLength
 function TlsRecordReader.consume(this: TlsRecordReader, n: i32): void -> @nish.TlsRecordReader.consume [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: n
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -14:11 start: i32 (const)
-  local -13:11 end: i32 (const)
+  local -13:11 start: i32 (const)
+  local -13:20 end: i32 (const)
   local -8:11 held: i32 (const)
   local -7:9 take: i32 (let)
   local -2:11 at: i32 (const)
@@ -26558,8 +26558,8 @@ function BufferPool.tryTake(this: BufferPool): u8[] | null -> @nish.BufferPool.t
   local -5:11 count: i32 (const)
   local -1:13 buf: u8[] (const)
   local +5:11 made: i32 (const)
-  local +6:11 ceiling: i32 (const)
-  local +7:11 size: i32 (const)
+  local +5:19 ceiling: i32 (const)
+  local +5:28 size: i32 (const)
 function BufferPool.give(this: BufferPool, buf: u8[], used: i32): boolean -> @nish.BufferPool.give [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -27076,10 +27076,10 @@ function expandKeyBody(key: u8[], out: AesKey): boolean -> @nish.expandKeyBody
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.aesScheduleInto#0
   pointer out: size=24 writesThrough=true captured=false passedTo=nish.aesEncryptOne#0
   stackSites=0 stackLocals=0
-  local -12:9 length: i32 (const)
-  local -8:9 rounds: i32 (const)
-  local -7:9 roundKeys: u64[] (const)
-  local -6:9 hash: u64[] (const)
+  local -11:9 length: i32 (const)
+  local -7:9 rounds: i32 (const)
+  local -6:9 roundKeys: u64[] (const)
+  local -6:22 hash: u64[] (const)
   local -5:9 words: i32 (const)
   callee -1:3 aesScheduleInto -> @nish.aesScheduleInto
   local +1:9 h: u8[] (const)
@@ -27562,7 +27562,7 @@ function TlsTcpServer.live(this: TlsTcpServer, slot: i32): TlsRecordServer | nul
   pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 fds: i32[] (const)
-  local +1:11 conns: TlsRecordServer[] (const)
+  local +0:18 conns: TlsRecordServer[] (const)
 function TlsTcpServer.lingerOf(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.lingerOf [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
@@ -27589,9 +27589,9 @@ function TlsTcpServer.mark(this: TlsTcpServer, slot: i32, fd: i32, now: i64): bo
   escaping: fd now slot
   pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -11:11 fds: i32[] (const)
-  local -10:11 lingered: i32[] (const)
-  local -9:11 lastActive: i64[] (const)
+  local -9:11 fds: i32[] (const)
+  local -9:18 lingered: i32[] (const)
+  local -9:28 lastActive: i64[] (const)
 function TlsTcpServer.connection(this: TlsTcpServer, slot: i32): TlsRecordServer -> @nish.TlsTcpServer.connection [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
   sharedWrite: +0:5
@@ -27681,13 +27681,13 @@ function TlsTcpServer.send(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpSe
   local +4:11 fd: i32 (const)
   callee +4:21 TlsTcpServer.fd -> @nish.TlsTcpServer.fd
   local +6:13 start: i32 (const)
-  local +7:13 end: i32 (const)
-  local +11:13 out: u8[] (const)
-  callee +13:9 TlsRecordServer.abort -> @nish.TlsRecordServer.abort
-  local +16:13 n: i32 (const)
-  callee +19:11 TlsRecordServer.abort -> @nish.TlsRecordServer.abort
-  callee +23:7 TlsRecordServer.consume -> @nish.TlsRecordServer.consume
-  callee +25:12 TlsRecordServer.interest -> @nish.TlsRecordServer.interest
+  local +6:35 end: i32 (const)
+  local +10:13 out: u8[] (const)
+  callee +12:9 TlsRecordServer.abort -> @nish.TlsRecordServer.abort
+  local +15:13 n: i32 (const)
+  callee +18:11 TlsRecordServer.abort -> @nish.TlsRecordServer.abort
+  callee +22:7 TlsRecordServer.consume -> @nish.TlsRecordServer.consume
+  callee +24:12 TlsRecordServer.interest -> @nish.TlsRecordServer.interest
 function TlsTcpServer.linger(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.linger [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_net_shutdown
@@ -27912,8 +27912,8 @@ function TlsTcpServer.idle(this: TlsTcpServer, slot: i32, now: i64, limit: i64):
   pointer this: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 fds: i32[] (const)
-  local +1:11 lastActive: i64[] (const)
-  local +5:11 last: i64 (const)
+  local +0:18 lastActive: i64[] (const)
+  local +4:11 last: i64 (const)
 function TlsTcpClient.constructor(this: TlsTcpClient, addr: u8[], config: TlsClientConfig, trust: TlsClientTrust): void -> @nish.TlsTcpClient.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via nish_random_fill
@@ -28011,13 +28011,13 @@ function TlsTcpClient.flush(this: TlsTcpClient): i32 -> @nish.TlsTcpClient.flush
   callee +1:7 TlsTcpClient.judge -> @nish.TlsTcpClient.judge
   local +3:11 conn: TlsRecordClient (const)
   local +5:13 start: i32 (const)
-  local +6:13 end: i32 (const)
-  local +10:13 out: u8[] (const)
-  callee +12:9 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
-  local +15:13 n: i32 (const)
-  callee +18:11 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
-  callee +22:7 TlsRecordClient.consume -> @nish.TlsRecordClient.consume
-  callee +24:12 TlsRecordClient.interest -> @nish.TlsRecordClient.interest
+  local +5:35 end: i32 (const)
+  local +9:13 out: u8[] (const)
+  callee +11:9 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  local +14:13 n: i32 (const)
+  callee +17:11 TlsRecordClient.abort -> @nish.TlsRecordClient.abort
+  callee +21:7 TlsRecordClient.consume -> @nish.TlsRecordClient.consume
+  callee +23:12 TlsRecordClient.interest -> @nish.TlsRecordClient.interest
 function TlsTcpClient.read(this: TlsTcpClient, buf: u8[], off: i32, len: i32): i32 -> @nish.TlsTcpClient.read [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsRecordClient.read
@@ -28660,12 +28660,12 @@ function TlsClient.reserveInput(this: TlsClient, need: i32): void -> @nish.TlsCl
   calls: nish_array_grow
   pointer this: size=216 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -17:11 capacity: i32 (const)
-  local -12:11 most: i32 (const)
-  local -11:9 size: i32 (let)
-  local -7:11 target: i32 (const)
-  local -6:11 old: u8[] (const)
-  local -5:11 held: i32 (const)
+  local -16:11 capacity: i32 (const)
+  local -11:11 most: i32 (const)
+  local -10:9 size: i32 (let)
+  local -6:11 target: i32 (const)
+  local -5:11 old: u8[] (const)
+  local -5:25 held: i32 (const)
   local -4:11 grown: u8[] (const)
   local -3:14 k: i32 (let)
 function TlsClient.reserveOutput(this: TlsClient, need: i32): void -> @nish.TlsClient.reserveOutput [exported method]
@@ -30095,7 +30095,7 @@ function x509DerSize(der: u8[], e: X509DerElement): i32 -> @nish.x509DerSize
   pointer e: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 start: i32 (const)
-  local +1:9 end: i32 (const)
+  local +0:18 end: i32 (const)
 function x509DerOctet(der: u8[], e: X509DerElement, k: i32): i32 -> @nish.x509DerOctet
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k
@@ -30135,9 +30135,9 @@ function x509DerContentsAre(der: u8[], e: X509DerElement, expected: u8[]): boole
   pointer expected: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 start: i32 (const)
-  local +1:9 end: i32 (const)
-  local +10:7 k: i32 (let)
-  local +11:12 i: i32 (let)
+  local +0:18 end: i32 (const)
+  local +9:7 k: i32 (let)
+  local +10:12 i: i32 (let)
 function x509DerIntegerMinimal(der: u8[], e: X509DerElement): boolean -> @nish.x509DerIntegerMinimal
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.x509DerOctet nish.x509DerSize
@@ -30819,7 +30819,7 @@ function x509DerText(der: u8[], e: X509DerElement): string | null -> @nish.x509D
   pointer e: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 start: i32 (const)
-  local +1:9 end: i32 (const)
+  local +0:18 end: i32 (const)
 function x509GeneralNameKind(der: u8[], e: X509DerElement): i32 -> @nish.x509GeneralNameKind
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.X509DerElement.constructor nish.x509DerExpect nish.x509DerIa5Name nish.x509DerNameSound nish.x509DerOidSound nish.x509DerRead nish_arena_mark nish_arena_release
@@ -32255,9 +32255,9 @@ function TlsRecordClient.plainHasRoom(this: TlsRecordClient): boolean -> @nish.T
   calls: nish.TlsRecordClient.fail
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.fail#0
   stackSites=0 stackLocals=0
-  local -25:11 capacity: i32 (const)
-  local -24:11 start: i32 (const)
-  local -23:11 end: i32 (const)
+  local -24:11 capacity: i32 (const)
+  local -23:11 start: i32 (const)
+  local -23:32 end: i32 (const)
   callee -20:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
   local -13:13 held: i32 (const)
   local -12:13 plain: u8[] (const)
@@ -32323,13 +32323,13 @@ function TlsRecordClient.handleApplicationRecord(this: TlsRecordClient, length: 
   calls: nish.TlsRecordClient.handleAlert nish.TlsRecordClient.handleHelloRequests nish.TlsRecordClient.handlePostHandshake nish.TlsRecordClient.idle
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.idle#0 nish.TlsRecordClient.handleAlert#0 nish.TlsRecordClient.handleHelloRequests#0 nish.TlsRecordClient.handlePostHandshake#0
   stackSites=0 stackLocals=0
-  local -31:11 type: i32 (const)
-  local -30:11 tls12: boolean (const)
-  local -28:11 partial: boolean (const)
-  callee -20:18 TlsRecordClient.idle -> @nish.TlsRecordClient.idle
-  local -18:15 end: i32 (const)
-  local -12:15 plain: u8[] (const)
-  local -11:15 scratch: u8[] (const)
+  local -30:11 type: i32 (const)
+  local -29:11 tls12: boolean (const)
+  local -27:11 partial: boolean (const)
+  callee -19:18 TlsRecordClient.idle -> @nish.TlsRecordClient.idle
+  local -17:15 end: i32 (const)
+  local -11:15 plain: u8[] (const)
+  local -11:24 scratch: u8[] (const)
   local -5:18 k: i32 (let)
   local -4:17 to: i32 (const)
   callee +7:16 TlsRecordClient.handleAlert -> @nish.TlsRecordClient.handleAlert
@@ -32366,8 +32366,8 @@ function TlsRecordClient.handlePostHandshake(this: TlsRecordClient, length: i32)
   calls: nish.TlsClient.receive nish.TlsRecordClient.idle nish.TlsRecordClient.updateReadKeys
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.idle#0 nish.TlsRecordClient.updateReadKeys#0
   stackSites=0 stackLocals=0
-  local -25:11 scratch: u8[] (const)
-  local -24:11 message: u8[] (const)
+  local -24:11 scratch: u8[] (const)
+  local -24:22 message: u8[] (const)
   local -18:9 k: i32 (let)
   local -15:13 ticketLeft: i32 (const)
   local -9:15 left: i32 (const)
@@ -32417,9 +32417,9 @@ function TlsRecordClient.outputHasRoom(this: TlsRecordClient, need: i32): boolea
   calls: nish.TlsRecordClient.fail
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.fail#0
   stackSites=0 stackLocals=0
-  local -36:11 capacity: i32 (const)
-  local -35:11 start: i32 (const)
-  local -34:11 end: i32 (const)
+  local -35:11 capacity: i32 (const)
+  local -34:11 start: i32 (const)
+  local -34:33 end: i32 (const)
   callee -22:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
   local -13:11 held: i32 (const)
   local -12:11 output: u8[] (const)
@@ -32599,8 +32599,8 @@ function TlsRecordClient.consume(this: TlsRecordClient, n: i32): void -> @nish.T
   calls: nish.TlsRecordClient.fail nish.TlsRecordClient.pump
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.pump#0
   stackSites=0 stackLocals=0
-  local -14:11 start: i32 (const)
-  local -13:11 end: i32 (const)
+  local -13:11 start: i32 (const)
+  local -13:33 end: i32 (const)
   callee -10:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
   local -7:11 held: i32 (const)
   local -6:9 take: i32 (let)
@@ -32640,9 +32640,9 @@ function TlsRecordClient.read(this: TlsRecordClient, buf: u8[], off: i32, len: i
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.TlsRecordClient.fail#0 nish.TlsRecordClient.fail#0 nish.TlsRecordClient.process#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0
   stackSites=0 stackLocals=0
-  callee -25:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
-  local -19:11 start: i32 (const)
-  local -18:11 end: i32 (const)
+  callee -24:10 tlsRecordWindowFits -> @nish.tlsRecordWindowFits
+  local -18:11 start: i32 (const)
+  local -18:32 end: i32 (const)
   callee -15:7 TlsRecordClient.fail -> @nish.TlsRecordClient.fail
   local -12:11 avail: i32 (const)
   local -10:11 n: i32 (let)
@@ -40174,57 +40174,57 @@ function p384PointAdd(out: P384ProjectivePoint, p: P384ProjectivePoint, q: P384P
   pointer s: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 t0: u32[] (const)
-  local +1:9 t1: u32[] (const)
-  local +2:9 t2: u32[] (const)
-  local +3:9 t3: u32[] (const)
-  local +4:9 t4: u32[] (const)
-  local +5:9 x3: u32[] (const)
-  local +6:9 y3: u32[] (const)
-  local +7:9 z3: u32[] (const)
-  callee +8:3 p384FiatMul -> @nish.p384FiatMul
-  callee +9:3 p384FiatMul -> @nish.p384FiatMul
-  callee +10:3 p384FiatMul -> @nish.p384FiatMul
+  local +0:15 t1: u32[] (const)
+  local +0:19 t2: u32[] (const)
+  local +0:23 t3: u32[] (const)
+  local +0:27 t4: u32[] (const)
+  local +1:9 x3: u32[] (const)
+  local +1:18 y3: u32[] (const)
+  local +1:25 z3: u32[] (const)
+  callee +2:3 p384FiatMul -> @nish.p384FiatMul
+  callee +3:3 p384FiatMul -> @nish.p384FiatMul
+  callee +4:3 p384FiatMul -> @nish.p384FiatMul
+  callee +5:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +6:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +7:3 p384FiatMul -> @nish.p384FiatMul
+  callee +8:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +9:3 p384FiatSub -> @nish.p384FiatSub
+  callee +10:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +11:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +12:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +13:3 p384FiatMul -> @nish.p384FiatMul
-  callee +14:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +15:3 p384FiatSub -> @nish.p384FiatSub
+  callee +12:3 p384FiatMul -> @nish.p384FiatMul
+  callee +13:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +14:3 p384FiatSub -> @nish.p384FiatSub
+  callee +15:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +16:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +17:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +18:3 p384FiatMul -> @nish.p384FiatMul
-  callee +19:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +20:3 p384FiatSub -> @nish.p384FiatSub
-  callee +21:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +17:3 p384FiatMul -> @nish.p384FiatMul
+  callee +18:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +19:3 p384FiatSub -> @nish.p384FiatSub
+  callee +20:3 p384FiatMul -> @nish.p384FiatMul
+  callee +21:3 p384FiatSub -> @nish.p384FiatSub
   callee +22:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +23:3 p384FiatMul -> @nish.p384FiatMul
-  callee +24:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +25:3 p384FiatSub -> @nish.p384FiatSub
+  callee +23:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +24:3 p384FiatSub -> @nish.p384FiatSub
+  callee +25:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +26:3 p384FiatMul -> @nish.p384FiatMul
-  callee +27:3 p384FiatSub -> @nish.p384FiatSub
+  callee +27:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +28:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +29:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +29:3 p384FiatSub -> @nish.p384FiatSub
   callee +30:3 p384FiatSub -> @nish.p384FiatSub
   callee +31:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +32:3 p384FiatMul -> @nish.p384FiatMul
+  callee +32:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +33:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +34:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +35:3 p384FiatSub -> @nish.p384FiatSub
-  callee +36:3 p384FiatSub -> @nish.p384FiatSub
-  callee +37:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +38:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +36:3 p384FiatMul -> @nish.p384FiatMul
+  callee +37:3 p384FiatMul -> @nish.p384FiatMul
+  callee +38:3 p384FiatMul -> @nish.p384FiatMul
   callee +39:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +40:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +40:3 p384FiatMul -> @nish.p384FiatMul
   callee +41:3 p384FiatSub -> @nish.p384FiatSub
   callee +42:3 p384FiatMul -> @nish.p384FiatMul
   callee +43:3 p384FiatMul -> @nish.p384FiatMul
-  callee +44:3 p384FiatMul -> @nish.p384FiatMul
-  callee +45:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +46:3 p384FiatMul -> @nish.p384FiatMul
-  callee +47:3 p384FiatSub -> @nish.p384FiatSub
-  callee +48:3 p384FiatMul -> @nish.p384FiatMul
-  callee +49:3 p384FiatMul -> @nish.p384FiatMul
-  callee +50:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +51:3 p384PointCopy -> @nish.p384PointCopy
+  callee +44:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +45:3 p384PointCopy -> @nish.p384PointCopy
 function p384PointDouble(out: P384ProjectivePoint, p: P384ProjectivePoint, s: P384PointScratch): void -> @nish.p384PointDouble
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.p384FiatMul
@@ -40234,47 +40234,47 @@ function p384PointDouble(out: P384ProjectivePoint, p: P384ProjectivePoint, s: P3
   pointer s: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 t0: u32[] (const)
-  local +1:9 t1: u32[] (const)
-  local +2:9 t2: u32[] (const)
-  local +3:9 t3: u32[] (const)
-  local +4:9 x3: u32[] (const)
-  local +5:9 y3: u32[] (const)
-  local +6:9 z3: u32[] (const)
+  local +0:15 t1: u32[] (const)
+  local +0:19 t2: u32[] (const)
+  local +0:23 t3: u32[] (const)
+  local +1:9 x3: u32[] (const)
+  local +1:18 y3: u32[] (const)
+  local +1:25 z3: u32[] (const)
+  callee +2:3 p384FiatMul -> @nish.p384FiatMul
+  callee +3:3 p384FiatMul -> @nish.p384FiatMul
+  callee +4:3 p384FiatMul -> @nish.p384FiatMul
+  callee +5:3 p384FiatMul -> @nish.p384FiatMul
+  callee +6:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +7:3 p384FiatMul -> @nish.p384FiatMul
-  callee +8:3 p384FiatMul -> @nish.p384FiatMul
+  callee +8:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +9:3 p384FiatMul -> @nish.p384FiatMul
-  callee +10:3 p384FiatMul -> @nish.p384FiatMul
+  callee +10:3 p384FiatSub -> @nish.p384FiatSub
   callee +11:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +12:3 p384FiatMul -> @nish.p384FiatMul
-  callee +13:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +14:3 p384FiatMul -> @nish.p384FiatMul
-  callee +15:3 p384FiatSub -> @nish.p384FiatSub
-  callee +16:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +12:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +13:3 p384FiatSub -> @nish.p384FiatSub
+  callee +14:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +15:3 p384FiatMul -> @nish.p384FiatMul
+  callee +16:3 p384FiatMul -> @nish.p384FiatMul
   callee +17:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +18:3 p384FiatSub -> @nish.p384FiatSub
-  callee +19:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +20:3 p384FiatMul -> @nish.p384FiatMul
-  callee +21:3 p384FiatMul -> @nish.p384FiatMul
+  callee +18:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +19:3 p384FiatMul -> @nish.p384FiatMul
+  callee +20:3 p384FiatSub -> @nish.p384FiatSub
+  callee +21:3 p384FiatSub -> @nish.p384FiatSub
   callee +22:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +23:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +24:3 p384FiatMul -> @nish.p384FiatMul
-  callee +25:3 p384FiatSub -> @nish.p384FiatSub
+  callee +24:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +25:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +26:3 p384FiatSub -> @nish.p384FiatSub
-  callee +27:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +27:3 p384FiatMul -> @nish.p384FiatMul
   callee +28:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +29:3 p384FiatAdd -> @nish.p384FiatAdd
+  callee +29:3 p384FiatMul -> @nish.p384FiatMul
   callee +30:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +31:3 p384FiatSub -> @nish.p384FiatSub
-  callee +32:3 p384FiatMul -> @nish.p384FiatMul
-  callee +33:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +34:3 p384FiatMul -> @nish.p384FiatMul
+  callee +31:3 p384FiatMul -> @nish.p384FiatMul
+  callee +32:3 p384FiatSub -> @nish.p384FiatSub
+  callee +33:3 p384FiatMul -> @nish.p384FiatMul
+  callee +34:3 p384FiatAdd -> @nish.p384FiatAdd
   callee +35:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +36:3 p384FiatMul -> @nish.p384FiatMul
-  callee +37:3 p384FiatSub -> @nish.p384FiatSub
-  callee +38:3 p384FiatMul -> @nish.p384FiatMul
-  callee +39:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +40:3 p384FiatAdd -> @nish.p384FiatAdd
-  callee +41:3 p384PointCopy -> @nish.p384PointCopy
+  callee +36:3 p384PointCopy -> @nish.p384PointCopy
 function p384Generator(): P384ProjectivePoint -> @nish.p384Generator
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.p384FiatMul
@@ -40919,9 +40919,9 @@ function pkiKeyIdsCode(cand: X509Certificate, root: boolean): i32 -> @nish.pkiKe
   pointer cand: size=184 writesThrough=false captured=false passedTo=nish.pkiSelfIssued#0
   stackSites=0 stackLocals=0
   local +0:9 skid: u8[] | null (const)
-  local +1:9 akid: u8[] | null (const)
-  callee +8:8 pkiSelfIssued -> @nish.pkiSelfIssued
-  callee +11:36 pkiBytesEqual -> @nish.pkiBytesEqual
+  local +0:17 akid: u8[] | null (const)
+  callee +7:8 pkiSelfIssued -> @nish.pkiSelfIssued
+  callee +10:36 pkiBytesEqual -> @nish.pkiBytesEqual
 function pkiCriticalitySound(c: X509Certificate): boolean -> @nish.pkiCriticalitySound
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer c: size=184 writesThrough=false captured=false

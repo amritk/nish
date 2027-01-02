@@ -488,10 +488,10 @@ function expandKeyBody(key: u8[], out: AesKey): boolean -> @nish.expandKeyBody
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.aesScheduleInto#0
   pointer out: size=24 writesThrough=true captured=false passedTo=nish.aesEncryptOne#0
   stackSites=0 stackLocals=0
-  local -12:9 length: i32 (const)
-  local -8:9 rounds: i32 (const)
-  local -7:9 roundKeys: u64[] (const)
-  local -6:9 hash: u64[] (const)
+  local -11:9 length: i32 (const)
+  local -7:9 rounds: i32 (const)
+  local -6:9 roundKeys: u64[] (const)
+  local -6:22 hash: u64[] (const)
   local -5:9 words: i32 (const)
   callee -1:3 aesScheduleInto -> @nish.aesScheduleInto
   local +1:9 h: u8[] (const)
@@ -1021,20 +1021,20 @@ function poly1305Block(h: u64[], r: u64[], m: u8[], at: i32, high: u64): void ->
   pointer r: size=0 writesThrough=false captured=false
   pointer m: size=0 writesThrough=false captured=false passedTo=nish.poly1305Le64#0 nish.poly1305Le64#0
   stackSites=0 stackLocals=0
-  local -33:9 lo: u64 (const)
-  callee -33:19 poly1305Le64 -> @nish.poly1305Le64
-  local -32:9 hi: u64 (const)
-  callee -32:19 poly1305Le64 -> @nish.poly1305Le64
-  local -31:9 h0: u64 (const)
-  local -30:9 h1: u64 (const)
-  local -29:9 h2: u64 (const)
-  local -28:9 h3: u64 (const)
-  local -27:9 h4: u64 (const)
-  local -25:9 r0: u64 (const)
-  local -24:9 r1: u64 (const)
-  local -23:9 r2: u64 (const)
-  local -22:9 r3: u64 (const)
-  local -21:9 r4: u64 (const)
+  local -29:9 lo: u64 (const)
+  callee -29:19 poly1305Le64 -> @nish.poly1305Le64
+  local -28:9 hi: u64 (const)
+  callee -28:19 poly1305Le64 -> @nish.poly1305Le64
+  local -27:9 h0: u64 (const)
+  local -26:9 h1: u64 (const)
+  local -25:9 h2: u64 (const)
+  local -24:9 h3: u64 (const)
+  local -23:9 h4: u64 (const)
+  local -21:9 r0: u64 (const)
+  local -21:14 r1: u64 (const)
+  local -21:18 r2: u64 (const)
+  local -21:22 r3: u64 (const)
+  local -21:26 r4: u64 (const)
   local -18:9 s1: u64 (const)
   local -17:9 s2: u64 (const)
   local -16:9 s3: u64 (const)

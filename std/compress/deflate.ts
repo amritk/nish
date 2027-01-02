@@ -651,12 +651,7 @@ export class DeflateHuffmanScratch {
  * that fails answers -1 with `lens[0 .. n)` already zeroed.
  */
 const deflateLengths = (freq: i32[], n: i32, limit: i32, lens: i32[], w: DeflateHuffmanScratch): i32 => {
-  const syms: i32[] = w.syms
-  const keys: i32[] = w.keys
-  const tkeys: i32[] = w.tmpKeys
-  const order: i32[] = w.order
-  const buckets: u16[] = w.buckets
-  const per: i32[] = w.perLength
+  const { syms, keys, tmpKeys: tkeys, order, buckets, perLength: per } = w
   if (
     n < 2 ||
     n > 288 ||
@@ -1547,8 +1542,7 @@ export class Deflater {
     const shift: i32 = v - (DEFLATE_WINDOW + 1)
     // A table entry is a position or 0, the never-a-candidate fill; only a
     // positive one shifts, and one that falls out of the window becomes 0.
-    const head: i32[] = this.head
-    const prev: i32[] = this.prev
+    const { head, prev } = this
     for (let i: i32 = 0; i < toI32(head.length); i += 1) {
       const e: i32 = head[i]
       let h: i32 = 0
@@ -1580,8 +1574,7 @@ export class Deflater {
    * the caller rule both out.
    */
   private longest(src: u8[], p: i32, end: i32, histStart: i32): i32 {
-    const head: i32[] = this.head
-    const prev: i32[] = this.prev
+    const { head, prev } = this
     if (
       toI32(head.length) !== DEFLATE_HASH_SIZE ||
       toI32(prev.length) !== DEFLATE_WINDOW ||
@@ -1713,13 +1706,7 @@ export class Deflater {
    */
   private collectGreedy(src: u8[], start: i32, end: i32, histStart: i32): i32 {
     this.startBlock()
-    const head: i32[] = this.head
-    const prev: i32[] = this.prev
-    const tokens: i32[] = this.tokens
-    const lf: i32[] = this.litFreq
-    const df: i32[] = this.distFreq
-    const lsym: u8[] = this.lengthSymbol
-    const dsym: u8[] = this.distSymbol
+    const { head, prev, tokens, litFreq: lf, distFreq: df, lengthSymbol: lsym, distSymbol: dsym } = this
     if (
       toI32(head.length) !== DEFLATE_HASH_SIZE ||
       toI32(prev.length) !== DEFLATE_WINDOW ||
@@ -1734,8 +1721,7 @@ export class Deflater {
     if (start < 0 || end < 0 || end > toI32(src.length) || histStart < 0) {
       return -1
     }
-    const maxChain: i32 = this.maxChain
-    const niceLength: i32 = this.niceLength
+    const { maxChain, niceLength } = this
     const room: i32 = DEFLATE_BLOCK_TOKENS - 1
     const last: i32 = end - 4
     const full: i32 = end - DEFLATE_MAX_MATCH
@@ -2070,13 +2056,7 @@ export class Deflater {
    */
   private collectLazy(src: u8[], start: i32, end: i32, histStart: i32): i32 {
     this.startBlock()
-    const head: i32[] = this.head
-    const prev: i32[] = this.prev
-    const tokens: i32[] = this.tokens
-    const lf: i32[] = this.litFreq
-    const df: i32[] = this.distFreq
-    const lsym: u8[] = this.lengthSymbol
-    const dsym: u8[] = this.distSymbol
+    const { head, prev, tokens, litFreq: lf, distFreq: df, lengthSymbol: lsym, distSymbol: dsym } = this
     if (
       toI32(head.length) !== DEFLATE_HASH_SIZE ||
       toI32(prev.length) !== DEFLATE_WINDOW ||
@@ -2283,9 +2263,7 @@ export class Deflater {
    * which the constructor and `writeBlock` rule out.
    */
   private buildRle(used: i32): boolean {
-    const rle: i32[] = this.rle
-    const freq: i32[] = this.clFreq
-    const coded: i32[] = this.coded
+    const { rle, clFreq: freq, coded } = this
     freq.fill(0)
     if (
       toI32(rle.length) < 320 ||
@@ -2377,8 +2355,7 @@ export class Deflater {
    * @returns The next entry's position, or -1.
    */
   private rlePut(n: i32, sym: i32, repeat: i32): i32 {
-    const rle: i32[] = this.rle
-    const freq: i32[] = this.clFreq
+    const { rle, clFreq: freq } = this
     if (n < 0 || n >= 320 || sym < 0 || sym > 18 || toI32(rle.length) < 320 || toI32(freq.length) < 19) {
       return -1
     }
@@ -2400,13 +2377,7 @@ export class Deflater {
    * which the constructor, `compressRange` and `buildRle` rule out.
    */
   private writeBlock(src: u8[], start: i32, end: i32, final: boolean, out: u8[], op: i32, oe: i32): i32 {
-    const lf: i32[] = this.litFreq
-    const df: i32[] = this.distFreq
-    const ll: i32[] = this.litLens
-    const dl: i32[] = this.distLens
-    const cf: i32[] = this.clFreq
-    const cl: i32[] = this.clLens
-    const cc: i32[] = this.clCodes
+    const { litFreq: lf, distFreq: df, litLens: ll, distLens: dl, clFreq: cf, clLens: cl, clCodes: cc } = this
     if (
       toI32(lf.length) < 288 ||
       toI32(ll.length) < 288 ||
@@ -2431,9 +2402,7 @@ export class Deflater {
     let extraSum: u32 = 0
     let dynSum: u32 = 0
     let fixSum: u32 = 3
-    const lx: u8[] = this.lengthExtra
-    const dx: u8[] = this.distExtra
-    const fl: i32[] = this.fixedLitLens
+    const { lengthExtra: lx, distExtra: dx, fixedLitLens: fl } = this
     const order: i32[] = w.order
     const coded: i32[] = this.coded
     if (
@@ -2614,8 +2583,7 @@ export class Deflater {
         bits = bits | ((cl[k] & 7) << held)
         held += 3
       }
-      const rle: i32[] = this.rle
-      const runs: i32 = this.rleCount
+      const { rle, rleCount: runs } = this
       for (let i: i32 = 0; i < runs && i < toI32(rle.length); i += 1) {
         const e: i32 = rle[i]
         const sym: i32 = e & 255
@@ -2655,10 +2623,7 @@ export class Deflater {
    * checked is inside `out`: nothing from `limit` on is stored to.
    */
   private writeSymbols(lc: i32[], ll: i32[], dc: i32[], dl: i32[], out: u8[], op: i32, limit: i32): i32 {
-    const tokens: i32[] = this.tokens
-    const n: i32 = this.count
-    const se: i32[] = this.symbolEntry
-    const de: i32[] = this.distEntry
+    const { tokens, count: n, symbolEntry: se, distEntry: de } = this
     let c: i32 = this.bitCount
     if (
       toI32(lc.length) < 288 ||
@@ -3374,10 +3339,7 @@ export class Inflater {
     if (kind === INF_TABLE_CODELEN) {
       return (s << 16) | len
     }
-    const db: i32[] = this.distBase
-    const dx: i32[] = this.distExtra
-    const lb: i32[] = this.lengthBase
-    const lx: i32[] = this.lengthExtra
+    const { distBase: db, distExtra: dx, lengthBase: lb, lengthExtra: lx } = this
     if (
       s < 0 ||
       toI32(db.length) < 30 ||
@@ -3416,9 +3378,7 @@ export class Inflater {
    * out.
    */
   private build(t: InflateTable, lens: i32[], from: i32, n: i32, kind: i32): i32 {
-    const count: i32[] = t.count
-    const syms: i32[] = t.symbols
-    const entries: i32[] = t.entries
+    const { count, symbols: syms, entries } = t
     const offs: i32[] = this.offsets
     const bits: i32 = t.bits
     if (
@@ -3754,8 +3714,7 @@ export class Inflater {
    * code ends (`bc` too small), or -2 when no code matches.
    */
   private slowDecode(t: InflateTable, kind: i32, bb: u64, bc: i32): i32 {
-    const count: i32[] = t.count
-    const syms: i32[] = t.symbols
+    const { count, symbols: syms } = t
     let code: i32 = 0
     let first: i32 = 0
     let index: i32 = 0
@@ -3833,8 +3792,7 @@ export class Inflater {
    * happens.
    */
   private giveBack(): boolean {
-    const bc: i32 = this.bitCount
-    const ip: i32 = this.inPos
+    const { bitCount: bc, inPos: ip } = this
     if (bc < 0 || bc > 63 || ip < 0) {
       return false
     }
@@ -4169,9 +4127,7 @@ export class Inflater {
           this.state = INF_S_DONE
           return INFLATE_DONE
         }
-        const saveBuf: u64 = this.bitBuf
-        const saveCount: i32 = this.bitCount
-        const savePos: i32 = this.inPos
+        const { bitBuf: saveBuf, bitCount: saveCount, inPos: savePos } = this
         if (!this.fill(src, inEnd)) {
           return DEFLATE_ERR_TRUNCATED
         }
@@ -4258,8 +4214,7 @@ export class Inflater {
    * length `step` and `inflate` rule out.
    */
   private stored(src: u8[], inEnd: i32, more: boolean, out: u8[], outEnd: i32): i32 {
-    const ip: i32 = this.inPos
-    const opos: i32 = this.outPos
+    const { inPos: ip, outPos: opos } = this
     // `inflate` checked `inPos <= inEnd` and `outPos <= outEnd`, and
     // every step keeps both.
     if (ip < 0 || ip > inEnd || opos < 0 || opos > outEnd) {

@@ -44,8 +44,7 @@ class Probe {
 const SOFTENING: f64 = 0.01
 
 const accel = (p: Probe): f64 => {
-  const bodies = p.bodies
-  const i = p.index
+  const { bodies, index: i } = p
   if (i < 0 || i >= toI32(bodies.length)) {
     return 0.0
   }

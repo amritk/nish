@@ -5551,10 +5551,10 @@ function Screen.set(this: Screen, x: i32, y: i32, glyph: i32, fg: i32, bg: i32, 
   calls: nish.termGridAt
   pointer this: size=88 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -12:11 glyphs: i32[] (const)
-  local -11:11 fgs: i32[] (const)
-  local -10:11 bgs: i32[] (const)
-  local -9:11 kept: i32[] (const)
+  local -9:11 glyphs: i32[] (const)
+  local -9:21 fgs: i32[] (const)
+  local -9:26 bgs: i32[] (const)
+  local -9:31 kept: i32[] (const)
   local -8:11 i: i32 (const)
   callee -8:20 termGridAt -> @nish.termGridAt
 function Screen.text(this: Screen, x: i32, y: i32, s: string, fg: i32, bg: i32, attrs: i32): i32 -> @nish.Screen.text [exported method]
@@ -5585,8 +5585,8 @@ function Screen.put(this: Screen, b: i32): void -> @nish.Screen.put [exported me
   sharedWrite: +0:7
   pointer this: size=88 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -3:11 out: u8[] (const)
-  local -2:11 at: i32 (const)
+  local -2:11 out: u8[] (const)
+  local -2:18 at: i32 (const)
 function Screen.putDecimal(this: Screen, v: i32): void -> @nish.Screen.putDecimal [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Screen.putDecimal
@@ -5674,75 +5674,75 @@ function Screen.flush(this: Screen): string -> @nish.Screen.flush [exported meth
   stackSites=0 stackLocals=0
   local -1:11 w: i32 (const)
   local +1:11 glyphs: i32[] (const)
-  local +2:11 fgs: i32[] (const)
-  local +3:11 bgs: i32[] (const)
-  local +4:11 attrs: i32[] (const)
-  local +5:11 sentGlyphs: i32[] (const)
-  local +6:11 sentFgs: i32[] (const)
-  local +7:11 sentBgs: i32[] (const)
-  local +8:11 sentAttrs: i32[] (const)
-  local +16:11 drawn: i32 (const)
-  callee +16:24 termShortest -> @nish.termShortest
-  local +17:11 sent: i32 (const)
-  callee +17:23 termShortest -> @nish.termShortest
-  local +18:11 room: integer<0, 1048576> (const)
-  callee +18:18 termCellLimit -> @nish.termCellLimit
-  local +19:11 held: i32 (const)
-  local +20:11 cells: integer<0, 1048576> (const)
-  callee +20:19 termCellLimit -> @nish.termCellLimit
-  callee +22:7 Screen.putSyncMode -> @nish.Screen.putSyncMode
-  local +24:11 opened: i32 (const)
-  local +25:9 styleFg: i32 (let)
-  local +26:9 styleBg: i32 (let)
-  local +27:9 styleAttrs: i32 (let)
-  local +30:9 cursor: i32 (let)
-  local +32:11 i: i32 (let)
-  local +44:13 glyph: i32 (const)
-  local +45:13 fg: i32 (const)
-  local +46:13 bg: i32 (const)
-  local +47:13 at: i32 (const)
-  local +51:13 row: i32 (const)
-  local +52:13 col: i32 (const)
-  local +53:13 fgKey: i32 (const)
-  callee +53:26 Screen.colourKey -> @nish.Screen.colourKey
-  local +54:13 bgKey: i32 (const)
-  callee +54:26 Screen.colourKey -> @nish.Screen.colourKey
-  local +57:13 gap: i32 (let)
-  local +61:13 bridged: boolean (let)
-  local +64:20 k: i32 (let)
-  callee +70:15 Screen.colourKey -> @nish.Screen.colourKey
-  callee +71:15 Screen.colourKey -> @nish.Screen.colourKey
-  local +77:22 k: i32 (let)
-  callee +79:17 Screen.put -> @nish.Screen.put
-  callee +85:11 Screen.put -> @nish.Screen.put
-  callee +86:11 Screen.put -> @nish.Screen.put
-  callee +89:15 Screen.putDecimal -> @nish.Screen.putDecimal
+  local +1:21 fgs: i32[] (const)
+  local +1:26 bgs: i32[] (const)
+  local +1:31 attrs: i32[] (const)
+  local +1:38 sentGlyphs: i32[] (const)
+  local +1:50 sentFgs: i32[] (const)
+  local +1:59 sentBgs: i32[] (const)
+  local +1:68 sentAttrs: i32[] (const)
+  local +9:11 drawn: i32 (const)
+  callee +9:24 termShortest -> @nish.termShortest
+  local +10:11 sent: i32 (const)
+  callee +10:23 termShortest -> @nish.termShortest
+  local +11:11 room: integer<0, 1048576> (const)
+  callee +11:18 termCellLimit -> @nish.termCellLimit
+  local +12:11 held: i32 (const)
+  local +13:11 cells: integer<0, 1048576> (const)
+  callee +13:19 termCellLimit -> @nish.termCellLimit
+  callee +15:7 Screen.putSyncMode -> @nish.Screen.putSyncMode
+  local +17:11 opened: i32 (const)
+  local +18:9 styleFg: i32 (let)
+  local +19:9 styleBg: i32 (let)
+  local +20:9 styleAttrs: i32 (let)
+  local +23:9 cursor: i32 (let)
+  local +25:11 i: i32 (let)
+  local +37:13 glyph: i32 (const)
+  local +38:13 fg: i32 (const)
+  local +39:13 bg: i32 (const)
+  local +40:13 at: i32 (const)
+  local +44:13 row: i32 (const)
+  local +45:13 col: i32 (const)
+  local +46:13 fgKey: i32 (const)
+  callee +46:26 Screen.colourKey -> @nish.Screen.colourKey
+  local +47:13 bgKey: i32 (const)
+  callee +47:26 Screen.colourKey -> @nish.Screen.colourKey
+  local +50:13 gap: i32 (let)
+  local +54:13 bridged: boolean (let)
+  local +57:20 k: i32 (let)
+  callee +63:15 Screen.colourKey -> @nish.Screen.colourKey
+  callee +64:15 Screen.colourKey -> @nish.Screen.colourKey
+  local +70:22 k: i32 (let)
+  callee +72:17 Screen.put -> @nish.Screen.put
+  callee +78:11 Screen.put -> @nish.Screen.put
+  callee +79:11 Screen.put -> @nish.Screen.put
+  callee +82:15 Screen.putDecimal -> @nish.Screen.putDecimal
+  callee +84:13 Screen.put -> @nish.Screen.put
+  callee +86:13 Screen.put -> @nish.Screen.put
+  callee +88:13 Screen.putDecimalAfter -> @nish.Screen.putDecimalAfter
+  callee +89:13 Screen.put -> @nish.Screen.put
+  callee +90:13 Screen.putDecimalAfter -> @nish.Screen.putDecimalAfter
   callee +91:13 Screen.put -> @nish.Screen.put
-  callee +93:13 Screen.put -> @nish.Screen.put
-  callee +95:13 Screen.putDecimalAfter -> @nish.Screen.putDecimalAfter
-  callee +96:13 Screen.put -> @nish.Screen.put
-  callee +97:13 Screen.putDecimalAfter -> @nish.Screen.putDecimalAfter
-  callee +98:13 Screen.put -> @nish.Screen.put
-  callee +103:9 Screen.put -> @nish.Screen.put
-  callee +104:9 Screen.put -> @nish.Screen.put
-  local +105:13 first: boolean (let)
-  callee +107:11 Screen.put -> @nish.Screen.put
+  callee +96:9 Screen.put -> @nish.Screen.put
+  callee +97:9 Screen.put -> @nish.Screen.put
+  local +98:13 first: boolean (let)
+  callee +100:11 Screen.put -> @nish.Screen.put
+  callee +108:13 Screen.put -> @nish.Screen.put
+  callee +110:11 Screen.put -> @nish.Screen.put
   callee +115:13 Screen.put -> @nish.Screen.put
   callee +117:11 Screen.put -> @nish.Screen.put
   callee +122:13 Screen.put -> @nish.Screen.put
-  callee +124:11 Screen.put -> @nish.Screen.put
+  callee +124:11 Screen.putColour -> @nish.Screen.putColour
   callee +129:13 Screen.put -> @nish.Screen.put
   callee +131:11 Screen.putColour -> @nish.Screen.putColour
-  callee +136:13 Screen.put -> @nish.Screen.put
-  callee +138:11 Screen.putColour -> @nish.Screen.putColour
-  callee +140:9 Screen.put -> @nish.Screen.put
-  callee +145:7 Screen.putGlyph -> @nish.Screen.putGlyph
-  callee +156:7 Screen.put -> @nish.Screen.put
-  callee +157:7 Screen.put -> @nish.Screen.put
-  callee +158:7 Screen.put -> @nish.Screen.put
-  callee +159:7 Screen.put -> @nish.Screen.put
-  callee +164:7 Screen.putSyncMode -> @nish.Screen.putSyncMode
-  callee +166:12 termBytesText -> @nish.termBytesText
+  callee +133:9 Screen.put -> @nish.Screen.put
+  callee +138:7 Screen.putGlyph -> @nish.Screen.putGlyph
+  callee +149:7 Screen.put -> @nish.Screen.put
+  callee +150:7 Screen.put -> @nish.Screen.put
+  callee +151:7 Screen.put -> @nish.Screen.put
+  callee +152:7 Screen.put -> @nish.Screen.put
+  callee +157:7 Screen.putSyncMode -> @nish.Screen.putSyncMode
+  callee +159:12 termBytesText -> @nish.termBytesText
 function Canvas.constructor(this: Canvas, screen: Screen): void -> @nish.Canvas.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:7
@@ -6313,7 +6313,7 @@ function termMouseEvent(d: KeyDecoder, bytes: u8[], from: i32, to: i32, final: i
   local +5:9 none: i32 (const)
   local +10:9 low: i32 (const)
   local +30:9 w: i32 (const)
-  local +31:9 h: i32 (const)
+  local +30:27 h: i32 (const)
 function termReplyEvent(introducer: i32, prefix: i32, params: i32[], intermediate: i32, reply: i32, text: string): TermEvent -> @nish.termReplyEvent
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=80
   escaping: intermediate introducer params prefix reply text

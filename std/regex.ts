@@ -850,8 +850,7 @@ class RegexParser {
 
   /** An atom and at most one quantifier. */
   private parseTerm(depth: i32): i32 {
-    const groupsBefore: i32 = this.groups
-    const atomAt: i32 = this.pos
+    const { groups: groupsBefore, pos: atomAt } = this
     const atom: i32 = this.parseAtom(depth)
     if (this.failed || this.pos >= this.len) {
       return atom
@@ -1279,9 +1278,7 @@ class RegexParser {
   }
 
   private addRange(lo: i32, hi: i32): void {
-    const n: i32 = this.tmpCount
-    const los: i32[] = this.tmpLo
-    const his: i32[] = this.tmpHi
+    const { tmpCount: n, tmpLo: los, tmpHi: his } = this
     // The two lists grow together and `n` never passes them.
     if (n >= 0 && n < toI32(los.length) && n < toI32(his.length)) {
       los[n] = lo
@@ -1593,8 +1590,7 @@ class RegexParser {
       return this.fail("a class has more than 10000 ranges", open)
     }
     // A class of one code point, unnegated, is that code point.
-    const tl: i32[] = this.tmpLo
-    const th: i32[] = this.tmpHi
+    const { tmpLo: tl, tmpHi: th } = this
     // One range means both lists hold at least one; the length tests say so.
     if (!negated && this.tmpCount === 1 && tl.length > 0 && th.length > 0 && tl[0] === th[0]) {
       return this.charNode(tl[0])
@@ -1605,8 +1601,7 @@ class RegexParser {
   /** Store the class in `tmpLo` / `tmpHi` and answer its node. */
   private finishClass(negated: boolean): i32 {
     const k: i32 = toI32(this.clsFrom.length)
-    const tl: i32[] = this.tmpLo
-    const th: i32[] = this.tmpHi
+    const { tmpLo: tl, tmpHi: th } = this
     // The class's ASCII table, built here and appended to `clsAscii`.
     const set: u8[] = regexZeroBytes(128)
     let i: i32 = 0
@@ -1662,10 +1657,7 @@ class RegexParser {
    * `clsHi`, sorted by start and merged, and answer where the merged run ends.
    */
   private storeRanges(): i32 {
-    const lows: i32[] = this.clsLo
-    const highs: i32[] = this.clsHi
-    const tl: i32[] = this.tmpLo
-    const th: i32[] = this.tmpHi
+    const { clsLo: lows, clsHi: highs, tmpLo: tl, tmpHi: th } = this
     const from: i32 = toI32(lows.length)
     let i: i32 = 0
     while (i >= 0 && i < this.tmpCount && i < toI32(tl.length) && i < toI32(th.length)) {
@@ -1735,8 +1727,7 @@ class RegexParser {
    * escapes in one, costs n log n rather than the n² insertion would.
    */
   private mergeSort(from: i32, end: i32): void {
-    const lows: i32[] = this.clsLo
-    const highs: i32[] = this.clsHi
+    const { clsLo: lows, clsHi: highs } = this
     const n: i32 = end - from
     let srcLo: i32[] = []
     let srcHi: i32[] = []
@@ -1835,8 +1826,7 @@ class RegexParser {
    * missing code points, to be stored again.
    */
   private foldRanges(from: i32, out: i32): boolean {
-    const lows: i32[] = this.clsLo
-    const highs: i32[] = this.clsHi
+    const { clsLo: lows, clsHi: highs } = this
     // `[from, out)` is inside the lists, which nothing below changes; the
     // length tests say so where the prover reads them. Unsigned steps: code
     // points and counts of ranges are far below 2^31.
@@ -1906,8 +1896,7 @@ class RegexParser {
 
   /** Whether the sorted, merged ranges `[from, out)` hold `c`. */
   private rangesHave(from: i32, out: i32, c: i32): boolean {
-    const lows: i32[] = this.clsLo
-    const highs: i32[] = this.clsHi
+    const { clsLo: lows, clsHi: highs } = this
     let lo: i32 = from
     let hi: i32 = out
     // List indexes stay below 2^30, so the sum of two does not overflow.
@@ -3153,9 +3142,7 @@ export class Regex {
     // pushes at most one frame, or one per slot it clears.
     // Unsigned: a clear's range is a run of group slots, so `frames` stays
     // within the instruction count times the slot count, far from wrapping.
-    const op: i32[] = this.op
-    const ia: i32[] = this.ia
-    const ib: i32[] = this.ib
+    const { op, ia, ib } = this
     let frames: u32 = 1
     let pc: i32 = 0
     while (pc < toI32(op.length) && pc < count) {
@@ -3292,9 +3279,7 @@ export class Regex {
 
   /** The literal prefix, whether the pattern is only that literal, the anchor, and the first-byte set. */
   private findPrefilters(): void {
-    const op: i32[] = this.op
-    const ia: i32[] = this.ia
-    const ib: i32[] = this.ib
+    const { op, ia, ib } = this
     const bytes: u8[] = []
     // The program ends in `OP_MATCH`, so the walk stops inside it.
     let pc: i32 = 0
@@ -3354,9 +3339,7 @@ export class Regex {
    */
   private findScan(): void {
     const count: i32 = this.pc()
-    const op: i32[] = this.op
-    const ia: i32[] = this.ia
-    const ib: i32[] = this.ib
+    const { op, ia, ib } = this
     const masks: u8[] = regexZeroBytes(32 * REGEX_SCAN_DEPTH)
     const odds: i32[] = regexZeros(REGEX_SCAN_DEPTH)
     // `seen[at]` is the depth plus one at which `at` was last walked.
@@ -3618,15 +3601,12 @@ export class Regex {
       const ascii: u8[] = this.clsAscii
       return at < toI32(ascii.length) && ascii[at] === 1
     }
-    const from: i32[] = this.clsFrom
-    const to: i32[] = this.clsTo
-    const neg: u8[] = this.clsNeg
+    const { clsFrom: from, clsTo: to, clsNeg: neg } = this
     // `finishClass` stores all three for every class it numbers.
     if (k < 0 || k >= toI32(from.length) || k >= toI32(to.length) || k >= toI32(neg.length)) {
       return false
     }
-    const los: i32[] = this.clsLo
-    const his: i32[] = this.clsHi
+    const { clsLo: los, clsHi: his } = this
     // Unsigned, so the midpoint's sum cannot wrap.
     let lo: u32 = toU32(from[k])
     let hi: u32 = toU32(to[k])
@@ -3732,12 +3712,7 @@ export class Regex {
     const states: i32 = 1 << levels
     const op: i32[] = this.op
     const nOp: i32 = toI32(op.length)
-    const ia: i32[] = this.ia
-    const ib: i32[] = this.ib
-    const visit: i32[] = this.visit
-    const caps: i32[] = this.caps
-    const stk: i32[] = this.stk
-    const gen: i32 = this.gen
+    const { ia, ib, visit, caps, stk, gen } = this
     let visits: u32 = 0
     // `emit` stops the program at `REGEX_MAX_INSTRUCTIONS` and the marked
     // levels at `REGEX_MAX_LEVELS`, so this never turns a thread away.
@@ -3875,8 +3850,7 @@ export class Regex {
     if (this.scanSel) {
       return this.findPrefixScan(text, from)
     }
-    const prefix: string = this.prefix
-    const rareAt: i32 = this.rareAt
+    const { prefix, rareAt } = this
     if (rareAt <= 0) {
       return toI32(text.indexOf(prefix, from))
     }
@@ -3964,10 +3938,7 @@ export class Regex {
     if (total < 0 || total > 1073741823) {
       return
     }
-    const count: i32 = this.fwdCount
-    const op: i32[] = this.op
-    const ia: i32[] = this.ia
-    const ib: i32[] = this.ib
+    const { fwdCount: count, op, ia, ib } = this
     let bitsF: i32 = 0
     let bitsR: i32 = 0
     let anyNl: boolean = false
@@ -4321,8 +4292,7 @@ export class Regex {
 
   /** The class of code point `cp`, which is above ASCII. */
   private dWideClass(cp: i32): i32 {
-    const wlo: i32[] = this.dWlo
-    const wcls: i32[] = this.dWcls
+    const { dWlo: wlo, dWcls: wcls } = this
     // `dfaInit` makes at least one wide class and `dWide` entries in each
     // array, so the tests on `lo` and `mid` below always hold and the class
     // 0 answer is never reached.
@@ -4381,13 +4351,7 @@ export class Regex {
     // Every jump lands inside the program, and `dStk` and `dLeaf` have room
     // for every instruction, each pushed or kept once per generation: no
     // test below fails, and the -1 that gives the step up is never answered.
-    const stk: i32[] = this.dStk
-    const visit: i32[] = this.dVisit
-    const leaf: i32[] = this.dLeaf
-    const op: i32[] = this.op
-    const ia: i32[] = this.ia
-    const ib: i32[] = this.ib
-    const gen: i32 = this.dGen
+    const { dStk: stk, dVisit: visit, dLeaf: leaf, op, ia, ib, dGen: gen } = this
     let n: i32 = n0
     if (toI32(stk.length) < 1) {
       return -1
@@ -4460,10 +4424,7 @@ export class Regex {
     // that gives the search up to the NFA for a value outside is never
     // answered.
     const id: i32 = off >> this.dShift
-    const starts: i32[] = this.dStart
-    const lens: i32[] = this.dLen
-    const flagsOf: i32[] = this.dFlags
-    const nextK: i32[] = this.dNextK
+    const { dStart: starts, dLen: lens, dFlags: flagsOf, dNextK: nextK } = this
     if (
       id < 0 ||
       id >= toI32(starts.length) ||
@@ -4518,10 +4479,7 @@ export class Regex {
         return 0
       }
     }
-    const leaf: i32[] = this.dLeaf
-    const op: i32[] = this.op
-    const ia: i32[] = this.ia
-    const ib: i32[] = this.ib
+    const { dLeaf: leaf, op, ia, ib } = this
     let matched: boolean = false
     let entry: i32 = DFA_KNOWN | DFA_DEAD
     let to: i32 = 0
@@ -4652,11 +4610,7 @@ export class Regex {
     // hash slot is masked into `dHash`, every id in it is a state, a state
     // has room in `dPool`, and `n` is at most `dBuf`'s length. The -1 that
     // gives the search up to the NFA for a value outside is never answered.
-    const hash: i32[] = this.dHash
-    const buf: i32[] = this.dBuf
-    const flagsOf: i32[] = this.dFlags
-    const lens: i32[] = this.dLen
-    const starts: i32[] = this.dStart
+    const { dHash: hash, dBuf: buf, dFlags: flagsOf, dLen: lens, dStart: starts } = this
     if (n < 0 || n > toI32(buf.length) || n > 1073741823) {
       return -1
     }
@@ -4729,9 +4683,7 @@ export class Regex {
       }
       this.dPool = pool
     }
-    const id: i32 = this.dCount
-    const base: i32 = this.dPoolLen
-    const pool: i32[] = this.dPool
+    const { dCount: id, dPoolLen: base, dPool: pool } = this
     if (
       id < 0 ||
       id >= toI32(starts.length) ||
@@ -4796,9 +4748,7 @@ export class Regex {
     const mask: i32 = toI32(hash.length) - 1
     // Every length test below always holds (`dCount` is at most `cap`, and
     // `& mask` keeps a slot within `hash`): each is what proves its index.
-    const oldStart: i32[] = this.dStart
-    const oldLen: i32[] = this.dLen
-    const oldFlags: i32[] = this.dFlags
+    const { dStart: oldStart, dLen: oldLen, dFlags: oldFlags } = this
     k = 1
     while (
       k < this.dCount &&
@@ -4873,8 +4823,7 @@ export class Regex {
       return -1
     }
     const k: u32 = m * toU32(CTX_SLOTS) + x
-    const startOff: i32[] = this.dStartOff
-    const buf: i32[] = this.dBuf
+    const { dStartOff: startOff, dBuf: buf } = this
     if (k >= toU32(startOff.length) || toI32(buf.length) < 1) {
       return -1
     }
@@ -4911,8 +4860,7 @@ export class Regex {
    */
   private dAfterPrefix(p: i32): i32 {
     let off: i32 = this.dStartAt(DFA_UNANCHORED, regexMaskOf(this.dMaskF, CTX_OTHER), p)
-    const prefix: string = this.prefix
-    const cls: i32[] = this.dCls
+    const { prefix, dCls: cls } = this
     const n: i32 = toI32(prefix.length)
     let k: i32 = 0
     while (off >= 0 && k < n) {
@@ -5457,15 +5405,9 @@ export class Regex {
     }
     const anchored: boolean = this.anchored || end >= 0
     const hasPrefix: boolean = this.prefix !== ""
-    const hasScan: boolean = this.scanSel
-    const firstSet: u8[] = this.firstSet
+    const { scanSel: hasScan, firstSet } = this
     const hasSet: boolean = toI32(firstSet.length) > 0
-    const op: i32[] = this.op
-    const ia: i32[] = this.ia
-    const ib: i32[] = this.ib
-    const clsAscii: u8[] = this.clsAscii
-    const caps: i32[] = this.caps
-    const mslots: i32[] = this.mslots
+    const { op, ia, ib, clsAscii, caps, mslots } = this
     this.cCount = 0
     let matched: boolean = false
     let p: i32 = from
@@ -5530,9 +5472,7 @@ export class Regex {
       }
       this.newGeneration()
       this.nCount = 0
-      const cDense: i32[] = this.cDense
-      const cSlots: i32[] = this.cSlots
-      const cCount: i32 = this.cCount
+      const { cDense, cSlots, cCount } = this
       let i: i32 = 0
       while (i < cCount && i < toI32(cDense.length)) {
         const pc: i32 = cDense[i]

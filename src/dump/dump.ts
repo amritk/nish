@@ -339,12 +339,7 @@ const dumpModule = (unit: ModuleUnit, table: TypeTable, facts: FactsTable, out: 
     if (isUnusedArrayImport(imp.specifier, imp.localName, imp.template)) {
       continue
     }
-    const struct = imp.struct
-    const constant = imp.constant
-    const builtin = imp.builtin
-    const sig = imp.sig
-    const template = imp.template
-    const structTemplate = imp.structTemplate
+    const { struct, constant, builtin, sig, template, structTemplate } = imp
     let what = "unbound"
     if (struct !== null) {
       what = `struct ${struct.name}`

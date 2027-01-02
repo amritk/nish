@@ -1112,5 +1112,160 @@ all seven sites together added 16 bytes to the self-compile `.text`.
 | `index-loop` | `std/term.ts` | `KeyDecoder.merged` | 1 | moves the golden `tests/link/std_term/term.ll` (S3) |
 | `index-loop` | `std/term.ts` | `KeyState.apply` | 1 | +3 bytes of `docs/site/break/game.wasm` |
 | `index-loop` | `std/term.ts` | `termNamesKey` | 1 | moves the 5 lines `docs/security/term.md` cites (S3) |
+| `consecutive-loads` | `src/analysis/arena-report.ts` | `dropOf` | 1 | +336 bytes of self-compile peak heap, +336 allocated |
+| `consecutive-loads` | `src/analysis/arena-report.ts` | `dispatches` | 1 | +280 bytes of self-compile peak heap, +280 allocated |
+| `consecutive-loads` | `src/analysis/panics.ts` | `forwardHolder` | 1 | +328 bytes of self-compile peak heap, +296 allocated |
+| `consecutive-loads` | `src/analysis/panics.ts` | `refuseSite` | 1 | +312 bytes of self-compile peak heap, +131,320 allocated |
+| `consecutive-loads` | `src/break/break.ts` | `wallRender` | 2 | +65,552 bytes allocated by the self-compile, both sites together |
+| `consecutive-loads` | `src/break/menu.ts` | `actOnTap` | 1 | +224 bytes of self-compile peak heap, −65,328 allocated |
+| `consecutive-loads` | `src/checker/constants.ts` | `foldBinary` | 1 | +65,552 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/checker/constants.ts` | `foldBits` | 1 | +65,552 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/checker/constants.ts` | `foldFloat` | 1 | +65,552 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/emit-ts/strings.ts` | `stringCallRewrite` | 1 | +327,760 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/emit-ts/strings.ts` | `literalComparison` | 1 | +327,760 bytes allocated by the self-compile |
+| `consecutive-loads` | `src/features/async/emit.ts` | `emitAsyncCall` | 1 | +320 bytes of self-compile peak heap, +65,840 allocated |
+| `consecutive-loads` | `src/features/async/emit.ts` | `emitSpawnedFrame` | 1 | +320 bytes of self-compile peak heap, +65,840 allocated |
+| `consecutive-loads` | `src/features/async/emit.ts` | `emitKernelWait` | 1 | +320 bytes of self-compile peak heap, +65,840 allocated |
+| `consecutive-loads` | `src/features/async/emit.ts` | `emitAwaitAll` | 1 | +328 bytes of self-compile peak heap, +65,864 allocated |
+| `consecutive-loads` | `src/features/async/emit.ts` | `transformAsync` | 1 | +320 bytes of self-compile peak heap, +65,840 allocated |
+| `consecutive-loads` | `src/features/collections/emit.ts` | `multiplyAddShift` | 1 | +208 bytes of self-compile peak heap, +112 allocated |
+| `consecutive-loads` | `src/features/collections/emit.ts` | `foldedMultiply` | 1 | +208 bytes of self-compile peak heap, +112 allocated |
+| `consecutive-loads` | `src/features/fnrefs/places.ts` | `RefPass.scanCall` | 1 | +280 bytes of self-compile peak heap, +280 allocated |
+| `consecutive-loads` | `src/features/fnrefs/places.ts` | `checkSyntheticBody` | 1 | +336 bytes of self-compile peak heap, +336 allocated |
+| `consecutive-loads` | `src/features/fnrefs/places.ts` | `shareSetInstances` | 1 | +336 bytes of self-compile peak heap, +336 allocated |
+| `consecutive-loads` | `src/features/simd/hints.ts` | `checkSearch` | 1 | +262,208 bytes allocated by the self-compile once the 28 rewritten sites are in |
+| `consecutive-loads` | `src/syntax/parser.ts` | `Parser.parseFunctionBlock` | 1 | +424 bytes of self-compile peak heap, +88 allocated |
+| `consecutive-loads` | `src/tools/schema/emit.ts` | `SchemaGen.annotated` | 1 | +448 bytes of self-compile peak heap, +352 allocated |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.newNode` | 1 | +589,168 bytes allocated by the self-compile, which reads this module |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.storeSource` | 1 | +392,848 bytes allocated by the self-compile, all four sites of this module below `newNode` together |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.storeSourceRanged` | 1 | +392,848 bytes allocated by the self-compile, all four sites of this module below `newNode` together |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.keys` | 1 | +392,848 bytes allocated by the self-compile, all four sites of this module below `newNode` together |
+| `consecutive-loads` | `std/json-value.ts` | `JsonDocument.moveKeyRanges` | 1 | +392,848 bytes allocated by the self-compile, all four sites of this module below `newNode` together |
+| `consecutive-loads` | `std/regex.ts` | `Regex.dfaInit` | 1 | +196,656 bytes allocated by the self-compile, with `newNode` and `acked` kept |
+| `consecutive-loads` | `std/term-io.ts` | `Terminal.acked` | 1 | +327,760 bytes allocated by the self-compile, with `newNode` kept |
+| `consecutive-loads` | `std/term-io.ts` | `Terminal.lateReply` | 1 | +262,208 bytes allocated by the self-compile at one of four checkout path lengths, +65,552 at another, and 0 at the other two, with `newNode`, `dfaInit` and `acked` kept |
 
 <!-- kept-sites:end -->
+
+## S5 — destructuring in place of consecutive field and index loads
+
+### Features released since S4
+
+S4's table stops at 0.76.0. These are the entries of `CHANGELOG.md` for 0.77.0
+and 0.78.0 that a program can spell. The seed was 0.78.0 when it was written,
+so `src/` may use every row; 0.79.0 came out during review and is not in it.
+Counts of old sites are lines that are not comments, on 2027-01-01.
+
+| Construct, builtin or module | Release | PR / plan | Use in `src/` / `std/` | Old spelling, and the stage or why it replaces nothing |
+| --- | --- | --- | --- | --- |
+| `includes` on arrays and strings | 0.78.0 | #4314, WP105 | — / 3 sites, in `ui/tokens` and `sound/compose` | S7: `xs.indexOf(x) >= 0` and `< 0`, and the same over a string. 361 lines of `src/` and 61 of `std/` test an `indexOf` that way. S7 adds the S1-style pair first |
+| `find` on arrays | 0.77.0 | #4225 | — / — | S7: a loop that returns the first element a test accepts, or `null`. `loop-push` counts the loops that return `true` or the index, not these, so S7 adds the pair and the shape |
+| `reduce` with a start value | 0.77.0 | #4225 | — / — | S7: a loop that folds an array into one local. S7 adds the pair first |
+| `enumOrdinal` and `enumCount` | 0.77.0 | #4224 | — / `fsm`, `sound/compose`, `sound/instruments` | none now: a count kept by hand beside a family, such as `CAPABILITY_COUNT` or `CTX_KINDS`. Each belongs to a family that is still `const` integers, so there is no enum to count, and a module constant cannot be initialized from either builtin |
+| `raceAll` | 0.78.0 | #4421 | — / — | none: a new capability, not another spelling of one |
+| bounded waits answer a `WaitOutcome` | 0.78.0 | #4257 | — | none: the change was breaking, so its own pull request rewrote every caller |
+| an `awaitAll` of `Result`s cancels its other calls on the first `Err` | 0.78.0 | #4419 | — | none: a change of meaning, not a spelling |
+| `toUpperCase` and `toLowerCase` on strings | 0.78.0 | #4381 | — / — | none: they map all of Unicode. The case folds in `std/` are ASCII only, because their formats say so |
+| a `switch` case that runs into the next is refused, an assignment is a statement, and labels need a compat feature | 0.77.0, 0.78.0 | #4249, #4313, #4331, WP110 | — | none: refusals, and their own pull requests rewrote every site |
+| a bare `number` warns, and so does importing a memory function from `nish:unsafe` | 0.78.0, 0.77.0 | #4380, #4259 | — | none: warnings that the shipped code already answers |
+| a handle that outlives the handle it was opened from is refused | 0.77.0 | #4182 | — | none: a refusal |
+| structs by value, unions, bitfields and packed structs in `c-import`, C callback parameters and array globals, and strings and `Result` through a wasm export | 0.77.0–0.78.0 | #4404, #4475, #4227, #4388, #4410, WP99 | — | none: interop capabilities |
+| new `std/` modules, among them `fsm`, `json-schema`, `png`, `gfx/picture`, `host/device` (0.77.0), `host/save` and `page/gfx-help` (0.78.0) | 0.77.0–0.78.0 | — | — | none: APIs, not spellings. `std/fsm` is a table in place of a hand-written transition `switch`, which is a design change. #4286 already moved the Postgres connection to it |
+
+No row needs a stage the plan does not have.
+
+### Rewritten
+
+349 runs in 90 files are destructuring declarations: 301 in 65 files of
+`std/`, 28 in 15 of `src/`, 14 in 6 of `examples/` and 6 in 4 of `bench/`. Each
+was `const a = o.a` lines over one receiver, or `const a = xs[0]` lines over one array, and is
+now one `const { a, b: c } = o` or `const [a, b] = xs`. S1 found the two
+spellings identical, and the IR of every function here bears that out
+([No-regress](#no-regress-3)).
+
+- **The rule read a decimal as an index load.** `const a = 0.07` beside
+  `const b = 0.13` counted as a run over the array `0`. The rule now asks for
+  a base that starts as a name does, and its self-test plants the near miss.
+  That alone took out the only site of five files. Three are this stage's
+  (`examples/gfx/demos/fluid-step.ts`, `nave-motion.ts` and
+  `raytrace-kernel.ts`) and two are on the plan's "Left out of S5" list:
+  `bench/gfx-idle/main.ts` and `bench/gfx-sprites/main.ts` had no run to leave.
+- **The rows still in `scripts/old-idioms.txt`** are the 58 other files of that
+  list, at the counts they had. S7 rewrites them.
+- **A run the rule does not see.** It reads no load whose annotation holds a
+  comma, such as `const mask: integer<0, 1073741823> = this.mask`. Three runs
+  hide that way, all in files this stage does not own:
+  `std/sync/ring.ts:546` and `:577`, and `std/net/postgres.ts:3039`.
+
+### Kept because the pattern costs the compiler memory
+
+25 sites in 24 functions of `src/` and 8 in 8 functions of `std/` stay as they
+were, in the `consecutive-loads` rows of [the kept-sites table](#sites-kept-from-every-rule).
+Those in `std/` are in modules the compiler reads while it compiles itself. The generated code
+is the same either way; what rises is the heap the compiler needs to compile
+itself. The parser builds a `BindingPattern` node, and for an object pattern a
+`Property` node and its child for each name, and `lowerPattern` then writes one ordinary
+declarator a name beside them. So a pattern keeps nodes that separate `const`s
+do not. Those nodes come from an arena that grows in chunks of 64 KiB or
+more, so one pattern may cost a few hundred bytes of peak, a whole chunk, or nothing.
+
+A first pass rewrote all 53 sites of `src/`, and `no-regress` refused it:
+self-compile peak heap rose by 3,656 bytes and the total allocated by 58,752.
+Each site was then measured alone over the base, and the sites that raised
+neither figure were added one at a time. The figures in the table come from a
+counter around `malloc`, `realloc` and `free`, not from dhat, so they can
+differ from dhat's by a few bytes a block. `checkSearch` raised nothing alone
+and is measured with the 28 rewritten sites in.
+
+The `std/` sites came later, as merges of `main` moved the total. At one merge
+it stood 906,496 bytes above the base, and keeping `newNode`, `dfaInit`, `acked`
+and `lateReply` brought it back. At the next it stood 251,776 above, and
+keeping the other four sites of `std/json-value.ts` took it to 141,072 below.
+
+The total moves in steps of 65,552 bytes, one arena chunk, and where the steps
+fall depends on the length of the checkout's path. So the second choice was also
+measured at 13 path lengths, from 1 to 32 characters, on base `23ba861c7`. The
+total fell at 12 of them, `no-regress`'s own among them, and rose by 55,584 bytes at 11 characters. Peak heap fell
+by 1,768 bytes at 12 of them and rose by 63,784 at 1 character. With the four
+sites rewritten, the total rose at 12 of the 13. Keeping
+the site in `summedInto` (`src/features/simd/hints.ts`) as well failed at the
+same two lengths, so it stays rewritten.
+
+S3's citations of its own kept sites by line moved with this rewrite:
+`std/cli-args.ts:1743` and `std/term.ts:1754`, `:1870`, `:2585` and
+`:2940`–`:2995` above name lines as they were at S3. The function names beside them still hold.
+
+A parser that kept the slot's own `Ident` in `lowerPattern`
+(`src/syntax/parser.ts`) in place of a new one might remove part of that cost.
+That changes the compiler's tree and is not measured here.
+
+### No-regress
+
+`node scripts/no-regress.mjs --base b41d5cc235f0`, against this branch at
+`0661977f6`, which has merged that base. It measured 140 rows and exits 1 on
+three of them. None is a rise of this branch:
+
+- std-net-multipart-random does not repeat. Its base read 108,159,633 to
+  108,161,915 instructions over 14 runs, and this branch 108,158,627 to
+  108,160,985 over 7. It draws a random boundary each round. S3 and S4 met the
+  same row.
+- std-net-static: the two base runs read 9,300,307 and 9,300,328, and this
+  branch 9,300,328. In three more runs all nine readings were 9,300,328.
+- std-json-schema-file: the two base runs read 65,241,575 and 65,241,656, and
+  this branch 65,241,656. In three more runs all nine readings were 65,241,656.
+
+Their other three figures are equal in every run. json-fields, which failed
+this way on an older base, repeats here: 14 base runs and 7 of this branch all
+read 121,137,372.
+
+| Row | Instructions | `.text` bytes | Peak heap | Total heap |
+| --- | ---: | ---: | ---: | ---: |
+| self-compile | 12,758,395,995 → 12,757,603,926 (−792,069) | 8,730,197 → 8,730,197 (0) | 2,516,216,961 → 2,516,215,193 (−1,768) | 2,707,812,413 → 2,707,736,893 (−75,520) |
+
+Every other row held on all four figures, apart from the clock noise of the
+rows `NONDETERMINISTIC` names.
+
+`node scripts/same-ir.mjs` against the same base: 3,316 builds of 1,671
+programs, with 136,421 functions identical and none changed. The 10 entries it
+lists as changed are `wasm32` builds of programs that target refuses on both
+sides, so they have no IR to compare.

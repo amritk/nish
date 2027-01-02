@@ -141,19 +141,19 @@ function tzifRuleDay(r: TzifRuleDate, ys: i32): integer<0, 300001000> -> @nish.t
   local +6:11 julian: i32 (const)
   local +10:11 zero: i32 (const)
   local +13:9 rw: i32 (const)
-  local +14:9 rd: i32 (const)
-  local +15:9 m: integer<0, 12> (const)
-  local +16:9 w: integer<0, 5> (const)
-  local +17:9 d: integer<0, 6> (const)
-  local +18:9 first: integer<0, 300000000> (const)
-  callee +18:40 tzifDayOfMonth -> @nish.tzifDayOfMonth
-  local +20:9 wd: i32 (const)
-  local +21:9 weekday: integer<0, 6> (const)
-  local +22:9 nthRaw: i32 (const)
-  local +24:9 nth: integer<0, 34> (const)
-  local +25:9 back: integer<0, 7> (const)
-  callee +25:38 tzifMonthDays -> @nish.tzifMonthDays
-  local +26:9 day: i32 (const)
+  local +13:18 rd: i32 (const)
+  local +14:9 m: integer<0, 12> (const)
+  local +15:9 w: integer<0, 5> (const)
+  local +16:9 d: integer<0, 6> (const)
+  local +17:9 first: integer<0, 300000000> (const)
+  callee +17:40 tzifDayOfMonth -> @nish.tzifDayOfMonth
+  local +19:9 wd: i32 (const)
+  local +20:9 weekday: integer<0, 6> (const)
+  local +21:9 nthRaw: i32 (const)
+  local +23:9 nth: integer<0, 34> (const)
+  local +24:9 back: integer<0, 7> (const)
+  callee +24:38 tzifMonthDays -> @nish.tzifMonthDays
+  local +25:9 day: i32 (const)
 function tzifRuleInstant(r: TzifRuleDate, ys: i32, off: i64): i64 -> @nish.tzifRuleInstant
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: ys
@@ -619,13 +619,13 @@ function tzifReadData(b: u8[], h: TzifHeader, size: integer<4, 8>, version: i32,
   pointer h: size=32 writesThrough=false captured=false
   pointer rule: size=40 writesThrough=true captured=true passedTo=nish.TzifZone.constructor#5
   stackSites=1 stackLocals=1
-  local -29:9 ht: i32 (const)
-  local -28:9 hy: i32 (const)
-  local -27:9 hc: i32 (const)
-  local -26:9 hl: i32 (const)
-  local -25:9 hs: i32 (const)
-  local -24:9 hu: i32 (const)
-  local -23:9 hd: i32 (const)
+  local -23:9 ht: i32 (const)
+  local -23:24 hy: i32 (const)
+  local -23:37 hc: i32 (const)
+  local -23:50 hl: i32 (const)
+  local -23:63 hs: i32 (const)
+  local -23:77 hu: i32 (const)
+  local -23:90 hd: i32 (const)
   local -20:9 timecnt: integer<0, 1048576> (const)
   local -19:9 typecnt: integer<0, 256> (const)
   local -18:9 charcnt: integer<0, 1048576> (const)

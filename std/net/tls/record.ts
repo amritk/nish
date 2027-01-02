@@ -373,8 +373,7 @@ export class TlsRecordReader {
    * @returns `TLS_MAX_RECORD` less the bytes held and not yet consumed.
    */
   space(): i32 {
-    const start: i32 = this.start
-    const end: i32 = this.end
+    const { start, end } = this
     // Every method keeps `0 <= start <= end <= TLS_MAX_RECORD` (16645); the guard only states it for the
     // subtractions, and a reader outside it, which none is, takes nothing.
     if (start < 0 || start > 16645 || end < 0 || end > 16645 || end < start) {
@@ -462,8 +461,7 @@ export class TlsRecordReader {
    *     `TLS_ALERT_*` value, the alert to send.
    */
   next(): i32 {
-    const start: i32 = this.start
-    const end: i32 = this.end
+    const { start, end } = this
     // `0 <= start <= end <= TLS_MAX_RECORD` (16645) always holds; the guard states it for the subtraction.
     if (start < 0 || start > 16645 || end < 0 || end > 16645 || end < start) {
       return -TLS_ALERT_INTERNAL_ERROR
@@ -481,8 +479,7 @@ export class TlsRecordReader {
    * @param n How many bytes to let go, usually what `next` answered. Clamped to 0 and to the bytes held.
    */
   consume(n: i32): void {
-    const start: i32 = this.start
-    const end: i32 = this.end
+    const { start, end } = this
     // `0 <= start <= end <= TLS_MAX_RECORD` (16645) always holds; the guard states it for the arithmetic.
     if (start < 0 || start > 16645 || end < 0 || end > 16645 || end < start) {
       return

@@ -267,8 +267,7 @@ export class Http3Settings {
    *   identifiers this module understands, which are never kept.
    */
   unknown(id: i64): i64 {
-    const ids: i64[] = this.unknownIds
-    const values: i64[] = this.unknownValues
+    const { unknownIds: ids, unknownValues: values } = this
     for (let k: i32 = 0; k < this.unknownCount && k < toI32(ids.length) && k < toI32(values.length); k++) {
       if (ids[k] === id) {
         return values[k]
@@ -328,9 +327,7 @@ export class Http3Settings {
     if (this.unknown(id) >= 0) {
       return H3_SETTINGS_ERROR
     }
-    const at: i32 = this.unknownCount
-    const ids: i64[] = this.unknownIds
-    const values: i64[] = this.unknownValues
+    const { unknownCount: at, unknownIds: ids, unknownValues: values } = this
     if (at >= 0 && at < H3_SETTINGS_KEEP && at < toI32(ids.length) && at < toI32(values.length)) {
       ids[at] = id
       values[at] = value

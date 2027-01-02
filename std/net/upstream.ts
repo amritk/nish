@@ -295,9 +295,7 @@ export class Upstream {
    */
   constructor(h: HttpHandler, origin: string, limits: UpstreamLimits) {
     // Read once into locals: the checks below then still hold after the calls that build the pool.
-    const connections: i32 = limits.connections
-    const slots: i32 = limits.calls
-    const firstId: i32 = limits.firstId
+    const { connections, calls: slots, firstId } = limits
     if (connections < 1 || slots < 1 || limits.maxHead < 1 || limits.timeoutMs < 1) {
       panic("Upstream: connections, calls, maxHead and timeoutMs must each be at least 1")
     }
@@ -493,8 +491,7 @@ export class Upstream {
     if (!r.taken) {
       panic("Upstream.release: the call is not taken, or was released already")
     }
-    const top: i32 = this.freeCount
-    const free: i32[] = this.free
+    const { freeCount: top, free } = this
     // A taken slot is not on the free list, so the list has room for it: this only lets the index be proven.
     if (top < 0 || top >= toI32(free.length)) {
       return
@@ -665,8 +662,7 @@ export class Upstream {
       this.finish(c, UPSTREAM_E_CLOSED)
       return
     }
-    const head: u8[] = r.head
-    const end: i32 = r.headLength
+    const { head, headLength: end } = r
     // `get` wrote `end` bytes into `head` and `sent` only grows to `end`, so this never fires.
     if (c.sent < 0 || end < 0 || end > toI32(head.length)) {
       this.finish(c, UPSTREAM_E_REQUEST)
@@ -969,8 +965,7 @@ class UpstreamQueue {
 
   /** The first index, or -1 when the ring is empty. */
   peek(): i32 {
-    const items: i32[] = this.items
-    const start: i32 = this.start
+    const { items, start } = this
     if (this.count <= 0 || start < 0 || start >= toI32(items.length)) {
       return -1
     }

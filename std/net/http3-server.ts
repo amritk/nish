@@ -384,8 +384,7 @@ export class Http3CidIndex {
 
   /** Whether entry `e` holds the ID `buf[at .. at + length)`. */
   private holds(e: i32, buf: u8[], at: i32, length: i32): boolean {
-    const keys: u8[] = this.keys
-    const lengths: i32[] = this.lengths
+    const { keys, lengths } = this
     // 107374182 is `I32_MAX / QUIC_MAX_CID_LENGTH`, past `H3_SERVER_SLOT_LIMIT`'s entries.
     if (e < 0 || e >= 107374182 || e >= toI32(lengths.length) || lengths[e] !== length) {
       return false
@@ -437,8 +436,7 @@ export class Http3CidIndex {
    * @param length The ID's length in bytes, 1 to `QUIC_MAX_CID_LENGTH`; any other files nothing.
    */
   insert(e: i32, buf: u8[], at: i32, length: i32): void {
-    const keys: u8[] = this.keys
-    const lengths: i32[] = this.lengths
+    const { keys, lengths } = this
     // 107374182 is `I32_MAX / QUIC_MAX_CID_LENGTH`, past `H3_SERVER_SLOT_LIMIT`'s entries.
     if (
       length <= 0 ||
@@ -580,10 +578,7 @@ export class Http3Wheel {
    * @param slot The slot; one out of range or not filed is ignored.
    */
   unfile(slot: i32): void {
-    const head = this.head
-    const nextOf = this.nextOf
-    const prevOf = this.prevOf
-    const bucketOf = this.bucketOf
+    const { head, nextOf, prevOf, bucketOf } = this
     if (
       slot < 0 ||
       slot >= toI32(bucketOf.length) ||
@@ -627,11 +622,7 @@ export class Http3Wheel {
    */
   file(slot: i32, due: i64, now: i64): void {
     this.unfile(slot)
-    const head = this.head
-    const nextOf = this.nextOf
-    const prevOf = this.prevOf
-    const bucketOf = this.bucketOf
-    const dueAt = this.dueAt
+    const { head, nextOf, prevOf, bucketOf, dueAt } = this
     if (
       due < 0 ||
       slot < 0 ||
@@ -704,8 +695,7 @@ export class Http3Wheel {
    *   when every bucket is empty.
    */
   next(now: i64): i32 {
-    const head = this.head
-    const bits = this.bits
+    const { head, bits } = this
     // From the cursor: a bucket before it has run, and one at `now` after a
     // tick is the horizon's, a full turn of the wheel away.
     const from: i64 = this.cursor < 0 ? now : this.cursor
@@ -927,10 +917,12 @@ export class Http3Server {
     // configuration as `QuicConnection` reads it: a shape outside its bounds
     // gets no pools, and a connection whose configuration does not fit has no
     // table to share them with.
-    const streamData: i64 = quicConfig.maxStreamData
-    const bidi: i64 = quicConfig.maxStreamsBidi
-    const uni: i64 = quicConfig.maxStreamsUni
-    const local: i64 = quicConfig.localStreams
+    const {
+      maxStreamData: streamData,
+      maxStreamsBidi: bidi,
+      maxStreamsUni: uni,
+      localStreams: local,
+    } = quicConfig
     // `QUIC_CONN_MAX_STREAMS`, written out so the prover knows each count's bound in the sum below.
     const most: i64 = 1024
     if (
@@ -1031,8 +1023,7 @@ export class Http3Server {
    * @returns 0 to `size()`.
    */
   busy(): i32 {
-    const used: i32 = this.used
-    const freed: i32 = this.freeCount
+    const { used, freeCount: freed } = this
     // Never taken: both count up from 0.
     if (used < 0 || freed < 0) {
       return H3_SERVER_ZERO
@@ -1093,14 +1084,12 @@ export class Http3Server {
    * @param slot The slot; one that holds no connection is ignored.
    */
   touch(slot: i32): void {
-    const queued: i32[] = this.queued
-    const ring: i32[] = this.readyRing
+    const { queued, readyRing: ring } = this
     // Past `holds`, never taken: `queued` is `size` long, as `state` is.
     if (!this.holds(slot) || slot < 0 || slot >= toI32(queued.length)) {
       return
     }
-    const head: i32 = this.readyHead
-    const count: i32 = this.readyCount
+    const { readyHead: head, readyCount: count } = this
     const length: i32 = toI32(ring.length)
     // Never false past its first two terms: `ready` keeps `head` in the ring, which is at most 65536 long.
     if (
@@ -1125,9 +1114,7 @@ export class Http3Server {
 
   /** Puts `slot` on the dirty stack, for `flush`. */
   private dirty(slot: i32): void {
-    const queued: i32[] = this.queued
-    const stack: i32[] = this.dirtyStack
-    const count: i32 = this.dirtyCount
+    const { queued, dirtyStack: stack, dirtyCount: count } = this
     // Never false past its second term: every caller passes a slot `holds`, and the count starts at 0.
     if (slot >= 0 && slot < toI32(queued.length) && count >= 0) {
       if ((queued[slot] & 2) === 0 && count < toI32(stack.length)) {
@@ -1145,8 +1132,7 @@ export class Http3Server {
    */
   ready(): i32 {
     this.date.current()
-    const ring: i32[] = this.readyRing
-    const queued: i32[] = this.queued
+    const { readyRing: ring, queued } = this
     for (;;) {
       const count: i32 = this.readyCount
       if (count <= 0) {
@@ -1282,9 +1268,7 @@ export class Http3Server {
     // builds its last slots.
     // The slot is chosen, checked, and only then taken, so a check that fails leaves it where it was.
     let slot: i32 = 0
-    const free: i32[] = this.free
-    const freed: i32 = this.freeCount
-    const used: i32 = this.used
+    const { free, freeCount: freed, used } = this
     // `freeCount` and `used` once the slot is taken.
     let freeAfter: i32 = freed
     let usedAfter: i32 = used
@@ -1302,11 +1286,7 @@ export class Http3Server {
     } else {
       return
     }
-    const quics: QuicConnection[] = this.quics
-    const conns: Http3Connection[] = this.conns
-    const addresses: u8[][] = this.addresses
-    const state: i32[] = this.state
-    const signatures: i64[] = this.signatures
+    const { quics, conns, addresses, state, signatures } = this
     // A source that fails drops the Initial before the slot is taken; the peer may send it again.
     // The fill may have written a prefix, which is zeroed with the rest.
     if (crypto.getRandomValues(this.entropy).isErr()) {
@@ -1710,8 +1690,7 @@ export class Http3Server {
    * @param now The current millisecond on the caller's monotonic clock.
    */
   flush(now: i64): void {
-    const stack: i32[] = this.dirtyStack
-    const queued: i32[] = this.queued
+    const { dirtyStack: stack, queued } = this
     for (;;) {
       const count: i32 = this.dirtyCount
       // Past the first term, never taken: `dirty` pushes only below the stack's length.
@@ -1734,9 +1713,7 @@ export class Http3Server {
 
   /** `flush` of one slot. */
   private flushSlot(slot: i32, now: i64): void {
-    const quics: QuicConnection[] = this.quics
-    const conns: Http3Connection[] = this.conns
-    const addresses: u8[][] = this.addresses
+    const { quics, conns, addresses } = this
     if (
       slot < 0 ||
       slot >= toI32(quics.length) ||
@@ -1840,8 +1817,7 @@ export class Http3Server {
   private release(slot: i32): void {
     this.unindex(slot)
     this.wheel.unfile(slot)
-    const conns: Http3Connection[] = this.conns
-    const state: i32[] = this.state
+    const { conns, state } = this
     if (slot < 0 || slot >= toI32(conns.length) || slot >= toI32(state.length)) {
       // Never taken: every caller passes a slot that holds a connection.
       return
@@ -1850,8 +1826,7 @@ export class Http3Server {
     // nothing of the server's.
     state[slot] = H3_SERVER_FREE
     conns[slot].release()
-    const free: i32[] = this.free
-    const count: i32 = this.freeCount
+    const { free, freeCount: count } = this
     if (count >= 0 && count < toI32(free.length)) {
       free[count] = slot
       this.freeCount = count + 1

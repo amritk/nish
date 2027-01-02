@@ -650,8 +650,7 @@ export class PixelBytes {
    */
   put(b: i32): void {
     this.reserve(PIXELS_ONE)
-    const bytes: u8[] = this.bytes
-    const at: i32 = this.length
+    const { bytes, length: at } = this
     // Always true after `reserve`; it proves the store and the count in range.
     if (at >= 0 && at < toI32(bytes.length)) {
       bytes[at] = toU8(b)
@@ -695,8 +694,7 @@ export class PixelBytes {
    * @returns The bytes appended since it was made or last `reset`, to `write`.
    */
   text(): string {
-    const bytes: u8[] = this.bytes
-    const end: i32 = this.length
+    const { bytes, length: end } = this
     if (end >= 0 && end <= toI32(bytes.length)) {
       return String.fromBytes(bytes, 0, end)
     }
@@ -971,8 +969,7 @@ const pixelsSixelRun = (out: PixelBytes, bits: i32, count: i32): void => {
  * @param out Where the Sixel bytes are appended.
  */
 export const sixelFrame = (fb: Framebuffer, rect: PixelRect, dither: boolean, out: PixelBytes): void => {
-  const w: i32 = rect.width
-  const h: i32 = rect.height
+  const { width: w, height: h } = rect
   if (w <= 0 || h <= 0 || fb.pixelWidth() <= 0 || fb.pixelHeight() <= 0) {
     return
   }
@@ -991,13 +988,11 @@ export const sixelFrame = (fb: Framebuffer, rect: PixelRect, dither: boolean, ou
   out.sampleYs = pixelsAtLeast(out.sampleYs, h)
   out.sixelReg = pixelsAtLeast(out.sixelReg, area)
   out.sixelBits = pixelsAtLeast(out.sixelBits, bitsArea)
-  const xs: i32[] = out.sampleXs
-  const ys: i32[] = out.sampleYs
+  const { sampleXs: xs, sampleYs: ys } = out
   pixelsSampleMapInto(xs, w, fb.pixelWidth())
   pixelsSampleMapInto(ys, h, fb.pixelHeight())
   // Every destination pixel's register, and which registers the frame uses.
-  const reg: i32[] = out.sixelReg
-  const used: u8[] = out.sixelUsed
+  const { sixelReg: reg, sixelUsed: used } = out
   used.fill(0)
   // `ys` is at least `h` long and `xs` `w`: bounding the loops by their lengths
   // too is what proves the reads in range.
@@ -1059,9 +1054,7 @@ export const sixelFrame = (fb: Framebuffer, rect: PixelRect, dither: boolean, ou
   // the band, `n * w + x`, built in one pass over its pixels. Emitting a span
   // zeroes it, which leaves `bits` all zero for the next band and the next
   // frame.
-  const first: i32[] = out.sixelFirst
-  const last: i32[] = out.sixelLast
-  const bits: i32[] = out.sixelBits
+  const { sixelFirst: first, sixelLast: last, sixelBits: bits } = out
   for (let top: i32 = 0; top < h; ) {
     // `top` below the largest i32 less 6 proves `top + 6`.
     const bottom: i32 = top < 2147483641 && top + 6 < h ? top + 6 : h
@@ -1171,9 +1164,7 @@ export const drawHalfBlocks = (fb: Framebuffer, canvas: Canvas, rect: PixelRect)
   const ys: i32[] = pixelsSampleMap(rect.height, fb.pixelHeight())
   // Read once: the calls below drop what the prover knows of fields.
   const left: i32 = rect.col
-  const cw: i32 = canvas.width
-  const ch: i32 = canvas.height
-  const cpixels: i32[] = canvas.pixels
+  const { width: cw, height: ch, pixels: cpixels } = canvas
   // The rect's canvas rows run from `top` to `bottom`, two to a cell row; f64
   // holds them exactly for any rect. Walk only the part on the canvas.
   const top: f64 = toF64(rect.row) * 2.0

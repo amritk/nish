@@ -928,8 +928,7 @@ const termIoRefusal = (): string => {
  *   stdin or stdout is not a terminal, or raw mode was refused.
  */
 export const openTerminal = (options: TerminalOptions): Result<Terminal, string> => {
-  const fbW: i32 = options.framebufferWidth
-  const fbH: i32 = options.framebufferHeight
+  const { framebufferWidth: fbW, framebufferHeight: fbH } = options
   if (fbW > 0 && fbH > 0 && toI64(fbW) * toI64(fbH) > toI64(2147483647)) {
     return Err(`a ${fbW} × ${fbH} framebuffer is more than 2^31 - 1 pixels`)
   }

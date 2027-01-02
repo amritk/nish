@@ -879,10 +879,7 @@ export class Screen {
    *   has an attribute it cannot write.
    */
   set(x: i32, y: i32, glyph: i32, fg: i32, bg: i32, attrs: i32): void {
-    const glyphs: i32[] = this.glyphs
-    const fgs: i32[] = this.fgs
-    const bgs: i32[] = this.bgs
-    const kept: i32[] = this.attrs
+    const { glyphs, fgs, bgs, attrs: kept } = this
     const i: i32 = termGridAt(x, y, this.width, this.height, toI32(glyphs.length))
     if (
       i >= 0 &&
@@ -941,8 +938,7 @@ export class Screen {
 
   /** Append one byte to the flush in progress; `flush` has made the room, so none is dropped. */
   private put(b: i32): void {
-    const out: u8[] = this.out
-    const at: i32 = this.outLen
+    const { out, outLen: at } = this
     if (at >= 0 && at < toI32(out.length)) {
       out[at] = toU8(b)
       this.outLen = at + 1
@@ -1072,14 +1068,7 @@ export class Screen {
   flush(): string {
     const w: i32 = this.width
     this.outLen = 0
-    const glyphs: i32[] = this.glyphs
-    const fgs: i32[] = this.fgs
-    const bgs: i32[] = this.bgs
-    const attrs: i32[] = this.attrs
-    const sentGlyphs: i32[] = this.sentGlyphs
-    const sentFgs: i32[] = this.sentFgs
-    const sentBgs: i32[] = this.sentBgs
-    const sentAttrs: i32[] = this.sentAttrs
+    const { glyphs, fgs, bgs, attrs, sentGlyphs, sentFgs, sentBgs, sentAttrs } = this
     // `resize` gives every buffer `width * height` cells and `out` room for
     // them. A caller that pushed to or shortened a buffer (they are public)
     // has its flush cover the cells all of them hold, never past that room,
@@ -2703,8 +2692,7 @@ const termMouseEvent = (d: KeyDecoder, bytes: u8[], from: i32, to: i32, final: i
   }
   e.px = x
   e.py = y
-  const w: i32 = d.cellWidthPx
-  const h: i32 = d.cellHeightPx
+  const { cellWidthPx: w, cellHeightPx: h } = d
   e.x = -1
   e.y = -1
   if (w > 0) {

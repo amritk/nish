@@ -798,8 +798,7 @@ export class ParsedFlags {
    * `[flags]`.
    */
   private usageLine(): string {
-    const table = this.table
-    const c = this.chosen
+    const { table, chosen: c } = this
     if (c !== null) {
       const shape = c.shape.length > 0 ? ` ${c.shape}` : ""
       return `usage: ${table.program} ${c.path}${shape} [flags]`

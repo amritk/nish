@@ -261,32 +261,32 @@ function bcryptExposed(password: u8[], setting: BcryptSetting, out: u8[]): void 
   stackSites=3 stackLocals=3
   local +0:9 salt: u32[] (const)
   local +4:9 s0: u32 (const)
-  local +5:9 s1: u32 (const)
-  local +6:9 s2: u32 (const)
-  local +7:9 s3: u32 (const)
-  local +8:9 st: u32[] (const)
-  callee +9:3 bcryptInitState -> @nish.bcryptInitState
-  local +10:9 expanded: u32[] (const)
-  local +11:9 lr: u32[] (const)
-  callee +12:3 bcryptSetKey -> @nish.bcryptSetKey
-  local +16:12 i: i32 (let)
-  local +17:11 odd: boolean (const)
-  callee +20:5 bcryptEncrypt -> @nish.bcryptEncrypt
-  callee +21:5 bcryptStore -> @nish.bcryptStore
-  local +25:7 rounds: u32 (let)
-  callee +27:5 bcryptXorKey -> @nish.bcryptXorKey
-  callee +28:5 bcryptBody -> @nish.bcryptBody
-  callee +29:5 bcryptXorSalt -> @nish.bcryptXorSalt
-  callee +30:5 bcryptBody -> @nish.bcryptBody
-  local +35:9 digest: u8[] (const)
-  callee +36:3 bcryptMagic -> @nish.bcryptMagic
-  callee +37:3 bcryptMagic -> @nish.bcryptMagic
-  callee +38:3 bcryptMagic -> @nish.bcryptMagic
-  callee +40:3 bcryptEncodeInto -> @nish.bcryptEncodeInto
-  callee +41:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +42:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +43:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +44:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local +4:14 s1: u32 (const)
+  local +4:18 s2: u32 (const)
+  local +4:22 s3: u32 (const)
+  local +5:9 st: u32[] (const)
+  callee +6:3 bcryptInitState -> @nish.bcryptInitState
+  local +7:9 expanded: u32[] (const)
+  local +8:9 lr: u32[] (const)
+  callee +9:3 bcryptSetKey -> @nish.bcryptSetKey
+  local +13:12 i: i32 (let)
+  local +14:11 odd: boolean (const)
+  callee +17:5 bcryptEncrypt -> @nish.bcryptEncrypt
+  callee +18:5 bcryptStore -> @nish.bcryptStore
+  local +22:7 rounds: u32 (let)
+  callee +24:5 bcryptXorKey -> @nish.bcryptXorKey
+  callee +25:5 bcryptBody -> @nish.bcryptBody
+  callee +26:5 bcryptXorSalt -> @nish.bcryptXorSalt
+  callee +27:5 bcryptBody -> @nish.bcryptBody
+  local +32:9 digest: u8[] (const)
+  callee +33:3 bcryptMagic -> @nish.bcryptMagic
+  callee +34:3 bcryptMagic -> @nish.bcryptMagic
+  callee +35:3 bcryptMagic -> @nish.bcryptMagic
+  callee +37:3 bcryptEncodeInto -> @nish.bcryptEncodeInto
+  callee +38:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +39:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +40:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +41:3 wipe<u8[]> -> @nish.wipe$arr.u8
 function bcryptMagic(st: u32[], lr: u32[], dst: u8[], at: i32, l: u32, r: u32): void -> @nish.bcryptMagic
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

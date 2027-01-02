@@ -593,9 +593,9 @@ function MultipartReader.delimiterAt(this: MultipartReader, at: i32, skip: i32):
   escaping: at skip
   pointer this: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -31:11 body: readonly u8[] (const)
-  local -30:11 delimiter: u8[] (const)
-  local -29:11 length: i32 (const)
+  local -29:11 body: readonly u8[] (const)
+  local -29:19 delimiter: u8[] (const)
+  local -29:30 length: i32 (const)
   local -28:9 i: i32 (let)
   local -27:9 k: i32 (let)
   local -18:13 j: i32 (const)
@@ -607,8 +607,8 @@ function MultipartReader.find(this: MultipartReader, from: i32): i32 -> @nish.Mu
   calls: nish.MultipartReader.delimiterAt
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.MultipartReader.delimiterAt#0
   stackSites=0 stackLocals=0
-  local -7:11 body: readonly u8[] (const)
-  local -6:11 length: i32 (const)
+  local -6:11 body: readonly u8[] (const)
+  local -6:19 length: i32 (const)
   local -5:9 p: i32 (let)
   local -2:15 kind: i32 (const)
   callee -2:27 MultipartReader.delimiterAt -> @nish.MultipartReader.delimiterAt
@@ -619,8 +619,8 @@ function MultipartReader.readHeaders(this: MultipartReader, at: i32): i32 -> @ni
   calls: nish.MultipartReader.readHeader
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.MultipartReader.readHeader#0
   stackSites=0 stackLocals=0
-  local -2:11 body: readonly u8[] (const)
-  local -1:11 length: i32 (const)
+  local -1:11 body: readonly u8[] (const)
+  local -1:19 length: i32 (const)
   local +3:9 disposition: boolean (let)
   local +4:9 typed: boolean (let)
   local +6:9 linesLeft: i32 (let)
@@ -681,9 +681,9 @@ function multipartFieldData(body: u8[], boundary: string, name: string): u8[] | 
   callee +0:34 new MultipartReader -> @nish.MultipartReader.constructor
   callee +6:10 MultipartReader.next -> @nish.MultipartReader.next
   local +7:11 start: i32 (const)
-  local +8:11 length: i32 (const)
-  local +9:11 end: i64 (const)
-  callee +11:14 multipartCopy -> @nish.multipartCopy
+  local +7:31 length: i32 (const)
+  local +8:11 end: i64 (const)
+  callee +10:14 multipartCopy -> @nish.multipartCopy
 function multipartFieldFilename(body: u8[], boundary: string, name: string): string | null -> @nish.multipartFieldFilename [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.MultipartReader.next

@@ -1603,9 +1603,9 @@ function Sha1.digestInto(this: Sha1, data: u8[], start: i32, length: i32, out: u
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.sha1Compress#2
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.sha1Finish#5
   stackSites=0 stackLocals=0
-  local -17:11 h: u32[] (const)
-  local -16:11 w: u32[] (const)
-  local -15:11 last: u8[] (const)
+  local -15:11 h: u32[] (const)
+  local -15:16 w: u32[] (const)
+  local -15:19 last: u8[] (const)
   callee -14:5 sha1Begin -> @nish.sha1Begin
   local -11:11 size: i32 (const)
   local -10:9 off: i32 (let)
@@ -1623,15 +1623,15 @@ function sha1(data: u8[]): u8[] -> @nish.sha1 [exported]
   local +1:9 hasher: Sha1 (const)
   callee +1:24 new Sha1 -> @nish.Sha1.constructor
   local +2:9 h: u32[] (const)
-  local +3:9 w: u32[] (const)
-  local +4:9 last: u8[] (const)
-  local +5:9 room: i32 (const)
-  callee +6:3 sha1Begin -> @nish.sha1Begin
-  local +7:9 n: i32 (const)
-  local +8:7 off: i32 (let)
-  local +10:9 k: i32 (let)
-  callee +17:7 sha1Finish -> @nish.sha1Finish
-  callee +20:5 sha1Compress -> @nish.sha1Compress
+  local +2:14 w: u32[] (const)
+  local +2:17 last: u8[] (const)
+  local +3:9 room: i32 (const)
+  callee +4:3 sha1Begin -> @nish.sha1Begin
+  local +5:9 n: i32 (const)
+  local +6:7 off: i32 (let)
+  local +8:9 k: i32 (let)
+  callee +15:7 sha1Finish -> @nish.sha1Finish
+  callee +18:5 sha1Compress -> @nish.sha1Compress
 module std/molecules/grow.ts [package nish]
 import tryCopyBytes from "../bytes" -> function @nish.tryCopyBytes
 function growBytes(old: readonly u8[], from: i32, live: i32, size: i32): u8[] -> @nish.growBytes [exported]
@@ -3078,9 +3078,9 @@ function UrlPathSegments.next(this: UrlPathSegments): boolean -> @nish.UrlPathSe
   sharedWrite: +0:5
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -8:11 bytes: u8[] (const)
-  local -7:11 pos: i32 (const)
-  local -6:11 end: i32 (const)
+  local -6:11 bytes: u8[] (const)
+  local -6:20 pos: i32 (const)
+  local -6:25 end: i32 (const)
   local -5:9 j: i32 (let)
   local -4:11 n: i32 (const)
 function UrlQuery.constructor(this: UrlQuery, limits: UrlQueryLimits): void -> @nish.UrlQuery.constructor [exported constructor]
@@ -3110,16 +3110,16 @@ function UrlQuery.next(this: UrlQuery): i32 -> @nish.UrlQuery.next [exported met
   sharedWrite: +0:5
   pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -7:11 bytes: u8[] (const)
-  local -6:11 end: i32 (const)
+  local -6:11 bytes: u8[] (const)
+  local -6:20 end: i32 (const)
   local -5:9 i: i32 (let)
   local -4:11 n: i32 (const)
   local +4:11 start: i32 (const)
   local +5:11 count: i32 (const)
-  local +6:11 maxPairs: i32 (const)
-  local +11:9 eq: i32 (let)
-  local +13:13 b: i32 (const)
-  local +31:13 valueStart: i32 (const)
+  local +5:20 maxPairs: i32 (const)
+  local +10:9 eq: i32 (let)
+  local +12:13 b: i32 (const)
+  local +30:13 valueStart: i32 (const)
 function urlKeyEquals(bytes: u8[], off: i32, len: i32, name: string): boolean -> @nish.urlKeyEquals
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: len off

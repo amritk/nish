@@ -206,8 +206,7 @@ const noteWindowGuard = (program: CheckedProgram, table: TypeTable, sig: Functio
     return
   }
   const last = cond.children[1]
-  const len = last.children[0]
-  const diff = last.children[1]
+  const [len, diff] = last.children
   if (
     len.kind !== NodeKind.Ident ||
     diff.kind !== NodeKind.Binary ||

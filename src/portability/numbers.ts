@@ -188,8 +188,7 @@ const divisionReview = (walk: PortabilityWalk, node: Node, type: i32): Edit[] =>
   const edits: Edit[] = []
   const name = conversionTo(type)
   const types = walk.program.nodeTypes
-  const left = node.children[0]
-  const right = node.children[1]
+  const [left, right] = node.children
   if (
     name === "" ||
     walk.bound.has(name) ||

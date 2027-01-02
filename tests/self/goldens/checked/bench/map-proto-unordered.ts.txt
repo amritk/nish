@@ -123,9 +123,9 @@ function StrMap.grow(this: StrMap): void -> @StrMap.grow [method]
   calls: home nish_panic_index nish_panic_overflow
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -4:11 oldHashes: u32[] (const)
-  local -3:11 oldKeys: string | null[] (const)
-  local -2:11 oldValues: i32[] (const)
+  local -2:11 oldHashes: u32[] (const)
+  local -2:32 oldKeys: string | null[] (const)
+  local -2:47 oldValues: i32[] (const)
   local -1:11 size: i32 (const)
   local +4:14 i: i32 (let)
   local +5:13 h: u32 (const)
@@ -212,9 +212,9 @@ function IntMap.grow(this: IntMap): void -> @IntMap.grow [method]
   calls: home nish_panic_index nish_panic_overflow
   pointer this: size=32 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -4:11 oldHashes: u32[] (const)
-  local -3:11 oldKeys: i32[] (const)
-  local -2:11 oldValues: i32[] (const)
+  local -2:11 oldHashes: u32[] (const)
+  local -2:32 oldKeys: i32[] (const)
+  local -2:47 oldValues: i32[] (const)
   local -1:11 size: i32 (const)
   local +4:14 i: i32 (let)
   local +5:13 h: u32 (const)

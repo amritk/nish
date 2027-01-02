@@ -257,8 +257,7 @@ export class OidcKeySet {
    * @returns The key, or null when no key has that `kid`.
    */
   find(kid: string): JwtKey | null {
-    const keys: JwtKey[] = this.keys
-    const kids: string[] = this.kids
+    const { keys, kids } = this
     for (let i: i32 = 0; i < toI32(keys.length) && i < toI32(kids.length); i += 1) {
       if (kid !== "" && kids[i] === kid) {
         return keys[i]

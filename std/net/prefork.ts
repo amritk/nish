@@ -772,10 +772,7 @@ class PreforkSupervisor {
     // Every caller passes a slot's index, and the per-worker arrays are made
     // one entry per slot, so this refuses nothing; it is what lets the
     // prover see each lookup below is in range.
-    const slots: PreforkSlot[] = this.slots
-    const toService: i32[] = this.toService
-    const udp: i32[] = this.udp
-    const listeners: i32[] = this.listeners
+    const { slots, toService, udp, listeners } = this
     if (index < 0 || index >= toI32(slots.length) || index >= toI32(toService.length)) {
       return false
     }
@@ -1004,8 +1001,7 @@ class PreforkSupervisor {
         if (unixSocketPair(this.config.channelKind, pair) !== 0 || pair.length < 2) {
           return false
         }
-        const toEnd: i32 = pair[0]
-        const fromEnd: i32 = pair[1]
+        const [toEnd, fromEnd] = pair
         toService.push(toEnd)
         fromWorkers.push(fromEnd)
       }

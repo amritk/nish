@@ -251,8 +251,7 @@ const collectFunctions = (graph: CallGraph, modules: LayoutModule[]): void => {
 
 /** The function `callee` names by itself in `program`: its own, or the one an import binds. */
 const calleeIndex = (graph: CallGraph, self: CallNode, callee: Node): i32 => {
-  const program = self.program
-  const owner = self.owner
+  const { program, owner } = self
   if (callee.kind === NodeKind.Ident) {
     if (self.shadowed.has(callee.text)) {
       return -1

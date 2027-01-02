@@ -526,8 +526,7 @@ export class TlsRecordClient {
   /** Whether a whole record's content fits beside what the caller has not read, moving that to the front when it would then fit. */
   private plainHasRoom(): boolean {
     const capacity: i32 = TLS_RECORD_CLIENT_PLAIN_SIZE
-    const start: i32 = this.plainStart
-    const end: i32 = this.plainEnd
+    const { plainStart: start, plainEnd: end } = this
     // Both ends stay inside `plain`'s 2 * 2^14 bytes: a state no path reaches fails the connection.
     if (start < 0 || start > 32768 || end < 0 || end > 32768 || start > end) {
       this.fail(TLS_ALERT_INTERNAL_ERROR)
@@ -692,8 +691,7 @@ export class TlsRecordClient {
         if (end < 0 || end > 32768 || length < 0 || length > 16384) {
           return TLS_ALERT_INTERNAL_ERROR
         }
-        const plain: u8[] = this.plain
-        const scratch: u8[] = this.scratch
+        const { plain, scratch } = this
         // The whole record lands, or the connection fails: the guards inside
         // the loop are the prover's, and never drop a byte past this check.
         if (end + length > toI32(plain.length) || length > toI32(scratch.length)) {
@@ -788,8 +786,7 @@ export class TlsRecordClient {
    * limit.
    */
   private handlePostHandshake(length: i32): i32 {
-    const scratch: u8[] = this.scratch
-    const message: u8[] = this.postHandshake
+    const { scratch, postHandshake: message } = this
     // `open` writes at most 2^14 bytes into `scratch`, and `message` holds a whole KeyUpdate: the bounds
     // refuse only a state no path reaches.
     if (length < 0 || length > 16384 || toI32(message.length) < TLS_KEY_UPDATE_SIZE) {
@@ -944,8 +941,7 @@ export class TlsRecordClient {
   /** Whether `need` more bytes fit in `output`, moving what is unsent to the front first. */
   private outputHasRoom(need: i32): boolean {
     const capacity: i32 = TLS_RECORD_CLIENT_OUTPUT_SIZE
-    const start: i32 = this.outputStart
-    const end: i32 = this.outputEnd
+    const { outputStart: start, outputEnd: end } = this
     // Both ends stay inside `output`'s two records, and no record needs 2^30 bytes: a state no path
     // reaches fails the connection.
     if (
@@ -1303,8 +1299,7 @@ export class TlsRecordClient {
    *   negative count lets nothing go.
    */
   consume(n: i32): void {
-    const start: i32 = this.outputStart
-    const end: i32 = this.outputEnd
+    const { outputStart: start, outputEnd: end } = this
     // Both ends stay inside `output`'s two records: the bound refuses only a state no path reaches.
     if (start < 0 || start > 33290 || end < 0 || end > 33290) {
       this.fail(TLS_ALERT_INTERNAL_ERROR)
@@ -1431,8 +1426,7 @@ export class TlsRecordClient {
     if (len === 0) {
       return 0
     }
-    const start: i32 = this.plainStart
-    const end: i32 = this.plainEnd
+    const { plainStart: start, plainEnd: end } = this
     // Both ends stay inside `plain`'s 2 * 2^14 bytes: a state no path reaches fails the connection.
     if (start < 0 || start > 32768 || end < 0 || end > 32768) {
       this.fail(TLS_ALERT_INTERNAL_ERROR)

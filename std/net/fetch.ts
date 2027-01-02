@@ -818,9 +818,7 @@ export class FetchSyncClient {
       this.fail(fault.code, fault.message)
       return false
     }
-    const proxy: Url | null = way.proxy
-    const port: i32 = way.port
-    const route: string = way.route
+    const { proxy, port, route } = way
     if (
       this.fd >= 0 &&
       this.route === route &&
@@ -1518,8 +1516,7 @@ export class FetchSyncClient {
    * speak of the connection at any time, which `quietH2` hears.
    */
   private quiet(): boolean {
-    const h2: HttpClientH2 | null = this.h2
-    const conn: TlsRecordClient | null = this.tls
+    const { h2, tls: conn } = this
     if (h2 !== null && conn !== null) {
       const live: boolean = this.quietH2(h2, conn)
       this.error = HTTP_E_NONE
@@ -2030,8 +2027,7 @@ const httpClientNegate = (code: i32): i32 => (code >= 0 ? -code : -HTTP_E_IO)
  * TLS connection never lets happen.
  */
 const httpClientTlsPending = (conn: TlsRecordClient): i32 => {
-  const start: i32 = conn.outputStart
-  const end: i32 = conn.outputEnd
+  const { outputStart: start, outputEnd: end } = conn
   if (start < 0 || end < 0 || end > toI32(conn.output.length)) {
     return -1
   }
@@ -2074,8 +2070,7 @@ const httpClientBodyCap = (options: HttpOptions): i64 => {
 
 /** `totalTimeoutMs`, or the outbound policy's budget when it is set and the options' is not, or is longer. */
 const httpClientTotalMs = (options: HttpOptions): i32 => {
-  const policy: OutboundPolicy | null = options.outbound
-  const own: i32 = options.totalTimeoutMs
+  const { outbound: policy, totalTimeoutMs: own } = options
   if (policy === null || policy.totalTimeoutMs <= 0) {
     return own
   }
@@ -2755,9 +2750,7 @@ const httpClientTlsVerify = (
  */
 const httpClientTlsClose = (conn: TlsRecordClient, fd: i32): void => {
   conn.close()
-  const output: u8[] = conn.output
-  const start: i32 = conn.outputStart
-  const end: i32 = conn.outputEnd
+  const { output, outputStart: start, outputEnd: end } = conn
   // The pending window, tested as `httpClientTlsPending` does; one outside
   // the buffer is nothing to send.
   if (fd >= 0 && start >= 0 && start < end && end <= toI32(output.length)) {
@@ -4765,8 +4758,7 @@ export class FetchPool {
    * @internal
    */
   take(route: string): i32 {
-    const fds: i32[] = this.fds
-    const routes: string[] = this.routes
+    const { fds, routes } = this
     for (let i: i32 = 0; i < FETCH_POOL_SLOTS && i < toI32(fds.length) && i < toI32(routes.length); i += 1) {
       const fd: i32 = fds[i]
       if (fd < 0 || routes[i] !== route) {
@@ -4787,8 +4779,7 @@ export class FetchPool {
 
   /** Keeps `fd` for `route` when there is room, else closes it. @internal */
   put(route: string, fd: i32): void {
-    const fds: i32[] = this.fds
-    const routes: string[] = this.routes
+    const { fds, routes } = this
     let same: i32 = 0
     let free: i32 = -1
     for (let i: i32 = 0; i < FETCH_POOL_SLOTS && i < toI32(fds.length) && i < toI32(routes.length); i += 1) {
@@ -4817,8 +4808,7 @@ export class FetchPool {
   }
 
   private drop(i: i32): void {
-    const fds: i32[] = this.fds
-    const routes: string[] = this.routes
+    const { fds, routes } = this
     // Every caller passes a slot index; one past either array names no connection.
     if (i < 0 || i >= toI32(fds.length) || i >= toI32(routes.length)) {
       return

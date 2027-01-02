@@ -21,10 +21,10 @@ function TreeNode.sum(this: TreeNode): i32 -> @TreeNode.sum [method]
   pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 left: TreeNode | null (const)
-  local +1:11 right: TreeNode | null (const)
-  local +2:11 l: i32 (const)
-  callee +2:35 TreeNode.sum -> @TreeNode.sum
-  callee +6:29 TreeNode.sum -> @TreeNode.sum
+  local +0:19 right: TreeNode | null (const)
+  local +1:11 l: i32 (const)
+  callee +1:35 TreeNode.sum -> @TreeNode.sum
+  callee +5:29 TreeNode.sum -> @TreeNode.sum
 function sum(t: TreeNode | null): i32 -> @sum
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow sum

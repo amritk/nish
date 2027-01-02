@@ -520,8 +520,7 @@ const checkSameOperands = (
   deletable: boolean
 ): void => {
   const op = node.text
-  const left = node.children[0]
-  const right = node.children[1]
+  const [left, right] = node.children
   if (op === "=") {
     if (sameValue(ctx.program, left, right)) {
       // The fix deletes a statement that is only the assignment. One that
@@ -607,8 +606,7 @@ const isZero = (node: Node): boolean => {
  */
 const checkUnsignedZero = (ctx: CheckContext, node: Node): void => {
   const op = node.text
-  const left = node.children[0]
-  const right = node.children[1]
+  const [left, right] = node.children
   // Written as `u OP 0` either way round: `0 > u` is `u < 0`.
   const zeroRight = isZero(right) && isUnsigned(ctx.program.nodeTypes[left.id])
   const zeroLeft = !zeroRight && isZero(left) && isUnsigned(ctx.program.nodeTypes[right.id])
@@ -664,9 +662,7 @@ const sameCode = (program: CheckedProgram, a: Node, b: Node): boolean => {
  * rewrite that keeps one branch is offered for review rather than applied.
  */
 const checkSameBranches = (ctx: CheckContext, node: Node): void => {
-  const condition = node.children[0]
-  const then = node.children[1]
-  const otherwise = node.children[2]
+  const [condition, then, otherwise] = node.children
   if (
     otherwise.kind === NodeKind.Empty ||
     isEmptyBlock(ctx, then) ||
@@ -686,8 +682,7 @@ const checkSameBranches = (ctx: CheckContext, node: Node): void => {
 
 /** `c ? a : a`: both arms are one value, so `c` decides nothing. */
 const checkSameArms = (ctx: CheckContext, node: Node): void => {
-  const condition = node.children[0]
-  const arm = node.children[1]
+  const [condition, arm] = node.children
   if (!sameCode(ctx.program, arm, node.children[2])) {
     return
   }
@@ -776,9 +771,7 @@ const oppositeComparison = (ctx: CheckContext, node: Node): string => {
  * test is pure and nothing else would be lost with it (`deletionApplies`).
  */
 const checkEmptyBlock = (ctx: CheckContext, scope: HygieneScope, node: Node, deletable: boolean): void => {
-  const condition = node.children[0]
-  const then = node.children[1]
-  const otherwise = node.children[2]
+  const [condition, then, otherwise] = node.children
   const why =
     ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)"
   if (isEmptyBlock(ctx, otherwise) && !isEmptyBlock(ctx, then)) {

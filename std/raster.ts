@@ -717,8 +717,7 @@ export class RasterTrail {
  * @param y - the point's y
  */
 export const rasterPushTrail = (trail: RasterTrail, x: f64, y: f64): void => {
-  const xs: f64[] = trail.xs
-  const ys: f64[] = trail.ys
+  const { xs, ys } = trail
   const n: i32 = toI32(xs.length)
   const head: i32 = trail.head
   if (head < 0 || head >= n || n !== toI32(ys.length) || head >= toI32(ys.length)) {
@@ -764,8 +763,7 @@ export const rasterTrail = (
   offsetX: f64,
   offsetY: f64
 ): void => {
-  const xs: f64[] = trail.xs
-  const ys: f64[] = trail.ys
+  const { xs, ys } = trail
   const n: i32 = toI32(xs.length)
   const count: i32 = Math.min(trail.count, n)
   const head: i32 = trail.head
@@ -958,17 +956,7 @@ export const rasterSpawnParticle = (
   size: f64,
   colour: i32
 ): void => {
-  const xs: f64[] = pool.xs
-  const ys: f64[] = pool.ys
-  const prevXs: f64[] = pool.prevXs
-  const prevYs: f64[] = pool.prevYs
-  const vxs: f64[] = pool.vxs
-  const vys: f64[] = pool.vys
-  const lives: f64[] = pool.lives
-  const spans: f64[] = pool.spans
-  const sizes: f64[] = pool.sizes
-  const colours: i32[] = pool.colours
-  const i: i32 = pool.next
+  const { xs, ys, prevXs, prevYs, vxs, vys, lives, spans, sizes, colours, next: i } = pool
   // `pool.has(i)` refuses a pool whose arrays differ in length; the tests
   // after it restate that against each array the stores below index.
   if (
@@ -1012,13 +1000,7 @@ export const rasterSpawnParticle = (
 export const rasterStepParticles = (pool: RasterParticles, dt: f64, gravity: f64, drag: f64): void => {
   const lost: f64 = drag * dt
   const keep: f64 = rasterUnit(1.0 - lost)
-  const xs: f64[] = pool.xs
-  const ys: f64[] = pool.ys
-  const prevXs: f64[] = pool.prevXs
-  const prevYs: f64[] = pool.prevYs
-  const vxs: f64[] = pool.vxs
-  const vys: f64[] = pool.vys
-  const lives: f64[] = pool.lives
+  const { xs, ys, prevXs, prevYs, vxs, vys, lives } = pool
   const n: i32 = toI32(lives.length)
   // A pool whose arrays differ in length steps nothing, as `pool.has` decides.
   if (!pool.has(toI32(0))) {
@@ -1072,14 +1054,7 @@ export const rasterParticles = (
   offsetX: f64,
   offsetY: f64
 ): void => {
-  const xs: f64[] = pool.xs
-  const ys: f64[] = pool.ys
-  const prevXs: f64[] = pool.prevXs
-  const prevYs: f64[] = pool.prevYs
-  const lives: f64[] = pool.lives
-  const spans: f64[] = pool.spans
-  const sizes: f64[] = pool.sizes
-  const colours: i32[] = pool.colours
+  const { xs, ys, prevXs, prevYs, lives, spans, sizes, colours } = pool
   const n: i32 = toI32(lives.length)
   // As in `rasterStepParticles`: a malformed pool draws nothing.
   if (!pool.has(toI32(0))) {

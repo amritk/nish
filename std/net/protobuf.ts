@@ -212,8 +212,7 @@ export class ProtoReader {
 
   /** Reads a varint of at most ten bytes; 0 and a fault when it is malformed. @internal */
   varint(): u64 {
-    const buf: readonly u8[] = this.buf
-    const end: i32 = this.end
+    const { buf, end } = this
     let p: i32 = this.pos
     let result: u64 = 0
     let shift: u64 = 0
@@ -261,8 +260,7 @@ export class ProtoReader {
 
   /** Reads `count` little-endian bytes as one value; 0 and a fault when they run off the span. @internal */
   fixed(count: i32): u64 {
-    const buf: readonly u8[] = this.buf
-    const end: i32 = this.end
+    const { buf, end } = this
     let p: i32 = this.pos
     let v: u64 = 0
     for (let i: i32 = 0; i < count && i < 8; i += 1) {
@@ -521,8 +519,7 @@ export class ProtoReader {
     if (this.failed !== PROTO_OK) {
       return false
     }
-    const ends: i32[] = this.ends
-    const d: i32 = this.depth
+    const { ends, depth: d } = this
     if (d < 0 || d >= PROTO_MAX_DEPTH || d >= toI32(ends.length)) {
       this.fail(PROTO_ERR_DEPTH)
       return false
@@ -598,8 +595,7 @@ export class ProtoReader {
     if (this.failed !== PROTO_OK) {
       return false
     }
-    const ends: i32[] = this.ends
-    const d: i32 = this.depth
+    const { ends, depth: d } = this
     if (d <= 0 || d > toI32(ends.length)) {
       this.fail(PROTO_ERR_UNBALANCED)
       return false
@@ -670,8 +666,7 @@ export class ProtoWriter {
 
   /** Stores one byte at `end`, growing the buffer when it is full. @internal */
   put(b: u8): void {
-    const buf: u8[] = this.buf
-    const e: i32 = this.end
+    const { buf, end: e } = this
     if (e < 0 || e >= PROTO_MAX_SIZE) {
       if (this.failed === PROTO_OK) {
         this.failed = PROTO_ERR_WINDOW
@@ -912,8 +907,7 @@ export class ProtoWriter {
     if (this.failed === PROTO_OK && this.depth >= PROTO_MAX_DEPTH) {
       this.failed = PROTO_ERR_DEPTH
     }
-    const starts: i32[] = this.starts
-    const d: i32 = this.depth
+    const { starts, depth: d } = this
     if (this.tag(field, PROTO_WIRE_LEN)) {
       if (d >= 0 && d < toI32(starts.length)) {
         starts[d] = this.end
@@ -931,8 +925,7 @@ export class ProtoWriter {
     if (this.failed !== PROTO_OK) {
       return
     }
-    const starts: i32[] = this.starts
-    const d: i32 = this.depth
+    const { starts, depth: d } = this
     if (d <= 0 || d > toI32(starts.length)) {
       this.failed = PROTO_ERR_UNBALANCED
       return

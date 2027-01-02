@@ -473,8 +473,7 @@ const dnsKeepAddress = (msg: u8[], at: i32, size: i32, port: i32, ttl: i32, repl
   if (at < 0 || at > 65535 || size > toI32(msg.length) - at) {
     return false
   }
-  const addresses: u8[] = reply.addresses
-  const ttls: i32[] = reply.ttls
+  const { addresses, ttls } = reply
   if (toI32(addresses.length) < 144 || toI32(ttls.length) < 8) {
     return false
   }

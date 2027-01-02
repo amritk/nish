@@ -3851,8 +3851,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/url.ts:1847:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1848:5", "allowed": true }
+                { "kind": "oom", "at": "std/net/url.ts:1843:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1844:5", "allowed": true }
               ]
             },
             {
@@ -3861,8 +3861,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/url.ts:1836:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1837:19", "allowed": true }
+                { "kind": "oom", "at": "std/net/url.ts:1832:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1833:19", "allowed": true }
               ]
             },
             {
@@ -3871,16 +3871,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/url.ts:1864:31", "proven": true },
-                { "kind": "index", "at": "std/net/url.ts:1864:63", "proven": true },
-                { "kind": "oom", "at": "std/net/url.ts:1866:16", "allowed": true },
-                { "kind": "overflow", "at": "std/net/url.ts:1868:7", "proven": true },
-                { "kind": "oom", "at": "std/net/url.ts:1874:14", "allowed": true },
-                { "kind": "array-length", "at": "std/net/url.ts:1876:23", "proven": true },
-                { "kind": "oom", "at": "std/net/url.ts:1876:23", "allowed": true },
-                { "kind": "index", "at": "std/net/url.ts:1883:22", "proven": true },
-                { "kind": "index", "at": "std/net/url.ts:1885:22", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:1886:7", "proven": true }
+                { "kind": "index", "at": "std/net/url.ts:1860:31", "proven": true },
+                { "kind": "index", "at": "std/net/url.ts:1860:63", "proven": true },
+                { "kind": "oom", "at": "std/net/url.ts:1862:16", "allowed": true },
+                { "kind": "overflow", "at": "std/net/url.ts:1864:7", "proven": true },
+                { "kind": "oom", "at": "std/net/url.ts:1870:14", "allowed": true },
+                { "kind": "array-length", "at": "std/net/url.ts:1872:23", "proven": true },
+                { "kind": "oom", "at": "std/net/url.ts:1872:23", "allowed": true },
+                { "kind": "index", "at": "std/net/url.ts:1879:22", "proven": true },
+                { "kind": "index", "at": "std/net/url.ts:1881:22", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:1882:7", "proven": true }
               ]
             },
             {
@@ -3898,10 +3898,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/url.ts:443:48", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:444:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:448:41", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:450:18", "proven": true }
+                { "kind": "index", "at": "std/net/url.ts:441:48", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:442:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:446:41", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:448:18", "proven": true }
               ]
             },
             {
@@ -3921,7 +3921,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/url.ts:500:18", "allowed": true }
+                { "kind": "oom", "at": "std/net/url.ts:498:18", "allowed": true }
               ]
             },
             {
@@ -3930,15 +3930,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/url.ts:545:48", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:546:7", "proven": true },
-                { "kind": "index", "at": "std/net/url.ts:561:28", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:568:7", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:574:50", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:579:40", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:580:51", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:582:62", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:586:18", "proven": true }
+                { "kind": "index", "at": "std/net/url.ts:542:48", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:543:7", "proven": true },
+                { "kind": "index", "at": "std/net/url.ts:557:28", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:564:7", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:570:50", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:575:40", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:576:51", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:578:62", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:582:18", "proven": true }
               ]
             },
             {
@@ -3954,7 +3954,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "call", "at": "std/net/url.ts:511:27", "callee": "urlCheckWindow", "via": "panic" }
+                { "kind": "call", "at": "std/net/url.ts:509:27", "callee": "urlCheckWindow", "via": "panic" }
               ]
             },
             {
@@ -3990,9 +3990,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/url.ts:1702:16", "proven": true },
-                { "kind": "index", "at": "std/net/url.ts:1710:36", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:1711:5", "proven": true }
+                { "kind": "overflow", "at": "std/net/url.ts:1698:16", "proven": true },
+                { "kind": "index", "at": "std/net/url.ts:1706:36", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:1707:5", "proven": true }
               ]
             },
             {
@@ -4001,8 +4001,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/url.ts:1665:29", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:1668:5", "proven": true }
+                { "kind": "index", "at": "std/net/url.ts:1661:29", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:1664:5", "proven": true }
               ]
             },
             {
@@ -4032,8 +4032,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/url.ts:1223:25", "proven": true },
-                { "kind": "overflow", "at": "std/net/url.ts:1223:61", "proven": true }
+                { "kind": "overflow", "at": "std/net/url.ts:1219:25", "proven": true },
+                { "kind": "overflow", "at": "std/net/url.ts:1219:61", "proven": true }
               ]
             },
             {
@@ -4042,7 +4042,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/url.ts:1564:10", "allowed": true }
+                { "kind": "oom", "at": "std/net/url.ts:1560:10", "allowed": true }
               ]
             },
             {
@@ -4065,7 +4065,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/net/url.ts:805:21", "proven": true }
+                { "kind": "overflow", "at": "std/net/url.ts:801:21", "proven": true }
               ]
             },
             {
@@ -4083,7 +4083,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/net/url.ts:1480:43", "proven": true }
+                { "kind": "index", "at": "std/net/url.ts:1476:43", "proven": true }
               ]
             },
             {
@@ -4092,24 +4092,24 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/net/url.ts:1504:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1504:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1500:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1500:16", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1503:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1505:7", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1505:38", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1505:38", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1505:38", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1505:76", "allowed": true },
                 { "kind": "oom", "at": "std/net/url.ts:1507:5", "allowed": true },
                 { "kind": "oom", "at": "std/net/url.ts:1509:7", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1509:38", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1509:38", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1509:38", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1509:76", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1511:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1513:7", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1513:18", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1516:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1518:3", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1509:18", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1512:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1514:3", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1517:5", "allowed": true },
+                { "kind": "oom", "at": "std/net/url.ts:1517:16", "allowed": true },
                 { "kind": "oom", "at": "std/net/url.ts:1521:5", "allowed": true },
                 { "kind": "oom", "at": "std/net/url.ts:1521:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1525:5", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1525:16", "allowed": true },
-                { "kind": "oom", "at": "std/net/url.ts:1527:10", "allowed": true }
+                { "kind": "oom", "at": "std/net/url.ts:1523:10", "allowed": true }
               ]
             }
           ]
@@ -4124,66 +4124,66 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:3752:5", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3753:5", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3754:5", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3760:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3763:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3764:24", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3764:28", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3766:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3766:21", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3766:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3770:21", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3770:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3771:25", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3771:29", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3778:24", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3781:26", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3782:59", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3783:52", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3786:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3789:16", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3794:34", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3797:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3798:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3798:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3798:27", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3799:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3799:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3801:16", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3805:26", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3807:36", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3810:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3811:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3811:17", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3812:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3812:17", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3812:29", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3814:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3815:34", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3816:39", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3819:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3823:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3824:28", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3824:42", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3827:30", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3830:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3831:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3831:17", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3832:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3832:17", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3832:26", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3834:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3835:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3837:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3841:32", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3842:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3850:26", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3851:61", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3854:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3859:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3860:11", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:3727:5", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3728:5", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3729:5", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3735:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3738:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3739:24", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3739:28", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3741:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3741:21", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3741:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3745:21", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3745:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3746:25", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3746:29", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3753:24", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3756:26", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3757:59", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3758:52", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3761:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3764:16", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3769:34", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3772:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3773:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3773:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3773:27", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3774:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3774:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3776:16", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3780:26", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3782:36", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3785:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3786:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3786:17", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3787:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3787:17", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3787:29", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3789:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3790:34", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3791:39", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3794:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3798:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3799:28", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3799:42", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3802:30", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3805:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3806:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3806:17", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3807:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3807:17", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3807:26", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3809:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3810:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3812:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3816:32", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3817:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3825:26", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3826:61", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3829:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3834:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3835:11", "proven": true }
               ]
             },
             {
@@ -4192,17 +4192,17 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:3668:40", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3676:27", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3677:27", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3684:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3688:30", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3691:29", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3691:45", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3692:20", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3692:36", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3694:70", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3695:59", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:3648:40", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3656:27", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3657:27", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3664:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3668:30", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3671:29", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3671:45", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3672:20", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3672:36", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3674:70", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3675:59", "proven": true }
               ]
             },
             {
@@ -4211,7 +4211,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:2861:23", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:2850:23", "proven": true }
               ]
             },
             {
@@ -4220,9 +4220,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:3162:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3168:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3175:27", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:3149:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3155:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3162:27", "proven": true }
               ]
             },
             {
@@ -4238,14 +4238,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:3617:23", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3617:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3619:42", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3631:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3632:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3640:16", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3642:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3649:23", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:3600:23", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3600:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3602:42", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3611:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3612:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3620:16", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3622:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3629:23", "proven": true }
               ]
             },
             {
@@ -4254,15 +4254,15 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:3032:7", "allowed": true },
-                { "kind": "index", "at": "std/regex.ts:3038:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3040:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3043:47", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3045:20", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3052:7", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:3060:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:3065:9", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:3067:9", "proven": true }
+                { "kind": "oom", "at": "std/regex.ts:3021:7", "allowed": true },
+                { "kind": "index", "at": "std/regex.ts:3027:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3029:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3032:47", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3034:20", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3041:7", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:3049:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:3054:9", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:3056:9", "proven": true }
               ]
             },
             {
@@ -4278,8 +4278,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:3090:21", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3093:23", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:3079:21", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3082:23", "proven": true }
               ]
             },
             {
@@ -4288,16 +4288,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:2910:9", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:2918:15", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:2918:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:2922:31", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:2924:9", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:2942:11", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:2977:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:2992:7", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:3000:7", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:3002:7", "proven": true }
+                { "kind": "oom", "at": "std/regex.ts:2899:9", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:2907:15", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:2907:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:2911:31", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:2913:9", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:2931:11", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:2966:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:2981:7", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:2989:7", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:2991:7", "proven": true }
               ]
             },
             {
@@ -4306,47 +4306,47 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:2726:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2727:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2729:15", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2730:15", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2731:15", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2715:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2716:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2718:15", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2719:15", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2720:15", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2722:21", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2723:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2724:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2725:20", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2726:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2727:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2732:21", "allowed": true },
                 { "kind": "oom", "at": "std/regex.ts:2733:21", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2734:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2735:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2736:20", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2737:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2735:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2736:19", "allowed": true },
                 { "kind": "oom", "at": "std/regex.ts:2738:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2743:21", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2744:21", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2746:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2747:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2749:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2750:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2752:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2754:16", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2755:17", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2756:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2772:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2739:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2741:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2743:16", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2744:17", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2745:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2761:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2762:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2763:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2764:17", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2765:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2766:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2767:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2768:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2769:17", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2770:17", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2771:17", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2772:17", "allowed": true },
                 { "kind": "oom", "at": "std/regex.ts:2773:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2774:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2775:17", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2776:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2774:17", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2775:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2776:18", "allowed": true },
                 { "kind": "oom", "at": "std/regex.ts:2777:18", "allowed": true },
                 { "kind": "oom", "at": "std/regex.ts:2778:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2779:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2780:17", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2781:17", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2782:17", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2783:17", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2784:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2785:17", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2786:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2787:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2788:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2789:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2790:19", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2792:22", "allowed": true }
+                { "kind": "oom", "at": "std/regex.ts:2779:19", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2781:22", "allowed": true }
               ]
             },
             {
@@ -4355,7 +4355,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5714:15", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:5654:15", "proven": true }
               ]
             },
             {
@@ -4364,8 +4364,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:4995:68", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4998:43", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4943:68", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4946:43", "proven": true }
               ]
             },
             {
@@ -4374,9 +4374,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:4963:40", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4971:29", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4972:29", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4911:40", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4919:29", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4920:29", "proven": true }
               ]
             },
             {
@@ -4385,13 +4385,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:4922:28", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4927:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4933:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4938:20", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4942:76", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4945:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4952:23", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:4870:28", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4875:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4881:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4886:20", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4890:76", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4893:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4900:23", "proven": true }
               ]
             },
             {
@@ -4407,22 +4407,22 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:4395:5", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4398:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4402:21", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4413:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4416:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4417:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4419:16", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4426:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4426:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4427:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4428:16", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4432:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4436:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4437:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4445:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4446:9", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:4359:5", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4362:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4366:21", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4377:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4380:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4381:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4383:16", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4390:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4390:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4391:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4392:16", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4396:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4400:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4401:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4409:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4410:9", "proven": true }
               ]
             },
             {
@@ -4431,8 +4431,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:4846:23", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4860:54", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4796:23", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4810:54", "proven": true }
               ]
             },
             {
@@ -4441,23 +4441,23 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:4781:44", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4782:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4789:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4789:18", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4790:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4796:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4812:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4813:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4814:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4815:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4816:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4817:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4819:56", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4820:17", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4823:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4823:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4825:7", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4733:44", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4734:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4741:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4741:18", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4742:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4748:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4762:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4763:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4764:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4765:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4766:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4767:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4769:56", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4770:17", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4773:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4773:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4775:7", "proven": true }
               ]
             },
             {
@@ -4466,9 +4466,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:4635:22", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4639:27", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4640:7", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4593:22", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4597:27", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4598:7", "proven": true }
               ]
             },
             {
@@ -4484,34 +4484,34 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:4663:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4665:54", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4667:27", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4668:36", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4674:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4675:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4677:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4681:26", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4682:42", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4682:54", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4685:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4691:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4727:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4727:19", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4728:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4742:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4746:19", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4747:5", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4748:5", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4749:5", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4753:22", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4757:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4757:17", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4758:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4760:21", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4768:30", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4771:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4771:20", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4617:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4619:54", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4621:27", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4622:36", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4628:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4629:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4631:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4635:26", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4636:42", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4636:54", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4639:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4645:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4681:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4681:19", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4682:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4694:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4698:19", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4699:5", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4700:5", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4701:5", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4705:22", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4709:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4709:17", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4710:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4712:21", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4720:30", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4723:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4723:20", "proven": true }
               ]
             },
             {
@@ -4520,19 +4520,19 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:4283:16", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4284:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4285:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4290:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4293:26", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4293:26", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4293:40", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4295:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4301:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4302:20", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4304:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4304:20", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4307:7", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4254:16", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4255:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4256:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4261:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4264:26", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4264:26", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4264:40", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4266:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4272:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4273:20", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4275:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4275:20", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4278:7", "proven": true }
               ]
             },
             {
@@ -4548,12 +4548,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:4881:25", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4883:14", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4890:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4893:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4902:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4902:18", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:4830:25", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4832:14", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4839:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4842:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4851:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4851:18", "proven": true }
               ]
             },
             {
@@ -4562,30 +4562,30 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:4480:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4481:22", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4487:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4491:21", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4499:19", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4505:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4509:23", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4513:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4531:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4532:49", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4536:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4543:22", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4548:25", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4549:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4553:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4556:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4556:39", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4558:31", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4575:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4441:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4442:22", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4448:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4452:21", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4460:19", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4466:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4470:23", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4474:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4489:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4490:49", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4494:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4501:22", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4506:25", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4507:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4511:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4514:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4514:39", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4516:31", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4533:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4533:21", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4534:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4543:27", "proven": true },
                 { "kind": "overflow", "at": "std/regex.ts:4575:21", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4576:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4585:27", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4617:21", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4619:7", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:4577:7", "proven": true }
               ]
             },
             {
@@ -4594,9 +4594,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:4338:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4344:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4353:12", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4308:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4314:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4323:12", "proven": true }
               ]
             },
             {
@@ -4605,20 +4605,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5042:29", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5044:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5067:30", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5071:33", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5075:24", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5078:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5092:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5098:30", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5104:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5115:20", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5131:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5147:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5167:17", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5168:15", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4990:29", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4992:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5015:30", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5019:33", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5023:24", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5026:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5040:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5046:30", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5052:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5063:20", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5079:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5095:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5115:17", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5116:15", "proven": true }
               ]
             },
             {
@@ -4627,81 +4627,81 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:3976:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3986:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4008:22", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:4013:11", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4014:11", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:4014:23", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:4017:11", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4018:11", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:4018:23", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4022:52", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4023:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4028:29", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4029:29", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:4031:15", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4032:15", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:4032:27", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4034:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4038:7", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:4041:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4042:7", "allowed": true },
+                { "kind": "index", "at": "std/regex.ts:3947:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3957:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3979:22", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:3984:11", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:3985:11", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:3985:23", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:3988:11", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:3989:11", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:3989:23", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3993:52", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3994:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3999:29", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4000:29", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:4002:15", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:4003:15", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:4003:27", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4005:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4009:7", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:4012:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:4013:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:4016:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:4017:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:4018:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:4019:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:4022:25", "allowed": true },
+                { "kind": "index", "at": "std/regex.ts:4026:22", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:4028:9", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:4031:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4039:24", "proven": true },
                 { "kind": "oom", "at": "std/regex.ts:4045:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4046:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4047:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4048:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4051:25", "allowed": true },
-                { "kind": "index", "at": "std/regex.ts:4055:22", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:4057:9", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:4060:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4068:24", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:4074:7", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:4075:7", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:4077:5", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:4079:7", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:4085:37", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4090:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4091:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4097:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4098:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4102:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4109:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4109:28", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4111:19", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4112:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4120:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4120:27", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4120:43", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4121:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4126:17", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4127:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4134:28", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4137:15", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4139:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4149:16", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4155:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4160:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4161:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4162:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4169:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4173:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4175:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4185:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4194:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4194:52", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4195:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4205:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4205:32", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4206:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4227:22", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4228:22", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4229:47", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:4230:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4245:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4250:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4258:23", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:4265:33", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:4046:7", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:4048:5", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:4050:7", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:4056:37", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4061:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4062:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4068:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4069:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4073:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4080:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4080:28", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4082:19", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4083:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4091:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4091:27", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4091:43", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4092:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4097:17", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4098:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4105:28", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4108:15", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4110:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4120:16", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4126:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4131:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4132:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4133:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4140:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4144:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4146:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4156:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4165:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4165:52", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4166:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4176:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4176:32", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4177:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4198:22", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4199:22", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4200:47", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:4201:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4216:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4221:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4229:23", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:4236:33", "proven": true }
               ]
             },
             {
@@ -4710,7 +4710,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5350:15", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:5298:15", "proven": true }
               ]
             },
             {
@@ -4719,22 +4719,22 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5201:20", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5203:30", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5208:33", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5212:24", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5215:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5223:17", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5226:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5232:28", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5243:30", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5245:15", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5250:25", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5254:29", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5270:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5280:20", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5295:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5306:11", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:5149:20", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5151:30", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5156:33", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5160:24", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5163:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5171:17", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5174:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5180:28", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5191:30", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5193:15", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5198:25", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5202:29", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5218:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5228:20", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5243:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5254:11", "proven": true }
               ]
             },
             {
@@ -4743,9 +4743,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:2842:5", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2843:5", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2844:5", "allowed": true }
+                { "kind": "oom", "at": "std/regex.ts:2831:5", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2832:5", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2833:5", "allowed": true }
               ]
             },
             {
@@ -4754,9 +4754,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:5638:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5638:16", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5639:7", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:5578:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5578:16", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5579:7", "proven": true }
               ]
             },
             {
@@ -4765,30 +4765,30 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5889:47", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5892:26", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5893:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5893:43", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5896:24", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:5906:17", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5909:17", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:5912:26", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5913:40", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5918:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5918:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5918:23", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5919:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5919:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5919:23", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5921:43", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5921:43", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5921:55", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5922:18", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5931:18", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5935:36", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:5938:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5939:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5943:5", "allowed": true }
+                { "kind": "overflow", "at": "std/regex.ts:5829:47", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5832:26", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5833:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5833:43", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5836:24", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:5846:17", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5849:17", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:5852:26", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5853:40", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5858:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5858:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5858:23", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5859:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5859:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5859:23", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5861:43", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5861:43", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5861:55", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5862:18", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5871:18", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5875:36", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:5878:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5879:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5883:5", "allowed": true }
               ]
             },
             {
@@ -4797,7 +4797,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:5654:27", "allowed": true }
+                { "kind": "oom", "at": "std/regex.ts:5594:27", "allowed": true }
               ]
             },
             {
@@ -4806,8 +4806,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:5669:27", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5675:7", "allowed": true }
+                { "kind": "oom", "at": "std/regex.ts:5609:27", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5615:7", "allowed": true }
               ]
             },
             {
@@ -4816,20 +4816,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:3198:7", "allowed": true },
-                { "kind": "index", "at": "std/regex.ts:3208:26", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3212:15", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3214:22", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3220:47", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3221:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3231:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3242:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3242:29", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3243:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3244:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3248:20", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3250:27", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3251:7", "proven": true }
+                { "kind": "oom", "at": "std/regex.ts:3185:7", "allowed": true },
+                { "kind": "index", "at": "std/regex.ts:3195:26", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3199:15", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3201:22", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3207:47", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3208:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3218:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3229:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3229:29", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3230:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3231:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3235:20", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3237:27", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3238:7", "proven": true }
               ]
             },
             {
@@ -4838,14 +4838,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:3302:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3305:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3310:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3323:30", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3328:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3332:62", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3335:48", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3336:7", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:3287:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3290:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3295:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3308:30", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3313:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3317:62", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3320:48", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3321:7", "proven": true }
               ]
             },
             {
@@ -4854,9 +4854,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:3893:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3894:15", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3900:11", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:3867:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3868:15", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3874:11", "proven": true }
               ]
             },
             {
@@ -4865,8 +4865,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:3918:15", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3927:11", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:3892:15", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3901:11", "proven": true }
               ]
             },
             {
@@ -4875,65 +4875,65 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:3360:40", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:3364:27", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:3369:27", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:3374:9", "allowed": true },
-                { "kind": "index", "at": "std/regex.ts:3374:19", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3375:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3381:26", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3385:25", "proven": true },
-                { "kind": "pop", "at": "std/regex.ts:3386:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3387:77", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3387:90", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3390:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3390:20", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3391:24", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:3396:11", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:3343:40", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:3347:27", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:3352:27", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:3357:9", "allowed": true },
+                { "kind": "index", "at": "std/regex.ts:3357:19", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3358:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3364:26", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3368:25", "proven": true },
+                { "kind": "pop", "at": "std/regex.ts:3369:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3370:77", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3370:90", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3373:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3373:20", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3374:24", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:3379:11", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:3381:11", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:3382:11", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:3384:11", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:3384:21", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3389:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3394:13", "proven": true },
                 { "kind": "oom", "at": "std/regex.ts:3398:11", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:3399:11", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:3401:11", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:3401:21", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3406:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3411:13", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:3415:11", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:3415:21", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3424:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3433:31", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3436:32", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3437:48", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3438:17", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3440:15", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:3443:11", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:3443:21", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3447:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3448:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3466:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3468:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3468:24", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3471:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3478:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3480:11", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3484:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3493:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3494:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3501:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3509:52", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3516:22", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3517:39", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3520:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3520:18", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3521:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3524:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3527:25", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3529:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:3529:34", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3531:7", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3564:15", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3565:9", "proven": true },
-                { "kind": "divide", "at": "std/regex.ts:3567:35", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3570:7", "proven": true },
-                { "kind": "divide", "at": "std/regex.ts:3574:27", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:3398:21", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3407:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3416:31", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3419:32", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3420:48", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3421:17", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3423:15", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:3426:11", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:3426:21", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3430:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3431:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3449:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3451:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3451:24", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3454:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3461:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3463:11", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3467:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3476:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3477:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3484:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3492:52", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3499:22", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3500:39", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3503:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3503:18", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3504:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3507:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3510:25", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3512:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:3512:34", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3514:7", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3547:15", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3548:9", "proven": true },
+                { "kind": "divide", "at": "std/regex.ts:3550:35", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3553:7", "proven": true },
+                { "kind": "divide", "at": "std/regex.ts:3557:27", "proven": true }
               ]
             },
             {
@@ -4970,7 +4970,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:5862:52", "allowed": true }
+                { "kind": "oom", "at": "std/regex.ts:5802:52", "allowed": true }
               ]
             },
             {
@@ -4979,9 +4979,9 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:3711:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3712:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3716:16", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:3691:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3692:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3696:16", "proven": true }
               ]
             },
             {
@@ -4990,7 +4990,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5851:12", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:5791:12", "proven": true }
               ]
             },
             {
@@ -5006,11 +5006,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:3591:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3599:42", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3599:42", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3602:9", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:3604:7", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:3574:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3582:42", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3582:42", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3585:9", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:3587:7", "proven": true }
               ]
             },
             {
@@ -5033,13 +5033,13 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5787:26", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5788:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5788:51", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5793:42", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:5801:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5819:5", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5820:12", "allowed": true }
+                { "kind": "overflow", "at": "std/regex.ts:5727:26", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5728:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5728:51", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5733:42", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:5741:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5759:5", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5760:12", "allowed": true }
               ]
             },
             {
@@ -5048,7 +5048,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5384:28", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:5332:28", "proven": true }
               ]
             },
             {
@@ -5064,8 +5064,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:5438:7", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5439:7", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:5386:7", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5387:7", "proven": true }
               ]
             },
             {
@@ -5074,7 +5074,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:5838:12", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:5778:12", "proven": true }
               ]
             },
             {
@@ -5083,8 +5083,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:5872:21", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5873:22", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:5812:21", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5813:22", "proven": true }
               ]
             },
             {
@@ -5093,12 +5093,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:5958:27", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5962:9", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5978:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:5981:9", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:5982:9", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:5987:5", "allowed": true }
+                { "kind": "oom", "at": "std/regex.ts:5898:27", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5902:9", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5918:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5921:9", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:5922:9", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:5927:5", "allowed": true }
               ]
             },
             {
@@ -5114,26 +5114,26 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:5492:38", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5493:79", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5496:17", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5508:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5509:11", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5518:13", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5524:20", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5538:25", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5539:9", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5544:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5547:24", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5547:41", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5552:28", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5554:31", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5554:31", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5555:52", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:5558:44", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5581:13", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5583:23", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:5599:11", "proven": true }
+                { "kind": "index", "at": "std/regex.ts:5434:38", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5435:79", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5438:17", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5450:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5451:11", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5460:13", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5466:20", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5478:25", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5479:9", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5484:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5487:24", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5487:41", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5492:28", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5494:31", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5494:31", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5495:52", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:5498:44", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5521:13", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5523:23", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:5539:11", "proven": true }
               ]
             },
             {
@@ -5142,8 +5142,8 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:2423:18", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:2424:18", "allowed": true }
+                { "kind": "oom", "at": "std/regex.ts:2412:18", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:2413:18", "allowed": true }
               ]
             },
             {
@@ -5159,7 +5159,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/regex.ts:2523:12", "allowed": true }
+                { "kind": "oom", "at": "std/regex.ts:2512:12", "allowed": true }
               ]
             },
             {
@@ -5168,7 +5168,7 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "divide", "at": "std/regex.ts:2460:12", "proven": true }
+                { "kind": "divide", "at": "std/regex.ts:2449:12", "proven": true }
               ]
             },
             {
@@ -5205,11 +5205,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/regex.ts:2482:21", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:2483:15", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:2486:18", "proven": true },
-                { "kind": "overflow", "at": "std/regex.ts:2486:20", "proven": true },
-                { "kind": "index", "at": "std/regex.ts:2486:30", "proven": true }
+                { "kind": "overflow", "at": "std/regex.ts:2471:21", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:2472:15", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:2475:18", "proven": true },
+                { "kind": "overflow", "at": "std/regex.ts:2475:20", "proven": true },
+                { "kind": "index", "at": "std/regex.ts:2475:30", "proven": true }
               ]
             },
             {
@@ -5232,16 +5232,16 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:6009:26", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:6019:14", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:6019:18", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:6021:5", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:6029:12", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:6029:16", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:6031:21", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:6034:12", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:6034:16", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:6036:10", "allowed": true }
+                { "kind": "index", "at": "std/regex.ts:5949:26", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:5959:14", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5959:18", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:5961:5", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:5969:12", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5969:16", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5971:21", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5974:12", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5974:16", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:5976:10", "allowed": true }
               ]
             },
             {
@@ -5250,12 +5250,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/regex.ts:6053:26", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:6072:7", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:6073:7", "allowed": true },
-                { "kind": "overflow", "at": "std/regex.ts:6076:5", "proven": true },
-                { "kind": "oom", "at": "std/regex.ts:6081:3", "allowed": true },
-                { "kind": "oom", "at": "std/regex.ts:6082:10", "allowed": true }
+                { "kind": "index", "at": "std/regex.ts:5993:26", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:6012:7", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:6013:7", "allowed": true },
+                { "kind": "overflow", "at": "std/regex.ts:6016:5", "proven": true },
+                { "kind": "oom", "at": "std/regex.ts:6021:3", "allowed": true },
+                { "kind": "oom", "at": "std/regex.ts:6022:10", "allowed": true }
               ]
             }
           ]

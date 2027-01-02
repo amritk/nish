@@ -491,8 +491,7 @@ export class QuicListener {
     if (this.poolHead >= QUIC_LISTENER_POOL) {
       this.refill()
     }
-    const pool: u8[] = this.pool
-    const head: i32 = this.poolHead
+    const { pool, poolHead: head } = this
     // Never taken: `refill` leaves the head at 0 of a pool `QUIC_LISTENER_POOL` long.
     if (head < 0 || head >= toI32(pool.length)) {
       this.poolHead = QUIC_LISTENER_POOL
@@ -683,8 +682,7 @@ export class QuicListener {
    */
   private versionNegotiation(answer: QuicListenerAnswer, datagram: u8[], header: QuicHeader): void {
     const unused: i32 = this.randomByte()
-    const dcidLength: i32 = header.dcidLength
-    const scidLength: i32 = header.scidLength
+    const { dcidLength, scidLength } = header
     // Never taken: a long header's ID lengths are a byte each.
     if (dcidLength < 0 || dcidLength > 255 || scidLength < 0 || scidLength > 255) {
       return
@@ -752,8 +750,7 @@ export class QuicListener {
    * good, else -1.
    */
   private tokenOdcid(datagram: u8[], header: QuicHeader, address: u8[]): i32 {
-    const tokenAt: i32 = header.tokenStart
-    const length: i32 = header.tokenLength
+    const { tokenStart: tokenAt, tokenLength: length } = header
     if (length < QUIC_LISTENER_TOKEN_HEAD + QUIC_LISTENER_TOKEN_MAC_SIZE) {
       return -1
     }
@@ -808,8 +805,7 @@ export class QuicListener {
    * of RFC 9001 §5.8. Each part is written where it goes in `reply`.
    */
   private retry(answer: QuicListenerAnswer, datagram: u8[], header: QuicHeader, address: u8[]): void {
-    const scidLength: i32 = header.scidLength
-    const odcidLength: i32 = header.dcidLength
+    const { scidLength, dcidLength: odcidLength } = header
     // Never taken: a long header's ID lengths are a byte each.
     if (scidLength < 0 || scidLength > 255 || odcidLength < 0 || odcidLength > 255) {
       return
@@ -917,8 +913,7 @@ export class QuicListener {
     if (write === null) {
       return
     }
-    const peer: i32 = header.scidLength
-    const own: i32 = header.dcidLength
+    const { scidLength: peer, dcidLength: own } = header
     quicPacketCopy(this.peerCid, 0, datagram, header.scidStart, peer)
     quicPacketCopy(this.ownCid, 0, datagram, header.dcidStart, own)
     const reply: u8[] = answer.reply
