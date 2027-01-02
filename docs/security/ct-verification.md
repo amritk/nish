@@ -586,6 +586,9 @@ What the guarantee does not reach:
   included: `DIT_PUBLIC` (exported, and given no secret), `DIT_MOVES` and
   `DIT_PIECES` (above), and `DIT_PLAIN` (nine private helpers for lengths,
   labels, counters and copies). `f25519Copy`, for one, loops with no pair.
+  A call of `gcmSealInto` or `polySealInto` (`DIT_HELPERS`), which hold the
+  pair for both forms of a seal, is followed to the helper's enter instead of
+  reported; the exports that call one are searched in full.
   `DIT_KNOWN` accepts two pieces of public work in functions it does search:
   the hash of the message in `p256SignSha256`, and the base point `x25519Base`
   writes. Each entry was read by hand, and no test shows an entry is right.

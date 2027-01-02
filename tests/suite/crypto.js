@@ -3382,6 +3382,10 @@ chmod +x "$out"
      HmacSha256Scratch.tryBegin HmacSha256Scratch.tryFinishInto HmacSha384Scratch.tryBegin
      HmacSha384Scratch.tryFinishInto p256SignSha256`.split(/\s+/)
     )
+    // Not exported, with a pair of their own, and the whole of the work two exports share: one seals into a new
+    // array, the other in place. A call of one is followed, not reported: the caller is still searched in full, and
+    // so is what the helper does before its enter.
+    const DIT_HELPERS = new Set(["gcmSealInto", "polySealInto"])
     // From outside the eleven files, and no arithmetic on a secret: a conversion, a scope, an allocation, a wipe.
     const DIT_IMPORTED = new Set(
       "toI32 toI64 toU8 toU16 toU32 toU64 charCodeAt arena exposeWith secret wipe Array Sha256 Sha384 Sha512".split(
@@ -3411,13 +3415,14 @@ chmod +x "$out"
      * does. A call has to be of a function that a list above names or that has a pair;
      * one with neither is searched in turn. When `strict`, a call of a function that has
      * a pair is reported too, because the caller should have held the bit already: that
-     * is every function but those of `DIT_HANDS`. A loop, a bitwise operator and an element
+     * is every function but those of `DIT_HANDS`, and every pair but that of a helper in
+     * `helpers`, which is searched as far as its enter instead. A loop, a bitwise operator and an element
      * access are work wherever they stand. No type is read, so a name stands for every
      * method so called and for the constructor of a class. No other operator (arithmetic,
      * `*`, `/` and `%` included, comparison or logical) and no branch is reported, because
      * the length tests use them: one of those on a secret would pass.
      */
-    const outside = (table, name, strict = !DIT_HANDS.has(name), seen = new Set()) => {
+    const outside = (table, name, strict = !DIT_HANDS.has(name), helpers = DIT_HELPERS, seen = new Set()) => {
       if (seen.has(name)) {
         return []
       }
@@ -3434,8 +3439,8 @@ chmod +x "$out"
           found.push(callee)
         } else if (listed(callee) || DIT_PLAIN.has(callee)) {
           return
-        } else if (enterOf(table.get(callee).body) < 0) {
-          found.push(...outside(table, callee, strict, seen))
+        } else if (enterOf(table.get(callee).body) < 0 || helpers.has(callee)) {
+          found.push(...outside(table, callee, strict, helpers, seen))
         } else if (strict) {
           found.push(`${callee}, which has a pair`)
         }
@@ -3477,6 +3482,16 @@ chmod +x "$out"
       ...[...DIT_PLAIN].filter((name) => !functions.has(name) || toggles(name)),
       ...[...DIT_HANDS].filter(
         (name) => !open.includes(name) || toggles(name) || outside(functions, name, true).length === 0
+      ),
+      // A helper is private, has a pair, and is what keeps some export from being reported.
+      ...[...DIT_HELPERS].filter(
+        (name) =>
+          !functions.has(name) ||
+          open.includes(name) ||
+          !toggles(name) ||
+          !open.some((caller) =>
+            outside(functions, caller, true, new Set()).includes(`${caller} > ${name}, which has a pair`)
+          )
       ),
     ]
     check(
@@ -3538,6 +3553,62 @@ chmod +x "$out"
           )
         })
         .map(([name]) => name)
+    // The same two edits made to a helper, and work put before its enter or in an export that calls it, each read
+    // from the exports: what they show is that following a call of the helper hides none of them.
+    const sealed = [
+      ["aesGcmSeal", "gcmSealInto"],
+      ["aesGcmSealInPlace", "gcmSealInto"],
+      ["chacha20Poly1305Seal", "polySealInto"],
+      ["chacha20Poly1305SealInPlace", "polySealInto"],
+    ]
+    const passes = (caller, edited, edit) => {
+      const declared = functions.get(edited)
+      const texts = declared.body.statements.map((statement) => statement.getText())
+      const leave = texts.findIndex((line) => line.startsWith("ditLeave("))
+      const read = new Map()
+      readInto(
+        read,
+        "edited.ts",
+        `const f = () => {\n${edit(texts, enterOf(declared.body), leave).join("\n")}\n}`
+      )
+      const table = new Map(functions).set(edited, { ...declared, body: read.get("f").body })
+      return outside(table, caller).length === 0
+    }
+    const hidden = sealed.flatMap(([caller, helper]) => {
+      const edits = {
+        "the pair taken out": [
+          helper,
+          (texts, enter, leave) => texts.filter((_, at) => at !== enter && at !== leave),
+        ],
+        "the enter moved to the leave": [
+          helper,
+          (texts, enter, leave) => [
+            ...texts.slice(0, enter),
+            ...texts.slice(enter + 1, leave),
+            texts[enter],
+            ...texts.slice(leave),
+          ],
+        ],
+        "the first line after the enter moved before it": [
+          helper,
+          (texts, enter) => [
+            ...texts.slice(0, enter),
+            texts[enter + 1],
+            texts[enter],
+            ...texts.slice(enter + 2),
+          ],
+        ],
+        "work in the export": [caller, (texts) => ["const first = key[0]", ...texts]],
+      }
+      return Object.entries(edits)
+        .filter(([, [edited, edit]]) => passes(caller, edited, edit))
+        .map(([what]) => `${caller}: ${what}`)
+    })
+    check(
+      "crypto_dit: a seal is refused when the helper it shares loses its pair, when work moves out of that pair, and when the export does work of its own",
+      hidden.length === 0 && sealed.every(([caller]) => outside(functions, caller).length === 0),
+      `not noticed: ${hidden.join("; ") || "none"}`
+    )
     const late = unnoticed((texts, enter, leave) => [
       ...texts.slice(0, enter),
       ...texts.slice(enter + 1, leave),
