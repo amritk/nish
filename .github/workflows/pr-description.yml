@@ -50,7 +50,7 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [ ! -f scripts/pr-block.mjs ]; then
-            echo "::error::this branch is older than scripts/pr-block.mjs. Merge main into it, push, add a line that starts 'Intent:' to the description, and run: node scripts/pr-block.mjs --pr $NUMBER"
+            echo "::error::this branch is older than scripts/pr-block.mjs. Merge main into it, push, start the description with one line 'Intent: <what the change is for>' and a blank line, and run: node scripts/pr-block.mjs --pr $NUMBER"
             exit 1
           fi
 

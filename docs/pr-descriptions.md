@@ -38,14 +38,25 @@ Where to spend your time:
 
 ## Writing the block
 
-Say what the change is for on one line, above the block, in the description:
+A description starts with one line that says what the change is for, then a
+blank line, then the block. Everything else goes below the block:
 
 ```markdown
 Intent: Refuse a QUIC packet number the receiver cannot recover.
+
+<!-- nish-pr-block:start -->
+<!-- nish-pr-block:end -->
+
+## Summary
 ```
 
-The pull request template has that line and an empty block. Then commit, push,
-and let the script fill the block in:
+Nothing else may stand above the block, because it could hide it: a comment, a
+code fence or a folded section swallows whatever follows. For the same reason the
+intent is plain text, without Markdown: letters, digits, spaces and the
+punctuation of a sentence.
+
+The pull request template starts that way. Write the intent, commit, push, and
+let the script fill the block in:
 
 ```sh
 git fetch origin
@@ -77,13 +88,12 @@ first line that differs and the command that fixes it.
 | The message | What to do |
 | --- | --- |
 | the block is not the one this change gives | Run the script again. A push or an edit by hand came after the last time. |
-| the body has no block | Run the script; it adds the block at the end. |
+| the body has no block | Run the script; it adds the block below the `Intent:` line. |
 | the body needs one block, and its markers … once each | Delete every copy of the block and every marker, and run the script again. |
-| the body needs one line that starts "Intent:" | Write that line above the block, and only one. |
-| the block is inside a comment, a code fence, raw HTML or a `<details>` | Close what the text above the block opens, and leave a blank line after HTML. |
-| cannot tell where a code fence, a comment or HTML above the block ends | Start and end it at the left margin, with a blank line around it. |
-| the text above the block holds `<tag>`, and HTML like that can hide the block | Remove the tag, or put it in code: a code span on one line, or a fence at the left margin. |
-| a heading outside the block carries the name of one of its sections, or may | Rename your heading, so that nobody takes it for a checked one. |
+| the description has to start with one line "Intent: …", then one blank line, then the block | Move everything that is above the block below it, and leave one line and one blank line. The script writes nothing until the start is right. |
+| the intent holds a character that is not plain | Write the line without that character: no code spans, links or tags. |
+| a heading below the block carries the name of one of its sections, or may | Rename your heading, so that nobody takes it for a checked one. A heading with a `<table>` or an entity such as `&copy;` in it is refused as well. |
+| too many lines of = or - below one paragraph to check | Put a blank line above the line of `=` or `-` that it names. |
 | no block for a claim that does not hold for every input | Fix the code or the claim. There is no block while one is not proven. |
 | the block is … characters and the limit is 60000 | Split the pull request. The list is never cut short. |
 

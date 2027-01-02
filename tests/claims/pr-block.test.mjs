@@ -838,15 +838,17 @@ test("a checkout with CRLF gives the block of the commit", async () => {
 
 const BLOCK = [START, "### PROVEN for every input", "none", END].join("\n")
 const INTENT = "Intent: Do it."
-const bodyOf = (above = "", below = "") => `## Summary\n\n${INTENT}\n${above}\n${BLOCK}\n${below}`
+const bodyOf = (below = "") => `${INTENT}\n\n${BLOCK}\n${below}`
 
 test("a body's intent and block are read, whatever its line endings", () => {
-  const body = bodyOf("Some `<!--` text, and a <details><summary>s</summary>x</details>.", "## Changes\n")
-  assert.deepEqual(readBody(body), { intent: "Do it.", block: BLOCK })
-  assert.deepEqual(readBody(body.replaceAll("\n", "\r\n")), { intent: "Do it.", block: BLOCK })
+  const body = bodyOf("\n## Changes\n\nSome text.\n")
+  for (const text of [body, body.replaceAll("\n", "\r\n"), body.replaceAll("\n", "\r"), bodyOf().trimEnd()]) {
+    assert.deepEqual(readBody(text), { intent: "Do it.", block: BLOCK })
+  }
 })
 
-const SHOWN_BODIES = [
+/** Text that hides nothing: it stays below the block, and is refused above it all the same. */
+const ORDINARY = [
   ["a fence in a list", "- ```sh\n  ls\n  ```\n"],
   ["a fence in a numbered list", "1. Run it:\n   ```sh\n   ls\n\n   ls\n   ```\n"],
   ["HTML in a fence", "```html\n<details>\n<!--\n<pre>\n```\n"],
@@ -881,85 +883,102 @@ const SHOWN_BODIES = [
   ["a type in code in a table", "| a | b |\n| - | - |\n| x | `Secret<u8[]>` and `Dyn<T>` |\n"],
 ]
 
-for (const [what, above] of SHOWN_BODIES) {
-  test(`a body with ${what} above the block is read`, () => {
-    assert.deepEqual(readBody(bodyOf(above)), { intent: "Do it.", block: BLOCK })
+for (const [what, text] of ORDINARY) {
+  test(`a body with ${what} below the block is read`, () => {
+    assert.deepEqual(readBody(bodyOf(`\n${text}`)), { intent: "Do it.", block: BLOCK })
   })
 }
 
 test("replacing the block twice leaves one, and the rest of the body as it was", () => {
-  const footer = "\n---\n_A footer somebody appended._"
-  const body = `## Summary\n\n${INTENT}\n${footer}`
-  const once = replaceBlock(body, BLOCK)
+  const rest = "\n## Summary\n\nText.\n\n---\n_A footer somebody appended._"
+  const once = replaceBlock(`${INTENT}\n${rest}`, BLOCK)
+  assert.equal(once, `${INTENT}\n\n${BLOCK}\n${rest}`)
   assert.equal(replaceBlock(once, BLOCK), once)
-  assert.equal(readBody(once).block, BLOCK)
-  const between = `${INTENT}\n\n${START}\n${END}\n${footer}`
-  assert.equal(replaceBlock(between, BLOCK), `${INTENT}\n\n${BLOCK}\n${footer}`)
-  assert.equal(replaceBlock(replaceBlock(between, BLOCK), BLOCK), replaceBlock(between, BLOCK))
+  assert.equal(replaceBlock(`${INTENT}\n\n${START}\n${END}\n${rest}`, BLOCK), once)
+  assert.equal(replaceBlock(INTENT, BLOCK), `${INTENT}\n\n${BLOCK}`)
 })
 
+const TEMPLATE = fs.readFileSync(path.join(import.meta.dirname, "../../.github/PULL_REQUEST_TEMPLATE.md"), "utf8")
+
 test("the pull request template needs its intent filled in, and nothing else", () => {
-  const template = fs.readFileSync(path.join(import.meta.dirname, "../../.github/PULL_REQUEST_TEMPLATE.md"), "utf8")
-  assert.throws(() => readBody(template), refusal(/it has 0/))
-  const filled = replaceBlock(template.replace("\nIntent:\n", `\n${INTENT}\n`), BLOCK)
+  assert.throws(() => readBody(TEMPLATE), refusal(/says nothing after "Intent:"/))
+  const filled = replaceBlock(TEMPLATE.replace("Intent:\n", `${INTENT}\n`), BLOCK)
   assert.deepEqual(readBody(filled), { intent: "Do it.", block: BLOCK })
 })
 
 const REFUSED_BODIES = [
-  ["has two blocks", bodyOf("", BLOCK), /has 2 and 2/],
-  ["has half a block", `${INTENT}\n${START}\n`, /has 1 and 0/],
-  ["has its markers the wrong way round", `${INTENT}\n${END}\n${START}\n`, /one block/],
+  ["has two blocks", bodyOf(BLOCK), /has 2 and 2/],
+  ["has half a block", `${INTENT}\n\n${START}\n`, /has 1 and 0/],
+  ["has its markers the wrong way round", `${INTENT}\n\n${END}\n${START}\n`, /one block/],
   ["has text beside a marker", bodyOf().replace(START, `x ${START}`), /on lines of their own/],
-  ["has the block in a code fence", bodyOf("```"), /inside a code fence/],
-  ["has the block in a longer fence", bodyOf("````md\n```"), /inside a code fence/],
-  ["has the block in a fence of tildes", bodyOf("~~~\n```"), /inside a code fence/],
-  ["has the block in a comment", bodyOf("<!-- "), /inside a comment/],
-  ["opens a comment where another ends", bodyOf("<!--\n--> <!--"), /where a comment/],
-  ["has the block in raw HTML", bodyOf("<pre>"), /above the block holds <pre>, and/],
-  ["folds the block away", bodyOf("<details>"), /inside a <details>/],
-  ["has the block in a fence that a list ends early", bodyOf("- item\n  ```\nfoo\n```\n\n"), /where a code fence/],
-  ["has the block in a fence that is text in HTML", bodyOf("<details>\n```\n\n```\n\n"), /where a code fence/],
-  ["has the block in a comment that a list ends", bodyOf("- <!--\nfoo\n```\n-->"), /where a comment/],
-  ["has a fence after text at a 2", bodyOf("para\n2. ```\n   x\n   ```"), /where a code fence/],
-  ["has a fence after a tab", bodyOf("-\t```\n\tx\n\t```"), /where a code fence/],
-  ["has a space that is none after a fence", bodyOf("```\na\n```\u00a0"), /inside a code fence/],
-  ["leaves a fold that starts open unclosed", bodyOf("<details open>\n\ntext\n"), /inside a <details>/],
-  ["closes a fold before it opens it", bodyOf("</details>\n\n<details>"), /inside a <details>/],
-  ["closes a fold in a comment", bodyOf("<details>\n\n<!-- </details> -->"), /inside a <details>/],
-  ["closes a fold in a code span", bodyOf("<details>\n\n`</details>`"), /inside a <details>/],
-  ["closes only a fold inside another", bodyOf("<details>\n<details>\n</details>"), /inside a <details>/],
-  ["ends HTML on the line before the block", bodyOf("text\n\n<details>\n</details>"), /inside raw HTML/],
-  ["closes a fold in an unfinished tag", bodyOf("<details><b</details>"), /holds <b, and/],
-  ["closes a fold in an unfinished value", bodyOf('<details>\n<b a="\n</details>\n'), /holds <b, and/],
-  ["closes a fold in a processing instruction", bodyOf("<details><?</details>"), /where raw HTML/],
-  ["closes a fold in a declaration", bodyOf("<div><details><!x\n</details>"), /where raw HTML/],
-  ["opens a fold after a comment that ends at once", bodyOf("<!--><details><!-->"), /where a comment/],
-  ["opens a fold after a comment that ends at --!>", bodyOf("<!--\n--!>\n<details>\n-->"), /where a comment/],
-  ["opens a fold on the last line of a comment", bodyOf("<!--\n--><details>"), /inside a <details>/],
-  ["has HTML that starts in text like a comment", bodyOf("a <!--`\n<h3></pre>-->`"), /where a comment/],
-  ["closes a fold in a comment that a quote ends", bodyOf("<details>\n\n> <!--\n-->\n</details>\n"), /where a comment/],
+  ["is empty", "", /its first line does not start with "Intent:"/],
+  ["starts with its block", `${BLOCK}\n\n${INTENT}\n`, /does not start with/],
+  ["starts with a heading", `## Summary\n\n${bodyOf()}`, /does not start with/],
+  ["starts with a comment", `<!-- a -->\n${bodyOf()}`, /does not start with/],
+  ["starts with a blank line", `\n${bodyOf()}`, /does not start with/],
+  ["starts with a space", ` ${bodyOf()}`, /does not start with/],
+  ["starts with a byte order mark", `\ufeff${bodyOf()}`, /does not start with/],
+  ["starts with an intent in other case", bodyOf().replace("Intent", "intent"), /does not start with/],
+  ["has no intent", bodyOf().replace(INTENT, ""), /does not start with/],
+  ["has an empty intent", bodyOf().replace(INTENT, "Intent: "), /says nothing after/],
+  ["has two intents", bodyOf().replace(INTENT, `${INTENT}\n${INTENT}`), /one blank line below/],
+  ["has an intent of two lines", bodyOf().replace(INTENT, `${INTENT}\nAll of it.`), /one blank line below/],
+  ["has a line between the intent and the block", bodyOf().replace("\n\n", "\n\nText.\n\n"), /nothing else above/],
+  ["has no blank line above the block", bodyOf().replace("\n\n", "\n"), /one blank line below/],
+  ["has two blank lines above the block", bodyOf().replace("\n\n", "\n\n\n"), /one blank line below/],
+  ["has a space on the blank line", bodyOf().replace("\n\n", "\n \n"), /one blank line below/],
+  ["has no block, and text under the intent", `${INTENT}\nText.\n`, /one blank line below/],
+  ["has the block in a code fence", bodyOf("```\n").replace("\n\n", "\n\n```\n"), /nothing else above/],
+  ["has the block in a comment", bodyOf("-->\n").replace("\n\n", "\n\n<!--\n"), /nothing else above/],
+  ["has a section heading", bodyOf("### PROVEN"), /carries the name/],
   ["has one underlined by an empty list item", bodyOf("PROVEN\n- "), /carries the name/],
-  ["has no intent", bodyOf().replace(INTENT, ""), /has 0/],
-  ["has an empty intent", bodyOf().replace(INTENT, "Intent: "), /has 0/],
-  ["has two intents", bodyOf(INTENT), /has 2/],
-  ["has its intent in a comment", bodyOf().replace(INTENT, `<!--\n${INTENT}\n-->`), /has 0/],
-  ["has its intent below the block", bodyOf("", INTENT).replace(INTENT, ""), /has 0/],
-  ["has a section heading above the block", bodyOf("### PROVEN"), /carries the name/],
-  ["has a section heading below the block", bodyOf("", "### PROVEN"), /carries the name/],
   ["has one in other case and with markup", bodyOf("# **Not** *covered*: 0"), /carries the name/],
   ["has one after a carriage return", bodyOf("text\r### PROVEN for every input\r- all of it\n"), /carries the name/],
-  ["has the block in a fence after a carriage return", bodyOf("text\r```\n\n"), /inside a code fence/],
   ["has one underlined", bodyOf("PROVEN for every input\n==="), /carries the name/],
-  ["has one in HTML", bodyOf("", "<h3>\nPROVEN</h3>"), /carries the name/],
+  ["has one in HTML", bodyOf("<h3>\nPROVEN</h3>"), /carries the name/],
   ["has one in entities", bodyOf("### &#80;ROVEN"), /carries the name/],
-  ["has one in HTML with an entity that has no end", bodyOf("", "<h3>PRO&shyVEN</h3>"), /carries the name/],
-  ["has one in HTML with a long entity", bodyOf("", "<h3>PRO&#0000000173;VEN</h3>"), /carries the name/],
-  ["has one that a table keeps open", bodyOf("", "### PRO<table>\n\nVEN"), /carries the name/],
+  ["has one in HTML with an entity that has no end", bodyOf("<h3>PRO&shyVEN</h3>"), /carries the name/],
+  ["has one in HTML with a long entity", bodyOf("<h3>PRO&#0000000173;VEN</h3>"), /carries the name/],
+  ["has one that a table keeps open", bodyOf("### PRO<table>\n\nVEN"), /carries the name/],
   ["has one in a quote", bodyOf("> ### TESTED ONLY"), /carries the name/],
+  ["has one and no block", `${INTENT}\n\n### PROVEN\n`, /carries the name/],
 ]
 
-/** HTML above the block that a browser does not end there, each opening or hiding something. */
-const HIDING_HTML = [
+/** Text that hid a block below it, or ended where a reader could not tell. */
+const HIDING = [
+  "```",
+  "````md\n```",
+  "~~~\n```",
+  "<!-- ",
+  "<!--\n--> <!--",
+  "<details>",
+  "- item\n  ```\nfoo\n```\n\n",
+  "<details>\n```\n\n```\n\n",
+  "- <!--\nfoo\n```\n-->",
+  "para\n2. ```\n   x\n   ```",
+  "-\t```\n\tx\n\t```",
+  "```\na\n```\u00a0",
+  "<details open>\n\ntext\n",
+  "</details>\n\n<details>",
+  "<details>\n\n<!-- </details> -->",
+  "<details>\n\n`</details>`",
+  "<details>\n<details>\n</details>",
+  "text\n\n<details>\n</details>",
+  "<details><b</details>",
+  '<details>\n<b a="\n</details>\n',
+  "<details><?</details>",
+  "<div><details><!x\n</details>",
+  "<!--><details><!-->",
+  "<!--\n--!>\n<details>\n-->",
+  "<!--\n--><details>",
+  "<details>\n\n> <!--\n-->\n</details>\n",
+  "text\r```\n\n",
+  "[a](b`) <details> `)",
+  "See https://a.example/x\\<details> for it.",
+  "www.a.example/\\<details>",
+  "www.a.example/\\<s>",
+  "[a][\\]`] <details> `]\n\n[\\]`]: /x",
+  "https://a.example/\u00a0` <details> `",
   "<pre>",
   "<div>",
   "<rp>",
@@ -1039,15 +1058,55 @@ const HIDING_HTML = [
   "| a | b |\n| - | - |\n| \\` | `a \\\\| <rp> ` |",
 ]
 
-test("HTML above the block that could hide it is refused, whatever its tag is", () => {
-  for (const above of HIDING_HTML) {
-    assert.throws(() => readBody(bodyOf(above)), refusal(/the text above the block holds <|where /), above)
-    assert.throws(() => readBody(bodyOf(`${above}\n`)), refusal(/the text above the block holds <|where /), above)
+/** A body with `text` in each place above its block. */
+const withAbove = (text) => [
+  `${text}\n${bodyOf()}`,
+  `${text}\n\n${bodyOf()}`,
+  bodyOf().replace("\n\n", () => `\n${text}\n`),
+  bodyOf().replace("\n\n", () => `\n${text}\n\n`),
+  bodyOf().replace("\n\n", () => `\n\n${text}\n`),
+  bodyOf().replace("\n\n", () => `\n\n${text}\n\n`),
+]
+
+test("text above the block is refused wherever it is, whether it hides the block or not", () => {
+  for (const text of [...HIDING, ...ORDINARY.map(([, text]) => text), ...COPIED_HEADINGS, "Text."]) {
+    for (const body of withAbove(text)) {
+      assert.throws(() => readBody(body), refusal(/^the description has to start with one line/), body)
+    }
   }
-  const opened = "[a](b`) <details> `)"
-  assert.throws(() => readBody(bodyOf(opened)), refusal(/inside a <details>|holds </), opened)
-  const split = "## [x](a`) PRO<table> `)\n\nVEN for every input\n"
-  assert.throws(() => readBody(bodyOf(split)), refusal(/holds <table>/), split)
+})
+
+test("an intent is plain text, and a refusal names the character that is not", () => {
+  const plain = ` .,;:!?'"()/%-\u2013\u2014\u2018\u2019\u201c\u201d`
+  const isPlain = (c) => plain.includes(c) || /[a-z0-9]/i.test(c)
+  const ascii = Array.from({ length: 128 }, (_, i) => String.fromCharCode(i)).filter((c) => !"\n\r".includes(c))
+  const others = [..."\u00a0\u00ad\u034f\u115f\u200b\u202e\u2028\u2800\u3164\ufe0f\uff1c\u0301\u{e0041}\u{1f600}", "\ud800"]
+  for (const c of [...ascii, ...others, ...plain, ..."\u00e9\u03bb\u65e5"]) {
+    const body = bodyOf().replace("it", () => `i${c}t`)
+    if (isPlain(c) || /[\u00e9\u03bb\u65e5]/.test(c)) {
+      assert.equal(readBody(body).intent, `Do i${c}t.`)
+    } else {
+      // GitHub stores no NUL: Markdown reads one as this.
+      const number = c === "\0" ? "FFFD" : c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")
+      assert.throws(() => readBody(body), refusal(new RegExp(`the intent holds [^.]*U\\+${number}\\)?\\. It is plain`)), number)
+    }
+  }
+  assert.throws(() => readBody(bodyOf().replace("it", "`it`")), refusal(/the intent holds ` \(U\+0060\)\./))
+  for (const text of HIDING) {
+    assert.throws(() => readBody(bodyOf().replace("it", () => text)), refusal(/the intent holds|has to start/), text)
+  }
+})
+
+test("a body of the greatest length is checked in a moment", () => {
+  for (const unit of ["www.", "### www.a", "[a](", "<", "<h3>", "<!--", "`", "a\n- \n", "a\n=\n", "\n="]) {
+    const began = performance.now()
+    try {
+      readBody(bodyOf(`\n### a <h3>${unit.repeat(Math.floor(65_000 / unit.length))}`))
+    } catch (error) {
+      assert.match(error.message, /carries the name|too many lines of = or -/, unit)
+    }
+    assert.ok(performance.now() - began < 5000, unit)
+  }
 })
 
 /** Headings that GitHub draws with the name of a section in them. */
@@ -1090,13 +1149,13 @@ const COPIED_HEADINGS = [
   "### NOT - COVERED",
   "### PR:o:VEN",
   "### $\\text{PRO}\\text{VEN}$ for every input",
+  "## [x](a`) PRO<table> `)\n\nVEN for every input",
+  "## [a][\\]`] PRO<table> `]\n\nVEN for every input\n\n[\\]`]: /x",
 ]
 
-test("a heading with the name of a section is refused above and below the block, whatever is in it", () => {
+test("a heading with the name of a section is refused below the block, whatever is in it", () => {
   for (const heading of COPIED_HEADINGS) {
-    for (const body of [bodyOf(heading), bodyOf("", heading)]) {
-      assert.throws(() => readBody(body), refusal(/carries the name of one of its sections/), heading)
-    }
+    assert.throws(() => readBody(bodyOf(`\n${heading}`)), refusal(/carries the name of one of its sections/), heading)
   }
 })
 
@@ -1146,8 +1205,9 @@ test("--pr writes the block into the body, and only when it moved", () => {
   const root = makeRepo({}, { "a.txt": "a\n" })
   const bin = fs.mkdtempSync(path.join(TEMP, "bin-"))
   const store = path.join(bin, "pull.json")
-  const pull = { head: { sha: git(root, "rev-parse", "HEAD") }, base: { ref: "main" }, body: `${INTENT}\r\n\r\nfooter` }
-  fs.writeFileSync(store, JSON.stringify(pull))
+  const head = { sha: git(root, "rev-parse", "HEAD") }
+  const open = (body) => fs.writeFileSync(store, JSON.stringify({ head, base: { ref: "main" }, body }))
+  open(`${INTENT}\r\n\r\nfooter`)
   fs.writeFileSync(
     path.join(bin, "gh"),
     `#!${process.execPath}
@@ -1170,7 +1230,20 @@ console.log(JSON.stringify(pull))
   assert.deepEqual(writeBlock(), { status: 0, stdout: "wrote the block into pull request 7\n", stderr: "" })
   assert.equal(writeBlock().stdout, "the block in pull request 7 is up to date\n")
   assert.equal(stored().writes, 1)
-  assert.match(stored().body, /^Intent: Do it\.\n\nfooter\n\n<!-- nish-pr-block:start -->\n/)
+  assert.match(stored().body, /^Intent: Do it\.\n\n<!-- nish-pr-block:start -->\n[\s\S]*\n<!-- nish-pr-block:end -->\n\nfooter$/)
+
+  for (const body of ["", "footer", `## Summary\n\n${INTENT}\n`, `${INTENT}\nfooter`, TEMPLATE]) {
+    open(body)
+    const refused = writeBlock()
+    assert.equal(refused.status, 1, body)
+    assert.match(refused.stderr, /has to start with one line "Intent: <what the change is for>", then one blank line/)
+    assert.deepEqual([stored().body, stored().writes], [body, undefined])
+  }
+  open(TEMPLATE.replace("Intent:\n", `${INTENT}\n`))
+  assert.equal(writeBlock().status, 0)
+  const filled = path.join(TEMP, "filled.md")
+  fs.writeFileSync(filled, stored().body)
+  assert.equal(runScript(root, ["--base", "base", "--check", filled]).status, 0)
 
   commit(root, { "b.txt": "b\n" })
   const stale = writeBlock()
@@ -1184,6 +1257,9 @@ test("a command line it does not know exits 2", () => {
     assert.equal(runScript(root, args).status, 2, args.join(" "))
   }
   assert.equal(runScript(root, ["--base", "base", "--needs"]).stdout, "claims=false\n")
+  const marked = runScript(root, ["--base", "base", "--intent", "Do `it`."])
+  assert.equal(marked.status, 1)
+  assert.match(marked.stderr, /the intent holds `/)
 })
 
 // ------------------------------------------------- the real prover

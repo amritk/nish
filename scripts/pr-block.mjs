@@ -3,6 +3,9 @@
  * proven about the change, what is only tested, and every line nothing covers.
  * `docs/pr-descriptions.md` says how to read it.
  *
+ * It stands at the top, under one line of plain text that says what the change is
+ * for, so that nothing in the description can hide it.
+ *
  * A reviewer can trust the block only because CI builds it again from the same
  * commits and compares every byte, so nothing here depends on the machine, the
  * directory or the day.
@@ -14,13 +17,13 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { parseArgs } from "node:util"
-import { readBody, replaceBlock } from "./pr-block/body.mjs"
+import { plainIntent, readBody, replaceBlock } from "./pr-block/body.mjs"
 import { buildBlock, needsClaims } from "./pr-block/build.mjs"
 import { headCommit } from "./pr-block/git.mjs"
 import { Refusal } from "./pr-block/text.mjs"
 
 const USAGE = `usage: node scripts/pr-block.mjs [--base REF] --intent "…"   prints the block
-       node scripts/pr-block.mjs [--base REF] --pr N          writes the block into that pull request
+       node scripts/pr-block.mjs [--base REF] --pr N          writes the block into that pull request, below its "Intent:" line
        node scripts/pr-block.mjs [--base REF] --check FILE [--pr N]   checks the block in a body
        node scripts/pr-block.mjs [--base REF] --needs         says whether the block needs the compiler and vector`
 
@@ -128,7 +131,7 @@ const main = async () => {
   } else if (pr !== undefined) {
     await writeToPull(pr, base)
   } else {
-    console.log(await buildBlock({ root: ROOT, base: base ?? DEFAULT_BASE, intent: intent.trim() }))
+    console.log(await buildBlock({ root: ROOT, base: base ?? DEFAULT_BASE, intent: plainIntent(intent) }))
   }
 }
 
