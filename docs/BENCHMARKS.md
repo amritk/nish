@@ -11198,3 +11198,57 @@ load on the same 4 cores, five interleaved rounds of 3 seconds, gave
 The change lies between two runs of one binary. At that size nearly all the CPU
 is in the kernel and in the server's own per-event work, so the gain is for
 servers that receive larger messages.
+
+## A store class in a page: a list of 10,000 and a counter
+
+`nish/store` gives a page a store class of Nish as signals it can read and
+subscribe to. Two questions: what one changed item costs in a long list, and
+what the same counter costs as a store class and as the `store` option of
+`nish/vite`.
+
+Measured on 2027-01-02 with `node bench/web-store-list/run.mjs`: 15 interleaved
+rounds after one warm-up, on an `Intel(R) Xeon(R) Processor @ 2.30GHz` with 4
+logical cores, Linux, Node v22.24.0 and Vite 8.4.5. The bench code is the squash
+commit on `main` that adds this section. A time is the median of the rounds with
+their lowest and highest. The band is the gap between the medians of a side and
+a second copy of the same built file in the same rounds.
+
+One of 10,000 to-do items is renamed, and then the page reads the list:
+
+| ms for one change of 10000 items | list | list again | A-vs-A band |
+| --- | ---: | ---: | ---: |
+| the action, `rename` | 0.148 (0.144 to 0.151) | 0.150 (0.143 to 0.152) | 1.5% |
+| reading `items.value` after it | 0.875 (0.847 to 0.894) | 0.877 (0.854 to 0.911) | 0.3% |
+| both | 1.022 (0.991 to 1.044) | 1.028 (0.997 to 1.060) | 0.5% |
+
+That is under the 2 ms the plan asked for, and **one change copies one item**:
+the other 9,999 are the objects the page already had. CI holds the copy count,
+not the time. A run just before this one, on a busier machine, had a band of
+17.5 % on both together and medians of 1.204 and 1.414 ms.
+
+The counter, from the call of `increment` to the listener that is given the new
+count:
+
+| counter | ns from action to listener |
+| --- | ---: |
+| store class | 493.8 (471.0 to 559.4) |
+| store class again | 497.3 (473.9 to 535.4) |
+| `store` option | 58.5 (55.0 to 61.1) |
+
+The band is 0.7 %, and **the store class is 8.44 times as slow** as the `store`
+option. It is also larger, each built minified by `vite build`:
+
+| counter | part | bytes | gzip -9 |
+| --- | --- | ---: | ---: |
+| store class | wasm | 30661 | 9251 |
+| store class | loader | 12948 | 4409 |
+| store class | page module | 89909 | 14198 |
+| `store` option | wasm | 1117 | 744 |
+| `store` option | loader | 7771 | 2773 |
+| `store` option | page module | 6963 | 2748 |
+| store class | `nish/store` alone | 1260 | 695 |
+
+The page module holds the other two, minified, with the wasm written as text.
+For a module that only counts, the option costs less in every row. What the
+class gives for it is a listener for each signal instead of one for the module,
+and as many stores as the page makes.
