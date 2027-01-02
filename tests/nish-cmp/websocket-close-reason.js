@@ -350,7 +350,7 @@ const codec =
 const server =
   "the connection clears `keepCloseReason` on the decoder it makes, makes that decoder when the switch is accepted, and ends a connection inside an arena scope"
 const main =
-  "the program makes a `WsDecoder` of its own, which is one flag larger, and the constructor that is inlined there sets it"
+  "the program names `WsDecoder`, which is one flag larger, and its two loops over every cut of a frame read the frame's length once, before the loop, and no longer on every pass"
 const field = "the program sets or reads `keepCloseReason`, which `WsDecoder` of the reference does not have"
 
 export const declared = [
