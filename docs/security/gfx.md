@@ -1969,6 +1969,60 @@ than 160 apart, a mean of at most 1.3 over the r, g and b bytes, and at most 2%
 of pixels more than 12 apart. Between SwiftShader and lavapipe the mean was 0.98
 and the share 0.31% with Mesa 25.2.8, and 0.74 and 0.45% with Mesa 26.2.4.
 
+## The ballpark demo (WP117 S5)
+
+`examples/gfx/demos/ballpark.ts` is a program on `nish/gfx`, and adds no new
+attack surface of its own: it brings no shim and no `std/` code. Its WGSL is the
+demo's own (`ballpark-scene.ts`), joined to the strings of `nish/gfx/wgsl`, and
+the [bloom's](#bloom-in-two-calls-wp113-s6).
+
+It loads no file beside the program: its models and pictures are made by the
+module at the start, and its font is a string in the source. "gfx: the ballpark
+names no model, picture or font file" holds the sources to that, and
+"gfx-demos: the ballpark fills a page the size of a phone's and asks for its own
+module and loader, and no other file of its own" holds the page.
+
+The input it reads is the harness's flags, its own `--play`, `--frame-ms`,
+`--scale`, `--held`, `--held-each`, `--grid` and `--rgba`, and the window's
+size, close request, left button, touches and three keys (space, F1 and
+Escape). Each row's check failed against a scratch copy of the demo without the
+bound.
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| `--frame-ms` takes milliseconds, more than 0 up to 100; a value out of that range, not a number, or missing exits 2 before the GPU opens | `ballparkRunFrameMs` (`examples/gfx/demos/ballpark-run.ts`) | "gfx: ballpark.ts refuses `--frame-ms X` with exit 2 and the flag's name", once each for `0`, `101`, `x` and with no value |
+| `--scale` takes a number from 0.5 to 1; a value out of that range, not a number, or missing exits 2 before the GPU opens | the flag loop (`examples/gfx/demos/ballpark.ts`) | "gfx: ballpark.ts refuses `--scale X` with exit 2 and the flag's name", once each for `0.4`, `1.1`, `x` and with no value |
+| `--play` takes at most 40 pairs of whole numbers, the first of each from 1 to 100000 and the second from 0 to 2; anything else exits 2 before the GPU opens | `ballparkRunPlay` (`examples/gfx/demos/ballpark-run.ts`) | "gfx: ballpark.ts refuses `--play X` with exit 2 and the flag's name", once each for half a pair, an empty number, a blank one, `1.5`, frames 0 and 100001, kinds `-1` and `3`, 41 pairs and no value. A copy without the count, pair, first-character, range, whole-number, frame-from-1 or kind test takes the list that test refuses |
+| A ball that is not on the tee is not hit again, so a burst of presses is one home run | `ballparkHit` (`examples/gfx/demos/ballpark-game.ts`) | "gfx: a ball in the air or on the ground is not hit again, and one back on the tee is, for a second home run" |
+| The home runs stop at 99, the most the scoreboard has room for | `landed` (`examples/gfx/demos/ballpark-game.ts`) | "gfx: the home runs stop at the most the scoreboard has room for" |
+
+A page left open is hit for as long as its visitor likes, and each home run up
+to the 99th paints the scoreboard again. "gfx-demos: five more home runs on the page's
+ballpark paint its scoreboard five times and leave its memory the size it was"
+holds the module's memory to the same number of bytes across them.
+
+A page back from the background gets one long frame, which the clock of
+`nish/gfx` counts as a quarter of a second (`GFX_LONGEST_FRAME_MS`), so the demo
+has no bound of its own. "gfx-demos: a minute away from the page's ballpark
+leaves its ball in the air, and it still lands for one home run" holds the page
+to it.
+
+These are read from the code and have no mutant that fails a check:
+
+- The bounds on each index into the demo's tables. The compiler needs them to
+  prove the index, and no input reaches them.
+- The picture when `gfxBloom` answers -1: the last pass then adds no glow. No
+  device of the tests refuses the bloom.
+
+The frame itself is checked, not trusted. "gfx: the ballpark's first frame is
+the one in tests/gfx/grids/ballpark.txt" holds it on a grid, and the browser's
+frame is held to the native one before the hit and after it. The scoreboard is
+read as well: it says 01 once the ball lands. Five copies show that the checks
+of the hit can fail: one that does not paint the scoreboard again, one that
+paints the wrong number, one that forgets how far the ball has flown, one whose
+ball speeds up along its curve, and one pressed with another button and with
+the repeat of a key held down.
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |
