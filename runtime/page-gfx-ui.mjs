@@ -133,9 +133,13 @@ export const createGfxUi = ({ device, format, storage }) => {
   const write = (s) => {
     const most = device.limits.maxTextureDimension2D;
     for (let i = 0; i < TEXTURES; i++) {
-      const [width, height, generation] = s.UI_GPU_TEXTURES.subarray(i * 3, i * 3 + 3);
-      const fits = Math.min(width, height) > 0 && Math.max(width, height) <= most;
-      if (generation !== 0 && generation !== made[i] && fits) {
+      // Read by index, because this runs each frame and a texture is seldom made again.
+      const generation = s.UI_GPU_TEXTURES[i * 3 + 2];
+      if (generation === 0 || generation === made[i]) {
+        continue;
+      }
+      const [width, height] = s.UI_GPU_TEXTURES.subarray(i * 3, i * 3 + 2);
+      if (Math.min(width, height) > 0 && Math.max(width, height) <= most) {
         textures[i]?.destroy();
         textures[i] = texture(i, width, height);
         made[i] = generation;

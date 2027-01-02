@@ -440,7 +440,7 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
         ? compareAll(now).some((fault) => fault.startsWith(picture))
         : readDrawn(now).get(picture)?.calls === calls
     }
-    const isCaught = canHang ? isHung || (isDone && isMoved()) : isDone && isMoved()
+    const isCaught = (canHang && isHung) || (isDone && isMoved())
     check(
       `ui-gpu: a mutant where ${what} fails`,
       isCaught,

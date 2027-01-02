@@ -14,6 +14,13 @@ import { systemLibs } from "./harness.js"
 const AT_ONCE = 4
 const SANITIZE = "-fsanitize=address"
 
+// Every call but the opening one refuses a device that is missing or not opened.
+const CALLS = ["texture", "texture_write", "quads", "frame", "batches", "draw"]
+const GUARDS = [
+  { line: "no-device", from: "dev == NULL || " },
+  { line: "not-open", from: "dev->ui == NULL || " },
+]
+
 // The line that has to change, the function the guard is in, and the guard. `to` is what
 // stands in its place, or nothing.
 const MUTANTS = [
@@ -23,18 +30,7 @@ const MUTANTS = [
     at: "nishgfx_ui_texture(",
     from: "if (width > limits.maxTextureDimension2D || height > limits.maxTextureDimension2D) return -1;",
   },
-  { line: "no-device", at: "nishgfx_ui_texture(", from: "dev == NULL || " },
-  { line: "no-device", at: "nishgfx_ui_texture_write(", from: "dev == NULL || " },
-  { line: "no-device", at: "nishgfx_ui_quads(", from: "dev == NULL || " },
-  { line: "no-device", at: "nishgfx_ui_frame(", from: "dev == NULL || " },
-  { line: "no-device", at: "nishgfx_ui_batches(", from: "dev == NULL || " },
-  { line: "no-device", at: "nishgfx_ui_draw(", from: "dev == NULL || " },
-  { line: "not-open", at: "nishgfx_ui_texture(", from: "dev->ui == NULL || " },
-  { line: "not-open", at: "nishgfx_ui_texture_write(", from: "dev->ui == NULL || " },
-  { line: "not-open", at: "nishgfx_ui_quads(", from: "dev->ui == NULL || " },
-  { line: "not-open", at: "nishgfx_ui_frame(", from: "dev->ui == NULL || " },
-  { line: "not-open", at: "nishgfx_ui_batches(", from: "dev->ui == NULL || " },
-  { line: "not-open", at: "nishgfx_ui_draw(", from: "dev->ui == NULL || " },
+  ...GUARDS.flatMap(({ line, from }) => CALLS.map((name) => ({ line, at: `nishgfx_ui_${name}(`, from }))),
   { line: "no-text", at: "nishgfx_ui_open(", from: "wgsl == NULL || " },
   { line: "text-empty", at: "nishgfx_ui_open(", from: "used == 0 || " },
   { line: "text-long", at: "nishgfx_ui_open(", from: " || used > len" },
@@ -153,6 +149,10 @@ export default ({ check, skip, shown, root, buildDir }) => {
     check(`gfx: the shim's UI pass: ${line.split(" ")[0]}`, line.endsWith(" ok"), line)
   }
 
+  // Without the sanitizer a mutant that reads past its buffer may still print ok.
+  if (!isSanitized) {
+    return
+  }
   const source = fs.readFileSync(shim, "utf8")
   const files = MUTANTS.map((mutant, i) => {
     const text = mutate(source, mutant)
@@ -162,18 +162,14 @@ export default ({ check, skip, shown, root, buildDir }) => {
     }
     return text === null ? null : file
   })
-  // Without the sanitizer a mutant that reads past its buffer may still print ok.
-  if (!isSanitized) {
-    return
-  }
   const script =
-    'out="$0"; shift; clang "$@" > "$out.log" 2>&1 || exit 0; timeout 60 "$out" > "$out.txt" 2>> "$out.log"; echo done > "$out.built"'
+    'out="$0"; clang "$@" > "$out.log" 2>&1 || exit 0; timeout 60 "$out" > "$out.txt" 2>> "$out.log"; echo done > "$out.built"'
   const quote = (word) => `"${word}"`
   spawnSync("xargs", ["-P", String(AT_ONCE), "-L", "1", "sh", "-c", script], {
     env,
     input: files
       .filter((file) => file !== null)
-      .map((file) => [file, "-", ...flags, test, `${file}.c`, ...links, "-o", file].map(quote).join(" "))
+      .map((file) => [file, ...flags, test, `${file}.c`, ...links, "-o", file].map(quote).join(" "))
       .join("\n"),
     encoding: "utf8",
     timeout: 600_000,
