@@ -13,6 +13,11 @@ PASS  a cleared index holds no stream
 PASS  and gives its slots out again from the first
 PASS  an index of no slots holds nothing
 PASS  nor does one of fewer
+PASS  a stream it does not hold, named with the slot of one it does, frees nothing
+PASS  nor does an identifier of 0 with a free slot
+PASS  a stream named with another's slot is closed, and the other is not
+PASS  as is one named with a slot past the last, or below 0
+PASS  and every slot is free again, once
 PASS  no index is wider than 65536, whatever width it is asked for
 PASS  one slot: as the walk
 PASS  eight, identifiers in a client's order: as the walk
@@ -20,4 +25,4 @@ PASS  a hundred: as the walk
 PASS  a hundred, with identifiers left out: as the walk
 PASS  eight, every stream in one bucket: as the walk
 PASS  a hundred, every stream in one bucket: as the walk
-http2 stream index: 22 passed, 0 failed, 0 skipped
+http2 stream index: 27 passed, 0 failed, 0 skipped

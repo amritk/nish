@@ -396,6 +396,11 @@ export class Http2Stream {
   held: boolean = false
   /** Body bytes of a held stream that arrived and that `consumeBody` has not credited yet. */
   owed: i32 = 0
+  /**
+   * The slot the stream's identifier is filed under while it is open.
+   * @internal Read by `Http2Connection` to close the stream without looking it up; not for callers.
+   */
+  slot: i32 = -1
 }
 
 /** Whether `buf[off ..]` holds the whole preface; a buffer that ends before it is not one. */
@@ -1329,9 +1334,11 @@ export class Http2Connection {
 
   /** Opens stream `id` in a free slot and answers it; null, opening nothing, when no slot is free. */
   private open(id: i32): Http2Stream | null {
-    const s: Http2Stream | null = this.at(this.index.take(id))
+    const slot: i32 = this.index.take(id)
+    const s: Http2Stream | null = this.at(slot)
     if (s !== null) {
       s.id = id
+      s.slot = slot
       s.sendWindow = this.peerInitialWindow
       s.recvWindow = this.localInitialWindow
       s.recvUnacked = 0
@@ -1353,7 +1360,7 @@ export class Http2Connection {
   private release(s: Http2Stream): void {
     if (s.id !== 0) {
       this.closedAt = http2Remember(this.closed, this.closedAt, s.id)
-      this.index.drop(s.id)
+      this.index.drop(s.id, s.slot)
       s.id = 0
       this.active = toI32(toI64(this.active) - toI64(1))
     }

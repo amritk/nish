@@ -197,6 +197,10 @@ export class Rig {
     this.h = new HttpServer(limits, router)
     this.signed = signed
     this.h2 = new RigH2()
+    // Flag 2 is TCP_NODELAY. With Nagle on, an answer of several small writes
+    // waits about 40 ms for the client's delayed acknowledgement, and
+    // `net_http_server_h2_streams`, which reads hundreds of answers one after
+    // another, took 43 s instead of 7 s.
     const plain: i32 = tcpListenFlags("127.0.0.1", 0, 16, 2)
     this.h.listenHttp1(plain, new Http1Config(), slots)
     this.h2.h1Port = netLocalPort(plain)

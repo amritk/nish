@@ -3325,16 +3325,18 @@ function HttpServer.h2Take(this: HttpServer, slot: i32, id: i32): i32 -> @nish.H
   callee +0:44 HttpServer.h2IndexOf -> @nish.HttpServer.h2IndexOf
   callee +1:34 HttpServer.h2At -> @nish.HttpServer.h2At
   callee +1:50 Http2StreamIndex.take -> @nish.Http2StreamIndex.take
-function HttpServer.h2Drop(this: HttpServer, slot: i32, id: i32): void -> @nish.HttpServer.h2Drop [exported method]
+function HttpServer.h2Drop(this: HttpServer, slot: i32, id: i32, e: i32): void -> @nish.HttpServer.h2Drop [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http2StreamIndex.drop
   escaping: id slot
-  calls: nish.Http2StreamIndex.drop nish.HttpServer.h2IndexOf
-  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2IndexOf#0
+  calls: nish.Http2StreamIndex.drop nish.HttpServer.h2Base nish.HttpServer.h2IndexOf
+  pointer this: size=672 writesThrough=false captured=false passedTo=nish.HttpServer.h2IndexOf#0 nish.HttpServer.h2Base#0
   stackSites=0 stackLocals=0
   local +0:11 index: Http2StreamIndex | null (const)
   callee +0:44 HttpServer.h2IndexOf -> @nish.HttpServer.h2IndexOf
-  callee +2:7 Http2StreamIndex.drop -> @nish.Http2StreamIndex.drop
+  local +2:13 base: i32 (const)
+  callee +2:25 HttpServer.h2Base -> @nish.HttpServer.h2Base
+  callee +3:7 Http2StreamIndex.drop -> @nish.Http2StreamIndex.drop
 function HttpServer.h2At(this: HttpServer, slot: i32, at: i32): i32 -> @nish.HttpServer.h2At [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at slot
@@ -50422,6 +50424,7 @@ struct Http2Stream (class) size=56 align=8 exported
   field blocked: boolean index=9 offset=43 initialized
   field held: boolean index=10 offset=44 initialized
   field owed: i32 index=11 offset=48 initialized
+  field slot: i32 index=12 offset=52 initialized
 struct Http2Connection (class) size=384 align=8 exported
   field config: Http2Config index=0 offset=0
   field frame: Http2Frame index=1 offset=8
@@ -51007,9 +51010,10 @@ function Http2Connection.open(this: Http2Connection, id: i32): Http2Stream | nul
   calls: nish.Http2Connection.at nish.Http2StreamIndex.take
   pointer this: size=384 writesThrough=true captured=false passedTo=nish.Http2Connection.at#0
   stackSites=0 stackLocals=0
+  local -3:11 slot: i32 (const)
+  callee -3:23 Http2StreamIndex.take -> @nish.Http2StreamIndex.take
   local -2:11 s: Http2Stream | null (const)
   callee -2:35 Http2Connection.at -> @nish.Http2Connection.at
-  callee -2:43 Http2StreamIndex.take -> @nish.Http2StreamIndex.take
 function Http2Connection.release(this: Http2Connection, s: Http2Stream): void -> @nish.Http2Connection.release [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -53098,19 +53102,20 @@ function Http2StreamIndex.take(this: Http2StreamIndex, id: i32): i32 -> @nish.Ht
   local -8:19 firstFree: i32 (const)
   local -4:11 after: i32 (const)
   callee -3:10 Http2StreamIndex.place -> @nish.Http2StreamIndex.place
-function Http2StreamIndex.drop(this: Http2StreamIndex, id: i32): void -> @nish.Http2StreamIndex.drop [exported method]
+function Http2StreamIndex.drop(this: Http2StreamIndex, id: i32, slot: i32): void -> @nish.Http2StreamIndex.drop [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: id
+  escaping: id slot
   calls: nish.Http2StreamIndex.bucket nish.Http2StreamIndex.find
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.Http2StreamIndex.find#0 nish.Http2StreamIndex.bucket#0
   stackSites=0 stackLocals=0
-  local -9:11 heads: i32[] (const)
-  local -9:20 next: i32[] (const)
-  local -9:26 before: i32[] (const)
-  local -9:34 ids: i32[] (const)
+  local -11:11 heads: i32[] (const)
+  local -11:20 next: i32[] (const)
+  local -11:26 before: i32[] (const)
+  local -11:34 ids: i32[] (const)
+  local -9:11 named: boolean (const)
   local -8:11 at: i32 (const)
-  callee -8:21 Http2StreamIndex.find -> @nish.Http2StreamIndex.find
+  callee -8:36 Http2StreamIndex.find -> @nish.Http2StreamIndex.find
   local -4:11 ahead: i32 (const)
   local -3:11 after: i32 (const)
   local -2:11 bucket: i32 (const)

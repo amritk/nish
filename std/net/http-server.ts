@@ -3850,7 +3850,7 @@ export class HttpServer {
       const reqs: i32[] = this.h2Reqs
       if (e < toI32(reqs.length) && reqs[e] === r.index && httpServerAt(this.h2Gen, r.slot) === r.gen) {
         reqs[e] = -1
-        this.h2Drop(r.slot, toI32(r.stream))
+        this.h2Drop(r.slot, toI32(r.stream), e)
         if (httpServerAdd(this.h2Count, r.slot, -1) === 0) {
           this.h2Idle(r.slot, this.turnAt)
         }
@@ -5491,14 +5491,14 @@ export class HttpServer {
       const e: i32 = this.h2Take(slot, id)
       const r: HttpServerRequest | null = e >= 0 ? this.obtain() : null
       if (r === null) {
-        this.h2Drop(slot, id)
+        this.h2Drop(slot, id, e)
         conn.reset(id, H2_REFUSED_STREAM)
         return
       }
       if (!this.fromFields(r, f)) {
         // Still free: `admit` has not taken it.
         this.free.push(r)
-        this.h2Drop(slot, id)
+        this.h2Drop(slot, id, e)
         conn.reset(id, H2_REFUSED_STREAM)
         return
       }
@@ -5667,11 +5667,12 @@ export class HttpServer {
     return index === null ? -1 : this.h2At(slot, index.take(id))
   }
 
-  /** Gives stream `id`'s entry of `slot`'s stream table back, if it has one. */
-  private h2Drop(slot: i32, id: i32): void {
+  /** Gives stream `id`'s entry `e` of `slot`'s stream table back, if it has one; `e` is -1 when it took none. */
+  private h2Drop(slot: i32, id: i32, e: i32): void {
     const index: Http2StreamIndex | null = this.h2IndexOf(slot)
     if (index !== null) {
-      index.drop(id)
+      const base: i32 = this.h2Base(slot)
+      index.drop(id, e >= 0 && base >= 0 ? e - base : -1)
     }
   }
 

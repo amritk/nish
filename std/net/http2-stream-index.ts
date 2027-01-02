@@ -100,11 +100,18 @@ export class Http2StreamIndex {
   /**
    * Frees the slot of stream `id`; nothing when the index does not hold it.
    *
+   * The caller names the slot, so that closing a stream does not look it up
+   * again, which in a long bucket is a walk over every slot. A `slot` that does
+   * not hold `id` is never freed: the stream is then looked up like any other.
+   *
    * @param id the stream identifier
+   * @param slot the slot `take` or `find` answered for it, or -1 when it is not known
    */
-  drop(id: i32): void {
+  drop(id: i32, slot: i32): void {
     const { heads, next, before, ids } = this
-    const at: i32 = this.find(id)
+    // A free slot holds 0, so an `id` of 0 would match one.
+    const named: boolean = id > 0 && slot >= 0 && slot < toI32(ids.length) && ids[slot] === id
+    const at: i32 = named ? slot : this.find(id)
     if (at < 0 || at >= toI32(next.length) || at >= toI32(before.length) || at >= toI32(ids.length)) {
       return
     }

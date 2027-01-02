@@ -34,7 +34,7 @@ class Http2StreamIndex
 | --- | --- |
 | `new Http2StreamIndex(width: i32)` | An index of `width` free slots. |
 | `clear(): void` | Frees every slot. |
-| `drop(id: i32): void` | Frees the slot of stream `id`; nothing when the index does not hold it. |
+| `drop(id: i32, slot: i32): void` | Frees the slot of stream `id`; nothing when the index does not hold it.<br><br>The caller names the slot, so that closing a stream does not look it up again, which in a long bucket is a walk over every slot. A `slot` that does not hold `id` is never freed: the stream is then looked up like any other. |
 | `find(id: i32): i32` | The slot of stream `id`. |
 | `take(id: i32): i32` | Gives stream `id` a free slot, the last one freed. |
 | `widen(width: i32): void` | Makes the index at least `width` slots wide. A stream it holds keeps its slot. |

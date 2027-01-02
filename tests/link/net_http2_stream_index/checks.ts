@@ -83,7 +83,15 @@ const run = (seed: u32, width: i32, step: u32, turns: u32): boolean => {
       ids.fill(0)
       open = 0
     } else if (has >= 0 && has < toI32(ids.length)) {
-      index.drop(id)
+      // The slot it is in, no slot, or any other: the stream goes, and nobody else.
+      const how: u32 = random.below(3)
+      let slot: i32 = has
+      if (how === 1) {
+        slot = -1
+      } else if (how === 2) {
+        slot = toI32(random.below(toU32(ids.length) + 2))
+      }
+      index.drop(id, slot)
       ids[has] = 0
       open -= 1
     } else {
@@ -120,12 +128,12 @@ const edges = (t: Tally): void => {
   t.check(index.take(1) === 0 && index.take(2147483647) === 1, "the first streams take the first slots, the largest identifier too")
   t.check(index.take(3) === -1 && index.find(3) === -1, "a full index refuses the next stream")
   t.check(index.find(1) === 0 && index.find(2147483647) === 1, "and keeps those it holds")
-  index.drop(5)
-  index.drop(0)
-  index.drop(-1)
+  index.drop(5, -1)
+  index.drop(0, -1)
+  index.drop(-1, -1)
   t.check(index.find(1) === 0 && index.take(3) === -1, "closing a stream it does not hold frees nothing")
-  index.drop(1)
-  index.drop(1)
+  index.drop(1, 0)
+  index.drop(1, 0)
   t.check(index.take(3) === 0 && index.take(5) === -1, "closing one twice frees one slot")
   index.widen(3)
   t.check(index.find(3) === 0 && index.find(2147483647) === 1, "a wider index leaves its streams in their slots")
@@ -136,10 +144,35 @@ const edges = (t: Tally): void => {
   t.check(index.find(3) === -1 && index.find(5) === -1, "a cleared index holds no stream")
   t.check(index.take(9) === 0 && index.take(11) === 1 && index.take(13) === 2, "and gives its slots out again from the first")
   const none: Http2StreamIndex = new Http2StreamIndex(0)
-  none.drop(1)
+  none.drop(1, 0)
   t.check(none.find(1) === -1 && none.take(1) === -1, "an index of no slots holds nothing")
   none.widen(-4)
   t.check(none.take(1) === -1, "nor does one of fewer")
+}
+
+const slots = (t: Tally): void => {
+  const index: Http2StreamIndex = new Http2StreamIndex(4)
+  index.take(1)
+  index.take(3)
+  index.take(5)
+  index.drop(7, 1)
+  t.check(index.find(3) === 1, "a stream it does not hold, named with the slot of one it does, frees nothing")
+  index.drop(0, 3)
+  index.drop(0, 1)
+  t.check(index.find(3) === 1 && index.take(7) === 3 && index.take(9) === -1, "nor does an identifier of 0 with a free slot")
+  index.drop(3, 0)
+  t.check(index.find(1) === 0 && index.find(3) === -1, "a stream named with another's slot is closed, and the other is not")
+  index.drop(1, 4)
+  index.drop(5, -2147483648)
+  index.drop(7, 2147483647)
+  t.check(index.find(1) === -1 && index.find(5) === -1 && index.find(7) === -1, "as is one named with a slot past the last, or below 0")
+  let taken: i32 = 0
+  for (let id: i32 = 11; id < 21; id += 2) {
+    if (index.take(id) >= 0) {
+      taken++
+    }
+  }
+  t.check(taken === 4, "and every slot is free again, once")
 }
 
 const atMost = (t: Tally): void => {
@@ -157,6 +190,7 @@ const atMost = (t: Tally): void => {
 export const indexChecks = (): i32 => {
   const t: Tally = new Tally()
   edges(t)
+  slots(t)
   atMost(t)
   t.check(run(1, 1, 2, 2000), "one slot: as the walk")
   t.check(run(2, 8, 2, 4000), "eight, identifiers in a client's order: as the walk")
