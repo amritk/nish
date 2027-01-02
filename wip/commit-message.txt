@@ -1,0 +1,36 @@
+fix(codegen): keep a payload read out of a Result as long as the value that holds it
+
+A string, array or object taken out of a `Result` with `.value`, `.error`,
+`unwrapOr`, `expect` or `orReturn` could be released while the program still
+held it, and then read as whatever was allocated next. A function that handed
+back the payload of a `Result` it was passed was taken to hand back nothing of
+that argument, so its caller released it on the way out. And a loop or a
+`using arena()` block took the payload to be older than the `Result` it came
+from. An ordinary loop was enough: `if (r.isOk()) last = r.value`, with `last`
+declared outside the loop. The same held for an element of an array payload,
+such as `return r.value[0]`.
+
+The compiler now follows the payload apart from its `Result`, and releases it
+only when it proves that nothing still holds it. Inside `using arena()`, a
+payload that outlives the block is refused: NL2418 when it is assigned to a
+local outside, NL2421 when it is stored or handed on.
+
+A function that takes only numbers, booleans, enums, strings, objects of only
+numbers, booleans and enums, or a `Result` of those, and that answers a number,
+a boolean, an enum or nothing, now gives back everything it allocated when it
+returns. So a function that builds a string or an array for its own use no
+longer keeps it on every call, and the warning about that, NL9019, is retired:
+no program can reach it. A loop that builds an object around the payload and
+hands it on, and a function that takes an object with a string in it, can still
+keep memory on every pass (#4686).
+
+Memory that used to be kept by accident is now released. A `declare function`
+borrows a string or an array for the call only: a C function that keeps the
+address must copy what it needs, or it can read released memory after this
+update.
+
+Measured: a server that reads its page from disk on every request and builds the reply in a helper: 21.73 [20.14..26.51] to 13.27 [11.33..14.89] us of CPU a request at 8 connections, paired 0.585 [0.495..0.690], and 856,508 to 2,800 KiB at the peak after 100,000 requests; the same server with no helper does not move, paired 0.930 [0.846..1.325] against 1.066 [0.868..1.549] for the base twice
+Release-Note: A string, array or object read out of a `Result` is no longer released while the program still holds it. A function that takes and answers no memory of its caller now gives back what it allocated when it returns, and the warning NL9019 is gone. A C function bound with `declare function` borrows a string or an array for the call only: one that keeps the address must copy the contents, because memory that used to stay by accident is now released.
+Fixes #2895
+Refs: docs/security/codegen.md (CG-21)
+Tests: tests/cases/mem_result_payload_value, tests/cases/mem_result_payload_elements, tests/cases/mem_result_payload_release, tests/cases/mem_result_payload_confined, tests/cases/mem_result_payload_confined_kept, tests/cases/mem_result_payload_holder, tests/cases/mem_result_payload_holder_kept, tests/cases/mem_result_payload_outlives, tests/cases/mem_result_payload_old, tests/cases/mem_scope_store_field, tests/cases/mem_using_arena_payload, tests/cases/reject_using_arena_payload, tests/cases/perf_kept_memory, tests/cases/deny_retention_released, tests/link/mem_result_payload_modules
